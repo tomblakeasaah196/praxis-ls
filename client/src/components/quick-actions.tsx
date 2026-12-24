@@ -41,6 +41,7 @@ import { openHelp } from "@/features/help/help-bus";
 import {
   getDrawerState, minimiseCommsDrawer, openCommsDrawer, tabOfEntry,
 } from "@/features/comms/drawer/drawer-store";
+import { screenLang, trIn } from "@/lib/i18n";
 
 type IP = React.SVGProps<SVGSVGElement>;
 const s = (p: IP) => ({
@@ -104,6 +105,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
   const aiEnabled = useAiEnabled();
   const canOpen = useCanOpenRoute();
   const navigate = useNavigate();
+  const lang = screenLang();
 
   return React.useMemo(() => {
     const done = () => onDone?.();
@@ -119,7 +121,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
       key: "feedback",
       // One name on every door to Praxis (owner, 09/12/2026): "Feedback" did
       // not read as the way to report something broken.
-      label: "Report a Problem",
+      label: trIn(lang, "Report a Problem"),
       Icon: FeedbackIcon,
       onSelect: () => {
         openRaiseTicket();
@@ -150,7 +152,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     if (canOpen("/comms") || canOpen("/comms/mail")) {
       list.push({
         key: "msg",
-        label: "Messages",
+        label: trIn(lang, "Messages"),
         Icon: ChatIcon,
         onSelect: () => {
           if (tabOfEntry(window.location.pathname)) navigate(canOpen("/comms") ? "/comms" : "/comms/mail");
@@ -166,7 +168,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     // full Help Center is one press further, from the panel's Open Help Center.
     list.push({
       key: "help",
-      label: "Help",
+      label: trIn(lang, "Help"),
       Icon: HelpIcon,
       onSelect: () => {
         openHelp();
@@ -174,5 +176,5 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
       },
     });
     return list;
-  }, [aiEnabled, canOpen, navigate, onDone]);
+  }, [aiEnabled, canOpen, navigate, onDone, lang]);
 }

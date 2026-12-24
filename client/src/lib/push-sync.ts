@@ -21,6 +21,7 @@
 import { tenant } from "@/lib/api-client";
 import { reportFailure } from "@/lib/fault-capture";
 import { saveRotationToken } from "@/lib/push-token-store";
+import { tr } from "@/lib/i18n";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -238,21 +239,21 @@ export async function sendPushTest(): Promise<PushTestResult> {
  */
 export function explainPushFailure(r: PushTestResult): string {
   if (r.reason === "push not configured") {
-    return "Push delivery isn't set up on this deployment yet. Your administrator needs to generate a VAPID keypair in the Platform Console.";
+    return tr("Push delivery isn't set up on this deployment yet. Your administrator needs to ask Praxis to turn it on.");
   }
   if (r.reason === "no push_subscription table") {
-    return "This workspace is missing the push tables. Your administrator needs to run the outstanding database migrations.";
+    return tr("This workspace isn't ready for push notifications yet. Your administrator needs to ask Praxis to finish its update.");
   }
   if (r.reason === "devices registered under a superseded key") {
-    return "This device was registered against an older signing key and has been reconnected. Send the test again.";
+    return tr("This device was registered with an older key and has been reconnected. Send the test again.");
   }
   if (r.reason === "no registered devices" || r.devices === 0) {
-    return "No device is registered for your account. Turn notifications on above. On iPhone, install the app to the Home Screen first.";
+    return tr("No device is registered for your account. Turn notifications on above. On iPhone, install the app to the Home Screen first.");
   }
   if (r.failed > 0) {
-    return "Your device is registered, but the push service refused the message. If it keeps happening, your administrator can check the notification logs.";
+    return tr("Your device is registered, but the push service refused the message. If it keeps happening, your administrator can check the notification logs.");
   }
-  return "Nothing was sent. Turn notifications off and on again on this device.";
+  return tr("Nothing was sent. Turn notifications off and on again on this device.");
 }
 
 /**

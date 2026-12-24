@@ -43,7 +43,7 @@ import { Field } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useAuth } from "@/app/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import {
   biometricName,
   isPasskeyCancel,
@@ -230,7 +230,7 @@ export function useSigningProof(): [
       <Dialog
         open={step === "setup"}
         onClose={() => finish(null)}
-        title={onPhone ? tr("Sign with your phone") : `${tr("Sign with")} ${bio}`}
+        title={onPhone ? tr("Sign with your phone") : tv("Sign with {{bio}}", { bio })}
         description={
           onPhone
             ? tr("This computer has no fingerprint or face. Scan a QR code with your phone and confirm there. Set it up once.")
@@ -317,7 +317,7 @@ export function useSigningProof(): [
         title={tr("Enter the code")}
         description={
           sentTo
-            ? `${tr("Sent to")} ${sentTo}`
+            ? tv("Sent to {{email}}", { email: sentTo })
             : tr("We emailed you a 6-digit code.")
         }
         footer={

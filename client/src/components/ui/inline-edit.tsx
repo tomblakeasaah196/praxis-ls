@@ -45,6 +45,7 @@ import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/states";
 import { PencilIcon } from "@/components/ui/icons";
 import { reportActionError } from "@/lib/action-error";
+import { tv } from "@/lib/i18n";
 
 export function InlineEdit({
   value,
@@ -182,7 +183,7 @@ export function InlineEdit({
       aria-busy={busy}
       // The name carries the field AND its current value, so activating it is
       // not a leap of faith: "Service name, Customs clearance, edit".
-      aria-label={`${label}${value ? `, ${value}` : ""}, edit`}
+      aria-label={(value ? tv("{{label}}, {{value}}, edit", { label, value }) : tv("{{label}}, edit", { label }))}
       onClick={(e) => {
         // The row underneath may navigate on click; editing a cell must not
         // also open the record.

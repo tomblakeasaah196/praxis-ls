@@ -11,7 +11,7 @@
 import * as React from "react";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { openBlob, saveBlob } from "@/lib/save-blob";
 
 /** How long "Rendering preview…" may show before it gives way to Open and
@@ -126,7 +126,7 @@ export function PdfPreview({
         setError(
           err instanceof Error && err.message
             ? err.message
-            : "Could not render this PDF.",
+            : tr("Could not render this PDF."),
         );
       }
     }
@@ -176,8 +176,8 @@ export function PdfPreview({
         role="img"
         aria-label={
           pageCount
-            ? `PDF preview, page ${Math.min(page, pageCount)} of ${pageCount}`
-            : "PDF preview"
+            ? tv("PDF preview, page {{n}} of {{total}}", { n: Math.min(page, pageCount), total: pageCount })
+            : tr("PDF preview")
         }
         className={cn(
           "max-h-28 max-w-full rounded-md bg-white",
@@ -215,10 +215,10 @@ export function PdfPreview({
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            Previous
+            {tr("Previous")}
           </button>
           <span className="num">
-            Page {Math.min(page, pageCount)} / {pageCount}
+            {tv("Page {{n}} of {{total}}", { n: Math.min(page, pageCount), total: pageCount })}
           </span>
           <button
             type="button"
@@ -226,7 +226,7 @@ export function PdfPreview({
             disabled={page >= pageCount}
             onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
           >
-            Next
+            {tr("Next")}
           </button>
         </div>
       )}

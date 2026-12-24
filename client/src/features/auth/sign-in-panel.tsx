@@ -52,7 +52,7 @@
  */
 import * as React from "react";
 import { useImageFallback } from "@/lib/use-image-fallback";
-import { tr } from "@/lib/i18n";
+import { tr, tv, trx } from "@/lib/i18n";
 import { useAuth } from "@/app/auth/auth-context";
 import { useBranding } from "@/app/branding/branding-context";
 import { ApiError, NETWORK_DOWN, tenant } from "@/lib/api-client";
@@ -83,6 +83,7 @@ import {
   HashIcon,
   CheckIcon,
 } from "@/components/ui/icons";
+import { serverWords } from "@/lib/server-words";
 
 export type SignInMode = "signin" | "unlock";
 type Stage = "credentials" | "twofa" | "forgot" | "forgot-sent" | "offer-passkey";
@@ -147,32 +148,32 @@ const looksLikeEmail = (value: string) => EMAIL_SHAPE.test(value.trim());
 
 function friendly(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === "VALIDATION_ERROR" && err.fields && "email" in err.fields) return EMAIL_HELP;
+    if (err.code === "VALIDATION_ERROR" && err.fields && "email" in err.fields) return tr(EMAIL_HELP);
     switch (err.code) {
       case "INVALID_CREDENTIALS":
-        return "That email or password doesn't match. Try again.";
+        return tr("That email or password doesn't match. Try again.");
       case "USER_INACTIVE":
-        return "This account is suspended. Contact your administrator.";
+        return tr("This account is suspended. Contact your administrator.");
       case "INVALID_2FA_CODE":
-        return "That code isn't right. Check your authenticator and retry.";
+        return tr("That code isn't right. Check your authenticator and retry.");
       case NETWORK_DOWN:
       case "ERROR":
-        return "Can't reach the server. Check your connection and try again.";
+        return tr("Can't reach the server. Check your connection and try again.");
       case "RATE_LIMITED":
-        return "Too many attempts from this network. Wait a few minutes, then try again.";
+        return tr("Too many attempts from this network. Wait a few minutes, then try again.");
       case "PIN_LOGIN_UNAVAILABLE":
-        return "There's no Quick PIN on this account. Sign in with your password, then set one up in My security. It works on every device.";
+        return tr("There's no Quick PIN on this account. Sign in with your password, then set one up in My security. It works on every device.");
       case "WEBAUTHN_NOT_SUPPORTED":
-        return "Passkeys aren't supported on this browser yet.";
+        return tr("Passkeys aren't supported on this browser yet.");
       default:
-        return err.message || "Something went wrong. Please try again.";
+        return err.message || tr("Something went wrong. Please try again.");
     }
   }
   const e = err as { code?: string; message?: string } | null;
-  if (e?.code === "WEBAUTHN_NOT_SUPPORTED") return "Passkeys aren't supported on this browser yet.";
-  if (e?.code === "PASSKEY_INSECURE_CONTEXT") return e.message || "Passkeys need a secure connection.";
-  if (e?.message) return e.message;
-  return "Something went wrong. Please try again.";
+  if (e?.code === "WEBAUTHN_NOT_SUPPORTED") return tr("Passkeys aren't supported on this browser yet.");
+  if (e?.code === "PASSKEY_INSECURE_CONTEXT") return serverWords(e.message) || tr("Passkeys need a secure connection.");
+  if (e?.message) return serverWords(e.message);
+  return tr("Something went wrong. Please try again.");
 }
 
 export function SignInPanel({
@@ -470,11 +471,11 @@ export function SignInPanel({
   async function submitPin(entered: string) {
     const target = (remembered ? rememberedEmail : email).trim();
     if (!target) {
-      setError("Enter your email first.");
+      setError(tr("Enter your email first."));
       return;
     }
     if (entered.length !== PIN_LENGTH) {
-      setError(`PIN must be ${PIN_LENGTH} digits.`);
+      setError(tv("PIN must be {{n}} digits.", { n: PIN_LENGTH }));
       return;
     }
     if (!emailReady(target)) return;
@@ -584,7 +585,7 @@ export function SignInPanel({
     setOfferMsg(null);
     try {
       await registerPasskey({ email: signedInEmail, label: deviceLabel() });
-      setOfferMsg({ kind: "ok", text: `Done. Next time, ${biometricName()} is all it takes.` });
+      setOfferMsg({ kind: "ok", text: tv("Done. Next time, {{bio}} is all it takes.", { bio: biometricName() }) });
       window.setTimeout(onDone, 900);
     } catch (err) {
       const e = err as { code?: string } | null;
@@ -592,7 +593,7 @@ export function SignInPanel({
         setOfferMsg({ kind: "ok", text: "This device already has a passkey for your account. You're all set." });
         window.setTimeout(onDone, 1200);
       } else if (isPasskeyCancel(err)) {
-        setOfferMsg({ kind: "err", text: `Setup was cancelled. You can add one any time under ${PASSKEY_SETTING_PATH}.` });
+        setOfferMsg({ kind: "err", text: tv("Setup was cancelled. You can add one any time under {{place}}.", { place: tr(PASSKEY_SETTING_PATH) }) });
       } else {
         setOfferMsg({ kind: "err", text: friendly(err) });
       }
@@ -615,45 +616,45 @@ export function SignInPanel({
 
   const title =
     stage === "offer-passkey"
-      ? "One touch next time"
+      ? tr("One touch next time")
       : stage === "twofa"
-        ? "Two-step verification"
+        ? tr("Two-step verification")
         : stage === "forgot" || stage === "forgot-sent"
-          ? "Reset your password"
+          ? tr("Reset your password")
           : remembered
-            ? `Welcome back, ${firstName}`
-            : "Welcome back";
+            ? tv("Welcome back, {{firstName}}", { firstName })
+            : tr("Welcome back");
 
   const sub =
     stage === "twofa"
       ? useRecovery
-        ? "Enter one of your recovery codes."
+        ? tr("Enter one of your recovery codes.")
         : // The heading plus six boxes say this already, and the screen now
           // carries the account and the step that passed. §3.17: delete first.
           ""
       : stage === "forgot"
-        ? "We'll email you a link to choose a new password."
+        ? tr("We'll email you a link to choose a new password.")
         : stage === "forgot-sent"
-          ? "Check your inbox."
+          ? tr("Check your inbox.")
           : stage === "offer-passkey"
-            ? `You're in. Make ${bio} your key to ${brandName} on this device.`
+            ? tv("You're in. Make {{bio}} your key to {{brandName}} on this device.", { bio, brandName })
             : mode === "unlock"
-              ? reason || "Your session is locked. Sign in to pick up where you left off."
+              ? reason || tr("Your session is locked. Sign in to pick up where you left off.")
               : remembered
-                ? "This device is set up for you."
-                : "Sign in to your command center.";
+                ? tr("This device is set up for you.")
+                : tr("Sign in to your command center.");
 
   const alternatives: { key: Route; label: string; icon: React.ReactNode }[] = [];
   if (routeAvailable("passkey") && route !== "passkey")
     alternatives.push({
       key: "passkey",
-      label: `Use ${bio === "your passkey" ? "passkey" : bio}`,
+      label: bio === tr("your passkey") ? tr("Use Passkey") : tv("Use {{bio}}", { bio }),
       icon: <FingerprintIcon width={14} height={14} />,
     });
   if (pinHere && route !== "pin")
-    alternatives.push({ key: "pin", label: "Use PIN", icon: <HashIcon width={14} height={14} /> });
+    alternatives.push({ key: "pin", label: tr("Use PIN"), icon: <HashIcon width={14} height={14} /> });
   if (route !== "password")
-    alternatives.push({ key: "password", label: "Use Password", icon: <KeyIcon width={14} height={14} /> });
+    alternatives.push({ key: "password", label: tr("Use Password"), icon: <KeyIcon width={14} height={14} /> });
 
   function passwordFields(withEmail: boolean) {
     return (
@@ -661,7 +662,7 @@ export function SignInPanel({
         {withEmail && (
           <div className="flex flex-col gap-1.5">
             <label className="login-label" htmlFor={`lm-email-${mode}`}>
-              Email
+              {tr("Email")}
             </label>
             <div className="login-field">
               <MailIcon width={17} height={17} />
@@ -697,7 +698,7 @@ export function SignInPanel({
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label className="login-label" htmlFor={`lm-pw-${mode}`}>
-              Password
+              {tr("Password")}
             </label>
             <button
               type="button"
@@ -707,7 +708,7 @@ export function SignInPanel({
                 setStage("forgot");
               }}
             >
-              Forgot password?
+              {tr("Forgot password?")}
             </button>
           </div>
           <div className="login-field">
@@ -725,7 +726,7 @@ export function SignInPanel({
             <button
               type="button"
               onClick={() => setShowPw((s) => !s)}
-              aria-label={showPw ? "Hide password" : "Show password"}
+              aria-label={showPw ? tr("Hide password") : tr("Show password")}
             >
               {showPw ? <EyeOffIcon width={17} height={17} /> : <EyeIcon width={17} height={17} />}
             </button>
@@ -737,7 +738,7 @@ export function SignInPanel({
           className="login-submit"
           disabled={busy || !(withEmail ? email.trim() : rememberedEmail) || !password}
         >
-          {busy ? "Signing in…" : mode === "unlock" ? "Unlock" : "Sign in"}
+          {busy ? tr("Signing in…") : mode === "unlock" ? tr("Unlock") : tr("Sign in")}
           {!busy && <ArrowRightIcon width={16} height={16} />}
         </button>
       </>
@@ -748,8 +749,8 @@ export function SignInPanel({
     return (
       <form onSubmit={onPin} className="flex flex-col gap-3" noValidate>
         <div className="flex items-center justify-between">
-          <span className="login-label">Quick PIN</span>
-          <span className="login-hint">Works on any device · {PIN_LENGTH} digits</span>
+          <span className="login-label">{tr("Quick PIN")}</span>
+          <span className="login-hint">{tv("Works on any device · {{n}} digits", { n: PIN_LENGTH })}</span>
         </div>
         <PinInput
           value={pin}
@@ -763,7 +764,7 @@ export function SignInPanel({
         />
         <div className="flex items-center justify-center">
           <button type="button" className="login-keypad-toggle" onClick={() => setShowKeypad((s) => !s)}>
-            {showKeypad ? "Hide keypad" : "Show keypad"}
+            {showKeypad ? tr("Hide keypad") : tr("Show keypad")}
           </button>
         </div>
         {showKeypad && (
@@ -774,7 +775,7 @@ export function SignInPanel({
           />
         )}
         <button type="submit" className="login-submit" disabled={busy || pin.length !== PIN_LENGTH}>
-          {busy ? "Signing in…" : mode === "unlock" ? "Unlock with PIN" : "Sign in with PIN"}
+          {busy ? tr("Signing in…") : mode === "unlock" ? tr("Unlock with PIN") : tr("Sign in with PIN")}
           {!busy && <ArrowRightIcon width={16} height={16} />}
         </button>
       </form>
@@ -800,8 +801,8 @@ export function SignInPanel({
                 <p className="login-identity-name">{fullName}</p>
                 <p className="login-identity-email">{rememberedEmail}</p>
               </div>
-              <button type="button" className="login-switch" onClick={onSwitch} aria-label="Not you? Switch account">
-                Not you?
+              <button type="button" className="login-switch" onClick={onSwitch} aria-label={tr("Not you? Switch account")}>
+                {tr("Not you?")}
               </button>
             </div>
           </div>
@@ -815,18 +816,18 @@ export function SignInPanel({
                 data-busy={passkeyBusy || undefined}
                 onClick={() => void onPasskey(false)}
                 disabled={busy}
-                aria-label={`${mode === "unlock" ? "Unlock" : "Sign in"} with your passkey: ${bio}`}
+                aria-label={(mode === "unlock" ? tv("Unlock with your passkey: {{bio}}", { bio }) : tv("Sign in with your passkey: {{bio}}", { bio }))}
               >
                 <span className="login-orb-ring" data-active={passkeyBusy || undefined} aria-hidden />
                 <FingerprintIcon width={46} height={46} />
               </button>
               <p className="passkey-orb-title">
-                {passkeyBusy ? "Waiting for your device…" : `${mode === "unlock" ? "Unlock" : "Sign in"} with ${bio}`}
+                {passkeyBusy ? tr("Waiting for your device…") : (mode === "unlock" ? tv("Unlock with {{bio}}", { bio }) : tv("Sign in with {{bio}}", { bio }))}
               </p>
               <p className="passkey-orb-hint">
                 {passkeyBusy
-                  ? `Confirm with ${bio} to continue.`
-                  : "Tap the fingerprint. It never leaves this device."}
+                  ? tv("Confirm with {{bio}} to continue.", { bio })
+                  : tr("Tap the fingerprint. It never leaves this device.")}
               </p>
             </div>
           )}
@@ -846,7 +847,7 @@ export function SignInPanel({
           )}
 
           {alternatives.length > 0 && (
-            <div className="login-alt" role="group" aria-label="Other ways to sign in">
+            <div className="login-alt" role="group" aria-label={tr("Other ways to sign in")}>
               <span className="login-alt-rule" aria-hidden>
                 <span>or</span>
               </span>
@@ -876,7 +877,7 @@ export function SignInPanel({
                 clearErrors();
               }}
             >
-              <KeyIcon width={15} height={15} /> Password
+              <KeyIcon width={15} height={15} /> {tr("Password")}
             </button>
             <button
               type="button"
@@ -887,7 +888,7 @@ export function SignInPanel({
                 clearErrors();
               }}
             >
-              <HashIcon width={15} height={15} /> Quick PIN
+              <HashIcon width={15} height={15} /> {tr("Quick PIN")}
             </button>
           </div>
 
@@ -901,7 +902,7 @@ export function SignInPanel({
             <div className="mt-5 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="login-label" htmlFor={`lm-pin-email-${mode}`}>
-                  Email
+                  {tr("Email")}
                 </label>
                 <div className="login-field">
                   <MailIcon width={17} height={17} />
@@ -928,7 +929,7 @@ export function SignInPanel({
                 )}
               </div>
               {pinBlock(false)}
-              <p className="login-note">Your Quick PIN works on every device. No PIN yet? Sign in with your password, then set one up in My security.</p>
+              <p className="login-note">{tr("Your Quick PIN works on every device. No PIN yet? Sign in with your password, then set one up in My security.")}</p>
             </div>
           )}
 
@@ -950,7 +951,7 @@ export function SignInPanel({
                 className="login-fallback"
               >
                 <FingerprintIcon width={16} height={16} />
-                {passkeyBusy ? "Waiting for your device…" : "Sign in with a passkey"}
+                {passkeyBusy ? tr("Waiting for your device…") : tr("Sign in with a passkey")}
               </button>
             </div>
           )}
@@ -958,8 +959,7 @@ export function SignInPanel({
           {/* Back from "Not you?" — the device never stopped knowing them. */}
           {mode === "signin" && deviceOwner && (
             <button type="button" className="login-back mt-4 justify-center" onClick={onContinueAsOwner}>
-              <ArrowLeftIcon width={14} height={14} /> Continue as{" "}
-              {(deviceOwner.display_name || deviceOwner.email.split("@")[0]).trim().split(/\s+/)[0]}
+              <ArrowLeftIcon width={14} height={14} /> {tv("Continue as {{name}}", { name: (deviceOwner.display_name || deviceOwner.email.split("@")[0]).trim().split(/\s+/)[0] })}
             </button>
           )}
         </>
@@ -970,7 +970,7 @@ export function SignInPanel({
         <form onSubmit={onForgot} className="mt-5 flex flex-col gap-4" noValidate>
           <div className="flex flex-col gap-1.5">
             <label className="login-label" htmlFor={`lm-forgot-email-${mode}`}>
-              Email
+              {tr("Email")}
             </label>
             <div className="login-field">
               <MailIcon width={17} height={17} />
@@ -1005,7 +1005,7 @@ export function SignInPanel({
             </p>
           )}
           <button type="submit" className="login-submit" disabled={busy || !(email || rememberedEmail).trim()}>
-            {busy ? "Sending…" : "Send reset link"}
+            {busy ? tr("Sending…") : tr("Send reset link")}
             {!busy && <ArrowRightIcon width={16} height={16} />}
           </button>
           <button
@@ -1016,7 +1016,7 @@ export function SignInPanel({
               clearErrors();
             }}
           >
-            <ArrowLeftIcon width={14} height={14} /> Back
+            <ArrowLeftIcon width={14} height={14} /> {tr("Back")}
           </button>
         </form>
       )}
@@ -1024,8 +1024,9 @@ export function SignInPanel({
       {stage === "forgot-sent" && (
         <div className="mt-6 flex flex-col gap-5">
           <p className="login-note">
-            If an account exists for <strong>{(email || rememberedEmail).trim()}</strong>, a reset link is on its way. It expires in
-            30 minutes. Check your spam folder too.
+            {trx("If an account exists for {{email}}, a reset link is on its way. It expires in 30 minutes. Check your spam folder too.", {
+              email: <strong>{(email || rememberedEmail).trim()}</strong>,
+            })}
           </p>
           <button
             type="button"
@@ -1035,7 +1036,7 @@ export function SignInPanel({
               clearErrors();
             }}
           >
-            Back to sign in
+            {tr("Back to sign in")}
           </button>
         </div>
       )}
@@ -1049,13 +1050,15 @@ export function SignInPanel({
             </span>
             <ul className="login-offer-points">
               <li>
-                <CheckIcon width={14} height={14} /> {mode === "unlock" ? "Unlock" : "Sign in"} with one touch, no password, no PIN
+                <CheckIcon width={14} height={14} /> {mode === "unlock"
+                  ? tr("Unlock with one touch, no password, no PIN")
+                  : tr("Sign in with one touch, no password, no PIN")}
               </li>
               <li>
-                <CheckIcon width={14} height={14} /> Belongs to this device only; your fingerprint never leaves it
+                <CheckIcon width={14} height={14} /> {tr("Belongs to this device only; your fingerprint never leaves it")}
               </li>
               <li>
-                <CheckIcon width={14} height={14} /> Can't be phished, guessed or reused
+                <CheckIcon width={14} height={14} /> {tr("Can't be phished, guessed or reused")}
               </li>
             </ul>
           </div>
@@ -1068,10 +1071,10 @@ export function SignInPanel({
 
           <button type="button" className="login-submit" onClick={onAddPasskeyNow} disabled={offerBusy || offerMsg?.kind === "ok"}>
             <FingerprintIcon width={16} height={16} />
-            {offerBusy ? "Waiting for your device…" : `Set up ${bio}`}
+            {offerBusy ? tr("Waiting for your device…") : tv("Set up {{bio}}", { bio })}
           </button>
           <button type="button" onClick={onSkipPasskey} disabled={offerBusy} className="login-back justify-center">
-            Not now
+            {tr("Not now")}
           </button>
         </div>
       )}
@@ -1148,7 +1151,7 @@ export function SignInPanel({
             onClick={() => submitCode(useRecovery ? recovery : code)}
             disabled={busy || (useRecovery ? recovery.trim().length < 10 : code.length < 6)}
           >
-            {busy ? "Verifying…" : "Verify"}
+            {busy ? tr("Verifying…") : tr("Verify")}
           </button>
           <button
             type="button"

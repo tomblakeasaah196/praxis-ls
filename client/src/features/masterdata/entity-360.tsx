@@ -78,6 +78,7 @@ import {
   toDateInput,
 } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
+import { countryName } from "@/lib/names";
 import { pageShell } from "@/lib/layout";
 import { entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
@@ -86,7 +87,6 @@ import {
   ENTITY_TAB_LABEL,
   addressTypeLabel,
   allowedMoves,
-  countryName,
   frameworkLabel,
   isFinal,
   lifecycleLabel,

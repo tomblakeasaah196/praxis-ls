@@ -122,7 +122,7 @@ function DocCell({ href, number }: { href: string; number?: string | null; id: s
 }
 
 /** A document's status in words, not `ISSUED_LOCKED` (ST-13). */
-const docStatus = (v?: string | null) => (v ? tr(enumLabel(v)) : "—");
+const docStatus = (v?: string | null) => (v ? enumLabel(v) : "—");
 
 const pct = (v: unknown) =>
   v === null || v === undefined || v === "" || !Number.isFinite(Number(v))

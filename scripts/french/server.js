@@ -1,0 +1,319 @@
+/**
+ * Finds the English sentences the API and the shared rules say to a person, and
+ * which of them have no French. Called by scripts/check-french.js; what a writer
+ * needs to know is in doc/TRANSLATION_GUIDE.md, "What the server says".
+ *
+ * The server writes English and the screen translates it as it arrives
+ * (client/src/lib/server-words.ts), so a sentence needs French in the client's
+ * dictionary, under its own words. One with a value in it is found with a gap
+ * where the value goes: `Client ${row.code} is on hold` needs a line for
+ * "Client {{code}} is on hold". A choice inside a sentence is two sentences:
+ * `${n} file${n === 1 ? "" : "s"} left` needs "{{n}} file left" and "{{n}} files left".
+ *
+ * What counts as said to a person: the message of an AppError and the notes on
+ * its fields, the message of a form rule (Zod), and a `message` a rule puts in
+ * its answer. A helper that passes its own parameter on is followed to its calls.
+ */
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { parse } = require("@babel/parser");
+const { children, unwrap, nameOf, clean, keptLines } = require("./ast");
+
+/** Nobody reads these in French: the platform console is English, and the others never reach a screen. */
+const SKIP =
+  /^src\/(modules\/platform|services\/platform\/(?!entitlement|service-health|ai-vendor)|services\/documents\/templates|config|jobs)|\.test\.js$|^packages\/shared\/(guide|index)/;
+
+/** The checks of a Zod schema that take a message. */
+const CHECKS = new Set(
+  `min max length nonempty regex refine superRefine email url uuid int positive nonnegative negative nonpositive gt gte lt lte multipleOf
+   datetime date startsWith endsWith includes string number boolean enum literal object array coerce custom`.split(/\s+/),
+);
+const MESSAGE_PROPS = new Set(["message", "error", "required_error", "invalid_type_error"]);
+const LOGS = /(^|\.)(logger|log|console|report)(\.|$)|^(report|reportFailure|log)$/;
+
+/** At most this many ways to say one sentence; past it, the choices are left as gaps. */
+const MOST_WAYS = 16;
+
+/**
+ * A sentence, or a word somebody chose, and not a code or a path. One that names
+ * a column or a setting ("survivor_id is required") is for whoever writes the
+ * call: a person on a screen only meets it when the screen itself is broken.
+ */
+const reads = (text) => {
+  const words = text.replace(/\{\{\w+\}\}/g, " ").trim();
+  return /\p{L}{2}/u.test(words) && !/^[A-Z][A-Z0-9_]*$/.test(words) && !/^[a-z0-9]+([._/:-][a-z0-9]+)+$/.test(words) &&
+    !/\b[a-z]\w*_\w+\b|\b[a-z]\w*[a-z][A-Z]\w*\b|\b[a-z]{3,}\.[a-z]{3,}\b|\buuids?\b/.test(words);
+};
+/** A part with no word in it, a date put together or a number with its sign, is one gap. */
+const isGap = (way) => !/\p{L}/u.test(way.replace(/\{\{\w+\}\}/g, ""));
+
+/** What to call the gap an expression leaves: `row.client.code` → "code", `rows.length` → "n". */
+function gapName(n) {
+  const node = unwrap(n);
+  if (!node) return "value";
+  if (/CallExpression$/.test(node.type)) {
+    const called = nameOf(node.callee);
+    if (/\.(join|toFixed|toLocaleString|toString|trim|toLowerCase|toUpperCase)$/.test(called)) return gapName(node.callee.object);
+    return node.arguments.length ? gapName(node.arguments[0]) : gapName(node.callee);
+  }
+  const last = nameOf(node).split(".").pop();
+  if (last === "length") return "n";
+  if (/^[a-zA-Z]\w*$/.test(last)) return last;
+  for (const [child] of children(node)) {
+    const name = gapName(child);
+    if (name !== "value") return name;
+  }
+  return "value";
+}
+
+/** The same sentence whatever its gaps are called. */
+const shape = (text) => clean(text).replace(/\{\{\w+\}\}/g, "{{}}");
+
+/** Names a sentence's gaps so that no two are alike. */
+function numbered(text) {
+  const used = new Map();
+  return text.replace(/\{\{(\w+)\}\}/g, (_, name) => {
+    const n = (used.get(name) || 0) + 1;
+    used.set(name, n);
+    return `{{${n === 1 ? name : name + n}}}`;
+  });
+}
+
+/** One file, with what its names stand for. */
+function readFile(file, source) {
+  const ast = parse(source, { sourceType: "unambiguous", errorRecovery: true });
+  const functions = new Map();
+  const values = new Map();
+  const required = new Map();
+  const own = new Map(); // function → what its own names stand for
+  const add = (map, name, node) => (map.has(name) ? map.get(name).push(node) : map.set(name, [node]));
+  const walk = (node, names) => {
+    let inner = names;
+    if (/Function|ObjectMethod|ClassMethod/.test(node.type)) own.set(node, (inner = new Map()));
+    if (node.type === "FunctionDeclaration" && node.id) functions.set(node.id.name, node);
+    if (node.type === "VariableDeclarator" && node.init) {
+      const init = unwrap(node.init);
+      const call = init.type === "CallExpression" && nameOf(init.callee) === "require" && init.arguments[0]?.value;
+      if (call && node.id.type === "Identifier") required.set(node.id.name, [call, null]);
+      else if (call && node.id.type === "ObjectPattern")
+        for (const p of node.id.properties) { if (p.type === "ObjectProperty" && p.value.type === "Identifier") required.set(p.value.name, [call, p.key.name]); }
+      else if (node.id.type === "Identifier") {
+        if (/Function/.test(init.type)) functions.set(node.id.name, init);
+        add(inner, node.id.name, init);
+      }
+    }
+    if (node.type === "AssignmentExpression" && node.operator === "=" && node.left.type === "Identifier") add(inner, node.left.name, node.right);
+    for (const [child] of children(node)) walk(child, inner);
+  };
+  walk(ast.program, values);
+  return { file, ast, functions, values, required, own, kept: keptLines(ast) };
+}
+
+/** Every server file and shared rule the check reads. */
+function serverFiles(root) {
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".js")) out.push(full);
+    }
+  };
+  walk(path.join(root, "src"));
+  walk(path.join(root, "packages", "shared"));
+  return out.filter((f) => !SKIP.test(path.relative(root, f).split(path.sep).join("/"))).sort();
+}
+
+/** Every sentence said to a person, as `[{ file, line, text }]`, with its gaps. `sources` replaces the files on disk (tests). */
+function serverSentences({ root, sources = null }) {
+  const files = new Map();
+  for (const file of sources ? Object.keys(sources) : serverFiles(root)) files.set(file, readFile(file, sources ? sources[file] : fs.readFileSync(file, "utf8")));
+
+  const home = (from, spec) => {
+    if (!spec.startsWith(".")) return null;
+    const base = path.resolve(path.dirname(from), spec);
+    return files.get([base, `${base}.js`, path.join(base, "index.js")].find((f) => files.has(f)));
+  };
+  /** The function a call runs: `[its file, its node]`. */
+  const calledFunction = (at, callee) => {
+    const name = nameOf(callee);
+    if (at.functions.has(name)) return [at, at.functions.get(name)];
+    const [first, second] = name.split(".");
+    const known = at.required.get(first);
+    const from = known && home(at.file, known[0]);
+    const fn = from && from.functions.get(known[1] || second);
+    return fn ? [from, fn] : null;
+  };
+
+  /**
+   * Every way an expression can read, or null when nothing in it is written
+   * here. `names` is what the names around it stand for, nearest first.
+   */
+  const waysOf = (n, at, names, depth = 0) => {
+    const node = unwrap(n);
+    if (!node || depth > 6) return null;
+    const again = (inner) => waysOf(inner, at, names, depth + 1);
+    const either = (...parts) => {
+      const found = parts.map(again).filter(Boolean).flat();
+      return found.length ? [...new Set(found)] : null;
+    };
+    const joined = (parts) => {
+      let ways = [""];
+      for (const part of parts) {
+        const found = typeof part === "string" ? [part] : again(part);
+        const more = !found || (typeof part !== "string" && found.every((way) => way && isGap(way))) ? [`{{${gapName(part)}}}`] : found;
+        const kept = ways.length * more.length > MOST_WAYS ? [`{{${gapName(part)}}}`] : more;
+        ways = ways.flatMap((way) => kept.map((m) => way + m));
+      }
+      return ways;
+    };
+    switch (node.type) {
+      case "StringLiteral":
+        return [node.value];
+      case "TemplateLiteral":
+        return joined(node.quasis.flatMap((q, i) => (i < node.expressions.length ? [q.value.cooked, node.expressions[i]] : [q.value.cooked])));
+      case "BinaryExpression":
+        return node.operator === "+" && (again(node.left) || again(node.right)) ? joined([node.left, node.right]) : null;
+      case "ConditionalExpression":
+        return either(node.consequent, node.alternate);
+      case "LogicalExpression":
+        return node.operator === "&&" ? again(node.right) : either(node.left, node.right);
+      case "AwaitExpression":
+        return again(node.argument);
+      case "Identifier": {
+        for (const map of [...names, at.values]) if (map.has(node.name)) return either(...map.get(node.name).filter((v) => v !== node));
+        return null;
+      }
+      case "MemberExpression":
+      case "OptionalMemberExpression": {
+        const list = at.values.get(nameOf(node.object))?.[0];
+        if (!list || list.type !== "ObjectExpression") return null;
+        const props = list.properties.filter((p) => p.type === "ObjectProperty" && (node.computed || (p.key.name || p.key.value) === node.property.name));
+        return props.length ? either(...props.map((p) => p.value)) : null;
+      }
+      case "CallExpression":
+      case "OptionalCallExpression": {
+        const fn = calledFunction(at, node.callee);
+        if (!fn) return null;
+        const [there, body] = fn;
+        const said = [];
+        const look = (inner) => {
+          if (inner.type === "ReturnStatement" && inner.argument) said.push(inner.argument);
+          if (/Function/.test(inner.type)) return;
+          for (const [child] of children(inner)) look(child);
+        };
+        if (body.body.type === "BlockStatement") look(body.body);
+        else said.push(body.body);
+        const found = said.map((s) => waysOf(s, there, [there.own.get(body)], depth + 1)).filter(Boolean).flat();
+        return found.length ? [...new Set(found)] : null;
+      }
+      default:
+        return null;
+    }
+  };
+
+  /** A helper's parameters that end up said: fn → Map(index → is it the whole sentence?). */
+  const passesOn = new Map();
+  const out = [];
+  const visited = new Set();
+
+  /** `n` is said to a person. */
+  const say = (n, at, names, fn) => {
+    const node = unwrap(n);
+    if (!node || visited.has(node)) return false;
+    visited.add(node);
+    let grew = false;
+    const pass = (name, whole) => {
+      const index = fn ? fn.params.findIndex((p) => (p.type === "AssignmentPattern" ? p.left : p).name === name) : -1;
+      if (index < 0) return;
+      const known = passesOn.get(fn) || new Map();
+      if (known.has(index)) return;
+      passesOn.set(fn, known.set(index, whole));
+      grew = true;
+    };
+    const given = (inner, whole) => {
+      const v = unwrap(inner);
+      if (!v) return;
+      if (v.type === "Identifier") pass(v.name, whole);
+      else if (v.type === "TemplateLiteral") v.expressions.forEach((e) => given(e, false));
+      else if (v.type === "ConditionalExpression") { given(v.consequent, whole); given(v.alternate, whole); }
+      else if (v.type === "LogicalExpression") { given(v.left, whole); given(v.right, whole); }
+      else if (v.type === "BinaryExpression") { given(v.left, false); given(v.right, false); }
+    };
+    given(node, true);
+    for (const text of waysOf(node, at, names) || []) {
+      if (reads(text) && !at.kept.has(node.loc.start.line)) out.push({ file: at.file, line: node.loc.start.line, text: numbered(clean(text)) });
+    }
+    return grew;
+  };
+
+  /** One pass over a file. Returns whether it found a helper nobody knew of. */
+  const scan = (at) => {
+    let grew = false;
+    const shared = /packages[/\\]shared|validator\.js$|schema\.js$/.test(at.file);
+    const visit = (node, names, fn, quiet) => {
+      let [around, inside, silent] = [names, fn, quiet];
+      if (at.own.has(node)) [around, inside] = [[at.own.get(node), ...names], node];
+      if (node.type === "NewExpression" || /CallExpression$/.test(node.type)) {
+        const name = nameOf(node.callee);
+        if (LOGS.test(name)) silent = true;
+        if (node.type === "NewExpression" && name === "AppError") {
+          grew = say(node.arguments[1], at, around, inside) || grew;
+          const details = unwrap(node.arguments[3]);
+          if (details && details.type === "ObjectExpression") for (const p of details.properties) {
+            const v = p.type === "ObjectProperty" ? unwrap(p.value) : null;
+            if (v && v.type === "ArrayExpression") for (const e of v.elements) grew = say(e, at, around, inside) || grew;
+          }
+        } else if (shared && name.includes(".") && CHECKS.has(name.split(".").pop())) {
+          // z.string({ error }), .min(1, "…"), .refine(fn, "…"); `{ message }` is found below.
+          const last = unwrap(node.arguments[node.arguments.length - 1]);
+          if (last && node.arguments.length > (/\.(email|url|uuid|int|positive|nonnegative|nonempty|datetime|string|number)$/.test(name) ? 0 : 1) && /StringLiteral|TemplateLiteral|Identifier/.test(last.type))
+            grew = say(last, at, around, inside) || grew;
+        }
+        const called = calledFunction(at, node.callee);
+        for (const [index, whole] of (called && passesOn.get(called[1])) || []) {
+          const arg = node.arguments[index];
+          if (!arg || visited.has(unwrap(arg))) continue;
+          // A word a helper puts inside its own sentence: `notFound("Client")`.
+          if (whole || /StringLiteral|ConditionalExpression/.test(unwrap(arg).type)) grew = say(arg, at, around, inside) || grew;
+        }
+      }
+      if (node.type === "ObjectExpression" && !silent && !/\.ai\.js$/.test(at.file)) {
+        const keys = new Set(node.properties.map((p) => p.key && (p.key.name || p.key.value)));
+        for (const p of node.properties) {
+          const key = p.type === "ObjectProperty" && (p.key.name || p.key.value);
+          if (!key || !(MESSAGE_PROPS.has(key) || key === "user_message") || keys.has(`${key}_fr`) || keys.has("message_fr")) continue;
+          if (key === "error" && !shared) continue;
+          grew = say(p.value, at, around, inside) || grew;
+        }
+      }
+      for (const [child] of children(node)) visit(child, around, inside, silent);
+    };
+    visit(at.ast.program, [], null, false);
+    return grew;
+  };
+
+  // A helper is known only once its body has been read, and its caller may be itself a helper.
+  let again = true;
+  for (let round = 0; again && round < 4; round += 1) {
+    again = false;
+    for (const at of files.values()) again = scan(at) || again;
+  }
+  return out.map((s) => ({ ...s, file: path.relative(root, s.file).split(path.sep).join("/") }));
+}
+
+/** The sentences with no French, as `[{ file, rule: "server", line, text }]`. */
+function scanServer({ root, french, sources = null }) {
+  const gaps = new Set(french.texts().filter((t) => t.includes("{{")).map(shape));
+  const known = (text) => {
+    const capital = text.charAt(0).toUpperCase() + text.slice(1);
+    // The same tries as server-words.ts: with and without its full stop, and with a capital.
+    return [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].some((t) => (t.includes("{{") ? gaps.has(shape(t)) : french.has(t)));
+  };
+  return serverSentences({ root, sources }).filter((s) => !known(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
+}
+
+module.exports = { scanServer, serverSentences };

@@ -28,6 +28,7 @@ import {
   useUpdateReady,
   watchRegistration,
 } from "@/lib/pwa-update";
+import { tr } from "@/lib/i18n";
 
 export function PwaUpdater() {
   // Tenant-authored copy (Settings › App & PWA › Offline & updates), falling
@@ -118,15 +119,15 @@ export function PwaUpdater() {
           {updateReady ? (
             <>
               <p className="text-sm font-semibold text-foreground">
-                {pwa.updateTitle || "New version available"}
+                {pwa.updateTitle || tr("New version available")}
               </p>
               <p className="text-[13px] text-muted-foreground">
-                {pwa.updateBody || "Reload to get the latest update."}
+                {pwa.updateBody || tr("Reload to get the latest update.")}
               </p>
             </>
           ) : (
             <p className="text-sm font-medium text-foreground">
-              {pwa.offlineReadyText || "Ready to work offline."}
+              {pwa.offlineReadyText || tr("Ready to work offline.")}
             </p>
           )}
         </div>
@@ -137,12 +138,12 @@ export function PwaUpdater() {
             disabled={applying}
             className="flex-none rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-70"
           >
-            {applying ? "Updating…" : pwa.updateButton || "Reload"}
+            {applying ? tr("Updating…") : pwa.updateButton || tr("Reload")}
           </button>
         )}
         <button
           type="button"
-          aria-label="Dismiss"
+          aria-label={tr("Dismiss")}
           onClick={() => {
             dismissUpdate();
             setNeedRefresh(false);

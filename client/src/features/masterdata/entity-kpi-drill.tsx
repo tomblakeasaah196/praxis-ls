@@ -38,11 +38,11 @@
 import type * as React from "react";
 import { useLocation } from "react-router-dom";
 import { useCanOpenRoute } from "@/lib/route-access";
-import { countryName } from "./entity-labels";
 import { Avatar } from "@/components/ui/avatar";
 import { Pill } from "@/components/ui/pill";
 import { useResource } from "@/lib/use-resource";
 import { dateDmy, enumLabel, num } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import { entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
 import * as hr from "@/lib/hr-api";

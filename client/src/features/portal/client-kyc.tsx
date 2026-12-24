@@ -39,6 +39,7 @@ import type { StaffRequest } from "./client-portal-staff";
 import { useCan } from "@/lib/route-access";
 import { useReviewRequest } from "./use-review-request";
 import { standingOf, type DocumentStatus, type Standing } from "./client-kyc-rules";
+import { serverWords } from "@/lib/server-words";
 
 export { AcceptDocumentDialog, type AcceptDocument } from "./accept-document-dialog";
 
@@ -205,7 +206,7 @@ export function RequestFromClientDialog({
 
   async function send() {
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Pick at least one document."));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Pick at least one document."));
       return;
     }
     setBusy(true);

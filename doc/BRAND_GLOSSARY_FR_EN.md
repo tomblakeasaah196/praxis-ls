@@ -3,19 +3,23 @@
 **What this is for.** Every word of customer-facing copy, in both languages, is
 written against this file: the website, the app UI, documents, mail, the deck,
 sales collateral. It exists so that a buyer who reads "Operation file" on
-praxisls.com and then sees **Dossier d'exploitation** in the demo recognises the
+praxisls.com and then sees **Dossier d'opérations** in the demo recognises the
 same system — and so no French sentence we publish reads as a translation.
 
-**Source.** The app's own dictionary, `client/src/lib/i18n-dict.ts` (en/fr,
-3,626 lines), plus `doc/OHADA_Accounting_Tax_KnowledgeBase.md`. Where this file
-and the dictionary disagree, **fix both in the same PR** — a glossary that has
-drifted from the product is worse than none.
+**Source.** The app's own dictionary, `client/src/lib/i18n-dict.ts`, plus
+`doc/OHADA_Accounting_Tax_KnowledgeBase.md`. Where this file and the dictionary
+disagree, **fix both in the same PR** — a glossary that has drifted from the
+product is worse than none.
 
-> A shallow parse of the dictionary's flat keys shows the French half is genuine
-> translation rather than leakage: of 148 shared keys only six carry identical
-> values, and five of those are legitimately identical in French (Documents,
-> Messages, Client, Destination, Incoterm). One key, `requestQuoteSub`, exists
-> in `en` and is missing from `fr`.
+**How to put a text on a screen in both languages** is
+[TRANSLATION_GUIDE.md](TRANSLATION_GUIDE.md): where `tr()` goes, how to add the
+French, and the gate that checks it. This file is only the words.
+
+> **Amended 2026-12-24, owner decision.** Where this file and the app used
+> different words, the app's words stay, because people already work with them:
+> _dossier d'opérations_, _circuit d'approbation_, _permissions_, _chiffrage_,
+> _Test_ and _Live_. The lines below were corrected to match, and
+> `npm run check:french` refuses the old ones.
 
 ---
 
@@ -36,7 +40,7 @@ its own document, not as a mirror of it.
 | ---------------------------------- | --------- | ----------- |
 | **file** (the operational dossier) | _fichier_ | **dossier** |
 
-`fichier` means a computer file. A transitaire reading "fichier d'exploitation"
+`fichier` means a computer file. A transitaire reading "fichier d'opérations"
 hears "the software's data file" and concludes the product was built by people
 who have never stood in a customs hall. This is the single highest-cost
 mistranslation available in this domain.
@@ -52,7 +56,7 @@ _dossier_ and should use it **more** than it currently does.
 
 | English                    | Français                         | Note                                          |
 | -------------------------- | -------------------------------- | --------------------------------------------- |
-| Operation file             | **Dossier d'exploitation**       | _dossier transit_ for a pure transit job      |
+| Operations file            | **Dossier d'opérations**         | "dossier" alone once it is clear; _dossier transit_ for a pure transit job |
 | Transit order              | Ordre de transit                 |                                               |
 | Freight forwarder          | **Transitaire**                  | the buyer's own word for themselves           |
 | Licensed customs broker    | Commissionnaire en douane agréé  |                                               |
@@ -107,15 +111,22 @@ _dossier_ and should use it **more** than it currently does.
 | Depreciation                       | Amortissement                          |                                                   |
 | Disbursement (forwarder's advance) | **Débours**                            | precise and industry-standard                     |
 | Imprest / petty-cash float         | **Régie d'avance**                     | already used in the PRD                           |
-| Costing                            | Chiffrage · calcul des coûts           | _étude de prix_ at quotation stage                |
+| Costing                            | **Chiffrage**                          | the document; the menu that holds it is _Coûts_. Never _costing_, _fiche de coûts_ or _étude de coûts_ |
 | Margin simulator                   | Simulateur de marge                    |                                                   |
 | Three-way match                    | Rapprochement à trois voies            |                                                   |
-| Purchase order                     | Bon de commande                        |                                                   |
+| Purchase order                     | Commande fournisseur · bon de commande | _commande_ on a menu or a title, _bon_ for the paper |
 | Purchase request                   | Demande d'achat                        |                                                   |
 | Immutable ledger                   | Journal inaltérable                    |                                                   |
 | Audit trail                        | **Piste d'audit**                      |                                                   |
 | Segregation of duties              | Séparation des tâches                  |                                                   |
-| Approval workflow                  | Circuit de validation                  |                                                   |
+| Approval chain / workflow          | **Circuit d'approbation**              | its parts are _étapes_                            |
+| Rate                               | **Tarif** · **taux**                   | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate |
+| Charge                             | Frais · ligne de frais                 | _frais_ has no singular: never _un frais_         |
+| Signing or validation authority    | Habilitation                           | what a person may sign or approve; not a screen permission |
+| Cash request                       | Demande de fonds                       |                                                   |
+| Payment request                    | Demande de paiement                    |                                                   |
+| Treasury account                   | Compte de trésorerie                   |                                                   |
+| Petty cash · custodian             | Petite caisse · dépositaire            |                                                   |
 | Financial year                     | Exercice comptable                     |                                                   |
 | Month-end close                    | Clôture mensuelle                      |                                                   |
 | Costing & Cash (notifications)     | **Coûts et décaissements**             | news only; decisions are _Approbations_           |
@@ -124,26 +135,52 @@ _dossier_ and should use it **more** than it currently does.
 
 | English                     | Français                          | Note                                                                    |
 | --------------------------- | --------------------------------- | ----------------------------------------------------------------------- |
-| Tenant                      | **Organisation** · entité cliente | ❌ never _locataire_ — that is a landlord's tenant                      |
+| Tenant                      | **Société** · organisation        | ❌ never _locataire_ — that is a landlord's tenant                      |
+| Your company                | Votre société                     |                                                                         |
+| Corporate entity            | Entité juridique · entité         | the full name on a menu or a title, _entité_ after                      |
 | User                        | Utilisateur                       |                                                                         |
 | Role                        | Rôle                              |                                                                         |
-| Permissions / access rights | **Habilitations**                 | the correct enterprise term; _permissions_ reads like consumer software |
+| Permissions                 | **Permissions**                   | in a sentence: _vous n'avez pas l'autorisation de…_                     |
+| Record                      | Fiche                             | _enregistrement_ for a row nobody opens                                 |
+| Delete · Remove · Withdraw  | Supprimer · Retirer · Retirer     | _retirer_ keeps the thing, _supprimer_ does not                         |
+| Archive · Restore           | Archiver · Restaurer              |                                                                         |
+| Upload · Attach             | Importer · Joindre                |                                                                         |
+| Required · Optional         | Obligatoire · Facultatif          |                                                                         |
+| Overdue · Due date          | En retard · Échéance              |                                                                         |
+| Owner (of a task, a stage)  | Responsable                       | _propriétaire_ only for who owns property or shares                     |
+| Line manager                | Responsable hiérarchique          |                                                                         |
+| Staff                       | Personnel                         | one person is _un employé_                                              |
+| Milestone · Step            | Jalon · Étape                     |                                                                         |
 | Dashboard                   | Tableau de bord                   |                                                                         |
 | Report                      | Rapport · état                    | _état_ for a standard accounting output                                 |
 | Settings                    | Paramètres                        |                                                                         |
-| Sandbox / test environment  | **Environnement de test**         | avoid _bac à sable_ in enterprise copy                                  |
-| Live environment            | Environnement de production       |                                                                         |
+| Test (the practice data)    | **Test**                          | _mode Test_, _données de test_; never _sandbox_ or _bac à sable_        |
+| Live (the real data)        | **Live**                          | _mode Live_, _données réelles_                                          |
 | Go-live                     | Mise en production                |                                                                         |
 | Onboarding (a customer)     | **Mise en service** · déploiement | ❌ never _embarquement_                                                 |
-| Feature                     | Fonctionnalité                    |                                                                         |
+| Feature                     | Fonction · fonctionnalité         |                                                                         |
 | Release                     | Version                           |                                                                         |
 | Backup                      | Sauvegarde                        |                                                                         |
 | Restore drill               | Test de restauration              |                                                                         |
 | Data residency              | Localisation des données          |                                                                         |
 | Retention                   | Conservation                      |                                                                         |
-| Support ticket              | Demande d'assistance              |                                                                         |
+| Support ticket              | Ticket de support                 |                                                                         |
 | White-label                 | Marque blanche                    |                                                                         |
 | Dedicated database          | Base de données dédiée            |                                                                         |
+
+### The six families of the top bar
+
+| English   | Français          | What it holds                                             |
+| --------- | ----------------- | --------------------------------------------------------- |
+| Monitor   | **Pilotage**      | Mon Praxis, the Control Tower, reports                    |
+| Engage    | **Commercial**    | leads, quotations, mail, the client portal                |
+| Fulfil    | **Exploitation**  | operations files, transport, warehouse                    |
+| Transact  | **Finances**      | costing, invoices, treasury, accounting                   |
+| Empower   | **Équipes**       | staff, payroll, recruitment, training                     |
+| Configure | **Configuration** | master data, library, control, settings                   |
+
+The French training videos say the English names aloud, so the French Help
+shows both the first time: **Configure** « Configuration ».
 
 ## 4. Website & conversion
 
@@ -172,7 +209,8 @@ mechanical, they are checkable, and readers in this market notice every one.
 ### Typography
 
 1. **Narrow non-breaking space before `: ; ! ?` and `»`.** `Tarifs : sur
-demande` — never `Tarifs: sur demande`.
+demande` — never `Tarifs: sur demande`. In the app's dictionary **type an
+ordinary space**: the app turns it into a non-breaking one when it draws it.
 2. **Guillemets, not quotes.** « comme ceci », with a non-breaking space inside
    each.
 3. **Sentence case in headings — except LABELS on the public website and the
@@ -245,7 +283,9 @@ recognise, and using the French term signals that we know the domain.
 ## 7. Adding a term
 
 1. Add the pair here, in the right section.
-2. Add or correct the key in `client/src/lib/i18n-dict.ts` — both halves.
+2. Add or correct its lines in the app's dictionary, with
+   `npm run check:french -- --add` ([TRANSLATION_GUIDE.md](TRANSLATION_GUIDE.md) §4).
+   To retire a word for good, add it to `SETTLED` in `scripts/check-french.js`.
 3. If it appears on the website, update both language trees in the same PR.
 
 One term, one meaning, three places. Anything less and the drift starts again.

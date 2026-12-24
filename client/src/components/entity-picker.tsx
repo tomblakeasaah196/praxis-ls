@@ -49,7 +49,7 @@ import { tenant } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { useDebounced } from "@/lib/use-debounced";
 import { enumLabel } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { Popover } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -228,7 +228,7 @@ export function EntityPicker({
       ? tr("Searching…")
       : choices.length === 0
         ? tr("No matches.")
-        : `${choices.length} ${choices.length === 1 ? tr("result") : tr("results")}.`;
+        : `${tn(choices.length, "{{n}} result", "{{n}} results")}.`;
 
   const triggerLabel = currentRow
     ? labelOf(currentRow)
@@ -264,7 +264,7 @@ export function EntityPicker({
               <span className="truncate">{triggerLabel}</span>
               {currentLifecycle && currentLifecycle !== "ACTIVE" && (
                 <span className="shrink-0 rounded-full bg-warn/10 px-1.5 py-0.5 text-[0.625rem] font-medium text-warn">
-                  {enumLabel(currentLifecycle)} — history
+                  {tv("{{status}}, kept as history", { status: enumLabel(currentLifecycle) })}
                 </span>
               )}
             </span>
@@ -279,7 +279,7 @@ export function EntityPicker({
         </button>
       }
     >
-      <section aria-label={`${label} picker`}>
+      <section aria-label={tv("{{label}} picker", { label })}>
         <div className="border-b p-2">
           <div className="relative">
             <span
@@ -321,12 +321,12 @@ export function EntityPicker({
         {currentRow && currentLifecycle !== "ACTIVE" && (
           <div className="border-b bg-muted/40 px-3 py-2">
             <p className="text-xs font-medium text-foreground">
-              {tr("Currently linked")}: {labelOf(currentRow)}
+              {tv("Currently linked: {{name}}", { name: labelOf(currentRow) })}
             </p>
             <p className="micro text-muted-foreground">
-              {enumLabel(currentLifecycle)} —{" "}
-              {tr(
-                "this link is kept as history. Only active entities can be newly linked; pick one below to replace it.",
+              {tv(
+                "{{status}}: this link is kept as history. Only active entities can be newly linked. Pick one below to replace it.",
+                { status: enumLabel(currentLifecycle) },
               )}
             </p>
           </div>
@@ -335,7 +335,7 @@ export function EntityPicker({
         <ul
           id={listId}
           role="listbox"
-          aria-label={`${label} ${tr("results")}`}
+          aria-label={tv("{{label}} results", { label })}
           className="m-0 max-h-72 list-none overflow-y-auto p-1"
         >
           {choices.map((e, index) => {

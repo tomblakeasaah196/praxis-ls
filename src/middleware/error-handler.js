@@ -31,8 +31,8 @@ const PG = {
   22001: [400, "VALUE_TOO_LONG", "One of the values you entered is too long"],
   22003: [400, "VALUE_OUT_OF_RANGE", "One of the values you entered is out of range"],
   "22P02": [400, "INVALID_VALUE", "One of the values is in the wrong format"],
-  40001: [409, "TEMPORARY_CONFLICT", "Please retry — a brief conflict occurred"],
-  "40P01": [409, "TEMPORARY_CONFLICT", "Please retry — a brief conflict occurred"],
+  40001: [409, "TEMPORARY_CONFLICT", "Two changes met at the same moment. Please try again."],
+  "40P01": [409, "TEMPORARY_CONFLICT", "Two changes met at the same moment. Please try again."],
   P0001: [409, "ACTION_BLOCKED", "That action was blocked by a business rule"],
   // 42P01 undefined_table / 42703 undefined_column — a repo query names an
   // object that does not exist in the schema. Distinct from INTERNAL_ERROR so
@@ -281,7 +281,7 @@ function errorHandler(err, req, res, _next) {
   // handled 500 into an unhandled one.
   report(err, { origin: "server", route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`, request_id });
   return res.status(500).json({
-    error: { code: "INTERNAL_ERROR", message: "Something went wrong on our side — please try again.", reference: request_id },
+    error: { code: "INTERNAL_ERROR", message: "Something went wrong on our side. Please try again.", reference: request_id },
     request_id,
   });
 }

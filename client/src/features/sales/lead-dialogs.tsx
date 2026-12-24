@@ -49,6 +49,7 @@ import {
 } from "@/lib/lead-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
 import { useCan } from "@/lib/route-access";
+import { serverWords } from "@/lib/server-words";
 
 type Kind = (typeof ACTIVITY_KINDS)[number];
 const KIND_OPTIONS = ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
@@ -150,7 +151,7 @@ export function DoneDialog({
     };
     const parsed = leadShape.done.safeParse(payload);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     setBusy(true);
@@ -320,7 +321,7 @@ export function NextStepDialog({
   async function save() {
     const parsed = leadShape.nextStep.safeParse({ action: action.trim(), due_at: dueAt });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     setBusy(true);
@@ -380,7 +381,7 @@ export function ArchiveDialog({
   async function save() {
     const parsed = leadShape.archive.safeParse({ reason: reason.trim() || lostReasonLabel(code), reason_code: code });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     const ok = await confirm({
@@ -450,7 +451,7 @@ export function ReopenDialog({ open, lead, onClose, onSaved }: { open: boolean; 
   async function save() {
     const parsed = leadShape.reopen.safeParse({ next_step: { action: action.trim(), due_at: dueAt } });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     setBusy(true);

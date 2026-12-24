@@ -7,7 +7,7 @@
  * same-named places distinguishable — and decisions want tests, not a renderer.
  */
 import { placeSearch } from "@shared";
-import { currentLocale } from "@/lib/i18n";
+import { countryName } from "@/lib/names";
 import type { GeoPlace, PlaceKind, PlaceSuggestion } from "@/lib/operations-api";
 
 /* ── verification ────────────────────────────────────────────────────────── */
@@ -83,13 +83,7 @@ export function codeOf(
 
 /** "CM" as "Cameroon" or "Cameroun", in the reader's language. */
 export function countryNameOf(code: string | null | undefined): string | null {
-  if (!code) return null;
-  try {
-    return new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) || code;
-  } catch {
-    // class D, best-effort: a code the browser does not know reads as itself.
-    return code;
-  }
+  return code ? countryName(code) : null;
 }
 
 /** The address line, minus the code prefix a badge already shows. */

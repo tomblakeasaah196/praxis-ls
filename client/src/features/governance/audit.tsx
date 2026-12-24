@@ -22,7 +22,7 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
-import { num, dateFmt, dateTimeFmt, enumLabel, friendlyModule } from "@/lib/format";
+import { num, dateFmt, dateTimeFmt, enumLabel, friendlyModule, labelOf } from "@/lib/format";
 import { useInfiniteQuery, keepPreviousData } from "@tanstack/react-query";
 import { tenantPaged } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
@@ -303,7 +303,7 @@ function ReviewDetail({
                     {e.note && <div className="micro italic">{e.note}</div>}
                   </div>
                   {e.decision ? (
-                    <Pill tone={decisionTone(e.decision)}>{tr(DECISION_LABEL[e.decision] || enumLabel(e.decision))}</Pill>
+                    <Pill tone={decisionTone(e.decision)}>{labelOf(DECISION_LABEL, e.decision)}</Pill>
                   ) : done ? (
                     <Pill tone="mute">{tr("Not Decided")}</Pill>
                   ) : (
@@ -510,7 +510,7 @@ export function AuditPage() {
         <Pill
           tone={String(r.priority).toUpperCase() === "HIGH" ? "bad" : "mute"}
         >
-          {tr(enumLabel(r.priority || "NORMAL"))}
+          {enumLabel(r.priority || "NORMAL")}
         </Pill>
       ),
     },

@@ -13,6 +13,7 @@
 import { tenant } from "./api-client";
 import { passkeyDeviceStore } from "./passkey-devices";
 import { keepDeviceStorage } from "./device-memory";
+import { tr, tv } from "@/lib/i18n";
 
 function b64urlToBuf(b64url: string): ArrayBuffer {
   const pad = "=".repeat((4 - (b64url.length % 4)) % 4);
@@ -180,18 +181,18 @@ export function deviceLabel(ua = typeof navigator !== "undefined" ? navigator.us
     : /Chrome\//.test(ua) ? "Chrome"
     : /Safari\//.test(ua) ? "Safari"
     : null;
-  if (browser && os) return `${browser} on ${os}`;
-  return os || browser || "This device";
+  if (browser && os) return tv("{{browser}} on {{os}}", { browser, os });
+  return os || browser || tr("This device");
 }
 
 /** What the OS will actually ask for, in the words the person knows it by. */
 export function biometricName(ua = typeof navigator !== "undefined" ? navigator.userAgent : ""): string {
   if (/iPhone/.test(ua)) return "Face ID";
-  if (/iPad/.test(ua)) return "Touch ID or Face ID";
+  if (/iPad/.test(ua)) return tr("Touch ID or Face ID");
   if (/Macintosh|Mac OS X/.test(ua)) return "Touch ID";
   if (/Windows/.test(ua)) return "Windows Hello";
-  if (/Android/.test(ua)) return "your fingerprint";
-  return "your passkey";
+  if (/Android/.test(ua)) return tr("your fingerprint");
+  return tr("your passkey");
 }
 
 /**
@@ -248,7 +249,7 @@ export async function registerPasskey(opts: {
   if (!isPasskeySupported())
     throw new PasskeyError("WEBAUTHN_NOT_SUPPORTED", "Passkeys aren't supported in this browser.");
 
-  const label = (opts.label || "").trim() || (opts.fromPhone ? "Phone" : deviceLabel());
+  const label = (opts.label || "").trim() || (opts.fromPhone ? tr("Phone") : deviceLabel());
   const options = await tenant<JsonOptions>("/auth/passkey/register/options", {
     method: "POST",
     body: {

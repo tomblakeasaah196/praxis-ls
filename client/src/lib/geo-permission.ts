@@ -1,3 +1,4 @@
+import { tr, tv } from "@/lib/i18n";
 /**
  * Browser geolocation permission — the clock's recovery path.
  *
@@ -193,7 +194,7 @@ export function geoRecoverySteps(
 ): string[] {
   const ios = /iPhone|iPad|iPod/i.test(ua);
   const android = /Android/i.test(ua);
-  const site = host || "this site";
+  const site = host || tr("this site");
   if (ios) {
     return [
       "Open Settings on this iPhone or iPad.",
@@ -206,7 +207,7 @@ export function geoRecoverySteps(
     return [
       "Open the Chrome app.",
       "Tap the three dots, then Settings, then Site settings, then Location.",
-      `Under Blocked, tap ${site} and choose Allow.`,
+      tv("Under Blocked, tap {{site}} and choose Allow.", { site }),
       "Come back here and tap Try Again.",
     ];
   }

@@ -61,7 +61,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { RecordSheet } from "@/components/ui/record-sheet";
 
@@ -270,7 +270,7 @@ export function SplitPane({
         onPointerDown={onPointerDown}
         onKeyDown={onKeyDown}
         onDoubleClick={toggleCollapse}
-        title={`${label} — drag, or use the arrow keys`}
+        title={tv("{{label}}: drag, or use the arrow keys", { label })}
         className={cn(
           "hidden lg:block",
           // A 9px hit strip around a 1px rule: the line stays hairline, the

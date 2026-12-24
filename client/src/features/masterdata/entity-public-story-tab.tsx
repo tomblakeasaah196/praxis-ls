@@ -45,12 +45,13 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateDmy } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import { AssetSlotField } from "@/features/settings/website-assets";
 import * as site from "@/lib/site-settings-api";
 import type { Entity } from "@/lib/masterdata-api";
 import { CountrySelect } from "@/components/country-select";
 import { coverage as coverageRule } from "@shared";
-import { countryName, letterheadAddress } from "./entity-labels";
+import { letterheadAddress } from "./entity-labels";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
 /** One fact the system already holds. Read-only by design — see the header. */

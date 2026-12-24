@@ -24,7 +24,8 @@
  * </Field>
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { currencyName } from "@/lib/names";
 import { Select } from "@/components/ui/modal";
 import { useResource } from "@/lib/use-resource";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -83,13 +84,13 @@ export function CurrencySelect({
         <option value="">{failed ? tr("Couldn't load currencies") : placeholder}</option>
       )}
       {orphan && (
-        <option value={current}>{`${current} (${tr("not in your currency list")})`}</option>
+        <option value={current}>{tv("{{code}} (not in your currency list)", { code: current })}</option>
       )}
       {rows.map((c) => (
         <option key={c.code} value={c.code}>
           {c.code}
-          {c.name ? ` — ${c.name}` : ""}
-          {c.code === base ? ` (${tr("base")})` : ""}
+          {c.name ? ` · ${currencyName(c.code, c.name)}` : ""}
+          {c.code === base ? ` (${trc("base", "currency")})` : ""}
         </option>
       ))}
     </Select>

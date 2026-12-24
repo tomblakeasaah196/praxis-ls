@@ -9,7 +9,8 @@
  *   PUT    /me/preferences/shell          partial update; null clears a key
  *   GET    /me/preferences/calls          the noise-filter switch this user owns
  *   PUT    /me/preferences/calls          partial update; null = tenant default
- *   GET    /me/preferences/language       the language this user picked in the app
+ *   GET    /me/preferences/language       the language this user picked in the app, and
+ *                                         the one it is in for them until they pick
  *   PUT    /me/preferences/language       "en" or "fr"; null = the company's default
  *
  * The shell section has no DELETE. "Reset the rail" is `railPins: null`, which

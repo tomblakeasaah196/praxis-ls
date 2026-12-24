@@ -137,6 +137,31 @@ describe("AP-11: an unset name is never the slug saved back", () => {
   });
 });
 
+describe("the sign-in page opens in the company's language", () => {
+  const db = (language) => {
+    const c = fakeDb({ "appearance.display_name": "Acme" });
+    const plain = c.query;
+    c.query = jest.fn(async (text, params) =>
+      /FROM corporate_entity/.test(text) ? { rows: language === undefined ? [] : [{ default_language: language }] } : plain(text, params));
+    return c;
+  };
+  const answer = async (language) =>
+    (await run(controller.get, { identityDb: (fn) => fn(db(language)), tenant: { slug: "acme" } })).data;
+
+  test("the public read carries its Default Language, French when none is set", async () => {
+    expect(await answer("en")).toMatchObject({ name: "Acme", defaultLanguage: "en" });
+    expect(await answer("fr")).toMatchObject({ defaultLanguage: "fr" });
+    expect(await answer(undefined)).toMatchObject({ defaultLanguage: "fr" });
+  });
+
+  test("migration 15765 marks whoever has signed in and never picked, and never writes a choice", () => {
+    const sql = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15765_people_keep_the_language_they_have.sql"), "utf8");
+    expect(sql).toMatch(/SELECT u\.user_id, 'language', 'before', '"en"'::jsonb/);
+    expect(sql).toMatch(/u\.last_login_at IS NOT NULL/);
+    expect(sql).not.toMatch(/INSERT[^;]*'code'\s*,/);
+  });
+});
+
 describe("AP-02: colours and the radius are checked on the server", () => {
   const parse = (schema, v) => schema.safeParse(v);
   test("the route refuses a five-digit colour and a bare-number radius", () => {

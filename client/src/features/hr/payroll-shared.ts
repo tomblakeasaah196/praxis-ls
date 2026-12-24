@@ -8,6 +8,7 @@
  */
 import type { Tone } from "@/components/ui/pill";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { countryName } from "@/lib/names";
 import { ApiError } from "@/lib/api-client";
 import { addMonths, monthYear } from "@/lib/months";
 import { errMsg } from "@/lib/use-resource";
@@ -87,15 +88,6 @@ export function nameList(all: (string | null | undefined)[]): string {
   return tv("{{first}} and {{last}}", { first: shown.slice(0, -1).join(", "), last: shown[shown.length - 1] });
 }
 
-/** "Germany", or "Allemagne" on a French screen. */
-export function countryText(code: string): string {
-  try {
-    return new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) || code;
-  } catch {
-    return code; // @silent:parse not a region code: the code itself says enough
-  }
-}
-
 type Named = { employee_name?: string | null; currency?: string | null };
 
 /**
@@ -119,12 +111,12 @@ export function refusalText(r: { code: string; message: string; fields?: unknown
   if (r.code === "PAYROLL_COUNTRY" && f.country && f.company) {
     return tv("Praxis prepares payroll only for companies in Cameroon. {{company}} is in {{country}}, where other contributions and taxes apply.", {
       company: f.company,
-      country: countryText(f.country),
+      country: countryName(f.country),
     });
   }
   if (r.code === "PAYROLL_COUNTRY" && f.country) {
     return tv("Praxis prepares payroll only for companies in Cameroon. This one is in {{country}}, where other contributions and taxes apply.", {
-      country: countryText(f.country),
+      country: countryName(f.country),
     });
   }
   return tr(r.message);

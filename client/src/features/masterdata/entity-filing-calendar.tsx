@@ -34,9 +34,10 @@ import { useToast } from "@/components/ui/toast";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { useList, errMsg } from "@/lib/use-resource";
-import { dateDmy, enumLabel } from "@/lib/format";
+import { dateDmy, labelOf } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import type * as api from "@/lib/masterdata-api";
-import { countryName, obligationLabel, periodLabel } from "./entity-labels";
+import { obligationLabel, periodLabel } from "./entity-labels";
 
 const generateObligations = (entityId: string) =>
   tenant<{ created?: number }>(
@@ -253,7 +254,7 @@ export function FilingCalendar({
 
   const statusCell = (o: api.TaxObligation) => (
     <Pill tone={statusTone(o.status)}>
-      {STATUS_LABEL[o.status] ?? enumLabel(o.status)}
+      {labelOf(STATUS_LABEL, o.status)}
     </Pill>
   );
   const obligationName = (o: api.TaxObligation) =>

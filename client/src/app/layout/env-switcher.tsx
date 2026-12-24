@@ -55,7 +55,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -241,7 +241,7 @@ export function EnvToggle({
       <div
         className="hidden items-center rounded-md border p-0.5 text-[11px] font-semibold sm:inline-flex"
         role="group"
-        aria-label="Data environment"
+        aria-label={tr("Data environment")}
       >
         {cell("live")}
         {cell("sandbox")}
@@ -285,7 +285,7 @@ export function EnvChip({
         // Not `aria-label="LIVE"`. A lone value on a button says what the
         // button reads, not what pressing it does — so the name carries the
         // current environment AND the affordance.
-        aria-label={`Data environment: ${ENV_LABEL[current]}. Change environment.`}
+        aria-label={tv("Data environment: {{current}}. Change environment.", { current: ENV_LABEL[current] })}
         className={cn(
           // `wco-touch` (index.css) is the strip's touch height: 40px, or the
           // strip's own height where that is shorter, so a compact-density bar

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { uploadImage } from "@/lib/branding";
 import { ApiError } from "@/lib/api-client";
 import { Input } from "@/components/ui/input";
+import { ImageIcon } from "@/components/ui/icons";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -20,20 +21,8 @@ import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl, type UploadProfile } from "@/lib/image-compress";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { branding as brandingRules } from "@shared";
-
-/** "pending backend" badge. */
-export function Soon({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn("status st-warn !px-2 !py-0.5 !text-[9px]", className)}
-      title="Editable now; persistence pending a backend field."
-    >
-      pending backend
-    </span>
-  );
-}
 
 /**
  * A Settings card: a heading, its explanation behind an ⓘ, and its controls.
@@ -76,7 +65,6 @@ export function SettingsCard({
   title,
   desc,
   notice,
-  soon,
   action,
   children,
   className,
@@ -86,7 +74,6 @@ export function SettingsCard({
   desc?: string;
   /** A consequence the reader must see BEFORE they touch the controls. */
   notice?: React.ReactNode;
-  soon?: boolean;
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
@@ -101,9 +88,8 @@ export function SettingsCard({
           <h2 className="font-display text-lg tracking-tight">{title}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {desc && <InfoHint label={`About ${title}`}>{desc}</InfoHint>}
+          {desc && <InfoHint label={tv("About {{title}}", { title })}>{desc}</InfoHint>}
           {action}
-          {soon && <Soon />}
         </div>
       </div>
       {notice && <div className="mb-4">{notice}</div>}
@@ -115,7 +101,6 @@ export function SettingsCard({
 export function Field({
   label,
   about,
-  soon,
   children,
 }: {
   label: string;
@@ -124,7 +109,6 @@ export function Field({
    *  a settings screen with something to say about one control had nowhere to
    *  put it but a printed paragraph. */
   about?: string;
-  soon?: boolean;
   children: React.ReactNode;
 }) {
   /*
@@ -159,11 +143,10 @@ export function Field({
             announcing as "Current Password About Current Password". §3.17. */}
         <Label htmlFor={single ? controlId : undefined}>{label}</Label>
         {about && (
-          <InfoHint label={`About ${label}`} textId={aboutId}>
+          <InfoHint label={tv("About {{label}}", { label })} textId={aboutId}>
             {about}
           </InfoHint>
         )}
-        {soon && <Soon />}
       </span>
       {/* HIDDEN IS NOT DELETED: the control points at the hidden copy of the
           text, so a screen reader reaching the input announces it. */}
@@ -316,7 +299,7 @@ export function Slider({
           {/* SIBLING of the <Label>, never inside it. §3.17. */}
           <Label htmlFor={id}>{label}</Label>
           {about && (
-            <InfoHint label={`About ${label}`} textId={aboutId}>
+            <InfoHint label={tv("About {{label}}", { label })} textId={aboutId}>
               {about}
             </InfoHint>
           )}
@@ -394,7 +377,7 @@ export function ColorRow({
             </label>
             {/* SIBLING of the label, never inside it. §3.17. */}
             {about && (
-              <InfoHint label={`About ${label}`} textId={aboutId}>
+              <InfoHint label={tv("About {{label}}", { label })} textId={aboutId}>
                 {about}
               </InfoHint>
             )}
@@ -433,7 +416,6 @@ export function ImageField({
   label,
   value,
   onChange,
-  soon,
   maxBytes = 512_000,
   minimumWidth,
   minimumHeight,
@@ -451,7 +433,6 @@ export function ImageField({
   about?: string;
   value: string;
   onChange: (url: string) => void;
-  soon?: boolean;
   /** View-only: the picture shows, nothing can be changed (audit AP-03). */
   disabled?: boolean;
   /** Which branding picture this is, so a refusal names it (audit PW-05). */
@@ -524,10 +505,10 @@ export function ImageField({
     const cause = item.errorCause;
     setErr(
       cause instanceof ApiError && cause.status === 403
-        ? "You need Settings edit permission to upload."
+        ? tr("You need Settings edit permission to upload.")
         : cause instanceof ApiError
           ? cause.message
-          : item.error || "Upload failed. Try a smaller image, or paste a URL.",
+          : item.error || tr("Upload failed. Try a smaller image, or paste a URL."),
     );
   }, [item?.state, item?.error, item?.errorCause]);
 
@@ -543,7 +524,7 @@ export function ImageField({
   }
 
   return (
-    <Field label={label} soon={soon} about={about}>
+    <Field label={label} about={about}>
       {/* The drop target adds a POINTER-ONLY shortcut on top of FilePicker's
           own control, which is what keyboard and AT users activate — so the
           drag handlers below are an enhancement, not the control. That is the
@@ -575,7 +556,7 @@ export function ImageField({
               shape === "logo" ? "h-8 w-8" : box,
             )}
           >
-            <span className="text-xs">IMG</span>
+            <ImageIcon className="h-5 w-5" />
           </span>
         )}
 
@@ -586,10 +567,10 @@ export function ImageField({
             disabled={uploading || disabled}
             trigger={
               uploading
-                ? "Uploading…"
+                ? tr("Uploading…")
                 : value
-                  ? "Replace"
-                  : "Drop an image or click to upload"
+                  ? tr("Replace")
+                  : tr("Drop an image or click to upload")
             }
             onPick={(files) => onFile(files?.[0])}
           />
@@ -608,7 +589,7 @@ export function ImageField({
             <Input
               value={value.startsWith("data:") ? "" : value}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="…or paste a hosted URL"
+              placeholder={tr("…or paste a hosted URL")}
               aria-label={`${label}: URL`}
               className="h-8 text-xs"
             />

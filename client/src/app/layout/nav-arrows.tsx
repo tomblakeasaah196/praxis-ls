@@ -34,7 +34,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT } from "@/lib/i18n";
+import { navT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -96,14 +96,15 @@ function ChevronRight(props: React.SVGProps<SVGSVGElement>) {
 
 /** "Files" with "Operations" above it — the two lines a trail row shows. */
 function EntryLines({ entry }: { entry: TrailEntry }) {
+  const { t } = useTranslation();
   return (
     <span className="flex min-w-0 flex-col">
       {entry.context && (
         <span className="truncate text-[11px] leading-tight text-muted-foreground/70">
-          {entry.context}
+          {navT(t, entry.context)}
         </span>
       )}
-      <span className="truncate leading-tight">{entry.label}</span>
+      <span className="truncate leading-tight">{navT(t, entry.label)}</span>
     </span>
   );
 }
@@ -128,13 +129,17 @@ function ArrowButton({
   // A greyed arrow has nothing to list, so holding it must stay inert rather
   // than opening an empty menu — which would make the gesture look broken on
   // the one press where the user is already being told "there is nothing here".
+  const { t } = useTranslation();
   const menu = useHoldMenu(enabled && steps.length > 0, () => {
     if (enabled) onGo(direction);
   });
 
-  const tip = target
-    ? `${label} — ${target.context ? `${target.context} · ` : ""}${target.label}`
-    : `${label} (nothing ${direction === -1 ? "behind" : "ahead"})`;
+  const place = target && [target.context, target.label].flatMap((w) => (w ? [navT(t, w)] : [])).join(" · ");
+  const tip = place
+    ? tv("{{label}}: {{place}}", { label, place })
+    : direction === -1
+      ? tr("Back (nothing behind)")
+      : tr("Forward (nothing ahead)");
 
   return (
     <div className="relative">

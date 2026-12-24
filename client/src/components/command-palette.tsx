@@ -31,7 +31,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { tr, tv, navT } from "@/lib/i18n";
+import { tr, trIn, tv, navT, screenLang } from "@/lib/i18n";
 import { useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import { money, dateFmt, enumLabel } from "@/lib/format";
 import { conceptsTyped, score, fold } from "@/lib/search-match";
@@ -231,8 +231,9 @@ function useRecordSearch(q: string, types: string[] | null, enabled: boolean) {
 
 export function CommandPalette({ open, groups, onClose }: { open: boolean; groups: PaletteGroup[]; onClose: () => void }) {
   const navigate = useNavigate();
-  const { t, i18n } = useTranslation();
-  const fr = (i18n.language || "").startsWith("fr");
+  const { t } = useTranslation();
+  const lang = screenLang();
+  const fr = lang === "fr";
   const canOpen = useCanOpenRoute();
   const holds = useHoldsModule();
   const [query, setQuery] = React.useState("");
@@ -270,10 +271,10 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
   // panel would refuse every question from anyone else (3 Dec 2026).
   const actions: Row[] = React.useMemo(() => {
     const base = [
-      { key: "act:new-dossier", label: tr("New operations file"), Icon: PlusIcon, to: "/operations" },
-      { key: "act:new-invoice", label: tr("New invoice"), Icon: FileTextIcon, to: "/billing/invoices" },
-      { key: "act:file-tax", label: tr("File a tax return"), Icon: TaxIcon, to: "/accounting/tax" },
-      { key: "act:messages", label: tr("Open Messages"), Icon: ChatIcon, to: "/comms" },
+      { key: "act:new-dossier", label: trIn(lang, "New operations file"), Icon: PlusIcon, to: "/operations" },
+      { key: "act:new-invoice", label: trIn(lang, "New invoice"), Icon: FileTextIcon, to: "/billing/invoices" },
+      { key: "act:file-tax", label: trIn(lang, "File a tax return"), Icon: TaxIcon, to: "/accounting/tax" },
+      { key: "act:messages", label: trIn(lang, "Open Messages"), Icon: ChatIcon, to: "/comms" },
     ]
       .filter((a) => canOpen(a.to))
       .map((a) => ({ key: a.key, label: a.label, Icon: a.Icon, run: () => go(a.to) }));
@@ -282,10 +283,10 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
     return [
       ...filtered,
       q
-        ? { key: "act:ask-ai", label: tv("Ask Praxis AI about “{{q}}”", { q }), Icon: AiIcon, run: () => askAi(q) }
-        : { key: "act:ask-ai", label: tr("Ask Praxis AI…"), Icon: AiIcon, run: () => askAi() },
+        ? { key: "act:ask-ai", label: trIn(lang, "Ask Praxis AI about “{{q}}”", { q }), Icon: AiIcon, run: () => askAi(q) }
+        : { key: "act:ask-ai", label: trIn(lang, "Ask Praxis AI…"), Icon: AiIcon, run: () => askAi() },
     ];
-  }, [canOpen, go, askAi, q]);
+  }, [canOpen, go, askAi, q, lang]);
 
   const sections: Section[] = React.useMemo(() => {
     // ── "which record?" for a chosen tab ──────────────────────────────────

@@ -8,10 +8,12 @@
  * ("Kiev" finds Europe/Kyiv; "US/Eastern" finds America/New_York).
  */
 import * as React from "react";
-import { countries, timezones, type Timezone } from "@shared";
+import { timezones, type Timezone } from "@shared";
 import { Popover } from "@/components/ui/popover";
 import { flagOf } from "@/components/smart-country-picker";
 import { cn } from "@/lib/cn";
+import { currentLocale, tr, trc, tv, tn } from "@/lib/i18n";
+import { countryName, countryTerms } from "@/lib/names";
 
 type ZoneView = Timezone & {
   countryName: string;
@@ -99,14 +101,13 @@ let cachedViews: ZoneView[] = [];
 /** Build current offsets at most once an hour, even with several pickers open. */
 function catalogueViews(): ZoneView[] {
   const now = new Date();
-  const hour = now.toISOString().slice(0, 13);
+  // The country's name is in the reader's language, so a switch makes the list again.
+  const hour = `${currentLocale()} ${now.toISOString().slice(0, 13)}`;
   if (cachedHour === hour && cachedViews.length) return cachedViews;
 
   cachedHour = hour;
   cachedViews = timezones.CATALOGUE.map((zone) => {
-    const countryName = zone.country_code
-      ? countries.byCode(zone.country_code)?.name || zone.country_code
-      : "";
+    const country = countryName(zone.country_code);
     const minutes = offsetMinutes(zone.id, now);
     const abbreviation = shortName(zone.id, now);
     const search = normalizeSearch(
@@ -114,8 +115,7 @@ function catalogueViews(): ZoneView[] {
         zone.id,
         zone.region,
         zone.city,
-        zone.country_code || "",
-        countryName,
+        zone.country_code ? countryTerms(zone.country_code) : "",
         zone.comment,
         abbreviation,
         offsetSearchTerms(minutes),
@@ -124,7 +124,7 @@ function catalogueViews(): ZoneView[] {
     );
     return {
       ...zone,
-      countryName,
+      countryName: country,
       offsetMinutes: minutes,
       offsetLabel: offsetLabel(minutes),
       abbreviation,
@@ -239,8 +239,8 @@ export function TimezonePicker({
 
   let previousRegion = "";
   const resultText = query.trim()
-    ? `${filtered.length} match${filtered.length === 1 ? "" : "es"}`
-    : `${timezones.CATALOGUE.length} timezones`;
+    ? tn(filtered.length, "{{n}} match", "{{n}} matches")
+    : tv("{{n}} timezones", { n: timezones.CATALOGUE.length });
 
   return (
     <Popover
@@ -277,7 +277,7 @@ export function TimezonePicker({
           ) : value ? (
             <span className="truncate">{value}</span>
           ) : (
-            <span className="text-muted-foreground">Select a timezone…</span>
+            <span className="text-muted-foreground">{tr("Select a timezone…")}</span>
           )}
           <span aria-hidden className="shrink-0 text-muted-foreground">
             ▾
@@ -285,7 +285,7 @@ export function TimezonePicker({
         </button>
       }
     >
-      <section aria-label={`${label} picker`}>
+      <section aria-label={tv("{{label}} picker", { label })}>
         <div className="border-b p-2">
           <div className="relative">
             <span
@@ -297,7 +297,7 @@ export function TimezonePicker({
             <input
               ref={searchRef}
               role="combobox"
-              aria-label={`Search ${label.toLowerCase()}`}
+              aria-label={tv("Search {{label}}", { label: label.toLowerCase() })}
               aria-expanded="true"
               aria-autocomplete="list"
               aria-controls={listId}
@@ -307,7 +307,7 @@ export function TimezonePicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onSearchKeyDown}
-              placeholder="Search city, country, zone or UTC offset…"
+              placeholder={tr("Search city, country, zone or UTC offset…")}
               className="h-9 w-full rounded-md border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
@@ -319,7 +319,7 @@ export function TimezonePicker({
         <ul
           id={listId}
           role="listbox"
-          aria-label={`${label} results`}
+          aria-label={tv("{{label}} results", { label })}
           className="m-0 max-h-80 list-none overflow-y-auto p-1"
         >
           {choices.map((zone, index) => {
@@ -337,7 +337,7 @@ export function TimezonePicker({
                     role="presentation"
                     className="sticky top-0 z-10 bg-popover px-2 pb-1 pt-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground"
                   >
-                    {zone.region}
+                    {trc(zone.region, "region")}
                   </li>
                 )}
                 <li role="presentation">
@@ -352,7 +352,7 @@ export function TimezonePicker({
                     aria-label={
                       zone
                         ? `${zone.city}, ${zone.countryName || zone.region}, ${zone.id}, ${zone.offsetLabel}`
-                        : "No timezone"
+                        : tr("No timezone")
                     }
                     onMouseEnter={() => setActive(index)}
                     onClick={() => pick(zone)}
@@ -377,7 +377,7 @@ export function TimezonePicker({
                             </span>
                             {isDevice && (
                               <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[0.625rem] font-medium text-primary-ink">
-                                Device
+                                {tr("Device")}
                               </span>
                             )}
                           </span>
@@ -403,7 +403,7 @@ export function TimezonePicker({
                           —
                         </span>
                         <span className="flex-1 text-muted-foreground">
-                          No timezone
+                          {tr("No timezone")}
                         </span>
                         {isSelected && (
                           <span aria-hidden className="text-primary-ink">
@@ -422,17 +422,17 @@ export function TimezonePicker({
         {filtered.length === 0 && (
           <div className="px-4 py-8 text-center">
             <p className="text-sm font-medium text-foreground">
-              No timezone found
+              {tr("No timezone found")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Try a city, country, IANA name, or offset such as UTC+1.
+              {tr("Try a city, country, IANA name, or offset such as UTC+1.")}
             </p>
           </div>
         )}
 
         <div className="flex items-center justify-between border-t px-3 py-2 text-[0.6875rem] text-muted-foreground">
           <span>{resultText}</span>
-          <span>IANA tzdb {timezones.TZDB_VERSION}</span>
+          <span>{`IANA tzdb ${timezones.TZDB_VERSION}`}</span>
         </div>
       </section>
     </Popover>

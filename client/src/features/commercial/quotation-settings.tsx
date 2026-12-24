@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/modal";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { serverWords } from "@/lib/server-words";
 
 export function QuotationSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
@@ -41,7 +42,7 @@ export function QuotationSettingsDialog({ open, onClose }: { open: boolean; onCl
   }, [res.data]);
 
   const parsed = shared.termsSettings.safeParse({ terms_en: en.trim() ? en : null, terms_fr: fr.trim() ? fr : null });
-  const problem = parsed.success ? null : parsed.error.issues[0]?.message || tr("These terms are too long.");
+  const problem = parsed.success ? null : serverWords(parsed.error.issues[0]?.message) || tr("These terms are too long.");
 
   async function save() {
     if (!parsed.success) return;

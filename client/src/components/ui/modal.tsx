@@ -19,6 +19,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { InfoHint } from "@/components/ui/info-hint";
 
 export { Dialog as Modal, ConfirmDialog } from "@/components/ui/dialog";
@@ -252,7 +253,7 @@ export function Field({
 
       {error ? (
         <p id={errorId} className="text-xs text-destructive">
-          {error}
+          {serverWords(error)}
         </p>
       ) : hint ? (
         <p id={hintId} className="text-xs text-muted-foreground">

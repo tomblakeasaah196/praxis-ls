@@ -1,7 +1,7 @@
 /** Words the Account Opening Form's screens share: languages, countries, groups of countries. */
 import { tr } from "@/lib/i18n";
 import type { FormLanguage } from "@/lib/client-applications-api";
-import { countryNameOf } from "@/components/operations/place-meta";
+import { countryName } from "@/lib/names";
 
 /** The form's languages, each in its own name. */
 export const LANG_LABEL: Record<FormLanguage, string> = { en: "English", fr: "Français", de: "Deutsch" };
@@ -13,6 +13,6 @@ export function placeName(code: string): string {
   if (code === "OHADA") return tr("OHADA Countries");
   if (code === "CEMAC") return tr("CEMAC Countries");
   if (code === "EU") return tr("European Union");
-  return countryNameOf(code) || code;
+  return countryName(code);
 }
 export const placeNames = (codes: readonly string[]) => codes.map(placeName).join(", ");

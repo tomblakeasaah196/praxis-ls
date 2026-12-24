@@ -46,11 +46,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
 import { useCan } from "@/lib/route-access";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { siteSettings } from "@praxis/shared";
 import * as api from "@/lib/site-settings-api";
 import { suggestionsFrom } from "./website-ai-profile-model";
+import { serverWords } from "@/lib/server-words";
 
 type TextKey =
   | "summary"
@@ -208,7 +209,7 @@ export function SeoAiCard() {
       const issue = parsed.error.issues[0];
       const key = issue?.path[0] as Key | undefined;
       setSaveError(
-        key && LABEL[key] ? `${LABEL[key]()}: ${issue.message}` : errMsg(parsed.error),
+        key && LABEL[key] ? tv("{{field}}: {{problem}}", { field: LABEL[key](), problem: serverWords(issue.message) }) : errMsg(parsed.error),
       );
       return;
     }

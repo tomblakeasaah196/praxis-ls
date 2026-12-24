@@ -18,7 +18,10 @@ export type ShareLanguage = "en" | "fr";
 
 const NNBSP = " ";
 
-/** "Bonjour Elisha, voici votre portail client SMART LS : …" */
+/**
+ * "Bonjour Elisha, voici votre portail client SMART LS : …"
+ * @french:keep written here in both languages: the client's, not the reader's
+ */
 export function signInMessage({
   language,
   name,

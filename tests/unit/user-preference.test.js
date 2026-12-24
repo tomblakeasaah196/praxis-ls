@@ -20,12 +20,14 @@ const {
   validateLanguage,
 } = require("../../src/modules/preference/preference.validator");
 
-/** Minimal in-memory stand-in for the `user_preference` table. */
-function fakeClient() {
+/** Minimal in-memory stand-in for the `user_preference` table, in a company whose Default Language is given. */
+function fakeClient(companyLanguage = "fr") {
   const rows = new Map(); // `${user}|${section}|${key}` -> value
   return {
     rows,
     query: jest.fn(async (sql, params) => {
+      if (/^(ROLLBACK TO |RELEASE )?SAVEPOINT/.test(sql.trim())) return { rows: [] };
+      if (/FROM corporate_entity/.test(sql)) return { rows: [{ default_language: companyLanguage }] };
       if (/^SELECT/.test(sql.trim())) {
         const [userId, section] = params;
         const out = [];
@@ -526,17 +528,33 @@ describe("the language a person picked", () => {
 
   it("is null until they pick, then what they picked, then null again", async () => {
     const c = fakeClient();
-    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null });
-    await expect(service.setLanguage(c, { userId: USER, language: "fr" })).resolves.toEqual({ language: "fr" });
-    await expect(service.setLanguage(c, { userId: USER, language: undefined })).resolves.toEqual({ language: "fr" });
-    await expect(service.setLanguage(c, { userId: USER, language: null })).resolves.toEqual({ language: null });
+    await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: null });
+    await expect(service.setLanguage(c, { userId: USER, language: "fr" })).resolves.toMatchObject({ language: "fr" });
+    await expect(service.setLanguage(c, { userId: USER, language: undefined })).resolves.toMatchObject({ language: "fr" });
+    await expect(service.setLanguage(c, { userId: USER, language: null })).resolves.toMatchObject({ language: null });
     expect(c.rows.size).toBe(0);
   });
 
   it("reads a value it does not know as never chosen", async () => {
     const c = fakeClient();
     c.rows.set(`${USER}|language|code`, "de");
-    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null });
+    await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: null });
+  });
+
+  it("starts somebody who never picked in the company's Default Language", async () => {
+    await expect(service.getLanguage(fakeClient("fr"), USER)).resolves.toEqual({ language: null, start: "fr" });
+    await expect(service.getLanguage(fakeClient("en"), USER)).resolves.toEqual({ language: null, start: "en" });
+    // A company with no language set is a French one, as its emails already assume.
+    await expect(service.getLanguage(fakeClient(null), USER)).resolves.toEqual({ language: null, start: "fr" });
+  });
+
+  it("leaves in English whoever was using Praxis before it followed the company", async () => {
+    const c = fakeClient("fr");
+    c.rows.set(`${USER}|language|${service.LANGUAGE_BEFORE_KEY}`, "en");
+    // `language` stays null: their emails go on following the company.
+    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null, start: "en" });
+    await service.setLanguage(c, { userId: USER, language: "fr" });
+    await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: "fr" });
   });
 
   it("accepts English, French and null, and refuses the rest", () => {

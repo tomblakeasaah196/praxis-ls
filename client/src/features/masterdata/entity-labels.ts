@@ -13,7 +13,7 @@
  * `assertTransition` refuses with, so the Change Status dialog cannot offer a
  * move the server refuses.
  */
-import { countries, entityCommon, taxRegimes } from "@shared";
+import { entityCommon, taxRegimes } from "@shared";
 import { enumLabel } from "@/lib/format";
 
 /* ── Lifecycle ─────────────────────────────────────────────────────────── */
@@ -67,16 +67,6 @@ const FRAMEWORK_SHORT: Record<string, string> = {
 
 export const frameworkLabel = (code?: string | null): string =>
   (code && FRAMEWORK_SHORT[code]) || (code ? code.replace(/_/g, " ") : "");
-
-/* ── Country ───────────────────────────────────────────────────────────── */
-
-/** "Cameroon" for CM; the code itself for a code the catalogue does not know. */
-export function countryName(code?: string | null): string {
-  const c = String(code || "").toUpperCase();
-  if (!c) return "";
-  const hit = countries.CATALOGUE.find((x) => x.code === c);
-  return hit ? hit.name : c;
-}
 
 /* ── Tax ───────────────────────────────────────────────────────────────── */
 

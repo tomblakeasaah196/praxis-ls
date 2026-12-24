@@ -25,6 +25,7 @@ import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperLanguage, PaperMail, PaperSendDefaults } from "@/lib/operations-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { paperWord } from "./paper-words";
+import { serverWords } from "@/lib/server-words";
 
 type Sent = { ref?: string | null; mail: PaperMail };
 
@@ -123,7 +124,7 @@ function SendForm({
     });
     if (!parsed.success) {
       const found: Record<string, string> = {};
-      for (const i of parsed.error.issues) found[String(i.path[0] ?? "form")] ||= tr(i.message);
+      for (const i of parsed.error.issues) found[String(i.path[0] ?? "form")] ||= serverWords(i.message);
       setErrors(found);
       return;
     }

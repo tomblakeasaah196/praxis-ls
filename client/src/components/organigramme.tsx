@@ -20,6 +20,7 @@
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import { type ScopeTreeNode } from "@/lib/scope-api";
+import { tr } from "@/lib/i18n";
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -81,7 +82,7 @@ function Node({
           type="button"
           onClick={() => setOpen((v) => !v)}
           className={`grid h-5 w-5 place-items-center rounded ${hasChildren || extra ? "hover:bg-accent" : "invisible"}`}
-          aria-label={open ? "Collapse" : "Expand"}
+          aria-label={open ? tr("Collapse") : tr("Expand")}
           aria-expanded={open}
         >
           <Chevron open={open} />
@@ -100,7 +101,7 @@ function Node({
         {/* A branch with nobody in it can't approve anything routed to it — the
             single most useful thing to surface on this chart. */}
         {node.member_count === 0 ? (
-          <Pill tone="warn">no one assigned</Pill>
+          <Pill tone="warn">{tr("no one assigned")}</Pill>
         ) : node.member_count != null ? (
           <span className="micro shrink-0">
             {node.member_count} {node.member_count === 1 ? "person" : "people"}
@@ -141,8 +142,7 @@ export function Organigramme({
   if (!nodes.length) {
     return (
       <p className="micro">
-        No scopes yet. Add your head office first, then branches and departments
-        beneath it — that tree is the organigramme approvals route through.
+        {tr("No scopes yet. Add your head office first, then branches and departments beneath it. Approvals follow that tree.")}
       </p>
     );
   }

@@ -14,7 +14,9 @@ import * as React from "react";
 import { countries } from "@shared";
 import { Popover, PopoverClose } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
-import { currentLocale, tr, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { countryName, countryTerms } from "@/lib/names";
+import { fold } from "@/lib/search-match";
 
 const CATALOGUE = countries.CATALOGUE;
 
@@ -23,17 +25,6 @@ export function flagOf(code?: string | null): string {
   const c = String(code || "").toUpperCase();
   if (!/^[A-Z]{2}$/.test(c)) return "";
   return String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)));
-}
-
-/** The country in the reader's language: "Cameroun", not "Cameroon", in French. */
-function nameIn(locale: string, c: { code: string; name: string }): string {
-  if (!locale.startsWith("fr")) return c.name;
-  try {
-    return new Intl.DisplayNames([locale], { type: "region" }).of(c.code) || c.name;
-  } catch {
-    // class D, best-effort: a code the browser does not know keeps its English name.
-    return c.name;
-  }
 }
 
 /** The E.164 calling code (bare digits) for a country, or "". */
@@ -66,13 +57,10 @@ export function SmartCountryPicker({
   }, [open]);
 
   const filtered = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = fold(q.trim());
     if (!needle) return CATALOGUE;
-    return CATALOGUE.filter(
-      (c) =>
-        c.name.toLowerCase().includes(needle) ||
-        c.code.toLowerCase() === needle,
-    );
+    // In either language: "Allemagne" and "Germany" both find DE.
+    return CATALOGUE.filter((c) => countryTerms(c.code).slice(3).includes(needle) || fold(c.code) === needle);
   }, [q]);
 
   const pick = (code: string) => {
@@ -102,7 +90,7 @@ export function SmartCountryPicker({
             {selected ? (
               <>
                 <span aria-hidden>{flagOf(selected.code)}</span>
-                <span className="truncate">{nameIn(currentLocale(), selected)}</span>
+                <span className="truncate">{countryName(selected.code)}</span>
                 <span className="text-muted-foreground">+{selected.phone}</span>
               </>
             ) : (
@@ -174,7 +162,7 @@ export function SmartCountryPicker({
               <span aria-hidden className="w-5 text-center">
                 {flagOf(c.code)}
               </span>
-              <span className="min-w-0 flex-1 truncate">{nameIn(currentLocale(), c)}</span>
+              <span className="min-w-0 flex-1 truncate">{countryName(c.code)}</span>
               <span className="text-muted-foreground">+{c.phone}</span>
               {c.code === current && (
                 <span aria-hidden className="text-primary-ink">

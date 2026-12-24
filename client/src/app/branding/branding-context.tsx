@@ -21,6 +21,7 @@ import { loadFonts, DEFAULT_STACK, DEFAULT_MONO_STACK } from "@/lib/fonts";
 import { EMPTY_USER_APPEARANCE, applyTextSize, type UserAppearance } from "@/lib/preferences";
 import { onReconnect } from "@/lib/connection";
 import { setCompanyMode } from "@/lib/theme-mode";
+import { setCompanyLang } from "@/lib/i18n";
 import { branding as brandingRules } from "@shared";
 import {
   readCachedBranding,
@@ -191,6 +192,8 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
           // The company's Theme Mode is the default for anyone who has not
           // chosen their own (D6, audit AP-01).
           setCompanyMode(b.value.theme);
+          // And its Default Language is the sign-in page's.
+          setCompanyLang(b.value.defaultLanguage);
         }
         if (p.status === "fulfilled" && p.value) {
           const cfg = { ...EMPTY_PWA_CONFIG, ...p.value };

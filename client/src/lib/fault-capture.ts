@@ -123,6 +123,7 @@ export function markReported(e: unknown): void {
   if (e && typeof e === "object") reported.add(e as object);
 }
 
+// @french:keep for the people who read the fault log
 function describe(e: unknown): { message: string; name: string; stack?: string } {
   if (e instanceof ApiError) {
     // Named after the CALL, so the same failure from two screens is one fault

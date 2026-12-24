@@ -7,6 +7,7 @@
  */
 import { tr, tv } from "./i18n";
 
+// @french:keep the first of each pair is what the server wrote, looked for and never shown
 const DRAFT_FOR: [string, string][] = [
   ["Draft costing for ", "Draft costing for {{who}}"],
   ["Draft transit order for ", "Draft transit order for {{who}}"],

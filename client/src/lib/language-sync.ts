@@ -8,16 +8,18 @@
  * back on sign-in.
  *
  * WHO WINS ON SIGN-IN
+ *   EN or FR pressed on the sign-in page this one: they picked it on the way in
  *   a choice made here and never saved   this one: it is the newest
  *   a choice on the account              that one, whatever this browser held
  *   only a choice in this browser        this one, and it is saved: everybody
  *                                        who picked before today is carried over
- *   no choice at all                     nothing changes
+ *   no choice at all                     the company's Default Language, and
+ *                                        English for whoever was already using
+ *                                        Praxis (the server knows: `start`)
  */
-import { chosenLang, LANG_KEY, setLang } from "./i18n";
+import { chosenLang, LANG_KEY, setLang, setStartLang, takeSignInLang, type Lang } from "./i18n";
 import { fetchLanguagePref, saveLanguagePref } from "./preferences";
 
-type Lang = "en" | "fr";
 const unsavedKey = (userId: string) => `${LANG_KEY}.${userId}.unsaved`;
 
 function markUnsaved(userId: string, unsaved: boolean) {
@@ -58,14 +60,18 @@ export function chooseLanguage(userId: string | null | undefined, lang: Lang) {
 
 /** On sign-in: bring this browser and the account to the same language. */
 export async function syncLanguage(userId: string): Promise<void> {
+  const picked = takeSignInLang(userId);
+  if (picked) return save(userId, picked);
   const before = chosenLang(userId);
   if (before && isUnsaved(userId)) return save(userId, before);
-  const saved = await fetchLanguagePref();
+  const { language: saved, start } = await fetchLanguagePref();
   // Switched by hand while we were asking: that choice saves itself.
   if (chosenLang(userId) !== before) return;
   if (saved) {
     if (saved !== before) setLang(saved);
   } else if (before) {
     await save(userId, before);
+  } else if (start) {
+    setStartLang(userId, start);
   }
 }

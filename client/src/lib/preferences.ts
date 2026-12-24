@@ -4,6 +4,7 @@
  * path, so this cannot read or write anyone else's.
  */
 import { tenant } from "./api-client";
+import type { Lang } from "./i18n";
 
 /**
  * A user's personal typography. Only the three type tokens are overridable —
@@ -179,15 +180,18 @@ export const saveCallPrefs = async (patch: Partial<CallPrefs>): Promise<CallPref
 
 /**
  * The language this person picked in the app, kept on the server because the
- * emails Praxis writes to them are in it too. `null` means they never picked
- * one: the app is in English and their mail in the company's default language.
+ * emails Praxis writes to them are in it too. `language: null` means they never
+ * picked one: their mail is in the company's Default Language, and the app is
+ * in `start`, which is the same one except for whoever was using Praxis in
+ * English before it followed the company (preference.service.js).
  */
-export type LanguagePref = { language: "en" | "fr" | null };
+export type LanguagePref = { language: Lang | null; start: Lang | null };
 
-export const fetchLanguagePref = async (): Promise<"en" | "fr" | null> => {
+export const fetchLanguagePref = async (): Promise<LanguagePref> => {
   const p = ((await tenant<unknown>("/me/preferences/language")) ?? {}) as Partial<LanguagePref>;
-  return p.language === "en" || p.language === "fr" ? p.language : null;
+  const known = (v: unknown): Lang | null => (v === "en" || v === "fr" ? v : null);
+  return { language: known(p.language), start: known(p.start) };
 };
 
-export const saveLanguagePref = (language: "en" | "fr") =>
+export const saveLanguagePref = (language: Lang) =>
   tenant<LanguagePref>("/me/preferences/language", { method: "PUT", body: { language } });

@@ -8,24 +8,46 @@
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/app/auth/auth-context";
 import { DropdownSegments } from "@/components/ui/dropdown-menu";
+import { pickSignInLang, type Lang } from "@/lib/i18n";
 import { chooseLanguage } from "@/lib/language-sync";
 
-export function LangToggle() {
+/** "FR" on an English page and "EN" on a French one, named in the language it switches to. */
+function SwitchButton({ onPick, className }: { onPick: (lang: Lang) => void; className: string }) {
   const { i18n } = useTranslation();
-  const { user } = useAuth();
   const isFr = i18n.language?.startsWith("fr");
+  // @french:keep for the person who reads only the language it switches to
+  const name = isFr ? "Switch to English" : "Passer en français";
   return (
     <button
       type="button"
-      onClick={() => chooseLanguage(user?.user_id, isFr ? "en" : "fr")}
-      aria-label={isFr ? "Switch to English" : "Passer en français"}
-      title={isFr ? "Switch to English" : "Passer en français"}
-      className="grid h-8 w-8 place-items-center rounded-md border border-border bg-card text-[11px] font-semibold text-foreground transition-colors hover:bg-accent"
+      onClick={() => onPick(isFr ? "en" : "fr")}
+      lang={isFr ? "en" : "fr"}
+      aria-label={name}
+      title={name}
+      className={className}
     >
       {isFr ? "EN" : "FR"}
     </button>
   );
 }
+
+export function LangToggle() {
+  const { user } = useAuth();
+  return (
+    <SwitchButton
+      onPick={(lang) => chooseLanguage(user?.user_id, lang)}
+      className="grid h-8 w-8 place-items-center rounded-md border border-border bg-card text-[11px] font-semibold text-foreground transition-colors hover:bg-accent"
+    />
+  );
+}
+
+/**
+ * The switch before anybody has signed in. The page opens in the company's
+ * language; what is pressed here goes with whoever signs in (lib/language-sync.ts).
+ */
+export const SignInLangToggle = ({ className }: { className: string }) => (
+  <SwitchButton onPick={pickSignInLang} className={className} />
+);
 
 /**
  * The same choice on a phone, in the account menu, where the top bar gives its

@@ -23,7 +23,7 @@
  * Presentation only. The flow lives in `useClockState` (clock-punch.tsx).
  */
 import * as React from "react";
-import i18n from "@/lib/i18n";
+import i18n, { tr } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -245,7 +245,7 @@ function LocationStep({
         (stepsOpen ? (
           <ol className="list-decimal space-y-1 pl-5 text-sm text-foreground">
             {steps.map((line) => (
-              <li key={line}>{line}</li>
+              <li key={line}>{tr(line)}</li>
             ))}
           </ol>
         ) : (

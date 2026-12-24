@@ -46,6 +46,7 @@ import { pageShell } from "@/lib/layout";
 import { tenant } from "@/lib/api-client";
 import { describeModule, describeScreen } from "./describe-module";
 import { SecurityIcon } from "@/app/layout/nav-icons";
+import { tr, tv, trx } from "@/lib/i18n";
 
 export function NoAccessPage({
   moduleKey,
@@ -69,12 +70,12 @@ export function NoAccessPage({
         method: "POST",
         body: {
           kind: "SUPPORT",
-          title: `Access request: ${title} (${moduleKey})`,
+          title: tv("Access request: {{title}} ({{moduleKey}})", { title, moduleKey }),
           body:
-            `I tried to open ${pathname} and do not have access to ${title} (${moduleKey}).\n` +
+            tv("I tried to open {{pathname}} and do not have access to {{title}} ({{moduleKey}}).", { pathname, title, moduleKey }) +
             (hiddenFigure
-              ? `My role has the module, but this page's figures are hidden from it (Control, Roles, Hidden Fields).`
-              : `Please review my role's grant for this module.`),
+              ? tr("My role has the module, but this page's figures are hidden from it (Control, Roles, Hidden Fields).")
+              : tr("Please review my role's grant for this module.")),
           // The breadcrumb the API's `context` field exists for. Whoever triages
           // this needs the module key, not a prose paraphrase of it.
           context: {
@@ -103,7 +104,7 @@ export function NoAccessPage({
         </span>
 
         <h1 className="mt-5 font-display text-2xl tracking-tight">
-          {title} is not part of your access
+          {tv("{{title}} is not part of your access", { title })}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {purpose}
@@ -111,22 +112,17 @@ export function NoAccessPage({
 
         {screens.length > 1 && (
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            It covers {screens.slice(0, -1).join(", ")} and{" "}
-            {screens[screens.length - 1]}.
+            {tv("It covers {{screens}} and {{last}}.", { screens: screens.slice(0, -1).join(", "), last: screens[screens.length - 1] })}
           </p>
         )}
 
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
           {hiddenFigure ? (
-            "Your role does not see these figures. An administrator can change that."
+            tr("Your role does not see these figures. An administrator can change that.")
           ) : (
-            <>
-              Your role does not include{" "}
-              <span className="font-mono text-xs text-foreground">{moduleKey}</span>
-              , so this page has nothing from it to show you: not a summary, not a
-              count. If you need it for your work, ask for it and an administrator
-              can grant it.
-            </>
+            trx("Your role does not include {{module}}, so this page has nothing from it to show you: not a summary, not a count. If you need it for your work, ask for it and an administrator can grant it.", {
+              module: <span className="font-mono text-xs text-foreground">{moduleKey}</span>,
+            })
           )}
         </p>
 
@@ -136,37 +132,35 @@ export function NoAccessPage({
             loading={state === "sending"}
             disabled={state === "sent"}
           >
-            {state === "sent" ? "Request sent" : "Request access"}
+            {state === "sent" ? tr("Request sent") : tr("Request access")}
           </Button>
           <Button
             variant="outline"
             icon={null}
             onClick={() => window.history.back()}
           >
-            Go back
+            {tr("Go back")}
           </Button>
           <Link
             to="/"
             className="rounded-sm px-2 text-sm font-semibold text-primary-ink hover:underline"
           >
-            Control Tower
+            {tr("Control Tower")}
           </Link>
         </div>
 
         {state === "sent" && (
-          <Callout tone="ok" className="mt-5" title="Request sent.">
-            It is on the support queue as an access request for {title}. You can
-            follow it under Support &amp; feedback.
+          <Callout tone="ok" className="mt-5" title={tr("Request sent.")}>
+            {tv("It is on the support queue as an access request for {{title}}. You can follow it under Support & feedback.", { title })}
           </Callout>
         )}
         {state === "failed" && (
           <Callout
             tone="bad"
             className="mt-5"
-            title="That request did not send."
+            title={tr("That request did not send.")}
           >
-            Ask an administrator for {title} ({moduleKey}) directly, or try
-            again from Support &amp; feedback.
+            {tv("Ask an administrator for {{title}} ({{moduleKey}}) directly, or try again from Support & feedback.", { title, moduleKey })}
           </Callout>
         )}
       </div>

@@ -67,6 +67,8 @@ import { Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
 import { ApiError } from "@/lib/api-client";
+import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 
 /** One leaf of RHF's error tree: the dotted path, and the message to show. */
 type Stranded = { path: string; message: string };
@@ -96,7 +98,7 @@ function leafErrors(
     const message =
       typeof record.message === "string" && record.message
         ? record.message
-        : "This value is not valid.";
+        : tr("This value is not valid.");
     out.push({ path, message });
     return out;
   }
@@ -247,11 +249,11 @@ export function Form<TFieldValues extends FieldValues>({
       // required."), so they read as prose. The path is the fallback for a rule
       // that never got given one.
       const details = stranded
-        .map(({ path, message }) => message || path)
+        .map(({ path, message }) => serverWords(message) || path)
         .join(" ");
       form.setError("root.serverError", {
         type: "validation",
-        message: `This form can't be submitted: ${details} That isn't a field on this screen, so please report it.`,
+        message: tv("This form can't be submitted: {{details}} That isn't a field on this screen, so please report it.", { details }),
       });
     },
   );

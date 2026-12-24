@@ -179,7 +179,7 @@ export function ApprovalsPage() {
         ) : r.step_kind ? (
           <span className="flex flex-wrap items-center gap-1.5">
             <Pill tone="blue">
-              {tr(enumLabel(r.step_kind))}
+              {enumLabel(r.step_kind)}
               {r.step_seq ? ` · ${r.step_seq}` : ""}
             </Pill>
             {r.approver_kind === "LINE_MANAGER" && (

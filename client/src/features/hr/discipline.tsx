@@ -65,6 +65,7 @@ import {
   type LateWeek,
 } from "./discipline-model";
 import { LateDays, QueryBody } from "./query-body";
+import { serverWords } from "@/lib/server-words";
 
 const shell = pageShell.wide;
 
@@ -194,7 +195,7 @@ const today = () => localInput(new Date()).slice(0, 10);
 
 /** The first message a shared schema gives, for a form's error line. */
 function firstIssue(issues: ReadonlyArray<{ message: string }>): string {
-  return issues[0]?.message || tr("Check the form");
+  return serverWords(issues[0]?.message) || tr("Check the form");
 }
 
 type Who = { id: string; name: string };

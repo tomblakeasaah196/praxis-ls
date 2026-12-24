@@ -40,6 +40,7 @@
 "use strict";
 
 const { AppError } = require("../../utils/errors");
+const { known, organisationLanguage } = require("../../shared/notifications/mail/language");
 const repo = require("./preference.repo");
 
 const SECTION = "appearance";
@@ -248,20 +249,30 @@ async function setCalls(client, { userId, ...fields }) {
 
 const LANGUAGE_SECTION = "language";
 const LANGUAGE_KEY = "code";
+/** Written once, by migration 15765, for whoever used Praxis before it. Nothing else writes it. */
+const LANGUAGE_BEFORE_KEY = "before";
 
 /**
- * The language this person picked, or null when they never have.
+ * `language`: the one this person picked, or null when they never have.
  *
  * Read by the alert emails with the address itself (notification.repo.js
  * `activeEmailsFor`), which is why it is on the server at all: the choice used
  * to live only in the browser it was made in, and an email is written by a
  * worker that has no browser. Null means "write to them in the company's
  * default language" (shared/notifications/mail/language.js).
+ *
+ * `start`: what the app is in for somebody who never picked. The company's
+ * Default Language (owner, 24/12/2026), except for whoever was already using
+ * Praxis that day: the app was in English for them and stays so, until they
+ * press FR. Their emails were in the company's language, and stay so too.
  */
 async function getLanguage(client, userId) {
   const rows = await repo.getSection(client, userId, LANGUAGE_SECTION);
-  const row = rows.find((r) => r.key === LANGUAGE_KEY);
-  return { language: row && (row.value === "en" || row.value === "fr") ? row.value : null };
+  const saved = (key) => known(rows.find((r) => r.key === key)?.value);
+  return {
+    language: saved(LANGUAGE_KEY),
+    start: saved(LANGUAGE_BEFORE_KEY) || (await organisationLanguage(client)),
+  };
 }
 
 /** Absent = untouched, null = back to the company's default. The validator holds the list. */
@@ -288,6 +299,7 @@ module.exports = {
   setCalls,
   LANGUAGE_SECTION,
   LANGUAGE_KEY,
+  LANGUAGE_BEFORE_KEY,
   getLanguage,
   setLanguage,
 };

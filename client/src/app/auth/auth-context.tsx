@@ -202,7 +202,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   toastRef.current = toast;
 
   React.useEffect(() => {
-    bindLanguageOwner(status === "authed" || status === "locked" ? user?.user_id : null);
+    // A session being restored, or kept until the network is back, is still
+    // somebody's: the page stays in the language it closed in.
+    if (status === "loading" || (status === "anon" && tokenStore.getRefresh())) return;
+    bindLanguageOwner(status === "anon" ? null : user?.user_id);
   }, [status, user?.user_id]);
 
   // Read the live values without re-subscribing the listeners below.

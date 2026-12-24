@@ -52,7 +52,7 @@ import { cn } from "@/lib/cn";
 import { EquipmentStep, type EquipmentPick } from "@/components/equipment-step";
 import { SiblingGuard, SiblingQuestion } from "@/components/sibling-question";
 import { groupLabel } from "@/lib/dictionary-sibling";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import {
   searchDict,
@@ -300,7 +300,7 @@ export function DictionaryFinder({
                 ref={searchRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Type a charge, a code, or what it is called locally…"
+                placeholder={tr("Type a charge, a code, or what it is called locally…")}
                 aria-label={label}
                 className="h-8 w-full rounded-md border bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
@@ -316,17 +316,16 @@ export function DictionaryFinder({
                   onClick={() => pick(null)}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted"
                 >
-                  — None
+                  {tr("None")}
                 </button>
               )}
               {term.length < 2 ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                  Type at least two characters. Local names work too —
-                  “surestaries”, “gasoil”, “THC”.
+                  {tr("Type at least two characters. Local names work too: “surestaries”, “gasoil”, “THC”.")}
                 </div>
               ) : loading ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                  Searching…
+                  {tr("Searching…")}
                 </div>
               ) : failure ? (
                 <div role="alert" className="px-2 py-6 text-center">
@@ -335,7 +334,7 @@ export function DictionaryFinder({
                 </div>
               ) : hits.length === 0 ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                  No line matches “{term}”.
+                  {tv("No line matches “{{term}}”.", { term })}
                 </div>
               ) : (
                 hits.map((h) => {
@@ -381,12 +380,12 @@ export function DictionaryFinder({
                           {/* Flagged before the click, not after: the second step is
                         less of a surprise when the row said it was coming. */}
                           {onPickMulti && h.varies_by_equipment && (
-                            <Pill tone="blue">Varies by container type</Pill>
+                            <Pill tone="blue">{tr("Varies by container type")}</Pill>
                           )}
                           {grouped ? (
                             <Pill tone="warn">{tr("Billed or own cost")}</Pill>
                           ) : (
-                            <Pill tone={badge.tone}>{badge.label}</Pill>
+                            <Pill tone={badge.tone}>{tr(badge.label)}</Pill>
                           )}
                         </span>
                         {h.description && (
@@ -399,10 +398,10 @@ export function DictionaryFinder({
                         <button
                           type="button"
                           onClick={() => pick(h, true)}
-                          title="Price this charge per container type"
+                          title={tr("Price this charge per container type")}
                           className="shrink-0 self-center rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          + Equipment
+                          {tr("+ Equipment")}
                         </button>
                       )}
                     </div>

@@ -41,6 +41,8 @@ export type Branding = {
   fontMono?: string | null;
   radius?: string | null;
   theme?: "dark" | "light" | null;
+  /** The company's Default Language (Corporate Entities): the sign-in page's. */
+  defaultLanguage?: "en" | "fr";
 
   /**
    * Legacy landing hero — still read by landing-page.tsx as a fallback. Not

@@ -33,6 +33,7 @@ import {
   type SendResult,
 } from "@/lib/quotation-api";
 import { partyName, useCopy } from "./quotation-model";
+import { serverWords } from "@/lib/server-words";
 
 /* ── Send ─────────────────────────────────────────────────────────────────── */
 
@@ -236,7 +237,7 @@ export function DeclineDialog({ open, onClose, q, onDone }: { open: boolean; onC
   async function go() {
     const parsed = shared.decline.safeParse({ reason_code: code, note: note.trim() || null });
     if (!parsed.success) {
-      setErrors({ reason_code: parsed.error.issues[0]?.message || tr("Choose a reason.") });
+      setErrors({ reason_code: serverWords(parsed.error.issues[0]?.message) || tr("Choose a reason.") });
       return;
     }
     setBusy(true);

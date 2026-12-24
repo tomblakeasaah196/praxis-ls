@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import type { ComponentType } from "react";
-import { useLang } from "@/lib/i18n";
+import { useLang, tr } from "@/lib/i18n";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { KeepQueryRedirect } from "./keep-query-redirect";
 import { movedTarget } from "./moved-target";
@@ -490,10 +490,10 @@ function RouteFallback() {
     <div
       className="flex min-h-screen items-center justify-center"
       role="status"
-      aria-label="Loading page"
+      aria-label={tr("Loading page")}
     >
       <Spinner />
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{tr("Loading…")}</span>
     </div>
   );
 }
@@ -532,7 +532,7 @@ function OfflineBootGate({ children }: { children: React.ReactNode }) {
   if (conn === "unreachable" && !signedIn) {
     return (
       <div className="grid min-h-screen place-items-center p-4">
-        <ConnectionLost what="Your workspace" className="w-full max-w-lg" />
+        <ConnectionLost what={tr("Your workspace")} className="w-full max-w-lg" />
       </div>
     );
   }
@@ -547,10 +547,10 @@ function OfflineBootGate({ children }: { children: React.ReactNode }) {
       <div
         className="grid min-h-screen place-items-center"
         role="status"
-        aria-label="Reconnecting"
+        aria-label={tr("Reconnecting")}
       >
         <Spinner />
-        <span className="sr-only">Reconnecting…</span>
+        <span className="sr-only">{tr("Reconnecting…")}</span>
       </div>
     );
   }

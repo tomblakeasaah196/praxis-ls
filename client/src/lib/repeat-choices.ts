@@ -11,6 +11,7 @@
  * rule to `buildRule`, so the two cannot drift.
  */
 import { dateFmt } from "@/lib/format";
+import { tr, tv, tn } from "@/lib/i18n";
 
 export type RepeatChoice = "none" | "daily" | "weekly" | "monthly" | "yearly";
 
@@ -89,22 +90,21 @@ export function choiceOf(
 /** A custom rule as a person reads it: "Every 2 weeks on Monday, until 14/09/2027". */
 export function ruleWords(rule: string): string {
   const p = partsOf(rule);
-  const unit = {
-    DAILY: "day",
-    WEEKLY: "week",
-    MONTHLY: "month",
-    YEARLY: "year",
+  const every = {
+    DAILY: ["Every day", "Every {{n}} days"],
+    WEEKLY: ["Every week", "Every {{n}} weeks"],
+    MONTHLY: ["Every month", "Every {{n}} months"],
+    YEARLY: ["Every year", "Every {{n}} years"],
   }[p.FREQ];
-  if (!unit) return "Custom";
-  const n = Number(p.INTERVAL || "1");
-  let s = n > 1 ? `Every ${n} ${unit}s` : `Every ${unit}`;
+  if (!every) return tr("Custom");
+  let s = tn(Number(p.INTERVAL || "1"), every[0], every[1]);
   const day = DAYS.indexOf(p.BYDAY || "");
-  if (day >= 0) s += ` on ${DAY_NAMES[day]}`;
-  if (p.BYMONTHDAY) s += ` on day ${p.BYMONTHDAY}`;
+  if (day >= 0) s += ` ${tv("on {{day}}", { day: tr(DAY_NAMES[day]) })}`;
+  if (p.BYMONTHDAY) s += ` ${tv("on day {{n}}", { n: p.BYMONTHDAY })}`;
   if (/^\d{8}/.test(p.UNTIL || "")) {
     const u = p.UNTIL;
-    s += `, until ${dateFmt(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`)}`;
+    s += `, ${tv("until {{date}}", { date: dateFmt(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`) })}`;
   }
-  if (p.COUNT) s += `, ${p.COUNT} times`;
+  if (p.COUNT) s += `, ${tn(Number(p.COUNT), "{{n}} time", "{{n}} times")}`;
   return s;
 }

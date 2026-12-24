@@ -59,6 +59,7 @@ import {
   NewChatIcon,
   PraxisMark,
 } from "@/components/ai/icons";
+import { tr, trx } from "@/lib/i18n";
 
 const WIDTH_KEY = "praxis.ai.drawer.width";
 const MIN_W = 360;
@@ -232,7 +233,7 @@ export function PraxisDrawer() {
           style={{ width: `min(${width}px, 100vw)` }}
           className="fixed bottom-0 right-0 top-[var(--titlebar-h)] z-50 flex flex-col border-l border-t border-border bg-card pt-[var(--below-titlebar-pad)] shadow-2xl outline-none data-[state=open]:animate-fade-in"
         >
-          <RadixDialog.Title className="sr-only">Praxis AI</RadixDialog.Title>
+          <RadixDialog.Title className="sr-only">{tr("Praxis AI")}</RadixDialog.Title>
 
           {/*
             Resize handle — the ARIA window-splitter pattern.
@@ -253,7 +254,7 @@ export function PraxisDrawer() {
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
           <div
             role="separator"
-            aria-label="Resize panel"
+            aria-label={tr("Resize panel")}
             aria-orientation="vertical"
             aria-valuenow={Math.round(width)}
             aria-valuemin={MIN_W}
@@ -402,7 +403,7 @@ function DrawerBody({
         {/* The standing reassurance. It is short, it is always there, and it is
             the sentence that lets somebody use this on live financial data. */}
         <p className="micro mt-2 text-center text-muted-foreground">
-          Praxis acts with your permissions only. Changes always ask first.
+          {tr("Praxis acts with your permissions only. Changes always ask first.")}
         </p>
       </div>
     </>
@@ -427,9 +428,9 @@ function DrawerHeader({
         <PraxisMark />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold leading-tight">Praxis AI</div>
+        <div className="text-sm font-semibold leading-tight">{tr("Praxis AI")}</div>
         <div className="micro truncate text-muted-foreground">
-          Reads freely · writes need your sign-off
+          {tr("Reads freely · writes need your sign-off")}
         </div>
       </div>
 
@@ -437,22 +438,22 @@ function DrawerHeader({
           which is the one people reach for and the one the design is built
           around. Close stays last, where a close button always is. */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <Tooltip content="New Conversation">
+        <Tooltip content={tr("New Conversation")}>
           <button
             type="button"
             onClick={onNew}
             disabled={busy}
-            aria-label="Start a new conversation"
+            aria-label={tr("Start a new conversation")}
             className="tap-24 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
           >
             <NewChatIcon />
           </button>
         </Tooltip>
-        <Tooltip content="Open full page">
+        <Tooltip content={tr("Open full page")}>
           <button
             type="button"
             onClick={onExpand}
-            aria-label="Open this conversation in the full page"
+            aria-label={tr("Open this conversation in the full page")}
             className="tap-24 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary-ink"
           >
             <ExpandIcon />
@@ -461,7 +462,7 @@ function DrawerHeader({
         <RadixDialog.Close asChild>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={tr("Close")}
             className="tap-24 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <XIcon width={16} height={16} />
@@ -502,15 +503,16 @@ function DrawerEmptyState({
         <p className="pt-1 text-sm text-foreground">
           {screen ? (
             <>
-              Ask about <span className="font-semibold">{screen.label}</span>,
-              or anything else on your desk.
+              {trx("Ask about {{screen}}, or anything else on your desk.", {
+                screen: <span className="font-semibold">{screen.label}</span>,
+              })}
             </>
           ) : (
-            <>Ask about anything on your desk.</>
+            <>{tr("Ask about anything on your desk.")}</>
           )}
         </p>
         <p className="micro text-muted-foreground">
-          Past conversations are on the full page.
+          {tr("Past conversations are on the full page.")}
         </p>
       </div>
 
