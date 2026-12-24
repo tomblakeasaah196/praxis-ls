@@ -510,7 +510,9 @@ describe("the conversation view", () => {
     // pane, it took the whole pane, clipped Send off the bottom and left
     // nothing that could scroll (30 Nov 2026). It now sits inside the list,
     // under the same scrollbar as the messages, ABOVE the newest email since
-    // the newest is on top (16 Dec 2026), and opening it scrolls to it.
+    // the newest is on top (16 Dec 2026). Opening it scrolls that list to it
+    // and nothing else: scrollIntoView slid the list of emails up as well
+    // (24 Dec 2026). How far it scrolls is held in lib/scroll-parent.test.ts.
     const spy = vi.spyOn(Element.prototype, "scrollIntoView");
     renderView(<ThreadView thread={detail()} {...props} folder="INBOX" />);
     await userEvent.click(screen.getByRole("button", { name: "Reply" }));
@@ -524,7 +526,7 @@ describe("the conversation view", () => {
     expect(composer.closest("footer")).toBeNull();
     const newest = screen.getAllByRole("article")[0];
     expect(composer.compareDocumentPosition(newest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(spy).toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   }, 20_000);
 
