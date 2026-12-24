@@ -15,6 +15,7 @@ const events = require("./final_invoice.events");
 const { reconcileAgainstQuotation } = require("./final_invoice.rules");
 const { getRule } = require("../../../shared/config/settings");
 const journalEntry = require("../journal_entry/journal_entry.service");
+const partyAccounting = require("../../master/party-accounting.service");
 const determination = require("../../../services/accounting/determination");
 const { applyAdvances } = require("../../../services/accounting/invoicing.rules");
 const numbering = require("../../../services/documents/numbering.service");
@@ -29,6 +30,13 @@ const { withMoneyLog } = require("../../../shared/observability/money-log");
 const ref = (id) => "invoice:" + id;
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
+
+/**
+ * The heading every client's account hangs from. The figures of an invoice are
+ * worked out against it before anything is posted; `postCore` names the
+ * client's own account, and nothing is ever posted to the heading (E2E-77).
+ */
+const CLIENT_HEADING = "4111";
 
 /**
  * §2.7 — THE PRICING GUARD. Lines may not be invented at the invoice.
@@ -192,6 +200,52 @@ async function replaceLines(client, invoiceId, lines) {
 const econLinesFrom = (lineRows, dossierId) =>
   lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
 
+/**
+ * What an invoice or a credit note still needs before the ledger can take it
+ * (E2E-77): its client, whose own account carries it, and its operations file
+ * when a line posts to an account followed file by file. Sales (706, 707) and
+ * amounts paid for a client (4731) both are, so in practice every one needs it.
+ *
+ * Said on the screen before the document is submitted, and refused here. The
+ * ledger used to be the one to refuse, after somebody had approved it, in words
+ * about accounts and triggers.
+ */
+async function missingToPost(client, doc, determinedLines) {
+  const missing = [];
+  if (!doc.client_id) missing.push("client_id");
+  if (!doc.dossier_id && determinedLines.length) {
+    const codes = [...new Set(determinedLines.map((l) => l.account_code))];
+    if (await repo.needsOperationsFile(client, codes)) missing.push("dossier_id");
+  }
+  return missing;
+}
+
+/** Refuse a document that names no client or no file, saying what to choose. `what` is how a person calls it. */
+async function assertPostable(client, doc, determinedLines, what = "invoice") {
+  const missing = await missingToPost(client, doc, determinedLines);
+  if (!missing.length) return;
+  const file = `Every ${what} is recorded on the file it is for.`;
+  const said = missing.length === 2
+    ? `This ${what} has no client and no operations file. Edit the draft, choose both, then try again.`
+    : missing[0] === "client_id"
+      ? `This ${what} has no client. Edit the draft, choose the client, then try again.`
+      : `This ${what} has no operations file. ${file} Edit the draft, choose the file, then try again.`;
+  throw new AppError("INVOICE_INCOMPLETE", said, 422, { missing });
+}
+
+const addDays = (day, days) => new Date(Date.parse(day + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+
+/**
+ * The day payment is due, from the days the client agreed to. With no days
+ * recorded anywhere it stays empty: a due date nobody agreed is not ours to
+ * invent, and an invoice without one is never called overdue.
+ */
+async function dueOn(client, invoice, issuedOn) {
+  if (invoice.payment_due_on) return invoice.payment_due_on;
+  const days = await repo.paymentDays(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id });
+  return days === null ? null : addDays(issuedOn, days);
+}
+
 /** Insert a DRAFT invoice. TX-AGNOSTIC: assumes the caller's transaction context
  *  (so it can run inside a costing-approval tx OR standalone). */
 async function createDraftCore(client, opts) {
@@ -249,7 +303,7 @@ async function updateDraft(client, { invoiceId, patch = {}, lines = null, actor 
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function submit(client, { invoiceId, entryDate, sourceDocRef, actor = {}, ip = null }) {
+async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoiceId), actor = {}, ip = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
   if (inv.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a DRAFT invoice can be submitted", 422);
@@ -262,7 +316,8 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef, actor = {}, 
     // DN-05: a second submit of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", invoiceId, ["DRAFT"], "This invoice has already been submitted.");
     await repo.updateInvoice(client, invoiceId, { status: "SUBMITTED_FOR_APPROVAL" });
-    const determined = await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate, lines: econLines });
+    const determined = await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate, lines: econLines });
+    await assertPostable(client, inv, determined.lines);
     const started = await executor.start(client, { eventTypeKey: events.ISSUED, entityRef: ref(invoiceId), amountXaf: determined.totals.total, actorUserId: actor.user_id || null });
     await emitEvent(client, { eventTypeKey: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(invoiceId), actorUserId: actor.user_id || null });
     let posted = null;
@@ -279,7 +334,12 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   if (current.status === "POSTED_LOCKED" || current.doc_number) {
     throw new AppError("ALREADY_POSTED", "This invoice has already been posted as " + (current.doc_number || "a numbered invoice") + ".", 409);
   }
-  const determined = await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate, lines: econLines });
+  // The client's own account, given to it now when it has none yet: a DRAFT
+  // client of a won quotation is invoiced like any other (E2E-77).
+  await assertPostable(client, invoice, []);
+  const clientAccount = await partyAccounting.ownAccount(client, { kind: "client", partyId: invoice.client_id });
+  const determined = await determination.resolve(client, { context: "sale", counterpartAccount: clientAccount, entryDate, lines: econLines });
+  await assertPostable(client, invoice, determined.lines);
   const saleEntry = await journalEntry.buildAndInsert(client, {
     journalCode: "VT", entityId: invoice.entity_id, entryDate,
     description: "Final invoice", sourceDocRef, source: "SYSTEM_RULE",
@@ -287,15 +347,23 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   });
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: invoice.entity_id, date: entryDate });
 
-  const advances = await repo.openAdvances(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id });
+  const advances = await repo.openAdvances(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id, forUpdate: true });
   const advanceApplied = applyAdvances(determined.totals.total, advances);
   if (advanceApplied.applied_total > 0) {
+    // Each advance leaves the account its own entry put it on, so the client's
+    // advance account closes with it.
+    const left = new Map();
+    for (const alloc of advanceApplied.allocations) {
+      const { entry_id: entryId } = advances.find((a) => a.advance_id === alloc.advance_id);
+      const account = await partyAccounting.settlingAccount(client, { kind: "client", partyId: invoice.client_id, entryId, mirror: "ADVANCE" });
+      left.set(account, round2((left.get(account) || 0) + alloc.amount));
+    }
     await journalEntry.buildAndInsert(client, {
       journalCode: "OD", entityId: invoice.entity_id, entryDate,
       description: "Apply customer advance to invoice", sourceDocRef, source: "SYSTEM_RULE",
       lines: [
-        { account_code: "4191", debit: advanceApplied.applied_total, credit: 0, dossier_id: invoice.dossier_id },
-        { account_code: "4111", debit: 0, credit: advanceApplied.applied_total, dossier_id: invoice.dossier_id },
+        ...[...left].map(([account, amount]) => ({ account_code: account, debit: amount, credit: 0, dossier_id: invoice.dossier_id })),
+        { account_code: clientAccount, debit: 0, credit: advanceApplied.applied_total, dossier_id: invoice.dossier_id },
       ],
       validate: true, actor, ip,
     });
@@ -305,8 +373,12 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
     }
   }
 
+  // Its date, when it is due and the advance deducted are written with its
+  // number, in the update that locks it, before anything prints or signs it
+  // (15770, E2E-78).
   const updated = await repo.updateInvoice(client, invoice.invoice_id, {
     status: "POSTED_LOCKED", doc_number: number, entry_id: saleEntry.entry.entry_id,
+    issued_on: entryDate, payment_due_on: await dueOn(client, invoice, entryDate), advance_applied: advanceApplied.applied_total,
     service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
     vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
   });
@@ -361,12 +433,32 @@ async function get(client, id) {
   return invoice;
 }
 
-onApproved.register("invoice", (client, { id, actor }) => postApproved(client, { id, actor }));
+/**
+ * The chain refused it: back to its author as a draft, to be corrected and
+ * submitted again, as a quotation or a costing is. It stayed "submitted" for
+ * good, so nobody could edit it, submit it or bill the file again. The reason
+ * reaches the author with the refusal (notify-approvals.onOutcome).
+ */
+async function rejectedByChain(client, { id, actor = {} }) {
+  const invoice = await lockDocument(client, "invoice", id);
+  if (invoice.status !== "SUBMITTED_FOR_APPROVAL") return null;
+  const updated = await repo.updateInvoice(client, id, { status: "DRAFT" });
+  await audit(client, { actorUserId: actor.user_id || null, action: "invoice.rejected", moduleKey: events.MODULE, entityRef: ref(id), before: { status: invoice.status }, after: { status: "DRAFT" } });
+  return updated;
+}
+
+// `atomic`: the decision and the posting are one. A posting the ledger refuses
+// (a closed month, a charge with no sale rule) leaves the invoice waiting for
+// approval with the reason on the approver's screen; it used to leave it
+// approved, unposted, and out of everybody's list.
+onApproved.register("invoice", (client, { id, actor }) => postApproved(client, { id, actor }), { atomic: true });
+onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
 /**
  * Read-only VAT/total preview for a DRAFT invoice. Runs determination WITHOUT
  * posting so the UI can show HT / disbursement / TVA / TTC (and any customer advance
- * that will net) before the user records the invoice.
+ * that will net) before the user records the invoice, and `missing`: what it
+ * still needs before it can be submitted (missingToPost).
  */
 async function previewTotals(client, { invoiceId, entryDate = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
@@ -375,11 +467,14 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
   const at = entryDate || new Date().toISOString().slice(0, 10);
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   const determined = econLines.length
-    ? await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate: at, lines: econLines })
-    : { totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
+    ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
+    : { lines: [], totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
   const advances = await repo.openAdvances(client, { clientId: inv.client_id, dossierId: inv.dossier_id });
   const advanceOpen = (advances || []).reduce((acc, a) => acc + (Number(a.amount || 0) - Number(a.applied_amount || 0)), 0);
-  return { totals: determined.totals, advance_open: advanceOpen, line_count: lineRows.length };
+  return { totals: determined.totals, advance_open: advanceOpen, line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines) };
 }
 
-module.exports = { createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, list, listPaged, get };
+module.exports = {
+  createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, list, listPaged, get,
+  assertPostable, CLIENT_HEADING,
+};

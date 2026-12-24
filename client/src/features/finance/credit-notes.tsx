@@ -5,11 +5,11 @@
  * forms live in `./credit-note-forms`.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { ApiError } from "@/lib/api-client";
-import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
+import { dateFmt, money as moneyFmt, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
 import * as fin from "@/lib/finance-api";
 import type { CreditNote } from "@/lib/finance-api";
+import { invoiceStatus } from "./shared";
 import {
   CreditNoteCreateForm,
   CreditNoteEditForm,
@@ -45,8 +46,8 @@ export function CreditNotesPage() {
       .catch((e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 403)
-          setError("You don't have permission to view this.");
-        else setError(e instanceof ApiError ? e.message : "Failed to load.");
+          setError(tr("You don't have permission to view this."));
+        else setError(e instanceof ApiError ? e.message : tr("Failed to load."));
       });
     return () => {
       live = false;
@@ -62,16 +63,26 @@ export function CreditNotesPage() {
   const columns: Column<CreditNote>[] = [
     {
       key: "ref",
-      label: "Number",
+      label: tr("Number"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {smartCell(r.doc_number ?? "— (draft)")}
+          {smartCell(r.doc_number ?? tr("Draft"))}
         </span>
       ),
     },
     {
+      key: "client",
+      label: tr("Client"),
+      render: (r) => r.client_name || "",
+    },
+    {
+      key: "original",
+      label: tr("Invoice"),
+      render: (r) => <span className="num">{r.original_number || ""}</span>,
+    },
+    {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => {
         const s = String(r.status ?? "");
         return s ? (
@@ -84,7 +95,7 @@ export function CreditNotesPage() {
                   : "blue"
             }
           >
-            {enumLabel(s)}
+            {invoiceStatus(s)}
           </Pill>
         ) : (
           <Pill tone="mute">{tr("Draft")}</Pill>
@@ -93,14 +104,30 @@ export function CreditNotesPage() {
     },
     {
       key: "total",
-      label: "Total TTC",
+      label: tr("Total TTC"),
       className: "num text-right",
-      render: (r) => moneyFmt(r.total_ttc as number | string | null),
+      // As on the invoices: a draft has no VAT yet, so its lines' amount is shown, and says so.
+      render: (r) =>
+        r.lines_ht !== null && r.lines_ht !== undefined ? (
+          <>
+            {moneyFmt(r.lines_ht)}
+            <span className="block text-xs font-normal text-muted-foreground">{tr("before VAT")}</span>
+          </>
+        ) : (
+          moneyFmt(r.total_ttc as number | string | null)
+        ),
     },
     {
-      key: "created",
-      label: "Created",
-      render: (r) => dateFmt(r.created_at as string | null),
+      key: "date",
+      label: tr("Date"),
+      render: (r) => (
+        <>
+          {dateFmt(r.invoice_date ?? r.created_at)}
+          {isDraft(r) && (
+            <span className="block text-xs font-normal text-muted-foreground">{tr("draft saved")}</span>
+          )}
+        </>
+      ),
     },
     {
       key: "_a",
@@ -109,8 +136,8 @@ export function CreditNotesPage() {
         <div className="flex justify-end gap-2">
           <DocButton
             docType="CREDIT_NOTE"
-            id={String(r.invoice_id ?? r.credit_note_id ?? "")}
-            title={r.doc_number ? String(r.doc_number) : "Credit note"}
+            id={r.invoice_id}
+            title={r.doc_number ? String(r.doc_number) : tr("Credit note")}
             label={tr("View")}
           />
           {/* PATCH /credit-notes/:id is MOD-51 `edit`; /:id/post is `approve`. */}
@@ -120,9 +147,9 @@ export function CreditNotesPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setEditId(String(r.credit_note_id))}
+                  onClick={() => setEditId(r.invoice_id)}
                 >
-                  Edit
+                  {tr("Edit")}
                 </Button>
               )}
               {can("approve") && (
@@ -131,7 +158,7 @@ export function CreditNotesPage() {
                   variant="outline"
                   onClick={() => setPostTarget(r)}
                 >
-                  Post
+                  {trc("Post", "ledger")}
                 </Button>
               )}
             </>
@@ -141,7 +168,7 @@ export function CreditNotesPage() {
           {String(r.status ?? "").toUpperCase() === "POSTED_LOCKED" && (
             <RequestPaymentButton
               sourceKind="CLIENT_REFUND"
-              sourceId={String(r.invoice_id ?? r.credit_note_id ?? "")}
+              sourceId={r.invoice_id}
               label={tr("Request Refund")}
               onRequested={reload}
             />
@@ -156,14 +183,14 @@ export function CreditNotesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Credit Notes")}
-        description="Reverse a finalised invoice — draft, then post the contra entry."
+        description={tr("Take back all or part of a posted invoice.")}
         action={
-          can("create") && <Button onClick={() => setCreateOpen(true)}>New credit note</Button>
+          can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Credit Note")}</Button>
         }
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Credit notes")} value={String(list.length)} />
+        <KpiTile label={tr("Credit Notes")} value={String(list.length)} />
         <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />
       </KpiRow>
       <DataList
@@ -171,10 +198,10 @@ export function CreditNotesPage() {
         rows={list}
         loading={rows === null}
         error={error}
-        rowKey={(r) => String(r.credit_note_id)}
+        rowKey={(r) => r.invoice_id}
         empty={{
-          title: "No credit notes yet",
-          hint: "Create one to reverse a finalised invoice.",
+          title: tr("No credit notes yet"),
+          hint: tr("Create one to take back all or part of a posted invoice."),
         }}
       />
 

@@ -1175,6 +1175,9 @@ export function buildCashCollectedDrill(rows: Row[] | null, currency: string): D
   };
 }
 
+/** What is left to pay on an invoice or a supplier's bill, worked out by the server as the tiles are (invoice-owed.sql). */
+const stillOwed = (r: Row) => Number(r.owed) || 0;
+
 /** Payables · past due → supplier invoices past their due date (`/supplier-invoices`). */
 export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill {
   const today = new Date();
@@ -1183,11 +1186,10 @@ export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill 
       ["MATCHED", "POSTED_LOCKED"].includes(str(r.status)) &&
       r.due_on &&
       new Date(str(r.due_on)) < today &&
-      (Number(r.amount_ttc) || 0) > (Number(r.amount_paid) || 0),
+      stillOwed(r) > 0,
   );
-  const outstanding = (r: Row) => (Number(r.amount_ttc) || 0) - (Number(r.amount_paid) || 0);
-  const total = due.reduce((sum, r) => sum + outstanding(r), 0);
-  const ranked = [...due].sort((a, b) => outstanding(b) - outstanding(a));
+  const total = due.reduce((sum, r) => sum + stillOwed(r), 0);
+  const ranked = [...due].sort((a, b) => stillOwed(b) - stillOwed(a));
   return {
     title: tr("Supplier Invoices Past Due"),
     badge: { tone: "warn", text: `${grouped(total)} ${currency}` },
@@ -1202,7 +1204,7 @@ export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill 
         str(r.doc_number) || str(r.supplier_ref) || "—",
         dateFmt(r.due_on),
         String(daysBetween(new Date(str(r.due_on)), today)),
-        grouped(outstanding(r)),
+        grouped(stillOwed(r)),
       ],
     })),
     note: (rows || []).length >= 200 ? tr("Ranked over the 200 most recent invoices; the tile totals them all.") : undefined,
@@ -1305,19 +1307,15 @@ export function buildMarginDrill(
  * DSO → the unpaid final invoices behind the figure (`/final-invoices`).
  *
  * `dsoDays` is the tile's weighted average over every open invoice; the table
- * ranks the page by age so the reader sees what is pulling it up.
+ * ranks the page by age, from each invoice's own date, so the reader sees what
+ * is pulling it up.
  */
 export function buildDsoDrill(rows: Row[] | null, dsoDays: number | null, currency: string): Drill {
   const today = new Date();
-  const open = (rows || []).filter(
-    (r) => isLockedFinal(r) && (Number(r.total_ttc) || 0) > (Number(r.amount_paid) || 0),
-  );
-  const age = (r: Row) => daysBetween(new Date(str(r.created_at)), today);
+  const open = (rows || []).filter((r) => isLockedFinal(r) && stillOwed(r) > 0);
+  const age = (r: Row) => daysBetween(new Date(str(r.invoice_date)), today);
   const ranked = [...open].sort((a, b) => age(b) - age(a));
-  const outstanding = open.reduce(
-    (sum, r) => sum + ((Number(r.total_ttc) || 0) - (Number(r.amount_paid) || 0)),
-    0,
-  );
+  const outstanding = open.reduce((sum, r) => sum + stillOwed(r), 0);
   return {
     title: tr("Days Sales Outstanding"),
     badge: { tone: "blue", text: dsoDays === null ? tr("Not measurable") : dayNoun(dsoDays) },
@@ -1331,9 +1329,9 @@ export function buildDsoDrill(rows: Row[] | null, dsoDays: number | null, curren
       key: str(r.invoice_id) || str(r.doc_number),
       cells: [
         str(r.doc_number) || str(r.invoice_id).slice(0, 8),
-        dateFmt(r.created_at),
+        dateFmt(r.invoice_date),
         String(age(r)),
-        grouped((Number(r.total_ttc) || 0) - (Number(r.amount_paid) || 0)),
+        grouped(stillOwed(r)),
       ],
     })),
     note: (rows || []).length >= 200 ? tr("Ranked over the 200 most recent invoices; the tile weights them all.") : undefined,

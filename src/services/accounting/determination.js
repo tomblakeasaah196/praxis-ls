@@ -7,9 +7,11 @@
  *
  *   sale     (final invoice, §8.3): per line -> credit revenue 706/707 (+ output
  *            VAT 4432 from the tax code); débours -> credit 4731, NO VAT; the
- *            counterpart 4111 is debited the full total (HT + VAT + débours).
+ *            client's own account, under 4111, is debited the full total
+ *            (HT + VAT + débours).
  *   purchase (supplier invoice, §8.5): per line -> debit expense 6xx (+ recoverable
- *            input VAT 4452); the counterpart 4011 is credited the full TTC.
+ *            input VAT 4452); the supplier's own account, under 4011, is
+ *            credited the full TTC.
  *
  * `compute` is pure (no DB) and cent-accurate so it is unit-testable against the
  * KB worked numbers. `resolve` does the DB lookups (posting_rule + the tax_code

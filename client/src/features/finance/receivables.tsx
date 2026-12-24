@@ -4,7 +4,7 @@
  * locked shared kit; every accent resolves to --primary (settings-driven).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -19,6 +19,7 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { InvoiceViews } from "./invoice-view-switch";
+import { invoiceStatus } from "./shared";
 import { DocButton } from "@/components/doc-button";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -39,6 +40,14 @@ const TONES: Record<string, Tone> = {
 const tone = (s?: string | null): Tone =>
   TONES[String(s || "").toUpperCase()] || "mute";
 const METHODS = ["BANK", "CASH", "MOBILE_MONEY", "CHEQUE"];
+/** How a payment reached us, as a person says it. */
+const METHOD_NAME: Record<string, string> = {
+  BANK: "Bank Transfer",
+  CASH: "Cash",
+  MOBILE_MONEY: "Mobile Money",
+  CHEQUE: "Cheque",
+};
+const methodName = (m?: string | null) => tr(METHOD_NAME[String(m || "").toUpperCase()] ?? enumLabel(m));
 const nameMap = (rows: Client[] | null) => {
   const m: Record<string, string> = {};
   (rows || []).forEach((c) => {
@@ -103,7 +112,7 @@ function ReceiptForm({
     setError(null);
     try {
       const created = await api.createReceipt({
-        client_id: f.client_id || undefined,
+        client_id: f.client_id,
         method: f.method,
         treasury_account_id: f.treasury_account_id || undefined,
         amount: Number(f.amount),
@@ -116,7 +125,7 @@ function ReceiptForm({
           // The receipt IS created — saying otherwise would have them log it
           // twice. Name what actually failed instead.
           setError(
-            "The receipt was saved, but its slip did not upload. Attach it again from the receipt.",
+            tr("The receipt was saved, but its slip did not upload. Attach it again from the receipt."),
           );
           return;
         }
@@ -134,16 +143,16 @@ function ReceiptForm({
       open
       onClose={onClose}
       title={tr("New Receipt")}
-      description="Log a customer payment; post it to allocate FIFO against open invoices."
+      description={tr("Record what a client paid. Posting it settles their oldest invoices first.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Client")}>
+          <Field label={tr("Client")} required>
             <Select
               value={f.client_id}
               onChange={(e) => set("client_id", e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{tr("Select client…")}</option>
               {(clients || []).map((c) => (
                 <option key={c.client_id} value={c.client_id}>
                   {c.name}
@@ -151,7 +160,7 @@ function ReceiptForm({
               ))}
             </Select>
           </Field>
-          <Field label={tr("Method")} required>
+          <Field label={trc("Method", "payment")} required>
             <Select
               value={f.method}
               onChange={(e) => {
@@ -161,23 +170,23 @@ function ReceiptForm({
             >
               {METHODS.map((m) => (
                 <option key={m} value={m}>
-                  {m.replace(/_/g, " ")}
+                  {methodName(m)}
                 </option>
               ))}
             </Select>
           </Field>
           {wantsAccount && (
             <Field
-              label="Receiving Account"
+              label={tr("Receiving Account")}
               required
               className="sm:col-span-2"
-              hint="Bank / mobile-money account the funds landed in."
+              about={tr("The bank or mobile money account the money landed in.")}
             >
               <Select
                 value={f.treasury_account_id}
                 onChange={(e) => set("treasury_account_id", e.target.value)}
               >
-                <option value="">Select account…</option>
+                <option value="">{tr("Select account…")}</option>
                 {accounts.map((t) => (
                   <option
                     key={t.treasury_account_id}
@@ -199,20 +208,20 @@ function ReceiptForm({
               onChange={(e) => set("amount", e.target.value)}
             />
           </Field>
-          <Field label="Received On">
+          <Field label={tr("Received On")}>
             <DateField
               value={f.received_on}
               onChange={(iso) => set("received_on", iso)}
             />
           </Field>
           <Field
-            label="Reference / Slip"
+            label={tr("Bank Slip")}
             className="sm:col-span-2"
-            hint="Attach the bank slip, transfer confirmation or cheque image (optional)."
+            about={tr("The bank slip, the transfer confirmation or a picture of the cheque.")}
           >
             <FilePicker
               accept="image/*,application/pdf"
-              hint="Image or PDF · optional"
+              hint={tr("Image or PDF, optional")}
               onPick={(files) => void slip.pick(files)}
             />
             <UploadList
@@ -227,12 +236,13 @@ function ReceiptForm({
         <FormButtons
           busy={busy}
           disabled={
+            !f.client_id ||
             !(Number(f.amount) > 0) ||
             (wantsAccount && !f.treasury_account_id) ||
             busy
           }
           onCancel={onClose}
-          saveLabel="Create receipt"
+          saveLabel={tr("Create Receipt")}
         />
       </form>
     </Modal>
@@ -256,6 +266,9 @@ function PostForm({
     source_doc_ref: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  // One company: it is the one that was paid, and nobody is asked.
+  const only = entities?.length === 1 ? entities[0].entity_id : "";
+  const entityId = f.entity_id || only;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
@@ -264,7 +277,7 @@ function PostForm({
     setError(null);
     try {
       await api.postReceipt(receipt.receipt_id, {
-        entity_id: f.entity_id || undefined,
+        entity_id: entityId || undefined,
         entry_date: f.entry_date,
         source_doc_ref: f.source_doc_ref || undefined,
       });
@@ -280,17 +293,17 @@ function PostForm({
     <Modal
       open
       onClose={onClose}
-      title="Post receipt"
-      description={`Allocate ${money(receipt.amount)} FIFO to open invoices and book the cash entry.`}
+      title={tr("Post Receipt")}
+      description={tv("{{amount}} settles the client's oldest invoices first. What is left stays in the client's favour.", { amount: money(receipt.amount) })}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")}>
+          <Field label={tr("Entity")} required>
             <Select
-              value={f.entity_id}
+              value={entityId}
               onChange={(e) => set("entity_id", e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{tr("Select entity…")}</option>
               {(entities || []).map((en) => (
                 <option key={en.entity_id} value={en.entity_id}>
                   {en.legal_name || en.code}
@@ -304,20 +317,20 @@ function PostForm({
               onChange={(iso) => set("entry_date", iso)}
             />
           </Field>
-          <Field label={tr("Source Doc Ref")} className="sm:col-span-2">
+          <Field label={tr("Source Document Ref")} className="sm:col-span-2">
             <Input
               value={f.source_doc_ref}
               onChange={(e) => set("source_doc_ref", e.target.value)}
-              placeholder="Bank slip / transfer ref"
+              placeholder={tr("Bank slip or transfer reference")}
             />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy}
+          disabled={busy || !entityId || !f.entry_date}
           onCancel={onClose}
-          saveLabel="Post & allocate"
+          saveLabel={tr("Post Receipt")}
         />
       </form>
     </Modal>
@@ -353,8 +366,8 @@ function ReceiptDrawer({
       open
       onClose={onClose}
       size="lg"
-      title={`Receipt · ${money(receipt.amount)}`}
-      description={`${clientLabel} · ${enumLabel(receipt.method)}`}
+      title={`${tr("Receipt")} · ${money(receipt.amount)}`}
+      description={[clientLabel, methodName(receipt.method)].filter(Boolean).join(" · ")}
     >
       {d.loading ? (
         <div className="py-8 text-center micro">{tr("Loading…")}</div>
@@ -370,7 +383,7 @@ function ReceiptDrawer({
               </div>
             </div>
             <div className="rounded-lg border border-border bg-card/40 px-3.5 py-2.5">
-              <div className="micro mb-1">{tr("Received")}</div>
+              <div className="micro mb-1">{tr("Received On")}</div>
               <div className="num text-lg font-medium">
                 {dateFmt(rec.received_on)}
               </div>
@@ -378,12 +391,12 @@ function ReceiptDrawer({
             <div className="rounded-lg border border-border bg-card/40 px-3.5 py-2.5">
               <div className="micro mb-1">{tr("Status")}</div>
               <div className="mt-1">
-                <Pill tone={tone(rec.status)}>{enumLabel(rec.status)}</Pill>
+                <Pill tone={tone(rec.status)}>{invoiceStatus(rec.status)}</Pill>
               </div>
             </div>
           </div>
           <div>
-            <div className="micro mb-2">Allocations (FIFO)</div>
+            <div className="micro mb-2">{tr("Invoices Paid")}</div>
             {(rec.allocations || []).length ? (
               <ol className="space-y-1.5">
                 {(rec.allocations || []).map((a, i) => (
@@ -393,9 +406,8 @@ function ReceiptDrawer({
                   >
                     <span className="num text-sm">
                       {a.invoice_id
-                        ? invoiceNo[a.invoice_id] ||
-                          `Invoice ${a.invoice_id.slice(0, 8)}`
-                        : "—"}
+                        ? invoiceNo[a.invoice_id] || tr("Invoice")
+                        : ""}
                     </span>
                     <span className="num text-sm text-primary-ink">
                       {money(a.amount)}
@@ -405,8 +417,9 @@ function ReceiptDrawer({
               </ol>
             ) : (
               <span className="micro">
-                Not yet allocated — post the receipt to allocate it against open
-                invoices.
+                {rec.status === "DRAFT"
+                  ? tr("None yet. Posting the receipt settles the client's oldest invoices first.")
+                  : tr("None. The money stays in the client's favour.")}
               </span>
             )}
           </div>
@@ -414,7 +427,7 @@ function ReceiptDrawer({
             <DocButton
               docType="PAYMENT_RECEIPT"
               id={receipt.receipt_id}
-              title={`Receipt ${money(receipt.amount)}`}
+              title={`${tr("Receipt")} ${money(receipt.amount)}`}
             />
           </div>
         </div>
@@ -448,29 +461,29 @@ export function ReceivablesPage() {
   const columns: Column<api.Receipt>[] = [
     {
       key: "received_on",
-      label: "Received",
+      label: tr("Received On"),
       render: (r) => <span className="num">{dateFmt(r.received_on)}</span>,
     },
     {
       key: "client_id",
-      label: "Client",
-      render: (r) => (r.client_id ? clientName[r.client_id] || "—" : "—"),
+      label: tr("Client"),
+      render: (r) => (r.client_id ? clientName[r.client_id] || "" : ""),
     },
     {
       key: "method",
-      label: "Method",
-      render: (r) => <Pill tone="mute">{enumLabel(r.method)}</Pill>,
+      label: trc("Method", "payment"),
+      render: (r) => <Pill tone="mute">{methodName(r.method)}</Pill>,
     },
     {
       key: "amount",
-      label: "Amount",
+      label: tr("Amount"),
       className: "num text-right",
       render: (r) => money(r.amount),
     },
     {
       key: "status",
-      label: "Status",
-      render: (r) => <Pill tone={tone(r.status)}>{enumLabel(r.status)}</Pill>,
+      label: tr("Status"),
+      render: (r) => <Pill tone={tone(r.status)}>{invoiceStatus(r.status)}</Pill>,
     },
     {
       key: "_a",
@@ -484,7 +497,7 @@ export function ReceivablesPage() {
           // preference (Phase 5).
           <RowActions>
             <Button size="sm" variant="outline" onClick={() => setPosting(r)}>
-              Post
+              {trc("Post", "ledger")}
             </Button>
           </RowActions>
         ) : null,
@@ -496,17 +509,17 @@ export function ReceivablesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Ageing")}
-        description="Ageing, receipts and dunning — the collections side of the money loop."
-        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New receipt")}</Button>}
+        description={tr("What clients still owe, how late it is, and the payments received.")}
+        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Receipt")}</Button>}
       />
       <HubTabs />
       <InvoiceViews />
       <KpiRow>
-        <KpiTile label="Current" value={money(a?.current)} />
-        <KpiTile label="1–30 days" value={money(a?.d1_30)} />
-        <KpiTile label="31–60 days" value={money(a?.d31_60)} />
-        <KpiTile label="61–90 days" value={money(a?.d61_90)} />
-        <KpiTile label="90+ days" value={money(a?.d90_plus)} />
+        <KpiTile label={tr("Not Due Yet")} value={money(a?.current)} />
+        <KpiTile label={tr("1 to 30 Days Late")} value={money(a?.d1_30)} />
+        <KpiTile label={tr("31 to 60 Days Late")} value={money(a?.d31_60)} />
+        <KpiTile label={tr("61 to 90 Days Late")} value={money(a?.d61_90)} />
+        <KpiTile label={tr("Over 90 Days Late")} value={money(a?.d90_plus)} />
       </KpiRow>
 
       {/* Client-portal "I've paid" claims waiting for finance — absent when none. */}
@@ -521,8 +534,8 @@ export function ReceivablesPage() {
       {(dunning.data?.reminders || []).length > 0 && (
         <div className="mb-5 rounded-lg border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn))]/10 px-4 py-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-medium">Dunning reminders due</span>
-            <Pill tone="warn">{dunning.data?.count} overdue</Pill>
+            <span className="text-sm font-medium">{tr("Payment Reminders to Send")}</span>
+            <Pill tone="warn">{dunning.data?.count}</Pill>
           </div>
           <ol className="space-y-1">
             {(dunning.data?.reminders || []).slice(0, 6).map((rm) => (
@@ -531,11 +544,11 @@ export function ReceivablesPage() {
                 className="flex items-center justify-between text-sm"
               >
                 <span>
-                  {rm.doc_number || rm.invoice_id.slice(0, 8)}
+                  {rm.doc_number || tr("Invoice")}
                   {rm.client_id ? ` · ${clientName[rm.client_id] || ""}` : ""}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="micro">{rm.days_overdue}d overdue</span>
+                  <span className="micro">{tv("{{n}} days late", { n: rm.days_overdue })}</span>
                   <span className="num">{money(rm.outstanding)}</span>
                 </span>
               </li>
@@ -553,8 +566,8 @@ export function ReceivablesPage() {
         onRowClick={(r) => setView(r)}
         highlightRowKey={focusId}
         empty={{
-          title: "No receipts yet",
-          hint: "Log a customer payment to start allocating against invoices.",
+          title: tr("No receipts yet"),
+          hint: tr("Record what a client paid to settle their invoices."),
         }}
       />
 
@@ -582,7 +595,7 @@ export function ReceivablesPage() {
       {view && (
         <ReceiptDrawer
           receipt={view}
-          clientLabel={view.client_id ? clientName[view.client_id] || "—" : "—"}
+          clientLabel={view.client_id ? clientName[view.client_id] || "" : ""}
           onClose={() => setView(null)}
         />
       )}

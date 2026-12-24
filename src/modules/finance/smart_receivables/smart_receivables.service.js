@@ -1,15 +1,16 @@
 /**
  * Smart Receivables (MOD-52, KB §8) — receipts, FIFO allocation, ageing, dunning.
- * Lifecycle: createDraft → post (allocate + Dr cash / Cr 4111 + capture). Ageing
- * and reminder planning are read-only. Business rules (dunning policy, default
+ * Lifecycle: createDraft → post (allocate + Dr cash / Cr the client's own account
+ * + capture). Ageing and reminder planning are read-only. Business rules (dunning policy, default
  * cash accounts) come from tenant settings. All SQL is in the repo.
  */
 "use strict";
 
 const repo = require("./smart_receivables.repo");
 const events = require("./smart_receivables.events");
-const { ageingBuckets, planAllocation, dunningFor, daysOverdue } = require("./smart_receivables.rules");
+const { ageingBuckets, planAllocation, dunningFor, daysOverdue, round2 } = require("./smart_receivables.rules");
 const journalEntry = require("../journal_entry/journal_entry.service");
+const partyAccounting = require("../../master/party-accounting.service");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
@@ -32,6 +33,7 @@ const CASH_ROLE = { CASH: "cash", MOBILE_MONEY: "treasury", BANK: "treasury", CH
 
 async function createDraft(client, { clientId = null, method = "BANK", treasuryAccountId = null, amount, receivedOn, actor = {} }) {
   if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
+  partyAccounting.assertParty("client", clientId);
   await client.query("BEGIN");
   try {
     const receipt = await repo.insertReceipt(client, {
@@ -52,7 +54,23 @@ async function cashCoaFor(client, receipt) {
   return accountFor(client, CASH_ROLE[receipt.method] || "treasury");
 }
 
-/** Post a DRAFT receipt: FIFO-allocate, Dr cash / Cr 4111 (full amount), capture. */
+/**
+ * What the receipt credits (E2E-77). The money paid for an invoice goes to the
+ * account that invoice was posted to, so the two close each other; what is left
+ * over stays on the client's own account, in their favour.
+ */
+async function creditLines(client, { clientId, plan, invoices }) {
+  const byAccount = new Map();
+  const credit = (account, amount) => byAccount.set(account, round2((byAccount.get(account) || 0) + amount));
+  const entryOf = new Map(invoices.map((i) => [i.invoice_id, i.entry_id]));
+  for (const alloc of plan.allocations) {
+    credit(await partyAccounting.settlingAccount(client, { kind: "client", partyId: clientId, entryId: entryOf.get(alloc.invoice_id) }), alloc.amount);
+  }
+  if (plan.unapplied > 0) credit(await partyAccounting.ownAccount(client, { kind: "client", partyId: clientId }), plan.unapplied);
+  return [...byAccount].map(([account, amount]) => ({ account_code: account, debit: 0, credit: amount }));
+}
+
+/** Post a DRAFT receipt: FIFO-allocate, Dr cash / Cr the client's account (full amount), capture. */
 /**
  * OBS L2. Cash arriving is the event a finance team reconciles against a bank statement. It was invisible.
  */
@@ -65,7 +83,7 @@ async function post(client, opts) {
   );
 }
 
-async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, customerAccount = null, actor = {}, ip = null }) {
+async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, actor = {}, ip = null }) {
   const receipt = await repo.getReceipt(client, receiptId);
   if (!receipt) throw new AppError("NOT_FOUND", "Receipt not found", 404);
   if (receipt.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT receipt can be posted", 422);
@@ -74,6 +92,11 @@ async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, 
   try {
     // DN-05: a second post of the same draft waits here, then is refused.
     await lockForPost(client, "payment_receipt", receiptId, ["DRAFT"], "This receipt has already been posted.");
+    // A receipt that named nobody was offered every client's invoices, and paid
+    // the oldest ones, whoever owed them.
+    if (!receipt.client_id) {
+      throw new AppError("CLIENT_REQUIRED", "This receipt names no client. Record it again and choose who paid.", 422);
+    }
     // DATA 5.3: LOCK the open invoices before planning the allocation. This is
     // the only caller that WRITES allocations; the read-only callers below
     // deliberately do not lock. Two concurrent receipts for one client used to
@@ -90,7 +113,7 @@ async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, 
       description: "Customer receipt", sourceDocRef: sourceDocRef || ref(receiptId), source: "SYSTEM_RULE",
       lines: [
         { account_code: cashCoa, debit: Number(receipt.amount), credit: 0 },
-        { account_code: await accountFor(client, "customer", customerAccount), debit: 0, credit: Number(receipt.amount) },
+        ...(await creditLines(client, { clientId: receipt.client_id, plan, invoices: openInv })),
       ],
       validate: true, actor, ip,
     });
@@ -121,8 +144,8 @@ async function ageing(client, { clientId = null, asOf = null } = {}) {
 /**
  * Overdue detail — the invoice-level companion to `ageing`.
  *
- * Both read the SAME `repo.openInvoices` rows (outstanding = total_ttc net of
- * payment_allocation), so the total returned here is reconcilable with the
+ * Both read the SAME `repo.openInvoices` rows (`outstanding` is what each still
+ * owes, invoice-owed.sql), so the total returned here is reconcilable with the
  * ageing report's past-due buckets by construction: this total equals
  * d1_30 + d31_60 + d61_90 + d90_plus for the same `asOf`. That's the point —
  * the Control Tower card and its drill-down were previously computed from two

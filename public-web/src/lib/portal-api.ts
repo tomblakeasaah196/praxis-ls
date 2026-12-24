@@ -330,6 +330,8 @@ export type InvoiceSummary = {
   currency: string;
   total: number;
   paid: number;
+  /** What credit notes took off it: never called a payment. */
+  credited?: number;
   in_review: number;
   outstanding: number;
   state: InvoiceState;

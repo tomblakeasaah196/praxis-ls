@@ -22,6 +22,7 @@ import {
   buildPurchaseRequestsDrill,
   buildQuoteRequestsDrill,
 } from "./drilldowns";
+import { grouped } from "./model";
 
 const iso = (daysAgo: number) =>
   new Date(Date.now() - daysAgo * 86400_000).toISOString();
@@ -49,9 +50,9 @@ describe("buildCashCollectedDrill", () => {
 
 describe("buildPayablesDrill", () => {
   const rows = [
-    { supplier_invoice_id: "a", doc_number: "SI-1", status: "POSTED_LOCKED", amount_ttc: 80000, amount_paid: 30000, due_on: iso(5) },
-    { supplier_invoice_id: "b", doc_number: "SI-2", status: "PAID", amount_ttc: 40000, amount_paid: 40000, due_on: iso(5) },
-    { supplier_invoice_id: "c", doc_number: "SI-3", status: "POSTED_LOCKED", amount_ttc: 10000, amount_paid: 0, due_on: iso(-9) },
+    { supplier_invoice_id: "a", doc_number: "SI-1", status: "POSTED_LOCKED", amount_ttc: 80000, wht_total: 2000, amount_paid: 30000, owed: 48000, due_on: iso(5) },
+    { supplier_invoice_id: "b", doc_number: "SI-2", status: "PAID", amount_ttc: 40000, amount_paid: 40000, owed: 0, due_on: iso(5) },
+    { supplier_invoice_id: "c", doc_number: "SI-3", status: "POSTED_LOCKED", amount_ttc: 10000, amount_paid: 0, owed: 10000, due_on: iso(-9) },
   ];
 
   it("counts only what is still owed AND past due — settled and not-yet-due drop out", () => {
@@ -60,11 +61,17 @@ describe("buildPayablesDrill", () => {
     expect(d.rows[0].cells[0]).toBe("SI-1");
   });
 
+  it("shows what the supplier is still paid: the tax withheld from them is not theirs", () => {
+    const d = buildPayablesDrill(rows, "XAF");
+    expect(d.rows[0].cells[3]).toBe(grouped(48000));
+    expect(d.meta[1].value).toBe(grouped(48000));
+  });
+
   it("ranks by outstanding, biggest first", () => {
     const d = buildPayablesDrill(
       [
-        { supplier_invoice_id: "s", doc_number: "SMALL", status: "MATCHED", amount_ttc: 100, amount_paid: 0, due_on: iso(3) },
-        { supplier_invoice_id: "b", doc_number: "BIG", status: "MATCHED", amount_ttc: 900, amount_paid: 0, due_on: iso(3) },
+        { supplier_invoice_id: "s", doc_number: "SMALL", status: "MATCHED", amount_ttc: 100, amount_paid: 0, owed: 100, due_on: iso(3) },
+        { supplier_invoice_id: "b", doc_number: "BIG", status: "MATCHED", amount_ttc: 900, amount_paid: 0, owed: 900, due_on: iso(3) },
       ],
       "XAF",
     );
@@ -122,14 +129,22 @@ describe("buildMarginDrill", () => {
 
 describe("buildDsoDrill", () => {
   const invoices = [
-    { invoice_id: "i1", doc_number: "INV-OLD", type: "FINAL", status: "ISSUED_LOCKED", total_ttc: 100000, amount_paid: 0, created_at: iso(60) },
-    { invoice_id: "i2", doc_number: "INV-NEW", type: "FINAL", status: "ISSUED_LOCKED", total_ttc: 50000, amount_paid: 0, created_at: iso(5) },
+    { invoice_id: "i1", doc_number: "INV-OLD", type: "FINAL", status: "ISSUED_LOCKED", total_ttc: 100000, owed: 60000, invoice_date: iso(60), created_at: iso(1) },
+    { invoice_id: "i2", doc_number: "INV-NEW", type: "FINAL", status: "ISSUED_LOCKED", total_ttc: 50000, owed: 50000, invoice_date: iso(5), created_at: iso(5) },
+    // Settled by the client's advance and a credit note: no payment was ever recorded against it.
+    { invoice_id: "i3", doc_number: "INV-SETTLED", type: "FINAL", status: "ISSUED_LOCKED", total_ttc: 70000, owed: 0, invoice_date: iso(90), created_at: iso(90) },
   ];
 
   it("shows the TILE's weighted average and ranks the page oldest first", () => {
     const d = buildDsoDrill(invoices, 47, "XAF");
     expect(d.badge.text).toBe("47 days");
     expect(d.rows.map((r) => r.cells[0])).toEqual(["INV-OLD", "INV-NEW"]);
+  });
+
+  it("ages each invoice from its own date, and adds up what is left to pay on it", () => {
+    const d = buildDsoDrill(invoices, 47, "XAF");
+    expect(d.rows[0].cells.slice(2)).toEqual(["60", grouped(60000)]);
+    expect(d.meta[1].value).toBe(grouped(110000));
   });
 
   it("nothing outstanding is 'not measurable', never 0 days", () => {

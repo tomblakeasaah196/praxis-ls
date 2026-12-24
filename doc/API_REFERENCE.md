@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2335 |
+| Routes | 2341 |
 | Modules mounted | 143 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2335 mounted routes, grouped by path prefix.
+All 2341 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -854,12 +854,16 @@ All 2335 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/costing-requests/:id` | — |
 | POST | `/api/tenant/costing-requests/:id/assign` | — |
 | POST | `/api/tenant/costing-requests/:id/cancel` | — |
+| GET | `/api/tenant/costing-requests/:id/documents/:docId/download` | — |
+| GET | `/api/tenant/costing-requests/:id/documents/:docId/preview` | — |
 | POST | `/api/tenant/costing-requests/:id/priced` | — |
+| POST | `/api/tenant/costing-requests/:id/remind` | — |
 | POST | `/api/tenant/costing-requests/:id/start` | — |
 | GET | `/api/tenant/costing-requests/file-form` | — |
 | GET | `/api/tenant/costing-requests/for-lead/:leadId` | — |
 | GET | `/api/tenant/costing-requests/kpis` | — |
 | GET | `/api/tenant/costing-requests/officers` | — |
+| GET | `/api/tenant/costing-requests/who-can-price` | — |
 
 ### `tenant/costings`
 
@@ -1675,6 +1679,8 @@ All 2335 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/me/preferences/calls` | yes |
 | GET | `/api/tenant/me/preferences/language` | — |
 | PUT | `/api/tenant/me/preferences/language` | yes |
+| GET | `/api/tenant/me/preferences/mail` | — |
+| PUT | `/api/tenant/me/preferences/mail` | yes |
 | GET | `/api/tenant/me/preferences/shell` | — |
 | PUT | `/api/tenant/me/preferences/shell` | yes |
 

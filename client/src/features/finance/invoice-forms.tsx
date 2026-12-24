@@ -21,6 +21,7 @@ import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
 import {
   useOptions,
+  withChosen,
   optionLabel,
   expandInvLines,
   type InvLine,
@@ -244,6 +245,8 @@ export function InvoiceDraftForm({
   const { opts: clients } = useOptions(fin.loadClients, open);
   const [entityId, setEntityId] = React.useState("");
   const [clientId, setClientId] = React.useState("");
+  /** The chosen file's client, named even when the list above does not reach it. */
+  const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
   const [dossierId, setDossierId] = React.useState("");
   const [lines, setLines] = React.useState<InvLine[]>([blankInvLine()]);
   const [busy, setBusy] = React.useState(false);
@@ -253,6 +256,7 @@ export function InvoiceDraftForm({
 
   React.useEffect(() => {
     if (!open) return;
+    setFileClient(null);
     setEntityId("");
     setClientId("");
     setDossierId("");
@@ -317,7 +321,7 @@ export function InvoiceDraftForm({
               onChange={(e) => setClientId(e.target.value)}
             >
               <option value="">{tr("Select client…")}</option>
-              {clients.map((o) => (
+              {withChosen(clients, fileClient).map((o) => (
                 <option key={o.id} value={o.id}>
                   {optionLabel(o)}
                 </option>
@@ -325,10 +329,17 @@ export function InvoiceDraftForm({
             </Select>
           </Field>
           <OperationsFilePicker
-            label={tr("Operations file")}
-            hint={tr("The invoice takes the file's service, and the advances paid on it are deducted.")}
+            about={tr("The invoice takes the file's service, and the advances paid on it are deducted.")}
             value={dossierId || null}
-            onSelect={(picked) => setDossierId(picked.dossier_id)}
+            onSelect={(picked, file) => {
+              setDossierId(picked.dossier_id);
+              // The file says who it is for and which company runs it, so neither is asked again.
+              if (!entityId && file.entity_id) setEntityId(String(file.entity_id));
+              if (!clientId && file.client_id) {
+                setFileClient({ id: String(file.client_id), label: String(picked.client_name || "") });
+                setClientId(String(file.client_id));
+              }
+            }}
             onClear={() => setDossierId("")}
           />
         </div>
@@ -351,35 +362,45 @@ export function InvoiceDraftForm({
   );
 }
 
+/** What a draft still needs, one sentence each, in the order the edit form asks for it. */
+const STILL_NEEDS: Record<"client_id" | "dossier_id", string> = {
+  client_id: "It has no client. Choose who is billed.",
+  dossier_id: "It has no operations file. Every invoice is recorded on the file it bills.",
+};
+
 export function InvoiceSubmitForm({
   invoice,
   onClose,
   onSubmitted,
+  onEdit,
 }: {
   invoice: Record<string, unknown> | null;
   onClose: () => void;
   onSubmitted: () => void;
+  /** Opens the draft to be completed, when it cannot be submitted as it stands. */
+  onEdit: (id: string) => void;
 }) {
   const can = useCan("MOD-51");
   const [entryDate, setEntryDate] = React.useState(fin.today());
-  const [sourceRef, setSourceRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!invoice) return;
     setEntryDate(fin.today());
-    setSourceRef(String(invoice.doc_number ?? invoice.ref ?? ""));
     setError(null);
   }, [invoice]);
 
   const id = invoice
     ? String(invoice.invoice_id ?? invoice.final_invoice_id ?? invoice.id ?? "")
     : "";
-  const canSubmit = !!id && !!entryDate && !!sourceRef && !busy;
   const [totals, setTotals] = React.useState<Awaited<
     ReturnType<typeof fin.getInvoiceTotals>
   > | null>(null);
+  // Known before anyone is asked to approve it. While the figures load, or when
+  // they cannot be read, the server still refuses an incomplete invoice.
+  const needs = totals?.missing ?? [];
+  const canSubmit = !!id && !!entryDate && needs.length === 0 && !busy;
   React.useEffect(() => {
     if (!id) {
       setTotals(null);
@@ -403,10 +424,7 @@ export function InvoiceSubmitForm({
     setBusy(true);
     setError(null);
     try {
-      await fin.submitInvoice(id, {
-        entry_date: entryDate,
-        source_doc_ref: sourceRef,
-      });
+      await fin.submitInvoice(id, { entry_date: entryDate });
       onSubmitted();
       onClose();
     } catch (e) {
@@ -426,21 +444,32 @@ export function InvoiceSubmitForm({
       description={tr("Once approved, the invoice is numbered and posted, and the advances paid on its file are deducted.")}
     >
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Posting Date")} required>
-            <DateField
-              value={entryDate}
-              onChange={setEntryDate}
-            />
-          </Field>
-          <Field label={tr("Source Document Ref")} required>
-            <Input
-              value={sourceRef}
-              onChange={(e) => setSourceRef(e.target.value)}
-              placeholder="INV-2026-0001"
-            />
-          </Field>
-        </div>
+        <Field
+          label={tr("Invoice Date")}
+          about={tr("If somebody has to approve the invoice, it is dated the day they approve it instead.")}
+          required
+          className="sm:max-w-xs"
+        >
+          <DateField
+            value={entryDate}
+            onChange={setEntryDate}
+          />
+        </Field>
+        {needs.length > 0 && (
+          <Callout
+            tone="warn"
+            title={tr("This invoice is not ready to submit")}
+            action={
+              <Button size="sm" variant="outline" onClick={() => onEdit(id)}>
+                {tr("Edit Draft")}
+              </Button>
+            }
+          >
+            {needs.map((what) => (
+              <p key={what}>{tr(STILL_NEEDS[what])}</p>
+            ))}
+          </Callout>
+        )}
         {totals && (
           <div className="rounded-lg border border-border bg-card/40 p-3 text-sm">
             <div className="micro mb-2 uppercase tracking-wide">
@@ -449,21 +478,21 @@ export function InvoiceSubmitForm({
             <div className="grid grid-cols-2 gap-y-1">
               <span className="text-muted-foreground">{tr("Services (HT)")}</span>
               <span className="num text-right">
-                {amount(totals.totals.subtotal_ht)}
+                {amount(totals.totals.subtotal_ht, "XAF")}
               </span>
               <span className="text-muted-foreground">
                 {tr("Disbursements")}
               </span>
               <span className="num text-right">
-                {amount(totals.totals.disbursement_total)}
+                {amount(totals.totals.disbursement_total, "XAF")}
               </span>
               <span className="text-muted-foreground">{tr("VAT")}</span>
               <span className="num text-right">
-                {amount(totals.totals.tax_total)}
+                {amount(totals.totals.tax_total, "XAF")}
               </span>
               <span className="font-medium text-foreground">{tr("Total TTC")}</span>
               <span className="num text-right font-medium text-primary-ink">
-                {amount(totals.totals.total)}
+                {amount(totals.totals.total, "XAF")}
               </span>
               {totals.advance_open > 0 && (
                 <>
@@ -471,7 +500,7 @@ export function InvoiceSubmitForm({
                     {tr("Advance to deduct")}
                   </span>
                   <span className="num text-right">
-                    −{amount(totals.advance_open)}
+                    −{amount(totals.advance_open, "XAF")}
                   </span>
                 </>
               )}
@@ -512,9 +541,12 @@ export function InvoiceEditForm({
    *  another but never removed, so "No client" is not offered: an invoice
    *  that has been billed to someone does not go back to billing nobody. */
   const [hadClient, setHadClient] = React.useState(false);
-  // Read-only here (the edit form does not move an invoice between files), but
-  // it is what pre-fills the finder's equipment step from the dossier's boxes.
+  // It also pre-fills the finder's equipment step from the file's own boxes.
   const [dossierId, setDossierId] = React.useState("");
+  /** The draft held a file when it opened. An invoice does not move from one
+   *  file to another here; one that has none can be given the file it bills. */
+  const [hadFile, setHadFile] = React.useState(false);
+  const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
   const [lines, setLines] = React.useState<InvLine[]>([blankInvLine()]);
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -533,6 +565,8 @@ export function InvoiceEditForm({
         setClientId(inv.client_id ? String(inv.client_id) : "");
         setHadClient(Boolean(inv.client_id));
         setDossierId(inv.dossier_id ? String(inv.dossier_id) : "");
+        setHadFile(Boolean(inv.dossier_id));
+        setFileClient(null);
         const ls = (inv.lines || []).map((l) => ({
           dictionary_item_id: l.dictionary_item_id
             ? String(l.dictionary_item_id)
@@ -542,7 +576,7 @@ export function InvoiceEditForm({
           qty: l.qty !== undefined && l.qty !== null ? String(Number(l.qty)) : "1",
           amount:
             l.unit_price !== undefined && l.unit_price !== null
-              ? String(l.unit_price)
+              ? String(Number(l.unit_price))
               : l.line_ht !== undefined && l.line_ht !== null
                 ? String(l.line_ht)
                 : "",
@@ -575,6 +609,7 @@ export function InvoiceEditForm({
     try {
       await fin.updateInvoiceDraft(invoiceId, {
         client_id: clientId || undefined,
+        dossier_id: (!hadFile && dossierId) || undefined,
         lines: billed(lines).map(payloadOf),
         ...check.override,
       });
@@ -599,19 +634,33 @@ export function InvoiceEditForm({
         <LoadingRow label={tr("Loading invoice…")} />
       ) : (
         <div className="space-y-4">
-          <Field label={tr("Client")} className="sm:max-w-sm">
-            <Select
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-            >
-              {!hadClient && <option value="">{tr("No client")}</option>}
-              {clients.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {optionLabel(o)}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={tr("Client")}>
+              <Select
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+              >
+                {!hadClient && <option value="">{tr("No client")}</option>}
+                {withChosen(clients, fileClient).map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {optionLabel(o)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <OperationsFilePicker
+              about={tr("The invoice takes the file's service, and the advances paid on it are deducted.")}
+              value={dossierId || null}
+              onSelect={(picked, file) => {
+                setDossierId(picked.dossier_id);
+                if (!clientId && file.client_id) {
+                  setFileClient({ id: String(file.client_id), label: String(picked.client_name || "") });
+                  setClientId(String(file.client_id));
+                }
+              }}
+              onClear={hadFile ? undefined : () => setDossierId("")}
+            />
+          </div>
 
           <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} />
 

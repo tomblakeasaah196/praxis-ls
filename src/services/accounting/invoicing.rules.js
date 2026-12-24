@@ -1,8 +1,9 @@
 /**
  * Pure invoicing math (KB §7/§8.3) — no DB, cent-accurate, unit-testable.
  *  - computeTotals: split resolved lines into service HT / débours / VAT / TTC.
- *  - applyAdvances: FIFO-allocate customer advances (4191) against a TTC total,
- *    returning what to clear (Dr 4191 / Cr 4111) and the net still due.
+ *  - applyAdvances: FIFO-allocate a client's advances against a TTC total,
+ *    returning what to clear (Dr their advance account / Cr their own account)
+ *    and the net still due.
  * The GL postings themselves go through determination + the ledger engine.
  */
 "use strict";

@@ -150,11 +150,14 @@ function requestView(row) {
 function invoiceView(row, asOf = today()) {
   const total = round2(row.total_ttc);
   const paid = round2(row.allocated);
+  // A credit note takes off what is left to pay, and is never called a payment.
+  const credited = round2(row.credited || 0);
   const inReview = round2(row.in_review);
-  const outstanding = Math.max(0, round2(total - paid));
+  const outstanding = Math.max(0, round2(total - paid - credited));
   let state;
   if (["CANCELLED", "REVERSED"].includes(row.status)) state = "CANCELLED";
-  else if (outstanding <= 0.005) state = "PAID";
+  // Credited in full with nothing paid: the invoice was cancelled, not settled.
+  else if (outstanding <= 0.005) state = credited > 0 && paid <= 0 ? "CANCELLED" : "PAID";
   else if (inReview > 0 && inReview >= outstanding - 0.005) state = "IN_REVIEW";
   else if (row.payment_due_on && row.payment_due_on < asOf) state = "OVERDUE";
   else if (paid > 0) state = "PART_PAID";
@@ -171,6 +174,7 @@ function invoiceView(row, asOf = today()) {
     currency: row.currency || "XAF",
     total,
     paid,
+    credited,
     in_review: inReview,
     outstanding: state === "CANCELLED" ? 0 : outstanding,
     state,

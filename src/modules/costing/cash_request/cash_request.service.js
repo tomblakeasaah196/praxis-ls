@@ -1041,11 +1041,15 @@ async function payingAccount(client, treasuryAccountId) {
  * The account a direct payment debits for each line (§2.2): what the source
  * named, else 4731 for a débours, else the item's purchase rule.
  */
-async function settleAccounts(client, lines) {
+async function settleAccounts(client, lines, cr = null) {
   const disb = await accountFor(client, "disbursement");
+  // A supplier's bill or a client's refund settles that party's own account,
+  // whatever the request was raised with (cash_request.sources `settles`).
+  const src = cr && cr.source_id ? sources.SOURCES[cr.source_kind] : null;
+  const party = src && src.settles ? await src.settles(client, cr.source_id) : null;
   const out = [];
   for (const l of lines) {
-    let acct = l.settle_account || null;
+    let acct = party || l.settle_account || null;
     if (!acct && l.is_disbursement) acct = disb;
     if (!acct && l.dictionary_item_id) acct = await costRepo.purchaseRuleAccount(client, l.dictionary_item_id);
     out.push(acct);
@@ -1145,7 +1149,7 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
     regieAdvanceId = advance.advance.regie_advance_id;
   } else {
     if (!lines.length) throw new AppError("NO_LINES", "A payment request needs at least one line", 422);
-    const { accounts, disbursementAccount } = await settleAccounts(client, lines);
+    const { accounts, disbursementAccount } = await settleAccounts(client, lines, cr);
     const vatAccount = (await financeAccounts(client)).vat_input || "4452";
     const legs = rules.directPaymentLines({
       lines, accounts, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,

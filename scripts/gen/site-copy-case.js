@@ -109,7 +109,7 @@ const CASES = {
       "account", "iban", "swift", "filter", "tab.open", "tab.paid", "tab.payments",
       "allClear", "noPaid", "noProofs", "invoice", "invoices", "dueWhen", "wasDue",
       "state.DUE", "state.OVERDUE", "state.PART_PAID", "state.PAID",
-      "state.IN_REVIEW", "state.CANCELLED", "leftToPay", "total", "paidAmount",
+      "state.IN_REVIEW", "state.CANCELLED", "leftToPay", "total", "paidAmount", "creditedAmount",
       "inReviewAmount", "issued", "dueOn", "lines", "services", "disbursements",
       "vat", "docs.title", "docs.count", "docs.all", "docs.show", "docs.hide",
       "docs.about", "proof.SUBMITTED", "proof.CONFIRMED", "proof.REJECTED",

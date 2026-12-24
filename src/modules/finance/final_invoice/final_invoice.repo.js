@@ -5,6 +5,7 @@
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
+const { POSTED_SQL, owedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -47,6 +48,10 @@ async function listLines(client, invoiceId) {
  * client happened to appear in the 50 most recent invoices. The joins are
  * LEFT so an invoice with no client or no dossier is still returned.
  *
+ * `posted=1` keeps those issued to a client, the only ones a credit note can
+ * reverse. Each row says its own date (the day a draft was saved, until it is
+ * posted) and, once posted, what it still owes.
+ *
  * @returns {Promise<{rows: Array<object>, total: number}>}
  */
 async function listInvoices(client, q = {}) {
@@ -54,6 +59,7 @@ async function listInvoices(client, q = {}) {
   const params = [limit, offset];
   const wh = ["i.type = 'FINAL'"];
   if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
+  if (q.posted) wh.push(`i.status IN ${POSTED_SQL}`);
   if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
   if (q.q) {
     params.push("%" + q.q + "%");
@@ -64,6 +70,8 @@ async function listInvoices(client, q = {}) {
     // An invoice gets its totals when it is posted: until then the list shows what its lines add up to, before VAT.
     "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN " +
       "(SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
+      `${invoiceDateSql("i")} AS invoice_date, CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed, ` +
+      "c.name AS client_name, d.ref AS dossier_ref, " +
       `${TOTAL_COL} FROM invoice i ` +
       "LEFT JOIN client_master c ON c.client_id = i.client_id " +
       "LEFT JOIN dossier d ON d.dossier_id = i.dossier_id " +
@@ -74,14 +82,41 @@ async function listInvoices(client, q = {}) {
   return splitTotal(rows);
 }
 
-async function openAdvances(client, { clientId, dossierId }) {
+/**
+ * This client's advances not used up yet, oldest first, with the entry that
+ * recorded each: its account is the one the advance leaves (E2E-77). An invoice
+ * with no client has none; it used to be offered everybody's.
+ *
+ * `forUpdate` holds the rows while an invoice is posted, so two invoices posted
+ * at the same moment cannot both spend the same advance.
+ */
+async function openAdvances(client, { clientId, dossierId, forUpdate = false }) {
+  if (!clientId) return [];
   const { rows } = await client.query(
-    "SELECT advance_id, amount, applied_amount FROM advance " +
-      "WHERE amount > applied_amount AND ($1::uuid IS NULL OR client_id = $1) AND ($2::uuid IS NULL OR dossier_id = $2) " +
-      "ORDER BY received_on ASC, created_at ASC",
-    [clientId || null, dossierId || null],
+    "SELECT advance_id, amount, applied_amount, entry_id FROM advance " +
+      "WHERE amount > applied_amount AND client_id = $1 AND ($2::uuid IS NULL OR dossier_id = $2) " +
+      "ORDER BY received_on ASC, created_at ASC" + (forUpdate ? " FOR UPDATE" : ""),
+    [clientId, dossierId || null],
   );
   return rows;
+}
+
+/** Whether any of these accounts follows its operations file, so an entry on it names one (0640 assert_line_valid). */
+async function needsOperationsFile(client, codes) {
+  const { rows } = await client.query("SELECT 1 FROM chart_of_accounts WHERE code = ANY($1) AND requires_analytic LIMIT 1", [codes]);
+  return rows.length > 0;
+}
+
+/**
+ * The days this client has to pay: those of the quotation they accepted for the
+ * file, else those on their own record. Null when neither says.
+ */
+async function paymentDays(client, { clientId, dossierId }) {
+  const quotation = await acceptedQuotationFor(client, dossierId);
+  if (quotation && quotation.payment_terms_days !== null && quotation.payment_terms_days !== undefined) return Number(quotation.payment_terms_days);
+  const { rows } = await client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [clientId || null]);
+  const days = rows[0] ? rows[0].payment_terms_days : null;
+  return days === null || days === undefined ? null : Number(days);
 }
 async function addAdvanceApplied(client, advanceId, amount) {
   await client.query("UPDATE advance SET applied_amount = applied_amount + $2 WHERE advance_id = $1", [advanceId, amount]);
@@ -99,7 +134,7 @@ async function addAdvanceApplied(client, advanceId, amount) {
 async function acceptedQuotationFor(client, dossierId) {
   if (!dossierId) return null;
   const { rows } = await client.query(
-    `SELECT quotation_id, doc_number, status, currency, total_ht, total_ttc
+    `SELECT quotation_id, doc_number, status, currency, total_ht, total_ttc, payment_terms_days
        FROM quotation
       WHERE dossier_id = $1 AND status IN ('ACCEPTED','CONVERTED')
       ORDER BY updated_at DESC, created_at DESC
@@ -121,6 +156,6 @@ async function quotationLinesFor(client, quotationId) {
 
 module.exports = {
   insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines,
-  listInvoices, openAdvances, addAdvanceApplied,
+  listInvoices, openAdvances, addAdvanceApplied, needsOperationsFile, paymentDays,
   acceptedQuotationFor, quotationLinesFor,
 };

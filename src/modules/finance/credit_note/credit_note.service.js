@@ -5,6 +5,10 @@
  * DRAFT) → post. Posting determines the lines as a sale and books the REVERSE of
  * that entry (debit/credit swapped) to the sales journal, so revenue and output
  * VAT are reduced and the customer receivable is credited. All SQL is in the repo.
+ *
+ * Raised against an invoice, it is that invoice's client's and file's, and it is
+ * credited to the account that invoice was posted to (E2E-77), so the client's
+ * balance closes on one account even when two of their records were merged since.
  */
 "use strict";
 
@@ -12,6 +16,9 @@ const repo = require("./credit_note.repo");
 const events = require("./credit_note.events");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const determination = require("../../../services/accounting/determination");
+const partyAccounting = require("../../master/party-accounting.service");
+const { assertPostable } = require("../final_invoice/final_invoice.service");
+const { POSTED_STATUSES } = require("../../../shared/finance/invoice-owed.sql");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
@@ -38,17 +45,33 @@ async function replaceLines(client, invoiceId, lines) {
 const econLinesFrom = (lineRows, dossierId) =>
   lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
 
+/**
+ * Whose credit note this is, and for which operations file. One raised against
+ * an invoice is that invoice's, whatever else was sent: it corrects what that
+ * client was billed on that file. For another client it would leave one balance
+ * too high and the other too low.
+ */
+async function partiesOf(client, { reversesInvoiceId, clientId, dossierId }) {
+  if (!reversesInvoiceId) return { client_id: clientId || null, dossier_id: dossierId || null };
+  const orig = await repo.getInvoice(client, reversesInvoiceId);
+  if (!orig) throw new AppError("NOT_FOUND", "Original invoice not found", 404);
+  if (orig.type !== "FINAL") throw new AppError("BAD_ORIGINAL", "A credit note can only reverse a FINAL invoice", 422);
+  if (!POSTED_STATUSES.includes(orig.status)) {
+    throw new AppError("BAD_ORIGINAL", "This invoice is not posted yet, so there is nothing to credit. Edit the invoice itself.", 422);
+  }
+  if (clientId && orig.client_id && clientId !== orig.client_id) {
+    throw new AppError("CLIENT_MISMATCH", "This invoice belongs to another client. Choose one of this client's invoices.", 422);
+  }
+  return { client_id: orig.client_id || clientId || null, dossier_id: orig.dossier_id || dossierId || null };
+}
+
 async function createDraft(client, opts) {
   const { entityId, clientId = null, dossierId = null, reversesInvoiceId = null, lines = [], actor = {} } = opts;
   await client.query("BEGIN");
   try {
-    if (reversesInvoiceId) {
-      const orig = await repo.getInvoice(client, reversesInvoiceId);
-      if (!orig) throw new AppError("NOT_FOUND", "Original invoice not found", 404);
-      if (orig.type !== "FINAL") throw new AppError("BAD_ORIGINAL", "A credit note can only reverse a FINAL invoice", 422);
-    }
+    const parties = await partiesOf(client, { reversesInvoiceId, clientId, dossierId });
     const cn = await repo.insertInvoice(client, {
-      entity_id: entityId, client_id: clientId, dossier_id: dossierId, type: "CREDIT_NOTE",
+      entity_id: entityId, ...parties, type: "CREDIT_NOTE",
       status: "DRAFT", reverses_invoice_id: reversesInvoiceId, issued_by: await resolveActorId(client, actor.user_id),
     });
     if (lines.length) await replaceLines(client, cn.invoice_id, lines);
@@ -66,6 +89,16 @@ async function updateDraft(client, { creditNoteId, patch = {}, lines = null, act
   try {
     const fields = {};
     for (const k of ["client_id", "dossier_id", "reverses_invoice_id"]) if (patch[k] !== undefined) fields[k] = patch[k];
+    if (Object.keys(fields).length) {
+      const next = { ...cn, ...fields };
+      // A client is only held against the invoice when this very edit names one:
+      // choosing another invoice moves the note to that invoice's client.
+      Object.assign(fields, await partiesOf(client, {
+        reversesInvoiceId: next.reverses_invoice_id,
+        clientId: patch.client_id || (next.reverses_invoice_id ? null : next.client_id),
+        dossierId: next.dossier_id,
+      }));
+    }
     if (Object.keys(fields).length) await repo.updateInvoice(client, creditNoteId, fields);
     if (Array.isArray(lines)) await replaceLines(client, creditNoteId, lines);
     await audit(client, { actorUserId: actor.user_id || null, action: "credit_note.updated", moduleKey: events.MODULE, entityRef: ref(creditNoteId), after: fields });
@@ -94,6 +127,7 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
   const lineRows = await repo.listLines(client, creditNoteId);
   if (lineRows.length === 0) throw new AppError("NO_LINES", "Credit note has no lines", 422);
   const econLines = econLinesFrom(lineRows, cn.dossier_id);
+  const original = cn.reverses_invoice_id ? await repo.getInvoice(client, cn.reverses_invoice_id) : null;
   // The company's day, not UTC's (DN-06).
   const date = entryDate || (await numbering.companyToday(client, cn.entity_id));
 
@@ -101,22 +135,25 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
   try {
     // DN-05: a second post of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", creditNoteId, ["DRAFT"], "This credit note has already been posted.");
-    const determined = await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate: date, lines: econLines });
+    await assertPostable(client, cn, [], "credit note");
+    const clientAccount = await partyAccounting.settlingAccount(client, { kind: "client", partyId: cn.client_id, entryId: original ? original.entry_id : null });
+    const determined = await determination.resolve(client, { context: "sale", counterpartAccount: clientAccount, entryDate: date, lines: econLines });
+    await assertPostable(client, cn, determined.lines, "credit note");
     // Reverse the sale entry: swap debit/credit on every determined line so
-    // revenue (707/705) and output VAT (443) are debited and the client
-    // receivable (4111) is credited — the mirror of the original invoice.
+    // revenue (707/705) and output VAT (443) are debited and the client's own
+    // account is credited, the mirror of the original invoice.
     const reversedLines = determined.lines.map((l) => ({
       account_code: l.account_code, debit: Number(l.credit) || 0, credit: Number(l.debit) || 0, dossier_id: l.dossier_id,
     }));
     const saleEntry = await journalEntry.buildAndInsert(client, {
       journalCode: "VT", entityId: cn.entity_id, entryDate: date,
-      description: "Credit note" + (cn.reverses_invoice_id ? " for invoice " + cn.reverses_invoice_id : ""),
+      description: "Credit note" + (original && original.doc_number ? " for invoice " + original.doc_number : ""),
       sourceDocRef: sourceDocRef || ref(creditNoteId), source: "SYSTEM_RULE",
       lines: reversedLines, validate: true, actor, ip,
     });
     const { number } = await numbering.allocate(client, { moduleKey: events.NUMBER_KEY, entityId: cn.entity_id, date });
     const updated = await repo.updateInvoice(client, creditNoteId, {
-      status: "POSTED_LOCKED", doc_number: number, entry_id: saleEntry.entry.entry_id,
+      status: "POSTED_LOCKED", doc_number: number, entry_id: saleEntry.entry.entry_id, issued_on: date,
       service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
       vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
     });
@@ -130,8 +167,8 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
 
 const list = (client, q) => repo.listCreditNotes(client, q);
 async function get(client, id) {
-  const cn = await repo.getInvoice(client, id);
-  if (!cn || cn.type !== "CREDIT_NOTE") return null;
+  const cn = await repo.getCreditNote(client, id);
+  if (!cn) return null;
   cn.lines = await repo.listLines(client, id);
   return cn;
 }

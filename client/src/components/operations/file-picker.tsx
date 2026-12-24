@@ -68,6 +68,7 @@ import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { useList } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
@@ -107,6 +108,7 @@ export function OperationsFilePicker({
   required,
   error,
   hint,
+  about,
   path = "/operations",
   filter,
   exclude,
@@ -128,6 +130,8 @@ export function OperationsFilePicker({
   /** Validation message, rendered under the control and wired to aria-invalid. */
   error?: string | null;
   hint?: string;
+  /** What the file is for here, behind the ⓘ beside the label, as on `<Field about>`. */
+  about?: string;
   /** A different source of files — e.g. an eligibility-filtered endpoint. It
    *  must accept `q` and `limit` and return dossier-shaped rows. */
   path?: string;
@@ -237,14 +241,29 @@ export function OperationsFilePicker({
     .filter(Boolean)
     .join(" ");
 
+  const name = (
+    <label className={labelClassName} htmlFor={baseId}>
+      {label}
+      {required && <span aria-hidden="true" className="text-destructive"> *</span>}
+    </label>
+  );
+  // The ⓘ is a sibling of the label, never inside it: a click on it would focus the box.
+  const heading = about ? (
+    <div className="flex items-center gap-1">
+      {name}
+      <InfoHint label={tv("About {{title}}", { title: label })}>{about}</InfoHint>
+    </div>
+  ) : (
+    name
+  );
+
   /* ── Chosen: name the file, and offer the way out ───────────────────────── */
   if (value) {
+    // `min-w-0`: in a form's grid a long client name would otherwise widen the
+    // column past the edge of a phone instead of being cut short.
     return (
-      <div className="flex flex-col gap-1.5">
-        <label className={labelClassName} htmlFor={baseId}>
-          {label}
-          {required && <span aria-hidden="true" className="text-destructive"> *</span>}
-        </label>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {heading}
         <div
           id={baseId}
           className="flex min-h-10 items-center justify-between gap-2 rounded-md border px-3 py-0.5 text-sm"
@@ -289,10 +308,7 @@ export function OperationsFilePicker({
   /* ── Empty: the search ──────────────────────────────────────────────────── */
   return (
     <div className="flex flex-col gap-1.5">
-      <label className={labelClassName} htmlFor={baseId}>
-        {label}
-        {required && <span aria-hidden="true" className="text-destructive"> *</span>}
-      </label>
+      {heading}
 
       <RadixPopover.Root open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>

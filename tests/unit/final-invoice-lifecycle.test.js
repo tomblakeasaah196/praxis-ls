@@ -10,7 +10,10 @@ jest.mock(
 );
 jest.mock("../../src/services/accounting/determination", () => ({
   resolve: jest.fn().mockResolvedValue({
-    lines: [{ account_code: "4111", debit: 1192500, credit: 0 }],
+    lines: [
+      { account_code: "41110007", debit: 1192500, credit: 0 },
+      { account_code: "7061", debit: 0, credit: 1000000 },
+    ],
     totals: {
       subtotal_ht: 1000000,
       disbursement_total: 0,
@@ -30,6 +33,12 @@ jest.mock("../../src/services/documents/document.service", () => ({
 jest.mock("../../src/services/workflow/executor", () => ({
   start: jest.fn().mockResolvedValue({ autoApproved: true }),
 }));
+// Which account a party has, and that balances close on it, is proven on a real
+// ledger (tests/integration/party-own-accounts.test.js).
+jest.mock("../../src/modules/master/party-accounting.service", () => ({
+  ownAccount: jest.fn().mockResolvedValue("41110007"),
+  settlingAccount: jest.fn().mockResolvedValue("41910007"),
+}));
 jest.mock("../../src/shared/events/emit", () => ({
   resolveActorId: async (c, id) => id || null,
   emitEvent: jest.fn().mockResolvedValue(),
@@ -39,11 +48,17 @@ jest.mock("../../src/shared/events/emit", () => ({
 const numbering = require("../../src/services/documents/numbering.service");
 const documents = require("../../src/services/documents/document.service");
 const executor = require("../../src/services/workflow/executor");
+const determination = require("../../src/services/accounting/determination");
+const journalEntry = require("../../src/modules/finance/journal_entry/journal_entry.service");
+const partyAccounting = require("../../src/modules/master/party-accounting.service");
+const onApproved = require("../../src/services/workflow/on-approved");
+const { audit } = require("../../src/shared/events/emit");
 const service = require("../../src/modules/finance/final_invoice/final_invoice.service");
 
 // Minimal stateful fake client around a single invoice + its lines.
-function fakeClient(initial) {
-  const st = { invoice: initial || null, lines: [] };
+// `advances` are the client's open ones, `days` what the client has to pay.
+function fakeClient(initial, { advances = [], days = null } = {}) {
+  const st = { invoice: initial || null, lines: [], applied: [] };
   return {
     st,
     query: async (sql, params = []) => {
@@ -94,15 +109,21 @@ function fakeClient(initial) {
       if (/^SELECT \* FROM invoice WHERE "?invoice_id"?/.test(s))
         return { rows: st.invoice ? [st.invoice] : [] };
       if (/^UPDATE invoice SET /.test(s)) {
-        const status = params[1];
-        st.invoice = {
-          ...st.invoice,
-          status,
-          ...(status === "POSTED_LOCKED" ? { doc_number: params[2] } : {}),
-        };
+        // Every column the update names, whatever their order.
+        for (const [, column, at] of s.matchAll(/"?(\w+)"? = \$(\d+)/g))
+          if (column !== "invoice_id") st.invoice = { ...st.invoice, [column]: params[Number(at) - 1] };
         return { rows: [st.invoice] };
       }
-      if (/^SELECT advance_id/.test(s)) return { rows: [] };
+      if (/^SELECT advance_id/.test(s)) return { rows: advances };
+      if (/^UPDATE advance SET applied_amount/.test(s)) {
+        st.applied.push([params[0], params[1]]);
+        return { rows: [] };
+      }
+      // Sales accounts are followed file by file (0640 assert_line_valid).
+      if (/^SELECT 1 FROM chart_of_accounts WHERE code = ANY\(\$1\) AND requires_analytic/.test(s))
+        return { rows: params[0].some((code) => code.startsWith("70")) ? [{}] : [] };
+      if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
+      if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
 
       /**
        * §2.7 — the pricing guard asks the tenant what its policy is
@@ -163,15 +184,10 @@ describe("final invoice lifecycle", () => {
     expect(numbering.allocate).not.toHaveBeenCalled();
   });
 
+  const DRAFT = { invoice_id: "inv1", entity_id: "e1", client_id: "c1", dossier_id: "f1", status: "DRAFT", type: "FINAL" };
+
   it("submit with no workflow auto-posts: numbers + captures the document", async () => {
-    const c = fakeClient({
-      invoice_id: "inv1",
-      entity_id: "e1",
-      client_id: null,
-      dossier_id: null,
-      status: "DRAFT",
-      type: "FINAL",
-    });
+    const c = fakeClient({ ...DRAFT });
     c.st.lines = [
       { dictionary_item_id: "i1", line_ht: 1000000, is_disbursement: false },
     ];
@@ -195,6 +211,65 @@ describe("final invoice lifecycle", () => {
     );
     expect(r.posted.doc_number).toBe("SMLS-INV-2026-0001");
     expect(r.invoice.status).toBe("POSTED_LOCKED");
+  });
+
+  it("posts to the client's own account, and is dated and due with the number it takes (E2E-77, E2E-78)", async () => {
+    const c = fakeClient({ ...DRAFT }, { days: 30 });
+    const r = await service.submit(c, { invoiceId: "inv1", entryDate: "2026-12-15", actor: {} });
+    expect(partyAccounting.ownAccount).toHaveBeenCalledWith(c, { kind: "client", partyId: "c1" });
+    expect(determination.resolve).toHaveBeenLastCalledWith(c, expect.objectContaining({ counterpartAccount: "41110007" }));
+    // The invoice is the document its entry was made from, unless another is named.
+    expect(journalEntry.buildAndInsert).toHaveBeenCalledWith(c, expect.objectContaining({ sourceDocRef: "invoice:inv1" }));
+    expect(r.invoice).toMatchObject({ issued_on: "2026-12-15", payment_due_on: "2027-01-14", advance_applied: 0 });
+  });
+
+  it("leaves the due date empty when nobody agreed one", async () => {
+    const c = fakeClient({ ...DRAFT });
+    const r = await service.submit(c, { invoiceId: "inv1", entryDate: "2026-12-15", actor: {} });
+    expect(r.invoice.payment_due_on).toBeNull();
+  });
+
+  it("deducts the client's advance from the account that holds it, and keeps what it deducted", async () => {
+    const c = fakeClient({ ...DRAFT }, { advances: [{ advance_id: "a1", amount: "200000.00", applied_amount: "0.00", entry_id: "je-adv" }] });
+    const r = await service.submit(c, { invoiceId: "inv1", entryDate: "2026-12-15", actor: {} });
+    expect(partyAccounting.settlingAccount).toHaveBeenCalledWith(c, { kind: "client", partyId: "c1", entryId: "je-adv", mirror: "ADVANCE" });
+    const entry = journalEntry.buildAndInsert.mock.calls.map(([, o]) => o).find((o) => /customer advance/.test(o.description));
+    expect(entry.lines).toEqual([
+      { account_code: "41910007", debit: 200000, credit: 0, dossier_id: "f1" },
+      { account_code: "41110007", debit: 0, credit: 200000, dossier_id: "f1" },
+    ]);
+    expect(c.st.applied).toEqual([["a1", 200000]]);
+    expect(r.invoice.advance_applied).toBe(200000);
+  });
+
+  it("refuses an incomplete invoice before anybody is asked to approve it", async () => {
+    for (const [over, missing, words] of [
+      [{ client_id: null }, ["client_id"], /has no client\. Edit the draft/],
+      [{ dossier_id: null }, ["dossier_id"], /has no operations file\. Every invoice is recorded on the file it is for/],
+      [{ client_id: null, dossier_id: null }, ["client_id", "dossier_id"], /no client and no operations file/],
+    ]) {
+      const c = fakeClient({ ...DRAFT, ...over });
+      const err = await service.submit(c, { invoiceId: "inv1", entryDate: "2026-12-15", actor: {} }).catch((e) => e);
+      expect(err).toMatchObject({ code: "INVOICE_INCOMPLETE", status: 422, details: { missing } });
+      expect(err.message).toMatch(words);
+    }
+    expect(executor.start).not.toHaveBeenCalled();
+    expect(journalEntry.buildAndInsert).not.toHaveBeenCalled();
+  });
+
+  it("goes back to its author as a draft when the approval is refused", async () => {
+    const c = fakeClient({ ...DRAFT, status: "SUBMITTED_FOR_APPROVAL" });
+    await onApproved.dispatchReject(c, "invoice:inv1", { user_id: "boss" });
+    expect(c.st.invoice.status).toBe("DRAFT");
+    expect(audit).toHaveBeenCalledWith(c, expect.objectContaining({ action: "invoice.rejected", entityRef: "invoice:inv1" }));
+    // A posted one stays posted, whatever arrives late.
+    c.st.invoice.status = "POSTED_LOCKED";
+    await onApproved.dispatchReject(c, "invoice:inv1", { user_id: "boss" });
+    expect(c.st.invoice.status).toBe("POSTED_LOCKED");
+  });
+
+  it("is decided and posted as one, so a refused posting leaves it waiting for approval", () => {
+    expect(onApproved.isAtomic("invoice:inv1")).toBe(true);
   });
 
   it("rejects editing a locked invoice", async () => {

@@ -46,7 +46,8 @@ async function list(client, q = {}) {
   if (q.class) { params.push(Number(q.class)); wh.push("class = $" + params.length); }
   if (q.parent_code) { params.push(q.parent_code); wh.push("parent_code = $" + params.length); }
   if (q.postable !== undefined) { params.push(q.postable === "true" || q.postable === true); wh.push("is_postable = $" + params.length); }
-  if (q.q) { params.push("%" + q.q + "%"); wh.push("(code ILIKE $" + params.length + " OR label_fr ILIKE $" + params.length + ")"); }
+  // Both names: somebody reading in English types the English one.
+  if (q.q) { params.push("%" + q.q + "%"); const n = "$" + params.length; wh.push(`(code ILIKE ${n} OR label_fr ILIKE ${n} OR label_en ILIKE ${n})`); }
   // The accounts a posting rule or a tax code may name, for their pickers. In
   // the query, not on the screen: a picker asks for twenty rows, and twenty
   // suppliers' own accounts under 4011 left nothing to choose (E2E-65).

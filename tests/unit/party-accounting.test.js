@@ -4,6 +4,10 @@ const {
   nextAuxCode,
   mirrorCodeFor,
   chooseMirrorCode,
+  assertParty,
+  ownAccount,
+  accountOnEntry,
+  settlingAccount,
 } = require("../../src/modules/master/party-accounting.service");
 
 describe("nextAuxCode", () => {
@@ -69,5 +73,45 @@ describe("chooseMirrorCode — collision-safe allocation (PR3 §12)", () => {
         maxMirrorChild: null,
       }),
     ).toBe("40910001");
+  });
+});
+
+/**
+ * What an entry posts to (E2E-77). The accounts themselves, and that balances
+ * close on them, are proven on a real ledger by
+ * tests/integration/party-own-accounts.test.js.
+ */
+describe("the account an entry names", () => {
+  /** Answers the party row, and the line `accountOnEntry` looks for. */
+  const db = ({ own = "41110007", onEntry = null } = {}) => ({
+    query: jest.fn(async (sql) => {
+      if (/FROM client_master/.test(sql)) return { rows: [{ client_id: "c1", coa_aux_account: own }] };
+      if (/FROM journal_line/.test(sql)) return { rows: onEntry ? [{ account_code: onEntry }] : [] };
+      throw new Error("Unmatched SQL: " + sql.slice(0, 120));
+    }),
+  });
+
+  it("is the party's own, never the general account", async () => {
+    expect(await ownAccount(db(), { kind: "client", partyId: "c1" })).toBe("41110007");
+  });
+
+  it("refuses an entry that names nobody, in words a person can act on", async () => {
+    expect(() => assertParty("client", null)).toThrow("Choose the client first: the amount is recorded on that client's own account.");
+    await expect(ownAccount(db(), { kind: "supplier", partyId: undefined })).rejects.toMatchObject({ code: "SUPPLIER_REQUIRED", status: 422 });
+  });
+
+  it("settles a document on the account that document used", async () => {
+    const c = db({ onEntry: "41110003" });
+    expect(await settlingAccount(c, { kind: "client", partyId: "c1", entryId: "je1" })).toBe("41110003");
+    // The search stays under the clients' heading, and asks for an account that still takes entries.
+    const [sql, params] = c.query.mock.calls[0];
+    expect(sql).toMatch(/coa\.is_postable/);
+    expect(params).toEqual(["je1", "4111"]);
+  });
+
+  it("else on the party's own: no entry, or one that named the general account", async () => {
+    expect(await accountOnEntry(db(), { kind: "client", entryId: null })).toBeNull();
+    expect(await settlingAccount(db(), { kind: "client", partyId: "c1", entryId: null })).toBe("41110007");
+    expect(await settlingAccount(db(), { kind: "client", partyId: "c1", entryId: "je-old" })).toBe("41110007");
   });
 });
