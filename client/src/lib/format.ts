@@ -320,12 +320,12 @@ export function distanceFmt(metres: unknown): string {
   return `${Math.round(m / 1000).toLocaleString(currentLocale())} km`;
 }
 
-/** A file's size in the units of the screen's language: "412 KB", "412 Ko". */
+/** A file's size in the units of the screen's language: "412 KB", "1.4 MB", "412 Ko". A round limit stays round: "10 MB". */
 export function fileSizeFmt(bytes: number): string {
   const byte = currentLocale() === "fr-FR" ? "o" : "B";
   if (bytes < 1024) return `${bytes} ${byte}`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} K${byte}`;
-  const megas = (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const megas = (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { maximumFractionDigits: 1 });
   return `${megas} M${byte}`;
 }
 

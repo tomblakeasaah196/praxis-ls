@@ -14,6 +14,7 @@ import { fetchLogin } from "@/lib/branding";
 import { reportClientError } from "@/lib/error-reporting";
 import { passwordMeetsPolicy, passwordRules } from "@/lib/password-policy";
 import { useBranding } from "@/app/branding/branding-context";
+import { SignInLangToggle } from "@/components/lang-toggle";
 import {
   LockIcon,
   EyeIcon,
@@ -21,9 +22,10 @@ import {
   ArrowRightIcon,
   CheckIcon,
 } from "@/components/ui/icons";
-import { tr } from "@/lib/i18n";
+import { tr, useLang } from "@/lib/i18n";
 
 export function ResetPasswordPage() {
+  useLang();
   const [params] = useSearchParams();
   const token = params.get("token") || "";
   const navigate = useNavigate();
@@ -114,6 +116,8 @@ export function ResetPasswordPage() {
       }}
     >
       <div className="login-card">
+        {/* An invitation opens here first: a new colleague chooses their language before anything else. */}
+        <SignInLangToggle className="login-lang login-lang-alone" />
         <p className="login-card-kicker">{brandName}</p>
 
         {!token ? (

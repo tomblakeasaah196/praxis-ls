@@ -46,6 +46,20 @@ beforeEach(() => {
 });
 
 describe("ResetPasswordPage", () => {
+  it("lets a new colleague choose their language before anything else, and keeps what they typed", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.type(screen.getByLabelText("New password"), "Ab1!");
+    await user.click(screen.getByRole("button", { name: /Passer en français/ }));
+    try {
+      expect(await screen.findByText("Choisissez un nouveau mot de passe")).toBeInTheDocument();
+      expect(screen.getByLabelText("Nouveau mot de passe")).toHaveValue("Ab1!");
+    } finally {
+      await user.click(screen.getByRole("button", { name: /Switch to English/ }));
+    }
+    expect(await screen.findByText("Choose a new password")).toBeInTheDocument();
+  });
+
   it("lists every rule of the shared policy, each with its tick beside its words, and the match", () => {
     open();
     for (const rule of [

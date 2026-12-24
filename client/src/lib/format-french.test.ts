@@ -22,9 +22,9 @@ describe("a day with its hour", () => {
 
 describe("a file's size", () => {
   it("is in the units of the language", async () => {
-    expect([512, 43 * 1024, 5 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 B", "43 KB", "5.0 MB"]);
+    expect([512, 43 * 1024, 5 * 1024 * 1024, 1.44 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 B", "43 KB", "5 MB", "1.4 MB"]);
     await i18n.changeLanguage("fr");
-    expect([512, 43 * 1024, 5 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 o", "43 Ko", "5,0 Mo"]);
+    expect([512, 43 * 1024, 5 * 1024 * 1024, 1.44 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 o", "43 Ko", "5 Mo", "1,4 Mo"]);
   });
 });
 
