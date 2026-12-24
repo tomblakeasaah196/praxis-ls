@@ -253,7 +253,7 @@ Two rules, and one setting between them: `website_messages.quote_ports`,
 `{ "must_pick": false }`. It is read from LIVE, by the website and by the portal.
 
 - **Off, the default.** The request keeps the words the visitor typed and links no
-  place. `quote_request.port-rules.js` works out which ends are **to confirm** from
+  place. `packages/shared/rules/quote-ports.js` works out which ends are **to confirm** from
   that missing link, so nothing is stored that could go stale. Sales confirm one by
   linking a verified place (`origin_place` or `destination_place` on
   `PATCH /quote-requests/:id`), and the request then reads the place's own name.

@@ -37,6 +37,7 @@ import { ErrorState } from "@/components/ui/states";
 import { StatusPill } from "@/components/ui/pill";
 import { cell, dateFmt, num } from "@/lib/format";
 import { errMsg, type Row } from "@/lib/use-resource";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { AccessLink } from "@/components/ui/access-link";
@@ -126,26 +127,39 @@ export function ManageEnquiryModal({
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
-  const load = React.useCallback(async () => {
+  /** The enquiry on screen: an answer about another one is not shown on it. */
+  const current = React.useRef(id);
+  current.current = id;
+
+  /**
+   * Read the enquiry. The fields are filled only when it is OPENED (`fill`): the
+   * same read follows every action, and sending a reply must not clear the
+   * internal notes still being typed beside it.
+   */
+  const load = async (fill: boolean) => {
     if (!id) return;
     try {
       const out: any = await tenant(`/intake/enquiries/${id}`);
+      if (current.current !== id) return;
       const row = (out && !out.data && out.contact_enquiry_id ? out : out?.data) || out || null;
       setDetail(row);
+      if (!fill) return;
       setType(String(row?.enquiry_type || "GENERAL_ENQUIRY"));
       setNotes(String(row?.internal_notes || ""));
       setSubject(`Re: ${row?.subject ? String(row.subject) : "your enquiry"}`);
     } catch (e) {
-      setError(errMsg(e));
+      if (current.current === id) setError(errMsg(e));
     }
-  }, [id]);
+  };
 
-  React.useEffect(() => {
+  useSeedOnOpen(open, id, () => {
     if (!enquiry) return;
+    setDetail(null);
     setError(null);
     setNotice(null);
     setReply("");
-    void load();
+    upload.reset();
+    void load(true);
     // Mark read on open. Fire-and-forget by design — see the header. The list
     // is refreshed by whichever real action follows, or on close.
     if (String(enquiry.status) === "NEW") {
@@ -156,7 +170,7 @@ export function ManageEnquiryModal({
         .then(() => onDone())
         .catch(() => { /* a read receipt must never interrupt reading */ });
     }
-  }, [enquiry, load, onDone]);
+  });
 
   const status = String(detail?.status || enquiry?.status || "NEW");
   const closed = status === "CLOSED";
@@ -183,7 +197,7 @@ export function ManageEnquiryModal({
     try {
       await fn();
       setNotice(ok);
-      await load();
+      await load(false);
       onDone();
       return true;
     } catch (e) {
@@ -505,8 +519,7 @@ export function EnquiryCreateForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, null, () => {
     setName(initial?.name || "");
     setEmail(initial?.email || "");
     setPhone(initial?.phone || "");
@@ -514,7 +527,7 @@ export function EnquiryCreateForm({
     setSubject(initial?.subject || "");
     setMessage(initial?.message || "");
     setError(null);
-  }, [open, initial]);
+  });
 
   async function submit() {
     setBusy(true);
@@ -552,16 +565,16 @@ export function EnquiryCreateForm({
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Name")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
+            <Input autoComplete="on" name="contact_name" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
           </Field>
           <Field label={tr("Company")}>
             <Input value={company} onChange={(e) => setCompany(e.target.value)} maxLength={255} />
           </Field>
           <Field label={tr("Email")}>
-            <Input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} />
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} />
           </Field>
           <Field label={tr("Phone")}>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={255} />
+            <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={255} />
           </Field>
           <Field label={tr("Subject")} className="sm:col-span-2">
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={255} />

@@ -225,6 +225,21 @@ Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine 
 Chaque information se modifie à un seul endroit. Les références, par exemple, sont tenues uniquement dans
 **Proof**, et les pages qui les affichent les y prennent.
 
+### Les ports du formulaire de devis {#set-website-ports needs="MOD-70 edit"}
+
+Une demande de devis maritime ou aérienne, sur le site web ou dans le portail client, cherche dans la liste
+des ports et aéroports du monde. Quand un port est introuvable, la demande garde ce que le visiteur a saisi,
+et les commerciaux le voient comme un port à confirmer.
+
+Pour n'accepter que les ports de la liste :
+
+1. Ouvrez [Settings & Admin · Website Pages](/settings/website) et appuyez sur **Contact**.
+2. Sous **Ports on the Quote Form** (« Ports du formulaire de devis »), activez **Ports Must Be Chosen From
+   the List** (« Les ports doivent être choisis dans la liste »). C'est enregistré aussitôt.
+
+Laissez-le désactivé si vous préférez une demande avec un port inconnu à pas de demande du tout. Le site en
+tient compte sous cinq minutes.
+
 #### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |

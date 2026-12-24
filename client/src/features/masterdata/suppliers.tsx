@@ -436,6 +436,8 @@ export function SupplierForm({
                 error={local["contacts.operations"]}
               >
                 <Input
+                  autoComplete="on"
+                  name="contact_name"
                   value={contact.name}
                   onChange={(e) => {
                     setContact({ ...contact, name: e.target.value });

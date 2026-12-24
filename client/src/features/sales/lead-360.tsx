@@ -76,6 +76,7 @@ import {
 import { DueDate } from "./due-date";
 import { RequestSheet } from "./request-sheet";
 import type { RequestCompany } from "./request-company";
+import { portKindOf, portToConfirmLabel } from "./request-port-labels";
 import { requestHref } from "./old-links";
 import { MeetingDialog } from "./meeting-dialog";
 import { QuoteRequestForm } from "./quote-request-forms";
@@ -461,6 +462,11 @@ function RequestsTab({ d, asks, onOpen }: { d: LeadDossier; asks: CostingRequest
                 <span className="micro">{[r.public_ref, channelLabel(r.intake_channel)].filter(Boolean).join(" · ")}</span>
                 <span className="num font-medium text-foreground">{requestValue(r, d.kpis.money_visible)}</span>
               </span>
+              {r.ports_to_confirm?.length ? (
+                <span>
+                  <Pill tone="warn">{portToConfirmLabel(portKindOf(r.service_mode) || "SEAPORT", r.ports_to_confirm.length)}</Pill>
+                </span>
+              ) : null}
               {r.stage === "LOST" && r.lost_reason_code ? <span className="micro">{lostReasonLabel(r.lost_reason_code)}</span> : null}
               {ask ? (
                 <span className="flex items-center gap-2 text-sm">

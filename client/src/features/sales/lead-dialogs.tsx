@@ -38,6 +38,7 @@ import {
   logActivity,
   lostReasonLabel,
   makeClient,
+  proposedNextStep,
   reopenLead,
   scheduleMeeting,
   setNextStep,
@@ -49,6 +50,7 @@ import {
 } from "@/lib/lead-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
 import { useCan } from "@/lib/route-access";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 
 type Kind = (typeof ACTIVITY_KINDS)[number];
 const KIND_OPTIONS = ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
@@ -135,7 +137,7 @@ export function DoneDialog({
     if (!open) return;
     setKind("CALL");
     setBody("");
-    setAction(leadShape.DEFAULT_NEXT_STEP_ACTION);
+    setAction(proposedNextStep());
     setDueAt(tomorrowAtNine());
     setNothingNext(false);
     setError(null);
@@ -310,12 +312,11 @@ export function NextStepDialog({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
-    setAction(step?.action || leadShape.DEFAULT_NEXT_STEP_ACTION);
+  useSeedOnOpen(open, lead.lead_id, () => {
+    setAction(step?.action || proposedNextStep());
     setDueAt(step?.due_at ? localMoment(new Date(step.due_at)) : tomorrowAtNine());
     setError(null);
-  }, [open, step]);
+  });
 
   async function save() {
     const parsed = leadShape.nextStep.safeParse({ action: action.trim(), due_at: dueAt });
@@ -442,7 +443,7 @@ export function ReopenDialog({ open, lead, onClose, onSaved }: { open: boolean; 
 
   React.useEffect(() => {
     if (!open) return;
-    setAction(leadShape.DEFAULT_NEXT_STEP_ACTION);
+    setAction(proposedNextStep());
     setDueAt(tomorrowAtNine());
     setError(null);
   }, [open]);

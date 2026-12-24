@@ -20,6 +20,7 @@ import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { tenant, tenantDownload } from "@/lib/api-client";
 import { errMsg, useList } from "@/lib/use-resource";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { money, dateFmt, todayISO } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -300,7 +301,7 @@ export function ClientRequestsPanel({
   );
 }
 
-function AskModal({
+export function AskModal({
   open,
   clientId,
   dossiers,
@@ -318,22 +319,23 @@ function AskModal({
   const [kind, setKind] = React.useState<"DOCUMENT" | "INFO">("DOCUMENT");
   const [docType, setDocType] = React.useState("");
   const [title, setTitle] = React.useState("");
-  const [dossierId, setDossierId] = React.useState("");
+  /** null until one is picked, so a client's only shipment is offered whenever it lands. */
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const dossierId = picked ?? (dossiers.length === 1 ? dossiers[0].dossier_id : "");
   const [note, setNote] = React.useState("");
   const [dueOn, setDueOn] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, null, () => {
     setKind("DOCUMENT");
     setDocType("");
     setTitle("");
-    setDossierId(dossiers.length === 1 ? dossiers[0].dossier_id : "");
+    setPicked(null);
     setNote("");
     setDueOn("");
     setError(null);
-  }, [open, dossiers]);
+  });
 
   const ready = kind === "DOCUMENT" ? !!docType || !!title.trim() : !!title.trim();
 
@@ -407,7 +409,7 @@ function AskModal({
         </Field>
         {dossiers.length ? (
           <Field label={tr("Shipment")} htmlFor="pt-ask-dossier">
-            <Select id="pt-ask-dossier" value={dossierId} onChange={(e) => setDossierId(e.target.value)}>
+            <Select id="pt-ask-dossier" value={dossierId} onChange={(e) => setPicked(e.target.value)}>
               <option value="">{tr("Not about one shipment")}</option>
               {dossiers.map((d) => (
                 <option key={d.dossier_id} value={d.dossier_id}>
@@ -565,7 +567,7 @@ function ConfirmProofModal({ proof, onClose, onDone }: { proof: StaffProof | nul
   const toast = useToast();
   const [account, setAccount] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => setAccount(""), [proof]);
+  useSeedOnOpen(!!proof, proof?.payment_proof_id, () => setAccount(""));
   if (!proof) return null;
   const accounts = (treasury || []).filter((t) => t.kind === KIND_FOR_METHOD[proof.method]);
   const drafts = proof.allocations.length > 0;
