@@ -35,6 +35,7 @@ import {
   apiClientMock,
   authContextMock,
   renderScreen,
+  type RouteFixture,
 } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -128,7 +129,7 @@ const TAX_ROUTES = {
   ],
 };
 
-const renderSheet = (sheet: Record<string, unknown> = SHEET) =>
+const renderSheet = (sheet: RouteFixture = SHEET) =>
   renderScreen(<CostingSheet360Page />, {
     path: `/costing/costing/${ID}`,
     pattern: "/costing/costing/:costingId",
@@ -217,39 +218,36 @@ describe("the costing worksheet", () => {
     ).toBeInTheDocument();
   });
 
-  it("reads the shipment in the reader's language, from the copy frozen at approval", async () => {
+  it("asks for the sheet in the reader's language, and shows the shipment as it comes", async () => {
     await i18n.changeLanguage("fr");
     try {
       const facet = (role: string, label: string, value: string) => ({ role, label, value, parts: [] });
-      renderSheet({
+      const french = {
         ...SHEET,
         status: "APPROVED_LOCKED",
         created_at: "2026-12-23T09:00:00.000Z",
         shipment_details_source: "SNAPSHOT",
+        // As the server answers a French reader (shipment_details.rules inLanguage).
         shipment_details: {
           dossier: { dossier_id: "d-1", ref: "SLAS-2026-0001", status: "OPEN" },
           field_set: null,
           facet_order: ["ORIGIN", "DESTINATION", "WEIGHT"],
           facets: {
-            ORIGIN: facet("ORIGIN", "Origin", "Marseille, France"),
-            DESTINATION: facet("DESTINATION", "Destination", "Douala, Cameroon"),
-            WEIGHT: facet("WEIGHT", "Weight", "24,500 kg"),
-          },
-          route_label: "Marseille, France → Douala, Cameroon",
-          facets_fr: {
             ORIGIN: facet("ORIGIN", "Origine", "Marseille, France"),
             DESTINATION: facet("DESTINATION", "Destination", "Douala, Cameroun"),
             WEIGHT: facet("WEIGHT", "Poids", "24 500 kg"),
           },
+          route_label: "Marseille, France → Douala, Cameroun",
           groups: [],
           containers: { enabled: false, mode: "GROUPED", lines: [], summary: { total: 0, teu: 0, by_type: [] } },
           completeness: { total: 3, filled: 3, percent: 100, required_total: 0, required_filled: 0, missing_required: [], is_complete: true },
         },
-      });
+      };
+      // A sheet asked for without its language shows none of this.
+      renderSheet((path: string) => (path.endsWith("?lang=fr") ? french : SHEET));
       expect(await screen.findByText("Marseille, France → Douala, Cameroun")).toBeInTheDocument();
       expect(screen.getByText("Poids")).toBeInTheDocument();
       expect(screen.getByText("24 500 kg")).toBeInTheDocument();
-      expect(screen.queryByText("Weight")).not.toBeInTheDocument();
       // "Un chiffrage" is masculine, and it is created, not issued.
       expect(screen.getByText(/Créé le 23 déc\. 2026/)).toBeInTheDocument();
     } finally {
