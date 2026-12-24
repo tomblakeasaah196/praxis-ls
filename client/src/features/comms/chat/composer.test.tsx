@@ -1,6 +1,7 @@
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { clearChannelDraft, saveChannelDraft } from "@/lib/smartcomm-api";
 import { Composer } from "./composer";
 
 const { pick } = vi.hoisted(() => ({ pick: vi.fn() }));
@@ -312,5 +313,46 @@ describe("chat composer hands the send to the thread", () => {
     const send = await screen.findByRole("button", { name: "Send" });
     // fireEvent returns false when the handler called preventDefault.
     expect(fireEvent.mouseDown(send)).toBe(false);
+  });
+});
+
+/**
+ * The words typed last. They are saved 0.7 seconds after the typing stops, and
+ * the Chat and Mail drawer takes the composer away the moment the page is
+ * clicked: whatever was typed in between was lost (24/12/2026).
+ */
+describe("chat composer draft, when the screen goes away", () => {
+  const type = (text: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: "Message body" }), { target: { value: text } });
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("saves the last words at once", async () => {
+    const view = render(<Composer channelId="channel-1" onSent={vi.fn()} />);
+    await settle();
+    type("Half a sent");
+    view.unmount();
+    await settle();
+    expect(saveChannelDraft).toHaveBeenCalledWith("channel-1", "Half a sent");
+  });
+
+  it("writes nothing for a conversation that was only opened", async () => {
+    const view = render(<Composer channelId="channel-1" onSent={vi.fn()} />);
+    await settle();
+    view.unmount();
+    await settle();
+    expect(saveChannelDraft).not.toHaveBeenCalled();
+    expect(clearChannelDraft).not.toHaveBeenCalled();
+  });
+
+  it("does not bring back a message that was just sent", async () => {
+    const view = render(<Composer channelId="channel-1" onSent={vi.fn()} onQueue={vi.fn()} />);
+    await settle();
+    type("On its way");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    view.unmount();
+    await settle();
+    expect(saveChannelDraft).not.toHaveBeenCalled();
   });
 });

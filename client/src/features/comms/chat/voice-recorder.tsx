@@ -30,6 +30,7 @@ import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { clock, downsample } from "./audio-utils";
+import { useKeepDrawerOpen } from "../drawer/comms-surface";
 
 /** Below this, the press was a mis-click rather than a message. */
 const MIN_MS = 600;
@@ -65,6 +66,8 @@ export function VoiceRecorder({
   // A voice note is uploaded and posted as a message: `create` on MOD-64T.
   const can = useCan("MOD-64T");
   const [recording, setRecording] = React.useState(false);
+  // A click on the page must not throw the clip away with the drawer it is in.
+  useKeepDrawerOpen(recording);
   const [elapsed, setElapsed] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [level, setLevel] = React.useState(0);

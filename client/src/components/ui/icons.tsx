@@ -260,16 +260,30 @@ export const MicOffIcon = (p: P) => (
     <path d="M5 11a7 7 0 0 0 11.95 4.95M19 11a7 7 0 0 1-.36 2.2M12 18v4M8 22h8M2 2l20 20" />
   </svg>
 );
-/** Shrink to a docked bar — a call minimised to keep working. */
+/*
+ * THE THREE WINDOW CONTROLS, one set for every panel: Chat and Mail, Praxis AI,
+ * Help and a call (the tenant's CEO, 24/12/2026). A dash, a rounded square and a
+ * cross, the shapes a computer's own windows use, in a finer line than the other
+ * icons. Before, minimise and enlarge were two pairs of crossing arrows that
+ * could not be told apart at this size.
+ */
+const fine = (p: P) => base({ strokeWidth: 1.5, ...p });
+/** Shrink to a docked bar. */
 export const MinimizeIcon = (p: P) => (
-  <svg {...base(p)}>
-    <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+  <svg {...fine(p)}>
+    <path d="M5 12h14" />
   </svg>
 );
-/** Open to the full call screen. */
+/** Open in full: the full page, the full call screen, or the panel from its bar. */
 export const ExpandIcon = (p: P) => (
-  <svg {...base(p)}>
-    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+  <svg {...fine(p)}>
+    <rect x="5" y="5" width="14" height="14" rx="3.2" />
+  </svg>
+);
+/** Close a panel. `XIcon` is the same cross in the ordinary weight, for the rest. */
+export const PanelCloseIcon = (p: P) => (
+  <svg {...fine(p)}>
+    <path d="m5.8 5.8 12.4 12.4M18.2 5.8 5.8 18.2" />
   </svg>
 );
 /** Phone handset — the dial affordance on a DIRECT conversation. */

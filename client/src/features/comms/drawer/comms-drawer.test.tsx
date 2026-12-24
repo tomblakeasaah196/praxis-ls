@@ -35,6 +35,10 @@ vi.mock("../team-chat", () => ({
         <button type="button" onClick={() => setParams({ channel: "c42" })}>Open c42</button>
         <Link to="/comms/mail">Where is my email?</Link>
         <Link to="/comms/calls/k1">Open the call</Link>
+        <Dialog open={params.get("ask") === "1"} onClose={() => {}} title="Ask">
+          <button type="button">In the drawer's own window</button>
+        </Dialog>
+        <button type="button" onClick={() => setParams({ ask: "1" })}>Ask</button>
       </div>
     );
   },
@@ -43,7 +47,8 @@ vi.mock("../inbox", () => ({ InboxPage: () => <p>Mail screen</p> }));
 
 import { CommsDrawer } from "./comms-drawer";
 import { useImmersive } from "@/lib/immersive";
-import { openCommsDrawer, resetCommsDrawerForTest, getDrawerState } from "./drawer-store";
+import { holdDrawerOpen, openCommsDrawer, resetCommsDrawerForTest, getDrawerState } from "./drawer-store";
+import { Dialog } from "@/components/ui/dialog";
 
 function Where() {
   const loc = useLocation();
@@ -55,6 +60,33 @@ function Immersive() {
   return null;
 }
 
+/** The page under the drawer: a row that stops its own click, as many do. */
+const saved = vi.fn();
+function Page() {
+  return (
+    <main>
+      <h1>Page title</h1>
+      <button type="button" onClick={(e) => { e.stopPropagation(); saved(); }}>Save row</button>
+      <input aria-label="Amount" />
+      <button type="button" data-comms-toggle="">Messages</button>
+      <div data-transient=""><button type="button">Dismiss notice</button></div>
+      <div data-call-surface="bar"><button type="button">Mute</button></div>
+    </main>
+  );
+}
+
+/** jsdom has no PointerEvent, and drops the button and the place from fireEvent's. */
+function pressDown(el: Element, button = 0) {
+  fireEvent(el, new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button, clientX: 40, clientY: 40 }));
+}
+
+/** A real press: down, up and click at one place, focus moving as it does. */
+function click(el: Element, to = { clientX: 40, clientY: 40 }) {
+  pressDown(el);
+  if (el instanceof HTMLElement && el.matches("input, button")) el.focus();
+  fireEvent.click(el, { detail: 1, ...to });
+}
+
 function renderAt(path: string, opts: { immersive?: boolean } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -62,7 +94,7 @@ function renderAt(path: string, opts: { immersive?: boolean } = {}) {
       <TooltipProvider>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="*" element={<><Where />{opts.immersive && <Immersive />}<CommsDrawer /></>} />
+          <Route path="*" element={<><Where /><Page />{opts.immersive && <Immersive />}<CommsDrawer /></>} />
         </Routes>
       </MemoryRouter>
       </TooltipProvider>
@@ -74,6 +106,7 @@ beforeEach(() => {
   resetCommsDrawerForTest();
   mock.canOpen = () => true;
   mock.phase = "idle";
+  saved.mockClear();
 });
 
 describe("the Chat and Mail drawer (COMMS-02)", () => {
@@ -189,5 +222,90 @@ describe("the Chat and Mail drawer (COMMS-02)", () => {
     act(() => openCommsDrawer());
     fireEvent.click(screen.getByRole("button", { name: "Minimise" }));
     expect(screen.getByRole("region", { name: "Chat and Mail" }).className).toMatch(/bottom-\[5\.5rem\]/);
+  });
+});
+
+describe("a click on the page (the CEO, 24/12/2026)", () => {
+  const isOpen = () => getDrawerState().mode === "open";
+  beforeEach(() => {
+    renderAt("/finance/invoices");
+    act(() => openCommsDrawer("chat"));
+  });
+
+  it("minimises, and the same click still does what it was for", () => {
+    click(screen.getByRole("button", { name: "Save row" }));
+    expect(getDrawerState().mode).toBe("minimised");
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the caret in the field that was clicked", () => {
+    const field = screen.getByLabelText("Amount");
+    click(field);
+    expect(getDrawerState().mode).toBe("minimised");
+    expect(field).toHaveFocus();
+  });
+
+  it("in the drawer, or in a window the drawer opened, it changes nothing", () => {
+    click(screen.getByText("Chat screen list"));
+    expect(isOpen()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    click(screen.getByRole("button", { name: "In the drawer's own window" }));
+    expect(isOpen()).toBe(true);
+  });
+
+  it("on a notice, a running call or the Messages shortcut is not a click on the page", () => {
+    for (const name of ["Dismiss notice", "Mute", "Messages"]) {
+      click(screen.getByRole("button", { name }));
+      expect(isOpen(), name).toBe(true);
+    }
+  });
+
+  it("a drag, the right button and the keyboard are not a click", () => {
+    const title = screen.getByText("Page title");
+    click(title, { clientX: 200, clientY: 44 });
+    pressDown(title, 2);
+    fireEvent.click(title, { detail: 1, clientX: 40, clientY: 40 });
+    fireEvent.click(screen.getByRole("button", { name: "Save row" }), { detail: 0 });
+    expect(isOpen()).toBe(true);
+  });
+
+  it("text selected out of the drawer onto the page keeps it open", () => {
+    pressDown(screen.getByText("Chat screen list"));
+    fireEvent.click(document.body, { detail: 1, clientX: 40, clientY: 40 });
+    expect(isOpen()).toBe(true);
+  });
+
+  it("pinned, it stays open until it is unpinned, and the pin outlives the visit", () => {
+    const pin = screen.getByRole("button", { name: "Keep Open" });
+    expect(pin).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(pin);
+    expect(pin).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem("praxis.comms.drawer.pinned")).toBe("1");
+    click(screen.getByRole("button", { name: "Save row" }));
+    expect(isOpen()).toBe(true);
+    expect(saved).toHaveBeenCalledTimes(1);
+    fireEvent.click(pin);
+    click(screen.getByRole("button", { name: "Save row" }));
+    expect(getDrawerState().mode).toBe("minimised");
+  });
+
+  it("work a draft would not bring back holds it open; Minimise still works", () => {
+    const release = holdDrawerOpen();
+    click(screen.getByRole("button", { name: "Save row" }));
+    expect(isOpen()).toBe(true);
+    release();
+    release(); // twice is once
+    click(screen.getByRole("button", { name: "Save row" }));
+    expect(isOpen()).toBe(false);
+    act(() => openCommsDrawer());
+    holdDrawerOpen();
+    fireEvent.click(screen.getByRole("button", { name: "Minimise" }));
+    expect(getDrawerState().mode).toBe("minimised");
+  });
+
+  it("offers minimise, full page and close in that order, with the pin before them", () => {
+    const names = [...screen.getByRole("dialog", { name: "Chat and Mail" }).querySelectorAll("header button:not([role=tab])")]
+      .map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Keep Open", "Minimise", "Open Full Page", "Close"]);
   });
 });

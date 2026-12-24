@@ -67,6 +67,7 @@ import { useMailAi } from "../use-mail-ai";
 import { GuardrailBar } from "../work/guardrails";
 import { useGuardrails } from "../work/use-guardrails";
 import { useThreadLock } from "../work/use-thread-lock";
+import { useKeepDrawerOpen } from "../../drawer/comms-surface";
 import { useRecipientHealth } from "../work/use-recipient-health";
 import { SchedulePicker } from "../work/schedule";
 import { schedulePayload, type ScheduleChoice } from "../work/schedule-payload";
@@ -364,8 +365,18 @@ export function Composer({
 
   /* ── Autosave ───────────────────────────────────────────────────────────── */
 
+  /* An email being written keeps the Chat and Mail drawer open when the page is
+   * clicked: a reply is written with a figure on that page in view, and shrunk
+   * and enlarged again, the drawer would show the thread with the reply shut. */
+  useKeepDrawerOpen(undoState !== "sent");
+
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flush = React.useCallback(async () => {
+  // One save at a time: a second one started before the first came back would
+  // not know the draft's id yet, and would write the same email twice.
+  const saving = React.useRef<Promise<void>>(Promise.resolve());
+  // The message is on its way: nothing left here is a draft any more.
+  const gone = React.useRef(false);
+  const save = React.useCallback(async () => {
     const changed = dirtyRef.current;
     if (!Object.keys(changed).length) return;
     dirtyRef.current = {};
@@ -380,6 +391,7 @@ export function Composer({
         ...(draftIdRef.current ? {} : prefilled),
         ...changed,
       });
+      draftIdRef.current = saved.email_draft_id;
       setDraftId(saved.email_draft_id);
       setSavedAt(saved.updated_at || new Date().toISOString());
       setWarnings(saved.warnings || []);
@@ -390,13 +402,24 @@ export function Composer({
       reportActionError(err);
     }
   }, [from, threadId, replyToMessageId, kind, writtenFrom, prefilled]);
+  const flush = React.useCallback(() => {
+    saving.current = saving.current.then(save);
+    return saving.current;
+  }, [save]);
 
   const touch = React.useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 1500);
   }, [flush]);
 
-  React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  /* Leaving before the pause that saves: closed, or the drawer it is in shrunk.
+   * The last words are written now, or Drafts would hold the email without them. */
+  const flushRef = React.useRef(flush);
+  flushRef.current = flush;
+  React.useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+    if (!gone.current) void flushRef.current();
+  }, []);
 
   const setField = (key: string, value: unknown, set: (v: never) => void) => {
     set(value as never);
@@ -592,7 +615,8 @@ export function Composer({
    * unconditionally is safe.
    */
   async function discard() {
-    if (!draftId) { onClose?.(); return; }
+    // Thrown away before its first save: leaving must not write it after all.
+    if (!draftId) { dirtyRef.current = {}; onClose?.(); return; }
     if (timer.current) clearTimeout(timer.current);
     const ok = await confirm({
       title: tr("Discard this draft?"),
@@ -763,6 +787,7 @@ export function Composer({
     try {
       await flush();
       const res = await api.sendMessage(body);
+      gone.current = true;
       setQueued(res);
       setUndoState("held");
       onSent?.();
@@ -788,6 +813,7 @@ export function Composer({
       setUndoState("sent");
       onSent?.();
     } else {
+      gone.current = false;
       setUndoState("failed");
       setUndoError(o.reason);
     }
@@ -799,6 +825,7 @@ export function Composer({
     try {
       await api.cancelSend(queued.email_send_queue_id);
       await forgetSend(queued.email_send_queue_id);
+      gone.current = false;
       setUndoState("cancelled");
     } catch (err) {
       // A 409 means the flusher won the race. That is not an error to apologise

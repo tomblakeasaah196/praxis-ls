@@ -70,6 +70,7 @@ function RailButton({
   to,
   onSelect,
   badge = 0,
+  drawerToggle,
   className,
   children,
 }: {
@@ -78,6 +79,8 @@ function RailButton({
   to?: string;
   onSelect?: () => void;
   badge?: number;
+  /** Opens and shrinks the Chat and Mail drawer, so its press is not one on the page. */
+  drawerToggle?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -105,6 +108,7 @@ function RailButton({
           className={cls}
           onClick={onSelect}
           aria-label={name}
+          data-comms-toggle={drawerToggle ? "" : undefined}
         >
           {content}
         </button>
@@ -224,6 +228,7 @@ export function IconRail({ messageBadge = 0 }: { messageBadge?: number }) {
           label={a.label}
           onSelect={a.onSelect}
           badge={a.key === "msg" ? messageBadge : 0}
+          drawerToggle={a.key === "msg"}
         >
           <a.Icon width={18} height={18} />
         </RailButton>
