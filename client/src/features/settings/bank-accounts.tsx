@@ -237,7 +237,7 @@ export function BankAccountsPage() {
         title="Bank Accounts"
         description="Company bank, cash and mobile-money accounts, each mapped to a chart-of-accounts code."
         action={
-          can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New account")}</Button>
+          can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Account")}</Button>
         }
       />
       <HubTabs />

@@ -17,6 +17,7 @@
 
 const repo = require("./quotation.repo");
 const rules = require("./quotation.rules");
+const { requested, subjectOf } = require("./quotation.mail");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -93,11 +94,17 @@ async function paymentDays(client, q) {
  * payment days are the quotation's own; one saved before 15590 reads the
  * client's (or the prospect's) as it always did. `variant` is accepted and
  * ignored: there is one document since the Full Proposal went.
+ *
+ * `subject` is what the sheet says it is for (E2E-70): the title, and with none
+ * typed the service and the route the client asked for, as its email says.
  */
 async function extras(client, q, _variant = {}) {
-  const [who, days] = await Promise.all([contact(client, q), paymentDays(client, q)]);
+  const [who, days, asked] = await Promise.all([
+    contact(client, q), paymentDays(client, q), has(q.title) ? {} : requested(client, q.quote_request_id, q.language),
+  ]);
   return {
     title: q.title || null,
+    subject: subjectOf({ title: q.title, ...asked }) || null,
     record_language: rules.languageOf(q),
     version: q.version || 1,
     notes: q.notes || null,

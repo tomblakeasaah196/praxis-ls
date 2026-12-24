@@ -109,7 +109,7 @@ describe("COSTING is a registered doc type", () => {
 
 describe("the status is said out loud", () => {
   test("the rules answer with a pair, never a joined string", () => {
-    expect(rules.statusWords("APPROVED_LOCKED")).toEqual({ fr: "Approuvée", en: "Approved" });
+    expect(rules.statusWords("APPROVED_LOCKED")).toEqual({ fr: "Approuvé", en: "Approved" });
     // An unknown status echoes rather than resolving to a blank: a sheet in a
     // state nobody has named must still print something the reader can report.
     expect(rules.statusWords("WHAT")).toEqual({ fr: "WHAT", en: "WHAT" });
@@ -123,7 +123,7 @@ describe("the status is said out loud", () => {
 
   test("a French sheet prints French alone", () => {
     const html = render({ status_words: rules.statusWords("APPROVED_LOCKED") }, "fr");
-    expect(html).toContain("Approuvée");
+    expect(html).toContain("Approuvé<");
     expect(html).not.toContain("Approved");
   });
 });
@@ -144,6 +144,8 @@ describe("the VAT column is an amount and nothing else", () => {
     const html = render({}, language);
     expect(html).toContain(">19 250<");
     for (const word of ["(supplier)", "(fournisseur)", "(PT)"]) expect(html).not.toContain(word);
+    // Whose VAT it is stays said once, under the total.
+    expect(html).toContain(language === "fr" ? "dont TVA fournisseur sur débours" : "of which supplier VAT on disbursements");
   });
 
   test("a débours with no VAT shows 0, an amount like every other line (owner, 23/12/2026)", () => {
@@ -228,7 +230,8 @@ describe("the sheet names what it is pricing", () => {
   test("a per-container charge names its box", () => {
     // Two demurrage lines that differ only by equipment are unreadable without
     // it — and demurrage IS one line per container type.
-    expect(render()).toContain("45'HC");
+    expect(render()).toContain("Demurrage, 45' HC");
+    expect(render({}, "fr")).toContain("Surestaries, 45' HC");
   });
 
   test("the shipment facts print, and an empty one is omitted rather than dashed", () => {
@@ -247,6 +250,44 @@ describe("the sheet names what it is pricing", () => {
 
   test("the amount is written out, as every other money document does", () => {
     expect(render()).toContain("Amount in words");
+  });
+});
+
+/* ── 5b. The shipment, in the service's own words ────────────────────────── */
+
+describe("the shipment and the client read like a person wrote them", () => {
+  const AIR = (fr) => ({
+    facets: {
+      ORIGIN: { label: fr ? "Origine" : "Origin", value: "Shanghai, China", parts: [{ key: "origin_airport", label: fr ? "Aéroport de départ" : "Origin airport", value: "Shanghai, China" }] },
+      DESTINATION: { label: "Destination", value: "Douala, Cameroon", parts: [
+        { key: "dest_airport", label: fr ? "Aéroport d'arrivée" : "Destination airport", value: "Douala, Cameroon" },
+        { key: "place_delivery", label: "Place of delivery", value: "0b5c3cd8-d8c2-462f-bc02-be79e18d1336" },
+      ] },
+    },
+    groups: [{ code: "TRANSPORT", fields: [{ key: "place_delivery", value: "0b5c3cd8-d8c2-462f-bc02-be79e18d1336", display: "Rue Pau, Akwa, Douala" }] }],
+  });
+  const sheet = (lang) => render({
+    pol: "Shanghai, China", pod: "Douala, Cameroon", incoterm: "FCA", carrier: null, bl_mawb: null, eta: null,
+    shipment: { ...AIR(false), facets_fr: AIR(true).facets },
+    client_block: { name: "Baobab Trading", address: "Rue Pau, Douala", country: { en: "Cameroon", fr: "Cameroun" } },
+  }, lang);
+
+  test("an air file names airports, never ports of loading, and says where the goods are delivered", () => {
+    const en = sheet("en");
+    expect(en).toContain("Origin airport");
+    expect(en).toContain("Destination airport");
+    expect(en).not.toMatch(/Port of (loading|discharge)/);
+    // The address in words, never the place's id.
+    expect(en).toContain("Rue Pau, Akwa, Douala");
+    expect(en).not.toContain("0b5c3cd8");
+    expect(sheet("fr")).toContain("Aéroport de départ");
+  });
+
+  test("the Incoterm and the country are named, in the sheet's language", () => {
+    expect(sheet("en")).toContain("FCA (Free Carrier)");
+    expect(sheet("en")).toContain("Rue Pau, Douala, Cameroon");
+    expect(sheet("fr")).toContain("FCA (Franco transporteur)");
+    expect(sheet("fr")).toContain("Rue Pau, Douala, Cameroun");
   });
 });
 
@@ -273,7 +314,8 @@ describe("the seals", () => {
       seals: [{ ...SEAL("Accusé de réception"), reasonCode: "ACKNOWLEDGED", signerName: "Awa Preparer" }, { ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }],
     });
     expect(boxes(html)).toHaveLength(1);
-    expect(html).toContain("Approuvé pour expédition");
+    // In a costing's own words, not the signature's (E2E-59).
+    expect(html).toContain("Approved by");
     expect(html).not.toContain("Accusé de réception");
     // Whoever submitted it is named at the top instead.
     expect(html).toContain('<div class="cst-mk">Prepared by</div><div class="cst-mv">Awa Preparer</div>');
@@ -290,7 +332,8 @@ describe("the seals", () => {
       seals: [{ ...SEAL("Examiné et accepté"), reasonCode: "REVIEWED_ACCEPTED" }, { ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }],
     });
     expect(boxes(html)).toHaveLength(2);
-    expect(html.indexOf("Examiné et accepté")).toBeLessThan(html.indexOf("Approuvé pour expédition"));
+    expect(html.indexOf("Checked by")).toBeGreaterThan(-1);
+    expect(html.indexOf("Checked by")).toBeLessThan(html.indexOf("Approved by"));
   });
 
   test("an unsealed sheet still offers somewhere to sign, and says whose it is", () => {
@@ -298,9 +341,10 @@ describe("the seals", () => {
     // with neither seals nor signature lines cannot be signed at all.
     const html = render({ seals: [] }, "fr");
     expect(html.match(/class="cst-sbd empty"/g)).toHaveLength(1);
-    expect(html).toContain("Approuvé pour expédition");
+    // In a costing's own words (E2E-59), and whose box it is.
+    expect(html).toContain("Approuvé par");
     expect(html).toContain("Operations Manager");
-    expect(html).toContain('<div class="cst-mk">Préparée par</div><div class="cst-mv">Jean Mballa</div>');
+    expect(html).toContain('<div class="cst-mk">Préparé par</div><div class="cst-mv">Jean Mballa</div>');
   });
 
   test("a line manager's box is named in the sheet's language", () => {
@@ -308,7 +352,7 @@ describe("the seals", () => {
     expect(render({ approvals })).toContain("Line manager");
     const fr = render({ approvals }, "fr");
     expect(fr).toContain("Responsable hiérarchique");
-    expect(fr).toContain("Validé");
+    expect(fr).toContain("Vérifié par");
   });
 
   test("a sheet whose projection says nothing of a chain still prints one box, and no empty preparer", () => {
@@ -331,6 +375,15 @@ describe("the seals", () => {
     const approved = page([{ ...SEAL("Approved for dispatch"), reasonCode: "APPROVED_DISPATCH" }]);
     expect(approved).toContain("seal-qr");
     expect(approved).not.toContain("own-qr");
+  });
+
+  test("a sealed step reads in a costing's words, not the seal's generic reason (E2E-59)", () => {
+    const sealed = (reasonCode, reason) => render({ seals: [{ ...SEAL(reason), reasonCode }] }, "fr");
+    expect(sealed("APPROVED_DISPATCH", "Approuvé pour expédition")).toContain("Approuvé par");
+    expect(sealed("APPROVED_DISPATCH", "Approuvé pour expédition")).not.toContain("Approuvé pour expédition");
+    expect(sealed("REVIEWED_ACCEPTED", "Examiné et accepté")).toContain("Vérifié par");
+    // A signature given for another reason keeps its own words.
+    expect(sealed("OTHER", "Lu et approuvé")).toContain("Lu et approuvé");
   });
 });
 
@@ -361,6 +414,14 @@ describe("the canonical payload", () => {
       ],
     };
     expect(h(swapped)).not.toBe(h(base));
+  });
+
+  test("the box's printed name is NOT attested, its code is", () => {
+    // Every sheet sealed before the name was printed must still read as intact.
+    const [first, second] = base.lines;
+    const named = { ...first, container: { en: "40' Dry", fr: "40' Dry" } };
+    expect(h({ ...base, lines: [named, second] })).toBe(h(base));
+    expect(h({ ...base, lines: [{ ...first, container_type: "45'HC" }, second] })).not.toBe(h(base));
   });
 
   test("flipping a line's nature changes the hash, though no amount moved", () => {

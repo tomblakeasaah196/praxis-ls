@@ -70,17 +70,17 @@ const CHANNEL: Record<string, string> = {
   CAMPAIGN: "Campaign",
 };
 /** "Client portal", never PORTAL. */
-export const channelLabel = (c: string | null | undefined): string => (c ? tr(CHANNEL[c] || c) : "—");
+export const channelLabel = (c: string | null | undefined): string => (c ? tr(CHANNEL[c] || c) : "");
 export const CHANNELS = quoteRequest.INTAKE_CHANNELS;
 
 const DURATION: Record<string, string> = {
   LESS_THAN_7_DAYS: "Less than 7 days",
-  DAYS_7_TO_14: "7–14 days",
-  DAYS_15_TO_30: "15–30 days",
+  DAYS_7_TO_14: "7 to 14 days",
+  DAYS_15_TO_30: "15 to 30 days",
   OVER_30_DAYS: "Over 30 days",
   UNKNOWN: "Not sure yet",
 };
-export const durationLabel = (d: string | null | undefined): string => (d ? tr(DURATION[d] || d) : "—");
+export const durationLabel = (d: string | null | undefined): string => (d ? tr(DURATION[d] || d) : "");
 export const DURATIONS = quoteRequest.WAREHOUSE_DURATIONS;
 
 const CARD: Record<string, string> = {
@@ -92,7 +92,7 @@ const CARD: Record<string, string> = {
   CUSTOMS: "Customs",
   OTHER: "Other services",
 };
-export const cardLabel = (c: string | null | undefined): string => (c ? tr(CARD[c] || c) : "—");
+export const cardLabel = (c: string | null | undefined): string => (c ? tr(CARD[c] || c) : "");
 export const CARDS = serviceScope.MODES;
 
 const FLOW: Record<string, string> = {
@@ -118,10 +118,10 @@ const DOC_KIND: Record<string, string> = {
 export const documentKindLabel = (k: string | null | undefined): string => (k ? tr(DOC_KIND[k] || k) : "");
 export const DOCUMENT_KINDS = quoteRequest.DOCUMENT_KINDS;
 
-/** "FOB — Free On Board"; TBD reads "To be determined" (what the portal's "Not sure" stores). */
+/** "FOB (Free On Board)"; TBD reads "To be determined" (what the portal's "Not sure" stores). */
 export const incotermLabel = (code: string | null | undefined): string =>
-  !code ? "—" : code === incoterms.NOT_SURE ? tr("To be determined") : code === incoterms.NOT_APPLICABLE ? tr("Not applicable") : incoterms.label(code, lang());
+  !code ? "" : code === incoterms.NOT_SURE ? tr("To be determined") : code === incoterms.NOT_APPLICABLE ? tr("Not applicable") : incoterms.label(code, lang());
 
 /** Where a service sits: "Sea · Import", "Storage". */
 export const placementLabel = (card: string | null | undefined, flow: string | null | undefined): string =>
-  [cardLabel(card), flowLabel(flow)].filter((x) => x && x !== "—").join(" · ");
+  [cardLabel(card), flowLabel(flow)].filter(Boolean).join(" · ");

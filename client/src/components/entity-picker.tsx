@@ -264,7 +264,7 @@ export function EntityPicker({
               <span className="truncate">{triggerLabel}</span>
               {currentLifecycle && currentLifecycle !== "ACTIVE" && (
                 <span className="shrink-0 rounded-full bg-warn/10 px-1.5 py-0.5 text-[0.625rem] font-medium text-warn">
-                  {enumLabel(currentLifecycle)} — history
+                  {enumLabel(currentLifecycle)}, {tr("history")}
                 </span>
               )}
             </span>
@@ -324,7 +324,7 @@ export function EntityPicker({
               {tr("Currently linked")}: {labelOf(currentRow)}
             </p>
             <p className="micro text-muted-foreground">
-              {enumLabel(currentLifecycle)} —{" "}
+              {enumLabel(currentLifecycle)}:{" "}
               {tr(
                 "this link is kept as history. Only active entities can be newly linked; pick one below to replace it.",
               )}

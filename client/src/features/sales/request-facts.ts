@@ -9,7 +9,8 @@
  *   - An empty value is empty. A dash a reader has to decode is not a value.
  *   - Containers read as a person counts them: "2 × 40' High Cube".
  */
-import { incoterms } from "@shared";
+import { incoterms, packageSizes } from "@shared";
+import type { PackageSize } from "@praxis/shared/rules/packages";
 import { tr, currentLocale } from "@/lib/i18n";
 import { num } from "@/lib/format";
 
@@ -56,6 +57,10 @@ export function containersText(lines: RequestContainer[], nameOf: (id: string) =
     .filter(Boolean)
     .join(", ");
 }
+
+/** "4 of 120 × 80 × 100 cm", or the count alone when the client gave no size (E2E-19). */
+export const packagesText = (count: unknown, sizes: unknown): string =>
+  packageSizes.describe(count as number, sizes as PackageSize[], isFr() ? "fr" : "en", num);
 
 /** A number with its unit, or "" when there is none: never a dash. */
 export function withUnit(v: unknown, unit: string): string {

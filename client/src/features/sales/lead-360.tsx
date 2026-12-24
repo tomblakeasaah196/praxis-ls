@@ -29,7 +29,7 @@
  */
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { pageShell } from "@/lib/layout";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -51,7 +51,6 @@ import { useToast } from "@/components/ui/toast";
 import {
   activityKindLabel,
   dialable,
-  dueTone,
   fetchDossier,
   fetchLeadMails,
   logActivity,
@@ -73,6 +72,7 @@ import {
   ReopenDialog,
   ScheduleMeetingDialog,
 } from "./lead-dialogs";
+import { DueDate } from "./due-date";
 import { RequestSheet } from "./request-sheet";
 import type { RequestCompany } from "./request-company";
 import { requestHref } from "./old-links";
@@ -113,22 +113,6 @@ type Dialogs =
   | "documents"
   | "mail"
   | null;
-
-const TONE_TEXT: Record<"bad" | "warn", string> = {
-  bad: "text-[rgb(var(--bad))]",
-  warn: "text-[rgb(var(--warn))]",
-};
-
-/** A date that is due: red when overdue, amber today (§3.2). */
-export function DueDate({ at, className }: { at: string | null | undefined; className?: string }) {
-  if (!at) return null;
-  const tone = dueTone(at);
-  return (
-    <time dateTime={at} className={cn("num", tone ? TONE_TEXT[tone] : null, className)}>
-      {dateTimeFmt(at)}
-    </time>
-  );
-}
 
 /* ═══════════════════════════════ header ═════════════════════════════════ */
 
@@ -405,7 +389,7 @@ function RequestsTab({ d, asks, onOpen }: { d: LeadDossier; asks: CostingRequest
               {r.stage === "LOST" && r.lost_reason_code ? <span className="micro">{lostReasonLabel(r.lost_reason_code)}</span> : null}
               {ask ? (
                 <span className="flex items-center gap-2 text-sm">
-                  <span className="micro">{tr("Costing")}</span>
+                  <span className="micro">{trc("Costing", "sheet")}</span>
                   <Pill tone={costingAskTone(ask.status)}>{costingAskLabel(ask.status)}</Pill>
                   {isLive(ask) ? <DueDate at={ask.due_at} className="text-xs" /> : null}
                 </span>
@@ -519,7 +503,7 @@ function DetailsTab({ d, onEdit, canEdit }: { d: LeadDossier; onEdit: () => void
 function RecordSkeleton({ title }: { title?: string }) {
   return (
     <div className="space-y-4" aria-busy="true">
-      <p className="text-lg font-semibold text-foreground">{title || <Skeleton className="h-5 w-48" />}</p>
+      <div className="text-lg font-semibold text-foreground">{title || <Skeleton className="h-5 w-48" />}</div>
       <LoadingRow label={tr("Loading…")} />
     </div>
   );
@@ -833,9 +817,15 @@ export function LeadRecordView({
         requestId={requestId}
         leadId={l.lead_id}
         quotations={d.quotations}
+        asks={asks}
         onClose={() => openRequest(null)}
         onChanged={reload}
         onOtherCompany={onOtherCompany}
+        onRequestCosting={(id) => {
+          setCostingRequestId(id);
+          setDialog("costing");
+        }}
+        onCreateQuotation={setQuoteFrom}
       />
       <MeetingDialog meetingId={meetingId} onClose={() => setMeetingId(null)} onChanged={reload} />
       <RequestCostingDialog

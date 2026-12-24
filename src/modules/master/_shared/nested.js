@@ -317,6 +317,7 @@ function buildResource(cfg) {
       // create is written as a PENDING change request and applied only on a
       // second authorization; in TEST/sandbox it applies directly.
       if (table === "party_registration" && data.kind) data = { ...data, kind: String(data.kind).trim().toUpperCase() };
+      if (rowRules) rowRules({}, data, { parentId });
       if (governed && changeRequest.isGoverned(env)) {
         // The register's approval chain decides it (D1). With approval
         // switched off for the register, raise() applies it at once.
@@ -364,7 +365,7 @@ function buildResource(cfg) {
       if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
       // Row-aware rules the schema cannot express (see the addresses spec):
       // checked against the row the patch lands on, before any write.
-      if (rowRules) rowRules(before, patch);
+      if (rowRules) rowRules(before, patch, { parentId });
       // Sensitive-field maker-checker (§8): a bank / tax-registration EDIT is
       // governed in LIVE the same way a create is.
       if (table === "party_registration" && patch.kind) patch = { ...patch, kind: String(patch.kind).trim().toUpperCase() };
@@ -604,11 +605,24 @@ function assertPublicAddressLabel(before, patch) {
   }
 }
 
+/**
+ * A company does not hold its own shares (E2E-66). The form does not offer it;
+ * this is the rule. A row that already says so still opens and still saves its
+ * other fields: only a holding newly pointed at the company itself is refused.
+ */
+function assertNotItsOwnHolder(before, patch, { parentId }) {
+  const holder = patch.holder_entity_id ? String(patch.holder_entity_id) : null;
+  if (!holder || holder !== String(parentId) || String(before.holder_entity_id || "") === holder) return;
+  const why = "A company cannot be recorded as holding its own shares. Choose another company, or leave the field empty.";
+  throw new AppError("HOLDER_IS_THE_COMPANY", why, 422, { holder_entity_id: [why] });
+}
+
 function entityResourceSpecs() {
   return [
     {
       seg: "people", table: "entity_person", pk: "person_id",
       create: entityCommon.personCreate, update: entityCommon.personUpdate, touch: true,
+      rowRules: assertNotItsOwnHolder,
       writable: [
         "role", "role_tags", "holder_type", "full_name", "title",
         "date_of_birth", "nationality", "country_of_residence", "id_type", "id_number",

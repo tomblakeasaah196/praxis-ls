@@ -10,7 +10,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const controller = require("./costing_request.controller");
 const validator = require("./costing_request.validator");
 
@@ -21,7 +21,9 @@ router.use(authMiddleware);
 
 // Sales' side.
 router.get("/file-form", requirePermission(SALES, "view"), controller.fileForm);
-router.get("/officers", requirePermission(SALES, "view"), controller.officers);
+// Both sides choose who prices: Sales when they ask, Operations when they hand
+// a request on. Operations was offered the choice and refused the names.
+router.get("/officers", requireAnyPermission([[SALES, "view"], [COSTING, "edit"]]), controller.officers);
 router.get("/for-lead/:leadId", requirePermission(SALES, "view"), controller.forLead);
 router.post("/", requirePermission(SALES, "edit"), validator.create, controller.create);
 router.post("/:id/cancel", requirePermission(SALES, "edit"), controller.cancel);

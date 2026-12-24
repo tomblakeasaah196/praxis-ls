@@ -4,7 +4,7 @@
  * reader may not take.
  */
 import { describe, it, expect } from "vitest";
-import { nextMove, type NextMoveGrants } from "./lead-next-move";
+import { nextMove, requestStep, type NextMoveGrants } from "./lead-next-move";
 import type { QuotationRow, RequestCard } from "@/lib/lead-api";
 import type { CostingRequest } from "@/lib/costing-request-api";
 
@@ -63,5 +63,30 @@ describe("Next Move", () => {
     const quoter = { ...viewer, quote: true };
     expect(nextMove({ ...base, requests: [req("q1", "NEW")], can: quoter })?.key).toBe("new_quotation");
     expect(nextMove({ ...base, requests: [req("q1", "WON")], can: { ...ALL, addClient: false } })?.key).toBe("new_request");
+  });
+});
+
+describe("the step on one request, the same from its own sheet", () => {
+  const step = (over: Partial<{ quotations: QuotationRow[]; asks: CostingRequest[]; can: NextMoveGrants }> = {}) =>
+    requestStep("q1", { quotations: [], asks: [], can: ALL, ...over });
+
+  it("reads that request's own costing, whatever else is open on the company", () => {
+    // The lead's button acts on the newest request; the notice names this one.
+    const asks = [ask("newer", "OPEN"), ask("q1", "PRICED", "k1")];
+    expect(step({ asks })).toMatchObject({ key: "create_quotation", requestId: "q1", costingId: "k1" });
+  });
+
+  it("nothing to press while it is being priced, or once it is quoted", () => {
+    expect(step({ asks: [ask("q1", "IN_PROGRESS", "k1")] })).toBeNull();
+    expect(step({ asks: [ask("q1", "PRICED", "k1")], quotations: [quote("q1", "DRAFT")] })).toBeNull();
+  });
+
+  it("a declined quotation is quoted again from the same costing", () => {
+    expect(step({ asks: [ask("q1", "PRICED", "k1")], quotations: [quote("q1", "REJECTED")] })).toMatchObject({ costingId: "k1" });
+  });
+
+  it("offers only what the reader may do", () => {
+    expect(step({ asks: [ask("q1", "PRICED", "k1")], can: { ...ALL, quote: false } })).toBeNull();
+    expect(step({ can: { ...ALL, edit: false } })?.key).toBe("new_quotation");
   });
 });

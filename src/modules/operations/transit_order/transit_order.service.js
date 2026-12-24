@@ -196,7 +196,7 @@ async function get(client, id, { lang = "en" } = {}) {
   let source = details ? "SNAPSHOT" : null;
   if (!details && to.dossier_id) {
     try {
-      details = await shipmentDetails.forDossier(client, to.dossier_id, { lang });
+      details = await shipmentDetails.forDossier(client, to.dossier_id, { lang, bothLanguages: true });
       source = "LIVE";
     } catch (err) {
       // A file whose service type lost its field set must not make the order

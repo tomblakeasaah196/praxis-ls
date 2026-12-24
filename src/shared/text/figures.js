@@ -24,4 +24,12 @@ function moneyText(amount, currency = "XAF", lang = "en") {
   return `${figure.replace(/\u202f/g, "\u00a0")}\u00a0${ccy}`;
 }
 
-module.exports = { moneyText, langOf };
+/** A quantity: "54,000", "54 000", "12.5". Empty when there is none. */
+function quantityText(value, lang = "en") {
+  if (value === null || value === undefined || value === "") return "";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "";
+  return new Intl.NumberFormat(langOf(lang) === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: 3 }).format(n).replace(/\u202f/g, "\u00a0");
+}
+
+module.exports = { moneyText, quantityText, langOf };

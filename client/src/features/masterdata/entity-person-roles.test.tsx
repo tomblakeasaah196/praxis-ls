@@ -271,3 +271,35 @@ describe("Corporate entities · adding a second role to an existing holder", () 
     spy.mockRestore();
   });
 });
+
+describe("Corporate entities · what a share and a limit are priced in (E2E-64), and who can hold them (E2E-66)", () => {
+  async function openForm(entity: Record<string, unknown> = {}) {
+    const user = userEvent.setup();
+    renderScreen(<EntityDossier entityId="e1" onEdit={() => {}} />, {
+      routes: {
+        ...routes([]),
+        "/entities/e1/360": { ...BASE, entity: { ...BASE.entity, ...entity }, people: [] },
+        "/entities": [
+          { entity_id: "e1", code: "SLAS", legal_name: "This Company Ltd", registration_status: "ACTIVE" },
+          { entity_id: "e2", code: "HOLD", legal_name: "The Holding SA", registration_status: "ACTIVE" },
+        ],
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: /people & shareholding/i }));
+    await user.click(await screen.findByRole("button", { name: "Add Shareholder" }));
+    return { user, form: within(await screen.findByRole("dialog")) };
+  }
+
+  it("names the capital's currency beside the nominal value, and the limit's beside the limit", async () => {
+    const { form } = await openForm({ share_capital_currency: "EUR" });
+    expect(form.getByLabelText("Nominal Value per Share (EUR)")).toBeInTheDocument();
+    expect(form.getByLabelText("Signature Limit (XAF)")).toBeInTheDocument();
+  });
+
+  it("does not offer the company itself as its own holder", async () => {
+    const { user, form } = await openForm();
+    await user.click(form.getByRole("combobox", { name: "Held by One of Our Entities" }));
+    expect(await screen.findByRole("option", { name: /The Holding SA/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /This Company Ltd/ })).toBeNull();
+  });
+});

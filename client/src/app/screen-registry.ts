@@ -9,6 +9,7 @@ import registry from "./screen-registry.json";
 export interface Screen {
   id: string;
   title: string;
+  title_fr?: string;
   route: string;
   area: string;
   module_key: string | null;

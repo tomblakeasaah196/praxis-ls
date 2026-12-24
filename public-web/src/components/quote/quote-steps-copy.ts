@@ -66,6 +66,9 @@ export const en = {
   docsTotalTooBig: "Together the documents are too large. Send the most important ones first.",
   docsUnreadable: "That file could not be read. Try another copy of it.",
   errDocs: "Add at least one document. A commercial invoice is best.",
+  // The hint under the cargo's description, per card (E2E-58); a sea request's is the dictionary's.
+  cargoHintAIR: "What the goods are, and anything dangerous, fragile or perishable about them.",
+  cargoHintOther: "What the goods are, how they are packed, their volume, and anything dangerous about them.",
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Your Terms",
   stepHintTerms: "A few plain questions decide the right service and the Incoterm.",
@@ -127,6 +130,9 @@ export const fr = {
   docsTotalTooBig: "Ensemble, les documents sont trop volumineux. Envoyez d’abord les plus importants.",
   docsUnreadable: "Ce fichier n’a pas pu être lu. Essayez une autre copie.",
   errDocs: "Ajoutez au moins un document, de préférence la facture commerciale.",
+  // The hint under the cargo's description, per card (E2E-58); a sea request's is the dictionary's.
+  cargoHintAIR: "La nature de la marchandise, et tout ce qu’elle a de dangereux, de fragile ou de périssable.",
+  cargoHintOther: "La nature de la marchandise, son conditionnement, son volume, et tout ce qu’elle a de dangereux.",
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Vos conditions",
   stepHintTerms: "Quelques questions simples déterminent le bon service et l’Incoterm.",

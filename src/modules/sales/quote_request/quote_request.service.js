@@ -81,7 +81,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { atomically } = require("../../../shared/db/tx");
-const { serviceScope, incoterms, emailDomain, quoteRequest: shape } = require("@praxis/shared");
+const { serviceScope, incoterms, emailDomain, packageSizes, quoteRequest: shape } = require("@praxis/shared");
 
 const ref = (id) => "quote_request:" + id;
 
@@ -301,6 +301,8 @@ async function create(client, { data, actor = {}, options = {} }) {
     : null;
   if (st) assertIncotermOffered(st, data.incoterm);
   if (data.containers !== undefined) data = { ...data, containers: await cleanContainers(client, data.containers) };
+  // The sizes a client typed give the count and the volume (E2E-19).
+  data = { ...data, ...packageSizes.figures(data) };
   // A direction with no hinterland service to belong to is dropped, not stored.
   const scope = st ? scopeOf(st, data, { requireDirection: options.requireDirection === true }) : { hinterland_direction: null };
   Object.assign(scope, await ports.endFields(client, data));
@@ -876,6 +878,9 @@ async function clientView(client, { clientId, id }) {
     warehouse_duration: row.warehouse_duration,
     incoterm: row.incoterm,
     estimated_weight: row.estimated_weight,
+    package_count: row.package_count,
+    package_sizes: row.package_sizes || [],
+    volume_cbm: row.volume_cbm,
     cargo_description: row.cargo_description,
     requester_name: row.requester_name,
     documents: documents.map((d) => ({

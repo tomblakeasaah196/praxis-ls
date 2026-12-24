@@ -80,7 +80,7 @@ Les cinq onglets :
 |---|---|
 | **Activity** (« Activité ») | Chaque appel, note, réunion, e-mail, chiffrage et devis, du plus récent au plus ancien. |
 | **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes mail. |
-| **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Coûts »). |
+| **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Chiffrage »). |
 | **Quotations** (« Devis ») | Les devis envoyés à la société, si votre rôle peut les voir. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
 
@@ -144,7 +144,8 @@ Depuis la demande :
 Ajoutez ce que vous savez déjà de la marchandise : **Package Count** (« Nombre de colis »), **Volume (m³)**
 et, pour le fret maritime, les **Containers** (« Conteneurs », une ligne par type de conteneur, par exemple
 2 × 40' High Cube). Les opérations les voient, et **Suggest Charges** (« Suggérer des frais ») s'en sert pour
-les frais comptés par conteneur.
+les frais comptés par conteneur. Une demande envoyée depuis votre site web ou le portail client apporte ses
+colis : leur nombre, leurs dimensions et le volume qu'ils font.
 
 ### Demander un chiffrage {#sales-lead-costing needs="MOD-20 edit"}
 
@@ -163,7 +164,7 @@ d'opérations n'est ouvert pour la chiffrer.
    poids, les colis, le volume, la marchandise et les lieux. Complétez ce qui est encore vide ; les champs
    obligatoires sont marqués. Rien de ce qui n'existe qu'une fois l'expédition en cours (les dates
    d'arrivée, le connaissement, le navire) n'est demandé ici.
-8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Coûts »)
+8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Chiffrage »)
    avec sa date limite, et l'**Activity** (« Activité ») de la société affiche **Costing requested**
    (« Chiffrage demandé »).
 
@@ -188,7 +189,9 @@ principal devient **Create Quotation** (« Créer le devis »).
 1. Ouvrez la fiche de la société. Le bouton principal indique **Create Quotation** (« Créer le devis ») dès que
    le chiffrage est approuvé.
 2. Appuyez dessus. Le devis s'ouvre sur sa feuille de calcul avec les lignes du chiffrage, chacune à son
-   coût, adressé à la société d'où vient la demande.
+   coût, adressé à la société d'où vient la demande. Si le client vous écrit en français, le brouillon le
+   signale : appuyez sur **Switch to French** (« Passer au français »), et ses lignes, ses conditions et sa
+   page changent de langue.
 3. Saisissez vos prix, faites-le approuver, puis envoyez-le : voir [Devis](#sales-quotations).
 
 Sans chiffrage, **New Quotation** (« Nouveau devis ») dans **Company Actions** (« Actions sur la société »)

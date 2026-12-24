@@ -130,7 +130,9 @@ export function Callout({
         {title ? (
           <span className={cn("font-semibold", t.ink)}>{title}</span>
         ) : null}
-        {title && children ? " " : null}
+        {/* On one line, a heading ends like a sentence before the next begins:
+            "Waiting for approval. It is decided in Approvals." */}
+        {title && children ? (typeof title === "string" && !/[.:!?…]\s*$/.test(title) ? ". " : " ") : null}
         {children ? <span className="text-foreground">{children}</span> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

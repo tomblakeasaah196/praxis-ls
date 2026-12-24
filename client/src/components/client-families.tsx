@@ -108,7 +108,7 @@ export function FamilyPicker({
   const catalogue = resolveHeading({ ...line, client_heading: null }, registry);
   return (
     <Select
-      aria-label={`${tr("Family")} — ${line.label || tr("line")} ${index + 1}`}
+      aria-label={line.label ? tv("Family of {{line}}, line {{n}}", { line: line.label, n: index + 1 }) : tv("Family of line {{n}}", { n: index + 1 })}
       value={valueOf(line, registry)}
       onChange={async (e) => {
         const v = e.target.value;
@@ -120,7 +120,8 @@ export function FamilyPicker({
         onPick(v === CATALOGUE ? null : v);
       }}
     >
-      <option value={CATALOGUE}>{`${tr("Catalogue")}: ${headingLabel(catalogue === OTHER_HEADING ? OTHER_HEADING : catalogue)}`}</option>
+      {/* The family first: in a column, the end of a long label is what gets cut. */}
+      <option value={CATALOGUE}>{tv("{{family}} (Catalogue)", { family: headingLabel(catalogue === OTHER_HEADING ? OTHER_HEADING : catalogue) })}</option>
       {registry.map((r) => (
         <option key={r.code} value={r.code}>
           {headingLabel({ key: r.code, fr: r.name_fr || "", en: r.name_en || "", sort: 0, custom: false })}
@@ -131,7 +132,7 @@ export function FamilyPicker({
           {c}
         </option>
       ))}
-      <option value={NEW}>{tr("New heading…")}</option>
+      <option value={NEW}>{tr("New Heading…")}</option>
     </Select>
   );
 }
@@ -171,7 +172,7 @@ export function FamilyBulkBar({
             {c}
           </option>
         ))}
-        <option value={NEW}>{tr("New heading…")}</option>
+        <option value={NEW}>{tr("New Heading…")}</option>
       </Select>
       <Button
         size="sm"
@@ -281,7 +282,7 @@ export function ClientFamilies<T extends FamilyLine>({
         </p>
         {onOrder && !readOnly && order && order.length > 0 ? (
           <Button size="sm" variant="ghost" onClick={() => onOrder(null)}>
-            {tr("Default order")}
+            {tr("Default Order")}
           </Button>
         ) : null}
       </div>
@@ -300,7 +301,7 @@ export function ClientFamilies<T extends FamilyLine>({
       {families.map((f) => {
         const subtotal = f.lines.reduce((a, x) => a + (Number(x.line.amount) || 0), 0);
         const name = headingLabel(f.heading);
-        const title = f.mixed ? `${name} — ${f.nature === "disbursement" ? tr("Disbursements") : tr("Service Fee")}` : name;
+        const title = f.mixed ? `${name} (${f.nature === "disbursement" ? tr("Disbursements") : tr("Service Fee")})` : name;
         const sectionKey = `${f.heading.key}|${f.nature}`;
         const first = !firstOfHeading.has(f.heading.key);
         firstOfHeading.add(f.heading.key);
@@ -408,7 +409,7 @@ export function ClientFamilies<T extends FamilyLine>({
                   ) : (
                     <span />
                   )}
-                  <span className="min-w-0 truncate text-sm text-foreground">{line.label || "—"}</span>
+                  <span className="min-w-0 truncate text-sm text-foreground">{line.label || tv("Line {{n}}", { n: index + 1 })}</span>
                   <FamilyPicker
                     line={line}
                     index={index}

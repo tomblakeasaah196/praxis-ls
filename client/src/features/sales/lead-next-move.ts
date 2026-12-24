@@ -18,7 +18,7 @@
  * Pure: the screen passes the facts and the grants.
  */
 import type { QuotationRow, RequestCard } from "@/lib/lead-api";
-import type { CostingRequest } from "@/lib/costing-request-api";
+import { isLive, type CostingRequest } from "@/lib/costing-request-api";
 
 export type NextMoveKey =
   | "reopen"
@@ -69,6 +69,27 @@ export function askFor(asks: CostingRequest[], requestId: string): CostingReques
   );
 }
 
+/**
+ * The step that moves ONE open request on: ask Operations for its costing, or
+ * quote it from the costing they priced. The lead's button and the request's
+ * own sheet both read it, so "Costing ready" ends in the same place from
+ * either. Null while it is being priced, once it is quoted, and when the
+ * reader may take no step.
+ */
+export function requestStep(
+  requestId: string,
+  { quotations, asks, can }: { quotations: QuotationRow[]; asks: CostingRequest[]; can: Pick<NextMoveGrants, "edit" | "quote"> },
+): NextMove | null {
+  if (quotations.some((q) => q.quote_request_id === requestId && LIVE_QUOTE.has(q.status))) return null;
+  const ask = askFor(asks, requestId);
+  if (ask && ask.status === "PRICED" && ask.costing_id && can.quote) {
+    return move("create_quotation", { requestId, costingId: ask.costing_id });
+  }
+  if (isLive(ask)) return null;
+  if (!ask && can.edit) return move("request_costing", { requestId });
+  return can.quote ? move("new_quotation", { requestId }) : null;
+}
+
 export function nextMove({
   archived,
   isClient,
@@ -98,18 +119,6 @@ export function nextMove({
     return can.edit ? move("log_activity") : null;
   }
 
-  const r = open[0];
-  const quoted = quotations.some((q) => q.quote_request_id === r.quote_request_id && LIVE_QUOTE.has(q.status));
-  if (quoted) return can.edit ? move("log_activity", { requestId: r.quote_request_id }) : null;
-
-  const ask = askFor(asks, r.quote_request_id);
-  if (ask && ask.status === "PRICED" && ask.costing_id && can.quote) {
-    return move("create_quotation", { requestId: r.quote_request_id, costingId: ask.costing_id });
-  }
-  if (ask && (ask.status === "OPEN" || ask.status === "IN_PROGRESS")) {
-    return can.edit ? move("log_activity", { requestId: r.quote_request_id }) : null;
-  }
-  if (!ask && can.edit) return move("request_costing", { requestId: r.quote_request_id });
-  if (can.quote) return move("new_quotation", { requestId: r.quote_request_id });
-  return can.edit ? move("log_activity", { requestId: r.quote_request_id }) : null;
+  const requestId = open[0].quote_request_id;
+  return requestStep(requestId, { quotations, asks, can }) ?? (can.edit ? move("log_activity", { requestId }) : null);
 }

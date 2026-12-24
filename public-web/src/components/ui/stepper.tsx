@@ -68,7 +68,8 @@ export function Stepper({
             <li key={step.key} className="flex min-w-0 items-center">
               <Tag
                 {...(reachable
-                  ? { type: "button" as const, onClick: () => onGoTo(i) }
+                  ? // Named: its label is hidden on a narrow strip, and the number is art.
+                    { type: "button" as const, onClick: () => onGoTo(i), "aria-label": step.label }
                   : { "aria-disabled": !here || undefined })}
                 aria-current={here ? "step" : undefined}
                 className={cn(
@@ -109,7 +110,7 @@ export function Stepper({
                     deta…" has stopped being a label, and the viewport
                     breakpoint this replaced could not see that the strip was
                     inside an 800px card. */}
-                <span className={here ? "stepper-label-here" : "stepper-label"}>
+                <span className={here ? "hidden sm:inline" : "stepper-label"}>
                   {step.label}
                 </span>
               </Tag>

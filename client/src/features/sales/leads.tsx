@@ -43,7 +43,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { listLeads, VIEW_LABEL, type LeadListQuery, type LeadRow, type LeadView } from "@/lib/lead-api";
 import { lead as leadShape } from "@shared";
 import { CaptureLeadDialog } from "./lead-capture";
-import { DueDate, LeadRecordView } from "./lead-360";
+import { DueDate } from "./due-date";
+import { LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
 import { LeadSettingsDialog } from "./lead-settings";
 import { PageSettingsButton } from "@/components/page-settings-button";
@@ -211,7 +212,7 @@ export function LeadsPage() {
 
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <Chips label={tr("Filter companies")} value={view} options={VIEW_OPTIONS} onChange={(v) => setView(v as LeadView)} />
+          <Chips label={tr("Filter Companies")} value={view} options={VIEW_OPTIONS} onChange={(v) => setView(v as LeadView)} />
           {view === "archived" ? (
             <Button variant="outline" size="sm" onClick={() => setView(DEFAULT_LEAD_VIEW)}>
               {tr("Archived")} ✕
@@ -260,7 +261,7 @@ export function LeadsPage() {
         {moneyVisible ? (
           <KpiTile
             label={tr("Open Value")}
-            value={tiles?.open_value != null ? money(tiles.open_value, tiles.open_currency || "XAF") : "—"}
+            value={tiles?.open_value != null ? money(tiles.open_value, tiles.open_currency || "XAF") : tr("None")}
             tone={hasValue ? "ok" : "accent"}
             onClick={() => setHasValue(!hasValue)}
           />
@@ -275,7 +276,7 @@ export function LeadsPage() {
         ) : (
           <SplitPane
             storageKey="sales.leads"
-            label={tr("Company list width")}
+            label={tr("Company List Width")}
             defaultSize={320}
             min={240}
             max={520}

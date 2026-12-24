@@ -47,9 +47,9 @@ export function useNewFamily(): [() => Promise<string | null>, React.ReactNode] 
       (await prompt({
         title: tr("New family for this document"),
         label: tr("Heading the Client Reads"),
-        hint: tr("For example: DAP Douala–Bangui. It applies to this document only."),
+        hint: tr("For example: DAP Douala to Bangui. It applies to this document only."),
         validate: (v) => (v.trim().length < 2 ? tr("At least two characters.") : null),
-        confirmLabel: tr("Use this heading"),
+        confirmLabel: tr("Use This Heading"),
       })) || null,
     [prompt],
   );

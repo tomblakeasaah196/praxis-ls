@@ -29,6 +29,9 @@
  */
 "use strict";
 
+const { incoterms } = require("@praxis/shared");
+const { quantityText } = require("../../../shared/text/figures");
+
 /**
  * How several fields carrying the SAME role combine into one displayed value.
  *
@@ -150,6 +153,24 @@ function rawValue(field, dossier, details) {
 }
 
 /**
+ * A field's choices as a person reads them: "FCA (Free Carrier)", "IM4 (Home
+ * use)". The seeded forms stored a long dash between the code and its name, and
+ * named the Incoterms a second way; the ICC's names come from the one list.
+ */
+function optionsOf(field) {
+  if (!Array.isArray(field.options_json)) return field.options_json;
+  const named = (label) => (label ? String(label).replace(/^(\S+) [—–] (.+)$/, "$1 ($2)") : label);
+  return field.options_json.map((o) =>
+    field.facet_role === "INCOTERM" && incoterms.isCode(o.value)
+      ? { ...o, label_en: incoterms.label(o.value, "en"), label_fr: incoterms.label(o.value, "fr") }
+      : { ...o, label_en: named(o.label_en), label_fr: named(o.label_fr) },
+  );
+}
+
+/** How a weight's unit is written; the column holds KG, TON or LB (0660). */
+const WEIGHT_UNIT = { KG: "kg", TON: "t", LB: "lb" };
+
+/**
  * Turn a stored value into something printable, using the field's own
  * definition — a SELECT shows its label, not its code; a boolean shows Yes/No;
  * a reference shows the name the caller resolved for it.
@@ -172,7 +193,7 @@ function displayValue(field, value, { lang = "en", resolved = {} } = {}) {
       return asDateString(value);
     case "SELECT":
     case "MULTISELECT": {
-      const opts = Array.isArray(field.options_json) ? field.options_json : [];
+      const opts = optionsOf(field) || [];
       const one = (v) => {
         const o = opts.find((x) => String(x.value) === String(v));
         return o ? pick(o.label_fr, o.label_en) : String(v);
@@ -187,7 +208,7 @@ function displayValue(field, value, { lang = "en", resolved = {} } = {}) {
     case "NUMBER":
     case "INTEGER": {
       const n = Number(value);
-      return Number.isFinite(n) ? String(n) : String(value);
+      return Number.isFinite(n) ? quantityText(n, lang) : String(value);
     }
     default:
       return String(value);
@@ -262,11 +283,11 @@ function toFacets(fields, dossier, details, opts = {}) {
     else value = parts[0].value;
 
     // The weight facet is the one place a second field is a MODIFIER rather
-    // than a part: "12500" and "KG" are one fact. The unit is deliberately not
+    // than a part: "12,500" and "kg" are one fact. The unit is deliberately not
     // given a facet role of its own (it would render as a meaningless row), so
     // it is appended here from the dossier column the seed binds it to.
     if (role === "CARGO_WEIGHT" && dossier && dossier.weight_unit) {
-      value = `${value} ${dossier.weight_unit}`;
+      value = `${value} ${WEIGHT_UNIT[dossier.weight_unit] || dossier.weight_unit}`;
     }
     if (role === "CARGO_VOLUME") value = `${value} m³`;
 
@@ -359,6 +380,7 @@ module.exports = {
   inLanguage,
   rawValue,
   displayValue,
+  optionsOf,
   toGroups,
   toFacets,
   routeLabel,

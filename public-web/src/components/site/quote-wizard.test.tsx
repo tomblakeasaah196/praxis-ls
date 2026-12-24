@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { BrandingProvider } from "@/app/branding";
 import { QuoteWizard } from "@/components/site/quote-wizard";
 import { en } from "@/lib/i18n-dict";
+import { en as pkg } from "@/components/quote/package-sizes-copy";
 import { en as steps } from "@/components/quote/quote-steps-copy";
 import { en as ports } from "@/components/ui/port-copy";
 import { forgetIntakeConfig } from "@/components/site/human-check";
@@ -235,6 +236,81 @@ describe("a step will not advance while it is incomplete", () => {
     await stepRoute();
     await toContact();
     expect(screen.getByRole("heading", { name: en.site.quote.stepContact })).toBeInTheDocument();
+  });
+});
+
+describe("the packages of an air request (E2E-19)", () => {
+  /** On the cargo step of an air request. */
+  async function airCargo() {
+    await mount();
+    await stepNeed(en.site.quote.modeAIR, null);
+    type(en.site.quote.originAirport, "Shanghai Pudong Airport (PVG)");
+    type(en.site.quote.destinationAirport, "Douala Airport (DLA)");
+    press(en.site.quote.next);
+    await screen.findByLabelText(labelRe(pkg.qty));
+  }
+  const size = (at: number, values: string[]) =>
+    [pkg.qty, pkg.length, pkg.width, pkg.height].forEach((label, i) =>
+      fireEvent.change(screen.getAllByLabelText(labelRe(label))[at], { target: { value: values[i] } }));
+
+  it("are sent size by size, and their volume is worked out as they are typed", async () => {
+    await airCargo();
+    size(0, ["2", "120", "80", "100"]);
+    press(pkg.add);
+    size(1, ["3", "60", "40", "40,5"]);
+    expect(screen.getByText(/2\.212 m³/)).toBeInTheDocument();
+    // Nothing to ask: the sizes say it.
+    expect(screen.queryByLabelText(labelRe(pkg.volume))).toBeNull();
+    await toContact();
+    await fillContactAndSend();
+    expect(sentBody().package_sizes).toEqual([
+      { qty: 2, length_cm: 120, width_cm: 80, height_cm: 100 },
+      { qty: 3, length_cm: 60, width_cm: 40, height_cm: 40.5 },
+    ]);
+    expect(sentBody()).not.toHaveProperty("volume_cbm");
+  });
+
+  it("may be left blank, or replaced by a volume", async () => {
+    await airCargo();
+    type(pkg.volume, "1.8");
+    await toContact();
+    await fillContactAndSend();
+    expect(sentBody().volume_cbm).toBe(1.8);
+    expect(sentBody()).not.toHaveProperty("package_sizes");
+  });
+
+  it("hold the step while a size is half said, and say what is missing", async () => {
+    await airCargo();
+    size(0, ["2", "120", "", ""]);
+    expect(screen.queryByText(pkg.incomplete)).toBeNull();
+    press(en.site.quote.next);
+    expect(screen.getByRole("alert")).toHaveTextContent(pkg.incomplete);
+    size(0, ["2", "120", "80", "100"]);
+    await toContact();
+  });
+
+  it("are not asked of a sea request, whose hint names the containers", async () => {
+    await mount();
+    await stepNeed();
+    await stepRoute();
+    expect(screen.queryByText(pkg.hint)).toBeNull();
+    expect(screen.getByText(en.site.quote.cargoHint)).toBeInTheDocument();
+  });
+});
+
+describe("the last step (E2E-57)", () => {
+  it("opens clean, on a Submit button that is not the Continue button changed under the click", async () => {
+    await mount();
+    await stepNeed();
+    await stepRoute();
+    press(en.site.quote.next);
+    await screen.findByRole("heading", { name: en.site.quote.stepDocuments });
+    const next = screen.getByRole("button", { name: en.site.quote.next });
+    fireEvent.click(next);
+    const send = await screen.findByRole("button", { name: en.site.quote.submit });
+    expect(send).not.toBe(next);
+    expect(next.isConnected).toBe(false);
+    expect(screen.queryByText(en.site.quote.errName)).toBeNull();
   });
 });
 

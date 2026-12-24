@@ -351,7 +351,7 @@ async function clientQuoteRequests(client, clientId) {
             q.origin_location, q.destination_location, q.collection_location, q.delivery_location,
             q.origin_place_id, q.destination_place_id, q.collection_place_id, q.delivery_place_id,
             q.warehouse_location, q.warehouse_duration,
-            q.incoterm, q.estimated_weight, q.cargo_description, q.created_at,
+            q.incoterm, q.estimated_weight, q.package_sizes, q.volume_cbm, q.cargo_description, q.created_at,
             (SELECT COUNT(*)::int FROM quote_request_attachment a WHERE a.quote_request_id = q.quote_request_id) AS documents
        FROM quote_request q
        LEFT JOIN service_type st ON st.service_type_id = q.service_type_id

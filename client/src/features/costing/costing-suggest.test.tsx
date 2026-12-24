@@ -8,7 +8,7 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -77,11 +77,13 @@ function Harness({ onImport }: { onImport: (n: number) => void }) {
 describe("Suggest charges — core ticked, more charges collapsed", () => {
   it("ticks the core lines only, and hides the rest behind 'More charges'", async () => {
     renderScreen(<Harness onImport={() => {}} />, { routes: { "/costings/suggest": SUGGESTION } });
-    expect(await screen.findByRole("checkbox", { name: /Documentation Fee/ })).toBeChecked();
+    // The ticks are set once the list has arrived, a moment after it is drawn.
+    const fee = await screen.findByRole("checkbox", { name: /Documentation Fee/ });
+    await waitFor(() => expect(fee).toBeChecked());
     expect(screen.getByRole("checkbox", { name: /THC/ })).toBeChecked();
     expect(screen.queryByText("GPS Tracking")).toBeNull();
     expect(screen.queryByText(/Basic|Advanced|Full/)).toBeNull();
-    expect(screen.getByRole("button", { name: /More charges for this service \(2\)/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /More Charges for This Service \(2\)/ })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("unticking a line keeps it unticked through re-renders (the meeting-5 bug)", async () => {
@@ -97,7 +99,7 @@ describe("Suggest charges — core ticked, more charges collapsed", () => {
   it("'select all' unticks and reticks the whole core list", async () => {
     const user = userEvent.setup();
     renderScreen(<Harness onImport={() => {}} />, { routes: { "/costings/suggest": SUGGESTION } });
-    const all = await screen.findByRole("checkbox", { name: "Core charges" });
+    const all = await screen.findByRole("checkbox", { name: "Core Charges" });
     await user.click(all);
     expect(screen.getByRole("checkbox", { name: /Documentation Fee/ })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: /THC/ })).not.toBeChecked();
@@ -108,7 +110,7 @@ describe("Suggest charges — core ticked, more charges collapsed", () => {
   it("'More charges' opens, searches, and its lines start unticked", async () => {
     const user = userEvent.setup();
     renderScreen(<Harness onImport={() => {}} />, { routes: { "/costings/suggest": SUGGESTION } });
-    await user.click(await screen.findByRole("button", { name: /More charges for this service/ }));
+    await user.click(await screen.findByRole("button", { name: /More Charges for This Service/ }));
     expect(screen.getByRole("checkbox", { name: /GPS Tracking/ })).not.toBeChecked();
     await user.type(screen.getByRole("textbox", { name: /Search more charges/ }), "bank");
     expect(screen.getByRole("checkbox", { name: /Bank Charges/ })).toBeInTheDocument();

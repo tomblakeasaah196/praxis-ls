@@ -227,7 +227,7 @@ describe("EntityPicker · the lifecycle rule (Decision Q6)", () => {
     await waitFor(() =>
       expect(trigger).toHaveTextContent("GONE · Gone Bureau SARL"),
     );
-    expect(trigger).toHaveTextContent(/Deactivated — history/i);
+    expect(trigger).toHaveTextContent(/Deactivated, history/i);
 
     await open(user);
     // The open panel explains the link rather than offering it as a choice…

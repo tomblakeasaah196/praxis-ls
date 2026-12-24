@@ -37,10 +37,18 @@ export function groupTypes(types: DictRef[]): [string, DictRef[]][] {
   return [...out].map(([family, list]) => [FAMILY[family] ? tr(FAMILY[family]) : family, list]);
 }
 
-/** The name to show, in the reader's language, then the code — the code is never
+/** The name to show, in the reader's language, then the code. The code is never
  *  blank, so a row always renders as something a person can point at. */
 export const typeLabel = (t: Pick<DictRef, "name_en" | "name_fr" | "code">) =>
   localName(t.name_en, t.name_fr) || t.code;
+
+/** The same name for a container joined onto a line, a request or a file:
+ *  "40' HC", never FT40HC. Blank when the line has no container. */
+export const boxName = (l: {
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
+  container_type_code?: string | null;
+}) => localName(l.container_type_en, l.container_type_fr) || l.container_type_code || "";
 
 /** TEU for one type, 0 when the registry row never got one. Callers total on
  *  this, which is exactly why the API refuses to create a type without it. */
