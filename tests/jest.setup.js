@@ -159,17 +159,22 @@ afterAll(() => {
  * place. Unit tests have no Postgres, so a suite that reaches a real pool finds
  * it "away", and db-outage.js asks again every 2 seconds until it is back: here,
  * never. A minute later it records the outage, by then inside another suite's
- * run, which was failed for it. Only where it was loaded: loading `pg` to put
- * down a timer that was never set would cost every suite.
+ * run, which was failed for it.
+ *
+ * An outage taken off the list is no longer followed, whichever copy of the
+ * module put it there (a suite that calls `jest.resetModules()` has several).
+ * After the last test the list keeps nothing: a connection begun in a test can
+ * still be refused a moment after it.
  */
-afterAll(() => {
-  try {
-    const outage = require.cache[require.resolve("../src/shared/db/db-outage")];
-    if (outage) outage.exports.__reset();
-  } catch {
-    /* @silent:teardown — as above: a failure to tidy up must not fail a passing suite. */
-  }
-});
+{
+  const LIST = Symbol.for("praxis.db.outages");
+  const outages = (globalThis[LIST] ??= new Map());
+  afterEach(() => outages.clear());
+  afterAll(() => {
+    outages.clear();
+    outages.set = () => outages;
+  });
+}
 
 /**
  * Zod 3's default error wording, on the Zod 4 the code runs on. A validator required directly by a

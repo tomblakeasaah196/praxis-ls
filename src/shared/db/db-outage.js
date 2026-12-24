@@ -100,8 +100,14 @@ function mark(err, key) {
   return err;
 }
 
-/** key ("host:port") -> { since, confirmed, filedAt, first: Promise } */
-const outages = new Map();
+/**
+ * key ("host:port") -> { since, confirmed, filedAt, first: Promise }
+ *
+ * One list for the process, even where this file is loaded twice: an outage is
+ * the database's, and one that is taken off the list stops being followed.
+ */
+const LIST = Symbol.for("praxis.db.outages");
+const outages = (globalThis[LIST] ??= new Map());
 /** When the last confirmed outage ended, for callers judging the minute just gone. */
 let endedAt = 0;
 
