@@ -48,6 +48,7 @@ import { Callout } from "@/components/ui/callout";
 import { dateFmt } from "@/lib/format";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { useAiEnabled } from "@/components/ai-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -863,6 +864,7 @@ function Thread({
   // Posting in this conversation is `create` on MOD-64T. Someone who may only
   // read it is not handed a composer whose every send is refused.
   const can = useCan("MOD-64T");
+  const aiEnabled = useAiEnabled();
   const detail = useResource(() => api.getChannel(channelId), [channelId]);
   /* WHO THIS IS, FROM THE LIST FIRST.
    *
@@ -1798,6 +1800,7 @@ function Thread({
         mentionPeople={composerPeople}
         allowMentionAll={!!kind && kind !== "DIRECT"}
         noRecords={ch.data?.kind === "AUDITOR"}
+        cleanUp={aiEnabled}
         channelId={channelId}
         editingMessage={editingMessage}
         onBusyChange={(busy) => { composerBusy.current = busy; }}
