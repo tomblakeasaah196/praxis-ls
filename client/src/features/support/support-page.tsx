@@ -264,7 +264,7 @@ export function SupportPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        title="Support & Feedback"
+        title={tr("Support & Feedback")}
         description="Report a problem to the Praxis team with a screenshot, follow their answer, and rate the fix. Every ticket of your company is listed here."
         action={
           // @access:open a ticket to Praxis needs a session and no grant: every signed-in person may raise one.

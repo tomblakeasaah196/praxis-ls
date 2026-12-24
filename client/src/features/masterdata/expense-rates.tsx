@@ -1058,7 +1058,7 @@ export function ExpenseRatesPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
-        title="Expense Rates"
+        title={tr("Expense Rates")}
         description="Rates per shipping line, airline and authority. Feeds costing and the financial dictionary picker."
         action={
           <div className="flex items-center gap-2">

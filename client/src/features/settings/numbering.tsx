@@ -535,7 +535,7 @@ export function NumberingPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-        title="Document Numbering"
+        title={tr("Document Numbering")}
         description="How each document type is numbered: the company's Document Prefix, then the code, the year and the counter."
       />
       {/* The Settings tab strip on a phone, where the ribbon has none. */}

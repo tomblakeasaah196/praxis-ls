@@ -234,7 +234,7 @@ export function BankAccountsPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-        title="Bank Accounts"
+        title={tr("Bank Accounts")}
         description="Company bank, cash and mobile-money accounts, each mapped to a chart-of-accounts code."
         action={
           can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New account")}</Button>

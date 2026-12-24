@@ -586,10 +586,10 @@ export function ImageField({
             disabled={uploading || disabled}
             trigger={
               uploading
-                ? "Uploading…"
+                ? tr("Uploading…")
                 : value
-                  ? "Replace"
-                  : "Drop an image or click to upload"
+                  ? tr("Replace")
+                  : tr("Drop an image or click to upload")
             }
             onPick={(files) => onFile(files?.[0])}
           />
@@ -608,7 +608,7 @@ export function ImageField({
             <Input
               value={value.startsWith("data:") ? "" : value}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="…or paste a hosted URL"
+              placeholder={tr("…or paste a hosted URL")}
               aria-label={`${label}: URL`}
               className="h-8 text-xs"
             />

@@ -676,7 +676,7 @@ export function AuditPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
-        title="Audit Log"
+        title={tr("Audit Log")}
         description="Append-only trail of every create, lock, post, reverse, permission change and AI action. Writes are blocked at the database, not just the API."
         action={
           tab === "reviews" && can("create") ? (

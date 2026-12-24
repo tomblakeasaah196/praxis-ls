@@ -230,7 +230,7 @@ export function AiControlPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
-        title="AI Control"
+        title={tr("AI Control")}
         description="What Praxis AI cost this month against the monthly budget. Test and Live count together. Administrators are told at 80%, and Praxis AI stops at 100% until next month or until the budget is raised. Who may use Praxis AI is set in role permissions, on the Praxis AI line."
         action={
           can("approve") && (

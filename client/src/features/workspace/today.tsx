@@ -289,7 +289,7 @@ export function TodayPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
-        title="Today"
+        title={tr("Today")}
         description="Everything that wants you today, in the order it wants you: tasks and appointments in one list."
         action={
           <div className="flex gap-2">

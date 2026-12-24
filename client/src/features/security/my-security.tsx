@@ -650,7 +650,7 @@ export function MySecurityPage() {
       {promptDialog}
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
-        title="My Security"
+        title={tr("My Security")}
         description="How you get into your account: a passkey on this device, a Quick PIN, your password and an authenticator app."
       />
       <HubTabs />

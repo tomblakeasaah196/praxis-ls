@@ -1044,7 +1044,7 @@ export function CorporateEntitiesPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
-        title="Corporate Entities"
+        title={tr("Corporate Entities")}
         description="The legal entities we bill and report from: registrations, shareholders, addresses and group structure, per entity."
         action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New Entity")}</Button>}
       />
