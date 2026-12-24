@@ -31,7 +31,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { tr, trIn, tv, navT, screenLang } from "@/lib/i18n";
+import { tr, trIn, trWords, tv, navT, screenLang } from "@/lib/i18n";
 import { useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import { money, dateFmt, enumLabel } from "@/lib/format";
 import { conceptsTyped, score, fold } from "@/lib/search-match";
@@ -562,9 +562,16 @@ function pageRow(p: PageEntry, run: () => void, fr: boolean, t: (k: string, o?: 
 }
 
 /** "QUO-2026-0007 — Acme · Sent · 1 100 000 XAF · 27/07/2026" */
+/** What the server put under the name: places and people as they are, the words of the app in the reader's language. */
+function secondLine(r: RecordHit): string | null {
+  if (!r.sub) return null;
+  if (r.type === "dictionary_item") return enumLabel(r.sub);
+  return r.sub.split(" · ").map((part) => trWords(part)).join(" · ");
+}
+
 function recordRow(r: RecordHit, run: () => void, fr: boolean): Row {
   const parts = [
-    r.sub,
+    (fr && r.sub_fr) || secondLine(r),
     r.status ? enumLabel(r.status) : null,
     r.amount !== null ? money(r.amount, r.currency || "XAF") : null,
     r.date ? dateFmt(r.date) : null,

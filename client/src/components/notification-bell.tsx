@@ -15,6 +15,7 @@ import { Popover } from "@/components/ui/popover";
 import { tenant } from "@/lib/api-client";
 import { fmtRelative } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { LoadingRow } from "@/components/ui/states";
 
 type Notif = {
@@ -110,11 +111,11 @@ function NotificationRow({
       <span
         className={`block truncate text-sm ${n.read_at ? "text-muted-foreground" : "font-semibold text-foreground"}`}
       >
-        {n.title}
+        {serverWords(n.title)}
       </span>
       {n.body && (
         <span className="mt-0.5 block line-clamp-2 text-xs text-muted-foreground">
-          {n.body}
+          {serverWords(n.body)}
         </span>
       )}
       <span className="mt-0.5 block text-micro text-muted-foreground">
