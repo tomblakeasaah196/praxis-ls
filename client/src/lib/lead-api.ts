@@ -141,6 +141,10 @@ export type RequestCard = {
   incoterm?: string | null;
   origin_location?: string | null;
   destination_location?: string | null;
+  /** The card of its service: SEA, AIR… */
+  service_mode?: string | null;
+  /** The ends whose port is typed text, with no place behind it yet (PRT-05). */
+  ports_to_confirm?: ("origin" | "destination")[];
   estimated_weight?: number | string | null;
   estimated_value?: number | string | null;
   currency?: string | null;
@@ -375,6 +379,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function localMoment(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** The next step a form proposes, "Call back", in the reader's language: it goes into a box they can change. */
+export const proposedNextStep = () => tr(leadShape.DEFAULT_NEXT_STEP_ACTION);
 
 /** Tomorrow at 09:00, the default next step's date (§3.2). */
 export function tomorrowAtNine(now = new Date()): string {

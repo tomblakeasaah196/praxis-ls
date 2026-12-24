@@ -35,6 +35,7 @@ import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { useCan } from "@/lib/route-access";
+import { WebsiteQuotePortsCard } from "./website-quote-ports";
 
 type Delivery = {
   inbox: string;
@@ -372,6 +373,8 @@ export function WebsiteFormsCard() {
             </div>
           )}
         </SettingsCard>
+
+        <WebsiteQuotePortsCard />
       </div>
     </>
   );

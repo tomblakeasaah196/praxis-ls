@@ -16,6 +16,7 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import type { Client } from "@/lib/masterdata-api";
 import { cell, dateFmt } from "@/lib/format";
 import { StatusPill } from "@/components/ui/pill";
@@ -78,7 +79,7 @@ function imageProblem(file: File): string | null {
   return null;
 }
 
-function StoryForm({
+export function StoryForm({
   open,
   editing,
   onClose,
@@ -151,8 +152,7 @@ function StoryForm({
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, editing?.success_story_id as string | undefined, () => {
     setTitle(String(editing?.title ?? ""));
     setSlug(String(editing?.slug ?? ""));
     setClientId(String(editing?.client_id ?? ""));
@@ -171,9 +171,7 @@ function StoryForm({
     setOffset(0);
     setError(null);
     setNotice(null);
-    // The reset callbacks are stable, so listing them costs nothing and keeps
-    // the rule satisfied honestly rather than by disabling it.
-  }, [open, editing, resetCover, resetLogo, resetGallery]);
+  });
 
   React.useEffect(() => {
     if (!open) return;

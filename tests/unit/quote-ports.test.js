@@ -3,7 +3,7 @@
  * Which kind of port a quote request names, and which of them is still to
  * confirm (tracker PRT-05). Worked out from the request, never stored.
  */
-const quotePorts = require("../../src/modules/sales/quote_request/quote_request.port-rules");
+const { quotePorts } = require("@praxis/shared");
 
 const sea = {
   stage: "NEW", service_type_id: "st", service_mode: "SEA",

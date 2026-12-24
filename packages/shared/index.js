@@ -50,6 +50,7 @@ const incoterms = require("./data/incoterms");
 const serviceScope = require("./rules/service-scope");
 const quoteEngine = require("./rules/quote-engine");
 const placeSearch = require("./rules/place-search");
+const quotePorts = require("./rules/quote-ports");
 const emailDomain = require("./rules/email-domain");
 const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
@@ -245,6 +246,7 @@ exports.incoterms = incoterms;
 exports.serviceScope = serviceScope;
 exports.quoteEngine = quoteEngine;
 exports.placeSearch = placeSearch;
+exports.quotePorts = quotePorts;
 // Which part of an email says who the sender works for — and the public
 // webmail domains where it says nothing. The API matches a requester to a
 // client with it; the quote-request form explains why it did not suggest one.

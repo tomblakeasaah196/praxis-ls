@@ -8,8 +8,7 @@ const attachments = require("./attachments");
 const geoPlace = require("../../operations/geo_place/geo_place.service");
 const vault = require("../../vault/document_vault/document_vault.service");
 const websiteService = require("../../operations/service_type_web/website-service");
-const { quoteRequest } = require("@praxis/shared");
-const quotePorts = require("../quote_request/quote_request.port-rules");
+const { quoteRequest, quotePorts } = require("@praxis/shared");
 const ports = require("../quote_request/quote_request.ports");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
@@ -227,7 +226,7 @@ async function routeWebsiteQuote(client, data) {
       website_service_name: found.name,
       website_service_name_fr: found.name_fr,
       // Which card it came through, for a request the desk gives a type later:
-      // it says whether its two ends are seaports or airports (quote_request.port-rules.js).
+      // it says whether its two ends are seaports or airports (rules/quote-ports.js).
       card: found.service.card || null,
       outcome: r.outcome,
       reason: r.reason,

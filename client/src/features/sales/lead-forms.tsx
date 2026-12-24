@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { errMsg, type Row } from "@/lib/use-resource";
+import { proposedNextStep } from "@/lib/lead-api";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { SearchSelect } from "@/components/ui/search-select";
 import { lead as leadShape } from "@shared";
 
@@ -69,8 +71,7 @@ export function LeadForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, editing?.lead_id as string | undefined, () => {
     const seed = (v: unknown, fb: unknown) =>
       v !== null && v !== undefined && v !== "" ? String(v) : fb !== null && fb !== undefined && fb !== "" ? String(fb) : "";
     setCompany(seed(editing?.company_name, initial?.company_name));
@@ -80,7 +81,7 @@ export function LeadForm({
     setSource(editing?.source ? String(editing.source) : "MANUAL");
     setInterest(seed(editing?.service_interest, initial?.service_interest));
     setError(null);
-  }, [open, editing, initial]);
+  });
 
   // A new company needs one way to reach it (lean revamp, D5).
   const canSubmit = !!company.trim() && (!!editing || !!email.trim() || !!phone.trim()) && !busy;
@@ -109,7 +110,7 @@ export function LeadForm({
         // capture's default, Call back tomorrow morning.
         const capture = {
           ...body,
-          next_step: { action: leadShape.DEFAULT_NEXT_STEP_ACTION, due_at: tomorrowIsoDay() },
+          next_step: { action: proposedNextStep(), due_at: tomorrowIsoDay() },
         };
         const parsed = leadShape.capture.safeParse(capture);
         if (!parsed.success) {
@@ -156,6 +157,8 @@ export function LeadForm({
           </Field>
           <Field label={tr("Contact Name")}>
             <Input
+              autoComplete="on"
+              name="contact_name"
               value={contact}
               onChange={(e) => setContact(e.target.value)}
               placeholder={tr("Jane Doe")}
@@ -178,6 +181,7 @@ export function LeadForm({
           </Field>
           <Field label={tr("Phone")}>
             <Input
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+237 6XX XXX XXX"

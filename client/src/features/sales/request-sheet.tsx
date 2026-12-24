@@ -66,6 +66,7 @@ import { askFor, requestStep } from "./lead-next-move";
 import { DueDate } from "./due-date";
 import { QuoteRoutingFacts } from "./quote-routing-facts";
 import { companyOf, type RequestCompany } from "./request-company";
+import { PortsToConfirm } from "./request-ports";
 
 /* ═══════════════════════════════ the bar ════════════════════════════════ */
 
@@ -552,6 +553,7 @@ export function RequestSheet({
             <Callout tone="warn">{tr("This request is won, and its operations file is not open yet.")}</Callout>
           ) : null}
           {error ? <ErrorState message={error} /> : null}
+          <PortsToConfirm request={r} canEdit={can("edit")} onChanged={changed} />
 
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <Fact label={tr("Company")}>{company?.company_name}</Fact>

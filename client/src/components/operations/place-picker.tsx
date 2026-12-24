@@ -132,6 +132,12 @@ type Props = {
   /** What the surrounding `<Field>` says about it: an error, and where to read it. */
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
   "aria-describedby"?: string;
+  /**
+   * Keep what was typed, with no place behind it. For a quote REQUEST only, whose
+   * port may still be to confirm (PRT-05). An operations file never passes this:
+   * a file's places are verified, and the server refuses one that is not.
+   */
+  onTyped?: (text: string) => void;
 };
 
 type Stage =
@@ -153,6 +159,7 @@ export function PlacePicker({
   onClear,
   "aria-invalid": invalid,
   "aria-describedby": describedBy,
+  onTyped,
 }: Props) {
   const reactId = React.useId();
   const baseId = id ?? reactId;
@@ -727,6 +734,22 @@ export function PlacePicker({
                     })}
                   </p>
                 )}
+
+              {onTyped && trimmed.length >= 2 && searched && !result.has_exact && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="mt-1 w-full justify-start"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onTyped(trimmed);
+                    close();
+                  }}
+                >
+                  {tv("Keep “{{term}}” and confirm it later", { term: trimmed })}
+                </Button>
+              )}
 
               {/*
                 The escalation ladder, and it only appears once the catalogue has

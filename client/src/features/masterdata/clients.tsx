@@ -376,6 +376,8 @@ export function ClientForm({
                 error={local["contacts.billing"]}
               >
                 <Input
+                  autoComplete="on"
+                  name="contact_name"
                   id="client-contact-name"
                   value={contact.name}
                   onChange={(e) => setContact({ ...contact, name: e.target.value })}

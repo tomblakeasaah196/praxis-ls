@@ -384,7 +384,7 @@ export function DeliveryForm({
             />
           </Field>
           <Field label={<SuggestedMark on={suggested.has("contact_person")}>{tr("Contact")}</SuggestedMark>}>
-            <Input value={f.contact_person} maxLength={120} onChange={(e) => set("contact_person", e.target.value)} />
+            <Input autoComplete="on" name="contact_name" value={f.contact_person} maxLength={120} onChange={(e) => set("contact_person", e.target.value)} />
           </Field>
           <Field label={<SuggestedMark on={suggested.has("phone")}>{tr("Phone")}</SuggestedMark>}>
             <Input
