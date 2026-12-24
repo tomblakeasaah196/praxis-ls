@@ -95,24 +95,28 @@ entry, as incomplete.
 ## Rule 4 — respect the per-tenant AI toggle (EMV)
 
 AI is a **per-tenant feature**, off by default. Three feature flags gate it
-(seeded `off` in `feature_catalogue`, projected into each tenant's
-`feature_state` by `provisioning.projectFeatures`, flipped per tenant via a
-`tenant_feature_override`):
+(in `feature_catalogue`, projected into each tenant's `feature_state` by
+`provisioning.projectFeatures`, flipped per tenant via a
+`tenant_feature_override`). The two assistant flags are seeded `off`. The
+memory flag **follows the assistant** since seed 91993 (owner decision,
+23/12/2026): `on` by default and dependent on `ai.assistant.backend`, so it is
+off for a new company, comes on when that company's assistant is switched on,
+and can still be switched off alone:
 
-| Flag                   | Gates                           | Enforcement point                                                                 |
-| ---------------------- | ------------------------------- | --------------------------------------------------------------------------------- |
-| `ai.assistant`         | the assistant **UI**            | frontend hides the assistant; AI screens set `requires_feature` (below)           |
-| `ai.assistant.backend` | agentic **server actions**      | the assistant route is feature-gated (module-loader `requireFeature`) — **wired** |
-| `ai.vectorization`     | semantic **recall / embedding** | ingest + `reindex` MUST skip a tenant whose flag is `off` — **not yet enforced**  |
+| Flag                   | Gates                      | Enforcement point                                                                              |
+| ---------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `ai.assistant`         | the assistant **UI**       | frontend hides the assistant; AI screens set `requires_feature` (below)                        |
+| `ai.assistant.backend` | agentic **server actions** | the assistant route is feature-gated (module-loader `requireFeature`) — **wired**              |
+| `ai.vectorization`     | the **company memory**     | off → nothing embedded AND nothing stored is read (`services/ai/memory-access.js`) — **wired** |
 
 Requirements that follow from this:
 
 - **Runtime routes** that expose an AI surface must declare `feature: "ai.*"` in
   their route export so the module-loader gates them. (`ai/assistant` does.)
-- **Ingestion must honor `ai.vectorization`.** `scripts/ai/reindex.js` and the
-  event-driven re-embed handler must check the tenant's flag and **skip
-  embedding** a tenant that has AI off — otherwise an AI-disabled tenant's data
-  gets vectorized anyway. This is a real leak to close when ingest is built.
+- **The memory honours `ai.vectorization` in both directions.** The refresh
+  job, `scripts/ai/reindex.js` and the mailbox's ingest skip a tenant whose flag
+  is `off`, and retrieval does not read that tenant's stored cards either. See
+  `doc/AI_KNOWLEDGE.md` §4 and §5.
 - **AI-dependent screens declare `requires_feature`** in the screen registry
   (e.g. an assistant panel → `"requires_feature": "ai.assistant"`), so the
   frontend and the AI's own screen map both know it only exists when AI is on.

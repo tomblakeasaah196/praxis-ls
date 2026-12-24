@@ -11,49 +11,28 @@ const entityCards = require("../../src/services/ai/knowledge/entity-cards");
 
 // ── Entity card coverage ──
 describe("entity card builders", () => {
-  test("has expanded coverage (at least 30 entity types)", () => {
-    expect(entityCards.BUILDERS.length).toBeGreaterThanOrEqual(30);
+  /**
+   * The memory used to be measured by how MUCH it carded: "at least 30 entity
+   * types". On 23/12/2026 those lookups were run against a real company: 26 of
+   * the 36 did not run, and the first failure stopped the rest, so the count
+   * this test admired was a count of statements nobody had executed. The
+   * memory is now eight kinds that do run (tests/unit/ai-memory-lookups.test.js
+   * checks each against the migrations), and everything else is read live
+   * through the tools, with the reader's own rights.
+   */
+  test("cards names and reference data, and nothing that goes stale or is secret", () => {
+    const keys = entityCards.BUILDERS.map((b) => b.key);
+    expect(keys).toEqual([
+      "dossier_visible", "client_master", "supplier_master", "lead",
+      "dictionary_item", "chart_of_accounts", "corporate_entity", "entity_registration",
+    ]);
   });
 
-  test("covers core logistics entities", () => {
+  test("payroll, contracts, treasury and journal entries are not carded", () => {
     const keys = entityCards.BUILDERS.map((b) => b.key);
-    expect(keys).toContain("dossier");
-    expect(keys).toContain("client_master");
-    expect(keys).toContain("costing");
-    expect(keys).toContain("final_invoice");
-    expect(keys).toContain("quotation");
-    expect(keys).toContain("purchase_order");
-  });
-
-  test("covers finance entities", () => {
-    const keys = entityCards.BUILDERS.map((b) => b.key);
-    expect(keys).toContain("journal_entry");
-    expect(keys).toContain("tax_declaration");
-    expect(keys).toContain("cash_request");
-    expect(keys).toContain("asset");
-    expect(keys).toContain("debt_engagement");
-  });
-
-  test("covers HR entities", () => {
-    const keys = entityCards.BUILDERS.map((b) => b.key);
-    expect(keys).toContain("employee");
-    expect(keys).toContain("hr_contract");
-    expect(keys).toContain("payroll");
-    expect(keys).toContain("training");
-  });
-
-  test("covers fleet entities", () => {
-    const keys = entityCards.BUILDERS.map((b) => b.key);
-    expect(keys).toContain("vehicle");
-    expect(keys).toContain("driver");
-    expect(keys).toContain("fuel_log");
-    expect(keys).toContain("work_order");
-  });
-
-  test("covers WMS entities", () => {
-    const keys = entityCards.BUILDERS.map((b) => b.key);
-    expect(keys).toContain("inventory");
-    expect(keys).toContain("warehouse_location");
+    for (const k of ["payroll", "hr_contract", "treasury_account", "journal_entry", "employee", "costing", "final_invoice"]) {
+      expect(keys).not.toContain(k);
+    }
   });
 
   /**
@@ -165,14 +144,18 @@ describe("entity card builders", () => {
     }
   });
 
-  test("confidential entities are tagged as confidential", () => {
-    const confidential = entityCards.BUILDERS.filter(
-      (b) => b.card({}).confidentiality === "confidential",
-    ).map((b) => b.key);
-    // Finance and HR data should be confidential.
-    expect(confidential).toContain("costing");
-    expect(confidential).toContain("payroll");
-    expect(confidential).toContain("journal_entry");
+  /**
+   * The tag used to carry the secrecy: costing, payroll and journal entries
+   * were tagged "confidential". No caller was ever given that tag, so the cards
+   * reached nobody, and "normal" cards reached everybody. What may be recalled
+   * is now decided by what a card holds (nothing sensitive is carded) and by
+   * the reader's right on its module (services/ai/memory-access.js).
+   */
+  test("nothing is left to the tag: every kept card is normal, and names the right its reader needs", () => {
+    for (const b of entityCards.BUILDERS) {
+      expect(b.card({}).confidentiality).toBe("normal");
+      expect(b.permission).toMatch(/^MOD-\d+:view$/);
+    }
   });
 });
 
