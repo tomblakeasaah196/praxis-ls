@@ -147,6 +147,24 @@ describe("the pre-send bar", () => {
     expect(screen.queryByLabelText("Override reason")).not.toBeInTheDocument();
   });
 
+  it("speaks the reader's language, and still shows a check it has no words for", () => {
+    renderScreen(
+      <GuardrailBar
+        result={{
+          warnings: [
+            { code: "OVERSIZED_HTML", message: "The body is over 102 KB: Gmail will clip it." },
+            { code: "SOMETHING_NEW", message: "A check added later." },
+          ],
+          blocks: [],
+        }}
+        overrideReason=""
+        onOverrideChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Gmail will cut the end off/)).toBeInTheDocument();
+    expect(screen.getByText(/A check added later/)).toBeInTheDocument();
+  });
+
   it("renders nothing when there is nothing to say", () => {
     const { container } = renderScreen(
       <GuardrailBar result={{ warnings: [], blocks: [] }} overrideReason="" onOverrideChange={vi.fn()} />,

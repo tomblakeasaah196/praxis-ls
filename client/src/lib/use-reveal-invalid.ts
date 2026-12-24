@@ -1,0 +1,42 @@
+/**
+ * Bring the first field that needs attention into view, and put the caret in it.
+ *
+ * WHY. A long form scrolls. When Save is refused because a field above the fold
+ * is empty and the reason is printed at the foot, the button looks dead
+ * (CST-06). The message belongs beside the field (`<Field error>`), and the
+ * field belongs on screen.
+ *
+ * `<Field>` marks itself `data-invalid` while it carries an error, so this needs
+ * no list of names and works for any control, pickers included.
+ *
+ * @example
+ * const { formRef, reveal } = useRevealInvalid<HTMLDivElement>();
+ * function save() {
+ *   const found = check();
+ *   if (found) { setErrors(found); reveal(); return; }
+ * }
+ * return <div ref={formRef}>…fields…</div>;
+ */
+import * as React from "react";
+
+const CONTROL = "input, select, textarea, button, [tabindex]";
+
+export function useRevealInvalid<T extends HTMLElement>() {
+  const formRef = React.useRef<T>(null);
+  const [asked, setAsked] = React.useState(0);
+
+  // An effect, not a call: the error is set in the same handler, so the field
+  // is only marked once that render has landed.
+  React.useEffect(() => {
+    if (!asked) return;
+    const field = formRef.current?.querySelector<HTMLElement>("[data-invalid]");
+    if (!field) return;
+    field.scrollIntoView({ block: "center" });
+    // The label's ⓘ is a button too: the control is what comes after it.
+    const controls = [...field.querySelectorAll<HTMLElement>(CONTROL)].filter((el) => !el.closest("[data-field-label]"));
+    controls[0]?.focus({ preventScroll: true });
+  }, [asked]);
+
+  const reveal = React.useCallback(() => setAsked((n) => n + 1), []);
+  return { formRef, reveal };
+}

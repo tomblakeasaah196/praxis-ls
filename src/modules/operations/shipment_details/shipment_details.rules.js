@@ -381,6 +381,7 @@ module.exports = {
   rawValue,
   displayValue,
   optionsOf,
+  WEIGHT_UNIT,
   toGroups,
   toFacets,
   routeLabel,

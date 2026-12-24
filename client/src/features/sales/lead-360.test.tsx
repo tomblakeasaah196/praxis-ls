@@ -495,6 +495,42 @@ describe("the record's header", () => {
     expect(screen.queryByText("C", { selector: "span" })).toBeNull();
   });
 
+  describe("a costing on the timeline (LED-07)", () => {
+    const line = (over: Record<string, unknown> = {}) => ({
+      type: "costing", kind: "REQUESTED", at: "2026-12-10T09:00:00Z", author_name: "Ama", quote_request_id: "q1",
+      ref: { type: "costing_request", id: "cr1" },
+      notice: { at: "2026-12-10T09:00:00Z", told: ["Ben", "Carla", "Didi", "Eva", "Fred"], missed: [] },
+      remind: { last_at: null, last_by: null, from: null },
+      ...over,
+    });
+    const show = (item: Record<string, unknown>) => {
+      routes.current = { "/leads/l1/360": { ...DOSSIER, activity: [item] }, "/costing-requests/for-lead/l1": [] };
+      renderScreen(<LeadRecordView leadId="l1" />);
+    };
+
+    it("one line says who asked, who was told and when, and Remind chases whoever has it", async () => {
+      show(line());
+      expect(await screen.findByText(/^Asked by Ama · Told Ben, Carla, Didi and 2 more on 10 Dec 2026, \d\d:\d\d · SQ-2026-0042$/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Remind" }));
+      await waitFor(() => expect(writes("/costing-requests/cr1/remind")).toHaveLength(1));
+      expect(await screen.findByText("Reminder sent")).toBeInTheDocument();
+    });
+
+    it("says when it was last used and from when it works again", async () => {
+      const soon = new Date(Date.now() + 3600000).toISOString();
+      show(line({ remind: { last_at: "2026-12-10T11:00:00Z", last_by: "Ben", from: soon } }));
+      expect(await screen.findByText(/^Last reminded 10 Dec 2026, \d\d:\d\d by Ben · Again from /)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remind" })).toBeDisabled();
+    });
+
+    it("names anyone nobody could reach, and a priced costing has no Remind", async () => {
+      show(line({ kind: "PRICED", author_name: "Ben", notice: { at: "2026-12-10T09:00:00Z", told: ["Ama"], missed: ["Carla"] }, remind: null }));
+      expect(await screen.findByText(/^Priced by Ben · Told Ama on /)).toBeInTheDocument();
+      expect(screen.getByText("Not reached: Carla")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Remind" })).toBeNull();
+    });
+  });
+
   it("a priced costing makes the move Create Quotation", async () => {
     routes.current = {
       "/leads/l1/360": DOSSIER,

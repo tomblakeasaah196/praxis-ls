@@ -215,6 +215,22 @@ describe("resolution order", () => {
     expect(resolveDraftLanguage({})).toEqual({ language: "en", source: "default" });
   });
 
+  test("a brand new email is written in the language of its instruction, or the one it asks for", async () => {
+    const wrote = async (input) => (await assist.compose(fakeClient([ON]), { tone: "formal", ...input }, ME)).language;
+    expect(await wrote({ instruction: "Demander à un prospect la liste de colisage de son conteneur" })).toBe("fr");
+    expect(await wrote({ instruction: "Relancer le client" })).toBe("fr");
+    expect(await wrote({ instruction: "Ask for the packing list" })).toBe("en");
+    expect(await wrote({ instruction: "Demander la liste de colisage, en anglais" })).toBe("en");
+    expect(await wrote({ instruction: "Relancer le client", language: "en" })).toBe("en");
+    expect(await wrote({ subject: "Votre demande de devis pour la livraison" })).toBe("fr");
+    expect(await wrote({ subject: "ETA" })).toBe("en");
+  });
+
+  test("a reply keeps the conversation's language, whatever the instruction is written in", async () => {
+    const out = await assist.compose(fakeClient([ON, THREAD_EN_CLIENT, FRENCH_THREAD]), { thread_id: "t-1", tone: "formal", instruction: "Ask for the packing list" }, ME);
+    expect(out.language).toBe("fr");
+  });
+
   test("rewriting: the text's own language comes before the conversation", () => {
     expect(resolveRewriteLanguage({ text: "en", conversation: "fr", party: "fr" }))
       .toEqual({ language: "en", source: "text" });

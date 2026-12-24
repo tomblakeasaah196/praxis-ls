@@ -566,7 +566,7 @@ export function SuccessStoriesPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
-        title="Success Stories"
+        title={tr("Success Stories")}
         description="Build from completed operations files, sign off, then publish to the portfolio."
         action={can("create") && <Button onClick={() => { setEditing(null); setFormOpen(true); }}>New story</Button>}
       />

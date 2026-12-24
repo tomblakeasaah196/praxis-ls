@@ -428,6 +428,8 @@ describe("Suggest", () => {
       },
     });
     await screen.findByText("CST-2026-0043");
+    // Until the lines arrive the empty sheet offers the button a second time.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /Suggest charges/i })).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: /Suggest charges/i }));
     return user;
   };

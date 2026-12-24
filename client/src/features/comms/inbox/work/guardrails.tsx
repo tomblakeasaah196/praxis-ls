@@ -146,6 +146,22 @@ export function VerdictPill({ verdict }: { verdict?: api.AuthVerdict | null }) {
 }
 
 /**
+ * The server's checks speak English; the reader sees their own language. By
+ * code, so a check this screen does not know yet still shows its sentence.
+ */
+const SAID: Record<string, string> = {
+  MISSING_ATTACHMENT: "The message says something is attached, but nothing is.",
+  NO_SUBJECT: "This message has no subject.",
+  PLACEHOLDER: "A placeholder is still to be filled in.",
+  REPLY_ALL_WIDTH: "More than 10 people will receive this message.",
+  LANGUAGE_MISMATCH: "This is not the language this client prefers.",
+  OVERSIZED_HTML: "This message is very long: Gmail will cut the end off.",
+  BANK_CHANGE: "This looks like a change of bank details, and the sender is not verified.",
+  FINANCIAL_TO_SUSPICIOUS: "A financial document, to an address that is not verified. Say why to send it anyway.",
+};
+const said = (w: { code: string; message: string }) => (SAID[w.code] ? tr(SAID[w.code]) : w.message);
+
+/**
  * The composer's pre-send bar.
  *
  * `onOverrideChange` hands the typed reason up to the composer, which puts it
@@ -170,7 +186,7 @@ export function GuardrailBar({
     <div className="space-y-2">
       {blocks.map((b) => (
         <Callout key={b.code} tone="bad" title={tr("This send is blocked.")}>
-          {b.message}
+          {said(b)}
         </Callout>
       ))}
 
@@ -204,7 +220,7 @@ export function GuardrailBar({
         <ul className="space-y-1">
           {warnings.map((w) => (
             <li key={w.code} className="text-xs text-muted-foreground">
-              · {w.message}
+              · {said(w)}
             </li>
           ))}
         </ul>

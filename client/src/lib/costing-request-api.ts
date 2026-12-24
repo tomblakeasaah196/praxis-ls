@@ -49,6 +49,19 @@ export type CostingRequest = {
   client_id?: string | null;
 };
 
+/** What Sales chose in the Request Costing form, in the form's own words and order. */
+export type CostingFileFact = { key: string; label: string; value: string; data_type: string };
+/** A fact of the client's request that the form's value replaces on screen. */
+export type CostingCovered = "origin" | "destination" | "collection" | "delivery" | "weight" | "volume" | "packages" | "cargo" | "incoterm";
+/** A paper filed on the client's request. */
+export type CostingRequestDocument = { doc_id: string; name: string | null; kind: string | null; document_kind: string | null; created_at: string };
+
+/** One ask in full: what the queue's row carries, the file details and the papers. */
+export type CostingRequestDetail = CostingRequest & {
+  file: { facts: CostingFileFact[]; covers: CostingCovered[] };
+  documents: CostingRequestDocument[];
+};
+
 export type CostingRequestTiles = {
   new: number;
   due_today: number;
@@ -58,6 +71,12 @@ export type CostingRequestTiles = {
 };
 
 export type Officer = { user_id: string; name: string };
+/**
+ * Who a request can be given to. `team_empty`: nobody on the Operations team
+ * can price, so a request needs a named person, and `can_grant` names who can
+ * give someone the right.
+ */
+export type WhoCanPrice = { officers: Officer[]; team_empty: boolean; can_grant: Officer[] };
 
 export const VIEW_LABEL: Record<CostingRequestView, string> = {
   open: "To Price",
@@ -100,7 +119,14 @@ export async function listCostingRequests(query: { view?: CostingRequestView; q?
 }
 
 export const costingRequestKpis = () => tenant<CostingRequestTiles>("/costing-requests/kpis");
-export const getCostingRequest = (id: string) => tenant<CostingRequest>(`/costing-requests/${id}`);
+export const getCostingRequest = (id: string, lang = "en") => tenant<CostingRequestDetail>(`/costing-requests/${id}?lang=${lang}`);
+
+/**
+ * Where the viewer reads a request's paper from (`base`, lib/vault-file.ts).
+ * Operations have no Leads, and these papers are Sales' in the vault, so the
+ * queue serves them on its own right to read the request.
+ */
+export const costingRequestDocumentBase = (id: string, docId: string) => `/api/tenant/costing-requests/${id}/documents/${docId}`;
 
 export const assignCostingRequest = (id: string, assignedTo: string | null) =>
   tenant<CostingRequest>(`/costing-requests/${id}/assign`, {
@@ -122,6 +148,7 @@ export const leadCostingRequests = (leadId: string) =>
   tenant<CostingRequest[]>(`/costing-requests/for-lead/${leadId}`);
 
 export const costingOfficers = () => tenant<Officer[]>("/costing-requests/officers");
+export const whoCanPrice = () => tenant<WhoCanPrice>("/costing-requests/who-can-price");
 
 export const costingFileForm = (quoteRequestId: string, lang: string) =>
   tenant<{ form: DetailForm | null; values: Record<string, unknown> }>(
@@ -143,6 +170,13 @@ export function requestCosting(input: CostingRequestInput) {
 
 export const withdrawCostingRequest = (id: string) =>
   tenant<CostingRequest>(`/costing-requests/${id}/cancel`, { method: "POST", body: {} });
+
+/** Remind whoever has it to price, by bell and by chat (LED-07). Once every few hours per request. */
+export const remindCostingRequest = (id: string) =>
+  tenant<{ costing_request_id: string; reminded: number; reminded_at: string | null; remind_from: string | null }>(
+    `/costing-requests/${id}/remind`,
+    { method: "POST", body: {} },
+  );
 
 /**
  * The default deadline: two working days from now at 17:00 local, skipping
