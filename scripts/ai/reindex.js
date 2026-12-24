@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Self-learn backfill — build the AI knowledge corpora from scratch (or refresh).
- *   node scripts/ai/reindex.js --global                 # codebase + docs + platform schema
+ *   node scripts/ai/reindex.js --global                 # the shared knowledge base (documents)
  *   node scripts/ai/reindex.js --tenant=acme            # one company's memory, LIVE and TEST
  *   node scripts/ai/reindex.js --tenant=acme --env=live # one environment only (live | sandbox)
  *   node scripts/ai/reindex.js --all                    # global + every company
@@ -13,13 +13,19 @@
  * looking at what a pass does. It prints every lookup with what it found, does
  * ALL of them even when one fails, and then exits 1 if any did. The global
  * corpus is the same: a source that cannot be stored is named and skipped.
+ *
+ * `--global` is run FROM A CHECKOUT, with the platform database of the place
+ * it is for: the documents are `doc/` files, and the production image does not
+ * carry `doc/`. Run where there are none, it stores and removes nothing. It
+ * stores the listed documents only (knowledge/documents.js) and removes every
+ * other source an older run left: the source code, the screen sources and the
+ * table structure, which nothing ever read.
  */
 "use strict";
 
-const { config } = require("../../src/config/env");
 const m = require("../../src/services/platform/migrator");
-const codebase = require("../../src/services/ai/knowledge/codebase");
-const { buildSchemaCards } = require("../../src/services/ai/knowledge/schema-introspect");
+const documents = require("../../src/services/ai/knowledge/documents");
+const { tenantNames } = require("../check-guide");
 const ingest = require("../../src/services/ai/ingest.service");
 const provisioning = require("../../src/services/platform/provisioning.service");
 
@@ -44,17 +50,20 @@ function reportFailed(failed) {
 }
 
 async function reindexGlobal() {
-  const items = codebase.collect();
-  const pf = m.client(config.DB_NAME);
-  await pf.connect();
-  try {
-    const cards = await buildSchemaCards(pf, "platform");
-    for (const c of cards) items.push({ kind: "platform_schema", ref: c.ref, title: c.title, content: c.text });
-  } finally {
-    await pf.end();
+  // Every company's assistant reads these, so no document is stored naming one (documents.js).
+  const { items, missing, skipped } = documents.collect({ names: tenantNames() });
+  if (!items.length) {
+    console.warn("[praxis-ai] global: no document found here, so nothing was stored and nothing was removed.");
+    console.warn("            The documents are the doc/ files of a checkout; the production image does not carry them.");
+    lookupFailures += 1;
+    return;
   }
-  const r = await ingest.ingestGlobal(items);
-  console.warn(`[praxis-ai] global: ${r.changed}/${r.total} sources (re)indexed`
+  for (const ref of missing) console.warn(`  ✗ listed in knowledge/documents.js but not found: ${ref}`);
+  for (const s of skipped) console.warn(`  ✗ not taken: ${s.ref} (${s.reason})`);
+  lookupFailures += missing.length + skipped.length;
+  const r = await ingest.ingestGlobal(items, { prune: true });
+  console.warn(`[praxis-ai] global: ${r.changed}/${r.total} documents (re)indexed`
+    + `${r.removed ? `, ${r.removed} stored sources removed that are not part of the knowledge base` : ""}`
     + `${r.notEmbedded ? `, ${r.notEmbedded} not embedded (the embeddings service returned no vector)` : ""}`);
   reportFailed(r.failed);
   lookupFailures += r.failed.length + r.notEmbedded;

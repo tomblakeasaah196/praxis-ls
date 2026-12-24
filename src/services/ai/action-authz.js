@@ -157,7 +157,7 @@ function deny(actionKey, reason, required) {
  * counting: `assertAllowed` does that for a refusal that is acted on, and
  * `allows` asks without one (a proposal checked before it is offered).
  */
-async function refusal(client, user, def, off) {
+async function refusal(client, user, def, off, grantsMemo) {
   if (!user) return { reason: "not authenticated" };
 
   // A module switched off for the company (decision D3) refuses everyone, the
@@ -190,10 +190,17 @@ async function refusal(client, user, def, off) {
     };
   }
 
-  const grants = await identityCache.getGrants(client, {
-    role_ids: user.role_ids || [],
-    module: req.moduleKey,
-  });
+  // One lookup per module for a whole list (`allowedOf`): the catalogue is
+  // several hundred actions over some seventy modules.
+  const memoKey = String(req.moduleKey).toUpperCase();
+  let grants = grantsMemo ? grantsMemo.get(memoKey) : undefined;
+  if (!grants) {
+    grants = await identityCache.getGrants(client, {
+      role_ids: user.role_ids || [],
+      module: req.moduleKey,
+    });
+    if (grantsMemo) grantsMemo.set(memoKey, grants);
+  }
   if (!grants.some((g) => g[req.column] === true)) {
     return { reason: `requires ${req.moduleKey} ${req.action}`, required: def.required_permission };
   }
@@ -215,15 +222,17 @@ async function allows(client, user, def) {
 /**
  * Which of `defs` this caller may run: `allows` for a list, with the company's
  * switched-off modules read once. Quiet like `allows` (no log line, no denial
- * counted), because the company memory asks this on every question to decide
- * which cards a reader may be handed, and "this reader has no right on
- * suppliers" is not an event.
+ * counted), because every question asks it twice, to decide which cards of the
+ * company memory a reader may be handed (memory-access.js) and which tools
+ * they are offered (tool-access.js), and "this reader has no right on
+ * suppliers" is not an event. The grants of a module are read once per call.
  */
 async function allowedOf(client, user, defs) {
   if (!Array.isArray(defs) || !defs.length) return [];
   const off = await featureModules.offModuleKeys(client);
+  const grants = new Map();
   const out = [];
-  for (const def of defs) if (!(await refusal(client, user, def, off))) out.push(def);
+  for (const def of defs) if (!(await refusal(client, user, def, off, grants))) out.push(def);
   return out;
 }
 
