@@ -53,7 +53,7 @@ export function ConfigMissingCallout({
   const fields = readFields(error);
   if (!fields) return null;
   const err = error as ApiError;
-  const feature = fields.feature || "This feature";
+  const feature = tr(fields.feature || "This feature");
   const route = fields.settings_route;
 
   return (

@@ -493,7 +493,13 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (!scope.inside && SAID_ONCE.has(name) && own.has(name)) push("memo", node, firstSaid(node));
         if (TRANSLATORS.has(name)) {
           translate(node, name);
-          node.arguments.forEach((arg, i) => { if (!TRANSLATORS.get(name).includes(i)) visit(arg, "vars", node, scope); });
+          node.arguments.forEach((arg, i) => {
+            if (TRANSLATORS.get(name).includes(i)) return;
+            visit(arg, "vars", node, scope);
+            // What fills a gap is read inside the French sentence: `{ module: spec.moduleName }`.
+            const vars = unwrap(arg);
+            if (vars && vars.type === "ObjectExpression") for (const p of vars.properties) if (p.type === "ObjectProperty") drawn(p.value, scope);
+          });
           return;
         }
         if (name === "t" || name === "i18n.t") {

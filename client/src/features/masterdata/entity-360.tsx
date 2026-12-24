@@ -491,7 +491,7 @@ function LinkSearchField({
         readOnly
         disabled
         aria-label={label}
-        placeholder={tv("Needs access to {{module}}", { module: spec.moduleName })}
+        placeholder={tv("Needs access to {{module}}", { module: tr(spec.moduleName) })}
       />
     );
   }
@@ -1057,7 +1057,7 @@ const personFields = (): FieldSpec[] => [
     key: "holder_type",
     label: tr("Holder Type"),
     type: "select",
-    options: opts(entityCommon.HOLDER_TYPES),
+    options: opts(entityCommon.HOLDER_TYPES, "holder"),
     about: tr("A shareholder can be a company."),
   },
   { key: "full_name", label: tr("Full Name") },
@@ -1301,7 +1301,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
       (j) => j.jurisdiction_id,
       (j) => `${j.name}${j.country_code ? ` (${j.country_code})` : ""}`,
     ),
-    about: tr("Links this registration to its rate card. The table's jurisdiction column reads from it."),
+    about: tr("Links this registration to its rate card. Its name shows beside the country in the table."),
   },
   {
     key: "tax_kind",
@@ -2449,14 +2449,14 @@ export function EntityDossier({
               const filing = (t: api.EntityTaxRegistration) =>
                 [
                   t.filing_frequency ? enumLabel(t.filing_frequency, "filing") : null,
-                  t.filing_due_day ? tv("day {{n}}", { n: t.filing_due_day }) : null,
+                  t.filing_due_day ? tn(t.filing_due_day, "day 1", "day {{n}}") : null,
                 ]
                   .filter(Boolean)
                   .join(" · ");
               const flags = (t: api.EntityTaxRegistration) => (
                 <>
                   {t.is_withholding_agent ? (
-                    <Pill tone="orange">{tr("Withholding Agent")}</Pill>
+                    <Pill tone="orange">{trc("Withholding Agent", "feminine")}</Pill>
                   ) : null}
                   {t.reverse_charge_applies ? (
                     <Pill tone="blue">{tr("Reverse Charge")}</Pill>

@@ -52,6 +52,13 @@ describe("the screens: a text that is asked for", () => {
     expect(inside(`<b>{trc("Left", "staff")}</b>`)).toEqual(["missing Left"]);
   });
 
+  it("reads what fills a gap: it is read inside the French sentence", () => {
+    expect(inside(`<b>{tv("Client {{code}} is on hold", { code: props.code || "This client" })}</b>`)).toEqual(["raw This client"]);
+    expect(inside(`<b>{tv("Client {{code}} is on hold", { code: props.code })}</b>`)).toEqual([]);
+    expect(inside(`<b>{tv("Client {{code}} is on hold", { code: KIND[props.kind] })}</b>`, `const KIND = {};`)).toEqual([]);
+    expect(screen(`const KIND = { OPEN: "Open" };\nexport function Page(props) { return <b>{tv("Client {{code}} is on hold", { code: KIND[props.kind] })}</b>; }`)).toEqual(["drawn KIND[…]"]);
+  });
+
   it("knows the menus' own list and the dotted keys", () => {
     expect(inside(`<b>{navT(t, "Approvals")}{t("hr.title")}</b>`)).toEqual([]);
     expect(inside(`<b>{navT(t, "Audit Trail")}{t("hr.subtitle")}</b>`)).toEqual(["missing Audit Trail", "missing hr.subtitle"]);

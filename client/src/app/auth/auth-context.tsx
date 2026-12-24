@@ -219,15 +219,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRef = React.useRef(user);
   userRef.current = user;
 
+  /** Goes up each time somebody signs in or out on this page. */
+  const comings = React.useRef(0);
+
   /**
    * Who is signed in, as the server has them now: name, photo, role, switches
-   * and language. Null when the answer is no longer about the person here (they
-   * signed out, or somebody else signed in, while it was on its way).
+   * and language. Null when somebody signed in or out while the answer was on
+   * its way: it is about the person before.
    */
-  const askWhoIsHere = React.useCallback(async (userId?: string): Promise<User | null> => {
-    const pressed = languagePresses();
+  const askWhoIsHere = React.useCallback(async (): Promise<User | null> => {
+    const [asked, pressed] = [comings.current, languagePresses()];
     const fresh = await tenant<User>("/auth/me");
-    if (statusRef.current === "anon" || (userId && userId !== fresh.user_id)) return null;
+    if (comings.current !== asked) return null;
     // EN or FR pressed meanwhile is newer than this answer, and saves itself.
     if (languagePresses() === pressed) followAccount(fresh);
     persistUser(fresh);
@@ -260,12 +263,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Only AFTER the server accepted the activity this tab reported: a
         // reload must never be a way past an idle lock.
         activity.reset();
-        const cached = readUser();
-        setUser(cached); // instant restore from cache (no flicker)
+        setUser(readUser()); // instant restore from cache (no flicker)
         statusRef.current = "authed";
         setStatus("authed");
         try {
-          await askWhoIsHere(cached?.user_id);
+          await askWhoIsHere();
         } catch {
           /* @silent:storage */
         }
@@ -342,6 +344,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /** Nobody is signed in any more (signed out here or in another tab). */
   const becomeAnon = React.useCallback(() => {
+    comings.current += 1;
     tokenStore.setLocked(false);
     tokenStore.clear();
     sessionClock.clear();
@@ -367,6 +370,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (r: TokenResponse): boolean => {
       const wasLocked = statusRef.current === "locked";
       const lockedUser = userRef.current;
+      comings.current += 1;
       tokenStore.setLocked(false);
       resetSessionEnded();
       tokenStore.setAccess(r.access_token);
@@ -405,7 +409,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         statusRef.current = "authed";
         setStatus("authed");
       }
-      askWhoIsHere(merged.user_id)
+      askWhoIsHere()
         .then((fresh) => {
           if (fresh) lastSessionStore.fromUser(fresh);
         })
@@ -733,6 +737,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearSessionKeepDevice();
     // And what this person's pages had loaded, as in becomeAnon.
     queryClient.clear();
+    comings.current += 1;
     setUser(null);
     setLockReason(null);
     statusRef.current = "anon";
