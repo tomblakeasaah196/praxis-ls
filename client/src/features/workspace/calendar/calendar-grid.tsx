@@ -24,7 +24,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tn, tr, trc, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import type { CalendarEvent, Deadline } from "../api";
 import { tenantToday } from "../time";
@@ -32,6 +32,8 @@ import { eventTypeTone, humanizeType } from "../labels";
 import {
   dayLabels,
   dayVoice,
+  deadlineCount,
+  eventCount,
   isoDay,
   monthCells,
   indexEventsByDay,
@@ -55,8 +57,8 @@ const readableCell = (d: Date, events: number, due: number) =>
   tv("Open {{day}}: {{what}}", {
     day: dayVoice(d),
     what: [
-      tn(events, "{{n}} event", "{{n}} events"),
-      ...(due ? [tn(due, "{{n}} deadline", "{{n}} deadlines")] : []),
+      eventCount(events),
+      ...(due ? [deadlineCount(due)] : []),
     ].join(", "),
   });
 

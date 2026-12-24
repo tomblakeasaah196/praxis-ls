@@ -41,8 +41,8 @@ import { errMsg } from "@/lib/use-resource";
 import type { CalendarEvent, Deadline } from "../api";
 import { useCreateEvent } from "../hooks";
 import { eventTypeTone, humanizeType } from "../labels";
-import { dateLocale, tenantDateTimeFmt, tenantTimeFmt } from "../time";
-import { asHeading, indexDeadlinesByDay, indexEventsByDay } from "./dates";
+import { tenantDateTimeFmt, tenantTimeFmt } from "../time";
+import { asHeading, inWords, indexDeadlinesByDay, indexEventsByDay } from "./dates";
 
 const TITLE_MAX = 200;
 
@@ -95,7 +95,7 @@ export function DayAgenda({
   function dayLabel(): string {
     if (!day) return "";
     const d = new Date(`${day}T12:00:00Z`);
-    return asHeading(d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }));
+    return asHeading(inWords(d, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }));
   }
 
   async function quickAdd() {

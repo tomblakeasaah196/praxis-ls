@@ -53,7 +53,7 @@ import {
 import { CalendarGrid } from "./calendar-grid";
 import { WeekView } from "./week-view";
 import { DayAgenda } from "./day-agenda";
-import { asHeading, isoDay, monthCells, monthName, monthShort, weekCells } from "./dates";
+import { asHeading, dayMonth, deadlineCount, eventCount, isoDay, monthCells, monthName, weekCells } from "./dates";
 import { EventDialog } from "./event-dialog";
 import { useCan } from "@/lib/route-access";
 
@@ -182,8 +182,8 @@ export function CalendarPage() {
   const label =
     view === "week"
       ? trc("{{start}} to {{end}}", "days", {
-          start: `${week[0].getDate()} ${monthShort(week[0])}`,
-          end: `${week[6].getDate()} ${monthShort(week[6])} ${week[6].getFullYear()}`,
+          start: dayMonth(week[0]),
+          end: `${dayMonth(week[6])} ${week[6].getFullYear()}`,
         })
       : `${asHeading(monthName(cursor))} ${year}`;
 
@@ -295,8 +295,8 @@ export function CalendarPage() {
             {needle && (
               <span className="micro">
                 {tv("{{events}}, {{deadlines}} match", {
-                  events: tn(events.length, "{{n}} event", "{{n}} events"),
-                  deadlines: tn(deadlines.length, "{{n}} deadline", "{{n}} deadlines"),
+                  events: eventCount(events.length),
+                  deadlines: deadlineCount(deadlines.length),
                 })}
               </span>
             )}
@@ -343,7 +343,7 @@ export function CalendarPage() {
 
             <Panel
               title={tv("{{month}} Agenda", { month: monthName(cursor) })}
-              subtitle={tn(monthEvents.length, "{{n}} event", "{{n}} events")}
+              subtitle={eventCount(monthEvents.length)}
               className="mt-4"
             >
               {q.isLoading ? (

@@ -28,7 +28,7 @@ import { renderScreen } from "@/test/screen-harness";
 import i18n from "@/lib/i18n";
 import type { CalendarEvent, Deadline, TaskBoard as Board } from "./api";
 import { CalendarPage } from "./calendar/calendar-page";
-import { dayVoice, monthShort } from "./calendar/dates";
+import { dayMonth, dayVoice, eventCount } from "./calendar/dates";
 import { DayAgenda } from "./calendar/day-agenda";
 import { EventDialog } from "./calendar/event-dialog";
 import { EVENT_TYPE_OPTIONS, humanizeType, recordType } from "./labels";
@@ -246,10 +246,16 @@ describe("the words the screens share", () => {
     const when = "2026-12-28T16:00:00.000Z";
     const day = new Date(2026, 8, 15);
     expect(dayVoice(day)).toMatch(/^Tuesday,? 15 September 2026$/);
-    expect(monthShort(day)).toBe("Sep");
+    expect(dayMonth(day)).toBe("15 Sep");
+    expect(eventCount(0)).toBe("0 events");
     await i18n.changeLanguage("fr");
     expect(dayVoice(day)).toBe("mardi 15 septembre 2026");
-    expect(monthShort(day)).toBe("sept.");
+    expect(dayMonth(day)).toBe("15 sept.");
+    // The first of a month is counted, and zero is singular.
+    expect(dayVoice(new Date(2027, 0, 1))).toBe("vendredi 1er janvier 2027");
+    expect(dayVoice(new Date(2027, 0, 11))).toBe("lundi 11 janvier 2027");
+    expect(dayMonth(new Date(2027, 0, 1))).toBe("1er janv.");
+    expect([0, 1, 2].map(eventCount)).toEqual(["0 événement", "1 événement", "2 événements"]);
     expect(tenantDateFmt(when, "Africa/Douala")).toMatch(/28 déc\. 2026/);
     expect(tenantDateTimeFmt(when, "Africa/Douala")).toMatch(/28 déc\. 2026.*17:00/);
   });

@@ -9,7 +9,7 @@
  * a test cannot import from a component file without dragging React in.
  */
 import type { CalendarEvent, Deadline } from "../api";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc } from "@/lib/i18n";
 import { addTenantDays, dateLocale, tenantDay } from "../time";
 
 /** `YYYY-MM-DD` in LOCAL time.
@@ -51,15 +51,26 @@ export const dayLabels = () => [tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("
 
 /** The words of a calendar day as the reader's language writes them, day first (never the runtime's
  *  month-first `toDateString()`): "Tuesday 15 September 2026", "mardi 15 septembre 2026". */
-export const dayVoice = (d: Date) =>
-  d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+export const dayVoice = (d: Date) => inWords(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/** A date in words. French counts the first of a month: "1er janvier". */
+export function inWords(d: Date, parts: Intl.DateTimeFormatOptions): string {
+  const s = d.toLocaleDateString(dateLocale(), parts);
+  return dateLocale() === "fr-FR" ? s.replace(/(^|\s)1(?=\s\p{L})/u, "$11er") : s;
+}
+
+/** "3 events", "1 deadline". Zero is singular in French, where English makes it plural. */
+export const eventCount = (n: number) =>
+  n === 0 ? trc("{{n}} events", "none", { n }) : tn(n, "{{n}} event", "{{n}} events");
+export const deadlineCount = (n: number) =>
+  n === 0 ? trc("{{n}} deadlines", "none", { n }) : tn(n, "{{n}} deadline", "{{n}} deadlines");
 
 /** "September" / "septembre". */
 export const monthName = (d: Date) => d.toLocaleDateString(dateLocale(), { month: "long" });
 
-/** "Sep" / "sept.": three letters in English, where the browser's own is "Sept". */
-export const monthShort = (d: Date) =>
-  dateLocale() === "fr-FR" ? d.toLocaleDateString("fr-FR", { month: "short" }) : monthName(d).slice(0, 3);
+/** "15 Sep" / "15 sept.": three letters in English, where the browser's own is "Sept". */
+export const dayMonth = (d: Date) =>
+  dateLocale() === "fr-FR" ? inWords(d, { day: "numeric", month: "short" }) : `${d.getDate()} ${monthName(d).slice(0, 3)}`;
 
 /** A heading starts with a capital; French writes its days and months without one. */
 export const asHeading = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

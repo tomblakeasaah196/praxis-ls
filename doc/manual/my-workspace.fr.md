@@ -728,7 +728,7 @@ où dans un jour pour l'ouvrir.
 
 1. Ouvrez [My Workspace · Calendar](/workspace/calendar).
 2. Appuyez sur le numéro du jour. Sur un téléphone, touchez n'importe où dans le jour. Le jour s'ouvre
-   par-dessus le calendrier, avec sa date pour titre, par exemple `Tuesday 1 December` (« Mardi 1 décembre »). ![Les événements et les échéances d'un jour](shot:ws-calendar-day)
+   par-dessus le calendrier, avec sa date pour titre, par exemple `Tuesday 1 December` (« Mardi 1er décembre »). ![Les événements et les échéances d'un jour](shot:ws-calendar-day)
 3. Lisez le jour : chaque événement avec son heure, ou **All day** (« Journée entière »), son type, son titre
    et son lieu, puis chaque échéance avec son heure et **Due** (« Échéance »). Une étape d'une tâche affiche
    d'abord le titre de sa tâche.

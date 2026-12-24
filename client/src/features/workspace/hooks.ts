@@ -10,8 +10,13 @@
  *
  * ── WHY THE QUERY KEYS ARE SHAPED LIKE THIS ────────────────────────────────
  *
- * Every key starts with `["workspace", …]`, so one `invalidateQueries({ queryKey:
- * ["workspace"] })` after a write is enough and cannot miss a surface. The
+ * Every key starts with `ROOT`, so one `invalidateQueries({ queryKey: ROOT })`
+ * after a write is enough and cannot miss a surface. ROOT itself sits under
+ * TENANT_KEY, the root of everything the app reads for a company: the Refresh
+ * button, the return from offline, a write on another screen and a change of
+ * language each renew that one root. Under a name of its own, My Workspace was
+ * left out of all four (WSP-02: pressing EN left the titles Praxis writes in
+ * French until the page was reloaded). The
  * parameters ride INSIDE the key rather than in a stringified path, so two
  * panels asking for the same thing share one request: the Tasks board and the
  * Today KPIs both ask for `assigned_to: "me"`, and TanStack dedupes them into a
@@ -23,6 +28,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { TENANT_KEY } from "@/lib/query-client";
 import * as api from "./api";
 import type {
   Audience,
@@ -40,12 +46,12 @@ import type {
   WorkspaceAlert,
 } from "./api";
 
-const ROOT = "workspace" as const;
+const ROOT = [TENANT_KEY, "workspace"] as const;
 
 /** Everything this surface reads, so a write can refresh all of it at once. */
 export function useInvalidateWorkspace() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: [ROOT] });
+  return () => qc.invalidateQueries({ queryKey: ROOT });
 }
 
 /* ── reads ────────────────────────────────────────────────────────────────── */
@@ -53,7 +59,7 @@ export function useInvalidateWorkspace() {
 /** The tenant-local contract shared by Today, Calendar, and task forms. */
 export function useWorkspaceContext() {
   return useQuery<WorkspaceContext>({
-    queryKey: [ROOT, "context"],
+    queryKey: [...ROOT, "context"],
     queryFn: () => api.getWorkspaceContext(),
     staleTime: 5 * 60_000,
   });
@@ -62,7 +68,7 @@ export function useWorkspaceContext() {
 /** Focused Today queue reads. A failure in one panel must not hide the other. */
 export function useApprovals() {
   return useQuery<WorkspaceApproval[]>({
-    queryKey: [ROOT, "approvals"],
+    queryKey: [...ROOT, "approvals"],
     queryFn: () => api.getApprovals(),
     staleTime: 30_000,
   });
@@ -70,7 +76,7 @@ export function useApprovals() {
 
 export function useUnreadAlerts() {
   return useQuery<WorkspaceAlert[]>({
-    queryKey: [ROOT, "alerts"],
+    queryKey: [...ROOT, "alerts"],
     queryFn: () => api.getAlerts(),
     staleTime: 30_000,
   });
@@ -82,7 +88,7 @@ export function useDay(
   opts: { enabled?: boolean } = {},
 ) {
   return useQuery<DayTimeline>({
-    queryKey: [ROOT, "day", params],
+    queryKey: [...ROOT, "day", params],
     queryFn: () => api.getDay(params),
     enabled: opts.enabled ?? true,
     // A day is a live thing: other people assign tasks and the clock moves.
@@ -96,7 +102,7 @@ export function useDay(
  *  refreshes it, and its own request so it never gates the day timeline. */
 export function useReceiptsOwed() {
   return useQuery<api.ReceiptsOwed>({
-    queryKey: [ROOT, "owed"],
+    queryKey: [...ROOT, "owed"],
     queryFn: () => api.getReceiptsOwed(),
     staleTime: 30_000,
   });
@@ -106,7 +112,7 @@ export function useTaskBoard(
   params: { assigned_to?: string; audience?: Audience; dossier_id?: string; q?: string } = {},
 ) {
   return useQuery<api.BoardResponse>({
-    queryKey: [ROOT, "board", params],
+    queryKey: [...ROOT, "board", params],
     queryFn: () => api.getBoard(params),
     staleTime: 30_000,
   });
@@ -116,7 +122,7 @@ export function useTaskList(
   params: { status?: TaskStatus; assigned_to?: string; q?: string; audience?: Audience; limit?: number; offset?: number } = {},
 ) {
   return useQuery<Task[]>({
-    queryKey: [ROOT, "tasks", params],
+    queryKey: [...ROOT, "tasks", params],
     queryFn: () => api.listTasks(params),
     // Only fires when something asks: a screen showing the board does not need
     // the flat list, and fetching it would be a second read of the same rows.
@@ -153,7 +159,7 @@ export function useTaskListPaged(
   },
 ) {
   return useQuery({
-    queryKey: [ROOT, "tasks", "paged", params],
+    queryKey: [...ROOT, "tasks", "paged", params],
     queryFn: () => api.listTasksPaged(params),
   });
 }
@@ -168,7 +174,7 @@ export function useTaskListPaged(
  */
 export function useTask(id: string | null, audience?: Audience) {
   return useQuery<Task>({
-    queryKey: [ROOT, "task", id, audience ?? "mine"],
+    queryKey: [...ROOT, "task", id, audience ?? "mine"],
     queryFn: () => api.getTask(id as string, audience),
     enabled: !!id,
   });
@@ -177,7 +183,7 @@ export function useTask(id: string | null, audience?: Audience) {
 /** The operational dashboard. One read, one window, one authorised population. */
 export function useWorkspaceAnalytics(params: api.AnalyticsParams = {}) {
   return useQuery<api.AnalyticsResponse>({
-    queryKey: [ROOT, "analytics", params],
+    queryKey: [...ROOT, "analytics", params],
     queryFn: () => api.getAnalytics(params),
     // An aggregate is expensive and does not move by the second. A minute is
     // fresh enough for a dashboard and stops a filter flick refetching six
@@ -189,7 +195,7 @@ export function useWorkspaceAnalytics(params: api.AnalyticsParams = {}) {
 /** Task + subtask deadlines in a window — the calendar's due-date overlay. */
 export function useDeadlines(params: { from?: string; to?: string; audience?: Audience } = {}) {
   return useQuery<api.Deadlines>({
-    queryKey: [ROOT, "deadlines", params],
+    queryKey: [...ROOT, "deadlines", params],
     queryFn: () => api.getDeadlines(params),
     staleTime: 30_000,
   });
@@ -197,7 +203,7 @@ export function useDeadlines(params: { from?: string; to?: string; audience?: Au
 
 export function useEvents(params: { from?: string; to?: string; event_type?: string; audience?: Audience } = {}) {
   return useQuery<CalendarEvent[]>({
-    queryKey: [ROOT, "events", params],
+    queryKey: [...ROOT, "events", params],
     queryFn: () => api.listEvents(params),
     // A calendar moves less often than a to-do list, and the window is wide.
     staleTime: 60_000,
@@ -206,7 +212,7 @@ export function useEvents(params: { from?: string; to?: string; event_type?: str
 
 export function useEvent(id: string | null) {
   return useQuery<CalendarEvent>({
-    queryKey: [ROOT, "event", id],
+    queryKey: [...ROOT, "event", id],
     queryFn: () => api.getEvent(id as string),
     enabled: !!id,
   });
@@ -226,7 +232,7 @@ function useWorkspaceMutation<T, V>(fn: (vars: V) => Promise<T>) {
   const qc = useQueryClient();
   return useMutation<T, Error, V>({
     mutationFn: fn,
-    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ROOT }),
   });
 }
 
@@ -272,8 +278,8 @@ export function useMoveTask() {
     mutationFn: ({ id, status, audience }) =>
       audience ? api.moveTask(id, status, audience) : api.moveTask(id, status),
     onMutate: async ({ id, status }) => {
-      await qc.cancelQueries({ queryKey: [ROOT, "board"] });
-      const boards = qc.getQueriesData<api.BoardResponse>({ queryKey: [ROOT, "board"] });
+      await qc.cancelQueries({ queryKey: [...ROOT, "board"] });
+      const boards = qc.getQueriesData<api.BoardResponse>({ queryKey: [...ROOT, "board"] });
       for (const [key, data] of boards) {
         const next = data ? optimisticBoard(data.board, id, status) : null;
         if (next) qc.setQueryData(key, { ...data, board: next });
@@ -288,8 +294,8 @@ export function useMoveTask() {
        * the copy the open detail pane is most likely rendering, because the
        * pane is what the board handed its own reach to.
        */
-      await qc.cancelQueries({ queryKey: [ROOT, "task", id] });
-      const tasks = qc.getQueriesData<Task>({ queryKey: [ROOT, "task", id] });
+      await qc.cancelQueries({ queryKey: [...ROOT, "task", id] });
+      const tasks = qc.getQueriesData<Task>({ queryKey: [...ROOT, "task", id] });
       for (const [key, task] of tasks) {
         if (task && task.status !== status) qc.setQueryData<Task>(key, { ...task, status });
       }
@@ -300,7 +306,7 @@ export function useMoveTask() {
       for (const [key, data] of context.boards) qc.setQueryData(key, data);
       for (const [key, task] of context.tasks) qc.setQueryData(key, task);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ROOT }),
   });
 }
 
