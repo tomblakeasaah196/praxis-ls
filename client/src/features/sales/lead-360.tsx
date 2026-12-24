@@ -29,11 +29,12 @@
  */
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { pageShell } from "@/lib/layout";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { reportActionError } from "@/lib/action-error";
 import { useCan, useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
 import { cell, dateFmt, dateTimeFmt, money } from "@/lib/format";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
@@ -90,6 +91,7 @@ import { askFor, nextMove, type NextMove } from "./lead-next-move";
 import {
   isLive,
   leadCostingRequests,
+  remindCostingRequest,
   statusLabel as costingAskLabel,
   statusTone as costingAskTone,
   type CostingRequest,
@@ -248,6 +250,77 @@ export function activityHeadline(i: ActivityItem): string {
   }
 }
 
+/** "Ama, Ben, Carla and 2 more": a team of twelve is not twelve names on a line. */
+const TOLD_NAMES = 3;
+function namesOf(people: string[]): string {
+  const shown = people.slice(0, TOLD_NAMES).join(", ");
+  const more = people.length - TOLD_NAMES;
+  return more > 0 ? tv("{{names}} and {{n}} more", { names: shown, n: more }) : shown;
+}
+
+/**
+ * A costing on the timeline (LED-07): who asked or priced it, who was told and
+ * when, anyone nobody could reach, and Remind while it is still to price.
+ *
+ * Remind rings and writes to whoever has it to price. The server lets it go out
+ * once every few hours for a request, whoever presses, so the button says when
+ * it was last used and from when it works again.
+ */
+function CostingLine({ i, request, canEdit, onReminded }: { i: ActivityItem; request: string | null; canEdit: boolean; onReminded: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const n = i.notice;
+  const priced = i.kind === "PRICED";
+  const wait = i.remind?.from && new Date(i.remind.from) > new Date() ? i.remind.from : null;
+
+  async function remind() {
+    setBusy(true);
+    try {
+      await remindCostingRequest(i.ref.id);
+      toast.success(tr("Reminder sent"));
+      onReminded();
+    } catch (e) {
+      reportActionError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <p className="micro">
+        {[
+          i.author_name ? tv(priced ? "Priced by {{name}}" : "Asked by {{name}}", { name: i.author_name }) : null,
+          n?.told.length ? tv("Told {{names}} on {{when}}", { names: namesOf(n.told), when: dateTimeFmt(n.at) }) : null,
+          request,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {n?.missed.length ? <p className="text-xs text-[rgb(var(--warn))]">{tv("Not reached: {{names}}", { names: namesOf(n.missed) })}</p> : null}
+      {i.remind && canEdit ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => void remind()} loading={busy} disabled={Boolean(wait)}>
+            {tr("Remind")}
+          </Button>
+          {i.remind.last_at ? (
+            <span className="micro">
+              {[
+                i.remind.last_by
+                  ? tv("Last reminded {{when}} by {{name}}", { when: dateTimeFmt(i.remind.last_at), name: i.remind.last_by })
+                  : tv("Last reminded {{when}}", { when: dateTimeFmt(i.remind.last_at) }),
+                wait ? tv("Again from {{when}}", { when: dateTimeFmt(wait) }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function ActivityTab({
   d,
   canEdit,
@@ -329,9 +402,11 @@ function ActivityTab({
                     )}
                   </p>
                   {i.type === "activity" && i.body ? <p className="whitespace-pre-wrap text-sm text-foreground">{i.body}</p> : null}
-                  <p className="micro">
-                    {[i.author_name, req].filter(Boolean).join(" · ")}
-                  </p>
+                  {i.type === "costing" ? (
+                    <CostingLine i={i} request={req || null} canEdit={canEdit && d.lead.status !== "ARCHIVED"} onReminded={onLogged} />
+                  ) : (
+                    <p className="micro">{[i.author_name, req].filter(Boolean).join(" · ")}</p>
+                  )}
                 </div>
                 <time dateTime={i.at} className="num shrink-0 text-xs text-muted-foreground">
                   {dateTimeFmt(i.at)}

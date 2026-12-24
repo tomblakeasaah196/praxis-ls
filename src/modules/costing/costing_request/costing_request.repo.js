@@ -194,6 +194,82 @@ async function requestFor(client, quoteRequestId) {
   return rows[0] || null;
 }
 
+/* ── who was told (15766) ──────────────────────────────────────────────────── */
+
+/** One row per person about to be told; `bell` and `chat` are set as each goes. */
+async function insertNotices(client, { id, kind, userIds, sentBy = null }) {
+  if (!userIds.length) return [];
+  const { rows } = await client.query(
+    `INSERT INTO costing_request_notice (costing_request_id, kind, user_id, sent_by)
+     SELECT $1::uuid, $2::text, u.user_id, $4::uuid FROM unnest($3::uuid[]) AS u(user_id)
+     RETURNING costing_request_notice_id, user_id, created_at`,
+    [id, kind, userIds, sentBy],
+  );
+  return rows;
+}
+
+async function markNotice(client, noticeId, { bell, chat }) {
+  await client.query(
+    "UPDATE costing_request_notice SET bell = $2, chat = $3 WHERE costing_request_notice_id = $1",
+    [noticeId, Boolean(bell), Boolean(chat)],
+  );
+}
+
+/** Everyone told about these requests, by name, oldest first. */
+async function noticesFor(client, ids) {
+  if (!ids.length) return [];
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT n.costing_request_id, n.kind, n.user_id, n.sent_by, n.bell, n.chat, n.created_at,
+            COALESCE(u.full_name, u.email) AS user_name, COALESCE(s.full_name, s.email) AS sent_by_name
+       FROM costing_request_notice n
+       LEFT JOIN ${id}app_user u ON u.user_id = n.user_id
+       LEFT JOIN ${id}app_user s ON s.user_id = n.sent_by
+      WHERE n.costing_request_id = ANY($1::uuid[])
+      ORDER BY n.created_at, COALESCE(u.full_name, u.email)`,
+    [ids],
+  );
+  return rows;
+}
+
+/** When Remind was last used on this request, or null. */
+async function lastReminder(client, id) {
+  const { rows } = await client.query(
+    "SELECT max(created_at) AS at FROM costing_request_notice WHERE costing_request_id = $1 AND kind = 'REMINDER'",
+    [id],
+  );
+  return rows[0] ? rows[0].at : null;
+}
+
+/* ── the papers on the request ─────────────────────────────────────────────── */
+
+/** The documents filed on the request this ask prices, the main one first. */
+async function documentsOf(client, id) {
+  const { rows } = await client.query(
+    `SELECT a.vault_id AS doc_id, v.original_name AS name, a.kind, a.document_kind, a.created_at
+       FROM costing_request cr
+       JOIN quote_request_attachment a ON a.quote_request_id = cr.quote_request_id
+       JOIN document_vault v ON v.doc_id = a.vault_id
+      WHERE cr.costing_request_id = $1
+      ORDER BY (a.kind = 'PRIMARY') DESC, a.created_at`,
+    [id],
+  );
+  return rows;
+}
+
+/** Whether this document is one of them: what opening it is checked against. */
+async function hasDocument(client, id, docId) {
+  const { rows } = await client.query(
+    `SELECT 1
+       FROM costing_request cr
+       JOIN quote_request_attachment a ON a.quote_request_id = cr.quote_request_id
+      WHERE cr.costing_request_id = $1 AND a.vault_id = $2
+      LIMIT 1`,
+    [id, docId],
+  );
+  return rows.length > 0;
+}
+
 async function setFileDetails(client, quoteRequestId, details) {
   await client.query(
     "UPDATE quote_request SET file_details = $2::jsonb, updated_at = now() WHERE quote_request_id = $1",
@@ -203,4 +279,5 @@ async function setFileDetails(client, quoteRequestId, details) {
 
 module.exports = {
   get, lock, liveForRequest, forLead, insert, update, list, kpis, costingLineCount, costingStatus, requestFor, setFileDetails,
+  insertNotices, markNotice, noticesFor, lastReminder, documentsOf, hasDocument,
 };

@@ -11,6 +11,7 @@ module.exports = {
   REQUESTED: "costing_request.requested",
   ASSIGNED: "costing_request.assigned",
   STARTED: "costing_request.started",
+  REMINDED: "costing_request.reminded",
   PRICED: "costing_request.priced",
   CANCELLED: "costing_request.cancelled",
 };

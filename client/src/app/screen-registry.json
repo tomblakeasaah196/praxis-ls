@@ -1315,6 +1315,7 @@
         "request_costing",
         "assign_costing_request",
         "start_costing_request",
+        "remind_costing_request",
         "send_costing_request_to_sales",
         "cancel_costing_request"
       ],

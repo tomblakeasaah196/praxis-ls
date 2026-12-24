@@ -235,7 +235,7 @@ export function RequestCostingDialog({
               ))}
             </Select>
           </Field>
-          <Field label={tr("Also Tell")} className="sm:col-span-2" about={tr("They are told when the costing is ready.")}>
+          <Field label={tr("Also Tell")} className="sm:col-span-2" about={tr("They are told now and again when the costing is ready, by notification and by chat.")}>
             <div className="space-y-2">
               <SearchSelect
                 path="/users"

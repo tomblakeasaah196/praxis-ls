@@ -16,7 +16,8 @@
 
 const mockRepo = {
   requestFor: jest.fn(), liveForRequest: jest.fn(), insert: jest.fn(), update: jest.fn(),
-  lock: jest.fn(), get: jest.fn(), setFileDetails: jest.fn(),
+  lock: jest.fn(), get: jest.fn(), setFileDetails: jest.fn(), markNotice: jest.fn(),
+  insertNotices: jest.fn(async (_c, { userIds }) => userIds.map((u) => ({ costing_request_notice_id: "row-" + u, user_id: u }))),
 };
 const mockTeam = jest.fn();
 const mockAdmins = jest.fn();
@@ -30,6 +31,9 @@ jest.mock("../../src/modules/notification/notification.repo", () => ({
   roleCodeRecipients: jest.fn(async () => mockCeo()),
 }));
 jest.mock("../../src/modules/notification/notification.service", () => ({ notify: (...a) => mockNotify(...a) }));
+jest.mock("../../src/modules/smartcomm/smartcomm.service", () => ({
+  createChannel: jest.fn(async () => ({ group_id: "dm" })), postMessage: jest.fn(),
+}));
 jest.mock("../../src/shared/db/identity-schema", () => ({ identityPrefix: async () => "live." }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(), audit: jest.fn(), resolveActorId: jest.fn(async (_c, id) => id || null),

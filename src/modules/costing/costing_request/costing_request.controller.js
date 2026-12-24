@@ -1,10 +1,23 @@
 "use strict";
 
 const service = require("./costing_request.service");
+const vault = require("../../vault/document_vault/document_vault.controller");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actor = (req) => req.user || { user_id: null };
 const lang = (req) => (req.query && req.query.lang === "fr" ? "fr" : "en");
+
+/**
+ * A document of the request, served by the vault once it is known to be on the
+ * request in the path: the same viewer, the same conversion, the same line in
+ * the file's activity.
+ */
+const requestDocument = (serve) => asyncHandler(async (req, res, next) => {
+  const { id, docId } = req.params;
+  await req.tenantDb((c) => service.assertDocument(c, { id, docId }));
+  req.params = { id: docId };
+  return serve(req, res, next);
+});
 
 module.exports = {
   list: asyncHandler(async (req, res) => {
@@ -24,10 +37,13 @@ module.exports = {
   }),
   forLead: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.forLead(c, req.params.leadId)) })),
   get: asyncHandler(async (req, res) => {
-    const r = await req.tenantDb((c) => service.get(c, req.params.id));
+    const r = await req.tenantDb((c) => service.detail(c, req.params.id, { lang: lang(req) }));
     if (!r) throw new AppError("NOT_FOUND", "Costing request not found", 404);
     res.json({ data: r });
   }),
+  documentPreview: requestDocument(vault.preview),
+  documentDownload: requestDocument(vault.download),
+  remind: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.remind(c, { id: req.params.id, actor: actor(req) })) })),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
   cancel: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.cancel(c, { id: req.params.id, actor: actor(req) })) })),
   assign: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.assign(c, { id: req.params.id, assignedTo: req.body.assigned_to || null, actor: actor(req) })) })),
