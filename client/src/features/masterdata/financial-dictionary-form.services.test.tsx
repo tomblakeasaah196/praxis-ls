@@ -63,8 +63,8 @@ const ROW = {
     { service_type_id: "s-sea", tier: "ADVANCED", sort_order: 212, service_key: SEA.key, name_en: SEA.name_en, name_fr: SEA.name_fr },
   ],
 };
-const open = (row: object = ROW) =>
-  renderScreen(<DictForm row={row as never} onClose={() => {}} onSaved={() => {}} />, { routes: { "/service-types": [AIR, SEA, ROAD] } });
+const open = (row: object = ROW, services: object[] = [AIR, SEA, ROAD]) =>
+  renderScreen(<DictForm row={row as never} onClose={() => {}} onSaved={() => {}} />, { routes: { "/service-types": services } });
 const save = () => screen.getByRole("button", { name: "Save Changes" });
 const sent = async () => {
   await waitFor(() => expect(patches).toHaveLength(1));
@@ -115,6 +115,54 @@ describe("a charge's services", () => {
     const body = await sent();
     expect(body.applicability_mode).toBe("ANY_OPERATIONS");
     expect(body).not.toHaveProperty("service_tiers");
+  });
+
+  describe("put on many services in one press, as Core (CST-09)", () => {
+    const RAIL = { service_type_id: "s-rail", key: "RAIL_FREIGHT", transport_mode: "RAIL", name_en: "Rail Freight", name_fr: "Fret ferroviaire", is_active: true };
+    const STORE = { service_type_id: "s-store", key: "WAREHOUSING", transport_mode: "STORAGE", name_en: "Warehousing", name_fr: "Entreposage", is_active: true };
+    const ALL = [AIR, SEA, ROAD, RAIL, STORE];
+    const group = async () => within(await screen.findByRole("group", { name: "Apply as Core" }));
+
+    it("All Services links every one of them, and saving sends them all", async () => {
+      const user = userEvent.setup();
+      open({ ...ROW, applicability_mode: "SERVICE_SCOPED", service_tiers: [] }, ALL);
+      expect(save()).toBeDisabled();
+      const all = await (await group()).findByRole("button", { name: "All Services (5)" });
+      await user.click(all);
+      expect(all).toBeDisabled();
+      expect(patches).toHaveLength(0);
+      await user.click(save());
+      expect((await sent()).service_tiers).toEqual(ALL.map((s) => ({ service_type_id: s.service_type_id, tier: "BASIC" })));
+    });
+
+    it.each([
+      ["All Sea (1)", ["s-sea"]],
+      ["All Air (1)", ["s-air"]],
+      ["All Land (2)", ["s-road", "s-rail"]],
+    ])("%s links only those", async (name, ids) => {
+      const user = userEvent.setup();
+      open({ ...ROW, service_tiers: [] }, ALL);
+      await user.click(await (await group()).findByRole("button", { name }));
+      await user.click(save());
+      expect((await sent()).service_tiers).toEqual(ids.map((service_type_id) => ({ service_type_id, tier: "BASIC" })));
+    });
+
+    it("ticks the ones already there and leaves the services outside the group alone", async () => {
+      const user = userEvent.setup();
+      open({ ...ROW, service_tiers: [{ service_type_id: "s-store", tier: "FULL" }, { service_type_id: "s-rail", tier: "FULL" }] }, ALL);
+      await user.click(await (await group()).findByRole("button", { name: "All Land (2)" }));
+      await user.click(save());
+      expect((await sent()).service_tiers).toEqual([
+        { service_type_id: "s-store", tier: "FULL" },
+        { service_type_id: "s-rail", tier: "BASIC" },
+        { service_type_id: "s-road", tier: "BASIC" },
+      ]);
+    });
+
+    it("offers no group the company has no service in", async () => {
+      open(ROW, [SEA]);
+      expect((await group()).getAllByRole("button").map((b) => b.textContent)).toEqual(["All Services (1)", "All Sea (1)"]);
+    });
   });
 
   it("making it an overhead names the services it leaves, and waits for a yes", async () => {
