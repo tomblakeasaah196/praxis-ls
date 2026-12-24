@@ -39,7 +39,7 @@ import {
   useWorkspaceContext,
 } from "../hooks";
 import { SearchField } from "../search-field";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc, tv, useLang } from "@/lib/i18n";
 import { matchesDeadline, matchesEvent } from "./search";
 import { eventTypeTone, humanizeType } from "../labels";
 import {
@@ -53,29 +53,14 @@ import {
 import { CalendarGrid } from "./calendar-grid";
 import { WeekView } from "./week-view";
 import { DayAgenda } from "./day-agenda";
-import { isoDay, monthCells, weekCells } from "./dates";
+import { asHeading, dayMonth, deadlineCount, eventCount, isoDay, monthCells, monthName, weekCells } from "./dates";
 import { EventDialog } from "./event-dialog";
 import { useCan } from "@/lib/route-access";
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const MON = MONTHS.map((m) => m.slice(0, 3));
 
 type View = "month" | "week";
 
 export function CalendarPage() {
+  useLang();
   const can = useCan("MOD-00A");
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -196,8 +181,11 @@ export function CalendarPage() {
 
   const label =
     view === "week"
-      ? `${week[0].getDate()} ${MON[week[0].getMonth()]} to ${week[6].getDate()} ${MON[week[6].getMonth()]} ${week[6].getFullYear()}`
-      : `${MONTHS[month]} ${year}`;
+      ? trc("{{start}} to {{end}}", "days", {
+          start: dayMonth(week[0]),
+          end: `${dayMonth(week[6])} ${week[6].getFullYear()}`,
+        })
+      : `${asHeading(monthName(cursor))} ${year}`;
 
   const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
   const inMonth = (e: { start_at: string }) =>
@@ -232,29 +220,29 @@ export function CalendarPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Calendar")}
-        description="Appointments, deadlines and meetings: the dated half of your workspace."
-        action={can("create") && <Button onClick={() => openNew()}>New Event</Button>}
+        description={tr("Appointments, deadlines and meetings: the dated half of your workspace.")}
+        action={can("create") && <Button onClick={() => openNew()}>{tr("New Event")}</Button>}
       />
       <HubTabs />
 
       {contextQ.error && (
         <ScreenError
-          message={contextQ.error.message}
-          what="Workspace timezone"
+          message={tr(contextQ.error.message)}
+          what={tr("Workspace timezone")}
           onRetry={() => void contextQ.refetch()}
         />
       )}
       {q.error && (
         <ScreenError
-          message={q.error.message}
-          what="Your calendar"
+          message={tr(q.error.message)}
+          what={tr("Your calendar")}
           onRetry={() => void q.refetch()}
         />
       )}
       {dq.error && (
         <ScreenError
-          message={dq.error.message}
-          what="Calendar deadlines"
+          message={tr(dq.error.message)}
+          what={tr("Calendar deadlines")}
           onRetry={() => void dq.refetch()}
         />
       )}
@@ -267,7 +255,7 @@ export function CalendarPage() {
               size="sm"
               variant="outline"
               onClick={() => shift(-1)}
-              aria-label={view === "week" ? "Previous week" : "Previous month"}
+              aria-label={view === "week" ? tr("Previous week") : tr("Previous month")}
             >
               ‹
             </Button>
@@ -278,7 +266,7 @@ export function CalendarPage() {
               size="sm"
               variant="outline"
               onClick={() => shift(1)}
-              aria-label={view === "week" ? "Next week" : "Next month"}
+              aria-label={view === "week" ? trc("Next week", "calendar") : tr("Next month")}
             >
               ›
             </Button>
@@ -290,7 +278,7 @@ export function CalendarPage() {
                 if (day) moveCursor(day);
               }}
             >
-              {view === "week" ? "This Week" : "This Month"}
+              {view === "week" ? tr("This Week") : tr("This Month")}
             </Button>
           </div>
           {/* Wraps on a phone: the match count drops under the box rather
@@ -306,18 +294,20 @@ export function CalendarPage() {
             />
             {needle && (
               <span className="micro">
-                {events.length} event{events.length === 1 ? "" : "s"}, {deadlines.length} deadline
-                {deadlines.length === 1 ? "" : "s"} match
+                {tv("{{events}}, {{deadlines}} match", {
+                  events: eventCount(events.length),
+                  deadlines: deadlineCount(deadlines.length),
+                })}
               </span>
             )}
           </div>
           <Segmented
-            label="Calendar view"
+            label={tr("Calendar view")}
             value={view}
             onChange={(v) => chooseView(v as View)}
             options={[
-              { value: "month", label: "Month" },
-              { value: "week", label: "Week" },
+              { value: "month", label: tr("Month") },
+              { value: "week", label: tr("Week") },
             ]}
           />
         </div>
@@ -352,37 +342,37 @@ export function CalendarPage() {
             />
 
             <Panel
-              title={`${MONTHS[month]} Agenda`}
-              subtitle={`${monthEvents.length} event${monthEvents.length === 1 ? "" : "s"}`}
+              title={tv("{{month}} Agenda", { month: monthName(cursor) })}
+              subtitle={eventCount(monthEvents.length)}
               className="mt-4"
             >
               {q.isLoading ? (
-                <LoadingRow label="Loading events…" />
+                <LoadingRow label={tr("Loading events…")} />
               ) : q.error ? (
                 // The read failed: "nothing booked" would be a claim about a
                 // diary nobody has read (audit item 36).
                 <ErrorState
-                  message="Your events could not be loaded, so this list may be missing some."
+                  message={tr("Your events could not be loaded, so this list may be missing some.")}
                   action={
                     <Button variant="outline" size="sm" onClick={() => void q.refetch()}>
-                      Retry
+                      {tr("Retry")}
                     </Button>
                   }
                 />
               ) : monthEvents.length === 0 && needle && monthHasEvents ? (
                 <EmptyState
-                  title="No events match the filter"
+                  title={tr("No events match the filter")}
                   action={
                     <Button variant="outline" onClick={() => setFilter("")}>
-                      Clear Filter
+                      {tr("Clear Filter")}
                     </Button>
                   }
                 />
               ) : monthEvents.length === 0 ? (
                 <EmptyState
-                  title="Nothing booked this month"
-                  hint={can("create") ? "Tap a day to see it, or press New Event." : "Tap a day to see it."}
-                  action={can("create") && <Button onClick={() => openNew()}>New Event</Button>}
+                  title={tr("Nothing booked this month")}
+                  hint={can("create") ? tr("Tap a day to see it, or press New Event.") : tr("Tap a day to see it.")}
+                  action={can("create") && <Button onClick={() => openNew()}>{tr("New Event")}</Button>}
                 />
               ) : (
                 <ul className="divide-y">
@@ -399,7 +389,7 @@ export function CalendarPage() {
                             day", as Today and the week view say. */}
                         <span className="num w-28 shrink-0 text-sm">
                           {e.all_day
-                            ? `${tenantDateFmt(e.start_at, timeZone)}, All day`
+                            ? `${tenantDateFmt(e.start_at, timeZone)}, ${tr("All day")}`
                             : tenantDateTimeFmt(e.start_at, timeZone)}
                         </span>
                         <Pill tone={eventTypeTone(e.event_type)}>
@@ -415,7 +405,7 @@ export function CalendarPage() {
                         )}
                         {e.participant_count > 0 && (
                           <span className="num micro">
-                            {e.participant_count} invited
+                            {tn(e.participant_count, "1 invited", "{{n}} invited")}
                           </span>
                         )}
                       </button>

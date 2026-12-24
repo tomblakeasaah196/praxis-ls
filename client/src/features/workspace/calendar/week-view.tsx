@@ -10,35 +10,19 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import type { CalendarEvent, Deadline } from "../api";
-import { tenantDay, tenantTimeFmt, tenantToday } from "../time";
+import { dateLocale, tenantDay, tenantTimeFmt, tenantToday } from "../time";
 import { eventTypeTone, humanizeType } from "../labels";
 import {
+  asHeading,
+  dayVoice,
   isoDay,
   weekCells,
   indexEventsByDay,
   indexDeadlinesByDay,
 } from "./dates";
-
-const WEEKDAY = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
-
-/** "Monday 14 September 2026": day first, never the runtime's month-first
- *  `toDateString()` (audit item 39). */
-const DAY_VOICE = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
 
 /** A step names its parent so a row reads "Bank file · Documents to bank". */
 const dueTitle = (d: Deadline) =>
@@ -64,15 +48,15 @@ function eventTimeOnDay(
   day: string,
   timeZone: string,
 ): string {
-  if (e.all_day) return "All day";
+  if (e.all_day) return tr("All day");
   const startDay = tenantDay(e.start_at, timeZone);
   const endDay = tenantDay(e.end_at, timeZone);
   const start = tenantTimeFmt(e.start_at, timeZone);
   const end = tenantTimeFmt(e.end_at, timeZone);
-  if (startDay === endDay || endDay < startDay) return `${start} to ${end}`;
-  if (day === startDay) return `From ${start}`;
-  if (day === endDay) return `Until ${end}`;
-  return "All day";
+  if (startDay === endDay || endDay < startDay) return tv("{{start}} to {{end}}", { start, end });
+  if (day === startDay) return tv("From {{time}}", { time: start });
+  if (day === endDay) return tv("Until {{time}}", { time: end });
+  return tr("All day");
 }
 
 /** Start order, read as instants: all-day first, then by the clock. */
@@ -128,7 +112,7 @@ export function WeekView({
               type="button"
               onClick={() => onSelectDay(iso)}
               className="flex shrink-0 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-40"
-              aria-label={`Open the agenda for ${DAY_VOICE.format(day)}`}
+              aria-label={tv("Open the agenda for {{day}}", { day: dayVoice(day) })}
             >
               <span
                 className={cn(
@@ -139,7 +123,7 @@ export function WeekView({
                 {day.getDate()}
               </span>
               <span className="text-sm font-medium">
-                {WEEKDAY[day.getDay()]}
+                {asHeading(day.toLocaleDateString(dateLocale(), { weekday: "long" }))}
               </span>
             </button>
 
@@ -152,7 +136,7 @@ export function WeekView({
                   onClick={() => onSelectDay(iso)}
                   className="micro text-muted-foreground hover:text-primary-ink"
                 >
-                  Nothing yet: open the day
+                  {tr("Nothing yet: open the day")}
                 </button>
               ) : (
                 <>
@@ -191,7 +175,7 @@ export function WeekView({
                         key={`${d.kind}:${d.subtask_id ?? d.task_id}`}
                         type="button"
                         onClick={() => onSelectDeadline?.(d)}
-                        title={`Due: ${dueTitle(d)}${chosen ? `, ${at}` : ""}`}
+                        title={tv("Due: {{what}}", { what: `${dueTitle(d)}${chosen ? `, ${at}` : ""}` })}
                         className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm transition-colors hover:bg-accent"
                       >
                         {/* The same column as an event's time, so the titles
@@ -199,7 +183,7 @@ export function WeekView({
                         <span className="num w-28 shrink-0 text-xs text-muted-foreground">
                           {chosen ? at : null}
                         </span>
-                        <Pill tone={d.is_overdue ? "bad" : "warn"}>Due</Pill>
+                        <Pill tone={d.is_overdue ? "bad" : "warn"}>{tr("Due")}</Pill>
                         <span
                           className={cn(
                             "min-w-0 flex-1 truncate",

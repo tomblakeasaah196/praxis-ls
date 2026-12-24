@@ -394,7 +394,7 @@ Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
    côté de **Assigned To** (« Attribué à ») et choisissez la personne ; laissez-le vide pour ne l'attribuer à
    personne. Pour la retirer du dossier d'opérations, appuyez sur **Change** et laissez le dossier vide.
 4. Pour une tâche qui se répète, choisissez dans **Apply Changes To** (« Appliquer les modifications à ») :
-   **Just this one** (« Celle-ci seulement »), ou **This and future occurrences** (« Celle-ci et les
+   **Just this one** (« Cette fois seulement »), ou **This and future occurrences** (« Cette fois et les
    suivantes »).
 5. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Task updated** (« Tâche modifiée »)
    s'affiche.
@@ -449,7 +449,7 @@ l'ajoutez ou la modifiez.
    ou **1 Week Before** (« 1 semaine avant ») l'heure d'échéance, ou **At a Time I Pick…** (« À l'heure de mon
    choix… ») et réglez le jour et l'heure.
 3. Cochez **Also send by email** (« Envoyer aussi par e-mail ») pour l'envoyer aussi par e-mail.
-4. Pour une tâche qui se répète, choisissez **Just this one** (« Celle-ci seulement ») ou **Every occurrence**
+4. Pour une tâche qui se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every occurrence**
    (« Chaque fois ») sur la ligne.
 5. Appuyez sur **Add another reminder** (« Ajouter un autre rappel ») pour un deuxième ou un troisième,
    jusqu'à trois. Appuyez sur **Remove** (« Supprimer ») sur une ligne pour le retirer.
@@ -479,7 +479,7 @@ Une tâche qui se répète revient d'elle-même, par exemple un rapport chaque l
 
 La carte affiche la règle, par exemple *Repeats every week on Monday*. Quand l'échéance passe, la suivante
 apparaît avec les mêmes étapes, que celle-ci soit terminée ou non. Pour arrêter une série, modifiez-la,
-choisissez **Does Not Repeat** (« Ne se répète pas ») et **This and future occurrences** (« Celle-ci et les
+choisissez **Does Not Repeat** (« Ne se répète pas ») et **This and future occurrences** (« Cette fois et les
 suivantes »). Une tâche enfant ne peut pas se répéter.
 
 [Vidéo : une tâche qui se répète chaque semaine](video:ws1-your-day@03:16)
@@ -695,19 +695,20 @@ commencent le lundi.
 | Élément | À quoi il sert |
 |---|---|
 | Les flèches | Reculer ou avancer d'un mois, ou d'une semaine dans la vue semaine |
-| Le mois ou la semaine | Ce qui est à l'écran : **December 2026**, ou une semaine, par exemple `30 Nov to 6 Dec 2026` |
-| **This Month** / **This Week** | Revenir à aujourd'hui |
+| Le mois ou la semaine | Ce qui est à l'écran : **December 2026** (« Décembre 2026 »), ou une semaine, par exemple `30 Nov to 6 Dec 2026` (« 30 nov. au 6 déc. 2026 ») |
+| **This Month** (« Ce mois ») / **This Week** (« Cette semaine ») | Revenir à aujourd'hui |
 | **Filter this view…** (« Filtrer cette vue… ») | Réduit ce qui est à l'écran aux événements et aux échéances dont les mots correspondent : le titre, le type, le lieu ou les notes d'un événement, le titre ou les notes d'une tâche, son dossier d'opérations et son client. Le nombre de résultats s'affiche à côté du champ. Videz le champ pour tout revoir |
-| **Month** / **Week** | La grille du mois, ou les sept jours d'une semaine sous forme de liste |
-| **New Event** | Prévoit un nouvel événement. Affiché quand vous pouvez créer des événements |
+| **Month** (« Mois ») / **Week** (« Semaine ») | La grille du mois, ou les sept jours d'une semaine sous forme de liste |
+| **New Event** (« Nouvel événement ») | Prévoit un nouvel événement. Affiché quand vous pouvez créer des événements |
 | La grille | Une case par jour, toujours six semaines, en commençant par le lundi. Le numéro d'aujourd'hui est rempli. Les jours du mois suivant et du mois précédent sont plus pâles |
-| Un événement | Son type (**Meeting**, **Call**, **Delivery**...) et son titre. Appuyez dessus pour ouvrir l'événement |
-| **Due** | Une échéance : une tâche, ou une étape d'une tâche, due ce jour-là. En rouge quand elle est en retard, barrée quand elle est faite. Appuyez dessus pour ouvrir la tâche dans [Tasks](/workspace/tasks) |
-| `+2 more`, `+2 due` | Plus d'événements ou d'échéances que la case ne peut en contenir. Appuyez sur le numéro du jour pour tout voir |
-| December Agenda | Sous la grille : tous les événements du mois dans l'ordre des heures, avec leur jour et leur heure, leur type, leur titre, leur lieu et le nombre d'invités. Appuyez sur une ligne pour ouvrir l'événement |
+| Un événement | Son type (**Meeting** (« Réunion »), **Call** (« Appel »), **Delivery** (« Livraison »)...) et son titre. Appuyez dessus pour ouvrir l'événement |
+| **Due** (« Échéance ») | Une échéance : une tâche, ou une étape d'une tâche, due ce jour-là. En rouge quand elle est en retard, barrée quand elle est faite. Appuyez dessus pour ouvrir la tâche dans [Tasks](/workspace/tasks) |
+| `+2 more` (« +2 de plus »), `+2 due` (« +2 à échéance ») | Plus d'événements ou d'échéances que la case ne peut en contenir. Appuyez sur le numéro du jour pour tout voir |
+| December Agenda (« Agenda : décembre ») | Sous la grille : tous les événements du mois dans l'ordre des heures, avec leur jour et leur heure, leur type, leur titre, leur lieu et le nombre d'invités. Appuyez sur une ligne pour ouvrir l'événement |
 
-Les types sont **Meeting**, **Call**, **Appointment**, **Delivery**, **Pickup**, **Visit**, **Review**,
-**Training**, **Deadline**, **Reminder** et **Other**. Chacun a sa propre couleur.
+Les types sont **Meeting**, **Call**, **Appointment** (« Rendez-vous »), **Delivery**, **Pickup**
+(« Enlèvement »), **Visit** (« Visite »), **Review** (« Revue »), **Training** (« Formation »), **Deadline**
+(« Échéance »), **Reminder** (« Rappel ») et **Other** (« Autre »). Chacun a sa propre couleur.
 
 Un événement qui dure plusieurs jours s'affiche sur chacun des jours qu'il couvre.
 
@@ -727,52 +728,58 @@ où dans un jour pour l'ouvrir.
 
 1. Ouvrez [My Workspace · Calendar](/workspace/calendar).
 2. Appuyez sur le numéro du jour. Sur un téléphone, touchez n'importe où dans le jour. Le jour s'ouvre
-   par-dessus le calendrier, avec sa date pour titre, par exemple `Tuesday 1 December`. ![Les événements et les échéances d'un jour](shot:ws-calendar-day)
-3. Lisez le jour : chaque événement avec son heure, ou **All day**, son type, son titre et son lieu, puis
-   chaque échéance avec son heure et **Due**. Une étape d'une tâche affiche d'abord le titre de sa tâche.
+   par-dessus le calendrier, avec sa date pour titre, par exemple `Tuesday 1 December` (« Mardi 1er décembre »). ![Les événements et les échéances d'un jour](shot:ws-calendar-day)
+3. Lisez le jour : chaque événement avec son heure, ou **All day** (« Journée entière »), son type, son titre
+   et son lieu, puis chaque échéance avec son heure et **Due** (« Échéance »). Une étape d'une tâche affiche
+   d'abord le titre de sa tâche.
 4. Appuyez sur un événement pour l'ouvrir, ou sur une échéance pour ouvrir sa tâche.
 
-**Nothing on this day yet** s'affiche quand le jour est vide.
+**Nothing on this day yet** (« Rien ce jour-là pour l'instant ») s'affiche quand le jour est vide.
 
 [Vidéo : ouvrir un jour](video:ws1-your-day@05:51)
 
 ### Voir une semaine {#ws-calendar-week}
 
 1. Ouvrez [My Workspace · Calendar](/workspace/calendar).
-2. Appuyez sur **Week**. Les sept jours de cette semaine s'affichent sous forme de liste, du lundi au
-   dimanche, chacun avec ses événements et ses échéances et le lieu de chaque événement. ![Cette semaine, jour par jour](shot:ws-calendar-week)
+2. Appuyez sur **Week** (« Semaine »). Les sept jours de cette semaine s'affichent sous forme de liste, du
+   lundi au dimanche, chacun avec ses événements et ses échéances et le lieu de chaque
+   événement. ![Cette semaine, jour par jour](shot:ws-calendar-week)
 3. Appuyez sur un événement ou une échéance pour l'ouvrir. Appuyez sur le nom d'un jour pour ouvrir ce jour.
-4. Sur un jour vide, appuyez sur **Nothing yet: open the day** pour l'ouvrir.
-5. Appuyez sur **Month** pour revenir à la grille du mois.
+4. Sur un jour vide, appuyez sur **Nothing yet: open the day** (« Rien pour l'instant : ouvrir la journée »)
+   pour l'ouvrir.
+5. Appuyez sur **Month** (« Mois ») pour revenir à la grille du mois.
 
 [Vidéo : la semaine](video:ws1-your-day@06:00)
 
 ### Prévoir un événement {#ws-calendar-new needs="MOD-00A create"}
 
 1. Ouvrez [My Workspace · Calendar](/workspace/calendar).
-2. Appuyez sur **New Event**. Pour le prévoir un jour précis, appuyez sur le numéro de ce jour, puis sur
-   **New Event on This Day**. **New Event** s'ouvre. ![Un nouvel événement](shot:ws-calendar-new)
+2. Appuyez sur **New Event** (« Nouvel événement »). Pour le prévoir un jour précis, appuyez sur le numéro de
+   ce jour, puis sur **New Event on This Day** (« Nouvel événement ce jour-là »). **New Event**
+   s'ouvre. ![Un nouvel événement](shot:ws-calendar-new)
 3. Remplissez le formulaire :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
-   | **Title** | Ce que c'est, par exemple *Visit to the Kribi terminal*. Jusqu'à 200 caractères | Oui |
-   | **Type** | **Meeting**, **Call**, **Delivery** et les autres. **Meeting** sauf si vous en choisissez un autre | Oui |
-   | **Where** | La salle ou le lieu. Deux événements prévus au même endroit à la même heure se chevauchent ([Prévoir malgré un chevauchement](#ws-calendar-clash)) | Non |
-   | **Starts** | Le jour et l'heure, par exemple `01/12/2026 09:00`. Aujourd'hui à 09:00 sauf si vous le changez | Oui |
-   | **Ends** | Le jour et l'heure de fin. Une heure après le début sauf si vous le changez | Oui |
-   | **All day** | Cochez-le pour ce qui prend toute la journée : les heures deviennent 00:00 à 23:59. Décochez-le et l'événement revient à 09:00 à 10:00 | Non |
-   | **Reminders** | Jusqu'à trois ([Vous faire un rappel](#ws-calendar-reminders)) | Non |
-   | **Repeats** | **Does Not Repeat**, ou la fréquence à laquelle il revient ([Répéter un événement](#ws-calendar-repeat)) | Non |
+   | **Title** (« Titre ») | Ce que c'est, par exemple *Visit to the Kribi terminal*. Jusqu'à 200 caractères | Oui |
+   | **Type** | **Meeting** (« Réunion »), **Call** (« Appel »), **Delivery** (« Livraison ») et les autres. **Meeting** sauf si vous en choisissez un autre | Oui |
+   | **Where** (« Lieu ») | La salle ou le lieu. Deux événements prévus au même endroit à la même heure se chevauchent ([Prévoir malgré un chevauchement](#ws-calendar-clash)) | Non |
+   | **Starts** (« Début ») | Le jour et l'heure, par exemple `01/12/2026 09:00`. Aujourd'hui à 09:00 sauf si vous le changez | Oui |
+   | **Ends** (« Fin ») | Le jour et l'heure de fin. Une heure après le début sauf si vous le changez | Oui |
+   | **All day** (« Journée entière ») | Cochez-le pour ce qui prend toute la journée : les heures deviennent 00:00 à 23:59. Décochez-le et l'événement revient à 09:00 à 10:00 | Non |
+   | **Reminders** (« Rappels ») | Jusqu'à trois ([Vous faire un rappel](#ws-calendar-reminders)) | Non |
+   | **Repeats** (« Se répète ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle il revient ([Répéter un événement](#ws-calendar-repeat)) | Non |
    | **Notes** | Tout ce que les gens doivent savoir. Jusqu'à 2000 caractères | Non |
 
-4. Appuyez sur **Add Event**. **Event added** s'affiche, et l'événement est dans le calendrier.
+4. Appuyez sur **Add Event** (« Ajouter l'événement »). **Event added** (« Événement ajouté ») s'affiche, et
+   l'événement est dans le calendrier.
 
 Pour inviter des personnes, ouvrez l'événement une fois qu'il est prévu : voir [Inviter des personnes](#ws-calendar-invite).
 
 > **Tip:** Pour noter quelque chose rapidement, appuyez sur le numéro du jour, tapez un titre dans le champ en
-> haut du jour, et appuyez sur **Add**. Il est prévu comme un événement sur toute la journée, de type
-> **Other**. **Added: all day. Open it to set a time.** s'affiche.
+> haut du jour, et appuyez sur **Add** (« Ajouter »). Il est prévu comme un événement sur toute la journée, de
+> type **Other** (« Autre »). **Added: all day. Open it to set a time.** (« Événement ajouté pour toute la
+> journée. Ouvrez-le pour fixer une heure. ») s'affiche.
 
 [Vidéo : prévoir un événement](video:ws1-your-day@06:04)
 
@@ -781,13 +788,14 @@ Pour inviter des personnes, ouvrez l'événement une fois qu'il est prévu : voi
 Quand un événement est prévu à un endroit déjà pris à cette heure-là, Praxis montre ce qui s'y trouve avant
 d'enregistrer.
 
-1. Prévoyez l'événement, ou changez son lieu ou son heure, et appuyez sur **Add Event** ou **Save Changes**.
-2. **Something is already booked** s'affiche en haut du formulaire, avec chaque événement déjà prévu : son
-   jour et son heure, son titre et son lieu. Un événement que vous ne pouvez pas voir s'affiche comme **Busy**,
-   avec seulement son heure.
+1. Prévoyez l'événement, ou changez son lieu ou son heure, et appuyez sur **Add Event** (« Ajouter
+   l'événement ») ou **Save Changes** (« Enregistrer les modifications »).
+2. **Something is already booked** (« Il y a déjà quelque chose de prévu ») s'affiche en haut du formulaire,
+   avec chaque événement déjà prévu : son jour et son heure, son titre et son lieu. Un événement que vous ne
+   pouvez pas voir s'affiche comme **Busy** (« Occupé »), avec seulement son heure.
    ![Ce qui est déjà prévu à cet endroit](shot:ws-calendar-clash)
-3. Changez **Where**, **Starts** ou **Ends** et enregistrez de nouveau. Ou, pour garder les deux, appuyez sur
-   **Book it anyway**.
+3. Changez **Where** (« Lieu »), **Starts** (« Début ») ou **Ends** (« Fin ») et enregistrez de nouveau. Ou,
+   pour garder les deux, appuyez sur **Book it anyway** (« Prévoir malgré tout »).
 
 [Vidéo : prévoir malgré un chevauchement](video:ws1-your-day@06:23)
 
@@ -796,44 +804,53 @@ d'enregistrer.
 Un événement peut porter jusqu'à trois rappels. Chacun arrive sous forme de notification, et aussi par e-mail
 si vous le demandez.
 
-1. Dans le formulaire de l'événement, sous **Reminders**, appuyez sur **Add a reminder**. Une ligne apparaît,
-   réglée sur **1 Day Before**.
-2. Choisissez quand il arrive : **At the Time**, **15 Minutes Before**, **1 Hour Before**, **3 Hours Before**,
-   **1 Day Before** ou **1 Week Before**. Ou choisissez **At a Time I Pick…** et tapez le jour et l'heure.
-3. Cochez **Also send by email** pour le recevoir aussi par e-mail.
-4. Quand l'événement se répète, choisissez **Just this one** ou **Every occurrence** pour le rappel.
-5. Pour en ajouter un autre, appuyez sur **Add another reminder**. Pour en retirer un, appuyez sur **Remove**
-   sur sa ligne.
+1. Dans le formulaire de l'événement, sous **Reminders** (« Rappels »), appuyez sur **Add a reminder**
+   (« Ajouter un rappel »). Une ligne apparaît, réglée sur **1 Day Before** (« 1 jour avant »).
+2. Choisissez quand il arrive : **At the Time** (« À l'heure prévue »), **15 Minutes Before** (« 15 minutes
+   avant »), **1 Hour Before** (« 1 heure avant »), **3 Hours Before** (« 3 heures avant »), **1 Day Before**
+   ou **1 Week Before** (« 1 semaine avant »). Ou choisissez **At a Time I Pick…** (« À l'heure de mon
+   choix… ») et tapez le jour et l'heure.
+3. Cochez **Also send by email** (« Envoyer aussi par e-mail ») pour le recevoir aussi par e-mail.
+4. Quand l'événement se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every
+   occurrence** (« Chaque fois ») pour le rappel.
+5. Pour en ajouter un autre, appuyez sur **Add another reminder** (« Ajouter un autre rappel »). Pour en
+   retirer un, appuyez sur **Remove** (« Supprimer ») sur sa ligne.
 6. Enregistrez l'événement.
 
-Un rappel déjà arrivé affiche **Already sent for this date**. Quand l'événement est déplacé, ses rappels se
-déplacent avec lui et arrivent de nouveau. Pour un événement qui dure toute la journée, le rappel se compte à
-partir de 08:00. Un rappel dont l'heure est déjà passée quand vous enregistrez n'arrive pas.
+Un rappel déjà arrivé affiche **Already sent for this date** (« Déjà envoyé pour cette date »). Quand
+l'événement est déplacé, ses rappels se déplacent avec lui et arrivent de nouveau. Pour un événement qui dure
+toute la journée, le rappel se compte à partir de 08:00. Un rappel dont l'heure est déjà passée quand vous
+enregistrez n'arrive pas.
 
 ### Répéter un événement {#ws-calendar-repeat needs="MOD-00A create"}
 
-1. Dans le formulaire de l'événement, choisissez la fréquence dans **Repeats** : **Daily**, **Weekly**,
-   **Monthly** ou **Yearly**.
-2. Dans **Every**, tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour une semaine sur deux.
-3. Pour un événement hebdomadaire, choisissez le jour dans **On**. Pour un événement mensuel, tapez le jour du
-   mois dans **On Day**. Un mois sans ce jour est sauté.
-4. Pour arrêter la série à une date, remplissez **Until**. Laissez-le vide pour continuer à répéter.
+1. Dans le formulaire de l'événement, choisissez la fréquence dans **Repeats** (« Se répète ») : **Daily**
+   (« Quotidien »), **Weekly** (« Hebdomadaire »), **Monthly** (« Mensuel ») ou **Yearly** (« Chaque année »).
+2. Dans **Every** (« Tous les »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour une
+   semaine sur deux.
+3. Pour un événement hebdomadaire, choisissez le jour dans **On** (« Le »). Pour un événement mensuel, tapez
+   le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.
+4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu’au »). Laissez-le vide pour continuer à
+   répéter.
 5. Enregistrez l'événement. L'occurrence suivante apparaît dans le calendrier au fur et à mesure.
 
-Quand vous modifiez une occurrence d'une série, **Apply Changes To** demande laquelle : **Just this one**, ou
-**This and future occurrences**. Chaque occurrence garde son propre jour et sa propre heure.
+Quand vous modifiez une occurrence d'une série, **Apply Changes To** (« Appliquer les modifications à »)
+demande laquelle : **Just this one** (« Cette fois seulement »), ou **This and future occurrences** (« Cette
+fois et les suivantes »). Chaque occurrence garde son propre jour et sa propre heure.
 
 ### Modifier un événement {#ws-calendar-edit needs="MOD-00A edit"}
 
 L'organisateur d'un événement peut le modifier. Une autre personne ne le peut qu'avec la permission de
-supprimer des événements et l'accès aux événements de tout le monde. Pour ces personnes, l'événement s'ouvre en
-**Edit Event** ; pour les autres, il s'ouvre en lecture, avec votre propre réponse si vous êtes invité.
+supprimer des événements et l'accès aux événements de tout le monde. Pour ces personnes, l'événement s'ouvre
+en **Edit Event** (« Modifier l'événement ») ; pour les autres, il s'ouvre en lecture, avec votre propre
+réponse si vous êtes invité.
 
 1. Ouvrez [My Workspace · Calendar](/workspace/calendar).
-2. Appuyez sur l'événement. **Edit Event** s'ouvre avec ses détails, ses invités sous Who's Coming et ses
-   rappels. ![La vue de l'organisateur d'une réunion](shot:ws-calendar-edit)
+2. Appuyez sur l'événement. **Edit Event** s'ouvre avec ses détails, ses invités sous Who's Coming (« Qui vient ») et
+   ses rappels. ![La vue de l'organisateur d'une réunion](shot:ws-calendar-edit)
 3. Changez ce qu'il faut.
-4. Appuyez sur **Save Changes**. **Event updated** s'affiche.
+4. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Event updated** (« Événement modifié »)
+   s'affiche.
 
 > **Tip:** Un événement dont quelqu'un vous envoie le lien, ou dont vous recevez une notification ou un
 > rappel, s'ouvre directement, où que soit le calendrier.
@@ -843,44 +860,49 @@ supprimer des événements et l'accès aux événements de tout le monde. Pour c
 ### Inviter des personnes {#ws-calendar-invite needs="MOD-00A edit"}
 
 1. Ouvrez l'événement, comme dans [Modifier un événement](#ws-calendar-edit).
-2. Sous Who's Coming, tapez le nom d'un collègue dans **Invite**, et choisissez-le dans la liste. Seules les
-   personnes qui ont un identifiant de connexion sont proposées. **Guest invited** s'affiche, avec son nom, et
-   il reçoit une notification, You're invited.
+2. Sous Who's Coming (« Qui vient »), tapez le nom d'un collègue dans **Invite** (« Inviter »), et
+   choisissez-le dans la liste. Seules les personnes qui ont un identifiant de connexion sont proposées. **Guest invited**
+   (« Invitation envoyée ») s'affiche, avec son nom, et il reçoit une notification, You're invited.
 3. Pour une personne extérieure à votre entreprise, tapez son nom dans le champ sous **Invite** et appuyez sur
-   **Add**. Elle figure sur la liste avec *(outside the company)*. Elle n'est pas prévenue : prévenez-la
-   vous-même.
-4. Pour retirer quelqu'un, appuyez sur **Remove** sur sa ligne. **Removed from the list** s'affiche.
+   **Add** (« Ajouter »). Elle figure sur la liste avec *(outside the company)* (« (hors de l'entreprise) »).
+   Elle n'est pas prévenue : prévenez-la vous-même.
+4. Pour retirer quelqu'un, appuyez sur **Remove** (« Retirer ») sur sa ligne. **Removed from the list** (« La
+   personne a été retirée de la liste ») s'affiche.
 
-La ligne de chaque invité affiche sa réponse : **Invited** tant qu'il n'a pas répondu, puis **Accepted**,
-**Declined** ou **Maybe**. L'organisateur est marqué **Organiser**. Quand un invité répond, l'organisateur
-reçoit une notification.
+La ligne de chaque invité affiche sa réponse : **Invited** (« Invité ») tant qu'il n'a pas répondu, puis
+**Accepted** (« Accepté »), **Declined** (« Refusé ») ou **Maybe** (« Peut-être »). L'organisateur est marqué
+**Organiser** (« Organisateur »). Quand un invité répond, l'organisateur reçoit une notification.
 
 ### Répondre à une invitation {#ws-calendar-answer needs="MOD-00A edit"}
 
 1. Ouvrez la notification You're invited, ou appuyez sur l'événement dans le calendrier.
-2. Sous Who's Coming, sur votre propre ligne, appuyez sur **Accept**, **Decline** ou **Maybe**.
+2. Sous Who's Coming (« Qui vient »), sur votre propre ligne, appuyez sur **Accept** (« Accepter »),
+   **Decline** (« Refuser ») ou **Maybe** (« Peut-être »).
    ![Répondre à une invitation](shot:ws-calendar-answer)
-3. **You're in**, **Marked declined** ou **Marked maybe** s'affiche, et votre ligne affiche votre réponse.
+3. **You're in** (« Votre présence est confirmée »), **Marked declined** (« Réponse enregistrée : non ») ou
+   **Marked maybe** (« Réponse enregistrée : peut-être ») s'affiche, et votre ligne affiche votre réponse.
    L'organisateur est prévenu.
 
 Vous pouvez changer votre réponse à tout moment : les deux autres boutons restent sur votre ligne. Un invité
 qui refuse ne reçoit plus de rappels pour cet événement.
 
-Si vous ne pouvez pas modifier l'événement, il s'ouvre en **Event** : son **Title**, son **Type**, **When**,
-**Repeats**, **Where**, **Organiser** et **Notes**, en lecture, avec la liste des invités. Appuyez sur
-**Close** quand vous avez terminé.
+Si vous ne pouvez pas modifier l'événement, il s'ouvre en **Event** (« Événement ») : son **Title**
+(« Titre »), son **Type**, **When** (« Quand »), **Repeats** (« Se répète »), **Where** (« Lieu »),
+**Organiser** (« Organisateur ») et **Notes**, en lecture, avec la liste des invités. Appuyez sur **Close**
+(« Fermer ») quand vous avez terminé.
 
 ### Supprimer un événement {#ws-calendar-delete}
 
 L'organisateur d'un événement peut le supprimer. Toute autre personne a besoin de la permission de suppression
-de My Workspace et de l'accès aux événements de tout le monde. **Delete** ne s'affiche que pour les personnes
-qui peuvent l'utiliser.
+de My Workspace et de l'accès aux événements de tout le monde. **Delete** (« Supprimer ») ne s'affiche que
+pour les personnes qui peuvent l'utiliser.
 
 1. Ouvrez l'événement.
 2. Appuyez sur **Delete**.
-3. **Delete this event?** vous demande de confirmer. Appuyez sur **Delete Event**, ou sur **Keep it** pour
-   revenir en arrière.
-4. **Event deleted** s'affiche, et l'événement disparaît du calendrier de tout le monde.
+3. **Delete this event?** (« Supprimer cet événement ? ») vous demande de confirmer. Appuyez sur **Delete
+   Event** (« Supprimer l'événement »), ou sur **Keep it** (« Le garder ») pour revenir en arrière.
+4. **Event deleted** (« Événement supprimé ») s'affiche, et l'événement disparaît du calendrier de tout le
+   monde.
 
 > **Important:** Un événement supprimé ne peut pas être récupéré d'ici. Pour un événement qui se répète, les
 > occurrences déjà dans le calendrier restent.
@@ -890,8 +912,8 @@ qui peuvent l'utiliser.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Nothing booked this month | Vous n'avez aucun événement ce mois-ci. | Appuyez sur un jour pour voir ses échéances, ou appuyez sur **New Event**. |
-| No events match the filter | Rien ce mois-ci ne correspond aux mots de **Filter this view…**. | Changez les mots, ou appuyez sur **Clear Filter**. |
-| Your events could not be loaded, so this list may be missing some. | L'agenda n'a pas pu être lu. | Appuyez sur **Retry**. |
+| No events match the filter | Rien ce mois-ci ne correspond aux mots de **Filter this view…**. | Changez les mots, ou appuyez sur **Clear Filter** (« Effacer le filtre »). |
+| Your events could not be loaded, so this list may be missing some. | L'agenda n'a pas pu être lu. | Appuyez sur **Retry** (« Réessayer »). |
 | Your calendar couldn't load | Votre appareil a perdu sa connexion. | Vérifiez votre connexion. Le calendrier revient de lui-même quand elle revient. |
 | Nothing on this day yet | Le jour que vous avez ouvert n'a ni événement ni échéance. | Appuyez sur **New Event on This Day** pour en prévoir un. |
 | An event needs a title. | **Title** est vide. | Tapez un titre. |
