@@ -123,4 +123,10 @@ describe("our own mailboxes have names", () => {
     expect(sql).toMatch(/mb\.kind = 'PERSONAL' THEN COALESCE\(ow\.full_name, mb\.display_name\) ELSE mb\.display_name END, 8/);
     expect(sql.indexOf("FROM employee")).toBeLessThan(sql.indexOf("FROM email_connection mb"));
   });
+
+  test("the address the app sends from, which is no mailbox, by the name in Email Setup, and last of all", () => {
+    const sql = repo.partyNameOf("m.from_address");
+    expect(sql).toMatch(/st\.value ->> 'from_name', CASE st\.section WHEN 'email' THEN 9 ELSE 10 END FROM setting st/);
+    expect(sql.indexOf("FROM email_connection mb")).toBeLessThan(sql.indexOf("FROM setting st"));
+  });
 });

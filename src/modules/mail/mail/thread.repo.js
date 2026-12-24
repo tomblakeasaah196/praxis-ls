@@ -50,7 +50,9 @@ const { UNKNOWN_SENDER } = require("./sender");
  * then a client's or supplier's contact, then the client or supplier record,
  * then a lead, then the mailbox itself: mail from our own `operations@` reads
  * "Operations", and from a colleague's connected mailbox, the colleague
- * (MAI-05). Matched case-insensitively, as `knownParty` is, on the
+ * (MAI-05). Last, the address the app itself sends from, which is often no
+ * mailbox at all: its name is the one in Email Setup. Matched
+ * case-insensitively, as `knownParty` is, on the
  * `lower(email)` indexes of 10736 and 15630.
  */
 const partyNameOf = (expr) => `(
@@ -78,6 +80,10 @@ const partyNameOf = (expr) => `(
     SELECT CASE WHEN mb.kind = 'PERSONAL' THEN COALESCE(ow.full_name, mb.display_name) ELSE mb.display_name END, 8
       FROM email_connection mb LEFT JOIN app_user ow ON ow.user_id = mb.owner_user_id
      WHERE mb.email_address = ${expr}::citext
+    UNION ALL
+    SELECT st.value ->> 'from_name', CASE st.section WHEN 'email' THEN 9 ELSE 10 END FROM setting st
+     WHERE ((st.section = 'email' AND st.key = 'default') OR (st.section = 'website_messages' AND st.key = 'delivery'))
+       AND lower(COALESCE(st.value ->> 'from', st.value ->> 'from_address')) = lower(${expr}::text)
   ) k
   WHERE NULLIF(btrim(k.n), '') IS NOT NULL
   ORDER BY k.r LIMIT 1)`;
