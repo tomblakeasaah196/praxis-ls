@@ -591,7 +591,7 @@ async function copyMessageInto(client, messageId, thread) {
         body_policy, body_text, body_preview, in_reply_to, references_header, size_bytes, has_attachment,
         sent_via, origin_user_id, origin_send_point, received_at, thread_index, thread_index_guid)
      SELECT $2, $3, $4, m.message_id_header, m.direction, m.folder,
-            m.from_address, m.from_name, m.to_address, m.cc_address, m.bcc_address, m.subject, m.body_html, m.body_html_original,
+            m.from_address, m.from_name, m.to_address::text[], m.cc_address::text[], m.bcc_address::text[], m.subject, m.body_html, m.body_html_original,
             m.body_policy, m.body_text, m.body_preview, m.in_reply_to, m.references_header, m.size_bytes,
             EXISTS (SELECT 1 FROM email_attachment a WHERE a.email_message_id = m.email_message_id AND a.disposition = 'attachment'),
             m.sent_via, m.origin_user_id, m.origin_send_point, m.received_at, m.thread_index, m.thread_index_guid
