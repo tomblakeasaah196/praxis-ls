@@ -1999,6 +1999,10 @@ It deliberately does not edit `app.tsx` or `screens.axe.test.tsx` — the paste 
 notice a fixture path is wrong, which `PHASE4_CHECKLIST.md` §5 records as the mistake that was
 made seven times, three of them silently.
 
+Its words come out wrapped in `tr()`, so what is left is their French
+([TRANSLATION_GUIDE](TRANSLATION_GUIDE.md)): `npm run check:french -- --list client/src/features/<area>`
+names them.
+
 The scaffold is itself tested (`src/test/new-screen.test.ts`): it is generated, typechecked and
 linted on every run, so a renamed prop breaks it in the same commit rather than in a new
 engineer's first hour.

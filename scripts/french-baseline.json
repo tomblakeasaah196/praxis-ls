@@ -1630,6 +1630,7 @@
   "Part-time"
  ],
  "client/src/features/hr/vacancy-wizard.tsx": [
+  "(${…}/month)",
   "Salaries in ${…}",
   "The interview questions couldn't be loaded."
  ],
@@ -2078,6 +2079,7 @@
   "${…} document${…} attached from the entity's file.",
   "${…} document${…} downloaded as ${…}.",
   "${…} selected: send them by email, or download them together… #89278575",
+  "${…}-documents.zip",
   "${…}: ${…} document${…}",
   "% allocated",
   "(the account flagged primary in Treasury)",
@@ -2408,6 +2410,8 @@
  ],
  "client/src/features/masterdata/entity-kpi-drill.tsx": [
   "${…} As of ${…}. Click a row to open the tab where it is renewed.",
+  "All roles",
+  "Code",
   "Companies whose parent is this entity. Click a row to open its dossier.",
   "Country",
   "Date",
@@ -2417,12 +2421,14 @@
   "Entity",
   "Everyone recorded on the cap table, with every role they hol… #20b7925d",
   "Expires",
+  "Holder",
   "Identity & registrations",
   "Item",
   "Job title",
   "Journal entries · ${…}",
   "Kind",
   "Ledger entries posted against this entity. Click a row to op… #07c47ff7",
+  "Legal name",
   "Legal rep.",
   "Matricule",
   "Name",
@@ -2430,13 +2436,20 @@
   "No shareholders recorded yet: the Shareholding section on th… #901fe869",
   "Nothing has been posted against this entity yet.",
   "Nothing is ${…} on this entity.",
+  "Ownership",
+  "RENEWAL_DESCRIPTION[…]",
+  "RENEWAL_TITLE[…]",
   "Reference",
   "Registrations and documents inside their renewal window.",
   "Registrations and documents whose expiry date has passed.",
   "Registrations and documents whose renewal window opens soon.",
+  "Relationship",
+  "Shareholders",
+  "Shares",
   "Showing the first ${…}. Open the module for the rest.",
   "State",
   "Status",
+  "Subsidiaries",
   "Tax & jurisdiction",
   "This entity has no subsidiaries recorded. Set a parent on an… #602ccdc8",
   "This entity's roster, in the HR master. Including former sta… #8a92f873",
@@ -2552,6 +2565,7 @@
   "You are changing a stored value",
   "keep that code and will no longer match this list. Renaming… #53c4b58b",
   "option",
+  "option ${…}",
   "＋ Add an option"
  ],
  "client/src/features/masterdata/field-options.ts": [
@@ -3083,6 +3097,7 @@
   "Timezone",
   "Without them the engine will schedule work on 20 May.",
   "every",
+  "holiday ${…}",
   "with the lunar or Easter calendar and the Islamic ones are f… #70467991"
  ],
  "client/src/features/operations/committed-date-email.ts": [
@@ -4841,6 +4856,7 @@
   "Overdue"
  ],
  "client/src/features/workspace/calendar/calendar-grid.tsx": [
+  ", ${…} deadline${…}",
   "Africa/Douala",
   "Due",
   "Due: ${…}",
@@ -5017,6 +5033,7 @@
  ],
  "client/src/features/workspace/tasks/task-blockage.tsx": [
   "(forecast passed)",
+  ", ${…} ${…} posted",
   "About blockages",
   "Add Blockage",
   "Add Person",
@@ -5251,6 +5268,7 @@
   "Open the linked ${…}: ${…}",
   "Overdue",
   "PRIORITY_LABEL[…]",
+  "Record",
   "Retry",
   "STATUS_LABEL[…]",
   "Step",

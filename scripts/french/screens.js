@@ -354,7 +354,11 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     const node = unwrap(n);
     if (!node) return;
     for (const { node: at, text } of textsOf(node)) if (readsAsWords(text)) push("raw", at, text);
-    eachTemplate(node, (template) => { if (readsAsWords(templateText(template))) push("raw", template, templateText(template)); });
+    eachTemplate(node, (template) => {
+      if (readsAsWords(templateText(template))) push("raw", template, templateText(template));
+      // `${isNew ? "New" : "Edit"} · ${name}`: what fills it is read as well.
+      for (const inner of template.expressions) drawn(inner, scope);
+    });
     const label = drawnConstant(node, scope);
     if (label) push("drawn", node, label);
     // `const title = isNew ? "New Client" : "Edit Client"`, then `<Modal title={title}>`.
@@ -507,7 +511,9 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (isOneLanguage(name) || (parent && hasTwin(name, keysOf(parent)))) return;
         const text = textOf(node.value);
         const phrase = text !== null && /^(name|kind|type)$/.test(name) && /\p{L}\s+(\S+\s+)*\p{L}/u.test(text);
-        if (key === "code" || (isCodeName(name) && !phrase)) {
+        // `headers: { Accept: "…" }` is for a server, `headers: [{ label: "Holder" }]` heads a table's columns.
+        const columns = name === "headers" && unwrap(node.value)?.type === "ArrayExpression";
+        if (key === "code" || (isCodeName(name) && !phrase && !columns)) {
           if (text === null) visit(node.value, "code", node, scope);
           return;
         }
@@ -680,13 +686,13 @@ function scanScreens({ root, french, sources = null }) {
     .map((f) => ({ ...f, file: path.relative(root, f.file).split(path.sep).join("/") }));
 }
 
-/** Every screen file the check reads: the tenant app, without its tests and stories. */
+/** Every screen file the check reads: the tenant app, without its tests, its stories and the folder a test builds a screen in (`__scaffold_check__`). */
 function screenFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
+      if (entry.isDirectory()) { if (!entry.name.startsWith("__")) walk(full); }
       else if (/\.tsx?$/.test(entry.name) && !/(\.test|\.stories|\.d|\.generated)\.tsx?$/.test(entry.name) && entry.name !== "i18n-dict.ts") out.push(full);
     }
   };

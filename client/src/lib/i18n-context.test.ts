@@ -6,8 +6,10 @@
  * key is rendered as the LABEL OF A COUNT on at least three stat tiles, where
  * French needs "Ouvert". Analytics would have made it four.
  */
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it, expect, afterEach } from "vitest";
-import i18n, { tr, trc, setLang } from "./i18n";
+import i18n, { tn, tr, trc, trWords, trx, setLang } from "./i18n";
 import { fr } from "./i18n-dict";
 
 describe("trc", () => {
@@ -88,5 +90,60 @@ describe("French labels the Help Center quotes", () => {
     };
     walk(fr);
     expect(values.filter((v) => /courriel/i.test(v))).toEqual([]);
+  });
+});
+
+describe("tn, a sentence that counts", () => {
+  afterEach(() => {
+    void i18n.changeLanguage("en");
+  });
+  const days = (n: number) => tn(n, "{{n}} day", "{{n}} days");
+
+  it("is singular at 1 alone in English, and at 0 as well in French", () => {
+    setLang("en");
+    expect([0, 1, 2].map(days)).toEqual(["0 days", "1 day", "2 days"]);
+    setLang("fr");
+    expect([0, 1, 2].map(days)).toEqual(["0 jour", "1 jour", "2 jours"]);
+    expect(days(12500)).toBe("12\u202f500 jours");
+  });
+
+  it("never says 1 for none, when the text writes the 1 itself", () => {
+    setLang("fr");
+    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 fichiers", "1 fichier"]);
+  });
+
+  it("takes a meaning of its own", () => {
+    setLang("fr");
+    expect(tn(1, "1 open", "{{n}} open")).toBe("1 ouvert");
+    expect(tn(1, "1 open", "{{n}} open", "request")).toBe("1 ouverte");
+  });
+});
+
+describe("trx, a sentence with an element in it", () => {
+  it("keeps the sentence whole, so French puts the element where it belongs", () => {
+    const sentence = () => renderToStaticMarkup(createElement("p", null, trx("Ask about {{screen}}, or anything else on your desk.", { screen: createElement("b", null, "Clients") })));
+    setLang("en");
+    expect(sentence()).toBe("<p>Ask about <b>Clients</b>, or anything else on your desk.</p>");
+    setLang("fr");
+    expect(sentence()).toBe("<p>Posez une question sur <b>Clients</b>, ou sur tout autre sujet de votre travail.</p>");
+    void i18n.changeLanguage("en");
+  });
+});
+
+describe("trWords, words made from a code or a column", () => {
+  afterEach(() => {
+    void i18n.changeLanguage("en");
+  });
+
+  it("looks for the state before the button's verb, then for the label a screen gives it", () => {
+    setLang("fr");
+    expect(trWords("Open")).toBe("Ouvert");
+    expect(trWords("legal name")).toBe(tr("Legal Name"));
+    expect(trWords("reticulated splines")).toBe("reticulated splines");
+  });
+
+  it("leaves English as the code says it", () => {
+    setLang("en");
+    expect(trWords("legal name")).toBe("legal name");
   });
 });

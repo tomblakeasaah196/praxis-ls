@@ -103,7 +103,7 @@ const pinBoxes = () => screen.queryAllByLabelText(/^PIN digit /);
 const withPin = () =>
   lastSessionStore.set({ email: EMAIL, display_name: "Ama Nkeng", avatar_url: null, has_quick_pin: true });
 /** The alternative that offers the passkey without leading with it. */
-const usePasskey = () => screen.queryByRole("button", { name: /^Use (Touch ID|passkey|Face ID|Windows Hello)/ });
+const usePasskey = () => screen.queryByRole("button", { name: /^Use (Touch ID|Passkey|Face ID|Windows Hello)/ });
 
 beforeEach(() => {
   localStorage.clear();

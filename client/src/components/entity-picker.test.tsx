@@ -227,13 +227,13 @@ describe("EntityPicker · the lifecycle rule (Decision Q6)", () => {
     await waitFor(() =>
       expect(trigger).toHaveTextContent("GONE · Gone Bureau SARL"),
     );
-    expect(trigger).toHaveTextContent(/Deactivated — history/i);
+    expect(trigger).toHaveTextContent(/Deactivated, kept as history/i);
 
     await open(user);
     // The open panel explains the link rather than offering it as a choice…
     const note = await screen.findByText(/Currently linked:/i);
     expect(within(note).getByText(/Gone Bureau SARL/)).toBeTruthy();
-    expect(screen.getByText(/kept as history/i)).toBeTruthy();
+    expect(screen.getByText(/this link is kept as history/i)).toBeTruthy();
     expect(screen.getByText(/pick one below to replace it/i)).toBeTruthy();
     expect(
       screen.queryByRole("option", { name: /Gone Bureau SARL/ }),

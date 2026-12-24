@@ -72,8 +72,15 @@ describe("the screens: a text nobody asked for", () => {
     ["one arm of a choice", `<p>{props.a ? "Nothing here yet" : null}</p>`, "Nothing here yet"],
     ["a sentence around a value", "<p>{`Expires on ${props.date}`}</p>", "Expires on ${…}"],
     ["a list made on the spot", `<Tabs tabs={[{ key: "a", label: "Bank Details" }]} />`, "Bank Details"],
+    ["what fills a text", "<Modal title={`${props.a ? tr(\"Paid\") : \"Bank Details\"} · ${props.name}`} />", "Bank Details"],
   ])("%s", (_, jsx, text) => {
     expect(inside(jsx)).toEqual([`raw ${text}`]);
+  });
+
+  it("reads the heads of a table built outside the page that draws it", () => {
+    const table = (label) => screen(`function rowsOf(data) { return { headers: [{ label: ${label} }], rows: data }; }`);
+    expect(table(`"Paid"`)).toEqual(["raw Paid"]);
+    expect(table(`tr("Paid")`)).toEqual([]);
   });
 
   it("follows a text through the constant it was put in", () => {
@@ -98,6 +105,7 @@ describe("the screens: words kept in a constant", () => {
     expect(screen(`${TABS} export const Page = () => <>{TABS.map((t) => <b key={t.key}>{t.label}</b>)}</>;`)).toEqual(["drawn t.label"]);
     expect(screen(`${TABS} export const Page = () => <>{TABS.map((t) => <b key={t.key}>{tr(t.label)}</b>)}</>;`)).toEqual([]);
     expect(screen(`const STATUS = { PAID: "Paid" }; export const Page = (p) => <b>{STATUS[p.s]}</b>;`)).toEqual(["drawn STATUS[…]"]);
+    expect(screen("const STATUS = { PAID: \"Paid\" }; export const Page = (p) => <b>{`${STATUS[p.s]} · ${p.name}`}</b>;")).toEqual(["drawn STATUS[…]"]);
     expect(screen(`const saying = (n) => { if (n) return "Paid"; return "Open"; }; export const Page = (p) => <b>{saying(p.n)}</b>;`)).toEqual(["drawn saying(…)"]);
   });
 
