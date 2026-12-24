@@ -175,6 +175,7 @@ Press the ⓘ beside **Tasks** to read what the page is for.
 | Part | What it is for |
 |---|---|
 | **New Task** | Adds a task ([Add a Task](#ws-task-new)) |
+| The button with the wheel, **Task Settings** | Whose name automatic tasks carry ([Choose Who Automatic Tasks Come From](#ws-tasks-settings)). Shown to the CEO, and to people who may approve in My Workspace |
 | **Board** and **List** | How the tasks are laid out. **Board** is the default |
 | **My work**, **My team**, **Everyone** | Whose tasks you see ([Whose Work You See](#ws-tasks-audience)). Shown only when you have more than one choice |
 | Search, **Search title, notes, file or client…** | Finds tasks by a word of their title, notes, the operations file's reference, its client, or a step's title. Works in both layouts. Press the cross, or `Esc`, to clear it |
@@ -278,10 +279,26 @@ the figure counted, and says so: **Assigned To**, **Milestone** or **Showing** (
 
 [Watch: the list view](video:ws1-your-day@02:29)
 
+### Choose Who Automatic Tasks Come From {#ws-tasks-settings needs="MOD-00A approve"}
+
+A task somebody gives you arrives in Chat from that person. A task Praxis gives out by itself, such as
+the first answer to a request from your website, has nobody behind it, so it comes from the head of your
+company: the person with the CEO role, or each of them when there are two. You can choose somebody else.
+
+1. Open [My Workspace · Tasks](/workspace/tasks).
+2. Press the button with the wheel, **Task Settings**. ![Choosing who automatic tasks come from](shot:ws-task-settings)
+3. In **Automatic Tasks Come From**, type a name and pick the person. You can choose up to three people:
+   the task then arrives as a direct message from each of them. Press **Remove** beside a name to take it
+   off. With nobody chosen, the window names who they come from.
+4. Press **Save**. **Task settings saved** shows. It counts for the next automatic tasks, not for the
+   messages already sent.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
+| Nobody here has the CEO role, so these tasks arrive with no message. Choose who they come from. | Nobody is chosen, and nobody holds the CEO role. | Choose somebody in **Task Settings**. |
+| Nadège Tchouameni can no longer sign in, so nothing is sent in that name. Remove it to save. | That person's access was closed. | Press **Remove** beside the name, choose another and press **Save**. |
 | Nothing on the board | You have no open task, and none finished in the last 14 days. | Press **Add the First Task**, or the List view for older tasks. |
 | No tasks match "chase" (with the words you typed) | No task has those words. | Try another word, or press **Show All Tasks**. |
 | Drop here, or add a task | The column is empty. | Drag a card in, or press it to add a task. Without the edit permission it reads **Add a Task**; with neither permission, **Nothing here**. |
@@ -323,6 +340,7 @@ a sheet over the board. Press **Close** to close it.
 | **Assigned** | Who it is assigned to, or **Nobody yet** |
 | **Reminder** | When its reminder is set to go off, when it has one |
 | The notes | What was written in **Notes** |
+| **Progress Notes** | What was done about it, by whom and when ([Say What Was Done](#ws-task-notes)) |
 | **Steps** | The checklist, with a count such as `1/3` ([Work Through the Steps](#ws-task-steps)) |
 | **Child Tasks** | Pieces of the task given to other people ([Split a Task Into Child Tasks](#ws-task-children)) |
 | **Blockages** | What holds the work up from outside ([Register a Blockage](#ws-task-blockage)) |
@@ -354,7 +372,8 @@ Without the edit permission you can read all of it, but the buttons that change 
 
 4. Press **Add Task**. **Task added** shows, and the card appears in its column.
 
-The person you assign it to is told, and it appears under their **My work**. A task due today also appears
+The person you assign it to gets it at once: a direct message from you in [Chat](#sc-chat-task), with the
+task and its due date, and a notification. It appears under their **My work**. A task due today also appears
 on their [Today](#ws-today).
 
 [Watch: adding a task](video:ws1-your-day@02:50)
@@ -374,6 +393,9 @@ on their [Today](#ws-today).
 
 1. Open the task.
 2. Press **Status** and pick **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled**.
+3. When you mark **Done** a task somebody else gave you, **What Was Done** opens. Type a line about it, or
+   leave it empty, and press **Mark as Done**. The person who gave you the task reads it in the message
+   that tells them it is done.
 
 The task moves to its column on the board at once. A cancelled task leaves the board; it stays in the List
 view. When a task is marked **Done**, its reminders stop. A blocked task cannot be marked **Done**, but it
@@ -381,6 +403,17 @@ can be cancelled.
 
 When an operations file is completed or cancelled, the tasks still open on it are cancelled with it and
 its coming events come off the calendar. Everyone on them gets one notification.
+
+### Say What Was Done {#ws-task-notes needs="MOD-00A edit"}
+
+The task keeps what was done about it, oldest first, with who wrote it and when. A note Praxis wrote by
+itself says added automatically.
+
+1. Open the task.
+2. Under **Progress Notes**, type what was done.
+3. Press **Add Note**. It is added to the list, and everyone who can open the task can read it.
+
+A note cannot be changed or removed afterwards: write another one to correct it.
 
 ### Work Through the Steps {#ws-task-steps needs="MOD-00A edit"}
 
@@ -589,6 +622,7 @@ to those who may use it.
 #### Related
 
 - [Tasks](#ws-tasks)
+- [Tasks That Arrive in Chat](#sc-chat-task)
 - [Today](#ws-today)
 - [My Workspace · Calendar](/workspace/calendar)
 
@@ -2330,6 +2364,19 @@ marks:
   5: section[aria-label^="Done"] | Finished in the last 14 days
 ```
 
+```shot ws-task-settings
+open: /workspace/tasks?settings=open
+as: patrick
+device: desktop
+do:
+  - wait: dialog "Task Settings"
+crop: modal
+sources: client/src/features/workspace/assignee-picker.tsx
+marks:
+  1: button "Automatic Tasks Come From" | Type a name and pick the person
+  2: button "Save" | Saves it
+```
+
 ```shot ws-tasks-list
 open: /workspace/tasks?view=list
 as: brice
@@ -2352,7 +2399,7 @@ crop: viewport
 marks:
   1: button "Edit" | Opens the task's form
   2: combobox "Status" | Changes the status
-  3: region "Steps" | The checklist
+  3: region "Progress Notes" | What was done about it
   4: button "Close task" | Closes the task
 ```
 

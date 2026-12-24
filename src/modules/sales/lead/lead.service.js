@@ -247,11 +247,11 @@ async function assertNotOnFile(client, keys, excludeId = null) {
  * The step a row had stays on its owner's desk as an ordinary task unless the
  * caller closes it first.
  */
-async function pointAt(client, { lead, step, actor }) {
+async function pointAt(client, { lead, step, actor, tell = true }) {
   const assignee = step.assigned_to || lead.owner_user_id || actor.user_id || null;
   const task = await nextSteps.create(client, {
     leadId: lead.lead_id, action: step.action, dueAt: step.due_at,
-    assignedTo: assignee, createdBy: actor.user_id || assignee,
+    assignedTo: assignee, actorId: actor.user_id || null, tell,
   });
   await repo.update(client, lead.lead_id, { next_step_task_id: task.task_id });
   await emitEvent(client, { eventTypeKey: events.NEXT_STEP_SET, moduleKey: events.MODULE, entityRef: ref(lead.lead_id), actorUserId: actor.user_id || null, payload: { task_id: task.task_id, due_at: task.due_at } });
@@ -271,7 +271,6 @@ async function capture(client, { data, actor = {} }) {
   const owner = (await repo.activeUser(client, data.owner_user_id))
     || (await resolveActorId(client, actor.user_id))
     || (await defaultOwner(client));
-  let created = null;
   const out = await atomically(client, async () => {
     const row = await repo.insert(client, {
       entity_id: data.entity_id || null,
@@ -292,7 +291,7 @@ async function capture(client, { data, actor = {} }) {
       owner_user_id: owner,
       details_json: JSON.stringify(data.details || {}),
     });
-    created = await pointAt(client, { lead: row, step: data.next_step, actor });
+    await pointAt(client, { lead: row, step: data.next_step, actor });
     // What Do They Need? opens the first request on the new row.
     const request = data.service_type_id
       ? await requests().create(client, {
@@ -309,7 +308,6 @@ async function capture(client, { data, actor = {} }) {
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.lead_id), after: row });
     return { lead_id: row.lead_id, request };
   });
-  await nextSteps.tellAssignee(client, created);
   return { ...(await get(client, out.lead_id)), request: out.request };
 }
 
@@ -552,6 +550,8 @@ async function advanceStep(client, { leadId, stage, requestRef = null, reason = 
       lead: row,
       step: { action: stepWords.write(stage, { what: requestRef, reason }), due_at: due, assigned_to: assignedTo },
       actor: { user_id: actorId },
+      // A costing that is ready is said to everyone concerned by the request itself (costing_request.notices.js).
+      tell: stage !== "COSTING_READY",
     });
   });
 }
@@ -614,7 +614,6 @@ async function logActivity(client, { id, data, actor = {} }) {
  * AI). A live step is rescheduled in place; a row without one gets a new one.
  */
 async function setNextStep(client, { id, step, actor = {} }) {
-  let created = null;
   const out = await atomically(client, async () => {
     const lead = await mustGet(client, id, { forUpdate: true });
     if (lead.status !== "OPEN") throw new AppError("LEAD_ARCHIVED", "Reopen this company before giving it a next step", 409);
@@ -623,11 +622,10 @@ async function setNextStep(client, { id, step, actor = {} }) {
       await nextSteps.reschedule(client, { taskId: live.task_id, action: step.action, dueAt: step.due_at, assignedTo: step.assigned_to, actorId: await resolveActorId(client, actor.user_id) });
       await emitEvent(client, { eventTypeKey: events.NEXT_STEP_SET, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { task_id: live.task_id } });
     } else {
-      created = await pointAt(client, { lead, step, actor });
+      await pointAt(client, { lead, step, actor });
     }
     return id;
   });
-  await nextSteps.tellAssignee(client, created);
   return get(client, out);
 }
 
@@ -642,7 +640,6 @@ async function setNextStep(client, { id, step, actor = {} }) {
  * Workspace: it must be one of this row's.
  */
 async function completeNextStep(client, { id, data, actor = {} }) {
-  let created = null;
   const out = await atomically(client, async () => {
     const lead = await mustGet(client, id, { forUpdate: true });
     if (lead.status !== "OPEN") throw new AppError("LEAD_ARCHIVED", "Reopen this company before working it", 409);
@@ -652,12 +649,12 @@ async function completeNextStep(client, { id, data, actor = {} }) {
       if (!t || t.entity_type !== "lead" || t.entity_id !== id) {
         throw new AppError("NOT_FOUND", "That next step is not this company's", 404);
       }
-      await nextSteps.close(client, { taskId: data.task_id, status: "DONE", actorId });
+      await nextSteps.close(client, { taskId: data.task_id, status: "DONE", actorId, note: data.activity.body });
     }
-    if (lead.next_step_task_id) await nextSteps.close(client, { taskId: lead.next_step_task_id, status: "DONE", actorId });
+    if (lead.next_step_task_id) await nextSteps.close(client, { taskId: lead.next_step_task_id, status: "DONE", actorId, note: data.activity.body });
     const activity = await writeActivity(client, { lead, data: data.activity, actor });
     if (data.next_step) {
-      created = await pointAt(client, { lead, step: data.next_step, actor });
+      await pointAt(client, { lead, step: data.next_step, actor });
     } else {
       const open = await repo.openRequestCount(client, id);
       if (rules.owesNextStep(lead, open)) {
@@ -667,7 +664,6 @@ async function completeNextStep(client, { id, data, actor = {} }) {
     }
     return { activity };
   });
-  await nextSteps.tellAssignee(client, created);
   return { lead: await get(client, id), activity: out.activity };
 }
 
@@ -700,16 +696,14 @@ async function archive(client, { id, reason, reasonCode = "OTHER", actor = {} })
 
 /** Reopen an archived company, with its next step. */
 async function reopen(client, { id, nextStep, actor = {} }) {
-  let created = null;
   await atomically(client, async () => {
     const lead = await mustGet(client, id, { forUpdate: true });
     if (lead.status !== "ARCHIVED") throw new AppError("NOT_ARCHIVED", "This company is not archived", 409);
     const row = await repo.update(client, id, { status: "OPEN", archived_reason: null, archived_at: null });
-    created = await pointAt(client, { lead: row, step: nextStep, actor });
+    await pointAt(client, { lead: row, step: nextStep, actor });
     await emitEvent(client, { eventTypeKey: events.REOPENED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.REOPENED, moduleKey: events.MODULE, entityRef: ref(id), before: lead, after: row });
   });
-  await nextSteps.tellAssignee(client, created);
   return get(client, id);
 }
 

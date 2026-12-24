@@ -1823,6 +1823,29 @@ export declare namespace costingRequest {
   const aiById: z.ZodTypeAny;
 }
 
+/** Task Settings, a task's notes and its moves (LED-09). See schemas/workspace-task.js. */
+export type TaskSettingsInput = { senders: string[] };
+export type TaskStatusChange = {
+  status: "TO_DO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "CANCELLED";
+  audience?: "mine" | "team" | "all";
+  note?: string | null;
+};
+export declare namespace workspaceTask {
+  /** The most people an automatic task can come from. */
+  const SENDERS_MAX: number;
+  /** The longest note, in characters. */
+  const NOTE_MAX: number;
+  const settings: z.ZodType<TaskSettingsInput, unknown>;
+  const note: z.ZodType<{ body: string }, unknown>;
+  const statusChange: z.ZodType<TaskStatusChange, unknown>;
+  // Read by the API only.
+  const STATUSES: readonly string[];
+  const AUDIENCES: readonly string[];
+  const settingsStored: z.ZodTypeAny;
+  const aiStatusChange: z.ZodTypeAny;
+  const aiNote: z.ZodTypeAny;
+}
+
 /**
  * The Account Opening Form B2B (owner, 18/12/2026). See
  * schemas/client-application.js.

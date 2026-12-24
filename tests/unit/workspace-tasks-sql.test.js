@@ -197,8 +197,8 @@ describe("tasks.repo — placeholders match parameters", () => {
     });
     const { sql, params } = c.calls[0];
     expectBound(c.calls[0]);
-    expect(sql.match(/\$\d+/g)).toHaveLength(16);
-    expect(params).toHaveLength(16);
+    expect(sql.match(/\$\d+/g)).toHaveLength(17);
+    expect(params).toHaveLength(17);
   });
 
   it("updateTask never touches a reminder column; re-arm has its own statement", async () => {

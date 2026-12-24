@@ -15,6 +15,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
 const { requirePermission } = require("../../middleware/rbac");
+const { readerSteps } = require("../../middleware/reader-steps");
 const { deprecate } = require("../../middleware/api-version");
 const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
@@ -29,6 +30,8 @@ const setupView = requirePermission(SETUP, "view");
 const setupCreate = requirePermission(SETUP, "create");
 const router = express.Router();
 router.use(authMiddleware);
+// A message the app wrote for its sender, and a task's own title on its card, are said in the reader's language.
+router.use(readerSteps);
 
 /** Rate limits here are per person, in their company. */
 const byUser = (name) => (req) => `${name}:${(req.tenant && req.tenant.slug) || "-"}:${(req.user && req.user.user_id) || req.ip}`;

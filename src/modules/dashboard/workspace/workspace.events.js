@@ -22,6 +22,11 @@ module.exports = {
   TASK_ASSIGNED: "task.assigned",
   TASK_DELETED: "task.deleted",
   TASK_REMINDER_DUE: "task.reminder_due",
+  // 15780 (LED-09): what a task's direct messages ring as (task-notice.service.js),
+  // and a note somebody writes on it.
+  TASK_MOVED: "task.moved",
+  TASK_OVERDUE: "task.overdue",
+  TASK_NOTE_ADDED: "task.note_added",
 
   // PR 2 (13870). Hierarchy needs no key of its own — a child task IS a task
   // and emits `task.created` — but an edge, a watcher and a ping are actions

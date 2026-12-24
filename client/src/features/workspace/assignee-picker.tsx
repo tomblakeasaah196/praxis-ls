@@ -21,6 +21,7 @@ const labelOf = (row: Row) => assigneeLabel(toAssignee(row));
 export function AssigneePicker({
   id,
   label,
+  about,
   placeholder,
   onPick,
   disabled,
@@ -28,6 +29,8 @@ export function AssigneePicker({
 }: {
   id: string;
   label: string;
+  /** Behind the label's ⓘ. */
+  about?: string;
   placeholder?: string;
   onPick: (assignee: Assignee) => void;
   disabled?: boolean;
@@ -45,7 +48,7 @@ export function AssigneePicker({
     return (row: Row) => !ids.has(String(row.user_id));
   }, [excludeKey]);
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} about={about}>
       <SearchSelect
         id={id}
         path={ASSIGNEES_PATH}
