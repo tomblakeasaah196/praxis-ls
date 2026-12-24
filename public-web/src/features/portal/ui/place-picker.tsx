@@ -50,6 +50,8 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { textRuns } from "@/lib/text-runs";
+import * as placeSearch from "@praxis/shared/rules/place-search";
+import { countryName, starterPorts, type Port } from "@/lib/port-search";
 import {
   portalPlaces,
   type PlaceKind,
@@ -102,12 +104,13 @@ export const EMPTY_PLACE: PlaceValue = { text: "", pick: null };
 const MAX_TEXT = 200;
 
 /**
- * The code a client would recognise: UN/LOCODE where the place has one, else
- * the IATA code airports carry at the head of `formatted` ("DLA · Douala…").
- * The same rule as the desk's `place-meta.codeOf`.
+ * The code a client would recognise: IATA at an airport, UN/LOCODE elsewhere (the
+ * shared rule), else the IATA code an airport added before the library carries
+ * at the head of `formatted` ("DLA · Douala…").
  */
-export function codeOf(p: { unlocode?: string | null; formatted?: string | null }): string | null {
-  if (p.unlocode) return p.unlocode;
+export function codeOf(p: { unlocode?: string | null; iata?: string | null; kind?: string | null; formatted?: string | null }): string | null {
+  const code = placeSearch.codeOf(p);
+  if (code) return code;
   const head = String(p.formatted || "")
     .split("·")[0]
     .trim();
@@ -129,11 +132,16 @@ export function placeValue(p: PortalPlace, text?: string | null): PlaceValue {
     name: p.name,
     kind: p.kind,
     code: codeOf(p),
-    region: p.region,
+    region: regionOf(p),
     country: p.country,
-    formatted: p.formatted,
+    // A library port is told apart by its city; its address line only repeats it.
+    formatted: p.city ? null : p.formatted,
   };
 }
+
+/** The city a port or an airport serves, unless that is its own name; else the region. */
+const regionOf = (p: PortalPlace): string | null =>
+  p.city ? (placeKey(p.city) === placeKey(p.name) ? null : p.city) : p.region;
 
 /**
  * A worldwide suggestion as a value. `query` must be the text that FOUND it —
@@ -239,18 +247,6 @@ export function placeLine(
   }
   const parts = where ? [kindLabel, where] : [kindLabel, p.region, countryName(p.country, lang)];
   return parts.filter(Boolean).join(" · ") || null;
-}
-
-/** "CM" → "Cameroon" / "Cameroun", in the reader's language; the code itself if
- *  the browser cannot name it. */
-function countryName(code: string | null | undefined, lang: string): string | null {
-  if (!code) return null;
-  try {
-    return new Intl.DisplayNames([lang], { type: "region" }).of(code.toUpperCase()) || code;
-  } catch {
-    // class D, best-effort — an old browser gets the ISO code, still readable.
-    return code;
-  }
 }
 
 /** The part of `name` that matched what they typed, emphasised. Plain text in,
@@ -394,9 +390,12 @@ type Row =
 
 type Result = PortalPlaceSearch & { term: string };
 
+/** A port of the starter list as this sheet shows any place. */
+const asPlace = (p: Port): PortalPlace => ({ ...p, region: null, formatted: null, latitude: 0, longitude: 0 });
+
 /** Debounces, in ms: a catalogue read tracks the typing; a worldwide one
  *  waits for a pause, because each one spends provider budget. */
-const CATALOGUE_DEBOUNCE = 200;
+const CATALOGUE_DEBOUNCE = 120;
 const WORLD_DEBOUNCE = 380;
 /** The provider's own floor — below it a worldwide search is not offered. */
 const MIN_WORLD_CHARS = 3;
@@ -413,6 +412,7 @@ function normalise(res: Partial<PortalPlaceSearch> | null | undefined, term: str
     recent: list(res?.recent),
     popular: list(res?.popular),
     has_exact: res?.has_exact === true,
+    must_pick: res?.must_pick === true,
     provider: {
       requested: res?.provider?.requested === true,
       status: res?.provider?.status || "NOT_REQUESTED",
@@ -510,10 +510,27 @@ function PlaceSearch({
   }, [term, open, doors, worldOff, kindsKey, run]);
 
   const trimmed = term.trim();
-  const shownFor = result?.term ?? "";
+  const [starter, setStarter] = React.useState<PortalPlace[]>([]);
+  React.useEffect(() => {
+    const only = kindsRef.current;
+    if (!open || only?.length !== 1 || (only[0] !== "SEAPORT" && only[0] !== "AIRPORT")) return;
+    let live = true;
+    void starterPorts(only[0]).then((list) => live && setStarter(list.map(asPlace)));
+    return () => {
+      live = false;
+    };
+  }, [open, kindsKey]);
+  const early = React.useMemo(
+    () => (trimmed && result?.term !== trimmed ? placeSearch.rank(trimmed, starter, { limit: 8, loose: false }) : []),
+    [trimmed, starter, result],
+  );
+  const shownFor = early.length ? trimmed : (result?.term ?? "");
 
   /** Every row the keyboard walks, in the order they are drawn. */
   const rows = React.useMemo<Row[]>(() => {
+    // Until the server answers these words: this browser's own, from the busiest
+    // ports of the field's kind (lib/port-search.ts).
+    if (early.length) return early.map((place) => ({ type: "place" as const, place, group: "places" as const }));
     if (!result) return [];
     const out: Row[] = [
       ...result.recent.map((place) => ({ type: "place" as const, place, group: "recent" as const })),
@@ -523,9 +540,9 @@ function PlaceSearch({
     ];
     // "As written" is a real answer, so it is a row — last, and only when
     // nothing offered already IS what they typed.
-    if (result.term.length >= 2 && !result.has_exact) out.push({ type: "typed", text: result.term });
+    if (result.term.length >= 2 && !result.has_exact && !result.must_pick) out.push({ type: "typed", text: result.term });
     return out;
-  }, [result]);
+  }, [result, early]);
 
   function choose(row: Row | undefined) {
     if (!row) return;
@@ -543,7 +560,7 @@ function PlaceSearch({
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (rows[active]) choose(rows[active]);
-      else if (trimmed.length >= 2) onPick(typedValue(trimmed));
+      else if (trimmed.length >= 2 && !result?.must_pick) onPick(typedValue(trimmed));
     }
   }
 
@@ -555,6 +572,8 @@ function PlaceSearch({
     !!result &&
     result.term.length >= MIN_WORLD_CHARS &&
     !result.has_exact &&
+    // A port the company wants from its own list is not found on a world map.
+    !result.must_pick &&
     !result.provider.requested &&
     offered <= THIN;
   const worldUnavailable = !!result && (result.provider.status === "UNAVAILABLE" || (doors && worldOff && trimmed.length >= MIN_WORLD_CHARS));
@@ -641,7 +660,7 @@ function PlaceSearch({
         {renderGroup("typed", null, rows.filter((r) => r.type === "typed"))}
       </div>
 
-      {result && !busy && rows.length === 0 ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">{shownFor ? t("portal.place.none") : placeholder}</p> : null}
+      {result && !busy && rows.length === 0 ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">{shownFor ? t(result.must_pick ? "portal.place.nonePick" : "portal.place.none") : placeholder}</p> : null}
       {failed ? <p className="mt-3 rounded-[14px] bg-[var(--pt-soft)] px-4 py-3 text-sm text-muted-foreground">{t("portal.place.failed")}</p> : null}
       {worldUnavailable && !failed ? <p className="mt-3 rounded-[14px] bg-[var(--pt-soft)] px-4 py-3 text-sm text-muted-foreground">{t("portal.place.unavailable")}</p> : null}
 
@@ -690,7 +709,7 @@ function OptionRow({
     glyph = <KindGlyph kind={p.kind} />;
     name = p.name;
     code = codeOf(p);
-    line = placeLine(p, kindLabel(p.kind), lang);
+    line = placeLine({ ...p, region: regionOf(p), formatted: p.city ? null : p.formatted }, kindLabel(p.kind), lang);
   } else if (row.type === "suggestion") {
     const s = row.suggestion;
     glyph = <KindGlyph kind={s.kind} />;

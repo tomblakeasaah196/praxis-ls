@@ -9,12 +9,12 @@ import {
   placeLabel,
   searchPlaces,
   type PlaceCandidate,
-  type PlaceKind,
   type PlacePick,
 } from "@/lib/places-api";
 
 /**
- * A place field that suggests, and degrades to a text field that does not.
+ * An address or town field that suggests, and degrades to a text field that does
+ * not. A port or an airport is chosen in `port-input.tsx`, from the library.
  *
  * ── THE DEGRADATION IS THE FEATURE ─────────────────────────────────────────
  *
@@ -59,7 +59,6 @@ export function PlaceInput({
   required,
   placeholder,
   country,
-  kind,
   className,
 }: {
   id: string;
@@ -73,8 +72,6 @@ export function PlaceInput({
   required?: boolean;
   placeholder?: string;
   country?: string;
-  /** An airport or seaport field searches the app's own list of them (E2E-19). */
-  kind?: PlaceKind;
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -99,7 +96,7 @@ export function PlaceInput({
     const ctl = new AbortController();
     const timer = setTimeout(() => {
       setBusy(true);
-      searchPlaces(q, { country, kind, signal: ctl.signal })
+      searchPlaces(q, { country, signal: ctl.signal })
         .then((r) => {
           shownFor.current = q;
           if (r.status === "UNAVAILABLE") {
@@ -124,7 +121,7 @@ export function PlaceInput({
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [value, country, kind, available]);
+  }, [value, country, available]);
 
   // A click outside closes the list. Pointerdown rather than click so it fires
   // before the input's blur repaints anything.
@@ -142,11 +139,7 @@ export function PlaceInput({
     shownFor.current = label.trim();
     setPicked(candidateKey(c));
     onChange(label);
-    onPick(
-      c.geo_place_id
-        ? { geo_place_id: c.geo_place_id, query: label }
-        : { provider_place_id: c.provider_place_id || "", query: label, country: c.country || undefined },
-    );
+    onPick({ provider_place_id: c.provider_place_id || "", query: label, country: c.country || undefined });
     setOpen(false);
     setActive(-1);
   }

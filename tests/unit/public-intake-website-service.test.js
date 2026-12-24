@@ -176,3 +176,51 @@ describe("the company a website quote is filed under", () => {
     await expect(submit({ website_service_id: SEA, quote_answers: { direction: "IMPORT", knows: "YES", incoterm: "CIF" } })).rejects.toMatchObject({ code: "DB_DOWN" });
   });
 });
+
+describe("the ports of a sea request (PRT-05)", () => {
+  const PORT = "0f0e1d2c-3b4a-4958-8776-655443322110";
+  const cif = { website_service_id: SEA, quote_answers: { direction: "IMPORT", knows: "YES", incoterm: "CIF" } };
+  /** The company's choice, and one seaport in the library. */
+  const clientWith = (mustPick) => {
+    const client = fakeClient();
+    const base = client.query.getMockImplementation();
+    client.query.mockImplementation(async (sql, params) => {
+      if (/FROM setting/.test(sql) && (params || []).includes("quote_ports")) return { rows: mustPick ? [{ value: { must_pick: true } }] : [] };
+      if (/SELECT geo_place_id FROM geo_place/.test(sql)) return { rows: params[0] === PORT && params[1].includes("SEAPORT") ? [{ geo_place_id: PORT }] : [] };
+      return base(sql, params);
+    });
+    return client;
+  };
+  const serviceMode = (mode) => quote.resolveService.mockImplementation(async (_c, id) => ({ service_type_id: id, incoterms: ALL, territory: "X", transport_mode: mode }));
+
+  test("typed ports are taken by default, with nothing linked, and the card is kept for Sales", async () => {
+    serviceMode("SEA");
+    await submit({ ...cif, origin_location: "Port of Nowhere", destination_location: "Douala" }, clientWith(false));
+    expect(created().data).toMatchObject({ origin_location: "Port of Nowhere", origin_place_id: null, quote_routing: { card: "SEA" } });
+  });
+
+  test("a picked seaport is linked; the same place offered to an air request is not", async () => {
+    serviceMode("SEA");
+    const picks = { origin_location: "Douala", destination_location: "Shanghai", origin_place: { geo_place_id: PORT, query: "Douala" } };
+    await submit({ ...cif, ...picks }, clientWith(false));
+    expect(created().data.origin_place_id).toBe(PORT);
+    quote.create.mockClear();
+    serviceMode("AIR");
+    await submit({ ...cif, ...picks }, clientWith(false));
+    expect(created().data.origin_place_id).toBeNull();
+  });
+
+  test("when the company wants a pick, a typed port is refused by field and nothing is filed", async () => {
+    serviceMode("SEA");
+    await expect(
+      submit({ ...cif, origin_location: "Port of Nowhere", destination_location: "Douala", destination_place: { geo_place_id: PORT, query: "Douala" } }, clientWith(true)),
+    ).rejects.toMatchObject({ code: "PORT_NOT_PICKED", status: 422, details: { origin_location: ["choose the port from the list"] } });
+    expect(quote.create).not.toHaveBeenCalled();
+  });
+
+  test("a rail request is never asked for a port", async () => {
+    serviceMode("RAIL");
+    await submit({ ...cif, origin_location: "Bangui", destination_location: "Douala" }, clientWith(true));
+    expect(quote.create).toHaveBeenCalled();
+  });
+});

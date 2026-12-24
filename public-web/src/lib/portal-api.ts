@@ -738,6 +738,13 @@ export type PortalPlace = {
   kind: PlaceKind | string | null;
   /** UN/LOCODE where the place has one — CMDLA, CNSHA. */
   unlocode: string | null;
+  /** What the port and airport library adds (15740). */
+  iata?: string | null;
+  icao?: string | null;
+  city?: string | null;
+  official_name?: string | null;
+  other_names?: string[];
+  traffic_rank?: number;
   /** The address line, or for an airport its IATA line ("DLA · Douala…"). */
   formatted: string | null;
   latitude: number;
@@ -767,6 +774,8 @@ export type PortalPlaceSearch = {
   /** With nothing typed: where this tenant's shipments most often go. */
   popular: PortalPlace[];
   has_exact: boolean;
+  /** The company wants this port chosen from the list, never typed (PRT-05). */
+  must_pick?: boolean;
   provider: {
     requested: boolean;
     /** UNAVAILABLE covers every provider failure; the sheet keeps taking text. */
