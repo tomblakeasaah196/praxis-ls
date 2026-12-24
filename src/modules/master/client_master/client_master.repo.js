@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, updateOne } = require("../../../shared/db/query-helpers");
 const partyList = require("../_shared/party-list");
+const { POSTED_STATUSES, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insert = (client, data) => insertOne(client, "client_master", data);
 const get = (client, id) => getById(client, "client_master", "client_id", id);
@@ -63,41 +64,20 @@ const listPaged = (client, q = {}) => partyList.listPaged(client, SPEC, q);
  * receivable, and a DRAFT credit note is not yet a concession.
  */
 
-/** Issued to the client and no longer editable — the statuses that are real money. */
-const LOCKED_STATUSES = ["POSTED_LOCKED", "APPROVED_LOCKED", "ISSUED_LOCKED"];
-
 async function outstandingFor(client, clientId) {
   const { rows } = await client.query(
-    `WITH finals AS (
-       SELECT invoice_id, total_ttc, payment_due_on
-         FROM invoice
-        WHERE client_id = $1 AND type = 'FINAL' AND status = ANY($2)
-     ),
-     paid AS (
-       SELECT invoice_id, SUM(amount) AS amt
-         FROM payment_allocation
-        WHERE invoice_id IN (SELECT invoice_id FROM finals)
-        GROUP BY invoice_id
-     ),
-     credited AS (
-       SELECT reverses_invoice_id AS invoice_id, SUM(total_ttc) AS amt
-         FROM invoice
-        WHERE client_id = $1 AND type = 'CREDIT_NOTE' AND status = ANY($2)
-          AND reverses_invoice_id IS NOT NULL
-        GROUP BY reverses_invoice_id
-     ),
-     unlinked_credit AS (
+    // What each invoice still owes, advance and credit notes counted, is the
+    // shared definition (invoice-owed.sql); only the unlinked credit is ours.
+    `WITH unlinked_credit AS (
        SELECT COALESCE(SUM(total_ttc), 0) AS amt
          FROM invoice
         WHERE client_id = $1 AND type = 'CREDIT_NOTE' AND status = ANY($2)
           AND reverses_invoice_id IS NULL
      ),
      remaining AS (
-       SELECT f.payment_due_on,
-              GREATEST(f.total_ttc - COALESCE(p.amt, 0) - COALESCE(c.amt, 0), 0) AS due
-         FROM finals f
-         LEFT JOIN paid     p ON p.invoice_id = f.invoice_id
-         LEFT JOIN credited c ON c.invoice_id = f.invoice_id
+       SELECT f.payment_due_on, ${owedSql("f")} AS due
+         FROM invoice f
+        WHERE f.client_id = $1 AND f.type = 'FINAL' AND f.status = ANY($2)
      )
      SELECT
        GREATEST(COALESCE(SUM(due), 0) - (SELECT amt FROM unlinked_credit), 0)::numeric AS outstanding,
@@ -106,7 +86,7 @@ async function outstandingFor(client, clientId) {
        -- date says so.
        COALESCE(SUM(CASE WHEN payment_due_on < CURRENT_DATE THEN due ELSE 0 END), 0)::numeric AS overdue
      FROM remaining`,
-    [clientId, LOCKED_STATUSES],
+    [clientId, POSTED_STATUSES],
   );
   return {
     outstanding: Number(rows[0].outstanding) || 0,

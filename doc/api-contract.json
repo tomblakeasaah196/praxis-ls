@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 143,
-  "route_count": 2335,
+  "route_count": 2341,
   "tiers": {
     "public": 113,
-    "self-scoped": 210,
+    "self-scoped": 212,
     "pick-list": 15,
-    "gated": 1997
+    "gated": 2001
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -2387,6 +2387,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/costing-requests/:id/documents/:docId/download": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/:id/documents/:docId/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/costing-requests/file-form": {
       "auth": true,
       "rbac": true,
@@ -2406,6 +2418,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/costing-requests/officers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/who-can-price": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4141,6 +4159,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/me/preferences/language": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/me/preferences/mail": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -9415,6 +9439,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/costing-requests/:id/remind": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/costing-requests/:id/start": {
       "auth": true,
       "rbac": true,
@@ -13766,6 +13796,12 @@
       "tier": "self-scoped"
     },
     "PUT /api/tenant/me/preferences/language": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
+      "tier": "self-scoped"
+    },
+    "PUT /api/tenant/me/preferences/mail": {
       "auth": true,
       "rbac": false,
       "validated": true,

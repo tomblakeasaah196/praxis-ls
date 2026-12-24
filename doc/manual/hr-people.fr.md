@@ -319,7 +319,7 @@ Asking** (« Ne plus demander ») sur sa ligne.
 2. Choisissez le type de document. **Find a Document** (« Trouver un document ») permet de le chercher.
 3. Choisissez le fichier : une photo, une copie numérisée ou un PDF, jusqu'à 6 Mo. Pour un document gardé
    seulement au bureau, laissez le fichier vide : il est classé **Paper only** (« Papier uniquement »).
-4. Remplissez **Number** (« Numéro »), **Issued On** (« Délivré le ») et **Expires On**, puis appuyez sur
+4. Remplissez **Number** (« Numéro »), **Issued On** (« Date de délivrance ») et **Expires On**, puis appuyez sur
    **Add to File** (« Ajouter au dossier »).
 
 Pour corriger un document, appuyez sur **Edit** sur sa ligne. Pour l'ôter de la fiche, appuyez sur

@@ -43,6 +43,12 @@ import { MessageEditor, type MentionQuery, type MentionWiring } from "./message-
 import { MentionPicker } from "./mentions";
 import { mentionOptions, mentionOptionText, type MentionOption, type MentionPerson } from "./mention-model";
 import { LinkPreviewStrip } from "./link-card";
+import { useKeepDrawerOpen } from "../drawer/comms-surface";
+
+/** Draft writes on their way, per conversation. Outside the component because
+ *  the drawer can shrink and open again before the last one lands, and the new
+ *  composer must not read the words from before it. */
+const draftWrites = new Map<string, Promise<unknown>>();
 
 /** What the composer hands the thread when the thread owns the send. */
 export type QueuedSend = {
@@ -158,7 +164,8 @@ export function Composer({
   const editRef = React.useRef(editingMessage);
   editRef.current = editingMessage;
   const draftTimer = React.useRef<number | null>(null);
-  const draftWrites = React.useRef<Promise<unknown>>(Promise.resolve());
+  /** Words typed and not yet written to the draft; null once they are. */
+  const unsaved = React.useRef<string | null>(null);
   const [draftReady, setDraftReady] = React.useState(false);
   const [pasteMessage, setPasteMessage] = React.useState<string | null>(null);
 
@@ -241,13 +248,36 @@ export function Composer({
     send: (file, { onProgress, signal }) =>
       api.uploadMedia(channelId, file, {}, onProgress, signal),
   });
+  // What the saved words do not bring back keeps the Chat and Mail drawer open
+  // when the page is clicked: files and records waiting to go, an edit half
+  // made, and the message a reply is answering.
+  useKeepDrawerOpen(
+    busy || !!editingMessage || upload.items.length > 0 || records.length > 0 || (!!replyTo && !!text.trim()),
+  );
   function stopDraftTimer() {
     if (draftTimer.current !== null) window.clearTimeout(draftTimer.current);
   }
+  function writeDraft() {
+    const words = unsaved.current;
+    if (words === null) return;
+    unsaved.current = null;
+    const write = Promise.resolve(draftWrites.get(channelId))
+      .then(async () => {
+        if (words.trim()) await api.saveChannelDraft(channelId, words);
+        else await api.clearChannelDraft(channelId);
+      })
+      .catch(() => {
+        /* @silent:storage — preserve local words if draft persistence is unavailable */
+      })
+      .finally(() => {
+        if (draftWrites.get(channelId) === write) draftWrites.delete(channelId);
+      });
+    draftWrites.set(channelId, write);
+  }
   React.useEffect(() => {
     let alive = true;
-    api
-      .getChannelDraft(channelId)
+    const writing = draftWrites.get(channelId);
+    (writing ? writing.then(() => api.getChannelDraft(channelId)) : api.getChannelDraft(channelId))
       .then((d) => {
         if (!alive) return;
         if (untouched.current && d?.body) {
@@ -264,22 +294,20 @@ export function Composer({
     return () => {
       alive = false;
       stopDraftTimer();
+      // Leaving before the pause that saves (the drawer shrinks the moment the
+      // page is clicked): write the last words now, or they are lost.
+      if (!untouched.current) writeDraft();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelId]);
   React.useEffect(() => {
     stopDraftTimer();
-    if (!draftReady || busy || editingMessage) return;
-    draftTimer.current = window.setTimeout(() => {
-      draftWrites.current = draftWrites.current
-        .then(async () => {
-          if (text.trim()) await api.saveChannelDraft(channelId, text);
-          else await api.clearChannelDraft(channelId);
-        })
-        .catch(() => {
-          /* @silent:storage — preserve local words if draft persistence is unavailable */
-        });
-    }, 700);
+    // Untouched: what is on screen is what is saved, so there is nothing to write.
+    if (!draftReady || busy || editingMessage || untouched.current) return;
+    unsaved.current = text;
+    draftTimer.current = window.setTimeout(writeDraft, 700);
     return stopDraftTimer;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, channelId, draftReady, busy, editingMessage]);
   // The paste-preview request. Same 700ms the draft autosave waits, because it is
   // the same question — "has the person stopped typing?" — and a shorter delay
@@ -376,7 +404,8 @@ export function Composer({
   }
   async function clearDraft() {
     stopDraftTimer();
-    await draftWrites.current;
+    unsaved.current = null;
+    await draftWrites.get(channelId);
     await api.clearChannelDraft(channelId).catch(() => {
       /* @silent:storage — successful send is authoritative */
     });
@@ -413,7 +442,11 @@ export function Composer({
     busyRef.current = true;
     setBusy(true);
     stopDraftTimer();
-    if (!editingMessage) untouched.current = false;
+    if (!editingMessage) {
+      untouched.current = false;
+      // On their way out: a draft written now would bring back a sent message.
+      unsaved.current = null;
+    }
     try {
       if (editingMessage) {
         if (text.trim() !== editingMessage.body)

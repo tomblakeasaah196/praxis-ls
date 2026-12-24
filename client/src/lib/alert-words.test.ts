@@ -28,7 +28,7 @@ const APPROVALS: Line[] = [
   ["Approved", "Your quotation SLS-QT-0001 was approved.", "Approuvé", "Votre demande est approuvée : devis SLS-QT-0001."],
   ["Approved", "Your request was approved.", "Approuvé", "Votre demande est approuvée."],
   // The reason is somebody's own words, whatever language they are in and however many sentences they make.
-  ["Not approved", "Your cash request SLS-CR-0001 was rejected. Reason: the amount is wrong. Ask Paul.", "Non approuvé", "Votre demande est rejetée : demande de décaissement SLS-CR-0001. Motif : the amount is wrong. Ask Paul."],
+  ["Not approved", "Your cash request SLS-CR-0001 was rejected. Reason: the amount is wrong. Ask Paul.", "Non approuvé", "Votre demande est rejetée : demande de fonds SLS-CR-0001. Motif : the amount is wrong. Ask Paul."],
   ["Approval overdue", "Quotation SLS-QT-0001, Acme has waited over two days for the Management.", "Approbation en retard", "En attente depuis plus de deux jours : devis SLS-QT-0001, Acme. Approbateur : Direction."],
   ["Approvals overdue", "3 approvals have waited over two days.", "Approbations en retard", "3 approbations attendent depuis plus de deux jours."],
 ];

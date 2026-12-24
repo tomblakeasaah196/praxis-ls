@@ -1,16 +1,18 @@
 /**
  * Supplier invoice (MOD-61, KB §8.5) — the finance end of procurement.
  * Lifecycle: createDraft → match (three-way PR/PO/GRN/invoice) → post
- * (Dr expense + input-VAT, Cr supplier net of WHT + Cr WHT payable) → capture.
+ * (Dr expense + input-VAT, Cr the supplier's own account net of WHT + Cr WHT
+ * payable) → capture.
  * Match tolerance is a tenant business rule (settings). All SQL is in the repo.
  */
 "use strict";
 
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
-const { matchThreeWay, buildPostingLines, payState } = require("./supplier_invoice.rules");
+const { matchThreeWay, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
+const partyAccounting = require("../../master/party-accounting.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
@@ -36,10 +38,29 @@ async function replaceLines(client, id, lines) {
   }
 }
 
+/**
+ * What a forwarder buys (transport, handling, port and customs charges) is
+ * followed file by file, and the ledger refuses an entry on those accounts
+ * without the file. Said in words, and when the bill is entered: it came at
+ * posting, as "blocked by a business rule", on a bill nobody can edit.
+ */
+async function assertFileNamed(client, { dossierId, lines, then }) {
+  if (dossierId) return;
+  const [account] = await repo.accountsNeedingFile(client, (lines || []).map((l) => l.expense_account).filter(Boolean));
+  if (!account) return;
+  throw new AppError(
+    "DOSSIER_REQUIRED",
+    `This bill needs its operations file: account ${account.code} (${account.label_en || account.label_fr}) is followed file by file. ${then}`,
+    422,
+    { dossier_id: ["required"] },
+  );
+}
+
 async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = 0, whtTotal = 0, dueOn = null, lines = [], actor = {} }) {
   await client.query("BEGIN");
   try {
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
+    await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
     const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: vatTotal, wht_total: whtTotal, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
@@ -103,7 +124,7 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
 }
 
 /** Post a MATCHED supplier invoice to the GL and capture the document. */
-async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, supplierAccount = "4011", actor = {}, ip = null, viaChain = false }) {
+async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, actor = {}, ip = null, viaChain = false }) {
   const si = await repo.getSI(client, supplierInvoiceId);
   if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
   if (!["MATCHED", "DRAFT"].includes(si.status)) throw new AppError("BAD_STATE", "Supplier invoice must be MATCHED to post", 422);
@@ -112,13 +133,15 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, suppli
   // back a transaction.
   await assertNoPendingChain(client, ref(supplierInvoiceId), { viaChain, what: "supplier invoice" });
   const lineRows = await repo.listLines(client, supplierInvoiceId);
-  const built = buildPostingLines({ lines: lineRows, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount });
 
   await client.query("BEGIN");
   try {
     // Re-check under lock immediately before the first payable/GL side effect.
     // Verification can be revoked after capture or matching.
     await assertSupplierUsable(client, si.supplier_id, { required: true, lock: true });
+    await assertFileNamed(client, { dossierId: si.dossier_id, lines: lineRows, then: "Enter the bill again with its file." });
+    const supplierAccount = await partyAccounting.ownAccount(client, { kind: "supplier", partyId: si.supplier_id });
+    const built = buildPostingLines({ lines: lineRows, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "AC", entityId: si.entity_id, entryDate,
       description: "Supplier invoice " + (si.supplier_ref || si.supplier_invoice_id), sourceDocRef: sourceDocRef || ref(supplierInvoiceId), source: "SYSTEM_RULE",
@@ -126,6 +149,9 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, suppli
     });
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: si.entity_id, date: entryDate });
     const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, amount_ht: built.amount_ht, amount_ttc: built.amount_ttc });
+    // What we owe them starts here. It was only worked out at the first payment,
+    // so their page said nothing was owed until part of it had been paid.
+    await repo.refreshSupplierCache(client, si.supplier_id);
     await documents.capture(client, { entityRef: ref(supplierInvoiceId), docType: "SUPPLIER_INVOICE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null });
     // Posting is the approval outcome: off the list, and the requester told
@@ -141,13 +167,13 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, suppli
  * Record that a payment request paid this invoice (15530, TRX-33).
  *
  * THIS NO LONGER POSTS, AND NO ROUTE REACHES IT. `pay` used to credit the
- * bank itself (Dr 4011 / Cr treasury), which made a supplier invoice one of
+ * bank itself (Dr supplier / Cr treasury), which made a supplier invoice one of
  * eight doors money could leave by (TRX-02). Now Payables raises a payment
- * request; when that request is disbursed it posts Dr 4011 / Cr the paying
- * account under its own name, and calls this to write the payment row, move
- * `amount_paid` and the status, and refresh the supplier's payables. The
- * entry it records is the REQUEST's entry, so the invoice's history and the
- * ledger point at the same posting.
+ * request; when that request is disbursed it posts Dr the supplier's own
+ * account / Cr the paying account under its own name, and calls this to write
+ * the payment row, move `amount_paid` and the status, and refresh the
+ * supplier's payables. The entry it records is the REQUEST's entry, so the
+ * invoice's history and the ledger point at the same posting.
  *
  * Inside the caller's transaction: the request's disbursement and this row
  * commit together or not at all.
@@ -158,11 +184,11 @@ async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryI
   if (si.status !== "POSTED_LOCKED") {
     throw new AppError("BAD_STATE", `Only a posted supplier invoice can be paid (is ${si.status})`, 422);
   }
-  const ttc = Number(si.amount_ttc || 0);
+  const due = netPayable(si);
   const paidSoFar = await repo.paymentsTotal(client, supplierInvoiceId);
   const payAmt = Math.round(Number(amount) * 100) / 100;
   if (!(payAmt > 0)) throw new AppError("BAD_AMOUNT", "payment amount must be > 0", 422);
-  const nextStatus = payState(ttc, paidSoFar + payAmt);
+  const nextStatus = payState(due, paidSoFar + payAmt);
 
   const payment = await repo.insertPayment(client, {
     supplier_invoice_id: supplierInvoiceId,
@@ -179,7 +205,7 @@ async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryI
   await repo.refreshSupplierCache(client, si.supplier_id);
   await emitEvent(client, { eventTypeKey: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null, payload: { amount: payAmt, amount_paid: paidNow, status: nextStatus } });
   await audit(client, { actorUserId: actor.user_id || null, action: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { amount: payAmt, amount_paid: paidNow, status: nextStatus, entry_id: entryId } });
-  return { supplier_invoice: updated, payment, amount_paid: paidNow, status: nextStatus, outstanding: Math.round((ttc - paidNow) * 100) / 100 };
+  return { supplier_invoice: updated, payment, amount_paid: paidNow, status: nextStatus, outstanding: Math.round((due - paidNow) * 100) / 100 };
 }
 
 /**
@@ -187,9 +213,11 @@ async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryI
  * the CHECK since 0342, finally has a writer.
  *
  * FROM POSTED_LOCKED: reverses the posting entry (Dr expense+VAT / Cr
- * supplier) with a contra entry via journal_entry.reverse.
+ * supplier) with a contra entry via journal_entry.reverseWithin: the same
+ * accounts, the other way round, so a supplier merged since is unwound on the
+ * account the bill used. `reverse` would commit this transaction half way.
  *
- * FROM PAID: additionally reverses every payment's entry (Dr 4011 / Cr
+ * FROM PAID: additionally reverses every payment's entry (Dr the supplier / Cr
  * treasury), so a paid invoice can be fully unwound — the user's decision of
  * 2026-08-18. The payment ROWS are kept as the audit trail and `amount_paid`
  * stays derived from them (the invariant is never broken); the ledger is what
@@ -212,14 +240,14 @@ async function reverse(client, { supplierInvoiceId, reason = null, entryDate = n
   try {
     // 1. The posting entry itself (Dr expense + VAT / Cr supplier + WHT).
     if (si.entry_id) {
-      await journalEntry.reverse(client, { entryId: si.entry_id, reason: reason || ("Reversed supplier invoice " + (si.doc_number || si.supplier_ref || supplierInvoiceId)), entryDate: date, actor, ip });
+      await journalEntry.reverseWithin(client, { entryId: si.entry_id, reason: reason || ("Reversed supplier invoice " + (si.doc_number || si.supplier_ref || supplierInvoiceId)), entryDate: date, actor, ip });
     }
     // 2. If money moved, each payment's entry too — the full unwind.
     const payments = await repo.listPayments(client, supplierInvoiceId);
     for (const p of payments) {
       if (p.entry_id) {
         /// eslint-disable-next-line no-await-in-loop
-        await journalEntry.reverse(client, { entryId: p.entry_id, reason: reason || ("Reversed payment of supplier invoice " + (si.doc_number || supplierInvoiceId)), entryDate: date, actor, ip });
+        await journalEntry.reverseWithin(client, { entryId: p.entry_id, reason: reason || ("Reversed payment of supplier invoice " + (si.doc_number || supplierInvoiceId)), entryDate: date, actor, ip });
       }
     }
     const updated = await repo.update(client, supplierInvoiceId, {

@@ -337,7 +337,8 @@ return `{ rows | data, error, loading, reload }`.
 | Modal                            | `<Dialog>`                                                                                | Has the focus trap + restore the old `Modal` lacked. `Modal` is now an alias of it.                                                                             |
 | Confirm                          | `<ConfirmDialog>`                                                                         | Name the object and the action, not "Yes/No".                                                                                                                   |
 | Form field                       | `<Field>`                                                                                 | Supplies the label association and `aria-required` / `aria-invalid`.                                                                                            |
-| Text input                       | `<Input>` / `<Textarea>`                                                                  |                                                                                                                                                                 |
+| Text input                       | `<Input>` / `<Textarea>`                                                                  | The browser offers no old values in it (`autoComplete="off"` by default). `type="email"` and `type="tel"` still offer theirs; a contact's name asks for it: `autoComplete="on" name="contact_name"`. |
+| Filling a dialog's fields when it opens | `useSeedOnOpen(open, record?.id, seed)` (`lib/use-seed-on-open.ts`)                 | **Never an effect that lists the record, or any object or array, as a dependency.** Every list is read again when the window regains focus, so the effect runs on the open form and clears what was typed (launch review, CST-01, APP-01). |
 | Date input                       | `<DateField>`                                                                             | **Never `<Input type="date">`.** Reads and writes dd/mm/yyyy whatever the OS locale is; stores ISO. Takes `min`/`max`/`required` and an RHF `{...field}` spread (§3.12). |
 | Date **and time** input           | `<DateTimeField>`                                                                         | **Never `<Input type="datetime-local">`** — it renders its date part in the OS locale too. dd/mm/yyyy HH:mm, 24-hour; stores `YYYY-MM-DDTHH:mm` (§3.12). |
 | Month input                      | `<MonthSelect>`                                                                           | **Never `<Input type="month">`**: Chrome draws it in the browser's language and Firefox as a plain text box. A labelled list, "December 2026"; stores `YYYY-MM`; `from`/`to` bound it, and an old value outside them is still listed. |
@@ -412,6 +413,16 @@ hidden; pad the panel's top with `var(--below-titlebar-pad)` for the notch there
 ESLint rule is an **error** in all three frontends and flags a `fixed` panel pinned to a side and the top, or a
 `fixed inset-0` column, without `--titlebar-h`; the escape hatch is `eslint-disable-next-line
 praxis/panel-below-titlebar` with a written reason.
+
+**A panel's window controls are one set, in one order: minimise, full page, close.** `MinimizeIcon`, `ExpandIcon`
+and `PanelCloseIcon` in `components/ui/icons.tsx` (the tenant's CEO chose them, 24/12/2026): a dash, a rounded
+square and a cross in a finer line than the other icons. Chat and Mail, Praxis AI, Help and a call all use them;
+a new panel does too, and shows only the ones it has. `XIcon` stays the cross of a dialog, a chip or a field.
+
+**A click on the page shrinks the Chat and Mail drawer**, and still does what it was for. A control outside the
+drawer that opens or shrinks it carries `data-comms-toggle`, or its own click would shrink the drawer first and
+then open it again. A screen drawn inside the drawer calls `useKeepDrawerOpen(active)`
+(`features/comms/drawer/comms-surface.ts`) while it holds something a saved draft would not bring back.
 
 **The browser never translates the staff app or the admin console** (owner's decision, 22/12/2026). `client/index.html`
 and `platform-console/index.html` carry `translate="no"` and `class="notranslate"` on `<html>`, and
@@ -1915,6 +1926,7 @@ in English (`"The record": "Le dossier"`), not a dossier.
 - [ ] No `window.confirm` / `alert` / `prompt` — `useConfirm()`, `usePrompt()`, `<Callout>` or `useToast()` (§3.10).
 - [ ] An on/off control is `<Switch>` (or `<Toggle>` for a labelled row), never a hand-drawn `role="switch"` or a restyled checkbox (§3.5).
 - [ ] No `<Input type="date">` or `type="datetime-local"` — `<DateField>` / `<DateTimeField>`; no locale-less `toLocaleDateString()`; no ISO date on a document or export (§3.12).
+- [ ] A form keeps what was typed when the page behind it refreshes: fields are filled with `useSeedOnOpen` (§3.5), with a case in `client/src/test/forms-keep-what-was-typed.test.tsx`.
 - [ ] New shared component? Add a story, a usage example, a best-practices note and a test.
 - [ ] Row actions go in `<RowActions>` — that is what keeps the row at its density height (§7.1).
 - [ ] A list with a 360 (`<SplitPane>`) passes `onClose`, so a phone opens the record in a sheet, and never opens its first row by itself on a phone — gate that effect on `isDesktopNow()` (§3.14).

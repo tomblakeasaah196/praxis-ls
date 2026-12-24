@@ -456,7 +456,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (part && speaks(part)) push("twice", part, `${name}(${nameOf(unwrap(part).callee)}(…))`);
       for (const { node: from, text } of textsOf(arg)) {
         if (!/\p{L}/u.test(text)) continue;
-        const context = name === "trc" ? textOf(node.arguments[1]) : null;
+        const context = { trc: textOf(node.arguments[1]), tn: textOf(node.arguments[3]) }[name];
         const found = name === "navT" ? french.hasNav(text) || french.has(text) : (context && french.has(`${text}_${context}`)) || french.has(text);
         if (!found) push("missing", from, text);
       }

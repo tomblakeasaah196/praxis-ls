@@ -1,21 +1,21 @@
 {
   "sc-call-record": {
     "spec": "c5ea871c69fd6dbd",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-calls": {
     "spec": "066f8b151afe9833",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat": {
     "spec": "81d8b2fbb7b2a45e",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop",
       "phone"
@@ -23,92 +23,92 @@
   },
   "sc-chat-call": {
     "spec": "ed9ceb0efeabbce3",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat-group-info": {
     "spec": "d9962dba42b18cc7",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat-mention": {
     "spec": "845254513f38bf02",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat-person": {
     "spec": "45dce55b7dc11cde",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat-thread": {
     "spec": "2111e9ea59eabc4b",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-client-conversation": {
     "spec": "3fa555db51394dd3",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-client-inbox": {
     "spec": "51d7986ee9b49496",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop",
       "phone"
     ]
   },
   "sc-drawer": {
-    "spec": "bb2793075f5754a1",
-    "source": "111394cac5862830",
+    "spec": "bc7c1449fa3874ad",
+    "source": "b1fc8b43a23fd34f",
     "devices": [
       "desktop"
     ]
   },
   "sc-mail": {
     "spec": "6e550c14e6026242",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-mail-thread": {
     "spec": "727cae334eaa3572",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-setup": {
     "spec": "4ede6e3141b83de0",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-setup-company": {
     "spec": "6ed3efb9f17425a1",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]
   },
   "sc-signature": {
     "spec": "5631d595bc8f5e49",
-    "source": "d1b42e755df05cd3",
+    "source": "68a3582f842b4e6d",
     "devices": [
       "desktop"
     ]

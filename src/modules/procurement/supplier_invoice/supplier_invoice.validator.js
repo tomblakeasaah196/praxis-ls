@@ -8,9 +8,9 @@ const schemas = {
     dossier_id: z.string().guid().optional().nullable(), supplier_ref: z.string().optional(), currency: z.string().length(3).optional(),
     vat_total: z.number().nonnegative().optional(), wht_total: z.number().nonnegative().optional(), due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), lines: z.array(line).min(1),
   }),
-  post: z.object({ entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), source_doc_ref: z.string().min(1).optional(), supplier_account: z.string().optional() }),
+  post: z.object({ entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), source_doc_ref: z.string().min(1).optional() }),
   // AI-facing: supplier_invoice_id in the payload → list_supplier_invoices picker.
-  aiPost: z.object({ supplier_invoice_id: z.string().guid(), entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), source_doc_ref: z.string().min(1).optional(), supplier_account: z.string().optional() }),
+  aiPost: z.object({ supplier_invoice_id: z.string().guid(), entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), source_doc_ref: z.string().min(1).optional() }),
   // 10721: reverse a posted/paid invoice — contra entries for the posting and
   // any payments, status REVERSED.
   reverse: z.object({ reason: z.string().optional(), entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),

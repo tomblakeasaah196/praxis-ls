@@ -8,6 +8,7 @@ import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { money as moneyFmt, enumLabel } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DateField } from "@/components/ui/date-field";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -47,8 +48,7 @@ export function AssetCreateForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, null, () => {
     setEntityId("");
     setEntityLabel(null);
     setLabel("");
@@ -59,7 +59,7 @@ export function AssetCreateForm({
     setLifeMonths("");
     setAcquiredOn(fin.today());
     setError(null);
-  }, [open]);
+  });
 
   const canSubmit =
     !!entityId &&
@@ -222,8 +222,11 @@ export function AssetDepreciateForm({
   // Default the period to the earliest UN-POSTED scheduled row, so the box lands
   // on the period that's actually due next rather than fin.today's calendar month
   // (which is usually not in the schedule, and posting out of order is wrong).
+  // Keyed on the asset's ID: the row behind the form is a new object after every
+  // refresh of the register, and a period picked by hand must outlive that.
+  const assetId = asset ? String(asset.asset_id) : null;
   React.useEffect(() => {
-    if (!asset) return;
+    if (!assetId) return;
     let live = true;
     setError(null);
     setNote(null);
@@ -231,7 +234,7 @@ export function AssetDepreciateForm({
     setPeriod("");
     setLoading(true);
     fin
-      .getAsset(String(asset.asset_id))
+      .getAsset(assetId)
       .then((d) => {
         if (!live) return;
         const next = (d.schedule ?? []).find((r) => !r.posted);
@@ -243,7 +246,7 @@ export function AssetDepreciateForm({
     return () => {
       live = false;
     };
-  }, [asset]);
+  }, [assetId]);
 
   async function submit() {
     if (!asset) return;
@@ -347,13 +350,12 @@ export function AssetDisposeForm({
     gain_loss: number;
   } | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, asset?.asset_id, () => {
     setDisposedOn(fin.today());
     setProceeds("");
     setError(null);
     setResult(null);
-  }, [open, asset]);
+  });
 
   async function submit() {
     if (!asset) return;

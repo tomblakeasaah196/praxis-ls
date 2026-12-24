@@ -45,11 +45,13 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { recordKind } from "./arrange";
+import { canWriteFrom } from "./composer/can-write-from";
 import { useCan } from "@/lib/route-access";
+import { scrollWithinParent } from "@/lib/scroll-parent";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import type { AssistTone, Attachment, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
+import type { AssistTone, Attachment, Mailbox, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
 import {
   attachmentObjectUrl,
   downloadAttachment,
@@ -854,6 +856,7 @@ export function ThreadView({
   onLinked,
   followUp = false,
   onFollowUpStarted,
+  mailboxes = [],
   busy,
 }: {
   thread: ThreadDetail | null;
@@ -895,6 +898,8 @@ export function ThreadView({
   /** Opened from the 48-hour reminder: start a reply with the follow-up drafted. */
   followUp?: boolean;
   onFollowUpStarted?: () => void;
+  /** The reader's mailboxes, so a reply can leave from another one (MAI-14). */
+  mailboxes?: Mailbox[];
   busy: boolean;
 }) {
   // Declared before the early returns below, because hooks cannot be conditional.
@@ -923,11 +928,9 @@ export function ThreadView({
   const composerRef = React.useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   React.useEffect(() => {
-    if (!replying) return;
-    composerRef.current?.scrollIntoView({
-      block: "start",
-      behavior: reducedMotion ? "auto" : "smooth",
-    });
+    if (!replying || !composerRef.current) return;
+    // Only the pane that scrolls: scrollIntoView also moved the list beside it.
+    scrollWithinParent(composerRef.current, { gap: 12, behavior: reducedMotion ? "auto" : "smooth" });
   }, [replying, reducedMotion]);
 
   /* ── WHAT IS LEFT OF THE WORK PANEL (tenant review, 16 Nov 2026) ───────────
@@ -945,6 +948,9 @@ export function ThreadView({
    * owner's choice of 23/12/2026); on a short one it is a button. `null` is
    * "nobody has said": pressing Summarise or Hide decides for this one. */
   const [summaryChoice, setSummaryChoice] = React.useState<boolean | null>(null);
+  // Is it on screen? Summarise is greyed only then: one that opened by itself and
+  // had nothing to say used to grey the button that would have said why (MAI-16).
+  const [summaryShown, setSummaryShown] = React.useState(false);
   React.useEffect(() => {
     setLinking(false);
     setConverting(false);
@@ -1030,6 +1036,9 @@ export function ThreadView({
    * counterparty gets the same mail twice.
    */
   const mine = String(thread.mailbox_address || "").toLowerCase();
+  // Every mailbox a reply may leave from; the one that received the email stays
+  // in the list whatever its state, as the one it leaves from unless changed.
+  const senders = mailboxes.filter((m) => canWriteFrom(m) || m.email_connection_id === thread.email_connection_id);
   const source = lastInbound || messages[lastIndex] || null;
   const replyAllCc = (() => {
     const seen = new Set([mine, ...replyTo.map((a) => a.toLowerCase())]);
@@ -1172,7 +1181,7 @@ export function ThreadView({
           {mailAi && (
             <StripIcon
               label={tr("Summarise")}
-              disabled={summarising}
+              disabled={summarising && (summaryChoice === true || summaryShown)}
               onClick={() => setSummaryChoice(true)}
             >
               <SparklesIcon width={18} height={18} />
@@ -1247,6 +1256,7 @@ export function ThreadView({
             key={thread.email_thread_id}
             threadId={thread.email_thread_id}
             auto={summaryChoice === null}
+            onShown={setSummaryShown}
             onClose={() => setSummaryChoice(false)}
           />
         )}
@@ -1265,7 +1275,7 @@ export function ThreadView({
             TipTap and ProseMirror are ~150 kB gzipped and most of the time
             somebody is reading, not writing (see vite.config.ts). */}
         {replying && can("create") && (
-          <div ref={composerRef} className="scroll-mt-3 pt-1">
+          <div ref={composerRef} className="pt-1">
             <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
               <Composer
                 // Remounted when the mode changes, so switching from Reply to
@@ -1274,6 +1284,7 @@ export function ThreadView({
                 // the first choice's composer and quietly lose the Cc.
                 key={replying}
                 connectionId={thread.email_connection_id}
+                mailboxes={senders}
                 mailboxKind={thread.mailbox_kind || null}
                 threadId={thread.email_thread_id}
                 replyToMessageId={messages[lastIndex]?.email_message_id || null}

@@ -104,11 +104,20 @@ function payState(totalTtc, paid) {
 }
 
 /**
+ * What the supplier is paid: the total less the tax withheld from it, which is
+ * owed to the tax authority instead. Exactly what `buildPostingLines` credits
+ * them, so their account closes when it is paid (supplierNetSql is the same rule
+ * for the readers that sum it).
+ */
+const netPayable = (si) => round2(Number(si.amount_ttc || 0) - Number(si.wht_total || 0));
+
+/**
  * buildPostingLines({ lines, vatTotal, whtTotal, supplierAccount, vatAccount, whtAccount })
  * → balanced legs: Dr expense (per line) + Dr input-VAT; Cr supplier (net of WHT) + Cr WHT.
- * lines = [{ expense_account, qty, unit_price }].
+ * lines = [{ expense_account, qty, unit_price }]. `supplierAccount` is the
+ * supplier's own account, never the general one (E2E-77).
  */
-function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null, supplierAccount = "4011", vatAccount = "4452", whtAccount = "4471" }) {
+function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null, supplierAccount, vatAccount = "4452", whtAccount = "4471" }) {
   if (!Array.isArray(lines) || lines.length === 0) throw new AppError("NO_LINES", "supplier invoice needs at least one line", 422);
   const legs = [];
   let htCents = 0;
@@ -125,9 +134,10 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   if (vat > 0) legs.push({ account_code: vatAccount, debit: round2(vat / 100), credit: 0, dossier_id: null });
   const supplierCredit = htCents + vat - wht;
   if (supplierCredit <= 0) throw new AppError("BAD_TOTALS", "supplier net payable must be > 0", 422);
+  if (!supplierAccount) throw new Error("buildPostingLines: the supplier's own account is required");
   legs.push({ account_code: supplierAccount, debit: 0, credit: round2(supplierCredit / 100), dossier_id: null });
   if (wht > 0) legs.push({ account_code: whtAccount, debit: 0, credit: round2(wht / 100), dossier_id: null });
   return { lines: legs, amount_ht: round2(htCents / 100), amount_ttc: round2((htCents + vat) / 100) };
 }
 
-module.exports = { matchThreeWay, buildPostingLines, payState };
+module.exports = { matchThreeWay, buildPostingLines, payState, netPayable };

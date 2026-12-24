@@ -350,7 +350,7 @@ d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
 | **Spend** (« Dépenses ») | Ce qui a été dépensé sur cette ligne au cours d'une période ([L'onglet Spend](#mds-dict-spend)) |
 | **Cost & Evolution** (« Coût et évolution ») | Ses tarifs dans le temps, par transporteur |
 | **OHADA Posting** (« Comptabilisation OHADA ») | Ses règles de comptabilisation ([Les règles de comptabilisation](#mds-dict-posting)) |
-| **Service Tiers** (« Services ») | Les services avec lesquels elle est vendue, et si elle est essentielle ou un supplément pour chacun |
+| **Service Tiers** (« Niveaux de service ») | Les services avec lesquels elle est vendue, et si elle est essentielle ou un supplément pour chacun |
 | **Compliance** (« Conformité ») | Le justificatif qu'exige un paiement sur cette ligne |
 
 Sur un téléphone, la liste occupe tout l'écran : appuyez sur une ligne pour ouvrir sa page, puis sur retour

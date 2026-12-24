@@ -2,6 +2,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { readerSteps } = require("../../../middleware/reader-steps");
 const controller = require("./lead.controller");
 const validator = require("./lead.validator");
 const MODULE = "MOD-20";
@@ -19,6 +20,8 @@ const MODULE = "MOD-20";
  */
 const router = express.Router();
 router.use(authMiddleware);
+// The next steps Praxis writes itself, in the reader's language.
+router.use(readerSteps);
 router.get("/", requirePermission(MODULE, "view"), validator.list, controller.list);
 // Declared before `/:id` so none is read as an id.
 router.get("/duplicates", requirePermission(MODULE, "view"), validator.duplicates, controller.duplicates);

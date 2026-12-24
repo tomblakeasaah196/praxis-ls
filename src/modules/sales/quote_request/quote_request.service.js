@@ -73,6 +73,7 @@ const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const rules = require("./quote_request.rules");
 const ports = require("./quote_request.ports");
+const answered = require("./quote_request.answers");
 const vault = require("../../vault/document_vault/document_vault.service");
 const leadMail = require("../lead/lead.mail");
 const storage = require("../../../services/storage.service");
@@ -417,6 +418,26 @@ async function update(client, { id, patch = {}, actor = {} }) {
 }
 
 /**
+ * What Sales answered on Request Costing, kept on the request itself (CST-05):
+ * quote_request.answers.js holds the rules. `answers` are by file column. Runs on
+ * the caller's transaction, writes nothing when the request already says it all.
+ */
+async function keepAnswers(client, { id, answers = {}, actor = {} }) {
+  const before = await repo.view(client, id);
+  if (!before || rules.isSettled(before.stage)) return before;
+  const names = answered.placeNames(answers);
+  const places = names.length
+    ? await require("../../operations/geo_place/geo_place.service").resolveVerified(client, names)
+    : new Map();
+  const patch = answered.patchFrom(before, answers, places);
+  if (!Object.keys(patch).length) return before;
+  const row = await repo.update(client, id, patch);
+  const was = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k] ?? null]));
+  await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before: was, after: patch });
+  return row;
+}
+
+/**
  * Move the deal on the stage bar (§3.2). Any open stage to any other; Lost asks
  * why; nothing leaves Won or Lost; Won is a win's. `auto` is the system's own
  * move (a meeting scheduled on the request, a quotation sent for it): it only
@@ -469,6 +490,8 @@ async function markLost(client, { id, reasonCode, reason = null, actor = {}, via
     });
     // ENG-04: a lost deal no longer needs pricing; its costing request is withdrawn.
     await require("../../costing/costing_request/costing_request.service").settleForRequest(client, { quoteRequestId: id, actor });
+    // The company's next step stops being about this request. Archiving closes the step itself.
+    if (!viaArchive) await leads().advanceStep(client, { leadId: before.lead_id, stage: "LOST", requestRef: before.public_ref, actor });
     await emitEvent(client, { eventTypeKey: events.LOST, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.stage, reason_code: reasonCode, lead_id: before.lead_id, via_archive: viaArchive } });
     await audit(client, { actorUserId: actor.user_id || null, action: events.LOST, moduleKey: events.MODULE, entityRef: ref(id), before: { stage: before.stage }, after: { stage: "LOST", lost_reason_code: reasonCode, lost_reason: reason } });
     return row;
@@ -936,7 +959,7 @@ async function list(client, q = {}) {
 const listForExport = (client, q = {}) => repo.listForExport(client, q, EXPORT_CAP);
 
 module.exports = {
-  create, update, moveStage, markLost, markWon, openFile, mailFiles, fileFromMail,
+  create, update, keepAnswers, moveStage, markLost, markWon, openFile, mailFiles, fileFromMail,
   uploadAttachment, removeAttachment, listAttachments, fileFromChat,
   clientMatch, quoteServices, quoteServiceCard, stageTimeline,
   stageClientDocument, addClientDocument, sweepStagedDocuments, clientView, clientDocument,

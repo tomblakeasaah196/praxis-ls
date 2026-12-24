@@ -33,8 +33,8 @@ import { useConnection, probeNow, useRetryOnReconnect } from "@/lib/connection";
 import { queuedCount, subscribeOutbox } from "@/lib/outbox";
 import { listDrafts } from "@/lib/form-draft";
 import { cn } from "@/lib/cn";
+import { tn, tr, tv } from "@/lib/i18n";
 import { SupplyChainPuzzle } from "./supply-chain-puzzle";
-import { tr, tv, tn } from "@/lib/i18n";
 
 const PUZZLE_PREF = "praxis.connection.puzzle";
 
@@ -66,9 +66,9 @@ function useElapsed(since: number | null): string {
   const s = Math.max(0, Math.round((Date.now() - since) / 1000));
   if (s < 45) return tr("a few seconds");
   const m = Math.round(s / 60);
-  if (m < 60) return tn(m, "{{n}} minute", "{{n}} minutes");
+  if (m < 60) return tn(m, "1 minute", "{{n}} minutes");
   const h = Math.round(m / 60);
-  return tn(h, "{{n}} hour", "{{n}} hours");
+  return tn(h, "1 hour", "{{n}} hours");
 }
 
 /** Seconds until the next automatic check, or null when one is running. */
@@ -147,13 +147,14 @@ export function ConnectionLost({
 
         <p className="mx-auto mt-1.5 text-sm text-muted-foreground">
           {status === "online" ? (
-            <>{tr("Reloading your data…")}</>
+            tv("Reloading {{what}}…", { what: what ? what.toLowerCase() : tr("your data") })
+          ) : what ? (
+            tv(
+              "{{what}} couldn't load because your device isn't reaching Praxis: offline for {{time}}. We're checking for you.",
+              { what, time: elapsed },
+            )
           ) : (
-            <>
-              {what
-                ? tv("{{what}} couldn't load because your device isn't reaching Praxis: offline for {{elapsed}}. We're checking for you.", { what, elapsed })
-                : tv("This screen couldn't load because your device isn't reaching Praxis: offline for {{elapsed}}. We're checking for you.", { elapsed })}
-            </>
+            tv("This screen couldn't load because your device isn't reaching Praxis: offline for {{time}}. We're checking for you.", { time: elapsed })
           )}
         </p>
 
@@ -161,23 +162,23 @@ export function ConnectionLost({
             reassurance shown unconditionally is one nobody reads. */}
         {(queued > 0 || drafts > 0) && status === "unreachable" && (
           <p className="mx-auto mt-3 rounded-md border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">
-            {tr("Nothing has been lost.")}
-            {queued > 0 && (
-              <>
-                {" "}
-                {tn(
+            {[
+              tr("Nothing has been lost."),
+              queued > 0 &&
+                tn(
                   queued,
-                  "{{n}} change is saved on this device and will be sent automatically.",
+                  "1 change is saved on this device and will be sent automatically.",
                   "{{n}} changes are saved on this device and will be sent automatically.",
-                )}
-              </>
-            )}
-            {drafts > 0 && (
-              <>
-                {" "}
-                {tn(drafts, "{{n}} unsaved form is kept and will be offered back to you.", "{{n}} unsaved forms are kept and will be offered back to you.")}
-              </>
-            )}
+                ),
+              drafts > 0 &&
+                tn(
+                  drafts,
+                  "1 unsaved form is kept and will be offered back to you.",
+                  "{{n}} unsaved forms are kept and will be offered back to you.",
+                ),
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </p>
         )}
 
@@ -213,7 +214,12 @@ export function ConnectionLost({
             : probing
               ? tr("Checking now…")
               : countdown !== null
-                ? (attempts > 0 ? tn(attempts, "Checking again in {{countdown}}s · {{n}} try", "Checking again in {{countdown}}s · {{n}} tries", { countdown }) : tv("Checking again in {{countdown}}s", { countdown }))
+                ? [
+                    tv("Checking again in {{n}}s", { n: countdown }),
+                    attempts > 0 && tn(attempts, "1 try", "{{n}} tries"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
                 : tr("Waiting to check")}
         </p>
       </div>

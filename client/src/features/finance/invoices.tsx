@@ -4,7 +4,7 @@
  * Split out of `features/finance/pages.tsx` in Phase 3 (audit F7).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { tenant, ApiError } from "@/lib/api-client";
@@ -146,10 +146,28 @@ export function InvoicesPage() {
         ),
     },
     {
-      key: "created",
-      label: tr("Created"),
-      render: (r) =>
-        dateFmt(invField(r, ["created_at", "issued_on"]) as string | null),
+      key: "date",
+      label: tr("Date"),
+      // A draft is dated when it is posted: until then, the day it was saved.
+      render: (r) => (
+        <>
+          {dateFmt(invField(r, ["invoice_date", "created_at"]) as string | null)}
+          {isDraft(r) && (
+            <span className="block text-xs font-normal text-muted-foreground">{tr("draft saved")}</span>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "due",
+      label: tr("Due"),
+      render: (r) => dateFmt(invField(r, ["payment_due_on"]) as string | null),
+    },
+    {
+      key: "owed",
+      label: tr("Still to Pay"),
+      className: "num text-right",
+      render: (r) => (r.owed === null || r.owed === undefined ? "" : money0(r.owed)),
     },
     {
       key: "_a",
@@ -173,11 +191,12 @@ export function InvoicesPage() {
                 variant="outline"
                 onClick={() => setSubmitTarget(r)}
               >
-                {tr("Submit")}
+                {trc("Submit", "invoice")}
               </Button>
             </>
           )}
-          {!isDraft(r) && String(invField(r, ["type"]) ?? "FINAL").toUpperCase() === "FINAL" && (
+          {/* Only a posted invoice can be shared, and only a posted one has a sum still to pay. */}
+          {r.owed !== null && r.owed !== undefined && String(invField(r, ["type"]) ?? "FINAL").toUpperCase() === "FINAL" && (
             <Button
               size="sm"
               variant="outline"
@@ -240,6 +259,10 @@ export function InvoicesPage() {
         invoice={submitTarget}
         onClose={() => setSubmitTarget(null)}
         onSubmitted={reload}
+        onEdit={(id) => {
+          setSubmitTarget(null);
+          setEditId(id);
+        }}
       />
       <InvoiceEditForm
         invoiceId={editId}

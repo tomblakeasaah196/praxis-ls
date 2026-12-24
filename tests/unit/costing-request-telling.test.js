@@ -46,7 +46,8 @@ jest.mock("../../src/shared/events/emit", () => ({
 }));
 jest.mock("../../src/shared/db/tx", () => ({ atomically: (_c, fn) => fn() }));
 jest.mock("../../src/modules/sales/lead/lead.next-step", () => ({ close: jest.fn() }));
-jest.mock("../../src/modules/sales/quote_request/quote_request.service", () => ({ moveStage: jest.fn() }));
+const mockKeep = jest.fn();
+jest.mock("../../src/modules/sales/quote_request/quote_request.service", () => ({ moveStage: jest.fn(), keepAnswers: (...a) => mockKeep(...a) }));
 jest.mock("../../src/modules/sales/lead/lead.service", () => ({ advanceStep: jest.fn() }));
 jest.mock("../../src/modules/dashboard/workspace/tasks.repo", () => ({ insertTask: jest.fn(async () => ({ task_id: "t1" })) }));
 jest.mock("../../src/modules/dashboard/workspace/tasks.service", () => ({ writeReminders: jest.fn() }));
@@ -118,6 +119,23 @@ describe("when a costing is asked", () => {
     expect(m.body).toBe([
       "Costing requested: SQ-1 · Acme", "Needed by 05/01/2027 17:00", "Note: Client is in a hurry", `/costing/requests?focus=${CR}`,
     ].join("\n"));
+  });
+
+  it("the request keeps what Sales answered, by the column each answer fills (CST-05)", async () => {
+    mockFields.mockResolvedValue([
+      { key: "port_of_loading", column_name: "pol", is_active: true }, { key: "incoterm", column_name: "incoterm", is_active: true },
+      { key: "extra", column_name: null, is_active: true }, { key: "pod", column_name: "pod", is_active: true },
+    ]);
+    await ask({ file_details: { port_of_loading: "Antwerp", incoterm: "CIF", extra: "yes" } });
+    expect(mockKeep).toHaveBeenCalledTimes(1);
+    expect(mockKeep).toHaveBeenCalledWith(client, {
+      id: REQUEST.quote_request_id, actor: { user_id: "sales" }, answers: { pol: "Antwerp", incoterm: "CIF" },
+    });
+  });
+
+  it("a service with no file form writes nothing on the request", async () => {
+    await ask();
+    expect(mockKeep).not.toHaveBeenCalled();
   });
 
   it("only the named officer is told, not the whole team", async () => {

@@ -147,6 +147,25 @@ et, pour le fret maritime, les **Containers** (« Conteneurs », une ligne par t
 les frais comptés par conteneur. Une demande envoyée depuis votre site web ou le portail client apporte ses
 colis : leur nombre, leurs dimensions et le volume qu'ils font.
 
+Pour un service maritime, les deux extrémités de l'itinéraire sont des ports ; pour un service aérien, des
+aéroports. Saisissez un nom, une ville, un pays ou un code, par exemple CMDLA, puis choisissez le port dans
+la liste. S'il n'y figure pas, appuyez sur la ligne qui garde vos mots, **confirm it later** (« confirmer
+plus tard ») : la demande est enregistrée avec ce que vous avez saisi. Tant qu'aucun service n'est choisi,
+la liste propose les ports et les aéroports ensemble.
+
+### Confirmer un port {#sales-lead-ports needs="MOD-20 edit"}
+
+Un visiteur peut demander un port que la liste n'a pas trouvé. La demande garde ses mots, et sa carte dans
+l'onglet **Requests** (« Demandes ») indique **Port to Confirm** (« Port à confirmer »), ou **Airport to
+Confirm** (« Aéroport à confirmer ») pour un service aérien.
+
+1. Ouvrez la fiche de la société, puis la demande dans l'onglet **Requests**.
+2. Sous **Port to Confirm**, lisez ce qu'indique la demande.
+3. Cherchez le port et choisissez-le. S'il n'est pas dans la liste, appuyez sur **Search worldwide for** suivi
+   de son nom (« Chercher … dans le monde entier »), ou ajoutez-le à la main si votre rôle permet d'ajouter des lieux.
+
+La demande, son devis et son dossier d'opérations utilisent alors ce port, et l'avis disparaît.
+
 ### Demander un chiffrage {#sales-lead-costing needs="MOD-20 edit"}
 
 Les opérations chiffrent la demande dans l'éditeur de chiffrage et vous la renvoient. Aucun dossier
@@ -164,7 +183,8 @@ d'opérations n'est ouvert pour la chiffrer.
 7. Vérifiez les **File Details** (« Détails du dossier »). Ils s'ouvrent remplis depuis la demande : le
    poids, les colis, le volume, la marchandise et les lieux. Complétez ce qui est encore vide ; les champs
    obligatoires sont marqués. Rien de ce qui n'existe qu'une fois l'expédition en cours (les dates
-   d'arrivée, le connaissement, le navire) n'est demandé ici.
+   d'arrivée, le connaissement, le navire) n'est demandé ici. Ce que vous complétez ou corrigez est aussi
+   gardé sur la demande : vous ne le saisissez jamais deux fois.
 8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Chiffrage »)
    avec sa date limite, et l'**Activity** (« Activité ») de la société affiche **Costing requested**
    (« Chiffrage demandé »).
@@ -175,7 +195,8 @@ lien. En TEST, seule la notification part : les messages sont toujours réels.
 
 La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les
 opérations chiffrent, envoyer le devis quand il est prêt, puis relancer le devis une fois envoyé. Vous
-pouvez toujours la changer à la main.
+pouvez toujours la changer à la main. Les étapes que Praxis écrit lui-même se lisent dans votre langue de
+travail. Une étape saisie par une personne reste telle qu'elle a été saisie.
 
 L'étape de la demande suit aussi le travail : **Contacted** (« Contacté ») dès qu'un chiffrage est demandé,
 **Quoted** (« Chiffrée ») dès que le devis est envoyé, **Won** (« Gagné ») dès que le client l'accepte. Elle
@@ -239,7 +260,9 @@ lui, avec **Record Decline** (« Enregistrer le refus ») sur le devis. Dans les
 - La demande reste à **Quoted** (« Chiffrée »), car un prix refusé est souvent le début du suivant.
 
 Envoyez un nouveau devis pour la demande, et la prochaine étape redevient la relance du devis. Quand
-l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi.
+l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi. Si la
+prochaine étape de la société portait sur cette demande, elle disparaît aussi : la suivante est de
+traiter une autre demande ouverte ou, pour un prospect qui n'a plus rien d'ouvert, de décider de la suite.
 
 ### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
 

@@ -716,8 +716,9 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
       "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, " +
-        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on " +
+        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number " +
         "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id " +
+        "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id " +
         "LEFT JOIN journal_entry je ON je.entry_id = i.entry_id WHERE i.invoice_id = $1",
       [recordId],
     );
@@ -742,7 +743,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       entity_id: i.entity_id,
       data: {
         number: i.doc_number || String(i.invoice_id).slice(0, 8), date: i.issued_on, due: i.payment_due_on, status: i.status,
-        original_ref: docType === "CREDIT_NOTE" ? null : undefined,
+        // One posted before it kept its own date (15770) prints the day it was
+        // posted. Beside `date`, which a signature covers and which was empty
+        // when that invoice was signed.
+        posted_on: i.issued_on ? undefined : i.posted_on,
+        original_ref: docType === "CREDIT_NOTE" ? i.original_number : undefined,
         party: { name: i.client_name || "—", lines: clientLines(i) },
         // `tax` stays as signed (canonical v1); `tax_rate` is the true rate the
         // printed VAT is worked out from.

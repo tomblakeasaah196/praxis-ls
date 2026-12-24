@@ -127,7 +127,9 @@ const PICK_LISTS = Object.freeze({
     // account (services audit FD-06): a role that edits the dictionary without
     // Chart of Accounts got an empty picker. The code, the names, the class
     // and whether it can be posted to; balances and settings stay on MOD-06.
-    shape: ["code", "label_fr", "label_en", "class", "parent_code", "is_postable", "is_active"],
+    // A supplier's bill picks one too, and asks for the operations file where
+    // the account is followed file by file (requires_analytic).
+    shape: ["code", "label_fr", "label_en", "class", "parent_code", "is_postable", "requires_analytic", "is_active"],
   },
   "tax-jurisdictions": {
     module: "MOD-07",

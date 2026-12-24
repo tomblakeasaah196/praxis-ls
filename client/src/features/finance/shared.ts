@@ -45,6 +45,14 @@ export function useOptions(loader: () => Promise<Option[]>, enabled: boolean) {
   return { opts, err };
 }
 
+/**
+ * The options, with the one already chosen added when the list does not hold
+ * it: a list stops at its first page, and a choice it does not hold shows as an
+ * empty field while the form keeps it.
+ */
+export const withChosen = (opts: Option[], chosen: Option | null) =>
+  chosen && !opts.some((o) => o.id === chosen.id) ? [...opts, chosen] : opts;
+
 /** "706100 · Sea freight income", when the option carries an account code. */
 export function optionLabel(o: Option) {
   return o.extra ? `${o.extra} · ${o.label}` : o.label;

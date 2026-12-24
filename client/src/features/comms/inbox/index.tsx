@@ -30,7 +30,7 @@
  * go. Anything that can genuinely be refused waits for the answer.
  */
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
@@ -108,10 +108,16 @@ export function InboxPage() {
    * list and made the reader find the message a second time. Read once, as the
    * initial state, so navigating away inside the app doesn't get overridden by
    * a stale query string, and stripped from the URL below so a refresh or a
-   * shared link doesn't keep re-opening it. */
+   * shared link doesn't keep re-opening it.
+   *
+   * In the drawer the browser's address belongs to the page underneath, so the
+   * open email is kept in the drawer's own address instead, as Chat keeps its
+   * conversation: shrinking and enlarging comes back to the same email, and Open
+   * Full Page opens it. */
+  const at = useLocation();
   const [openId, setOpenId] = React.useState<string | null>(() => {
-    // The page's address belongs to the page under the drawer, not to it.
-    if (typeof window === "undefined" || inDrawer) return null;
+    if (inDrawer) return new URLSearchParams(at.search).get("thread");
+    if (typeof window === "undefined") return null;
     try {
       return new URLSearchParams(window.location.search).get("thread");
     } catch {
@@ -134,6 +140,11 @@ export function InboxPage() {
     url.searchParams.delete("followup");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }, [inDrawer]);
+  React.useEffect(() => {
+    if (!inDrawer || new URLSearchParams(at.search).get("thread") === openId) return;
+    navigate({ search: openId ? `?${new URLSearchParams({ thread: openId })}` : "" }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inDrawer, openId]);
   const [composeOpen, setComposeOpen] = React.useState(false);
   /* A draft being continued, from the Drafts list. Separate from `composeOpen`
    * because they are different intents and the dialog is titled differently:
@@ -543,6 +554,7 @@ export function InboxPage() {
       onLinked={reload}
       followUp={followUp !== null && followUp === openId}
       onFollowUpStarted={() => setFollowUp(null)}
+      mailboxes={boxes}
     />
   );
 

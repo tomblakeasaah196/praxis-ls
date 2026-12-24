@@ -141,6 +141,23 @@ the **Containers** (one line per container type, such as 2 × 40' High Cube). Op
 **Suggest Charges** uses them for the charges priced per container. A request sent from your website or the
 client portal brings its packages with it: how many, their sizes and the volume they make.
 
+On a sea service the two ends of the route are ports, and on an air service airports. Type a name, a
+city, a country or a code, such as CMDLA, and pick the port from the list. If it is not there, press the
+line that keeps your words to **confirm it later**: the request is saved with what you typed. While no
+service is chosen, the list offers ports and airports together.
+
+### Confirm a Port {#sales-lead-ports needs="MOD-20 edit"}
+
+A visitor may ask for a port the list did not find. The request keeps the visitor's words, and its card
+on the **Requests** tab reads **Port to Confirm** (**Airport to Confirm** on an air service).
+
+1. Open the company's record, then the request on its **Requests** tab.
+2. Under **Port to Confirm**, read what the request says.
+3. Search the port and pick it. If the list does not have it, press **Search worldwide for** and its name, or add it
+   by hand when your role may add places.
+
+The request, its quotation and its operations file then use that port, and the notice goes away.
+
 ### Request Costing {#sales-lead-costing needs="MOD-20 edit"}
 
 Operations price the request in the Costing editor and send it back to you. No operations file is opened
@@ -155,7 +172,8 @@ to price it.
 6. Add anyone to **Also Tell**: they are told now, and again when the costing is ready.
 7. Check the **File Details**. They open filled in from the request: the weight, packages, volume, the
    commodity and the places. Fill in what is still empty; required fields are marked. Nothing asked
-   only once a shipment exists (the arrival dates, the bill of lading, the vessel) is asked here.
+   only once a shipment exists (the arrival dates, the bill of lading, the vessel) is asked here. What you
+   fill in or correct is kept on the request too, so you never type it twice.
 8. Press **Send to Operations**. The request shows **Costing** with its due date, and the company's
    **Activity** shows **Costing requested**.
 
@@ -165,7 +183,8 @@ the notification goes: chat is always real.
 
 The company's **Next Step** moves on by itself: to following up the costing while Operations price it,
 to sending the quotation once it is ready, and to following up the quotation once it is sent. You can
-still change it by hand.
+still change it by hand. The steps Praxis writes itself read in the language you work in. A step
+somebody typed stays as it was typed.
 
 The request's stage follows the work too: **Contacted** once a costing is asked for, **Quoted** once the
 quotation is sent, **Won** once the client accepts it. It never goes back by itself.
@@ -222,7 +241,9 @@ with **Record Decline** on the quotation. Either way, at once:
 - The request stays **Quoted**, because a refused price is often the start of the next one.
 
 Send a new quotation for the request, and the next step goes back to following the quotation up. When the
-deal is really over, move the request to **Lost** and say why.
+deal is really over, move the request to **Lost** and say why. If the company's next step was about that
+request, it goes too: the next one is to work another open request, or, for a prospect with nothing else
+open, to decide what is next.
 
 ### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
 

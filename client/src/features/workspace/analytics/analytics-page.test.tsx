@@ -235,7 +235,7 @@ describe("Analytics — the French build", () => {
     // each layer, because a half-wired screen passes a test that only checks
     // the title.
     expect(
-      screen.getByRole("heading", { level: 1, name: "Analytique" }),
+      screen.getByRole("heading", { level: 1, name: "Analyses" }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Période")).toBeInTheDocument();
     expect(

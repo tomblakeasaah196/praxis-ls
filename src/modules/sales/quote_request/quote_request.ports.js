@@ -4,7 +4,7 @@
  * (`website_messages.quote_ports`, Settings, Website):
  *
  *   A. a port that is not in the library is kept as it was typed. The request
- *      then has a "port to confirm" (quote_request.port-rules.js, worked out
+ *      then has a "port to confirm" (`@praxis/shared` rules/quote-ports, worked out
  *      from the missing link) until Sales pick or add it. The default.
  *   B. the visitor must choose the port from the library, and a request that
  *      names none is refused before anything is stored for it.
@@ -13,7 +13,7 @@
  * an id, checked here, and the request then reads the place's own name.
  */
 "use strict";
-const quotePorts = require("./quote_request.port-rules");
+const { quotePorts } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const geoRepo = require("../../operations/geo_place/geo_place.repo");
 

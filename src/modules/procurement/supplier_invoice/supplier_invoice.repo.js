@@ -1,6 +1,7 @@
 /** Supplier-invoice repository (MOD-61). All SI / SI-line SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
 const getSI = (client, id) => getById(client, "supplier_invoice", "supplier_invoice_id", id);
@@ -75,23 +76,24 @@ async function paymentsTotal(client, id) {
 /**
  * Recompute supplier_master.cached_payables / cached_overdue from the invoices
  * themselves — never incremented, so a reversed payment cannot drift the cache
- * (Landing A's rule). Payable = Σ(amount_ttc − amount_paid) over posted/paid
- * invoices; overdue is the same sum restricted to invoices past their due date
- * (the legacy's cached_overdue, which the rebuild never wrote until 10721).
+ * (Landing A's rule). Payable = Σ(what each bill still owes them) over
+ * posted/paid invoices, the tax withheld left out (supplierOwedSql); overdue is
+ * the same sum restricted to invoices past their due date (the legacy's
+ * cached_overdue, which the rebuild never wrote until 10721).
  */
 async function refreshSupplierCache(client, supplierId) {
   if (!supplierId) return;
   const { rows } = await client.query(
     `UPDATE supplier_master
         SET cached_payables = COALESCE((
-              SELECT SUM(amount_ttc - amount_paid)
-                FROM supplier_invoice
+              SELECT SUM(${supplierOwedSql("si")})
+                FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')
             ), 0),
             cached_overdue = COALESCE((
-              SELECT SUM(amount_ttc - amount_paid)
-                FROM supplier_invoice
+              SELECT SUM(${supplierOwedSql("si")})
+                FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')
                  AND due_on IS NOT NULL AND due_on < CURRENT_DATE
@@ -102,13 +104,31 @@ async function refreshSupplierCache(client, supplierId) {
   return rows[0] || null;
 }
 
+/** Those of `codes` that are followed file by file: the ledger refuses an entry on one that names no operations file. */
+async function accountsNeedingFile(client, codes) {
+  const { rows } = await client.query("SELECT code, label_fr, label_en FROM chart_of_accounts WHERE code = ANY($1) AND requires_analytic ORDER BY code", [codes]);
+  return rows;
+}
+
+/**
+ * `owed` is what a POSTED bill still owes the supplier, and null before that:
+ * its totals are written at posting. `draft_ttc` is what the lines and the VAT
+ * of one not posted yet add up to, so the list does not show it at 0.
+ */
 async function listSI(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = ["1=1"];
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   if (q.supplier_id) { params.push(q.supplier_id); wh.push("supplier_id = $" + params.length); }
-  const { rows } = await client.query("SELECT *, doc_number AS ref FROM supplier_invoice WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
+  const { rows } = await client.query(
+    `SELECT si.*, si.doc_number AS ref,
+            CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${supplierOwedSql("si")} END AS owed,
+            CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
+              SELECT ROUND(SUM(l.qty * l.unit_price), 2) FROM supplier_invoice_line l WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc
+       FROM supplier_invoice si WHERE ` + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+    params,
+  );
   return rows;
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, listSI };
+module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, listSI };

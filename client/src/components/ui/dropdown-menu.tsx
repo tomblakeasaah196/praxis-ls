@@ -273,7 +273,8 @@ export function DropdownSegments<T extends string>({
   label: string;
   value: T;
   onValueChange: (value: T) => void;
-  options: { value: T; label: string; name: string; lang?: string }[];
+  /** `icon` is decoration beside the word, a flag say. Never the word itself. */
+  options: { value: T; label: string; name: string; lang?: string; icon?: React.ReactNode }[];
 }) {
   return (
     <RadixMenu.RadioGroup
@@ -294,7 +295,8 @@ export function DropdownSegments<T extends string>({
             "focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
-          <span>
+          <span className="inline-flex items-center gap-1.5">
+            {o.icon}
             {o.label}
             <span className="sr-only" lang={o.lang}>
               {` ${o.name}`}

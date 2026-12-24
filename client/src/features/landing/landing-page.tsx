@@ -180,7 +180,7 @@ export function LandingPage() {
             ))}
         </div>
         <div className="flex items-center gap-2">
-          <SignInLangToggle className="landing-ghost-btn text-xs font-semibold" />
+          <SignInLangToggle className="landing-ghost-btn landing-lang" />
           <ThemeCycle />
         </div>
       </header>

@@ -23,6 +23,12 @@ vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
 }));
 const linkImageObjectUrl = vi.mocked(api.linkImageObjectUrl);
 
+const access = vi.hoisted(() => ({ open: true }));
+vi.mock("@/lib/route-access", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/route-access")>();
+  return { ...real, useCanOpenRoute: () => (access.open ? real.useCanOpenRoute() : () => false) };
+});
+
 const inRouter = (ui: React.ReactNode, path = "/workspace/tasks") =>
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -50,6 +56,7 @@ const card = (over: Partial<LinkPreview> = {}): LinkPreview => ({
 });
 
 beforeEach(() => {
+  access.open = true;
   linkImageObjectUrl.mockReset();
   linkImageObjectUrl.mockResolvedValue("blob:preview");
 });
@@ -97,6 +104,14 @@ describe("MessageText — what becomes clickable", () => {
     expect(chip.textContent).toContain("Task");
     fireEvent.click(chip);
     expect(screen.getByText("task screen")).toBeInTheDocument();
+  });
+
+  it("names the page, without a link or an address, for a reader who cannot open it (MAI-19)", () => {
+    access.open = false;
+    const { container } = inRouter(<MessageText body={"Please see\n/costing/requests?focus=4f873a78-9790-460d"} />);
+    expect(container.querySelector("a")).toBeNull();
+    expect(screen.getByText("Costing request")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("/costing/requests");
   });
 
   it("leaves an unknown path as plain text", () => {

@@ -1,6 +1,8 @@
 "use strict";
 /** What is still open on an operations file (MOD-29), read when somebody closes it. */
 
+const { owedSql, supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+
 const read = (client, dossierId, sql) => client.query(sql, [dossierId]).then((r) => r.rows);
 
 /** Transit orders that carry no declaration yet, and delivery notes nobody signed. */
@@ -16,13 +18,10 @@ const papers = (client, dossierId) => read(client, dossierId,
 const hasDeliveryNote = async (client, dossierId) =>
   (await read(client, dossierId, "SELECT EXISTS (SELECT 1 FROM delivery_note WHERE dossier_id = $1 AND status <> 'CANCELLED') AS found"))[0].found;
 
-/** The file's final invoices, with what is still to be paid on each. The same
- *  balance as the file's own `outstanding` (operations_file.repo.overview). */
+/** The file's final invoices, with what is still to be paid on each (invoice-owed.sql). */
 const invoices = (client, dossierId) => read(client, dossierId,
-  "SELECT i.invoice_id AS id, i.doc_number AS ref, i.status, i.currency, i.total_ttc AS total, " +
-    "     i.total_ttc - COALESCE(a.paid, 0) AS balance " +
-    "FROM invoice i LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid FROM payment_allocation GROUP BY invoice_id) a ON a.invoice_id = i.invoice_id " +
-    "WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status NOT IN ('CANCELLED', 'REVERSED') ORDER BY i.created_at");
+  `SELECT i.invoice_id AS id, i.doc_number AS ref, i.status, i.currency, i.total_ttc AS total, ${owedSql("i")} AS balance ` +
+    "FROM invoice i WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status NOT IN ('CANCELLED', 'REVERSED') ORDER BY i.created_at");
 
 /** Money the client paid in advance that no invoice has used. */
 const advances = (client, dossierId) => read(client, dossierId,
@@ -36,10 +35,9 @@ const cashRequests = (client, dossierId) => read(client, dossierId,
 
 /** Suppliers still to be paid. What is withheld for tax is not owed to them. */
 const supplierInvoices = (client, dossierId) => read(client, dossierId,
-  "SELECT supplier_invoice_id AS id, COALESCE(doc_number, supplier_ref) AS ref, status, currency, " +
-    "     amount_ttc - COALESCE(wht_total, 0) - COALESCE(amount_paid, 0) AS amount " +
-    "FROM supplier_invoice WHERE dossier_id = $1 AND status NOT IN ('PAID', 'REVERSED') " +
-    "  AND amount_ttc - COALESCE(wht_total, 0) - COALESCE(amount_paid, 0) > 0 ORDER BY created_at");
+  `SELECT si.supplier_invoice_id AS id, COALESCE(si.doc_number, si.supplier_ref) AS ref, si.status, si.currency, ${supplierOwedSql("si")} AS amount ` +
+    "FROM supplier_invoice si WHERE si.dossier_id = $1 AND si.status NOT IN ('PAID', 'REVERSED') " +
+    `  AND ${supplierOwedSql("si")} > 0 ORDER BY si.created_at`);
 
 /** Orders given to a supplier that are neither finished nor cancelled. */
 const purchaseOrders = (client, dossierId) => read(client, dossierId,

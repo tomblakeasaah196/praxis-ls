@@ -1052,6 +1052,13 @@
   background: rgb(255 255 255 / 0.1);
   color: #fff;
 }
+/* The language in use: a flag and two letters, so wider than an icon. */
+.landing-lang {
+  width: auto;
+  padding: 0 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 .landing-content {
   position: relative;
   height: calc(100% - 5.4rem);
@@ -1296,13 +1303,13 @@
 .login-close:hover {
   color: #fff;
 }
-/* EN / FR, beside the close button and as quiet as it is. */
+/* The language in use and its flag, beside the close button and as quiet as it is. */
 .login-lang {
   position: absolute;
   top: 0.8rem;
   right: 3rem;
   height: 1.9rem;
-  min-width: 1.9rem;
+  padding: 0 0.5rem;
   border-radius: 0.55rem;
   font-size: 0.72rem;
   font-weight: 600;

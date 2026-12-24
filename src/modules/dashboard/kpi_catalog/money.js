@@ -2,8 +2,8 @@
  * Money — the currency-bearing tiles.
  *
  * WHY THE OVERDUE TILE CALLS THE RECEIVABLES SERVICE INSTEAD OF WRITING ITS
- * OWN SQL. "Past due" is a definition, not a count: outstanding = total_ttc
- * net of payment_allocation, aged against payment_due_on, in minor units so
+ * OWN SQL. "Past due" is a definition, not a count: what an invoice still owes
+ * (invoice-owed.sql), aged against payment_due_on, in minor units so
  * float addition cannot drift the total away from the ageing report's. The
  * finance module owns that definition (`smart_receivables.service.overdue`);
  * a second SQL expression of it in the tower would disagree with the hub in
@@ -17,6 +17,8 @@
  * an all-time total, badged "Locked", never MTD.
  */
 "use strict";
+
+const { POSTED_SQL, owedSql, supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const ENTRIES = [
   {
@@ -213,10 +215,10 @@ async function values(client, { num, count, ratio }) {
   //                     is for `revenue` above — the period is always defined,
   //                     so there is always something to assert.
   //
-  //   payables_overdue  same shape, over what is still owed: amount_ttc net of
-  //                     amount_paid, on invoices the tenant has actually
-  //                     committed to (MATCHED or POSTED_LOCKED — a DRAFT is not
-  //                     yet a debt, PAID and REVERSED are not debts any more).
+  //   payables_overdue  same shape, over what is still owed: the total less the
+  //                     tax withheld and what was paid, on invoices the tenant
+  //                     has committed to (MATCHED or POSTED_LOCKED: a DRAFT is
+  //                     not yet a debt, PAID and REVERSED are not debts any more).
   //
   //   dso               an AVERAGE, and an average over nothing is not 0 days.
   //                     Through `num()` so SQL NULL survives: no outstanding
@@ -237,10 +239,9 @@ async function values(client, { num, count, ratio }) {
   );
   out.payables_overdue = await num(
     client,
-    "SELECT COALESCE(SUM(amount_ttc - COALESCE(amount_paid, 0)), 0) n FROM supplier_invoice " +
+    `SELECT COALESCE(SUM(${supplierOwedSql("si")}), 0) n FROM supplier_invoice si ` +
       "WHERE status IN ('MATCHED','POSTED_LOCKED') " +
-      "AND due_on IS NOT NULL AND due_on < CURRENT_DATE " +
-      "AND amount_ttc > COALESCE(amount_paid, 0)",
+      "AND due_on IS NOT NULL AND due_on < CURRENT_DATE",
   );
   out.cash_requests_awaiting = await count(
     client,
@@ -271,11 +272,9 @@ async function values(client, { num, count, ratio }) {
     // convention the ratio is named for. NULLIF guards the divisor; with no
     // outstanding invoice the whole expression is NULL and the tile hides.
     "SELECT round(SUM(o.outstanding * o.age) / NULLIF(SUM(o.outstanding), 0)) AS n FROM (" +
-      "SELECT i.total_ttc - COALESCE((SELECT SUM(pa.amount) FROM payment_allocation pa " +
-      "WHERE pa.invoice_id = i.invoice_id), 0) AS outstanding, " +
-      "(CURRENT_DATE - i.created_at::date) AS age " +
-      "FROM invoice i WHERE i.type = 'FINAL' " +
-      "AND i.status IN ('ISSUED_LOCKED','APPROVED_LOCKED','POSTED_LOCKED')" +
+      `SELECT ${owedSql("i")} AS outstanding, ` +
+      "(CURRENT_DATE - COALESCE(i.issued_on, i.created_at::date)) AS age " +
+      `FROM invoice i WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL}` +
       ") o WHERE o.outstanding > 0",
   );
   return out;

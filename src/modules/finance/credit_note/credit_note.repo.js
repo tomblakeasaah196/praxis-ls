@@ -4,6 +4,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -24,16 +25,30 @@ async function listLines(client, invoiceId) {
   return rows;
 }
 
+/** A credit note with what a person calls its client, its file and the invoice it credits: the row holds their ids. */
+const NAMED =
+  "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN (SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
+  `${invoiceDateSql("i")} AS invoice_date, c.name AS client_name, d.ref AS dossier_ref, orig.doc_number AS original_number ` +
+  "FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id " +
+  "LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
+  "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id WHERE i.type = 'CREDIT_NOTE'";
+
 async function listCreditNotes(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
-  const wh = ["type = 'CREDIT_NOTE'"];
-  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
-  if (q.client_id) { params.push(q.client_id); wh.push("client_id = $" + params.length); }
-  if (q.reverses_invoice_id) { params.push(q.reverses_invoice_id); wh.push("reverses_invoice_id = $" + params.length); }
+  const wh = [];
+  if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
+  if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
+  if (q.reverses_invoice_id) { params.push(q.reverses_invoice_id); wh.push("i.reverses_invoice_id = $" + params.length); }
   const { rows } = await client.query(
-    "SELECT * FROM invoice WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
+    NAMED + wh.map((w) => " AND " + w).join("") + " ORDER BY i.created_at DESC LIMIT $1 OFFSET $2", params);
   return rows;
 }
 
-module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, listCreditNotes };
+/** One credit note, named the same way. */
+async function getCreditNote(client, id) {
+  const { rows } = await client.query(NAMED + " AND i.invoice_id = $1", [id]);
+  return rows[0] || null;
+}
+
+module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, listCreditNotes, getCreditNote };

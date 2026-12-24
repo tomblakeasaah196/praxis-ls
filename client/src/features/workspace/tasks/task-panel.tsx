@@ -38,11 +38,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { ScreenError } from "@/components/connection/screen-error";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { tr } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { tenantWallInput } from "../time";
 import type { Audience, Dependency, Subtask, Task, TaskMilestone } from "../api";
 import { BOARD_COLUMNS } from "../api";
@@ -64,7 +64,7 @@ import {
   useToggleSubtask,
   useWorkspaceContext,
 } from "../hooks";
-import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE, stageName } from "../labels";
+import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE, recordType, stageName } from "../labels";
 import { TaskDialog } from "./task-dialog";
 import { BlockageSection } from "./task-blockage";
 
@@ -94,18 +94,12 @@ function stagesOf(task: Task): TaskMilestone[] {
  * above all draw one state in one colour: a status that read "In progress"
  * blue in the row and amber in the picker would be two facts, not one.
  */
-const STATUS_OPTIONS: SelectOption[] = [
-  ...BOARD_COLUMNS.map((c) => ({
-    value: c,
-    text: STATUS_LABEL[c],
-    label: <Pill tone={STATUS_TONE[c]}>{STATUS_LABEL[c]}</Pill>,
-  })),
-  {
-    value: "CANCELLED",
-    text: STATUS_LABEL.CANCELLED,
-    label: <Pill tone={STATUS_TONE.CANCELLED}>{STATUS_LABEL.CANCELLED}</Pill>,
-  },
-];
+const statusOptions = (): SelectOption[] =>
+  [...BOARD_COLUMNS, "CANCELLED" as const].map((s) => ({
+    value: s,
+    text: tr(STATUS_LABEL[s]),
+    label: <Pill tone={STATUS_TONE[s]}>{tr(STATUS_LABEL[s])}</Pill>,
+  }));
 
 export function TaskPanel({
   taskId,
@@ -150,20 +144,25 @@ export function TaskPanel({
     if (!task) return;
     const childCount = task.rollup?.child_count ?? task.children?.length ?? 0;
     const ok = await confirm({
-      title: "Delete this task for ever?",
-      body:
-        `“${task.title}” will be removed from your workspace. Its steps go with it.` +
-        (childCount > 0
-          ? ` Its ${childCount === 1 ? "child task stays" : `${childCount} child tasks stay`} and ${childCount === 1 ? "becomes a standalone task" : "become standalone tasks"}.`
-          : ""),
-      confirmLabel: "Delete task",
-      cancelLabel: "Keep it",
+      title: tr("Delete this task for ever?"),
+      body: [
+        tv("“{{title}}” will be removed from your workspace. Its steps go with it.", { title: task.title }),
+        childCount > 0
+          ? tn(
+              childCount,
+              "Its child task stays and becomes a standalone task.",
+              "Its {{n}} child tasks stay and become standalone tasks.",
+            )
+          : "",
+      ].filter(Boolean).join(" "),
+      confirmLabel: tr("Delete task"),
+      cancelLabel: trc("Keep it", "task"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await del.mutateAsync({ id: task.task_id, audience });
-      toast.success("Task deleted");
+      toast.success(tr("Task deleted"));
       onClose();
     } catch (err) {
       toast.error(errMsg(err));
@@ -184,8 +183,8 @@ export function TaskPanel({
 
   if (q.isLoading) {
     return (
-      <Panel title="Task">
-        <LoadingRow label="Loading task…" />
+      <Panel title={tr("Task")}>
+        <LoadingRow label={tr("Loading task…")} />
       </Panel>
     );
   }
@@ -209,30 +208,34 @@ export function TaskPanel({
       {confirmDialog}
       <Panel
         title={task.title}
-        subtitle={`Added ${fmtRelative(task.created_at)}${task.created_by_name ? ` by ${task.created_by_name}` : ""}`}
+        subtitle={
+          task.created_by_name
+            ? tv("Added {{when}} by {{name}}", { when: fmtRelative(task.created_at), name: task.created_by_name })
+            : tv("Added {{when}}", { when: fmtRelative(task.created_at) })
+        }
         action={
           <div className="flex gap-1.5">
             {mayEdit && (
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                Edit
+                {tr("Edit")}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close task">
-              Close
+            <Button size="sm" variant="ghost" onClick={onClose} aria-label={tr("Close task")}>
+              {tr("Close")}
             </Button>
           </div>
         }
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Pill tone={PRIORITY_TONE[task.priority]}>{PRIORITY_LABEL[task.priority]}</Pill>
+            <Pill tone={PRIORITY_TONE[task.priority]}>{tr(PRIORITY_LABEL[task.priority])}</Pill>
             {/* The module's tone map, not an inline guess: this is the same
                 pill the status picker below draws when closed, and the two
                 must agree about what the current state looks like. */}
-            <Pill tone={STATUS_TONE[task.status]}>{STATUS_LABEL[task.status]}</Pill>
-            {task.is_personal && <Pill tone="mute">Personal</Pill>}
-            {overdue && <Pill tone="bad">Overdue</Pill>}
-            {task.is_blocked && <Pill tone="warn">Blocked</Pill>}
+            <Pill tone={STATUS_TONE[task.status]}>{tr(STATUS_LABEL[task.status])}</Pill>
+            {task.is_personal && <Pill tone="mute">{tr("Personal")}</Pill>}
+            {overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
+            {task.is_blocked && <Pill tone="warn">{tr("Blocked")}</Pill>}
           </div>
 
           {/*
@@ -247,25 +250,18 @@ export function TaskPanel({
               {/* A hold and a prerequisite are different remedies (resolve the
                   hold vs. chase the prerequisite), so the callout names whichever
                   is true — and both, when both are. */}
-              {task.blockage && (
-                <>
-                  Blocked by a registered hold: “{task.blockage.note}”. It cannot be
-                  marked done until the hold is resolved under Blockages below.
-                  Resolving it moves the due date by the blocked time.
-                </>
-              )}
+              {task.blockage &&
+                tv(
+                  "Blocked by a registered hold: “{{note}}”. It cannot be marked done until the hold is resolved under Blockages below. Resolving it moves the due date by the blocked time.",
+                  { note: task.blockage.note },
+                )}
               {task.blockage && (task.blocking_count ?? 0) > 0 && " "}
-              {(task.blocking_count ?? 0) > 0 && (
-                <>
-                  Waiting on {task.blocking_count}{" "}
-                  {task.blocking_count === 1 ? "task" : "tasks"} that{" "}
-                  {task.blocking_count === 1 ? "is" : "are"} not finished. It cannot be
-                  marked done until{" "}
-                  {task.blocking_count === 1
-                    ? "it is, or the dependency is overridden below."
-                    : "they are, or the dependency is overridden below."}
-                </>
-              )}
+              {(task.blocking_count ?? 0) > 0 &&
+                tn(
+                  task.blocking_count ?? 0,
+                  "Waiting on 1 task that is not finished. It cannot be marked done until it is, or the dependency is overridden below.",
+                  "Waiting on {{n}} tasks that are not finished. It cannot be marked done until they are, or the dependency is overridden below.",
+                )}
             </Callout>
           )}
 
@@ -274,7 +270,7 @@ export function TaskPanel({
               nothing without the file it belongs to. */}
           {task.parent && (
             <p className="text-sm">
-              <span className="micro">Part of </span>
+              <span className="micro">{tr("Part of")} </span>
               {task.parent.task_id ? (
                 <button
                   type="button"
@@ -286,7 +282,7 @@ export function TaskPanel({
               ) : (
                 // The parent exists and is not this reader's to see. Said
                 // plainly rather than hidden, so the task does not look orphaned.
-                <span className="text-muted-foreground">{task.parent.title}</span>
+                <span className="text-muted-foreground">{tr(task.parent.title)}</span>
               )}
             </p>
           )}
@@ -295,7 +291,7 @@ export function TaskPanel({
               the route existed and disappears for a type nothing maps yet. */}
           {task.has_link && task.link_url && canOpen(task.link_url) && (
             <Button variant="outline" onClick={() => navigate(task.link_url as string)}>
-              Open {task.entity_label ?? "the record"}
+              {task.entity_label ? tv("Open {{record}}", { record: recordType(task.entity_label) }) : tr("Open the record")}
             </Button>
           )}
 
@@ -308,9 +304,9 @@ export function TaskPanel({
               the rest of this file's work is. */}
           {task.dossier_id && (
             <div className="rounded-md border px-3 py-2">
-              <p className="micro mb-1">Operations File</p>
+              <p className="micro mb-1">{tr("Operations File")}</p>
               <p className="text-sm">
-                <span className="num font-medium">{task.dossier_ref ?? "Linked file"}</span>
+                <span className="num font-medium">{task.dossier_ref ?? tr("Linked file")}</span>
                 {task.dossier_client_name && (
                   <span className="text-muted-foreground"> · {task.dossier_client_name}</span>
                 )}
@@ -318,7 +314,7 @@ export function TaskPanel({
               {/* Every stage the work is on, in chain order (13950) — the
                   panel has the width the card chip does not. */}
               {stagesOf(task).length > 0 && (
-                <ul className="mt-1 flex flex-wrap gap-1" aria-label="Milestones">
+                <ul className="mt-1 flex flex-wrap gap-1" aria-label={tr("Milestones")}>
                   {stagesOf(task).map((m) => (
                     <li key={m.milestone_instance_id}>
                       {/* The stage in the reader's language: the chain's own name
@@ -338,14 +334,14 @@ export function TaskPanel({
                   className="mt-2"
                   onClick={() => navigate(`/operations/files/${task.dossier_id}?tab=tasks`)}
                 >
-                  Open the file
+                  {tr("Open the file")}
                 </Button>
               )}
             </div>
           )}
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <dt className="micro">Status</dt>
+            <dt className="micro">{tr("Status")}</dt>
             <dd>
               {/* A picker rather than a read-out: changing status is the most
                   common edit and should not need the form. */}
@@ -363,9 +359,9 @@ export function TaskPanel({
               <Select
                 className="h-8"
                 value={task.status}
-                aria-label="Status"
+                aria-label={tr("Status")}
                 disabled={!mayEdit}
-                options={STATUS_OPTIONS}
+                options={statusOptions()}
                 onValueChange={(v) => {
                   // A lead's step is completed on the lead (lead-step.ts).
                   const done = leadDoneUrl(task, v);
@@ -384,17 +380,17 @@ export function TaskPanel({
               />
             </dd>
 
-            <dt className="micro">Due</dt>
+            <dt className="micro">{tr("Due")}</dt>
             <dd className={overdue ? "text-destructive" : undefined}>
-              {task.due_at ? dateTimeFmt(task.due_at, timeZone) : "No deadline"}
+              {task.due_at ? dateTimeFmt(task.due_at, timeZone) : tr("No deadline")}
             </dd>
 
-            <dt className="micro">Assigned</dt>
-            <dd>{task.assigned_to_name ?? "Nobody yet"}</dd>
+            <dt className="micro">{trc("Assigned", "task")}</dt>
+            <dd>{task.assigned_to_name ?? trc("Nobody yet", "task")}</dd>
 
             {task.remind_at && (
               <>
-                <dt className="micro">Reminder</dt>
+                <dt className="micro">{tr("Reminder")}</dt>
                 <dd>{dateTimeFmt(task.remind_at, timeZone)}</dd>
               </>
             )}
@@ -404,9 +400,9 @@ export function TaskPanel({
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p>
           )}
 
-          <section aria-label="Steps">
+          <section aria-label={tr("Steps")}>
             <h3 className="mb-2 text-sm font-medium">
-              Steps
+              {tr("Steps")}
               {task.subtask_count > 0 && (
                 <span className="num ml-1.5 micro">
                   {task.subtask_done_count}/{task.subtask_count}
@@ -441,7 +437,7 @@ export function TaskPanel({
                 ))}
               </ul>
             ) : (
-              <p className="micro">No steps yet.</p>
+              <p className="micro">{tr("No steps yet.")}</p>
             )}
 
             {/* A step can be added with its own deadline, to the minute (B-18):
@@ -453,8 +449,8 @@ export function TaskPanel({
               <div className="flex gap-2">
                 <Input
                   value={draft}
-                  placeholder="Add a step"
-                  aria-label="New step"
+                  placeholder={tr("Add a step")}
+                  aria-label={tr("New step")}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -468,15 +464,15 @@ export function TaskPanel({
                   }}
                 />
                 <Button size="sm" variant="outline" onClick={() => void submitStep()} disabled={!draft.trim()}>
-                  Add
+                  {tr("Add")}
                 </Button>
               </div>
               <div className="flex items-center gap-2">
-                <span className="micro shrink-0">Due (optional)</span>
+                <span className="micro shrink-0">{tr("Due (optional)")}</span>
                 <DateTimeField
                   value={draftDue}
                   onChange={setDraftDue}
-                  aria-label="New step deadline"
+                  aria-label={tr("New step deadline")}
                   className="max-w-[13rem]"
                 />
               </div>
@@ -507,7 +503,7 @@ export function TaskPanel({
           {mayDelete && (
             <div className="border-t pt-3">
               <Button size="sm" variant="destructive" onClick={() => void removeTask()}>
-                Delete Task
+                {tr("Delete Task")}
               </Button>
             </div>
           )}
@@ -608,13 +604,13 @@ function ChildTasksSection({
 
   const hidden = task.hidden_child_count ?? 0;
   return (
-    <section aria-label="Child tasks">
+    <section aria-label={tr("Child tasks")}>
       <h3 className="mb-2 text-sm font-medium">
-        Child Tasks
+        {tr("Child Tasks")}
         {rollup && rollup.child_count > 0 && (
           <span className="num ml-1.5 micro">
             {rollup.child_done_count}/{rollup.child_count}
-            {rollup.child_cancelled_count > 0 && `, ${rollup.child_cancelled_count} cancelled`}
+            {rollup.child_cancelled_count > 0 && `, ${tn(rollup.child_cancelled_count, "1 cancelled", "{{n}} cancelled", "task")}`}
           </span>
         )}
       </h3>
@@ -636,16 +632,16 @@ function ChildTasksSection({
               </button>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Pill tone={c.status === "DONE" ? "ok" : c.status === "CANCELLED" ? "bad" : "blue"}>
-                  {STATUS_LABEL[c.status]}
+                  {tr(STATUS_LABEL[c.status])}
                 </Pill>
-                <span className="micro">{c.assigned_to_name ?? "Nobody yet"}</span>
+                <span className="micro">{c.assigned_to_name ?? trc("Nobody yet", "task")}</span>
                 {c.due_at && <span className="num text-xs text-muted-foreground">{dateTimeFmt(c.due_at, timeZone)}</span>}
               </div>
             </li>
           ))}
         </ul>
       ) : hidden > 0 ? null : (
-        <p className="micro">No child tasks yet.</p>
+        <p className="micro">{tr("No child tasks yet.")}</p>
       )}
 
       {/* The denominator counts children this reader cannot open too — a
@@ -656,8 +652,16 @@ function ChildTasksSection({
       {hidden > 0 && (
         <p className="micro mt-1">
           {children.length > 0
-            ? `${hidden} more, counted above but not yours to view.`
-            : `${hidden} ${hidden === 1 ? "child task" : "child tasks"}, counted above but not yours to view.`}
+            ? tn(
+                hidden,
+                "1 more, counted above but not yours to view.",
+                "{{n}} more, counted above but not yours to view.",
+              )
+            : tn(
+                hidden,
+                "1 child task, counted above but not yours to view.",
+                "{{n}} child tasks, counted above but not yours to view.",
+              )}
         </p>
       )}
 
@@ -666,8 +670,8 @@ function ChildTasksSection({
         <div className="flex gap-2">
           <Input
             value={title}
-            placeholder="Add a child task"
-            aria-label="New child task"
+            placeholder={tr("Add a child task")}
+            aria-label={tr("New child task")}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -678,15 +682,15 @@ function ChildTasksSection({
             }}
           />
           <Button size="sm" variant="outline" onClick={() => void submit()} disabled={!title.trim()}>
-            Add
+            {tr("Add")}
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="micro shrink-0">Due (optional)</span>
-          <DateField value={dueAt} onChange={setDueAt} aria-label="New child task deadline" className="max-w-[10rem]" />
+          <span className="micro shrink-0">{tr("Due (optional)")}</span>
+          <DateField value={dueAt} onChange={setDueAt} aria-label={tr("New child task deadline")} className="max-w-[10rem]" />
           {assignedTo ? (
             <span className="flex items-center gap-1.5 text-sm">
-              <span className="min-w-0 truncate">{assignedName ?? "Selected employee"}</span>
+              <span className="min-w-0 truncate">{assignedName ?? tr("Selected employee")}</span>
               <button
                 type="button"
                 className="micro text-muted-foreground hover:text-destructive"
@@ -695,15 +699,15 @@ function ChildTasksSection({
                   setAssignedName(null);
                 }}
               >
-                Clear
+                {tr("Clear")}
               </button>
             </span>
           ) : (
             <div className="min-w-[12rem] flex-1">
               <AssigneePicker
                 id="child-task-assignee"
-                label="Assigned To"
-                placeholder="Search staff…"
+                label={tr("Assigned To")}
+                placeholder={tr("Search staff…")}
                 onPick={(a) => {
                   setAssignedTo(a.user_id);
                   setAssignedName(assigneeLabel(a));
@@ -713,7 +717,7 @@ function ChildTasksSection({
           )}
         </div>
         <Button size="sm" variant="ghost" onClick={() => setFullFormOpen(true)}>
-          Add With Notes or Priority
+          {tr("Add With Notes or Priority")}
         </Button>
       </div>
       )}
@@ -817,10 +821,13 @@ function DependenciesSection({
       return;
     }
     const ok = await confirm({
-      title: "Let this task proceed anyway?",
-      body: `“${dep.depends_on_title}” has not finished. Overriding records that you decided this work may go ahead regardless, and your name is kept against that decision.`,
-      confirmLabel: "Override it",
-      cancelLabel: "Keep waiting",
+      title: tr("Let this task proceed anyway?"),
+      body: tv(
+        "“{{title}}” has not finished. Overriding records that you decided this work may go ahead regardless, and your name is kept against that decision.",
+        { title: prerequisite(dep) },
+      ),
+      confirmLabel: tr("Override it"),
+      cancelLabel: tr("Keep waiting"),
     });
     if (!ok) return;
     try {
@@ -836,11 +843,11 @@ function DependenciesSection({
   }
 
   return (
-    <section aria-label="Waiting on">
+    <section aria-label={tr("Waiting on")}>
       {confirmDialog}
       <h3 className="mb-2 text-sm font-medium">
-        Waiting On
-        {task.blocking_count ? <span className="num ml-1.5 micro">{task.blocking_count} unresolved</span> : null}
+        {tr("Waiting On")}
+        {task.blocking_count ? <span className="num ml-1.5 micro">{tn(task.blocking_count, "1 unresolved", "{{n}} unresolved")}</span> : null}
       </h3>
 
       {deps.length > 0 ? (
@@ -861,7 +868,7 @@ function DependenciesSection({
           ))}
         </ul>
       ) : (
-        <p className="micro">Nothing is holding this task up.</p>
+        <p className="micro">{tr("Nothing is holding this task up.")}</p>
       )}
 
       {readOnly ? null : picking ? (
@@ -869,8 +876,8 @@ function DependenciesSection({
           <Input
             ref={searchRef}
             value={search}
-            placeholder="Search a task this one must wait for…"
-            aria-label="Search a task to wait for"
+            placeholder={tr("Search a task this one must wait for…")}
+            aria-label={tr("Search a task to wait for")}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -893,26 +900,30 @@ function DependenciesSection({
                     onClick={() => void addDep(c.task_id)}
                   >
                     {c.title}
-                    <span className="micro ml-1.5">{STATUS_LABEL[c.status]}</span>
+                    <span className="micro ml-1.5">{tr(STATUS_LABEL[c.status])}</span>
                   </button>
                 </li>
               ))}
             {q && (candidates.data?.data ?? []).length === 0 && (
-              <li className="micro">No task matches that.</li>
+              <li className="micro">{tr("No task matches that.")}</li>
             )}
           </ul>
           <Button size="sm" variant="ghost" onClick={() => setPicking(false)}>
-            Cancel
+            {tr("Cancel")}
           </Button>
         </div>
       ) : (
         <Button size="sm" variant="outline" className="mt-2" onClick={() => setPicking(true)}>
-          Add a dependency
+          {tr("Add a dependency")}
         </Button>
       )}
     </section>
   );
 }
+
+/** What the task waits for. One the reader may not open comes from the server as
+ *  a sentence, "A task you cannot view", which is said in their language. */
+const prerequisite = (d: Dependency) => (d.is_visible ? d.depends_on_title : tr(d.depends_on_title));
 
 function DependencyRow({
   dependency,
@@ -936,45 +947,47 @@ function DependencyRow({
           className="min-w-0 flex-1 truncate text-left text-primary-ink underline"
           onClick={() => onOpen(dependency.depends_on_task_id as string)}
         >
-          {dependency.depends_on_title}
+          {prerequisite(dependency)}
         </button>
       ) : (
         // No link, no id, no owner — and said as a sentence rather than left
         // as a blank row that reads as a loading failure.
         <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {dependency.depends_on_title}
+          {prerequisite(dependency)}
         </span>
       )}
 
       {dependency.is_resolved ? (
-        <Pill tone="ok">Done</Pill>
+        <Pill tone="ok">{tr("Done")}</Pill>
       ) : dependency.is_overridden ? (
-        <Pill tone="mute">Overridden</Pill>
+        <Pill tone="mute">{trc("Overridden", "dependency")}</Pill>
       ) : dependency.is_cancelled ? (
         // The one case worth its own words: cancelled is not finished, and a
         // reader who sees "Cancelled" beside a blocked task needs to know that
         // is why they are still waiting.
-        <Pill tone="bad">Cancelled, still blocking</Pill>
+        <Pill tone="bad">{tr("Cancelled, still blocking")}</Pill>
       ) : (
-        <Pill tone="warn">{dependency.depends_on_status ? STATUS_LABEL[dependency.depends_on_status] : "Not finished"}</Pill>
+        <Pill tone="warn">{tr(dependency.depends_on_status ? STATUS_LABEL[dependency.depends_on_status] : "Not finished")}</Pill>
       )}
 
       {!readOnly && (
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {(blocking || dependency.is_overridden) && (
           <button type="button" className="micro text-muted-foreground hover:text-primary-ink" onClick={onOverride}>
-            {dependency.is_overridden ? "Withdraw override" : "Override"}
+            {dependency.is_overridden ? tr("Withdraw override") : trc("Override", "dependency")}
           </button>
         )}
         <button type="button" className="micro text-muted-foreground hover:text-destructive" onClick={onRemove}>
-          Remove
+          {trc("Remove", "list")}
         </button>
       </div>
       )}
 
       {dependency.is_overridden && (
         <p className="micro w-full">
-          Overridden{dependency.overridden_by_name ? ` by ${dependency.overridden_by_name}` : ""}
+          {dependency.overridden_by_name
+            ? tv("Overridden by {{name}}", { name: dependency.overridden_by_name })
+            : trc("Overridden", "dependency")}
           {dependency.override_reason ? `: ${dependency.override_reason}` : ""}.
         </p>
       )}
@@ -1014,7 +1027,7 @@ function pingRecipientsOf(task: Task, me: string | null | undefined) {
     if (existing) {
       if (!existing.roles.includes(role)) existing.roles.push(role);
     } else {
-      byId.set(userId, { user_id: userId, name: name?.trim() || "A colleague", roles: [role] });
+      byId.set(userId, { user_id: userId, name: name?.trim() || tr("A colleague"), roles: [role] });
     }
   };
   add(task.created_by, task.created_by_name, "Creator");
@@ -1066,7 +1079,7 @@ function CollaborationSection({
         audience,
       });
       toast.success(
-        result.pinged === 1 ? "Pinged 1 person" : `Pinged ${result.pinged} people`,
+        tn(result.pinged, "Pinged 1 person", "Pinged {{n}} people"),
       );
       setMessage("");
       setComposing(false);
@@ -1076,8 +1089,8 @@ function CollaborationSection({
   }
 
   return (
-    <section aria-label="Watching">
-      <h3 className="mb-2 text-sm font-medium">Watching</h3>
+    <section aria-label={tr("Watching")}>
+      <h3 className="mb-2 text-sm font-medium">{tr("Watching")}</h3>
       {watchers.length > 0 ? (
         <ul className="space-y-1">
           {watchers.map((w) => (
@@ -1092,7 +1105,7 @@ function CollaborationSection({
                   aria-label={
                     w.user_id === user?.user_id
                       ? undefined
-                      : `Remove ${w.full_name || w.email || "watcher"}`
+                      : tv("Remove {{name}}", { name: w.full_name || w.email || tr("watcher") })
                   }
                   onClick={() =>
                     void removeWatcher
@@ -1100,14 +1113,14 @@ function CollaborationSection({
                       .catch((err) => toast.error(errMsg(err)))
                   }
                 >
-                  {w.user_id === user?.user_id ? "Stop Watching" : "Remove"}
+                  {w.user_id === user?.user_id ? tr("Stop Watching") : trc("Remove", "list")}
                 </button>
               )}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="micro">Nobody else is following this task.</p>
+        <p className="micro">{tr("Nobody else is following this task.")}</p>
       )}
 
       {!readOnly && (
@@ -1118,8 +1131,8 @@ function CollaborationSection({
             login, which is exactly what the lookup returns. */}
         <AssigneePicker
           id="task-watcher"
-          label="Add a Watcher"
-          placeholder="Search staff…"
+          label={tr("Add a Watcher")}
+          placeholder={tr("Search staff…")}
           onPick={(a) => {
             if (watchers.some((w) => w.user_id === a.user_id)) return;
             void addWatcher
@@ -1136,13 +1149,13 @@ function CollaborationSection({
               and the count in the toast is an audit, not a preview. The list
               is the server's own recipient rule, said out loud. */}
           <div>
-            <p className="micro">The ping goes to</p>
-            <ul className="mt-1 space-y-0.5" aria-label="Who the ping will reach">
+            <p className="micro">{tr("The ping goes to")}</p>
+            <ul className="mt-1 space-y-0.5" aria-label={tr("Who the ping will reach")}>
               {recipients.map((r) => (
                 <li key={r.user_id} className="flex items-baseline gap-1.5 text-sm">
                   <span className="min-w-0 truncate">{r.name}</span>
                   <span className="micro shrink-0 text-muted-foreground">
-                    {r.roles.join(", ")}
+                    {r.roles.map((role) => tr(role)).join(", ")}
                   </span>
                 </li>
               ))}
@@ -1152,33 +1165,32 @@ function CollaborationSection({
             value={message}
             rows={2}
             maxLength={500}
-            aria-label="What to say"
-            placeholder="Any news on this? (optional)"
+            aria-label={tr("What to say")}
+            placeholder={tr("Any news on this? (optional)")}
             onChange={(e) => setMessage(e.target.value)}
           />
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => void send()} disabled={ping.isPending}>
-              Send the ping
+              {tr("Send the ping")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setComposing(false)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
-            <InfoHint label="About who gets the ping">
-              Goes to the assignee, the author and anyone watching. Never to
-              you.
+            <InfoHint label={tr("About who gets the ping")}>
+              {tr("Goes to the assignee, the author and anyone watching. Never to you.")}
             </InfoHint>
           </div>
         </div>
       ) : recipients.length > 0 ? (
         <Button size="sm" variant="outline" className="mt-2" onClick={() => setComposing(true)}>
-          Ping everyone on this task
+          {tr("Ping everyone on this task")}
         </Button>
       ) : (
         /* The server refuses this send with a 422 ("nobody to ping"); saying it
            here, on the button, turns an error toast into an explanation. */
         <div className="mt-2">
           <Button size="sm" variant="outline" disabled>
-            Ping everyone on this task
+            {tr("Ping everyone on this task")}
           </Button>
           {/* Said as what is true. A task assigned to the reader, or one they
               wrote, HAS somebody on it: them, and a ping skips its sender.
@@ -1186,8 +1198,8 @@ function CollaborationSection({
               (QA-8, 08/12/2026). */}
           <p className="micro mt-1">
             {readerIsOnIt(task, user?.user_id)
-              ? "Nobody else is on this task yet: assign it or add a watcher."
-              : "Assign the task or add a watcher first."}
+              ? tr("Nobody else is on this task yet: assign it or add a watcher.")
+              : tr("Assign the task or add a watcher first.")}
           </p>
         </div>
       )}
@@ -1254,17 +1266,17 @@ function SubtaskRow({
           onBlur={() => {
             if (due !== stored) onSetDeadline(due || null);
           }}
-          aria-label={`Deadline for “${subtask.title}”`}
+          aria-label={tv("Deadline for “{{title}}”", { title: subtask.title })}
           className="max-w-[13rem]"
         />
-        {overdue && <span className="shrink-0 text-xs text-destructive">Overdue</span>}
+        {overdue && <span className="shrink-0 text-xs text-destructive">{tr("Overdue")}</span>}
         {!readOnly && (
           <button
             type="button"
             className="micro shrink-0 text-muted-foreground hover:text-destructive"
             onClick={onRemove}
           >
-            Remove
+            {trc("Remove", "list")}
           </button>
         )}
       </div>

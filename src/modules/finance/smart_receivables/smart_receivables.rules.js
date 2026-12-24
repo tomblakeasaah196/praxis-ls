@@ -80,4 +80,4 @@ function dunningFor(overdueDays, policy = []) {
   return chosen ? { level: chosen.level, template: chosen.template || null, min_days: Number(chosen.min_days) } : null;
 }
 
-module.exports = { ageingBuckets, planAllocation, dunningFor, daysOverdue };
+module.exports = { ageingBuckets, planAllocation, dunningFor, daysOverdue, round2 };

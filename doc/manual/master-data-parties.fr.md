@@ -51,7 +51,7 @@ liste.
 | Le champ de recherche | Trouve un client par son nom, sa raison sociale, son nom commercial, sa référence, son NIU ou son adresse e-mail, et par un code qu'il avait avant une renumérotation. Il cherche parmi tous les clients, pas seulement ceux qui sont affichés |
 | La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
 | **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
-| La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de référence ») ([Paramètres de Master Data](#mdp-settings)) |
+| La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de base ») ([Paramètres de Master Data](#mdp-settings)) |
 | Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importer ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
 | La page | La page du client sélectionné ([La page d'un client ou d'un fournisseur](#mdp-party-360)) |
 
@@ -697,8 +697,7 @@ aussi des fiches existantes.
 
 ## Paramètres de Master Data {#mdp-settings screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
-La roue dentée de Clients ou de Suppliers ouvre **Master Data Settings** (« Paramètres des données de
-référence ») : la façon dont votre entreprise veut que les clients et les fournisseurs soient tenus.
+La roue dentée de Clients ou de Suppliers ouvre **Master Data Settings** (« Paramètres des données de base ») : la façon dont votre entreprise veut que les clients et les fournisseurs soient tenus.
 Choisissez **Clients** ou **Suppliers** (« Fournisseurs ») en haut, puis un onglet.
 
 | Onglet | Ce que vous réglez |
@@ -738,7 +737,7 @@ chaque document qu'elles émettent.
 | **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par service, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
 | **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
 | **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir la trésorerie ») permet de les gérer |
-| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer le texte et la marque ») |
+| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête ») |
 | **Renewals** (« Renouvellements ») | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À renouveler maintenant ») et **Approaching** (« Bientôt à renouveler ») |
 | **Working Calendar** (« Calendrier de travail ») | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
 | **Public Story** (« Présentation publique ») | Si votre site web public la présente, et ce qu'il en dit |
@@ -758,7 +757,7 @@ chaque document qu'elles émettent.
    (« Préfixe de document »), son **Accounting Framework** (« Référentiel comptable »), sa **Default Currency** (« Devise par défaut »), son **Payroll Country** (« Pays de paie »),
    **VAT Registered** (« Assujettie à la TVA ») et sa **Parent Entity** (« Société mère ») dans votre groupe. Le **Document Prefix** ouvre les numéros propres
    à la société, donc chaque société a le sien : `SLAS` et `SLAS-DE`, par exemple.
-4. Choisissez l'**Opening Status** (« Statut de départ ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active**.
+4. Choisissez l'**Opening Status** (« Statut initial ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active**.
 5. Appuyez sur **Create Entity** (« Créer l'entité »). Sa page s'ouvre.
 
 ### Changer le statut d'une entité {#mdp-entity-status needs="MOD-01 edit"}

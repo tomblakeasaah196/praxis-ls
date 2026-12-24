@@ -23,27 +23,10 @@
  * covering today); self-skips otherwise, like every suite in this directory.
  */
 
+const { nested } = require("./helpers/nested-transaction");
+
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
-
-/** The services' BEGIN/COMMIT/ROLLBACK, as savepoints of the suite's transaction. */
-function nested(c) {
-  let depth = 0;
-  const query = (sql, params) => {
-    const s = typeof sql === "string" ? sql.trim().toUpperCase() : "";
-    if (s === "BEGIN") { depth += 1; return c.query(`SAVEPOINT nest_${depth}`); }
-    if (s === "COMMIT") { const n = depth; depth -= 1; return c.query(`RELEASE SAVEPOINT nest_${n}`); }
-    if (s === "ROLLBACK") { const n = depth; depth -= 1; return c.query(`ROLLBACK TO SAVEPOINT nest_${n}`); }
-    return c.query(sql, params);
-  };
-  return new Proxy(c, {
-    get(target, key) {
-      if (key === "query") return query;
-      const v = target[key];
-      return typeof v === "function" ? v.bind(target) : v;
-    },
-  });
-}
 
 d("one exit for money (real Postgres)", () => {
   let pool;
@@ -153,7 +136,7 @@ d("one exit for money (real Postgres)", () => {
 
   /* ── §2.2, row by row ─────────────────────────────────────────────────── */
 
-  test("supplier invoice paid: Dr 4011 / Cr the bank's own account, and the invoice is PAID", () => isolated(async () => {
+  test("supplier invoice paid: Dr the supplier's own account / Cr the bank's, and the invoice is PAID", () => isolated(async () => {
     const supplier = (await client.query("INSERT INTO supplier_master (name, entity_id) VALUES ('One Exit Supplies', $1) RETURNING supplier_id", [entityId])).rows[0].supplier_id;
     const si = (await client.query(
       "INSERT INTO supplier_invoice (entity_id, supplier_id, supplier_ref, amount_ht, vat_total, amount_ttc, status) VALUES ($1,$2,'F-1',100000,19250,119250,'POSTED_LOCKED') RETURNING supplier_invoice_id",
@@ -169,7 +152,10 @@ d("one exit for money (real Postgres)", () => {
     await approve(cr.cash_request_id);
     const out = await svc.disburse(client, { id: cr.cash_request_id, entryDate: today, treasuryAccountId: bank.treasury_account_id, actor });
     await checkLedger();
-    expect(await legs(out.entry_id)).toEqual([["4011", 119250, 0], [bank.coa_code, 0, 119250]]);
+    // Never the general 4011: it takes no entry from the first supplier on (E2E-77).
+    const own = (await client.query("SELECT coa_aux_account FROM supplier_master WHERE supplier_id = $1", [supplier])).rows[0].coa_aux_account;
+    expect(own).toMatch(/^4011\d{4}$/);
+    expect(await legs(out.entry_id)).toEqual([[own, 119250, 0], [bank.coa_code, 0, 119250]]);
     const after = (await client.query("SELECT status, amount_paid FROM supplier_invoice WHERE supplier_invoice_id = $1", [si])).rows[0];
     expect(after.status).toBe("PAID");
     expect(Number(after.amount_paid)).toBe(119250);

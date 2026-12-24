@@ -1590,6 +1590,8 @@ export declare namespace serviceScope {
 export declare const quoteEngine: typeof import("./rules/quote-engine");
 /** How a typed port or airport is matched, for the API and every picker. See rules/place-search.js. */
 export declare const placeSearch: typeof import("./rules/place-search");
+/** The two ports of a quote request, and which are still to confirm. See rules/quote-ports.js. */
+export declare const quotePorts: typeof import("./rules/quote-ports");
 
 /**
  * Which part of an email says who the sender works for, and the public

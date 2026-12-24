@@ -1,6 +1,6 @@
 /** Quote request (MOD-20-intake) — repository. All SQL lives here. */
 "use strict";
-const quotePorts = require("./quote_request.port-rules");
+const { quotePorts } = require("@praxis/shared");
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 
 const TABLE = "quote_request";

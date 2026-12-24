@@ -43,25 +43,30 @@ import { ASSIGNEES_PATH, assigneeLabel, toAssignee } from "../assignees";
 import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { listChannels, type Channel } from "@/lib/smartcomm-api";
 import type { Audience, Task } from "../api";
 import { useRaiseBlockage, useResolveBlockage } from "../hooks";
 
 /** "this file" only when there IS a file: a task with none is not one. */
 const explainer = (onFile: boolean) =>
-  `Are you blocked in the execution of ${onFile ? "this file" : "this task"}? Register the ` +
-  "blockage: it counts for your performance review even when the task is overdue, and " +
-  "resolving it moves the due date by the time you were blocked.";
+  tr(
+    onFile
+      ? "Are you blocked in the execution of this file? Register the blockage: it counts for your performance review even when the task is overdue, and resolving it moves the due date by the time you were blocked."
+      : "Are you blocked in the execution of this task? Register the blockage: it counts for your performance review even when the task is overdue, and resolving it moves the due date by the time you were blocked.",
+  );
 
 /** "2 days 4 hours", "3 hours", "20 minutes": how long a hold moved the due date. */
 function humanDuration(seconds: number): string {
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+  const inDays = (n: number) => tn(n, "1 day", "{{n}} days");
+  const inHours = (n: number) => tn(n, "1 hour", "{{n}} hours");
+  const inMinutes = (n: number) => tn(n, "1 minute", "{{n}} minutes");
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.round((seconds % 3600) / 60);
-  if (days) return hours ? `${plural(days, "day")} ${plural(hours, "hour")}` : plural(days, "day");
-  if (hours) return minutes ? `${plural(hours, "hour")} ${plural(minutes, "minute")}` : plural(hours, "hour");
-  return plural(minutes, "minute");
+  if (days) return hours ? `${inDays(days)} ${inHours(hours)}` : inDays(days);
+  if (hours) return minutes ? `${inHours(hours)} ${inMinutes(minutes)}` : inHours(hours);
+  return inMinutes(minutes);
 }
 
 type Person = { user_id: string; name: string };
@@ -142,7 +147,7 @@ export function BlockageSection({
   const submitRaise = async () => {
     const trimmed = note.trim();
     if (!trimmed) {
-      toast.error("Say what is blocking the work. A blockage with no note is a badge with nothing behind it.");
+      toast.error(tr("Say what is blocking the work. A blockage with no note is a badge with nothing behind it."));
       return;
     }
     try {
@@ -157,10 +162,20 @@ export function BlockageSection({
       toast.success(
         res.chat_posted === false
           ? // Chat is real in both modes, so a TEST blockage posts nothing to it.
-            "Blockage registered. In TEST, people are told by notification and nothing is posted to chat."
+            tr("Blockage registered. In TEST, people are told by notification and nothing is posted to chat.")
           : res.notified > 0
-          ? `Blockage registered. ${res.notified} ${res.notified === 1 ? "person" : "people"} told by notification and SmartComm${res.channels_posted.length ? `, ${res.channels_posted.length} ${res.channels_posted.length === 1 ? "channel" : "channels"} posted` : ""}.`
-          : "Blockage registered. The task now carries the hold.",
+          ? [
+              tr("Blockage registered."),
+              tn(
+                res.notified,
+                "1 person told by notification and SmartComm.",
+                "{{n}} people told by notification and SmartComm.",
+              ),
+              res.channels_posted.length
+                ? tn(res.channels_posted.length, "Posted to 1 channel.", "Posted to {{n}} channels.")
+                : "",
+            ].filter(Boolean).join(" ")
+          : tr("Blockage registered. The task now carries the hold."),
       );
       setComposing(false);
       setNote("");
@@ -168,7 +183,7 @@ export function BlockageSection({
       setPeople([]);
       setChannels([]);
     } catch (err) {
-      toast.error(errMsg(err) || "Could not register the blockage");
+      toast.error(errMsg(err) || tr("Could not register the blockage"));
     }
   };
 
@@ -183,14 +198,14 @@ export function BlockageSection({
       });
       toast.success(
         res.new_due_at
-          ? `Blockage resolved. The due date moved to ${fmt(res.new_due_at)} by the blocked time.`
-          : "Blockage resolved. The task is unblocked.",
+          ? tv("Blockage resolved. The due date moved to {{date}} by the blocked time.", { date: fmt(res.new_due_at) })
+          : tr("Blockage resolved. The task is unblocked."),
       );
       setResolving(false);
       setResolveNote("");
       setExpanded(false);
     } catch (err) {
-      toast.error(errMsg(err) || "Could not resolve the blockage");
+      toast.error(errMsg(err) || tr("Could not resolve the blockage"));
     }
   };
 
@@ -200,10 +215,10 @@ export function BlockageSection({
           to "Blockages below": a section it names has to be findable by name. */}
       <div className="flex items-center gap-1">
         <h3 id={`blockages-${task.task_id}`} className="text-sm font-medium">
-          Blockages
+          {tr("Blockages")}
         </h3>
         {!active && !closed && !readOnly && (
-          <InfoHint label="About blockages">{explainer(Boolean(task.dossier_id))}</InfoHint>
+          <InfoHint label={tr("About blockages")}>{explainer(Boolean(task.dossier_id))}</InfoHint>
         )}
       </div>
       {active ? (
@@ -220,11 +235,11 @@ export function BlockageSection({
             className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-left"
           >
             <Pill tone="warn" className="shrink-0">
-              Blocked
+              {tr("Blocked")}
             </Pill>
             {!expanded && <span className="min-w-0 grow basis-40 truncate text-sm">{active.note}</span>}
             <span className={cn("micro shrink-0 text-muted-foreground", expanded && "ml-auto")}>
-              {expanded ? "Collapse" : `Expand · since ${fmt(active.raised_at)}`}
+              {expanded ? tr("Collapse") : tv("Expand · since {{date}}", { date: fmt(active.raised_at) })}
             </span>
           </button>
 
@@ -232,12 +247,12 @@ export function BlockageSection({
             <div className="space-y-3">
               <p className="whitespace-pre-wrap text-sm">{active.note}</p>
               <p className="micro text-muted-foreground">
-                Raised by {active.raised_by_name || "someone"} · {fmt(active.raised_at)}
+                {trc("Raised by {{name}}", "blockage", { name: active.raised_by_name || tr("someone") })} · {fmt(active.raised_at)}
                 {active.estimated_resolve_at && (
                   <>
-                    {" · expected to clear "}
-                    {fmt(active.estimated_resolve_at)}
-                    {new Date(active.estimated_resolve_at).getTime() < Date.now() && " (forecast passed)"}
+                    {" · "}
+                    {tv("expected to clear {{date}}", { date: fmt(active.estimated_resolve_at) })}
+                    {new Date(active.estimated_resolve_at).getTime() < Date.now() && ` ${tr("(forecast passed)")}`}
                   </>
                 )}
               </p>
@@ -246,27 +261,28 @@ export function BlockageSection({
                 (resolving ? (
                   <div className="space-y-2 rounded-md border border-border p-2">
                     <p className="text-sm">
-                      Resolving moves the due date forward by the time you were blocked
-                      (since {fmt(active.raised_at)}).
+                      {tv("Resolving moves the due date forward by the time you were blocked (since {{date}}).", {
+                        date: fmt(active.raised_at),
+                      })}
                     </p>
                     <Input
                       value={resolveNote}
                       onChange={(e) => setResolveNote(e.target.value)}
-                      placeholder="Optional: network restored at Douala customs"
-                      aria-label="Resolution note"
+                      placeholder={tr("Optional: network restored at Douala customs")}
+                      aria-label={tr("Resolution note")}
                     />
                     <div className="flex gap-2">
                       <Button size="sm" onClick={submitResolve} disabled={resolve.isPending}>
-                        Resolve Blockage
+                        {tr("Resolve Blockage")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setResolving(false)}>
-                        Cancel
+                        {tr("Cancel")}
                       </Button>
                     </div>
                   </div>
                 ) : (
                   <Button size="sm" variant="outline" onClick={() => setResolving(true)}>
-                    Resolve Blockage
+                    {tr("Resolve Blockage")}
                   </Button>
                 ))}
             </div>
@@ -275,7 +291,7 @@ export function BlockageSection({
       ) : (
         !closed && !readOnly && !composing && (
           <Button size="sm" variant="outline" onClick={() => setComposing(true)}>
-            Add Blockage
+            {tr("Add Blockage")}
           </Button>
         )
       )}
@@ -285,30 +301,30 @@ export function BlockageSection({
           <Textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Held at customs, network down since Tuesday"
-            aria-label="Blockage note"
+            placeholder={tr("Held at customs, network down since Tuesday")}
+            aria-label={tr("Blockage note")}
             rows={2}
           />
           {/* The house DateTimeField, not a native `datetime-local`: the
               native control renders its DATE part in the OS locale, and this
               corridor reads day-first — the date-format gate enforces it. */}
           <label htmlFor="blockage-eta" className="micro text-muted-foreground">
-            Expected to clear by (optional)
+            {tr("Expected to clear by (optional)")}
           </label>
           <DateTimeField id="blockage-eta" value={eta} onChange={setEta} />
           <div className="space-y-1">
             <p className="micro text-muted-foreground">
-              Tell someone (they get a forced notification and a SmartComm message):
+              {tr("Tell someone (they get a forced notification and a SmartComm message):")}
             </p>
             {/* The assignee lookup (active logins), not `/employees`, which
                 needs HR's grant and answered 403 to Operations (item 44).
                 The search itself rather than `AssigneePicker`, because this
                 one list leaves the reader out (see `notMe`). */}
-            <Field label="Add Person" htmlFor="blockage-notify">
+            <Field label={tr("Add Person")} htmlFor="blockage-notify">
               <SearchSelect
                 id="blockage-notify"
                 path={ASSIGNEES_PATH}
-                label="Add Person"
+                label={tr("Add Person")}
                 getKey={personKey}
                 getLabel={personLabel}
                 filter={notMe}
@@ -326,7 +342,7 @@ export function BlockageSection({
             {people.map((p) => (
               <span key={p.user_id} className="mr-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
                 {p.name}
-                <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPeople((prev) => prev.filter((x) => x.user_id !== p.user_id))}>
+                <button type="button" aria-label={tv("Remove {{name}}", { name: p.name })} onClick={() => setPeople((prev) => prev.filter((x) => x.user_id !== p.user_id))}>
                   ×
                 </button>
               </span>
@@ -334,7 +350,7 @@ export function BlockageSection({
           </div>
           {groupOptions.length > 0 && (
             <div className="space-y-1">
-              <p className="micro text-muted-foreground">Post to a SmartComm channel:</p>
+              <p className="micro text-muted-foreground">{tr("Post to a SmartComm channel:")}</p>
               {groupOptions
                 .filter((g) => !channels.some((c) => c.group_id === g.group_id))
                 .slice(0, 8)
@@ -351,7 +367,7 @@ export function BlockageSection({
               {channels.map((c) => (
                 <span key={c.group_id} className="mr-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
                   {c.name}
-                  <button type="button" aria-label={`Remove ${c.name}`} onClick={() => setChannels((prev) => prev.filter((x) => x.group_id !== c.group_id))}>
+                  <button type="button" aria-label={tv("Remove {{name}}", { name: c.name })} onClick={() => setChannels((prev) => prev.filter((x) => x.group_id !== c.group_id))}>
                     ×
                   </button>
                 </span>
@@ -360,10 +376,10 @@ export function BlockageSection({
           )}
           <div className="flex gap-2">
             <Button size="sm" onClick={submitRaise} disabled={raise.isPending}>
-              Register Blockage
+              {tr("Register Blockage")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setComposing(false)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
           </div>
         </div>
@@ -372,7 +388,7 @@ export function BlockageSection({
       {history.length > 0 && (
         <details className="text-sm">
           <summary className="micro cursor-pointer text-muted-foreground">
-            Past blockages ({history.length})
+            {tv("Past blockages ({{n}})", { n: history.length })}
           </summary>
           <ul className="mt-1 space-y-1">
             {history.map((b) => (
@@ -381,8 +397,8 @@ export function BlockageSection({
                 <p className="micro text-muted-foreground">
                   {fmt(b.raised_at)}
                   {b.resolved_at ? ` → ${fmt(b.resolved_at)}` : ""}
-                  {b.due_shift_seconds ? ` · due date moved by ${humanDuration(b.due_shift_seconds)}` : ""}
-                  {b.resolved_by_name ? ` · resolved by ${b.resolved_by_name}` : ""}
+                  {b.due_shift_seconds ? ` · ${tv("due date moved by {{time}}", { time: humanDuration(b.due_shift_seconds) })}` : ""}
+                  {b.resolved_by_name ? ` · ${tv("resolved by {{name}}", { name: b.resolved_by_name })}` : ""}
                 </p>
                 {b.resolve_note && <p className="text-xs text-muted-foreground">{b.resolve_note}</p>}
               </li>

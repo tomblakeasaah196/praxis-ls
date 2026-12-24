@@ -52,6 +52,8 @@ describe("the screens: a text that is asked for", () => {
     expect(inside(`<b>{tn(props.n, "{{n}} row", "{{n}} rows")}</b>`)).toEqual(["missing {{n}} row", "missing {{n}} rows"]);
     expect(inside(`<b>{trc("Left", "alignment")}</b>`)).toEqual([]);
     expect(inside(`<b>{trc("Left", "staff")}</b>`)).toEqual(["missing Left"]);
+    expect(inside(`<b>{tn(props.n, "Left", "Left", "alignment")}</b>`)).toEqual([]);
+    expect(inside(`<b>{tn(props.n, "Left", "Left", { who: props.name })}</b>`)).toEqual(["missing Left", "missing Left"]);
   });
 
   it("reads what fills a gap: it is read inside the French sentence", () => {

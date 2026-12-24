@@ -109,6 +109,17 @@ describe("SplitPane, locked", () => {
     expect(root().style.height).toBe("");
   });
 
+  it("hands its height on to a screen that scrolls inside its own panes", () => {
+    // The mail reading pane is `h-full` in here. With no height on this box a
+    // long email grew past the screen and nothing scrolled (24 Dec 2026).
+    layOut(600);
+    const { unmount } = render(<Screen id="a" ownHeight />);
+    expect(detail()).toHaveClass("h-full");
+    unmount();
+    render(<Screen id="a" />);
+    expect(detail()).not.toHaveClass("h-full");
+  });
+
   it("opens the next record at its top, and leaves the same one where it was", () => {
     layOut(600);
     const { rerender } = render(<Screen id="a" />);

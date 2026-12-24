@@ -43,7 +43,7 @@ import { useNavigate } from "react-router-dom";
 import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { Tooltip } from "@/components/ui/tooltip";
-import { XIcon } from "@/components/ui/icons";
+import { ExpandIcon, PanelCloseIcon } from "@/components/ui/icons";
 import { AiComposer, askScreen, type ComposerValue } from "@/components/ai/composer";
 import { AiThinking, AiTurnView } from "@/components/ai/turn";
 import { useAiThread } from "@/components/ai/thread";
@@ -53,12 +53,7 @@ import {
   useAiScopes,
   useScreenContext,
 } from "@/components/ai/context";
-import {
-  ExpandIcon,
-  GripIcon,
-  NewChatIcon,
-  PraxisMark,
-} from "@/components/ai/icons";
+import { GripIcon, NewChatIcon, PraxisMark } from "@/components/ai/icons";
 import { localName, tr, trx } from "@/lib/i18n";
 
 const WIDTH_KEY = "praxis.ai.drawer.width";
@@ -456,7 +451,7 @@ function DrawerHeader({
             aria-label={tr("Open this conversation in the full page")}
             className="tap-24 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary-ink"
           >
-            <ExpandIcon />
+            <ExpandIcon width={17} height={17} />
           </button>
         </Tooltip>
         <RadixDialog.Close asChild>
@@ -465,7 +460,7 @@ function DrawerHeader({
             aria-label={tr("Close")}
             className="tap-24 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <XIcon width={16} height={16} />
+            <PanelCloseIcon width={17} height={17} />
           </button>
         </RadixDialog.Close>
       </div>

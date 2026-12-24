@@ -206,6 +206,20 @@ are kept for when you publish again.
 Each fact is edited in one place. The credentials, for example, are kept only in **Proof**, and the
 pages that show them pick them from there.
 
+### Ports on the Quote Form {#set-website-ports needs="MOD-70 edit"}
+
+A sea or air quote request on the website, or in the client portal, searches the list of the world's
+ports and airports. When a port is not found, the request keeps what the visitor typed, and Sales see it
+as a port to confirm.
+
+To accept only ports from the list:
+
+1. Open [Settings & Admin · Website Pages](/settings/website) and press **Contact**.
+2. Under **Ports on the Quote Form**, switch **Ports Must Be Chosen From the List** on. It saves at once.
+
+Leave it off if you prefer a request with an unknown port to no request at all. The website picks the
+change up within five minutes.
+
 #### Messages You May See
 
 | Message | What it means | What to do |

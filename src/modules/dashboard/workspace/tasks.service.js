@@ -806,7 +806,7 @@ async function getTask(client, ctx, id, audience) {
     rollup: childRollup(children, subtasks),
     parent:
       parent && canSeeTask(parent, ctx, resolved)
-        ? { task_id: parent.task_id, title: parent.title, status: parent.status, link_url: entityRouteFor(parent.task_id) }
+        ? { task_id: parent.task_id, title: parent.title, entity_type: parent.entity_type || null, status: parent.status, link_url: entityRouteFor(parent.task_id) }
         : parent
           ? { task_id: null, title: "A task you cannot view", status: null, link_url: null }
           : null,
@@ -1317,6 +1317,7 @@ function redactDependency(row, visible) {
     ...base,
     depends_on_task_id: row.depends_on_task_id,
     depends_on_title: row.depends_on_title,
+    depends_on_entity_type: row.depends_on_entity_type || null,
     depends_on_status: row.depends_on_status,
     depends_on_due_at: row.depends_on_due_at,
     depends_on_assigned_to_name: row.depends_on_assigned_to_name || null,
@@ -2540,7 +2541,7 @@ async function deadlinesInRange(client, ctx, { from, to, audience }) {
     ...tasks
       .filter((t) => t.status !== "CANCELLED")
       .map((t) => ({
-        kind: "task", task_id: t.task_id, subtask_id: null,
+        kind: "task", task_id: t.task_id, subtask_id: null, entity_type: t.entity_type || null,
         title: t.title, task_title: null, at: t.due_at,
         status: t.status, priority: t.priority, is_done: t.status === "DONE",
         is_overdue: t.status !== "DONE" && Boolean(t.due_at) && new Date(t.due_at).getTime() < now,
@@ -2549,7 +2550,7 @@ async function deadlinesInRange(client, ctx, { from, to, audience }) {
     ...subtasks
       .filter((s) => s.task_status !== "CANCELLED")
       .map((s) => ({
-        kind: "subtask", task_id: s.task_id, subtask_id: s.task_subtask_id,
+        kind: "subtask", task_id: s.task_id, subtask_id: s.task_subtask_id, entity_type: s.entity_type || null,
         title: s.title, task_title: s.task_title, at: s.due_at,
         status: s.task_status, priority: s.task_priority, is_done: s.is_done,
         is_overdue: !s.is_done && Boolean(s.due_at) && new Date(s.due_at).getTime() < now,

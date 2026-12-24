@@ -101,8 +101,9 @@ export function InvoiceRow({ inv, onOpen }: { inv: InvoiceSummary; onOpen: (i: I
     <button type="button" className="pt-row" onClick={() => onOpen(inv)}>
       <IconDisc tone={STATE_TONE[inv.state]}>{inv.state === "PAID" ? <CheckCircleIcon /> : <ReceiptIcon />}</IconDisc>
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="pt-mono min-w-0 truncate text-[0.95rem] font-bold text-foreground">{inv.doc_number || t("portal.bill.invoice")}</span>
+        {/* The number is never cut: its last digits are what tells two invoices apart. */}
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="pt-mono min-w-0 text-[0.95rem] font-bold text-foreground">{inv.doc_number || t("portal.bill.invoice")}</span>
           <span className="pt-num shrink-0 text-[0.95rem] font-bold text-foreground">{money(open ? inv.outstanding : inv.total, inv.currency)}</span>
         </span>
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -433,9 +434,10 @@ export function InvoiceSheet({ inv, onClose, onPay }: { inv: InvoiceSummary | nu
           </div>
           <p className="mt-4 text-sm font-semibold text-muted-foreground">{open ? t("portal.bill.leftToPay") : t("portal.bill.total")}</p>
           <p className="pt-display pt-num text-[2.2rem]">{money(open ? inv.outstanding : inv.total, cur)}</p>
-          {open && (inv.paid > 0 || inv.in_review > 0) ? (
+          {open && (inv.paid > 0 || (inv.credited || 0) > 0 || inv.in_review > 0) ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {inv.paid > 0 ? <Pill tone="ok">{t("portal.bill.paidAmount", { amount: money(inv.paid, cur) })}</Pill> : null}
+              {inv.credited ? <Pill tone="mute">{t("portal.bill.creditedAmount", { amount: money(inv.credited, cur) })}</Pill> : null}
               {inv.in_review > 0 ? <Pill tone="brand">{t("portal.bill.inReviewAmount", { amount: money(inv.in_review, cur) })}</Pill> : null}
             </div>
           ) : null}

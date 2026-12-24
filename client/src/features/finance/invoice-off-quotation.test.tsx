@@ -88,8 +88,7 @@ describe("Edit Invoice Draft: an invoice that differs from the accepted quotatio
     await refuse(violations);
     const { save, user } = await edit([line()]);
     await user.click(save);
-    const said = await screen.findByRole("status");
-    expect(said).toHaveTextContent("This invoice differs from quotation QT-0042, which the client accepted");
+    const said = (await screen.findByText("This invoice differs from quotation QT-0042, which the client accepted")).closest<HTMLElement>('[role="status"]')!;
     expect(within(said).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "File Opening: quoted at 50,000 XAF, billed at 65,000 XAF",
       "Storage: not on the quotation",

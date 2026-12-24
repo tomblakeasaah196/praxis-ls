@@ -146,7 +146,7 @@ describe("supplier invoice posting lines balance", () => {
       lines: [{ expense_account: "601", qty: 1, unit_price: 1000 }],
       vatTotal: 192.5,
       whtTotal: 50,
-      supplierAccount: "4011",
+      supplierAccount: "40110007",
     });
     const debit = built.lines.reduce((s, l) => s + l.debit, 0);
     const credit = built.lines.reduce((s, l) => s + l.credit, 0);
@@ -155,8 +155,11 @@ describe("supplier invoice posting lines balance", () => {
     expect(debit).toBeCloseTo(credit, 2);
     expect(built.amount_ht).toBe(1000);
     expect(built.amount_ttc).toBe(1192.5);
-    const supplier = built.lines.find((l) => l.account_code === "4011");
+    const supplier = built.lines.find((l) => l.account_code === "40110007");
     expect(supplier.credit).toBeCloseTo(1142.5, 2);
+  });
+  test("never falls back to the general supplier account (E2E-77)", () => {
+    expect(() => si.buildPostingLines({ lines: [{ expense_account: "601", qty: 1, unit_price: 1000 }] })).toThrow(/own account is required/);
   });
   test("rejects line without expense account", () => {
     expect(() =>
@@ -166,6 +169,11 @@ describe("supplier invoice posting lines balance", () => {
 });
 
 describe("supplier invoice AP payment (10720)", () => {
+  test("a supplier is paid the total less the tax withheld from them", () => {
+    // What the posting credits them, so their account closes when it is paid.
+    expect(si.netPayable({ amount_ttc: "119250.00", wht_total: "5500.00" })).toBe(113750);
+    expect(si.netPayable({ amount_ttc: "119250.00", wht_total: null })).toBe(119250);
+  });
   // buildPaymentLines is gone (15530): an invoice is paid by a payment
   // request, whose posting is cash_request.rules.directPaymentLines.
   test("payState derives PAID only when payments cover the invoice", () => {

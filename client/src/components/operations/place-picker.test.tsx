@@ -204,6 +204,18 @@ describe("a port or airport field answers before the server does (PRT-02)", () =
   });
 });
 
+describe("a quote request may keep a port nobody has confirmed (PRT-05)", () => {
+  it("offers what was typed only where the form asked for it, once the search has found nothing", async () => {
+    const user = userEvent.setup();
+    const onTyped = vi.fn();
+    renderPicker({ kinds: ["SEAPORT"], onTyped });
+    await user.type(await open(user), "Port of Nowhere");
+    await user.click(await screen.findByRole("button", { name: "Keep “Port of Nowhere” and confirm it later" }));
+    expect(onTyped).toHaveBeenCalledWith("Port of Nowhere");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
 describe("picking from the catalogue", () => {
   it("commits the place and its name", async () => {
     const user = userEvent.setup();
@@ -715,6 +727,17 @@ describe("a value that is already on the file", () => {
     renderPicker({ value: "Doula" });
     expect(await screen.findByText(/text only/i)).toBeInTheDocument();
     expect(screen.getByText(/Open the search to fix it/i)).toBeInTheDocument();
+  });
+
+  it("never cuts what was typed to make room for its badge", async () => {
+    withCatalogue([]);
+    renderPicker({ value: "Port of Nowhere in Particular" });
+    const badge = await screen.findByText("No Place Record");
+    const text = screen.getByText("Port of Nowhere in Particular");
+    expect(text).not.toHaveClass("truncate");
+    // One row that may wrap, so the badge moves down before the text is squeezed.
+    expect(text.parentElement).toHaveClass("flex-wrap");
+    expect(text.parentElement).toContainElement(badge);
   });
 
   it("shows the verified badge when the value IS a catalogue place", async () => {

@@ -4,6 +4,7 @@
  */
 "use strict";
 const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { POSTED_SQL, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertReceipt = (client, data) => insertOne(client, "payment_receipt", data);
 const getReceipt = (client, id) => getById(client, "payment_receipt", "receipt_id", id);
@@ -22,9 +23,11 @@ async function treasuryCoa(client, treasuryAccountId) {
   return rows[0] ? rows[0].coa_code : null;
 }
 
-/** Open FINAL invoices (issued/posted) with outstanding = total_ttc - allocated. */
 /**
- * Open invoices, oldest first.
+ * Open FINAL invoices, oldest first, each with what it still owes
+ * (invoice-owed.sql): its total less the money received, the advance deducted
+ * and the credit notes, which is `allocated` here. `entry_id` is its posting,
+ * whose account the money received is credited to (E2E-77).
  *
  * `forUpdate` locks the invoice rows for the caller's transaction (DATA 5.3).
  * Without it two concurrent receipts for the same client both saw the same open
@@ -43,7 +46,7 @@ async function openInvoices(client, { clientId = null, forUpdate = false }) {
   if (forUpdate) {
     await client.query(
       "SELECT i.invoice_id FROM invoice i " +
-        "WHERE i.type = 'FINAL' AND i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED') " +
+        `WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL} ` +
         "  AND ($1::uuid IS NULL OR i.client_id = $1) " +
         "ORDER BY i.payment_due_on ASC NULLS LAST, i.created_at ASC " +
         "FOR UPDATE",
@@ -52,14 +55,11 @@ async function openInvoices(client, { clientId = null, forUpdate = false }) {
   }
 
   const { rows } = await client.query(
-    "SELECT i.invoice_id, i.doc_number, i.client_id, i.total_ttc, i.payment_due_on, " +
-      "  COALESCE(a.allocated, 0) AS allocated, " +
-      "  (i.total_ttc - COALESCE(a.allocated, 0)) AS outstanding " +
+    "SELECT i.invoice_id, i.doc_number, i.client_id, i.entry_id, i.total_ttc, i.payment_due_on, " +
+      `  ${settledSql("i")} AS allocated, ${owedSql("i")} AS outstanding ` +
       "FROM invoice i " +
-      "LEFT JOIN (SELECT invoice_id, SUM(amount) AS allocated FROM payment_allocation GROUP BY invoice_id) a " +
-      "  ON a.invoice_id = i.invoice_id " +
-      "WHERE i.type = 'FINAL' AND i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED') " +
-      "  AND (i.total_ttc - COALESCE(a.allocated, 0)) > 0 " +
+      `WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL} ` +
+      `  AND ${owedSql("i")} > 0 ` +
       "  AND ($1::uuid IS NULL OR i.client_id = $1) " +
       "ORDER BY i.payment_due_on ASC NULLS LAST, i.created_at ASC",
     [clientId],

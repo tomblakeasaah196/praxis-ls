@@ -25,6 +25,7 @@
  */
 import { boundLanguageOwner, chosenLang, LANG_KEY, openInLanguageOf, setLang, takeSignInLang, type Lang } from "./i18n";
 import { saveLanguagePref } from "./preferences";
+import { queryClient, TENANT_KEY } from "./query-client";
 
 const unsavedKey = (userId: string) => `${LANG_KEY}.${userId}.unsaved`;
 
@@ -64,11 +65,15 @@ async function sendChoice(userId: string) {
       // Signed out meanwhile: the request would go out under the next person's name.
       if (!lang || boundLanguageOwner() !== userId) return;
       await saveLanguagePref(lang);
-      if (chosenLang(userId) === lang) return markUnsaved(userId, false);
+      if (chosenLang(userId) === lang) break;
     }
+    markUnsaved(userId, false);
   } finally {
     saving.delete(userId);
   }
+  // The server says some words in the account's language (a lead's next step,
+  // LED-10), so what is on screen was answered in the one just left.
+  void queryClient.invalidateQueries({ queryKey: [TENANT_KEY] });
 }
 
 function save(userId: string) {

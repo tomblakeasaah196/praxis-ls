@@ -132,7 +132,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
 | **Clock In** (« Pointer ») | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
-| **FR** | Affiche Praxis en français, sur chaque appareil où vous vous connectez, et écrit vos e-mails en français. Appuyez sur **EN** pour revenir à l'anglais |
+| **EN** ou **FR**, avec son drapeau | La langue où vous êtes en ce moment. Appuyez dessus pour passer à l'autre, ou placez le pointeur dessus pour choisir entre **English** et **Français**. Le changement vous suit sur chaque appareil où vous vous connectez, et vos e-mails sont écrits dans cette langue |
 | **Notifications** | Ce qui s'est passé et vous concerne ([Notifications](#gs-notifications)) |
 | Votre nom | Votre compte : My security, **Report a Problem**, verrouiller l'écran et vous déconnecter |
 
@@ -378,7 +378,8 @@ rien. Sauter à la fin ne compte pas comme l'avoir terminée.
 3: Le rail
 4: La recherche
 5: LIVE et TEST
-6: Votre compte
+6: Votre langue
+7: Votre compte
 ```
 
 ```legend gs-find-your-way-phone

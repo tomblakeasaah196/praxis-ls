@@ -57,6 +57,7 @@ import {
   useResource,
   type Row,
 } from "@/lib/use-resource";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useDebounced } from "@/lib/use-debounced";
 import { cell, dateFmt, money, money0, num } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -235,7 +236,7 @@ function unflattenRates(flat: FlatRate[]): Record<string, unknown> {
   return root;
 }
 
-function RateConfigModal({
+export function RateConfigModal({
   open,
   onClose,
   onSaved,
@@ -248,20 +249,25 @@ function RateConfigModal({
     () => tenant("/extra-charge-simulations/rates"),
     [open],
   );
-  const [flat, setFlat] = React.useState<FlatRate[] | null>(null);
+  /**
+   * null until a rate is typed: until then the tariff on screen is the one the
+   * server last sent, and from the first change on no refresh replaces it.
+   */
+  const [edited, setEdited] = React.useState<FlatRate[] | null>(null);
+  const flat = React.useMemo(
+    () => edited ?? (info.data ? flattenRates(info.data.rates) : null),
+    [edited, info.data],
+  );
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   // Everyone can read the tariff; PUT /extra-charge-simulations/rates is a
   // setting, `edit` on MOD-70.
   const can = useCan("MOD-70");
 
-  React.useEffect(() => {
-    if (open && info.data) setFlat(flattenRates(info.data.rates));
-    if (!open) {
-      setFlat(null);
-      setError(null);
-    }
-  }, [open, info.data]);
+  useSeedOnOpen(open, null, () => {
+    setEdited(null);
+    setError(null);
+  });
 
   async function save() {
     if (!flat) return;
@@ -320,8 +326,8 @@ function RateConfigModal({
                         className="num text-right"
                         value={f.value}
                         onChange={(e) =>
-                          setFlat((rs) =>
-                            (rs || []).map((r, i) =>
+                          setEdited(
+                            (flat || []).map((r, i) =>
                               i === idx ? { ...r, value: e.target.value } : r,
                             ),
                           )

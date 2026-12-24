@@ -51,6 +51,7 @@ const rules = require("./inbound_intake.rules");
 // `atomically` rather than opening its own, which was the reason the repo was
 // used before: a nested BEGIN/COMMIT that committed the outer transaction early.
 const leads = require("../lead/lead.service");
+const stepWords = require("../lead/lead.step-words");
 const vault = require("../../vault/document_vault/document_vault.service");
 // The website's sending mailbox (Settings › Website › Messages) also answers enquiries.
 const websiteSettings = require("../public_intake/website-messages.settings");
@@ -410,7 +411,7 @@ async function triageEnquiry(client, { id, toLead = false, close = false, actor 
       leadId = found.lead.lead_id;
       fields.lead_id = leadId;
       await leads.ensureStepBy(client, {
-        leadId, action: "Follow up enquiry", dueAt: await leads.answerBy(client),
+        leadId, action: stepWords.write("ENQUIRY"), dueAt: await leads.answerBy(client),
         assignedTo: actor.user_id || null, actor,
       });
     }

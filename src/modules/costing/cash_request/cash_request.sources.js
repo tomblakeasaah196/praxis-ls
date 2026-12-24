@@ -12,6 +12,10 @@
  *   beforeBooks     a payment dated before the company's books start is
  *                   recorded without an entry (PAY-08): its amounts belong to
  *                   the opening balances, the rule the payroll itself follows
+ *   settles         the account of the party it pays, read again when the money
+ *                   moves: the one its own posting used (E2E-77). A request
+ *                   raised before that party had its own account carries the
+ *                   general one, which takes no entry any more
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
@@ -26,6 +30,8 @@
 
 const { AppError } = require("../../../utils/errors");
 const { accountFor } = require("../../../shared/config/finance-accounts");
+const partyAccounting = require("../../master/party-accounting.service");
+const { netPayable } = require("../../procurement/supplier_invoice/supplier_invoice.rules");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -83,10 +89,15 @@ const SUPPLIER_INVOICE = {
       currency: si.currency || "XAF",
       beneficiary: si.supplier_name || null,
       label: "Supplier invoice " + ref,
-      total: round2(si.amount_ttc),
+      // Less the tax withheld, which is paid to the tax authority instead.
+      total: netPayable(si),
       paid_outside: round2(legacy.paid),
-      lines: [{ label: "Supplier invoice " + ref, settle_account: await account(client, "supplier", "4011") }],
+      lines: [{ label: "Supplier invoice " + ref, settle_account: await partyAccounting.accountOnEntry(client, { kind: "supplier", entryId: si.entry_id }) }],
     };
+  },
+  async settles(client, id) {
+    const si = await one(client, "SELECT supplier_id, entry_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [id]);
+    return si ? partyAccounting.settlingAccount(client, { kind: "supplier", partyId: si.supplier_id, entryId: si.entry_id }) : null;
   },
   async onPaid(client, { sourceId, amount, paidOn, entry, treasuryAccountId, cr, actor }) {
     const supplierInvoice = require("../../procurement/supplier_invoice/supplier_invoice.service");
@@ -274,10 +285,14 @@ const CLIENT_REFUND = {
       label: "Refund of credit note " + (cn.doc_number || ""),
       total: round2(cn.total_ttc),
       paid_outside: 0,
-      // The credit note left the client with a credit balance on 4111; the
-      // refund clears it.
-      lines: [{ label: "Refund of credit note " + (cn.doc_number || ""), settle_account: await account(client, "customer", "4111") }],
+      // The credit note left the client in credit on their own account; the
+      // refund clears it there.
+      lines: [{ label: "Refund of credit note " + (cn.doc_number || ""), settle_account: await partyAccounting.accountOnEntry(client, { kind: "client", entryId: cn.entry_id }) }],
     };
+  },
+  async settles(client, id) {
+    const cn = await one(client, "SELECT client_id, entry_id FROM invoice WHERE invoice_id = $1 AND type = 'CREDIT_NOTE'", [id]);
+    return cn ? partyAccounting.settlingAccount(client, { kind: "client", partyId: cn.client_id, entryId: cn.entry_id }) : null;
   },
   async onPaid() {},
 };

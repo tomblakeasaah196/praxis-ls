@@ -65,15 +65,13 @@ const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helper
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 
 /**
- * The invoice statuses that count as real money.
+ * The invoice statuses that count as real money, and what an invoice still owes.
  *
- * Same three `moneyRollup` uses, and for the same reason: a DRAFT invoice is a
- * proposal someone is still typing, and counting it as revenue makes the tab
- * disagree with Finance. Repeated as a literal in each CTE below rather than
- * parameterised, because it is a constant of the accounting model and not an
- * input — the same way smart_receivables.repo.js:46 spells it.
+ * A DRAFT invoice is a proposal someone is still typing, and counting it as
+ * revenue makes the tab disagree with Finance. Both are Finance's own
+ * definition, read from the one place that spells it.
  */
-const LOCKED = "('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')";
+const { POSTED_SQL: LOCKED, paidSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 
 /* ── The nine blocks ────────────────────────────────────────────────────── */
 
@@ -144,26 +142,20 @@ const BLOCK_SQL = {
   // compares the two and finds a gap is looking at invoices still in approval,
   // which is a thing worth being able to see.
   //
-  // `paid` is a LATERAL rather than a correlated subquery so the planner reads
-  // `payment_allocation` once per invoice row on the page, not once per
-  // invoice in the table.
+  // `paid` is the money received and the advance deducted; `outstanding` also
+  // takes off the credit notes, which have their own block below. Both are the
+  // shared definition (invoice-owed.sql), so this tab and Finance agree.
   invoices: `
     SELECT i.invoice_id AS row_id, i.doc_number, i.status, i.currency,
            i.service_ht, i.disbursement_total, i.vat_total, i.total_ttc,
            i.payment_due_on, i.created_at,
-           COALESCE(p.paid, 0) AS paid,
-           GREATEST(i.total_ttc - COALESCE(p.paid, 0), 0) AS outstanding,
+           ${paidSql("i")} AS paid,
+           ${owedSql("i")} AS outstanding,
            d.dossier_id, d.ref AS dossier_ref, cm.name AS client_name,
            ${TOTAL_COL}
       FROM invoice i
       JOIN dossier_visible d ON d.dossier_id = i.dossier_id
       LEFT JOIN client_master cm ON cm.client_id = i.client_id
-      LEFT JOIN LATERAL (
-        SELECT SUM(pa.amount) AS paid
-          FROM payment_allocation pa
-          JOIN payment_receipt pr ON pr.receipt_id = pa.receipt_id
-         WHERE pa.invoice_id = i.invoice_id AND pr.status = 'POSTED_LOCKED'
-      ) p ON TRUE
      WHERE d.service_type_id = $1 AND i.type = 'FINAL'
      ORDER BY i.created_at DESC, i.invoice_id
      LIMIT $2 OFFSET $3`,

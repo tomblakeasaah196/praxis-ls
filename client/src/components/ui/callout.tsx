@@ -126,16 +126,20 @@ export function Callout({
       <span className={t.ink}>
         <Glyph tone={tone} />
       </span>
-      <div className="min-w-0 flex-1">
-        {title ? (
-          <span className={cn("font-semibold", t.ink)}>{title}</span>
-        ) : null}
-        {/* On one line, a heading ends like a sentence before the next begins:
-            "Waiting for approval. It is decided in Approvals." */}
-        {title && children ? (typeof title === "string" && !/[.:!?…]\s*$/.test(title) ? ". " : " ") : null}
-        {children ? <span className="text-foreground">{children}</span> : null}
+      {/* Where the words would be left a narrow column, on a phone or in a small
+          window, the button goes under them instead of beside them. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-2.5 gap-y-2">
+        <div className="min-w-0 grow basis-56">
+          {title ? (
+            <span className={cn("font-semibold", t.ink)}>{title}</span>
+          ) : null}
+          {/* On one line, a heading ends like a sentence before the next begins:
+              "Waiting for approval. It is decided in Approvals." */}
+          {title && children ? (typeof title === "string" && !/[.:!?…]\s*$/.test(title) ? ". " : " ") : null}
+          {children ? <span className="text-foreground">{children}</span> : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }

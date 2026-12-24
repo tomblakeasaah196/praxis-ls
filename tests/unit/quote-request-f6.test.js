@@ -242,6 +242,18 @@ describe("the deal's stage", () => {
     expect(fields.settled_at).toBeTruthy();
   });
 
+  test("Lost moves the company's next step on, except when the company is archived with it", async () => {
+    const { advanceStep } = require("../../src/modules/sales/lead/lead.service");
+    advanceStep.mockClear();
+    repo.get.mockResolvedValue(row("QUOTED"));
+    await service.markLost(client, { id: QR, reasonCode: "PRICE", actor: {} });
+    expect(advanceStep).toHaveBeenCalledTimes(1);
+    expect(advanceStep).toHaveBeenCalledWith(client, expect.objectContaining({ stage: "LOST" }));
+    advanceStep.mockClear();
+    await service.markLost(client, { id: QR, reasonCode: "PRICE", actor: {}, viaArchive: true });
+    expect(advanceStep).not.toHaveBeenCalled();
+  });
+
   test("the old intake transition is gone: the stage bar is the only way to move a request", () => {
     expect(service.transition).toBeUndefined();
   });

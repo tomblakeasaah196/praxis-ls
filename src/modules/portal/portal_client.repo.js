@@ -13,6 +13,7 @@
  * table: a DRAFT the wizard is still filling in is not a client's shipment.
  */
 "use strict";
+const { paidSql, creditedSql, invoiceDateSql } = require("../../shared/finance/invoice-owed.sql");
 
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 
@@ -500,22 +501,21 @@ async function vaultDoc(client, docId) {
 /* ── billing ────────────────────────────────────────────────────────────── */
 
 /**
- * The client's issued invoices with what is left to pay. `allocated` is the
- * same figure the receivables ledger uses (`payment_allocation`), so the portal
- * balance and the ageing report cannot disagree; `in_review` is what the client
- * has told us they paid and finance has not yet confirmed.
+ * The client's issued invoices with what is left to pay. `allocated` is what
+ * the client paid, their advance included, and `credited` what a credit note
+ * took off: the definition the ageing report reads (invoice-owed.sql), so the
+ * two cannot disagree. `in_review` is what the client has told us they paid and
+ * finance has not yet confirmed.
  */
 async function billingInvoices(client, clientId) {
   const { rows } = await client.query(
     `SELECT i.invoice_id, i.doc_number, i.status, i.currency, i.total_ttc, i.payment_due_on,
-            i.created_at AS issued_on, i.dossier_id, i.entity_id, d.ref AS dossier_ref,
-            COALESCE(a.allocated, 0) AS allocated,
+            ${invoiceDateSql("i")} AS issued_on, i.dossier_id, i.entity_id, d.ref AS dossier_ref,
+            ${paidSql("i")} AS allocated, ${creditedSql("i")} AS credited,
             COALESCE(pp.in_review, 0) AS in_review,
             COALESCE(bd.documents_count, 0) AS documents_count
        FROM invoice i
        LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id
-       LEFT JOIN (SELECT invoice_id, SUM(amount) AS allocated FROM payment_allocation GROUP BY invoice_id) a
-              ON a.invoice_id = i.invoice_id
        LEFT JOIN (SELECT pa.invoice_id, SUM(pa.amount) AS in_review
                     FROM payment_proof_allocation pa
                     JOIN payment_proof p ON p.payment_proof_id = pa.payment_proof_id

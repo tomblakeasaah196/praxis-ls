@@ -23,6 +23,8 @@ const employmentContract = require("./employment-contract");
 const documentFacts = require("./document-facts");
 
 const has = (v) => v !== undefined && v !== null;
+/** The day an invoice or a credit note is dated: its own, else the day it was posted (see the loader). */
+const datedOn = (d) => k.dateFmt(d.date || d.posted_on);
 // The empty-value marker in a cell, not copy.
 const NONE = "—";
 
@@ -159,7 +161,7 @@ const TEMPLATES = {
       // "Customs Formalities", not the six lines the costing breaks it into.
       grouped: true,
       title: { fr: "Facture", en: "Invoice" },
-      meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.dossier_ref]],
+      meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.dossier_ref]],
       totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
         [{ fr: "Débours", en: "Disbursements" }, k.money(d.totals.disbursement_total, ccy, cfg)],
@@ -210,7 +212,7 @@ const TEMPLATES = {
     fields: ["reason", "red accent"],
     build: lineDoc({
       title: { fr: "Avoir", en: "Credit note" },
-      meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref], [{ fr: "Motif", en: "Reason" }, d.reason]],
+      meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref], [{ fr: "Motif", en: "Reason" }, d.reason]],
       sign: "-",
       totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, "-" + k.money(d.totals.service_ht, ccy, cfg)],

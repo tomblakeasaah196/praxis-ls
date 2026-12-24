@@ -42,12 +42,18 @@ You can keep your conversations and your mail beside any screen, without leaving
    you are on. ![Chat and Mail beside another screen](shot:sc-drawer)
 2. Press **Chat** or **Mail** at the top to switch. Each works as it does on its own page, one pane at a
    time: press a conversation to open it, and the back arrow to return to the list.
-3. Press **Minimise**, or the Esc key, to shrink it to a small bar at the bottom. The bar shows how many
-   chats and emails you have not read. Press **Enlarge** to bring it back as you left it.
-4. Press **Close** to put it away. Press **Messages** again to open it.
+3. Click anywhere on the screen beside it and it shrinks to a small bar at the bottom. The same click also
+   does what you clicked, so there is nothing to press twice. **Minimise** and the Esc key do it too. The bar
+   shows how many chats and emails you have not read. Press **Enlarge** to bring it back as you left it.
+4. To read a conversation while you fill in a screen beside it, press the pin, **Keep Open**. It then stays
+   open when you click elsewhere, until you press the pin again.
+5. Press **Close** to put it away. Press **Messages** again to open it.
+
+What you were typing is kept. While you record a voice note, have a file waiting to be sent or are writing
+an email, a click elsewhere leaves it open.
 
 It stays as you left it when you move to another screen. A link in a message, such as a record or a call,
-opens on the screen itself and the drawer shrinks to its bar. **Open Full Page** opens the full Chat or
+opens on the screen itself and the drawer shrinks to its bar, unless it is pinned. **Open Full Page** opens the full Chat or
 Mail page. On a phone it fills the screen. During a call, the call keeps its own bar and the drawer's bar
 sits above it.
 
@@ -374,8 +380,11 @@ Answering stops the reminder. Nothing is ever sent without you.
 ### Write an Email {#sc-mail-compose needs="MOD-72 create"}
 
 1. Open [Smart Comms · Mail](/comms/mail) and press **Compose**, or **Reply** in a conversation.
-2. Choose **Send From** when you can send from more than one mailbox. From a team mailbox, the
-   signature shows the team and you; change it before you send if you need to.
+2. Choose **From** when you can send from more than one mailbox, in a new email or in a reply. You can
+   answer an email sent to one address from another: the conversation keeps a copy of your answer, so
+   the colleagues who read it know it was answered. From a team mailbox, the signature shows the team
+   and you; change it before you send if you need to. A draft you reopen keeps the address you had
+   chosen, and shows it.
 3. Fill in **To**, the subject and your message. Your signature is added for you. In a reply, keep
    the subject to stay in the conversation; a new subject starts a new one, for you and for the
    people you write to.
@@ -556,9 +565,10 @@ do:
 crop: viewport
 marks:
   1: tab "Chat" | Chat and Mail, one press apart
-  2: button "Open Full Page" | The full page
+  2: button "Keep Open" | Keeps it open when you click elsewhere
   3: button "Minimise" | Shrinks it to a bar
-  4: button "Close" | Puts it away
+  4: button "Open Full Page" | The full page
+  5: button "Close" | Puts it away
 ```
 
 ```shot sc-chat-thread

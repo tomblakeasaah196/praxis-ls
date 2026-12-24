@@ -17,9 +17,17 @@
  * On archive the aux account is DEACTIVATED, never deleted: journal lines
  * reference it, and the roll-up must stay reconstructable.
  *
+ * WHAT POSTS WHERE (E2E-77). Every entry carries the party's OWN account, never
+ * the general one: 4111 and 4011 are headings from their first child on, so an
+ * entry that names one is refused by the ledger, and with one client active no
+ * invoice could be posted to anybody. `ownAccount` and `advanceAccount` give the
+ * account a new entry uses; `accountOnEntry` and `settlingAccount` give the one a
+ * posted document used, so whatever pays, reverses or refunds that document lands
+ * on the same account and the party's balance closes, even after the party was
+ * merged into another.
+ *
  * This file has no routes of its own (it is not a mounted module); it is called
- * from the two master services inside their existing transaction, so it never
- * opens one of its own.
+ * inside the caller's transaction, so it never opens one of its own.
  */
 "use strict";
 const coaRepo = require("./chart_of_accounts/chart_of_accounts.repo");
@@ -37,12 +45,14 @@ const PARTY = {
     // The master column that records each mirror account's code — the explicit
     // link that replaces the fragile "shared suffix" positional link.
     mirrorColumns: { ADVANCE: "coa_advance_account" },
+    missing: { code: "CLIENT_REQUIRED", message: "Choose the client first: the amount is recorded on that client's own account." },
   },
   supplier: {
     table: "supplier_master", pk: "supplier_id", parent: "4011",
     labelFr: "Fournisseur", labelEn: "Supplier",
     mirrors: { ADVANCE: "4091", WHT: "4474" },
     mirrorColumns: { ADVANCE: "coa_advance_account", WHT: "coa_wht_account" },
+    missing: { code: "SUPPLIER_REQUIRED", message: "Choose the supplier first: the amount is recorded on that supplier's own account." },
   },
 };
 
@@ -106,9 +116,20 @@ function chooseMirrorCode({ auxCode, mirrorParent, suffixTaken, maxMirrorChild }
 
 // ── DB operations (run inside the caller's transaction) ─────────────────────
 
-async function partyRow(client, cfg, id) {
-  const { rows } = await client.query(`SELECT * FROM ${cfg.table} WHERE ${cfg.pk} = $1`, [id]);
+async function partyRow(client, cfg, id, { lock = false } = {}) {
+  const { rows } = await client.query(`SELECT * FROM ${cfg.table} WHERE ${cfg.pk} = $1${lock ? " FOR NO KEY UPDATE" : ""}`, [id]);
   return rows[0] || null;
+}
+
+/**
+ * The heading a new account goes under, held until the caller commits: two
+ * first invoices posted at the same moment would otherwise read the same last
+ * code and ask for the same next one.
+ */
+async function lockHeading(client, code) {
+  const { rows } = await client.query("SELECT * FROM chart_of_accounts WHERE code = $1 FOR NO KEY UPDATE", [code]);
+  if (!rows[0]) throw new AppError("NO_CONTROL_ACCOUNT", `control account ${code} is missing`, 500);
+  return rows[0];
 }
 
 /** Highest existing `<parent>NNNN` child code, or null when there are none. */
@@ -149,12 +170,11 @@ async function insertLeaf(client, { code, parent, labelFr, labelEn, entityId }) 
 async function allocateAux(client, { kind, partyId }) {
   const cfg = PARTY[kind];
   if (!cfg) throw new AppError("BAD_PARTY_KIND", `unknown party kind "${kind}"`, 422);
-  const party = await partyRow(client, cfg, partyId);
+  const party = await partyRow(client, cfg, partyId, { lock: true });
   if (!party) throw new AppError("NOT_FOUND", `${kind} not found`, 404);
   if (party.coa_aux_account) return { code: party.coa_aux_account, created: false };
 
-  const parent = await coaRepo.get(client, cfg.parent);
-  if (!parent) throw new AppError("NO_CONTROL_ACCOUNT", `control account ${cfg.parent} is missing`, 500);
+  const parent = await lockHeading(client, cfg.parent);
   const code = nextAuxCode(cfg.parent, await maxChildCode(client, cfg.parent));
   const name = labelName(party, partyId);
   await insertLeaf(client, {
@@ -179,13 +199,14 @@ async function ensureMirror(client, { kind, partyId, mirror }) {
   if (!mirrorParent) throw new AppError("BAD_MIRROR", `${kind} has no ${mirror} mirror account`, 422);
   const column = cfg.mirrorColumns[mirror];
 
-  const party = await partyRow(client, cfg, partyId);
+  const party = await partyRow(client, cfg, partyId, { lock: true });
   if (!party) throw new AppError("NOT_FOUND", `${kind} not found`, 404);
   // Idempotent on the RECORDED link: a stored code is unambiguously this party's
   // mirror account, so a re-call never risks returning another party's.
   if (column && party[column]) return { code: party[column], created: false };
 
   const aux = party.coa_aux_account || (await allocateAux(client, { kind, partyId })).code;
+  const parent = await lockHeading(client, mirrorParent);
 
   // Prefer the suffix-shared code; on a collision fall back to the mirror
   // parent's own next child (PR3 §12). `maxChildCode` is only queried when the
@@ -197,8 +218,6 @@ async function ensureMirror(client, { kind, partyId, mirror }) {
     maxMirrorChild: clash ? await maxChildCode(client, mirrorParent) : null,
   });
 
-  const parent = await coaRepo.get(client, mirrorParent);
-  if (!parent) throw new AppError("NO_CONTROL_ACCOUNT", `control account ${mirrorParent} is missing`, 500);
   const name = labelName(party, partyId);
   const lbl = MIRROR_LABEL[mirror];
   await insertLeaf(client, {
@@ -209,6 +228,83 @@ async function ensureMirror(client, { kind, partyId, mirror }) {
     await client.query(`UPDATE ${cfg.table} SET ${column} = $1, updated_at = now() WHERE ${cfg.pk} = $2`, [code, partyId]);
   }
   return { code, created: true };
+}
+
+// ── What an entry posts to (E2E-77) ─────────────────────────────────────────
+
+function kindOf(kind) {
+  const cfg = PARTY[kind];
+  if (!cfg) throw new AppError("BAD_PARTY_KIND", `unknown party kind "${kind}"`, 422);
+  return cfg;
+}
+
+/** Refuse, in words a person can act on, an entry that names no party. */
+function assertParty(kind, partyId) {
+  const cfg = kindOf(kind);
+  if (!partyId) throw new AppError(cfg.missing.code, cfg.missing.message, 422, { [cfg.pk]: [cfg.missing.message] });
+}
+
+/**
+ * The account a new entry uses for this party: its own. One that has none yet,
+ * a DRAFT client of a won quotation, is given it here exactly as activation
+ * would. Never the general account.
+ */
+async function ownAccount(client, { kind, partyId }) {
+  assertParty(kind, partyId);
+  return (await allocateAux(client, { kind, partyId })).code;
+}
+
+/** The account an advance from this client, or to this supplier, sits on: its own. */
+async function advanceAccount(client, { kind, partyId }) {
+  assertParty(kind, partyId);
+  return (await ensureMirror(client, { kind, partyId, mirror: "ADVANCE" })).code;
+}
+
+/**
+ * The account a posted entry used for the party, when it can still take one.
+ * Null when there is no entry, or when the account became a heading since:
+ * books that posted to the general account before the first client had its own.
+ * `mirror` reads the advance side (4191, 4091) in place of the party's own.
+ */
+async function accountOnEntry(client, { kind, entryId, mirror = null }) {
+  const cfg = kindOf(kind);
+  if (!entryId) return null;
+  const { rows } = await client.query(
+    `SELECT jl.account_code FROM journal_line jl JOIN chart_of_accounts coa ON coa.code = jl.account_code
+      WHERE jl.entry_id = $1 AND jl.account_code LIKE $2 || '%' AND coa.is_postable
+      ORDER BY jl.line_no LIMIT 1`,
+    [entryId, mirror ? cfg.mirrors[mirror] : cfg.parent],
+  );
+  return rows[0] ? rows[0].account_code : null;
+}
+
+/**
+ * The account that settles a posted document: the one its own entry used, else
+ * the party's. An invoice raised on a client merged into another since is still
+ * paid, credited and refunded on the account it was posted to.
+ */
+async function settlingAccount(client, { kind, partyId, entryId, mirror = null }) {
+  const used = await accountOnEntry(client, { kind, entryId, mirror });
+  if (used) return used;
+  return mirror === "ADVANCE" ? advanceAccount(client, { kind, partyId }) : ownAccount(client, { kind, partyId });
+}
+
+/**
+ * Every account that holds this party's side of the books: its own, and those
+ * of the records merged into it, whose documents are now this party's.
+ */
+async function accountsOf(client, { kind, partyId }) {
+  const cfg = kindOf(kind);
+  const { rows } = await client.query(
+    `WITH RECURSIVE same AS (
+       SELECT ${cfg.pk} AS id FROM ${cfg.table} WHERE ${cfg.pk} = $1
+       UNION SELECT m.${cfg.pk} FROM ${cfg.table} m JOIN same s ON m.merged_into_id = s.id
+     )
+     SELECT m.coa_aux_account AS code FROM ${cfg.table} m JOIN same s ON s.id = m.${cfg.pk}
+      WHERE m.coa_aux_account IS NOT NULL ORDER BY 1`,
+    [partyId],
+  );
+  return rows.map((r) => r.code);
 }
 
 /** Deactivate the aux account on archive — never delete (journal lines ref it). */
@@ -230,4 +326,10 @@ module.exports = {
   allocateAux,
   ensureMirror,
   deactivateAux,
+  assertParty,
+  ownAccount,
+  advanceAccount,
+  accountOnEntry,
+  settlingAccount,
+  accountsOf,
 };

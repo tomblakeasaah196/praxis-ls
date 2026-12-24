@@ -42,6 +42,7 @@ const { factsOf } = require("./costing_request.facts");
 const tasksRepo = require("../../dashboard/workspace/tasks.repo");
 const tasksService = require("../../dashboard/workspace/tasks.service");
 const workspaceEvents = require("../../dashboard/workspace/workspace.events");
+const ownTitles = require("../../dashboard/workspace/own-titles");
 const nextSteps = require("../../sales/lead/lead.next-step");
 const { timezoneOf, zonedWallClockToUtc, toInstant } = require("../../dashboard/workspace/workspace.time");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -139,7 +140,7 @@ async function deadlineTask(client, { request, row, userId, actorId }) {
   if (!assignee) return null;
   const creator = (await resolveActorId(client, actorId)) || assignee;
   const timeZone = await timezoneOf(client);
-  const title = `Price ${request.public_ref || "a request"}${request.company_name ? ` for ${request.company_name}` : ""}`.slice(0, 300);
+  const title = ownTitles.write(request.company_name ? "PRICE_FOR" : "PRICE", { request: request.public_ref, company: request.company_name });
   const task = await tasksRepo.insertTask(client, {
     title, status: "TO_DO", priority: "NORMAL",
     assigned_to: assignee, created_by: creator, due_at: row.due_at,
@@ -344,6 +345,14 @@ async function cleanFileDetails(client, { serviceTypeId, values }) {
   return out;
 }
 
+/** The answers by the file column each one fills, for the request to keep (CST-05). */
+async function answersByColumn(client, { serviceTypeId, values }) {
+  const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
+  if (!set) return {};
+  const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
+  return Object.fromEntries(fields.filter((f) => f.column_name && values[f.key] !== undefined).map((f) => [f.column_name, values[f.key]]));
+}
+
 /**
  * A request somebody is pricing is no longer New (LED-08). The next stage is
  * Contacted, which the client reads as Under review. `auto` only moves forward,
@@ -401,6 +410,12 @@ async function create(client, { data, actor = {} }) {
 
   const row = await atomically(client, async () => {
     await repo.setFileDetails(client, request.quote_request_id, fileDetails);
+    if (Object.keys(fileDetails).length) {
+      await requests().keepAnswers(client, {
+        id: request.quote_request_id, actor,
+        answers: await answersByColumn(client, { serviceTypeId: request.service_type_id, values: fileDetails }),
+      });
+    }
     let r = await repo.insert(client, {
       quote_request_id: request.quote_request_id, lead_id: request.lead_id, note: data.note || null,
       due_at: dueAt, requested_by: actorId, assigned_to: data.assigned_to || null, watcher_ids: watchers,
