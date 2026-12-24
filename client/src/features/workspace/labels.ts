@@ -12,7 +12,7 @@
  * hex or a raw palette class: this is a white-label product and the colour a
  * tenant sees is theirs, resolved from `--primary` and friends at runtime.
  */
-import i18n from "@/lib/i18n";
+import i18n, { tr, trc } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import type { BoardColumn, ParticipantResponse, TaskPriority, TaskStatus } from "./api";
 
@@ -121,11 +121,25 @@ export function eventTypeTone(type: string | null | undefined): Tone {
   return EVENT_TYPE_TONE[String(type || "").toLowerCase()] ?? "mute";
 }
 
-/** "Client fitting" → "Client fitting"; "service_booking" → "Service booking". */
+/**
+ * An event type in the reader's words: "meeting" → "Meeting" or "Réunion",
+ * "service_booking" → "Service booking". A type somebody typed has no line in
+ * the dictionary, so it reads as they wrote it in both languages.
+ */
 export function humanizeType(type: string | null | undefined): string {
   const s = String(type || "").trim();
-  if (!s) return "Other";
-  return s.charAt(0).toUpperCase() + s.slice(1).replace(/[_-]+/g, " ");
+  if (!s) return tr("Other");
+  return trc(s.charAt(0).toUpperCase() + s.slice(1).replace(/[_-]+/g, " "), "event");
+}
+
+/**
+ * The kind of record a task or an event points at, in the reader's words:
+ * "costing_request" or the server's own "Costing Request" → "Costing Request"
+ * or "Demande de chiffrage". Title Case, because it names a link or a pill.
+ */
+export function recordType(type: string | null | undefined): string {
+  const words = String(type || "").replace(/[_-]+/g, " ").trim();
+  return words ? trc(words.replace(/\b\w/g, (c) => c.toUpperCase()), "sheet") : tr("Record");
 }
 
 /**

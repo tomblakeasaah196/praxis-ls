@@ -34,6 +34,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { XIcon } from "@/components/ui/icons";
+import { tr } from "@/lib/i18n";
 
 export type ToastTone = "success" | "error" | "info";
 
@@ -158,7 +159,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              aria-label="Dismiss notification"
+              aria-label={tr("Dismiss notification")}
               className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:text-foreground"
             >
               <XIcon width={14} height={14} />

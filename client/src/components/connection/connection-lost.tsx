@@ -33,6 +33,7 @@ import { useConnection, probeNow, useRetryOnReconnect } from "@/lib/connection";
 import { queuedCount, subscribeOutbox } from "@/lib/outbox";
 import { listDrafts } from "@/lib/form-draft";
 import { cn } from "@/lib/cn";
+import { tn, tr, tv } from "@/lib/i18n";
 import { SupplyChainPuzzle } from "./supply-chain-puzzle";
 
 const PUZZLE_PREF = "praxis.connection.puzzle";
@@ -63,11 +64,11 @@ function useElapsed(since: number | null): string {
   }, [since]);
   if (since === null) return "";
   const s = Math.max(0, Math.round((Date.now() - since) / 1000));
-  if (s < 45) return "a few seconds";
+  if (s < 45) return tr("a few seconds");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} ${m === 1 ? "minute" : "minutes"}`;
+  if (m < 60) return tn(m, "1 minute", "{{n}} minutes");
   const h = Math.round(m / 60);
-  return `${h} ${h === 1 ? "hour" : "hours"}`;
+  return tn(h, "1 hour", "{{n}} hours");
 }
 
 /** Seconds until the next automatic check, or null when one is running. */
@@ -141,18 +142,17 @@ export function ConnectionLost({
         <ConnectionGlyph probing={probing} />
 
         <h2 className="mt-4 text-title font-semibold text-foreground">
-          {status === "online" ? "Back online" : "Can't reach the server"}
+          {status === "online" ? tr("Back online") : tr("Can't reach the server")}
         </h2>
 
         <p className="mx-auto mt-1.5 text-sm text-muted-foreground">
           {status === "online" ? (
-            <>Reloading {what ? what.toLowerCase() : "your data"}…</>
+            tv("Reloading {{what}}…", { what: what ? what.toLowerCase() : tr("your data") })
           ) : (
-            <>
-              {what ? `${what} couldn't load` : "This screen couldn't load"}{" "}
-              because your device isn't reaching Praxis: offline for {elapsed}.
-              We're checking for you.
-            </>
+            tv(
+              "{{what}} couldn't load because your device isn't reaching Praxis: offline for {{time}}. We're checking for you.",
+              { what: what ?? tr("This screen"), time: elapsed },
+            )
           )}
         </p>
 
@@ -160,21 +160,23 @@ export function ConnectionLost({
             reassurance shown unconditionally is one nobody reads. */}
         {(queued > 0 || drafts > 0) && status === "unreachable" && (
           <p className="mx-auto mt-3 rounded-md border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">
-            Nothing has been lost.
-            {queued > 0 && (
-              <>
-                {" "}
-                {queued} {queued === 1 ? "change is" : "changes are"} saved on
-                this device and will be sent automatically.
-              </>
-            )}
-            {drafts > 0 && (
-              <>
-                {" "}
-                {drafts} unsaved {drafts === 1 ? "form is" : "forms are"} kept
-                and will be offered back to you.
-              </>
-            )}
+            {[
+              tr("Nothing has been lost."),
+              queued > 0 &&
+                tn(
+                  queued,
+                  "1 change is saved on this device and will be sent automatically.",
+                  "{{n}} changes are saved on this device and will be sent automatically.",
+                ),
+              drafts > 0 &&
+                tn(
+                  drafts,
+                  "1 unsaved form is kept and will be offered back to you.",
+                  "{{n}} unsaved forms are kept and will be offered back to you.",
+                ),
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </p>
         )}
 
@@ -192,7 +194,7 @@ export function ConnectionLost({
               });
             }}
           >
-            {probing ? "Checking…" : "Retry connection"}
+            {probing ? tr("Checking…") : tr("Retry connection")}
           </Button>
           <Button
             variant="ghost"
@@ -200,26 +202,30 @@ export function ConnectionLost({
             onClick={togglePuzzle}
             aria-expanded={showPuzzle}
           >
-            {showPuzzle ? "Hide the puzzle" : "Beat the downtime →"}
+            {showPuzzle ? tr("Hide the puzzle") : tr("Beat the downtime →")}
           </Button>
         </div>
 
         <p className="mt-3 text-micro uppercase tracking-wide text-muted-foreground">
           {status === "online"
-            ? "Connection restored"
+            ? tr("Connection restored")
             : probing
-              ? "Checking now…"
+              ? tr("Checking now…")
               : countdown !== null
-                ? `Checking again in ${countdown}s${attempts > 0 ? ` · ${attempts} ${attempts === 1 ? "try" : "tries"}` : ""}`
-                : "Waiting to check"}
+                ? [
+                    tv("Checking again in {{n}}s", { n: countdown }),
+                    attempts > 0 && tn(attempts, "1 try", "{{n}} tries"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : tr("Waiting to check")}
         </p>
       </div>
 
       {showPuzzle && (
         <div className="mt-6 border-t pt-6">
           <p className="mb-3 text-center text-sm text-muted-foreground">
-            Rotate the tiles to link the warehouse to the truck. We'll keep
-            checking the connection while you play.
+            {tr("Rotate the tiles to link the warehouse to the truck. We'll keep checking the connection while you play.")}
           </p>
           <SupplyChainPuzzle />
         </div>

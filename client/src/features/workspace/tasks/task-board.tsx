@@ -155,7 +155,7 @@ import {
 } from "@dnd-kit/core";
 import { cn } from "@/lib/cn";
 import { Pill } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { stageNames, stageSummary } from "../file-link";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
@@ -172,7 +172,7 @@ import type { Audience, BoardColumn, BoardCompleteness, Task, TaskBoard, TaskSta
 import { useMoveTask } from "../hooks";
 import { leadDoneUrl } from "../lead-step";
 import { useNavigate } from "react-router-dom";
-import { COLUMN_LABEL, PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, stageName } from "../labels";
+import { COLUMN_LABEL, PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, recordType, stageName } from "../labels";
 import { describeRule } from "../repeat";
 
 /**
@@ -294,6 +294,10 @@ export function TaskBoard({
   );
 
   const active = activeId ? findTask(board, activeId) : null;
+  /** What a screen reader hears while a card moves: dnd-kit's own sentences are
+   *  in English and name the card by its id. */
+  const titleOf = (id: string | number) => findTask(board, String(id))?.title ?? tr("Task");
+  const columnOf = (id: string | number) => tr(COLUMN_LABEL[id as BoardColumn] ?? String(id));
 
   function onDragStart(e: DragStartEvent) {
     setActiveId(String(e.active.id));
@@ -325,8 +329,8 @@ export function TaskBoard({
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {BOARD_COLUMNS.map((c) => (
           <div key={c} className="rounded-lg border p-3">
-            <div className="micro mb-3">{COLUMN_LABEL[c]}</div>
-            <LoadingRow label="Loading tasks…" />
+            <div className="micro mb-3">{tr(COLUMN_LABEL[c])}</div>
+            <LoadingRow label={tr("Loading tasks…")} />
             <LoadingRow />
           </div>
         ))}
@@ -340,6 +344,25 @@ export function TaskBoard({
     <DndContext
       sensors={sensors}
       collisionDetection={boardCollision}
+      accessibility={{
+        screenReaderInstructions: {
+          draggable: tr(
+            "To pick up a task, press the space bar. Use the arrow keys to choose a column. Press space again to drop it, or escape to cancel.",
+          ),
+        },
+        announcements: {
+          onDragStart: ({ active: a }) => tv("Picked up “{{title}}”.", { title: titleOf(a.id) }),
+          onDragOver: ({ active: a, over }) =>
+            over
+              ? tv("“{{title}}” is over {{column}}.", { title: titleOf(a.id), column: columnOf(over.id) })
+              : tv("“{{title}}” is over no column.", { title: titleOf(a.id) }),
+          onDragEnd: ({ active: a, over }) =>
+            over
+              ? tv("“{{title}}” was dropped in {{column}}.", { title: titleOf(a.id), column: columnOf(over.id) })
+              : tv("“{{title}}” was put back.", { title: titleOf(a.id) }),
+          onDragCancel: ({ active: a }) => tv("“{{title}}” was put back.", { title: titleOf(a.id) }),
+        },
+      }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => setActiveId(null)}
@@ -390,17 +413,18 @@ export function TaskBoard({
       */}
       {completeness?.truncated && (
         <Callout tone="warn" className="mt-4">
-          <span className="num">{completeness.shown}</span> of{" "}
-          <span className="num">{completeness.total}</span> tasks fit on the
-          board.{" "}
+          {tv("{{shown}} of {{total}} tasks fit on the board.", {
+            shown: completeness.shown,
+            total: completeness.total,
+          })}{" "}
           {onShowList ? (
             <button type="button" className="underline" onClick={onShowList}>
-              Open the List view
+              {tr("Open the List view")}
             </button>
           ) : (
-            "Use the List view"
+            tr("Use the List view")
           )}{" "}
-          to page through all of them.
+          {tr("to page through all of them.")}
         </Callout>
       )}
 
@@ -426,12 +450,12 @@ export function TaskBoard({
             />
           ) : (
             <EmptyState
-              title="Nothing on the board"
-              hint="Tasks you write or are assigned land here."
+              title={tr("Nothing on the board")}
+              hint={tr("Tasks you write or are assigned land here.")}
               action={
                 can("create") ? (
                   <Button type="button" onClick={onCreate}>
-                    Add the First Task
+                    {tr("Add the First Task")}
                   </Button>
                 ) : undefined
               }
@@ -467,7 +491,10 @@ function Column({
   return (
     <section
       ref={setNodeRef}
-      aria-label={`${COLUMN_LABEL[column]}: ${tasks.length} task${tasks.length === 1 ? "" : "s"}`}
+      aria-label={tv("{{column}}: {{tasks}}", {
+        column: tr(COLUMN_LABEL[column]),
+        tasks: tn(tasks.length, "1 task", "{{n}} tasks"),
+      })}
       className={cn(
         "flex min-h-[12rem] flex-col rounded-lg border bg-card/40 p-3 transition-colors",
         isOver && "border-primary bg-accent ring-1 ring-primary",
@@ -480,12 +507,12 @@ function Column({
             the open task's `<Panel>` are siblings in the outline — all of them
             are what the page is made of. */}
         <span className="flex items-center gap-1">
-          <h2 className="text-sm font-medium">{COLUMN_LABEL[column]}</h2>
+          <h2 className="text-sm font-medium">{tr(COLUMN_LABEL[column])}</h2>
           {/* A sibling of the heading, never inside it, so the column is
               announced as "Done" and not "Done About the Done column". */}
           {column === "DONE" && doneWindowDays ? (
-            <InfoHint label="About the Done column">
-              {`Tasks finished in the last ${doneWindowDays} days. The List view has every finished task.`}
+            <InfoHint label={tr("About the Done column")}>
+              {tv("Tasks finished in the last {{n}} days. The List view has every finished task.", { n: doneWindowDays })}
             </InfoHint>
           ) : null}
         </span>
@@ -515,11 +542,11 @@ function Column({
               onClick={onCreate}
               className="rounded-md border border-dashed px-3 py-4 text-center micro transition-colors hover:border-primary hover:text-primary-ink"
             >
-              {onMove ? "Drop here, or add a task" : "Add a Task"}
+              {onMove ? tr("Drop here, or add a task") : tr("Add a Task")}
             </button>
           ) : (
             <p className="rounded-md border border-dashed px-3 py-4 text-center micro">
-              {onMove ? "Drop here" : "Nothing here"}
+              {onMove ? tr("Drop here") : tr("Nothing here")}
             </p>
           ))}
       </div>
@@ -573,6 +600,7 @@ function TaskCardLive({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: task.task_id,
     disabled: !onMove,
+    attributes: { roleDescription: tr("draggable") },
   });
 
   // ONE draggable, three surfaces, split by input. The MOUSE half lives on the
@@ -688,7 +716,7 @@ function TaskCardLive({
               onKeyDown={gripKeyDown}
               {...attributes}
               onClick={onOpen}
-              aria-label={`Drag “${task.title}”`}
+              aria-label={tv("Drag “{{title}}”", { title: task.title })}
               className="absolute left-3 right-3 top-3 flex h-5 cursor-grab items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
             >
               {/* Hover-only dots: the strip is transparent until the card is
@@ -714,14 +742,14 @@ function TaskCardLive({
           <DropdownMenu
             align="end"
             trigger={
-              <Button size="sm" variant="outline" aria-label={`Move “${task.title}” to another column`}>
-                Move
+              <Button size="sm" variant="outline" aria-label={tv("Move “{{title}}” to another column", { title: task.title })}>
+                {tr("Move")}
               </Button>
             }
           >
             {BOARD_COLUMNS.filter((c) => c !== task.status).map((c) => (
               <DropdownItem key={c} onSelect={() => void onMove(task.task_id, c)}>
-                {STATUS_LABEL[c]}
+                {tr(STATUS_LABEL[c])}
               </DropdownItem>
             ))}
           </DropdownMenu>
@@ -760,11 +788,11 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
       </span>
 
       <span className="mt-2 flex flex-wrap items-center gap-1.5">
-        <Pill tone={PRIORITY_TONE[task.priority]}>{PRIORITY_LABEL[task.priority]}</Pill>
+        <Pill tone={PRIORITY_TONE[task.priority]}>{tr(PRIORITY_LABEL[task.priority])}</Pill>
         {task.recurrence_rule && <Pill tone="blue">{describeRule(task.recurrence_rule)}</Pill>}
         {task.due_at && (
           <span className={cn("num text-xs", overdue ? "text-destructive" : "text-muted-foreground")}>
-            {overdue ? "Overdue · " : ""}
+            {overdue ? `${tr("Overdue")} · ` : ""}
             {dateFmt(task.due_at)}
           </span>
         )}
@@ -778,8 +806,10 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
             `childRollup` for why the two are never averaged together. */}
         {(task.child_count ?? 0) > 0 && (
           <span className="num text-xs text-muted-foreground">
-            {task.child_done_count ?? 0} of {task.child_count} child{" "}
-            {task.child_count === 1 ? "task" : "tasks"} done
+            {tv(
+              task.child_count === 1 ? "{{done}} of {{n}} child task done" : "{{done}} of {{n}} child tasks done",
+              { done: task.child_done_count ?? 0, n: task.child_count ?? 0 },
+            )}
           </span>
         )}
         {/* Blocked is a STATE, so it wears a label and not only a colour. The
@@ -789,7 +819,7 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
             that said nothing. */}
         {task.is_blocked && (
           <Pill tone="warn">
-            {(task.blocking_count ?? 0) > 0 ? `Blocked by ${task.blocking_count}` : "Blocked"}
+            {task.blocking_count ? tv("Blocked by {{n}}", { n: task.blocking_count }) : tr("Blocked")}
           </Pill>
         )}
         {/* 13975: the hold's own sentence on the card, truncated — the one line
@@ -804,7 +834,7 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
         {task.assigned_to_name && (
           <span className="min-w-0 truncate text-xs text-muted-foreground">{task.assigned_to_name}</span>
         )}
-        {task.entity_label && <Pill tone="blue">{task.entity_label}</Pill>}
+        {task.entity_label && <Pill tone="blue">{recordType(task.entity_label)}</Pill>}
         {/* Which shipment this card is work on (13920). The REFERENCE, not the
             client: a board is read in columns at a glance and the reference is
             the shorter, unambiguous token — the client name is on the row in

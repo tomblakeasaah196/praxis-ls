@@ -416,7 +416,7 @@ export function TaskList({
           <Select id="task-list-sort" value={sort} onChange={(e) => setSort(e.target.value as TaskSort)}>
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {tr(o.label)}
+                {trc(o.label, "task")}
               </option>
             ))}
           </Select>
@@ -432,7 +432,7 @@ export function TaskList({
            nobody knows yet. */
         <ScreenError
           message={errMsg(query.error)}
-          what="Tasks"
+          what={tr("Tasks")}
           onRetry={() => void query.refetch()}
         />
       ) : rows.length === 0 ? (
