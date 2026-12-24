@@ -44,6 +44,12 @@ describe("in French", () => {
     expect(said("Number must be greater than 1,234,567.50")).toMatch(/1\s234\s567,50/);
   });
 
+  it("says each of the app's own words in a list, however many there are", () => {
+    expect(said("An entity cannot go from Draft to Deactivated. From Draft it can move to Pending Review, Active or Archived."))
+      .toBe("Le statut d'une entité ne peut pas passer de « Brouillon » à « Désactivé ». Depuis « Brouillon », il peut devenir : À vérifier, Actif ou Archivé.");
+    expect(said("An entity cannot go from Suspended to Draft. From Suspended it can move to Active.")).toMatch(/il peut devenir : Actif\.$/);
+  });
+
   it("shows a sentence nobody translated as it came, never half of it", () => {
     for (const english of ["The moon is in the wrong place today.", "Number must be greater than what the budget allows. Ask the owner."])
       expect(serverWords(english)).toBe(english);
