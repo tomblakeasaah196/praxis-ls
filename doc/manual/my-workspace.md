@@ -137,7 +137,7 @@ The line and its amount show to everyone who has cash to account for. The link w
 
 1. In **Recent Activity**, press a row. Its details open: **Area**, **Entity**, **Actor**, **When**, and
    what changed under **Before** and **After**. A row marked **Sensitive** touched something private.
-2. Press **Prev** or **Next** to page through older actions.
+2. Press **Previous** or **Next** to page through older actions.
 
 [Watch: what you did](video:ws1-your-day@01:28)
 
