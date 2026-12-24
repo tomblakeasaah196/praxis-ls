@@ -116,3 +116,31 @@ test("email send failure is swallowed; in-app row is still returned", async () =
     }),
   ).resolves.toEqual({ notification_id: "n-1" });
 });
+
+describe("the work address, not the one somebody signs in with (EML-05)", () => {
+  const twoAddresses = () => repo.activeEmailsFor.mockResolvedValue(new Map([
+    ["u", { user_id: "u", email: "ada@new.example", sign_in_email: "ada@old.example", full_name: "Ada" }],
+  ]));
+
+  test("an alert goes to the work address only", async () => {
+    repo.isChannelEnabled.mockResolvedValue(true);
+    twoAddresses();
+    await svc.notify(client, { userId: "u", eventTypeKey: "invoice.posted", title: "Invoice" });
+    expect(email.send.mock.calls[0][1].to).toBe("ada@new.example");
+  });
+
+  test("a notice about the account reaches the sign-in address too, so a changed staff record cannot hide it", async () => {
+    twoAddresses();
+    await svc.notify(client, { userId: "u", eventTypeKey: "auth.password_reset_completed", title: "Password changed" });
+    expect(email.send.mock.calls[0][1].to).toEqual(["ada@new.example", "ada@old.example"]);
+  });
+
+  test("the query reads the staff record first, and the sign-in when there is none", async () => {
+    const real = jest.requireActual("../../src/modules/notification/notification.repo");
+    const c = { query: jest.fn().mockResolvedValue({ rows: [{ user_id: "u", email: "ada@new.example" }] }) };
+    expect((await real.activeEmailsFor(c, ["u"])).get("u").email).toBe("ada@new.example");
+    const sql = c.query.mock.calls[0][0];
+    expect(sql).toMatch(/COALESCE\(NULLIF\(btrim\(e\.email::text\), ''\), u\.email::text\) AS email/);
+    expect(sql).toMatch(/LEFT JOIN employee e ON e\.employee_id = u\.employee_id AND e\.is_active/);
+  });
+});

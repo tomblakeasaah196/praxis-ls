@@ -112,11 +112,24 @@ function onceFor(client) {
   return () => (reading ||= alertMail.setting(client));
 }
 
+/**
+ * Where one notification goes. An ordinary alert goes to the work address. A
+ * notice about the ACCOUNT (a new password, a new sign-in) goes to the sign-in
+ * address as well when the two differ: the staff record is edited by HR, and
+ * changing it must not be a way to hide such a notice from the account's owner.
+ */
+function addressesFor(person, isSecurity) {
+  const work = person && person.email;
+  if (!work) return null;
+  const own = person.sign_in_email;
+  return isSecurity && own && own.toLowerCase() !== work.toLowerCase() ? [work, own] : work;
+}
+
 async function deliverEmail(client, { userId, person, notification, why = "preference", on }) {
   try {
-    const to = person && person.email;
-    if (!to) return false;
     const { mail = null, isSecurity = false } = notification;
+    const to = addressesFor(person, isSecurity);
+    if (!to) return false;
     // Whose mail it is, where the app opens, and the clock: read once for the
     // whole delivery (`shared`), not once per reader.
     const shared = await on();
