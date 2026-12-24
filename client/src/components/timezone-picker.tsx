@@ -148,7 +148,7 @@ function currentDeviceZone(): string | null {
 export function TimezonePicker({
   value,
   onChange,
-  label = "Timezone",
+  label = tr("Timezone"),
   id,
   allowEmpty = true,
   disabled = false,

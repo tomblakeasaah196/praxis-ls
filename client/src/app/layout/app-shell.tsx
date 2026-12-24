@@ -1296,7 +1296,7 @@ export function AppShell() {
                   crashed screen clears the error rather than stranding the user on it.
                   The root boundary in main.tsx is the backstop; this one keeps the
                   shell, the nav and the copilot alive when a single screen throws. */}
-                  <ErrorBoundary key={location.pathname} name="This screen">
+                  <ErrorBoundary key={location.pathname} name={tr("This screen")}>
                     {/* Screens are lazy (app.tsx), so the routed element can suspend while
                     its chunk downloads. The boundary sits HERE rather than around the
                     whole app so the nav, topbar and copilot stay painted and only the

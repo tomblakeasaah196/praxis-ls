@@ -154,7 +154,7 @@ export function LineTable<T>({
   columns,
   rows,
   loading,
-  empty = "No lines yet.",
+  empty = tr("No lines yet."),
   rowKey,
 }: {
   columns: LineColumn<T>[];

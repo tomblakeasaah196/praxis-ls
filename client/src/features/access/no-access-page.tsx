@@ -46,7 +46,7 @@ import { pageShell } from "@/lib/layout";
 import { tenant } from "@/lib/api-client";
 import { describeModule, describeScreen } from "./describe-module";
 import { SecurityIcon } from "@/app/layout/nav-icons";
-import { tr, tv, trx } from "@/lib/i18n";
+import i18n, { currentLocale, navT, tr, tv, trx } from "@/lib/i18n";
 
 export function NoAccessPage({
   moduleKey,
@@ -58,7 +58,12 @@ export function NoAccessPage({
   /** The role holds the module; the one figure this page shows is hidden from it (Hidden Fields). */
   hiddenFigure?: boolean;
 }) {
-  const { title, purpose, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
+  const found = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
+  // Named as the menu names them. What a module is for is written in English only, and is left out otherwise.
+  const named = (label: string) => navT((k, o) => String(i18n.t(k, o)), label);
+  const title = named(found.title);
+  const screens = found.screens.map(named);
+  const purpose = currentLocale().startsWith("en") || tr(found.purpose) !== found.purpose ? tr(found.purpose) : "";
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");
@@ -73,6 +78,7 @@ export function NoAccessPage({
           title: tv("Access request: {{title}} ({{moduleKey}})", { title, moduleKey }),
           body:
             tv("I tried to open {{pathname}} and do not have access to {{title}} ({{moduleKey}}).", { pathname, title, moduleKey }) +
+            "\n" +
             (hiddenFigure
               ? tr("My role has the module, but this page's figures are hidden from it (Control, Roles, Hidden Fields).")
               : tr("Please review my role's grant for this module.")),
@@ -106,9 +112,7 @@ export function NoAccessPage({
         <h1 className="mt-5 font-display text-2xl tracking-tight">
           {tv("{{title}} is not part of your access", { title })}
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {purpose}
-        </p>
+        {purpose && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{purpose}</p>}
 
         {screens.length > 1 && (
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">

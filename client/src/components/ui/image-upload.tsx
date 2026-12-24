@@ -266,10 +266,7 @@ export function FilePicker({
   const pasteTargetRef = React.useRef<HTMLSpanElement>(null);
   const [pasteArmed, setPasteArmed] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
-  const pasteCopy = React.useMemo(
-    () => pasteControlCopy(accept, variant),
-    [accept, variant],
-  );
+  const pasteCopy = pasteControlCopy(accept, variant);
 
   // ONE listener for the ONE clipboard: a capture-phase `paste` on window sees
   // a paste into any focusable element and, when the clipboard holds a file the

@@ -15031,6 +15031,7 @@ export const en = {
     "Set Up Quick PIN": "Set Up Quick PIN",
     "The old PIN stops working on every device.": "The old PIN stops working on every device.",
     "Synced_passkey": "Synced",
+    "This screen": "This screen",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -30094,6 +30095,7 @@ export const fr: Dict = {
     "Set Up Quick PIN": "Configurer le code PIN rapide",
     "The old PIN stops working on every device.": "L'ancien code PIN cesse de fonctionner sur tous les appareils.",
     "Synced_passkey": "Synchronisée",
+    "This screen": "Cet écran",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",
