@@ -57,6 +57,9 @@ import { useKeepDrawerOpen } from "../drawer/comms-surface";
  *  the drawer can shrink and open again before the last one lands, and the new
  *  composer must not read the words from before it. */
 const draftWrites = new Map<string, Promise<unknown>>();
+/** Clean-ups on their way, per conversation, for the same reason: a person who
+ *  leaves and comes back meanwhile must not find the words about to be sent. */
+const cleanUps = new Map<string, Promise<unknown>>();
 
 /** What the composer hands the thread when the thread owns the send. */
 export type QueuedSend = {
@@ -309,8 +312,13 @@ export function Composer({
   }
   React.useEffect(() => {
     let alive = true;
-    const writing = draftWrites.get(channelId);
-    (writing ? writing.then(() => api.getChannelDraft(channelId)) : api.getChannelDraft(channelId))
+    // The clean-up first: when it sends, clearing the draft is a write of its own.
+    const settled = async () => {
+      await cleanUps.get(channelId);
+      await draftWrites.get(channelId);
+      return api.getChannelDraft(channelId);
+    };
+    (cleanUps.has(channelId) || draftWrites.has(channelId) ? settled() : api.getChannelDraft(channelId))
       .then((d) => {
         if (!alive) return;
         if (untouched.current && d?.body) {
@@ -437,11 +445,10 @@ export function Composer({
   }
   async function clearDraft() {
     stopDraftTimer();
-    unsaved.current = null;
+    // No words: a write that clears, in its turn behind any on its way.
+    unsaved.current = "";
+    writeDraft();
     await draftWrites.get(channelId);
-    await api.clearChannelDraft(channelId).catch(() => {
-      /* @silent:storage — successful send is authoritative */
-    });
   }
   /** Back into the box, at the end, after anything that took focus away. */
   function refocus() {
@@ -523,22 +530,22 @@ export function Composer({
    * A person who opens another conversation meanwhile still has it sent: they
    * asked for that. A clean-up that fails sends nothing.
    */
-  async function cleanUpAndSend() {
+  function cleanUpAndSend() {
     if (!canSend || busyRef.current || cleanUpSpent) return;
+    const run = correctAndSend().finally(() => {
+      if (cleanUps.get(channelId) === run) cleanUps.delete(channelId);
+    });
+    cleanUps.set(channelId, run);
+  }
+  async function correctAndSend() {
     setCleanUpSpent(true);
     setCleanUpNote(null);
     busyRef.current = true;
     setBusy(true);
     setCleaning(true);
     // The box may be gone before the answer comes: the words are kept first.
-    if (!editingMessage) {
-      stopDraftTimer();
-      draftWrites.current = draftWrites.current
-        .then(() => api.saveChannelDraft(channelId, text))
-        .catch(() => {
-          /* @silent:storage — the words are still in the box */
-        });
-    }
+    stopDraftTimer();
+    writeDraft();
     let corrected: string | null = null;
     try {
       corrected = (await api.cleanUpMessage(channelId, text.trim())).text;
@@ -790,9 +797,7 @@ export function Composer({
               <CleanUpButton
                 editing={!!editingMessage}
                 text={text}
-                onConfirm={() => {
-                  void cleanUpAndSend();
-                }}
+                onConfirm={cleanUpAndSend}
                 onKeepTyping={refocus}
               />
             )

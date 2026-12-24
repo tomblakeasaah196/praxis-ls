@@ -13,6 +13,7 @@ import { Composer } from "./composer";
 const mocks = vi.hoisted(() => ({
   cleanUpMessage: vi.fn(),
   editMessage: vi.fn(),
+  getChannelDraft: vi.fn(),
   saveChannelDraft: vi.fn(),
   clearChannelDraft: vi.fn(),
   toastError: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock("@/lib/fault-capture", async (importOriginal) => ({
 }));
 vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/smartcomm-api")>()),
-  getChannelDraft: vi.fn().mockResolvedValue(null),
+  getChannelDraft: mocks.getChannelDraft,
   clearChannelDraft: mocks.clearChannelDraft,
   saveChannelDraft: mocks.saveChannelDraft,
   previewLink: vi.fn().mockResolvedValue({ card: null }),
@@ -68,6 +69,7 @@ beforeEach(() => {
   mocks.cleanUpMessage.mockReset().mockResolvedValue({ text: "Je vous envoie le document demain après-midi.", changed: true });
   mocks.editMessage.mockReset().mockResolvedValue({});
   mocks.saveChannelDraft.mockReset().mockResolvedValue(undefined);
+  mocks.getChannelDraft.mockReset().mockResolvedValue(null);
   mocks.clearChannelDraft.mockReset().mockResolvedValue(undefined);
   mocks.toastError.mockReset();
   mocks.upload = { busy: false, items: [] };
@@ -183,10 +185,36 @@ describe("one press corrects the message and sends it", () => {
     expect(queue.mock.calls[0][0].body).toBe("Je vous envoie");
   });
 
+  it("does not bring the old words back to a person who returns before it is sent", async () => {
+    let answer: (v: { text: string; changed: boolean }) => void = () => {};
+    mocks.cleanUpMessage.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    // The server's copy of the draft, as the writes leave it.
+    let draft: string | null = null;
+    mocks.saveChannelDraft.mockImplementation(async (_id: string, body: string) => { draft = body; });
+    mocks.clearChannelDraft.mockImplementation(async () => { draft = null; });
+    mocks.getChannelDraft.mockImplementation(async () => ({ body: draft }));
+    const { unmount } = open();
+    const sent = queue;
+    await act(async () => {});
+    type("je vous envoi");
+    await confirmCleanUp();
+    unmount();
+    open();
+    await act(async () => {});
+    expect(draft).toBe("je vous envoi");
+    expect(editorOf().getText()).toBe("");
+    await act(async () => answer({ text: "Je vous envoie", changed: true }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(draft).toBeNull();
+    expect(editorOf().getText()).toBe("");
+  });
+
   it("saves an edit instead of sending it again", async () => {
     const onCancelEdit = vi.fn();
     open({ editingMessage: { message_id: "m-1", body: "je vous envoi" } as CommMessage, onCancelEdit });
-    await act(async () => {});
+    // Editing puts the caret in the box, a frame later.
+    await waitFor(() => expect(editorOf().view.dom).toHaveFocus());
     await confirmCleanUp("Clean Up and Save");
     await waitFor(() =>
       expect(mocks.editMessage).toHaveBeenCalledWith("m-1", "Je vous envoie le document demain après-midi."),
