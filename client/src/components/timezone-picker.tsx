@@ -277,7 +277,7 @@ export function TimezonePicker({
           ) : value ? (
             <span className="truncate">{value}</span>
           ) : (
-            <span className="text-muted-foreground">{tr("Select a timezone…")}</span>
+            <span className="truncate text-muted-foreground">{tr("Select a timezone…")}</span>
           )}
           <span aria-hidden className="shrink-0 text-muted-foreground">
             ▾

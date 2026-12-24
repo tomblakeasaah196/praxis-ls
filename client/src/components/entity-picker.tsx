@@ -269,7 +269,7 @@ export function EntityPicker({
               )}
             </span>
           ) : (
-            <span className="text-muted-foreground">
+            <span className="truncate text-muted-foreground">
               {placeholder || tr("Select an entity…")}
             </span>
           )}

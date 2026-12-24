@@ -382,6 +382,8 @@ type FieldSpec = {
      */
     | "search";
   options?: { value: string; label: string }[];
+  /** The empty choice of a select, when "None" has to agree with a feminine label. */
+  none?: string;
   placeholder?: string;
   /**
    * What the field is for, rendered behind an ⓘ beside the label (audit E-16,
@@ -832,7 +834,7 @@ function ChildModal({
                   value={(values[f.key] as string) || ""}
                   onChange={(e) => set(f.key, e.target.value)}
                 >
-                  <option value="">{tr("None")}</option>
+                  <option value="">{f.none || tr("None")}</option>
                   {(f.options || []).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -1241,7 +1243,7 @@ const addressFields = (): FieldSpec[] => [
   { key: "postal_code", label: tr("Postal Code") },
   { key: "country_code", label: tr("Country"), type: "country" },
   { key: "po_box", label: tr("PO Box") },
-  { key: "is_primary", label: tr("Primary"), type: "checkbox" },
+  { key: "is_primary", label: trc("Primary", "feminine"), type: "checkbox" },
   {
     key: "is_public",
     label: tr("Public on the Website"),
@@ -1254,7 +1256,7 @@ const addressFields = (): FieldSpec[] => [
   { key: "public_label_en", label: tr("Public Label (EN)"), placeholder: "Douala operations desk" },
   {
     key: "is_active",
-    label: tr("Active"),
+    label: trc("Active", "feminine"),
     type: "checkbox",
     defaultValue: true,
     about: tr("An old office stays on file rather than being deleted."),
@@ -1293,6 +1295,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
     key: "jurisdiction_id",
     label: tr("Tax Jurisdiction"),
     type: "select",
+    none: trc("None", "feminine"),
     options: nameOpts(
       lk.jurisdictions,
       (j) => j.jurisdiction_id,
@@ -1312,6 +1315,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
     key: "filing_frequency",
     label: tr("Filing Frequency"),
     type: "select",
+    none: trc("None", "feminine"),
     options: opts(["MONTHLY", "QUARTERLY", "BIMONTHLY", "ANNUAL", "ON_EVENT"], "filing"),
   },
   {
@@ -1355,7 +1359,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
     type: "checkbox",
   },
   { key: "is_primary", label: tr("Primary for This Country"), type: "checkbox" },
-  { key: "is_active", label: tr("Active"), type: "checkbox", defaultValue: true },
+  { key: "is_active", label: trc("Active", "feminine"), type: "checkbox", defaultValue: true },
   { key: "notes", label: tr("Notes"), type: "textarea" },
 ];
 
@@ -2290,7 +2294,7 @@ export function EntityDossier({
                     subtitle={r.country_code ? countryName(r.country_code) : undefined}
                     pills={
                       <>
-                        {r.is_primary ? <Pill tone="ok">{tr("Primary")}</Pill> : null}
+                        {r.is_primary ? <Pill tone="ok">{trc("Primary", "feminine")}</Pill> : null}
                         {verification(r)}
                       </>
                     }
@@ -2328,7 +2332,7 @@ export function EntityDossier({
                       {r.is_primary ? (
                         <>
                           {" "}
-                          <Pill tone="ok">{tr("Primary")}</Pill>
+                          <Pill tone="ok">{trc("Primary", "feminine")}</Pill>
                         </>
                       ) : null}
                     </Td>

@@ -231,7 +231,7 @@ export function LegalFormPicker({
               </span>
             </span>
           ) : (
-            <span className="text-muted-foreground">
+            <span className="truncate text-muted-foreground">
               {country ? tr("Select a legal form…") : tr("Select a country first…")}
             </span>
           )}

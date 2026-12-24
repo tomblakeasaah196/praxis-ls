@@ -123,7 +123,7 @@ export function SmartCurrencyPicker({
                 </span>
               </>
             ) : (
-              <span className="text-muted-foreground">{tr("Select a currency…")}</span>
+              <span className="truncate text-muted-foreground">{tr("Select a currency…")}</span>
             )}
           </span>
           <span aria-hidden className="text-muted-foreground">

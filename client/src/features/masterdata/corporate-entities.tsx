@@ -32,7 +32,7 @@
  */
 
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
@@ -816,7 +816,7 @@ function EntityForm({
                 set("default_tax_jurisdiction_id", e.target.value)
               }
             >
-              <option value="">{tr("None")}</option>
+              <option value="">{trc("None", "feminine")}</option>
               {(jurisdictions || []).map((j) => (
                 <option key={j.jurisdiction_id} value={j.jurisdiction_id}>
                   {j.name}
@@ -854,7 +854,7 @@ function EntityForm({
               value={v.parent_entity_id || null}
               onChange={(id) => set("parent_entity_id", id ?? "")}
               excludeIds={row ? [row.entity_id] : []}
-              emptyLabel={tr("None")}
+              emptyLabel={trc("None", "feminine")}
             />
           </Field>
           {v.parent_entity_id && (

@@ -327,7 +327,7 @@ export function SwitchToLiveButton({
         type="button"
         onClick={() => setConfirming(true)}
         aria-haspopup="dialog"
-        className="ml-1 underline underline-offset-2 hover:no-underline"
+        className="ml-1 shrink-0 whitespace-nowrap underline underline-offset-2 hover:no-underline"
       >
         {tr("Switch to live")}
       </button>

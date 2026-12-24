@@ -94,7 +94,7 @@ export function SmartCountryPicker({
                 <span className="text-muted-foreground">+{selected.phone}</span>
               </>
             ) : (
-              <span className="text-muted-foreground">{tr("Select a country…")}</span>
+              <span className="truncate text-muted-foreground">{tr("Select a country…")}</span>
             )}
           </span>
           <span aria-hidden className="text-muted-foreground">
