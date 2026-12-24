@@ -793,12 +793,12 @@ indiqué par son immatriculation.
 ### Tenir le calendrier des déclarations {#mdp-filing-keep needs="MOD-01 edit"}
 
 1. Ajoutez d'abord l'immatriculation fiscale de la société : **Add Tax Registration** (« Ajouter une
-   immatriculation fiscale ») dans **Tax & Jurisdiction** (« Fiscalité et juridiction »), avec son impôt, son numéro, son régime et sa
+   immatriculation ») dans **Tax & Jurisdiction** (« Fiscalité et juridiction »), avec son impôt, son numéro, son régime et sa
    périodicité de déclaration.
 2. Appuyez sur **Generate Now** (« Générer maintenant ») pour mettre le calendrier à jour immédiatement. Il se
    met aussi à jour chaque nuit.
 3. Sur une ligne, appuyez sur **Assign** (« Attribuer ») pour désigner qui la dépose, sur **Mark Done**
-   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Accorder une dispense ») avec la
+   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Dispenser du dépôt ») avec la
    raison quand elle n'est pas due.
 
 [Vidéo : Assign, Mark Done et Waive](video:mdp2-your-companies@03:02)

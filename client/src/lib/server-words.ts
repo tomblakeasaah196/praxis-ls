@@ -89,8 +89,25 @@ function isValue(text: string, gap: string, first: boolean): boolean {
   });
 }
 
-/** "1,234,567.50 XAF" → "1 234 567,50 XAF", "ending 5521" → « se terminant par 5521 », or null when it is neither. */
+const DAYS = "Mon Tue Wed Thu Fri Sat Sun".split(" "); // @french:keep what the server writes, read here
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "); // @french:keep what the server writes, read here
+const MOMENT = new RegExp(`^(?:(${DAYS.join("|")})[a-z]*,? )?(\\d{1,2}) (${MONTHS.join("|")})([a-z]*)(?: (\\d{4}))?(,? \\d{2}:\\d{2})?$`);
+
+/** "Tue 1 Dec, 14:00" → « mar. 1 déc., 14:00 », as the server writes a day in a sentence, or null. */
+function moment(text: string): string | null {
+  const [, weekday, day, month, rest = "", year, time = ""] = MOMENT.exec(text) ?? [];
+  if (!day) return null;
+  // The first of January 2024 was a Monday, and 2024 has a 29 February.
+  const said = (at: Date, how: Intl.DateTimeFormatOptions) => at.toLocaleDateString(currentLocale(), { ...how, timeZone: "UTC" });
+  const name = weekday ? `${said(new Date(Date.UTC(2024, 0, 1 + DAYS.indexOf(weekday))), { weekday: "short" })} ` : "";
+  const date = new Date(Date.UTC(Number(year ?? 2024), MONTHS.indexOf(month), Number(day)));
+  return name + said(date, { day: "numeric", month: rest.length > 1 ? "long" : "short", ...(year ? { year: "numeric" } : {}) }) + time;
+}
+
+/** "1,234,567.50 XAF" → "1 234 567,50 XAF", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
 function figure(text: string): string | null {
+  const day = moment(text);
+  if (day) return day;
   const [, hidden] = /^ending (\w{1,4})$/.exec(text) ?? [];
   if (hidden) return tv("ending {{digits}}", { digits: hidden });
   const [, digits, currency = ""] = /^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?)( [A-Z]{3})?$/.exec(text) ?? [];

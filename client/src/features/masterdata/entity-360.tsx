@@ -2648,7 +2648,7 @@ export function EntityDossier({
           )}
           <KpiRow stack>
             <KpiTile
-              label={tr("Expired")}
+              label={trc("Expired", "count")}
               value={num(renewalsView.counts.expired)}
               onClick={() => setRenewalDrill("EXPIRED")}
             />

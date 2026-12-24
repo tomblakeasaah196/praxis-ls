@@ -1,6 +1,6 @@
 ---
 title: Données de base · Vos services, coûts et tarifs
-summary: Les services que vous vendez et leurs chaînes de jalons, le dictionnaire de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, et les tarifs que lit le calcul des coûts par transporteur et par type de conteneur.
+summary: Les services que vous vendez et leurs chaînes de jalons, le dictionnaire de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, et les tarifs que lit le chiffrage, par transporteur et par type de conteneur.
 ---
 
 Trois registres décrivent ce que votre entreprise vend et ce que cela lui coûte. Les **Service Types**

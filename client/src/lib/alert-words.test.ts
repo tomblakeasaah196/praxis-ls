@@ -51,7 +51,14 @@ const CATALOGUE: Line[] = [
   ["New enquiry", "New enquiry: Paul Ndongo, I need a price for a container. Call me.", "Nouvelle demande de contact", "Nouvelle demande de contact : Paul Ndongo, I need a price for a container. Call me."],
   ["Contract: Estelle Manga", "SLS-CTR-2027-0001, issued.", "Contrat : Estelle Manga", "SLS-CTR-2027-0001, émis."],
   ["New application", "Estelle Manga applied for Magasinier.", "Nouvelle candidature", "Estelle Manga postule comme Magasinier."],
-  ["Acme: complete before the first invoice", "Still required: Legal Name, Tax Residency. Operations file SLS-2027-0012 is open.", "Acme : à compléter avant la première facture", "Encore obligatoire : Raison sociale, Résidence fiscale. Le dossier d'opérations SLS-2027-0012 est ouvert."],
+  ["Acme: complete before the first invoice", "Still required: Legal Name, Tax Residency. Operations file SLS-2027-0012 is open.", "Acme : à compléter avant la première facture", "Il manque encore : Raison sociale, Résidence fiscale. Le dossier d'opérations SLS-2027-0012 est ouvert."],
+];
+
+/** A day is written as French writes it; the event and its place are as they were typed. */
+const DAYS: Line[] = [
+  ["You're invited", "“Weekly operations meeting” takes place on Tue 1 Dec, 14:00, Douala office, meeting room.", "Vous avez une invitation", "« Weekly operations meeting » aura lieu le mar. 1 déc., 14:00, Douala office, meeting room."],
+  ["You're invited", "“Budget 2027” takes place on Mon 4 Jan, 09:30.", "Vous avez une invitation", "« Budget 2027 » aura lieu le lun. 4 janv., 09:30."],
+  ["You're invited", "You're invited to “Budget 2027”.", "Vous avez une invitation", "Invitation : « Budget 2027 »."],
 ];
 
 /** Several parts on one line: ours are said in French, a name or what the client typed is left alone. */
@@ -78,7 +85,7 @@ describe("an alert, in French", () => {
   beforeAll(async () => { await i18n.changeLanguage("fr"); });
   afterAll(async () => { await i18n.changeLanguage("en"); });
 
-  it.each([...APPROVALS, ...CHANGES, ...CATALOGUE, ...CLIENTS, ...SECURITY])("%s | %s", (title, body, title_fr, body_fr) => {
+  it.each([...APPROVALS, ...CHANGES, ...CATALOGUE, ...DAYS, ...CLIENTS, ...SECURITY])("%s | %s", (title, body, title_fr, body_fr) => {
     expect(seen(title, body)).toEqual([title_fr, body_fr]);
   });
 

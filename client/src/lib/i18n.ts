@@ -201,6 +201,14 @@ export function navT(t: (k: string, o?: { defaultValue?: string }) => string, la
 }
 
 /**
+ * Where a text's French is: with the texts, or with the menu's names when it is
+ * only there. The title of "Expense Rates" is then French the day its name in
+ * the menu is, and is the same name.
+ */
+const keysOf = (label: string, lang: string = i18n.language): string | string[] =>
+  lang === "fr" ? [`strings.${label}`, `nav.${label}`] : `strings.${label}`;
+
+/**
  * Translate a UI string by its exact English text (fallback: English).
  *
  * Bulk-conversion path for the remaining screens: the `strings` dictionary in
@@ -210,7 +218,7 @@ export function navT(t: (k: string, o?: { defaultValue?: string }) => string, la
  * when the toggle flips.
  */
 export function tr(label: string): string {
-  const out = i18n.t(`strings.${label}`, { defaultValue: label });
+  const out = i18n.t(keysOf(label), { defaultValue: label });
   return typeof out === "string" ? out : label;
 }
 
@@ -220,7 +228,7 @@ export function tr(label: string): string {
  * so a French "Vu le {{date}} à {{time}}" keeps its word order.
  */
 export function tv(label: string, vars: Record<string, string | number>): string {
-  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars });
+  const out = i18n.t(keysOf(label), { defaultValue: label, ...vars });
   return typeof out === "string" ? out : label;
 }
 
@@ -261,7 +269,7 @@ export function trx(label: string, pieces: Record<string, React.ReactNode>): Rea
  * Everything else follows the app's language through tr() and tv().
  */
 export function trIn(lang: "en" | "fr", label: string, vars: Record<string, string | number> = {}): string {
-  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars, lng: lang });
+  const out = i18n.t(keysOf(label, lang), { defaultValue: label, ...vars, lng: lang });
   return typeof out === "string" ? out : label;
 }
 

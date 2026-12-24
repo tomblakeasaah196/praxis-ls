@@ -2307,7 +2307,7 @@ async function notifyInvitation(client, event, row, actorId) {
       userId: row.user_id,
       eventTypeKey: events.EVENT_PARTICIPANT_INVITED,
       title: "You're invited",
-      body: when ? `“${event.title}”, ${when}${event.location ? `, ${event.location}` : ""}.` : `You're invited to “${event.title}”.`,
+      body: when ? `“${event.title}” takes place on ${when}${event.location ? `, ${event.location}` : ""}.` : `You're invited to “${event.title}”.`,
       about: { actorUserId: actorId },
       entityRef: `calendar_event:${event.calendar_event_id}`,
       priority: "NORMAL",

@@ -252,7 +252,7 @@ function AttendanceLog({ date }: { date: string }) {
               {r.minutes_late ? tv("Late {{n}} min", { n: num(r.minutes_late) }) : tr("Late")}
             </Pill>
           )}
-          {r.review_status === "PENDING" && <Pill tone="warn">{tr("Held")}</Pill>}
+          {r.review_status === "PENDING" && <Pill tone="warn">{trc("Held", "punch")}</Pill>}
           {r.review_status === "REJECTED" && <Pill tone="bad">{tr("Rejected")}</Pill>}
           {r.punched_offline && <Pill tone="mute">{tr("Offline")}</Pill>}
         </span>

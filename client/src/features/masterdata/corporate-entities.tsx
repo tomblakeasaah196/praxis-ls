@@ -32,6 +32,7 @@
  */
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
@@ -1025,11 +1026,13 @@ export function CorporateEntitiesPage() {
       .getEntity(editId)
       .then((row) => {
         if (!mounted.current || !row?.entity_id) return;
-        setSelId(row.entity_id);
-        setSelRow(row);
-        // The form comes after the record: on a phone the record is a sheet of its
-        // own, and the one that opens second is the one on top.
-        requestAnimationFrame(() => mounted.current && setEditing(row));
+        // The record is on the page before the form is asked for: on a phone it is
+        // a sheet of its own, and the one that opens second is the one on top.
+        flushSync(() => {
+          setSelId(row.entity_id);
+          setSelRow(row);
+        });
+        setEditing(row);
       })
       .catch((err) => {
         // Real handling rather than silence: a deep link someone followed is

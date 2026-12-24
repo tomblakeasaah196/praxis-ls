@@ -225,7 +225,7 @@ describe("the email somebody may ask for on top", () => {
     expect(mail("ops1").lead[0]).toContain("Take it");
     expect(mail("both").heading).toBe("A costing was asked for Acme");
     expect(mail("both").lead[0]).not.toContain("Take it");
-    expect(mail("both", "fr").heading).toBe("Un calcul des coûts est demandé pour Acme");
+    expect(mail("both", "fr").heading).toBe("Un chiffrage est demandé pour Acme");
   });
 
   it("offers the quotation only to a reader who can make it", async () => {
