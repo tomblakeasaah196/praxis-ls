@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Composer from "./index";
 
 const { saveDraft, uploadAttachment, draftAttachments } = vi.hoisted(() => ({
@@ -133,5 +133,33 @@ describe("a prefilled email", () => {
     // Once only: what the person types afterwards is theirs.
     view.rerender(<Composer connectionId="conn-1" initialBodyHtml="<p>Dear candidate</p>" />);
     expect(kept.commands.setContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the recipients the app filled in when it is saved as a draft", async () => {
+    // A reply closed and reopened from Drafts was addressed to nobody: only
+    // what somebody typed was saved, and a filled-in recipient never was.
+    editors.current = editor(false);
+    render(
+      <Composer
+        connectionId="conn-1"
+        initialTo={["ada@client.example"]}
+        initialCc={["bo@client.example"]}
+        subjectPrefix="SLAS-SQ-2026-0004: "
+      />,
+    );
+    expect(saveDraft).not.toHaveBeenCalled();
+    const subject = screen.getByLabelText("Subject");
+    fireEvent.change(subject, { target: { value: "SLAS-SQ-2026-0004: Packing list" } });
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(saveDraft.mock.calls[0][0]).toMatchObject({
+      to_address: ["ada@client.example"],
+      cc_address: ["bo@client.example"],
+      subject: "SLAS-SQ-2026-0004: Packing list",
+    });
+
+    // The first save only: after it, a save carries what changed and nothing else.
+    fireEvent.change(subject, { target: { value: "SLAS-SQ-2026-0004: Packing list, please" } });
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(saveDraft.mock.calls[1][0]).not.toHaveProperty("to_address");
   });
 });

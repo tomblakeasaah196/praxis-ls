@@ -286,6 +286,20 @@ export function Composer({
   const draftIdRef = React.useRef<string | null>(null);
   draftIdRef.current = draftId;
 
+  /* What the caller filled in, for the FIRST save. Autosave sends what changed,
+   * and a recipient nobody touched never changed: a reply or a lead's email,
+   * closed and reopened from Drafts, was addressed to nobody (24/12/2026). */
+  const [prefilled] = React.useState<Partial<api.Draft>>(() => {
+    if (draft) return {};
+    const line = initialSubject || subjectPrefix;
+    return {
+      ...(initialTo.length ? { to_address: initialTo } : {}),
+      ...(initialCc.length ? { cc_address: initialCc } : {}),
+      ...(initialBcc.length ? { bcc_address: initialBcc } : {}),
+      ...(line ? { subject: line } : {}),
+    };
+  });
+
   const editor = useComposerEditor({
     // Read once, at mount — `useComposerEditor` builds the instance with an
     // empty dependency list so a keystroke never rebuilds it and loses the
@@ -357,6 +371,7 @@ export function Composer({
         reply_to_message_id: replyToMessageId,
         kind,
         ...(writtenFrom ? { entity_ref: writtenFrom } : {}),
+        ...(draftIdRef.current ? {} : prefilled),
         ...changed,
       });
       setDraftId(saved.email_draft_id);
@@ -368,7 +383,7 @@ export function Composer({
       Object.assign(dirtyRef.current, changed);
       reportActionError(err);
     }
-  }, [from, threadId, replyToMessageId, kind, writtenFrom]);
+  }, [from, threadId, replyToMessageId, kind, writtenFrom, prefilled]);
 
   const touch = React.useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -424,12 +439,13 @@ export function Composer({
       const saved = await api.saveDraft({
         email_connection_id: from, email_thread_id: threadId, kind,
         ...(writtenFrom ? { entity_ref: writtenFrom } : {}),
+        ...prefilled,
       });
       id = saved.email_draft_id;
       setDraftId(id);
     }
     return id;
-  }, [flush, from, threadId, kind, writtenFrom]);
+  }, [flush, from, threadId, kind, writtenFrom, prefilled]);
 
   /* A reopened draft brings its files back. Without this the tray is empty and
    * the operator, seeing no attachment, adds the PDF a second time — and the
