@@ -317,6 +317,14 @@ async function listThreads(client, userId, q = {}) {
                          WHERE m8.email_thread_id = t.email_thread_id AND s8.user_id = $1 AND s8.is_starred)`);
   }
 
+  // Whose message the row speaks for: the newest one somebody really wrote. An
+  // unfinished draft, or one deleted in another program (it comes back with no
+  // sender), is not a word in the conversation: 41 rows read "Unknown sender"
+  // for it (MAI-17). In Drafts, the draft is what the reader is looking for.
+  const lastWord = (m) => (q.folder === "DRAFTS"
+    ? `${m}.received_at DESC`
+    : `(${m}.folder IS NOT DISTINCT FROM 'DRAFTS' OR ${m}.from_address = '${UNKNOWN_SENDER}'), ${m}.received_at DESC`);
+
   const limit = add(Math.min(Math.max(Number(q.limit) || 50, 1), 200));
   const { rows } = await client.query(
     `SELECT t.email_thread_id, t.email_connection_id, t.thread_key, t.subject,
@@ -332,9 +340,9 @@ async function listThreads(client, userId, q = {}) {
             EXISTS (SELECT 1 FROM email_message ms JOIN email_message_state ss ON ss.email_message_id = ms.email_message_id
                      WHERE ms.email_thread_id = t.email_thread_id AND ss.user_id = $1 AND ss.is_starred) AS is_starred,
             (SELECT m9.body_preview FROM email_message m9
-              WHERE m9.email_thread_id = t.email_thread_id ORDER BY m9.received_at DESC LIMIT 1) AS preview,
+              WHERE m9.email_thread_id = t.email_thread_id ORDER BY ${lastWord("m9")} LIMIT 1) AS preview,
             (SELECT m10.from_address FROM email_message m10
-              WHERE m10.email_thread_id = t.email_thread_id ORDER BY m10.received_at DESC LIMIT 1) AS last_from,
+              WHERE m10.email_thread_id = t.email_thread_id ORDER BY ${lastWord("m10")} LIMIT 1) AS last_from,
             -- The name the other side signs with, so the list reads "Estelle Ngo Bikai", not "estelle.ngobikai".
             (SELECT m11.from_name FROM email_message m11
               WHERE m11.email_thread_id = t.email_thread_id AND m11.direction = 'IN' AND m11.from_name IS NOT NULL
@@ -362,7 +370,7 @@ async function listThreads(client, userId, q = {}) {
            FROM email_message ml
            LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
           WHERE ml.email_thread_id = t.email_thread_id
-          ORDER BY ml.received_at DESC LIMIT 1) last ON true
+          ORDER BY ${lastWord("ml")} LIMIT 1) last ON true
        -- Who the newest message was written to, by name, only for a list
        -- arranged by it: no other list draws it, and it is a lookup per row.
        LEFT JOIN LATERAL (
