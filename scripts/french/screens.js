@@ -92,7 +92,7 @@ const SAME = new Set(
   `praxis praxisls ls ai ohada syscohada dsf incoterm incoterms eta ata etd atd b/l awb lta tva xaf xof eur usd mm ngn cnps niu rccm iban
    swift bic rib pdf csv xls xlsx docx png jpg jpeg svg webp gif ico json xml html css url api id sms whatsapp google microsoft outlook gmail
    youtube linkedin facebook instagram tiktok twitter x teams zoom slack github mtn orange momo visa mastercard paypal chrome safari
-   firefox edge android ios iphone ipad windows macos mac linux km kg cbm teu mb gb kb tb ok n/a v h min utc gmt vs ctrl shift
+   firefox edge android ios iphone ipad windows macos mac linux km kg cbm mb gb kb tb ok n/a v h min utc gmt vs ctrl shift
    alt esc tab enter cmd qr pwa otp pin rgb rgba hex hsl wcag seo en fr english français faq kyc avl hs cif fob exw dap ddp fcl lcl imo
    e-mail tel fax ttc ht vat fx kpi http https bearer iso elf iana tzdb cm cemac beac bceao claude gemini openai messenger telegram
    opera chromeos`.split(/\s+/),
@@ -122,7 +122,7 @@ function readsAsWords(text) {
   if (t.split(/[^\p{L}]+/u).filter(Boolean).every((w) => /^(d{1,4}|D{1,4}|M{1,5}|m{1,2}|y{2,4}|Y{2,4}|H{1,2}|h{1,2}|s{1,2}|[aAT]|E{1,4}|Z{1,2})$/.test(w))) return false; // dd/MM/yyyy
   if (/\{\s*[a-z-]+\s*:[^}]*\}/.test(t)) return false; // a style sheet
   // A list of CSS classes: every part is one, and at least one looks like nothing else.
-  const parts = t.split(/\s+/);
+  const parts = t.replace(/\$\{…\}/g, "").trim().split(/\s+/);
   if (parts.every((p) => /^[-!a-z0-9:[\]/.()%#,_&>*=~'"@]+$/.test(p)) && parts.some((p) => /[a-z\d]-[a-z\d]|:|\[/.test(p)) && !/[.!?…]$/.test(t)) return false;
   const words = t.replace(/\$\{…\}|\{\{\w+\}\}/g, " ").match(/[\p{L}][\p{L}\d'’&/-]*/gu) || [];
   return words.some((w) => w.length > 1 && !SAME.has(w.toLowerCase()));

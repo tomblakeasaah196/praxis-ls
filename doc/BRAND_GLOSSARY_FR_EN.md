@@ -72,6 +72,7 @@ _dossier_ and should use it **more** than it currently does.
 | Shipper                    | Expéditeur                       | _chargeur_ in shipping-line context           |
 | Carrier                    | Transporteur                     |                                               |
 | Container                  | Conteneur                        | never _container_                             |
+| TEU                        | EVP                              | _équivalent vingt pieds_                      |
 | Milestone                  | **Jalon**                        | _étape_ only in a generic UI sense            |
 | ETA / ATA                  | ETA / ATA                        | kept — the industry uses them                 |
 | Port of discharge (POD)    | Port de déchargement             |                                               |

@@ -182,7 +182,7 @@ export function EquipmentStep({
                       {typeLabel(t)}
                       {t.extra?.teu ? (
                         <span className="ml-1 micro text-muted-foreground">
-                          {t.extra.teu} TEU
+                          {tv("{{n}} TEU", { n: num(t.extra.teu) })}
                         </span>
                       ) : null}
                     </label>
