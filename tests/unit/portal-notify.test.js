@@ -473,7 +473,7 @@ describe("everything else, batched", () => {
     expect(asked.text).toContain("From: Lomé\nTo: Parakou");
     mockEmails.length = 0;
     const moved = await emailFor("SHIPMENTS", "milestone.advanced", `milestone_instance:${STAGE}`, {
-      stages: async () => [{ milestone_instance_id: STAGE, label: "Dédouanement terminé", label_en: "Customs cleared", completed_at: "2026-12-22T09:00:00Z", dossier_id: SHIP, dossier_ref: "PRX-2026-0418", pol: "Douala", pod: "Bangui" }],
+      stages: async () => [{ milestone_instance_id: STAGE, label: "Dédouanement terminé", label_en: "Customs cleared", completed_at: "2026-12-22T09:00:00Z", dossier_id: SHIP, dossier_ref: "PRX-2026-0418", origin: "Douala", destination: "Bangui" }],
     }, { ...MARIE, email_off: [], push_off: [] });
     expect(moved.subject).toBe("Shipment PRX-2026-0418: Customs cleared");
     expect(moved.text).toContain("From: Douala\nTo: Bangui");
@@ -660,7 +660,7 @@ describe("a quote request made in the portal (B3)", () => {
 
 const TEAM_MSG = {
   message_id: MSG, client_id: CLIENT, dossier_id: SHIP, direction: "STAFF", body: "The truck left Douala.\n\nETA Bangui Friday.",
-  created_at: "2026-09-30T10:00:00Z", client_name: "GOUM", dossier_ref: "PRX-2026-0418", pol: "Douala", pod: "Bangui",
+  created_at: "2026-09-30T10:00:00Z", client_name: "GOUM", dossier_ref: "PRX-2026-0418", origin: "Douala", destination: "Bangui",
   author_email: "tom@smartls.cm", author_name: "Tom Blake",
   attachments: [{ attachment_id: "a1", kind: "FILE", file_name: "BL.pdf", mime_type: "application/pdf", byte_size: 1200, storage_path: "v/bl.pdf" }],
 };

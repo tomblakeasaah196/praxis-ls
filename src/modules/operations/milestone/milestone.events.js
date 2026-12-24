@@ -32,7 +32,6 @@ module.exports = {
    * reason, so nothing subscribed to it can leak the internal why to a client. */
   COMMITTED_DATE_CHANGED: "milestone.committed_date_changed",
   REBASELINED: "milestone.rebaselined",
-  AT_RISK: "milestone.at_risk",
   OVERDUE: "milestone.overdue",
   SLA_BREACH_FORECAST: "milestone.sla_breach_forecast",
   LOCK_RELEASED: "milestone.lock_released",

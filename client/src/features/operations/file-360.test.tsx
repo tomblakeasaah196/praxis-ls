@@ -273,6 +273,27 @@ describe("Operations File 360 · the page", () => {
     expect(screen.queryByRole("button", { name: /Containers/ })).toBeNull();
   });
 
+  it("says when the cargo is ready and who to call, each number in full (E2E-37)", async () => {
+    const answered = {
+      ...OVERVIEW.dossier,
+      cargo_ready_date: "2027-01-12",
+      pickup_contact_name: "Awa Ndiaye",
+      pickup_contact_phone: "+237 6 90 00 00 01",
+      delivery_contact_name: "Paul Essomba",
+      delivery_contact_phone: "+237 6 90 00 00 02",
+    };
+    renderScreen(<OperationFile360Page />, {
+      routes: { ...routes, [`/operations/${ID}/360`]: { ...OVERVIEW, dossier: answered } },
+      path: `/operations/files/${ID}`,
+      pattern: "/operations/files/:fileId",
+    });
+    expect(await screen.findByText("Cargo Ready")).toBeInTheDocument();
+    expect(screen.getByText(/Awa Ndiaye/)).toBeInTheDocument();
+    // A link a phone can dial, never a line cut off before the number ends.
+    expect(screen.getByRole("link", { name: "+237 6 90 00 00 01" })).toHaveAttribute("href", "tel:+237690000001");
+    expect(screen.getByRole("link", { name: "+237 6 90 00 00 02" })).toHaveAttribute("href", "tel:+237690000002");
+  });
+
   it("offers the lifecycle step the file is actually at", async () => {
     renderPage();
     // IN_PROGRESS advances to COMPLETED, so the control says Complete. Acting on

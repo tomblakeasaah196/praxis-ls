@@ -296,18 +296,39 @@ function RelatedRail({
  * when they answered; nothing here is asked of the client again.
  */
 function ShipmentStartCard({ header }: { header: FileHeader }) {
-  const contact = (name?: string | null, phone?: string | null) => [name, phone].filter(Boolean).join(", ");
-  const pickup = contact(header.pickup_contact_name, header.pickup_contact_phone);
-  const delivery = contact(header.delivery_contact_name, header.delivery_contact_phone);
   // "Answered" means what the API means by it: one shared rule.
   if (!shipmentStart.answeredAny(header)) return null;
-  const hint = [pickup && `${tr("Pickup")}: ${pickup}`, delivery && `${tr("Delivery")}: ${delivery}`].filter(Boolean).join(" · ");
+  const people = [
+    { label: trc("Pickup", "cargo"), name: header.pickup_contact_name, phone: header.pickup_contact_phone },
+    { label: tr("Delivery"), name: header.delivery_contact_name, phone: header.delivery_contact_phone },
+  ].filter((c) => c.name || c.phone);
+  // Its own lines, never the shared card's one cut-off hint: a number nobody
+  // can read to the end is a number nobody can call.
   return (
-    <Record360Card
-      label={tr("Cargo Ready")}
-      value={header.cargo_ready_date ? dateFmt(header.cargo_ready_date) : tr("Not given")}
-      hint={hint || undefined}
-    />
+    <div className="w-full rounded-lg border bg-card px-3.5 py-2.5 sm:col-span-2">
+      <span className="micro uppercase tracking-wide">{tr("Cargo Ready")}</span>
+      <span className="mt-1 block text-sm font-medium text-foreground">
+        {header.cargo_ready_date ? dateFmt(header.cargo_ready_date) : tr("Not given")}
+      </span>
+      {people.length > 0 && (
+        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">
+          {people.map((c) => (
+            <React.Fragment key={c.label}>
+              <dt className="text-muted-foreground">{c.label}</dt>
+              <dd className="break-words text-foreground">
+                {c.name}
+                {c.name && c.phone ? " · " : null}
+                {c.phone && (
+                  <a className="whitespace-nowrap text-primary-ink hover:underline" href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>
+                    {c.phone}
+                  </a>
+                )}
+              </dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }
 

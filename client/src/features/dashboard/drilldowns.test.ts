@@ -234,7 +234,8 @@ describe("kpiRoute — one lookup across every domain", () => {
 describe("buildLateVsEtaDrill", () => {
   const files = [
     { dossier_id: "a", ref: "SL-A", status: "OPEN", eta: "2026-09-01", ata: null, pol: "CNSHA", pod: "CMDLA" },
-    { dossier_id: "b", ref: "SL-B", status: "IN_PROGRESS", eta: "2026-09-13", ata: null },
+    // A road file: no port, so its route is its collection and its delivery.
+    { dossier_id: "b", ref: "SL-B", status: "IN_PROGRESS", eta: "2026-09-13", ata: null, place_receipt: "Douala", place_delivery: "Yaoundé" },
     { dossier_id: "c", ref: "SL-C", status: "IN_PROGRESS", eta: "2026-09-15", ata: null }, // due today: not late
     { dossier_id: "d", ref: "SL-D", status: "OPEN", eta: "2026-09-01", ata: "2026-09-02" }, // arrived
     { dossier_id: "e", ref: "SL-E", status: "COMPLETED", eta: "2026-08-01", ata: null }, // closed
@@ -245,6 +246,7 @@ describe("buildLateVsEtaDrill", () => {
     const d = buildLateVsEtaDrill(files, NOW);
     expect(d.rows.map((r) => r.cells[0])).toEqual(["SL-A", "SL-B"]);
     expect(d.badge.text).toBe("2 late");
+    expect(d.rows.map((r) => r.cells[1])).toEqual(["CNSHA → CMDLA", "Douala → Yaoundé"]);
   });
 
   it("ranks the most overdue first and tones a week-plus as bad", () => {

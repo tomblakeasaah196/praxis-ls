@@ -89,6 +89,16 @@ async function templatesWithStages(client, serviceTypeId) {
   return rows;
 }
 
+/** The day each of these stages falls on, in the same order as their ids. */
+async function setStageDays(client, stageIds, days) {
+  await client.query(
+    "UPDATE milestone_template_stage s SET default_offset_days = d.days " +
+      "FROM unnest($1::uuid[], $2::int[]) AS d(stage_id, days) " +
+      "WHERE s.stage_id = d.stage_id AND s.default_offset_days IS DISTINCT FROM d.days",
+    [stageIds, days],
+  );
+}
+
 /**
  * Financial dictionary items applicable to a service type.
  *
@@ -290,6 +300,7 @@ module.exports = {
   // The one rule for the label left on the line itself, shared with the dictionary.
   syncServiceTypeKey: syncServiceKey,
   templatesWithStages,
+  setStageDays,
   dictionaryItemsFor,
   dossiersFor,
   moneyRollup,

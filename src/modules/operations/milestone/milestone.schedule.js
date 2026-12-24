@@ -85,12 +85,16 @@ const OUTCOME = {
   LOCK_RELEASED: "LOCK_RELEASED",
 };
 
-/** Tenant-tunable policy; these defaults are the ones documented in the plan. */
+/**
+ * Tenant-tunable policy; these defaults are the ones documented in the plan.
+ *
+ * `dueHours` is two working days. At forty-eight it was five, and a road file was
+ * due soon from end to end the minute it was opened.
+ */
 const DEFAULT_POLICY = {
   earlyCompletion: "HOLD",        // HOLD | PULL_ON_CONFIRMATION | PULL_ALWAYS
   onFloorReached: "HOLD_AND_ALERT", // HOLD_AND_ALERT | AUTO_RELEASE | REQUIRE_REPLAN
-  riskHours: 24,                  // inside this much working time → AT_RISK
-  dueHours: 48,                   // inside this much → DUE
+  dueHours: 19,                   // inside this much working time → DUE
 };
 
 const isDone = (s) => s.status === "DONE";
@@ -101,6 +105,8 @@ const asDate = (v) => (v instanceof Date ? v : v ? new Date(v) : null);
 const floorOf = (s) => Math.max(0, s.minDurationHours || 0);
 const weightOf = (s) => Math.max(0, s.weight || 0);
 const total = (stages, of) => stages.reduce((sum, s) => sum + of(s), 0);
+/** A commitment is a DAY, so it is kept until that day is over. */
+const endOfDay = (spec, instant) => cal.dueBy(spec, cal.localDate(spec, instant));
 
 /**
  * Water-filling distribution of `horizonHours` across stages by weight, with
@@ -178,9 +184,8 @@ function freeFrom(spec, s) {
  * representation went live the day it ended.
  */
 function usualPlan(spec, usual, { begun, opened, leastHours, days, agreement, endsWithIt }) {
-  const evening = (instant) => cal.dueBy(spec, cal.localDate(spec, instant));
   if (agreement && endsWithIt) {
-    const target = evening(cal.addDuration(spec, opened, usual));
+    const target = endOfDay(spec, cal.addDuration(spec, opened, usual));
     for (let back = days; ; back += 1) {
       const start = cal.addWorkingDays(spec, target, -back);
       if (cal.workingHoursBetween(spec, start, target) >= leastHours) return { begun: start, target };
@@ -188,7 +193,7 @@ function usualPlan(spec, usual, { begun, opened, leastHours, days, agreement, en
   }
   const over = agreement ? cal.addWorkingDays(spec, begun, days) : cal.addDuration(spec, begun, usual);
   const soonest = cal.addWorkingHours(spec, begun, leastHours);
-  return { begun, target: evening(over > soonest ? over : soonest) };
+  return { begun, target: endOfDay(spec, over > soonest ? over : soonest) };
 }
 
 /** A stage nobody can date. A finished one keeps the dates it was finished with. */
@@ -201,29 +206,44 @@ const undated = (s, segment) => ({
   outcome: OUTCOME.NO_CHANGE,
 });
 
-/** Health of one open stage against its commitment. */
-function healthOf(stage, plannedDue, now, policy, breached) {
-  if (isDone(stage)) return HEALTH.DONE;
-  if (isBlocked(stage)) return HEALTH.BLOCKED;
-  if (breached) return HEALTH.BREACH;
-  if (!plannedDue) return HEALTH.OK;
-  if (now > plannedDue) return HEALTH.DELAYED;
+/**
+ * Says how each open stage of one part stands against its commitment, asked in
+ * the order they are worked through.
+ *
+ * AT RISK IS ABOUT THE WORK BEFORE IT (owner, 23/12/2026): its own day has not
+ * come, and a stage it waits for has missed its own. Counted in hours before the
+ * date, as it was, a file opened a minute ago had six stages of fourteen at risk
+ * with nothing late, so nobody could tell which orange one to act on.
+ */
+function healthReader(now, policy) {
   const spec = policy.calendar;
-  const left = cal.workingHoursBetween(spec, now, plannedDue);
-  if (left <= policy.riskHours) return HEALTH.AT_RISK;
-  if (left <= policy.dueHours) return HEALTH.DUE;
-  return HEALTH.OK;
+  let behind = false;
+  return (stage, commitment, missed = false) => {
+    const due = commitment ? endOfDay(spec, commitment) : null;
+    const late = !!due && now > due;
+    const waits = behind;
+    behind = behind || late;
+    if (isBlocked(stage)) return HEALTH.BLOCKED;
+    if (missed) return HEALTH.BREACH;
+    if (!due) return HEALTH.OK;
+    if (late) return HEALTH.DELAYED;
+    if (waits) return HEALTH.AT_RISK;
+    return cal.workingHoursBetween(spec, now, due) <= policy.dueHours ? HEALTH.DUE : HEALTH.OK;
+  };
 }
 
-/** An open stage whose dates stand as they are: nothing says how to move them. */
-const standing = (s, segment, now, policy) => ({
-  key: s.key, code: s.code, segment,
-  baselineDue: s.baselineDue || null,
-  plannedDue: s.plannedDue || null,
-  forecastDue: s.forecastDue || s.plannedDue || null,
-  health: healthOf(s, asDate(s.plannedDue) || asDate(s.baselineDue), now, policy, false),
-  outcome: OUTCOME.NO_CHANGE,
-});
+/** Open stages whose dates stand as they are: nothing says how to move them. */
+function standing(stages, segment, now, policy) {
+  const healthOf = healthReader(now, policy);
+  return stages.map((s) => ({
+    key: s.key, code: s.code, segment,
+    baselineDue: s.baselineDue || null,
+    plannedDue: s.plannedDue || null,
+    forecastDue: s.forecastDue || s.plannedDue || null,
+    health: healthOf(s, asDate(s.plannedDue) || asDate(s.baselineDue)),
+    outcome: OUTCOME.NO_CHANGE,
+  }));
+}
 
 /**
  * Recompute a chain.
@@ -309,7 +329,7 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     // renewal is a year away and the dates it was given stand.
     const beginsItself = later && !!anchorStage;
     if (later && !done.length && (beginsItself || open.some((s) => s.plannedDue))) {
-      for (const s of open) results.push(beginsItself ? undated(s, segment) : standing(s, segment, nowAt, pol));
+      results.push(...(beginsItself ? open.map((s) => undated(s, segment)) : standing(open, segment, nowAt, pol)));
       continue;
     }
     let begun = (later && finished[0]) || opened;
@@ -328,8 +348,13 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     const promised = lock ? segStages.slice(0, segStages.indexOf(lock) + 1) : segStages;
     const ahead = lock && isDone(lock) ? [] : promised.filter((s) => !isDone(s));
     // The date a file is given is about its first part: goods stored since then
-    // leave on a day of their own.
-    let target = asDate(lock && lock.plannedDue) || (later ? null : asDate(targetDate));
+    // leave on a day of their own. With neither a lock nor a date it keeps the end
+    // it was first planned with, so a service's usual duration can be changed
+    // without moving the files already open.
+    const firstEnd = promised.findLast((s) => s.baselineDue);
+    let target = asDate(lock && lock.plannedDue)
+      || (later ? null : asDate(targetDate))
+      || (lock ? null : asDate(firstEnd && firstEnd.baselineDue));
     if (!target && usual) {
       ({ begun, target } = usualPlan(spec, usual, {
         begun, opened, agreement,
@@ -349,7 +374,7 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     // two the same made an overdue file stop forecasting altogether, which is
     // exactly the moment it most needs to.
     if (!target) {
-      for (const s of open) results.push({ ...standing(s, segment, nowAt, pol), noHorizon: true });
+      results.push(...standing(open, segment, nowAt, pol).map((r) => ({ ...r, noHorizon: true })));
       continue;
     }
 
@@ -398,6 +423,7 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     // Stages are placed by the RUNNING total, rounded once. Rounded one by one
     // they gained a few minutes over a chain, and a delivery due at closing time
     // was forecast for the next morning.
+    const healthOf = healthReader(nowAt, pol);
     let cursor = cal.nextOpen(spec, anchor);
     let hoursSoFar = 0;
     let minutesPlaced = 0;
@@ -475,7 +501,7 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
         plannedDue: planned,
         forecastDue: forecast,
         allocatedHours: hours,
-        health: healthOf(s, planned, nowAt, pol, missed),
+        health: healthOf(s, planned, missed),
         outcome,
         atFloor,
       });

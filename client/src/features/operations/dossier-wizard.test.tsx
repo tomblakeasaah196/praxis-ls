@@ -51,14 +51,15 @@ vi.mock("@/lib/operations-api", async () => {
   };
 });
 
-/** May this person add a carrier? MOD-10 `create`, which Operations is not given. */
-const rights = vi.hoisted(() => ({ addCarrier: true }));
+/** Does this person keep the carriers register? MOD-10 `create`, which Operations is not given. */
+const rights = vi.hoisted(() => ({ register: true }));
 vi.mock("@/lib/route-access", async () => ({
   ...(await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access")),
-  useCan: (module: string) => (action: string) => (module === "MOD-10" && action === "create" ? rights.addCarrier : true),
+  useCan: (module: string) => (action: string) => (module === "MOD-10" && action === "create" ? rights.register : true),
 }));
 
 import { DossierWizard } from "./dossier-wizard";
+import * as masterdataApi from "@/lib/masterdata-api";
 
 const f = (o: Record<string, unknown>) => ({
   key: "k",
@@ -231,7 +232,7 @@ beforeEach(() => {
   getDetailForm.mockReset();
   getItinerary.mockReset();
   replaceItinerary.mockReset();
-  rights.addCarrier = true;
+  rights.register = true;
   fixtures.current = { routes: ROUTES };
   getDetailForm.mockResolvedValue(SEA_FORM);
   createDossierDraft.mockResolvedValue({
@@ -328,8 +329,8 @@ describe("the creation wizard", () => {
   });
 
   describe("where the list has no carrier of the kind asked for", () => {
-    // A company starts with shipping lines and airlines, and no haulier: whoever
-    // may not add one could not open a road or a rail file at all (23/12/2026).
+    // A company starts with shipping lines and airlines, and no haulier: without
+    // adding one, nobody could open a road or a rail file (23/12/2026).
     const start = async (user: ReturnType<typeof userEvent.setup>) => {
       renderScreen(<DossierWizard onClose={vi.fn()} onCreated={vi.fn()} />, { routes: { ...ROUTES, "/rate-providers": [] } });
       await pick(user, /Entity/, "e1");
@@ -338,19 +339,35 @@ describe("the creation wizard", () => {
       return screen.findByRole("button", { name: "Shipping line" });
     };
 
-    it("opens the file without one, and says so, for somebody who may not add one", async () => {
-      rights.addCarrier = false;
+    it("whoever opens files adds it, by its name alone, and it is chosen on the file", async () => {
+      rights.register = false;
+      const add = vi.spyOn(masterdataApi, "addCarrierFromFile").mockResolvedValue({ rate_provider_id: "rp-new", name: "Sahel Lines" } as never);
       const user = userEvent.setup();
       const carrier = await start(user);
-      await waitFor(() => expect(carrier).toHaveTextContent("None in the list yet"));
-      await user.click(screen.getByRole("button", { name: "About Shipping line" }));
-      expect((await screen.findAllByText(/^The file can be opened without it\./)).length).toBeGreaterThan(0);
+      await user.click(carrier);
+      await user.type(screen.getByRole("combobox", { name: "Shipping line" }), "Sahel Lines");
+      await user.click(await screen.findByRole("button", { name: /Add carrier/ }, { timeout: 3000 }));
+      const box = await screen.findByRole("dialog", { name: "New Carrier" });
+      // One kind fits this field, so it is not asked; the rest is Finance's.
+      expect(within(box).getAllByRole("textbox")).toHaveLength(1);
+      expect(within(box).queryByRole("combobox")).toBeNull();
+      await user.click(within(box).getByRole("button", { name: "Add Carrier" }));
+      expect(add).toHaveBeenCalledWith({ name: "Sahel Lines", kind: "SHIPPING_LINE" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Shipping line" })).toHaveTextContent("Sahel Lines"));
       await goOn(user);
       await waitFor(() => expect(createDossierDraft).toHaveBeenCalled());
-      expect((createDossierDraft.mock.calls[0][0] as { details: object }).details).toEqual({});
+      expect((createDossierDraft.mock.calls[0][0] as { details: object }).details).toEqual({ shipping_line: "rp-new" });
     });
 
-    it("still asks somebody who can add one, and says how", async () => {
+    it("whoever keeps the register is asked for its country and trade code too", async () => {
+      const user = userEvent.setup();
+      await user.click(await start(user));
+      await user.type(screen.getByRole("combobox", { name: "Shipping line" }), "Sahel Lines");
+      await user.click(await screen.findByRole("button", { name: /Add carrier/ }, { timeout: 3000 }));
+      expect(within(await screen.findByRole("dialog", { name: "New Carrier" })).getByRole("textbox", { name: /Trade Code/ })).toBeInTheDocument();
+    });
+
+    it("is still asked for, and says how to add one", async () => {
       const user = userEvent.setup();
       const carrier = await start(user);
       await goOn(user);
@@ -362,7 +379,7 @@ describe("the creation wizard", () => {
   });
 
   it("asks for the carrier where there is one to choose, whoever is asking", async () => {
-    rights.addCarrier = false;
+    rights.register = false;
     const user = userEvent.setup();
     view();
     await pick(user, /Entity/, "e1");

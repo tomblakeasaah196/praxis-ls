@@ -2141,10 +2141,11 @@ prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone
 pour afficher chaque colonne.
 
 Un e-mail dit ce qui s'est passé, avec l'essentiel et un bouton qui ouvre la fiche dans Praxis. Il est écrit
-dans la langue où vous utilisez Praxis : appuyez sur **FR** ou **EN** en haut pour en changer. Un e-mail qui
-concerne la paie, une avance sur salaire, une sanction, une demande d'explication ou une évaluation n'affiche
-jamais le montant ni la raison. Vous les lisez dans Praxis, une fois connecté. La dernière ligne d'un e-mail
-ouvre ces réglages, pour que vous puissiez choisir ce que vous recevez.
+dans la langue où vous utilisez Praxis : appuyez sur **FR** ou **EN** en haut pour en changer, ou dans le menu de
+votre compte sur un téléphone. Un e-mail qui concerne la paie, une avance sur salaire, une sanction, une
+demande d'explication ou une évaluation n'affiche jamais le montant ni la raison. Vous les lisez dans Praxis,
+une fois connecté. La dernière ligne d'un e-mail ouvre ces réglages, pour que vous puissiez choisir ce que
+vous recevez.
 
 Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off**. Si cet appareil a cessé de les
 recevoir de lui-même, appuyez sur **Reconnect**.

@@ -570,12 +570,28 @@ async function startFile(client, dossierId, actor) {
 }
 
 /**
+ * The milestone the person said to start with this one completed.
+ *
+ * When somebody else began it in between there is nothing left to do, and that is
+ * no reason to refuse the completion they came for.
+ */
+async function startNext(client, { dossierId, instanceId, actor }) {
+  const next = await repo.getInstance(client, instanceId);
+  if (!next || next.dossier_id !== dossierId) {
+    throw new AppError("NOT_ON_FILE", "The milestone to start next is not on this file.", 422, { start_next_id: ["not on this file"] });
+  }
+  if (next.status === "PENDING") await advance(client, { instanceId, to: "IN_PROGRESS", actor });
+}
+
+/**
  * Move a milestone along.
  *
+ * @param startNextId completing: the milestone to start with it. Said by a person
+ *   each time (owner, 23/12/2026), so one completed by another record starts none
  * @param fromEvent the work was proved by another record (a transit order
  *   lodged, a delivery note signed, the file itself closed), not said by a person
  */
-async function advance(client, { instanceId, to, evidenceVaultId = null, missingReason = null, causeReasonCode = null, causeNote = null, fromEvent = false, actor = {} }) {
+async function advance(client, { instanceId, to, evidenceVaultId = null, missingReason = null, causeReasonCode = null, causeNote = null, startNextId = null, fromEvent = false, actor = {} }) {
   return atomically(client, async () => {
     const inst = await openStage(client, instanceId);
     if (!canAdvance(inst.status, to)) throw new AppError("BAD_TRANSITION", "Cannot move milestone from " + inst.status + " to " + to, 422);
@@ -632,6 +648,7 @@ async function advance(client, { instanceId, to, evidenceVaultId = null, missing
     // → dossier.milestones_completed). Previously advance only audited.
     await emitEvent(client, { eventTypeKey: events.ADVANCED, moduleKey: events.MODULE, entityRef: "dossier:" + inst.dossier_id, actorUserId: actor.user_id || null, payload: { milestone_instance_id: instanceId, code: inst.code, to, variance_hours: row.variance_hours, attributed_to: row.attributed_to } });
     await audit(client, { actorUserId: actor.user_id || null, action: events.ADVANCED, moduleKey: events.MODULE, entityRef: "milestone_instance:" + instanceId, before: inst, after: row });
+    if (to === "DONE" && startNextId) await startNext(client, { dossierId: inst.dossier_id, instanceId: startNextId, actor });
     return row;
   });
 }

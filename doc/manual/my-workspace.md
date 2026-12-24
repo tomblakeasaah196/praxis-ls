@@ -1987,9 +1987,10 @@ The Security row is **Always On**: its boxes cannot be unticked, so you always h
 you sign in. On a phone, the table scrolls sideways to show every column.
 
 An email says what happened, with the facts and a button that opens the record in Praxis. It is written in
-the language you use Praxis in: press **FR** or **EN** at the top to change it. An email about pay, a
-salary advance, a sanction, an HR query or a review never shows the amount or the reason. You read those
-in Praxis, after signing in. The last line of an email opens these settings, so you can change what you get.
+the language you use Praxis in: press **FR** or **EN** at the top to change it, or in your account menu on a
+phone. An email about pay, a salary advance, a sanction, an HR query or a review never shows the amount or
+the reason. You read those in Praxis, after signing in. The last line of an email opens these settings, so
+you can change what you get.
 
 To stop push alerts on this device, press **Turn off**. If this device stopped receiving them by itself,
 press **Reconnect**.

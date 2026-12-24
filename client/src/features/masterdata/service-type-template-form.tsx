@@ -56,7 +56,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { docTypeLabel } from "@/features/vault/signature-vocab";
 import { listDictRefs } from "@/lib/masterdata-api";
 import { stageShare } from "./chain-days";
-import { segmentLabel, stageEventLabel } from "./service-type-labels";
+import { durationLabel, segmentLabel, stageEventLabel } from "./service-type-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -145,10 +145,6 @@ function segmentTotals(rows: Row[]) {
   }
   return [...out.entries()];
 }
-
-/** The unit `default_duration_days` is counted in, for the preview's wording. */
-const durationUnit = (svc: api.ServiceType) =>
-  svc.duration_basis === "MONTHS" ? "months" : "days";
 
 /** A segment is balanced at 100, except cadence-driven STEADY which carries none. */
 const segmentOk = (seg: string, total: number) =>
@@ -342,7 +338,7 @@ export function TemplateForm({
             ))}
             {svc.default_duration_days ? (
               <span className="micro text-muted-foreground">
-                {tv("over {{count}} {{unit}}", { count: svc.default_duration_days, unit: tr(durationUnit(svc)) })}
+                {tv("over {{duration}}", { duration: durationLabel(svc) })}
               </span>
             ) : null}
             <span className="ml-auto micro">

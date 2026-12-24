@@ -19,6 +19,8 @@ const { Pool } = require("pg");
 
 const fields = require("../../src/modules/operations/service_type_field/service_type_field.service");
 const milestones = require("../../src/modules/operations/milestone/milestone.service");
+const services = require("../../src/modules/operations/service_type/service_type.service");
+const { stageDays } = require("../../src/modules/operations/milestone/milestone.rules");
 
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;
@@ -138,6 +140,44 @@ d("TEST uses LIVE's service types (15753)", () => {
     await milestones.publishTemplate(live, { serviceTypeId: serviceId, stages: [stage("OPEN"), stage("HAUL"), stage("CLOSE")] });
     expect((await stages()).map((s) => s.code)).toEqual(["OPEN", "HAUL", "CLOSE"]);
     expect(await outOfStep()).toEqual([]);
+  });
+
+  test("the usual duration, with the day of each stage, in every version of its chain", async () => {
+    const chains = async (schema) => (await q(
+      `SELECT m.version, array_agg(g.default_offset_days ORDER BY g.stage_seq) AS days FROM ${schema}.milestone_template_stage g
+         JOIN ${schema}.milestone_template m USING (milestone_template_id) JOIN ${schema}.service_type s USING (service_type_id)
+        WHERE s.key = $1 GROUP BY 1 ORDER BY 1`, [KEY])).rows.map((r) => r.days);
+    const save = (patch) => services.update(live, { id: serviceId, patch, actor: {} });
+    await milestones.publishTemplate(live, { serviceTypeId: serviceId, stages: [stage("OPEN", { weight: 20 }), stage("HAUL", { weight: 50 }), stage("CLOSE", { weight: 30 })] });
+
+    await save({ default_duration_days: 10, duration_basis: "WORKING_DAYS" });
+    expect((await chains("live")).at(-1)).toEqual([2, 7, 10]);
+    await save({ default_duration_days: 20 });
+    expect((await chains("live")).at(-1)).toEqual([4, 14, 20]);
+    expect(await chains("sandbox")).toEqual(await chains("live"));
+    expect(await testService()).toMatchObject({ default_duration_days: 20, duration_basis: "WORKING_DAYS" });
+    // A new name is not a new duration.
+    await q("UPDATE live.milestone_template_stage SET default_offset_days = 9 WHERE code = 'OPEN' AND milestone_template_id IN (SELECT milestone_template_id FROM live.milestone_template WHERE service_type_id = $1)", [serviceId]);
+    await save({ name_en: "Trial" });
+    expect((await chains("live")).at(-1)).toEqual([9, 14, 20]);
+    expect(await outOfStep()).toEqual([]);
+  });
+
+  /**
+   * The seed (9091), the correction (15763) and a publish each write these days in
+   * their own words, and the chain is what somebody reads before opening a file. So
+   * every chain here is held to the one rule its files are planned with.
+   */
+  test("every chain shows the days its files get, the shipped ones included", async () => {
+    const { rows } = await q(
+      `SELECT s.key, m.version, s.default_duration_days AS count, s.duration_basis AS basis,
+              json_agg(json_build_object('chain_segment', g.chain_segment, 'weight', g.weight, 'default_offset_days', g.default_offset_days) ORDER BY g.stage_seq) AS stages
+         FROM live.milestone_template_stage g JOIN live.milestone_template m USING (milestone_template_id) JOIN live.service_type s USING (service_type_id)
+        WHERE s.is_system AND s.default_duration_days > 0 GROUP BY 1, 2, 3, 4 ORDER BY 1, 2`);
+    expect(rows.length).toBeGreaterThanOrEqual(15);
+    const shown = rows.map((r) => ({ key: r.key, version: r.version, days: r.stages.map((g) => g.default_offset_days) }));
+    const files = rows.map((r) => ({ key: r.key, version: r.version, days: stageDays(r.stages, r.stages, r) }));
+    expect(shown).toEqual(files);
   });
 
   test("a change rolled back on LIVE never reaches TEST", async () => {

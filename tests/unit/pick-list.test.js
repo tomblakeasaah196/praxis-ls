@@ -64,6 +64,16 @@ const CONSUMER = {
   users: { module: "MOD-20", why: "Leads=Work picks an owner" },
 };
 
+/**
+ * A route of the managing module that is the consumer's too, by a decision and
+ * with a right of its own. Named here, so opening another one is never by accident.
+ */
+const ALSO_THEIRS = {
+  // A file names a haulier nobody has added yet: its name and its kind, and nothing
+  // else of the register (owner, 23/12/2026). carrier-from-file.test.js proves that.
+  "rate-providers": ["POST /rate-providers/from-file"],
+};
+
 const GATE = /rbacCheck|anyPermissionCheck|capabilityCheck|ceoCheck/;
 
 /* ── the mounted surface ───────────────────────────────────────────────── */
@@ -247,7 +257,7 @@ describe.each(Object.entries(PICK_LISTS))("pick-list %s", (name, spec) => {
       }
       if (!refused) open.push(route.key);
     }
-    expect(open).toEqual([]);
+    expect(open).toEqual(ALSO_THEIRS[name] || []);
   });
 
   it(`a holder of ${spec.module} still gets the rows whole`, async () => {

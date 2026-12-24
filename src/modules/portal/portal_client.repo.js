@@ -14,6 +14,8 @@
  */
 "use strict";
 
+const { routeFrom, routeTo } = require("../operations/_shared/file-route");
+
 /* ── identity ───────────────────────────────────────────────────────────── */
 
 async function clientIdentity(client, clientId) {
@@ -37,7 +39,7 @@ const WAITING = "m.status <> 'DONE' AND d.status NOT IN ('COMPLETED','CANCELLED'
  */
 const SHIPMENT_CARD = `
   SELECT d.dossier_id, d.ref, d.title, d.status, d.created_at, d.eta, d.ata,
-         d.pol, d.pod, d.bl_mawb, d.vessel_flight, d.incoterm,
+         ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination, d.bl_mawb, d.vessel_flight, d.incoterm,
          st.key AS service_key, st.name_en AS service_en, st.name_fr AS service_fr,
          COALESCE(p.total, 0) AS stages_total, COALESCE(p.done, 0) AS stages_done,
          p.current_label, p.current_label_en, p.current_status, p.next_due, p.last_done_at

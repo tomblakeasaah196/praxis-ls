@@ -96,8 +96,8 @@ départ à sa destination, colorée selon le mode de transport. **Live Shipments
 | **Full Screen** (« Plein écran ») | La carte seule, sur tout l'écran. Appuyez sur **Exit Full Screen** (« Quitter le plein écran ») ou sur `Esc` pour revenir |
 | **Live Shipments** | Les dossiers ouverts de cette page, avec leur nombre à côté du titre, par exemple 12 shown |
 
-Chaque ligne de **Live Shipments** montre la référence et le statut du dossier, le client, le trajet d'un
-lieu à un autre, l'étape où il en est et son échéance, ainsi qu'une barre des jalons franchis.
+Chaque ligne de **Live Shipments** montre la référence et le statut du dossier, le client, son trajet avec
+chaque arrêt, l'étape où il en est et son échéance, ainsi qu'une barre des jalons franchis.
 
 > **Tip:** Une fois la carte sélectionnée, passez d'un dossier à l'autre avec les touches fléchées et
 > appuyez sur `Enter` pour en ouvrir un.

@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 143,
-  "route_count": 2330,
+  "route_count": 2331,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 1992
+    "gated": 1993
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -11882,6 +11882,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/rate-providers/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/rate-providers/from-file": {
       "auth": true,
       "rbac": true,
       "validated": false,

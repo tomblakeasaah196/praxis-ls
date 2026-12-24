@@ -10,7 +10,8 @@
  *   REASON_MIN       the shortest reason that says anything: "ok" is not one
  *   transition       a file moved along, with why when something is left open
  *   closing          which way a file is about to be closed
- *   advance          a milestone moved along, with its document or why it has none
+ *   advance          a milestone moved along, with its document or why it has none,
+ *                    and the next one it starts when the person said so
  *   stageDocument    the document a milestone asked for, added afterwards
  *   STAGE_EVENTS     what can complete a milestone by itself; the stage editor
  *                    offers these, and `dossier.completed` is the closing itself
@@ -49,6 +50,9 @@ const advance = z.object({
   // it, so an excused delay is still a delay in the numbers.
   cause_reason_code: z.string().max(64).optional(),
   cause_note: z.string().max(500).optional(),
+  // The one named beside "Start the next one", by id: what is started is what
+  // the person read, whatever the chain has become since.
+  start_next_id: z.string().guid().optional().nullable(),
 });
 
 const stageDocument = z.object({ evidence_vault_id: z.string().guid() }).strict();

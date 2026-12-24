@@ -40,7 +40,6 @@ function ShipmentRow({
   onSelect: () => void;
 }) {
   const Icon = MODE_ICON[s.mode];
-  const hasRoute = !!(s.from || s.to);
   const meta = [s.stage, s.eta].filter(Boolean).join(" · ");
 
   return (
@@ -91,7 +90,7 @@ function ShipmentRow({
           )}
           {/* Hide the whole line when neither end is known, rather than drawing
               a lone arrow pointing at nothing — which is what shipped before. */}
-          {hasRoute && (
+          {s.route && (
             <span className="mt-1 flex items-center gap-1.5 text-label font-medium text-foreground">
               <ArrowRightIcon
                 width={13}
@@ -99,7 +98,7 @@ function ShipmentRow({
                 className="shrink-0 text-muted-foreground"
               />
               <span className="truncate">
-                {s.from && s.to ? `${s.from} → ${s.to}` : s.from || s.to}
+                {s.route}
               </span>
             </span>
           )}

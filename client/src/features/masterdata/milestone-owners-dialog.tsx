@@ -44,6 +44,7 @@
  * re-worded here, because the server knows which case it hit.
  */
 import * as React from "react";
+import { codeFromName } from "@/lib/code-from-name";
 import { localName, tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -73,16 +74,7 @@ const BLANK: Draft = { code: "", name: "", name_fr: "", is_internal: false, desc
 
 /** Mirrors `milestone_owner_code_shape` (14400) so the error is local, not a 422. */
 const CODE_SHAPE = /^[A-Z][A-Z0-9_]{1,31}$/;
-
-/** Suggest a code from the English name, so nobody has to invent one by hand. */
-const codeFromName = (name: string) =>
-  name
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 32);
+const CODE_MAX = 32;
 
 export function MilestoneOwnersDialog({
   open,
@@ -347,7 +339,7 @@ export function MilestoneOwnersDialog({
                         name,
                         // Follows the name until the code is typed by hand, then
                         // stops — so a deliberate code is never overwritten.
-                        code: d.code === codeFromName(d.name) || !d.code ? codeFromName(name) : d.code,
+                        code: d.code === codeFromName(d.name, CODE_MAX) || !d.code ? codeFromName(name, CODE_MAX) : d.code,
                       }));
                     }}
                   />

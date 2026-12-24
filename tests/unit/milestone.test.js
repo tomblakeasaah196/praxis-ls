@@ -29,13 +29,21 @@ describe("stageDays: the day each stage of a published chain falls on", () => {
     expect(stageDays(chain, [], null)).toEqual([0, 0, 0]);
   });
 
-  it("keeps the days a part had, and moves its stages with their new weights", () => {
+  it("follows a service that takes longer or shorter than it did, in every part of its chain", () => {
+    const before = [stage(50, "INBOUND", 2), stage(50, "INBOUND", 3), stage(0, "STEADY", 0), stage(100, "OUTBOUND", 2)];
+    expect(stageDays(before, before, { count: 6, basis: "WORKING_DAYS" })).toEqual([3, 6, 0, 6]);
+    expect(stageDays(before, before, { count: 1, basis: "CALENDAR_DAYS" })).toEqual([1, 1, 0, 1]);
+    // Two months of work, in the working days they hold.
+    expect(stageDays([stage(50, "MAIN", 1), stage(50, "MAIN", 2)], [], { count: 2, basis: "MONTHS" })).toEqual([21, 42]);
+  });
+
+  it("keeps the days a part of an agreement had, and moves its stages with their new weights", () => {
     const before = [stage(50, "MANDATE", 10), stage(50, "MANDATE", 20), stage(0, "STEADY", 0), stage(100, "RENEWAL", 10)];
     const year = { count: 12, basis: "MONTHS" };
     expect(stageDays(before, before, year)).toEqual([10, 20, 0, 10]);
     expect(stageDays([stage(20, "MANDATE"), stage(80, "MANDATE"), stage(0, "STEADY"), stage(100, "RENEWAL")], before, year)).toEqual([4, 20, 0, 10]);
     // Twelve months are how long the agreement runs, not how long a new part of it takes.
-    expect(stageDays([stage(100, "INBOUND")], before, year)).toEqual([0]);
+    expect(stageDays([...before, stage(100, "INBOUND")], before, year)).toEqual([10, 20, 0, 10, 0]);
   });
 });
 

@@ -692,6 +692,10 @@ export const ENQUIRY_SHAPES: { value: EnquiryShape; label: string }[] = [
   { value: "NONE", label: "No movement to describe" },
 ];
 
+/** What a service's usual duration is counted in. */
+export const DURATION_BASES = ["WORKING_DAYS", "CALENDAR_DAYS", "MONTHS"] as const;
+export type DurationBasis = (typeof DURATION_BASES)[number];
+
 export type ServiceType = {
   service_type_id: string;
   key: string;
@@ -719,7 +723,7 @@ export type ServiceType = {
    * in days — "FEASIBILITY 5% ≈ 2 of 45" — instead of leaving the operator to do
    * the arithmetic while repartitioning (meeting 7, 01:58:19). */
   default_duration_days?: number | null;
-  duration_basis?: "WORKING_DAYS" | "CALENDAR_DAYS" | "MONTHS" | null;
+  duration_basis?: DurationBasis | null;
   is_open_ended?: boolean | null;
 };
 export type ServiceTypeInput = {
@@ -732,6 +736,8 @@ export type ServiceTypeInput = {
   incoterms?: string[];
   is_active?: boolean;
   ops_reference_code?: string;
+  default_duration_days?: number;
+  duration_basis?: DurationBasis;
 };
 // Kept in step with TERRITORY in src/modules/operations/service_type/
 // service_type.validator.js — the seeded service types (9080) use the last
@@ -1508,6 +1514,8 @@ export type MilestoneInstance = {
   health?: string | null;
   owner_tier?: OwnerTier | null;
   weight?: number | null;
+  /** The part of the chain it belongs to; most services have one, MAIN. */
+  chain_segment?: string | null;
   /** How often its work comes back: such a stage has no date and is never late. */
   cadence?: Cadence | null;
   is_anchor?: boolean;
@@ -1730,6 +1738,19 @@ export const nextMilestoneStatus = (
 };
 
 /**
+ * The milestone that completing `m` can start: the next one of its chain, when
+ * nobody has begun it. "File closed" completes itself, and work that begins on an
+ * event of its own (goods leave the warehouse on a release order) waits for it.
+ */
+export function startsNext(chain: MilestoneInstance[], m: MilestoneInstance): MilestoneInstance | null {
+  const at = chain.findIndex((s) => s.milestone_instance_id === m.milestone_instance_id);
+  const next = chain.slice(at + 1).find((s) => s.status !== "DONE");
+  if (m.status === "DONE" || next?.status !== "PENDING" || next.auto_advance_on_event === "dossier.completed") return null;
+  const part = (s: MilestoneInstance) => s.chain_segment || "MAIN";
+  return next.is_anchor && part(next) !== part(m) ? null : next;
+}
+
+/**
  * Move a milestone to a new status.
  *
  * `to` is REQUIRED by the validator (`milestone.validator.js:7`) and this helper
@@ -1739,7 +1760,7 @@ export const nextMilestoneStatus = (
  */
 export const advanceMilestone = (
   id: string,
-  body: { to: MilestoneStatus; evidence_vault_id?: string; evidence_missing_reason?: string },
+  body: { to: MilestoneStatus; evidence_vault_id?: string; evidence_missing_reason?: string; start_next_id?: string },
 ) =>
   tenant<MilestoneInstance>(`/milestones/${id}/advance`, {
     method: "POST",
@@ -1749,6 +1770,7 @@ export const advanceMilestone = (
         ? { evidence_vault_id: body.evidence_vault_id }
         : {}),
       ...(body.evidence_missing_reason ? { evidence_missing_reason: body.evidence_missing_reason } : {}),
+      ...(body.start_next_id ? { start_next_id: body.start_next_id } : {}),
     },
   });
 

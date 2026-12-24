@@ -219,7 +219,7 @@ describe("the chain editor · a weight in days (finding 3.9)", () => {
     // dates come off the working calendar and the per-stage floors.
     expect(await screen.findByText("≈9")).toBeInTheDocument();
     expect(screen.getAllByText("≈18")).toHaveLength(2);
-    expect(screen.getByText(/over 45 days/i)).toBeInTheDocument();
+    expect(screen.getByText(/over 45 working days/i)).toBeInTheDocument();
   });
 
   it("recomputes as a weight is repartitioned", async () => {

@@ -1,10 +1,11 @@
 /**
- * The three windows a stage of a file opens: reopen it, word what the public
- * tracking page says about it, add another stage after it.
+ * The windows a stage of a file opens: complete it, reopen it, word what the
+ * public tracking page says about it, add another stage after it. The one that
+ * asks for its document is milestone-document.tsx.
  */
 import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog } from "@/components/ui/dialog";
+import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
@@ -18,9 +19,51 @@ import { useCloseGuard } from "@/lib/use-close-guard";
 import * as api from "@/lib/operations-api";
 import { AskDialog } from "./ask-dialog";
 import { stageCode, stageName } from "./milestone-words";
+import { StartNext } from "./start-next";
 
 type Milestone = api.MilestoneInstance;
 type StageWindow = { milestone: Milestone; onClose: () => void; onDone: () => void };
+
+/** Completing a stage that waits for nothing: only what comes next is asked. */
+export function CompleteDialog({ milestone, next, onClose, onDone }: StageWindow & { next: Milestone | null }) {
+  const [start, setStart] = React.useState(true);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.advanceMilestone(milestone.milestone_instance_id, {
+        to: "DONE",
+        ...(next && start ? { start_next_id: next.milestone_instance_id } : {}),
+      });
+      onDone();
+      onClose();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ConfirmDialog
+      open
+      busy={busy}
+      onClose={onClose}
+      title={tv("Complete {{stage}}?", { stage: stageName(milestone) })}
+      confirmLabel={tr("Complete")}
+      onConfirm={() => void confirm()}
+      body={
+        <div className="space-y-4">
+          {next && <StartNext next={next} checked={start} onChange={setStart} />}
+          {error && <ErrorState message={error} />}
+        </div>
+      }
+    />
+  );
+}
 
 /** Completing a stage freezes how late it ran, so undoing it is asked why. */
 export function ReopenDialog({ milestone, onClose, onDone }: StageWindow) {

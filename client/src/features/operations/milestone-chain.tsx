@@ -38,7 +38,7 @@ import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
-import { InsertStageDialog, PublicDetailsDialog, ReopenDialog } from "./milestone-dialogs";
+import { CompleteDialog, InsertStageDialog, PublicDetailsDialog, ReopenDialog } from "./milestone-dialogs";
 import { MilestoneDocumentDialog } from "./milestone-document";
 import { advanceLabel, dayGap, dueLine, forecastLine, healthLabel, proofName, stageName, workingTime } from "./milestone-words";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
@@ -46,7 +46,7 @@ import { useStageQuestions } from "./stage-questions-data";
 
 type Milestone = api.MilestoneInstance;
 /** The window open on a stage. */
-type Open = { window: "reopen" | "public" | "insert" | "document"; milestone: Milestone };
+type Open = { window: "reopen" | "public" | "insert" | "document" | "complete"; milestone: Milestone };
 
 /** `at` when it is the whole chain that was asked for, not one stage. */
 const WHOLE_CHAIN = "all";
@@ -114,8 +114,10 @@ export function MilestoneChain({
     const to = api.nextMilestoneStatus(m.status);
     if (!to) return;
     // With its document on the file, the milestone is completed with it. Without,
-    // the window asks for it, or why there is none.
+    // the window asks for it, or why there is none. Either way it asks whether the
+    // next one starts, and with neither to ask there is no window.
     if (to === "DONE" && m.required_document && !m.document) setOpen({ window: "document", milestone: m });
+    else if (to === "DONE" && api.startsNext(chain.data || [], m)) setOpen({ window: "complete", milestone: m });
     else void run(m.milestone_instance_id, () => api.advanceMilestone(m.milestone_instance_id, { to }));
   }
 
@@ -136,6 +138,12 @@ export function MilestoneChain({
   const anchor = closed ? undefined : rows.find((r) => r.is_anchor);
   const provisional = !!anchor && anchor.status !== "DONE";
   const done = rows.filter((r) => r.status === "DONE").length;
+  // What every orange stage below is waiting for: its own day passed, or it is
+  // blocked and its day passed.
+  const holding =
+    !closed && !breaching && rows.some((r) => r.health === "AT_RISK")
+      ? rows.find((r) => r.health === "DELAYED") ?? rows.find((r) => r.health === "BLOCKED")
+      : undefined;
 
   return (
     <div className="space-y-3">
@@ -145,6 +153,11 @@ export function MilestoneChain({
       {breaching && (
         <Callout tone="bad" title={tr("Forecast to miss the committed date")}>
           {tr("The stages left do not fit before the date promised to the client, even at their shortest. The promise itself has not moved.")}
+        </Callout>
+      )}
+      {holding && (
+        <Callout tone="warn" title={tv("{{stage}} is late", { stage: stageName(holding) })}>
+          {tr("The milestones after it are at risk until it is done.")}
         </Callout>
       )}
       {anchor && provisional && !breaching && (
@@ -291,7 +304,20 @@ export function MilestoneChain({
 
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
       {open?.window === "document" && (
-        <MilestoneDocumentDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
+        <MilestoneDocumentDialog
+          milestone={open.milestone}
+          next={api.startsNext(rows, open.milestone)}
+          onClose={() => setOpen(null)}
+          onDone={reload}
+        />
+      )}
+      {open?.window === "complete" && (
+        <CompleteDialog
+          milestone={open.milestone}
+          next={api.startsNext(rows, open.milestone)}
+          onClose={() => setOpen(null)}
+          onDone={reload}
+        />
       )}
       {open?.window === "reopen" && (
         <ReopenDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />

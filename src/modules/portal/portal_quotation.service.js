@@ -31,6 +31,7 @@ const notificationRepo = require("../notification/notification.repo");
 const vault = require("../vault/document_vault/document_vault.service");
 const { priceRows } = require("../../services/documents/templates/quotation-document");
 const { signingKit, declineReasons, chosenReason, langOf } = require("./portal_signing");
+const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 const { audit } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
 
@@ -99,8 +100,8 @@ const CONTEXT_SELECT = `
          qr.public_ref AS request_ref,
          COALESCE(qst.name_en, dst.name_en, qst.name_fr, dst.name_fr) AS service_en,
          COALESCE(qst.name_fr, dst.name_fr, qst.name_en, dst.name_en) AS service_fr,
-         COALESCE(NULLIF(qr.origin_location, ''), d.pol) AS origin,
-         COALESCE(NULLIF(qr.destination_location, ''), d.pod) AS destination,
+         COALESCE(NULLIF(qr.origin_location, ''), ${routeFrom("d")}) AS origin,
+         COALESCE(NULLIF(qr.destination_location, ''), ${routeTo("d")}) AS destination,
          CASE WHEN qr.incoterm IS NOT NULL AND qr.incoterm NOT IN ('TBD', 'N/A') THEN qr.incoterm ELSE d.incoterm END AS incoterm,
          d.ref AS dossier_ref
     FROM quotation q

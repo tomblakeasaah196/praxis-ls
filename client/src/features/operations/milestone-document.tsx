@@ -22,6 +22,7 @@ import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { SCAN_ACCEPT } from "@/lib/vault-file";
 import { proofName, stageName } from "./milestone-words";
+import { StartNext } from "./start-next";
 import { useSignedCopy } from "./use-signed-copy";
 
 type Way = "add" | "pick" | "none";
@@ -34,10 +35,13 @@ const documentLabel = (d: api.StageDocument) =>
 
 export function MilestoneDocumentDialog({
   milestone,
+  next,
   onClose,
   onDone,
 }: {
   milestone: api.MilestoneInstance;
+  /** The one completing it can start. */
+  next: api.MilestoneInstance | null;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -64,6 +68,7 @@ export function MilestoneDocumentDialog({
   const [docId, setDocId] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [left, setLeft] = React.useState(false);
+  const [start, setStart] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -80,7 +85,12 @@ export function MilestoneDocumentDialog({
       // The file's own card says why it was not sent.
       if (way !== "none" && !chosen) return;
       if (later) await api.setMilestoneDocument(id, chosen as string);
-      else await api.advanceMilestone(id, { to: "DONE", ...(chosen ? { evidence_vault_id: chosen } : { evidence_missing_reason: why }) });
+      else
+        await api.advanceMilestone(id, {
+          to: "DONE",
+          ...(chosen ? { evidence_vault_id: chosen } : { evidence_missing_reason: why }),
+          ...(next && start ? { start_next_id: next.milestone_instance_id } : {}),
+        });
       onDone();
       onClose();
     } catch (e) {
@@ -148,6 +158,7 @@ export function MilestoneDocumentDialog({
               />
             </Field>
           )}
+          {next && <StartNext next={next} checked={start} onChange={setStart} />}
           {onFile.error && <ErrorState message={onFile.error} />}
           {error && <ErrorState message={error} />}
         </div>

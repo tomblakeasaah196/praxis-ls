@@ -94,8 +94,8 @@ by how it travels. **Live Shipments**, beside it, lists the same files.
 | **Full Screen** | The map alone, over the whole screen. Press **Exit Full Screen** or `Esc` to come back |
 | **Live Shipments** | The open files on this page, with how many are shown beside the title, such as "12 shown" |
 
-Each row of **Live Shipments** shows the file's reference and status, the client, the route from one
-place to another, the stage it is at and when it is due, and a bar of its milestones done.
+Each row of **Live Shipments** shows the file's reference and status, the client, its route with every
+stop on the way, the stage it is at and when it is due, and a bar of its milestones done.
 
 > **Tip:** With the map selected, move between files with the arrow keys and press `Enter` to open one.
 

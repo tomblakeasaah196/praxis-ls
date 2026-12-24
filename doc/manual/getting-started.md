@@ -143,6 +143,8 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 2. Press the area you want.
 3. Press **Quick actions**, the round button above the bar, for **Clock In**, **Messages** and **Help**.
    Drag it if it covers something.
+4. Press your initials at the top right for your account. Beside **Language**, press **EN** or **FR** to
+   change the language of Praxis.
 
 [Watch: the workspace on a phone](video:p1-first-steps@06:46)
 

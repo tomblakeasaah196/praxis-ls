@@ -46,12 +46,11 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { currentLocale, tr, tv } from "@/lib/i18n";
-import { listRateProviders, type Entity } from "@/lib/masterdata-api";
+import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
-import { carrierKinds } from "./carrier-words";
 import { answerProblems, answersFor, refusedFields } from "./detail-answers";
 import { DetailFieldGroups, type DetailDisplays, type DetailValues } from "./detail-fields";
 import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
@@ -64,12 +63,6 @@ const STEPS = ["Who & What", "The Details", "Cargo & Documents"] as const;
 /** The field carrying the CARRIER role, if this service type defines one. */
 const carrierOf = (form: api.DetailForm | null) =>
   form?.groups.flatMap((g) => g.fields).find((f) => f.facet_role === "CARRIER") ?? null;
-
-/** What the carrier's field says when there is none to choose and none can be added here. */
-const noneYet = () => ({
-  placeholder: tr("None in the list yet"),
-  help: tr("The file can be opened without it. New carriers are added in Expense Rates, under Carriers & Authorities. Choose it on the file once it is there."),
-});
 
 export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   // A file is drafted and promoted with POST /operations/drafts and /:id/promote, MOD-29 `create`.
@@ -116,18 +109,10 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
     setValue(key, id);
     setDisplays((d) => ({ ...d, [key]: name }));
   });
-  // Nobody is asked for what they cannot answer. A company starts with shipping
-  // lines and airlines, and no haulier or railway: whoever may not add one could
-  // not open a road or a rail file at all.
-  const toChoose = useResource(
-    () => (carrier && !askCarrier ? listRateProviders({ kind: carrierKinds(carrier), active: true }) : Promise.resolve(null)),
-    [carrier?.key, carrier?.ref_kind, !askCarrier],
-  );
-  const noCarrier = toChoose.data?.length === 0;
   // A service type can say its carrier is not needed to open a file. Hinterland
   // Transit does: a road-only transit has no shipping line (live QA 08/12/2026).
   // Absent means required, which is every other service type.
-  const carrierRequired = asked?.carrier_required !== false && !noCarrier;
+  const carrierRequired = asked?.carrier_required !== false;
 
   const [close, closeDialog] = useCloseGuard(
     Boolean(draft || picked || client || serviceTypeId || title.trim() || Object.keys(values).length) && !busy,
@@ -341,7 +326,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
                       it is labelled and scoped per mode. */}
                   {carrier ? (
                     <DetailFieldGroups
-                      groups={[{ code: "CARRIER", label: "", seq: 0, fields: [{ ...carrier, ...(noCarrier ? noneYet() : {}), is_required: carrierRequired, width: "FULL" }] }]}
+                      groups={[{ code: "CARRIER", label: "", seq: 0, fields: [{ ...carrier, is_required: carrierRequired, width: "FULL" }] }]}
                       values={values}
                       displays={displays}
                       onChange={setValue}

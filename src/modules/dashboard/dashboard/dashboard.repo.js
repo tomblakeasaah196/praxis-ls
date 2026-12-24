@@ -1,4 +1,5 @@
 "use strict";
+const { routeFrom, routeTo } = require("../../operations/_shared/file-route");
 /** Role-filtered KPI counts. Each count is guarded so a missing table/feature
  *  never breaks the dashboard. */
 async function count(client, sql) {
@@ -212,10 +213,12 @@ async function controlTower(client, options = {}) {
     // two tenants can spell the same way.
     //
     // Coordinates come from the FK when the dossier used the place picker, which
-    // is exact. The free-text pol/pod still ride along: they are the display
-    // label, and they remain the only route info on dossiers created before the
-    // picker existed — those still resolve by name in the service layer.
-    "SELECT d.dossier_id, d.created_at, d.ref, d.status, d.pol AS origin, d.pod AS destination, " +
+    // is exact. The names still ride along: `origin` and `destination` are the
+    // two ends a lane is resolved from when nothing better is on file, and the
+    // four place columns are what the list draws every stop from, so a road file
+    // and a transit read as they do in the files list.
+    `SELECT d.dossier_id, d.created_at, d.ref, d.status, ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination, ` +
+      "d.pol, d.pod, d.place_receipt, d.place_delivery, " +
       "d.vessel_flight, d.eta, d.promised_delivery_date, st.key AS service_key, st.name_en AS service_name, " +
       MODE_EXPR + " AS mode, " +
       IS_MOVEMENT_EXPR + " AS is_movement, " +
@@ -286,6 +289,8 @@ async function controlTower(client, options = {}) {
       return {
         dossier_id: s.dossier_id,
         ref: s.ref, status: s.status, origin: s.origin || null, destination: s.destination || null,
+        pol: s.pol || null, pod: s.pod || null,
+        place_receipt: s.place_receipt || null, place_delivery: s.place_delivery || null,
         client_name: s.client_name || null,
         vessel_flight: s.vessel_flight || null, eta: s.eta || null,
         promised_delivery_date: s.promised_delivery_date || null,

@@ -1368,6 +1368,32 @@ export declare namespace coverage {
   const PLACES: Record<string, string[]>;
 }
 
+export declare namespace carrier {
+  type CarrierKind = "SHIPPING_LINE" | "AIRLINE" | "TRUCKING" | "RAIL" | "BARGE" | "COURIER";
+  type Kind = CarrierKind | "PORT_AUTHORITY" | "CUSTOMS_AUTHORITY" | "OTHER";
+  type Create = {
+    kind: Kind;
+    code: string;
+    name: string;
+    carrier_code?: string | null;
+    country_code?: string | null;
+    sort_order?: number;
+    is_active?: boolean;
+  };
+  type Update = Partial<Omit<Create, "kind" | "code">>;
+  /** What is asked inside a file: its name and its kind, never an authority. */
+  type FromFile = { name: string; kind: CarrierKind | "OTHER" };
+  /** Everything a rate can be scoped to. */
+  const KINDS: ReadonlyArray<Kind>;
+  /** The ones that move cargo. */
+  const CARRIER_KINDS: ReadonlyArray<CarrierKind>;
+  /** The code a name becomes; empty when the name has no letter or digit. */
+  function codeFromName(name: string, max?: number): string;
+  const create: z.ZodType<Create, unknown>;
+  const update: z.ZodType<Update, unknown>;
+  const fromFile: z.ZodType<FromFile, unknown>;
+}
+
 export declare namespace expenseRate {
   type Create = {
     dictionary_item_id: string;
@@ -2122,6 +2148,8 @@ export type StageAdvanceInput = {
   evidence_missing_reason?: string | null;
   cause_reason_code?: string;
   cause_note?: string;
+  /** Completing: the milestone to start with it. */
+  start_next_id?: string | null;
 };
 export declare namespace fileClosing {
   /** The shortest reason that says anything. */

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1040)
+## All codes (1041)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -336,7 +336,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
 | `EVIDENCE_NOT_ON_FILE` | 422 | 1× | — |
 | `EVIDENCE_REQUIRED` | — | 1× | — |
-| `EXISTS` | 409 | 3× | — |
+| `EXISTS` | 409 | 4× | — |
 | `EXTERNAL_SIGNING_OFF` | — | 1× | — |
 | `FEATURE_DISABLED` | 403 | 4× | — |
 | `FIELD_NOT_WRITABLE` | — | 2× | — |
@@ -558,6 +558,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_NUMBERED` | — | 1× | — |
+| `NOT_ON_FILE` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
 | `NOT_OPEN` | 409, 422 | 3× | — |
 | `NOT_OPERATIONAL` | 422 | 1× | — |

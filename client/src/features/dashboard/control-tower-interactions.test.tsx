@@ -705,6 +705,7 @@ const SHIPMENT: LiveShipment = {
   mode: "sea",
   from: "Shanghai",
   to: "Douala",
+  route: "Shanghai → Douala",
   status: "In Progress",
   tone: "blue",
   stage: "Costing approval",

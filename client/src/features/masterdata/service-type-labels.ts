@@ -11,8 +11,9 @@
  * Maps named `…_LABEL` carry chrome (rule six): Title Case in English, and the
  * French in i18n-dict stays sentence case.
  */
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { enumLabel } from "@/lib/format";
+import type { DurationBasis, ServiceType } from "@/lib/operations-api";
 
 const TERRITORY_LABEL: Record<string, string> = {
   INTERNATIONAL_IMPORT: "International Import",
@@ -104,6 +105,13 @@ const STAGE_EVENT_LABEL: Record<string, string> = {
   "dossier.completed": "The File Is Completed",
 };
 
+/** What a usual duration is counted in: the choice, one of it, several. */
+const DURATION: Record<DurationBasis, [unit: string, one: string, many: string]> = {
+  WORKING_DAYS: ["Working Days", "1 working day", "{{n}} working days"],
+  CALENDAR_DAYS: ["Calendar Days", "1 calendar day", "{{n}} calendar days"],
+  MONTHS: ["Months", "1 month", "{{n}} months"],
+};
+
 const pick = (map: Record<string, string>, v?: string | null): string => {
   if (!v) return "—";
   const hit = map[v];
@@ -118,3 +126,9 @@ export const fieldTypeLabel = (v?: string | null) => pick(FIELD_TYPE_LABEL, v);
 export const facetRoleLabel = (v?: string | null) => pick(FACET_ROLE_LABEL, v);
 export const segmentLabel = (v?: string | null) => pick(SEGMENT_LABEL, v);
 export const stageEventLabel = (v?: string | null) => pick(STAGE_EVENT_LABEL, v);
+export const durationUnitLabel = (basis: DurationBasis) => tr(DURATION[basis][0]);
+/** "25 working days": how long a service usually takes. */
+export const durationLabel = ({ default_duration_days: n, duration_basis }: ServiceType) => {
+  const [, one, many] = DURATION[duration_basis || "WORKING_DAYS"];
+  return n ? (n === 1 ? tr(one) : tv(many, { n })) : tr("Not set");
+};
