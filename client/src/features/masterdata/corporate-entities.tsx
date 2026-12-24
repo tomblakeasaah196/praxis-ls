@@ -1025,9 +1025,11 @@ export function CorporateEntitiesPage() {
       .getEntity(editId)
       .then((row) => {
         if (!mounted.current || !row?.entity_id) return;
-        setEditing(row);
         setSelId(row.entity_id);
         setSelRow(row);
+        // The form comes after the record: on a phone the record is a sheet of its
+        // own, and the one that opens second is the one on top.
+        requestAnimationFrame(() => mounted.current && setEditing(row));
       })
       .catch((err) => {
         // Real handling rather than silence: a deep link someone followed is

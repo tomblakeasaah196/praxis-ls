@@ -2438,7 +2438,7 @@ export function EntityDossier({
                         seg: "tax-registrations",
                         title: tr("Add Tax Registration"),
                         editTitle: tr("Edit Tax Registration"),
-                        row: { country_code: e.country_code, tax_kind: "VAT" },
+                        row: { country_code: e.country_code, tax_kind: "VAT", is_active: true },
                       })
                     }
                   >
@@ -2802,7 +2802,7 @@ export function EntityDossier({
                         seg: "people",
                         title: tr("Add Shareholder"),
                         editTitle: tr("Edit Shareholder"),
-                        row: { role: "SHAREHOLDER" },
+                        row: { role: "SHAREHOLDER", is_active: true },
                       })
                     }
                   >
@@ -2961,7 +2961,7 @@ export function EntityDossier({
                       seg: "people",
                       title: tr("Add Person"),
                       editTitle: tr("Edit Person"),
-                      row: { role: "DIRECTOR" },
+                      row: { role: "DIRECTOR", is_active: true },
                     })
                   }
                 >
@@ -3098,7 +3098,7 @@ export function EntityDossier({
                       seg: "addresses",
                       title: tr("Add Address"),
                       editTitle: tr("Edit Address"),
-                      row: { type: "REGISTERED" },
+                      row: { type: "REGISTERED", is_active: true },
                     })
                   }
                 >
