@@ -29,6 +29,7 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { PlacePicker } from "./place-picker";
+import { forgetStarterPlaces } from "@/lib/operations-api";
 import type {
   GeoPlace,
   PlaceSearchResult,
@@ -127,6 +128,7 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
 }
 
 beforeEach(() => {
+  forgetStarterPlaces();
   onSelect.mockClear();
   withCatalogue([]);
 });
@@ -168,6 +170,37 @@ describe("it will not accept free text", () => {
     );
     // No provider request was needed to reach that state: the button IS the ask.
     expect(calls).toEqual([]);
+  });
+});
+
+describe("a port or airport field answers before the server does (PRT-02)", () => {
+  const never = new Promise(() => {});
+
+  it("offers the busiest ports of its kind while the search is still running", async () => {
+    const user = userEvent.setup();
+    routes = { "/geo-places/starter": [DOUALA], "/geo-places/search": never };
+    renderPicker({ kinds: ["SEAPORT"] });
+    const input = await open(user);
+    await user.type(input, "doua");
+    const row = await screen.findByRole("option", { name: /Douala/ });
+    await user.click(row);
+    expect(onSelect).toHaveBeenCalledWith({ name: "Douala", place: DOUALA });
+  });
+
+  it("does not offer a near spelling from that short list: the server has the whole library", async () => {
+    const user = userEvent.setup();
+    routes = { "/geo-places/starter": [DOUALA], "/geo-places/search": never };
+    renderPicker({ kinds: ["SEAPORT"] });
+    await user.type(await open(user), "duala");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  it("asks for no such list on a field that may be any kind of place", async () => {
+    const user = userEvent.setup();
+    routes = { "/geo-places/starter": [DOUALA], "/geo-places/search": never };
+    renderPicker({ kinds: ["SEAPORT", "TERMINAL"] });
+    await user.type(await open(user), "doua");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
   });
 });
 

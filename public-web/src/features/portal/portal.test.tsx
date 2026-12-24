@@ -11,6 +11,7 @@ import { parseAmount } from "./lib/numbers";
 import { errorText } from "./ui/kit";
 import { en, fr } from "./portal-copy";
 import { en as siteDict } from "@/lib/i18n-dict";
+import { forgetStarters } from "@/lib/port-search";
 import { en as steps } from "@/components/quote/quote-steps-copy";
 
 const site = siteDict.site.quote;
@@ -835,6 +836,37 @@ describe("the quote sheet's route", { timeout: 20000 }, () => {
     // The choice reads back with the code on the booking.
     const field = await findByRole("button", { name: new RegExp(`${en.quote.route.aol}.*Guangzhou Baiyun`) });
     expect(field.textContent).toContain("CAN");
+  });
+
+  it("answers from the busiest airports while the search is still running, with the code, the city and the country", async () => {
+    forgetStarters();
+    const CDG = { geo_place_id: "00000000-0000-4000-8000-000000000003", name: "Paris Charles de Gaulle", official_name: null, city: "Paris", country: "FR", kind: "AIRPORT", unlocode: "FRPAR", iata: "CDG", icao: "LFPG", other_names: ["Roissy"], traffic_rank: 100 };
+    const { findByRole, asked } = await openAirImport({
+      "/public/places/starter": () => [200, { data: [CDG] }],
+      // The server knows nothing of it: the row can only be the browser's own.
+      "/portal/client/places": () => [200, { data: EMPTY }],
+    });
+    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
+    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "roissy" } });
+    const row = await findByRole("option", { name: /Paris Charles de Gaulle/ }, SLOW);
+    expect(row.textContent).toContain("CDG");
+    expect(row.textContent).toContain("Paris · France");
+    expect(asked).toEqual([]);
+    forgetStarters();
+  });
+
+  it("offers no typed row when the company wants the airport chosen from the list (PRT-05)", async () => {
+    const { findByRole, findByText, queryByRole } = await openAirImport({
+      "/portal/client/places": () => [200, { data: { ...EMPTY, must_pick: true } }],
+    });
+    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
+    const box = await findByRole("combobox", { name: en.quote.route.aol }, SLOW);
+    fireEvent.change(box, { target: { value: "Nowhere Field" } });
+    await findByText(en.place.nonePick, undefined, SLOW);
+    expect(queryByRole("option")).toBeNull();
+    // And Enter takes nothing either.
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(queryByRole("combobox", { name: en.quote.route.aol })).toBeTruthy();
   });
 
   it("prices the whole journey: two airports and a door, each sent as a pick", async () => {

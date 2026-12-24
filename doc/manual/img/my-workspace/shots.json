@@ -102,7 +102,7 @@
   },
   "ws-my-hr": {
     "spec": "68ed0301da302115",
-    "source": "e27c0e764dd66912",
+    "source": "6f0dff6ffd9a4a2e",
     "devices": [
       "desktop"
     ]
@@ -296,7 +296,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "591b71bcaa4388c2",
+    "source": "bdcd2ebdfea9eff8",
     "devices": [
       "desktop",
       "phone"

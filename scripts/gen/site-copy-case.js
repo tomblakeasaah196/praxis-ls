@@ -253,6 +253,7 @@ const CASES = {
       "kind.INLAND", "kind.CITY", "kind.ADDRESS", "kind.OTHER",
     ],
     PROSE: [
+      "nonePick",
       "worldNote", "searchingWorld", "searching", "useTypedHint", "typed",
       "unavailable", "failed",
     ],
@@ -792,6 +793,9 @@ const CASES = {
       "questionMember",
     ],
   },
+  // The port field's lines under and inside the box, every one a statement; the
+  // list's name is read by a screen reader only.
+  "site.port": PROSE,
   "site.quoteEngine": LABEL,
   "site.services": {
     LABEL: [

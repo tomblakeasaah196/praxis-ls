@@ -1,49 +1,49 @@
 {
   "mdp-client-actions": {
     "spec": "62f2c08b17a8a1aa",
-    "source": "f7c0d49067ab9f72",
+    "source": "7a0c74cc2118b631",
     "devices": [
       "desktop"
     ]
   },
   "mdp-client-documents": {
     "spec": "fafb4524558a1de4",
-    "source": "f7c0d49067ab9f72",
+    "source": "7a0c74cc2118b631",
     "devices": [
       "desktop"
     ]
   },
   "mdp-client-new": {
     "spec": "917ed944c024a2c7",
-    "source": "f7c0d49067ab9f72",
+    "source": "7a0c74cc2118b631",
     "devices": [
       "desktop"
     ]
   },
   "mdp-client-page": {
     "spec": "b5835c42c81a30f2",
-    "source": "f7c0d49067ab9f72",
+    "source": "7a0c74cc2118b631",
     "devices": [
       "desktop"
     ]
   },
   "mdp-clients": {
     "spec": "361f46bb9f308fff",
-    "source": "f7c0d49067ab9f72",
+    "source": "7a0c74cc2118b631",
     "devices": [
       "desktop"
     ]
   },
   "mdp-entity": {
     "spec": "bd8e31c46ec9d46a",
-    "source": "0bc13cb4a56e1fa7",
+    "source": "6377cbea405542ac",
     "devices": [
       "desktop"
     ]
   },
   "mdp-entity-filing": {
     "spec": "4cf00ccf34c63e12",
-    "source": "0bc13cb4a56e1fa7",
+    "source": "6377cbea405542ac",
     "devices": [
       "desktop"
     ]
@@ -57,14 +57,14 @@
   },
   "mdp-pending-change": {
     "spec": "a06fd633670afe52",
-    "source": "f7c0d49067ab9f72",
+    "source": "7a0c74cc2118b631",
     "devices": [
       "desktop"
     ]
   },
   "mdp-suppliers": {
     "spec": "b693957b915a8feb",
-    "source": "e3b0b1ac2a725932",
+    "source": "2418e9a187021573",
     "devices": [
       "desktop"
     ]

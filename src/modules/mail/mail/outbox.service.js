@@ -821,7 +821,8 @@ async function resolveSignature(client, actor, input) {
     repliedMessageLanguage: input.replied_language || null,
     senderUiLanguage: input.ui_language || null,
     // Only read when the connection is a SHARED mailbox; see signature.teamOf.
-    signAs: input.sign_as || "TEAM",
+    // Team and person unless the sender chose the team alone (owner, 22/12/2026).
+    signAs: input.sign_as || (actor.user_id ? "TEAM_AND_ME" : "TEAM"),
   });
   if (!resolved || resolved.disabled || !resolved.html) return null;
   return resolved;

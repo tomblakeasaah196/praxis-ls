@@ -335,6 +335,9 @@ export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promis
 
   if (!res.ok) {
     const err = (json && json.error) || {};
+    // The server is up and its database is not: nothing here would load, so it
+    // is said the same way, and clears the same way, as the server being away.
+    if (res.status === 504 && err.code === "DATABASE_UNAVAILABLE") throw mainUnreachable(504);
     const e = new ApiError(err.message || `Request failed (${res.status})`);
     e.code = err.code;
     e.status = res.status;

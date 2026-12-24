@@ -98,11 +98,21 @@ describe("requireHuman", () => {
 });
 
 describe("the Turnstile secret never reaches a browser", () => {
-  it("publicConfig carries the site key and nothing else", () => {
-    const real = jest.requireActual("../../src/modules/sales/public_intake/website-messages.settings");
+  const real = jest.requireActual("../../src/modules/sales/public_intake/website-messages.settings");
+
+  it("publicConfig carries the site key and how a port is given, and nothing else", async () => {
+    const told = await real.publicConfig({ query: async () => ({ rows: [] }) });
+    expect(told).toEqual({ turnstile_site_key: null, quote_port_must_pick: false });
     const src = require("fs").readFileSync(require.resolve("../../src/modules/sales/public_intake/website-messages.settings"), "utf8");
-    expect(src).toContain("return { turnstile_site_key: keys ? keys.siteKey : null };");
-    expect(typeof real.publicConfig).toBe("function");
+    expect(src).toContain("return { turnstile_site_key: keys ? keys.siteKey : null, quote_port_must_pick: await portMustBePicked(client) };");
+  });
+
+  it("a port must be picked only when the company said so (PRT-05)", async () => {
+    const saved = (value) => ({ query: async () => ({ rows: value === undefined ? [] : [{ value }] }) });
+    expect(await real.portMustBePicked(saved())).toBe(false);
+    expect(await real.portMustBePicked(saved({ must_pick: false }))).toBe(false);
+    expect(await real.portMustBePicked(saved({ must_pick: "yes" }))).toBe(false);
+    expect(await real.portMustBePicked(saved({ must_pick: true }))).toBe(true);
   });
 });
 

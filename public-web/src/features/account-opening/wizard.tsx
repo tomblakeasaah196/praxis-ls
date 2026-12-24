@@ -11,7 +11,8 @@ import { usePublishedServices } from "@/lib/use-services";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DateField } from "@/components/ui/date-field";
-import { Input, Select, Textarea } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/field";
+import { Select } from "@/components/ui/select-field";
 import { Switch } from "@/components/ui/switch";
 import { SelectCard } from "@/components/ui/select-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -526,7 +527,6 @@ function CountrySelect({
       onChange={(e) => onChange(e.target.value)}
       options={options}
       error={error}
-      autoComplete="country"
     />
   );
 }

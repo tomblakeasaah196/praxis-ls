@@ -85,9 +85,10 @@ function assertValue(section, key, value) {
   }
   // Settings › Website › Messages. The shared definition, so the screen and the
   // API refuse the same things: a sender host with no From address cannot send.
-  if (section === "website_messages" && (key === "delivery" || key === "turnstile")) {
+  if (section === "website_messages" && ["delivery", "turnstile", "quote_ports"].includes(key)) {
     const wm = require("@praxis/shared").websiteMessages;
-    const parsed = (key === "delivery" ? wm.deliverySetting : wm.turnstileSetting).safeParse(value);
+    const shape = { delivery: wm.deliverySetting, turnstile: wm.turnstileSetting, quote_ports: wm.quotePortsSetting };
+    const parsed = shape[key].safeParse(value);
     if (!parsed.success) {
       throw new AppError("BAD_VALUE", "website_messages." + key + " is not valid", 422, parsed.error.flatten().fieldErrors);
     }

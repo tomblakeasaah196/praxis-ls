@@ -13,6 +13,7 @@ const crypto = require("crypto");
 const { Client } = require("pg");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const { guardClient } = require("../../shared/db/db-outage");
 const { split, UnsplittableSql } = require("./standby/sql-split");
 
 const MIGRATIONS = path.resolve(__dirname, "../../../migrations");
@@ -48,7 +49,7 @@ const files = {
  */
 function client(database, opts = {}) {
   const superuser = opts.superuser === true;
-  return new Client({
+  return guardClient(new Client({
     host: opts.host || config.TENANT_DB_HOST_DEFAULT,
     port: opts.port || config.TENANT_DB_PORT_DEFAULT,
     database,
@@ -57,7 +58,7 @@ function client(database, opts = {}) {
       ? config.TENANT_DB_SUPERUSER_PASSWORD
       : config.DB_PASSWORD,
     ssl: config.DB_SSL ? { rejectUnauthorized: false } : false,
-  });
+  }));
 }
 
 async function ensureDatabase(dbName, at = {}) {

@@ -175,3 +175,11 @@ describe("the first-paint half (lib/report.ts)", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 });
+
+describe("the server's database restarting (24/12/2026)", () => {
+  it("is not the page's fault to report: an outage that lasts is filed by the server, once", () => {
+    expect(faultSeverity(new PublicApiError("DATABASE_UNAVAILABLE", "x", 504))).toBeNull();
+    expect(faultSeverity(new PublicApiError("DATABASE_UNAVAILABLE", "x", 500))).toBeNull();
+    expect(faultSeverity(new PublicApiError("INTERNAL_ERROR", "x", 500))).toBe("notice");
+  });
+});

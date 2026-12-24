@@ -1,5 +1,5 @@
 /**
- * A role's hidden fields (visible / masked / hidden), shown inside the role.
+ * A role's hidden fields, shown inside the role.
  *
  * This is the control that hides margin, salary and cost-rate from roles that
  * should not see them, so it is a genuine confidentiality surface, not a
@@ -23,7 +23,9 @@ import { type FieldVis, type Role, ConfirmDelete } from "./shared";
 import { useCan } from "@/lib/route-access";
 import { FIELD_LABEL } from "@/lib/rbac";
 
-const VISIBILITY = ["visible", "masked", "hidden"] as const;
+/** What the window offers. "hidden" is an older word for the same thing: a rule
+ *  that still says it hides the field too, and keeps its word until changed. */
+const VISIBILITY = ["masked", "visible"] as const;
 const VIS_LABEL: Record<string, string> = { visible: "Visible", masked: "Masked", hidden: "Hidden" };
 const visTone = (v: string): Tone =>
   v === "visible" ? "ok" : v === "masked" ? "warn" : "bad";
@@ -75,7 +77,7 @@ function FieldVisForm({
       open
       onClose={onClose}
       title={editing ? "Edit Hidden Field" : "Hide a Field"}
-      description="Masks a confidential field for this role. Enforced server-side on read, so it holds even under the TEST toggle."
+      description="People with this role see the field empty, in LIVE and in TEST. If someone holds several roles, the strictest one applies."
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Field")} required>
@@ -91,13 +93,12 @@ function FieldVisForm({
         <Field
           label="Visibility"
           required
-          hint="Masked shows a placeholder; hidden removes the key entirely."
         >
           <Select
             value={visibility}
             onChange={(e) => setVisibility(e.target.value)}
           >
-            {VISIBILITY.map((v) => (
+            {[...VISIBILITY, ...(fv?.visibility === "hidden" ? ["hidden"] : [])].map((v) => (
               <option key={v} value={v}>
                 {tr(VIS_LABEL[v])}
               </option>
@@ -131,7 +132,7 @@ function FieldVisForm({
 export function RoleHiddenFields({ role }: { role: Role }) {
   const can = useCan("MOD-67");
   const { rows, error, loading, reload } =
-    useList<FieldVis>("/field-visibility");
+    useList<FieldVis>(`/field-visibility?role_id=${encodeURIComponent(role.role_id)}`);
   const mine = React.useMemo(
     () => (rows || []).filter((r) => r.role_id === role.role_id),
     [rows, role.role_id],

@@ -570,7 +570,9 @@ async function getUserCapabilities(client, userId) {
 
 /**
  * Field-level confidentiality (PRD §7.3): the field_keys the user may NOT see,
- * resolved from `field_visibility` across all their roles (visibility='masked').
+ * resolved from `field_visibility` across all their roles. Every value but
+ * 'visible' hides: 'hidden' was offered on the role's page and hid nothing
+ * (PEO-60). The strictest role wins, as in kpi_catalog/eligibility.js.
  * The response serializer (shared/rbac/field-mask) nulls the mapped properties.
  * Cached under the grants namespace so any field_visibility write (which calls
  * invalidateGrants) flushes it immediately (Watch-the-Watcher).
@@ -588,7 +590,7 @@ async function getMaskedFieldKeys(client, userId) {
     `SELECT DISTINCT fv.field_key
        FROM field_visibility fv
        JOIN user_role ur ON ur.role_id = fv.role_id
-      WHERE ur.user_id = $1 AND fv.visibility = 'masked'`,
+      WHERE ur.user_id = $1 AND fv.visibility <> 'visible'`,
     [userId],
   );
   const keys = rows.map((r) => r.field_key);

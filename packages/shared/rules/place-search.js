@@ -440,15 +440,15 @@ const kindOrder = (k) => (KIND_FIRST[k] === undefined ? 9 : KIND_FIRST[k]);
  *                           country, kind and traffic_rank are read
  * @param {{limit?: number}} [options]
  */
-function rank(text, places, { limit = 8 } = {}) {
+function rank(text, places, { limit = 8, loose = true } = {}) {
   const q = readQuery(text);
   if (!q.whole) return [];
-  const ask = (loose) =>
+  const ask = (forgiving) =>
     (places || [])
-      .map((place) => ({ place, points: score(q, place, loose) }))
+      .map((place) => ({ place, points: score(q, place, forgiving) }))
       .filter((r) => r.points > 0);
   const typed = ask(false);
-  const found = typed.length ? typed : ask(true);
+  const found = typed.length || !loose ? typed : ask(true);
   const best = found.reduce((m, r) => Math.max(m, r.points), 0);
   // One place that answers the whole question silences those that answer most of it.
   const least =

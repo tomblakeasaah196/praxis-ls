@@ -1,8 +1,9 @@
 /**
  * The one Filter control above the conversation list.
  *
- * Unread, Starred and With Attachments used to be rows of the folder rail under
- * a "Views" header. None of them is a place: each narrows a list. So they are
+ * All Mail, Unread, Flagged, Mentioned and With Attachments: Outlook's five, as
+ * agreed with the tenant on 22/12/2026 (MAI-02). They used to be rows of the
+ * folder rail under a "Views" header. None of them is a place: each narrows a list. So they are
  * one menu here, they narrow the folder that is OPEN, and a single choice is on
  * at a time. Labels were a group here too, and left Mail on 09/12/2026 (audit
  * M7): nothing made one and none could be taken off.
@@ -25,14 +26,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FilterIcon } from "@/components/ui/icons";
 import { tr } from "@/lib/i18n";
+import type { ThreadView } from "./folder-rail";
 
-export type ThreadFilterValue = {
-  view?: "UNREAD" | "STARRED" | "ATTACHMENT";
-};
+export type ThreadFilterValue = { view?: ThreadView };
 
 const VIEWS: { key: NonNullable<ThreadFilterValue["view"]>; label: string }[] = [
   { key: "UNREAD", label: "Unread" },
-  { key: "STARRED", label: "Starred" },
+  { key: "STARRED", label: "Flagged" },
+  { key: "MENTIONED", label: "Mentioned" },
   { key: "ATTACHMENT", label: "With Attachments" },
 ];
 
@@ -67,7 +68,7 @@ export function ThreadFilter({
             "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors",
             "hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             active
-              ? "border-primary bg-primary/10 text-foreground"
+              ? "index-row-open border-primary text-accent-foreground"
               : "border-border text-muted-foreground",
             className,
           )}

@@ -92,9 +92,9 @@ const DOC_MAX_BYTES = 10 * 1024 * 1024;
 type EndSpec = { label: string; hint: string; kinds?: PlaceKind[]; doors: boolean };
 type RouteSpec = { from: EndSpec; to: EndSpec; legs: boolean };
 
-/** A port field offers ports — and terminals and dry ports, which are where a
- *  sea move genuinely starts or ends inland. */
-const PORT_KINDS: PlaceKind[] = ["SEAPORT", "TERMINAL", "INLAND"];
+/** A sea field offers seaports only (PRT-03). A dry port or a terminal is where
+ *  the goods are collected or delivered, and has its own field beside this one. */
+const PORT_KINDS: PlaceKind[] = ["SEAPORT"];
 const AIRPORT_KINDS: PlaceKind[] = ["AIRPORT"];
 /** A door: any address, and the shared places a door is often described by. */
 const DOOR_KINDS: PlaceKind[] = ["ADDRESS", "WAREHOUSE", "CITY", "INLAND", "TERMINAL", "BORDER_POST", "OTHER"];

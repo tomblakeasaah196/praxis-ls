@@ -42,6 +42,7 @@ const express = require("express");
 const { config } = require("../config/env");
 const { mountReport } = require("../shared/http/module-loader");
 const { rateLimitStoreKind } = require("../shared/http/rate-limit");
+const { isMainAway } = require("../shared/db/db-outage");
 
 const router = express.Router();
 
@@ -180,6 +181,11 @@ router.get("/health", (_req, res) => {
     // The live copy on the ops server says so (doc/STANDBY.md); the standby
     // agent reads this to tell the copy's app from one that has taken over.
     ...(config.STANDBY_MODE ? { standby: true } : {}),
+    // Known from requests that already failed, never asked here, so this stays
+    // a liveness answer. The browser's connection screen reads it: "the server
+    // is there" is not "it can load your work", and without this the screen
+    // cleared every few seconds of an outage and came straight back.
+    ...(isMainAway() ? { database: "away" } : {}),
   });
 });
 

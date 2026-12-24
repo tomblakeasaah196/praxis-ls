@@ -171,3 +171,40 @@ describe("installConnectionMonitor", () => {
     expect(getConnection().status).toBe("online");
   });
 });
+
+/*
+ * A database restart (24/12/2026). The server is there and answers its health
+ * check, but nothing would load: taking that for "back" cleared the connection
+ * screen every few seconds only to show it again.
+ */
+describe("while the server says its database is away", () => {
+  const health = (body: object) => ({ status: 200, json: async () => body });
+
+  it("stays on the connection screen until the database is back, then recovers by itself", async () => {
+    const back = vi.fn();
+    onReconnect(back);
+    fetchMock.mockResolvedValue(health({ ok: true, database: "away" }));
+    reportUnreachable(504);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(getConnection().status).toBe("unreachable");
+    expect(back).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(health({ ok: true }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getConnection().status).toBe("online");
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports no spell of its own, however long: the server files that outage, once", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const beacon = vi.fn(() => true);
+    Object.defineProperty(navigator, "sendBeacon", { value: beacon, configurable: true });
+    fetchMock.mockResolvedValue(health({ ok: true, database: "away" }));
+    reportUnreachable(504);
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    fetchMock.mockResolvedValue(health({ ok: true }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(getConnection().status).toBe("online");
+    expect(beacon).not.toHaveBeenCalled();
+  });
+});
