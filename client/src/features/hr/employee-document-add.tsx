@@ -22,6 +22,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
 import { Dialog } from "@/components/ui/dialog";
@@ -90,14 +91,14 @@ export function AddDocumentPanel({
 
   const all = types.data || [];
   const chosen = code ? all.find((t) => t.code === code) : undefined;
-  const editName = editing ? editing.document_type_name || editing.title || chosen?.name || "Document" : null;
+  const editName = documentTypeName(editing?.document_type_name) || editing?.title || documentTypeName(chosen?.name) || tr("Document");
   const onForm = Boolean(editing) || Boolean(code);
   const q = query.trim().toLowerCase();
   const list = all
-    .filter((t) => !q || tr(t.name).toLowerCase().includes(q) || t.name.toLowerCase().includes(q))
+    .filter((t) => !q || documentTypeName(t.name).toLowerCase().includes(q) || t.name.toLowerCase().includes(q))
     .sort(
       (a, b) =>
-        Number(missing.has(b.code)) - Number(missing.has(a.code)) || tr(a.name).localeCompare(tr(b.name)),
+        Number(missing.has(b.code)) - Number(missing.has(a.code)) || documentTypeName(a.name).localeCompare(documentTypeName(b.name)),
     );
 
   function pick(next: string | null) {
@@ -122,7 +123,7 @@ export function AddDocumentPanel({
         issued_on: issued || null,
         expires_on: expires || null,
       });
-      toast.success(tv("{{name}} saved.", { name: tr(editName || "Document") }));
+      toast.success(tv("{{name}} saved.", { name: editName }));
       onSaved();
     } catch (err) {
       setError(errMsg(err));
@@ -160,7 +161,7 @@ export function AddDocumentPanel({
         setProgress(100);
         setDone(true);
       }
-      toast.success(tv("{{name}} added to the file.", { name: tr(chosen?.name || "Document") }));
+      toast.success(tv("{{name}} added to the file.", { name: documentTypeName(chosen?.name) || tr("Document") }));
       onSaved();
     } catch (err) {
       setError(errMsg(err));
@@ -176,9 +177,9 @@ export function AddDocumentPanel({
       placement="right"
       title={
         editing
-          ? tv("Edit {{name}}", { name: tr(editName || "Document") })
+          ? tv("Edit {{name}}", { name: editName })
           : chosen
-            ? tv("Add {{name}}", { name: tr(chosen.name) })
+            ? tv("Add {{name}}", { name: documentTypeName(chosen.name) })
             : tr("Add Document")
       }
       footer={
@@ -220,7 +221,7 @@ export function AddDocumentPanel({
                     className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                     onClick={() => pick(t.code)}
                   >
-                    <span className="min-w-0 truncate">{tr(t.name)}</span>
+                    <span className="min-w-0 truncate">{documentTypeName(t.name)}</span>
                     {missing.has(t.code) && <Pill tone="orange">{tr("Required")}</Pill>}
                   </button>
                 </li>

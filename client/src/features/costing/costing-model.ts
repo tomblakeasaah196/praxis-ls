@@ -23,6 +23,7 @@
 import { boxName } from "@/lib/container-types";
 import { dictLabel, lineName } from "@/lib/dict-label";
 import { tr, tv, currentLocale } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { amount } from "@/lib/format";
 import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
@@ -408,7 +409,7 @@ export function computeTotals(lines: LineDraft[]) {
  * "Waiting for approval" when the task names neither.
  */
 export function waitingWords(a?: api.Costing["approval"] | null): string {
-  if (a?.role_name) return tv("Waiting for {{role}} approval", { role: a.role_name });
+  if (a?.role_name) return tv("Waiting for {{role}} approval", { role: roleName(a.role_name) });
   if (a?.user_name) return tv("Waiting for approval from {{name}}", { name: a.user_name });
   return tr("Waiting for approval");
 }

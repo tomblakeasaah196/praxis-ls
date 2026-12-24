@@ -54,7 +54,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, enumLabel, labelOf } from "@/lib/format";
-import { countryName } from "@/lib/names";
+import { countryName, documentTypeName } from "@/lib/names";
 import { periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
@@ -579,7 +579,7 @@ function DocumentsPanel(props: {
           <tr key={d.document_id}>
             <Td>
               <span className="flex items-center gap-2">
-                {d.document_type_name || d.title || tr("Document")}
+                {documentTypeName(d.document_type_name) || d.title || tr("Document")}
                 {d.has_file ? (
                   <Pill tone="ok">{tr("Scanned")}</Pill>
                 ) : (
@@ -608,7 +608,7 @@ function DocumentsPanel(props: {
                     onClick={() =>
                       setPreview({
                         doc_id: d.vault_id!,
-                        title: d.document_type_name || d.title || tr("Document"),
+                        title: documentTypeName(d.document_type_name) || d.title || tr("Document"),
                         filename: d.original_name,
                       })
                     }
@@ -630,7 +630,7 @@ function DocumentsPanel(props: {
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={tv("Edit {{name}}", { name: d.document_type_name || d.title || tr("Document") })}
+                    aria-label={tv("Edit {{name}}", { name: documentTypeName(d.document_type_name) || d.title || tr("Document") })}
                     onClick={() => setEditingDoc(d)}
                   >
                     {tr("Edit")}

@@ -33,7 +33,9 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { tr, trc, trIn, trWords, tv, navT, screenLang } from "@/lib/i18n";
 import { useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
-import { money, dateFmt, enumLabel } from "@/lib/format";
+import { money, dateFmt, enumLabel, labelOf } from "@/lib/format";
+import { cardLabel } from "@/lib/quote-request-api";
+import { ACCOUNT_KIND } from "@/features/master/treasury/treasury-helpers";
 import { conceptsTyped, score, fold } from "@/lib/search-match";
 import { pageEntries, tabEntries, TYPE_LABEL, withTab, type PageEntry, type TabEntry } from "@/lib/search-index";
 import { searchRecords, searchable, type RecordGroup, type RecordHit } from "@/lib/search-api";
@@ -566,13 +568,15 @@ function pageRow(p: PageEntry, run: () => void, fr: boolean, t: (k: string, o?: 
 function secondLine(r: RecordHit): string | null {
   if (!r.sub) return null;
   if (r.type === "dictionary_item") return enumLabel(r.sub);
-  return r.sub.split(" · ").map((part) => trWords(part)).join(" · ");
+  if (r.type === "service_type") return cardLabel(r.sub);
+  const parts = r.sub.split(" · ");
+  return parts.map((part, i) => (r.type === "treasury_account" && i === parts.length - 1 ? labelOf(ACCOUNT_KIND, part) : trWords(part))).join(" · ");
 }
 
 function recordRow(r: RecordHit, run: () => void, fr: boolean): Row {
   const parts = [
     (fr && r.sub_fr) || secondLine(r),
-    r.status ? enumLabel(r.status) : null,
+    r.status ? enumLabel(r.status, r.type === "training" ? "session" : undefined) : null,
     r.amount !== null ? money(r.amount, r.currency || "XAF") : null,
     r.date ? dateFmt(r.date) : null,
   ].filter(Boolean);

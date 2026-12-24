@@ -11,6 +11,7 @@
 
 import * as React from "react";
 import i18n, { tr, tv, useLang } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,7 +157,7 @@ const DECISION_BUTTON: Array<[string, string]> = [
 function snapshotRoleName(r: unknown, names: Record<string, string>): string {
   if (r && typeof r === "object") {
     const o = r as { role_id?: string; code?: string };
-    return (o.role_id && names[o.role_id]) || enumLabel(String(o.code || ""));
+    return roleName(o.role_id && names[o.role_id]) || enumLabel(String(o.code || ""));
   }
   return enumLabel(String(r));
 }
