@@ -172,6 +172,18 @@ Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 2. Press **Log Activity**: what happened (a call, a visit, a note) and the next step with its date.
 3. Save. The next step goes to your **Today** in My Workspace.
 
+### When a Client Refuses {#sales-lead-refused needs="MOD-20 edit"}
+
+A client may refuse a quotation online. Someone who may approve quotations can also write it down for them,
+with **Record Decline** on the quotation. Either way, at once:
+
+- The company's **Next Step** becomes to follow the refusal up, with the reason the client gave. It is due
+  within one working day.
+- The request stays **Quoted**, because a refused price is often the start of the next one.
+
+Send a new quotation for the request, and the next step goes back to following the quotation up. When the
+deal is really over, move the request to **Lost** and say why.
+
 ### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
 
 A client who accepts a quotation online wins the request. So does **Mark Won** on the request, for those

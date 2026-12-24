@@ -603,6 +603,10 @@ async function convert(client, { id, actor = {} }) {
  * The client declines a SENT quotation in the portal, with a reason (G4).
  * SENT → REJECTED, the reason kept on the row, and the team told with it —
  * "declined" alone is not something sales can act on.
+ *
+ * The request it answers stays Quoted, and the company's next step becomes to
+ * follow the refusal up, with the client's reason (LED-08). A deal already Won
+ * or Lost has nothing left to follow up.
  */
 async function decline(client, { id, reasonCode, reason, by = null, via = "PORTAL", actor = {} }) {
   const before = await repo.get(client, id);
@@ -623,6 +627,13 @@ async function decline(client, { id, reasonCode, reason, by = null, via = "PORTA
       payload: { client_id: before.client_id || null, lead_id: before.lead_id || null, doc_number: before.doc_number || null, reason_code: reasonCode || null, reason: reason || null, via: viaOf(via), ...(by ? { by } : {}) },
     });
     await audit(client, { actorUserId: actor.user_id || null, action: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), after: { reason_code: reasonCode, reason, by, via: viaOf(via) } });
+    const request = before.quote_request_id ? await repo.quoteRequestHead(client, before.quote_request_id) : null;
+    const leadId = before.lead_id || (request && request.lead_id) || null;
+    if (leadId && !(request && ["WON", "LOST"].includes(request.stage))) {
+      await require("../../sales/lead/lead.service").advanceStep(client, {
+        leadId, stage: "REFUSED", requestRef: (request && request.public_ref) || before.doc_number || null, reason: reason || null, actor,
+      });
+    }
     return strip(row);
   });
 }
