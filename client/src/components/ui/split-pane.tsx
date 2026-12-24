@@ -404,6 +404,10 @@ export function SplitPane({
             // that gained 16px of padding at the moment a record opened would
             // shove its own content sideways on every selection.
             activeKind && "lg:pl-4",
+            // The screen scrolls inside its own panes, so their `h-full` needs a
+            // height here too. Without it a long email could not be scrolled to
+            // its end (24 Dec 2026).
+            ownHeight && "h-full",
             locked &&
               "relative -mr-6 h-[calc(100%+1.5rem)] overflow-y-auto overscroll-y-contain pb-6 pr-6 [--strip-top:0px] 2xl:-mr-8 2xl:pr-8",
           )}
