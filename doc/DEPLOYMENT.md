@@ -412,6 +412,20 @@ log that echoes a remote, and outlives whoever set it up.
 - **Sandbox reseed after admin re-creation** — if you re-provision an admin and
   TEST-mode writes start failing with "Referenced record not found", re-run
   `seed-sandbox.js` (it re-mirrors identity users; see `SANDBOX_TESTING.md`).
+- **Locks: `max_locks_per_transaction = 128`** — set once on every server that
+  runs Postgres. Wiping a company's TEST data rebuilds its whole workspace in one
+  transaction, which held about 18,900 locks on 23 Dec 2026. The default (64, with
+  300 connections) allows about 21,000, and every new table adds to it, so one day
+  a wipe would fail with "out of shared memory" and change nothing. It needs one
+  restart of Postgres, about 3 seconds, with no deploy and no wipe running:
+  ```bash
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 128"'
+  docker compose restart postgres
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "SHOW max_locks_per_transaction"'
+  ```
+  It is kept in the data volume, so deploys do not undo it. It is not in
+  `command:` in docker-compose.yml on purpose: a changed `command:` makes the next
+  deploy recreate the Postgres container halfway through.
 - Postgres/Redis are bound to **127.0.0.1 only** — do not change that on a
   public host.
 - The api container runs with `ENABLE_WORKERS=false`; the worker container owns

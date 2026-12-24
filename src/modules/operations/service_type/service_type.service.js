@@ -18,6 +18,7 @@ const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const opsRef = require("../../../services/documents/operation-reference");
 const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
+const { stageDays } = require("../milestone/milestone.rules");
 const { serviceScope, incoterms } = require("@praxis/shared");
 
 /**
@@ -129,6 +130,19 @@ async function assertNotSystem(client, id, verb) {
   return row;
 }
 
+/**
+ * The day each stage of its chains falls on is a share of how long the service
+ * takes, so it moves with it: every version, because an older one can be brought
+ * back. Files already open have their own stages and keep their dates.
+ */
+async function restateStageDays(client, service) {
+  const usual = { count: service.default_duration_days, basis: service.duration_basis };
+  for (const { stages } of await repo.templatesWithStages(client, service.service_type_id)) {
+    const days = stageDays(stages, stages, usual);
+    await repo.setStageDays(client, stages.map((s) => s.stage_id), days);
+  }
+}
+
 module.exports = {
   ...base,
   quoteFields,
@@ -173,10 +187,14 @@ module.exports = {
       await assertCodeAssignable(client, args.id, args.patch.ops_reference_code);
     }
     const patch = args.patch ? { ...args.patch, ...quoteFields(args.patch, { isNew: false }) } : args.patch;
-    return codeConflictAsField(
-      () => base.update(client, { ...args, patch }),
-      args.patch && args.patch.ops_reference_code,
-    );
+    return atomically(client, async () => {
+      const row = await codeConflictAsField(
+        () => base.update(client, { ...args, patch }),
+        args.patch && args.patch.ops_reference_code,
+      );
+      if (row && patch && (patch.default_duration_days || patch.duration_basis)) await restateStageDays(client, row);
+      return row;
+    });
   },
 
   /**

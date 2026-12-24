@@ -202,16 +202,6 @@ describe("the carrier field", () => {
     expect(await screen.findByRole("option", { name: /Sotramaf/ }, { timeout: 3000 })).toBeTruthy();
   });
 
-  it("says where a carrier is added to somebody who may not add one here", async () => {
-    const user = userEvent.setup();
-    renderField({ label: "Haulier", ref_kind: "TRUCKING" });
-    await user.click(await screen.findByRole("button", { name: "Haulier" }));
-    await user.type(screen.getByRole("combobox", { name: "Haulier" }), "Nobody we know");
-    // Once on screen, once in the line a screen reader hears.
-    expect((await screen.findAllByText(/^Not in the list\. New carriers are added in Expense Rates/, {}, { timeout: 3000 })).length).toBe(2);
-    expect(screen.queryByRole("button", { name: /Add carrier/ })).toBeNull();
-  });
-
   it("offers everything when the field does not say", async () => {
     const user = userEvent.setup();
     renderField({ key: "carrier", label: "Carrier", ref_kind: null });

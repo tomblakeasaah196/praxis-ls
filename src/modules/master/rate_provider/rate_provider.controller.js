@@ -12,5 +12,6 @@ module.exports = {
     res.json({ data: r });
   }),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
+  createFromFile: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createFromFile(c, { data: req.body, actor: actor(req) })) })),
   update: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.update(c, { id: req.params.id, patch: req.body, actor: actor(req) })) })),
 };

@@ -40,6 +40,11 @@ vi.mock("@/lib/api-client", async () => {
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+// Operations: everything on a file, and not the carriers register (MOD-10).
+vi.mock("@/lib/route-access", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access")),
+  useCan: (module: string) => () => module !== "MOD-10",
+}));
 
 import { ItineraryEditor } from "./itinerary-editor";
 
@@ -276,6 +281,23 @@ describe("an added leg", () => {
     expect(asked.get("kind")).toBe("SHIPPING_LINE,AIRLINE,TRUCKING,RAIL,BARGE,COURIER,OTHER");
     // The whole register, not its first twenty: the hauliers come last in it.
     expect(asked.get("limit")).toBe("200");
+  });
+
+  it("takes one that is not in the list yet, by its name and its kind", async () => {
+    const user = userEvent.setup();
+    renderEditor([leg(), added()]);
+    fixtures.current.routes!["/rate-providers/from-file"] = { rate_provider_id: "rp-new", name: "Transports du Sahel" };
+    await user.click(await screen.findByRole("button", { name: /Edit Final delivery/ }));
+    await user.click(screen.getByRole("button", { name: "Carrier" }));
+    await user.type(screen.getByRole("combobox", { name: "Carrier" }), "Transports du Sahel");
+    await user.click(await screen.findByRole("button", { name: /Add carrier/ }, { timeout: 3000 }));
+    const box = await screen.findByRole("dialog", { name: "New Carrier" });
+    await user.selectOptions(within(box).getByLabelText(/^Kind/), "TRUCKING");
+    await user.click(within(box).getByRole("button", { name: "Add Carrier" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Carrier" })).toHaveTextContent("Transports du Sahel"));
+    await user.click(screen.getByRole("button", { name: "Save Leg" }));
+    await waitFor(() => expect(writes().at(-1)?.body).toMatchObject({ provider_id: "rp-new" }));
+    expect(writes()[0]).toMatchObject({ path: "/rate-providers/from-file", body: { name: "Transports du Sahel", kind: "TRUCKING" } });
   });
 
   it("lets a carrier chosen by mistake be taken off", async () => {

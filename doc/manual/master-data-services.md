@@ -82,6 +82,7 @@ press back to return to the list.
    | **Territory** | Where the service runs: an import, an export, local or end to end | Yes |
    | **Name (FR)** | The name in French, as documents print it | Yes |
    | **Name (EN)** | The name in English | No |
+   | **Usual Duration** | How long one job of this service takes, in **Working Days**, **Calendar Days** or **Months** (up to 365). It dates a new file when nobody types a date on it | Yes |
    | **Reference Code** | Two letters or digits that go into the file references, such as `SM` | No |
    | **Quote Form Asks For** | What the website's quote form asks a visitor for this service | No |
    | **Quote Form Card** | The words on the service's card on the quote form | No |
@@ -105,6 +106,9 @@ Give it both before the first file is opened ([Publish a Milestone Chain](#mds-s
 > **Important:** An archived service is hidden from every picker, so no new file, costing or quotation can
 > use it, and its page on your website is taken offline. Files already opened keep it.
 
+A new **Usual Duration** gives the next files their dates. Files already open keep theirs. A service that
+shipped with the product stays counted in days, and an agreement, such as business representation, in months.
+
 A **System** service cannot be archived: it shipped with the product and other screens rely on it. You can
 still rename it.
 
@@ -115,6 +119,7 @@ still rename it.
 | Service type '<key>' already exists | Another service already has that key | Choose another key |
 | A system service type cannot be archived | The service shipped with the product | Rename it if the name does not suit you, or stop selling it in your quotations |
 | Two characters, letters or digits, like SM | The reference code is not two letters or digits | Enter two, such as `SM` |
+| 365 at most. | The usual duration is too long | Enter a number from 1 to 365 |
 | Service type not found | The service was removed while the page was open | Press refresh and select it again |
 | Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where service types can only be read | Switch to LIVE and make the change there: TEST follows by itself |
 
@@ -130,10 +135,22 @@ after the file opens it is due.
 |---|---|
 | The stages | The chain of the live version, in order |
 | **Publish New Version** | Opens the chain editor ([Publish a Milestone Chain](#mds-st-chain)) |
-| **Scheduling Policy** | How due dates are worked out: calendar or working days, and the horizon |
+| **Scheduling Policy** | What happens to the dates when a stage finishes early or late, and how soon before its date a stage shows as **Due Soon** |
 | **Open in Milestones** | Opens the same chain on [Operations · Milestones](/operations/milestones) |
 
 In LIVE, a stage's names can be corrected in place: press the name, type, and press `Enter`.
+
+On a file, each stage says where it stands:
+
+| It shows | What it means |
+|---|---|
+| **On Plan** | Its date is not close yet |
+| **Due Soon** | Its date is within two working days, or the time set in **Scheduling Policy** |
+| **At Risk** | A stage before it is late, so its own date may slip |
+| **Late** | Its date has passed and it is not done |
+
+When a stage is completed, the window names the next one with **Start the next one** already ticked. Untick
+it to start the next stage later.
 
 ### Publish a Milestone Chain {#mds-st-chain needs="MOD-31 create"}
 
@@ -486,6 +503,8 @@ The gear at the top of Expense Rates opens **Carriers & Authorities**, who a rat
 **Other**.
 
 1. {needs="MOD-10 create"} To add one, open its kind and press **Add New**, enter its code and name, and save.
+   Whoever opens operations files can also add a carrier from the file, by its name and kind. It then shows
+   here, ready for its rates.
 2. {needs="MOD-10 edit"} To stop using one, press **Deactivate** on its row and confirm.
 
 > **Important:** New costings stop using a deactivated carrier's rates. Costings already made keep their

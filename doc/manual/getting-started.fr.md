@@ -152,6 +152,8 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 2. Appuyez sur le domaine voulu.
 3. Appuyez sur **Quick actions**, le bouton rond au-dessus de la barre, pour **Clock In**, **Messages** et
    **Help**. Faites-le glisser s'il cache quelque chose.
+4. Appuyez sur vos initiales en haut à droite pour ouvrir votre compte. À côté de **Language** (« Langue »),
+   appuyez sur **EN** ou **FR** pour changer la langue de Praxis.
 
 [Vidéo : l'espace de travail sur un téléphone](video:p1-first-steps@06:46)
 

@@ -43,6 +43,13 @@ describe("MilestonePolicyForm", () => {
     expect(screen.queryByText(/^Scanned twice a day/i)).not.toBeInTheDocument();
   });
 
+  it("asks how soon a date is soon, and nothing about At Risk, which is not a number of hours", async () => {
+    renderScreen(<MilestonePolicyForm onClose={() => {}} />, { routes: ROUTES });
+    // Two working days, unless the company says otherwise.
+    expect(await screen.findByRole("textbox", { name: /^Due Soon Within/ })).toHaveValue("19");
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  });
+
   it("calls onSaved after the save, so the 360 behind it refreshes", async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();

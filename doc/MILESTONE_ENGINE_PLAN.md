@@ -260,13 +260,15 @@ override.
 
 - On compression floor reached: **hold and alert** (default) / **auto-release the
   lock** / **require re-plan**
-- Risk thresholds (`AT_RISK` at N hours, `DUE` at M hours)
+- How soon is soon: `DUE` within M working hours, 19 by default, which is two
+  working days. `AT_RISK` is not a number of hours: a stage before it is late
+  (owner, 23/12/2026)
 - Scan cadence — default **06:00 and 18:00** tenant-local, configurable to hourly
 - Who is notified per owner tier, on which channel (in-app, email, portal Q
   ticket), and with which template
 - Force-majeure reason codes available to ops when overriding attribution
 
-Every outcome — re-baseline, at-risk, breach forecast, lock release — is an event
+Every outcome — re-baseline, late, breach forecast, lock release — is an event
 the comms engine can subscribe to, so "unforeseen circumstances trigger
 communications" is configuration, not code.
 
@@ -524,7 +526,7 @@ milestone-based, performance reviewed on delivery and willingness.
 | AIR_FREIGHT_EXPORT      | 6                | working days | `FLIGHT_DEPARTED`           | `FLIGHT_DEPARTED`                 | no         |
 | HINTERLAND_TRANSIT      | 20               | working days | `LEG2_ARRIVAL`              | `DELIVERY`                        | no         |
 | INLAND_TRANSPORTATION   | 5                | working days | `DEPARTURE`                 | `POD`                             | no         |
-| WAREHOUSING             | 3 in / 2 out     | working days | `GATE_IN` / `RELEASE_ORDER` | `GRN_ISSUED` / `GATE_OUT`         | **yes**    |
+| WAREHOUSING             | 3 in / 3 out     | working days | `GATE_IN` / `RELEASE_ORDER` | `GRN_ISSUED` / `GATE_OUT`         | **yes**    |
 | END_TO_END_AIR_FREIGHT  | 12               | working days | `FLIGHT_ARRIVED`            | `DELIVERY_POD`                    | no         |
 | END_TO_END_SEA_FREIGHT  | 35               | working days | `VESSEL_ARRIVED`            | `DELIVERY_POD`                    | no         |
 | BUSINESS_REPRESENTATION | 12               | months       | `MANDATE_SIGNED`            | `REP_ACTIVE` / `RENEWAL_DECISION` | **yes**    |
@@ -533,7 +535,9 @@ milestone-based, performance reviewed on delivery and willingness.
 
 Every value is a seeded default. A tenant changes the anchor, the locked stage and
 the stages themselves by publishing a new version of the chain (Service Types,
-Milestones). The default duration has no screen yet: only a migration changes it.
+Milestones). The default duration is the service's Usual Duration, changed on the
+service itself (Service Types, on LIVE). The days shown on its chains follow it, and
+files already open keep their dates.
 
 ---
 
@@ -542,7 +546,6 @@ Milestones). The default duration has no screen yet: only a migration changes it
 New domain events, all subscribable by the comms engine:
 
 - `milestone.rebaselined` — forecast moved, with the variance and attribution
-- `milestone.at_risk` — inside the risk threshold
 - `milestone.overdue` — past `planned_due`
 - `milestone.sla_breach_forecast` — compression floor reached, locked date
   unreachable

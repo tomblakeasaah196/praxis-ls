@@ -255,6 +255,57 @@ export function DropdownRadioGroup({
   );
 }
 
+/**
+ * One choice between two or three short words, side by side: the language. Every
+ * choice is in sight and one tap makes it, where a list would first have to open.
+ * The menu stays open, so the change is seen where it was made.
+ *
+ * `name` is the word in full, for somebody who hears the menu instead of seeing
+ * it: "FR Français", said in the voice of its own language.
+ */
+export function DropdownSegments<T extends string>({
+  label,
+  value,
+  onValueChange,
+  options,
+}: {
+  /** The accessible name of the group. The visible one is drawn beside it. */
+  label: string;
+  value: T;
+  onValueChange: (value: T) => void;
+  options: { value: T; label: string; name: string; lang?: string }[];
+}) {
+  return (
+    <RadixMenu.RadioGroup
+      aria-label={label}
+      value={value}
+      onValueChange={(v) => onValueChange(v as T)}
+      className="inline-flex shrink-0 gap-1 rounded-lg border bg-muted p-1"
+    >
+      {options.map((o) => (
+        <RadixMenu.RadioItem
+          key={o.value}
+          value={o.value}
+          onSelect={(e) => e.preventDefault()}
+          className={cn(
+            "grid h-9 min-w-[44px] cursor-pointer select-none place-items-center rounded-md px-2 text-label font-semibold text-muted-foreground outline-none transition-colors",
+            "data-[state=unchecked]:data-[highlighted]:bg-accent data-[state=unchecked]:data-[highlighted]:text-foreground",
+            "data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:shadow-sm",
+            "focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+        >
+          <span>
+            {o.label}
+            <span className="sr-only" lang={o.lang}>
+              {` ${o.name}`}
+            </span>
+          </span>
+        </RadixMenu.RadioItem>
+      ))}
+    </RadixMenu.RadioGroup>
+  );
+}
+
 export function DropdownRadioItem({
   value,
   children,

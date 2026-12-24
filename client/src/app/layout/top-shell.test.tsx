@@ -74,6 +74,7 @@ vi.mock("@/app/branding/branding-context", async () => {
 });
 
 import { AppShell } from "./app-shell";
+import i18n from "@/lib/i18n";
 
 /** Selectors the `.wco` no-drag rule in index.css covers. Kept in step with it
  *  deliberately: if someone narrows the CSS, this list is where they will see
@@ -328,6 +329,34 @@ describe("title bar strip", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
     expect(await screen.findByRole("menuitem", { name: /Report a Problem/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Reload App/ })).toBeInTheDocument();
+  });
+
+  /**
+   * THE LANGUAGE, ON A PHONE. The top bar's EN/FR button is `sm:` and up, and it
+   * had no other home: a person on a phone could not change the language at all
+   * (owner, 23/12/2026). Both languages are in sight in the account menu, one tap
+   * changes the app at once, and the menu stays open on the change.
+   */
+  it("offers both languages in the account menu, and one tap changes the app", async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    const both = await screen.findByRole("group", { name: "Language" });
+    const [en, fr] = within(both).getAllByRole("menuitemradio");
+    expect(en).toHaveAccessibleName("EN English");
+    expect(fr).toHaveAccessibleName("FR Français");
+    expect(en).toHaveAttribute("aria-checked", "true");
+    try {
+      await user.click(fr);
+      expect(i18n.language).toBe("fr");
+      const now = screen.getByRole("group", { name: "Langue" });
+      expect(within(now).getByRole("menuitemradio", { name: /^FR/ })).toHaveAttribute("aria-checked", "true");
+      // The rows beside it speak the language too.
+      expect(screen.getByRole("button", { name: /Thème/ })).toHaveTextContent("Clair");
+      expect(screen.getByRole("button", { name: /Densité des lignes/ })).toHaveTextContent("Par défaut");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders it on an ordinary screen too", () => {

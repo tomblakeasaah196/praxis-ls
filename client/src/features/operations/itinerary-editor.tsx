@@ -45,6 +45,7 @@ import { cn } from "@/lib/cn";
 import { CARRIER_KINDS, type RateProviderKind } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { CarrierSelect } from "./carrier-select";
+import { useNewCarrier } from "./use-new-carrier";
 
 /** Any of them can move a leg, whatever its mode: a shipping line also delivers
  *  by road. The port and customs authorities in the same register move nothing. */
@@ -297,6 +298,7 @@ function EditLeg({
   const [error, setError] = React.useState<string | null>(null);
   const [fields, setFields] = React.useState<Record<string, string[]> | null>(null);
   const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const [askCarrier, carrierWindow] = useNewCarrier((_key, provider_id, provider_name) => set({ provider_id, provider_name }));
   const id = leg.itinerary_leg_id as string;
 
   async function run(action: () => Promise<api.ItineraryLeg[]>, done: string) {
@@ -362,6 +364,7 @@ function EditLeg({
               set({ provider_id: String(r.rate_provider_id), provider_name: String(r.name) })
             }
             onClear={() => set({ provider_id: null, provider_name: null })}
+            onCreate={askCarrier && ((term) => askCarrier("provider_id", term, LEG_CARRIERS))}
           />
         </Field>
         <Field label={tr("Notes")} className="lg:col-span-2">
@@ -403,6 +406,7 @@ function EditLeg({
         </Button>
       </div>
       {confirmDialog}
+      {carrierWindow}
     </div>
   );
 }

@@ -15,6 +15,7 @@
 import { dateFmt, enumLabel } from "@/lib/format";
 import { stageLabel } from "@/lib/stage-name";
 import type { Tone } from "@/components/ui/pill";
+import { routeLabel } from "@/features/operations/shared";
 
 export type Row = Record<string, unknown>;
 
@@ -22,6 +23,21 @@ export const str = (v: unknown): string =>
   v === null || v === undefined ? "" : String(v);
 export const numOrNull = (v: unknown): number | null =>
   v === null || v === undefined ? null : Number(v);
+
+const place = (v: unknown): string | null => str(v).trim() || null;
+
+/**
+ * Where a file goes, as the files list draws it: every stop in order, a road
+ * file from its place of collection to its place of delivery. Empty when the
+ * file names no place.
+ */
+export const fileRoute = (d: Row): string =>
+  routeLabel({
+    pol: place(d.pol),
+    pod: place(d.pod),
+    place_receipt: place(d.place_receipt),
+    place_delivery: place(d.place_delivery),
+  });
 
 /**
  * Transport mode, which drives the map lane styling and the row's icon.
@@ -118,6 +134,8 @@ export type LiveShipment = {
   mode: ShipmentMode;
   from: string;
   to: string;
+  /** Every stop the file names, in order: the same line the files list draws. */
+  route: string;
   status: string;
   tone: Tone;
   /** Milestone label, or the vessel/flight when no milestone chain exists. */
@@ -133,8 +151,8 @@ export type LiveShipment = {
  * Three defects the iframe build had already fixed are preserved here, and one
  * more is fixed by this rebuild:
  *
- *  1. ROUTE. The payload carries `origin`/`destination` (dossier.pol/pod), not
- *     `route`/`lane`. Read the real keys first; the split is a fallback for a
+ *  1. ROUTE. The payload carries `origin`/`destination` (the file's two ends),
+ *     not `route`/`lane`. Read the real keys first; the split is a fallback for a
  *     pre-joined "A → B" string.
  *  2. ETA is a DATE column — `dateFmt`, not `dateTimeFmt`. The midnight-UTC time
  *     component is a serialisation artefact, not information.
@@ -173,6 +191,7 @@ export function toLiveShipment(s: Row): LiveShipment {
     mode: shipmentMode(s, vessel, lane),
     from,
     to,
+    route: fileRoute(s) || [from, to].filter(Boolean).join(" → "),
     // "IN_PROGRESS" → "In progress". The pill sat next to a formatted date while
     // still showing a raw enum token.
     status: enumLabel(rawStatus),
@@ -256,6 +275,19 @@ function waypointOf(
 }
 
 /**
+ * Can the file's own two ends be drawn as a line? Only between two different
+ * points: a haul inside one city is work at a place, and keeps its pin there.
+ */
+function hasOwnLane(s: Row): boolean {
+  const c = s.coords as { from?: Row; to?: Row } | null | undefined;
+  if (!c || !c.from || !c.to) return false;
+  return (
+    finite(c.from.latitude) !== finite(c.to.latitude) ||
+    finite(c.from.longitude) !== finite(c.to.longitude)
+  );
+}
+
+/**
  * Lanes from the RAW payload — one per plottable itinerary leg, falling back to
  * the parent POL→POD lane for a file with no structured itinerary.
  *
@@ -303,8 +335,8 @@ export function toLanes(rawShipments: Row[]): Lane[] {
       return;
     }
 
-    const c = s.coords as { from?: Row; to?: Row } | null | undefined;
-    if (!c || !c.from || !c.to) return;
+    if (!hasOwnLane(s)) return;
+    const c = s.coords as { from: Row; to: Row };
     const from = waypointOf(c.from, str(s.origin));
     const to = waypointOf(c.to, str(s.destination));
     if (!from || !to) return;
@@ -435,7 +467,8 @@ export function toActivityRecords(rawShipments: Row[]): ActivityRecord[] {
     const isMovement = s.is_movement === true;
     const needsLocation = s.needs_location === true;
     const legs = Array.isArray(s.legs) ? (s.legs as Row[]) : [];
-    const hasRoute = legs.some((l) => l && l.plottable === true) || !!s.coords;
+    const hasRoute =
+      legs.some((l) => l && l.plottable === true) || hasOwnLane(s);
     // On the map already and nothing unresolved about it — not an exception.
     if (hasRoute && !needsLocation) return;
     if (isMovement && !needsLocation && !hasRoute) {

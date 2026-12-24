@@ -34,10 +34,10 @@ describe("resolvePolicy", () => {
 
   it("lets the tenant setting override the engine defaults", async () => {
     const p = await service.resolvePolicy(
-      clientWith({ earlyCompletion: "PULL_ALWAYS", riskHours: 8 }),
+      clientWith({ earlyCompletion: "PULL_ALWAYS", dueHours: 8 }),
     );
     expect(p.earlyCompletion).toBe("PULL_ALWAYS");
-    expect(p.riskHours).toBe(8);
+    expect(p.dueHours).toBe(8);
     // Untouched keys still come from the defaults rather than becoming undefined.
     expect(p.onFloorReached).toBe(DEFAULT_POLICY.onFloorReached);
   });

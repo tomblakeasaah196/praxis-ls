@@ -665,7 +665,7 @@ async function resolve(c, { clientId, topic, rows }) {
       const [s] = found;
       return {
         heading: w.one, subject: w.oneSubject(s.dossier_ref, stageName(s, lang)), reference: s.dossier_ref, lead: [w.lead],
-        hero: routeHero(lang, s.pol, s.pod),
+        hero: routeHero(lang, s.origin, s.destination),
         facts: [fact(l.stage, stageName(s, lang)), fact(l.doneOn, kit(lang).day(s.completed_at, { year: "always" }))],
       };
     },
@@ -1026,7 +1026,7 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
   if (!where) throw new AppError("TENANT_REQUIRED", "The workspace could not be resolved", 500);
   const ctx = await context(c, where);
   const profile = await repo.clientProfile(c, m.client_id);
-  const route = m.pol && m.pod ? `${m.pol} → ${m.pod}` : m.pol || m.pod || null;
+  const route = [m.origin, m.destination].filter(Boolean).join(" → ") || null;
   const link = `${ctx.origin}/portal?chat=${thread}`;
 
   // The files, read once for everybody: attached while they fit, linked after.

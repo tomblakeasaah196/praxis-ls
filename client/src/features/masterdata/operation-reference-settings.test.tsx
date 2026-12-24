@@ -108,6 +108,7 @@ describe("Service type · reference code", () => {
     form(null);
     await user.type(await screen.findByPlaceholderText("SEA_FREIGHT_IMPORT"), "COLD_CHAIN");
     await user.type(screen.getByPlaceholderText("Fret maritime import"), "Chaîne du froid");
+    await user.type(screen.getByRole("textbox", { name: "Usual Duration" }), "9");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(createServiceType).toHaveBeenCalled());
