@@ -149,29 +149,51 @@ to price it.
 2. Press **Request Costing**. ![The Request Costing form](shot:sales-lead-costing)
 3. Pick the **Request** if the company has more than one open.
 4. Check **Needed By**: two working days from now is chosen for you.
-5. Leave **Send To** on **Operations** so anyone who prices costings can take it, or pick a person.
-6. Add anyone to **Also Tell**: they are told when the costing is ready.
+5. Leave **Send To** on **Operations** so anyone who prices costings can take it, or pick a person. When
+   nobody on the Operations team can price yet, the form says so at the top and you pick the person.
+6. Add anyone to **Also Tell**: they are told now, and again when the costing is ready.
 7. Check the **File Details**. They open filled in from the request: the weight, packages, volume, the
    commodity and the places. Fill in what is still empty; required fields are marked. Nothing asked
    only once a shipment exists (the arrival dates, the bill of lading, the vessel) is asked here.
 8. Press **Send to Operations**. The request shows **Costing** with its due date, and the company's
    **Activity** shows **Costing requested**.
 
+Whoever has it to price and everyone under **Also Tell** get a notification and a message from you in
+Smart Comms, with the request, the company, the date it is needed by, your note and a link. In TEST only
+the notification goes: chat is always real.
+
 The company's **Next Step** moves on by itself: to following up the costing while Operations price it,
 to sending the quotation once it is ready, and to following up the quotation once it is sent. You can
 still change it by hand.
 
-When Operations send it back, the **Activity** shows **Costing ready** and the main button becomes
-**Create Quotation**.
+The request's stage follows the work too: **Contacted** once a costing is asked for, **Quoted** once the
+quotation is sent, **Won** once the client accepts it. It never goes back by itself.
+
+When Operations send it back, everyone concerned is told again the same way, the **Activity** shows
+**Costing ready** and the main button becomes **Create Quotation**.
+
+### Remind Whoever Is Pricing {#sales-lead-remind needs="MOD-20 edit"}
+
+1. Open the company's record, on its **Activity** tab.
+2. Under **Costing requested**, read who asked, who was told and when. **Not reached** names anyone the
+   notification and the message both missed.
+3. Press **Remind**. Whoever has it to price gets a new notification and a message from you. When nobody
+   has taken it, the whole Operations team gets it.
+
+The line then says when it was last used and by whom. One reminder can go every four hours for a request,
+whoever sends it, so **Remind** waits until then. It goes once the costing is priced or withdrawn.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
-| Fill in the required file fields | A field Operations need is empty. | Fill in the marked fields under **File Details**. |
+| Fill in the marked fields. | Something Operations need is empty. The form takes you to the first one, and each says what it needs. | Fill them in, then press **Send to Operations** again. |
+| Nobody on the Operations team can price costings yet. | Nobody's role lets them price, so a request sent to the team would reach no one. | Pick a person under **Send To**, or ask one of the people named to give someone that right. |
 | Choose the service on the request first: Operations price a service. | The request has no service. | Open the request, choose the service, then ask again. |
 | A costing is already asked for on this request. | Operations already have this request. | Wait for it, or open it from the request's **Costing**. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | The person picked may not price. | Pick someone else, or leave it with **Operations**. |
+| A reminder was sent on 23/12/2026 10:00. You can send another from 23/12/2026 14:00. | Someone already reminded them in the last four hours. | Wait until the time it gives, or call them. |
+| Nobody can price this request yet, so there is nobody to remind. | Nobody holds it, and nobody on the Operations team can price. | Ask Operations to give it to someone in **Costing Requests**. |
 
 ### Create the Quotation {#sales-lead-quote needs="MOD-27 create"}
 
@@ -350,6 +372,15 @@ Operations' side: the requests Sales asked to price, before any operations file 
 | **To Price**, **Mine**, **Priced**, **All** | The views: what is waiting, yours, done, or everything. |
 | **Requested**, **Being Priced**, **Priced**, **Withdrawn** | Where each one stands. **Withdrawn** means Sales took it back, or the request was won or lost first. |
 
+### Read a Request {#sales-costing-read needs="MOD-46 view"}
+
+1. Open [Costing · Costing Requests](/costing/requests) and press a row.
+2. Read the service, the date it is due, who asked and who else was told, then the note from Sales.
+3. Below, read the shipment: the details Sales chose in the form, then anything only the client's request
+   says, such as its containers.
+4. Under **Documents**, press a paper to open it. These are the papers on the client's request; you do not
+   need Leads to read them.
+
 ### Price a Request {#sales-costing-price needs="MOD-46 create"}
 
 1. Open [Costing · Costing Requests](/costing/requests).
@@ -363,8 +394,8 @@ Operations' side: the requests Sales asked to price, before any operations file 
 ### Send It to Sales {#sales-costing-send needs="MOD-46 edit"}
 
 1. Open the costing, or find its row in **Costing Requests**.
-2. Once the costing is approved, press **Send to Sales**. The salesperson, the request's owner and anyone
-   they told are told. The row says **Priced**.
+2. Once the costing is approved, press **Send to Sales**. The salesperson, the request's owner, whoever
+   had it to price and anyone they told get a notification and a message. The row says **Priced**.
 
 #### Messages You May See
 

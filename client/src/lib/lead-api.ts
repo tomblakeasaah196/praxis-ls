@@ -122,6 +122,10 @@ export type ActivityItem = {
   quote_request_id?: string | null;
   count?: number;
   revoked?: boolean;
+  /** A costing line: who was told, who could not be reached, and when (LED-07). */
+  notice?: { at: string; told: string[]; missed: string[] } | null;
+  /** Set while the costing is still to price: when it was last chased, and from when it can be again. */
+  remind?: { last_at: string | null; last_by: string | null; from: string | null } | null;
   ref: { type: string; id: string };
 };
 
