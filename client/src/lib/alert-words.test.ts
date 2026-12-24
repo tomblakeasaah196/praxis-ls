@@ -2,9 +2,11 @@
  * The bell and the Notifications page, in French. The server puts an alert together in English, with the record,
  * the person and the amount already in it, so each line here is one it really sends.
  */
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
-import i18n from "@/lib/i18n";
-import { alertWords } from "@/lib/server-words";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import i18n from "./i18n";
+import { alertWords } from "./server-words";
+
+vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
 
 /** What a reader sees, with ordinary spaces where French writes narrow ones. */
 const seen = (title: string, body?: string | null) => {

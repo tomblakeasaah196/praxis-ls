@@ -68,4 +68,9 @@ describe("in French", () => {
     expect(plain(fieldSentence("lines.0.unit_price", "Expected number, received string"))).toBe("Prix unitaire : un nombre est attendu.");
     expect(plain(fieldSentence("currency", "Required"))).toBe("Devise : obligatoire.");
   });
+
+  it("says the whole of it in English when the field, or what is wrong with it, has no French", () => {
+    expect(fieldSentence("moon_phase", "Required")).toBe("Moon phase is required.");
+    expect(fieldSentence("currency", "must match the moon")).toBe("Currency must match the moon.");
+  });
 });

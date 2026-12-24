@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./preferences", () => ({ saveLanguagePref: vi.fn() }));
 
-import i18n, { LANG_KEY, bindLanguageOwner, chosenLang, detectLang, pickSignInLang, setCompanyLang, setLang, type Lang } from "./i18n";
+import i18n, { LANG_KEY, bindLanguageOwner, chosenLang, detectLang, holdLang, pickSignInLang, setCompanyLang, setLang, type Lang } from "./i18n";
 import { chooseLanguage, followAccount, languagePresses } from "./language-sync";
 import { saveLanguagePref } from "./preferences";
 
@@ -173,5 +173,25 @@ describe("the sign-in page", () => {
     expect(i18n.language).toBe("en");
     // The loading screen of their next page is in their language too.
     expect(detectLang()).toBe("en");
+  });
+});
+
+/** The public signing page: its signer reads English, the company that sent it works in French. */
+describe("a page in a language of its own", () => {
+  it("keeps it when the company's look arrives late, and gives the app back its own", () => {
+    bindLanguageOwner(null);
+    const leave = holdLang("en");
+    setCompanyLang("fr");
+    expect(i18n.language).toBe("en");
+    leave();
+    expect(i18n.language).toBe("fr");
+  });
+
+  it("keeps it when an account answers while it is open", () => {
+    const leave = holdLang("fr");
+    followAccount(account("en"));
+    expect(i18n.language).toBe("fr");
+    leave();
+    expect(i18n.language).toBe("en");
   });
 });

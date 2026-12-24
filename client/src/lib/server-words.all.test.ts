@@ -10,9 +10,11 @@
  */
 import { createRequire } from "node:module";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "./i18n";
 import { serverWords } from "./server-words";
+
+vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
 
 const ROOT = path.resolve(process.cwd(), "..");
 const load = createRequire(path.join(ROOT, "package.json"));
