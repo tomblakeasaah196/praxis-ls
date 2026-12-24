@@ -258,6 +258,12 @@ export function Composer({
    * remembered: each new message starts here again. */
   const [signAs, setSignAs] = React.useState<api.SignAs>("TEAM_AND_ME");
   const fromBox = mailboxes.find((m) => m.email_connection_id === from);
+  /* Answering from another mailbox than the one that received the email (MAI-14).
+   * The conversation keeps a copy, so its other readers know it was answered:
+   * said here, before sending, because they are not always the same people. */
+  const answeredIn = threadId && kind !== "NEW" && from !== connectionId
+    ? mailboxes.find((m) => m.email_connection_id === connectionId)?.email_address || null
+    : null;
   const fromShared = (fromBox ? fromBox.kind : mailboxKind) === "SHARED";
 
   /* Drag-and-drop onto the body (§5.6, "attachment-bar.tsx drag-drop"). The
@@ -827,7 +833,19 @@ export function Composer({
           <Field label={tr("From")}>
             <Select
               value={from}
-              onChange={(e) => setField("email_connection_id", e.target.value, setFrom as never)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setField("email_connection_id", next, setFrom as never);
+                // Copied on the email being answered, and now its sender: a
+                // reply to all must not come back to the mailbox it left from.
+                const own = mailboxes.find((m) => m.email_connection_id === next)?.email_address?.toLowerCase();
+                const copied = splitAddresses(cc);
+                const others = copied.filter((a) => a.toLowerCase() !== own);
+                if (others.length !== copied.length) {
+                  setCc(others.join(", "));
+                  dirtyRef.current.cc_address = others;
+                }
+              }}
               className="h-8 text-xs"
             >
               {/* Senders only: a disconnected or retired mailbox cannot send,
@@ -844,6 +862,11 @@ export function Composer({
                 ))}
             </Select>
           </Field>
+        )}
+        {answeredIn && (
+          <p className="text-xs text-muted-foreground">
+            {`${tr("This conversation keeps a copy, for everyone who reads")} ${answeredIn}.`}
+          </p>
         )}
         {fromShared && (
           <div className="flex items-center gap-2">
@@ -1182,7 +1205,7 @@ export function Composer({
           disabled={!canSend}
           loading={busy}
           menuLabel={tr("More send options")}
-          className="min-w-0 flex-1 sm:flex-none"
+          className="min-w-fit flex-1 sm:flex-none"
           mainClassName="flex-1"
         >
           <DropdownItem onSelect={() => setScheduling(true)}>

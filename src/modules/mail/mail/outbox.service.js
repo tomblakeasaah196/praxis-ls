@@ -275,6 +275,32 @@ function stripTags(src) {
 }
 
 /**
+ * The message this one answers, and the conversation it was written in.
+ *
+ * Usually both are in the mailbox it leaves from. Whoever has several mailboxes
+ * may answer from another one (MAI-14: an email to info@ answered from hr@).
+ * Then the original is looked up where it arrived, and only for somebody who
+ * may read it there: the id comes from the browser, and an unchecked one would
+ * let a sender write into a conversation they cannot open.
+ */
+async function answeredFrom(client, actor, conn, input) {
+  const messageId = input.reply_to_message_id || null;
+  let threadId = input.email_thread_id || null;
+  let parent = messageId ? await threadRepo.replyParent(client, conn.email_connection_id, messageId) : null;
+  if (parent || (!messageId && !threadId)) return { parent, threadId };
+
+  if (messageId) {
+    const seen = actor.user_id ? await threadRepo.messageIfVisible(client, actor.user_id, messageId) : null;
+    if (seen) parent = await threadRepo.replyParent(client, seen.email_connection_id, messageId);
+  }
+  if (threadId && !(await threadRepo.threadInConnection(client, threadId, conn.email_connection_id))) {
+    const open = actor.user_id ? await threadRepo.headIfVisible(client, actor.user_id, threadId) : null;
+    if (!open) threadId = null;
+  }
+  return { parent, threadId };
+}
+
+/**
  * Everything that has to be true before a message may be queued.
  *
  * Ordered so the cheapest and most likely refusals come first, and so the user
@@ -400,9 +426,7 @@ async function send(client, actor, input = {}) {
   // In-Reply-To and References are worked out from that message here, as
   // every mail client does, and Outlook's Thread-Topic and Thread-Index ride
   // with them. Before this a reply from the composer left with none of them.
-  const parent = input.reply_to_message_id
-    ? await threadRepo.replyParent(client, conn.email_connection_id, input.reply_to_message_id)
-    : null;
+  const { parent, threadId } = await answeredFrom(client, actor, conn, input);
   const th = threading.outgoingThreadHeaders({ parent: parent || null, subject: input.subject || "" });
   const inReplyTo = input.in_reply_to || th.inReplyTo || null;
   const references = input.in_reply_to ? (input.references || []) : (th.references.length ? th.references : (input.references || []));
@@ -424,7 +448,7 @@ async function send(client, actor, input = {}) {
     email_connection_id: conn.email_connection_id,
     user_id: actor.user_id || null,
     email_draft_id: draftId,
-    email_thread_id: input.email_thread_id || null,
+    email_thread_id: threadId,
     release_at: releaseAt,
     idempotency_key: input.idempotency_key || null,
     // Frozen here. See the header.
@@ -677,7 +701,7 @@ function retryPlan(err, attempts) {
  * required, so the whole state machine is testable without a mail server.
  */
 async function flushOne(client, row, deps = {}) {
-  const { resolveAdapter, recordOutbound, explainSendError, slug = null } = deps;
+  const { resolveAdapter, recordOutbound, keepInConversation, explainSendError, slug = null } = deps;
   const p = row.payload || {};
   try {
     const conn = await mailRepo.getConnection(client, row.email_connection_id);
@@ -728,7 +752,7 @@ async function flushOne(client, row, deps = {}) {
 
     const message = await recordOutbound(client, conn, {
       ...res,
-      to: p.to,
+      to: p.to, cc: p.cc || [],
       subject: p.testMode ? `[TEST: NOT DELIVERED] ${p.subject || "(no subject)"}` : p.subject,
       html: p.testMode
         ? `<p><strong>TEST MODE:</strong> No message was delivered to these recipients. This is a sandbox sink record.</p>${p.html || ""}`
@@ -753,6 +777,13 @@ async function flushOne(client, row, deps = {}) {
     if (row.email_draft_id && message) {
       await repo.attachToMessage(client, row.email_draft_id, message.email_message_id);
       await repo.deleteDraft(client, row.user_id, row.email_draft_id);
+    }
+    // Answered from another mailbox: the conversation it answers keeps a copy,
+    // once the files are on the message, so the copy carries them too.
+    if (keepInConversation && message && row.email_thread_id && row.email_thread_id !== message.email_thread_id) {
+      await keepInConversation(client, conn, {
+        threadId: row.email_thread_id, messageId: message.email_message_id, subject: p.subject || "",
+      });
     }
 
     await repo.markSent(client, row.email_send_queue_id, message && message.email_message_id);

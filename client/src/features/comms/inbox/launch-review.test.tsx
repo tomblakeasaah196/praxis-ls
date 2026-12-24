@@ -206,6 +206,19 @@ describe("a long conversation opens with its summary (MAI-11)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Summarise" })).toBeEnabled());
     expect(screen.queryByText("The model is busy.")).toBeNull();
   });
+
+  it("the button is grey only while a summary is on screen, and says why there is none (MAI-16)", async () => {
+    open(long, { email_thread_id: "t1", not_needed: true, note: "Short enough to read as it is.", language: "en" });
+    await waitFor(() => expect(sent.some((r) => r.path === "/mail/assist/summary")).toBe(true));
+    const button = screen.getByRole("button", { name: "Summarise" });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.queryByText("Short enough to read as it is.")).toBeNull();
+    await userEvent.click(button);
+    expect(await screen.findByText("Short enough to read as it is.")).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(button).toBeEnabled();
+  });
 });
 
 describe("the assistant starts from what was already said (MAI-08)", () => {

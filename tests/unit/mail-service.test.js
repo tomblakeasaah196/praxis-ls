@@ -133,6 +133,8 @@ jest.mock("../../src/modules/mail/mail/thread.repo", () => ({
   translateExternalIds: jest.fn(async () => 0),
   joinConversation: jest.fn(async () => ({ joined: true })),
   threadInConnection: jest.fn(async () => null),
+  getThreadById: jest.fn(async () => null),
+  copyMessageInto: jest.fn(async () => null),
   // 15420: the Outlook rule looks up related stored mail, and the one-time
   // re-sort reads and rewrites a mailbox. Nothing stored here: no relatives.
   conversationCandidates: jest.fn(async () => []),
@@ -962,6 +964,42 @@ describe("Outlook mail joins its conversation", () => {
     const res = await service.syncConnection(DB, "conn-1", {});
     expect(res.error).toBeUndefined();
     expect(res.inserted).toBe(1);
+  });
+});
+
+describe("an answer from another mailbox is copied into the conversation it answers (MAI-14)", () => {
+  const INFO = { email_thread_id: "thr-info", email_connection_id: "conn-info", subject: "Job application" };
+  const keep = (over = {}) => service.keepInConversation(DB, CONN, {
+    threadId: "thr-info", messageId: "m-1", subject: "Re: Job application", ...over,
+  });
+  beforeEach(() => { threads.copyMessageInto.mockClear(); threads.seedStateForMembers.mockClear(); threads.refreshThreadCounts.mockClear(); });
+
+  test("its readers see it, and it is read already for the person who wrote it", async () => {
+    threads.getThreadById.mockResolvedValueOnce(INFO);
+    threads.copyMessageInto.mockResolvedValueOnce({ email_message_id: "m-copy", origin_user_id: "user-1" });
+    await keep();
+    expect(threads.copyMessageInto).toHaveBeenCalledWith(DB, "m-1", INFO);
+    expect(threads.refreshThreadCounts).toHaveBeenCalledWith(DB, "thr-info");
+    expect(threads.seedStateForMembers).toHaveBeenCalledWith(DB, "m-copy", "conn-info");
+    expect(threads.setThreadRead).toHaveBeenCalledWith(DB, "user-1", "thr-info", true);
+  });
+
+  test("a changed subject is a new conversation, so nothing is copied (MBX-01)", async () => {
+    threads.getThreadById.mockResolvedValueOnce(INFO);
+    await keep({ subject: "Interview on Monday" });
+    expect(threads.copyMessageInto).not.toHaveBeenCalled();
+  });
+
+  test("a conversation of the sending mailbox itself is left alone", async () => {
+    threads.getThreadById.mockResolvedValueOnce({ ...INFO, email_connection_id: "conn-1" });
+    await keep();
+    expect(threads.copyMessageInto).not.toHaveBeenCalled();
+  });
+
+  test("a copy that fails never fails a message that has already left", async () => {
+    threads.getThreadById.mockResolvedValueOnce(INFO);
+    threads.copyMessageInto.mockRejectedValueOnce(new Error("disk full"));
+    await expect(keep()).resolves.toBeNull();
   });
 });
 

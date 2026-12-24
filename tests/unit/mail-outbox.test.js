@@ -43,6 +43,7 @@ jest.mock("sanitize-html", () => {
 
 const repo = require("../../src/modules/mail/mail/outbox.repo");
 const mailRepo = require("../../src/modules/mail/mail/mail.repo");
+const threadRepo = require("../../src/modules/mail/mail/thread.repo");
 const mailbox = require("../../src/modules/mail/mail/mailbox.service");
 const access = require("../../src/modules/mail/mail/access");
 const { getSetting, putSetting } = require("../../src/shared/config/settings");
@@ -571,6 +572,43 @@ describe("each mailbox's Outbox lists its own (MBX-06)", () => {
 
 /* ── The flusher ──────────────────────────────────────────────────────────── */
 
+describe("answering from another mailbox (MAI-14)", () => {
+  const MSG = "5b0f4a52-0c1d-4a55-9a53-1f2c1c5b7f10";
+  const PARENT = { message_id_header: "<ask-1@client.test>", references_header: null, subject: "Hi", thread_index: null };
+  const db = { query: jest.fn(async () => ({ rows: [] })) };
+  const answer = () => outbox.send(db, ME, { ...BASE, reply_to_message_id: MSG, email_thread_id: "thr-info" });
+  const frozen = () => repo.enqueue.mock.calls[0][1];
+  afterEach(() => {
+    for (const fn of ["replyParent", "messageIfVisible", "headIfVisible", "threadInConnection"]) threadRepo[fn].mockReset();
+  });
+
+  test("the answer still names the email it answers, looked up where it arrived", async () => {
+    threadRepo.replyParent.mockImplementation(async (_c, conn) => (conn === "conn-info" ? PARENT : null));
+    threadRepo.messageIfVisible.mockResolvedValue({ email_message_id: MSG, email_connection_id: "conn-info" });
+    threadRepo.headIfVisible.mockResolvedValue({ email_thread_id: "thr-info" });
+    await answer();
+    expect(threadRepo.messageIfVisible).toHaveBeenCalledWith(db, "user-1", MSG);
+    expect(frozen().payload.inReplyTo).toBe("<ask-1@client.test>");
+    expect(frozen().email_thread_id).toBe("thr-info");
+  });
+
+  test("a conversation the sender cannot open is neither named nor written into", async () => {
+    threadRepo.replyParent.mockImplementation(async (_c, conn) => (conn === "conn-info" ? PARENT : null));
+    threadRepo.messageIfVisible.mockResolvedValue(null);
+    threadRepo.headIfVisible.mockResolvedValue(null);
+    await answer();
+    expect(frozen().payload.inReplyTo || null).toBeNull();
+    expect(frozen().email_thread_id).toBeNull();
+  });
+
+  test("a reply from the mailbox itself asks nothing more", async () => {
+    threadRepo.replyParent.mockResolvedValue(PARENT);
+    await answer();
+    expect(threadRepo.messageIfVisible).not.toHaveBeenCalled();
+    expect(frozen().email_thread_id).toBe("thr-info");
+  });
+});
+
 describe("flushing", () => {
   test("sends a claimed row and records the outbound message", async () => {
     const d = deps();
@@ -659,6 +697,26 @@ describe("flushing", () => {
     repo.deleteDraft.mockImplementation(async () => { order.push("delete"); return {}; });
     await outbox.flushOne({}, queued({ email_draft_id: "d-1" }), deps());
     expect(order).toEqual(["attach", "delete"]);
+  });
+
+  test("answered from another mailbox: the conversation keeps a copy, files included (MAI-14)", async () => {
+    const order = [];
+    repo.attachToMessage.mockImplementation(async () => { order.push("attach"); return 1; });
+    const keepInConversation = jest.fn(async () => { order.push("copy"); return {}; });
+    const d = { ...deps(), keepInConversation, recordOutbound: jest.fn(async () => ({ email_message_id: "msg-1", email_thread_id: "thr-hr" })) };
+    const row = queued({ email_draft_id: "d-1", email_thread_id: "thr-info" });
+    const res = await outbox.flushOne({}, { ...row, payload: { ...row.payload, cc: ["boss@acme.cm"] } }, d);
+    expect(d.recordOutbound).toHaveBeenCalledWith({}, expect.anything(), expect.objectContaining({ cc: ["boss@acme.cm"] }));
+    expect(keepInConversation).toHaveBeenCalledWith({}, CONN, { threadId: "thr-info", messageId: "msg-1", subject: "Hi" });
+    expect(order).toEqual(["attach", "copy"]);
+    expect(res).toMatchObject({ status: "SENT" });
+  });
+
+  test("a reply from the mailbox that received the email makes no copy", async () => {
+    const keepInConversation = jest.fn();
+    const d = { ...deps(), keepInConversation, recordOutbound: jest.fn(async () => ({ email_message_id: "msg-1", email_thread_id: "thr-info" })) };
+    await outbox.flushOne({}, queued({ email_thread_id: "thr-info" }), d);
+    expect(keepInConversation).not.toHaveBeenCalled();
   });
 
   test("one bad message never stops the rest", async () => {
