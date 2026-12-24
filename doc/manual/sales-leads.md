@@ -172,7 +172,8 @@ to price it.
 6. Add anyone to **Also Tell**: they are told now, and again when the costing is ready.
 7. Check the **File Details**. They open filled in from the request: the weight, packages, volume, the
    commodity and the places. Fill in what is still empty; required fields are marked. Nothing asked
-   only once a shipment exists (the arrival dates, the bill of lading, the vessel) is asked here.
+   only once a shipment exists (the arrival dates, the bill of lading, the vessel) is asked here. What you
+   fill in or correct is kept on the request too, so you never type it twice.
 8. Press **Send to Operations**. The request shows **Costing** with its due date, and the company's
    **Activity** shows **Costing requested**.
 

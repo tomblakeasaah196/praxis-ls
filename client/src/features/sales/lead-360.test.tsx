@@ -16,6 +16,7 @@
  *                opportunity link resolves to the request on its company; a
  *                lead's step completed in My Workspace goes to the lead.
  */
+import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { axe } from "jest-axe";
@@ -216,6 +217,28 @@ describe("a request leads to the quotation Operations priced", () => {
     mount({ asks: [{ ...ASK, status: "IN_PROGRESS" }] });
     expect(await screen.findByText("Being Priced")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Create Quotation|Request Costing/ })).toBeNull();
+  });
+
+  it("reads the request again once its costing is asked, and shows what was answered (CST-05)", async () => {
+    routes.current = { "/quote-requests/q1": { ...REQUEST, stage: "NEW", incoterm: "TBD" } };
+    const props = { requestId: "q1", leadId: "l1", quotations: [], onClose: () => {}, onChanged: () => {} };
+    const Page = () => {
+      const [asks, setAsks] = React.useState<(typeof ASK)[]>([]);
+      return (
+        <>
+          <button onClick={() => setAsks([{ ...ASK, status: "OPEN" }])}>asked</button>
+          <RequestSheet {...props} asks={asks} />
+        </>
+      );
+    };
+    renderScreen(<Page />);
+    expect(await screen.findByText("To be determined")).toBeTruthy();
+    routes.current = {
+      "/quote-requests/q1": { ...REQUEST, stage: "CONTACTED", incoterm: "CIF", origin_location: "Antwerp", destination_location: "Douala" },
+    };
+    fireEvent.click(screen.getByText("asked"));
+    expect(await screen.findByText("Antwerp → Douala")).toBeTruthy();
+    expect(screen.queryByText("To be determined")).toBeNull();
   });
 
   it("quoted: the quotation is one click away, by its number and where it stands", async () => {

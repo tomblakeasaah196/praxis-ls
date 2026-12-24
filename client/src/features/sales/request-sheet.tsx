@@ -391,6 +391,19 @@ export function RequestSheet({
   const settled = stage === "WON" || stage === "LOST";
   const mine = quotations.filter((q) => q.quote_request_id === requestId);
   const ask = requestId ? askFor(asks, requestId) : null;
+  // Asking for a costing moves the request's stage and fills what Sales answered
+  // in the form (CST-05), and the form opens over this sheet: read it again when
+  // the costing asked for changes, so the sheet never keeps the values from before.
+  const askNow = `${requestId || ""}:${ask ? `${ask.costing_request_id}:${ask.status}` : ""}`;
+  const askSeen = React.useRef(askNow);
+  React.useEffect(() => {
+    if (askSeen.current === askNow) return;
+    const sameRequest = askSeen.current.split(":")[0] === (requestId || "");
+    askSeen.current = askNow;
+    if (requestId && sameRequest) res.reload();
+    // `res` is a new object on every render; the ask is what decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askNow, requestId]);
   const costingId = ask?.costing_id || mine.find((q) => q.costing_id)?.costing_id || null;
   const step = r && !settled ? requestStep(r.quote_request_id, { quotations, asks, can: { edit: can("edit"), quote: canQuote("create") } }) : null;
   const fromCosting = step?.key === "create_quotation" && !!onCreateQuotation;

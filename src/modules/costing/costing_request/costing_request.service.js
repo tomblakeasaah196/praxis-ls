@@ -344,6 +344,14 @@ async function cleanFileDetails(client, { serviceTypeId, values }) {
   return out;
 }
 
+/** The answers by the file column each one fills, for the request to keep (CST-05). */
+async function answersByColumn(client, { serviceTypeId, values }) {
+  const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
+  if (!set) return {};
+  const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
+  return Object.fromEntries(fields.filter((f) => f.column_name && values[f.key] !== undefined).map((f) => [f.column_name, values[f.key]]));
+}
+
 /**
  * A request somebody is pricing is no longer New (LED-08). The next stage is
  * Contacted, which the client reads as Under review. `auto` only moves forward,
@@ -401,6 +409,12 @@ async function create(client, { data, actor = {} }) {
 
   const row = await atomically(client, async () => {
     await repo.setFileDetails(client, request.quote_request_id, fileDetails);
+    if (Object.keys(fileDetails).length) {
+      await requests().keepAnswers(client, {
+        id: request.quote_request_id, actor,
+        answers: await answersByColumn(client, { serviceTypeId: request.service_type_id, values: fileDetails }),
+      });
+    }
     let r = await repo.insert(client, {
       quote_request_id: request.quote_request_id, lead_id: request.lead_id, note: data.note || null,
       due_at: dueAt, requested_by: actorId, assigned_to: data.assigned_to || null, watcher_ids: watchers,

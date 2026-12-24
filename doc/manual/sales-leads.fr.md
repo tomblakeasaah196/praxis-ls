@@ -183,7 +183,8 @@ d'opérations n'est ouvert pour la chiffrer.
 7. Vérifiez les **File Details** (« Détails du dossier »). Ils s'ouvrent remplis depuis la demande : le
    poids, les colis, le volume, la marchandise et les lieux. Complétez ce qui est encore vide ; les champs
    obligatoires sont marqués. Rien de ce qui n'existe qu'une fois l'expédition en cours (les dates
-   d'arrivée, le connaissement, le navire) n'est demandé ici.
+   d'arrivée, le connaissement, le navire) n'est demandé ici. Ce que vous complétez ou corrigez est aussi
+   gardé sur la demande : vous ne le saisissez jamais deux fois.
 8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Chiffrage »)
    avec sa date limite, et l'**Activity** (« Activité ») de la société affiche **Costing requested**
    (« Chiffrage demandé »).
