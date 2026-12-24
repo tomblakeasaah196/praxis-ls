@@ -106,14 +106,15 @@ const JOINTS: Record<string, string> = { ", ": ", ", " and ": " et ", " or ": " 
 
 /**
  * "Draft, Active or Archived", "Pick-up Address (Douala) and 2 more": the app's own words, one after the other, each
- * with what a person typed for it. Null when one of them has no French.
+ * with what a person typed for it. A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
+ * Null when one of them has no French.
  */
 function listWords(text: string): string | null {
   const said = text.split(/(, | and | or )(?![^(]*\))/).map((part, i) => {
     if (i % 2) return JOINTS[part];
     const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
     const [, more] = /^(\d+) more$/.exec(words) ?? [];
-    const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words);
+    const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? (/\p{Ll}/u.test(words) ? null : words);
     return name === null ? null : name + typed;
   });
   return said.every((s) => s !== null) ? said.join("") : null;

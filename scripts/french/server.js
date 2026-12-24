@@ -445,8 +445,8 @@ const LOOKED_FOR = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu
 const GAP = /^\{\{(\w+)\}\}$/;
 
 /**
- * Whether the dictionary has a sentence. The same tries as server-words.ts: the text itself, with and without its
- * full stop and with a capital, then one with gaps, then sentence by sentence.
+ * Finds a sentence in the dictionary: answers the entries that say it, or null. The same tries as server-words.ts:
+ * the text itself, with and without its full stop and with a capital, then one with gaps, then sentence by sentence.
  */
 function readerOf(french) {
   const withCapital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -463,33 +463,36 @@ function readerOf(french) {
     if (gap === "record") return isRecord(text);
     if (gap === "list") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
-    const [, mine] = GAP.exec(text) ?? [];
-    return mine ? !(COUNTED.test(gap) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || isWord(text);
+    const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
+    const [, mine] = GAP.exec(bare) ?? [];
+    return mine ? !(COUNTED.test(gap) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || /^\p{Lu}{2,}$/u.test(bare) || isWord(bare);
   };
   const patterns = french.texts().filter((key) => key.includes("{{") && LOOKED_FOR(key)).map((key) => ({
+    key,
     start: key.slice(0, key.indexOf("{{")),
     gaps: gapsOf(key),
     text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}$`),
   }));
-  const withGaps = (text) => patterns.some(({ start, gaps, text: pattern }) => {
+  const withGaps = (text) => patterns.find(({ start, gaps, text: pattern }) => {
     const found = text.startsWith(start) && pattern.exec(text);
     return !!found && gaps.every((gap, i) => takes(gap, found[i + 1]));
-  });
-  const has = (text) => {
+  })?.key;
+  const find = (text) => {
     const capital = withCapital(text);
-    if ([text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].some((t) => french.has(t))) return true;
-    if (withGaps(text) || withGaps(capital)) return true;
+    const entry = [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].find((t) => french.has(t)) ?? withGaps(text) ?? withGaps(capital);
+    if (entry) return [entry];
     // A gap before a sentence of its own was said by another one: "{{described}} It is awaiting your approval."
     const parts = text.split(/(?<=[.!?]|^\{\{\w+\}\}) (?=[\p{Lu}\d"“{])/u);
-    return parts.length > 1 && parts.every((part) => GAP.test(part) || has(part));
+    const found = parts.length > 1 ? parts.map((part) => (GAP.test(part) ? [] : find(part))) : [null];
+    return found.every(Boolean) ? found.flat() : null;
   };
-  return has;
+  return find;
 }
 
 /** The sentences with no French, as `[{ file, rule: "server", line, text }]`. */
 function scanServer({ root, french, sources = null, sentences = serverSentences({ root, sources }) }) {
-  const has = readerOf(french);
-  return sentences.filter((s) => !has(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
+  const find = readerOf(french);
+  return sentences.filter((s) => !find(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
 }
 
-module.exports = { scanServer, serverSentences };
+module.exports = { scanServer, serverSentences, readerOf };
