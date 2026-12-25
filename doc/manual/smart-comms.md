@@ -177,9 +177,20 @@ it has one, and who has it. Press **Open Task** to open it in [My Workspace · T
 | Your task is given to somebody else. The message says to whom | The person who moved it |
 | Your task passes its due date, once | The person who gave it |
 | A task you gave is done, with what was done | The person who finished it |
+| A task Praxis added is sent to your team, and once more if nobody has taken it by its due time | The head of your company, or whoever is chosen in **Task Settings** |
 
 Everyone reads these messages in the language they use Praxis in. Answer one like any other message: your
 answer goes to the person.
+
+### Take a Task From the Card {#sc-chat-take needs="MOD-00A edit"}
+
+A new request from your website, a message, a payment to check: Praxis sends these to everyone who may do the
+work. The card says what the person wants and who to call, and how many people received it.
+
+![A task sent to your team in Chat](shot:sc-chat-team-task)
+
+Press **Take It** and the task is yours. Everybody's card then shows your name, and nobody else can take it
+([Take a Task Sent to Your Team](#ws-task-take)).
 
 ### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -659,6 +670,18 @@ marks:
   1: text "Pay the terminal charges for the Kribi container" | The task as it is now
   2: button "Open Task" | Opens it
   3: text "Automatic message" | Praxis wrote it for that person
+```
+
+```shot sc-chat-team-task
+open: /comms
+as: arlette
+do:
+  - click: text "Patrick Etoundi"
+  - wait: button "Take It"
+crop: viewport
+marks:
+  1: text "Answer the website request from Brasserie du Littoral" | Who is waiting
+  2: button "Take It" | The task becomes yours
 ```
 
 ```shot sc-chat-mention

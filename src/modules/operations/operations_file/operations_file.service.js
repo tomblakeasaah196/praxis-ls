@@ -11,6 +11,7 @@ const { canTransition, isTerminal, closedFile } = require("./operations_file.rul
 const numbering = require("../../../services/documents/numbering.service");
 const closing = require("./operations_file.closing");
 const inCharge = require("./operations_file.in_charge");
+const toComplete = require("./operations_file.to_complete");
 const milestones = require("../milestone/milestone.service");
 const geoPlace = require("../geo_place/geo_place.service");
 const details = require("../shipment_details/shipment_details.service");
@@ -393,6 +394,8 @@ async function openForWin(client, { data, containers = [], actor = {} }) {
   const dossier = await insertOpened(client, {
     write, actor,
     payload: { from_request: true, to_pin: left.to_pin, to_fill: left.to_fill },
+    // Before the opening is announced, so nobody hears of the file twice (notify-events).
+    opened: (file) => toComplete.ask(client, { file, left }),
   });
   const boxes = await require("../dossier_container/dossier_container.service").addAtOpening(client, {
     dossierId: dossier.dossier_id, lines: containers, actor,
@@ -407,7 +410,7 @@ async function assertClientMayHaveFile(client, clientId) {
 }
 
 /** Number and insert an OPEN file, and say so. `write` has been through the form. */
-async function insertOpened(client, { write, actor = {}, payload = undefined }) {
+async function insertOpened(client, { write, actor = {}, payload = undefined, opened = null }) {
   if (!write.entity_id) throw new AppError("REF_REQUIRED", "entity_id is required to allocate a file reference", 422);
 
   const fields = { ...write };
@@ -418,6 +421,7 @@ async function insertOpened(client, { write, actor = {}, payload = undefined }) 
     write: (ref) => repo.insert(client, { ...fields, ref, status: "OPEN" }),
   });
   const row = alloc.row;
+  if (opened) await opened(row);
   await emitEvent(client, {
     eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "dossier:" + row.dossier_id, actorUserId: actor.user_id || null,
     ...(payload ? { payload } : {}),
@@ -588,6 +592,7 @@ async function update(client, { id, patch, actor = {} }) {
   if (ROUTE_COLUMNS.some((k) => String(before[k] ?? "") !== String((resolved || row)[k] ?? ""))) {
     await itinerary.sync(client, id);
   }
+  await toComplete.settle(client, { file: resolved || row, actor });
   return resolved;
 }
 
@@ -602,6 +607,7 @@ async function answerFrom(client, { id, role, value, actor = {} }) {
   if (!write) return null;
   const after = await repo.update(client, id, write);
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after });
+  await toComplete.settle(client, { file: after, actor });
   return after;
 }
 
@@ -641,6 +647,7 @@ async function transition(client, { id, to, reason = null, mayApprove = false, a
     return { row: after, closed: settled };
   });
   if (closed) await closing.tell(client, { file: row, to, people: closed.people, reason: closed.reason, actor });
+  if (closed) await toComplete.settle(client, { file: row, actor });
   return row;
 }
 

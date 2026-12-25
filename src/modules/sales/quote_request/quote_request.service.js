@@ -327,6 +327,8 @@ async function create(client, { data, actor = {}, options = {} }) {
         channel: data.intake_channel || "MANUAL",
         entityId,
         actor,
+        // From outside, a company nobody looks after is nobody's until its task is taken.
+        offered: ARRIVAL_CHANNELS.includes(data.intake_channel),
       });
       leadId = found.lead.lead_id;
     }
@@ -352,9 +354,11 @@ async function create(client, { data, actor = {}, options = {} }) {
         quoteRequestId: row.quote_request_id, docs: docs.docs, fromRef: docs.fromRef, clientId: docs.clientId || null, actor,
       })
       : [];
-    // A website or portal arrival is due an answer: the owner's next step.
+    // A website or portal arrival is due an answer: a task for the team, or for
+    // whoever looks after the company. Given before the request is announced, so
+    // nobody it reaches hears of the request twice (notify-client-team).
     if (ARRIVAL_CHANNELS.includes(row.intake_channel)) {
-      await leads().stepForArrival(client, { leadId, channel: row.intake_channel, actor });
+      await leads().stepForArrival(client, { leadId, quoteRequestId: row.quote_request_id, channel: row.intake_channel });
     }
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.quote_request_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.quote_request_id), after: { ...row, documents: attached.length } });
@@ -466,6 +470,9 @@ async function moveStage(client, { id, stage, lostReasonCode = null, lostReason 
     // E2E-21: once quoted, the company's next step is to follow the quotation up.
     if (stage === "QUOTED") {
       await leads().advanceStep(client, { leadId: row.lead_id || before.lead_id, stage: "QUOTED", requestRef: row.public_ref || before.public_ref, actor });
+    } else if (rules.STAGE_RANK[stage] > rules.STAGE_RANK[before.stage]) {
+      // Moved along by hand, or by a meeting: somebody is on it, and the task that asked for an answer says so.
+      await leads().answered(client, { leadId: row.lead_id || before.lead_id, how: stage === "MEETING" ? "MEETING" : "MOVED_ON", by: actor.user_id });
     }
     return row;
   });

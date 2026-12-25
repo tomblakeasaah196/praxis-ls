@@ -21,8 +21,6 @@ const schemas = {
   makeClient: lead.makeClient,
   duplicates: lead.duplicatesQuery,
   list: lead.listQuery,
-  // The Leads page's settings (SET-09): the default sales owner.
-  settings: lead.defaultOwnerSetting,
   documentRequest: lead.documentRequestQuery,
   mails: lead.mailsQuery,
   mail: lead.mailParams,

@@ -77,6 +77,8 @@ async function create(client, { leadId, action, dueAt, assignedTo, actorId = nul
     due_at: at,
     entity_type: "lead",
     entity_id: leadId,
+    // Nobody set it: Praxis did, and it says so rather than naming its owner as the author.
+    auto_kind: actor ? null : "LEAD_STEP",
   });
   await tasksService.writeReminders(client, {
     ownerType: "task", ownerId: row.task_id,
@@ -120,27 +122,10 @@ async function reschedule(client, { taskId, action, dueAt, assignedTo, actorId }
 
 /**
  * Close a step: DONE when it was done, CANCELLED when the lead is archived or
- * the step is replaced. Its armed reminders are stamped, as a finished task's
- * are, so nobody is reminded of work that no longer exists. Whoever gave it
- * hears it is done, with `note`: what the person said they did.
+ * the step is replaced. `note` is what the person said they did: it stays on
+ * the task, and whoever gave it hears it (workspace/team-task.service.js).
  */
-async function close(client, { taskId, status = "DONE", actorId = null, note = null }) {
-  const before = await tasksRepo.findTask(client, taskId);
-  if (!before || CLOSED.has(before.status)) return before;
-  const row = await tasksRepo.updateTask(client, taskId, { status });
-  await tasksRepo.settleRemindersForDoneTask(client, taskId, new Date().toISOString());
-  await emitEvent(client, {
-    eventTypeKey: workspaceEvents.TASK_STATUS_CHANGED, moduleKey: workspaceEvents.MODULE,
-    entityRef: `task:${taskId}`, actorUserId: actorId,
-    payload: { from: before.status, to: status },
-  });
-  await audit(client, {
-    actorUserId: actorId, action: workspaceEvents.TASK_STATUS_CHANGED, moduleKey: workspaceEvents.MODULE,
-    entityRef: `task:${taskId}`, before: { status: before.status }, after: { status },
-  });
-  if (status === "DONE") await notices.writeDone(client, { task: before, actorId, note });
-  await notices.cardChanged(client, taskId);
-  return row;
-}
+const close = (client, { taskId, status = "DONE", actorId = null, note = null }) =>
+  require("../../dashboard/workspace/team-task.service").finish(client, { taskId, status, actorId, note });
 
 module.exports = { create, reschedule, close, current, REMINDER_MINUTES, CLOSED, dueInstant };

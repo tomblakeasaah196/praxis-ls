@@ -193,13 +193,6 @@ const clientBlock = z.object({
 const makeClient = z.object({ client: clientBlock }).strict();
 
 /**
- * Settings & Admin › the default sales owner (setting `sales.default_owner`):
- * who owns a website lead no existing row claims (§3.2). Null hands it back to
- * the first CEO-role user.
- */
-const defaultOwnerSetting = z.object({ user_id: guid.nullable() }).strict();
-
-/**
  * Request Documents: which documents (a comma list of document type ids;
  * absent means every one not on file) and the email's language.
  */
@@ -241,7 +234,6 @@ module.exports = {
   archive,
   reopen,
   makeClient,
-  defaultOwnerSetting,
   documentRequestQuery,
   mailsQuery,
   mailParams,

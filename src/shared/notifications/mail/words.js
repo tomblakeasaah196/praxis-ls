@@ -778,6 +778,23 @@ const WORDS = {
     lead: [["It was due on {due} and is still open. Finish it, or say what is holding it up.", "Elle était attendue le {due} et elle est encore ouverte. Terminez-la, ou dites ce qui la retarde."], ["It is still open. Finish it, or say what is holding it up.", "Elle est encore ouverte. Terminez-la, ou dites ce qui la retarde."]],
     go: ["Open the Task", "Ouvrir la tâche"],
   },
+  "task.offered": {
+    head: [["To take: {title}", "À prendre\u00a0: {title}"], ["A task is waiting for your team", "Une tâche attend votre équipe"]],
+    lead: [["It goes to the first of you who takes it. It is due on {due}.", "Elle revient au premier d'entre vous qui la prend. Elle est attendue le {due}."], ["It goes to the first of you who takes it.", "Elle revient au premier d'entre vous qui la prend."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+    variants: {
+      // The same people, once the time to answer has passed and nobody has it.
+      again: {
+        head: [["Nobody has taken it yet: {title}", "Personne ne l'a encore prise\u00a0: {title}"], ["A task is still waiting for your team", "Une tâche attend toujours votre équipe"]],
+        lead: [["It was due on {due}. Please take it now.", "Elle était attendue le {due}. Merci de la prendre maintenant."], ["Please take it now.", "Merci de la prendre maintenant."]],
+      },
+    },
+  },
+  "task.waiting": {
+    head: [["Still waiting: {title}", "Toujours en attente\u00a0: {title}"], ["A new lead is still waiting for an answer", "Un nouveau prospect attend toujours une réponse"]],
+    lead: [["{person} has it. It was due on {due} and is still open.", "{person} s'en occupe. Elle était attendue le {due} et elle est encore ouverte."], ["It was due on {due} and is still open.", "Elle était attendue le {due} et elle est encore ouverte."], ["It is still open.", "Elle est encore ouverte."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
   "task.reminder_due": {
     head: [["Reminder: {title}", "Rappel\u00a0: {title}"], ["A reminder about your task", "Un rappel pour votre tâche"]],
     lead: [["It is due on {due}.", "Elle est attendue le {due}."], ["You asked to be reminded of it.", "Vous avez demandé ce rappel."]],

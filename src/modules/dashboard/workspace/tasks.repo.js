@@ -12,7 +12,9 @@
  * it is the whole of them. Three audiences, decided by the service from
  * `req.permission_scope` (set by middleware/rbac.js):
  *
- *   mine  assigned to me OR written by me
+ *   mine  assigned to me OR written by me OR asked of me and still nobody's
+ *         (a task Praxis gives a team, 15790). Its `created_by` is only whose
+ *         name it carries, so it is never "written by me"
  *   team  additionally, everything belonging to my part of the organigramme
  *         (req.scope_ids — the scope CLOSURE, so a manager at HQ sees branches)
  *   all   the tenant
@@ -39,6 +41,11 @@ const { atomically } = require("../../../shared/db/tx");
 const { timezoneOf } = require("./workspace.time");
 const { ringAt } = require("./reminder-time");
 
+/** Is this task mine: on my desk, written by me, or asked of me and not taken yet? */
+const mineSql = (n) => `(t.assigned_to = $${n} OR (t.created_by = $${n} AND t.auto_kind IS NULL)
+          OR (t.assigned_to IS NULL AND t.auto_kind IS NOT NULL
+              AND EXISTS (SELECT 1 FROM task_offer o WHERE o.task_id = t.task_id AND o.user_id = $${n})))`;
+
 function visibleWhere(v = {}, start = 1) {
   const p = [];
   const sql = [];
@@ -53,17 +60,17 @@ function visibleWhere(v = {}, start = 1) {
   // an audience nobody resolved — is the caller's own work, never the tenant.
   if (v.audience !== "team" && v.audience !== "all") {
     p.push(v.userId);
-    sql.push(`(t.assigned_to = $${start + p.length - 1} OR t.created_by = $${start + p.length - 1})`);
+    sql.push(mineSql(start + p.length - 1));
   } else if (v.audience === "team") {
     if (v.scopeIds && v.scopeIds.length) {
       p.push(v.userId, v.scopeIds);
       sql.push(
-        `(t.assigned_to = $${start} OR t.created_by = $${start}
+        `(${mineSql(start)}
           OR t.scope_id IS NULL OR t.scope_id = ANY($${start + 1}::uuid[]))`,
       );
     } else {
       p.push(v.userId);
-      sql.push(`(t.assigned_to = $${start} OR t.created_by = $${start})`);
+      sql.push(mineSql(start));
     }
   }
   // A personal task is the creator's alone. `assigned_to = me` still shows it:
@@ -155,10 +162,15 @@ const LINK_COLS = `
          ${MILESTONES_COL}`;
 
 
+/** Who a task Praxis gives a team was asked of (15790). Empty on every other task. */
+const OFFERED_COL = `CASE WHEN t.auto_kind IS NULL THEN '{}'::uuid[]
+              ELSE ARRAY(SELECT o.user_id FROM task_offer o WHERE o.task_id = t.task_id ORDER BY o.created_at, o.user_id) END AS offered_to`;
+
 const TASK_SELECT = `
   SELECT t.*,
          a.full_name AS assigned_to_name,
-         c.full_name AS created_by_name,
+         CASE WHEN t.auto_kind IS NULL THEN c.full_name END AS created_by_name,
+         ${OFFERED_COL},
          ${LINK_COLS},
          ${SUBTASK_COUNTS}
     FROM task t
@@ -499,8 +511,9 @@ async function insertTask(client, t) {
     `INSERT INTO task (
        title, description, status, priority, assigned_to, created_by, due_at,
        parent_task_id, entity_type, entity_id, is_personal, scope_id,
-       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id, assigned_by
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id, assigned_by,
+       auto_kind, auto_facts
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb)
      RETURNING *`,
     [
       t.title, t.description ?? null, t.status || "TO_DO", t.priority || "NORMAL",
@@ -508,6 +521,7 @@ async function insertTask(client, t) {
       t.entity_type ?? null, t.entity_id ?? null, t.is_personal === true, t.scope_id ?? null,
       t.recurrence_rule ?? null, t.recurrence_series_id ?? null,
       t.dossier_id ?? null, t.milestone_instance_id ?? null, t.assigned_by ?? null,
+      t.auto_kind ?? null, t.auto_facts ? JSON.stringify(t.auto_facts) : null,
     ],
   );
   return rows[0];
@@ -551,7 +565,7 @@ async function updateTask(client, id, patch) {
   const params = [];
   for (const key of ["title", "description", "status", "priority", "assigned_to", "due_at",
     "entity_type", "entity_id", "dossier_id", "milestone_instance_id", "is_personal",
-    "recurrence_rule", "recurrence_series_id", "assigned_by"]) {
+    "recurrence_rule", "recurrence_series_id", "assigned_by", "auto_facts"]) {
     if (!(key in patch)) continue;
     params.push(patch[key] ?? null);
     sets.push(`${key} = $${params.length}`);
@@ -1279,7 +1293,9 @@ async function removeParticipant(client, eventId, participantId) {
 async function dueTaskReminders(client, nowIso, limit) {
   const { rows } = await client.query(
     `SELECT r.workspace_reminder_id, r.owner_id AS task_id, r.reminder_minutes, r.remind_at, r.email, r.label, r.ordinal,
-            t.title, t.due_at, t.assigned_to, t.created_by, t.priority, t.entity_type, t.entity_id
+            t.title, t.due_at, t.assigned_to, t.priority, t.entity_type, t.entity_id,
+            -- A task Praxis gave out is nobody's own: only whoever took it is reminded.
+            CASE WHEN t.auto_kind IS NULL THEN t.created_by END AS created_by
        FROM workspace_reminder r
        JOIN task t ON t.task_id = r.owner_id AND t.is_deleted = false
       WHERE r.owner_type = 'task' AND r.is_deleted = false
