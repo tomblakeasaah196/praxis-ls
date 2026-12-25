@@ -1615,6 +1615,8 @@ export type DictSiblingInfo = {
   dictionary_item_id: string;
   direction: Direction;
   mode: SiblingMode | null;
+  /** false: retired. A new line cannot use it; `siblings` holds what is offered today. */
+  is_active?: boolean;
   sibling_group: string | null;
   siblings: DictSearchHit[];
 };

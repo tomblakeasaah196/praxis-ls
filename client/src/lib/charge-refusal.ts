@@ -2,15 +2,27 @@ import { ApiError } from "@/lib/api-client";
 import { money } from "@/lib/format";
 import { tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
+import { dictLabel } from "@/lib/dict-label";
+
+type Named = { label?: string; label_fr?: string; label_en?: string; code?: string };
+type At = Named & { instead?: Named | null };
+
+/** "Ocean Freight (#R003)": the charge it replaces has the same name, so the code tells them apart. */
+const withCode = (c: Named) => `${dictLabel({ label_en: c.label_en ?? c.label, label_fr: c.label_fr })} (${c.code})`;
 
 /**
- * Why a charge may not be on a client's quotation or invoice, in the reader's
- * language. The server answers in English and names the charges inside its
+ * Why a charge may not be on a costing, a quotation or an invoice, in the
+ * reader's language. The server answers in English and names the charges inside its
  * sentence, so no dictionary can carry it; they also come beside it, and the
  * sentence is written here from those. Any other failure reads as usual.
  */
 export function chargeRefusal(e: unknown): string {
-  const at = e instanceof ApiError ? (e.fields as unknown as { lines?: { label?: string }[] } | undefined)?.lines : null;
+  const at = e instanceof ApiError ? (e.fields as unknown as { lines?: At[] } | undefined)?.lines : null;
+  if (Array.isArray(at) && at.length && (e as ApiError).code === "CHARGE_RETIRED") {
+    return at.map((l) => (l.instead
+      ? tv("{{charge}} is no longer offered. Use {{instead}}.", { charge: withCode(l), instead: withCode(l.instead) })
+      : tv("{{charge}} is no longer offered. Choose another charge.", { charge: withCode(l) }))).join(" ");
+  }
   // One charge on two lines, a box of each size, is named once.
   const names = Array.isArray(at) ? [...new Set(at.map((l) => l.label).filter(Boolean))].join(", ") : "";
   if (names && (e as ApiError).code === "CHARGE_NEVER_BILLED") return tv("Not billed to clients: {{names}}. Remove it, then save again.", { names });

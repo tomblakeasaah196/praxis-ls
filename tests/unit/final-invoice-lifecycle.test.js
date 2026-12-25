@@ -125,6 +125,8 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
       if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
       if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
       // The charges the lines name, as the Financial Dictionary has them.
+      // Which of them are retired: none (shared/finance/retired-charges).
+      if (/^SELECT .* FROM dictionary_item di WHERE di.dictionary_item_id = ANY.* AND NOT di.is_active/.test(s)) return { rows: [] };
       if (/^SELECT .* FROM dictionary_item WHERE dictionary_item_id = ANY/.test(s))
         return { rows: params[0].map((id) => ({ dictionary_item_id: id, code: id, label_en: `Charge ${id}`, direction: "REVENUE", is_disbursement: false, is_billable: true })) };
 

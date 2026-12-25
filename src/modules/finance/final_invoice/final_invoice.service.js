@@ -28,6 +28,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../../shared/finance/billed-charges");
+const { assertOffered } = require("../../../shared/finance/retired-charges");
 
 const ref = (id) => "invoice:" + id;
 
@@ -163,12 +164,17 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
  * (E2E-75): an own cost, a deposit, a charge whose Billable is off. What the
  * client accepted on the file's quotation is billed as agreed, whatever the
  * dictionary says since. Unlike the price above, no reason releases either.
+ *
+ * `had` is the lines the invoice holds already, when somebody is changing them:
+ * a charge retired since stays on it, and goes on no new line (QUO-03).
  */
-async function checkedLines(client, { dossierId, lines }) {
+async function checkedLines(client, { dossierId, lines, had = null }) {
   const items = await catalogueItems(client, lines);
   if (!items.size) return lines;
   const quotation = await repo.acceptedQuotationFor(client, dossierId);
-  const accepted = naturesOf(quotation ? await repo.quotationLinesFor(client, quotation.quotation_id) : []);
+  const quoted = quotation ? await repo.quotationLinesFor(client, quotation.quotation_id) : [];
+  if (had) await assertOffered(client, lines, { kept: [...had, ...quoted] });
+  const accepted = naturesOf(quoted);
   const agreed = (l) => accepted.get(String(l.dictionary_item_id));
   assertBilled(lines, items, { what: "invoice", agreed: (l) => agreed(l) !== undefined });
   return withNature(lines, items, agreed);
@@ -280,7 +286,7 @@ async function createDraftCore(client, opts) {
   // §2.7 — check BEFORE the row exists: a refused invoice should leave nothing
   // behind. The quotation-conversion path passes lines lifted straight off the
   // quotation, so it reconciles against itself and sails through.
-  const lines = await checkedLines(client, { dossierId, lines: asked });
+  const lines = await checkedLines(client, { dossierId, lines: asked, had: [] });
   const overrideReason = await assertPricedSource(client, { invoice: null, dossierId, lines, override: pricingOverride, actor });
   const invoice = await repo.insertInvoice(client, {
     entity_id: entityId, client_id: clientId, dossier_id: dossierId, type: "FINAL",
@@ -311,7 +317,7 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
   // its lines in the same call, and validating the old dossier's quotation
   // would check the lines against an offer they no longer belong to.
   const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : inv.dossier_id;
-  const lines = Array.isArray(asked) ? await checkedLines(client, { dossierId, lines: asked }) : null;
+  const lines = Array.isArray(asked) ? await checkedLines(client, { dossierId, lines: asked, had: await repo.listLines(client, invoiceId) }) : null;
   const overrideReason = Array.isArray(lines)
     ? await assertPricedSource(client, { invoice: inv, dossierId, lines, override: pricingOverride, actor })
     : null;
