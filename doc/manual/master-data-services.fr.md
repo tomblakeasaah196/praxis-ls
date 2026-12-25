@@ -74,7 +74,7 @@ les lignes du dictionnaire avec lesquelles il est vendu et ce qu'il a facturé,
 dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
 
 Une recherche amène la page sur le premier service trouvé. Un lien vers un service depuis un autre endroit,
-par exemple ⌘K, ouvre cet écran sur ce service. Sur un téléphone, la liste occupe tout l'écran : appuyez sur
+par exemple Ctrl+K, ouvre cet écran sur ce service. Sur un téléphone, la liste occupe tout l'écran : appuyez sur
 un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
 
 [Vidéo : la liste Service Types et la page d'un service](video:mds1-services-costs-rates@00:31)

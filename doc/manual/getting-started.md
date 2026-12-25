@@ -122,7 +122,7 @@ company gave you access to: an area you cannot open is not shown.
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing** |
 | The rail | On the left: back and forward, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
-| **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
+| **Search** | Finds any page, record or action ([Search With Ctrl+K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
 | **EN** or **FR**, with its flag | The language you are in now. Press it to change to the other one, or point at it to choose between **English** and **Français**. The change follows you on every device you sign in on, and your emails are written in that language |
@@ -154,14 +154,14 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 
 [Watch: the workspace on a phone](video:p1-first-steps@06:46)
 
-## Search With ⌘K {#gs-search}
+## Search With Ctrl+K {#gs-search}
 
 Search finds pages, tabs, records such as clients, files and invoices, and actions such as **New
 invoice**. It shows only what you can open.
 
 ![Searching for invoices](shot:gs-search)
 
-1. Press **Search** at the top, or press `⌘K` on a Mac (`Ctrl+K` on Windows).
+1. Press **Search** at the top, or press `Ctrl+K` (`⌘K` on a Mac).
 2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
    **Tabs**, records, **Help** and **Actions**.
 3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.

@@ -452,7 +452,7 @@ active ou désactive un module.
 | Le tableau | **Module** (son code, par exemple `MOD-27`), **Name** (« Nom »), **Group** (« Groupe ») et **Status** (« Statut »), **On** ou **Off** |
 | **Roles** (« Rôles ») | Ouvre [Control · Roles](/control/roles), où les modules sont attribués aux rôles |
 
-Un module désactivé est masqué partout : le ruban, les onglets, les liens des autres écrans, ⌘K, la Control
+Un module désactivé est masqué partout : le ruban, les onglets, les liens des autres écrans, Ctrl+K, la Control
 Tower, Praxis AI et le centre d'aide. Son adresse ouvre une page indiquant qu'il est désactivé pour votre
 entreprise.
 

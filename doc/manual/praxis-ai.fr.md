@@ -257,7 +257,7 @@ dit et ne prépare rien.
 
 #### Voir aussi
 
-- [Rechercher avec ⌘K](#gs-search) : interroger l'IA Praxis depuis le champ de recherche.
+- [Rechercher avec Ctrl+K](#gs-search) : interroger l'IA Praxis depuis le champ de recherche.
 - [Aide](#gs-help) : le panneau d'aide répond aux questions sur la façon de faire, à partir de ce guide.
 
 ```legend ai-drawer

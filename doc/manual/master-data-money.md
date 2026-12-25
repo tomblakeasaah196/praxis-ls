@@ -51,7 +51,7 @@ Treasury lists every bank, cash and Mobile Money account, with the selected one'
 | **New Account** | Opens the form to add an account ([Add an Account](#mdm-account-new)) |
 | The page | The selected account's page ([A Treasury Account's Page](#mdm-account-page)) |
 
-A link to an account from anywhere else, such as ⌘K or an approval, opens this screen on that account.
+A link to an account from anywhere else, such as Ctrl+K or an approval, opens this screen on that account.
 
 On a phone, the list fills the screen. Press an account to open its page, and press back to return to the
 list. ![Treasury on a phone](shot:mdm-treasury-phone)
@@ -302,7 +302,7 @@ exchange rate against it.
 | The list | Each currency, with **Base**, **Fixed** for a rate set by treaty, **Inactive**, and **Most Used** |
 | The page | Its format, the countries that use it, its **Rate History**, where it is used, and its sync and overrides |
 
-A link to a currency from ⌘K opens this screen on it.
+A link to a currency from Ctrl+K opens this screen on it.
 
 [Watch: the Currencies list and the sync](video:mdm1-treasury-currencies-tax@03:52)
 

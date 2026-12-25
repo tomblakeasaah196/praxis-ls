@@ -53,7 +53,7 @@ de la liste.
 | **New Account** (« Nouveau compte ») | Ouvre le formulaire pour ajouter un compte ([Ajouter un compte](#mdm-account-new)) |
 | La page | La page du compte choisi ([La page d'un compte de trésorerie](#mdm-account-page)) |
 
-Un lien vers un compte depuis un autre endroit, par exemple ⌘K ou une approbation, ouvre cet écran sur ce
+Un lien vers un compte depuis un autre endroit, par exemple Ctrl+K ou une approbation, ouvre cet écran sur ce
 compte.
 
 Sur un téléphone, la liste occupe tout l'écran. Appuyez sur un compte pour ouvrir sa page, puis revenez en
@@ -329,7 +329,7 @@ devise, et chaque autre devise a un taux de change par rapport à elle.
 | La liste | Chaque devise, avec **Base**, **Fixed** (« Fixe ») pour un taux fixé par traité, **Inactive** (« Inactive »), et **Most Used** (« La plus utilisée ») |
 | La page | Son format, les pays qui l'utilisent, son **Rate History** (« Historique des taux »), où elle est utilisée, sa synchronisation et ses taux saisis à la main |
 
-Un lien vers une devise depuis ⌘K ouvre cet écran sur elle.
+Un lien vers une devise depuis Ctrl+K ouvre cet écran sur elle.
 
 [Vidéo : la liste des devises et la synchronisation](video:mdm1-treasury-currencies-tax@03:52)
 
