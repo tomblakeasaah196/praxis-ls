@@ -27,7 +27,7 @@
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -196,7 +196,7 @@ export function PersonCardDialog({
   if (shown.branch) work.push({ label: tr("Branch"), value: shown.branch });
   if (manager) {
     work.push({
-      label: tr("Manager"),
+      label: tr("Line Manager"),
       value: managerTarget ? (
         <button
           type="button"
@@ -330,7 +330,7 @@ export function PersonCardDialog({
                 ))}
                 {shared.group_count > shared.groups.length && (
                   <li className="px-1 py-1 text-xs text-muted-foreground">
-                    {tv("+{{n}} more", { n: shared.group_count - shared.groups.length })}
+                    {tn(shared.group_count - shared.groups.length, "+1 more", "+{{n}} more")}
                   </li>
                 )}
               </ul>

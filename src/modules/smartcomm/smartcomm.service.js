@@ -626,11 +626,11 @@ async function notifyMentioned(client, { groupId, rows, m, body, attachments, ac
   const everyone = rows.filter((r) => r.via_all && !named1.has(r.user_id)).map((r) => r.user_id);
   const group = await repo.getChannel(client, groupId);
   const who = (actor && (actor.display_name || actor.email)) || "Someone";
-  const where = groupNameOf(group) ? ` in ${group.name}` : "";
+  const typed = groupNameOf(group);
   const notifier = require("../notification/notification.service");
   const base = { groupId, m, body, attachments, eventTypeKey: "comms.mentioned", pushTag: `comms-mention:${groupId}`, priority: "HIGH", about: { actor: who === "Someone" ? null : who, group: groupNameOf(group) } };
-  if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: `${who} mentioned you${where}` }));
-  if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: `${who} mentioned everyone${where}` }));
+  if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: typed ? `${who} mentioned you in ${typed}` : `${who} mentioned you` }));
+  if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: typed ? `${who} mentioned everyone in ${typed}` : `${who} mentioned everyone` }));
   return new Set([...named, ...everyone]);
 }
 

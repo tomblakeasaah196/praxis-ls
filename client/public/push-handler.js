@@ -64,13 +64,13 @@ const CALL_STRINGS = {
     body: "Incoming call", accept: "Answer", decline: "Decline",
     answered: "Answered on another device", answeredHere: "Call answered",
     missed: "Missed call", ended: "Call ended",
-    test: "Test ring", testBody: "This device can ring for calls.",
+    colon: ": ", test: "Test ring", testBody: "This device can ring for calls.",
   },
   fr: {
     body: "Appel entrant", accept: "Répondre", decline: "Refuser",
-    answered: "Répondu sur un autre appareil", answeredHere: "Appel répondu",
+    answered: "Appel pris sur un autre appareil", answeredHere: "Appel pris",
     missed: "Appel manqué", ended: "Appel terminé",
-    test: "Sonnerie de test", testBody: "Cet appareil peut sonner pour les appels.",
+    colon: "\u00a0: ", test: "Sonnerie de test", testBody: "Cet appareil peut sonner pour les appels.",
   },
 };
 
@@ -142,7 +142,7 @@ async function closeExpiredRings() {
 }
 
 function missedTitle(d, words) {
-  return d && d.caller_name ? `${words.missed}: ${d.caller_name}` : words.missed;
+  return d && d.caller_name ? `${words.missed}${words.colon}${d.caller_name}` : words.missed;
 }
 
 /** A quiet line in place of the ring (same tag, so it replaces it). */

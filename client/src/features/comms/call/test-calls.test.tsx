@@ -106,7 +106,7 @@ describe("Test Calls", () => {
     expect(stepReports.map((c) => [c[1], c[2].status])).toEqual([
       ["ring", "pass"], ["microphone", "pass"], ["audio", "pass"], ["connection", "pass"],
     ]);
-    expect(await screen.findByText("EN clip via Groq: 401")).toBeInTheDocument();
+    expect(await screen.findByText("English clip through Groq: 401")).toBeInTheDocument();
     // The run's verdict and the step's own pill.
     expect(screen.getAllByText("Failed", { selector: ".status" })).toHaveLength(2);
     expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(11);

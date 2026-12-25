@@ -390,29 +390,10 @@
   "OggS",
   "no content type"
  ],
- "client/src/features/comms/chat/composer.tsx": [
-  "Replying to"
- ],
  "client/src/features/comms/chat/link-card.tsx": [
   "Google Maps",
   "Loom",
-  "Open in Google Maps",
-  "Vimeo",
-  "Watch on Loom",
-  "Watch on Vimeo",
-  "Watch on YouTube"
- ],
- "client/src/features/comms/chat/message-editor.tsx": [
-  "Write a message",
-  "Write a message…"
- ],
- "client/src/features/comms/chat/quick-phrases.tsx": [
-  "Phrase Name",
-  "Phrase Text"
- ],
- "client/src/features/comms/chat/voice-note.tsx": [
-  "· blocked by ${…}",
-  "· media error ${…}"
+  "Vimeo"
  ],
  "client/src/features/comms/inbox/composer/erp-block.tsx": [
   "block"
@@ -1977,13 +1958,6 @@
   "Sent {{date}}",
   "The client is asked in their portal and told by email and on… #1a214ea2",
   "{{n}} documents requested — the client sees them in their portal."
- ],
- "client/src/features/portal/client-message-delivery.ts": [
-  "already emailed about this conversation within the hour",
-  "never signed in",
-  "no email went out",
-  "switched message emails off",
-  "the email could not be sent"
  ],
  "client/src/features/portal/client-portal-people.tsx": [
   "Sign-in link for {{name}} copied.",
@@ -3671,7 +3645,6 @@
  "client/src/lib/emoji-data.ts": [
   "4x4",
   "8 ball",
-  "Animals & nature",
   "Belgium",
   "Benin",
   "Brazil",
@@ -3686,7 +3659,6 @@
   "DR Congo",
   "Egypt",
   "Equatorial Guinea",
-  "Food & drink",
   "France",
   "Gabon",
   "Germany",
@@ -3703,17 +3675,12 @@
   "Netherlands",
   "Niger",
   "Nigeria",
-  "Objects",
   "Portugal",
-  "Recently used",
   "Senegal",
   "Singapore",
-  "Smileys & people",
   "South Africa",
   "Spain",
-  "Symbols",
   "Togo",
-  "Travel & places",
   "Türkiye",
   "United Arab Emirates",
   "United Kingdom",

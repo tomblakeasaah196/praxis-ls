@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { cardTitle } from "./card-title";
 import { money, dateDmy, enumLabel } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { useHoldsModule } from "@/lib/route-access";
@@ -125,7 +126,7 @@ export function ErpPicker({
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder={tr("Invoice number, file ref, client name…")}
+          placeholder={tr("Invoice, file or client…")}
           aria-label={tr("Search records")}
           ref={searchRef}
         />
@@ -179,7 +180,7 @@ export function ErpPicker({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">
-                        {c.title || c.ref}
+                        {cardTitle(c.title) || c.ref}
                       </span>
                       <span className="block truncate text-micro text-muted-foreground">
                         {/* The status in words, translated (audit K10). */}

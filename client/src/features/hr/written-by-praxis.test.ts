@@ -44,7 +44,7 @@ describe("in French", () => {
   it("says a prepared warning line by line, and leaves the person's own answer alone", () => {
     const text = said(WARNING);
     expect(text).toContain("En 3 mois, il vous a été demandé 3 fois d'expliquer vos retards.");
-    expect(text).toContain("Semaine du 01 déc. 2026 au 05 déc. 2026 : 1 jour de retard, 25 minutes au total.");
+    expect(text).toContain("Semaine du 01 déc. 2026 au 05 déc. 2026 : 1 arrivée en retard, 25 minutes au total.");
     expect(text).toContain("Lundi 01 déc. 2026 : heure prévue 08:00, pointage à 08:25, 25 minutes de retard.");
     expect(text).toContain("Votre réponse : The bus broke down.");
     expect(text).not.toMatch(/warning|expected|sanction may/);

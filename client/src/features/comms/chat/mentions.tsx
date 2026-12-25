@@ -20,7 +20,7 @@
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { MentionContext, type MentionContextValue, type MentionOption } from "./mention-model";
+import { MentionContext, everyoneMention, type MentionContextValue, type MentionOption } from "./mention-model";
 
 export type { MentionContextValue, MentionOption, MentionPerson } from "./mention-model";
 
@@ -62,7 +62,7 @@ export function MentionPicker({
       className="max-h-56 overflow-y-auto border-b border-border px-2 py-1.5"
     >
       {options.map((o, i) => {
-        const label = o.kind === "all" ? "@all" : o.person.name;
+        const label = o.kind === "all" ? everyoneMention() : o.person.name;
         return (
           <li
             key={o.kind === "all" ? "@all" : o.person.user_id}

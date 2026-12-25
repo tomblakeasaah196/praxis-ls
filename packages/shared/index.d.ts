@@ -1036,6 +1036,8 @@ export type DetectedMention = {
 
 export declare namespace mentionDetect {
   const ALL: string;
+  /** `@all`, and « @tous » for a reader of French. */
+  const ALL_WORDS: readonly string[];
   const MAX_QUERY: number;
   function findMentions(
     text: string | null | undefined,

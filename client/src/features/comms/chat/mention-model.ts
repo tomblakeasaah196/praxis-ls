@@ -7,6 +7,7 @@
  */
 import * as React from "react";
 import { mentionDetect } from "@praxis/shared";
+import { screenLang } from "@/lib/i18n";
 
 export type MentionPerson = {
   user_id: string;
@@ -66,10 +67,12 @@ export function mentionOptions(
     .filter((x) => x.rank >= 0)
     .sort((a, b) => a.rank - b.rank || a.person.name.localeCompare(b.person.name));
   const out: MentionOption[] = ranked.map(({ person }) => ({ kind: "person" as const, person }));
-  if (allowAll && mentionDetect.ALL.startsWith(q)) out.push({ kind: "all" });
+  if (allowAll && mentionDetect.ALL_WORDS.some((word) => word.startsWith(q))) out.push({ kind: "all" });
   return out.slice(0, limit);
 }
 
-export const mentionOptionText = (o: MentionOption) =>
-  o.kind === "all" ? `@${mentionDetect.ALL}` : `@${o.person.name}`;
+/** The mention that calls everyone, in the reader's language: "@all", « @tous ». Either is understood from anybody. */
+export const everyoneMention = () => (screenLang() === "fr" ? "@tous" : `@${mentionDetect.ALL}`);
+
+export const mentionOptionText = (o: MentionOption) => (o.kind === "all" ? everyoneMention() : `@${o.person.name}`);
 

@@ -32,6 +32,7 @@ import { useToast } from "@/components/ui/toast";
 import { useUpload } from "@/lib/use-upload";
 import { useFabFloor } from "@/lib/fab-floor";
 import { tr } from "@/lib/i18n";
+import { messageWords } from "./message-words";
 import { errMsg } from "@/lib/use-resource";
 import { chatCleanUp, linkDetect } from "@praxis/shared";
 import * as api from "@/lib/smartcomm-api";
@@ -627,7 +628,7 @@ export function Composer({
               {!editingMessage && replyTo?.sender}
             </span>
             <span className="block truncate text-muted-foreground">
-              {editingMessage?.body || replyTo?.body || tr("Attachment")}
+              {editingMessage?.body || (replyTo?.body && messageWords(replyTo.body)) || tr("Attachment")}
             </span>
           </span>
           <Button

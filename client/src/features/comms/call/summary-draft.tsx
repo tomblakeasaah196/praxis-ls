@@ -14,7 +14,7 @@ import * as React from "react";
 // The same shared schema the send endpoint parses, so the button can say what
 // is wrong before the caller meets a 422.
 import { callSummary } from "@shared";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Button } from "@/components/ui/button";
@@ -171,7 +171,7 @@ export function CallSummaryEditor({
       dispatch({ type: "discarded" });
       onChanged?.();
     } catch (e) {
-      dispatch({ type: "error", message: reasonOf(e, tr("Could not discard the draft. Try again.")) });
+      dispatch({ type: "error", message: reasonOf(e, trc("Could not discard the draft. Try again.", "summary")) });
     }
   };
 
@@ -353,7 +353,7 @@ export function CallSummaryEditor({
               disabled={state.status === "sending"}
               icon={null}
             >
-              {tr("Discard")}
+              {trc("Discard", "summary")}
             </Button>
             <Button
               onClick={() => void send()}

@@ -28,7 +28,7 @@ import { Popover } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { reportFailure } from "@/lib/fault-capture";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import type { Emoji, EmojiCategory } from "@/lib/emoji-data";
 
 /** The six on the bar. Duplicated from emoji-data on purpose — see the header. */
@@ -81,11 +81,14 @@ function EmojiGrid({
   items,
   tone,
   withTone,
+  nameOf,
   onPick,
 }: {
   items: Emoji[];
   tone: number;
   withTone: EmojiModule["withSkinTone"];
+  /** Its name in the reader's language. */
+  nameOf: EmojiModule["emojiName"];
   onPick: (glyph: string) => void;
 }) {
   return (
@@ -100,8 +103,8 @@ function EmojiGrid({
             // label is what a screen reader announces. A bare glyph announces
             // as its Unicode name, which for 🙏 is "folded hands" in some
             // voices and nothing at all in others.
-            title={item.n}
-            aria-label={item.n}
+            title={nameOf(item)}
+            aria-label={nameOf(item)}
             onClick={() => onPick(glyph)}
             className="grid h-8 w-8 place-items-center rounded text-[20px] leading-none transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -150,14 +153,14 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
 
   if (failed) {
     return (
-      <div className="w-[336px] p-4 text-sm text-muted-foreground">
+      <div className="w-[336px] max-w-full p-4 text-sm text-muted-foreground">
         {tr("Couldn't load the emoji set. Reload the page and try again.")}
       </div>
     );
   }
   if (!mod) {
     return (
-      <div className="grid h-[320px] w-[336px] place-items-center text-sm text-muted-foreground">
+      <div className="grid h-[320px] w-[336px] max-w-full place-items-center text-sm text-muted-foreground">
         {tr("Loading…")}
       </div>
     );
@@ -168,7 +171,7 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
   // Recents are stored as finished glyphs (tone already applied), so they are
   // wrapped back into the Emoji shape with `t: false` — re-applying the current
   // tone to one that already carries a modifier produces a broken sequence.
-  const recentItems: Emoji[] = recents.map((e) => ({ e, n: e, k: [] }));
+  const recentItems: Emoji[] = recents.map((e) => ({ e, n: mod.glyphName(e), k: [] }));
   const shown: Emoji[] = searching
     ? results
     : category === "recent"
@@ -178,7 +181,7 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
   const tabs: EmojiCategory[] = recents.length ? ["recent", ...mod.CATEGORY_ORDER] : mod.CATEGORY_ORDER;
 
   return (
-    <div className="w-[336px]">
+    <div className="w-[336px] max-w-full">
       <div className="border-b border-border p-2">
         <Input
           value={term}
@@ -198,8 +201,8 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
               type="button"
               role="tab"
               aria-selected={category === c}
-              title={mod.CATEGORY_LABELS[c]}
-              aria-label={mod.CATEGORY_LABELS[c]}
+              title={trc(mod.CATEGORY_LABELS[c], "emoji")}
+              aria-label={trc(mod.CATEGORY_LABELS[c], "emoji")}
               onClick={() => setCategory(c)}
               className={cn(
                 "grid h-7 w-7 shrink-0 place-items-center rounded text-[15px] leading-none transition-colors",
@@ -214,7 +217,7 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
 
       <div className="h-[248px] overflow-y-auto p-2">
         {shown.length ? (
-          <EmojiGrid items={shown} tone={tone} withTone={mod.withSkinTone} onPick={pick} />
+          <EmojiGrid items={shown} tone={tone} withTone={mod.withSkinTone} nameOf={mod.emojiName} onPick={pick} />
         ) : (
           <div className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">
             {searching ? tr("No emoji match that.") : tr("Nothing here yet.")}
@@ -231,8 +234,8 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
             <button
               key={i}
               type="button"
-              aria-label={mod.SKIN_TONE_LABELS[i]}
-              title={mod.SKIN_TONE_LABELS[i]}
+              aria-label={trc(mod.SKIN_TONE_LABELS[i], "skin")}
+              title={trc(mod.SKIN_TONE_LABELS[i], "skin")}
               aria-pressed={tone === i}
               onClick={() => chooseTone(i)}
               className={cn(
