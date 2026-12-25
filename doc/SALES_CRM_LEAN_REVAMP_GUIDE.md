@@ -242,9 +242,11 @@ reminder, so it appears in My Workspace › Calendar. Opening the meeting from A
 discovery capture (three sections, per-section dictation) unchanged. The latest discovery set feeds
 the quotation's **Your Needs** and **Our Solution** drafts.
 
-**Who owns a website lead.** The existing lead's owner; otherwise the **default sales owner**, one
-setting in Settings & Admin (for SMART, the MD). The next step "Answer website request", due within
-four working hours, is created on arrival.
+**Who owns a website lead.** The existing lead's owner; otherwise **the first to take it** (LED-09,
+23/12/2026; it replaced the default sales owner). The next step "Answer the website request from
+<company>", High and due within four working hours, is created on arrival and sent to everyone who may
+edit leads, or to the people named in My Workspace › Tasks › Task Settings. It closes by itself when they
+are answered, and a follow-up is set two working days later.
 
 ### 3.3 General Enquiries
 

@@ -19,7 +19,7 @@ jest.mock("../../src/modules/costing/costing_request/costing_request.repo", () =
   get: (t, k) => (k in t ? t[k] : (t[k] = jest.fn(async () => []))),
 }));
 jest.mock("../../src/modules/operations/shipment_details/shipment_details.repo", () => ({ activeFieldSet: async () => null }));
-jest.mock("../../src/modules/sales/lead/lead.service", () => ({ advanceStep: jest.fn() }));
+jest.mock("../../src/modules/sales/lead/lead.service", () => ({ advanceStep: jest.fn(), answered: jest.fn() }));
 jest.mock("../../src/shared/db/tx", () => ({ atomically: (_c, fn) => fn() }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: (...a) => mockEmit(...a), audit: jest.fn(), resolveActorId: async (_c, id) => id || null,

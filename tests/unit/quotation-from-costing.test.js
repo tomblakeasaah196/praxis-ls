@@ -10,8 +10,10 @@
  *   · our services start at cost too since 17/12/2026 (E2E-08, owner: "No
  *     default. Let us be able to set the individual lines ourselves"): each
  *     line keeps its cost, and Sales types the price on the worksheet;
- *   · own-cost lines (the catalogue's EXPENSE / ASSET siblings) are NOT billed —
- *     they set the floor the services must cover, and are shown as such;
+ *   · own-cost lines (the catalogue's EXPENSE / ASSET siblings, and any charge
+ *     whose Billable is off, E2E-75) are NOT billed — they set the floor the
+ *     services must cover, and are shown as such;
+ *   · what a supplier charges in VAT on a débours is billed with it (QUO-05);
  *   · families, container types, tax codes and quantities cross intact;
  *   · each line keeps its cost, which is what its Margin tab reads. No margin
  *     simulation is written behind it any more (retired 23/12/2026).
@@ -58,10 +60,11 @@ const costingLines = () => [
 
 /** The same mapping `quotation.service.readCosting` applies. */
 const asLinked = (rows) => rows.map((l) => {
-  const n = classifyLine({ is_disbursement: l.is_disbursement, vat_applicable: !!l.tax_code_id }, { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement });
+  const n = classifyLine({ is_disbursement: l.is_disbursement, vat_applicable: !!l.tax_code_id }, { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement, is_billable: l.dict_is_billable });
   return {
     dictionary_item_id: l.dictionary_item_id, label: l.label, qty: l.qty, unit_cost: l.unit_cost, unit_price: 0,
-    is_disbursement: n.is_disbursement, vat_applicable: n.vat_applicable, cost_nature: n.nature,
+    supplier_vat_amount: n.is_disbursement ? l.upstream_vat_amount ?? null : null,
+    is_disbursement: n.is_disbursement, vat_applicable: n.vat_applicable, own_cost: n.own_cost, cost_nature: n.nature,
     client_heading: l.client_heading, container_type_ref_id: l.container_type_ref_id, tax_code_id: n.vat_applicable ? l.tax_code_id : null,
   };
 });
@@ -92,6 +95,30 @@ describe("priceCostingLines", () => {
     expect(out.floor.covered).toBe(true);
   });
 
+  it("bills a débours with the VAT its supplier charges, beside its price and never inside it", () => {
+    const [fee, duties] = costingLines();
+    const d = priceCostingLines(asLinked([fee, { ...duties, upstream_vat_amount: 86625 }])).billed[1];
+    expect(d).toMatchObject({ unit_price: 450000, unit_cost: 450000, supplier_vat_amount: 86625, vat_applicable: false });
+  });
+
+  it("leaves out a charge whose Billable is off, whatever it is, and counts it as our cost (E2E-75)", () => {
+    const [fee, duties, , transport] = costingLines();
+    const p = priceCostingLines(asLinked([
+      fee,
+      { ...duties, dict_is_billable: false, upstream_vat_amount: 86625 },
+      { ...transport, dict_is_billable: false },
+    ]));
+    expect(p.billed.map((l) => l.label)).toEqual(["Clearance fee"]);
+    expect(p.own.map((l) => [l.label, l.amount])).toEqual([["Customs duties", 536625], ["Transportation", 160000]]);
+    expect(p.floor.own_cost_total).toBe(696625);
+  });
+
+  it("never bills an own cost or a deposit, even with Billable on", () => {
+    const [fee, , truck] = costingLines();
+    const p = priceCostingLines(asLinked([fee, { ...truck, dict_is_billable: true }, { ...truck, label: "Container deposit", dict_direction: "ASSET", dict_is_billable: true }]));
+    expect(p.own.map((l) => l.label)).toEqual(["Transportation — Own Cost", "Container deposit"]);
+  });
+
   it("warns when the services do not cover the own costs", () => {
     const thin = priceCostingLines(asLinked([
       { ...costingLines()[2], unit_cost: 900000 },
@@ -116,7 +143,7 @@ describe("priceCostingLines", () => {
   });
 
   it("refuses a costing that is all own cost — nothing to bill", () => {
-    expect(() => priceCostingLines(asLinked([costingLines()[2]]), { targetMarginPercent: 10 })).toThrow(/nothing to bill/);
+    expect(() => priceCostingLines(asLinked([costingLines()[2]]), { targetMarginPercent: 10 })).toThrow(/^Nothing on this costing is billed to a client/);
   });
 });
 

@@ -16,6 +16,7 @@
 const { logger } = require("../../config/logger");
 const { categoryFor } = require("./categories");
 const recordLabel = require("./record-label");
+const { moneyText } = require("../text/figures");
 
 /**
  * event_type_key → { action, title, priority? }. `action` is the permission that
@@ -285,11 +286,8 @@ const shortEntity = recordLabel.fallbackRef;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** "annual leave, approved" -> "Annual leave, approved." */
 const sentence = (s) => (s ? `${cap(String(s).trim())}.` : null);
-function fmtAmount(x) {
-  const n = Number(x);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return `${new Intl.NumberFormat("en-US").format(n)} XAF`;
-}
+/** As every record writes it: whole francs, "89,438 XAF" (CST-12). Null for nothing to say. */
+const fmtAmount = (x) => (Number(x) > 0 ? moneyText(x) : null);
 
 /**
  * "From Paul Atiock (paul@goum.cm)." — the person at a client who did it, when
@@ -366,6 +364,8 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
   const told = new Set(await clientTeam.onEvent(client, { eventTypeKey, entityRef, actorUserId, payload }));
   const cfg = NOTIFIABLE[eventTypeKey];
   if (!cfg || !moduleKey) return told.size;
+  // Whoever was given a task about this very thing (LED-09) heard it from the task.
+  for (const u of await require("../../modules/dashboard/workspace/team-task.service").toldByTask(client, entityRef)) told.add(u);
   // A website quote enquiry is one alert — the quote request's, above — not a
   // second "New lead" for the lead created in the same transaction.
   if (eventTypeKey === "lead.created" && (await clientTeam.isWebsiteQuoteLead(client, entityRef))) return 0;

@@ -14,6 +14,8 @@ const KNOWN_SECTIONS = [
   "document_template", "integration_secret", "email_signature",
   // Settings › Website › Messages: the inbox, the sender mailbox, the bot check.
   "website_messages",
+  // My Workspace › Task Settings: who the automatic tasks come from.
+  "workspace",
 ];
 
 // document_template.status vocabulary, enforced so a consuming module can trust the shape it reads back (see
@@ -73,14 +75,11 @@ function assertValue(section, key, value) {
       throw new AppError("BAD_VALUE", "commercial.quotation_terms must be { terms_en: text or null, terms_fr: text or null }, at most 8,000 characters each", 422);
     }
   }
-  // The default sales owner (lean revamp PR 2; the Leads page's settings
-  // button since SET-09): who owns a website lead no existing company row
-  // claims. The shared definition, so the dialog refuses exactly what this
-  // refuses.
-  if (section === "sales" && key === "default_owner") {
-    const parsed = require("@praxis/shared").lead.defaultOwnerSetting.safeParse(value);
+  // My Workspace › Task Settings: whose name the tasks Praxis gives out carry.
+  if (section === "workspace" && key === "auto_tasks") {
+    const parsed = require("@praxis/shared").workspaceTask.settingsStored.safeParse(value);
     if (!parsed.success) {
-      throw new AppError("BAD_VALUE", "sales.default_owner must be { user_id: <a user id or null> }", 422);
+      throw new AppError("BAD_VALUE", "workspace.auto_tasks is not valid", 422, parsed.error.flatten().fieldErrors);
     }
   }
   // Settings › Website › Messages. The shared definition, so the screen and the

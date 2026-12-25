@@ -1466,6 +1466,35 @@ const linkedThreads = (client, scope, { userId, limit = 50 }) =>
     [...scopeParams(scope), userId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
   ).then((r) => r.rows);
 
+/**
+ * The first email somebody here wrote to these people after an instant: when,
+ * and who. For the lead's own first answer (sales/lead/lead.answers.js), which
+ * asks whether a company that wrote in has been written to since.
+ *
+ * To count, it was written by a person (from the app, or from the mailbox's own
+ * program) and went to one of `scope.addresses`, or into a conversation linked
+ * to the record in which the person it went to had written. What the app sends
+ * by itself (an acknowledgement, an alert) is nobody's answer.
+ */
+async function firstWrittenTo(client, scope, { since }) {
+  const { rows } = await client.query(
+    `SELECT m.received_at AS at, NULLIF(btrim(m.from_name), '') AS from_name,
+            COALESCE(m.origin_user_id, CASE WHEN c.kind = 'PERSONAL' THEN c.owner_user_id END) AS user_id
+       FROM email_message m
+       JOIN email_connection c ON c.email_connection_id = m.email_connection_id
+       LEFT JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+      WHERE m.direction = 'OUT' AND ${READABLE} AND m.received_at > $4
+        AND (m.origin_send_point IS NULL OR m.origin_send_point = 'user.compose')
+        AND ((m.to_address || m.cc_address || m.bcc_address) && $3::text[]::citext[]
+             OR (${LINKED} AND EXISTS (SELECT 1 FROM email_message i
+                                        WHERE i.email_thread_id = m.email_thread_id AND i.direction = 'IN'
+                                          AND i.from_address = ANY(m.to_address))))
+      ORDER BY m.received_at LIMIT 1`,
+    [...scopeParams(scope), since],
+  );
+  return rows[0] || null;
+}
+
 async function linkedThread(client, scope, threadId, { userId }) {
   const { rows: head } = await client.query(
     `SELECT t.email_thread_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
@@ -1684,7 +1713,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
-  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment,
+  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,

@@ -82,7 +82,7 @@ describe("what keeps it from becoming noise", () => {
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0][1]).toMatchObject({
       title: "4 client conversations are waiting",
-      body: "3 of your emails have no answer. 1 client email waits for your answer. Clients: Client 1, Client 2, Client 3, Client 4.",
+      body: "3 emails of yours have no answer. 1 client email waits for your answer. Clients: Client 1, Client 2, Client 3, Client 4.",
       url: "/comms/mail",
     });
     expect(c.kept()).toHaveLength(4);

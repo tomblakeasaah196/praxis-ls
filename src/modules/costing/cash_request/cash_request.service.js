@@ -43,6 +43,7 @@ const { assertNoPendingChain } = require("../../../services/workflow/pending-gua
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
+const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const rules = require("./cash_request.rules");
 const sources = require("./cash_request.sources");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -1150,10 +1151,10 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
   } else {
     if (!lines.length) throw new AppError("NO_LINES", "A payment request needs at least one line", 422);
     const { accounts, disbursementAccount } = await settleAccounts(client, lines, cr);
-    const vatAccount = (await financeAccounts(client)).vat_input || "4452";
+    const vatAccounts = await inputVatAccounts(client, lines, { onDate: date });
     const legs = rules.directPaymentLines({
       lines, accounts, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,
-      vatAccount, disbursementAccount,
+      vatAccounts, disbursementAccount,
     });
     const shareOf = apportionSettlement(lines, pay);
     shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));

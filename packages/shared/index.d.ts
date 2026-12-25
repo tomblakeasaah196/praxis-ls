@@ -1223,6 +1223,18 @@ export declare namespace siteLanguages {
 }
 
 /**
+ * "Clean Up and Send" in a chat: what the composer sends to be corrected, and
+ * which messages the button is offered on.
+ */
+export declare namespace chatCleanUp {
+  /** The longest message the API corrects. */
+  const MAX_TEXT: number;
+  const schema: z.ZodObject<{ text: z.ZodString }>;
+  /** Is there something to correct here, and will the API take it? */
+  function canCleanUp(value: unknown): boolean;
+}
+
+/**
  * The call summary contract (SMART_COMMS_CALLS_ENGINEERING_GUIDE §4.10).
  *
  * `schema` is the strict shape — the caller's own edit is validated with it,
@@ -1292,6 +1304,8 @@ export declare namespace previewLinks {
 
 /** What a cargo is packed as, and what it adds up to. See rules/packages.js. */
 export declare const packageSizes: typeof import("./rules/packages");
+/** What a line of a quotation or an invoice bills, and what it costs us. */
+export declare const lineMoney: typeof import("./rules/line-money");
 
 export declare namespace dictionarySibling {
   const MODE_BY_DIRECTION: Readonly<Record<string, SiblingMode>>;
@@ -1811,6 +1825,43 @@ export declare namespace costingRequest {
   const aiById: z.ZodTypeAny;
 }
 
+/** Task Settings, a task's notes and its moves (LED-09). See schemas/workspace-task.js. */
+/** The tasks the app gives out by itself. */
+export type AutoTaskKind = "LEAD_NEW" | "ENQUIRY" | "QUOTATION_ACCEPTED" | "PAYMENT_PROOF" | "CLIENT_DOCUMENT";
+export type AutoTaskSetting = { on: boolean; receivers: "TEAM" | "PEOPLE"; user_ids: string[]; priority: "LOW" | "NORMAL" | "HIGH" | "URGENT" };
+export type TaskSettingsInput = { senders: string[]; kinds?: Partial<Record<AutoTaskKind, AutoTaskSetting>> };
+export type TaskStatusChange = {
+  status: "TO_DO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "CANCELLED";
+  audience?: "mine" | "team" | "all";
+  note?: string | null;
+};
+export declare namespace workspaceTask {
+  /** The most people an automatic task can come from. */
+  const SENDERS_MAX: number;
+  /** The longest note, in characters. */
+  const NOTE_MAX: number;
+  const AUTO_KINDS: readonly AutoTaskKind[];
+  /** Those that cannot be switched off. */
+  const ALWAYS_ON: readonly AutoTaskKind[];
+  /** The most people one automatic task can be sent to by name. */
+  const RECEIVERS_MAX: number;
+  /** What an automatic task is before anybody changes it. */
+  const autoDefault: (kind: AutoTaskKind) => AutoTaskSetting;
+  const settings: z.ZodType<TaskSettingsInput, unknown>;
+  const note: z.ZodType<{ body: string }, unknown>;
+  const statusChange: z.ZodType<TaskStatusChange, unknown>;
+  // Read by the API only.
+  const STATUSES: readonly string[];
+  const AUDIENCES: readonly string[];
+  const PRIORITIES: readonly string[];
+  const RECEIVERS: readonly string[];
+  const settingsStored: z.ZodTypeAny;
+  const aiStatusChange: z.ZodTypeAny;
+  const aiNote: z.ZodTypeAny;
+  const take: z.ZodTypeAny;
+  const aiTake: z.ZodTypeAny;
+}
+
 /**
  * The Account Opening Form B2B (owner, 18/12/2026). See
  * schemas/client-application.js.
@@ -1997,8 +2048,6 @@ export declare namespace lead {
   const done: z.ZodType<{ task_id?: string; activity: LeadActivity; next_step: LeadNextStep | null }, unknown>;
   const archive: z.ZodType<{ reason: string; reason_code?: LostReason }, unknown>;
   const reopen: z.ZodType<{ next_step: LeadNextStep }, unknown>;
-  /** The Leads page's settings: the default sales owner (`sales.default_owner`). */
-  const defaultOwnerSetting: z.ZodType<{ user_id: string | null }, unknown>;
   // Read by the API only; typed loosely so a form does not mistake them for its own.
   const listQuery: z.ZodTypeAny;
   const makeClient: z.ZodTypeAny;
@@ -2068,14 +2117,15 @@ export declare namespace quotation {
   const familyBilling: z.ZodType<Record<string, QuotationFamilyMode>, unknown>;
   /** A family's typed price spread over its service lines; null when it cannot be. */
   function spreadFamilyPrice(
-    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; is_disbursement?: boolean }>,
+    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean }>,
     price: number,
   ): number[] | null;
   /** Price, cost, margin and margin % from two sums. */
   function marginOf(price: unknown, cost: unknown): QuotationMargin;
-  /** What a quotation earns over its lines, before VAT; `uncosted` lines count at a cost of 0. */
+  /** What a quotation earns over its lines, before our VAT; `ownCost` is paid and not billed. `uncosted` lines count at a cost of 0. */
   function figuresOf(
-    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; label?: unknown }>,
+    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean; label?: unknown }>,
+    opts?: { ownCost?: unknown },
   ): QuotationMargin & { uncosted: number };
   /** At or below cost: Send for Approval then needs a written reason. */
   function needsLossReason(figures: { margin: number }): boolean;

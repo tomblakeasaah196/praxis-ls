@@ -197,8 +197,8 @@ describe("tasks.repo — placeholders match parameters", () => {
     });
     const { sql, params } = c.calls[0];
     expectBound(c.calls[0]);
-    expect(sql.match(/\$\d+/g)).toHaveLength(16);
-    expect(params).toHaveLength(16);
+    expect(sql.match(/\$\d+/g)).toHaveLength(19);
+    expect(params).toHaveLength(19);
   });
 
   it("updateTask never touches a reminder column; re-arm has its own statement", async () => {
@@ -327,7 +327,7 @@ describe("tasks.repo — placeholders match parameters", () => {
     expect(sql).toMatch(/JOIN task t ON t\.task_id = s\.task_id/);
     expect(sql).toMatch(/s\.due_at >= \$1 AND s\.due_at < \$2/);
     // the visibility predicate is written against the parent alias
-    expect(sql).toMatch(/t\.assigned_to = \$3 OR t\.created_by = \$3/);
+    expect(sql).toMatch(/t\.assigned_to = \$3 OR \(t\.created_by = \$3 AND t\.auto_kind IS NULL\)/);
   });
 
   it("findEventClashes uses the overlap test and can exclude one event", async () => {
@@ -468,7 +468,14 @@ describe("tasks.repo — the visibility predicate", () => {
       userId: "u1",
     });
     expect(params).toEqual(["u1"]);
-    expect(sql.join(" ")).toMatch(/assigned_to = \$1 OR t\.created_by = \$1/);
+    expect(sql.join(" ")).toMatch(/assigned_to = \$1 OR \(t\.created_by = \$1 AND t\.auto_kind IS NULL\)/);
+  });
+
+  it("'mine' holds a task asked of the caller's team until somebody has it, and none given out in the caller's name", () => {
+    const sql = repo.visibleWhere({ audience: "mine", userId: "u1", scopeIds: null }).sql.join(" ");
+    // The head of the company is the author of every automatic task: their board is not all of them.
+    expect(sql).toMatch(/t\.created_by = \$1 AND t\.auto_kind IS NULL/);
+    expect(sql).toMatch(/t\.assigned_to IS NULL AND t\.auto_kind IS NOT NULL\s+AND EXISTS \(SELECT 1 FROM task_offer o WHERE o\.task_id = t\.task_id AND o\.user_id = \$1\)/);
   });
 
   it("'mine' with the board's personal filter still shows the caller's own", () => {
@@ -481,7 +488,7 @@ describe("tasks.repo — the visibility predicate", () => {
       personalOnly: true,
     });
     const joined = sql.join(" AND ");
-    expect(joined).toMatch(/t\.assigned_to = \$1 OR t\.created_by = \$1/);
+    expect(joined).toMatch(/t\.assigned_to = \$1 OR \(t\.created_by = \$1 AND t\.auto_kind IS NULL\)/);
     expect(joined).toMatch(
       /t\.is_personal = false OR t\.created_by = \$2 OR t\.assigned_to = \$2/,
     );
@@ -549,7 +556,7 @@ describe("tasks.repo — the visibility predicate", () => {
     // the repo must read as "mine" rather than as "no filter at all".
     for (const audience of [undefined, "everyone", ""]) {
       const { sql, params } = repo.visibleWhere({ audience, userId: "u1" });
-      expect(sql.join(" ")).toMatch(/t\.assigned_to = \$1 OR t\.created_by = \$1/);
+      expect(sql.join(" ")).toMatch(/t\.assigned_to = \$1 OR \(t\.created_by = \$1 AND t\.auto_kind IS NULL\)/);
       expect(params).toEqual(["u1"]);
     }
   });

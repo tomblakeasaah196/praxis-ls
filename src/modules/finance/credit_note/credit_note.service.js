@@ -25,10 +25,18 @@ const documents = require("../../../services/documents/document.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
+const { catalogueItems, withNature, naturesOf } = require("../../../shared/finance/billed-charges");
+const { moneyText } = require("../../../shared/text/figures");
 
 const ref = (id) => "invoice:" + id;
 
-async function replaceLines(client, invoiceId, lines) {
+/**
+ * A credit takes back what was billed, so each line has the nature its invoice
+ * gave that charge; on a note against no invoice, the Financial Dictionary's.
+ */
+async function replaceLines(client, invoiceId, asked, { reversesInvoiceId = null } = {}) {
+  const billed = naturesOf(reversesInvoiceId ? await repo.listLines(client, reversesInvoiceId) : []);
+  const lines = withNature(asked, await catalogueItems(client, asked), (l) => billed.get(String(l.dictionary_item_id)));
   await repo.deleteLines(client, invoiceId);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
@@ -74,7 +82,7 @@ async function createDraft(client, opts) {
       entity_id: entityId, ...parties, type: "CREDIT_NOTE",
       status: "DRAFT", reverses_invoice_id: reversesInvoiceId, issued_by: await resolveActorId(client, actor.user_id),
     });
-    if (lines.length) await replaceLines(client, cn.invoice_id, lines);
+    if (lines.length) await replaceLines(client, cn.invoice_id, lines, { reversesInvoiceId });
     await audit(client, { actorUserId: actor.user_id || null, action: events.DRAFTED, moduleKey: events.MODULE, entityRef: ref(cn.invoice_id), after: cn });
     await client.query("COMMIT");
     return get(client, cn.invoice_id);
@@ -100,11 +108,33 @@ async function updateDraft(client, { creditNoteId, patch = {}, lines = null, act
       }));
     }
     if (Object.keys(fields).length) await repo.updateInvoice(client, creditNoteId, fields);
-    if (Array.isArray(lines)) await replaceLines(client, creditNoteId, lines);
+    if (Array.isArray(lines)) await replaceLines(client, creditNoteId, lines, { reversesInvoiceId: { ...cn, ...fields }.reverses_invoice_id });
     await audit(client, { actorUserId: actor.user_id || null, action: "credit_note.updated", moduleKey: events.MODULE, entityRef: ref(creditNoteId), after: fields });
     await client.query("COMMIT");
     return get(client, creditNoteId);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * An invoice is never credited above what it was issued for, the credit notes
+ * already posted against it included: beyond that there is nothing left to take
+ * back, and the client's account would owe them money nobody received.
+ */
+async function assertWithinInvoice(client, { invoiceId, total }) {
+  const inv = await repo.lockCredited(client, invoiceId);
+  if (!inv) return;
+  const open = Math.round((Number(inv.total_ttc) - Number(inv.credited)) * 100) / 100;
+  if (total <= open + 0.005) return;
+  const say = (n) => moneyText(n, inv.currency);
+  const number = inv.doc_number || "this invoice";
+  throw new AppError(
+    "CREDIT_ABOVE_INVOICE",
+    open > 0
+      ? `This credit note comes to ${say(total)} with its VAT, and only ${say(open)} of ${number} is left to credit. Lower its lines, then post it again.`
+      : `${number} is already credited in full, so nothing is left to credit.`,
+    422,
+    { credit: { number: inv.doc_number, currency: inv.currency || "XAF", total, open: Math.max(open, 0) } },
+  );
 }
 
 /** Post the credit note: book the reverse of the equivalent sale, number + capture. */
@@ -139,6 +169,7 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
     const clientAccount = await partyAccounting.settlingAccount(client, { kind: "client", partyId: cn.client_id, entryId: original ? original.entry_id : null });
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: clientAccount, entryDate: date, lines: econLines });
     await assertPostable(client, cn, determined.lines, "credit note");
+    if (original) await assertWithinInvoice(client, { invoiceId: original.invoice_id, total: determined.totals.total });
     // Reverse the sale entry: swap debit/credit on every determined line so
     // revenue (707/705) and output VAT (443) are debited and the client's own
     // account is credited, the mirror of the original invoice.

@@ -14,37 +14,10 @@
  */
 import i18n, { tr, trc } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
-import type { BoardColumn, ParticipantResponse, TaskPriority, TaskStatus } from "./api";
+import type { BoardColumn, ParticipantResponse } from "./api";
 
-export const STATUS_LABEL: Record<TaskStatus, string> = {
-  TO_DO: "To Do",
-  IN_PROGRESS: "In Progress",
-  IN_REVIEW: "In Review",
-  DONE: "Done",
-  CANCELLED: "Cancelled",
-};
-
-export const STATUS_TONE: Record<TaskStatus, Tone> = {
-  TO_DO: "mute",
-  IN_PROGRESS: "blue",
-  IN_REVIEW: "warn",
-  DONE: "ok",
-  CANCELLED: "bad",
-};
-
-export const PRIORITY_LABEL: Record<TaskPriority, string> = {
-  LOW: "Low",
-  NORMAL: "Normal",
-  HIGH: "High",
-  URGENT: "Urgent",
-};
-
-export const PRIORITY_TONE: Record<TaskPriority, Tone> = {
-  LOW: "mute",
-  NORMAL: "mute",
-  HIGH: "warn",
-  URGENT: "bad",
-};
+// A task's card is drawn in a chat message too, so these live outside this screen.
+export { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "@/lib/task-words";
 
 export const COLUMN_LABEL: Record<BoardColumn, string> = {
   TO_DO: "To Do",

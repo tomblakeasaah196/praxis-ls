@@ -11,18 +11,20 @@
  * The rows are written through the workspace's own repo and reminder writer,
  * on the CALLER's transaction: a next step lands with the lead write that asked
  * for it, or not at all. The workspace service's createTask is not used because
- * it is a request handler's function (a caller context, the caller's audience)
- * and it notifies outside any transaction; this file emits the same events and
- * audit lines under the same keys.
+ * it is a request handler's function (a caller context, the caller's audience);
+ * this file emits the same events and audit lines under the same keys, and
+ * tells people the same way (workspace/task-notice.service.js): the step's owner
+ * by the person who set it, or, when Praxis set it, in the name of whoever Task
+ * Settings names. The telling is written with the step and sent once it commits.
  */
 "use strict";
 
 const tasksRepo = require("../../dashboard/workspace/tasks.repo");
 const tasksService = require("../../dashboard/workspace/tasks.service");
+const notices = require("../../dashboard/workspace/task-notice.service");
 const workspaceEvents = require("../../dashboard/workspace/workspace.events");
 const { timezoneOf, toInstant } = require("../../dashboard/workspace/workspace.time");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
-const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 
 /** Minutes before the step that its reminder fires. */
@@ -53,12 +55,14 @@ async function current(client, taskId) {
 }
 
 /**
- * Write a next step. `createdBy` must be a user the schema knows (a task's
- * creator is NOT NULL): the actor when there is one, else the person it is for.
+ * Write a next step. A task's creator is NOT NULL: the actor when there is one,
+ * else the person it is for. `tell: false` for a step whose owner has just been
+ * told the same thing another way.
  */
-async function create(client, { leadId, action, dueAt, assignedTo, createdBy }) {
+async function create(client, { leadId, action, dueAt, assignedTo, actorId = null, tell = true }) {
   const assignee = await resolveActorId(client, assignedTo);
-  const creator = (await resolveActorId(client, createdBy)) || assignee;
+  const actor = await resolveActorId(client, actorId);
+  const creator = actor || assignee;
   if (!creator) {
     throw new AppError("NO_OWNER", "Nobody can own this next step: give the lead an owner", 422, { owner_user_id: ["required for a next step"] });
   }
@@ -69,9 +73,12 @@ async function create(client, { leadId, action, dueAt, assignedTo, createdBy }) 
     priority: "NORMAL",
     assigned_to: assignee || creator,
     created_by: creator,
+    assigned_by: actor,
     due_at: at,
     entity_type: "lead",
     entity_id: leadId,
+    // Nobody set it: Praxis did, and it says so rather than naming its owner as the author.
+    auto_kind: actor ? null : "LEAD_STEP",
   });
   await tasksService.writeReminders(client, {
     ownerType: "task", ownerId: row.task_id,
@@ -87,17 +94,20 @@ async function create(client, { leadId, action, dueAt, assignedTo, createdBy }) 
     actorUserId: creator, action: workspaceEvents.TASK_CREATED, moduleKey: workspaceEvents.MODULE,
     entityRef: `task:${row.task_id}`, after: { title: row.title, due_at: row.due_at, entity_ref: `lead:${leadId}` },
   });
+  if (tell) await notices.write(client, { kind: "ASSIGNED", task: row, from: actor || notices.SYSTEM, to: row.assigned_to });
   return row;
 }
 
 /** Change what a live step says, when, or whose it is; its reminder moves with it. */
 async function reschedule(client, { taskId, action, dueAt, assignedTo, actorId }) {
+  const before = await tasksRepo.findTask(client, taskId);
   const patch = {};
   if (action) patch.title = String(action).trim().slice(0, 300);
   if (dueAt) patch.due_at = (await dueInstant(client, dueAt)).at;
   if (assignedTo !== undefined) {
     const assignee = await resolveActorId(client, assignedTo);
     if (assignee) patch.assigned_to = assignee;
+    if (assignee && before && before.assigned_to !== assignee) patch.assigned_by = actorId || null;
   }
   const row = await tasksRepo.updateTask(client, taskId, patch);
   if (patch.due_at) await tasksRepo.rearmOwnerReminders(client, "task", taskId);
@@ -105,42 +115,17 @@ async function reschedule(client, { taskId, action, dueAt, assignedTo, actorId }
     eventTypeKey: workspaceEvents.TASK_UPDATED, moduleKey: workspaceEvents.MODULE,
     entityRef: `task:${taskId}`, actorUserId: actorId || null, payload: { fields: Object.keys(patch) },
   });
+  if (before) await notices.writeChange(client, { before, after: row, actorId: actorId || null, change: patch });
+  await notices.cardChanged(client, taskId);
   return row;
 }
 
 /**
  * Close a step: DONE when it was done, CANCELLED when the lead is archived or
- * the step is replaced. Its armed reminders are stamped, as a finished task's
- * are, so nobody is reminded of work that no longer exists.
+ * the step is replaced. `note` is what the person said they did: it stays on
+ * the task, and whoever gave it hears it (workspace/team-task.service.js).
  */
-async function close(client, { taskId, status = "DONE", actorId = null }) {
-  const before = await tasksRepo.findTask(client, taskId);
-  if (!before || CLOSED.has(before.status)) return before;
-  const row = await tasksRepo.updateTask(client, taskId, { status });
-  await tasksRepo.settleRemindersForDoneTask(client, taskId, new Date().toISOString());
-  await emitEvent(client, {
-    eventTypeKey: workspaceEvents.TASK_STATUS_CHANGED, moduleKey: workspaceEvents.MODULE,
-    entityRef: `task:${taskId}`, actorUserId: actorId,
-    payload: { from: before.status, to: status },
-  });
-  await audit(client, {
-    actorUserId: actorId, action: workspaceEvents.TASK_STATUS_CHANGED, moduleKey: workspaceEvents.MODULE,
-    entityRef: `task:${taskId}`, before: { status: before.status }, after: { status },
-  });
-  return row;
-}
+const close = (client, { taskId, status = "DONE", actorId = null, note = null }) =>
+  require("../../dashboard/workspace/team-task.service").finish(client, { taskId, status, actorId, note });
 
-/**
- * Tell the person a step was put on their desk, when somebody else put it
- * there. A courtesy about a row that already committed: never thrown.
- */
-async function tellAssignee(client, task) {
-  if (!task || !task.assigned_to || task.assigned_to === task.created_by) return;
-  try {
-    await tasksService.notifyAssignee(client, { ...task, link_url: `/sales/leads/${task.entity_id}` });
-  } catch (err) {
-    logger.warn({ err, task_id: task.task_id }, "[lead] next step assignment notice not sent");
-  }
-}
-
-module.exports = { create, reschedule, close, current, tellAssignee, REMINDER_MINUTES, CLOSED, dueInstant };
+module.exports = { create, reschedule, close, current, REMINDER_MINUTES, CLOSED, dueInstant };

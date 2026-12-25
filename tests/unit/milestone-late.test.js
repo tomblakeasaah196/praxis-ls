@@ -19,6 +19,8 @@ const repo = require("../../src/modules/operations/milestone/milestone.repo");
 const people = require("../../src/modules/notification/notification.repo");
 const late = require("../../src/modules/operations/milestone/milestone.late");
 const { compose } = require("../../src/shared/notifications/mail/compose");
+const mockLanguage = jest.fn();
+jest.mock("../../src/shared/notifications/mail/language", () => ({ ...jest.requireActual("../../src/shared/notifications/mail/language"), appLanguage: (...a) => mockLanguage(...a) }));
 
 const NOW = new Date("2026-12-24T17:00:00Z");
 const ROLES = { OPERATIONS: ["ama", "brice"], SALES: ["sam"], CEO: ["boss"], FLEET: ["fred"] };
@@ -42,6 +44,7 @@ beforeEach(() => {
   releases = [];
   policy = null;
   mockSetting.mockImplementation((_s, key) => (key === "milestone_policy" ? policy : undefined));
+  mockLanguage.mockResolvedValue("en");
   jest.spyOn(repo, "lateStages").mockImplementation(async () => stages);
   jest.spyOn(repo, "untoldReleases").mockImplementation(async () => releases);
   jest.spyOn(repo, "forgetTold").mockResolvedValue();
@@ -96,6 +99,19 @@ describe("who hears that a milestone is late", () => {
     people.recipientsWithPermission.mockResolvedValue([]);
     await run();
     expect(Object.keys(told())).toEqual(["boss"]);
+  });
+
+  test("the bell names the milestone in the language each person has the app in", async () => {
+    mockLanguage.mockImplementation(async (_c, userId) => (userId === "ama" ? "fr" : "en"));
+    stages = [stage()];
+    await run();
+    expect(told().ama.title).toBe("Navire arrivé is late on file SM-1");
+    expect(told().sam.title).toBe("Vessel arrived is late on file SM-1");
+
+    mockNotify.mockClear();
+    stages = [stage(), stage({ dossier_id: "d-2", ref: "SM-2", milestone_instance_id: "m-2" })];
+    await run();
+    expect(told().ama.body).toBe("Navire arrivé is late on file SM-1, Acme, due on 22 December. Navire arrivé is late on file SM-2, Acme, due on 22 December.");
   });
 
   test("a person who can no longer sign in is not told; the others learn who it was", async () => {
@@ -180,10 +196,10 @@ describe("together", () => {
     expect(told().ama.title).toBe("1 file will miss the promised date, and 2 milestones are late");
     expect(told().ama.about.items.map(([en]) => en)).toEqual([
       "SM-2, Acme: promised for 28 December, now expected on 4 January 2027",
-      "SM-1, Acme: Vessel arrived was due on 22 December",
-      "SM-3, Acme: Vessel arrived was due on 18 December",
+      "SM-1, Acme: Vessel arrived, due 22 December",
+      "SM-3, Acme: Vessel arrived, due 18 December",
     ]);
-    expect(told().ama.about.items[1][1]).toBe("SM-1, Acme\u00a0: Navire arrivé, échéance du 22 décembre");
+    expect(told().ama.about.items[1][1]).toBe("SM-1, Acme\u00a0: Navire arrivé, prévu le 22 décembre");
     // The CEO's list holds the promise and nothing else.
     expect(told().boss.title).toBe("File SM-2 will miss the promised date");
   });
@@ -235,7 +251,7 @@ describe("the email", () => {
     await run();
     const m = mail(told().ama, "fr");
     expect(m.heading).toBe("2 jalons en retard");
-    expect(m.list).toEqual({ title: "À regarder maintenant", items: ["SM-1, Acme\u00a0: Navire arrivé, échéance du 22 décembre", "SM-2, Acme\u00a0: Navire arrivé, échéance du 22 décembre"] });
+    expect(m.list).toEqual({ title: "À regarder maintenant", items: ["SM-1, Acme\u00a0: Navire arrivé, prévu le 22 décembre", "SM-2, Acme\u00a0: Navire arrivé, prévu le 22 décembre"] });
   });
 
   test("a list of both says so: the heading counts the promises, the next line the rest", async () => {

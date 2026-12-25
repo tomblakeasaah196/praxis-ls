@@ -127,6 +127,9 @@ const searchQuery = z.object({
   direction: z.enum(["REVENUE", "EXPENSE", "DISBURSEMENT", "ASSET"]).optional(),
   service_type_id: z.string().guid().optional(),
   include_inactive: z.enum(["true", "false"]).optional(),
+  // "true" leaves out what no client is ever billed (an own cost, a deposit,
+  // Billable off): the pickers on a quotation and an invoice.
+  billed: z.enum(["true", "false"]).optional(),
   // "false" lists each fulfilment mode as its own row (the service-type
   // mapping); the default shows a service once with its siblings (F2).
   group: z.enum(["true", "false"]).optional(),

@@ -1,19 +1,18 @@
 "use strict";
 
 /**
- * SET-08 and SET-09 (owner decisions of 10/12/2026): two settings leave the
- * Settings hub for the pages they govern.
+ * SET-08 (owner decision of 10/12/2026): the quotation settings left the
+ * Settings hub for the page they govern. A settings button on the Quotations
+ * page keeps them: GET /quotations/settings needs MOD-27 `view`, PUT needs
+ * MOD-27 `approve`.
  *
- *   · The default margin for "Create quotation from a costing" is kept by a
- *     settings button on the Quotations page: GET /quotations/settings needs
- *     MOD-27 `view`, PUT needs MOD-27 `approve`.
- *   · The default sales owner is kept by a settings button on the Leads page:
- *     GET /leads/settings needs MOD-20 `view`, PUT needs MOD-20 `approve`.
+ * They still write the same setting rows through the settings hub's own `put`,
+ * so the write is validated, version-bumped and audited exactly like any other
+ * setting write. The gates are read off the live Express stacks, as
+ * client-inbox-routes does.
  *
- * Both still write the same setting rows (`commercial.quotation`,
- * `sales.default_owner`) through the settings hub's own `put`, so the write is
- * validated, version-bumped and audited exactly like any other setting write.
- * The gates are read off the live Express stacks, as client-inbox-routes does.
+ * The Leads page's own setting, the default sales owner (SET-09), is gone:
+ * Task Settings says who a new lead is sent to (LED-09, team-tasks.test.js).
  */
 
 jest.mock("../../src/middleware/rbac", () => {
@@ -42,11 +41,8 @@ const settingService = require("../../src/modules/security/setting/setting.servi
 const quotationRouter = require("../../src/modules/commercial/quotation/quotation.routes").router;
 const leadRouter = require("../../src/modules/sales/lead/lead.routes").router;
 const quotation = require("../../src/modules/commercial/quotation/quotation.service");
-const lead = require("../../src/modules/sales/lead/lead.service");
 const quotationValidator = require("../../src/modules/commercial/quotation/quotation.validator");
-const leadValidator = require("../../src/modules/sales/lead/lead.validator");
 const quotationAi = require("../../src/modules/commercial/quotation/quotation.ai");
-const leadAi = require("../../src/modules/sales/lead/lead.ai");
 const { assertValue } = require("../../src/modules/security/setting/setting.rules");
 
 const UUID = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
@@ -73,37 +69,25 @@ function runValidator(mw, body) {
   });
 }
 
-/** A client that answers the lead repo's two user reads. */
-function userDb(users) {
-  return {
-    query: jest.fn(async (sql, params) => {
-      const u = users.find((x) => x.user_id === params[0]);
-      if (/status = 'ACTIVE'/.test(sql)) return { rows: u && u.status === "ACTIVE" ? [{ user_id: u.user_id }] : [] };
-      if (/FROM app_user WHERE user_id/.test(sql)) return { rows: u ? [u] : [] };
-      return { rows: [] };
-    }),
-  };
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockStored = {};
 });
 
 describe("who may read and change the settings", () => {
-  const ROUTERS = { quotations: quotationRouter, leads: leadRouter };
   test.each([
-    ["get", "quotations", "MOD-27", "view"],
-    ["put", "quotations", "MOD-27", "approve"],
-    ["get", "leads", "MOD-20", "view"],
-    ["put", "leads", "MOD-20", "approve"],
-  ])("%s /%s/settings needs %s %s", (method, base, module, action) => {
-    expect(gateOn(ROUTERS[base], method, "/settings")).toEqual([[module, action]]);
+    ["get", "MOD-27", "view"],
+    ["put", "MOD-27", "approve"],
+  ])("%s /quotations/settings needs %s %s", (method, module, action) => {
+    expect(gateOn(quotationRouter, method, "/settings")).toEqual([[module, action]]);
   });
 
   test("/settings is declared before /:id, so it is never read as an id", () => {
     expect(indexOf(quotationRouter, "get", "/settings")).toBeLessThan(indexOf(quotationRouter, "get", "/:id"));
-    expect(indexOf(leadRouter, "get", "/settings")).toBeLessThan(indexOf(leadRouter, "get", "/:id"));
+  });
+
+  test("Leads keeps no setting of its own any more", () => {
+    expect(indexOf(leadRouter, "get", "/settings")).toBe(-1);
   });
 });
 
@@ -164,53 +148,5 @@ describe("the standard terms (owner, 17/12/2026)", () => {
     expect(write.permission).toEqual({ module: "MOD-27", action: "approve" });
     await write.service({}, { terms_en: "EN", terms_fr: null }, ACTOR);
     expect(settingService.put).toHaveBeenCalledWith({}, expect.objectContaining({ key: "quotation_terms", actor: ACTOR }));
-  });
-});
-
-describe("the default sales owner (SET-09)", () => {
-  const ADA = { user_id: UUID(1), full_name: "Ada Mbarga", email: "ada@example.test", status: "ACTIVE" };
-  const GONE = { user_id: UUID(2), full_name: null, email: "gone@example.test", status: "DISABLED" };
-
-  test("reads the person's name and whether their login is active", async () => {
-    mockStored["sales.default_owner"] = { user_id: ADA.user_id };
-    await expect(lead.readSettings(userDb([ADA]))).resolves.toEqual({ user_id: ADA.user_id, name: "Ada Mbarga", active: true });
-    mockStored["sales.default_owner"] = { user_id: GONE.user_id };
-    await expect(lead.readSettings(userDb([GONE]))).resolves.toEqual({ user_id: GONE.user_id, name: "gone@example.test", active: false });
-  });
-
-  test("never set reads as nobody", async () => {
-    await expect(lead.readSettings(userDb([]))).resolves.toEqual({ user_id: null, name: null, active: false });
-  });
-
-  test("saves an active colleague through the settings hub, with the actor", async () => {
-    await lead.saveSettings(userDb([ADA]), { data: { user_id: ADA.user_id }, actor: ACTOR });
-    expect(settingService.put).toHaveBeenCalledWith(expect.anything(), {
-      section: "sales", key: "default_owner", value: { user_id: ADA.user_id }, actor: ACTOR,
-    });
-  });
-
-  test("clearing it hands new website leads back to the managing director", async () => {
-    await lead.saveSettings(userDb([]), { data: { user_id: null }, actor: ACTOR });
-    expect(settingService.put).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ value: { user_id: null } }));
-  });
-
-  test("refuses someone whose login cannot sign in", async () => {
-    await expect(lead.saveSettings(userDb([GONE]), { data: { user_id: GONE.user_id }, actor: ACTOR }))
-      .rejects.toMatchObject({ code: "OWNER_NOT_ACTIVE", status: 422 });
-    expect(settingService.put).not.toHaveBeenCalled();
-  });
-
-  test("the route refuses anything but a user id or null", async () => {
-    expect((await runValidator(leadValidator.settings, { user_id: "not-an-id" })).err).toMatchObject({ status: 422 });
-    expect((await runValidator(leadValidator.settings, { user_id: null })).err).toBeNull();
-  });
-
-  test("the AI's write follows the write contract", async () => {
-    const read = leadAi.reads.find((r) => r.key === "get_lead_settings");
-    expect(read.permission).toEqual({ module: "MOD-20", action: "view" });
-    const write = leadAi.writes.find((w) => w.key === "set_default_sales_owner");
-    expect(write.permission).toEqual({ module: "MOD-20", action: "approve" });
-    await write.service(userDb([ADA]), { user_id: ADA.user_id }, ACTOR);
-    expect(settingService.put).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ value: { user_id: ADA.user_id }, actor: ACTOR }));
   });
 });

@@ -45,7 +45,8 @@ import { CashRequestForm } from "@/features/costing/cash-request-form";
 import { CashRequest360Modal } from "@/features/costing/cash-request-360";
 import { statusLabel, statusTone } from "@/features/costing/cash-request-model";
 import { RegieDetail, WindowPill } from "@/features/costing/regie-detail";
-import { PrForm, prStatusLabel } from "@/features/procurement/purchase-requests";
+import { PrForm } from "@/features/procurement/purchase-requests";
+import { prStatusLabel } from "@/features/procurement/purchase-request-model";
 
 /* ── the tabs ─────────────────────────────────────────────────────────────── */
 

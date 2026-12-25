@@ -343,12 +343,14 @@ function EntityForm({
                 api.EntityLifecycle | undefined,
               ...(initialAddress ? { initial_address: initialAddress } : {}),
             },
+            // @prose:keep how a change waiting for the network is listed
             label: tv("New corporate entity: {{name}}", { name: v.legal_name.trim() || v.code.trim() }),
           })
         : await submitQueued<api.Entity>({
             path: `/entities/${row!.entity_id}`,
             method: "PATCH",
             body,
+            // @prose:keep how a change waiting for the network is listed
             label: tv("Corporate entity: {{name}}", { name: row!.legal_name }),
           });
 

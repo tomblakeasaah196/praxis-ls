@@ -201,6 +201,7 @@ export function NewTicketModal({
           onPick={cappedPick}
           accept="image/png,image/jpeg,image/webp,image/gif"
           label={tr("Screenshots")}
+          // @prose:keep the two limits somebody meets while they choose
           hint={tv("Up to {{n}} images, {{size}} each.", { n: MAX_SCREENSHOTS, size: fileSizeFmt(MAX_SCREENSHOT_BYTES) })}
           multiple
           disabled={upload.items.length >= MAX_SCREENSHOTS}

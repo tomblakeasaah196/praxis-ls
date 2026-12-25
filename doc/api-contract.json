@@ -1,14 +1,6 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 143,
-  "route_count": 2341,
-  "tiers": {
-    "public": 113,
-    "self-scoped": 212,
-    "pick-list": 15,
-    "gated": 2001
-  },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
       "auth": true,
@@ -3570,12 +3562,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/leads/settings": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/leave/": {
       "auth": true,
       "rbac": true,
@@ -6442,6 +6428,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/supplier-invoices/charges/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/supplier-types/": {
       "auth": true,
       "rbac": true,
@@ -7082,6 +7074,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/workspace/events/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/workspace/task-settings": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12523,6 +12521,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/channels/:id/clean-up": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/channels/:id/leave": {
       "auth": true,
       "rbac": true,
@@ -13471,6 +13475,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/workspace/tasks/:id/notes": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/workspace/tasks/:id/ping": {
       "auth": true,
       "rbac": true,
@@ -13484,6 +13494,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/workspace/tasks/:id/subtasks": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/workspace/tasks/:id/take": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13718,12 +13734,6 @@
       "tier": "gated"
     },
     "PUT /api/tenant/leads/:id/next-step": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "PUT /api/tenant/leads/settings": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -14066,6 +14076,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/workflows/:id/steps": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/workspace/task-settings": {
       "auth": true,
       "rbac": true,
       "validated": false,

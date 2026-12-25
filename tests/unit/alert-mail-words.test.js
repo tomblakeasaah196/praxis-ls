@@ -23,6 +23,7 @@ const CHOSEN = {
   "src/modules/costing/costing_request/costing_request.notices.js: KINDS[kind].event": [
     "costing_request.requested", "costing_request.assigned", "costing_request.reminded", "costing_request.priced", "costing_request.cancelled",
   ],
+  "src/modules/dashboard/workspace/task-notice.service.js: EVENTS[n.kind]": ["task.assigned", "task.status_changed", "task.updated", "task.moved", "task.overdue", "task.offered", "task.waiting"],
   "src/modules/hr/hr_sanction/hr_sanction.service.js: event": ["hr_sanction.created", "hr_sanction.lifted", "hr_sanction.ended"],
   "src/modules/hr/hr_sanction/hr_sanction.service.js: key": ["hr_sanction.approved", "hr_sanction.rejected"],
   "src/modules/mail/mail/mail-notify.service.js: row.is_new_thread": ["email.thread.created", "email.thread.replied"],

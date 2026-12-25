@@ -74,7 +74,7 @@ n'avez pas besoin d'expliquer où vous étiez.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Ticket sent. Praxis answers in the ticket and in your notifications. | Votre ticket est parvenu à l'équipe Praxis. | Rien. Appuyez sur **Open** pour le voir. |
-| That file is 12.4 MB. The limit here is 10.0 MB. | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
+| That file is 12.4 MB. The limit here is 10 MB. | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
 | That file type isn't accepted here: choose a file instead. | Seules les images peuvent être envoyées : PNG, JPEG, WebP ou GIF. | Envoyez plutôt une capture d'écran du document. |
 | No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | Il n'y avait aucune image à coller. | Copiez d'abord une image de l'écran, puis appuyez à nouveau sur **Paste an image**. |
 | **Send to Praxis** cannot be pressed | Le résumé fait moins de trois caractères, ou une capture est encore en cours d'envoi. | Complétez le résumé, ou attendez **Upload complete**. |

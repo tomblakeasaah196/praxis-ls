@@ -9,7 +9,7 @@ export type ChannelKind =
   "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT" | "AUDITOR";
 
 /** What a chat attachment points at. See migration 13794. */
-export type AttachmentKind = "VAULT" | "MEDIA" | "ERP" | "CALL";
+export type AttachmentKind = "VAULT" | "MEDIA" | "ERP" | "CALL" | "TASK";
 export type MediaKind = "IMAGE" | "AUDIO" | "VIDEO";
 export type TranscriptStatus = "NONE" | "PENDING" | "DONE" | "FAILED" | "UNAVAILABLE";
 export type ErpKind = "INVOICE" | "DOSSIER" | "CLIENT" | "PURCHASE_ORDER" | "SUPPLIER_INVOICE";
@@ -35,6 +35,35 @@ export type ErpCard = {
   date: string | null;
   url: string | null;
   redacted: boolean;
+};
+
+/**
+ * A task's card, resolved LIVE for the reader like the record card above
+ * (src/modules/dashboard/workspace/task-card.js). `redacted` keeps the title
+ * the reader was told and nothing else: it was given to somebody else since.
+ */
+export type TaskCard = {
+  task_id: string | null;
+  title: string | null;
+  status?: "TO_DO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "CANCELLED";
+  priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+  /** An instant on the wire, shown on the company's clock (`time_zone`). */
+  due_at?: string | null;
+  time_zone?: string | null;
+  assignee_id?: string | null;
+  assignee_name?: string | null;
+  /** Asked of a team and nobody's yet: the reader may take it from here. */
+  can_take?: boolean;
+  /** How many people Praxis asked; 0 for a task a person gave. */
+  asked?: number;
+  /** What an automatic task says about its record, worth reading before opening it. */
+  facts?: { service: { en: string; fr: string } | null; route: string | null; contact: string | null; phone: string | null } | null;
+  /** The operations file it is on, and its client. */
+  file?: string | null;
+  client?: string | null;
+  gone: boolean;
+  redacted: boolean;
+  url: string | null;
 };
 
 export type CommAttachment = {
@@ -67,6 +96,9 @@ export type CommAttachment = {
      (like an ERP reference), so a regenerated draft shows its current words. */
   call_id?: string | null;
   call_card?: CallCard | null;
+  /* TASK: under a message that gives, changes or finishes a task */
+  task_id?: string | null;
+  task_card?: TaskCard | null;
 };
 
 /** What `POST /channels/:id/media` hands back, and what the composer echoes
@@ -140,6 +172,9 @@ export type CommMessage = {
   group_id: string;
   sender_user_id?: string | null;
   body?: string | null;
+  /** Written by Praxis in the sender's name (15780): said to each reader in
+   *  their own language, and marked "Automatic message". Null once edited. */
+  auto?: { kind: string } | null;
   /**
    * Channel-list preview flags, present on `Channel.last_message` only.
    *
@@ -469,6 +504,16 @@ export const postMessage = (
       ...(opts.reply_to ? { reply_to: opts.reply_to } : {}),
       ...(opts.client_ref ? { client_ref: opts.client_ref } : {}),
     },
+  });
+
+/**
+ * The message corrected, for the composer to send: accents, spelling, grammar
+ * and clumsy words, in the language it was written in. It sends nothing.
+ */
+export const cleanUpMessage = (channelId: string, text: string) =>
+  tenant<{ text: string; changed: boolean }>(`/smartcomm/channels/${channelId}/clean-up`, {
+    method: "POST",
+    body: { text },
   });
 
 /** Message Info: who has a message the reader sent, and who has read it. */

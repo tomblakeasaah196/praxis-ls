@@ -175,6 +175,7 @@ Press the ⓘ beside **Tasks** to read what the page is for.
 | Part | What it is for |
 |---|---|
 | **New Task** | Adds a task ([Add a Task](#ws-task-new)) |
+| The button with the wheel, **Task Settings** | The tasks Praxis adds by itself: whose name they carry, who receives them and how urgent they are ([Choose Who Automatic Tasks Come From](#ws-tasks-settings)). Shown to the CEO, and to people who may approve in My Workspace |
 | **Board** and **List** | How the tasks are laid out. **Board** is the default |
 | **My work**, **My team**, **Everyone** | Whose tasks you see ([Whose Work You See](#ws-tasks-audience)). Shown only when you have more than one choice |
 | Search, **Search title, notes, file or client…** | Finds tasks by a word of their title, notes, the operations file's reference, its client, or a step's title. Works in both layouts. Press the cross, or `Esc`, to clear it |
@@ -184,7 +185,7 @@ Press the ⓘ beside **Tasks** to read what the page is for.
 
 | Choice | What it shows |
 |---|---|
-| **My work** | Tasks assigned to you, and tasks you wrote |
+| **My work** | Tasks assigned to you, tasks you wrote, and tasks sent to you that nobody has taken yet |
 | **My team** | Your work, plus the tasks of the part of your company your access covers. Offered when your access is limited to part of the organisation |
 | **Everyone** | Every task in your company. Offered when your access covers the whole company |
 
@@ -278,10 +279,67 @@ the figure counted, and says so: **Assigned To**, **Milestone** or **Showing** (
 
 [Watch: the list view](video:ws1-your-day@02:29)
 
+### Take a Task Sent to Your Team {#ws-task-take needs="MOD-00A edit"}
+
+When something new comes in, Praxis adds the task by itself and sends it at once to everyone who may do the
+work. It belongs to the first person who takes it. Until then it is under **My work** for each of them, with
+**Nobody yet** beside **Assigned**.
+
+1. Open the task from the message in [Chat](#sc-chat-task), or from [My Workspace · Tasks](/workspace/tasks).
+2. Press **Take It**. The task is yours, and the others see your name on it.
+
+If a colleague was faster, Praxis says who already took it. When the task is about a lead, taking it makes you
+the owner of the lead.
+
+| A task comes when | It asks to | It closes by itself when |
+|---|---|---|
+| Somebody asks for a quotation on your website, in the client portal or by email | Answer them, within 4 working hours | You email them, log a call, a WhatsApp or a visit, book a meeting, or send the quotation |
+| Somebody writes through the contact page of your website | Answer the message | They are answered, or become a lead |
+| A client accepts a quotation | Complete the new operations file. The task says what is missing | Nothing is missing on the file |
+| A client says in the portal that they have paid | Check the money has arrived | The payment is confirmed or refused |
+| A client sends a document through the portal | Check it | It is accepted or sent back |
+
+Praxis writes what was done under **Progress Notes**, with who did it and when. Once a new lead is answered,
+it also adds the next task, to follow the company up two working days later. Change that date like any other.
+
+If nobody has taken a task by its due time, everyone it was sent to is told once more. When the task is a new
+lead, the people with the CEO role are told too.
+
+### Choose Who Automatic Tasks Come From {#ws-tasks-settings needs="MOD-00A approve"}
+
+A task somebody gives you arrives in Chat from that person. A task Praxis adds by itself has nobody behind
+it, so it comes from the head of your company: the person with the CEO role, or each of them when there are
+two. You can choose somebody else. You also choose here who receives each automatic task, and how urgent it is.
+
+1. Open [My Workspace · Tasks](/workspace/tasks).
+2. Press the button with the wheel, **Task Settings**. It is on [Sales & CRM · Leads](/sales/leads) too.
+   ![The settings of automatic tasks](shot:ws-task-settings)
+3. In **Automatic Tasks Come From**, type a name and pick the person. You can choose up to three people:
+   the task then arrives as a direct message from each of them. Press **Remove** beside a name to take it
+   off. With nobody chosen, the window names who they come from.
+4. Under **Automatic Tasks**, set each task:
+
+   | Field | What to choose |
+   |---|---|
+   | The switch | Off, and this task is no longer added. **New Lead** is **Always on**: an open lead always needs a next step |
+   | **Who Receives It** | **Everyone who may do this work**, or **Only the people chosen here** |
+   | **People Who Receive It** | Type a name and pick each person. Shown with **Only the people chosen here** |
+   | **Priority** | **Low**, **Normal**, **High** or **Urgent**. **New Lead** starts on **High** |
+
+5. Press **Save**. **Task settings saved** shows. It counts for the next automatic tasks, not for the ones
+   already sent.
+
+When a request comes from a company that already has an owner, the task goes to that owner only.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
+| Nobody here has the CEO role, so these tasks arrive with no message. Choose who they come from. | Nobody is chosen, and nobody holds the CEO role. | Choose somebody in **Task Settings**. |
+| Nadège Tchouameni can no longer sign in, so nothing is sent in that name. Remove it to save. | That person's access was closed. | Press **Remove** beside the name, choose another and press **Save**. |
+| Choose at least one person. | **Only the people chosen here** is picked for a task, and the list is empty. | Choose somebody, or go back to **Everyone who may do this work**. |
+| Nadège Tchouameni can no longer sign in, so the task does not go there. If nobody else is chosen, it goes to everyone who may do this work. | That person's access was closed. | Press **Remove** beside the name and choose somebody else. |
+| Nadège Tchouameni already took this task. | A colleague pressed **Take It** before you. | Nothing: the task is with that person. |
 | Nothing on the board | You have no open task, and none finished in the last 14 days. | Press **Add the First Task**, or the List view for older tasks. |
 | No tasks match "chase" (with the words you typed) | No task has those words. | Try another word, or press **Show All Tasks**. |
 | Drop here, or add a task | The column is empty. | Drag a card in, or press it to add a task. Without the edit permission it reads **Add a Task**; with neither permission, **Nothing here**. |
@@ -311,7 +369,8 @@ a sheet over the board. Press **Close** to close it.
 
 | Part | What it shows |
 |---|---|
-| The title, and Added 2 hours ago by Nadège Tchouameni | The task, when it was written and by whom |
+| The title, and Added 2 hours ago by Nadège Tchouameni | The task, when it was written and by whom. Added automatically when Praxis wrote it |
+| **Take It** | Shown on a task sent to your team that nobody has taken yet ([Take a Task Sent to Your Team](#ws-task-take)) |
 | **Edit** | Opens the task's form ([Edit a Task](#ws-task-edit)) |
 | The pills | Its priority and status, and **Personal**, **Overdue** or **Blocked** when they are true |
 | A note in amber | Why it is blocked: a blockage, tasks it waits on, or both, and what clears it |
@@ -321,8 +380,10 @@ a sheet over the board. Press **Close** to close it.
 | **Status** | The status, which you can change here ([Change a Task's Status](#ws-task-status)) |
 | **Due** | When it is due, with the time, or **No deadline**. Red when it is late |
 | **Assigned** | Who it is assigned to, or **Nobody yet** |
+| **Sent To** | Everyone an automatic task was sent to, when there are several |
 | **Reminder** | When its reminder is set to go off, when it has one |
 | The notes | What was written in **Notes** |
+| **Progress Notes** | What was done about it, by whom and when ([Say What Was Done](#ws-task-notes)) |
 | **Steps** | The checklist, with a count such as `1/3` ([Work Through the Steps](#ws-task-steps)) |
 | **Child Tasks** | Pieces of the task given to other people ([Split a Task Into Child Tasks](#ws-task-children)) |
 | **Blockages** | What holds the work up from outside ([Register a Blockage](#ws-task-blockage)) |
@@ -354,7 +415,8 @@ Without the edit permission you can read all of it, but the buttons that change 
 
 4. Press **Add Task**. **Task added** shows, and the card appears in its column.
 
-The person you assign it to is told, and it appears under their **My work**. A task due today also appears
+The person you assign it to gets it at once: a direct message from you in [Chat](#sc-chat-task), with the
+task and its due date, and a notification. It appears under their **My work**. A task due today also appears
 on their [Today](#ws-today).
 
 [Watch: adding a task](video:ws1-your-day@02:50)
@@ -374,6 +436,9 @@ on their [Today](#ws-today).
 
 1. Open the task.
 2. Press **Status** and pick **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled**.
+3. When you mark **Done** a task somebody else gave you, **What Was Done** opens. Type a line about it, or
+   leave it empty, and press **Mark as Done**. The person who gave you the task reads it in the message
+   that tells them it is done.
 
 The task moves to its column on the board at once. A cancelled task leaves the board; it stays in the List
 view. When a task is marked **Done**, its reminders stop. A blocked task cannot be marked **Done**, but it
@@ -381,6 +446,17 @@ can be cancelled.
 
 When an operations file is completed or cancelled, the tasks still open on it are cancelled with it and
 its coming events come off the calendar. Everyone on them gets one notification.
+
+### Say What Was Done {#ws-task-notes needs="MOD-00A edit"}
+
+The task keeps what was done about it, oldest first, with who wrote it and when. A note Praxis wrote by
+itself says added automatically.
+
+1. Open the task.
+2. Under **Progress Notes**, type what was done.
+3. Press **Add Note**. It is added to the list, and everyone who can open the task can read it.
+
+A note cannot be changed or removed afterwards: write another one to correct it.
 
 ### Work Through the Steps {#ws-task-steps needs="MOD-00A edit"}
 
@@ -589,6 +665,7 @@ to those who may use it.
 #### Related
 
 - [Tasks](#ws-tasks)
+- [Tasks That Arrive in Chat](#sc-chat-task)
 - [Today](#ws-today)
 - [My Workspace · Calendar](/workspace/calendar)
 
@@ -2262,7 +2339,7 @@ and a **Retry** button instead. It does not mean the feature is off.
 
 | Message | What it means | What to do |
 |---|---|---|
-| That file is 7.4 MB. The limit here is 5.0 MB. | The picture is too big. | Choose a smaller picture. |
+| That file is 7.4 MB. The limit here is 5 MB. | The picture is too big. | Choose a smaller picture. |
 | Upload failed | The picture did not reach Praxis. | Press **Change Picture** and choose it again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted is not a picture. | Copy a picture, or press **Change Picture**. |
 | No passkeys yet. | Your account has no passkey. | [Set Up a Passkey](#ws-security-passkey). |
@@ -2330,6 +2407,20 @@ marks:
   5: section[aria-label^="Done"] | Finished in the last 14 days
 ```
 
+```shot ws-task-settings
+open: /workspace/tasks?settings=open
+as: patrick
+device: desktop
+do:
+  - wait: dialog "Task Settings"
+crop: modal
+sources: client/src/features/workspace/assignee-picker.tsx
+marks:
+  1: button "Automatic Tasks Come From" | Type a name and pick the person
+  2: listitem "New Lead" | Who receives this task, and how urgent it is
+  3: button "Save" | Saves it
+```
+
 ```shot ws-tasks-list
 open: /workspace/tasks?view=list
 as: brice
@@ -2352,7 +2443,7 @@ crop: viewport
 marks:
   1: button "Edit" | Opens the task's form
   2: combobox "Status" | Changes the status
-  3: region "Steps" | The checklist
+  3: region "Progress Notes" | What was done about it
   4: button "Close task" | Closes the task
 ```
 
@@ -2792,7 +2883,7 @@ sources: client/src/features/hr/advance-request.tsx
 marks:
   1: [role="dialog"] input[step="1"] | The amount you ask for
   2: [role="dialog"] input[max="60"] | Over how many months
-  3: [role="dialog"] select | The first month it is taken
+  3: combobox "First Deduction" | The first month it is taken
   4: text "3 × 50,000 XAF" | Taken from each month's pay
   5: button "Continue" | On to the agreement
 ```

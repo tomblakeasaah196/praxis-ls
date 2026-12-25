@@ -307,7 +307,7 @@ Pour le modifier, ouvrez l'onglet **Interviews** :
 |---|---|
 | **Reschedule** (« Reprogrammer ») | Les calendriers et le rappel suivent, et le jury est prévenu. Le candidat ne l'est pas : appuyez sur **Email Invite** (« Envoyer l'invitation ») pour lui donner la nouvelle heure, ou demandez à un collègue qui peut envoyer des e-mails |
 | **Cancel Interview** (« Annuler l'entretien ») | Il quitte les calendriers du jury, qui est prévenu. Écrivez vous-même au candidat |
-| **Mark Held** (« Marquer comme tenu ») | L'entretien a eu lieu. Le candidat passe de lui-même à **Interviewed** (« Entretien passé ») |
+| **Mark Held** (« Marquer comme effectué ») | L'entretien a eu lieu. Le candidat passe de lui-même à **Interviewed** (« Entretien passé ») |
 
 [Vidéo : planifier un entretien](video:emp2-hiring-and-training@02:35)
 
@@ -430,7 +430,7 @@ cette langue seulement.
 |---|---|---|
 | Choose the start date before you hire. The candidate's page asks for it. | Personne ne peut être embauché sans premier jour | Saisissez la **Start Date** |
 | Add the meeting link for a video interview | Une visioconférence a besoin de son lien | Collez-le dans **Meeting Link** |
-| This interview has already been held. Schedule a new one instead. | Un entretien tenu est une trace, qui ne change plus | Appuyez sur **Schedule Interview** |
+| This interview has already been held. Schedule a new one instead. | Un entretien qui a eu lieu est une trace, qui ne change plus | Appuyez sur **Schedule Interview** |
 | Only the person who wrote a note can edit it. | Une note porte la signature de son auteur | Ajoutez la vôtre |
 | Your score for this candidate has not read the CV | L'IA était indisponible, ou le fichier n'a pas pu être lu. La ligne sous la note dit lequel des deux | Relancez l'évaluation plus tard, ou ouvrez le CV vous-même |
 | This link is no longer active. Please contact the recruiter who sent it. | Ce que voit un candidat une fois le lien expiré ou annulé | Redemandez les documents |

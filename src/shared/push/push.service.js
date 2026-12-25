@@ -350,8 +350,8 @@ async function sendToUser(a, b) {
     return { sent: 0, failed: 0, total: stale, pruned: stale, stale, reason: "devices registered under a superseded key" };
   }
 
-  const { personLanguage } = require("../notifications/mail/language");
-  const lang = client && devices === "staff" ? await personLanguage(client, user_id) : null;
+  const { appLanguage } = require("../notifications/mail/language");
+  const lang = client && devices === "staff" ? await appLanguage(client, user_id) : null;
   const said = lang === "fr" && fr ? (typeof fr === "function" ? await fr() : fr) : { title, body };
   const payload = buildPayload({
     title: said.title, body: said.body, lang, url, tag, renotify, requireInteraction, badgeCount, actions, data, timestamp, vibrate,

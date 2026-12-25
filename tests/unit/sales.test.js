@@ -31,6 +31,12 @@ describe("Sales funnel rules (MOD-20–26)", () => {
     expect(at("2026-11-21T11:00:00Z")).toBe("2026-11-23T12:00:00.000Z");
     // Before opening → the clock starts at 08:00.
     expect(at("2026-11-17T06:00:00Z")).toBe("2026-11-17T12:00:00.000Z");
+    // A public holiday is nobody's working day: Friday 25 December → Monday, and
+    // Thursday 24 at 15:30 → 1.5 h that day, then Monday 10:30.
+    const closed = (x) => x.month === 12 && x.day === 25;
+    const over = (iso) => lead.addWorkingHours(new Date(iso), 4, { parts, instant, closed }).toISOString();
+    expect(over("2026-12-25T00:05:00Z")).toBe("2026-12-28T12:00:00.000Z");
+    expect(over("2026-12-24T15:30:00Z")).toBe("2026-12-28T10:30:00.000Z");
   });
   test("the deal's events are the request's: a stage move, a win, a loss", () => {
     // The opportunity and its events were retired (lean revamp PR 7): the deal

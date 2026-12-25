@@ -28,7 +28,8 @@ import { exportCsv } from "@/lib/export-csv";
 import { cn } from "@/lib/cn";
 import { RowActions } from "@/components/ui/row-actions";
 import { Panel } from "@/components/ui/panel";
-import { RegieDetail, MyAdvances, WindowPill, regieStateLabel, regieTone } from "./regie-detail";
+import { RegieDetail, MyAdvances, WindowPill } from "./regie-detail";
+import { regieStateLabel, regieTone } from "./regie-model";
 import {
   DisburseForm,
   JustifyForm,

@@ -137,14 +137,14 @@ async function notifyOwner(client, { userId, item, words, entityRef }) {
   try {
     const repo = require("../../modules/notification/notification.repo");
     const { categoryFor } = require("../../shared/notifications/categories");
-    const { personLanguage } = require("../../shared/notifications/mail/language");
+    const { appLanguage } = require("../../shared/notifications/mail/language");
     const category = categoryFor("compliance_flag.raised");
     if (!(await repo.isChannelEnabled(client, userId, "IN_APP", category))) return 0;
     await repo.insertForUser(client, {
       userId,
       eventTypeKey: "compliance_flag.raised",
       title: item.code ? `Supporting document needed: ${item.code}` : "Supporting document needed",
-      body: rules.proofMessage(item, { ...words, lang: await personLanguage(client, userId) }),
+      body: rules.proofMessage(item, { ...words, lang: await appLanguage(client, userId) }),
       entityRef,
       priority: "NORMAL",
       category,

@@ -4,11 +4,7 @@
 
 Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract.js` builds by mounting the real routers — so this cannot drift from the code without CI failing. The previous artefact (a Postman collection) covered 19% of the surface and had already drifted; a hand-written spec would have done the same.
 
-| | |
-|---|---|
-| Routes | 2341 |
-| Modules mounted | 143 |
-| API version | v1 |
+API version: v1.
 
 ## The out-of-band request contract
 
@@ -43,7 +39,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2341 mounted routes, grouped by path prefix.
+Every mounted route, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1431,8 +1427,6 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leads/:id/reopen` | — |
 | POST | `/api/tenant/leads/clients/:clientId/row` | — |
 | GET | `/api/tenant/leads/duplicates` | — |
-| GET | `/api/tenant/leads/settings` | — |
-| PUT | `/api/tenant/leads/settings` | — |
 
 ### `tenant/leave`
 
@@ -2610,6 +2604,7 @@ All 2341 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/smartcomm/channels/:id` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/archive` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/certify` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/clean-up` | — |
 | DELETE | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | PUT | `/api/tenant/smartcomm/channels/:id/draft` | — |
@@ -2739,6 +2734,7 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/supplier-invoices/:id/match` | — |
 | POST | `/api/tenant/supplier-invoices/:id/post` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
+| GET | `/api/tenant/supplier-invoices/charges/:id` | — |
 
 ### `tenant/supplier-types`
 
@@ -3115,6 +3111,8 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/workspace/events/:id/participants` | — |
 | DELETE | `/api/tenant/workspace/events/:id/participants/:participantId` | — |
 | PATCH | `/api/tenant/workspace/events/:id/participants/:participantId/response` | — |
+| GET | `/api/tenant/workspace/task-settings` | — |
+| PUT | `/api/tenant/workspace/task-settings` | — |
 | GET | `/api/tenant/workspace/tasks/` | — |
 | POST | `/api/tenant/workspace/tasks/` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id` | — |
@@ -3126,11 +3124,13 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/workspace/tasks/:id/dependencies` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/dependencies/:dependencyId` | — |
 | PATCH | `/api/tenant/workspace/tasks/:id/dependencies/:dependencyId/override` | — |
+| POST | `/api/tenant/workspace/tasks/:id/notes` | — |
 | POST | `/api/tenant/workspace/tasks/:id/ping` | — |
 | POST | `/api/tenant/workspace/tasks/:id/status` | — |
 | POST | `/api/tenant/workspace/tasks/:id/subtasks` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/subtasks/:subtaskId` | — |
 | PATCH | `/api/tenant/workspace/tasks/:id/subtasks/:subtaskId` | — |
+| POST | `/api/tenant/workspace/tasks/:id/take` | — |
 | POST | `/api/tenant/workspace/tasks/:id/watchers` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/watchers/:userId` | — |
 | GET | `/api/tenant/workspace/tasks/assignees` | — |

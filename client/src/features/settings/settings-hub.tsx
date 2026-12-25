@@ -13,8 +13,8 @@
  * It replaced a grid of two dozen cards. Everything that left has a home or
  * was removed on purpose: Notifications, My HR and My Appearance are My
  * Workspace tabs; Currencies, Tax and Bank Accounts are Master Data; IAM,
- * Roles and AI Control are Control; Target Margin is on Quotations and the
- * default sales owner on Leads; Deliverability is watched from the Praxis
+ * Roles and AI Control are Control; Target Margin is on Quotations and who a
+ * new lead is sent to in Task Settings; Deliverability is watched from the Praxis
  * admin console; Scheduled Reports, API Keys and the five hidden or unfinished
  * pages were removed (owner, 10/12/2026). Each old address redirects in app.tsx.
  *

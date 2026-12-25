@@ -702,7 +702,7 @@ const WORDS = {
     variants: {
       moved: { head: [["The interview with {person} has moved", "L'entretien avec {person} est déplacé"], ["An interview has moved", "Un entretien est déplacé"]] },
       cancelled: { head: [["The interview with {person} is cancelled", "L'entretien avec {person} est annulé"], ["An interview is cancelled", "Un entretien est annulé"]], lead: [["It is no longer in your calendar.", "Il n'est plus dans votre agenda."]] },
-      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} aura bien lieu"], ["An interview is back on", "Un entretien aura bien lieu"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
+      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} est rétabli"], ["An interview is back on", "Un entretien est rétabli"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
     },
   },
   "training.attendee_added": {
@@ -754,6 +754,45 @@ const WORDS = {
   "task.status_changed": {
     head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez a changé de statut"]],
     lead: [["{actor} moved it from {was} to {state}.", "{actor} l'a fait passer de «\u00a0{was}\u00a0» à «\u00a0{state}\u00a0»."], ["You get this because you follow the task.", "Vous suivez cette tâche."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+    variants: {
+      // To whoever gave it: what the doer said they did is quoted under this.
+      finished: {
+        head: [["Done: {title}", "Terminée\u00a0: {title}"], ["A task you gave is done", "Une tâche que vous avez confiée est terminée"]],
+        lead: [["{actor} finished the task you gave.", "{actor} a terminé la tâche que vous aviez confiée."], ["The task you gave is finished.", "La tâche que vous aviez confiée est terminée."]],
+      },
+    },
+  },
+  "task.updated": {
+    head: [["Your task changed: {title}", "Votre tâche a changé\u00a0: {title}"], ["Your task changed", "Votre tâche a changé"]],
+    lead: [["{actor} changed its due date or its priority. It is due on {due}.", "{actor} a modifié son échéance ou sa priorité. Elle est attendue le {due}."], ["{actor} changed its due date or its priority.", "{actor} a modifié son échéance ou sa priorité."], ["Its due date or its priority changed.", "Son échéance ou sa priorité a changé."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "task.moved": {
+    head: [["No longer yours: {title}", "Elle n'est plus à vous\u00a0: {title}"], ["A task is no longer with you", "Une tâche ne vous est plus confiée"]],
+    lead: [["{person} now takes care of it. You have nothing more to do on it.", "{person} s'en occupe maintenant. Vous n'avez plus rien à faire dessus."], ["You have nothing more to do on it.", "Vous n'avez plus rien à faire dessus."]],
+    go: ["Open Your Tasks", "Ouvrir vos tâches"],
+  },
+  "task.overdue": {
+    head: [["Overdue: {title}", "En retard\u00a0: {title}"], ["Your task is overdue", "Votre tâche est en retard"]],
+    lead: [["It was due on {due} and is still open. Finish it, or say what is holding it up.", "Elle était attendue le {due} et elle est encore ouverte. Terminez-la, ou dites ce qui la retarde."], ["It is still open. Finish it, or say what is holding it up.", "Elle est encore ouverte. Terminez-la, ou dites ce qui la retarde."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "task.offered": {
+    head: [["To take: {title}", "À prendre\u00a0: {title}"], ["A task is waiting for your team", "Une tâche attend votre équipe"]],
+    lead: [["It goes to the first of you who takes it. It is due on {due}.", "Elle revient au premier d'entre vous qui la prend. Elle est attendue le {due}."], ["It goes to the first of you who takes it.", "Elle revient au premier d'entre vous qui la prend."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+    variants: {
+      // The same people, once the time to answer has passed and nobody has it.
+      again: {
+        head: [["Nobody has taken it yet: {title}", "Personne ne l'a encore prise\u00a0: {title}"], ["A task is still waiting for your team", "Une tâche attend toujours votre équipe"]],
+        lead: [["It was due on {due}. Please take it now.", "Elle était attendue le {due}. Merci de la prendre maintenant."], ["Please take it now.", "Merci de la prendre maintenant."]],
+      },
+    },
+  },
+  "task.waiting": {
+    head: [["Still waiting: {title}", "Toujours en attente\u00a0: {title}"], ["A new lead is still waiting for an answer", "Un nouveau prospect attend toujours une réponse"]],
+    lead: [["{person} has it. It was due on {due} and is still open.", "{person} s'en occupe. Elle était attendue le {due} et elle est encore ouverte."], ["It was due on {due} and is still open.", "Elle était attendue le {due} et elle est encore ouverte."], ["It is still open.", "Elle est encore ouverte."]],
     go: ["Open the Task", "Ouvrir la tâche"],
   },
   "task.reminder_due": {

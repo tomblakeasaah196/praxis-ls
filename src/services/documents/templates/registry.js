@@ -37,10 +37,10 @@ const LINE_COLS = [
   { key: "amount", label: { fr: "Montant HT", en: "Amount" }, num: true },
 ];
 
-/** Format a raw line into display strings (money/qty). VAT is an amount, never a rate (vat-amounts.js). */
+/** Format a raw line into display strings (money/qty). VAT is an amount, never a rate (vat-amounts.js). A catalogue's charge is named in the sheet's language. */
 function fmtLines(lines = [], ccy, cfg = {}) {
   return lines.map((l) => ({
-    label: l.label,
+    label: l.dictionary_label_en || l.dictionary_label_fr ? quotationDocument.lineName(l, cfg.language) : l.label,
     qty: has(l.qty) ? String(l.qty) : "",
     unit: has(l.unit) ? k.money(l.unit, ccy, cfg) : "",
     tax: has(l.vat) ? k.money(l.vat, ccy, cfg) : "",
@@ -612,7 +612,7 @@ const TEMPLATES = {
         notes.push(`${k.t({ fr: "Dépassement de budget", en: "Over budget" }, lang)}: ${k.esc(data.over_budget_reason)}`);
       }
       if (data.settlement_reason) {
-        notes.push(`${k.t({ fr: "Soldée partiellement", en: "Settled short" }, lang)}: ${k.esc(data.settlement_reason)}`);
+        notes.push(`${k.t({ fr: "Soldée à moindre montant", en: "Settled short" }, lang)}: ${k.esc(data.settlement_reason)}`);
       }
       if (data.rejection_reason) {
         notes.push(`${k.t({ fr: "Motif du rejet", en: "Rejected because" }, lang)}: ${k.esc(data.rejection_reason)}`);

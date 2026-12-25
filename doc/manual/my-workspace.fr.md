@@ -110,7 +110,7 @@ pour que le titre reste lisible.
    cette approbation, avec ses boutons d'approbation et de refus à côté. Une demande qui vous attend en tant
    que responsable hiérarchique du demandeur porte ses propres boutons **Approve** (« Approuver ») et
    **Reject** (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une
-   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, ouvre
+   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage en attente, ouvre
    cet écran, où se trouvent ses propres boutons.
 3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more (« et 4 de plus »), pour
    voir le reste.
@@ -192,6 +192,7 @@ Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert
 | Élément | À quoi il sert |
 |---|---|
 | **New Task** (« Nouvelle tâche ») | Ajoute une tâche ([Ajouter une tâche](#ws-task-new)) |
+| Le bouton en forme de roue, **Task Settings** (« Réglages des tâches ») | Les tâches que Praxis ajoute de lui-même : le nom qu'elles portent, qui les reçoit et leur degré d'urgence ([Choisir de qui viennent les tâches automatiques](#ws-tasks-settings)). Affiché au CEO et aux personnes qui peuvent approuver dans My Workspace |
 | **Board** (« Tableau ») et **List** (« Liste ») | La disposition des tâches. **Board** est la disposition par défaut |
 | **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Les tâches de qui vous voyez ([Voir le travail de qui](#ws-tasks-audience)). Affiché seulement quand vous avez plus d'un choix |
 | Recherche, **Search title, notes, file or client…** (« Titre, notes, dossier ou client… ») | Trouve des tâches par un mot de leur titre, de leurs notes, de la référence du dossier d'opérations, de son client ou du titre d'une étape. Fonctionne dans les deux dispositions. Appuyez sur la croix, ou sur `Esc`, pour l'effacer |
@@ -201,7 +202,7 @@ Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert
 
 | Choix | Ce qu'il affiche |
 |---|---|
-| **My work** (« Mon travail ») | Les tâches qui vous sont attribuées, et celles que vous avez écrites |
+| **My work** (« Mon travail ») | Les tâches qui vous sont attribuées, celles que vous avez écrites, et celles qui vous ont été envoyées et que personne n'a encore prises |
 | **My team** (« Mon équipe ») | Votre travail, plus les tâches de la partie de votre entreprise que couvre votre accès. Proposé quand votre accès est limité à une partie de l'organisation |
 | **Everyone** (« Tout le monde ») | Toutes les tâches de votre entreprise. Proposé quand votre accès couvre toute l'entreprise |
 
@@ -303,10 +304,73 @@ que le chiffre comptait, et elle l'indique : **Assigned To** (« Responsable »)
 
 [Vidéo : la vue List](video:ws1-your-day@02:29)
 
+### Prendre une tâche envoyée à votre équipe {#ws-task-take needs="MOD-00A edit"}
+
+Quand quelque chose de nouveau arrive, Praxis ajoute la tâche de lui-même et l'envoie aussitôt à toutes les
+personnes habilitées à ce travail. Elle revient à la première personne qui la prend. D'ici là, elle figure
+sous **My work** (« Mon travail ») pour chacune d'elles, avec **Nobody yet** (« Personne pour l'instant ») à
+côté de **Assigned** (« Attribuée à »).
+
+1. Ouvrez la tâche depuis le message reçu dans [Chat](#sc-chat-task), ou depuis
+   [My Workspace · Tasks](/workspace/tasks).
+2. Appuyez sur **Take It** (« Je m'en occupe »). La tâche est à vous, et les autres y voient votre nom.
+
+Si un collègue a été plus rapide, Praxis indique qui s'en occupe déjà. Quand la tâche porte sur un prospect,
+la prendre fait de vous le responsable de ce prospect.
+
+| Une tâche arrive quand | Elle demande de | Elle se ferme toute seule quand |
+|---|---|---|
+| Quelqu'un demande un devis sur votre site, dans le portail client ou par e-mail | Lui répondre, dans les 4 heures ouvrées | Vous lui écrivez, notez un appel, un message WhatsApp ou une visite, prenez rendez-vous ou envoyez le devis |
+| Quelqu'un écrit depuis la page de contact de votre site | Répondre au message | La réponse est donnée, ou la personne devient un prospect |
+| Un client accepte un devis | Compléter le nouveau dossier d'opérations. La tâche dit ce qui manque | Il ne manque plus rien au dossier |
+| Un client indique dans le portail qu'il a payé | Vérifier que l'argent est arrivé | Le paiement est confirmé ou refusé |
+| Un client envoie un document par le portail | Le vérifier | Il est accepté ou renvoyé |
+
+Praxis écrit ce qui a été fait sous **Progress Notes** (« Notes de suivi »), avec la personne et l'heure.
+Une fois la réponse donnée à un nouveau prospect, il ajoute aussi la tâche suivante : relancer la société deux
+jours ouvrés plus tard. Changez cette date comme toute autre.
+
+Si personne n'a pris une tâche à l'heure prévue, toutes les personnes qui l'ont reçue sont prévenues une
+seconde fois. Quand il s'agit d'un nouveau prospect, les personnes qui ont le rôle CEO le sont aussi.
+
+### Choisir de qui viennent les tâches automatiques {#ws-tasks-settings needs="MOD-00A approve"}
+
+Une tâche que quelqu'un vous confie arrive dans Chat de la part de cette personne. Une tâche que Praxis ajoute
+de lui-même n'a personne derrière elle : elle vient donc de la tête de votre entreprise, la personne qui a le
+rôle CEO, ou chacune d'elles quand elles sont deux. Vous pouvez choisir quelqu'un d'autre. Vous choisissez
+aussi ici qui reçoit chaque tâche automatique, et son degré d'urgence.
+
+1. Ouvrez [My Workspace · Tasks](/workspace/tasks).
+2. Appuyez sur le bouton en forme de roue, **Task Settings** (« Réglages des tâches »). Il se trouve aussi sur
+   [Sales & CRM · Leads](/sales/leads).
+   ![Les réglages des tâches automatiques](shot:ws-task-settings)
+3. Dans **Automatic Tasks Come From** (« Les tâches automatiques viennent de »), tapez un nom et choisissez la
+   personne. Vous pouvez choisir jusqu'à trois personnes : la tâche arrive alors comme un message direct de
+   chacune d'elles. Appuyez sur **Remove** (« Retirer ») à côté d'un nom pour l'enlever. Quand personne n'est
+   choisi, la fenêtre indique de qui elles viennent.
+4. Sous **Automatic Tasks** (« Tâches automatiques »), réglez chaque tâche :
+
+   | Champ | Que choisir |
+   |---|---|
+   | L'interrupteur | Éteint, cette tâche n'est plus ajoutée. **New Lead** (« Nouveau prospect ») est **Always on** (« Toujours active ») : un prospect ouvert a toujours besoin d'une prochaine étape |
+   | **Who Receives It** (« Qui la reçoit ») | **Everyone who may do this work** (« Toutes les personnes habilitées à ce travail ») ou **Only the people chosen here** (« Seulement les personnes choisies ici ») |
+   | **People Who Receive It** (« Personnes qui la reçoivent ») | Tapez un nom et choisissez chaque personne. S'affiche avec **Only the people chosen here** |
+   | **Priority** (« Priorité ») | **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute ») ou **Urgent** (« Urgente »). **New Lead** commence à **High** |
+
+5. Appuyez sur **Save** (« Enregistrer »). **Task settings saved** (« Réglages des tâches enregistrés »)
+   s'affiche. Cela vaut pour les prochaines tâches automatiques, pas pour celles déjà envoyées.
+
+Quand une demande vient d'une société qui a déjà un responsable, la tâche va à ce responsable seulement.
+
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
+| Nobody here has the CEO role, so these tasks arrive with no message. Choose who they come from. (« Personne n'a le rôle de directeur général ici : ces tâches arrivent donc sans message. Choisissez de qui elles viennent. ») | Personne n'est choisi, et personne n'a le rôle CEO. | Choisissez quelqu'un dans **Task Settings**. |
+| Nadège Tchouameni can no longer sign in, so nothing is sent in that name. Remove it to save. (« Nadège Tchouameni : compte inactif, rien n'est envoyé en ce nom. Retirez ce nom pour enregistrer. ») | L'accès de cette personne a été fermé. | Appuyez sur **Remove** à côté du nom, choisissez quelqu'un d'autre et appuyez sur **Save**. |
+| Choose at least one person. (« Choisissez au moins une personne. ») | **Only the people chosen here** est choisi pour une tâche, et la liste est vide. | Choisissez quelqu'un, ou revenez à **Everyone who may do this work**. |
+| Nadège Tchouameni can no longer sign in, so the task does not go there. If nobody else is chosen, it goes to everyone who may do this work. (« Nadège Tchouameni ne peut plus se connecter et ne reçoit donc pas la tâche. Si personne d'autre n'est choisi, elle va à toutes les personnes habilitées à ce travail. ») | L'accès de cette personne a été fermé. | Appuyez sur **Remove** à côté du nom et choisissez quelqu'un d'autre. |
+| Nadège Tchouameni already took this task. (« Nadège Tchouameni s'occupe déjà de cette tâche. ») | Un collègue a appuyé sur **Take It** avant vous. | Rien : cette personne s'occupe de la tâche. |
 | Nothing on the board (« Rien sur le tableau ») | Vous n'avez aucune tâche ouverte, et aucune terminée dans les 14 derniers jours. | Appuyez sur **Add the First Task** (« Ajouter la première tâche »), ou sur la vue List pour les tâches plus anciennes. |
 | No tasks match "chase" (« Aucune tâche ne correspond à « chase » », avec les mots que vous avez tapés) | Aucune tâche ne contient ces mots. | Essayez un autre mot, ou appuyez sur **Show All Tasks** (« Afficher toutes les tâches »). |
 | Drop here, or add a task (« Déposez ici, ou ajoutez une tâche ») | La colonne est vide. | Faites-y glisser une carte, ou appuyez dessus pour ajouter une tâche. Sans la permission de modification, elle affiche **Add a Task** (« Ajouter une tâche ») ; sans aucune des deux permissions, **Nothing here** (« Rien ici »). |
@@ -337,7 +401,8 @@ changer. Sur un téléphone ou un écran plus petit, elle s'ouvre en feuille par
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| Le titre, et Added 2 hours ago by Nadège Tchouameni (« Ajoutée : il y a 2 heures, par Nadège Tchouameni ») | La tâche, quand elle a été écrite et par qui |
+| Le titre, et Added 2 hours ago by Nadège Tchouameni (« Ajoutée : il y a 2 heures, par Nadège Tchouameni ») | La tâche, quand elle a été écrite et par qui. Added automatically quand Praxis l'a écrite |
+| **Take It** (« Je m'en occupe ») | S'affiche sur une tâche envoyée à votre équipe que personne n'a encore prise ([Prendre une tâche envoyée à votre équipe](#ws-task-take)) |
 | **Edit** (« Modifier ») | Ouvre le formulaire de la tâche ([Modifier une tâche](#ws-task-edit)) |
 | Les pastilles | Sa priorité et son statut, et **Personal** (« Personnelle »), **Overdue** (« En retard ») ou **Blocked** (« Bloquée ») quand c'est le cas |
 | Une note orange | Pourquoi elle est bloquée : un blocage, des tâches qu'elle attend, ou les deux, et ce qui la débloque |
@@ -346,9 +411,11 @@ changer. Sur un téléphone ou un écran plus petit, elle s'ouvre en feuille par
 | **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** (« Ouvrir le dossier ») ouvre l'onglet Tasks du dossier |
 | **Status** (« Statut ») | Le statut, que vous pouvez changer ici ([Changer le statut d'une tâche](#ws-task-status)) |
 | **Due** (« Échéance ») | Le moment où elle est due, avec l'heure, ou **No deadline** (« Sans échéance »). En rouge quand elle est en retard |
-| **Assigned** (« Responsable ») | La personne à qui elle est attribuée, ou **Nobody yet** (« Personne pour l'instant ») |
+| **Assigned** (« Attribuée à ») | La personne à qui elle est attribuée, ou **Nobody yet** (« Personne pour l'instant ») |
+| **Sent To** (« Envoyée à ») | Toutes les personnes à qui une tâche automatique a été envoyée, quand elles sont plusieurs |
 | **Reminder** (« Rappel ») | Le moment où son rappel doit partir, quand elle en a un |
 | Les notes | Ce qui a été écrit dans **Notes** |
+| **Progress Notes** (« Notes de suivi ») | Ce qui a été fait, par qui et quand ([Dire ce qui a été fait](#ws-task-notes)) |
 | **Steps** (« Étapes ») | La liste de contrôle, avec un décompte, par exemple `1/3` ([Avancer étape par étape](#ws-task-steps)) |
 | **Child Tasks** (« Tâches enfants ») | Des morceaux de la tâche confiés à d'autres personnes ([Découper une tâche en tâches enfants](#ws-task-children)) |
 | **Blockages** (« Blocages ») | Ce qui retient le travail de l'extérieur ([Signaler un blocage](#ws-task-blockage)) |
@@ -383,7 +450,9 @@ affichés.
 4. Appuyez sur **Add Task** (« Ajouter la tâche »). **Task added** (« Tâche ajoutée ») s'affiche, et la carte
    apparaît dans sa colonne.
 
-La personne à qui vous l'attribuez est prévenue, et la tâche apparaît sous son **My work** (« Mon travail »).
+La personne à qui vous l'attribuez la reçoit aussitôt : un message direct de votre part dans
+[Chat](#sc-chat-task), avec la tâche et son échéance, et une notification. La tâche apparaît sous son
+**My work** (« Mon travail »).
 Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 
 [Vidéo : ajouter une tâche](video:ws1-your-day@02:50)
@@ -407,6 +476,10 @@ Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 1. Ouvrez la tâche.
 2. Appuyez sur **Status** (« Statut ») et choisissez **To Do** (« À faire »), **In Progress** (« En cours »),
    **In Review** (« En revue »), **Done** (« Terminé ») ou **Cancelled** (« Annulé »).
+3. Quand vous marquez **Done** une tâche que quelqu'un d'autre vous a confiée, **What Was Done** (« Ce qui a
+   été fait ») s'ouvre. Écrivez une ligne, ou laissez le champ vide, et appuyez sur **Mark as Done**
+   (« Marquer comme terminée »). La personne qui vous a confié la tâche la lit dans le message qui lui
+   annonce qu'elle est terminée.
 
 La tâche passe aussitôt dans sa colonne sur le tableau. Une tâche annulée quitte le tableau ; elle reste dans
 la vue List. Quand une tâche est marquée **Done**, ses rappels s'arrêtent. Une tâche bloquée ne peut pas être
@@ -415,6 +488,18 @@ marquée **Done**, mais elle peut être annulée.
 Quand un dossier d'opérations est terminé ou annulé, les tâches encore ouvertes sur ce dossier sont
 annulées avec lui, et ses événements à venir quittent le calendrier. Chaque personne concernée reçoit une
 seule notification.
+
+### Dire ce qui a été fait {#ws-task-notes needs="MOD-00A edit"}
+
+La tâche garde ce qui a été fait, du plus ancien au plus récent, avec le nom de la personne et la date. Une
+note écrite par Praxis indique qu'elle a été ajoutée automatiquement.
+
+1. Ouvrez la tâche.
+2. Sous **Progress Notes** (« Notes de suivi »), écrivez ce qui a été fait.
+3. Appuyez sur **Add Note** (« Ajouter une note »). Elle s'ajoute à la liste, et toute personne qui peut ouvrir
+   la tâche peut la lire.
+
+Une note ne peut plus être modifiée ni retirée ensuite : écrivez-en une autre pour la corriger.
 
 ### Avancer étape par étape {#ws-task-steps needs="MOD-00A edit"}
 
@@ -664,6 +749,7 @@ l'utiliser.
 #### Voir aussi
 
 - [Tâches](#ws-tasks)
+- [Les tâches qui arrivent dans Chat](#sc-chat-task)
 - [Aujourd'hui](#ws-today)
 - [My Workspace · Calendar](/workspace/calendar)
 
@@ -835,7 +921,7 @@ enregistrez n'arrive pas.
    semaine sur deux.
 3. Pour un événement hebdomadaire, choisissez le jour dans **On** (« Le »). Pour un événement mensuel, tapez
    le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.
-4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu’au »). Laissez-le vide pour continuer à
+4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu'au »). Laissez-le vide pour continuer à
    répéter.
 5. Enregistrez l'événement. L'occurrence suivante apparaît dans le calendrier au fur et à mesure.
 
@@ -2494,7 +2580,7 @@ fonction est désactivée.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| That file is 7.4 MB. The limit here is 5.0 MB. | L'image est trop grande. | Choisissez une image plus petite. |
+| That file is 7.4 MB. The limit here is 5 MB. | L'image est trop grande. | Choisissez une image plus petite. |
 | Upload failed | L'image n'est pas arrivée jusqu'à Praxis. | Appuyez sur **Change Picture** et choisissez-la de nouveau. |
 | That file type isn't accepted here: choose a file instead. | Ce que vous avez collé n'est pas une image. | Copiez une image, ou appuyez sur **Change Picture**. |
 | No passkeys yet. | Votre compte n'a aucune clé d'accès. | [Configurer une clé d'accès](#ws-security-passkey). |
@@ -2549,6 +2635,12 @@ fonction est désactivée.
 5: Terminées au cours des 14 derniers jours
 ```
 
+```legend ws-task-settings
+1: Tapez un nom et choisissez la personne
+2: Qui reçoit cette tâche, et son degré d'urgence
+3: Enregistre le choix
+```
+
 ```legend ws-tasks-list
 1: Un statut, ou tous
 2: Une priorité, ou toutes
@@ -2559,7 +2651,7 @@ fonction est désactivée.
 ```legend ws-task
 1: Ouvre le formulaire de la tâche
 2: Change le statut
-3: La liste de contrôle
+3: Ce qui a été fait
 4: Ferme la tâche
 ```
 

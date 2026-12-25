@@ -1319,6 +1319,10 @@
 .login-lang:hover {
   color: #fff;
 }
+/* On a card that has no close button. */
+.login-lang-alone {
+  right: 1rem;
+}
 .seg {
   display: grid;
   grid-template-columns: 1fr 1fr;

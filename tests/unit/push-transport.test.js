@@ -80,7 +80,7 @@ describe("the payload the service worker receives", () => {
     const reads = (language) => {
       const client = makeClient();
       const plain = client.query;
-      client.query = jest.fn(async (sql, params) => (/FROM user_preference/.test(sql) ? { rows: language ? [{ language }] : [] } : plain(sql, params)));
+      client.query = jest.fn(async (sql, params) => (/user_preference/.test(sql) ? { rows: language ? [{ key: "code", value: language }] : [] } : plain(sql, params)));
       return client;
     };
     const FR = { title: "Pointez votre arrivée", body: "Touchez pour pointer." };

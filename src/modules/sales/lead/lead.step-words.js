@@ -24,8 +24,9 @@
 const { lead: shape } = require("@praxis/shared");
 
 /**
- * `{what}` is the request; a sentence with `reason` may end with the client's
- * own words; a `general` one is about the company, not about a request.
+ * `{what}` is the request and `{company}` the company as it is written on its
+ * record; a sentence with `reason` may end with the client's own words; a
+ * `general` one is about the company, not about a request.
  */
 const STEPS = {
   // Proposed by the forms (client: lib/lead-api.ts), kept or changed by the person.
@@ -35,6 +36,12 @@ const STEPS = {
   ANSWER_WEBSITE: { en: "Answer website request", fr: "Répondre à la demande du site web" },
   ANSWER_PORTAL: { en: "Answer portal request", fr: "Répondre à la demande du portail" },
   ANSWER: { en: "Answer request", fr: "Répondre à la demande" },
+  // The same, naming who is waiting (LED-09): what a request that arrives is given now.
+  ANSWER_WEBSITE_FROM: { en: "Answer the website request from {company}", fr: "Répondre à la demande du site web de {company}" },
+  ANSWER_PORTAL_FROM: { en: "Answer the portal request from {company}", fr: "Répondre à la demande du portail de {company}" },
+  ANSWER_FROM: { en: "Answer the request from {company}", fr: "Répondre à la demande de {company}" },
+  // Once it was answered, two working days later.
+  ANSWERED: { en: "Follow up after answering {company}", fr: "Relancer {company} après notre réponse", general: true },
   // An enquiry raised as a lead (sales/inbound_intake).
   ENQUIRY: { en: "Follow up enquiry", fr: "Donner suite à la demande de renseignements", general: true },
   COSTING_REQUESTED: { en: "Follow up the costing for {what}", fr: "Relancer le chiffrage de {what}" },
@@ -50,15 +57,17 @@ const STEPS = {
 
 /** What stands in for a request with no reference, and how each language puts the reason. */
 const NO_REF = { en: "the request", fr: "la demande" };
+const NO_NAME = { en: "this company", fr: "cette société" };
 const BEFORE_REASON = { en: ": ", fr: " : " };
 
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The one sentence, in one language. */
-function sentence(key, { what = null, reason = null } = {}, lang = "en") {
+function sentence(key, { what = null, reason = null, company = null } = {}, lang = "en") {
   const step = STEPS[key];
   if (!step) throw new Error(`lead.step-words: "${key}" is not a next step`);
-  const said = step[lang].replace("{what}", what || NO_REF[lang]);
+  // A function, so a "$&" in a company's name is its name and not a pattern.
+  const said = step[lang].replace("{what}", () => what || NO_REF[lang]).replace("{company}", () => company || NO_NAME[lang]);
   return step.reason && reason ? `${said}${BEFORE_REASON[lang]}${reason}` : said;
 }
 
@@ -70,7 +79,9 @@ const READERS = Object.entries(STEPS).flatMap(([key, step]) =>
     key,
     lang,
     pattern: new RegExp(
-      `^${escaped(step[lang]).replace("\\{what\\}", `(?<what>${escaped(NO_REF[lang])}|[^\\s:]*\\d[^\\s:]*)`)}` +
+      `^${escaped(step[lang])
+        .replace("\\{what\\}", `(?<what>${escaped(NO_REF[lang])}|[^\\s:]*\\d[^\\s:]*)`)
+        .replace("\\{company\\}", "(?<company>.+)")}` +
         `${step.reason ? `(?:${escaped(BEFORE_REASON[lang])}(?<reason>.+))?` : ""}$`,
       "s",
     ),
@@ -83,8 +94,8 @@ function read(title) {
   for (const { key, lang, pattern } of READERS) {
     const m = pattern.exec(title);
     if (!m) continue;
-    const { what = null, reason = null } = m.groups || {};
-    return { key, what: what === NO_REF[lang] ? null : what, reason };
+    const { what = null, reason = null, company = null } = m.groups || {};
+    return { key, what: what === NO_REF[lang] ? null : what, reason, company: company === NO_NAME[lang] ? null : company };
   }
   return null;
 }

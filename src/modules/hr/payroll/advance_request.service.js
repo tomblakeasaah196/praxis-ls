@@ -43,6 +43,7 @@ const { monthLabel } = require("./payroll.posting");
 const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { atomically } = require("../../../shared/db/tx");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
+const { moneyText } = require("../../../shared/text/figures");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -101,7 +102,7 @@ async function tellHr(client, r) {
       eventTypeKey: EVENTS.REQUESTED,
       category: "approvals",
       title: `${r.employee_name} asked for a salary advance`,
-      body: `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"} over ${r.instalments} month${Number(r.instalments) === 1 ? "" : "s"}, signed. It needs your approval.`,
+      body: `${moneyText(r.amount, r.currency)} over ${r.instalments} month${Number(r.instalments) === 1 ? "" : "s"}, signed. It needs your approval.`,
       about: { person: r.employee_name },
       entityRef: ref(r.salary_advance_request_id),
       url: "/hr/payroll?tab=deductions",
@@ -427,9 +428,12 @@ async function askFinance(client, advanceId, actor) {
   }
 }
 
-/** The approval as its employee reads it: their language, the month in words (PAY-32). */
+/**
+ * The approval as its employee reads it: their language, the month in words (PAY-32).
+ * @french:keep both languages are written here
+ */
 function approvedNotice(r, lang) {
-  const amount = `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"}`;
+  const amount = moneyText(r.amount, r.currency, lang);
   const month = monthLabel(r.first_period_code, lang);
   return lang === "fr"
     ? { title: "Votre avance sur salaire est approuvée", body: `${amount}. Elle sera reprise sur votre paie comme convenu, à partir de ${month}, une fois qu'elle vous aura été versée.` }

@@ -2024,7 +2024,6 @@
   "On file · valid until {{date}}",
   "Other — describe it",
   "RCCM, taxpayer card, attestation…",
-  "Request document",
   "Request documents from the client",
   "Request {{n}} documents",
   "Requested {{date}}",
@@ -3031,8 +3030,7 @@
  ],
  "client/src/features/settings/website-nav-model.ts": [
   "Insights",
-  "Social",
-  "Theme"
+  "Social"
  ],
  "client/src/features/settings/website-options-model.ts": [
   "A thin strip above the header with tracking and language.",
@@ -3111,7 +3109,6 @@
   "Only faces your public site self-hosts, so what you pick is… #d775ec8b",
   "Readability, dark",
   "Readability, light",
-  "Request a quote",
   "Sea, air and hinterland logistics across the region.",
   "Shipment visibility",
   "The colours and faces of your public site. Pick up to three… #2b27b953",
@@ -4185,8 +4182,6 @@
   "Say why this is being billed off-quotation — the approver reads it"
  ],
  "packages/shared/schemas/numbering.js": [
-  "At most {{CODE_MAX}} characters.",
-  "At most {{SEPARATOR_MAX}} characters.",
   "From {{PADDING_MIN}} to {{PADDING_MAX}} digits.",
   "The prefix comes from each company's Document Prefix in Corp… #d09f9abc",
   "The year is joined to the code, or it is not.",
@@ -4256,8 +4251,6 @@
  ],
  "src/middleware/rbac.js": [
   "Authentication required",
-  "No permission for {{label}}",
-  "No permission for {{moduleKey}}.{{action}}",
   "Requires the {{code}} authority",
   "This action is restricted to the CEO"
  ],
@@ -4331,7 +4324,6 @@
   "Quotation not found"
  ],
  "src/modules/commercial/quotation/quotation.pricing.js": [
-  "Every line on this costing is our own cost, so there is noth… #cdb6c87b",
   "The target margin must be at least 0 % and below 100 %",
   "This costing has no lines to quote",
   "cost must be >= 0"
@@ -4612,7 +4604,6 @@
   "A repeating task needs a due date to repeat from. Set one, o… #a96a06ad",
   "A task cannot wait for itself.",
   "Minutes-before must be a whole number, zero or more.",
-  "No permission for {{MODULE}}.delete",
   "Repeat rule: {{message}}",
   "That task is already a child task. Work breaks down one leve… #9ab2c167",
   "That would make the two tasks wait for each other, so neithe… #b4b39dc5",
@@ -4693,14 +4684,12 @@
   "\"line {{i}}\" was quoted as a pass-through disbursement and i… #b376d51a",
   "\"line {{i}}\" was quoted as a service and is being billed as a service",
   "\"line {{i}}\" was quoted as a service and is being billed as… #dab3d983",
-  "\"line {{i}}\" was quoted at {{agreed}} and is being billed at {{billed}}",
   "\"{{at}}\" is not on the accepted quotation",
   "\"{{at}}\" states no price",
   "\"{{at}}\" was quoted as a pass-through disbursement and is be… #58635934",
   "\"{{at}}\" was quoted as a pass-through disbursement and is be… #7d27fbcd",
   "\"{{at}}\" was quoted as a service and is being billed as a pa… #d04d0fc7",
-  "\"{{at}}\" was quoted as a service and is being billed as a service",
-  "\"{{at}}\" was quoted at {{agreed}} and is being billed at {{billed}}"
+  "\"{{at}}\" was quoted as a service and is being billed as a service"
  ],
  "src/modules/finance/final_invoice/final_invoice.service.js": [
   "Billing off-quotation needs a written reason of at least 10… #d578c3ae",
@@ -4871,7 +4860,6 @@
  "src/modules/hr/appraisal/appraisal.round.js": [
   "A rating between 0 and {{scale}}.",
   "A round with code {{code}} already exists",
-  "Choose at least one person.",
   "Rating must be between 0 and {{scale}}",
   "Round not found",
   "That KPI was not found",
@@ -4894,7 +4882,6 @@
  ],
  "src/modules/hr/appraisal/appraisal.validator.js": [
   "Choose at least one department.",
-  "Choose at least one person.",
   "Letters, numbers, dashes and underscores only",
   "Make the weights add up to 100. They add up to {{total}} now.",
   "Say why you disagree. This is the part that gets read later.",
@@ -4959,9 +4946,6 @@
   "The end of the week must not precede its start.",
   "The end of the window must not precede its start.",
   "Use a date in the form YYYY-MM-DD"
- ],
- "src/modules/hr/candidate/candidate.access.js": [
-  "No permission for MOD-11.{{action}}"
  ],
  "src/modules/hr/candidate/candidate.controller.js": [
   "Candidate not found",
@@ -6536,8 +6520,7 @@
   "This file still has something open. Say why it is being completed."
  ],
  "src/modules/operations/operations_file/operations_file.in_charge.js": [
-  "Choose somebody with an active login to be in charge of this… #07248b6d",
-  "not an active login"
+  "Choose somebody with an active login to be in charge of this… #07248b6d"
  ],
  "src/modules/operations/operations_file/operations_file.service.js": [
   "An operations file's reference is permanent and cannot be changed",
@@ -6984,7 +6967,6 @@
   "Say what happens next, or archive the company",
   "That client does not exist",
   "That next step is not this company's",
-  "That person cannot sign in, so new website leads cannot go t… #f40b9291",
   "That request is not this company's",
   "This company is already a client",
   "This company is already archived",
@@ -7559,15 +7541,7 @@
   "Aged unjustified advance ({{amount}}{{value}}",
   "Disbursement line carries a tax code (entry {{entry_id}}{{value}}",
   "No proof for cost entry ({{amount}}) on dossier {{dossier_id}}",
-  "Posted supplier invoice without a matched GRN",
-  "This line always requires a receipt, but the {{docLabel}} ({… #7dfdf51f",
-  "This line always requires a receipt, but the {{docLabel}} ({… #952a5fa4",
-  "This line requires a written justification, but the {{docLab… #e4d98ff3",
-  "This line requires a written justification, but the {{docLab… #ef821f86",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #9e100da0",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #f897db49",
-  "{{code}} {{label_en}} requires a written justification, but… #82afb279",
-  "{{code}} {{label_en}} requires a written justification, but… #f97bb0f6"
+  "Posted supplier invoice without a matched GRN"
  ],
  "src/modules/vault/compliance_flag/compliance_flag.routes.js": [
   "Resolve is now Waive, and a reason is required."
@@ -7912,16 +7886,6 @@
   "Praxis AI is unavailable: {{reason}}.",
   "The previous action was just executed successfully. If there… #d54bde4d",
   "invalid payload: {{pr}}"
- ],
- "src/services/compliance/proof-obligation.service.js": [
-  "This line always requires a receipt, but the {{docLabel}} ({… #7dfdf51f",
-  "This line always requires a receipt, but the {{docLabel}} ({… #952a5fa4",
-  "This line requires a written justification, but the {{docLab… #e4d98ff3",
-  "This line requires a written justification, but the {{docLab… #ef821f86",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #9e100da0",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #f897db49",
-  "{{code}} {{label_en}} requires a written justification, but… #82afb279",
-  "{{code}} {{label_en}} requires a written justification, but… #f97bb0f6"
  ],
  "src/services/documents/lock-document.js": [
   "Document not found",

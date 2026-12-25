@@ -38,6 +38,16 @@ describe("in French", () => {
     expect(said("String must contain at least 8 character(s)")).toMatch(/8 caractères/);
   });
 
+  it("writes an amount as the server sends it, kept on one line, and a small one too", () => {
+    const said = serverWords("This credit note comes to 59,625\u00a0XAF with its VAT, and only 500\u00a0XAF of INV-12 is left to credit. Lower its lines, then post it again.");
+    expect(said.replace(/\s/g, " ")).toMatch(/^Cet avoir s'élève à 59 625 XAF TVA comprise, et il ne reste que 500 XAF/);
+  });
+
+  it("writes a rate with a comma, and leaves an address of numbers alone", () => {
+    expect(said("Number must be greater than 0.87")).toMatch(/0,87/);
+    expect(said("Number must be greater than 10.0.0.1")).not.toMatch(/0,0/);
+  });
+
   it("writes an amount as a French reader does, and leaves a name alone", () => {
     const key = "Number must be greater than {{n}}";
     expect((fr.strings as Record<string, string>)[key]).toContain("{{n}}");
@@ -48,6 +58,23 @@ describe("in French", () => {
     expect(said("An entity cannot go from Draft to Deactivated. From Draft it can move to Pending Review, Active or Archived."))
       .toBe("Le statut d'une entité ne peut pas passer de « Brouillon » à « Désactivé ». Depuis « Brouillon », il peut devenir : À vérifier, Actif ou Archivé.");
     expect(said("An entity cannot go from Suspended to Draft. From Suspended it can move to Active.")).toMatch(/il peut devenir : Actif\.$/);
+  });
+
+  it("leaves a name the company chose as it wrote it, with the \"and\" it holds", () => {
+    const left = (names: string) =>
+      /^Non facturés aux clients : (.*)\. Retirez/.exec(said(`${names} are not billed to clients. Remove them from this quotation. The costing still counts them as our cost.`))?.[1];
+    expect(left("Crane and Lifting, Frais de grue and Péage")).toBe("Crane and Lifting, Frais de grue et Péage");
+    expect(left("Crane and Lifting and Office Supplies and Furniture")).toBe("Crane and Lifting and Office Supplies and Furniture");
+  });
+
+  it("takes only the server's own \"and\" for the end of a list, and never one in a name or in what was typed for it", () => {
+    const toFill = (names: string) => /^Reste à renseigner : (.*)\.$/.exec(said(`Still to fill in: ${names}.`))?.[1];
+    expect(toFill("Volume (CBM), Crane and Lifting and 2 more")).toBe("Volume (m³), Crane and Lifting et 2 de plus");
+    expect(toFill("Commodity, Length and Width")).toBe("Marchandise, Length and Width");
+    const toPin = (places: string) => /^À placer sur la carte : (.*)\.$/.exec(said(`Pin on the map: ${places}.`))?.[1];
+    expect(toPin("Delivery Address (Akwa and Bonanjo)")).toBe("Adresse de livraison (Akwa and Bonanjo)");
+    expect(toPin("Place of Delivery (Bonapriso), Delivery Address (Akwa, Bali and Bonanjo) and 2 more"))
+      .toBe("Lieu de livraison (Bonapriso), Adresse de livraison (Akwa, Bali and Bonanjo) et 2 de plus");
   });
 
   it("shows a sentence nobody translated as it came, never half of it", () => {

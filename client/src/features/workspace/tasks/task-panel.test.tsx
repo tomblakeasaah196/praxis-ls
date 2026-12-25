@@ -186,6 +186,98 @@ describe("one status path", () => {
   });
 });
 
+/* LED-09: a task Praxis asked of a whole team belongs to the first to take it. */
+describe("a task asked of a team", () => {
+  const offered = (over: Record<string, unknown> = {}) => task({
+    auto_kind: "PAYMENT_PROOF", status: "TO_DO", assigned_to: null, assigned_to_name: null, created_by_name: null,
+    asked: [{ user_id: "u-test", name: "Test Operator" }, { user_id: "u-2", name: "Bruno Next" }], ...over,
+  });
+
+  it("offers Take It to somebody it was sent to, and says who else has it on their list", async () => {
+    const user = userEvent.setup();
+    show(offered(), "team");
+    expect(await screen.findByText("Nobody has this task yet. The first to take it has it.")).toBeInTheDocument();
+    expect(screen.getByText("Test Operator, Bruno Next")).toBeInTheDocument();
+    expect(screen.getByText(/^Added automatically/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Take It" }));
+    await waitFor(() => expect(paths()).toContain("/workspace/tasks/t-1/take?audience=team"));
+  });
+
+  it("draws no Take It when somebody has it, or it was not sent to the reader", async () => {
+    const { unmount } = show(offered({ assigned_to: "u-2", assigned_to_name: "Bruno Next" }));
+    expect(await screen.findByText("Test Operator, Bruno Next")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+    unmount();
+    show(offered({ asked: [{ user_id: "u-2", name: "Bruno Next" }] }));
+    await screen.findByRole("combobox", { name: "Status" });
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+  });
+
+  it("asks what was done when it is finished without being taken first", async () => {
+    const user = userEvent.setup();
+    show(offered());
+    await pickStatus(user, "Done");
+    expect(await screen.findByLabelText("What Was Done")).toBeInTheDocument();
+    expect(screen.getByText(/It stays on the task, for your colleagues to read/)).toBeInTheDocument();
+  });
+});
+
+/*
+ * LED-09. Whoever gave a task reads, in the message that says it is done, what
+ * the person who did it wrote. So finishing one that somebody else gave you
+ * asks for it, once; finishing your own asks nothing.
+ */
+describe("finishing a task somebody gave you, and its notes", () => {
+  const given = (over: Record<string, unknown> = {}) => task({ assigned_to: "u-test", assigned_by: "u-2", ...over });
+
+  it("asks what was done and sends it with the move", async () => {
+    const user = userEvent.setup();
+    show(given());
+    await pickStatus(user, "Done");
+    await user.type(await screen.findByLabelText("What Was Done"), "Called at 10:40. They accept.");
+    await user.click(screen.getByRole("button", { name: "Mark as Done" }));
+    await waitFor(() =>
+      expect(bodyOf(/\/tasks\/t-1\/status$/)).toEqual({ status: "DONE", note: "Called at 10:40. They accept." }),
+    );
+  });
+
+  it("may be left empty, and Cancel moves nothing", async () => {
+    const user = userEvent.setup();
+    show(given());
+    await pickStatus(user, "Done");
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(bodyOf(/\/tasks\/t-1\/status$/)).toBeNull();
+    await pickStatus(user, "Done");
+    await user.click(await screen.findByRole("button", { name: "Mark as Done" }));
+    await waitFor(() => expect(bodyOf(/\/tasks\/t-1\/status$/)).toEqual({ status: "DONE" }));
+  });
+
+  it("asks nothing about a task you gave yourself", async () => {
+    const user = userEvent.setup();
+    show(given({ assigned_by: "u-test" }));
+    await pickStatus(user, "Done");
+    await waitFor(() => expect(bodyOf(/\/tasks\/t-1\/status$/)).toEqual({ status: "DONE" }));
+    expect(screen.queryByLabelText("What Was Done")).not.toBeInTheDocument();
+  });
+
+  it("shows each note with who wrote it, and adds one", async () => {
+    const user = userEvent.setup();
+    show(given({
+      notes: [
+        { task_note_id: "n-1", body: "Waiting for the packing list.", auto: null, created_by: "u-2", created_by_name: "Ada Mbarga", created_at: "2026-09-11T08:00:00.000Z" },
+        { task_note_id: "n-2", body: "Answered by email.", auto: { kind: "ANSWERED" }, created_by: null, created_by_name: null, created_at: "2026-09-12T08:00:00.000Z" },
+      ],
+    }));
+    const notes = await screen.findByRole("region", { name: "Progress Notes" });
+    expect(within(notes).getByText("Waiting for the packing list.")).toBeInTheDocument();
+    expect(within(notes).getByText(/by Ada Mbarga$/)).toBeInTheDocument();
+    expect(within(notes).getByText(/added automatically$/)).toBeInTheDocument();
+    await user.type(within(notes).getByLabelText("New note"), "It arrived.");
+    await user.click(within(notes).getByRole("button", { name: "Add Note" }));
+    await waitFor(() => expect(bodyOf(/\/tasks\/t-1\/notes/)).toEqual({ body: "It arrived." }));
+  });
+});
+
 describe("the effective audience reaches the detail read", () => {
   it("asks for the task at the reach the board showed it at", async () => {
     show(task(), "team");

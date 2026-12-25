@@ -48,9 +48,9 @@ export const statusLabel = (s?: string | null) =>
 /** How the money leaves, in the reader's words. */
 const METHOD_LABEL: Record<api.DisbursementMethod, string> = {
   CASH: "Cash",
-  BANK: "Bank transfer",
+  BANK: "Bank Transfer",
   CHEQUE: "Cheque",
-  MOMO: "Mobile money",
+  MOMO: "Mobile Money",
 };
 export const DISBURSEMENT_METHODS = Object.keys(METHOD_LABEL) as api.DisbursementMethod[];
 export const methodLabel = (m?: string | null) =>

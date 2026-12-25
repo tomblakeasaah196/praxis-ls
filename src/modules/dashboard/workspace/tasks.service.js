@@ -32,6 +32,8 @@ const { entityRoute } = require("@praxis/shared");
 const { atomically } = require("../../../shared/db/tx");
 const { personLanguage } = require("../../../shared/notifications/mail/language");
 const repo = require("./tasks.repo");
+const notices = require("./task-notice.service");
+const noticeRepo = require("./task-notice.repo");
 const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
 const events = require("./workspace.events");
 const { timezoneOf, toInstant } = require("./workspace.time");
@@ -177,6 +179,8 @@ function boundedInt(value, { min, max, fallback }) {
  */
 function deriveLink(row) {
   if (!row || !row.entity_type || !row.entity_id) return null;
+  // A client's payment or document has no page of its own: the task says where it is dealt with.
+  if (row.auto_facts && row.auto_facts.link) return row.auto_facts.link;
   try {
     // The shared map speaks `type:id` refs, which is also the shape stamped on
     // the notification — so the bell and this panel cannot disagree.
@@ -475,7 +479,10 @@ async function writeReminders(client, { ownerType, ownerId, input, anchor, timeZ
 function canSeeTask(task, ctx, audience) {
   if (!task) return false;
   const me = ctx.user.user_id;
-  if (task.assigned_to === me || task.created_by === me) return true;
+  if (task.assigned_to === me || (task.created_by === me && !task.auto_kind)) return true;
+  // Asked of a team I am in: mine to take, and still mine to read once a
+  // colleague has it (the message I was sent opens it).
+  if ((task.offered_to || []).includes(me)) return true;
   // A personal task belongs to its creator alone, whatever else is true.
   if (task.is_personal && task.created_by !== me) return false;
   if (audience === "mine") return false;
@@ -749,7 +756,7 @@ async function getTask(client, ctx, id, audience) {
   if (!task || !canSeeTask(task, ctx, resolved)) {
     throw new AppError("NOT_FOUND", "Task not found", 404);
   }
-  const [subtasks, watchers, dependencyRows, children, parent, reminders, activeBlockage, blockageHistory] = await Promise.all([
+  const [subtasks, watchers, dependencyRows, children, parent, reminders, activeBlockage, blockageHistory, notes] = await Promise.all([
     repo.listSubtasks(client, id),
     repo.listWatchers(client, id),
     repo.listDependencies(client, id),
@@ -763,6 +770,7 @@ async function getTask(client, ctx, id, audience) {
     // else the panel draws — a task panel is one request or it is a spinner.
     repo.activeBlockageFor(client, id),
     repo.listBlockages(client, id),
+    noticeRepo.listNotes(client, id),
   ]);
 
   const dependencies = dependencyRows.map((row) =>
@@ -781,6 +789,8 @@ async function getTask(client, ctx, id, audience) {
       ),
     ),
   );
+  // Whoever a task Praxis gives a team was asked of, by name (team-task.service.js).
+  const asked = task.auto_kind && (task.offered_to || []).length ? await noticeRepo.people(client, task.offered_to) : null;
   // Counted over the RAW edges: work blocked by something the reader cannot
   // see is still blocked, and a count that dropped hidden edges would tell a
   // manager their task is ready when it is not.
@@ -793,6 +803,8 @@ async function getTask(client, ctx, id, audience) {
     watchers,
     dependencies,
     reminders,
+    notes,
+    asked: asked ? [...asked.values()].map((p) => ({ user_id: p.user_id, name: p.name })) : [],
     blocking_count: blocking,
     blockage: shapeBlockage(activeBlockage),
     // Newest first, live hold included: the panel renders this as the
@@ -861,6 +873,7 @@ async function createTaskUnder(client, ctx, parent, input) {
       ...link,
       due_at,
       created_by: ctx.user.user_id,
+      assigned_by: input.assigned_to ? ctx.user.user_id : null,
       recurrence_rule: rule,
     });
     // The stage set lands with the row (13950); the column the insert wrote
@@ -902,13 +915,14 @@ async function createTaskUnder(client, ctx, parent, input) {
       ...actorOf(ctx), action: events.TASK_CREATED, moduleKey: events.MODULE,
       entityRef: `task:${row.task_id}`, after: { title: row.title, status: row.status, priority: row.priority },
     });
+    // Written with the task, sent the moment it commits: a direct message from
+    // whoever gave it, and one bell (task-notice.service.js).
+    if (!DONE_STATUSES.has(row.status)) {
+      await notices.write(client, { kind: "ASSIGNED", task: row, from: ctx.user.user_id, to: row.assigned_to });
+    }
     return row;
   });
-  const created = await getTask(client, ctx, task.task_id, ctx.audience);
-  // Outside the transaction on purpose: a notification is a courtesy about a
-  // record that now exists, and it may touch Redis, web-push and SMTP.
-  await notifyAssignee(client, created);
-  return created;
+  return getTask(client, ctx, task.task_id, ctx.audience);
 }
 
 /**
@@ -964,6 +978,9 @@ async function updateTask(client, ctx, id, input) {
   // Consumed by replaceTaskMilestones below, not by the column allow-list.
   const stageSet = patch.milestone_instance_ids;
   delete patch.milestone_instance_ids;
+  if ("assigned_to" in input && input.assigned_to !== before.assigned_to) {
+    patch.assigned_by = input.assigned_to ? ctx.user.user_id : null;
+  }
 
   await atomically(client, async () => {
     const row = await repo.updateTask(client, id, patch);
@@ -1003,11 +1020,20 @@ async function updateTask(client, ctx, id, input) {
       before: { status: before.status, priority: before.priority, due_at: before.due_at },
       after: { status: row.status, priority: row.priority, due_at: row.due_at },
     });
+    // Whoever has it, had it or gave it hears what changed, from the person who
+    // changed it. A save that also closes the task owes the closing's word only.
+    if (!requestedStatus || !DONE_STATUSES.has(requestedStatus)) {
+      await notices.writeChange(client, { before, after: row, actorId: ctx.user.user_id, change: patch });
+    }
+    // A team's task given to somebody by hand is taken, like one they took themselves.
+    if (before.auto_kind && !before.assigned_to && row.assigned_to) {
+      await require("./team-task.service").settled(client, row, { by: ctx.user.user_id });
+    }
+    await notices.cardChanged(client, id);
   });
   // Read back AFTER the commit, so the answer carries the reminder projection
   // and the stage set the transaction just wrote, not the row mid-flight.
   let after = await getTask(client, ctx, id, ctx.audience);
-  if (input.assigned_to && input.assigned_to !== before.assigned_to) await notifyAssignee(client, after, ctx.user.user_id);
   // The one status path. Replayed AFTER the field edits so the transition sees
   // the task as the user left it (a due date moved in the same save is already
   // stored when the completion stamp is written).
@@ -1025,7 +1051,7 @@ async function updateTask(client, ctx, id, input) {
  * notifications), and giving it a verb keeps that logic in one place instead
  * of scattered across "what changed?" checks.
  */
-async function changeStatus(client, ctx, id, status, audience) {
+async function changeStatus(client, ctx, id, status, audience, { note = null } = {}) {
   const resolved = resolveAudience(ctx, audience ?? ctx.audience);
   const before = await getTask(client, ctx, id, resolved);
   if (before.status === status) return before;
@@ -1064,31 +1090,63 @@ async function changeStatus(client, ctx, id, status, audience) {
     );
   }
 
-  await repo.updateTask(client, id, { status });
-  // A finished task does not owe another alert. Sealed reminders are stamped
-  // (not disarmed into silence) so the record of what was armed reflects what
-  // happened: DONE ended them. The sweep skips DONE regardless; this just
-  // stops a stampless row from being the record's quiet lie.
-  if (DONE_STATUSES.has(status)) {
-    await repo.settleRemindersForDoneTask(client, id, new Date().toISOString());
-  } else if (DONE_STATUSES.has(before.status)) {
-    // Reopened: it owes the alerts that are still to come, never the past ones.
-    await repo.rearmOwnerReminders(client, "task", id);
-  }
-  await emitEvent(client, {
-    eventTypeKey: events.TASK_STATUS_CHANGED, moduleKey: events.MODULE,
-    entityRef: `task:${id}`, actorUserId: ctx.user.user_id,
-    payload: { from: before.status, to: status },
-  });
-  await audit(client, {
-    ...actorOf(ctx), action: events.TASK_STATUS_CHANGED, moduleKey: events.MODULE,
-    entityRef: `task:${id}`, before: { status: before.status }, after: { status },
+  // The move, its note, its audit line and what the giver is told land together.
+  // Somebody starting or finishing a team's task without taking it first has it.
+  const takes = before.auto_kind && !before.assigned_to && status !== "CANCELLED" && status !== "TO_DO";
+  const told = await atomically(client, async () => {
+    const row = await repo.updateTask(client, id, { status, ...(takes ? { assigned_to: ctx.user.user_id, assigned_by: null } : {}) });
+    if (takes) await require("./team-task.service").settled(client, row);
+    // Ticked off from here, a first answer still gets its follow-up (LED-09).
+    if (status === "DONE" && before.auto_kind === "LEAD_NEW") {
+      await require("../../sales/lead/lead.service").followAnswer(client, { leadId: before.entity_id, userId: row.assigned_to });
+    }
+    // A finished task does not owe another alert. Sealed reminders are stamped
+    // (not disarmed into silence) so the record of what was armed reflects what
+    // happened: DONE ended them. The sweep skips DONE regardless; this just
+    // stops a stampless row from being the record's quiet lie.
+    if (DONE_STATUSES.has(status)) {
+      await repo.settleRemindersForDoneTask(client, id, new Date().toISOString());
+    } else if (DONE_STATUSES.has(before.status)) {
+      // Reopened: it owes the alerts that are still to come, never the past ones.
+      await repo.rearmOwnerReminders(client, "task", id);
+    }
+    if (note) await noticeRepo.insertNote(client, { taskId: id, body: note, createdBy: ctx.user.user_id });
+    await emitEvent(client, {
+      eventTypeKey: events.TASK_STATUS_CHANGED, moduleKey: events.MODULE,
+      entityRef: `task:${id}`, actorUserId: ctx.user.user_id,
+      payload: { from: before.status, to: status },
+    });
+    await audit(client, {
+      ...actorOf(ctx), action: events.TASK_STATUS_CHANGED, moduleKey: events.MODULE,
+      entityRef: `task:${id}`, before: { status: before.status }, after: { status },
+    });
+    await notices.cardChanged(client, id);
+    if (status !== "DONE") return [];
+    return notices.writeDone(client, { task: before, actorId: ctx.user.user_id, note });
   });
   const after = await getTask(client, ctx, id, resolved);
+  // Whoever was told by a message of their own does not get the follower's bell too.
   await notifyStatusWatchers(client, ctx, after, after.watchers || [], {
-    from: before.status, to: status,
+    from: before.status, to: status, told: told.map((n) => n.to_user_id),
   });
   return after;
+}
+
+/* ── notes ──────────────────────────────────────────────────────────────── */
+
+/** Say something on a task. Anyone who may work on it, for everyone who can open it. */
+async function addNote(client, ctx, id, { body }, audience) {
+  await getTask(client, ctx, id, audience);
+  const row = await noticeRepo.insertNote(client, { taskId: id, body, createdBy: ctx.user.user_id });
+  await emitEvent(client, {
+    eventTypeKey: events.TASK_NOTE_ADDED, moduleKey: events.MODULE,
+    entityRef: `task:${id}`, actorUserId: ctx.user.user_id, payload: { task_note_id: row.task_note_id },
+  });
+  await audit(client, {
+    ...actorOf(ctx), action: events.TASK_NOTE_ADDED, moduleKey: events.MODULE,
+    entityRef: `task:${id}`, after: { note: body },
+  });
+  return getTask(client, ctx, id, audience);
 }
 
 /**
@@ -1102,7 +1160,7 @@ async function changeStatus(client, ctx, id, status, audience) {
  * client that offers the button wrongly is told exactly what it is missing.
  */
 function assertCanDeleteTask(task, ctx) {
-  if (ctx.user && task.created_by === ctx.user.user_id) return;
+  if (ctx.user && task.created_by === ctx.user.user_id && !task.auto_kind) return;
   if (ctx.can_delete === true || (ctx.user && ctx.user.is_ceo === true)) return;
   throw new AppError("PERMISSION_DENIED", `No permission for ${events.MODULE}.delete`, 403);
 }
@@ -1114,6 +1172,7 @@ async function deleteTask(client, ctx, id) {
   // tasks, rather than pointing at a deleted row (the confirm says so).
   const detached = await atomically(client, async () => {
     await repo.softDeleteTask(client, id);
+    await notices.cardChanged(client, id);
     return before.parent_task_id ? [] : repo.detachChildren(client, id);
   });
   await emitEvent(client, {
@@ -1597,7 +1656,8 @@ async function childrenFor(client, ctx, parentTaskId, audience) {
  */
 function recipientsOf(task, watchers = [], { exclude } = {}) {
   const ids = new Set();
-  if (task.created_by) ids.add(task.created_by);
+  // A task Praxis gave out has nobody who wrote it.
+  if (task.created_by && !task.auto_kind) ids.add(task.created_by);
   if (task.assigned_to) ids.add(task.assigned_to);
   for (const w of watchers) if (w.user_id) ids.add(w.user_id);
   if (exclude) ids.delete(exclude);
@@ -1957,6 +2017,15 @@ async function resolveBlockage(client, ctx, taskId, blockageId, body, audience) 
     }));
   }
 
+  // Its doer reads the new date in a message too. The bell above has rung already.
+  if (newDueAt) {
+    await notices.write(client, {
+      kind: "CHANGED", task: { ...task, due_at: newDueAt }, from: ctx.user.user_id, to: task.assigned_to,
+      facts: { due: true }, told: true,
+    });
+    await notices.cardChanged(client, taskId);
+  }
+
   const full = (await repo.listBlockages(client, taskId)).find((b) => b.task_blockage_id === blockageId);
   return { blockage: shapeBlockage(full || row), new_due_at: newDueAt };
 }
@@ -1999,8 +2068,8 @@ const statusWords = (s) => STATUS_WORDS[s] || s;
 const STATUS_WORDS_FR = { TO_DO: "À faire", IN_PROGRESS: "En cours", IN_REVIEW: "En revue", DONE: "Terminé", CANCELLED: "Annulé" };
 const statusPair = (s) => [statusWords(s), STATUS_WORDS_FR[s] || statusWords(s)];
 
-async function notifyStatusWatchers(client, ctx, task, watchers, { from, to }) {
-  const targets = recipientsOf(task, watchers, { exclude: ctx.user.user_id });
+async function notifyStatusWatchers(client, ctx, task, watchers, { from, to, told = [] }) {
+  const targets = recipientsOf(task, watchers, { exclude: ctx.user.user_id }).filter((u) => !told.includes(u));
   if (!targets.length) return [];
   return notifyEach(client, targets, (userId) => ({
     eventTypeKey: events.TASK_STATUS_CHANGED,
@@ -2012,42 +2081,6 @@ async function notifyStatusWatchers(client, ctx, task, watchers, { from, to }) {
     url: entityRouteFor(task.task_id),
     dedupeKey: `task-status:${task.task_id}:${to}:${userId}`,
   }));
-}
-
-/* ── notifications ──────────────────────────────────────────────────────── */
-
-/**
- * Tell the assignee they have been given something.
- *
- * NEVER throws, and that is load-bearing rather than defensive: `notify`
- * touches Redis, web-push and possibly SMTP, and a task that fails to SAVE
- * because an alert could not be delivered is a worse outcome than an alert
- * that does not arrive. The task is the record; the notification is a
- * courtesy about it.
- *
- * `link_url` comes from the same derivation the UI uses, so the phone and the
- * screen open the same place.
- */
-async function notifyAssignee(client, task, actorUserId = null) {
-  if (!task || !task.assigned_to) return null;
-  if (task.assigned_to === task.created_by) return null; // assigning it to yourself is not news
-  try {
-    const { notify } = require("../../notification/notification.service");
-    return await notify(client, {
-      userId: task.assigned_to,
-      eventTypeKey: events.TASK_ASSIGNED,
-      title: "A task was assigned to you",
-      body: task.title,
-      about: { actorUserId: actorUserId || task.created_by || null },
-      entityRef: `task:${task.task_id}`,
-      priority: task.priority === "URGENT" ? "HIGH" : "NORMAL",
-      url: task.link_url,
-      dedupeKey: `task-assigned:${task.task_id}:${task.assigned_to}`,
-    });
-  } catch (err) {
-    logger.error({ err, task_id: task.task_id }, "task assignment notification failed");
-    return null;
-  }
 }
 
 /* ════════════════════════════ CALENDAR EVENTS ═══════════════════════════ */
@@ -2603,8 +2636,11 @@ async function spawnDue(client, { now = new Date(), limit = 200 } = {}) {
       entity_id: row.entity_id, is_personal: row.is_personal, scope_id: row.scope_id,
       recurrence_rule: row.recurrence_rule, recurrence_series_id: row.recurrence_series_id,
       dossier_id: row.dossier_id, milestone_instance_id: row.milestone_instance_id,
+      assigned_by: row.assigned_by,
     });
     if (spawned) {
+      // The next one is on somebody's desk like any other: they are told by whoever gave it.
+      await notices.write(client, { kind: "ASSIGNED", task: spawned, from: row.assigned_by || row.created_by, to: spawned.assigned_to });
       await repo.copySubtasks(client, row.task_id, spawned.task_id);
       await repo.copyTaskMilestones(client, row.task_id, spawned.task_id);
       // Series-level relative reminders re-materialise per occurrence: the new
@@ -2917,7 +2953,7 @@ module.exports = {
   canSeeTask, canSeeEvent, canManageEvent, canDeleteEvent,
   listTasks, getBoard, getTask, createTask, updateTask, changeStatus, deleteTask, assertCanDeleteTask,
   listAssignees, ASSIGNEE_LIMIT_MAX,
-  addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher, notifyAssignee,
+  addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher, addNote,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent,
   addParticipant, respondParticipant, removeParticipant,
   // Sales schedules a meeting onto the calendar on its own transaction (lean

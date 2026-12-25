@@ -35,13 +35,14 @@ const OURS: Record<string, string> = {
   event: "Role changed",
   field: "Legal name",
   list: "Legal Name, NIU and 2 more",
+  fields: "Commodity, Our own field and 2 more",
+  charges: "Commodity, Our own charge and Handling",
+  paper: "Driving licence 1234 · Paul Ndongo",
   holder: "the CEO / Executive",
   typed: "The price is wrong. Ask Paul.",
-  called: "Annual leave",
   task: "Price SQ-0042 for Acme",
   elapsed: "2d 3h",
   onday: "Tue 1 Dec, 14:00",
-  named: "SLS-2027-0012, Kribi Wood Exports",
 };
 const filled = (text: string, values: string[], ours: Record<string, string> = {}) => {
   let at = 0;

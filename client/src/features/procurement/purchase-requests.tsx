@@ -26,6 +26,7 @@ import { RowActions } from "@/components/ui/row-actions";
 import { num } from "@/lib/format";
 import * as api from "@/lib/procurement-api";
 import { shell, tone } from "./shared";
+import { prStatusLabel } from "./purchase-request-model";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
@@ -37,18 +38,6 @@ type PrLine = {
   qty: string;
   unit_price: string;
 };
-const PR_STATUS_LABEL: Record<string, string> = {
-  DRAFT: "Draft",
-  SUBMITTED: "Submitted",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-  ORDERED: "Ordered",
-  CANCELLED: "Cancelled",
-};
-/** Where a purchase request stands. The words agree with « demande » in French. */
-export const prStatusLabel = (s?: string | null) =>
-  trc(PR_STATUS_LABEL[String(s || "DRAFT")] || String(s), "request");
-
 /** A line somebody started: anything typed on it, so nothing they wrote is
  *  dropped in silence when they save. The quantity opens at 1 and says nothing. */
 const started = (l: PrLine) => !!l.dictionary_item_id || l.unit_price !== "" || (l.qty !== "1" && l.qty !== "");

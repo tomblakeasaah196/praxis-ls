@@ -106,13 +106,31 @@ describe("DN-04: receipts and advances keep their number", () => {
     jest.spyOn(numbering, "allocate").mockResolvedValue({ number: "SLAS-PRO-2026-00012", seq: 12, year: 2026 });
     jest.spyOn(documents, "capture").mockResolvedValue({});
     const insert = jest.spyOn(repo, "insertAdvance").mockImplementation(async (_c, data) => ({ advance_id: "a1", ...data }));
+    jest.spyOn(repo, "fileFor").mockResolvedValue({ dossier_id: "f1", ref: "F-1", client_id: "c1", entity_id: "e1" });
     const c = fakeClient();
-    const out = await service.recordPayment(c, { entityId: "e1", clientId: "c1", amount: 500, treasuryCoa: "5211", entryDate: "2026-12-15", sourceDocRef: "x" });
+    const out = await service.recordPayment(c, { entityId: "e1", clientId: "c1", dossierId: "f1", amount: 500, treasuryCoa: "5211", entryDate: "2026-12-15", sourceDocRef: "x" });
     expect(insert.mock.calls[0][1].doc_number).toBe("SLAS-PRO-2026-00012");
     expect(out.advance.doc_number).toBe("SLAS-PRO-2026-00012");
     // On the client's own advance account, dated the day it was received (E2E-77).
     expect(book.mock.calls[0][1].lines).toContainEqual(expect.objectContaining({ account_code: "41910007", debit: 0, credit: 500 }));
-    expect(insert.mock.calls[0][1]).toMatchObject({ client_id: "c1", received_on: "2026-12-15" });
+    expect(insert.mock.calls[0][1]).toMatchObject({ client_id: "c1", dossier_id: "f1", received_on: "2026-12-15" });
+  });
+
+  test("an advance with no file is refused in the owner's words, by the form's checks, Praxis AI and the service alike (E2E-79)", async () => {
+    const { schemas } = require("../../src/modules/finance/proforma/proforma.validator");
+    const ai = require("../../src/modules/finance/proforma/proforma.ai");
+    const words = "Choose the client's file. If there is none yet, open it first.";
+    const body = { entity_id: "11111111-1111-4111-8111-111111111111", client_id: "22222222-2222-4222-8222-222222222222", amount: 500, entry_date: "2026-12-15", source_doc_ref: "x" };
+    for (const schema of [schemas.pay, ai.writes[0].schema]) {
+      for (const dossier_id of [undefined, null, ""]) {
+        expect(schema.safeParse({ ...body, dossier_id }).error.flatten().fieldErrors).toEqual({ dossier_id: [words] });
+      }
+    }
+    const advances = require("../../src/modules/finance/proforma/proforma.service");
+    const c = fakeClient();
+    await expect(advances.recordPayment(c, { entityId: "e1", clientId: "c1", amount: 500, treasuryCoa: "5211", entryDate: "2026-12-15", sourceDocRef: "x" }))
+      .rejects.toMatchObject({ code: "DOSSIER_REQUIRED", status: 422, message: words });
+    expect(c.calls).toEqual([]);
   });
 
   test("an advance or a receipt that names no client is refused before anything is written (E2E-77)", async () => {

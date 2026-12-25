@@ -317,7 +317,7 @@ const STATUS_WORDS = {
   APPROVED: { fr: "À décaisser", en: "To disburse" },
   PARTIALLY_DISBURSED: { fr: "Partiellement payée", en: "Part paid" },
   DISBURSED: { fr: "Décaissée", en: "Disbursed" },
-  CLOSED_SHORT: { fr: "Soldée partiellement", en: "Settled short" },
+  CLOSED_SHORT: { fr: "Soldée à moindre montant", en: "Settled short" },
   JUSTIFIED: { fr: "Justifiée", en: "Justified" },
   REJECTED: { fr: "Rejetée", en: "Rejected" },
 };
@@ -396,14 +396,14 @@ const STAGES = {
  * paying account is credited with the whole (§2.2).
  *
  * `accounts[i]` is the settled account of `lines[i]` (resolved by the service,
- * which knows the dictionary and the settings). A line carrying VAT puts its
- * VAT on `vatAccount` when one is given, so a supplier paid against a taxed
- * invoice recovers it. A débours line (4731) carries the file and never VAT
- * (KB §23.4, §23.5).
+ * which knows the dictionary and the settings). A line carrying VAT puts it on
+ * `vatAccounts[i]`, the account its charge names (shared/finance/input-vat), so
+ * a supplier paid against a taxed invoice recovers it. A débours line (4731)
+ * carries the file and never VAT (KB §23.4, §23.5).
  *
  * Pure, so a test can pin every row of §2.2 without a database.
  */
-function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dossierId = null, vatAccount = null, disbursementAccount = null }) {
+function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dossierId = null, vatAccounts = [], disbursementAccount = null }) {
   if (!creditAccount) throw new AppError("NO_PAYING_ACCOUNT", "The paying account has no ledger account", 422);
   const shares = apportionSettlement(lines, pay);
   const out = [];
@@ -424,10 +424,10 @@ function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dos
       is_disbursement: debours,
     };
     const vat = Number(l.vat_percent || 0);
-    if (!debours && vat > 0 && vatAccount) {
+    if (!debours && vat > 0 && vatAccounts[i]) {
       const net = round2(share / (1 + vat / 100));
       out.push({ ...base, debit: net });
-      if (round2(share - net) > 0) out.push({ account_code: vatAccount, debit: round2(share - net), credit: 0 });
+      if (round2(share - net) > 0) out.push({ account_code: vatAccounts[i], debit: round2(share - net), credit: 0 });
     } else {
       out.push({ ...base, debit: share });
     }

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1052)
+## All codes
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -44,7 +44,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
 | `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
-| `AI_UNAVAILABLE` | 403, 503 | 8× | — |
+| `AI_BUDGET_USED_UP` | 403 | 1× | — |
+| `AI_UNAVAILABLE` | 403, 503 | 10× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
@@ -207,12 +208,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
+| `CHARGE_NEVER_BILLED` | 422 | 1× | — |
 | `CHECKLIST_CANCELLED` | — | 1× | — |
 | `CHECKLIST_CLOSED` | — | 1× | — |
 | `CHECKLIST_HAS_WORK` | — | 1× | — |
 | `CLAIM_DECIDED` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
+| `CLEAN_UP_UNSAFE` | 422 | 1× | — |
 | `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
 | `CLIENT_HAS_HISTORY` | — | 1× | — |
 | `CLIENT_HEADING_RETIRED` | — | 1× | — |
@@ -257,6 +260,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COUNT_REQUIRED` | 422 | 1× | — |
 | `COUNT_SHEET_DISAGREES` | 422 | 1× | — |
 | `CREDENTIAL_TAKEN` | 409 | 2× | — |
+| `CREDIT_ABOVE_INVOICE` | — | 1× | — |
 | `CURRENCY_DECIMALS_LOCKED` | 409 | 1× | — |
 | `CURRENCY_IN_USE` | — | 1× | — |
 | `CURRENCY_MISMATCH` | 422 | 1× | — |
@@ -493,7 +497,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MEMBER_TAKEN` | 422 | 1× | — |
 | `MERGE_SAME_RECORD` | 422 | 1× | — |
 | `MESSAGE_NOT_FOUND` | 404 | 1× | — |
-| `METHOD_FIELDS_REQUIRED` | — | 1× | — |
+| `METHOD_FIELDS_REQUIRED` | 422 | 1× | — |
 | `METHOD_NOT_ALLOWED` | — | 1× | — |
 | `METHOD_REQUIRED` | — | 1× | — |
 | `MILESTONE_MISMATCH` | 422 | 3× | — |
@@ -557,7 +561,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 995× | — |
+| `NOT_FOUND` | 404, 422 | 996× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -584,6 +588,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_SIGNED_OFF` | 422 | 1× | — |
 | `NOT_STORED` | 409 | 1× | — |
 | `NOT_TENANT_CAUSED` | — | 1× | — |
+| `NOT_TO_TAKE` | 422 | 1× | — |
 | `NOT_TREASURY_CLASS` | 422 | 2× | — |
 | `NOT_TWO_BANKS` | — | 1× | — |
 | `NOT_VERIFIABLE` | 422 | 1× | — |
@@ -625,7 +630,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 7× | — |
-| `NO_EXPENSE_ACCOUNT` | 422 | 3× | — |
+| `NO_EXPENSE_ACCOUNT` | 422 | 4× | — |
 | `NO_FIELD_SET` | — | 1× | — |
 | `NO_FILE` | 400 | 5× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
@@ -708,7 +713,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_REQUESTED` | 422 | 1× | — |
 | `OVER_RETIRED` | 422 | 2× | — |
 | `OVER_SPENT` | — | 1× | — |
-| `OWNER_NOT_ACTIVE` | — | 1× | — |
 | `OWN_EMPLOYMENT` | 422 | 1× | — |
 | `OWN_RECORD` | 403 | 1× | — |
 | `OWN_ROLE` | — | 1× | — |
@@ -769,6 +773,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRESET_NOT_ALLOWED` | 422 | 3× | — |
 | `PREVIEW_UNAVAILABLE` | 422 | 1× | — |
 | `PREVIEW_UNREADABLE` | 422 | 2× | — |
+| `PRICE_NOT_AT_COST` | — | 1× | — |
 | `PRICING_ALWAYS_ON` | 422 | 1× | — |
 | `PRIMARY_DEACTIVATION_BLOCKED` | — | 1× | — |
 | `PRIMARY_HOST` | — | 1× | — |
@@ -848,6 +853,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECEIPT_NOT_THIS_REQUEST` | — | 1× | — |
 | `RECEIPT_REQUIRED` | 422 | 2× | — |
 | `RECEIVED_BEFORE_SENT` | 422 | 1× | — |
+| `RECEIVER_NOT_ACTIVE` | — | 1× | — |
 | `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
 | `RECIPIENT_REJECTED` | 422 | 2× | — |
 | `RECONCILIATION_DOES_NOT_BALANCE` | — | 1× | — |
@@ -929,6 +935,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_REMOVE` | 403, 409 | 2× | — |
 | `SELF_ROLE_CHANGE` | 403 | 1× | — |
 | `SELF_SCOPE` | 409 | 1× | — |
+| `SENDER_NOT_ACTIVE` | — | 1× | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
 | `SEND_RATE_LIMIT` | — | 2× | — |
 | `SERIES_STARTED` | — | 1× | — |
@@ -995,6 +1002,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SYSTEM_TEMPLATE` | 422 | 1× | — |
 | `SYSTEM_TYPE` | 422 | 2× | — |
 | `TARIFF_GAP` | 422 | 1× | — |
+| `TASK_CLOSED` | 409 | 1× | — |
+| `TASK_TAKEN` | 409 | 1× | — |
 | `TAX_CODE_UNMAPPED` | 422 | 1× | — |
 | `TEMPLATE_IS_DEFAULT` | 409 | 2× | — |
 | `TEMPLATE_NOT_FOUND` | 422 | 1× | — |
@@ -1063,6 +1072,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VALIDATION_ERROR` | 400, 422 | 408× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
+| `VAT_TOTAL_MISMATCH` | — | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | 1× | — |
 | `VEHICLE_COMMITTED` | — | 1× | — |

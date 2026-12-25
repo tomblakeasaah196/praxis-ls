@@ -208,9 +208,30 @@ async function ensureSandboxData(log = console.warn) {
   } finally {
     await client.end();
   }
-  if (n > 0) return;
-  log("TEST data: loading the sandbox seed");
-  require("node:child_process").execFileSync("node", [path.join(__dirname, "..", "tenant", "seed-sandbox.js"), `--slug=${SLUG}`], { stdio: "inherit" });
+  if (n === 0) {
+    log("TEST data: loading the sandbox seed");
+    require("node:child_process").execFileSync("node", [path.join(__dirname, "..", "tenant", "seed-sandbox.js"), `--slug=${SLUG}`], { stdio: "inherit" });
+  }
+  await orderSampleLeads();
+}
+
+/**
+ * The seed writes its companies in one instant, so the newest-first Leads list came out in any order, and with
+ * it the record open beside it. An hour apart, by name: the same company is open in every retake.
+ */
+async function orderSampleLeads() {
+  const client = await tenantClient(SLUG, "sandbox");
+  try {
+    await client.query(
+      `UPDATE lead l SET created_at = o.first + o.n * interval '1 hour'
+         FROM (SELECT lead_id, min(date_trunc('day', created_at)) OVER () AS first,
+                      array_position(ARRAY['Prometal', 'SABC Boissons', 'Chococam SA', 'Nestlé Cameroun'], company_name) AS n
+                 FROM lead WHERE company_name IN ('Prometal', 'SABC Boissons', 'Chococam SA', 'Nestlé Cameroun')) o
+        WHERE l.lead_id = o.lead_id`,
+    );
+  } finally {
+    await client.end();
+  }
 }
 
 /**
@@ -785,7 +806,8 @@ async function invite(key, out, { reset = false } = {}) {
     await client.end();
   }
   if (!caught) throw new Error("The invitation was not captured.");
-  const link = /href="([^"]+)"/.exec(caught.html)[1];
+  // The letterhead of an email links to the site first: the invitation is the link that carries a token.
+  const link = /href="([^"]+[?&]token=[^"]+)"/.exec(caught.html)[1];
   const mail = { to: caught.to, subject: caught.subject, html: caught.html, link };
   if (out) {
     fs.mkdirSync(path.join(out, "mail"), { recursive: true });
@@ -959,6 +981,10 @@ async function ensureWorkspaceData(log = console.warn, { day = WORKSPACE_DAY } =
       const his = "SELECT task_id FROM task WHERE created_by = $2 OR assigned_to = $2";
       await client.query(`UPDATE task_blockage SET raised_at = ${ten} WHERE raised_at > ${ten} AND task_id IN (${his})`, [day, brice.user_id]);
       await client.query(`UPDATE task_dependency SET created_at = ${ten} WHERE created_at > ${ten} AND task_id IN (${his})`, [day, brice.user_id]);
+      // The sweep that tells somebody a task is late goes by this machine's date, which is after the pictures':
+      // every task here is marked as told already, so nobody's bell fills with alerts from a day that has not come.
+      await client.query("UPDATE task SET overdue_told_for = due_at WHERE due_at IS NOT NULL AND overdue_told_for IS DISTINCT FROM due_at");
+      await client.query("DELETE FROM notification WHERE event_type_key = 'task.overdue'");
     };
     const seeded = await client.query("SELECT 1 FROM task WHERE created_by = $1 OR assigned_to = $1 LIMIT 1", [brice.user_id]);
     if (seeded.rows[0]) {
@@ -1711,7 +1737,8 @@ async function resetCommsTakes(log = console.warn) {
     }
     await live.query("UPDATE comms_member SET is_muted = false WHERE group_id = ANY($1)", [groups]);
     await live.query("DELETE FROM comms_reaction WHERE message_id IN (SELECT message_id FROM comms_message WHERE group_id = ANY($1))", [groups]);
-    // A reply typed and closed is kept as a draft: the morning has none.
+    // A reply typed and closed is kept as a draft: the morning has none, in Chat or in Mail.
+    await live.query("DELETE FROM comms_draft WHERE group_id = ANY($1)", [groups]);
     await live.query("DELETE FROM email_draft WHERE email_connection_id IN (SELECT email_connection_id FROM email_connection WHERE imap_host = 'mail.smartls.test')");
     await live.query("COMMIT");
     log(`comms takes undone: ${gone.rowCount} message(s), ${opened.length} conversation(s)`);
@@ -1728,6 +1755,117 @@ async function resetCommsTakes(log = console.warn) {
     await test.query("DELETE FROM client_message WHERE direction = 'STAFF' AND created_at > $1", [from.toISOString()]);
   } finally {
     await test.end();
+  }
+}
+
+/** The task Patrick gave Serge in the comms morning (doc/manual/smart-comms.md, sc-chat-task). */
+const CHAT_TASK_ID = "7a5c0000-0000-4000-8000-000000000109";
+
+/** The website request nobody has taken yet, and its lead (doc/manual/smart-comms.md, sc-chat-team-task). */
+const TEAM_TASK_ID = "7a5c0000-0000-4000-8000-000000000110";
+const TEAM_LEAD_ID = "7a5c0000-0000-4000-8000-000000000111";
+
+/** A fresh direct conversation with one message: the one Praxis wrote, and the live card of its task. */
+async function layTaskMessage(live, { from, to, taskId, kind, facts, sentAt, joinedAt, readAt }) {
+  const words = require("../../src/modules/dashboard/workspace/task-notice.words");
+  const old = (await live.query(
+    `SELECT g.group_id FROM comms_group g
+       JOIN comms_member x ON x.group_id = g.group_id AND x.user_id = $1
+       JOIN comms_member y ON y.group_id = g.group_id AND y.user_id = $2
+      WHERE g.kind = 'DIRECT'`,
+    [from.user_id, to.user_id],
+  )).rows.map((r) => r.group_id);
+  if (old.length) {
+    await live.query("DELETE FROM comms_message WHERE group_id = ANY($1)", [old]);
+    await live.query("DELETE FROM comms_member WHERE group_id = ANY($1)", [old]);
+    await live.query("DELETE FROM comms_group WHERE group_id = ANY($1)", [old]);
+  }
+  const { group_id: groupId } = (await live.query(
+    "INSERT INTO comms_group (name, kind, created_by, created_at, updated_at) VALUES ('Direct', 'DIRECT', $1, $2, $2) RETURNING group_id",
+    [from.user_id, joinedAt],
+  )).rows[0];
+  for (const p of [from, to])
+    await live.query(
+      "INSERT INTO comms_member (group_id, user_id, member_role, joined_at, last_read_at, last_delivered_at) VALUES ($1, $2, $3, $4, $4, $4)",
+      [groupId, p.user_id, p === from ? "OWNER" : "MEMBER", readAt],
+    );
+  const { message_id: messageId } = (await live.query(
+    `INSERT INTO comms_message (group_id, sender_user_id, body, auto, created_at, delivery)
+     VALUES ($1, $2, $3, $4, $5, 'READ') RETURNING message_id`,
+    [groupId, from.user_id, words.say({ kind, facts }, "en"), JSON.stringify({ kind, facts }), sentAt],
+  )).rows[0];
+  await live.query("INSERT INTO comms_attachment (message_id, attachment_kind, task_id, created_at) VALUES ($1, 'TASK', $2, $3)", [messageId, taskId, sentAt]);
+}
+
+/**
+ * A request from the website, sent to everyone who works on leads (LED-09): Arlette and Josiane both have it
+ * from Patrick at 09:20, and nobody has taken it. In the product's own words (lead.step-words.js,
+ * team-task.words.js). Marked as reminded and as told it is late, for the reason below.
+ */
+async function ensureTeamTask(live, { patrick, arlette, josiane }, at) {
+  const steps = require("../../src/modules/sales/lead/lead.step-words");
+  const { describe } = require("../../src/modules/dashboard/workspace/team-task.words");
+  const lead = { company: "Brasserie du Littoral", contact: "Hervé Moudourou", phone: "+237 699 00 41 27", email: "h.moudourou@littoral-sample.test" };
+  const facts = {
+    ...lead, service: { en: "Sea Freight", fr: "Fret maritime" }, route: "Antwerp → Douala", lines: [],
+    note: "Two 40ft containers of bottling equipment, ready mid January.",
+  };
+  await live.query("BEGIN");
+  try {
+    await live.query(
+      `INSERT INTO lead (lead_id, company_name, contact_name, phone, email, source, status, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 'WEBSITE', 'OPEN', $6, $6)
+       ON CONFLICT (lead_id) DO UPDATE SET status = 'OPEN', owner_user_id = NULL, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at`,
+      [TEAM_LEAD_ID, lead.company, lead.contact, lead.phone, lead.email, at("09:20")],
+    );
+    await live.query("DELETE FROM task WHERE entity_type = 'lead' AND entity_id = $1 AND task_id <> $2", [TEAM_LEAD_ID, TEAM_TASK_ID]);
+    await live.query(
+      `INSERT INTO task (task_id, title, description, status, priority, due_at, overdue_told_for, team_reminded_at, entity_type, entity_id,
+                         auto_kind, auto_facts, created_by, created_at, updated_at)
+       VALUES ($1, $2, $3, 'TO_DO', 'HIGH', $4, $4, $4, 'lead', $5, 'LEAD_NEW', $6, $7, $8, $8)
+       ON CONFLICT (task_id) DO UPDATE SET status = 'TO_DO', assigned_to = NULL, completed_at = NULL, due_at = EXCLUDED.due_at,
+         overdue_told_for = EXCLUDED.due_at, team_reminded_at = EXCLUDED.due_at, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at`,
+      [TEAM_TASK_ID, steps.write("ANSWER_WEBSITE_FROM", { company: lead.company }), describe("LEAD_NEW", facts, "en"), at("14:20"),
+        TEAM_LEAD_ID, JSON.stringify(facts), patrick.user_id, at("09:20")],
+    );
+    await live.query("UPDATE lead SET next_step_task_id = $2 WHERE lead_id = $1", [TEAM_LEAD_ID, TEAM_TASK_ID]);
+    for (const to of [arlette, josiane]) {
+      await live.query("INSERT INTO task_offer (task_id, user_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [TEAM_TASK_ID, to.user_id, at("09:20")]);
+      await layTaskMessage(live, {
+        from: patrick, to, taskId: TEAM_TASK_ID, kind: "OFFERED", facts: { name: to.full_name.split(" ")[0], from: patrick.full_name },
+        sentAt: at("09:20"), joinedAt: at("09:20"), readAt: at("09:21"),
+      });
+    }
+    await live.query("COMMIT");
+  } catch (e) {
+    await live.query("ROLLBACK").catch(() => null);
+    throw e;
+  }
+}
+
+/**
+ * A task given in Chat (LED-09): Patrick gave Serge one at 07:45, so their conversation holds the direct
+ * message Praxis wrote in his name with the live card under it. Laid down again at every load, in the
+ * product's own words (task-notice.words.js), so its due date and its age follow the anchor. It is marked as
+ * already told it is late: the picture's day is behind the real one, and the sweep would write about it.
+ */
+async function ensureChatTask(live, { patrick, serge }, at) {
+  await live.query("BEGIN");
+  try {
+    await live.query(
+      `INSERT INTO task (task_id, title, description, status, priority, due_at, overdue_told_for, assigned_to, assigned_by, created_by, created_at, updated_at)
+       VALUES ($1, 'Pay the terminal charges for the Kribi container', 'The truck is booked for Thursday morning.', 'TO_DO', 'HIGH', $2, $2, $3, $4, $4, $5, $5)
+       ON CONFLICT (task_id) DO UPDATE SET status = 'TO_DO', due_at = EXCLUDED.due_at, overdue_told_for = EXCLUDED.due_at, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at`,
+      [CHAT_TASK_ID, at("17:00", 1), serge.user_id, patrick.user_id, at("07:45")],
+    );
+    await layTaskMessage(live, {
+      from: patrick, to: serge, taskId: CHAT_TASK_ID, kind: "ASSIGNED", facts: { name: "Serge", from: patrick.full_name },
+      sentAt: at("07:45"), joinedAt: at("07:45"), readAt: at("07:46"),
+    });
+    await live.query("COMMIT");
+  } catch (e) {
+    await live.query("ROLLBACK").catch(() => null);
+    throw e;
   }
 }
 
@@ -1958,6 +2096,8 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY, anchor
     ] });
     await live.query("COMMIT");
     }
+    await ensureChatTask(live, people, at);
+    await ensureTeamTask(live, people, at);
     // A picture taken earlier opened these conversations and that mail, which read them; put back
     // what is unread at 10:00, so every retake shows the same morning.
     const pair = async (a, b) => (await live.query(
@@ -2050,6 +2190,8 @@ async function steady({ day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+
       // Health is judged on the server's clock (last_success_at); what a person reads is the picture's.
       [new Date(anchor.getTime() - 5 * 60000).toISOString()],
     );
+    // Signed in for an earlier picture, a colleague was "last seen" on this machine's date, after the picture's.
+    await live.query("DELETE FROM comms_user_presence WHERE last_seen_at > $1", [anchor.toISOString()]);
   } finally {
     await live.end();
   }

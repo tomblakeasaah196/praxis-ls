@@ -432,11 +432,12 @@ async function create(client, { data, actor = {} }) {
       actorUserId: actorId, action: events.REQUESTED, moduleKey: events.MODULE, entityRef: ref(r.costing_request_id),
       after: { quote_request_id: r.quote_request_id, assigned_to: r.assigned_to, due_at: r.due_at, watcher_ids: r.watcher_ids },
     });
-    await underWay(client, { id: request.quote_request_id, actor });
     // E2E-21: the company's next step moves on: follow the costing up by its deadline.
+    // Before the request itself moves, so the task that asked for an answer says it was the costing.
     await leads().advanceStep(client, {
       leadId: request.lead_id, stage: "COSTING_REQUESTED", requestRef: request.public_ref, dueAt: r.due_at, actor,
     });
+    await underWay(client, { id: request.quote_request_id, actor });
     return r;
   });
 

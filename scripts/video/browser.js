@@ -45,6 +45,8 @@ function launch(options = {}) {
  */
 function localArgs(origin, port, env = process.env) {
   const host = new URL(origin);
+  // Without a port the first rule is not one, and Chromium then finds the name on the network: the deployed site.
+  if (!Number(port)) throw new Error("localArgs needs the port the app listens on, on this machine");
   // A machine whose outbound traffic goes through a proxy (a cloud session's HTTPS_PROXY) sends wss:// to
   // the proxy, which resolves the name itself, past the rule above: the tenant's host bypasses it.
   const proxy = env.HTTPS_PROXY || env.https_proxy;
@@ -68,6 +70,8 @@ const inEnglish = (context) =>
   context.addInitScript((key) => {
     try {
       window.sessionStorage.setItem(key, "en");
+      // A press is this person's only when it is recent, so it comes with its time.
+      window.sessionStorage.setItem(`${key}.at`, String(Date.now()));
     } catch {
       /* storage unavailable: the page is then in the company's language, and the picture shows it */
     }

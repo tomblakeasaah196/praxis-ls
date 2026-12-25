@@ -226,7 +226,7 @@ permissions, et elle est enregistrée sous votre nom.
 4. Appuyez sur **Confirm**. La modification est enregistrée, et la carte l'indique.
 
 Pour une réunion, **Repeats** propose les mêmes choix que l'agenda. Si le lieu est déjà réservé à cette
-heure, la carte le signale : appuyez sur **Book it anyway** (« Réserver quand même ») pour garder les deux, ou changez l'heure ou le
+heure, la carte le signale : appuyez sur **Book it anyway** (« Prévoir malgré tout ») pour garder les deux, ou changez l'heure ou le
 lieu et appuyez à nouveau sur **Confirm**.
 
 Pour ne pas faire la modification, ne faites rien : une carte non confirmée ne change rien, et elle reste

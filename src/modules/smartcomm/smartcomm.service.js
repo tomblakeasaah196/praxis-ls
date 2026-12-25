@@ -27,7 +27,7 @@ const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit")
 const { AppError } = require("../../utils/errors");
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
-const { COMMS_ENV, assertNotSandbox } = require("./smartcomm.env");
+const { COMMS_ENV, assertNotSandbox, isSandboxClient } = require("./smartcomm.env");
 const { mentionDetect } = require("@praxis/shared");
 const { guarded } = require("../../shared/notifications/record-label");
 
@@ -58,6 +58,9 @@ const NOT_IN_IT = "You are not in this conversation.";
  */
 const auditorRules = (client, groupId, attachments) =>
   require("../portal/portal_auditor_chat.service").assertStaffMayWrite(client, groupId, attachments);
+
+/** The workspace writes to chat, and chat draws its tasks: reached lazily so neither loads the other. */
+const taskCard = () => require("../dashboard/workspace/task-card");
 
 // ── Channels ──
 const listChannels = (client, actor, q) => repo.listChannelsForUser(client, actor.user_id, q);
@@ -372,6 +375,17 @@ function attachmentRow(messageId, a) {
       erp_label: a.erp_label ? String(a.erp_label).slice(0, 120) : null,
     };
   }
+  if (kind === "TASK") {
+    // The live card of a task the message is about (LED-09). Resolved at each
+    // read like the two above; the label is the title as the receiver was told
+    // it, for a reader who can no longer open the task.
+    return {
+      ...base,
+      attachment_kind: "TASK",
+      task_id: a.task_id || null,
+      erp_label: a.erp_label ? String(a.erp_label).slice(0, 300) : null,
+    };
+  }
   return { ...base, attachment_kind: "VAULT", vault_id: (a && a.vault_id) || null };
 }
 
@@ -382,6 +396,7 @@ function attachmentSummary(attachments) {
   if (list.some((a) => a && a.is_voice_note)) return "Sent a voice note";
   if (list.some((a) => a && a.attachment_kind === "ERP")) return "Shared a record";
   if (list.some((a) => a && a.attachment_kind === "CALL")) return "Shared a call summary";
+  if (list.some((a) => a && a.attachment_kind === "TASK")) return "Shared a task";
   const first = list[0] || {};
   if (first.kind === "IMAGE") return list.length > 1 ? `Sent ${list.length} photos` : "Sent a photo";
   if (first.kind === "VIDEO") return "Sent a video";
@@ -395,6 +410,7 @@ function attachmentWords(attachments) {
   if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Une note vocale"];
   if (list.some((a) => a && a.attachment_kind === "ERP")) return ["A record", "Une fiche"];
   if (list.some((a) => a && a.attachment_kind === "CALL")) return ["A call summary", "Un résumé d'appel"];
+  if (list.some((a) => a && a.attachment_kind === "TASK")) return ["A task", "Une tâche"];
   const first = list[0] || {};
   if (first.kind === "IMAGE") return n > 1 ? [`${n} photos`, `${n} photos`] : ["A photo", "Une photo"];
   if (first.kind === "VIDEO") return ["A video", "Une vidéo"];
@@ -411,7 +427,7 @@ function attachmentWords(attachments) {
  * "new message in Smart Comms". The chat card is still posted and still shows
  * up in the channel; only the duplicate notification is skipped.
  */
-async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null, fromPerson = false }) {
+async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null, fromPerson = false, auto = null }) {
   assertNotSandbox(client);
   // A file a PERSON attaches must be one chat already showed them (audit K1).
   // Members download a conversation's files without the Vault, so a message
@@ -451,7 +467,7 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
       body = queued.body; attachments = queued.attachments; replyTo = queued.reply_to;
       await require("./smartcomm.schedule.service").validateAttachments(client, groupId, attachments, replyTo);
     }
-    m = await writeMessage(client, { groupId, body, mediaVaultId, replyTo, attachments, actor, clientRef: scheduleId ? null : clientRef });
+    m = await writeMessage(client, { groupId, body, mediaVaultId, replyTo, attachments, actor, clientRef: scheduleId ? null : clientRef, auto });
     if (scheduleId) await scheduled.sent(client, scheduleId, m.message_id);
     await client.query("COMMIT");
   } catch (err) {
@@ -473,14 +489,19 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
  * event. No transaction of its own, so a caller can make it part of a larger
  * one (the call summary's send, audit B7); nothing here reaches outside the
  * database. `announceMessage` does that, after the commit.
+ *
+ * `auto` is a message the app writes in this person's name (`{ kind, facts }`,
+ * 15780): each reader is shown it in their own language, and `body` is what the
+ * receiver was sent.
  */
-async function writeMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, clientRef = null }) {
+async function writeMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, clientRef = null, auto = null }) {
   assertNotSandbox(client);
   await assertMember(client, groupId, actor.user_id);
   if (!body && !mediaVaultId && (!attachments || !attachments.length)) throw new AppError("EMPTY_MESSAGE", "Write a message or attach a file.", 422);
   await auditorRules(client, groupId, attachments);
   const row = { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo };
   if (clientRef) row.client_ref = clientRef;
+  if (auto) row.auto = JSON.stringify(auto);
   const m = await repo.insertMessage(client, row);
   await recordMentions(client, { messageId: m.message_id, groupId, body, senderId: actor.user_id || null });
   for (const a of attachments || []) {
@@ -611,6 +632,16 @@ async function notifyMentioned(client, { groupId, rows, m, body, attachments, ac
   if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: `${who} mentioned you${where}` }));
   if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: `${who} mentioned everyone${where}` }));
   return new Set([...named, ...everyone]);
+}
+
+/**
+ * A task changed: every conversation it was sent to draws its card again. The
+ * card is read live (workspace/task-card.js), so all it needs is a nudge.
+ * Best-effort, and nothing in TEST, whose tasks are in no chat.
+ */
+async function taskChanged(client, taskId) {
+  if (isSandboxClient(client)) return;
+  for (const groupId of await repo.groupsWithTask(client, taskId)) rtPublish(groupId, "comms:message_edited", { group_id: groupId });
 }
 
 /** After the commit: link previews, the realtime broadcast and the members'
@@ -771,7 +802,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const THROUGH_CONTEXT = 10;
 const THROUGH_MAX = 2000;
 
-async function thread(client, { groupId, actor, limit, before, beforeId, throughId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null }) {
+async function thread(client, { groupId, actor, limit, before, beforeId, throughId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null, taskReach = {} }) {
   await assertMember(client, groupId, actor.user_id);
   await repo.touchPresence(client, groupId, actor.user_id);
   // `before` is a query-string value and can arrive as an array (`?before=x&
@@ -855,6 +886,10 @@ async function thread(client, { groupId, actor, limit, before, beforeId, through
     .map((a) => ({ call_id: a.call_id, message_id: a.message_id }));
   const callCards = await pipeline.cardsForCallIds(client, callRefs);
 
+  // Tasks (LED-09), on the same terms: one read per page, for this reader.
+  const taskRefs = attachments.filter((a) => a.attachment_kind === "TASK" && a.task_id).map((a) => ({ task_id: a.task_id, label: a.erp_label }));
+  const taskCards = !taskRefs.length ? new Map() : await taskCard().cardsFor(client, taskRefs, { user_id: actor.user_id, ...taskReach });
+
   const starSet = new Set(starred);
   const byMessage = new Map(ids.map((id) => [id, { attachments: [], reactions: [] }]));
   for (const a of attachments) {
@@ -865,7 +900,9 @@ async function thread(client, { groupId, actor, limit, before, beforeId, through
         ? { ...a, erp_card: cardByKey.get(`${a.erp_kind}:${a.erp_id}`) || null }
         : a.attachment_kind === "CALL"
           ? { ...a, call_card: callCards.get(`${a.message_id}:${a.call_id}`) || null }
-          : a,
+          : a.attachment_kind === "TASK"
+            ? { ...a, task_card: taskCards.get(a.task_id) || null }
+            : a,
     );
   }
   for (const r of reactions) {
@@ -1161,10 +1198,11 @@ async function certifiedExport(client, { groupId, actor = {} }) {
 const findDossierChannel = (client, { dossierId }) => repo.findDossierChannel(client, dossierId);
 
 module.exports = {
+  assertMember,
   listChannels, getChannel, createChannel, setArchived, findDossierChannel,
   addMember, removeMember, leaveChannel, renameChannel, updateGroupInfo, listMembers, setPinned,
   setMemberRole, setGroupPhoto, removeGroupPhoto, sharedMedia,
-  postMessage, writeMessage, announceMessage, editMessage, deleteMessage, thread,
+  postMessage, writeMessage, announceMessage, taskChanged, editMessage, deleteMessage, thread,
   react, star, starred, search, markRead, messageInfo, unread,
   getDraft, saveDraft, clearDraft,
   listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,

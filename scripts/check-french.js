@@ -91,6 +91,7 @@ function wrongWith(english, french) {
   if (french === english && /\s/.test(english) && ENGLISH_WORDS.test(words)) return "the English copied over";
   const bare = french.replace(/\b\w+:\/\/\S*|\bmailto:|\b(from|to|subject|has|is|in):\S*|\d{1,2}:\d\d/g, "");
   if (/[\p{L}\d)}\]»%"'’][:;!?](?=\s|$)/u.test(bare)) return "French puts a space before : ; ! and ?";
+  if (/«(?!\s)|(?<!\s)»/.test(french)) return "French puts a space after « and before »";
   if (/[\u00a0\u202f]/.test(french)) return "type an ordinary space: the app makes it a no-break one";
   for (const [never, instead] of SETTLED) if (never.test(words)) return `"${words.match(never)[0]}" is settled as ${instead}`;
   return null;

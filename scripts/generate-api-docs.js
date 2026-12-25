@@ -133,11 +133,7 @@ function renderApi(contract) {
     + "had already drifted; a hand-written spec would have done the same.",
   );
   L.push("");
-  L.push(`| | |`);
-  L.push(`|---|---|`);
-  L.push(`| Routes | ${contract.route_count} |`);
-  L.push(`| Modules mounted | ${contract.modules_mounted} |`);
-  L.push(`| API version | ${contract.api_version || "unversioned (F-18)"} |`);
+  L.push(`API version: ${contract.api_version || "unversioned (F-18)"}.`);
   L.push("");
 
   L.push("## The out-of-band request contract");
@@ -200,7 +196,9 @@ function renderApi(contract) {
 
   L.push("## Routes");
   L.push("");
-  L.push(`All ${routes.length} mounted routes, grouped by path prefix.`);
+  // No totals in these files: two branches that each add a route or a code
+  // either clash on the number, or agree on the same wrong one and turn main red.
+  L.push("Every mounted route, grouped by path prefix.");
   L.push("");
   {
     const groups = new Map();
@@ -265,7 +263,7 @@ function renderErrors(codes) {
     L.push("");
   }
 
-  L.push(`## All codes (${codes.size})`);
+  L.push("## All codes");
   L.push("");
   L.push("| Code | Status | Raised | Alias of |");
   L.push("|---|---|---|---|");

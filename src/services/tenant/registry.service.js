@@ -15,6 +15,7 @@ require("../../shared/db/pg-date-types");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const { guardPool, kindOf } = require("../../shared/db/db-outage");
+const { runAfterCommit, dropAfterCommit } = require("../../shared/db/tx");
 const dbCredentials = require("./db-credential.service");
 
 const HOST_TTL_MS = 60_000;
@@ -748,7 +749,11 @@ async function withTenantConnection(meta, env, fn) {
   const client = await acquire(meta, env);
   const pin = POOLED ? client[NEEDS_PIN] : null;
   try {
-    if (!pin) return await fn(client);
+    if (!pin) {
+      const out = await fn(client);
+      await runAfterCommit(client);
+      return out;
+    }
 
     // WS-S1 — the pooled sandbox path (and any tenant whose role predates the
     // server-side default). `SET LOCAL` is transaction-scoped, and a transaction
@@ -770,6 +775,7 @@ async function withTenantConnection(meta, env, fn) {
       throw err;
     }
   } finally {
+    dropAfterCommit(client);
     client.release();
   }
 }

@@ -8,11 +8,14 @@
  * must be a leaf — the same invariant chart_of_accounts.service enforces), so
  * the parent keeps rolling up its children instead of taking postings itself.
  *
- * Mirror accounts — customer advances received (4191), advances paid to a
- * supplier (4091), supplier WHT (4474) — are created LAZILY the first time one
- * is needed, and are linked back to the party by SHARING THE AUX SUFFIX: a
- * client whose aux account is 41110007 has its advances-received account at
- * 41910007. No extra column is needed to find the pair — the suffix is the link.
+ * Mirror accounts, for a client's advances received (4191) and the advances paid
+ * to a supplier (4091), are created LAZILY the first time one is needed, and are
+ * linked back to the party by SHARING THE AUX SUFFIX: a client whose aux account
+ * is 41110007 has its advances-received account at 41910007.
+ *
+ * Tax withheld from a supplier has no such account: it is owed to the State, not
+ * to the supplier, so every bill credits the same 4474 (`tax_withheld` in the
+ * finance accounts).
  *
  * On archive the aux account is DEACTIVATED, never deleted: journal lines
  * reference it, and the roll-up must stay reconstructable.
@@ -50,8 +53,8 @@ const PARTY = {
   supplier: {
     table: "supplier_master", pk: "supplier_id", parent: "4011",
     labelFr: "Fournisseur", labelEn: "Supplier",
-    mirrors: { ADVANCE: "4091", WHT: "4474" },
-    mirrorColumns: { ADVANCE: "coa_advance_account", WHT: "coa_wht_account" },
+    mirrors: { ADVANCE: "4091" },
+    mirrorColumns: { ADVANCE: "coa_advance_account" },
     missing: { code: "SUPPLIER_REQUIRED", message: "Choose the supplier first: the amount is recorded on that supplier's own account." },
   },
 };
@@ -67,7 +70,6 @@ const CONTROL_ACCOUNTS = Object.values(PARTY).map((c) => c.parent);
 
 const MIRROR_LABEL = {
   ADVANCE: { fr: "Avances", en: "Advances" },
-  WHT: { fr: "Retenue à la source", en: "Withholding" },
 };
 
 // ── Pure helpers (unit-tested directly) ─────────────────────────────────────
@@ -104,7 +106,7 @@ function mirrorCodeFor(auxCode, mirrorParent) {
  *
  * @param {object} a
  * @param {string} a.auxCode        the party's aux account code.
- * @param {string} a.mirrorParent   the mirror control account (4191/4091/4474).
+ * @param {string} a.mirrorParent   the mirror control account (4191/4091).
  * @param {boolean} a.suffixTaken   is the suffix-shared code already in the COA?
  * @param {?string} a.maxMirrorChild highest existing child under `mirrorParent`.
  */
@@ -188,9 +190,9 @@ async function allocateAux(client, { kind, partyId }) {
 }
 
 /**
- * Ensure the mirror account (ADVANCE for either party, WHT for suppliers)
- * exists, creating it lazily. Allocates the base aux account first if the party
- * does not have one yet, so the suffix the mirror shares is defined.
+ * Ensure the party's mirror account (ADVANCE) exists, creating it lazily.
+ * Allocates the base aux account first if the party does not have one yet, so
+ * the suffix the mirror shares is defined.
  */
 async function ensureMirror(client, { kind, partyId, mirror }) {
   const cfg = PARTY[kind];

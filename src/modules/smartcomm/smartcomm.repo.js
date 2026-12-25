@@ -404,7 +404,7 @@ async function replyPreviews(client, groupId, messageIds) {
   const ids = [...new Set((messageIds || []).filter(Boolean))];
   if (!ids.length) return new Map();
   const { rows } = await client.query(
-    "SELECT m.message_id, left(m.body, 280) AS body, m.deleted_at, m.sender_user_id, u.full_name AS sender_name, " +
+    "SELECT m.message_id, left(m.body, 280) AS body, m.auto, m.deleted_at, m.sender_user_id, u.full_name AS sender_name, " +
       "(SELECT md.kind FROM comms_attachment a LEFT JOIN comms_media md ON md.media_id = a.media_id " +
       "  WHERE a.message_id = m.message_id ORDER BY a.created_at, a.attachment_id LIMIT 1) AS attachment_kind, " +
       "EXISTS (SELECT 1 FROM comms_attachment a WHERE a.message_id = m.message_id) AS has_attachment " +
@@ -413,6 +413,7 @@ async function replyPreviews(client, groupId, messageIds) {
   return new Map(rows.map((r) => [r.message_id, {
     message_id: r.message_id,
     body: r.deleted_at ? null : r.body,
+    auto: r.deleted_at ? null : r.auto,
     deleted: !!r.deleted_at,
     sender_user_id: r.sender_user_id,
     sender_name: r.sender_name || null,
@@ -479,8 +480,9 @@ async function acknowledgeMessage(client, messageId, userId) {
   );
   return rows[0] || null;
 }
+// Once a person has edited it, a message the app wrote for them is theirs, in the words they chose.
 async function editMessage(client, id, body) {
-  const { rows } = await client.query("UPDATE comms_message SET body = $2, edited_at = now() WHERE message_id = $1 AND deleted_at IS NULL RETURNING *", [id, body]);
+  const { rows } = await client.query("UPDATE comms_message SET body = $2, auto = NULL, edited_at = now() WHERE message_id = $1 AND deleted_at IS NULL RETURNING *", [id, body]);
   return rows[0] || null;
 }
 async function softDeleteMessage(client, id) {
@@ -748,7 +750,7 @@ async function listAttachmentsForMessages(client, messageIds) {
   if (!messageIds || !messageIds.length) return [];
   const { rows } = await client.query(
     `SELECT a.attachment_id, a.message_id, a.attachment_kind, a.vault_id, a.media_id,
-            a.erp_kind, a.erp_id, a.erp_label, a.call_id,
+            a.erp_kind, a.erp_id, a.erp_label, a.call_id, a.task_id,
             a.filename, a.content_type, a.size_bytes,
             a.created_at,
             m.kind AS media_kind, m.width, m.height, m.duration_ms, m.waveform,
@@ -761,6 +763,14 @@ async function listAttachmentsForMessages(client, messageIds) {
     [messageIds],
   );
   return rows;
+}
+
+/** The conversations a task's card was sent to. */
+async function groupsWithTask(client, taskId) {
+  const { rows } = await client.query(
+    "SELECT DISTINCT m.group_id FROM comms_attachment a JOIN comms_message m ON m.message_id = a.message_id " +
+      "WHERE a.task_id = $1 AND m.deleted_at IS NULL", [taskId]);
+  return rows.map((r) => r.group_id);
 }
 
 /** Reactions for a page of messages, grouped the same way listReactions groups
@@ -977,7 +987,7 @@ module.exports = {
   markChannelRead, unreadCountForUser,
   mentionPeople, replaceMentions, listMentions, mentionsOfUser,
   markDelivered, receiptMembers, messageReceipts, findMessageByClientRef, listCallsForThread,
-  addAttachment, listAttachments, listAttachmentsForMessages,
+  addAttachment, listAttachments, groupsWithTask, listAttachmentsForMessages,
   listReactionsForMessages, listStarsForMessages,
   insertMedia, getMedia, setMediaTranscript, setMediaPromoted, voiceTranscriptsForGroup,
   getDraft, upsertDraft, deleteDraft,

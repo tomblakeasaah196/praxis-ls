@@ -110,8 +110,14 @@ export function ForwardDialog({
   const searching = !!typed && (q !== typed || !found || found.q !== typed) && !searchError;
 
   const attachments = forwardableAttachments(message);
+  // A task's card is not carried along: whoever receives the forward was not
+  // given the task. Its title is, so the words still say what they are about.
+  const tasks = (message.attachments || [])
+    .filter((a) => a.attachment_kind === "TASK")
+    .map((a) => a.task_card?.title || a.erp_label)
+    .filter(Boolean);
   const body = message.body
-    ? `${tr("Forwarded")}: ${message.body}`
+    ? [`${tr("Forwarded")}: ${message.body}`, ...tasks].join("\n")
     : attachments.length
       ? tr("Forwarded")
       : "";

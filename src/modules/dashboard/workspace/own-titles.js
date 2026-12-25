@@ -29,6 +29,9 @@ const BLANKS = {
   company: { pattern: "[\\p{Lu}\\p{N}].*" },
   person: { pattern: `${NAME}(?: (?:${NAME}|${PARTICLE}))*` },
   post: { pattern: ".+" },
+  // A client or a visitor, written as they are on their record.
+  party: { pattern: ".+", none: { en: "a client", fr: "un client" } },
+  file: { pattern: "\\S*\\d\\S*" },
 };
 
 /** By name, in the order they are tried: the fuller sentence first. */
@@ -36,6 +39,12 @@ const TITLES = {
   PRICE_FOR: { on: "costing_request", en: "Price {request} for {company}", fr: "Chiffrer {request} pour {company}" },
   PRICE: { on: "costing_request", en: "Price {request}", fr: "Chiffrer {request}" },
   FOLLOW_UP: { on: "applicant", en: "Follow up with {person}", fr: "Relancer {person}" },
+  // The tasks Praxis gives a team (LED-09, team-task.service.js). A lead's are its next steps.
+  ENQUIRY: { on: "contact_enquiry", en: "Answer the message from {party}", fr: "Répondre au message de {party}" },
+  NEW_FILE: { on: "dossier", en: "Complete the new file {file} for {party}", fr: "Compléter le nouveau dossier {file} de {party}" },
+  PAYMENT: { on: "payment_proof", en: "Confirm the payment from {party}", fr: "Confirmer le paiement de {party}" },
+  ANSWER: { on: "client_request", en: "Check the answer from {party}", fr: "Vérifier la réponse de {party}" },
+  DOCUMENT: { on: "client_request", en: "Check the document from {party}", fr: "Vérifier le document de {party}" },
   INTERVIEW_FOR: { on: "applicant", event: true, en: "Interview: {person} for {post}", fr: "Entretien : {person} pour {post}" },
   INTERVIEW: { on: "applicant", event: true, en: "Interview: {person}", fr: "Entretien : {person}" },
 };

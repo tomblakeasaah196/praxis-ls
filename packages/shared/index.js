@@ -18,6 +18,7 @@ const entityCommon = require("./schemas/entity-common");
 const siteSettings = require("./schemas/site-settings");
 const siteBrand = require("./schemas/site-brand");
 const callSummary = require("./schemas/call-summary");
+const chatCleanUp = require("./schemas/chat-clean-up");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
 const carrier = require("./schemas/carrier");
@@ -38,6 +39,7 @@ const quickPin = require("./rules/quick-pin");
 const dictionarySibling = require("./rules/dictionary-sibling");
 const previewLinks = require("./rules/preview-links");
 const packageSizes = require("./rules/packages");
+const lineMoney = require("./rules/line-money");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
 const pwaDesign = require("./pwa-design");
@@ -56,6 +58,7 @@ const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
 const costingRequest = require("./schemas/costing-request");
+const workspaceTask = require("./schemas/workspace-task");
 const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
@@ -107,6 +110,9 @@ exports.siteBrand = siteBrand;
 // Shared because the draft is EDITED before it is sent — a shape the client
 // believes legal and the API refuses is a draft nobody can send.
 exports.callSummary = callSummary;
+// "Clean Up and Send" in a chat: which messages it is offered on, and what the
+// API accepts. Shared so the button never appears on a message it would refuse.
+exports.chatCleanUp = chatCleanUp;
 // The AI-suggested OHADA posting of a dictionary line (meeting 6, F3): the API
 // parses the model's answer and the wizard's request with it, the wizard sends
 // the provenance it saves with. One shape, so a suggestion the screen shows is
@@ -161,6 +167,7 @@ exports.quickPin = quickPin;
 exports.dictionarySibling = dictionarySibling;
 exports.previewLinks = previewLinks;
 exports.packageSizes = packageSizes;
+exports.lineMoney = lineMoney;
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).
 // Shared because the Story tab blocks the save with the same answer the API
@@ -265,6 +272,7 @@ exports.quoteRequest = quoteRequest;
 exports.lead = lead;
 // Costing requests (ENG-04): Sales asks Operations to price a request.
 exports.costingRequest = costingRequest;
+exports.workspaceTask = workspaceTask;
 // The Account Opening Form B2B (owner, 18/12/2026): the answers a company signs
 // to become a client, the register and tax rules by country, and the staff
 // settings. The API parses with it and serves the rules to the website, which

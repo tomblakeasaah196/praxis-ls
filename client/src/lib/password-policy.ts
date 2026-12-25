@@ -32,6 +32,7 @@ export const PASSWORD_MIN_LENGTH = 8;
 export function passwordRules(pw: string) {
   return [
     {
+      // @prose:keep one rule of a list, read as the end of "A password needs"
       label: tv("At least {{n}} characters", { n: PASSWORD_MIN_LENGTH }),
       ok: pw.length >= PASSWORD_MIN_LENGTH,
     },

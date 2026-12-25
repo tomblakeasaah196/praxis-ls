@@ -355,7 +355,8 @@ On a phone, the list fills the screen: press a line to open its page, and press 
 6. Press **Next**, check the **Review** and press **Create Item**.
 
 A line you do not re-bill to a client (bank charges, office supplies, your own staff transport) is not
-**Billable**. A billable line needs a Sale rule, or no invoice can carry it.
+**Billable**: a costing counts it, and a quotation or an invoice refuses it. A billable line needs a Sale
+rule, or no invoice can carry it.
 
 [Watch: the new line form](video:mds1-services-costs-rates@03:16)
 

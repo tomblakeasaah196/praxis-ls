@@ -20,7 +20,7 @@
  *   2. THE DUPLICATE CHECK: the same company, typed another way, is refused
  *      with the row it already is.
  *   3. A WEBSITE QUOTE FROM A KNOWN EMAIL lands on the existing row: one
- *      company, two requests, one next step on the owner's desk.
+ *      company, two requests, a task for each on the owner's desk.
  *   4. ACCEPTANCE UNDER RETRY opens exactly one operations file, converts one
  *      client, wins one request, with the handler delivered twice at once and
  *      once more after.
@@ -51,7 +51,7 @@ d("Sales lean revamp PR 2 (real Postgres)", () => {
   let pool;
   const ENTITY = process.env.TEST_ENTITY_ID;
   const OWNER = uid();
-  let previousDefaultOwner;
+  let previousTasks;
 
   /** A connection on the tenant schema. */
   async function connect() {
@@ -71,13 +71,14 @@ d("Sales lean revamp PR 2 (real Postgres)", () => {
          VALUES ($1, $2, 'Revamp Owner', 'not-a-hash', 'ACTIVE')`,
         [OWNER, `owner-${tag()}@revamp.test`],
       );
-      // …and the default sales owner, so a website lead with no row is hers.
-      const { rows } = await c.query("SELECT value FROM setting WHERE section = 'sales' AND key = 'default_owner'");
-      previousDefaultOwner = rows[0] ? rows[0].value : null;
+      // …and the one person a new lead is asked of (Task Settings), so a
+      // website lead with no row is theirs.
+      const { rows } = await c.query("SELECT value FROM setting WHERE section = 'workspace' AND key = 'auto_tasks'");
+      previousTasks = rows[0] ? rows[0].value : null;
       await c.query(
-        `INSERT INTO setting (section, key, value) VALUES ('sales', 'default_owner', $1::jsonb)
+        `INSERT INTO setting (section, key, value) VALUES ('workspace', 'auto_tasks', $1::jsonb)
          ON CONFLICT (section, key) DO UPDATE SET value = EXCLUDED.value`,
-        [JSON.stringify({ user_id: OWNER })],
+        [JSON.stringify({ kinds: { LEAD_NEW: { on: true, receivers: "PEOPLE", user_ids: [OWNER], priority: "HIGH" } } })],
       );
     } finally {
       c.release();
@@ -88,10 +89,10 @@ d("Sales lean revamp PR 2 (real Postgres)", () => {
     if (!pool) return;
     const c = await connect();
     try {
-      if (previousDefaultOwner) {
-        await c.query("UPDATE setting SET value = $1::jsonb WHERE section = 'sales' AND key = 'default_owner'", [JSON.stringify(previousDefaultOwner)]);
+      if (previousTasks) {
+        await c.query("UPDATE setting SET value = $1::jsonb WHERE section = 'workspace' AND key = 'auto_tasks'", [JSON.stringify(previousTasks)]);
       } else {
-        await c.query("DELETE FROM setting WHERE section = 'sales' AND key = 'default_owner'");
+        await c.query("DELETE FROM setting WHERE section = 'workspace' AND key = 'auto_tasks'");
       }
     } finally {
       c.release();
@@ -322,7 +323,7 @@ d("Sales lean revamp PR 2 (real Postgres)", () => {
       expect(typed.similar.concat(typed.exact).map((r) => r.lead_id)).toContain(first.lead_id);
     });
 
-    test("a website quote from a known email lands on the existing row: one company, two requests, one next step", async () => {
+    test("a website quote from a known email lands on the existing row: one company, two requests, a task for each", async () => {
       const t = tag();
       const body = {
         requester_name: "Ada", requester_company: `Douala Fish ${t}`, requester_email: `ada-${t}@fish.test`,
@@ -335,9 +336,10 @@ d("Sales lean revamp PR 2 (real Postgres)", () => {
       expect(rows[0].lead_id).toBe(rows[1].lead_id);
       const row = await leads.get(c, rows[0].lead_id);
       expect(row).toMatchObject({ source: "WEBSITE", owner_user_id: OWNER, status: "OPEN" });
-      expect(row.next_step).toMatchObject({ action: "Answer website request" });
-      const { rows: steps } = await c.query("SELECT count(*)::int AS n FROM task WHERE entity_type = 'lead' AND entity_id = $1", [row.lead_id]);
-      expect(steps[0].n).toBe(1);
+      const action = `Answer the website request from ${body.requester_company}`;
+      expect(row.next_step).toMatchObject({ action });
+      const { rows: steps } = await c.query("SELECT title, status, assigned_to, priority FROM task WHERE entity_type = 'lead' AND entity_id = $1", [row.lead_id]);
+      expect(steps).toEqual([1, 2].map(() => ({ title: action, status: "TO_DO", assigned_to: OWNER, priority: "HIGH" })));
     });
 
     test("the loop: Done with a next step; Done without one refused on an open prospect; Archive loses what was open", async () => {

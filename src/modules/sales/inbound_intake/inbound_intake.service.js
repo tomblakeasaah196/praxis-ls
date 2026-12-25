@@ -52,6 +52,7 @@ const rules = require("./inbound_intake.rules");
 // used before: a nested BEGIN/COMMIT that committed the outer transaction early.
 const leads = require("../lead/lead.service");
 const stepWords = require("../lead/lead.step-words");
+const ownTitles = require("../../dashboard/workspace/own-titles");
 const vault = require("../../vault/document_vault/document_vault.service");
 // The website's sending mailbox (Settings › Website › Messages) also answers enquiries.
 const websiteSettings = require("../public_intake/website-messages.settings");
@@ -64,6 +65,28 @@ const { logger } = require("../../../config/logger");
 const { atomically } = require("../../../shared/db/tx");
 
 const ref = (id) => "contact_enquiry:" + id;
+const teamTasks = () => require("../../dashboard/workspace/team-task.service");
+
+/** A message left on the website, as against one a colleague writes down here. */
+const FROM_WEBSITE = new Set(["WEBSITE", "WEBSITE_MESSAGE"]);
+
+/**
+ * "Answer the message from X", for everybody who works on enquiries and the
+ * first of them to take it (LED-09). Before the message is announced, so nobody
+ * hears of it twice. Closed by the reply, by raising the lead, or by closing it.
+ */
+const askForAnswer = (client, row) => teamTasks().give(client, {
+  kind: "ENQUIRY", entityType: "contact_enquiry", entityId: row.contact_enquiry_id,
+  title: ownTitles.write("ENQUIRY", { party: row.name || row.company_name || row.email }),
+  facts: {
+    ref: ref(row.contact_enquiry_id), company: row.company_name || null, contact: row.name || null,
+    phone: row.phone || null, email: row.email || null, number: row.public_ref || null,
+    lines: row.subject ? [{ en: ["Subject", row.subject], fr: ["Objet", row.subject] }] : [],
+    note: row.message || null,
+  },
+});
+const messageHandled = (client, { id, how, actor }) =>
+  teamTasks().closeFor(client, { kind: "ENQUIRY", entityType: "contact_enquiry", entityId: id, how, actor });
 
 /** Rows a CSV export will stream before it tells the caller it truncated. */
 const EXPORT_CAP = 10000;
@@ -83,6 +106,7 @@ const MAIL_PURPOSE = "SUPPORT";
 async function submitEnquiry(client, { data, actor = {} }) {
   return atomically(client, async () => {
     const row = await repo.insertEnquiry(client, data);
+    if (FROM_WEBSITE.has(row.source)) await askForAnswer(client, row);
     await emitEvent(client, {
       eventTypeKey: events.ENQUIRY_CREATED, moduleKey: events.MODULE,
       entityRef: ref(row.contact_enquiry_id), actorUserId: actor.user_id || null,
@@ -102,6 +126,7 @@ async function transition(client, { id, to, actor = {} }) {
   if (!before) throw new AppError("NOT_FOUND", "Enquiry not found", 404);
   rules.assertTransition(before.status, to);
   const row = await repo.updEnquiry(client, id, { status: to });
+  if (to === "CLOSED") await messageHandled(client, { id, how: "CLOSED", actor });
   const key = events.enquiryTransition(before.status, to);
   await emitEvent(client, { eventTypeKey: key, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: key, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
@@ -355,6 +380,7 @@ async function respond(client, { id, body, subject = null, attachmentDocIds = []
     responded_at: new Date().toISOString(),
     responded_by_user_id: actor.user_id || null,
   });
+  await messageHandled(client, { id, how: "EMAILED", actor });
   await emitEvent(client, { eventTypeKey: events.ENQUIRY_RESPONDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.ENQUIRY_RESPONDED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
 
@@ -419,6 +445,7 @@ async function triageEnquiry(client, { id, toLead = false, close = false, actor 
     let row = Object.keys(fields).length ? await repo.updEnquiry(client, id, fields) : e;
 
     if (fields.lead_id) {
+      await messageHandled(client, { id, how: "LEAD_MADE", actor });
       await emitEvent(client, { eventTypeKey: events.ENQUIRY_ROUTED_TO_LEAD, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     }
     await audit(client, { actorUserId: actor.user_id || null, action: "contact_enquiry.triaged", moduleKey: events.MODULE, entityRef: ref(id), before: e, after: { lead_id: leadId, lead_created: Boolean(found && found.created) } });

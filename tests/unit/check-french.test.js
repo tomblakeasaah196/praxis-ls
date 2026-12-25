@@ -66,6 +66,8 @@ describe("the screens: a text that is asked for", () => {
   it("knows the menus' own list and the dotted keys", () => {
     expect(inside(`<b>{navT(t, "Approvals")}{t("hr.title")}</b>`)).toEqual([]);
     expect(inside(`<b>{navT(t, "Audit Trail")}{t("hr.subtitle")}</b>`)).toEqual(["missing Audit Trail", "missing hr.subtitle"]);
+    // A page's title is its name in the menu: tr() finds it there.
+    expect(inside(`<b>{tr("Approvals")}</b>`)).toEqual([]);
   });
 
   it("refuses a sentence built before it is looked up", () => {
@@ -332,6 +334,7 @@ describe("what an alert says", () => {
     "{{record}} is late.": "En retard : {{record}}.", "It is late.": "En retard.", "Still required: {{list}}.": "Encore obligatoire : {{list}}.",
     "Passed on to {{holder}}.": "Transmis à {{holder}}.", "It was declined: {{typed}}": "Refusé : {{typed}}", "Security: {{event}}": "Sécurité : {{event}}",
     "{{name}} sent {{n}} documents": "{{name}} a envoyé {{n}} documents",
+    "{{event}} on {{record}}": "{{event}} : {{record}}", "{{stage}} is late": "{{stage}} est en retard",
   };
   const french = frenchOf(readDictionary(dictionary(WORDS)));
   const server = (source, file = "src/modules/x/x.service.js") => scanServer({ root: ROOT, french, sources: { [path.join(ROOT, file)]: source } }).map((f) => f.text);
@@ -340,6 +343,9 @@ describe("what an alert says", () => {
   it("needs the French of its title and of its line", () => {
     expect(alert(`"New lead"`, "`From ${row.name}`")).toEqual([]);
     expect(alert(`"New enquiry"`, "`Sent by ${row.name}`")).toEqual(["New enquiry", "Sent by {{name}}"]);
+    // However it is sent: by a function of its own, or as the two words a helper answers with.
+    expect(server(`tell(client, { userId, title: "New enquiry", body: "Call them back" });`)).toEqual(["New enquiry", "Call them back"]);
+    expect(server(`const words = (row) => ({ title: "New enquiry", body: \`Sent by \${row.name}\` });`)).toEqual(["New enquiry", "Sent by {{name}}"]);
     // An answer with a title is not an alert.
     expect(server(`return { title: "New enquiry", total: 3 };`)).toEqual([]);
   });
@@ -360,6 +366,8 @@ describe("what an alert says", () => {
     expect(alert(`"New lead"`, "`Still required: ${labels.join(\", \")}.`")).toEqual([]);
     expect(alert(`"New lead"`, `"Still required: Legal name, Lorry."`)).toEqual(["Still required: Legal name, Lorry."]);
     expect(alert(`"New lead"`, `"Security: Lorry changed"`)).toEqual(["Security: Lorry changed"]);
+    // Another sentence of the dictionary, gap and all, is not a word.
+    expect(alert(`"New lead"`, "`${stage} is late on invoice ${row.number}`")).toEqual(["{{stage}} is late on invoice {{number}}"]);
     // Somebody, or a role; what somebody typed.
     expect(alert(`"New lead"`, "`Passed on to ${role ? `the ${role}` : person}.`")).toEqual([]);
     expect(alert(`"New lead"`, "`It was declined: ${note}`")).toEqual([]);
@@ -431,6 +439,7 @@ describe("what is wrong with one French text", () => {
     ["the English copied over", "Save the changes for good", "Save the changes for good", /English copied over/],
     ["no space before a colon", "Total: {{n}}", "Total: {{n}}", /space before/],
     ["no space before a question mark", "Sure?", "Sûr?", /space before/],
+    ["quotation marks shut on their words", "Press “Save”.", "Cliquez sur «Enregistrer».", /after « and before »/],
     ["a no-break space typed by hand", "Total: 3", "Total\u202f: 3", /ordinary space/],
     ["a word settled otherwise", "Operations file", "Dossier d'exploitation", /dossier d'opérations/],
     ["the English name of something that has a French one", "Praxis AI", "Praxis AI", /IA Praxis/],

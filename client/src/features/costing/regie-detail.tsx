@@ -43,6 +43,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
+import { regieStateLabel, regieTone } from "./regie-model";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
 /** What a cost proof may be (Q8) — whatever the supplier actually sent. The
@@ -51,27 +52,6 @@ import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vaul
  *  colour scan of a customs file clears 5 MB routinely (13801). */
 const PROOF_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx";
 const PROOF_MAX_BYTES = 15 * 1024 * 1024;
-
-const STATE_TONE: Record<string, Tone> = {
-  ISSUED: "blue",
-  PARTIALLY_JUSTIFIED: "warn",
-  JUSTIFIED: "ok",
-  AGED_UNJUSTIFIED: "bad",
-  QUERIED: "orange",
-};
-export const regieTone = (s?: string | null): Tone =>
-  STATE_TONE[String(s || "").toUpperCase()] || "mute";
-
-const STATE_LABEL: Record<string, string> = {
-  ISSUED: "Issued",
-  PARTIALLY_JUSTIFIED: "Partly Justified",
-  JUSTIFIED: "Justified",
-  AGED_UNJUSTIFIED: "Aged Unjustified",
-  QUERIED: "Queried",
-};
-/** An advance's state in words. They agree with « avance » in French. */
-export const regieStateLabel = (s?: string | null) =>
-  trc(STATE_LABEL[String(s || "").toUpperCase()] || String(s || "—"), "advance");
 
 const KIND_LABEL: Record<api.RegieRetirementKind, string> = {
   RECEIPT: "Receipt",
@@ -164,6 +144,7 @@ export function MyAdvances({
   return (
     <Panel
       title={tr("My Advances")}
+      // @prose:keep a count and an amount
       subtitle={tv("{{n}} open · {{amount}} to justify", { n: num(rows.length), amount: money(owed) })}
       className="mb-4"
     >
