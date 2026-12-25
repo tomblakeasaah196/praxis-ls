@@ -152,7 +152,7 @@
       "module_key": "MOD-80",
       "purpose": "The public website, page by page: one card for each page (Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify, Legal) with its photographs, words, section switches, search title and description, and whether it is published; plus the site options (languages, top rail) and the SEO and AI profile. The same website in Test and Live; publishing decides what visitors see.",
       "actions": [],
-      "title_fr": "Pages du site web"
+      "title_fr": "Pages du site"
     },
     {
       "id": "settings_website_page",
