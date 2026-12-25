@@ -111,7 +111,7 @@ export const FONTS: FontDef[] = [
     name: "Noto Sans",
     stack: variableStack("Noto Sans", "sans"),
     role: "sans",
-    note: "Widest glyph coverage here — built for global scripts.",
+    note: "Widest glyph coverage here, built for global scripts.",
     load: () => import("@fontsource-variable/noto-sans"),
   },
   {

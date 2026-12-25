@@ -20,7 +20,7 @@ import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl, type UploadProfile } from "@/lib/image-compress";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { branding as brandingRules } from "@shared";
 
 /** "pending backend" badge. */
@@ -101,7 +101,7 @@ export function SettingsCard({
           <h2 className="font-display text-lg tracking-tight">{title}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {desc && <InfoHint label={`About ${title}`}>{desc}</InfoHint>}
+          {desc && <InfoHint label={tv("About {{what}}", { what: title })}>{desc}</InfoHint>}
           {action}
           {soon && <Soon />}
         </div>
@@ -159,7 +159,7 @@ export function Field({
             announcing as "Current Password About Current Password". §3.17. */}
         <Label htmlFor={single ? controlId : undefined}>{label}</Label>
         {about && (
-          <InfoHint label={`About ${label}`} textId={aboutId}>
+          <InfoHint label={tv("About {{what}}", { what: label })} textId={aboutId}>
             {about}
           </InfoHint>
         )}
@@ -316,7 +316,7 @@ export function Slider({
           {/* SIBLING of the <Label>, never inside it. §3.17. */}
           <Label htmlFor={id}>{label}</Label>
           {about && (
-            <InfoHint label={`About ${label}`} textId={aboutId}>
+            <InfoHint label={tv("About {{what}}", { what: label })} textId={aboutId}>
               {about}
             </InfoHint>
           )}
@@ -394,7 +394,7 @@ export function ColorRow({
             </label>
             {/* SIBLING of the label, never inside it. §3.17. */}
             {about && (
-              <InfoHint label={`About ${label}`} textId={aboutId}>
+              <InfoHint label={tv("About {{what}}", { what: label })} textId={aboutId}>
                 {about}
               </InfoHint>
             )}

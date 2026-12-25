@@ -199,7 +199,9 @@ export default defineConfig({
         // it out of the entry chunk; when that lands this can come back down.
         // 17/12/2026: People & HR in French (744 strings) took the entry chunk
         // to 3.23 MB, over 3 MiB, so the same reasoning moved it to 4 MiB.
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // 25/12/2026: My Workspace in French, on top of the certified copies,
+        // passed 4 MiB by 6 kB: 5 MiB, until the dictionary loads on demand.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Fonts are cached on first use instead. A family is written to the
         // cache the first time text is actually rendered in it, so the offline
         // promise still holds for the fonts a user has in force (audit F17) —
