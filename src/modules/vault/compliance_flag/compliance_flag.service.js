@@ -204,6 +204,7 @@ async function board(client, q = {}, { canSeeStaff = true } = {}) {
           created_at: f.created_at,
           document_type_id: type ? type.document_type_id : null,
           requested: !!(type && requested.has(type.document_type_id)),
+          charge: f.charge || null,
           ...shown,
           // A document flag on a record that is not a party has nothing to
           // upload to; it is fixed on its record like any other.

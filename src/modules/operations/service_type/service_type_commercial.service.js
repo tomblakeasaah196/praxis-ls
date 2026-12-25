@@ -127,23 +127,28 @@ function netBilled(billed, credits) {
       currency: b.currency,
       billed_ttc: Number(b.billed_ttc || 0),
       revenue_ht: Number(b.revenue_ht || 0),
+      billed_ht: Number(b.billed_ht || 0),
       invoice_count: Number(b.invoice_count || 0),
       raised_count: Number(b.raised_count || 0),
       credit_ttc: 0,
+      credit_ht: 0,
       credit_count: 0,
     });
   }
   for (const c of credits || []) {
     const row = out.get(c.currency) || {
-      currency: c.currency, billed_ttc: 0, revenue_ht: 0, invoice_count: 0, raised_count: 0,
-      credit_ttc: 0, credit_count: 0,
+      currency: c.currency, billed_ttc: 0, revenue_ht: 0, billed_ht: 0, invoice_count: 0, raised_count: 0,
+      credit_ttc: 0, credit_ht: 0, credit_count: 0,
     };
     row.credit_ttc = Number(c.credit_ttc || 0);
+    row.credit_ht = Number(c.credit_ht || 0);
     row.credit_count = Number(c.doc_count || 0);
     out.set(c.currency, row);
   }
   return [...out.values()]
-    .map((r) => ({ ...r, net_ttc: r.billed_ttc - r.credit_ttc }))
+    // `net_ht` is before our VAT, the side of a margin (KB §6.7); `net_ttc` is
+    // what the clients owe.
+    .map((r) => ({ ...r, net_ttc: r.billed_ttc - r.credit_ttc, net_ht: r.billed_ht - r.credit_ht }))
     .sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
@@ -167,6 +172,7 @@ function kpis(summary, allowed, base = "XAF") {
 
   const net = can("invoices") ? netBilled(summary.invoices, can("credit_notes") ? summary.credit_notes : []) : [];
   const netXaf = xafOf(net, "net_ttc", base);
+  const netHtXaf = xafOf(net, "net_ht", base);
   const actualXaf = Number(summary.actual_xaf || 0);
   // What the BILLED files cost: the margin is theirs, so a file not billed yet
   // does not count its costs against another file's invoice.
@@ -206,10 +212,10 @@ function kpis(summary, allowed, base = "XAF") {
     },
     margin: {
       allowed: canMargin,
-      // Realised, not planned: what was billed net of credit notes, against
-      // what the ledger says the billed files cost. Null when nothing has been
-      // billed, which is not a margin of zero.
-      percent: canMargin && netXaf > 0 ? ((netXaf - billedCostXaf) * 100) / netXaf : null,
+      // Realised, not planned: what was billed before our VAT and net of credit
+      // notes, against what the billed files cost (KB §6.7). Null when nothing
+      // has been billed, which is not a margin of zero.
+      percent: canMargin && netHtXaf > 0 ? ((netHtXaf - billedCostXaf) * 100) / netHtXaf : null,
     },
   };
 }

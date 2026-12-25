@@ -3,6 +3,7 @@
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expense_rate/standard-rate.sql");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
+const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 
@@ -70,8 +71,8 @@ async function claimsOnLines(client, lineIds = []) {
  * arithmetic done in SQL so the page does not fetch every cash request to add
  * them up.
  *
- * BUDGET is the line's TTC, and `lineAmountsSql` below is `costing.rules.lineAmounts`
- * transcribed — the two must not drift.
+ * BUDGET is the line's TTC: `LINE_AMOUNTS` (shared/finance/line-money.sql) is
+ * `costing.rules.lineAmounts` transcribed, and the two must not drift.
  *
  * COMMITTED counts a claim from the moment its request is APPROVED, not from
  * the moment cash moves (owner decision Q2). Between approval and payment the
@@ -95,23 +96,22 @@ async function claimsOnLines(client, lineIds = []) {
  * reads as a breach of the budget it was approved against. Every caller that
  * asks on behalf of a particular request passes its id.
  */
+/** What a payment request's line (`crl`, of the request `cr`) claims on the
+ *  budget, and the share of it that has been paid. `cur` = the currency's decimals. */
+const CLAIM_SQL = `COALESCE(crl.settled_amount,
+                             ROUND(crl.budget_amount * (1 + COALESCE(crl.vat_percent, 0) / 100), cur.decimals))`;
+const PAID_RATIO_SQL = `CASE
+                      -- A SETTLED line's claim IS its share of the cash that
+                      -- moved (CLOSE_BALANCE wrote it that way), so scaling it
+                      -- by the request's paid ratio would discount it twice and
+                      -- report less cash than the treasury actually issued.
+                      WHEN crl.settled_amount IS NOT NULL THEN 1
+                      WHEN cr.amount > 0 THEN cr.disbursed_amount / cr.amount
+                      ELSE 0
+                    END`;
+
 const COMMITTING_STATUSES = ["APPROVED", "PARTIALLY_DISBURSED", "DISBURSED", "CLOSED_SHORT", "JUSTIFIED"];
 const PENDING_STATUSES = ["SUBMITTED", "VALIDATED"];
-
-/**
- * A costing line's cost, VAT and TTC, each whole in the sheet's currency
- * (`costing.rules.lineAmounts`). A débours carries the supplier's VAT as an
- * amount, a service line derives it from its tax code.
- *
- * The calling query exposes the line as `cl`, its tax code as `tc` and the
- * sheet's currency as `cur` (`currencyJoin`).
- */
-const NET_SQL = "ROUND(cl.qty * cl.unit_cost, cur.decimals)";
-const VAT_SQL =
-  "ROUND(CASE WHEN cl.is_disbursement THEN COALESCE(cl.upstream_vat_amount, 0) " +
-  `ELSE ${NET_SQL} * COALESCE(tc.rate_percent, 0) / 100 END, cur.decimals)`;
-const LINE_AMOUNTS = Object.freeze({ net: NET_SQL, vat: VAT_SQL, ttc: `(${NET_SQL} + ${VAT_SQL})` });
-const currencyJoin = (costing) => `JOIN currency cur ON cur.code = ${costing}.currency`;
 
 /**
  * The claim arithmetic against one costing line, as a LATERAL — committed,
@@ -129,6 +129,9 @@ const currencyJoin = (costing) => `JOIN currency cur ON cur.code = ${costing}.cu
  * want the whole truth — the reconciliation is one of those, since it reports
  * what happened rather than what a request may still claim.
  *
+ * `advanced` is the part of `disbursed` handed to a person as a cash advance,
+ * who answers for it; the rest an account paid straight to the supplier.
+ *
  * Correlates on `cl.costing_line_id`, so the calling query must expose the
  * costing line as `cl`, and the sheet's currency as `cur` (`currencyJoin`).
  */
@@ -138,20 +141,13 @@ function claimsLateral({ committing, pending, exclude = null }) {
            COALESCE(SUM(k.claim) FILTER (WHERE k.status = ANY(${committing}::text[])), 0) AS committed,
            COALESCE(SUM(k.claim) FILTER (WHERE k.status = ANY(${pending}::text[])), 0) AS pending,
            COALESCE(SUM(ROUND(k.claim * k.paid_ratio, cur.decimals))
-                    FILTER (WHERE k.status = ANY(${committing}::text[])), 0)             AS disbursed
+                    FILTER (WHERE k.status = ANY(${committing}::text[])), 0)             AS disbursed,
+           COALESCE(SUM(ROUND(k.claim * k.paid_ratio, cur.decimals))
+                    FILTER (WHERE k.status = ANY(${committing}::text[]) AND k.is_cash_advance), 0) AS advanced
            FROM (
-             SELECT cr.status,
-                    COALESCE(crl.settled_amount,
-                             ROUND(crl.budget_amount * (1 + COALESCE(crl.vat_percent, 0) / 100), cur.decimals)) AS claim,
-                    CASE
-                      -- A SETTLED line's claim IS its share of the cash that
-                      -- moved (CLOSE_BALANCE wrote it that way), so scaling it
-                      -- by the request's paid ratio would discount it twice and
-                      -- report less cash than the treasury actually issued.
-                      WHEN crl.settled_amount IS NOT NULL THEN 1
-                      WHEN cr.amount > 0 THEN cr.disbursed_amount / cr.amount
-                      ELSE 0
-                    END AS paid_ratio
+             SELECT cr.status, cr.is_cash_advance,
+                    ${CLAIM_SQL} AS claim,
+                    ${PAID_RATIO_SQL} AS paid_ratio
                FROM cash_request_line crl
                JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
               WHERE crl.costing_line_id = cl.costing_line_id
@@ -818,7 +814,7 @@ module.exports = {
   claimsOnLines, budgetForCosting, lineIdentities, COMMITTING_STATUSES, PENDING_STATUSES,
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
-  LINE_AMOUNTS, currencyJoin, claimsLateral,
+  LINE_AMOUNTS, currencyJoin, claimsLateral, CLAIM_SQL, PAID_RATIO_SQL,
   liveForDossier, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,

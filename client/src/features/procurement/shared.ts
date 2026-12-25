@@ -13,6 +13,7 @@ export const shell = pageShell.wide;
 export const TONES: Record<string, Tone> = {
   DRAFT: "mute",
   SUBMITTED: "warn",
+  SUBMITTED_FOR_APPROVAL: "warn",
   APPROVED: "ok",
   REJECTED: "bad",
   ORDERED: "blue",

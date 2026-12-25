@@ -13,6 +13,8 @@ import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
+import { InfoHint } from "@/components/ui/info-hint";
+import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState, EmptyState } from "@/components/ui/states";
@@ -44,11 +46,12 @@ import {
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt, money, money0, num, todayISO } from "@/lib/format";
+import { useDecimalsOf } from "@/lib/use-base-currency";
+import { dateFmt, money, money0, num, percentFmt, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import type { Entity } from "@/lib/masterdata-api";
 import { listCurrencies } from "@/lib/masterdata-api";
-import { DictionaryFinder } from "@/components/dictionary-finder";
+import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import * as api from "@/lib/costing-api";
 import { useDebounced } from "@/lib/use-debounced";
 // The worksheet owns the route and the status vocabulary; the register links
@@ -57,6 +60,7 @@ import { COSTING_BASE, statusLabel } from "./costing-model";
 import { CostingSheet360Modal } from "./costing-sheet-360";
 import { CashRequest360Modal } from "./cash-request-360";
 import { CashRequestForm } from "./cash-request-form";
+import { costName, costPaper, recordedBy } from "./cost-words";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useRecordOpener, recordPath, recordSheetPath } from "@/lib/record-360";
@@ -684,12 +688,42 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
 
   const cols: Column<api.CostEntry>[] = [
     {
-      key: "label",
-      label: tr("Item"),
-      render: (r) => r.label || r.category || "",
+      key: "spent_on",
+      label: tr("Date"),
+      render: (r) => dateFmt(r.spent_on || r.created_at),
     },
-    { key: "category", label: tr("Category") },
-    { key: "entry_date", label: tr("Date"), render: (r) => dateFmt(r.entry_date) },
+    {
+      key: "item",
+      label: tr("Charge"),
+      render: (r) => {
+        const name = costName(r);
+        const by = recordedBy(r);
+        return (
+          <>
+            <span className="block">{name}</span>
+            {by && by !== name && (
+              <span className="block text-xs text-muted-foreground">{by}</span>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      key: "document",
+      label: tr("Document"),
+      render: (r) =>
+        r.supplier_invoice_id ? (
+          <AccessLink
+            to={`/payments/payables?focus=${encodeURIComponent(r.supplier_invoice_id)}`}
+            whenDenied="text"
+            className="text-primary-ink underline"
+          >
+            {costPaper(r)}
+          </AccessLink>
+        ) : (
+          costPaper(r)
+        ),
+    },
     {
       key: "amount",
       label: tr("Amount"),
@@ -719,14 +753,14 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
         <KpiTile
           label={tr("Coverage")}
           value={
-            rc.coverage_percent == null ? tr("Nothing spent yet") : `${num(rc.coverage_percent)}%`
+            rc.coverage_percent == null ? tr("Nothing spent yet") : percentFmt(rc.coverage_percent)
           }
         />
       </KpiRow>
       {can("create") && (
         <div className="mb-3 flex justify-end">
           <Button onClick={() => setSheetOpen(true)}>
-            {tr("Record Costs (Sheet)")}
+            {tr("Record Costs")}
           </Button>
         </div>
       )}
@@ -741,7 +775,7 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
           hint: tr("No actuals booked to this file yet."),
           action: can("create") ? (
             <Button onClick={() => setSheetOpen(true)}>
-              {tr("Record Costs (Sheet)")}
+              {tr("Record Costs")}
             </Button>
           ) : undefined,
         }}
@@ -761,10 +795,11 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
 }
 
 /**
- * §3.4 — fast multi-line entry. The legacy saved every category in one
+ * §3.4: fast multi-line entry. The legacy saved every category in one
  * transaction; making a user issue 15 round trips (and explain 7 half-saved
- * lines when the 8th fails) is the defect this closes: the whole sheet posts
- * atomically via POST /cost-tracking/bulk.
+ * lines when the 8th fails) is the defect this closes: the whole sheet is saved
+ * at once via POST /cost-tracking/bulk. It counts on the file only: the money
+ * itself leaves, and reaches the ledger, through a payment request.
  */
 function BulkCostSheet({
   dossierId,
@@ -776,21 +811,17 @@ function BulkCostSheet({
   onSaved: () => void;
 }) {
   const { rows: entities } = useList<Entity>("/entities");
-  const [entityId, setEntityId] = React.useState("");
+  const [picked, setPicked] = React.useState("");
+  const entityId = picked || (entities?.length === 1 ? entities[0].entity_id : "");
   const [entryDate, setEntryDate] = React.useState(todayISO());
   const [docRef, setDocRef] = React.useState("");
+  const francs = useDecimalsOf()("XAF");
   type SheetLine = {
     dictionary_item_id: string | null;
     label: string;
     amount: string;
-    is_disbursement: boolean;
   };
-  const BLANK: SheetLine = {
-    dictionary_item_id: null,
-    label: "",
-    amount: "",
-    is_disbursement: false,
-  };
+  const BLANK: SheetLine = { dictionary_item_id: null, label: "", amount: "" };
   const [rows, setRows] = React.useState<SheetLine[]>([{ ...BLANK }]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -816,7 +847,6 @@ function BulkCostSheet({
           dictionary_item_id: r.dictionary_item_id || undefined,
           category: r.label.trim() || undefined,
           amount: Number(r.amount),
-          is_disbursement: r.is_disbursement,
         })),
       });
       onSaved();
@@ -833,7 +863,7 @@ function BulkCostSheet({
       open
       onClose={onClose}
       title={tr("Record Costs")}
-      description={tr("All the lines post to the ledger together, or none of them does.")}
+      description={tr("All the lines are saved together, or none of them is.")}
       size="lg"
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -841,7 +871,7 @@ function BulkCostSheet({
           <Field label={tr("Entity")} required>
             <Select
               value={entityId}
-              onChange={(e) => setEntityId(e.target.value)}
+              onChange={(e) => setPicked(e.target.value)}
             >
               <option value="">{tr("Choose…")}</option>
               {(entities || []).map((en) => (
@@ -854,13 +884,22 @@ function BulkCostSheet({
           <Field label={tr("Date")} required>
             <DateField value={entryDate} onChange={setEntryDate} />
           </Field>
-          <Field label={tr("Source Doc Ref")} required>
+          <Field
+            label={tr("Document Number")}
+            about={tr("The number on the invoice, receipt or ticket these costs come from.")}
+            required
+          >
             <Input value={docRef} onChange={(e) => setDocRef(e.target.value)} />
           </Field>
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="micro">{tr("Lines")}</span>
+            <span className="flex items-center gap-1">
+              <span className="micro">{tr("Lines")}</span>
+              <InfoHint label={tr("About the amounts")}>
+                {tr("Type what the company really paid. For a charge paid for the client, include the supplier's VAT. For one of our own, leave the VAT out.")}
+              </InfoHint>
+            </span>
             <Button
               type="button"
               size="sm"
@@ -873,37 +912,28 @@ function BulkCostSheet({
           {rows.map((r, i) => (
             <div
               key={i}
-              className="grid items-end gap-2 sm:grid-cols-[minmax(10rem,1fr)_8rem_auto_auto]"
+              className="grid grid-cols-[1fr_auto] items-end gap-2 sm:grid-cols-[minmax(10rem,1fr)_10rem_auto]"
             >
-              <DictionaryFinder
-                id={`bulk-line-${i}`}
-                value={r.dictionary_item_id}
-                valueLabel={r.label || null}
-                onPick={(id, label) =>
-                  setRow(i, { dictionary_item_id: id, label })
-                }
-                label={tr("Cost Item")}
-              />
-              <Field label={tr("Amount")}>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className="num text-right"
-                  value={r.amount}
-                  onChange={(e) => setRow(i, { amount: e.target.value })}
+              <Field label={tr("Charge")} className="col-span-2 min-w-0 sm:col-span-1">
+                <DictionaryFinder
+                  id={`bulk-line-${i}`}
+                  className={FORM_BOX}
+                  value={r.dictionary_item_id}
+                  valueLabel={r.label || null}
+                  onPick={(id, label) =>
+                    setRow(i, { dictionary_item_id: id, label })
+                  }
+                  label={tr("Charge")}
                 />
               </Field>
-              <label className="flex h-9 items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={r.is_disbursement}
-                  onChange={(e) =>
-                    setRow(i, { is_disbursement: e.target.checked })
-                  }
+              <Field label={tr("Amount")}>
+                <AmountInput
+                  className="num text-right"
+                  value={r.amount}
+                  onChange={(amount) => setRow(i, { amount })}
+                  decimals={francs}
                 />
-                {tr("Disbursement")}
-              </label>
+              </Field>
               <Button
                 type="button"
                 size="sm"
@@ -921,14 +951,14 @@ function BulkCostSheet({
           ))}
         </div>
         <p className="num text-right text-sm font-semibold">
-          {tr("Sheet total")}: {money(total)}
+          {tv("Total: {{amount}}", { amount: money(total) })}
         </p>
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
           disabled={!entityId || !docRef || valid.length === 0 || busy}
           onCancel={onClose}
-          saveLabel={tr("Post Sheet")}
+          saveLabel={tr("Save Costs")}
         />
       </form>
     </Modal>
@@ -1219,7 +1249,7 @@ function CostPortfolio() {
       // null means nothing has been spent yet — "0%" would read as "nothing is
       // covered" when the true answer is "there is nothing to cover".
       render: (r) =>
-        r.coverage_percent == null ? "" : `${num(r.coverage_percent)}%`,
+        r.coverage_percent == null ? "" : percentFmt(r.coverage_percent),
     },
   ];
 
@@ -1243,7 +1273,7 @@ function CostPortfolio() {
           value={
             k?.overall_coverage_percent == null
               ? tr("Nothing spent yet")
-              : `${num(k.overall_coverage_percent)}%`
+              : percentFmt(k.overall_coverage_percent)
           }
         />
       </KpiRow>

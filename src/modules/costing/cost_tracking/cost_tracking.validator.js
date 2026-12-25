@@ -7,7 +7,6 @@ const record = z.object({
   dictionary_item_id: z.string().guid().optional(),
   amount: z.number().positive(),
   category: z.string().optional(),
-  is_disbursement: z.boolean().optional(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   source_doc_ref: z.string().min(1),
 });
@@ -17,7 +16,6 @@ const bulkLine = z.object({
   dictionary_item_id: z.string().guid().optional().nullable(),
   amount: z.number().positive(),
   category: z.string().optional().nullable(),
-  is_disbursement: z.boolean().optional(),
   proof_vault_id: z.string().guid().optional().nullable(),
 });
 const bulk = z.object({

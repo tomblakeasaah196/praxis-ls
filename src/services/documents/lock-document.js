@@ -20,6 +20,7 @@ const TABLES = {
   payment_receipt: "receipt_id",
   reconciliation: "reconciliation_id",
   cash_count: "cash_count_id",
+  supplier_invoice: "supplier_invoice_id",
 };
 
 async function lockDocument(client, table, id) {

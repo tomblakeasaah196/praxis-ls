@@ -12,13 +12,16 @@ async function deleteLines(client, id) { await client.query("DELETE FROM supplie
 // The container type is joined so a carrier's invoice can be read line-by-line
 // against the rate card it was priced from — the whole point of recording it.
 // LEFT JOIN: most lines carry no equipment, and a type retired since the
-// invoice was posted must still render its name.
+// invoice was posted must still render its name. The account comes with its
+// name and whether it is followed file by file, for the form that corrects a draft.
 const LINE_SELECT =
   "SELECT sl.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
-  "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra " +
-  "FROM supplier_invoice_line sl LEFT JOIN dictionary_ref dr ON dr.ref_id = sl.container_type_ref_id ";
+  "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
+  "coa.label_en AS account_label_en, coa.label_fr AS account_label_fr, coa.requires_analytic " +
+  "FROM supplier_invoice_line sl LEFT JOIN dictionary_ref dr ON dr.ref_id = sl.container_type_ref_id " +
+  "LEFT JOIN chart_of_accounts coa ON coa.code = sl.expense_account ";
 async function listLines(client, id) {
-  const { rows } = await client.query(LINE_SELECT + "WHERE sl.supplier_invoice_id = $1 ORDER BY sl.supplier_invoice_line_id", [id]);
+  const { rows } = await client.query(LINE_SELECT + "WHERE sl.supplier_invoice_id = $1 ORDER BY sl.line_no, sl.supplier_invoice_line_id", [id]);
   return rows;
 }
 async function update(client, id, fields) {
@@ -139,6 +142,23 @@ async function chargeBooking(client, dictionaryItemId) {
 }
 
 /**
+ * Where each of these bills stands with its approval: the request that waits,
+ * else the last one refused. A step skipped is written in the same instant as
+ * the one opened after it, so the one that waits is looked for first.
+ */
+async function approvalsOf(client, ids) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (at.entity_ref) split_part(at.entity_ref, ':', 2) AS supplier_invoice_id,
+            at.status = 'PENDING' AS waiting, at.workflow_id IS NOT NULL AS in_chain, at.note
+       FROM approval_task at
+      WHERE at.entity_ref = ANY($1) AND at.status IN ('PENDING', 'REJECTED')
+      ORDER BY at.entity_ref, (at.status = 'PENDING') DESC, at.created_at DESC`,
+    [ids.map((id) => "supplier_invoice:" + id)],
+  );
+  return new Map(rows.map((r) => [r.supplier_invoice_id, r]));
+}
+
+/**
  * `owed` is what a POSTED bill still owes the supplier, and null before that:
  * its totals are written at posting. `draft_ttc` is what the lines and the VAT
  * of one not posted yet add up to, so the list does not show it at 0.
@@ -160,4 +180,4 @@ async function listSI(client, q = {}) {
   );
   return rows;
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, listSI };
+module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };

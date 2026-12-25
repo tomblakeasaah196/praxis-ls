@@ -571,5 +571,5 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
 
 module.exports = {
   createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, list, listPaged, get,
-  assertPostable, CLIENT_HEADING,
+  assertPostable, missingToPost, CLIENT_HEADING,
 };

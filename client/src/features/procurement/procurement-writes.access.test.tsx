@@ -24,7 +24,7 @@ import { SupplierInvoicesPage } from "./supplier-invoices";
 import { GoodsReceivedPage } from "./goods-received";
 
 const INVOICES = [
-  { supplier_invoice_id: "si-draft-0001", ref: "SI-DRAFT", status: "DRAFT", amount_ttc: 100 },
+  { supplier_invoice_id: "si-draft-0001", ref: "SI-DRAFT", status: "DRAFT", amount_ttc: 100, approval: { waiting: false, by_chain: false, refused_because: null } },
   { supplier_invoice_id: "si-posted-001", ref: "SI-POSTED", status: "POSTED_LOCKED", amount_ttc: 100 },
 ];
 const RECEIPTS = [{ grn_id: "grn-00000001", ref: "GRN-1", po_id: null, wms_inbound_id: null }];

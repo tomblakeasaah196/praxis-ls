@@ -40,6 +40,8 @@ import {
 } from "./shared";
 import { saveTaxNumber, taxNumberError } from "./client-tax-number";
 import { ClientTaxNumberField } from "./client-tax-number-field";
+import { Figure, NotReady, PostingFigures } from "./before-posting";
+import { stillNeeds } from "./still-needs";
 import { DictLineCell } from "./line-picker";
 import { useCan } from "@/lib/route-access";
 
@@ -432,7 +434,7 @@ export function InvoiceSubmitForm({
   > | null>(null);
   // Known before anyone is asked to approve it. While the figures load, or when
   // they cannot be read, the server still refuses an incomplete invoice.
-  const needs = [...new Set([...(totals?.missing ?? []).map((what) => tr(STILL_NEEDS[what])), ...(totals?.unnamed ?? []).map((l) => pickCharge(l))])];
+  const needs = stillNeeds(totals, STILL_NEEDS);
   const figures = totals?.totals;
   const books = totals?.books ?? null;
   const noTaxNumber = totals?.tax_number_missing ?? null;
@@ -505,21 +507,7 @@ export function InvoiceSubmitForm({
           />
         </Field>
         {books && <BooksDayNotice books={books} onUse={setEntryDate} />}
-        {needs.length > 0 && (
-          <Callout
-            tone="warn"
-            title={tr("This invoice is not ready to submit")}
-            action={
-              <Button size="sm" variant="outline" onClick={() => onEdit(id)}>
-                {tr("Edit Draft")}
-              </Button>
-            }
-          >
-            {needs.map((what) => (
-              <p key={what}>{what}</p>
-            ))}
-          </Callout>
-        )}
+        <NotReady title={tr("This invoice is not ready to submit")} needs={needs} onEdit={() => onEdit(id)} />
         {noTaxNumber && (
           <ClientTaxNumberField
             missing={noTaxNumber}
@@ -533,45 +521,14 @@ export function InvoiceSubmitForm({
           />
         )}
         {totals && figures && (
-          <div className="rounded-lg border border-border bg-card/40 p-3 text-sm">
-            <div className="micro mb-2 uppercase tracking-wide">
-              {tr("Before posting")}
-            </div>
-            <div className="grid grid-cols-2 gap-y-1">
-              <span className="text-muted-foreground">{tr("Services (HT)")}</span>
-              <span className="num text-right">
-                {amount(figures.subtotal_ht, "XAF")}
-              </span>
-              <span className="text-muted-foreground">
-                {tr("Disbursements")}
-              </span>
-              <span className="num text-right">
-                {amount(figures.disbursement_total, "XAF")}
-              </span>
-              <span className="text-muted-foreground">{tr("VAT")}</span>
-              <span className="num text-right">
-                {amount(figures.tax_total, "XAF")}
-              </span>
-              <span className="font-medium text-foreground">{tr("Total TTC")}</span>
-              <span className="num text-right font-medium text-primary-ink">
-                {amount(figures.total, "XAF")}
-              </span>
-              {totals.advance_applied > 0 && (
-                <>
-                  <span className="text-muted-foreground">
-                    {tr("Advance to deduct")}
-                  </span>
-                  <span className="num text-right">
-                    −{amount(totals.advance_applied, "XAF")}
-                  </span>
-                  <span className="font-medium text-foreground">{tr("Still to Pay")}</span>
-                  <span className="num text-right font-medium text-primary-ink">
-                    {amount(totals.net_due, "XAF")}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
+          <PostingFigures totals={figures}>
+            {totals.advance_applied > 0 && (
+              <>
+                <Figure label={tr("Advance to deduct")} value={totals.advance_applied} less />
+                <Figure label={tr("Still to Pay")} value={totals.net_due} strong />
+              </>
+            )}
+          </PostingFigures>
         )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">

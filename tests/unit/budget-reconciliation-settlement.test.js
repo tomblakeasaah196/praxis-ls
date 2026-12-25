@@ -6,6 +6,8 @@
  * Pins the rules the guide §4.4 / §7.2 spell out:
  *   · delta-not-gross: if the ledger already holds 198 000 for THC, settling
  *     198 000 posts 0, not a second 198 000;
+ *   · a charge paid for the client is carried with its VAT, a service of ours
+ *     before it (KB §6.7);
  *   · no-op when the actual already matches the posted total;
  *   · negative delta → analytic reversal row (never a negative amount, no journal);
  *   · spent_on reaches journal_entry.entry_date;
@@ -79,7 +81,7 @@ const gridRow = (over = {}) => ({
   costing_line_id: LINE_A, line_no: 1, label: "Port Charges", item_code: "PORT_CHARGES",
   item_label: "Port charges", dictionary_item_id: mockUUID(50), is_disbursement: true,
   qty: 1, unit_cost: 100000, net: 100000, vat: 19250, budget_ttc: 119250,
-  committed: 119250, pending: 0, disbursed: 119250, posted_ht: 0, posted_ttc: 0,
+  committed: 119250, pending: 0, disbursed: 119250, advanced: 119250, posted: 0, posted_ttc: 0, recorded_ttc: 0,
   justification_required: false, document_count: 1,
   line_id: mockUUID(21), actual_ttc: 119250, actual_source: "CONFIRMED",
   spent_on: "2026-07-10", variance_reason: null, reason_group_id: null,
@@ -157,26 +159,50 @@ describe("settlement posts the actuals — delta, never gross (Q3)", () => {
     // THC; settling an actual of 198 000 posts 0, not a second 198 000.
     const c = fakeClient({
       header: submitted(),
-      grid: [gridRow({ actual_ttc: 119250, posted_ht: 100000, posted_ttc: 119250 })],
+      grid: [gridRow({ actual_ttc: 119250, posted: 119250, posted_ttc: 119250 })],
     });
     await service.settle(c, { dossierId: DOSSIER, actor: finance });
     expect(mockCalls.record).toHaveLength(0);
+    expect(c.written.find((w) => w.op === "costEntry")).toBeFalsy();
     expect(mockCalls.journal.filter((j) => /reversed/.test(j.description || ""))).toHaveLength(0);
   });
 
   test("a line with a positive delta posts one forward cost_entry through recordCostInner", async () => {
     const c = fakeClient({
       header: submitted(),
-      grid: [gridRow({ actual_ttc: 130000, posted_ht: 100000, posted_ttc: 119250 })],
+      grid: [gridRow({ actual_ttc: 130000, posted: 119250, posted_ttc: 119250 })],
     });
     await service.settle(c, { dossierId: DOSSIER, actor: finance });
     const posted = mockCalls.record.find((r) => r.costingLineId === LINE_A);
     expect(posted).toBeTruthy();
     expect(posted.entryDate).toBe("2026-07-10");
     expect(posted.spentOn).toBe("2026-07-10");
-    // Forward delta ≈ (130000 − 119250) * HT ratio = 10750 * (100000/119250) ≈ 9015
-    expect(posted.amount).toBeGreaterThan(0);
-    expect(posted.amount).toBeLessThan(130000);
+    // Paid for the client: what the supplier was paid, VAT included, less what the file carries.
+    expect(posted.amount).toBe(10750);
+  });
+
+  test("a service of ours is recorded before the VAT we deduct", async () => {
+    const c = fakeClient({
+      header: submitted(),
+      grid: [gridRow({ is_disbursement: false, actual_ttc: 130000, posted: 100000, posted_ttc: 119250 })],
+    });
+    await service.settle(c, { dossierId: DOSSIER, actor: finance });
+    // 130,000 with 19.25% inside is 109,015 before VAT; the file carries 100,000 of it.
+    expect(mockCalls.record.map((r) => r.amount)).toEqual([9015]);
+  });
+
+  test("each cost has a key of its own: one per line and per round, never one per sheet", async () => {
+    const LINE_B = mockUUID(12);
+    const grid = [gridRow(), gridRow({ costing_line_id: LINE_B, line_no: 2, label: "Haulage" })];
+    await service.settle(fakeClient({ header: submitted(), grid }), { dossierId: DOSSIER, actor: finance });
+    const again = fakeClient({ header: { ...submitted(), revision: 2 }, grid });
+    await service.settle(again, { dossierId: DOSSIER, actor: finance });
+    const keys = mockCalls.record.map((r) => r.sourceRef);
+    // The unique index on cost_entry.source_ref refused the second line of every sheet when they shared one.
+    expect(keys).toHaveLength(4);
+    expect(new Set(keys).size).toBe(4);
+    expect(keys[0]).toContain(LINE_A);
+    expect(keys[1]).toContain(LINE_B);
   });
 
   test("a line with a negative delta records an analytic reversal, never a negative amount and never a journal entry", async () => {
@@ -186,18 +212,19 @@ describe("settlement posts the actuals — delta, never gross (Q3)", () => {
     // a payment request, so the sheet never credits a treasury account.
     const c = fakeClient({
       header: submitted(),
-      grid: [gridRow({ actual_ttc: 100000, posted_ht: 110000, posted_ttc: 131175 })],
+      grid: [gridRow({ actual_ttc: 100000, posted: 131175, posted_ttc: 131175 })],
     });
     await service.settle(c, { dossierId: DOSSIER, actor: finance });
     expect(mockCalls.record).toHaveLength(0); // no forward posting
     expect(mockCalls.journal.find((j) => /reversed/.test(j.description || ""))).toBeFalsy();
-    // The cost_entry row is stamped `reconciliation_reversal`, the EXACT
-    // category the signed posted_ht read subtracts (see
+    // The cost_entry row is stamped `reconciliation_reversal`, an EXACT
+    // category the signed read of the grid subtracts (see
     // budget-reconciliation-posted-signed.test.js). If this string drifts, the
     // read counts the reversal as spend and the delta arithmetic compounds.
     const ce = c.written.find((w) => w.op === "costEntry");
     expect(ce).toBeTruthy();
     expect(ce.params).toContain("reconciliation_reversal");
+    expect(ce.params).toContain(31175);
     // …and never a negative amount (chk_cost_entry_amount_nonneg).
     expect(ce.params.every((p) => typeof p !== "number" || p >= 0)).toBe(true);
   });
@@ -210,7 +237,7 @@ describe("settlement posts the actuals — delta, never gross (Q3)", () => {
     // side reversed. Now settle refuses and rolls the whole thing back.
     const c = fakeClient({
       header: submitted(),
-      grid: [gridRow({ actual_ttc: 50000, posted_ht: 0, posted_ttc: 0 })],
+      grid: [gridRow({ actual_ttc: 50000, posted: 0, posted_ttc: 0 })],
       advances: [{
         regie_advance_id: mockUUID(70), entity_id: ENTITY, amount: 119250,
         justified_amount: 100000, returned_amount: 0, state: "PARTIALLY_JUSTIFIED",

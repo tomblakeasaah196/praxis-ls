@@ -18,7 +18,7 @@ const events = require("./credit_note.events");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const determination = require("../../../services/accounting/determination");
 const partyAccounting = require("../../master/party-accounting.service");
-const { assertPostable } = require("../final_invoice/final_invoice.service");
+const { assertPostable, missingToPost, CLIENT_HEADING } = require("../final_invoice/final_invoice.service");
 const { POSTED_STATUSES } = require("../../../shared/finance/invoice-owed.sql");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockForPost } = require("../../../services/documents/lock-document");
@@ -119,26 +119,58 @@ async function updateDraft(client, { creditNoteId, patch = {}, lines = null, act
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+/** What a note of `total` leaves of its invoice to credit: what it was issued for, less the notes already posted. */
+function creditOn(inv, total) {
+  const open = Math.max(round(Number(inv.total_ttc) - Number(inv.credited), 2), 0);
+  return { number: inv.doc_number, currency: inv.currency || "XAF", total, open, above: total > open + 0.005 };
+}
+
 /**
  * An invoice is never credited above what it was issued for, the credit notes
  * already posted against it included: beyond that there is nothing left to take
  * back, and the client's account would owe them money nobody received.
  */
 async function assertWithinInvoice(client, { invoiceId, total }) {
-  const inv = await repo.lockCredited(client, invoiceId);
+  const inv = await repo.creditedOf(client, invoiceId, { lock: true });
   if (!inv) return;
-  const open = round(Number(inv.total_ttc) - Number(inv.credited), 2);
-  if (total <= open + 0.005) return;
+  const { open, above, ...credit } = creditOn(inv, total);
+  if (!above) return;
   const say = (n) => moneyText(n, inv.currency);
   const number = inv.doc_number || "this invoice";
   throw new AppError(
     "CREDIT_ABOVE_INVOICE",
     open > 0
-      ? `This credit note comes to ${say(total)} with its VAT, and only ${say(open)} of ${number} is left to credit. Lower its lines, then post it again.`
+      ? `This credit note comes to ${say(total)} with its VAT, and only ${say(open)} of ${number} is left to credit. Lower its lines, then post it.`
       : `${number} is already credited in full, so nothing is left to credit.`,
     422,
-    { credit: { number: inv.doc_number, currency: inv.currency || "XAF", total, open: Math.max(open, 0) } },
+    { credit: { ...credit, open } },
   );
+}
+
+/**
+ * What posting a draft would write, for the window that posts it (E2E-100): its
+ * totals, what is left to credit on its invoice, what it still needs, and why
+ * the books cannot take its date. The window showed none of it, so a note above
+ * its invoice or dated in a closed month was only refused after the click.
+ */
+async function previewTotals(client, { creditNoteId, entryDate = null }) {
+  const cn = await repo.getInvoice(client, creditNoteId);
+  if (!cn || cn.type !== "CREDIT_NOTE") throw new AppError("NOT_FOUND", "Credit note not found", 404);
+  const econLines = econLinesFrom(await repo.listLines(client, creditNoteId), cn.dossier_id);
+  const at = entryDate || (await numbering.companyToday(client, cn.entity_id));
+  const unnamed = determination.withoutCharge(econLines);
+  const determined = econLines.length && !unnamed.length
+    ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
+    : { lines: [], totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
+  const original = cn.reverses_invoice_id ? await repo.creditedOf(client, cn.reverses_invoice_id) : null;
+  return {
+    totals: unnamed.length ? null : determined.totals,
+    line_count: econLines.length,
+    missing: await missingToPost(client, cn, determined.lines),
+    unnamed,
+    books: await journalEntry.dayNotOpen(client, { entityId: cn.entity_id, entryDate: at }),
+    credit: original && creditOn(original, determined.totals.total),
+  };
 }
 
 /** Post the credit note: book the reverse of the equivalent sale, number + capture. */
@@ -208,4 +240,4 @@ async function get(client, id) {
   return cn;
 }
 
-module.exports = { createDraft, updateDraft, post, list, get };
+module.exports = { createDraft, updateDraft, previewTotals, post, list, get };

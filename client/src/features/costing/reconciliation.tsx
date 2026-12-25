@@ -17,8 +17,7 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
-import { lineField } from "./cash-request-model";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
@@ -27,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Modal, Field } from "@/components/ui/modal";
+import { AmountInput } from "@/components/amount-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,6 +39,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
 import { VarianceOverTime } from "./reconciliation-variance";
 import { useReconView } from "./reconciliation-views";
+import { budgetLineName, costName, costPaper, recordedBy } from "./cost-words";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
@@ -50,6 +51,9 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { Select } from "@/components/ui/select";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { cell, dateFmt, money } from "@/lib/format";
+import { lineName } from "@/lib/dict-label";
+import { serverWords } from "@/lib/server-words";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { uploadVaultFile } from "@/lib/masterdata-api";
 import { listColleagues } from "@/lib/smartcomm-api";
 import * as api from "@/lib/costing-api";
@@ -61,6 +65,16 @@ const signed = (n: number | null | undefined) =>
 
 const statusTone = (s: api.ReconStatus): Tone =>
   s === "SETTLED" ? "ok" : s === "SUBMITTED" ? "warn" : "mute";
+
+/** Spent beyond the cash paid out: nothing is left to account for. */
+const owed = (outstanding: number) => Math.max(0, outstanding);
+
+/** The cash a line used: its cost, less what a supplier's bill recorded. */
+const cashSpent = (line: api.ReconLine, actual: number) => Math.max(0, actual - (line.recorded_ttc ?? 0));
+
+/** Where the sheet stands, in words: "Submitted" does not say to whom. */
+const statusName = (s: api.ReconStatus) =>
+  s === "SETTLED" ? trc("Settled", "reconciliation") : s === "SUBMITTED" ? tr("With Finance") : trc("Open", "state");
 
 /** What a cost proof may be (Q8) — whatever the supplier actually sent. The
  *  server sniffs the bytes; this is the courtesy that stops a slow upload of
@@ -152,7 +166,7 @@ function LineModal({
     const ok = await confirm({
       title: tr("Remove this proof from the line?"),
       body: tr(
-        "The document stays in the file's vault — this only unlinks it from this budget line.",
+        "The document stays in the file's vault. Only its link to this budget line is removed.",
       ),
       confirmLabel: tr("Remove from line"),
     });
@@ -168,26 +182,29 @@ function LineModal({
   }
 
   return (
-    <Modal open size="lg" onClose={onClose} title={cell(line.label)} description={tr("What this budget line authorised, what went out against it, and what proves it.")}>
+    <Modal open size="lg" onClose={onClose} title={budgetLineName(line)} description={tr("What this line allowed, what was paid out on it, and the documents that prove it.")}>
       <div className="space-y-5">
-        <KpiRow>
-          <KpiTile label="Budget" value={money(line.budget_ttc)} hint={tr("Approved costing, TTC")} />
-          <KpiTile label="Disbursed" value={money(line.disbursed)} hint={tr("Cash actually paid out")} />
+        <KpiRow stack>
+          <KpiTile label={tr("Budget")} value={money(line.budget_ttc)} hint={tr("VAT included")} />
+          <KpiTile label={tr("Disbursed")} value={money(line.disbursed)} hint={tr("Cash paid out")} />
           <KpiTile
-            label="Actual"
+            label={tr("Actual")}
             value={money(line.actual_ttc)}
             hint={
               line.actual_source === "DERIVED"
-                ? tr("Nobody has confirmed this yet")
+                ? line.actual_ttc > 0 && cashSpent(line, line.actual_ttc) === 0
+                  ? tr("Recorded on the file")
+                  : editable
+                    ? tr("Not confirmed yet")
+                    : undefined
                 : line.actual_source === "CONFIRMED"
-                  ? tr("Confirmed as spent")
+                  ? tr("Confirmed")
                   : tr("Entered by hand")
             }
           />
           <KpiTile
-            label="To account for"
-            value={money(line.outstanding)}
-            hint={tr("Disbursed less what was spent and returned")}
+            label={tr("To Account For")}
+            value={money(owed(line.outstanding))}
             tone={line.outstanding > 0 ? "warn" : "accent"}
           />
         </KpiRow>
@@ -195,20 +212,20 @@ function LineModal({
         {line.over_budget && (
           <Callout tone={line.reason_missing ? "bad" : "warn"}>
             <p>
-              {tr("Over budget by")} <strong>{money(-line.variance)}</strong>.{" "}
+              {tv("{{amount}} over the budget.", { amount: money(-line.variance) })}{" "}
               {line.variance_reason
                 ? cell(line.variance_reason)
                 : line.reason_required
-                  ? tr("This needs a reason before the sheet can be submitted.")
-                  : tr("Within the tenant's overspend allowance, so no reason is required.")}
+                  ? tr("It needs a reason before the sheet can go to Finance.")
+                  : tr("Your company allows this much over the budget, so no reason is needed.")}
             </p>
           </Callout>
         )}
 
         {editable && (
           <Field
-            label={tr("When the Money Actually Left")}
-            hint={tr("Not when the paperwork was done — a receipt handed in on Friday for a Tuesday payment is dated Tuesday.")}
+            label={tr("Day the Money Left")}
+            about={tr("The day of the payment, not of the paperwork. A receipt handed in on Friday for a payment made on Tuesday is dated Tuesday.")}
           >
             <div className="flex items-end gap-2">
               <DateField value={spentOn} onChange={setSpentOn} />
@@ -241,12 +258,12 @@ function LineModal({
                     onClick={() =>
                       setPreview({
                         doc_id: d.doc_id,
-                        title: d.note || d.doc_type || tr("Supporting document"),
+                        title: d.note || d.original_name || tr("Supporting document"),
                       })
                     }
                   >
                     <span className="block truncate text-foreground hover:underline">
-                      {cell(d.note || d.doc_type || tr("Document"))}
+                      {d.note || d.original_name || tr("Supporting document")}
                     </span>
                     <span className="micro">
                       {cell(d.uploaded_by_name ?? "")} · {dateFmt(d.uploaded_at)}
@@ -276,16 +293,16 @@ function LineModal({
                 multiple
                 onPick={upload.pick}
                 label={tr("Attach an invoice or receipt")}
-                hint={tr("PDF, image, Word or Excel — up to 15 MB. Evidence arrives in rounds, so adding another later is normal.")}
+                hint={tr("PDF, image, Word or Excel, up to 15 MB each. You can add others later.")}
               />
               <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
               {upload.items.length > 0 && (
                 <>
-                  <Field label={tr("What This Document Is")} hint={tr("Optional — 'Maersk demurrage, days 1–2'")}>
+                  <Field label={tr("What This Document Is")} hint={tr("Optional. For example: demurrage, days 1 and 2.")}>
                     <Input value={note} onChange={(e) => setNote(e.target.value)} />
                   </Field>
                   <Button onClick={upload.start} loading={upload.busy}>
-                    {tr("Upload and attach")}
+                    {tr("Upload and Attach")}
                   </Button>
                 </>
               )}
@@ -373,7 +390,7 @@ function ReasonModal({
                     onCheckedChange={() => toggle(l.costing_line_id)}
                     label={
                       <span className="flex items-center gap-2">
-                        <span className="text-foreground">{cell(l.label)}</span>
+                        <span className="text-foreground">{budgetLineName(l)}</span>
                         <span className="micro">{signed(l.variance)}</span>
                       </span>
                     }
@@ -389,7 +406,7 @@ function ReasonModal({
             {tr("Cancel")}
           </Button>
           <Button onClick={save} loading={busy} disabled={reason.trim().length < 3 || !picked.length}>
-            {tr("Save reason")}
+            {tr("Save Reason")}
           </Button>
         </div>
       </div>
@@ -402,55 +419,80 @@ function ReasonModal({
 function LineRow({
   line,
   editable,
+  decimals,
   draft,
   onDraft,
   onCommit,
+  onConfirm,
   onOpen,
   onReason,
 }: {
   line: api.ReconLine;
   editable: boolean;
+  decimals: number;
   draft: string | undefined;
   onDraft: (v: string) => void;
   onCommit: () => void;
+  onConfirm: () => void;
   onOpen: () => void;
   onReason: () => void;
 }) {
   const shown = draft !== undefined ? Number(draft || 0) : line.actual_ttc;
   const variance = Math.round((line.budget_ttc - shown) * 100) / 100;
+  const can = useCan("MOD-76");
+  const named = budgetLineName(line);
+  // Offered from the cash a person took. A supplier's bill, or a payment made
+  // straight from an account, needs nobody to confirm it.
+  const unconfirmed =
+    editable &&
+    line.actual_source === "DERIVED" &&
+    (line.advanced ?? line.disbursed) > 0 &&
+    cashSpent(line, line.actual_ttc) > 0;
   return (
     <tr className="border-b border-border/60 last:border-0">
-      <td className="py-2 pr-3">
+      <td className="min-w-[9rem] py-2 pr-3">
         <button type="button" className="text-left font-medium text-foreground hover:text-primary-ink" onClick={onOpen}>
-          {cell(line.label)}
+          {lineName(line)}
         </button>
         <span className="micro block">
-          {cell(line.item_code ?? "")}
-          {line.container_type_code ? ` · ${line.container_type_code}` : ""}
-          {line.is_disbursement ? ` · ${tr("disbursement")}` : ""}
-          {line.actual_source === "DERIVED" && line.funded ? ` · ${tr("not confirmed")}` : ""}
+          {[
+            line.item_code,
+            localName(line.container_type_en, line.container_type_fr) || line.container_type_code,
+            line.is_disbursement ? tr("disbursement") : "",
+            unconfirmed ? tr("not confirmed") : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </td>
-      <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">{money(line.budget_ttc)}</td>
-      <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">{money(line.disbursed)}</td>
+      <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(line.budget_ttc)}</td>
+      <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(line.disbursed)}</td>
       <td className="py-2 pr-3 text-right">
         {editable ? (
-          <Input
-            type="number"
-            min="0"
-            step="0.01"
-            className="num ml-auto max-w-[9rem] text-right"
+          <AmountInput
+            className="num ml-auto w-[8.5rem] text-right"
             value={draft !== undefined ? draft : String(line.actual_ttc)}
-            onChange={(e) => onDraft(e.target.value)}
+            onChange={onDraft}
             onBlur={onCommit}
-            aria-label={lineField("Actual spent", line.label, 0)}
+            decimals={decimals}
+            aria-label={tv("Actual spent on {{line}}", { line: named })}
           />
         ) : (
-          <span className="num tabular-nums">{money(line.actual_ttc)}</span>
+          <span className="num whitespace-nowrap tabular-nums">{money(line.actual_ttc)}</span>
+        )}
+        {can("edit") && unconfirmed && draft === undefined && (
+          <button
+            type="button"
+            className="micro mt-1 text-primary-ink underline"
+            onClick={onConfirm}
+            aria-label={tv("Confirm what was spent on {{line}}", { line: named })}
+          >
+            {tr("Confirm")}
+          </button>
         )}
       </td>
       <td
-        className={`num py-2 pr-3 text-right tabular-nums ${variance < 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}
+        className={`num whitespace-nowrap py-2 pr-3 text-right tabular-nums ${variance < 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}
       >
         {signed(variance)}
       </td>
@@ -465,7 +507,7 @@ function LineRow({
               type="button"
               className="rounded-md border border-border px-2 py-0.5 text-sm text-primary-ink hover:bg-muted"
               onClick={onOpen}
-              aria-label={lineField("Attach proof", line.label, 0)}
+              aria-label={tv("Attach proof to {{line}}", { line: named })}
             >
               +
             </button>
@@ -481,7 +523,7 @@ function LineRow({
           </button>
         ) : line.reason_required ? (
           <Button size="sm" variant="outline" onClick={onReason} disabled={!editable}>
-            {tr("Add reason")}
+            {tr("Add Reason")}
           </Button>
         ) : (
           <span className="micro">—</span>
@@ -508,7 +550,7 @@ export function ReconciliationPage() {
         description={
           view === "variance"
             ? tr("Every file Finance has settled, added up: what we quoted, what was budgeted and what was really spent. Services only, before VAT, with disbursements left out.")
-            : tr("What this file actually cost, per budget line, evidenced — and the cash not spent, returned to the vault. All amounts TTC.")
+            : tr("What this file really cost, line by line, with the documents that prove it and the cash handed back. Amounts include VAT.")
         }
       />
       <HubTabs />
@@ -583,6 +625,7 @@ function FileSheet() {
   const [local, setLocal] = React.useState<api.ReconSheet | null>(null);
   React.useEffect(() => { setLocal(sheet.data ?? null); }, [sheet.data]);
   const s = local;
+  const decimals = useDecimalsOf()(s?.currency || "XAF");
   const apply = React.useCallback((next: api.ReconSheet) => setLocal(next), []);
 
   // Q16 — "live" is the form re-footing as you type, plus a refetch when the
@@ -610,13 +653,22 @@ function FileSheet() {
    */
   const unaccounted = s?.unaccounted ?? [];
   const [unaccountedPick, setUnaccountedPick] = React.useState<Record<string, string>>({});
+  /** The budget line offered for a cost: the one picked, else the only line of
+   *  the sheet that carries the same charge. A person still confirms it. */
+  const budgetLineFor = (u: api.ReconUnaccounted) => {
+    if (u.cost_entry_id in unaccountedPick) return unaccountedPick[u.cost_entry_id];
+    const same = lines.filter((l) => u.dictionary_item_id && l.dictionary_item_id === u.dictionary_item_id);
+    return same.length === 1 ? same[0].costing_line_id : "";
+  };
 
   /** Totals recomputed from the drafts, so the footer moves with the typing. */
   const live = React.useMemo(() => {
-    const actual = lines.reduce((sum, l) => {
+    const now = (l: api.ReconLine) => {
       const d = drafts[l.costing_line_id];
-      return sum + (d !== undefined ? Number(d || 0) : l.actual_ttc);
-    }, 0);
+      return d !== undefined ? Number(d || 0) : l.actual_ttc;
+    };
+    const actual = lines.reduce((sum, l) => sum + now(l), 0);
+    const cash = lines.reduce((sum, l) => sum + cashSpent(l, now(l)), 0);
     const budget = s?.totals.budget_ttc ?? 0;
     const disbursed = s?.totals.disbursed ?? 0;
     const returned = s?.totals.returned ?? 0;
@@ -625,7 +677,7 @@ function FileSheet() {
       budget,
       disbursed,
       variance: Math.round((budget - actual) * 100) / 100,
-      outstanding: Math.round((disbursed - actual - returned) * 100) / 100,
+      outstanding: owed(Math.round((disbursed - cash - returned) * 100) / 100),
     };
   }, [lines, drafts, s]);
 
@@ -721,7 +773,7 @@ function FileSheet() {
       {!dossierId ? (
         <EmptyState
           title={tr("Pick an operations file")}
-          hint={tr("The sheet reads the file's approved costing and every cash request raised against it.")}
+          hint={tr("The sheet reads the file's approved costing and every payment request raised on it.")}
         />
       ) : sheet.error ? (
         <ErrorState message={sheet.error} />
@@ -732,11 +784,11 @@ function FileSheet() {
            there is nothing to reconcile against. Say so, and point at the fix. */
         <EmptyState
           title={tr("No approved budget on this file")}
-          hint={s.blocked_reason ?? ""}
+          hint={serverWords(s.blocked_reason ?? "")}
           action={
             canOpen("/costing/costing") && (
               <Button variant="outline" onClick={() => navigate("/costing/costing")}>
-                {tr("Open the costing")}
+                {tr("Open the Costing")}
               </Button>
             )
           }
@@ -745,20 +797,17 @@ function FileSheet() {
         <div className="space-y-4">
           <Panel
             title={
-              <span className="flex items-center gap-2">
-                {tr("Budget vs actual")}
-                <Pill tone={statusTone(s.status)}>{s.status}</Pill>
-                {(s.revision ?? 1) > 1 && <Pill tone="mute">{`rev ${s.revision}`}</Pill>}
+              <span className="flex flex-wrap items-center gap-2">
+                {tr("Budget and Actual")}
+                <Pill tone={statusTone(s.status)}>{statusName(s.status)}</Pill>
+                {(s.revision ?? 1) > 1 && <Pill tone="mute">{tv("Revision {{n}}", { n: s.revision ?? 1 })}</Pill>}
               </span>
             }
+            about={tr("Budget is the approved costing. Actual is what was really spent. To Account For is cash paid out that was neither spent nor handed back.")}
             subtitle={
               s.status === "SETTLED"
-                ? `${tr("Settled")} ${dateFmt(s.settled_at)} · ${money(s.returned_total)} ${tr("returned to the vault")}`
-                : s.reject_reason
-                  ? `${tr("Sent back")}: ${cell(s.reject_reason)}`
-                  : s.reopened_reason
-                    ? `${tr("Re-opened")}: ${cell(s.reopened_reason)}`
-                    : tr("Prepared by Operations, settled by Finance.")
+                ? tv("Settled on {{date}}. {{amount}} handed back.", { date: dateFmt(s.settled_at), amount: money(s.returned_total) })
+                : tr("Prepared by Operations, settled by Finance.")
             }
             action={
               <div className="flex flex-wrap justify-end gap-2">
@@ -767,7 +816,7 @@ function FileSheet() {
                   variant="ghost"
                   onClick={() => setFullViewOpen(true)}
                 >
-                  {tr("Full view")}
+                  {tr("Full View")}
                 </Button>
                 {can("export") && (
                   <>
@@ -803,27 +852,35 @@ function FileSheet() {
                       {tr("Settle")}
                     </Button>
                     <Button variant="outline" disabled={busy} onClick={() => setRejectOpen(true)}>
-                      {tr("Send back")}
+                      {tr("Send Back")}
                     </Button>
                   </>
                 )}
               </div>
             }
           >
-            <KpiRow>
-              <KpiTile label="Budget" value={money(live.budget)} hint={tr("Approved costing, TTC")} />
-              <KpiTile label="Disbursed" value={money(live.disbursed)} hint={tr("Cash actually paid out")} />
-              <KpiTile label="Actual" value={money(live.actual)} hint={tr("What was really spent")} />
+            {/* Why the sheet is on this desk again, before its figures. */}
+            {s.status === "OPEN" && (s.reject_reason || s.reopened_reason) && (
+              <Callout
+                tone={s.reject_reason ? "warn" : "info"}
+                title={s.reject_reason ? tr("Sent Back by Finance") : trc("Reopened", "reconciliation")}
+                className="mb-4"
+              >
+                {s.reject_reason ? cell(s.reject_reason) : serverWords(String(s.reopened_reason))}
+              </Callout>
+            )}
+            <KpiRow stack>
+              <KpiTile label={tr("Budget")} value={money(live.budget)} />
+              <KpiTile label={tr("Disbursed")} value={money(live.disbursed)} />
+              <KpiTile label={tr("Actual")} value={money(live.actual)} />
               <KpiTile
-                label="Variance"
+                label={tr("Variance")}
                 value={signed(live.variance)}
-                hint={tr("Budget less actual")}
                 tone={live.variance < 0 ? "warn" : "accent"}
               />
               <KpiTile
-                label="To account for"
+                label={tr("To Account For")}
                 value={money(live.outstanding)}
-                hint={tr("Cash out, not yet spent or returned")}
                 tone={live.outstanding > 0 ? "warn" : "accent"}
               />
             </KpiRow>
@@ -861,83 +918,108 @@ function FileSheet() {
           {actionError && <ErrorState message={actionError} />}
 
           {editable &&
-            (s.totals.reasons_missing > 0 || s.totals.proofs_missing > 0 || unaccounted.length > 0) && (
-              <Callout tone="warn" title={tr("Before this can go to Finance")}>
+            (s.totals.reasons_missing > 0 || s.totals.proofs_missing > 0 || (s.totals.days_missing ?? 0) > 0 || s.receipt_missing || unaccounted.length > 0) && (
+              <Callout tone="warn" title={tr("Before It Can Go to Finance")}>
                 <ul className="list-disc pl-5">
                   {unaccounted.length > 0 && (
                     <li>
-                      {`${unaccounted.length} ${tr(
-                        "unaccounted spend cost(s) must be mapped to a budget line, or added to the costing and re-approved",
-                      )}`}
+                      {tn(
+                        unaccounted.length,
+                        "1 cost must be put on a budget line, or added to the costing and approved again.",
+                        "{{n}} costs must be put on a budget line, or added to the costing and approved again.",
+                      )}
                     </li>
                   )}
                   {s.totals.reasons_missing > 0 && (
-                    <li>{`${s.totals.reasons_missing} ${tr("line(s) are over budget and need a reason")}`}</li>
+                    <li>
+                      {tn(
+                        s.totals.reasons_missing,
+                        "1 line is over budget and needs a reason.",
+                        "{{n}} lines are over budget and need a reason.",
+                      )}
+                    </li>
                   )}
                   {s.totals.proofs_missing > 0 && (
-                    <li>{`${s.totals.proofs_missing} ${tr("line(s) need a supporting document")}`}</li>
+                    <li>
+                      {tn(
+                        s.totals.proofs_missing,
+                        "1 line needs a supporting document.",
+                        "{{n}} lines need a supporting document.",
+                      )}
+                    </li>
                   )}
+                  {(s.totals.days_missing ?? 0) > 0 && (
+                    <li>
+                      {tn(s.totals.days_missing ?? 0, "1 line needs the day its money left.", "{{n}} lines need the day their money left.")}{" "}
+                      {tr("Open the line to give it.")}
+                    </li>
+                  )}
+                  {s.receipt_missing && s.totals.proofs_missing === 0 && <li>{tr("Attach at least one receipt for the cash that was spent.")}</li>}
                 </ul>
               </Callout>
             )}
 
-          {/* §8.1 (owner decision B) — spend the approved costing does not
+          {/* §8.1 (owner decision B): spend the approved costing does not
               carry. Above the grid, because it is not one of the grid's lines:
               it has no budget at all, which is why it cannot sit in a row. */}
           {unaccounted.length > 0 && (
             <Panel
               title={tr("Unaccounted Spend")}
-              subtitle={tr(
-                "Costs posted on this file that its approved costing does not carry. Map each one to a line — or add it to the costing and re-approve — and the sheet can go to Finance.",
+              about={tr(
+                "Costs on this file that its approved costing does not carry. Put each one on a budget line, or add it to the costing and have it approved again. The sheet can then go to Finance.",
               )}
             >
               <ul className="space-y-2">
                 {unaccounted.map((u) => (
                   <li
                     key={u.cost_entry_id}
-                    className="flex flex-wrap items-center gap-3 rounded-md border border-border px-3 py-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm text-foreground">{cell(u.source_hint)}</div>
+                      <div className="text-sm text-foreground">{costName(u)}</div>
                       <span className="micro text-muted-foreground">
-                        {u.spent_on ? `${dateFmt(u.spent_on)} · ` : ""}
-                        {tr("recorded")} {dateFmt(u.created_at)}
+                        {[
+                          dateFmt(u.spent_on || u.created_at),
+                          costPaper(u) || (recordedBy(u) !== costName(u) ? recordedBy(u) : ""),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </div>
                     <span className="num text-sm tabular-nums text-foreground">
-                      {money(u.amount, s.currency)}
+                      {money(u.amount)}
                     </span>
                     {editable ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                         <Select
-                          className="h-9 w-auto max-w-[14rem]"
-                          value={unaccountedPick[u.cost_entry_id] || ""}
+                          className="h-9 w-full sm:w-[15rem]"
+                          value={budgetLineFor(u)}
                           onChange={(e) =>
                             setUnaccountedPick((p) => ({ ...p, [u.cost_entry_id]: e.target.value }))
                           }
-                          aria-label={lineField("Map to line", u.source_hint, 0)}
+                          aria-label={tv("Budget line for {{cost}}", { cost: costName(u) })}
                         >
                           <option value="">{tr("Pick a budget line…")}</option>
                           {lines.map((l) => (
                             <option key={l.costing_line_id} value={l.costing_line_id}>
-                              {cell(l.label)}
+                              {budgetLineName(l)}
                             </option>
                           ))}
                         </Select>
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={busy || !unaccountedPick[u.cost_entry_id]}
-                          onClick={() => void mapUnaccounted(u.cost_entry_id, unaccountedPick[u.cost_entry_id])}
+                          disabled={busy || !budgetLineFor(u)}
+                          onClick={() => void mapUnaccounted(u.cost_entry_id, budgetLineFor(u))}
                         >
-                          {tr("Map")}
+                          {tr("Put on This Line")}
                         </Button>
                       </div>
                     ) : (
                       <span className="micro text-muted-foreground">
                         {s.status === "SETTLED"
-                          ? tr("Settled — it re-opens when the facts change.")
-                          : tr("With Finance — send it back to map this.")}
+                          ? tr("Settled. It reopens when the facts change.")
+                          : tr("With Finance. Send it back to put this cost on a line.")}
                       </span>
                     )}
                   </li>
@@ -948,15 +1030,15 @@ function FileSheet() {
 
           <Panel
             title={tr("Lines")}
-            subtitle={tr("Every line on the approved costing, disbursements included. Type what was actually spent; the sheet re-foots as you go.")}
+            about={tr("Every line of the approved costing, disbursements included. Type what was really spent: the totals follow.")}
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-micro uppercase text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">{tr("Line")}</th>
-                    <th className="py-2 pr-3 text-right font-medium">{tr("Budget")}</th>
-                    <th className="py-2 pr-3 text-right font-medium">{tr("Disbursed")}</th>
+                    <th className="hidden py-2 pr-3 text-right font-medium sm:table-cell">{tr("Budget")}</th>
+                    <th className="hidden py-2 pr-3 text-right font-medium sm:table-cell">{tr("Disbursed")}</th>
                     <th className="py-2 pr-3 text-right font-medium">{tr("Actual")}</th>
                     <th className="py-2 pr-3 text-right font-medium">{tr("Variance")}</th>
                     <th className="py-2 pr-3 text-center font-medium">{tr("Proof")}</th>
@@ -969,9 +1051,11 @@ function FileSheet() {
                       key={l.costing_line_id}
                       line={l}
                       editable={editable}
+                      decimals={decimals}
                       draft={drafts[l.costing_line_id]}
                       onDraft={(v) => setDrafts((d) => ({ ...d, [l.costing_line_id]: v }))}
                       onCommit={() => commitLine(l)}
+                      onConfirm={() => void run(() => api.patchReconLine(dossierId, l.costing_line_id, { actual_ttc: l.actual_ttc }))}
                       onOpen={() => setOpenLine(l.costing_line_id)}
                       onReason={() => setReasonLine(l.costing_line_id)}
                     />
@@ -980,10 +1064,10 @@ function FileSheet() {
                 <tfoot>
                   <tr className="border-t border-border font-medium">
                     <td className="py-2 pr-3">{tr("Total")}</td>
-                    <td className="num py-2 pr-3 text-right tabular-nums">{money(live.budget)}</td>
-                    <td className="num py-2 pr-3 text-right tabular-nums">{money(live.disbursed)}</td>
-                    <td className="num py-2 pr-3 text-right tabular-nums">{money(live.actual)}</td>
-                    <td className="num py-2 pr-3 text-right tabular-nums">{signed(live.variance)}</td>
+                    <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums sm:table-cell">{money(live.budget)}</td>
+                    <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums sm:table-cell">{money(live.disbursed)}</td>
+                    <td className="num whitespace-nowrap py-2 pr-3 text-right tabular-nums">{money(live.actual)}</td>
+                    <td className="num whitespace-nowrap py-2 pr-3 text-right tabular-nums">{signed(live.variance)}</td>
                     <td colSpan={2} />
                   </tr>
                 </tfoot>
@@ -991,13 +1075,13 @@ function FileSheet() {
             </div>
 
             {/*
-              Q11 — a line cannot be invented here. The costing IS the budget, so
+              Q11: a line cannot be invented here. The costing IS the budget, so
               the fix is upstream and this says where, in one sentence.
             */}
             <p className="micro mt-3">
-              {tr("Missing a line? The costing is the budget — request an unlock, add it there and re-approve, and it appears here.")}{" "}
+              {tr("Missing a line? The costing is the budget. Request an unlock, add the line there and have it approved again: it then appears here.")}{" "}
               <AccessLink to="/costing/costing" className="text-primary-ink underline">
-                {tr("Open the costing")}
+                {tr("Open the Costing")}
               </AccessLink>
             </p>
           </Panel>
@@ -1034,6 +1118,7 @@ function FileSheet() {
       {settleOpen && s && (
         <SettleModal
           lines={lines}
+          decimals={decimals}
           busy={busy}
           onClose={() => setSettleOpen(false)}
           onSettle={async (returned) => {
@@ -1111,23 +1196,22 @@ function ExportStatementModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("The reconciliation statement")}
-      description={tr("The closed conversation, rendered for who reads it. Both shapes carry the variance reasons and the proof list.")}
+      title={tr("Reconciliation Statement")}
     >
       <div className="space-y-3">
         {error && <Callout tone="bad">{error}</Callout>}
         <p className="text-sm text-muted-foreground">
-          {tr("One file, two shapes. PDF is what a person signs; the spreadsheet is what an auditor sums.")}
+          {tr("Both give the figures of every line, the reasons and the list of documents. Take the PDF to print or sign it, Excel to check the sums.")}
         </p>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy !== null}>
             {tr("Cancel")}
           </Button>
           <Button variant="outline" onClick={() => download("xlsx")} loading={busy === "xlsx"} disabled={busy !== null}>
-            {tr("Excel (audit)")}
+            {tr("Download Excel")}
           </Button>
           <Button onClick={() => download("pdf")} loading={busy === "pdf"} disabled={busy !== null}>
-            {tr("PDF (print)")}
+            {tr("Download PDF")}
           </Button>
         </div>
       </div>
@@ -1169,7 +1253,7 @@ function SendStatementModal({
         user_id: target === "direct" ? userId : undefined,
         note: note.trim() || undefined,
       });
-      toast.success(target === "direct" ? tr("Statement sent") : tr("Posted to the file's channel"));
+      toast.success(target === "direct" ? tr("Statement sent") : tr("Statement posted in the file's conversation"));
       void out;
       onClose();
     } catch (e) {
@@ -1183,12 +1267,12 @@ function SendStatementModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Send the statement")}
-      description={tr("Goes to Smart Comm, in-house — the vault attachment resolves through the permission gate for every reader.")}
+      title={tr("Send the Statement")}
+      description={tr("It is posted in Smart Comms, inside the company. Only people who may open the file's documents can open it.")}
     >
       <div className="space-y-4">
         {error && <Callout tone="bad">{error}</Callout>}
-        <Field label={tr("Where To")}>
+        <Field label={tr("Send To")}>
           <div className="space-y-2">
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -1199,8 +1283,8 @@ function SendStatementModal({
                 onChange={() => setTarget("channel")}
               />
               <span>
-                <span className="block text-foreground">{tr("The file's channel")}</span>
-                <span className="micro">{dossierLabel ? `${tr("File")} ${dossierLabel}` : tr("The dossier conversation is found or created.")}</span>
+                <span className="block text-foreground">{tr("The file's conversation")}</span>
+                <span className="micro">{dossierLabel || tr("It is started if there is none yet.")}</span>
               </span>
             </label>
             <label className="flex items-start gap-2 text-sm">
@@ -1213,7 +1297,7 @@ function SendStatementModal({
               />
               <span>
                 <span className="block text-foreground">{tr("Direct message")}</span>
-                <span className="micro">{tr("To one person — whoever needs the picture, not the whole room.")}</span>
+                <span className="micro">{tr("To one person only.")}</span>
               </span>
             </label>
           </div>
@@ -1234,7 +1318,7 @@ function SendStatementModal({
           </Field>
         )}
 
-        <Field label={tr("Note")} hint={tr("Optional — goes on the message above the attachment.")}>
+        <Field label={tr("Note")} hint={tr("Optional. It is shown above the statement.")}>
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
         </Field>
 
@@ -1269,8 +1353,8 @@ function SendBackModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Send this back to Operations")}
-      description={tr("They get the reason verbatim — say what is wrong with the figures.")}
+      title={tr("Send Back to Operations")}
+      description={tr("They read your reason as you write it: say which figures are wrong.")}
     >
       <div className="space-y-4">
         <Field label={tr("Reason")} required>
@@ -1282,7 +1366,7 @@ function SendBackModal({
           </Button>
           {can("validate") && (
             <Button onClick={() => onSend(reason)} loading={busy} disabled={reason.trim().length < 3}>
-              {tr("Send back")}
+              {tr("Send Back")}
             </Button>
           )}
         </div>
@@ -1300,19 +1384,30 @@ function SendBackModal({
  */
 function SettleModal({
   lines,
+  decimals,
   busy,
   onClose,
   onSettle,
 }: {
   lines: api.ReconLine[];
+  decimals: number;
   busy: boolean;
   onClose: () => void;
   onSettle: (returned: Record<string, number>) => void;
 }) {
   const owing = lines.filter((l) => l.outstanding > 0);
-  const [returned, setReturned] = React.useState<Record<string, string>>(() =>
-    Object.fromEntries(owing.map((l) => [l.costing_line_id, String(l.outstanding)])),
-  );
+  const [returned, setReturned] = React.useState<Record<string, string>>(() => {
+    // Offered up to what the file still has to account for: cash left on one line
+    // may have paid for another.
+    let left = owed(lines.reduce((s, l) => s + l.outstanding, 0));
+    return Object.fromEntries(
+      owing.map((l) => {
+        const back = Math.min(l.outstanding, left);
+        left = Math.round((left - back) * 100) / 100;
+        return [l.costing_line_id, String(back)];
+      }),
+    );
+  });
   const total = Object.values(returned).reduce((s, v) => s + Number(v || 0), 0);
   // POST /reconciliation/:id/settle is Finance's `validate` on MOD-76.
   const can = useCan("MOD-76");
@@ -1322,8 +1417,8 @@ function SettleModal({
       open
       size="lg"
       onClose={onClose}
-      title={tr("Settle this file")}
-      description={tr("Record the cash handed back to the vault. The MD is told; there is no further approval.")}
+      title={tr("Settle This File")}
+      description={tr("Record the cash handed back. The MD is told, and no other approval is needed.")}
     >
       <div className="space-y-4">
         {owing.length ? (
@@ -1332,28 +1427,24 @@ function SettleModal({
               <thead>
                 <tr className="border-b border-border text-left text-micro uppercase text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">{tr("Line")}</th>
-                  <th className="py-2 pr-3 text-right font-medium">{tr("Still out")}</th>
-                  <th className="py-2 text-right font-medium">{tr("Returned")}</th>
+                  <th className="py-2 pr-3 text-right font-medium">{tr("To Account For")}</th>
+                  <th className="py-2 text-right font-medium">{tr("Handed Back")}</th>
                 </tr>
               </thead>
               <tbody>
                 {owing.map((l) => (
                   <tr key={l.costing_line_id} className="border-b border-border/60 last:border-0">
-                    <td className="py-2 pr-3 text-foreground">{cell(l.label)}</td>
+                    <td className="py-2 pr-3 text-foreground">{budgetLineName(l)}</td>
                     <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
                       {money(l.outstanding)}
                     </td>
                     <td className="py-2 text-right">
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="num ml-auto max-w-[9rem] text-right"
+                      <AmountInput
+                        className="num ml-auto w-[8.5rem] text-right"
                         value={returned[l.costing_line_id] ?? "0"}
-                        onChange={(e) =>
-                          setReturned((r) => ({ ...r, [l.costing_line_id]: e.target.value }))
-                        }
-                        aria-label={lineField("Returned", l.label, 0)}
+                        onChange={(v) => setReturned((r) => ({ ...r, [l.costing_line_id]: v }))}
+                        decimals={decimals}
+                        aria-label={tv("Handed back on {{line}}", { line: budgetLineName(l) })}
                       />
                     </td>
                   </tr>
@@ -1361,7 +1452,7 @@ function SettleModal({
               </tbody>
               <tfoot>
                 <tr className="font-medium">
-                  <td className="py-2 pr-3">{tr("Total returned")}</td>
+                  <td className="py-2 pr-3">{tr("Total Handed Back")}</td>
                   <td />
                   <td className="num py-2 text-right tabular-nums">{money(total)}</td>
                 </tr>
@@ -1370,7 +1461,7 @@ function SettleModal({
           </div>
         ) : (
           <Callout tone="ok">
-            {tr("Every franc disbursed on this file is accounted for. Nothing to return.")}
+            {tr("All the cash paid out on this file is accounted for. Nothing to hand back.")}
           </Callout>
         )}
         <div className="flex justify-end gap-2 pt-2">

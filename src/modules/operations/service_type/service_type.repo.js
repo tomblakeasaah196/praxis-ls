@@ -18,6 +18,7 @@ const { syncServiceKey } = require("../../master/financial_dictionary/financial_
 const { makeRepo } = require("../../../shared/crud/resource");
 // Actual spend is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { COSTING_LINE, currencyJoin } = require("../../../shared/finance/line-money.sql");
 
 const base = makeRepo({
   table: "service_type",
@@ -187,18 +188,19 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
  * lines summed to their currency), actual (cost_entry summed to XAF via the
  * costing exchange rate on the parent) and billed (locked FINAL invoices).
  *
- * `costing_line.qty * unit_cost` gives planned in the costing's own currency;
- * `cost_entry.amount` is booked in the ledger currency, so we keep them in
- * separate figures rather than pretending we can net two different currencies.
+ * Planned is what each costing line costs us (`COSTING_LINE.cost`), in the
+ * costing's own currency; `cost_entry.amount` is booked in the ledger currency,
+ * so we keep them in separate figures rather than pretending we can net two
+ * different currencies.
  * The UI shows them per currency and the "planned − actual" delta belongs to
  * the costing screen, where the FX conversion decision is already made.
  */
 async function moneyRollup(client, serviceTypeId) {
   const planned = (await client.query(
     "SELECT c.currency, " +
-      "  COALESCE(SUM(cl.qty * cl.unit_cost), 0)::numeric AS planned_total, " +
-      "  COALESCE(SUM(CASE WHEN cl.is_disbursement THEN cl.qty * cl.unit_cost ELSE 0 END), 0)::numeric AS planned_disbursement " +
-      "FROM costing c " +
+      `  COALESCE(SUM(${COSTING_LINE.cost}), 0)::numeric AS planned_total, ` +
+      `  COALESCE(SUM(CASE WHEN cl.is_disbursement THEN ${COSTING_LINE.cost} ELSE 0 END), 0)::numeric AS planned_disbursement ` +
+      `FROM costing c ${currencyJoin("c")} ` +
       "JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
       "LEFT JOIN costing_line cl ON cl.costing_id = c.costing_id " +
       "WHERE d.service_type_id = $1 " +

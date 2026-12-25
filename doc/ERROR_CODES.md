@@ -47,6 +47,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AI_BUDGET_USED_UP` | 403 | — |
 | `AI_UNAVAILABLE` | 403, 503 | — |
 | `ALLOCATION_EXCEEDS` | 422 | — |
+| `ALLOCATION_TOO_HIGH` | 422 | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | — |
 | `ALREADY_ACTED` | 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
@@ -88,7 +89,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `APPLICATION_HAS_NO_CLIENT` | 409 | — |
 | `APPLICATION_LOCKED` | 409 | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | — |
-| `APPROVAL_NEEDED` | — | — |
+| `APPROVAL_NEEDED` | 422 | — |
 | `APPROVAL_PENDING` | 422 | — |
 | `ARCHIVED_RETENTION` | 409 | — |
 | `ASSET_DISPOSED` | 422 | — |
@@ -453,6 +454,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVITE_NOT_SENT` | 502 | — |
 | `INVOICE_INCOMPLETE` | 422 | — |
 | `INVOICE_NOT_ISSUED` | 409 | — |
+| `INVOICE_NOT_OPEN` | 422 | — |
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
@@ -766,7 +768,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYSLIP_NOT_ISSUED` | 422 | — |
 | `PAY_THROUGH_REQUEST` | — | — |
 | `PDF_TIMEOUT` | 503 | — |
-| `PERIOD_CLOSED` | 422 | — |
+| `PERIOD_CLOSED` | — | — |
 | `PERIOD_NOT_INTACT` | — | — |
 | `PERIOD_NOT_OPEN` | 422 | — |
 | `PERIOD_TOO_LONG` | 422 | — |
@@ -875,16 +877,18 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATINGS_MISSING` | 422 | — |
 | `REASON_REQUIRED` | 422 | — |
 | `REAUTH_REQUIRED` | 403 | — |
+| `RECEIPT_NOT_POSTED` | 422 | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | — |
 | `RECEIPT_NOT_THIS_REQUEST` | — | — |
 | `RECEIPT_REQUIRED` | 422 | — |
+| `RECEIPT_USED_UP` | 422 | — |
 | `RECEIVED_BEFORE_SENT` | 422 | — |
 | `RECEIVER_NOT_ACTIVE` | — | — |
 | `RECIPIENT_NOT_ALLOWED` | — | — |
 | `RECIPIENT_REJECTED` | 422 | — |
 | `RECONCILIATION_DOES_NOT_BALANCE` | — | — |
 | `RECONCILIATION_LOCKED` | — | — |
-| `RECONCILIATION_UNSETTLED` | — | — |
+| `RECONCILIATION_UNSETTLED` | 422 | — |
 | `RECORDING_CLOSED` | 409 | — |
 | `RECORDING_DECLINED` | 409 | — |
 | `RECORDING_NOT_AUDIO` | — | — |
@@ -916,6 +920,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RESTORE_NOT_SUPPORTED` | 422 | — |
 | `RESULT_SET_TOO_LARGE` | 500 | — |
 | `RETIRED_FIELD` | 422 | — |
+| `RETURN_TOO_HIGH` | — | — |
 | `REVIEWS_INCOMPLETE` | 422 | — |
 | `REVISION_OPEN` | 409 | — |
 | `REWARD_LOCKED` | 409 | — |

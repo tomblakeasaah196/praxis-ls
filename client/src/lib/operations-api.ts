@@ -2006,12 +2006,6 @@ export type DossierOverview = {
     billed_ttc?: number | null;
     outstanding?: number | null;
   };
-  economics?: {
-    billed_ttc?: number | null;
-    actual_cost?: number | null;
-    gross_margin?: number | null;
-    margin_percent?: number | null;
-  } | null;
   /** Money breakdown; margin keys arrive nulled for roles masked on dossier.margin. */
   money?: {
     service_ht?: number | null;

@@ -25,6 +25,7 @@ describe("the icon of a button", () => {
     ["Create Quotation", "Créer le devis"],
     ["Issue Contract", "Émettre le contrat"],
     ["Record a Deduction", "Enregistrer une retenue"],
+    ["Record Costs", "Saisir les coûts"],
     ["Edit Details", "Modifier les détails"],
     ["Rename Group", "Renommer le groupe"],
     ["Remove", "Retirer"],

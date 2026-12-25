@@ -39,7 +39,7 @@ function formatCode(direction, serial) {
  * cases — change one and change the other.
  */
 const { titleCase } = require("@praxis/shared/text/title-case");
-const { quantityText } = require("../../../shared/text/figures");
+const { moneyText } = require("../../../shared/text/figures");
 
 /** A débours item always carries the flag; otherwise the explicit toggle wins. */
 function resolveDisbursement(direction, isDisbursement) { return direction === "DISBURSEMENT" ? true : !!isDisbursement; }
@@ -266,32 +266,40 @@ function missingProof(item, line = {}) {
   return !line.proof_vault_id;
 }
 
-/** One sentence for the flag + the notification. Same text in both, on purpose. */
-function proofMessage(item = {}, { docLabel = "document", amount = null } = {}) {
-  const why = item.receipt_requirement === "ALWAYS_REQUIRED"
-    ? "always requires a receipt"
-    : "requires a written justification";
-  const amt = amount === null || amount === undefined || !Number.isFinite(Number(amount))
-    ? ""
-    : ` (${Number(amount).toLocaleString("en-GB")})`;
-  const src = item.proof_source ? ` Expected source: ${item.proof_source}.` : "";
-  // No dashes: this is read in a notification (CLAUDE.md rule six).
-  const name = [item.code, item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";
-  return `${name} ${why}, ` +
-    `but the ${docLabel}${amt} has no supporting document attached.${src}`;
+/** Who gives the paper, in words. A person reads this in a notification, so no
+ *  code, neither here nor for the charge. */
+const PROOF_SOURCE = {
+  en: {
+    CARRIER_AIRLINE: "carrier or airline", PORT_TERMINAL: "port or terminal", GOVERNMENT_AUTHORITY: "government or customs",
+    THIRD_PARTY_VENDOR: "third-party vendor", INTERNAL_SERVICE: "internal service",
+  },
+  fr: {
+    CARRIER_AIRLINE: "compagnie de transport", PORT_TERMINAL: "terminal portuaire", GOVERNMENT_AUTHORITY: "administration",
+    THIRD_PARTY_VENDOR: "prestataire", INTERNAL_SERVICE: "service interne",
+  },
+};
+
+/**
+ * One sentence for the flag and the notification, the same in both on purpose.
+ * It names the charge and the amount; the record is named by the card or the
+ * bell that shows it, and is what they open.
+ */
+function proofMessage(item, { amount, currency = "XAF" }) {
+  const what = item.label_en || item.label_fr || item.code;
+  const from = item.proof_source ? ` Expected source: ${PROOF_SOURCE.en[item.proof_source] || item.proof_source}.` : "";
+  return item.receipt_requirement === "ALWAYS_REQUIRED"
+    ? `${what} (${moneyText(amount, currency)}) always requires a receipt, and none is attached yet.${from}`
+    : `${what} (${moneyText(amount, currency)}) requires a written justification, and none is attached yet.${from}`;
 }
 
-/** The same sentence for a reader of French (WSP-03). `docLabel` is French too. */
-const PROOF_SOURCE_FR = {
-  CARRIER_AIRLINE: "compagnie de transport", PORT_TERMINAL: "terminal portuaire", GOVERNMENT_AUTHORITY: "administration",
-  THIRD_PARTY_VENDOR: "prestataire", INTERNAL_SERVICE: "service interne",
-};
-function proofMessageFr(item = {}, { docLabel = "ce document", amount = null } = {}) {
-  const why = item.receipt_requirement === "ALWAYS_REQUIRED" ? "exige toujours un reçu" : "exige une justification écrite";
-  const amt = amount === null || amount === undefined || !Number.isFinite(Number(amount)) ? "" : ` (${quantityText(amount, "fr")})`;
-  const src = item.proof_source ? ` Source attendue\u00a0: ${PROOF_SOURCE_FR[item.proof_source] || item.proof_source}.` : "";
-  const name = [item.code, item.label_fr || item.label_en].filter(Boolean).join(" ") || "Cette ligne";
-  return `${name} ${why}, mais aucune pièce justificative n'est jointe à ${docLabel}${amt}.${src}`;
+/** The same sentence for a reader of French (WSP-03). */
+function proofMessageFr(item, { amount, currency = "XAF" }) {
+  const what = item.label_fr || item.label_en || item.code;
+  const money = moneyText(amount, currency, "fr");
+  const from = item.proof_source ? ` Source attendue\u00a0: ${PROOF_SOURCE.fr[item.proof_source] || item.proof_source}.` : "";
+  return item.receipt_requirement === "ALWAYS_REQUIRED"
+    ? `${what} (${money}) exige toujours un reçu, et aucun n'est encore joint.${from}`
+    : `${what} (${money}) exige une justification écrite, et aucune n'est encore jointe.${from}`;
 }
 
 /* ═══════════════════ BULK IMPORT — the row contract ═══════════════════════ */

@@ -896,6 +896,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/credit-notes/:id` | — |
 | PATCH | `/api/tenant/credit-notes/:id` | — |
 | POST | `/api/tenant/credit-notes/:id/post` | — |
+| GET | `/api/tenant/credit-notes/:id/totals` | — |
 
 ### `tenant/currencies`
 
@@ -2257,6 +2258,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/quotations/:id/draft-sections` | — |
 | GET | `/api/tenant/quotations/:id/pdf` | — |
 | GET | `/api/tenant/quotations/:id/preview` | — |
+| POST | `/api/tenant/quotations/:id/preview` | — |
 | POST | `/api/tenant/quotations/:id/revise` | — |
 | POST | `/api/tenant/quotations/:id/send` | — |
 | POST | `/api/tenant/quotations/:id/share` | — |
@@ -2317,6 +2319,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/receivables/` | — |
 | POST | `/api/tenant/receivables/` | — |
 | GET | `/api/tenant/receivables/:id` | — |
+| POST | `/api/tenant/receivables/:id/allocations` | — |
 | POST | `/api/tenant/receivables/:id/post` | — |
 | GET | `/api/tenant/receivables/ageing` | — |
 | GET | `/api/tenant/receivables/overdue` | — |
@@ -2768,9 +2771,11 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/supplier-invoices/` | — |
 | POST | `/api/tenant/supplier-invoices/` | — |
 | GET | `/api/tenant/supplier-invoices/:id` | — |
+| PATCH | `/api/tenant/supplier-invoices/:id` | — |
 | POST | `/api/tenant/supplier-invoices/:id/match` | — |
 | POST | `/api/tenant/supplier-invoices/:id/post` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
+| POST | `/api/tenant/supplier-invoices/:id/submit` | — |
 | GET | `/api/tenant/supplier-invoices/charges/:id` | — |
 
 ### `tenant/supplier-types`

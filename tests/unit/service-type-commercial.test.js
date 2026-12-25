@@ -169,8 +169,9 @@ describe("commercial KPIs", () => {
       { currency: "XAF", doc_count: 3, total_ht: 1800000, total_ttc: 2146500, won: 2, decided: 3, won_ttc: 1788750 },
       { currency: "EUR", doc_count: 1, total_ht: 2000, total_ttc: 2385, won: 0, decided: 0, won_ttc: 0 },
     ],
-    invoices: [{ currency: "XAF", invoice_count: 1, raised_count: 2, billed_ttc: 1392500, revenue_ht: 1000000 }],
-    credit_notes: [{ currency: "XAF", doc_count: 1, credit_ttc: 119250 }],
+    // 1,000,000 of services with 192,500 of VAT, and 200,000 paid for the client.
+    invoices: [{ currency: "XAF", invoice_count: 1, raised_count: 2, billed_ttc: 1392500, revenue_ht: 1000000, billed_ht: 1200000 }],
+    credit_notes: [{ currency: "XAF", doc_count: 1, credit_ttc: 119250, credit_ht: 100000 }],
     costings: [{ currency: "XAF", doc_count: 1, planned_total: 800000, planned_disbursement: 100000 }],
     actual_xaf: 700000,
   };
@@ -200,10 +201,18 @@ describe("commercial KPIs", () => {
     expect(k.quoted.by_currency).toHaveLength(2);
   });
 
-  test("realised margin is billed net against the ledger, in XAF", () => {
+  test("realised margin is what was billed before our VAT, against what the files cost, in XAF", () => {
     const k = service.kpis(SUMMARY, ALL);
-    // (1,273,250 − 700,000) / 1,273,250
-    expect(k.margin.percent).toBeCloseTo(45.02, 1);
+    // (1,100,000 − 700,000) / 1,100,000: the 173,250 of VAT was never ours.
+    expect(k.margin.percent).toBeCloseTo(36.36, 1);
+  });
+
+  test("a service that only passes costs on makes nothing", () => {
+    const k = service.kpis({
+      ...SUMMARY, credit_notes: [], actual_xaf: 59625,
+      invoices: [{ currency: "XAF", invoice_count: 1, raised_count: 1, billed_ttc: 59625, revenue_ht: 0, billed_ht: 59625 }],
+    }, ALL);
+    expect(k.margin.percent).toBe(0);
   });
 
   // Found filming the services video (16/12/2026): Sea Freight Import read -305.1%. One file still in
@@ -211,7 +220,7 @@ describe("commercial KPIs", () => {
   // 21.8M with no cost. The margin set every file's cost against the billed one's invoice.
   test("realised margin counts the cost of the billed files only", () => {
     const k = service.kpis({ ...SUMMARY, actual_xaf: 88500000 + 700000, actual_billed_xaf: 700000 }, ALL);
-    expect(k.margin.percent).toBeCloseTo(45.02, 1);
+    expect(k.margin.percent).toBeCloseTo(36.36, 1);
     // The Actual Cost tile is still the whole ledger of the service.
     expect(k.actual.xaf).toBe(89200000);
   });

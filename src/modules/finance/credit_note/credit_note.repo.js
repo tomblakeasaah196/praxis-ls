@@ -24,12 +24,12 @@ const insertLine = (client, data) => insertOne(client, "invoice_line", data);
 
 /**
  * What an invoice was issued for and what its posted credit notes took back.
- * Held until the caller commits: two notes on one invoice posted at the same
- * moment would each read the other as not there yet.
+ * `lock` holds it until the caller commits: two notes on one invoice posted at
+ * the same moment would each read the other as not there yet.
  */
-async function lockCredited(client, invoiceId) {
+async function creditedOf(client, invoiceId, { lock = false } = {}) {
   const { rows } = await client.query(
-    `SELECT i.invoice_id, i.doc_number, i.currency, i.total_ttc, ${creditedSql("i")} AS credited FROM invoice i WHERE i.invoice_id = $1 FOR NO KEY UPDATE OF i`,
+    `SELECT i.invoice_id, i.doc_number, i.currency, i.total_ttc, ${creditedSql("i")} AS credited FROM invoice i WHERE i.invoice_id = $1${lock ? " FOR NO KEY UPDATE OF i" : ""}`,
     [invoiceId],
   );
   return rows[0] || null;
@@ -62,4 +62,4 @@ async function getCreditNote(client, id) {
   return rows[0] || null;
 }
 
-module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, lockCredited, listCreditNotes, getCreditNote };
+module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, creditedOf, listCreditNotes, getCreditNote };

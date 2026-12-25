@@ -19,6 +19,8 @@ export type BoardFlag = {
   problem: string | null;
   /** The engine's own sentence, when it adds an amount or a date. */
   detail: string | null;
+  /** The charge that sentence is about, when it is about one. */
+  charge?: { label_en: string | null; label_fr: string | null } | null;
   area: FlagArea;
   action: FlagAction;
   /** The 360 tab that fixes it, for a party flag. */

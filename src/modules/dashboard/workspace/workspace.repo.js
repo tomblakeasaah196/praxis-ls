@@ -85,13 +85,29 @@ const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], grants = [
 };
 
 /**
+ * An invoice is numbered when it is posted, after its approval, so the one an
+ * approver reads has no number: "Draft invoice for <client>, <file>" (E2E-102).
+ */
+const INVOICE_NAME = {
+  table: "invoice",
+  pk: "invoice_id",
+  col: "doc_number",
+  from: `invoice t
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
+      LEFT JOIN client_master cm ON cm.client_id = t.client_id`,
+  label: `COALESCE(t.doc_number,
+      CASE WHEN t.type = 'CREDIT_NOTE' THEN 'Draft credit note' ELSE 'Draft invoice' END
+        || COALESCE(' for ' || NULLIF(CONCAT_WS(', ', NULLIF(cm.name, ''), d.ref), ''), ''))`,
+};
+
+/**
  * The record's own number, for the reference prefixes that have one. Table,
  * key and column are constants here, never caller input; the ids stay bound.
  */
 const REF_NUMBER = Object.freeze({
-  invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
-  final_invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
-  credit_note: { table: "invoice", pk: "invoice_id", col: "doc_number" },
+  invoice: INVOICE_NAME,
+  final_invoice: INVOICE_NAME,
+  credit_note: INVOICE_NAME,
   // A quotation is numbered when it is first sent, so one waiting for approval
   // has no number yet: "Draft quotation for <company>" (E2E-24).
   quotation: {
@@ -108,8 +124,31 @@ const REF_NUMBER = Object.freeze({
   purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   purchase_request: { table: "purchase_request", pk: "pr_id", col: "doc_number" },
-  supplier_invoice: { table: "supplier_invoice", pk: "supplier_invoice_id", col: "doc_number" },
+  // A supplier's bill is numbered when it is posted too. Their own number names
+  // it for whoever holds the paper, else the file it is for.
+  supplier_invoice: {
+    table: "supplier_invoice",
+    pk: "supplier_invoice_id",
+    col: "doc_number",
+    from: `supplier_invoice t
+      LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`,
+    label: `COALESCE(t.doc_number,
+      'Draft supplier invoice from ' || NULLIF(CONCAT_WS(', ', NULLIF(s.name, ''), COALESCE(NULLIF(t.supplier_ref, ''), d.ref)), ''),
+      'Draft supplier invoice')`,
+  },
   cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
+  regie_advance: { table: "regie_advance", pk: "regie_advance_id", col: "doc_number" },
+  treasury_transfer: { table: "treasury_transfer", pk: "treasury_transfer_id", col: "doc_number" },
+  // One per file, so the file is its name.
+  dossier_reconciliation: {
+    table: "dossier_reconciliation",
+    pk: "reconciliation_id",
+    from: `dossier_reconciliation t
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
+      LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
+    label: `'Budget reconciliation of ' || NULLIF(CONCAT_WS(', ', d.ref, NULLIF(cm.name, '')), '')`,
+  },
   // A costing is numbered at its first submit, so a draft has no number yet.
   // It reads "Draft costing for <company>" rather than a fragment of its id
   // ("Costing b9ed1e9e", end-to-end test of 17/12/2026, E2E-24).

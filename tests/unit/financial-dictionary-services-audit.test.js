@@ -221,7 +221,7 @@ describe("import rows (FD-01, FD-05, FD-12)", () => {
   test("no message a person reads carries a dash", () => {
     const res = rules.validateImportRow(row({ purchase_debit: "", purchase_credit: "" }), ctx);
     for (const m of res.reasons) expect(m).not.toMatch(/[—–]/);
-    expect(rules.proofMessage({ code: "#D263", label_en: "Port charges", receipt_requirement: "ALWAYS_REQUIRED" })).not.toMatch(/[—–]/);
+    expect(rules.proofMessage({ code: "#D263", label_en: "Port charges", receipt_requirement: "ALWAYS_REQUIRED" }, { amount: 85000 })).not.toMatch(/[—–]/);
   });
 });
 

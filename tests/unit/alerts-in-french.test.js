@@ -222,9 +222,9 @@ describe("a missing supporting document", () => {
   it("says which line, why and where, in French", () => {
     const said = rules.proofMessageFr(
       { code: "#D263", label_fr: "Frais portuaires", label_en: "Port charges", receipt_requirement: "ALWAYS_REQUIRED", proof_source: "PORT_TERMINAL" },
-      { docLabel: "la demande de fonds CR-1", amount: 85000 },
+      { amount: 85000 },
     );
-    expect(said).toBe("#D263 Frais portuaires exige toujours un reçu, mais aucune pièce justificative n'est jointe à la demande de fonds CR-1 (85\u00a0000). Source attendue\u00a0: terminal portuaire.");
+    expect(said).toBe("Frais portuaires (85\u00a0000\u00a0XAF) exige toujours un reçu, et aucun n'est encore joint. Source attendue\u00a0: terminal portuaire.");
   });
 });
 

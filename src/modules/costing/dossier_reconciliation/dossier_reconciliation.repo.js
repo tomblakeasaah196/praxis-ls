@@ -21,50 +21,45 @@
 "use strict";
 
 const costingRepo = require("../costing/costing.repo");
-const { netAmountSql, REVERSAL_CATEGORY } = require("../../../shared/finance/cost-entry-sql");
+const {
+  signedAmountSql, netAmountSql, SETTLED_CATEGORY, REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY,
+  COST_ORIGIN_COLUMNS, COST_ORIGIN_JOIN,
+} = require("../../../shared/finance/cost-entry-sql");
 const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
-/**
- * Posted HT for a budget line, SIGNED by category.
- *
- * settle() posts a downward correction as a REVERSING entry whose `cost_entry`
- * row still carries a POSITIVE `amount` — chk_cost_entry_amount_nonneg (0497)
- * forbids a negative — under category `reconciliation_reversal`. The journal
- * lines move the money the other way, but the row is positive, so an unsigned
- * `SUM(ce.amount)` would read a correction DOWN as spend UP. That is not merely
- * a display error: settle() computes each line's delta as `target − posted`, so
- * a posted total inflated by a reversal feeds straight back into the next
- * delta and the mistake COMPOUNDS into the ledger on every re-settle. Subtract
- * the reversals so the read equals the economics the journal actually holds.
- *
- * The signed sum is `netAmountSql` from `shared/finance/cost-entry-sql` — the
- * ONE definition every "net actual" read of `cost_entry` shares (the file 360,
- * the margin report, the master-ledger matrix, …), so the read and the writer
- * (`dossier_reconciliation.service.settle()`) cannot drift apart.
- */
-const POSTED_HT_SIGNED_SQL = netAmountSql("ce");
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+/** Paid out, and not accounted for yet. */
+const AWAITING_ACCOUNT = ["PARTIALLY_DISBURSED", "DISBURSED", "CLOSED_SHORT"];
 
 /**
- * HT already posted to THIS budget line — Σ cost_entry.amount (which is HT)
- * where costing_line_id matches, with reversals subtracted (see
- * `POSTED_HT_SIGNED_SQL`). Used by settle() for the delta posting (guide
- * §4.4 step 2): post (actual_ttc − already_posted_ttc converted to HT) rather
- * than re-posting the gross, and read it back so a re-settle after re-open
- * posts only the delta since last time (the re-open safeguard, PR 2).
+ * What the file already carries for a budget line, SIGNED by category.
+ *
+ * settle() records a downward correction as a `cost_entry` row that still holds
+ * a POSITIVE `amount`: chk_cost_entry_amount_nonneg (0497) forbids a negative.
+ * An unsigned `SUM(ce.amount)` would read a correction DOWN as spend UP, and not
+ * only on screen: settle() computes each line's delta as `target − carried`, so
+ * a total inflated by a reversal feeds straight back into the next delta and the
+ * mistake COMPOUNDS on every re-settle.
+ *
+ * The signed sum is `netAmountSql` from `shared/finance/cost-entry-sql`, the ONE
+ * definition every "net actual" read of `cost_entry` shares (the file 360, the
+ * margin report, the master-ledger matrix, …), so the read and the writer
+ * (`dossier_reconciliation.service.settle()`) cannot drift apart.
  */
-async function postedTotalsByLine(client, { reconciliationId, dossierId }) {
-  const { rows } = await client.query(
-    `SELECT ce.costing_line_id,
-            COALESCE(${POSTED_HT_SIGNED_SQL}, 0) AS posted_ht
-       FROM cost_entry ce
-      WHERE ce.dossier_id = $1 AND ce.costing_line_id IS NOT NULL
-      GROUP BY ce.costing_line_id`,
-    [dossierId],
-  );
-  const map = new Map();
-  for (const r of rows) map.set(r.costing_line_id, Number(r.posted_ht));
-  return map;
-}
+const CARRIED_SQL = netAmountSql("ce");
+
+/** A cost that has a paper of its own, not one a settlement of the sheet wrote. */
+const RECORDED = `ce.category IS DISTINCT FROM '${SETTLED_CATEGORY}' AND ce.category IS DISTINCT FROM '${REVERSAL_CATEGORY}'`;
+
+/**
+ * From what the file carries to the TTC a person types beside it, the way back
+ * from `rules.carriedFor`: a charge paid for the client is carried with its
+ * supplier's VAT (KB §6.7), so it is its TTC already; a service of ours is
+ * carried before VAT, and takes back the VAT of its own line. A line of 0
+ * implies no rate. Reads `cl`, `tc` and `cur`, as `COSTING_LINE` does.
+ */
+const CARRIED_TO_TTC = (({ net, ttc }) =>
+  `CASE WHEN cl.is_disbursement THEN 1 ELSE COALESCE(${ttc} / NULLIF(${net}, 0), 1) END`)(costingRepo.LINE_AMOUNTS);
 
 /* ═══════════════ Unaccounted spend (guide §8.1, owner decision B) ═════════ */
 
@@ -87,14 +82,21 @@ async function postedTotalsByLine(client, { reconciliationId, dossierId }) {
  * read (shared/finance/cost-entry-sql): a `reconciliation_reversal` row is a
  * positive amount the ledger treats as a credit, so it must read negative or
  * the tray would show a correction DOWN as spend UP.
+ *
+ * A bill reversed before anybody mapped it is not here: the cost and its credit
+ * come to nothing, and there is nothing left to put on a budget line.
  */
+const UNACCOUNTED = `ce.dossier_id = $1 AND ce.costing_line_id IS NULL
+        AND ce.category IS DISTINCT FROM '${BILL_REVERSAL_CATEGORY}'
+        AND NOT EXISTS (SELECT 1 FROM cost_entry back WHERE back.source_ref = 'cost_entry:' || ce.cost_entry_id || ':reversal')`;
+
 async function unaccountedFor(client, { dossierId }) {
   const { rows } = await client.query(
-    `SELECT ce.cost_entry_id,
-            CASE WHEN ce.category = '${REVERSAL_CATEGORY}' THEN -ce.amount ELSE ce.amount END AS amount,
-            ce.category, ce.spent_on, ce.created_at, ce.source_ref, ce.entry_id
-       FROM cost_entry ce
-      WHERE ce.dossier_id = $1 AND ce.costing_line_id IS NULL
+    `SELECT ce.cost_entry_id, ce.dictionary_item_id, ${signedAmountSql("ce")} AS amount,
+            ce.category, ce.spent_on, ce.created_at, ce.document_ref,
+            ${COST_ORIGIN_COLUMNS}
+       FROM cost_entry ce ${COST_ORIGIN_JOIN}
+      WHERE ${UNACCOUNTED}
       ORDER BY ce.created_at, ce.cost_entry_id`,
     [dossierId],
   );
@@ -105,11 +107,10 @@ async function unaccountedFor(client, { dossierId }) {
  * One tray row with its journal link, fetched LAZILY (the tray's own detail
  * endpoint).
  *
- * The sheet GET carries only the derived source_hint — category, source_ref,
- * the entry_id link — because the tray rides on EVERY read of the sheet. The
- * journal entry itself — when it posted, what it says, its status — is a
- * detail a person asks for by expanding one row, so it is its own query and
- * costs nothing until it is asked.
+ * The sheet GET says what each cost is and where it comes from, because the tray
+ * rides on EVERY read of the sheet. The journal entry itself (when it posted,
+ * what it says, its status) is a detail a person asks for by expanding one row,
+ * so it is its own query and costs nothing until it is asked.
  *
  * Returns null for an entry that is not this dossier's, or that has since
  * been mapped: the caller 404s those honestly rather than showing a row that
@@ -117,15 +118,12 @@ async function unaccountedFor(client, { dossierId }) {
  */
 async function unaccountedEntry(client, { dossierId, costEntryId }) {
   const { rows } = await client.query(
-    `SELECT ce.cost_entry_id,
-            CASE WHEN ce.category = '${REVERSAL_CATEGORY}' THEN -ce.amount ELSE ce.amount END AS amount,
-            ce.category, ce.spent_on, ce.created_at, ce.source_ref, ce.entry_id,
-            je.entry_date, je.description, je.status
-       FROM cost_entry ce
-       LEFT JOIN journal_entry je ON je.entry_id = ce.entry_id
-      WHERE ce.cost_entry_id = $2
-        AND ce.dossier_id = $1
-        AND ce.costing_line_id IS NULL`,
+    `SELECT ce.cost_entry_id, ce.dictionary_item_id, ${signedAmountSql("ce")} AS amount,
+            ce.category, ce.spent_on, ce.created_at, ce.document_ref, ce.entry_id,
+            origin.entry_date, origin.description, origin.status,
+            ${COST_ORIGIN_COLUMNS}
+       FROM cost_entry ce ${COST_ORIGIN_JOIN}
+      WHERE ce.cost_entry_id = $2 AND ${UNACCOUNTED}`,
     [dossierId, costEntryId],
   );
   return rows[0] || null;
@@ -159,45 +157,91 @@ async function mapUnaccountedEntry(client, { costEntryId, costingLineId, dossier
 }
 
 /**
- * Funding régie advances against this dossier — the advances that settlement
- * must retire (guide §4.4 step 3, §7.2). A DISBURSED funding request has
- * regie_advance_id set; overhead advances (dossier_id NULL) are excluded so we
- * never retire a holder's personal float against an operations file.
+ * The payment requests whose cash was handed to a person for this file, oldest
+ * first, for the settlement to account for (guide §4.4 step 3, §7.2): the
+ * advances of each, and what each paid for, line by line. Overhead advances
+ * (dossier_id NULL) are not a file's: a holder's own float is never retired
+ * against an operations file.
  *
- * Returned with their current justified_amount / returned_amount so settlement
- * can post the DELTA only (owner safeguard 1): if a holder already handed cash
- * back at the window we must not retire it a second time.
+ * `justified` and `returned` are what the books already hold, so settlement can
+ * post the DELTA only (owner safeguard 1): cash a holder already handed back at
+ * the window is not taken back a second time. An amount written off closed part
+ * of the advance and is neither of the two.
+ *
+ * The advances are read from the payments: each instalment is an advance of its
+ * own, and the request itself only keeps the first (10719). Read from the
+ * request, a second instalment stayed open for ever.
  */
-async function fundingAdvancesForDossier(client, { dossierId }) {
+async function cashRequestsForDossier(client, { dossierId }) {
+  const params = [dossierId, costingRepo.COMMITTING_STATUSES];
+  const [{ rows: advances }, { rows: paid }] = [
+    await client.query(
+      `SELECT ra.regie_advance_id, ra.entity_id, ra.amount, ra.justified_amount, ra.returned_amount,
+              ra.state, ra.holder_user_id, ra.issued_on,
+              COALESCE((SELECT SUM(rr.amount) FROM regie_retirement rr
+                         WHERE rr.regie_advance_id = ra.regie_advance_id AND rr.kind = 'WRITE_OFF'), 0) AS written_off,
+              cr.cash_request_id, cr.doc_number AS cash_request_ref
+         FROM regie_advance ra
+         JOIN cash_request_payment p ON p.regie_advance_id = ra.regie_advance_id
+         JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
+        WHERE cr.dossier_id = $1 AND cr.status = ANY($2::text[])
+        ORDER BY ra.issued_on, cr.created_at, ra.created_at, ra.regie_advance_id`,
+      params,
+    ),
+    await client.query(
+      `SELECT cr.cash_request_id, crl.costing_line_id, SUM(ROUND(${costingRepo.CLAIM_SQL} * ${costingRepo.PAID_RATIO_SQL}, cur.decimals)) AS paid
+         FROM cash_request cr
+         JOIN cash_request_line crl ON crl.cash_request_id = cr.cash_request_id
+         ${costingRepo.currencyJoin("cr")}
+        WHERE cr.dossier_id = $1 AND cr.status = ANY($2::text[]) AND cr.is_cash_advance AND crl.costing_line_id IS NOT NULL
+        GROUP BY cr.cash_request_id, crl.costing_line_id`,
+      params,
+    ),
+  ];
+  const requests = new Map();
+  for (const a of advances) {
+    if (!requests.has(a.cash_request_id)) {
+      requests.set(a.cash_request_id, {
+        cash_request_id: a.cash_request_id, ref: a.cash_request_ref, advances: [], justified: 0, returned: 0, open: 0,
+        paid: paid.filter((p) => p.cash_request_id === a.cash_request_id),
+      });
+    }
+    const [amount, justified, closed, writtenOff] = [a.amount, a.justified_amount, a.returned_amount, a.written_off].map((n) => Number(n) || 0);
+    const left = round2(amount - justified - closed);
+    const r = requests.get(a.cash_request_id);
+    r.advances.push({ ...a, open: left });
+    r.justified = round2(r.justified + justified);
+    r.returned = round2(r.returned + closed - writtenOff);
+    r.open = round2(r.open + left);
+  }
+  return [...requests.values()];
+}
+
+/**
+ * The file's payment requests that still wait to be accounted for. After the
+ * régie retirements in settle(), any whose open balance is now zero (all lines
+ * accounted for) flip to JUSTIFIED (guide §4.4 step 5): `advance_open` says one
+ * of its instalments is not accounted for yet. A request paid straight from an
+ * account has none. One closed short waits like the others: what was paid of it
+ * still has to be accounted for.
+ */
+async function disbursedCashRequests(client, { dossierId }) {
   const { rows } = await client.query(
-    `SELECT ra.regie_advance_id, ra.entity_id, ra.amount, ra.justified_amount, ra.returned_amount,
-            ra.state, ra.holder_user_id, ra.issued_on,
-            cr.cash_request_id, cr.doc_number AS cash_request_ref
-       FROM regie_advance ra
-       JOIN cash_request cr ON cr.regie_advance_id = ra.regie_advance_id
+    `SELECT cr.cash_request_id, cr.regie_advance_id, cr.doc_number, cr.status,
+            EXISTS (SELECT 1 FROM cash_request_payment p
+                      JOIN regie_advance ra ON ra.regie_advance_id = p.regie_advance_id
+                     WHERE p.cash_request_id = cr.cash_request_id
+                       AND ra.amount - ra.justified_amount - ra.returned_amount > 0.005) AS advance_open
+       FROM cash_request cr
       WHERE cr.dossier_id = $1
-        AND cr.status IN ('DISBURSED','PARTIALLY_DISBURSED')
-      ORDER BY ra.issued_on, ra.regie_advance_id`,
-    [dossierId],
+        AND cr.status = ANY($2::text[])`,
+    [dossierId, AWAITING_ACCOUNT],
   );
   return rows;
 }
 
-/**
- * DISBURSED cash requests for this dossier. After the régie retirements in
- * settle(), any whose open balance is now zero (all lines accounted for) flip
- * to JUSTIFIED (guide §4.4 step 5).
- */
-async function disbursedCashRequests(client, { dossierId }) {
-  const { rows } = await client.query(
-    `SELECT cr.cash_request_id, cr.regie_advance_id, cr.doc_number, cr.status
-       FROM cash_request cr
-      WHERE cr.dossier_id = $1
-        AND cr.status IN ('DISBURSED','PARTIALLY_DISBURSED')`,
-    [dossierId],
-  );
-  return rows;
-}
+const closeCashRequest = (client, cashRequestId) =>
+  client.query("UPDATE cash_request SET status = 'JUSTIFIED' WHERE cash_request_id = $1 AND status = ANY($2::text[])", [cashRequestId, AWAITING_ACCOUNT]);
 
 /** Dossier's entity_id, required for journal entry posting (analytic). */
 async function dossierEntityId(client, { dossierId }) {
@@ -206,20 +250,6 @@ async function dossierEntityId(client, { dossierId }) {
     [dossierId],
   );
   return rows[0] ? rows[0].entity_id : null;
-}
-
-/** Earliest line spent_on across the current grid — used to decide the
- *  entryDate for régie RECEIPT retirements that cover the whole file (the
- *  accounting date is the date the money left the holder's hands). */
-async function earliestSpentOn(client, { dossierId, reconciliationId }) {
-  const { rows } = await client.query(
-    `SELECT MIN(rl.spent_on) AS earliest
-       FROM dossier_reconciliation_line rl
-      WHERE rl.reconciliation_id = $2
-        AND rl.spent_on IS NOT NULL`,
-    [dossierId, reconciliationId],
-  );
-  return rows[0] && rows[0].earliest ? rows[0].earliest : null;
 }
 
 /* ═══════════════════════════ The header ══════════════════════════════════ */
@@ -251,7 +281,7 @@ async function forDossier(client, dossierId) {
 async function open(client, { dossierId, actorUserId, currency, rate }) {
   const { rows } = await client.query(
     `INSERT INTO dossier_reconciliation (dossier_id, created_by, currency, exchange_rate_to_xaf, status)
-     VALUES ($1, $2, COALESCE($3, 'XAF'), COALESCE($4, 1), 'OPEN')
+     VALUES ($1, $2, COALESCE($3, 'XAF'), COALESCE($4::numeric, 1), 'OPEN')
      ON CONFLICT (dossier_id) DO NOTHING
      RETURNING *`,
     [dossierId, actorUserId, currency, rate],
@@ -288,16 +318,19 @@ async function setStatus(client, id, { sql, params = [] }) {
  * that decision away. `bool_or` because if ANY live claim against this budget
  * line was ticked, the line owes a receipt.
  *
- * `posted_ht` / `posted_ttc` (13802, PR 2). Now that settlement writes
- * `cost_entry.costing_line_id`, a join is meaningful. Posted is HT on the
- * ledger (cost_entry.amount is HT); we expose `posted_ttc` too, grossed up by
- * the line's own VAT ratio, so the pre-fill rule (Q2 = C) can put the TTC
- * number in front of a person without mixing the two bases in one column. The
- * pre-fill is `COALESCE(posted_ttc, disbursed)` — once postings exist the
- * ledger knows, not the cash request. The SUM is SIGNED
- * (`POSTED_HT_SIGNED_SQL`): a settlement reversal is a positive row that the
- * ledger treats as a credit, so it must SUBTRACT here or a downward correction
- * would read as extra spend and the pre-fill would show it.
+ * `posted` / `posted_ttc` (13802, PR 2). Now that settlement writes
+ * `cost_entry.costing_line_id`, a join is meaningful. `posted` is what the file
+ * carries for the line (`cost_entry.amount`); `posted_ttc` is the same money in
+ * the basis of the grid (`CARRIED_TO_TTC`), so the pre-fill rule (Q2 = C) can put
+ * the TTC number in front of a person without mixing the two in one column. The
+ * pre-fill is what the file knows, else what was paid out. The SUM is SIGNED
+ * (`CARRIED_SQL`), or a downward correction would read as extra spend and the
+ * pre-fill would show it.
+ *
+ * `recorded_ttc` is the part of it that came from a paper of its own (a
+ * supplier's bill, a cost somebody recorded) and not from settling this sheet:
+ * the file's cash did not pay for that. `paid_on` is the last day cash left for
+ * the line, the day offered until somebody gives another.
  */
 async function gridFor(client, { dossierId, reconciliationId }) {
   const claims = costingRepo.claimsLateral({ committing: "$3", pending: "$4" });
@@ -306,14 +339,19 @@ async function gridFor(client, { dossierId, reconciliationId }) {
     `SELECT cl.costing_line_id, cl.line_no, cl.label, cl.dictionary_item_id,
             cl.is_disbursement, cl.qty, cl.unit_cost,
             di.code                              AS item_code,
-            COALESCE(di.label_en, di.label_fr)   AS item_label,
+            di.label_en                          AS item_label_en,
+            di.label_fr                          AS item_label_fr,
             dr.code                              AS container_type_code,
+            dr.name_en                           AS container_type_en,
+            dr.name_fr                           AS container_type_fr,
             ${line.net}                                   AS net,
             ${line.vat}                                   AS vat,
             ${line.ttc}                                   AS budget_ttc,
-            claims.committed, claims.pending, claims.disbursed,
-            COALESCE(post.posted_ht, 0)                   AS posted_ht,
+            claims.committed, claims.pending, claims.disbursed, claims.advanced,
+            COALESCE(post.posted, 0)                      AS posted,
             COALESCE(post.posted_ttc, 0)                  AS posted_ttc,
+            COALESCE(post.recorded_ttc, 0)                AS recorded_ttc,
+            paid.paid_on,
             COALESCE(just.justification_required, false)  AS justification_required,
             rl.line_id, rl.actual_ttc, rl.actual_source, rl.spent_on,
             rl.variance_reason, rl.reason_group_id, rl.returned_amount,
@@ -334,22 +372,19 @@ async function gridFor(client, { dossierId, reconciliationId }) {
             AND cr.status <> 'REJECTED'
        ) just ON TRUE
        LEFT JOIN LATERAL (
-         -- SIGNED sum: a 'reconciliation_reversal' row is a positive amount the
-         -- ledger treats as a credit, so it subtracts (see POSTED_HT_SIGNED_SQL).
-         SELECT COALESCE(${POSTED_HT_SIGNED_SQL}, 0) AS posted_ht,
-                -- Gross HT back to TTC at the line's own VAT ratio. débours carry
-                -- their upstream_vat_amount explicitly rather than a percent, so
-                -- the ratio uses net + vat (the budget denominator) which works
-                -- for both shapes. If net + vat is zero (a zero line) we read HT
-                -- as TTC — there is no cash to mis-state.
-                ROUND(COALESCE(${POSTED_HT_SIGNED_SQL}, 0)
-                      * CASE WHEN ${line.ttc} > 0
-                             THEN ${line.ttc} / NULLIF(${line.net}, 0)
-                             ELSE 1 END, cur.decimals) AS posted_ttc
+         SELECT COALESCE(${CARRIED_SQL}, 0) AS posted,
+                ROUND(COALESCE(${CARRIED_SQL}, 0) * ${CARRIED_TO_TTC}, cur.decimals) AS posted_ttc,
+                ROUND(COALESCE(SUM(${signedAmountSql("ce")}) FILTER (WHERE ${RECORDED}), 0) * ${CARRIED_TO_TTC}, cur.decimals) AS recorded_ttc
            FROM cost_entry ce
           WHERE ce.costing_line_id = cl.costing_line_id
             AND ce.dossier_id = c.dossier_id
        ) post ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT MAX(p.paid_on) AS paid_on
+           FROM cash_request_line crl
+           JOIN cash_request_payment p ON p.cash_request_id = crl.cash_request_id
+          WHERE crl.costing_line_id = cl.costing_line_id
+       ) paid ON TRUE
        LEFT JOIN dossier_reconciliation_line rl
               ON rl.reconciliation_id = $2 AND rl.costing_line_id = cl.costing_line_id
        LEFT JOIN LATERAL (
@@ -397,8 +432,8 @@ async function upsertLine(client, { reconciliationId, costingLineId, fields, act
     `INSERT INTO dossier_reconciliation_line
        (reconciliation_id, costing_line_id, actual_ttc, actual_source, spent_on,
         variance_reason, reason_group_id, returned_amount, updated_by, updated_at)
-     VALUES ($1, $2, COALESCE($3, 0), COALESCE($4, 'DERIVED'), $5, $6, $7, COALESCE($8, 0), $9, now())
-     ON CONFLICT (reconciliation_id, costing_line_id) DO UPDATE SET
+     VALUES ($1, $2, COALESCE($3::numeric, 0), COALESCE($4, 'DERIVED'), $5, $6, $7, COALESCE($8::numeric, 0), $9, now())
+     ON CONFLICT (reconciliation_id, costing_line_id) WHERE costing_line_id IS NOT NULL DO UPDATE SET
        actual_ttc      = COALESCE($3, dossier_reconciliation_line.actual_ttc),
        actual_source   = COALESCE($4, dossier_reconciliation_line.actual_source),
        spent_on        = COALESCE($5, dossier_reconciliation_line.spent_on),
@@ -462,7 +497,7 @@ async function applyReasonToLines(client, { reconciliationId, costingLineIds, re
     `INSERT INTO dossier_reconciliation_line
        (reconciliation_id, costing_line_id, variance_reason, reason_group_id, updated_by, updated_at)
      SELECT $1, id, $3, $4, $5, now() FROM unnest($2::uuid[]) AS id
-     ON CONFLICT (reconciliation_id, costing_line_id) DO UPDATE SET
+     ON CONFLICT (reconciliation_id, costing_line_id) WHERE costing_line_id IS NOT NULL DO UPDATE SET
        variance_reason = $3, reason_group_id = $4, updated_by = $5, updated_at = now()
      RETURNING *`,
     [reconciliationId, costingLineIds, reason, groupId, actorUserId],
@@ -502,7 +537,7 @@ async function documentsFor(client, reconciliationId) {
   const { rows } = await client.query(
     `SELECT d.recon_document_id, d.line_id, d.doc_id, d.note, d.uploaded_by, d.uploaded_at,
             rl.costing_line_id,
-            v.doc_type, v.storage_path, v.status AS doc_status, v.content_hash,
+            v.doc_type, v.original_name, v.storage_path, v.status AS doc_status, v.content_hash,
             u.full_name AS uploaded_by_name
        FROM dossier_reconciliation_document d
        JOIN dossier_reconciliation_line rl ON rl.line_id = d.line_id
@@ -658,18 +693,16 @@ async function bindSettlementStatement(client, { reconciliationId, revision, doc
  * Spend over the life of the file — the third chart of the Full view.
  *
  * Bucketed by the day the money was SPENT FOR (`cost_entry.spent_on`, PR 2),
- * falling back to the entry day for rows that predate the column, grossed
- * from HT to the line's own TTC so the benchmark — the budget — compares
- * like with like. Read through netAmountSql (reversals are positive rows
- * that subtract; the one rule for every SUM of cost_entry.amount).
+ * falling back to the entry day for rows that predate the column, in the TTC of
+ * the grid (`CARRIED_TO_TTC`) so the benchmark, the budget, compares like with
+ * like. Each cost is signed (what was taken back subtracts) before the days are
+ * added up.
  */
 async function spendTimeline(client, { dossierId }) {
-  const posted = netAmountSql("ce");
-  const line = costingRepo.LINE_AMOUNTS;
   const { rows } = await client.query(
     `SELECT day, SUM(ttc) AS actual_ttc FROM (
         SELECT COALESCE(ce.spent_on, ce.created_at::date) AS day,
-               ROUND((${posted}) * COALESCE(${line.ttc} / NULLIF(${line.net}, 0), 1), cur.decimals) AS ttc
+               ROUND(${signedAmountSql("ce")} * ${CARRIED_TO_TTC}, cur.decimals) AS ttc
           FROM cost_entry ce
           JOIN costing_line cl ON cl.costing_line_id = ce.costing_line_id
           LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
@@ -739,14 +772,14 @@ async function settledFiles(client, { since, timeZone }) {
                 SUM(CASE
                       WHEN rl.line_id IS NOT NULL THEN
                         ROUND(rl.actual_ttc * CASE WHEN ${line.net} > 0 THEN ${line.net} / ${line.ttc} ELSE 1 END, cur.decimals)
-                      ELSE GREATEST(COALESCE(post.posted_ht, 0), 0)
+                      ELSE GREATEST(COALESCE(post.posted, 0), 0)
                     END) AS actual_ht
            FROM costing_line cl
            LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
            LEFT JOIN dossier_reconciliation_line rl
                   ON rl.reconciliation_id = r.reconciliation_id AND rl.costing_line_id = cl.costing_line_id
            LEFT JOIN LATERAL (
-             SELECT ${POSTED_HT_SIGNED_SQL} AS posted_ht
+             SELECT ${CARRIED_SQL} AS posted
                FROM cost_entry ce
               WHERE ce.costing_line_id = cl.costing_line_id AND ce.dossier_id = r.dossier_id
            ) post ON TRUE
@@ -770,7 +803,7 @@ module.exports = {
   insertSettlement, settlements, stampDossier, bindSettlementStatement,
   receiptsOwed,
   dossierHeader, userNames, spendTimeline,
-  postedTotalsByLine, fundingAdvancesForDossier, disbursedCashRequests,
-  dossierEntityId, earliestSpentOn,
+  cashRequestsForDossier, disbursedCashRequests, closeCashRequest,
+  dossierEntityId,
   unaccountedFor, unaccountedEntry, mapUnaccountedEntry,
 };

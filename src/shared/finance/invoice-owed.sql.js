@@ -50,6 +50,23 @@ const settledSql = (alias = "i") => `(${paidSql(alias)} + ${creditedSql(alias)})
 const owedSql = (alias = "i") => `GREATEST(${ident(alias)}.total_ttc - ${settledSql(alias)}, 0)`;
 
 /**
+ * WHAT WAS BILLED of one of an invoice's amounts, over the rows of the calling
+ * query: the final invoices less the credit notes posted since. A credit note
+ * holds positive amounts, so its type says which way it counts. Read by the
+ * file's page, the margin report and the service type's figures (INV-07).
+ */
+const netBilledSql = (alias, column) =>
+  `COALESCE(SUM(CASE WHEN ${ident(alias)}.type = 'CREDIT_NOTE' THEN -${alias}.${ident(column)} ELSE ${alias}.${column} END) `
+  + `FILTER (WHERE ${alias}.type IN ('FINAL','CREDIT_NOTE') AND ${alias}.status IN ${POSTED_SQL}), 0)`;
+
+/**
+ * The part of it that is the company's to set against what the file cost (KB
+ * §6.7): the services before our VAT, and what was paid for the client as they
+ * pay it back. Our own VAT is collected for the State and earns nothing.
+ */
+const netBilledBeforeVatSql = (alias) => `(${netBilledSql(alias, "service_ht")} + ${netBilledSql(alias, "disbursement_total")})`;
+
+/**
  * The day it was issued: `issued_on` (15770), else the date of its journal entry
  * for one posted before that column, else the day a draft was first saved.
  */
@@ -70,5 +87,6 @@ const supplierOwedSql = (alias = "si") => `GREATEST(${supplierNetSql(alias)} - C
 
 module.exports = {
   POSTED_STATUSES, POSTED_SQL, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
+  netBilledSql, netBilledBeforeVatSql,
   supplierNetSql, supplierOwedSql,
 };

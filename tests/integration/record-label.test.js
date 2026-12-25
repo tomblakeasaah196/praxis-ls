@@ -86,6 +86,32 @@ d("a record with no number yet is named by who it is for (real Postgres)", () =>
     expect(await says("quotation", (await one(quote, [ENTITY, lead, null])).quotation_id)).toBe(`for Lead ${tag}`);
   });
 
+  test("the Approvals list names what is waiting by whom it is for (E2E-102)", async () => {
+    const { REF_NUMBER, refNumbers } = require("../../src/modules/dashboard/workspace/workspace.repo");
+    const named = async (type, id) => (await refNumbers(c, [`${type}:${id}`]))[`${type}:${id}`];
+    const INVOICE = "INSERT INTO invoice (entity_id, client_id, dossier_id, type, status) VALUES ($1, $2, $3, $4, 'DRAFT') RETURNING invoice_id";
+    const { invoice_id: billed } = await one(INVOICE, [ENTITY, client, file, "FINAL"]);
+    expect(await named("invoice", billed)).toBe(`Draft invoice for Baobab ${tag}, F-${tag}`);
+    const { invoice_id: bare } = await one(INVOICE, [ENTITY, null, null, "FINAL"]);
+    expect(await named("invoice", bare)).toBe("Draft invoice");
+    const { invoice_id: credited } = await one(INVOICE, [ENTITY, client, null, "CREDIT_NOTE"]);
+    expect(await named("invoice", credited)).toBe(`Draft credit note for Baobab ${tag}`);
+    await c.query("UPDATE invoice SET doc_number = $2 WHERE invoice_id = $1", [billed, `INV-${tag}`]);
+    expect(await named("invoice", billed)).toBe(`INV-${tag}`);
+
+    const { supplier_id: supplier } = await one("INSERT INTO supplier_master (name, legal_name, entity_id) VALUES ($1, $1, $2) RETURNING supplier_id", [`Garage ${tag}`, ENTITY]);
+    const BILL = "INSERT INTO supplier_invoice (entity_id, supplier_id, dossier_id, supplier_ref) VALUES ($1, $2, $3, $4) RETURNING supplier_invoice_id";
+    expect(await named("supplier_invoice", (await one(BILL, [ENTITY, supplier, file, "B-12"])).supplier_invoice_id)).toBe(`Draft supplier invoice from Garage ${tag}, B-12`);
+    expect(await named("supplier_invoice", (await one(BILL, [ENTITY, supplier, file, null])).supplier_invoice_id)).toBe(`Draft supplier invoice from Garage ${tag}, F-${tag}`);
+
+    // A name that cannot be read is left out without a word, so each kind's
+    // statement is run here on its own: a wrong column would hide for good.
+    for (const [kind, { table, pk, col, from = table, label = `t.${col}` }] of Object.entries(REF_NUMBER)) {
+      const sql = from === table ? `SELECT t.${pk}, ${label} FROM ${table} t LIMIT 1` : `SELECT t.${pk}, ${label} FROM ${from} LIMIT 1`;
+      await expect(c.query(sql).then(() => kind)).resolves.toBe(kind);
+    }
+  });
+
   test("nobody named: nothing to say, and the alert keeps the short id", async () => {
     expect(await labels.resolve(c, `costing:${await costing({})}`)).toBeNull();
   });

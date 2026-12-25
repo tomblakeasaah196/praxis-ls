@@ -19,6 +19,12 @@ module.exports = {
     }));
     res.status(201).json({ data });
   }),
+  update: asyncHandler(async (req, res) => {
+    const { lines, ...patch } = req.body;
+    res.json({ data: await req.tenantDb((c) => service.updateDraft(c, { supplierInvoiceId: req.params.id, patch, lines, actor: actor(req) })) });
+  }),
+  submit: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.submit(c, { supplierInvoiceId: req.params.id, entryDate: req.body.entry_date, actor: actor(req) })) })),
   match: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.match(c, { supplierInvoiceId: req.params.id, actor: actor(req) })) })),
   post: asyncHandler(async (req, res) => {
     const b = req.body;

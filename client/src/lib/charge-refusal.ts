@@ -58,16 +58,23 @@ export function chargeRefusal(e: unknown): string {
   return errMsg(e);
 }
 
-/** Why a credit note is not posted: it would take back more than its invoice was issued for. */
+/** A credit note against what is left of its invoice. */
+type Credit = { number?: string | null; currency?: string; total: number; open: number };
+
+/** The note takes back more than its invoice was issued for. */
+export function creditAbove({ number, currency = "XAF", total, open }: Credit): string {
+  const invoice = number ?? "";
+  if (!(open > 0)) return tv("{{invoice}} is already credited in full, so nothing is left to credit.", { invoice });
+  return tv("This credit note comes to {{total}} with its VAT, and only {{open}} of {{invoice}} is left to credit. Lower its lines, then post it.", {
+    total: money(total, currency), open: money(open, currency), invoice,
+  });
+}
+
+/** Why a credit note is not posted. */
 export function creditRefusal(e: unknown): string {
   const credit =
     e instanceof ApiError && e.code === "CREDIT_ABOVE_INVOICE"
-      ? (e.fields as unknown as { credit?: { number?: string; currency?: string; total: number; open: number } } | undefined)?.credit
+      ? (e.fields as unknown as { credit?: Credit } | undefined)?.credit
       : null;
-  if (!credit?.number) return chargeRefusal(e);
-  const { number: invoice, currency = "XAF", total, open } = credit;
-  if (!(open > 0)) return tv("{{invoice}} is already credited in full, so nothing is left to credit.", { invoice });
-  return tv("This credit note comes to {{total}} with its VAT, and only {{open}} of {{invoice}} is left to credit. Lower its lines, then post it again.", {
-    total: money(total, currency), open: money(open, currency), invoice,
-  });
+  return credit?.number ? creditAbove(credit) : chargeRefusal(e);
 }

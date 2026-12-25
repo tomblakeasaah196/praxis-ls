@@ -47,8 +47,19 @@ describe("what is still owed", () => {
     }
   });
 
+  // A sum over one RECEIPT says what is left of the receipt, not of an invoice (INV-09).
+  const own = /\b(total_ttc|amount_ttc)\s*-\s|SUM\((\w+\.)?amount\)[^;]{0,60}\bFROM payment_allocation\b(?![^;]{0,90}\bWHERE \w+\.receipt_id = )/;
+
+  it.each([
+    ["SELECT SUM(pa.amount) FROM payment_allocation pa WHERE pa.invoice_id = i.invoice_id", true],
+    ["SELECT SUM(pa.amount) FROM payment_allocation pa JOIN payment_receipt r ON r.receipt_id = pa.receipt_id WHERE pa.invoice_id = i.invoice_id", true],
+    ["i.total_ttc - COALESCE(p.paid, 0)", true],
+    ["SELECT SUM(pa.amount) FROM payment_allocation pa WHERE pa.receipt_id = r.receipt_id", false],
+  ])("knows a second definition when it sees one: %s", (sql, caught) => {
+    expect(own.test(sql)).toBe(caught);
+  });
+
   it("nothing else subtracts payments from an invoice or a supplier's bill", () => {
-    const own = /\b(total_ttc|amount_ttc)\s*-\s|SUM\((\w+\.)?amount\)[^;]{0,60}\bFROM payment_allocation\b/;
     const found = walk(SRC)
       .filter((p) => !p.endsWith(DEFINITION))
       .filter((p) => own.test(fs.readFileSync(p, "utf8")))

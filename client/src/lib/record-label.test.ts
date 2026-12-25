@@ -21,6 +21,18 @@ describe("a record waiting for approval", () => {
     // The one word for each, wherever a French reader meets them.
     expect(recordLabel("Draft costing for Probe SARL")).toBe("Chiffrage en brouillon pour Probe SARL");
     expect(recordLabel("Draft quotation for Probe SARL")).toBe("Devis en brouillon pour Probe SARL");
+    expect(recordLabel("Draft invoice for Probe SARL, SLAS-OPS-2026-0001")).toBe("Facture en brouillon pour Probe SARL, SLAS-OPS-2026-0001");
+    expect(recordLabel("Draft credit note for Probe SARL")).toBe("Avoir en brouillon pour Probe SARL");
+    expect(recordLabel("Draft supplier invoice from Garage SARL, B-12")).toBe("Facture fournisseur en brouillon de Garage SARL, B-12");
+    expect(recordLabel("Draft supplier invoice")).toBe("Facture fournisseur en brouillon");
+  });
+
+  it("says what it is once, whatever its name starts with", async () => {
+    const label = "Budget reconciliation of SLAS-OPS-2026-0001, Probe SARL";
+    expect(recordLabel(label)).toBe(label);
+    expect(saysItsKind(label)).toBe(true);
+    await inFrench();
+    expect(recordLabel(label)).toBe("Rapprochement budgétaire de SLAS-OPS-2026-0001, Probe SARL");
   });
 
   it("names its kind in full, never the first word of it", async () => {

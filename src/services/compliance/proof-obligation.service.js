@@ -108,6 +108,22 @@ async function clearFor(client, ruleKey, entityRef) {
 }
 
 /**
+ * The paper of a budget line has come: a payment request that asked for its
+ * money raised the reminder, and the paper is on the file's reconciliation,
+ * where the request cannot see it.
+ */
+async function clearForBudgetLine(client, costingLineId) {
+  const { rowCount } = await client.query(
+    `UPDATE compliance_flag f SET resolved_at = now()
+       FROM cash_request_line l
+      WHERE l.costing_line_id = $1 AND f.entity_ref = 'cash_request_line:' || l.cash_request_line_id
+        AND f.rule_key = $2 AND f.resolved_at IS NULL`,
+    [costingLineId, RULE_KEYS.cash_request_line],
+  );
+  return rowCount;
+}
+
+/**
  * Tell the person who owes the document, in-app.
  *
  * THE REQUESTER, not the module's permission-holders. The generic event fan-out
@@ -142,9 +158,9 @@ async function notifyOwner(client, { userId, item, message, messageFr, entityRef
     await repo.insertForUser(client, {
       userId,
       eventTypeKey: "compliance_flag.raised",
-      title: item.code ? `Supporting document needed: ${item.code}` : "Supporting document needed",
+      title: `Supporting document needed: ${item.label_en || item.label_fr || item.code}`,
       body: message,
-      titleFr: item.code ? `Pièce justificative attendue\u00a0: ${item.code}` : "Pièce justificative attendue",
+      titleFr: `Pièce justificative attendue\u00a0: ${item.label_fr || item.label_en || item.code}`,
       bodyFr: messageFr,
       entityRef,
       priority: "NORMAL",
@@ -168,12 +184,11 @@ async function notifyOwner(client, { userId, item, message, messageFr, entityRef
  * @param {string|null} input.proofVaultId
  * @param {string|null} input.requesterUserId  who owes the document
  * @param {number|null} input.amount
- * @param {string} [input.docLabel]      human noun for the message ("cash request")
- * @param {string} [input.docLabelFr]    the same in French, with its article ("la demande de fonds CR-1")
+ * @param {string} [input.currency]      the amount's currency (XAF)
  * @returns {Promise<{raised:boolean, cleared:number, notified:number, reasons:string[]}>}
  */
 async function check(client, input = {}) {
-  const { kind, entityRef, dictionaryItemId, proofVaultId = null, requesterUserId = null, amount = null, docLabel = null, docLabelFr = null } = input;
+  const { kind, entityRef, dictionaryItemId, proofVaultId = null, requesterUserId = null, amount = null, currency = "XAF" } = input;
   const ruleKey = RULE_KEYS[kind];
   const out = { raised: false, cleared: 0, notified: 0, reasons: [] };
   if (!ruleKey || !entityRef) return out;
@@ -195,7 +210,7 @@ async function check(client, input = {}) {
       return out;
     }
 
-    const message = rules.proofMessage(item, { docLabel: docLabel || kind.replace(/_/g, " "), amount });
+    const message = rules.proofMessage(item, { amount, currency });
     const flag = await raiseOnce(client, {
       rule_key: ruleKey,
       entity_ref: entityRef,
@@ -205,7 +220,7 @@ async function check(client, input = {}) {
     });
     if (flag) {
       out.raised = true;
-      const messageFr = rules.proofMessageFr(item, { docLabel: docLabelFr || undefined, amount });
+      const messageFr = rules.proofMessageFr(item, { amount, currency });
       out.notified = await notifyOwner(client, { userId: requesterUserId, item, message, messageFr, entityRef });
     }
     return out;
@@ -259,4 +274,4 @@ async function listOwed(client, { userId = null, dictionaryItemId = null, limit 
   return rows;
 }
 
-module.exports = { check, checkLines, listOwed, clearFor, RULE_KEYS, CATALOGUE };
+module.exports = { check, checkLines, listOwed, clearFor, clearForBudgetLine, RULE_KEYS, CATALOGUE };

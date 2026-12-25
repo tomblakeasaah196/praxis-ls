@@ -57,16 +57,18 @@ function addUp(exact, total, decimals = 2) {
 
 /** Does this document say what each line's VAT is? No VAT in all is an answer too. */
 const isKnown = (lines, total) => (has(total) && Number(total) === 0)
-  || lines.some((l) => l && (l.is_disbursement === true || l.tax_rate !== undefined || l.tax !== undefined));
+  || lines.some((l) => l && (l.is_disbursement === true || l.tax_rate !== undefined || l.tax !== undefined || has(l.vat_amount)));
 
 /**
  * The lines with their VAT in money beside them (`vat`), or null when the
  * document does not know it. `total` is the VAT total printed under the column.
+ * A line that was written with its VAT (`vat_amount`, a supplier's bill) keeps
+ * it: the rate would only guess at it.
  */
 function withVat(lines, { total = null, decimals = 2 } = {}) {
   const list = (Array.isArray(lines) ? lines : []).filter(Boolean);
   if (!isKnown(list, total)) return null;
-  const vat = addUp(list.map((l) => (amountOf(l) * (rateOf(l) || 0)) / 100), total, decimals);
+  const vat = addUp(list.map((l) => (has(l.vat_amount) ? Number(l.vat_amount) : (amountOf(l) * (rateOf(l) || 0)) / 100)), total, decimals);
   return list.map((l, i) => ({ ...l, vat: vat[i] }));
 }
 

@@ -1182,6 +1182,7 @@
         "receivables_reminders",
         "draft_receipt",
         "post_receipt",
+        "use_receipt_on_invoice",
         "list_payment_proofs",
         "confirm_payment_proof",
         "reject_payment_proof"
@@ -1631,6 +1632,8 @@
         "list_supplier_invoices",
         "get_supplier_invoice",
         "draft_supplier_invoice",
+        "update_supplier_invoice",
+        "submit_supplier_invoice",
         "match_supplier_invoice",
         "post_supplier_invoice",
         "reverse_supplier_invoice"

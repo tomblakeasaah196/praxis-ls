@@ -37,7 +37,12 @@ const { logger } = require("../../../config/logger");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const { moneyText } = require("../../../shared/text/figures");
+const { dayFirst } = require("../../../shared/date/day-first");
+const { atomically } = require("../../../shared/db/tx");
+const { SETTLED_CATEGORY, REVERSAL_CATEGORY } = require("../../../shared/finance/cost-entry-sql");
 const costTracking = require("../cost_tracking/cost_tracking.service");
+const proofObligations = require("../../../services/compliance/proof-obligation.service");
 const regie = require("../regie/regie.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const crypto = require("crypto");
@@ -51,51 +56,53 @@ const ref = (id) => "dossier_reconciliation:" + id;
 /* ═══════════════════ Unaccounted spend (guide §8.1) ══════════════════════ */
 
 /**
- * What the five orchestration handlers post — a cost on the file the approved
- * costing does not carry. Owner decision (17/09/2026, option B): the entry
- * posts (the ledger must record what happened), lands in this tray, and the
- * file cannot be submitted until each entry is mapped to a budget line or the
- * costing is amended to carry the spend.
- */
-const UNACCOUNTED_LABEL = {
-  procurement: "Supplier invoice",
-  fuel: "Fuel",
-  handling: "Warehouse handling",
-  maintenance: "Maintenance",
-  driver_labour: "Driver labour",
-};
-
-/**
- * One tray row, as the sheet reads it.
+ * One tray row, as the sheet reads it: a cost on the file the approved costing
+ * does not carry. Owner decision (17/09/2026, option B): the entry posts (the
+ * ledger must record what happened), lands in this tray, and the file cannot be
+ * submitted until each entry is mapped to a budget line or the costing is
+ * amended to carry the spend.
  *
- * `source_hint` is DERIVED, not a column — `cost_entry` has neither a
- * source_hint nor a currency column, and inventing either would fail the
- * query-columns gate and lie about the ledger. The hint is composed from the
- * columns that do exist: the category that posted it, the source_ref the
- * handler stamped for idempotency (0463), and the journal link when there is
- * one. The journal entry's own details (date, description) are fetched
- * LAZILY, on tray expand — never on the sheet GET.
+ * It says what the cost IS (its charge, the supplier's bill, what recorded it)
+ * and leaves the words to the screen, which writes them in the reader's
+ * language. It used to answer "Supplier invoice · journal 1a2b3c4d", which names
+ * nothing a person can look up. The journal entry's own details (date,
+ * description) are fetched LAZILY, on tray expand, never on the sheet GET.
  *
  * The currency is deliberately NOT per row: `cost_entry.amount` is booked in
  * the ledger's currency and the sheet's single currency lives on the header.
  */
 function unaccountedView(r) {
-  const short = (x) => String(x).slice(0, 8);
-  const label = UNACCOUNTED_LABEL[r.category] || String(r.category || "cost").replace(/_/g, " ");
-  let hint = label;
-  if (r.source_ref) hint += ` · ${short(String(r.source_ref).replace(/^[a-z_]+:/, ""))}`;
-  else if (r.entry_id) hint += ` · journal ${short(r.entry_id)}`;
   return {
     cost_entry_id: r.cost_entry_id,
     amount: Number(r.amount),
     category: r.category || null,
     spent_on: r.spent_on || null,
     created_at: r.created_at,
-    source_hint: hint,
+    dictionary_item_id: r.dictionary_item_id || null,
+    item_code: r.item_code || null,
+    item_label_en: r.item_label_en || null,
+    item_label_fr: r.item_label_fr || null,
+    supplier_invoice_id: r.supplier_invoice_id || null,
+    bill_number: r.bill_number || null,
+    supplier_name: r.supplier_name || null,
+    document_ref: r.document_ref || null,
   };
 }
 
 /* ═══════════════════════════ Reading the sheet ═══════════════════════════ */
+
+/**
+ * Was cash spent out of an advance that no paper on the sheet can justify (KB
+ * §6.8)? Asked while Operations still has the sheet: Finance met the refusal at
+ * the very end, when settling. What a holder already declared with its receipt
+ * needs no other.
+ */
+async function cashWithoutReceipt(client, { dossierId, lines }) {
+  const spent = lines.reduce((s, l) => s + rules.spentFromAdvance(l), 0);
+  if (!(spent > 0) || !(await regie.policy(client)).requireProofForReceipt) return false;
+  const requests = await repo.cashRequestsForDossier(client, { dossierId });
+  return requests.length > 0 && spent - requests.reduce((s, r) => s + r.justified, 0) > 0.005;
+}
 
 /**
  * The sheet for an operations file: header, grid, totals, grades, documents.
@@ -129,7 +136,7 @@ async function sheetFor(client, { dossierId }) {
       costing: costing || null,
       can_reconcile: false,
       blocked_reason: costing
-        ? `The file's costing (${costing.doc_number || costing.costing_id}) is ${costing.status} — a budget has to be approved before what was spent against it can be reconciled.`
+        ? "This file's costing is not approved yet. The costing is the budget: what was spent is compared with it once it is approved."
         : "This file has no costing yet. The costing is the budget, so there is nothing to reconcile against.",
       lines: [],
       documents: [],
@@ -169,7 +176,8 @@ async function sheetFor(client, { dossierId }) {
   const quotedHt = await quotedForSheet(client, {
     dossierId, rateToXaf: header ? header.exchange_rate_to_xaf : costing.exchange_rate_to_xaf,
   });
-  const summary = rules.summarise(lines, { quotedHt });
+  const summary = rules.summarise(lines, { quotedHt, sent: !!header && header.status !== "OPEN" });
+  const receiptMissing = !documents.length && await cashWithoutReceipt(client, { dossierId, lines });
 
   return {
     dossier_id: dossierId,
@@ -193,7 +201,8 @@ async function sheetFor(client, { dossierId }) {
     settlements,
     unaccounted,
     allowance,
-    blockers: rules.submissionBlockers(lines),
+    receipt_missing: receiptMissing,
+    blockers: rules.submissionBlockers(lines, { receiptMissing }),
     ...summary,
   };
 }
@@ -217,7 +226,7 @@ async function ensureOpen(client, { dossierId, actor = {} }) {
   if (!costing || costing.status !== "APPROVED_LOCKED") {
     throw new AppError(
       "NO_APPROVED_COSTING",
-      "This file has no approved costing, so there is no budget to reconcile against. Approve the costing first. Owner decision Q11: no spend on an operations file without one.",
+      "This file has no approved costing, so there is no budget to reconcile against. Have its costing approved first.",
       422,
       { dossier_id: dossierId, costing_id: costing ? costing.costing_id : null, costing_status: costing ? costing.status : null },
     );
@@ -231,7 +240,7 @@ async function ensureOpen(client, { dossierId, actor = {} }) {
   // Belt and braces. `open` inserts ON CONFLICT DO NOTHING and falls back to a
   // SELECT, so the only way here is a row that was deleted between the two —
   // and every caller downstream reads `.status` off this.
-  if (!opened) throw new AppError("CONFLICT", "The reconciliation could not be opened. Try again", 409);
+  if (!opened) throw new AppError("CONFLICT", "The reconciliation could not be opened. Try again.", 409);
   return opened;
 }
 
@@ -244,7 +253,7 @@ function assertEditable(header) {
       "BAD_STATE",
       header.status === "SUBMITTED"
         ? "This reconciliation is with Finance. Ask them to send it back before changing it."
-        : "This reconciliation has been settled. It re-opens on its own when the costing changes or more cash goes out.",
+        : "This reconciliation is settled. It reopens by itself when the costing changes or more cash goes out.",
       422,
       { status: header.status },
     );
@@ -353,7 +362,7 @@ async function patchLine(client, { dossierId, costingLineId, fields = {}, actor 
  */
 async function applyReason(client, { dossierId, reason, costingLineIds = [], actor = {}, ip = null }) {
   const text = String(reason || "").trim();
-  if (text.length < 3) throw new AppError("VALIDATION_ERROR", "A reason needs some words in it", 422);
+  if (text.length < 3) throw new AppError("VALIDATION_ERROR", "Write the reason in a few words", 422);
   if (!costingLineIds.length) throw new AppError("VALIDATION_ERROR", "Pick at least one line", 422);
 
   const header = await ensureOpen(client, { dossierId, actor });
@@ -406,8 +415,8 @@ async function mapUnaccounted(client, { dossierId, costEntryId, costingLineId, a
     throw new AppError(
       "BAD_STATE",
       header.status === "SETTLED"
-        ? "This reconciliation is settled. It re-opens on its own when the costing changes or more cash goes out. Map the spend once it is back on Operations' desk."
-        : "This reconciliation is with Finance. Ask them to send it back before mapping spend onto it.",
+        ? "This reconciliation is settled. It reopens by itself when the costing changes or more cash goes out."
+        : "This reconciliation is with Finance. Ask them to send it back before changing it.",
       422,
       { status: header.status },
     );
@@ -415,16 +424,40 @@ async function mapUnaccounted(client, { dossierId, costEntryId, costingLineId, a
   if (!(await repo.costingLineOnDossier(client, { dossierId, costingLineId }))) {
     throw new AppError("NOT_FOUND", "That budget line is not on this file's approved costing", 404, { costing_line_id: costingLineId });
   }
-  const mapped = await repo.mapUnaccountedEntry(client, { costEntryId, costingLineId, dossierId });
-  if (!mapped) {
-    throw new AppError("NOT_FOUND", "That cost entry is not on this file, or it has already been mapped", 404, { cost_entry_id: costEntryId });
-  }
-  await audit(client, {
-    actorUserId: actor.user_id || null, action: events.UNACCOUNTED_MAPPED, moduleKey: MODULE,
-    entityRef: ref(header ? header.reconciliation_id : "dossier:" + dossierId),
-    before: { costing_line_id: null },
-    after: { cost_entry_id: costEntryId, costing_line_id: costingLineId },
-    ip,
+  const lineNow = async () => {
+    const rows = await repo.gridFor(client, { dossierId, reconciliationId: header ? header.reconciliation_id : null });
+    const row = rows.find((r) => r.costing_line_id === costingLineId);
+    return row ? rules.lineView(row) : null;
+  };
+  await atomically(client, async () => {
+    const before = await lineNow();
+    const mapped = await repo.mapUnaccountedEntry(client, { costEntryId, costingLineId, dossierId });
+    if (!mapped) {
+      throw new AppError("NOT_FOUND", "This cost is not on the file, or it is already on a budget line", 404, { cost_entry_id: costEntryId });
+    }
+    // What somebody typed on the line stands while it can hold this cost: they
+    // may have counted it already. Below what is now recorded there, it cannot
+    // have been counted, and settling would take the cost off the file again.
+    const line = await lineNow();
+    const typed = !!line && line.actual_source !== "DERIVED";
+    const added = typed && line.actual_ttc < line.recorded_ttc ? rules.round2(line.recorded_ttc - (before ? before.recorded_ttc : 0)) : 0;
+    if (added > 0) {
+      await repo.upsertLine(client, {
+        reconciliationId: header.reconciliation_id, costingLineId,
+        fields: {
+          actual_ttc: rules.round2(line.actual_ttc + added), actual_source: "OVERRIDDEN",
+          spent_on: null, variance_reason: null, reason_group_id: null, returned_amount: null,
+        },
+        actorUserId: actor.user_id || null,
+      });
+    }
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.UNACCOUNTED_MAPPED, moduleKey: MODULE,
+      entityRef: ref(header ? header.reconciliation_id : "dossier:" + dossierId),
+      before: { costing_line_id: null },
+      after: { cost_entry_id: costEntryId, costing_line_id: costingLineId, ...(added > 0 ? { added_to_actual: added } : {}) },
+      ip,
+    });
   });
   return sheetFor(client, { dossierId });
 }
@@ -437,7 +470,7 @@ async function mapUnaccounted(client, { dossierId, costEntryId, costingLineId, a
 async function unaccountedEntryFor(client, { dossierId, costEntryId }) {
   const row = await repo.unaccountedEntry(client, { dossierId, costEntryId });
   if (!row) {
-    throw new AppError("NOT_FOUND", "That cost entry is not unaccounted on this file", 404, { cost_entry_id: costEntryId });
+    throw new AppError("NOT_FOUND", "This cost is not waiting for a budget line", 404, { cost_entry_id: costEntryId });
   }
   return {
     ...unaccountedView(row),
@@ -476,6 +509,7 @@ async function attachDocument(client, { dossierId, costingLineId, docId, note = 
       });
     }
     await repo.attachDocument(client, { lineId: line.line_id, docId, note, actorUserId: actor.user_id || null });
+    await proofObligations.clearForBudgetLine(client, costingLineId);
     await emitEvent(client, {
       eventTypeKey: events.PROOF_ATTACHED, moduleKey: MODULE,
       entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
@@ -532,7 +566,10 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
   if (sheet.unaccounted.length) {
     throw new AppError(
       "UNACCOUNTED_SPEND",
-      `${sheet.unaccounted.length} cost(s) posted on this file are not on its approved costing. Map each one to a budget line, or add it to the costing and re-approve.`,
+      // Word for word the screen's own: one French for both.
+      sheet.unaccounted.length === 1
+        ? "1 cost must be put on a budget line, or added to the costing and approved again."
+        : `${sheet.unaccounted.length} costs must be put on a budget line, or added to the costing and approved again.`,
       422,
       { unaccounted: sheet.unaccounted },
     );
@@ -540,10 +577,16 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
   if (sheet.blockers.length) {
     const reasons = sheet.blockers.filter((b) => b.kind === "REASON").length;
     const proofs = sheet.blockers.filter((b) => b.kind === "PROOF").length;
+    const days = sheet.blockers.filter((b) => b.kind === "DAY").length;
+    const receipt = sheet.blockers.some((b) => b.kind === "RECEIPT");
     const parts = [];
-    if (reasons) parts.push(`${reasons} line(s) are over budget and need a reason`);
-    if (proofs) parts.push(`${proofs} line(s) need a supporting document`);
-    throw new AppError("SUBMISSION_BLOCKED", parts.join("; "), 422, { blockers: sheet.blockers });
+    if (reasons) {
+      parts.push(reasons === 1 ? "1 line is over budget and needs a reason." : `${reasons} lines are over budget and need a reason.`);
+    }
+    if (proofs) parts.push(proofs === 1 ? "1 line needs a supporting document." : `${proofs} lines need a supporting document.`);
+    if (days) parts.push(days === 1 ? "1 line needs the day its money left." : `${days} lines need the day their money left.`);
+    if (receipt) parts.push("Attach at least one receipt for the cash that was spent.");
+    throw new AppError("SUBMISSION_BLOCKED", parts.join(" "), 422, { blockers: sheet.blockers });
   }
 
   const out = await repo.setStatus(client, header.reconciliation_id, {
@@ -575,10 +618,10 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
  *  for the cash request. */
 async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
   const text = String(reason || "").trim();
-  if (text.length < 3) throw new AppError("REASON_REQUIRED", "Say what is wrong with the figures: the preparer gets this verbatim", 422);
+  if (text.length < 3) throw new AppError("REASON_REQUIRED", "Say what is wrong with the figures. Operations reads it as you write it.", 422);
   const header = await repo.forDossier(client, dossierId);
   if (!header) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
-  if (header.status !== "SUBMITTED") throw new AppError("BAD_STATE", `Cannot send back a ${header.status} reconciliation`, 422);
+  if (header.status !== "SUBMITTED") throw new AppError("BAD_STATE", "Only a reconciliation that is with Finance can be sent back", 422);
 
   const out = await repo.setStatus(client, header.reconciliation_id, {
     sql: "status = 'OPEN', rejected_by = $2, rejected_at = now(), reject_reason = $3",
@@ -598,17 +641,123 @@ async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
 }
 
 /**
+ * Close the advances with what the sheet says of their cash: a receipt for what
+ * was spent, on the accounts of the lines it paid for, and the cash handed back
+ * into the box it came from.
+ */
+async function settleAdvances(client, { sheet, header, dossierId, entityId, decimals, policy, actor, ip }) {
+  const { requests, too_much_back: tooMuch } = rules.cashByRequest(sheet.lines, await repo.cashRequestsForDossier(client, { dossierId }));
+  if (!requests.length) return;
+  const money = (n) => moneyText(n, sheet.currency);
+
+  // A re-settle can only ADD to what an advance has retired. If the sheet now
+  // accounts for LESS than is already retired — a downward correction after a
+  // prior settlement — there is no leg to post: retireCore has NO un-retire path
+  // (assertRetirable refuses amount <= 0, and retirementLines only ever posts
+  // Dr expense / Cr 581). Skipping it silently left 581 over-retired, so refuse
+  // and roll the whole settlement back; Finance corrects the advance directly
+  // (query it — KB §6.8 step 5) before settling lower.
+  const short = requests.find((r) => r.missing.spent > 0.005 || r.missing.back > 0.005);
+  if (short) {
+    const said = { spent: rules.round2(short.justified - short.missing.spent), back: rules.round2(short.returned - short.missing.back) };
+    throw new AppError(
+      "REGIE_OVER_RETIRED",
+      `The advance of payment request ${short.ref} already has ${money(short.justified)} justified and ${money(short.returned)} handed back. This sheet now says ${money(said.spent)} and ${money(said.back)}, which is less. Correct the advance first, then settle the file.`,
+      422,
+      {
+        regie_advance_id: short.advances[0].regie_advance_id, cash_request_ref: short.ref || null,
+        justified_amount: short.justified, returned_amount: short.returned, receipt_target: said.spent, return_target: said.back,
+      },
+    );
+  }
+  if (tooMuch > 0.005) {
+    throw new AppError(
+      "RETURN_TOO_HIGH",
+      `The cash handed back is ${money(tooMuch)} more than what was left. Correct what was handed back, or what was spent.`,
+      422,
+      { too_much: tooMuch },
+    );
+  }
+
+  // Each receipt debits the accounts of the lines its cash paid for (15530).
+  const spentOn = (l) => requests.some((r) => r.spent.get(l.costing_line_id) > 0);
+  const disbursement = await accountFor(client, "disbursement");
+  const accounts = new Map();
+  for (const l of sheet.lines.filter(spentOn)) {
+    const account = l.is_disbursement ? disbursement : await costRepo.purchaseRuleAccount(client, l.dictionary_item_id);
+    if (!account) {
+      throw new AppError("NO_EXPENSE_ACCOUNT", `"${l.label}" has no expense account. Give its charge a purchase rule in the Financial Dictionary.`, 422, { costing_line_id: l.costing_line_id });
+    }
+    accounts.set(l.costing_line_id, account);
+  }
+  // The cash handed back comes in today: the till is counted by day, and it was
+  // not there before.
+  const today = new Date().toISOString().slice(0, 10);
+  const daysOf = (r) => sheet.lines.filter((l) => r.spent.get(l.costing_line_id) > 0 && l.spent_on).map((l) => String(l.spent_on));
+  const [firstDay = today] = requests.flatMap(daysOf).sort();
+  // By charge alone: the code on a costing line is the VAT we charge the client.
+  const vatAccounts = await inputVatAccounts(client, sheet.lines.map((l) => ({ dictionary_item_id: l.dictionary_item_id })), { onDate: firstDay });
+  const vatAccountByLine = new Map(sheet.lines.map((l, i) => [l.costing_line_id, vatAccounts[i]]));
+  // The first proof for receipts that demand one: any document on the sheet.
+  const proof = sheet.documents && sheet.documents.length ? sheet.documents[0].doc_id : null;
+
+  for (const r of requests) {
+    const spentLines = sheet.lines.map((l) => ({ ...l, actual_ttc: r.spent.get(l.costing_line_id) || 0 }));
+    let spent = rules.round2([...r.spent.values()].reduce((a, n) => a + n, 0));
+    let back = r.back;
+    const [receiptDay = today] = daysOf(r).sort();
+    for (const adv of r.advances) {
+      const common = { advanceId: adv.regie_advance_id, entityId, sourceDocRef: ref(header.reconciliation_id), actor, ip, policy };
+      const receipt = Math.min(spent, adv.open);
+      const returned = Math.min(back, rules.round2(adv.open - receipt));
+      // RECEIPT leg (Dr the lines' accounts / Cr 581), dated the first day the
+      // holder spent, never before their advance was paid.
+      if (receipt > 0.005) {
+        spent = rules.round2(spent - receipt);
+        await regie.retireCore(client, {
+          ...common, kind: "RECEIPT", dossierId, amount: receipt, proofVaultId: proof,
+          debitLines: rules.receiptSplit({
+            lines: spentLines, amount: receipt, dossierId, decimals,
+            accountOf: (l) => accounts.get(l.costing_line_id), vatAccountOf: (l) => vatAccountByLine.get(l.costing_line_id),
+          }),
+          memo: `Settlement of reconciliation ${header.reconciliation_id} (${r.ref || r.cash_request_id})`,
+          entryDate: adv.issued_on && String(adv.issued_on) > receiptDay ? String(adv.issued_on) : receiptDay,
+        });
+      }
+      // CASH_RETURN leg (Dr <the box> / Cr 581): the cash goes back to the
+      // account it was paid from, whose own ledger account is debited (15530:
+      // the 571 grouping is not postable on a fresh chart). Not analytical (KB).
+      if (returned > 0.005) {
+        back = rules.round2(back - returned);
+        const { rows: [from] } = await client.query(
+          "SELECT ta.treasury_account_id, ta.coa_code FROM cash_request_payment p "
+            + "JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id "
+            + "WHERE p.regie_advance_id = $1 LIMIT 1",
+          [adv.regie_advance_id],
+        );
+        await regie.retireCore(client, {
+          ...common, kind: "CASH_RETURN", dossierId: null, amount: returned, proofVaultId: null,
+          debitAccount: from ? from.coa_code : null, treasuryAccountId: from ? from.treasury_account_id : null,
+          memo: `Cash returned at settlement of ${header.reconciliation_id} (${r.ref || r.cash_request_id})`,
+          entryDate: today,
+        });
+      }
+    }
+  }
+}
+
+/**
  * Finance settles: posts the actuals, returns the cash, stamps the file, and
  * tells the MD (owner decisions Q3, Q6, Q14, Q18).
  *
  * ── WHAT HAPPENS INSIDE THIS TRANSACTION ────────────────────────────────────
  *
  *  1. Returned amounts are written onto the lines they name.
- *  2. For each line where the settled actual_ttc differs from what the ledger
- *     already holds (posted_ttc), one cost_entry is written for the DELTA —
- *     never the gross — dated spent_on. Negative deltas post as REVERSING
- *     entries (positive amount, Cr expense / Dr treasury) because
- *     chk_cost_entry_amount_nonneg (0497) forbids negatives.
+ *  2. For each line where the settled actual_ttc differs from what the file
+ *     already carries (posted_ttc), one cost_entry is written for the DELTA,
+ *     never the gross, dated spent_on. A negative delta is a positive row that
+ *     takes the cost back, because chk_cost_entry_amount_nonneg (0497) forbids
+ *     negatives.
  *  3. Per funding régie advance: RECEIPT retirement for the actual spend and
  *     CASH_RETURN for the returned cash, through regie.retireCore (which does
  *     NOT open its own transaction — the point is that a refused retirement
@@ -625,7 +774,7 @@ async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
 async function settle(client, { dossierId, returned = {}, actor = {}, ip = null }) {
   const header = await repo.forDossier(client, dossierId);
   if (!header) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
-  if (header.status !== "SUBMITTED") throw new AppError("BAD_STATE", `Cannot settle a ${header.status} reconciliation`, 422);
+  if (header.status !== "SUBMITTED") throw new AppError("BAD_STATE", "Only a reconciliation that is with Finance can be settled", 422);
   // Maker-checker. The previous implementation refused self-validation and it
   // was right to; the legacy allowed Operations to validate its own submission
   // (`api/ocr/validate.php` granted OPERATIONS) and that is the hole.
@@ -666,31 +815,22 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
 
     // ── 2. Post the actuals — DELTA, never gross (Q3, guide §4.4 step 2) ──
     //
-    // Walk every line. For each, decide the TTC delta the sheet implies, strip
-    // it to HT using the line's own VAT ratio, and post a forward or reversing
-    // entry through recordCostInner. If spent_on is in a closed period we
-    // refuse with PERIOD_CLOSED, naming the period, the line and the earliest
-    // open date (guide §4.3).
+    // Walk every line. For each, work out what the file must carry for the TTC
+    // the sheet says was spent (`rules.carriedFor`, KB §6.7), and record the
+    // difference with what it carries already, forward or taken back. If
+    // spent_on is in a closed period we refuse with PERIOD_CLOSED, naming the
+    // period, the line and the earliest open date (guide §4.3).
     for (const l of sheet.lines) {
-      // actual_ttc is TTC (the grid); cost_entry.amount is HT (the ledger).
-      // Ratio = net/(net+vat) strips the line's own VAT — works for both
-      // service lines (rate_percent) and débours (upstream_vat_amount is folded
-      // into the `vat` figure). If net+vat is 0 there is nothing to convert.
-      const grossTtc = Number(l.budget_ttc) || 0;
-      const net = Number(l.net) || 0;
-      const ratio = grossTtc > 0 && net > 0 ? net / grossTtc : 1;
-      const actualTtc = Number(l.actual_ttc) || 0;
       const spentOn = l.spent_on || null;
+      const delta = rules.round2(rules.carriedFor(l, l.actual_ttc, decimals) - (Number(l.posted) || 0));
 
-      // The line's already-posted HT, taken from the grid.
-      const postedHt = Number(l.posted_ht) || 0;
-      const targetHt = round(actualTtc * ratio, decimals);
-      const deltaHt = rules.round2(targetHt - postedHt);
-
-      if (Math.abs(deltaHt) < 0.005) continue; // no-op: the ledger already agrees
+      if (Math.abs(delta) < 0.005) continue; // no-op: the file already agrees
+      // One cost per line and per round: a file re-opened and settled again
+      // records its new difference, and the same round cannot record twice.
+      const settled = `${ref(header.reconciliation_id)}:settle:r${header.revision}:${l.costing_line_id}`;
 
       if (!spentOn) {
-        throw new AppError("SPENT_ON_REQUIRED", `Line "${l.label}" needs a spent date: say when the money left`, 422, { costing_line_id: l.costing_line_id, label: l.label });
+        throw new AppError("SPENT_ON_REQUIRED", `Say on which day the money for "${l.label}" left`, 422, { costing_line_id: l.costing_line_id, label: l.label });
       }
 
       // Check the period BEFORE posting: offer the user a concrete alternative
@@ -699,12 +839,14 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
       // PERIOD_NOT_OPEN and cannot name the offending line by itself (guide §4.3).
       const period = await journalEntry.getPeriodForDate(client, { entityId, date: spentOn });
       if (!period) {
-        throw new AppError("NO_PERIOD", `No accounting period covers ${spentOn} (line "${l.label}")`, 422, { costing_line_id: l.costing_line_id, label: l.label, spent_on: spentOn });
+        throw new AppError("NO_PERIOD", `The books have no month for ${dayFirst(spentOn)}, the day given for "${l.label}"`, 422, { costing_line_id: l.costing_line_id, label: l.label, spent_on: spentOn });
       }
       if (period.status !== "OPEN") {
         const earliest = await journalEntry.earliestOpenPeriod(client, { entityId, onOrAfter: spentOn });
         throw new AppError("PERIOD_CLOSED",
-          `Period ${period.code} (${period.status}) covers ${spentOn} on line "${l.label}". Pick the next open date or ask Finance to reopen.`,
+          earliest
+            ? `The money for "${l.label}" left on ${dayFirst(spentOn)}, in a month that is closed in the books. Pick a day from ${dayFirst(earliest.starts_on)} on, or have the month reopened.`
+            : `The money for "${l.label}" left on ${dayFirst(spentOn)}, in a month that is closed in the books. Have the month reopened first.`,
           422,
           {
             costing_line_id: l.costing_line_id, label: l.label,
@@ -720,17 +862,18 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
       // well, so an advance-funded cost left the bank twice (audit, §1.4).
       // chk_cost_entry_amount_nonneg (0497) forbids negative amounts, so a
       // negative delta is a positive `reconciliation_reversal` row that the
-      // signed posted_ht read subtracts (POSTED_HT_SIGNED_SQL in the repo).
-      if (deltaHt > 0) {
+      // signed read subtracts (CARRIED_SQL in the repo).
+      if (delta > 0) {
         await costTracking.recordCostInner(client, {
           dossierId,
           dictionaryItemId: l.dictionary_item_id || null,
-          amount: deltaHt,
-          category: "reconciliation",
+          amount: delta,
+          category: SETTLED_CATEGORY,
           entityId,
           entryDate: spentOn,
-          sourceDocRef: ref(header.reconciliation_id) + ":settle",
-          proofVaultId: null, // proofs live on the line documents
+          sourceRef: settled,
+          proofVaultId: l.documents.length ? l.documents[0].doc_id : null, // the rest stay on the line
+          proofOwedBy: null, // Finance settles what somebody else spent
           costingLineId: l.costing_line_id,
           spentOn,
           actor, ip,
@@ -738,10 +881,10 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
       } else {
         await costRepo.insertCostEntry(client, {
           dossier_id: dossierId, dictionary_item_id: l.dictionary_item_id || null,
-          category: "reconciliation_reversal",
-          amount: rules.round2(-deltaHt),
+          category: REVERSAL_CATEGORY,
+          amount: rules.round2(-delta),
           entry_id: null,
-          source_ref: ref(header.reconciliation_id) + ":settle:reverse",
+          source_ref: settled,
           proof_vault_id: null,
           costing_line_id: l.costing_line_id,
           spent_on: spentOn,
@@ -759,182 +902,24 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     //   2. the sheet was re-opened after settlement and is being settled
     //      again — previously-posted retirements must not double-post.
     //
-    // The sheet is one reconciliation per file (Q6), but there may be MULTIPLE
-    // funding advances against it if cash went out in tranches. Apportionment
-    // rule: total actual_ttc retires receipts pro-rata to how much each advance
-    // issued; total returned_ttc retires cash-returns pro-rata. Any remainder
-    // after rounding goes onto the last advance — the same discipline
-    // cash_request.closeBalance uses for settled_amount.
+    // The sheet is one reconciliation per file (Q6), but its cash may have been
+    // handed to several people, and in instalments. Each payment request answers
+    // for the lines it paid for (`rules.cashByRequest`): shared out over the whole
+    // file, one holder was asked for the cash another had not brought back. Within
+    // a request the oldest advance closes first.
     //
     // If retireCore refuses (OVER_RETIRED, PROOF_REQUIRED, …) the whole
     // settlement rolls back rather than leaving a settled sheet over an open
     // advance.
-
-    const advances = await repo.fundingAdvancesForDossier(client, { dossierId });
-    if (advances.length) {
-      const totalActual = sheet.totals.actual_ttc;
-      const totalReturned = sheet.totals.returned;
-      const totalIssued = advances.reduce((s, a) => s + (Number(a.amount) || 0), 0);
-
-      // Per-advance share. Array parallel to `advances`. Last advance absorbs
-      // rounding to make shares sum to exactly totalActual/totalReturned.
-      function apportion(total) {
-        if (totalIssued <= 0) return advances.map(() => 0);
-        const shares = [];
-        let running = 0;
-        for (let i = 0; i < advances.length; i += 1) {
-          if (i === advances.length - 1) {
-            shares.push(rules.round2(total - running));
-          } else {
-            const s = round(total * (Number(advances[i].amount) || 0) / totalIssued, decimals);
-            shares.push(s);
-            running += s;
-          }
-        }
-        return shares;
-      }
-      const receiptShares = apportion(totalActual);
-      const returnShares = apportion(totalReturned);
-
-      // Each receipt debits the accounts the file's lines settle (15530).
-      const disb = await accountFor(client, "disbursement");
-      const lineAccounts = new Map();
-      for (const l of sheet.lines) {
-        if (!(Number(l.actual_ttc) > 0)) continue;
-        const acct = l.is_disbursement ? disb : await costRepo.purchaseRuleAccount(client, l.dictionary_item_id);
-        if (!acct) {
-          throw new AppError("NO_EXPENSE_ACCOUNT", `No expense account maps to "${l.label}". Map a purchase rule for its item in the dictionary.`, 422, { costing_line_id: l.costing_line_id });
-        }
-        lineAccounts.set(l.costing_line_id, acct);
-      }
-      const accountOf = (l) => lineAccounts.get(l.costing_line_id);
-
-      // First proof for RECEIPT retirements that demand one: any document on
-      // the sheet (policy.requireProofForReceipt).
-      const anyDoc = sheet.documents && sheet.documents.length ? sheet.documents[0].doc_id : null;
-      // Use the earliest spent_on as the accounting date for régie legs when
-      // the retirement covers the whole file; that date is when money left the
-      // holder's hands.
-      const advanceEntryDate = await repo.earliestSpentOn(client, { dossierId, reconciliationId: header.reconciliation_id }) || new Date().toISOString().slice(0, 10);
-      // By charge alone: the code on a costing line is the VAT we charge the client.
-      const vatAccounts = await inputVatAccounts(client, sheet.lines.map((l) => ({ dictionary_item_id: l.dictionary_item_id })), { onDate: advanceEntryDate });
-      const lineVatAccounts = new Map(sheet.lines.map((l, i) => [l.costing_line_id, vatAccounts[i]]));
-      const vatAccountOf = (l) => lineVatAccounts.get(l.costing_line_id);
-
-      for (let i = 0; i < advances.length; i += 1) {
-        const adv = advances[i];
-        const openAmount = rules.round2(Number(adv.amount) - Number(adv.justified_amount) - Number(adv.returned_amount));
-        // Receipt delta for this advance.
-        const receiptTarget = Math.max(0, receiptShares[i]);
-        const receiptDelta = rules.round2(Math.min(receiptTarget - Number(adv.justified_amount), openAmount));
-        // Cash-return delta.
-        const returnTarget = Math.max(0, returnShares[i]);
-        const returnDelta = rules.round2(Math.min(returnTarget - Number(adv.returned_amount), openAmount - receiptDelta));
-
-        // A re-settle can only ADD to what an advance has retired. If the sheet
-        // now accounts for LESS against this advance than is already retired —
-        // a downward correction after a prior settlement — there is no leg to
-        // post: retireCore has NO un-retire path (assertRetirable refuses
-        // amount <= 0, and retirementLines only ever posts Dr expense / Cr 581).
-        // The old code silently skipped the negative delta, which left 581
-        // over-retired and the advance's justified/returned totals standing
-        // above the truth — so the cost-entry reversal posted above (which DOES
-        // correct downward) and the régie legs here would disagree, and the
-        // 581 = 0 invariant the settlement is meant to guarantee would not hold.
-        // Refuse and roll the whole settlement back; Finance corrects the
-        // advance directly (query it — KB §6.8 step 5) before settling lower.
-        const receiptShort = rules.round2(receiptTarget - Number(adv.justified_amount));
-        const returnShort = rules.round2(returnTarget - Number(adv.returned_amount));
-        if (receiptShort < -0.005 || returnShort < -0.005) {
-          throw new AppError(
-            "REGIE_OVER_RETIRED",
-            `Settling this file lower would leave régie advance ${adv.cash_request_ref || adv.regie_advance_id} over-retired: it already holds ${rules.round2(Number(adv.justified_amount))} justified and ${rules.round2(Number(adv.returned_amount))} returned, but the sheet now accounts for only ${rules.round2(receiptTarget)} spent and ${rules.round2(returnTarget)} returned against it. A régie retirement cannot be un-posted automatically. Query the advance and adjust it before settling the file lower.`,
-            422,
-            {
-              regie_advance_id: adv.regie_advance_id,
-              cash_request_ref: adv.cash_request_ref || null,
-              justified_amount: rules.round2(Number(adv.justified_amount)),
-              returned_amount: rules.round2(Number(adv.returned_amount)),
-              receipt_target: rules.round2(receiptTarget),
-              return_target: rules.round2(returnTarget),
-            },
-          );
-        }
-
-        // RECEIPT leg (Dr 4731 / Cr 581) — per dossier, per KB §8.2.
-        if (receiptDelta > 0.005) {
-          // enforce proof on the régie policy only if the sheet has a doc — if
-          // the submit gates already enforced proof on every line that needed
-          // it, this will exist; if the policy allows no-proof receipts we
-          // pass null and retireCore accepts it.
-          await regie.retireCore(client, {
-            advanceId: adv.regie_advance_id,
-            kind: "RECEIPT",
-            dossierId,
-            amount: receiptDelta,
-            debitLines: rules.receiptSplit({ lines: sheet.lines, amount: receiptDelta, accountOf, vatAccountOf, dossierId, decimals }),
-            proofVaultId: anyDoc,
-            memo: `Settlement of reconciliation ${header.reconciliation_id} (${adv.cash_request_ref || adv.cash_request_id})`,
-            entityId, entryDate: advanceEntryDate,
-            sourceDocRef: ref(header.reconciliation_id),
-            actor, ip, policy: regiePol,
-          });
-        }
-        // CASH_RETURN leg (Dr <the box> / Cr 581): the cash goes back to the
-        // account it was paid from, whose own ledger account is debited
-        // (15530: the 571 grouping is not postable on a fresh chart).
-        if (returnDelta > 0.005) {
-          const { rows: [from] } = await client.query(
-            "SELECT ta.treasury_account_id, ta.coa_code FROM cash_request_payment p "
-              + "JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id "
-              + "WHERE p.regie_advance_id = $1 LIMIT 1",
-            [adv.regie_advance_id],
-          );
-          await regie.retireCore(client, {
-            advanceId: adv.regie_advance_id,
-            kind: "CASH_RETURN",
-            debitAccount: from ? from.coa_code : null,
-            treasuryAccountId: from ? from.treasury_account_id : null,
-            dossierId: null, // cash return is not analytical per KB
-            amount: returnDelta,
-            proofVaultId: null,
-            memo: `Cash returned at settlement of ${header.reconciliation_id} (${adv.cash_request_ref || adv.cash_request_id})`,
-            entityId, entryDate: advanceEntryDate,
-            sourceDocRef: ref(header.reconciliation_id),
-            actor, ip, policy: regiePol,
-          });
-        }
-      }
-    }
+    await settleAdvances(client, { sheet, header, dossierId, entityId, decimals, policy: regiePol, actor, ip });
 
     // ── 4. Flip funding cash requests whose advances are now JUSTIFIED ────
     const crs = await repo.disbursedCashRequests(client, { dossierId });
     for (const cr of crs) {
-      if (!cr.regie_advance_id) {
-        // No linked advance (bank, MoMo, cheque); mark JUSTIFIED outright —
-        // there is no régie balance holding them open. Guard on status so we
-        // do not touch requests already past this state.
-        await client.query(
-          "UPDATE cash_request SET status = 'JUSTIFIED' WHERE cash_request_id = $1 AND status IN ('DISBURSED','PARTIALLY_DISBURSED')",
-          [cr.cash_request_id],
-        );
-        continue;
-      }
-      // Read the advance fresh (after retirements above) and flip only when
-      // its open balance is zero.
-      const { rows: [advNow] } = await client.query(
-        "SELECT amount, justified_amount, returned_amount FROM regie_advance WHERE regie_advance_id = $1",
-        [cr.regie_advance_id],
-      );
-      if (advNow) {
-        const open = rules.round2(Number(advNow.amount) - Number(advNow.justified_amount) - Number(advNow.returned_amount));
-        if (open <= 0.005) {
-          await client.query(
-            "UPDATE cash_request SET status = 'JUSTIFIED' WHERE cash_request_id = $1 AND status IN ('DISBURSED','PARTIALLY_DISBURSED')",
-            [cr.cash_request_id],
-          );
-        }
-      }
+      // Read after the retirements above. A request paid straight from an account
+      // (bank, MoMo, cheque) has no advance holding it open.
+      if (cr.advance_open) continue;
+      await repo.closeCashRequest(client, cr.cash_request_id);
     }
 
     // ── 5. Stamp, history, events ─────────────────────────────────────────
@@ -1044,7 +1029,7 @@ async function invoiceGateFor(client, { dossierId, actor = {}, once = true }) {
   if (setting && setting.block_final_invoice === true) {
     throw new AppError(
       "RECONCILIATION_UNSETTLED",
-      `This file's reconciliation is ${status === "SUBMITTED" ? "submitted and awaiting settlement" : "still open"}. Settle it before issuing the final invoice, or switch off block_final_invoice in Settings → Finance.`,
+      "This file's reconciliation is not settled yet. It must be settled before the final invoice is issued. The rule can be turned off in the Finance settings.",
       422,
       { status, setting: "finance.reconciliation.block_final_invoice" },
     );

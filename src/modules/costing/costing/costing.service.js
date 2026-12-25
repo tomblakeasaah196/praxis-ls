@@ -786,7 +786,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     if (before.dossier_id) {
       try {
         const recon = require("../dossier_reconciliation/dossier_reconciliation.service");
-        await recon.reopen(client, { dossierId: before.dossier_id, reason: "Costing amended and re-approved", actor });
+        await recon.reopen(client, { dossierId: before.dossier_id, reason: "The costing was changed and approved again.", actor });
       } catch (err) {
         logger.warn(
           { err: err && err.message, dossier_id: before.dossier_id, costing_id: id },

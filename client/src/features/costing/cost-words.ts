@@ -1,0 +1,45 @@
+/**
+ * A recorded cost in words: what it paid for, what recorded it, and the paper it
+ * comes from. A file's list of costs and the reconciliation's tray both say it
+ * this way, so one cost reads the same on both.
+ */
+import { localName, tr } from "@/lib/i18n";
+import { lineName, readerName } from "@/lib/dict-label";
+import type { CostOrigin, ReconLine } from "@/lib/costing-api";
+
+/** The kinds the server writes by itself. Anything else was typed by a person
+ *  and is shown as typed. */
+const RECORDED_BY = new Map<string, string>([
+  ["procurement", "Supplier Invoice"],
+  ["procurement_reversal", "Supplier Invoice Reversed"],
+  ["reconciliation", "Budget Reconciliation"],
+  ["reconciliation_reversal", "Budget Reconciliation Reopened"],
+  ["fuel", "Fuel"],
+  ["handling", "Warehouse Handling"],
+  ["maintenance", "Vehicle Maintenance"],
+  ["driver_labour", "Driver Labour"],
+]);
+
+/** What recorded the cost. Empty when it is a person's sheet with no words. */
+export function recordedBy(cost: CostOrigin): string {
+  const words = RECORDED_BY.get(String(cost.category ?? ""));
+  return words ? tr(words) : cost.category || "";
+}
+
+/** What the money paid for: its charge, else what recorded it. */
+export const costName = (cost: CostOrigin): string =>
+  readerName(cost.item_label_en, cost.item_label_fr) || recordedBy(cost) || tr("Cost");
+
+/** The paper behind it: the supplier's invoice and the supplier, else the number
+ *  a person typed with the cost. */
+export const costPaper = (cost: CostOrigin): string =>
+  cost.supplier_invoice_id
+    ? [cost.bill_number, cost.supplier_name].filter(Boolean).join(" · ")
+    : cost.document_ref || "";
+
+/** A budget line as a list of them needs it: two lines of one charge differ only
+ *  by the container they are for. */
+export const budgetLineName = (line: ReconLine): string =>
+  [lineName(line), localName(line.container_type_en, line.container_type_fr) || line.container_type_code]
+    .filter(Boolean)
+    .join(" · ");

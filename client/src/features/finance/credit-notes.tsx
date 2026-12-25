@@ -219,6 +219,10 @@ export function CreditNotesPage() {
         creditNote={postTarget}
         onClose={() => setPostTarget(null)}
         onPosted={reload}
+        onEdit={(id) => {
+          setPostTarget(null);
+          setEditId(id);
+        }}
       />
     </section>
   );

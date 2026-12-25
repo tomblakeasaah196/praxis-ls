@@ -25,7 +25,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { act, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose } from "@/test/choose";
+import { choose, optionsOf } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -153,9 +153,50 @@ describe("the sheet", () => {
     await pickFile(user);
 
     const row = (await screen.findByText("Port Charges")).closest("tr")!;
-    expect(within(row).getByLabelText(/actual spent/i)).toHaveValue(119250);
+    expect(within(row).getByLabelText(/actual spent/i)).toHaveValue("119,250");
     // The claim about the number, not the number.
     expect(within(row).getByText(/not confirmed/i)).toBeInTheDocument();
+  });
+
+  it("confirms the amount offered with one click", async () => {
+    const user = userEvent.setup();
+    const calls = vi.spyOn(apiClient, "tenant");
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(
+        sheet({ grades: { ...sheet().grades, accountability: { key: "UNCONFIRMED", label: "Not confirmed yet", amount: 119250 } } }),
+        { [`/costing/reconciliations/${DOSSIER}/lines/cl-1`]: sheet({ lines: [line({ line_id: "rl-1", actual_source: "CONFIRMED" })] }) },
+      ),
+    });
+    await pickFile(user);
+
+    // Cash a person took is not "accounted for" because the sheet offers it.
+    expect(await screen.findByText("Not confirmed yet")).toBeInTheDocument();
+    expect(screen.getByText(/119,250 XAF was paid out in cash\. Say what was spent\./)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Confirm what was spent on Port Charges" }));
+    await waitFor(() => {
+      const saved = calls.mock.calls.find(([p]) => String(p).endsWith("/lines/cl-1"));
+      expect(saved?.[1]).toMatchObject({ body: { actual_ttc: 119250 } });
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Confirm what was spent/ })).toBeNull());
+    expect(screen.getByText("Fully accounted for")).toBeInTheDocument();
+    calls.mockRestore();
+  });
+
+  it("asks nobody to confirm a supplier's bill, nor a payment made straight from an account", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        lines: [
+          line({ disbursed: 0, advanced: 0, actual_ttc: 59625, recorded_ttc: 59625 }),
+          line({ costing_line_id: "cl-2", label: "Inland Freight", disbursed: 113288, advanced: 0, actual_ttc: 113288, recorded_ttc: 0 }),
+        ],
+      })),
+    });
+    await pickFile(user);
+    await screen.findByText("Inland Freight");
+    expect(screen.queryByText(/not confirmed/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Confirm what was spent/ })).toBeNull();
   });
 
   it("re-foots the total as the actual is typed, with no round trip", async () => {
@@ -198,9 +239,8 @@ describe("the sheet", () => {
       window.dispatchEvent(new Event("focus"));
     });
 
-    // A type="number" input reports its valueAsNumber — the typed figure, not
-    // the 119250 the refetched sheet carries.
-    expect(input).toHaveValue(131250);
+    // The typed figure, not the 119250 the refetched sheet carries.
+    expect(input).toHaveValue("131250");
     // The footer still re-foots from the draft, not from the refetch.
     const foot = screen.getByText("Total").closest("tr")!;
     expect(within(foot).getByText(/131,250|131 250/)).toBeInTheDocument();
@@ -262,9 +302,50 @@ describe("the sheet", () => {
       })),
     });
     await pickFile(user);
-    expect(await screen.findByText(/before this can go to finance/i)).toBeInTheDocument();
-    expect(screen.getByText(/need a supporting document/i)).toBeInTheDocument();
-    expect(screen.getByText(/over budget and need a reason/i)).toBeInTheDocument();
+    expect(await screen.findByText(/before it can go to finance/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 line needs a supporting document/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 line is over budget and needs a reason/i)).toBeInTheDocument();
+  });
+
+  it("asks for the day the money left and for one receipt, before Finance would refuse them", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ receipt_missing: true, totals: { ...sheet().totals, days_missing: 2 } })),
+    });
+    await pickFile(user);
+    expect(await screen.findByText(/before it can go to finance/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 lines need the day their money left/i)).toBeInTheDocument();
+    expect(screen.getByText("Attach at least one receipt for the cash that was spent.")).toBeInTheDocument();
+  });
+
+  it("says a missing document once: the line's own request covers the receipt", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ receipt_missing: true, totals: { ...sheet().totals, proofs_missing: 1 } })),
+    });
+    await pickFile(user);
+    expect(await screen.findByText(/1 line needs a supporting document/i)).toBeInTheDocument();
+    expect(screen.queryByText(/at least one receipt/i)).toBeNull();
+  });
+
+  it("offers to hand back no more than the file still has to account for", async () => {
+    const user = userEvent.setup();
+    // 30,000 left on one line paid 10,000 of another: 20,000 comes back.
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        status: "SUBMITTED",
+        reconciliation_id: "r-1",
+        lines: [
+          line({ line_id: "rl-1", actual_source: "OVERRIDDEN", actual_ttc: 89250, outstanding: 30000 }),
+          line({ line_id: "rl-2", costing_line_id: "cl-2", label: "Inland Freight", actual_source: "OVERRIDDEN", disbursed: 50000, actual_ttc: 60000, outstanding: -10000 }),
+        ],
+      })),
+    });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: "Settle" }));
+    const box = within(screen.getByRole("dialog"));
+    expect(box.getByRole("textbox", { name: "Handed back on Port Charges" })).toHaveValue("20,000");
+    expect(box.queryByRole("textbox", { name: /Inland Freight/ })).toBeNull();
   });
 
   it("stops offering the editor once the sheet is with Finance", async () => {
@@ -291,14 +372,24 @@ const unaccounted = (over: Record<string, unknown> = {}) => ({
   cost_entry_id: "ce-1",
   amount: 198000,
   category: "procurement",
-  spent_on: null,
+  spent_on: "2026-09-10",
   created_at: "2026-09-10T09:00:00.000Z",
-  source_hint: "Supplier invoice · journal 00000070",
+  dictionary_item_id: "di-9",
+  item_code: "#D114",
+  item_label_en: "Terminal Handling",
+  item_label_fr: "Manutention portuaire",
+  supplier_invoice_id: "si-1",
+  bill_number: "SIN-2026-0007",
+  supplier_name: "Example Port Services",
+  document_ref: null,
   ...over,
 });
 
+const PICKER = /budget line for/i;
+const PUT = "Put on This Line";
+
 describe("unaccounted spend — the tray above the grid (guide §8.1)", () => {
-  it("lists every unmapped entry, with a line picker, and says so in the TL;DR", async () => {
+  it("lists every unmapped cost by its charge and its bill, with a line picker, and says so in the TL;DR", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, {
       routes: routes(sheet({ unaccounted: [unaccounted()] })),
@@ -306,16 +397,69 @@ describe("unaccounted spend — the tray above the grid (guide §8.1)", () => {
     await pickFile(user);
 
     expect(await screen.findByText("Unaccounted Spend")).toBeInTheDocument();
-    expect(screen.getByText(unaccounted().source_hint)).toBeInTheDocument();
-    // The amount is the ledger's, in the sheet's currency — once, on the row.
+    // What the cost is, in the reader's words: never an internal id.
+    expect(screen.getByText("Terminal Handling")).toBeInTheDocument();
+    expect(screen.getByText(/SIN-2026-0007.*Example Port Services/)).toBeInTheDocument();
+    // The amount is the ledger's: francs, once, on the row.
     expect(screen.getByText(/198,000|198 000/)).toBeInTheDocument();
     // The TL;DR block carries the attention row while the count is above zero.
-    expect(screen.getByText(/before this can go to finance/i)).toBeInTheDocument();
-    expect(screen.getByText(/must be mapped to a budget line/i)).toBeInTheDocument();
+    expect(screen.getByText(/before it can go to finance/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 cost must be put on a budget line/i)).toBeInTheDocument();
     // The section sits ABOVE the grid, not inside it: document order.
     const body = document.body.textContent ?? "";
     expect(body.indexOf("Unaccounted Spend")).toBeGreaterThanOrEqual(0);
-    expect(body.indexOf("Unaccounted Spend")).toBeLessThan(body.indexOf("Every line on the approved costing"));
+    expect(body.indexOf("Unaccounted Spend")).toBeLessThan(body.indexOf("Port Charges"));
+  });
+
+  it("a cost recorded without a charge says what recorded it", async () => {
+    const user = userEvent.setup();
+    const bare = { dictionary_item_id: null, item_code: null, item_label_en: null, item_label_fr: null, supplier_invoice_id: null, bill_number: null, supplier_name: null };
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ unaccounted: [
+        unaccounted({ ...bare, category: "driver_labour" }),
+        unaccounted({ ...bare, cost_entry_id: "ce-2", category: "Parking", document_ref: "TICKET 7" }),
+      ] })),
+    });
+    await pickFile(user);
+    expect(await screen.findByText("Driver Labour")).toBeInTheDocument();
+    expect(screen.getByText("Parking")).toBeInTheDocument();
+    expect(screen.getByText(/TICKET 7/)).toBeInTheDocument();
+    expect(screen.getByText(/2 costs must be put on a budget line/i)).toBeInTheDocument();
+  });
+
+  it("proposes the budget line of the same charge, and a person still confirms it", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        lines: [line(), line({ costing_line_id: "cl-2", line_no: 2, label: "Handling at the Port", dictionary_item_id: "di-9" })],
+        unaccounted: [unaccounted()],
+      })),
+    });
+    await pickFile(user);
+    await screen.findByText("Unaccounted Spend");
+    expect(screen.getByRole("combobox", { name: PICKER })).toHaveTextContent("Handling at the Port");
+    expect(screen.getByRole("button", { name: PUT })).toBeEnabled();
+  });
+
+  /* A costing prices one charge per container size, so a file has several lines
+     of the same name. The picker offered "Port Charges" twice. */
+  it("tells two lines of one charge apart by their container, and proposes neither", async () => {
+    const user = userEvent.setup();
+    const handling = { label: "Terminal Handling", dictionary_item_id: "di-9" };
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        lines: [
+          line({ ...handling, container_type_code: "FT40HC", container_type_en: "40' High Cube", container_type_fr: "40' High Cube" }),
+          line({ ...handling, costing_line_id: "cl-2", line_no: 2, container_type_code: "RF20", container_type_en: "20' Reefer", container_type_fr: "20' frigorifique" }),
+        ],
+        unaccounted: [unaccounted()],
+      })),
+    });
+    await pickFile(user);
+    await screen.findByText("Unaccounted Spend");
+    const picker = screen.getByRole("combobox", { name: PICKER });
+    expect(optionsOf(picker)).toEqual(["Pick a budget line…", "Terminal Handling · 40' High Cube", "Terminal Handling · 20' Reefer"]);
+    expect(screen.getByRole("button", { name: PUT })).toBeDisabled();
   });
 
   it("maps an entry to a budget line, and mapping the last one clears the gate", async () => {
@@ -332,8 +476,10 @@ describe("unaccounted spend — the tray above the grid (guide §8.1)", () => {
     await pickFile(user);
     await screen.findByText("Unaccounted Spend");
 
-    choose(screen.getByRole("combobox", { name: /map to line/i }), "cl-1");
-    await user.click(screen.getByRole("button", { name: "Map" }));
+    // Two charges that are not the same: nothing is guessed.
+    expect(screen.getByRole("button", { name: PUT })).toBeDisabled();
+    choose(screen.getByRole("combobox", { name: PICKER }), "cl-1");
+    await user.click(screen.getByRole("button", { name: PUT }));
 
     await waitFor(() => {
       const call = postSpy.mock.calls.find(
@@ -366,8 +512,8 @@ describe("unaccounted spend — the tray above the grid (guide §8.1)", () => {
     });
     await pickFile(user);
     expect(await screen.findByText("Unaccounted Spend")).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: /map to line/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/settled — it re-opens when the facts change/i)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: PICKER })).not.toBeInTheDocument();
+    expect(screen.getByText(/settled\. it reopens when the facts change/i)).toBeInTheDocument();
   });
 });
 
@@ -398,6 +544,33 @@ describe("the picture and the statement (PR 3)", () => {
     expect(screen.getByText(/Did the file make money\?/)).toBeInTheDocument();
   });
 
+  /* It read "Margin earned", the whole quoted price, before one cost was known. */
+  it("does not say what the file earned before anybody has confirmed a cost", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        grades: {
+          execution: { key: "PENDING", label: "Awaiting inputs", percent: null },
+          accountability: { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 },
+          margin: { key: "PENDING", label: "Awaiting inputs", percent: null },
+        },
+      })),
+    });
+    await pickFile(user);
+    await screen.findByText("Port Charges");
+    expect(screen.getAllByText("Awaiting inputs")).toHaveLength(2);
+    expect(screen.getAllByText("Nobody has confirmed the amounts yet.")).toHaveLength(2);
+    expect(screen.queryByText(/quoted.*above their real cost/)).toBeNull();
+  });
+
+  it("says why a sheet is back with Operations", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet({ reject_reason: "The port invoice is missing." })) });
+    await pickFile(user);
+    expect(await screen.findByText("Sent Back by Finance")).toBeInTheDocument();
+    expect(screen.getByText("The port invoice is missing.")).toBeInTheDocument();
+  });
+
   it("opens the Full view and the charts land lazily — the timeline fetch fires only now", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, { routes: routes(sheet()) });
@@ -408,7 +581,7 @@ describe("the picture and the statement (PR 3)", () => {
     expect(tenantSpy.mock.calls.some(([p]) => String(p).includes("/timeline"))).toBe(false);
 
     await user.click(screen.getByRole("button", { name: /full view/i }));
-    expect(await screen.findByText("Full view — the picture of the file")).toBeInTheDocument();
+    expect(await screen.findByText("Full View of the File")).toBeInTheDocument();
     expect(await screen.findByTestId("bars-chart")).toBeInTheDocument();
     expect(await screen.findByTestId("waterfall-chart")).toBeInTheDocument();
     // The timeline is fetched only because the drawer asked — never when the
@@ -428,13 +601,13 @@ describe("the picture and the statement (PR 3)", () => {
     const dlSpy = vi.spyOn(apiClient, "tenantDownload");
 
     await user.click(screen.getByRole("button", { name: /statement…/i }));
-    await user.click(await screen.findByRole("button", { name: /PDF \(print\)/i }));
+    await user.click(await screen.findByRole("button", { name: /download pdf/i }));
     await waitFor(() => expect(dlSpy).toHaveBeenCalled());
     const firstUrl = String(dlSpy.mock.calls.at(-1)?.[0] ?? "");
     expect(firstUrl).toContain(`statement?format=pdf`);
 
     await user.click(screen.getByRole("button", { name: /statement…/i }));
-    await user.click(await screen.findByRole("button", { name: /Excel \(audit\)/i }));
+    await user.click(await screen.findByRole("button", { name: /download excel/i }));
     await waitFor(() => expect(dlSpy).toHaveBeenCalledTimes(2));
     expect(String(dlSpy.mock.calls.at(-1)?.[0] ?? "")).toContain(`statement?format=xlsx`);
     dlSpy.mockRestore();
@@ -448,7 +621,7 @@ describe("the picture and the statement (PR 3)", () => {
     const postSpy = vi.spyOn(apiClient, "tenant");
 
     await user.click(screen.getByRole("button", { name: /send…/i }));
-    expect(await screen.findByText("Send the statement")).toBeInTheDocument();
+    expect(await screen.findByText("Send the Statement")).toBeInTheDocument();
     // Default: the file's channel — not an email, not a DM.
     await user.click(screen.getByRole("button", { name: /^send$/i }));
     await waitFor(() => {

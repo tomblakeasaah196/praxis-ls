@@ -154,7 +154,7 @@ function facts(docType, d = {}, extras = {}) {
       break;
     case "SUPPLIER_INVOICE":
       out = [fact("supplier", party), fact("issued", d.date, "date"), fact("due", d.due, "date"),
-        moneyFact("total", t.total_ttc, ccy), fact("order", d.po_ref)];
+        moneyFact("total", t.total_ttc, ccy), moneyFact("net_payable", Number(t.wht_total) > 0 ? t.net_payable : null, ccy), fact("order", d.po_ref)];
       break;
     case "PURCHASE_REQUEST":
       out = [fact("requested_by", party), fact("issued", d.date, "date"), fact("department", d.department),

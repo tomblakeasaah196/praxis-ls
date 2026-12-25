@@ -2553,6 +2553,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/credit-notes/:id/totals": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/currencies/": {
       "auth": true,
       "rbac": false,
@@ -8015,6 +8021,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/supplier-invoices/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/tenant/supplier-types/:id": {
       "auth": true,
       "rbac": true,
@@ -12011,6 +12023,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/quotations/:id/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/quotations/:id/revise": {
       "auth": true,
       "rbac": true,
@@ -12120,6 +12138,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/receivables/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/receivables/:id/allocations": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12948,6 +12972,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/supplier-invoices/:id/reverse": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/supplier-invoices/:id/submit": {
       "auth": true,
       "rbac": true,
       "validated": false,

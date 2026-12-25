@@ -30,6 +30,7 @@ const d = hasDb ? describe : describe.skip;
 d("each party's own account (real Postgres)", () => {
   const ENTITY = process.env.TEST_ENTITY_ID;
   const today = new Date().toISOString().slice(0, 10);
+  const monthStart = `${today.slice(0, 8)}01`;
   const plusDays = (n) => new Date(Date.parse(today + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
   const tag = `${Date.now()}`.slice(-7);
   const actor = { user_id: null };
@@ -48,6 +49,7 @@ d("each party's own account (real Postgres)", () => {
   let statements;
   let templates;
   let clients;
+  let treasury;
   let bank;
   let service; // one of our services, sold at the standard VAT rate
   let paidForClient; // an amount paid for the client: no VAT, posts to its file
@@ -199,7 +201,7 @@ d("each party's own account (real Postgres)", () => {
     statements = require("../../src/modules/finance/financial_statement/financial_statement.service");
     templates = require("../../src/modules/documents/template/template.service");
     clients = require("../../src/modules/master/client_master/client_master.repo");
-    const treasury = require("../../src/modules/master/treasury_account/treasury_account.service");
+    treasury = require("../../src/modules/master/treasury_account/treasury_account.service");
 
     // Approving is signing, and who approves what is the workflow suites'
     // subject. This one is about what is posted once it is approved.
@@ -262,6 +264,8 @@ d("each party's own account (real Postgres)", () => {
 
     const inv = await invoice(client);
     expect(Number(inv.advance_applied)).toBe(60000);
+    // What the paper prints as received, and so what it asks for (E2E-96).
+    expect((await templates.loadRecord(c, "FINAL_INVOICE", inv.invoice_id)).data).toMatchObject({ advance_received: 60000, totals: { total_ttc: 119250 } });
     expect(await balance(held)).toBe(0);
     expect(await balance(own)).toBe(59250);
     expect(await owedOn(inv.invoice_id)).toBe(59250);
@@ -275,7 +279,8 @@ d("each party's own account (real Postgres)", () => {
 
   /** Another company of the group, with the books an entry needs. */
   async function sisterCompany() {
-    const { entity_id: id } = await one("INSERT INTO corporate_entity (code, legal_name) VALUES ($1, $2) RETURNING entity_id", [`SIS${tag}`, `Sister ${tag}`]);
+    // Each company numbers its own papers, under its own prefix.
+    const { entity_id: id } = await one("INSERT INTO corporate_entity (code, legal_name, doc_prefix) VALUES ($1, $2, $3) RETURNING entity_id", [`SIS${tag}`, `Sister ${tag}`, `S${tag.slice(-4)}`]);
     await c.query(
       "INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) SELECT $1, code, starts_on, ends_on, status FROM accounting_period WHERE entity_id = $2 AND $3::date BETWEEN starts_on AND ends_on",
       [id, ENTITY, today],
@@ -351,10 +356,90 @@ d("each party's own account (real Postgres)", () => {
     expect(await owedOn(inv.invoice_id)).toBe(0);
     expect(await balance(own)).toBe(-23850);
 
+    expect((await receipts.get(c, paid.receipt.receipt_id)).left_to_use).toBe(23850);
+
     const refund = await pay("CLIENT_REFUND", note.credit_note.invoice_id);
+    // Given back, it is not there to use on a later invoice.
+    expect((await receipts.get(c, paid.receipt.receipt_id)).left_to_use).toBe(0);
     expect(refund.amount).toBe(23850);
     expect(await legs(refund.entryId)).toEqual([[own, 23850, 0], [bank.coa_code, 0, 23850]]);
     expect(await balance(own)).toBe(0);
+  }));
+
+  test("money received before its invoice was made is used on it afterwards, with nothing more in the books (E2E-98)", () => isolated(async () => {
+    const client = await newClient("Early");
+    const other = await newClient("Stranger");
+    const paid = await receive(client, 20000);
+    const id = paid.receipt.receipt_id;
+    expect(await receipts.get(c, id)).toMatchObject({ left_to_use: 20000, allocations: [], open_invoices: [] });
+
+    const inv = await invoice(client); // 119,250
+    const theirs = await invoice(other);
+    const { own } = await account("client", client.id);
+    expect(await owedOn(inv.invoice_id)).toBe(119250);
+    expect((await receipts.get(c, id)).open_invoices).toEqual([
+      expect.objectContaining({ invoice_id: inv.invoice_id, doc_number: inv.doc_number, invoice_date: today, outstanding: "119250.00" }),
+    ]);
+    const listed = async () => (await receipts.list(c, { client_id: client.id })).find((r) => r.receipt_id === id);
+    expect(await listed()).toMatchObject({ left_to_use: 20000, account_label: `Own accounts ${tag}`, entity_id: ENTITY });
+
+    const entries = async () => (await one("SELECT count(*)::int AS n FROM journal_entry")).n;
+    const before = await entries();
+    const use = (invoiceId, amount) => receipts.allocate(c, { receiptId: id, invoiceId, amount, actor });
+    const refused = async (attempt, expected) => {
+      await raw.query("SAVEPOINT refused");
+      await expect(attempt()).rejects.toMatchObject({ status: 422, ...expected });
+      await raw.query("ROLLBACK TO SAVEPOINT refused");
+    };
+    await refused(() => use(theirs.invoice_id), { code: "INVOICE_NOT_OPEN", message: "Choose an unpaid invoice of the client who paid." });
+    await refused(() => use(inv.invoice_id, 20001), { code: "ALLOCATION_TOO_HIGH", message: expect.stringMatching(/^Only 20,000\sXAF is left on this receipt\.$/) });
+
+    // A part of it by hand, then the rest: one line on the invoice.
+    expect(await use(inv.invoice_id, 5000)).toMatchObject({ left_to_use: 15000 });
+    expect(await owedOn(inv.invoice_id)).toBe(114250);
+    expect(await use(inv.invoice_id)).toMatchObject({ left_to_use: 0, open_invoices: [], allocations: [{ invoice_id: inv.invoice_id, doc_number: inv.doc_number, amount: "20000.00" }] });
+    expect(await owedOn(inv.invoice_id)).toBe(99250);
+    expect(await balance(own)).toBe(99250);
+    expect(await entries()).toBe(before);
+    await refused(() => use(inv.invoice_id), { code: "RECEIPT_USED_UP" });
+    const collected = require("../../src/orchestration/handlers/receipt-posted-collected-signal");
+    const signal = async () => (await collected.run(c, { entity_ref: `payment_receipt:${id}` })).signalled;
+    expect(await signal()).toBe(0);
+
+    // What is received next leaves more than the invoice needs: it takes only what it owes, and its file is collected.
+    await receive(client, 99250);
+    expect(await signal()).toBe(1);
+    const draft = await receipts.createDraft(c, { clientId: client.id, method: "BANK", treasuryAccountId: bank.treasury_account_id, amount: 700, actor });
+    await refused(() => receipts.allocate(c, { receiptId: draft.receipt_id, invoiceId: inv.invoice_id, actor }), { code: "RECEIPT_NOT_POSTED" });
+  }));
+
+  test("a receipt is posted on the day it was received, in the books of the company whose account it landed in (E2E-99)", () => isolated(async () => {
+    const client = await newClient("Dated receipt");
+    const inv = await invoice(client);
+    const draftOn = (over = {}) => receipts.createDraft(c, {
+      clientId: client.id, method: "BANK", treasuryAccountId: bank.treasury_account_id, amount: 50000, receivedOn: monthStart, actor, ...over,
+    });
+    const { entry } = await receipts.post(c, { receiptId: (await draftOn()).receipt_id, actor });
+    await checkLedger();
+    expect(entry).toMatchObject({ entity_id: ENTITY, entry_date: monthStart });
+    expect(await owedOn(inv.invoice_id)).toBe(69250);
+
+    // The same client pays another company of the group: its money pays that company's invoices only.
+    const sister = await sisterCompany();
+    const { treasury_category_id: categoryId } = await one("SELECT treasury_category_id FROM treasury_category WHERE code = 'BANK'");
+    const theirs = await treasury.create(c, { entityId: sister, categoryId, actor, label: `Sister bank ${tag}`, currency: "XAF", opening_balance: 0, opening_date: today });
+    const there = await draftOn({ treasuryAccountId: theirs.treasury_account_id });
+    await raw.query("SAVEPOINT refused");
+    await expect(receipts.post(c, { receiptId: there.receipt_id, entityId: ENTITY, actor })).rejects.toMatchObject({ code: "ENTITY_MISMATCH", status: 422 });
+    await raw.query("ROLLBACK TO SAVEPOINT refused");
+    const out = await receipts.post(c, { receiptId: there.receipt_id, actor });
+    expect(out.entry.entity_id).toBe(sister);
+    expect(await owedOn(inv.invoice_id)).toBe(69250);
+    expect(await receipts.get(c, there.receipt_id)).toMatchObject({ left_to_use: 50000, open_invoices: [] });
+    // Cash that names no till, with two companies: somebody has to say which one was paid.
+    await expect(receipts.post(c, { receiptId: (await draftOn({ method: "CASH", treasuryAccountId: null })).receipt_id, actor })).rejects.toMatchObject({
+      code: "ENTITY_REQUIRED", message: "Choose the company that received the money.",
+    });
   }));
 
   test("an invoice is never credited above what it was issued for, earlier credit notes counted", () => isolated(async () => {
@@ -364,6 +449,13 @@ d("each party's own account (real Postgres)", () => {
     const over = await credits.createDraft(c, {
       entityId: ENTITY, reversesInvoiceId: inv.invoice_id, actor, lines: [{ dictionary_item_id: service, label: "Too much", amount: 50000 }],
     });
+    // The window that posts it says so first (E2E-100), with what it comes to.
+    const before = (entryDate = today) => credits.previewTotals(c, { creditNoteId: over.invoice_id, entryDate });
+    expect(await before()).toMatchObject({
+      totals: { subtotal_ht: 50000, tax_total: 9625, total: 59625 }, line_count: 1, missing: [], unnamed: [], books: null,
+      credit: { number: inv.doc_number, currency: "XAF", total: 59625, open: 47700, above: true },
+    });
+    expect((await before("2035-06-15")).books).toMatchObject({ day: "2035-06-15", reason: "NO_MONTH" });
     await raw.query("SAVEPOINT refused");
     await expect(credits.post(c, { creditNoteId: over.invoice_id, entryDate: today, actor })).rejects.toMatchObject({
       code: "CREDIT_ABOVE_INVOICE", status: 422, message: expect.stringMatching(/59,625\sXAF with its VAT, and only 47,700\sXAF of .+ is left to credit/),
@@ -374,6 +466,7 @@ d("each party's own account (real Postgres)", () => {
 
     // Down to the last franc it is accepted, and then nothing is left.
     await credits.updateDraft(c, { creditNoteId: over.invoice_id, lines: [{ dictionary_item_id: service, label: "The rest", amount: 40000 }], actor });
+    expect((await before()).credit).toMatchObject({ total: 47700, open: 47700, above: false });
     await credits.post(c, { creditNoteId: over.invoice_id, entryDate: today, actor });
     await checkLedger();
     expect(await balance((await account("client", client.id)).own)).toBe(0);
@@ -397,6 +490,23 @@ d("each party's own account (real Postgres)", () => {
     expect([await balance(before), await balance(own)]).toEqual([0, 0]);
     expect([await owedOn(old.invoice_id), await owedOn(recent.invoice_id)]).toEqual([0, 0]);
     expect(await compliance.glParity(c, { kind: "client", partyId: kept.id })).toMatchObject({ docTotal: 238500, gl: 238500, flagged: false });
+  }));
+
+  test("what a merged client had left goes to the account of the invoice it pays, and both close (E2E-98)", () => isolated(async () => {
+    const { merge } = require("../../src/modules/master/party_merge/party_merge.service");
+    const kept = await newClient("Stays");
+    const gone = await newClient("Goes");
+    await accounting.allocateAux(c, { kind: "client", partyId: kept.id });
+    const early = await receive(gone, 119250);
+    const before = (await account("client", gone.id)).own;
+    await merge(c, { kind: "client", survivorId: kept.id, loserId: gone.id, actor });
+    const inv = await invoice(kept);
+    const { own } = await account("client", kept.id);
+    expect([await balance(before), await balance(own)]).toEqual([-119250, 119250]);
+    await receipts.allocate(c, { receiptId: early.receipt.receipt_id, invoiceId: inv.invoice_id, actor });
+    await checkLedger();
+    expect([await balance(before), await balance(own)]).toEqual([0, 0]);
+    expect(await owedOn(inv.invoice_id)).toBe(0);
   }));
 
   describe("a supplier", () => {
@@ -426,6 +536,10 @@ d("each party's own account (real Postgres)", () => {
       expect(own).toMatch(/^4011\d{4}$/);
       expect(await legs(si.entry_id)).toEqual([["4452", 19250, 0], ["6051", 100000, 0], ["4474", 0, 5500], [own, 0, 113750]]);
       expect(Number((await one("SELECT cached_payables FROM supplier_master WHERE supplier_id = $1", [supplier])).cached_payables)).toBe(113750);
+      // Its paper reads in the order it is paid, with the VAT of its line (INV-06).
+      expect((await templates.loadRecord(c, "SUPPLIER_INVOICE", si.supplier_invoice_id)).data).toMatchObject({
+        lines: [{ amount: 100000, vat_amount: 19250 }], totals: { service_ht: 100000, vat_total: 19250, total_ttc: 119250, wht_total: 5500, net_payable: 113750 },
+      });
 
       const paid = await pay("SUPPLIER_INVOICE", si.supplier_invoice_id);
       expect(paid.amount).toBe(113750);

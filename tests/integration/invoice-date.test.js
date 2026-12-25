@@ -22,6 +22,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const approvalChain = require("./helpers/approval-chain");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -42,7 +43,6 @@ d("the day chosen for an invoice (real Postgres)", () => {
   let bills;
   let advances;
   let loans;
-  let workflow;
   let handlers;
   let templates;
   let labels;
@@ -53,6 +53,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
   let bank;
 
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
+  const { chainOn, answer } = approvalChain(() => c, () => boss);
 
   /** Each test leaves nothing behind for the next. */
   async function isolated(fn) {
@@ -62,22 +63,6 @@ d("the day chosen for an invoice (real Postgres)", () => {
     } finally {
       await raw.query("ROLLBACK TO SAVEPOINT one_case");
     }
-  }
-
-  /** One approval step, the CEO's, on what this event asks for. */
-  async function chainOn(eventKey) {
-    const { workflow_id: id } = await one(
-      `INSERT INTO workflow (event_type_id, name, is_active)
-       SELECT event_type_id, $2, true FROM event_type WHERE key = $1 RETURNING workflow_id`,
-      [eventKey, `Chain ${eventKey} ${tag}`],
-    );
-    await c.query("INSERT INTO workflow_step (workflow_id, step_seq, step_kind) VALUES ($1, 1, 'APPROVE')", [id]);
-  }
-
-  /** Answer what waits on a record, as the Approvals screen does. */
-  async function answer(entityRef, action, note = null) {
-    const task = await one("SELECT approval_task_id FROM approval_task WHERE entity_ref = $1 AND status = 'PENDING'", [entityRef]);
-    return workflow.actApproval(c, { approvalTaskId: task.approval_task_id, action, note, actor: { ...boss, is_ceo: true } });
   }
 
   /** Hand the record's events to the handlers registered for them, as the dispatcher does. */
@@ -153,7 +138,6 @@ d("the day chosen for an invoice (real Postgres)", () => {
     bills = require("../../src/modules/procurement/supplier_invoice/supplier_invoice.service");
     advances = require("../../src/modules/finance/proforma/proforma.service");
     loans = require("../../src/modules/finance/debt/debt.service");
-    workflow = require("../../src/modules/workflow/workflow.service");
     templates = require("../../src/modules/documents/template/template.service");
     labels = require("../../src/shared/notifications/record-label");
     require("../../src/orchestration/handlers");

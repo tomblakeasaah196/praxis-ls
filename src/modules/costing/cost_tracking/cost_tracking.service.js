@@ -63,29 +63,38 @@ async function recordCosts(client, { dossierId, entityId, entryDate, sourceDocRe
 /** The record itself, transaction-agnostic: recordCost/recordCosts own the
  *  BEGIN/COMMIT so a bulk sheet is atomic.
  *
- *  Amount is HT: TTC amounts must be stripped of the line's own VAT before
- *  calling (guide §4.4 note on HT/TTC).
+ *  `amount` is what the cost takes out of the company (KB §6.7): a charge of our
+ *  own before VAT, a charge paid for the client with its supplier's VAT.
  *
  *  `entry_id` stays NULL: the ledger side of this cost is the payment request
- *  that paid it. `source_ref` keeps the caller's reference, which is how an
- *  automatic recorder (the fuel log) stays idempotent.
+ *  that paid it.
+ *
+ *  TWO REFERENCES, AND THEY ARE NOT THE SAME (15840). `sourceDocRef` is the paper
+ *  a person names, and a bill of three lines is three costs naming one paper.
+ *  `sourceRef` is an automatic recorder's own key, one cost each, which is how
+ *  the fuel log or a settlement runs twice without recording twice. Both went
+ *  into the unique `source_ref`, so a sheet of two lines was always refused.
  */
 async function recordCostInner(client, opts) {
   const {
     dossierId, dictionaryItemId = null, amount, category = null,
-    sourceDocRef = null, proofVaultId = null, entryDate = null,
+    sourceDocRef = null, sourceRef = null, proofVaultId = null, entryDate = null,
     // 13802 (MOD-76 PR 2): budget-reconciliation settlement writes these so the
     // projected grid can join cost_entry (guide §4.4).
     costingLineId = null,
     spentOn = null,
     actor = {}, ip = null,
+    // Who is asked for a missing paper: whoever records the cost, unless they are
+    // not the one who spent it.
+    proofOwedBy = actor.user_id || null,
   } = opts;
   if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
   if (!dossierId) throw new AppError("NO_DOSSIER", "an operations file id is required (§6.7 analytical)", 422);
 
   const costEntry = await repo.insertCostEntry(client, {
     dossier_id: dossierId, dictionary_item_id: dictionaryItemId, category, amount, entry_id: null, proof_vault_id: proofVaultId,
-    source_ref: sourceDocRef || null,
+    source_ref: sourceRef || null,
+    document_ref: sourceDocRef || null,
     costing_line_id: costingLineId || null,
     spent_on: spentOn || entryDate || null,
   });
@@ -97,10 +106,8 @@ async function recordCostInner(client, opts) {
     entityRef: "cost_entry:" + costEntry.cost_entry_id,
     dictionaryItemId,
     proofVaultId,
-    requesterUserId: actor.user_id || null,
+    requesterUserId: proofOwedBy,
     amount,
-    docLabel: "cost entry",
-    docLabelFr: "ce coût",
   });
   await emitEvent(client, { eventTypeKey: events.RECORDED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.RECORDED, moduleKey: events.MODULE, entityRef: "cost_entry:" + costEntry.cost_entry_id, after: costEntry, ip });

@@ -27,7 +27,8 @@ register({ eventKey: "dossier.updated", handlerKey: "dossier.updated:instantiate
 // prices come from (`final_invoice.assertPricedSource`). A document that
 // silently creates another department's document is a control weakness, and
 // the invoice it opened was an empty shell nobody had asked for.
-register(require("./supplier-invoice-posted-cost-entry"));      // supplier_invoice.posted → dossier cost_entry (links existing GL entry)
+register(require("./supplier-invoice-posted-cost-entry"));      // supplier_invoice.posted → one dossier cost_entry per line (links existing GL entry)
+register(require("./supplier-invoice-reversed-cost-entry"));    // supplier_invoice.reversed → those costs taken back
 register(require("./fuel-log-created-dossier-cost"));            // fuel_log.created → dossier cost (recordCost, settings-gated)
 
 // ── Operations lifecycle ──
@@ -52,7 +53,9 @@ register(require("./work-order-done-dossier-cost"));          // work_order DONE
 register(require("./outbound-dispatched-handling-cost"));     // outbound DISPATCHED → dossier handling cost (opt-in via wms.handling_rate)
 
 // ── Finance lifecycle ──
-register(require("./receipt-posted-collected-signal"));       // receipt.posted → dossier.fully_collected (all billed invoices settled)
+const collected = require("./receipt-posted-collected-signal");
+register(collected);                                           // receipt.posted → dossier.fully_collected (all billed invoices settled)
+register({ eventKey: "receipt.allocated", handlerKey: "receipt.allocated:collected-signal", feature: null, run: collected.run });
 
 // ── Mail signatures (PR-2) ──
 register(require("./employee-updated-invalidate-signature"));

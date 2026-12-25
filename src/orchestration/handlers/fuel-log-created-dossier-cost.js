@@ -34,10 +34,10 @@ module.exports = {
     const entityId = d.rows[0] && d.rows[0].entity_id;
     if (!entityId) return { skipped: "dossier has no entity" };
 
-    const sourceDocRef = "fuel_log:" + fuelLogId;
+    const sourceRef = "fuel_log:" + fuelLogId;
     const exists = await client.query(
       "SELECT 1 FROM cost_entry WHERE source_ref = $1 UNION ALL SELECT 1 FROM journal_entry WHERE source_doc_ref = $1 LIMIT 1",
-      [sourceDocRef],
+      [sourceRef],
     );
     if (exists.rows.length) return { skipped: "already recorded" };
 
@@ -46,7 +46,7 @@ module.exports = {
       amount: cost,
       entityId,
       entryDate: new Date().toISOString().slice(0, 10),
-      sourceDocRef,
+      sourceRef,
       category: "fuel",
       actor: { user_id: null },
     });

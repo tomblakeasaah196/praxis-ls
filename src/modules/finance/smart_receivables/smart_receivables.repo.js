@@ -4,11 +4,20 @@
  */
 "use strict";
 const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
-const { POSTED_SQL, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { POSTED_SQL, invoiceDateSql, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertReceipt = (client, data) => insertOne(client, "payment_receipt", data);
 const getReceipt = (client, id) => getById(client, "payment_receipt", "receipt_id", id);
-const insertAllocation = (client, data) => insertOne(client, "payment_allocation", data);
+
+/** Money of a receipt put on an invoice. More of the same receipt on the same invoice adds to it. */
+async function insertAllocation(client, { receipt_id: receiptId, invoice_id: invoiceId, amount }) {
+  const { rows } = await client.query(
+    `INSERT INTO payment_allocation AS pa (receipt_id, invoice_id, amount) VALUES ($1, $2, $3)
+     ON CONFLICT (receipt_id, invoice_id) DO UPDATE SET amount = pa.amount + EXCLUDED.amount RETURNING *`,
+    [receiptId, invoiceId, amount],
+  );
+  return rows[0];
+}
 
 const updateReceipt = (client, id, fields) => {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
@@ -17,17 +26,49 @@ const updateReceipt = (client, id, fields) => {
   return updateOne(client, "payment_receipt", "receipt_id", id, fields, "*", null);
 };
 
-/** Treasury account -> its GL cash account (521/571/538x). */
-async function treasuryCoa(client, treasuryAccountId) {
-  const { rows } = await client.query("SELECT coa_code FROM treasury_account WHERE treasury_account_id = $1", [treasuryAccountId]);
-  return rows[0] ? rows[0].coa_code : null;
+/** The bank, till or mobile money account the money landed in: its ledger account, and the company that holds it. */
+async function treasuryAccount(client, treasuryAccountId) {
+  const { rows } = await client.query("SELECT coa_code, entity_id FROM treasury_account WHERE treasury_account_id = $1", [treasuryAccountId]);
+  return rows[0] || null;
+}
+
+/** The company, when there is only one. */
+async function onlyCompany(client) {
+  const { rows } = await client.query("SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2");
+  return rows.length === 1 ? rows[0].entity_id : null;
+}
+
+/** The company whose books hold an entry. */
+async function companyOfEntry(client, entryId) {
+  const { rows } = await client.query("SELECT entity_id FROM journal_entry WHERE entry_id = $1", [entryId]);
+  return rows[0] ? rows[0].entity_id : null;
+}
+
+/**
+ * The account that holds what is left of a posted receipt: the one its entry
+ * credited beyond the invoices the money went to. It is the client's own
+ * account as it was that day, which is another one once they were merged.
+ */
+async function accountOfWhatIsLeft(client, { receiptId, entryId }) {
+  const { rows } = await client.query(
+    `SELECT jl.account_code FROM journal_line jl
+      WHERE jl.entry_id = $2 AND jl.credit > 0
+      ORDER BY jl.credit - COALESCE((
+        SELECT SUM(pa.amount) FROM payment_allocation pa JOIN invoice i ON i.invoice_id = pa.invoice_id
+         WHERE pa.receipt_id = $1 AND EXISTS (
+           SELECT 1 FROM journal_line il WHERE il.entry_id = i.entry_id AND il.account_code = jl.account_code AND il.debit > 0)), 0) DESC
+      LIMIT 1`,
+    [receiptId, entryId],
+  );
+  return rows[0] ? rows[0].account_code : null;
 }
 
 /**
  * Open FINAL invoices, oldest first, each with what it still owes
  * (invoice-owed.sql): its total less the money received, the advance deducted
  * and the credit notes, which is `allocated` here. `entry_id` is its posting,
- * whose account the money received is credited to (E2E-77).
+ * whose account the money received is credited to (E2E-77). `entityId` keeps to
+ * one company's: money in one company's books pays no invoice of another.
  *
  * `forUpdate` locks the invoice rows for the caller's transaction (DATA 5.3).
  * Without it two concurrent receipts for the same client both saw the same open
@@ -42,29 +83,87 @@ async function treasuryCoa(client, treasuryAccountId) {
  * the allocation walks them — oldest due date first — which also gives a
  * consistent lock order and avoids deadlock between two concurrent receipts.
  */
-async function openInvoices(client, { clientId = null, forUpdate = false }) {
+async function openInvoices(client, { clientId = null, entityId = null, forUpdate = false }) {
   if (forUpdate) {
     await client.query(
       "SELECT i.invoice_id FROM invoice i " +
         `WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL} ` +
-        "  AND ($1::uuid IS NULL OR i.client_id = $1) " +
+        "  AND ($1::uuid IS NULL OR i.client_id = $1) AND ($2::uuid IS NULL OR i.entity_id = $2) " +
         "ORDER BY i.payment_due_on ASC NULLS LAST, i.created_at ASC " +
         "FOR UPDATE",
-      [clientId],
+      [clientId, entityId],
     );
   }
 
   const { rows } = await client.query(
-    "SELECT i.invoice_id, i.doc_number, i.client_id, i.entry_id, i.total_ttc, i.payment_due_on, " +
+    `SELECT i.invoice_id, i.doc_number, i.client_id, i.entry_id, i.total_ttc, i.payment_due_on, ${invoiceDateSql("i")} AS invoice_date, ` +
       `  ${settledSql("i")} AS allocated, ${owedSql("i")} AS outstanding ` +
       "FROM invoice i " +
       `WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL} ` +
       `  AND ${owedSql("i")} > 0 ` +
-      "  AND ($1::uuid IS NULL OR i.client_id = $1) " +
+      "  AND ($1::uuid IS NULL OR i.client_id = $1) AND ($2::uuid IS NULL OR i.entity_id = $2) " +
       "ORDER BY i.payment_due_on ASC NULLS LAST, i.created_at ASC",
-    [clientId],
+    [clientId, entityId],
   );
   return rows;
+}
+
+/**
+ * What each posted receipt of these clients has left: its amount less the
+ * invoices it paid. Money given back since is no longer there to use, so what
+ * was refunded beyond an overpaid invoice (the credit note came first, and the
+ * client paid the full amount all the same) comes off too, oldest receipt first.
+ *
+ * @returns {Promise<Map<string, number>>} by receipt
+ */
+async function leftOnReceipts(client, clientIds) {
+  const ids = [...new Set(clientIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await client.query(
+    `WITH rest AS (
+       SELECT r.receipt_id, r.client_id, je.entity_id, r.received_on, r.created_at,
+              r.amount - COALESCE((SELECT SUM(pa.amount) FROM payment_allocation pa WHERE pa.receipt_id = r.receipt_id), 0) AS amount
+         FROM payment_receipt r JOIN journal_entry je ON je.entry_id = r.entry_id
+        WHERE r.status = 'POSTED_LOCKED' AND r.client_id = ANY($1::uuid[])
+     ), refunds AS (
+       SELECT cn.client_id, cn.entity_id, cn.reverses_invoice_id, SUM(p.amount) AS amount,
+              SUM(p.amount) FILTER (WHERE cn.reverses_invoice_id IS NULL) AS of_free_notes
+         FROM cash_request cr
+         JOIN cash_request_payment p ON p.cash_request_id = cr.cash_request_id
+         JOIN invoice cn ON cn.invoice_id = cr.source_id AND cn.type = 'CREDIT_NOTE'
+        WHERE cr.source_kind = 'CLIENT_REFUND' AND cn.client_id = ANY($1::uuid[])
+        GROUP BY 1, 2, 3
+     ), given_back AS (
+       SELECT f.client_id, f.entity_id,
+              SUM(GREATEST(f.amount - COALESCE(f.of_free_notes, 0) - GREATEST(COALESCE(${settledSql("i")} - i.total_ttc, 0), 0), 0)) AS amount
+         FROM refunds f LEFT JOIN invoice i ON i.invoice_id = f.reverses_invoice_id
+        GROUP BY 1, 2
+     )
+     SELECT rest.receipt_id,
+            GREATEST(LEAST(rest.amount, SUM(rest.amount) OVER w - COALESCE(given_back.amount, 0)), 0) AS left_to_use
+       FROM rest LEFT JOIN given_back ON given_back.client_id = rest.client_id AND given_back.entity_id = rest.entity_id
+     WINDOW w AS (PARTITION BY rest.client_id, rest.entity_id ORDER BY rest.received_on, rest.created_at, rest.receipt_id)`,
+    [ids],
+  );
+  return new Map(rows.map((r) => [r.receipt_id, Number(r.left_to_use)]));
+}
+const withWhatIsLeft = async (client, rows) => {
+  const left = await leftOnReceipts(client, rows.map((r) => r.client_id));
+  return rows.map((r) => ({ ...r, left_to_use: left.get(r.receipt_id) || 0 }));
+};
+
+/** The account the money landed in, and whose it is. */
+const RECEIVED_ON_JOIN = `LEFT JOIN treasury_account ta ON ta.treasury_account_id = r.treasury_account_id
+  LEFT JOIN corporate_entity ce ON ce.entity_id = ta.entity_id`;
+const RECEIVED_ON_COLUMNS = `ta.label AS account_label, ta.entity_id, COALESCE(ce.trading_name, ce.legal_name) AS entity_name`;
+
+/** A receipt as its page shows it: the account it landed in, and what is left of it. */
+async function receiptInFull(client, id) {
+  const { rows } = await client.query(
+    `SELECT r.*, ${RECEIVED_ON_COLUMNS} FROM payment_receipt r ${RECEIVED_ON_JOIN} WHERE r.receipt_id = $1`,
+    [id],
+  );
+  return (await withWhatIsLeft(client, rows))[0] || null;
 }
 
 /**
@@ -90,18 +189,27 @@ async function listReceipts(client, { clientId = null, limit, offset, q: text = 
   if (text) { params.push("%" + text + "%"); wh.push("c.name ILIKE $" + params.length); }
   if (month === "current") wh.push("r.status = 'POSTED_LOCKED' AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
   const { rows } = await client.query(
-    `SELECT r.*, c.name AS client_name, ${TOTAL_COL} FROM payment_receipt r ` +
+    `SELECT r.*, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
       "LEFT JOIN client_master c ON c.client_id = r.client_id " +
       "WHERE " + wh.join(" AND ") +
       " ORDER BY r.received_on DESC, r.created_at DESC LIMIT $1 OFFSET $2",
     params,
   );
-  return splitTotal(rows);
+  const found = splitTotal(rows);
+  return { ...found, rows: await withWhatIsLeft(client, found.rows) };
 }
 
+/** The invoices a receipt paid, by their numbers. */
 async function allocationsForReceipt(client, receiptId) {
-  const { rows } = await client.query("SELECT * FROM payment_allocation WHERE receipt_id = $1", [receiptId]);
+  const { rows } = await client.query(
+    `SELECT pa.*, i.doc_number, ${invoiceDateSql("i")} AS invoice_date FROM payment_allocation pa
+       JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = $1 ORDER BY invoice_date, i.doc_number`,
+    [receiptId],
+  );
   return rows;
 }
 
-module.exports = { insertReceipt, getReceipt, updateReceipt, insertAllocation, treasuryCoa, openInvoices, listReceipts, allocationsForReceipt };
+module.exports = {
+  insertReceipt, getReceipt, receiptInFull, updateReceipt, insertAllocation, treasuryAccount, onlyCompany, companyOfEntry,
+  accountOfWhatIsLeft, openInvoices, listReceipts, allocationsForReceipt,
+};

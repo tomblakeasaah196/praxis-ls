@@ -141,6 +141,10 @@ steps. So a person who reports to the CEO needs one answer from the CEO, not two
 
 The other events need no approval until your company sets one up.
 
+The last approval of a final invoice or a supplier invoice also posts it, on the date chosen when it was
+sent. A supplier invoice that is rejected goes back to [Payables](/payments/payables) with the reason: correct
+it there and send it again.
+
 [Watch: reading a chain](video:ctl2-decisions-and-the-record@01:39)
 
 ### Change a Chain {#ctl-chain-edit needs="MOD-67 edit"}
