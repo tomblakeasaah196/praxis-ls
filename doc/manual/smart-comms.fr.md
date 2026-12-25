@@ -624,7 +624,7 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
 1. Cochez les conversations, ou **Select all conversations** (« Tout sélectionner »).
-2. Choisissez quoi en faire, par exemple **Archive** (« Archiver »), **Mark Read** (« Marquer comme lu ») ou
+2. Choisissez quoi en faire, par exemple **Archive** (« Archiver »), **Mark Read** (« Marquer lu ») ou
    un dossier.
 3. Dans **Spam** ou **Trash** (« Corbeille »), **Empty Spam** (« Vider les spams ») et **Empty Trash**
    (« Vider la corbeille ») suppriment définitivement tout le contenu de ce dossier. La confirmation indique ce

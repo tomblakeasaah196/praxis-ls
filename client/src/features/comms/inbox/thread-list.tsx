@@ -37,7 +37,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { fmtRelative } from "@/lib/format";
-import { tn, tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
@@ -606,7 +606,7 @@ export function ThreadList({
                   disabled={bulkBusy}
                   onClick={() => onBulk(b.op, b.folder)}
                 >
-                  {tr(b.label)}
+                  {trc(b.label, "bulk")}
                 </Button>
               ))}
             {folder && DELETABLE.has(folder) && can("edit") && can("delete") && (
