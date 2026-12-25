@@ -1,6 +1,6 @@
 ---
 title: Mon espace de travail
-summary: Votre journée, vos tâches et votre calendrier, l'avancement de votre travail, et vos propres RH, demandes, signature, notifications, apparence et sécurité.
+summary: Votre journée, vos tâches et votre calendrier, vos notes privées, l'avancement de votre travail, et vos propres RH, demandes, signature, notifications, apparence et sécurité.
 ---
 
 My Workspace est la partie de Praxis qui vous concerne : ce qui vous attend aujourd'hui, les tâches et les
@@ -34,8 +34,8 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
 1. Appuyez sur **Monitor** (« Pilotage ») dans le ruban.
 2. Appuyez sur **My Workspace** (« Mon espace de travail ») dans la ligne en dessous. Il s'ouvre sur
    [Aujourd'hui](#ws-today).
-3. Appuyez sur un onglet pour changer de section : **Today**, **Tasks**, **Calendar**, **Analytics**,
-   **My HR** (« Mes RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
+3. Appuyez sur un onglet pour changer de section : **Today**, **Tasks**, **Calendar**, **My Notes**
+   (« Mes notes »), **Analytics**, **My HR** (« Mes RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
    (« Mon apparence ») ou **My Security** (« Ma sécurité »). Sur un téléphone, les onglets sont en haut de
    la page : faites-les glisser sur le côté pour les voir tous.
 
@@ -1020,6 +1020,104 @@ pour les personnes qui peuvent l'utiliser.
 
 - [My Workspace · Tasks](/workspace/tasks), où s'ouvre une échéance
 - [My Workspace · Notifications](/workspace/notifications), où arrivent les invitations, les réponses et les rappels
+
+## Mes notes {#ws-notes screen=/workspace/notes}
+
+My Notes (« Mes notes »), c'est votre carnet privé : ce qui s'est dit en réunion, un numéro à retenir, ce qu'il
+reste à faire. Chacun a le sien. Il s'ouvre dans une fenêtre par-dessus ce que vous faites : vous écrivez tout en
+lisant l'écran derrière. Personne d'autre ne peut ouvrir vos notes, quel que soit son rôle, et ce que vous écrivez
+n'apparaît jamais dans le journal d'audit.
+
+![My Notes ouvert par-dessus le calendrier](shot:ws-notes-window)
+
+| Élément | À quoi il sert |
+|---|---|
+| **New Note** (« Nouvelle note ») | Commence une note vierge, curseur dedans |
+| **All Notes** (« Toutes les notes ») / **Starred Lines** (« Lignes étoilées ») | Vos notes, ou toutes les lignes que vous avez étoilées dans vos notes |
+| **Search your notes** (« Rechercher dans vos notes ») | Trouve une note par n'importe quel mot |
+| La liste | Elle se classe toute seule : vos notes étoilées d'abord, puis **Today** (« Aujourd'hui »), **This Week** (« Cette semaine »), et un groupe par mois. Une note avec des cases à cocher indique combien sont faites, par exemple *1 of 3 done* |
+| **Recently Deleted** (« Supprimées récemment ») | Ce que vous avez supprimé ces 30 derniers jours |
+| La note | Son titre et son texte |
+| La ligne sous la note | **Star This Line** (« Marquer cette ligne d'une étoile »), **Tick Box** (« Case à cocher »), **Bullets** (« Puces »), **Heading** (« Intertitre »), **Bold** (« Gras ») et **Highlight** (« Surligner ») |
+| **Saved** (« Enregistré ») | Votre note est en sécurité. Il n'y a pas de bouton pour enregistrer : elle s'enregistre toute seule pendant que vous écrivez |
+
+Vos notes sont les mêmes sur votre ordinateur et votre téléphone, et les mêmes en LIVE et en TEST.
+
+### Écrire une note {#ws-notes-write}
+
+1. Appuyez sur **My Notes** (« Mes notes »), le bloc-notes à la couleur de votre entreprise, vers le bas du rail. `Alt+N` fait
+   la même chose depuis n'importe quel écran, même avec un formulaire ouvert. Sur un téléphone, appuyez sur
+   **Quick actions**, puis sur **My Notes**.
+2. Écrivez. La première ligne donne son nom à la note dans la liste. Pour lui donner un autre nom,
+   saisissez-le dans **Title** (« Titre »).
+3. Appuyez sur **Close** (« Fermer »), ou sur `Esc`, quand vous avez terminé.
+
+Rouvrez My Notes dans les 30 minutes et la note que vous écriviez est là : un deuxième point se place sous le
+premier. Passé ce délai, il s'ouvre sur une note vierge. Une note sans rien dedans n'est pas conservée.
+
+Pour que la fenêtre ne vous gêne pas, faites-la glisser par sa barre du haut, ou redimensionnez-la par son coin en
+bas à droite. Elle s'ouvre là où vous l'avez laissée. **Open Full Page** (« Ouvrir en pleine page ») affiche My Notes dans [My Workspace](/workspace/notes), avec plus de place.
+
+### Marquer l'essentiel d'une étoile {#ws-notes-star}
+
+1. Appuyez dans la marge, à gauche de la ligne. Une étoile apparaît et la ligne se colore. Avec le curseur sur la
+   ligne, **Star This Line** (« Marquer cette ligne d'une étoile ») ou `Alt+S` fait la même chose.
+2. Appuyez sur **Starred Lines** (« Lignes étoilées ») pour lire toutes les lignes étoilées, chacune sous sa note.
+   Appuyez sur une ligne pour ouvrir sa note.
+3. Pour garder une note entière en haut de la liste, appuyez sur **Star Note** (« Marquer la note d'une étoile »),
+   en haut à droite de la note.
+
+Appuyez de nouveau sur l'étoile pour la retirer.
+
+![Les lignes que vous avez étoilées, dans toutes vos notes](shot:ws-notes-starred)
+
+### Faire une liste de choses à faire {#ws-notes-tick}
+
+1. Appuyez sur **Tick Box** (« Case à cocher »), ou tapez `[ ]` et une espace en début de ligne.
+2. Écrivez ce qu'il faut faire, puis appuyez sur `Enter` pour la suivante. Appuyez sur `Enter` dans une case vide
+   pour arrêter.
+3. Appuyez sur une case pour la cocher. La ligne est barrée.
+
+### Sur un téléphone {#ws-notes-phone}
+
+My Notes prend tout l'écran. Appuyez sur la flèche en haut à gauche pour voir la liste de vos notes, et sur la croix
+en haut à droite pour revenir à ce que vous faisiez.
+
+![My Notes sur un téléphone](shot:ws-notes-phone)
+
+### Supprimer une note ou la récupérer {#ws-notes-delete}
+
+1. Appuyez sur **Note Actions** (« Actions sur la note »), les trois points en haut à droite de la note, puis sur
+   **Delete Note** (« Supprimer la note »). Appuyez sur **Undo** (« Annuler ») dans le message qui apparaît si c'était
+   une erreur.
+2. Pour la récupérer plus tard, appuyez sur **Recently Deleted** (« Supprimées récemment ») sous la liste, puis sur
+   **Put Back** (« Remettre ») sur la note.
+
+> **Important:** Une note reste 30 jours dans **Recently Deleted**, puis elle est supprimée définitivement. **Delete
+> for Good** (« Supprimer définitivement ») le fait tout de suite. Dans les deux cas, on ne peut pas revenir en arrière.
+
+Quand quelqu'un quitte l'entreprise, ses notes sont verrouillées avec son compte et effacées 90 jours plus tard.
+Personne ne les lit entre-temps.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce que cela signifie | Que faire |
+|---|---|---|
+| Your notes will show here as you write them. | Vous n'avez pas encore de note. | Écrivez dans la note à côté de la liste, ou appuyez sur **New Note**. |
+| No note holds these words. | La recherche n'a rien trouvé. | Essayez un seul mot, ou videz le champ. |
+| Star a line in a note and it shows here. | Vous n'avez pas encore étoilé de ligne. | Voyez [Marquer l'essentiel d'une étoile](#ws-notes-star). |
+| Kept on this device. It saves when the connection is back. | Vous êtes hors ligne. Ce que vous avez écrit est en sécurité sur cet appareil. | Continuez à écrire. L'enregistrement se fait tout seul. |
+| This note was changed on another device. What you wrote here is kept as a second note. | Vous avez écrit dans la même note sur deux appareils à la fois. Les deux versions sont conservées. | Copiez ce qu'il vous faut de l'une à l'autre, puis supprimez celle dont vous ne voulez pas. |
+| This note was deleted. | Vous l'avez supprimée, ici ou sur un autre appareil. | Regardez dans **Recently Deleted**. |
+| This note could not be opened. | Praxis n'a pas pu être joint. | Appuyez sur **Try Again** (« Réessayer »). |
+| This note is too long. Start a second one. | Une note contient environ 100 000 caractères, soit une quarantaine de pages. | Appuyez sur **New Note** et continuez là. |
+| Your notebook is full. Delete some notes you no longer need. | Vous avez 5 000 notes. | Supprimez-en quelques-unes. |
+| A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost. | Vous vous déconnectez alors que vous êtes hors ligne. | Appuyez sur **Cancel** (« Annuler »), et déconnectez-vous quand la connexion est revenue. |
+
+#### Voir aussi
+
+- [My Workspace · Tasks](/workspace/tasks), pour un travail avec une échéance ou que quelqu'un d'autre doit voir
+- [My Workspace · Calendar](/workspace/calendar), pour les réunions dont parlent vos notes
 
 ## Analyses {#ws-analytics screen=/workspace/analytics}
 
@@ -2785,6 +2883,28 @@ fonction est désactivée.
 2: Vous venez
 3: Vous ne venez pas
 4: Vous ne savez pas encore
+```
+
+```legend ws-notes-window
+1: Ouvre My Notes par-dessus n'importe quel écran
+2: Une note vierge
+3: Trouve une note par n'importe quel mot
+4: Une ligne étoilée
+5: Étoile, case à cocher, puces, intertitre, gras, surligner
+6: Les mêmes notes avec plus de place
+```
+
+```legend ws-notes-starred
+1: Toutes les lignes que vous avez étoilées
+2: Appuyez sur une ligne pour ouvrir sa note
+3: Garde la note entière en haut de la liste
+```
+
+```legend ws-notes-phone
+1: La liste de vos notes
+2: Garde la note en haut de la liste
+3: Revient à ce que vous faisiez
+4: Marque d'une étoile la ligne où se trouve le curseur
 ```
 
 ```legend ws-analytics

@@ -1,0 +1,159 @@
+/* The page of a note (note-editor.tsx). The left padding is the star column,
+   STAR_COLUMN_PX in star-line.ts. */
+.note-doc {
+  position: relative;
+  padding: 0 16px 24px 40px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.note-doc p,
+.note-doc h2 {
+  margin: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.note-doc h2 {
+  margin-top: 10px;
+  font-size: 1.08em;
+  font-weight: 600;
+}
+.note-doc > h2:first-child {
+  margin-top: 0;
+}
+.note-doc ul,
+.note-doc ol {
+  margin: 0;
+  padding: 0 0 0 20px;
+}
+.note-doc ul {
+  list-style: disc;
+}
+.note-doc ol {
+  list-style: decimal;
+}
+.note-doc li::marker {
+  color: var(--muted-foreground);
+}
+.note-doc a {
+  color: var(--primary-ink);
+  text-decoration: underline;
+}
+.note-doc mark {
+  border-radius: 3px;
+  background: rgb(var(--warn-fill) / 0.28);
+  color: inherit;
+  padding: 0 2px;
+}
+
+/* Tick boxes: the whole box and a margin round it take the press. */
+.note-doc ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.note-doc ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 4px;
+}
+.note-doc li[data-checked] {
+  display: flex;
+  align-items: flex-start;
+}
+.note-doc li[data-checked] > label {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: calc(1.6em + 6px);
+  cursor: pointer;
+  user-select: none;
+}
+.note-doc li[data-checked] > label > input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.note-doc li[data-checked] > label > input:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.note-doc li[data-checked] > label > input:checked::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid var(--primary-foreground);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.note-doc li[data-checked] > label > input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.note-doc li[data-checked] > label > span {
+  display: none;
+}
+.note-doc li[data-checked] > div {
+  flex: 1;
+  min-width: 0;
+}
+.note-doc li[data-checked="true"] > div > p {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+/* The star. Absolute with no `top`, so it keeps its line's own height and
+   takes the column from .note-doc, however deep the line is indented. */
+.note-doc p::before,
+.note-doc h2::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  width: 18px;
+  height: 1.6em;
+  background: var(--muted-foreground);
+  -webkit-mask: var(--note-star-line) center / 17px no-repeat;
+  mask: var(--note-star-line) center / 17px no-repeat;
+  opacity: 0;
+  cursor: pointer;
+}
+.note-doc .note-line::before {
+  opacity: 0.45;
+}
+.note-doc [data-starred]::before {
+  background: var(--primary-mark);
+  -webkit-mask-image: var(--note-star-full);
+  mask-image: var(--note-star-full);
+  opacity: 1;
+}
+.note-doc [data-starred] {
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+@media (hover: hover) {
+  .note-doc p:hover::before,
+  .note-doc h2:hover::before {
+    opacity: 0.7;
+  }
+  .note-doc [data-starred]:hover::before {
+    opacity: 1;
+  }
+}
+.note-doc {
+  --note-star-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z'/%3E%3C/svg%3E");
+  --note-star-full: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z'/%3E%3C/svg%3E");
+}
+/* The only line of an empty note, so it is at the top of the page: `::before`
+   is taken by the star, and after the line break of an empty line is too low. */
+.note-doc p.is-editor-empty:first-child::after {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 3px;
+  left: 46px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}

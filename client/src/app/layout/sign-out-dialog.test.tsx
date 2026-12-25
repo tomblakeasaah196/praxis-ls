@@ -59,6 +59,14 @@ describe("SignOutDialog", () => {
     expect(onSignOut).not.toHaveBeenCalled();
   });
 
+  it("says what would be lost, and still signs out when pressed", async () => {
+    const onSignOut = vi.fn();
+    render(<SignOutDialog open onClose={vi.fn()} onSignOut={onSignOut} warning="A note is not saved yet." />);
+    expect(screen.getByText("A note is not saved yet.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
   it("does not render while closed", () => {
     setup(false);
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();

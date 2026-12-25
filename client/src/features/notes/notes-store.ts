@@ -1,0 +1,161 @@
+/**
+ * Which note is open and where: the window's and the full page's one state.
+ *
+ * READY TO WRITE (owner, 25/12/2026). Opening My Notes brings back the note
+ * that was being written when it was left within the last 30 minutes, and a
+ * blank one with the cursor in it otherwise. So a second point in the same
+ * meeting goes under the first, and a new thought tomorrow starts its own note.
+ *
+ * Which note was left, and when, is kept in localStorage, so it holds when a
+ * phone closes the app between two calls; whether the window is open is kept in
+ * sessionStorage, so it survives a reload of the tab and not the next sign-in.
+ */
+import * as React from "react";
+import { isBlankNote, leave, openSession, sessionOf, startNote } from "./note-sessions";
+
+export const NOTES_ROUTE = "/workspace/notes";
+/** How long the note that was left is still the one being written. */
+export const STILL_WRITING_MS = 30 * 60_000;
+
+export type NotesView = "notes" | "starred" | "trash";
+export type NotesState = {
+  open: boolean;
+  /** The note session on screen (note-sessions.ts). */
+  key: string | null;
+  view: NotesView;
+  /** Where there is room for one: the list, or the note. */
+  pane: "list" | "note";
+  /** Moves when the cursor should go into the note. */
+  focus: number;
+};
+
+const OPEN_KEY = "praxis.notes.open";
+const LAST_KEY = "praxis.notes.last";
+const CLOSED: NotesState = { open: false, key: null, view: "notes", pane: "note", focus: 0 };
+
+let state: NotesState = CLOSED;
+const subs = new Set<() => void>();
+
+function set(change: Partial<NotesState>): void {
+  const was = state.open;
+  state = { ...state, ...change };
+  if (was !== state.open) {
+    try {
+      if (state.open) sessionStorage.setItem(OPEN_KEY, "1");
+      else sessionStorage.removeItem(OPEN_KEY);
+    } catch {
+      /* @silent:storage — it opens closed after a reload. */
+    }
+  }
+  subs.forEach((fn) => fn());
+}
+
+/** The note on screen is the one being written, as of now. */
+export function markWriting(): void {
+  const s = sessionOf(state.key);
+  if (!s || isBlankNote(s.key)) return;
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ id: s.id, at: Date.now() }));
+  } catch {
+    /* @silent:storage — the next opening starts a blank note. */
+  }
+}
+function lastWritten(): string | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) || "null") as { id?: unknown; at?: unknown } | null;
+    const age = Date.now() - Number(v?.at);
+    return typeof v?.id === "string" && age >= 0 && age < STILL_WRITING_MS ? v.id : null;
+  } catch {
+    /* @silent:parse — a damaged entry is no note. */
+    return null;
+  }
+}
+
+/** Put a note on screen, leaving the one that was there. */
+function show(key: string, change: Partial<NotesState> = {}): void {
+  const was = state.key;
+  set({ key, pane: "note", ...change });
+  if (was && was !== key) leave(was);
+}
+
+/** The note to write in: the one that was left a moment ago, or a blank one. */
+export function readyToWrite(): void {
+  const last = lastWritten();
+  if (last) {
+    if (sessionOf(state.key)?.id !== last) show(openSession(last, { orNew: true }));
+  } else if (!isBlankNote(state.key)) show(startNote());
+}
+
+export function openNotes(): void {
+  if (!state.open) readyToWrite();
+  set({ open: true, view: state.open ? state.view : "notes", pane: "note", focus: state.focus + 1 });
+}
+export function closeNotes(): void {
+  if (!state.open) return;
+  markWriting();
+  const key = state.key;
+  set({ open: false });
+  leave(key);
+}
+export function newNote(): void {
+  // One blank note is enough, however often New Note is pressed.
+  if (!isBlankNote(state.key)) show(startNote(), { view: "notes" });
+  set({ view: "notes", pane: "note", focus: state.focus + 1 });
+}
+export const isNotesPage = (pathname: string) => pathname.replace(/\/+$/, "") === NOTES_ROUTE;
+/** The rail, the floating button and Alt+N: open it, or put it away. On its own page, a new note. */
+export function toggleNotes(): void {
+  if (isNotesPage(window.location.pathname)) newNote();
+  else if (state.open) closeNotes();
+  else openNotes();
+}
+export function openNote(id: string): void {
+  show(openSession(id));
+}
+/** One pane at a time: back to the list, with the note saved behind it. */
+export function showList(): void {
+  const s = sessionOf(state.key);
+  set({ pane: "list" });
+  if (!s || !isBlankNote(s.key)) leave(state.key);
+  // Emptied of everything: it goes, and a blank one takes its place.
+  else if (s.rev > 0) show(startNote(), { pane: "list" });
+}
+export const showView = (view: NotesView) => set({ view });
+/** The note on screen was deleted: the list, and a blank note beside it. */
+export function noteGone(): void {
+  try {
+    localStorage.removeItem(LAST_KEY);
+  } catch {
+    /* @silent:storage — opening it again finds it gone and starts a blank one. */
+  }
+  set({ key: startNote(), pane: "list" });
+}
+
+/** After a reload of the tab: the window as it was. */
+export function restoreNotes(): void {
+  try {
+    if (sessionStorage.getItem(OPEN_KEY)) openNotes();
+  } catch {
+    /* @silent:storage — it stays closed. */
+  }
+}
+/** Signed out: nothing is held. */
+export function resetNotes(): void {
+  set({ open: false });
+  state = CLOSED;
+  subs.forEach((fn) => fn());
+}
+
+export const getNotesState = (): NotesState => state;
+export function useNotes(): NotesState {
+  return React.useSyncExternalStore(
+    (fn) => {
+      subs.add(fn);
+      return () => {
+        subs.delete(fn);
+      };
+    },
+    getNotesState,
+    getNotesState,
+  );
+}

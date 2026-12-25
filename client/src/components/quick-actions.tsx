@@ -38,6 +38,7 @@ import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { openHelp } from "@/features/help/help-bus";
+import { toggleNotes } from "@/features/notes/notes-store";
 import {
   getDrawerState, minimiseCommsDrawer, openCommsDrawer, tabOfEntry,
 } from "@/features/comms/drawer/drawer-store";
@@ -56,6 +57,14 @@ const s = (p: IP) => ({
   "aria-hidden": true,
   ...p,
 });
+/** A notepad and pen, for My Notes: on the rail, the floating button and its own bar. */
+export const NotesIcon = (p: IP) => (
+  <svg {...s(p)}>
+    <path d="M13 3.5H6.5A2.5 2.5 0 004 6v12.5A2.5 2.5 0 006.5 21H17a2.5 2.5 0 002.5-2.5V12" />
+    <path d="M8 9h4M8 13h3" />
+    <path d="M19.2 3.2a1.9 1.9 0 012.7 2.7L15 12.8l-3.4.8.8-3.4z" />
+  </svg>
+);
 const AiIcon = (p: IP) => (
   <svg {...s(p)}>
     <circle cx="12" cy="12" r="4" />
@@ -86,6 +95,8 @@ export type QuickAction = {
   label: string;
   Icon: (p: IP) => React.JSX.Element;
   onSelect: () => void;
+  /** Drawn in the brand's accent. My Notes alone (owner, 25/12/2026): one accent stands out, three do not. */
+  accent?: boolean;
 };
 
 /**
@@ -110,7 +121,19 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
   return React.useMemo(() => {
     const done = () => onDone?.();
     const list: QuickAction[] = [];
-    // Feedback first, deliberately: the rail renders this list top-to-bottom,
+    // My Notes above it (owner, 25/12/2026). Everybody has it: a notebook is
+    // the person's own, so there is no grant to ask about.
+    list.push({
+      key: "notes",
+      label: trIn(lang, "My Notes"),
+      Icon: NotesIcon,
+      accent: true,
+      onSelect: () => {
+        toggleNotes();
+        done();
+      },
+    });
+    // Feedback next, deliberately: the rail renders this list top-to-bottom,
     // so this sits ABOVE the Praxis AI icon — the position chosen for the
     // revamp, because reaching the vendor is the one action that must never
     // be two taps deep. Ungated like Help (not Messages, not AI): AI is a
