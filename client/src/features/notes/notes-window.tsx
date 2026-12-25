@@ -174,6 +174,7 @@ export default function NotesWindow() {
                 <RadixDialog.Title asChild>
                   <h2
                     className="ml-1.5 shrink-0 rounded-sm text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    // @prose:keep how to move the window, said on hover: a sentence, not a name
                     {...(compact ? {} : { tabIndex: 0, onKeyDown: nudge, title: tr("Drag to move, or use the arrow keys") })}
                   >
                     {words}
