@@ -8,24 +8,34 @@
  */
 import * as React from "react";
 import type { NoteDoc } from "@shared";
+import { withChunkReload } from "@/lib/chunk-reload";
+import { timerFmt } from "@/lib/clock-format";
 import { cn } from "@/lib/cn";
-import { tr, trc } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/notes-api";
+import { saveBlob } from "@/lib/save-blob";
 import { errMsg } from "@/lib/use-resource";
 import { Button } from "@/components/ui/button";
-import { DropdownItem } from "@/components/ui/dropdown-menu";
-import { ArrowLeftIcon, LockIcon, TrashIcon } from "@/components/ui/icons";
+import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
+import { ArrowLeftIcon, CalendarIcon, ClockIcon, DownloadIcon, LockIcon, RefreshIcon, SendIcon, TrashIcon } from "@/components/ui/icons";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { NotesIcon } from "@/components/quick-actions";
+import { NoteAbout } from "./note-about";
 import NoteEditor from "./note-editor";
 import { NotesList } from "./notes-list";
-import { StarIcon } from "./note-icons";
-import { isBlankNote, refresh, refreshLists, remove, star, useNoteSession, write, type NoteSession } from "./note-sessions";
-import { markWriting, newNote, noteGone, openNote, readyToWrite, showList, useNotes } from "./notes-store";
+import { LinkIcon, StarIcon } from "./note-icons";
+import { isBlankNote, link, putBack, refresh, refreshLists, remove, settled, star, useNoteSession, write, type NoteSession } from "./note-sessions";
+import { useSpeech } from "./note-speech";
+import { markWriting, newNote, noteGone, openNote, readyToWrite, showList, useNearby, useNotes } from "./notes-store";
+import { useWaysToSend } from "./ways-to-send";
+
+const RemindDialog = React.lazy(withChunkReload(() => import(/* @guide:pressed */ "./remind-dialog")));
+const SendDialog = React.lazy(withChunkReload(() => import(/* @guide:pressed */ "./send-dialog")));
+type Asking = "remind" | "send";
 
 /** Room for the list beside the note. */
 const TWO_PANES_PX = 620;
@@ -65,12 +75,16 @@ export function BarButton({ label, onClick, children, className, pressed }: { la
 }
 
 /** Star the whole note, and what else can be done with it. Nothing for a blank one. */
-function NoteActions({ session }: { session: NoteSession }) {
+function NoteActions({ session, onAsk }: { session: NoteSession; onAsk: (what: Asking) => void }) {
   const toast = useToast();
+  const nearby = useNearby();
+  const ways = useWaysToSend();
+  const canSend = ways.chat || ways.mail;
   if (session.load !== "ready" || isBlankNote(session.key)) return null;
+  const to = [nearby?.meeting, nearby?.record].filter((x) => !!x && !session.links.some((l) => l.ref === x.ref));
 
   const toggleStar = () => star(session.key, !session.starred).catch((e) => toast.error(errMsg(e)));
-  const putBack = async (id: string) => {
+  const restore = async (id: string) => {
     try {
       await api.restoreNote(id);
       openNote(id);
@@ -83,7 +97,15 @@ function NoteActions({ session }: { session: NoteSession }) {
     try {
       const id = await remove(session.key);
       noteGone();
-      toast.info(tr("Note moved to Recently Deleted."), id ? { open: { label: tr("Undo"), onOpen: () => void putBack(id) }, duration: 8000 } : undefined);
+      toast.info(tr("Note moved to Recently Deleted."), id ? { open: { label: tr("Undo"), onOpen: () => void restore(id) }, duration: 8000 } : undefined);
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  const pdf = async () => {
+    try {
+      const s = await settled(session.key);
+      saveBlob(await api.notePdf(s.id, screenLang()), `${s.title.trim().replace(/[\\/:*?"<>|]+/g, " ") || tr("Note")}.pdf`);
     } catch (e) {
       toast.error(errMsg(e));
     }
@@ -98,7 +120,38 @@ function NoteActions({ session }: { session: NoteSession }) {
       >
         <StarIcon filled={session.starred} />
       </BarButton>
-      <MoreMenu label={tr("Note Actions")} className="border-transparent">
+      <MoreMenu label={tr("Note Actions")} className="border-transparent" disabled={session.tidying}>
+        <DropdownItem onSelect={() => onAsk("remind")}>
+          <ClockIcon width={16} height={16} />
+          {tr("Remind Me…")}
+        </DropdownItem>
+        {canSend && (
+          <DropdownItem onSelect={() => onAsk("send")}>
+            <SendIcon width={16} height={16} />
+            {tr("Send Note…")}
+          </DropdownItem>
+        )}
+        <DropdownItem onSelect={() => void pdf()}>
+          <DownloadIcon width={16} height={16} />
+          {tr("Download as PDF")}
+        </DropdownItem>
+        {to.map(
+          (x) =>
+            x && (
+              // @access:open a person's own note, about a record they can already see
+              <DropdownItem key={x.ref} onSelect={() => link(session.key, { ref: x.ref, label: x.label })}>
+                {x === nearby?.meeting ? <CalendarIcon width={16} height={16} /> : <LinkIcon width={16} height={16} />}
+                <span className="truncate">{tv("Link to {{name}}", { name: x.label })}</span>
+              </DropdownItem>
+            ),
+        )}
+        {session.tidy?.kept && (
+          <DropdownItem onSelect={() => void putBack(session.key, toast.info).catch((e) => toast.error(errMsg(e)))}>
+            <RefreshIcon width={16} height={16} />
+            {tr("Undo Tidy Up")}
+          </DropdownItem>
+        )}
+        <DropdownSeparator />
         {/* @access:open a person's own note: nobody else can reach it, whatever their role */}
         <DropdownItem onSelect={() => void del()} destructive>
           <TrashIcon width={16} height={16} />
@@ -124,6 +177,7 @@ function Title({ session, onEnter }: { session: NoteSession; onEnter: () => void
       rows={1}
       value={session.title}
       maxLength={200}
+      readOnly={session.tidying}
       onChange={(e) => {
         write(session.key, { title: e.target.value.replace(/\n/g, " ") });
         markWriting();
@@ -149,7 +203,28 @@ function SaveStatus({ session }: { session: NoteSession }) {
   return session.save === "saved" ? <>{tr("Saved")}</> : null;
 }
 
-function NotePane({ session, wide, focus }: { session: NoteSession; wide: boolean; focus: number }) {
+/** Whether it is listening, or saved: one place says how the note is. */
+function NoteStatus({ session }: { session: NoteSession }) {
+  const speech = useSpeech();
+  const here = speech.key === session.key ? speech.state : "off";
+  const [, tick] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => {
+    if (here !== "listening") return undefined;
+    const t = window.setInterval(tick, 1000);
+    return () => window.clearInterval(t);
+  }, [here]);
+  if (here === "listening") {
+    return (
+      <span className="whitespace-nowrap text-bad">
+        <span role="status">{tr("Listening")}</span> <span className="num">{timerFmt(Date.now() - speech.since)}</span>
+      </span>
+    );
+  }
+  if (here === "writing") return <span role="status">{tr("Writing it down…")}</span>;
+  return <SaveStatus session={session} />;
+}
+
+function NotePane({ session, wide, focus, onAsk }: { session: NoteSession; wide: boolean; focus: number; onAsk: (what: Asking) => void }) {
   const [enter, setEnter] = React.useState(0);
   if (session.load === "loading") {
     return (
@@ -185,14 +260,17 @@ function NotePane({ session, wide, focus }: { session: NoteSession; wide: boolea
         markWriting();
       }}
       before={
-        // As tall without its buttons, which come with the first letter: the
-        // line being typed must not move under the cursor.
-        <div className="flex min-h-12 items-start gap-1 pl-[46px] pr-3 pt-3">
-          <Title session={session} onEnter={() => setEnter((n) => n + 1)} />
-          {wide && <NoteActions session={session} />}
-        </div>
+        <>
+          {/* As tall without its buttons, which come with the first letter: the
+              line being typed must not move under the cursor. */}
+          <div className="flex min-h-12 items-start gap-1 pl-[46px] pr-3 pt-3">
+            <Title session={session} onEnter={() => setEnter((n) => n + 1)} />
+            {wide && <NoteActions session={session} onAsk={onAsk} />}
+          </div>
+          <NoteAbout session={session} alone={!wide} onLinked={() => setEnter((n) => n + 1)} onReminder={() => onAsk("remind")} />
+        </>
       }
-      status={<SaveStatus session={session} />}
+      status={wide ? <NoteStatus session={session} /> : undefined}
     />
   );
 }
@@ -209,6 +287,7 @@ export function NotesPanel({
   const session = useNoteSession(key);
   const [q, setQ] = React.useState("");
   const [room, wide] = useRoom();
+  const [asking, setAsking] = React.useState<Asking | null>(null);
   // Nothing held yet: the first opening, or the first after signing in again.
   React.useEffect(() => {
     if (!session) readyToWrite();
@@ -242,8 +321,8 @@ export function NotesPanel({
               <span className="truncate">{tr("Only you can see these")}</span>
             </span>
           )}
-          <span className="flex-1" />
-          {note && session && <NoteActions session={session} />}
+          <span className={cn("min-w-0 flex-1", note && "px-1 text-xs leading-tight text-muted-foreground")}>{note && session && <NoteStatus session={session} />}</span>
+          {note && session && <NoteActions session={session} onAsk={setAsking} />}
           {bar?.controls}
         </div>
       )}
@@ -255,10 +334,15 @@ export function NotesPanel({
         )}
         {(wide || note) && (
           <section aria-label={session?.title || tr("Note")} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
-            {session && <NotePane session={session} wide={wide} focus={focus} />}
+            {session && <NotePane session={session} wide={wide} focus={focus} onAsk={setAsking} />}
           </section>
         )}
       </div>
+      {asking && session && (
+        <React.Suspense fallback={null}>
+          {asking === "remind" ? <RemindDialog session={session} onClose={() => setAsking(null)} /> : <SendDialog session={session} onClose={() => setAsking(null)} />}
+        </React.Suspense>
+      )}
     </div>
   );
 }

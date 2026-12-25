@@ -1,7 +1,8 @@
 "use strict";
 /**
  * My Notes against a REAL tenant database: two people, two devices, the search,
- * the pages, and what the nightly job erases.
+ * the pages, what a note is about, its reminder, Tidy Up and the way back, and
+ * what the nightly job erases.
  *
  * One transaction for the suite, rolled back at the end. Runs only with
  * DATABASE_URL and TEST_ENTITY_ID; self-skips otherwise.
@@ -171,5 +172,159 @@ d("My Notes (real Postgres)", () => {
     }
     await service.nightly(c);
     expect(ids(await list(back, { view: "trash" }))).toEqual([recent]);
+  });
+
+  /* ── the working tools (15830) ─────────────────────────────────────────── */
+
+  const link = (type, label) => ({ ref: `${type}:${randomUUID()}`, label });
+
+  test("a note is found by what it is about, by its writer only, and a save that says nothing of links keeps them", async () => {
+    const id = randomUUID();
+    const file = link("dossier", "SLAS-2026-0142");
+    await save(me.id, id, ["Rates"], { links: [file] });
+    await save(me.id, id, ["Rates agreed"], { baseRev: 1 });
+    expect((await service.get(c, { userId: me.id, noteId: id })).links).toEqual([file]);
+    expect(ids(await list(me.id, { q: "slas-2026-0142" }))).toEqual([id]);
+    const repo = require("../../src/modules/dashboard/notes/notes.repo");
+    expect((await repo.linkedTo(c, me.id, file.ref, 5)).map((n) => n.note_id)).toEqual([id]);
+    expect(await repo.linkedTo(c, other.id, file.ref, 5)).toEqual([]);
+    await save(me.id, id, ["Rates agreed"], { baseRev: 2, links: [] });
+    expect((await service.get(c, { userId: me.id, noteId: id })).links).toEqual([]);
+  });
+
+  test("the meeting now is one they are in, did not decline, and that is not a whole day", async () => {
+    const guest = await person("Carine Fokou");
+    const event = async (title, over = {}) => {
+      const e = { from: "-5 minutes", to: "55 minutes", all_day: false, by: guest, ...over };
+      const { rows } = await c.query(
+        `INSERT INTO calendar_event (title, start_at, end_at, all_day, created_by)
+         VALUES ($1, now() + $2::interval, now() + $3::interval, $4, $5) RETURNING calendar_event_id`,
+        [title, e.from, e.to, e.all_day, e.by],
+      );
+      return rows[0].calendar_event_id;
+    };
+    const invite = (id, who, status) =>
+      c.query("INSERT INTO calendar_participant (calendar_event_id, user_id, response_status) VALUES ($1, $2, $3)", [id, who, status]);
+    const now = async (over = {}) => (await service.around(c, { userId: me.id, ref: null, allow: new Set(), calendar: true, ...over })).meeting;
+
+    await event("Somebody else's");
+    expect(await now()).toBeNull();
+    await invite(await event("Declined"), me.id, "DECLINED");
+    await event("A holiday", { all_day: true, by: me.id });
+    await event("In an hour", { from: "60 minutes", to: "120 minutes", by: me.id });
+    await event("Over", { from: "-90 minutes", to: "-1 minutes", by: me.id });
+    expect(await now()).toBeNull();
+    const mine = await event("Weekly operations meeting");
+    await invite(mine, me.id, "INVITED");
+    await invite(mine, guest, "ACCEPTED");
+    await c.query("INSERT INTO calendar_participant (calendar_event_id, external_name, response_status) VALUES ($1, 'Total Energies', 'INVITED')", [mine]);
+    const note = randomUUID();
+    await save(me.id, note, ["Agenda"], { links: [{ ref: `calendar_event:${mine}`, label: "Weekly operations meeting" }] });
+    const found = await now();
+    expect(found).toMatchObject({ ref: `calendar_event:${mine}`, label: "Weekly operations meeting" });
+    expect([...found.people].sort()).toEqual(["Carine Fokou", "Total Energies"]);
+    expect(found.notes.map((n) => n.note_id)).toEqual([note]);
+    expect(await now({ calendar: false })).toBeNull();
+  });
+
+  test("a reminder rings once, for its writer, and says the note's name", async () => {
+    const id = randomUUID();
+    await save(me.id, id, ["Call the transporter"]);
+    await expect(service.remind(c, { userId: me.id, noteId: id, at: "2020-01-01T08:00:00Z" })).rejects.toMatchObject({ code: "REMINDER_IN_THE_PAST" });
+    await expect(service.remind(c, { userId: other.id, noteId: id, at: "2100-01-01T08:00:00Z" })).rejects.toMatchObject({ code: "NOTE_NOT_FOUND" });
+    expect((await service.remind(c, { userId: me.id, noteId: id, at: "2100-01-01T08:00:00Z" })).remind_at).toBeTruthy();
+    const told = [];
+    const notify = async (_c, m) => told.push(m);
+    await service.ringDue(c, { notify });
+    expect(told).toEqual([]);
+    await c.query("UPDATE user_note SET remind_at = now() - interval '1 minute' WHERE note_id = $1", [id]);
+    await service.ringDue(c, { notify });
+    await service.ringDue(c, { notify });
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ userId: me.id, body: "Call the transporter", fr: { title: "Rappel de Mes notes", body: "Call the transporter" }, url: `/workspace/notes?note=${id}` });
+    expect((await list(me.id)).notes.find((n) => n.note_id === id).remind_at).toBeNull();
+    // Put on again after it rang: it is a new one.
+    expect((await service.remind(c, { userId: me.id, noteId: id, at: "2100-01-01T08:00:00Z" })).remind_at).toBeTruthy();
+    expect((await service.remind(c, { userId: me.id, noteId: id, at: null })).remind_at).toBeNull();
+  });
+
+  test("a reminder on a deleted note, or of somebody who left, does not ring", async () => {
+    const left = await person("left-reminder");
+    const [gone, theirs] = [randomUUID(), randomUUID()];
+    await save(me.id, gone, ["x"]);
+    await save(left, theirs, ["y"]);
+    await service.setDeleted(c, { userId: me.id, noteId: gone, deleted: true });
+    await c.query("UPDATE user_note SET remind_at = now() - interval '1 minute' WHERE note_id = ANY($1)", [[gone, theirs]]);
+    await c.query("UPDATE app_user SET status = 'SUSPENDED' WHERE user_id = $1", [left]);
+    const told = [];
+    await service.ringDue(c, { notify: async (_c, m) => told.push(m) });
+    expect(told).toEqual([]);
+  });
+
+  test("Tidy Up replaces the words; Put Mine Back returns them and keeps what was written since", async () => {
+    const assist = require("../../src/modules/dashboard/notes/notes.assist");
+    const repo = require("../../src/modules/dashboard/notes/notes.repo");
+    const { myNote } = require("@praxis/shared");
+    const id = randomUUID();
+    const typed = doc("*call the transpoter", "pay");
+    const tidied = { title: "", doc: doc("*Call the transporter", "Pay") };
+    const mine = { userId: me.id, noteId: id };
+    const tidy = async () => {
+      const { rev } = await service.get(c, mine);
+      expect(await repo.tidy(c, me.id, id, { ...tidied, ...myNote.digest(tidied) }, rev)).toBe(true);
+    };
+    await service.save(c, { ...mine, title: "", doc: typed, baseRev: 0 });
+    expect((await service.get(c, mine)).tidy).toBeNull();
+    await tidy();
+    let now = await service.get(c, mine);
+    expect(now.doc).toEqual(tidied.doc);
+    expect(now.tidy).toMatchObject({ kept: false });
+    await assist.keepTidy(c, mine);
+    expect((await service.get(c, mine)).tidy).toMatchObject({ kept: true });
+
+    // Nobody else can put it back, and nothing was written since: no copy.
+    await expect(assist.putBack(c, { userId: other.id, noteId: id })).rejects.toMatchObject({ code: "NOTE_ORIGINAL_GONE" });
+    let back = await assist.putBack(c, mine);
+    expect(back.copy_id).toBeNull();
+    expect(back.note).toMatchObject({ doc: typed, tidy: null });
+    await expect(assist.putBack(c, mine)).rejects.toMatchObject({ code: "NOTE_ORIGINAL_GONE" });
+
+    await tidy();
+    now = await service.get(c, mine);
+    await service.save(c, { ...mine, title: "", doc: doc("*Call the transporter", "Pay", "He said yes"), baseRev: now.rev });
+    back = await assist.putBack(c, mine);
+    expect(back.note.doc).toEqual(typed);
+    expect((await service.get(c, { userId: me.id, noteId: back.copy_id })).doc).toEqual(doc("*Call the transporter", "Pay", "He said yes"));
+
+    // And the original is let go of after 30 days.
+    await tidy();
+    await c.query("UPDATE user_note SET tidied_at = now() - interval '31 days' WHERE note_id = $1", [id]);
+    await service.nightly(c);
+    now = await service.get(c, mine);
+    expect(now).toMatchObject({ tidy: null, doc: tidied.doc });
+  });
+
+  test("Praxis AI finds the asker's notes by any of the words, the closest first, and nobody else's", async () => {
+    const { searchMyNotes } = require("../../src/modules/dashboard/notes/notes.ai");
+    const who = await person("asker");
+    const [a, b] = [randomUUID(), randomUUID()];
+    await save(who, a, ["Somdiaa", "They accept 45 days"]);
+    await save(who, b, ["Transporteur", "Somdiaa: délai de livraison 3 jours"]);
+    await save(other.id, randomUUID(), ["Somdiaa delivery secret"]);
+    const found = await searchMyNotes(c, { words: "Somdiaa delai livraison" }, { user_id: who });
+    expect(found.notes.map((n) => n.link)).toEqual([`/workspace/notes?note=${b}`, `/workspace/notes?note=${a}`]);
+    expect(JSON.stringify(found)).not.toContain("secret");
+    expect((await searchMyNotes(c, {}, { user_id: who })).notes).toHaveLength(2);
+    expect((await searchMyNotes(c, { words: "douane" }, { user_id: who })).notes).toEqual([]);
+    expect(await searchMyNotes(c, { words: "Somdiaa" }, null)).toEqual({ notes: [] });
+  });
+
+  test("the page prints on the company's letterhead, with what was typed escaped", async () => {
+    const { noteHtml } = require("../../src/modules/documents/template/template.service");
+    const note = { title: "Réunion <b>", doc: doc("*Prix < 45 000", "Suite"), links: [{ label: "SLAS-1" }], author: "Brice Mbarga", updated_at: new Date() };
+    const html = await noteHtml(c, { note, lang: "fr" });
+    expect(html).toContain("Prix &lt; 45 000");
+    expect(html).toContain("Rédigé par");
+    expect(html).not.toContain("Réunion <b>");
   });
 });

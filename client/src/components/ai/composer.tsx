@@ -95,6 +95,7 @@ export function AiComposer({
   onValueChange,
   screen,
   focusOnMount,
+  startWith = "",
   placeholder = "Ask Praxis anything…",
   className,
 }: {
@@ -108,10 +109,12 @@ export function AiComposer({
   screen?: ScreenContext | null;
   /** Put the caret here on mount. Pointer-input viewports only — see below. */
   focusOnMount?: boolean;
+  /** Already in the box when it opens, for the person to finish. */
+  startWith?: string;
   placeholder?: string;
   className?: string;
 }) {
-  const [text, setText] = React.useState("");
+  const [text, setText] = React.useState(startWith);
   const [contextOn, setContextOn] = React.useState(true);
   const scopes = useAiScopes();
   const scope = scopeByKey(scopes, value.scope);
