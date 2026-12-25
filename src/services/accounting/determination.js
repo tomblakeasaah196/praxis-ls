@@ -62,7 +62,7 @@ function compute({ context, counterpartAccount, currency = "XAF", decimals, reso
 
     if (context === "sale") {
       if (ln.isDisbursement) {
-        if (!ln.creditAccount) throw new AppError("NO_DISBURSEMENT_ACCOUNT", "disbursement line needs a credit account (e.g. 4731)", 422);
+        if (!ln.creditAccount) throw new AppError("NO_DISBURSEMENT_ACCOUNT", "A disbursement line needs a credit account, for example 4731.", 422);
         push(ln.creditAccount, "credit", ht, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId, isDisbursement: true });
         passedOn.push(ht);
       } else {

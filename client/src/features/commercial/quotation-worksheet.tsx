@@ -36,12 +36,13 @@ import { Segmented } from "@/components/ui/segmented";
 import { FamilyPicker } from "@/components/client-families";
 import { FigureBox } from "@/components/figure-box";
 import { SupplierVatField } from "@/components/supplier-vat";
+import { VatReasonField } from "@/components/vat-reason";
 import { customFamilies, useFamilyRegistry, useNewFamily } from "@/lib/client-families-state";
 import { headingLabel, resolveHeading, type HeadingRef } from "@/lib/client-headings";
 import type { WorksheetView } from "@/lib/preferences";
 import { useShell } from "@/app/layout/shell-context";
 import { type TaxCode } from "@/lib/masterdata-api";
-import { defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
+import { asksVatReason, defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
 import { startingRate } from "@/lib/supplier-vat";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dictLabel } from "@/lib/dict-label";
@@ -93,6 +94,9 @@ export function Worksheet({
   taxCodes,
   taxCodesDegraded,
   companyVat,
+  open,
+  onOpen: setOpen,
+  asked: reasonsAsked,
 }: {
   sheet: Sheet;
   onSheet: (change: (prev: Sheet) => Sheet) => void;
@@ -103,6 +107,11 @@ export function Worksheet({
   taxCodesDegraded: boolean;
   /** What this company charges when a charge's own rule names no VAT. */
   companyVat?: CompanyVat | null;
+  /** The keys of the families that are open. */
+  open: ReadonlySet<string>;
+  onOpen: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>;
+  /** Approval was asked for: a service without VAT that does not say why is marked. */
+  asked: boolean;
 }) {
   const { lines, billing, prices } = sheet;
   const [askFamily, askFamilyDialog] = useNewFamily();
@@ -123,7 +132,6 @@ export function Worksheet({
   const { prefs, setPrefs } = useShell();
   const view = prefs.quotationView ?? "FAMILY";
   const wide = useMediaQuery(COLUMNS_QUERY, true);
-  const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
   const keyOf = (l: QLine) => resolveHeading(l, registry).key;
   const show = (key: string) => setOpen((now) => new Set(now).add(key));
 
@@ -227,6 +235,7 @@ export function Worksheet({
           held={isHeld(b)}
           taxCodes={taxCodes}
           companyVat={companyVat}
+          asked={reasonsAsked}
           registry={registry}
           customs={customs}
           onNew={askFamily}
@@ -450,6 +459,7 @@ function LineRow({
   held,
   taxCodes,
   companyVat,
+  asked,
   registry,
   customs,
   onNew,
@@ -466,6 +476,7 @@ function LineRow({
   held: boolean;
   taxCodes: TaxCode[];
   companyVat?: CompanyVat | null;
+  asked: boolean;
   registry: HeadingRef[];
   customs: string[];
   onNew: () => Promise<string | null>;
@@ -498,6 +509,7 @@ function LineRow({
             {tr("Supplier VAT")} <span className="num">{fig(supplierVat)}</span>
           </span>
         ) : null}
+        {l.vat_reason ? <span className="block text-xs text-muted-foreground">{tv("No VAT: {{reason}}", { reason: l.vat_reason })}</span> : null}
       </>
     );
     if (!wide)
@@ -557,6 +569,8 @@ function LineRow({
             r.is_disbursement === true
               ? null
               : (vatOfCharge({ sale_tax_code_id: r.sale_tax_code_id == null ? null : String(r.sale_tax_code_id) }, taxCodes, companyVat)?.tax_code_id ?? null),
+          sale_tax_rate_percent: r.sale_tax_rate_percent == null ? null : String(r.sale_tax_rate_percent),
+          vat_reason: null,
         });
       }}
       allowFreeText
@@ -623,17 +637,24 @@ function LineRow({
       <ChevronIcon className={cn("transition-transform motion-reduce:transition-none", open ? "" : "-rotate-90")} />
     </Button>
   );
-  const notes =
-    box || supplierVat > 0 ? (
-      <span className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
-        {box}
-        {supplierVat > 0 ? (
-          <span>
-            {tr("Supplier VAT")} <span className="num">{fig(supplierVat)}</span>
-          </span>
-        ) : null}
-      </span>
-    ) : null;
+  // Under the charge, not in Details: a reason still owed is seen without opening anything.
+  const notes = (
+    <>
+      {box || supplierVat > 0 ? (
+        <span className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+          {box}
+          {supplierVat > 0 ? (
+            <span>
+              {tr("Supplier VAT")} <span className="num">{fig(supplierVat)}</span>
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {asksVatReason(l, taxCodes, companyVat) ? (
+        <VatReasonField className="pt-1" name={name} value={l.vat_reason} asked={asked} onChange={(vat_reason) => onPatch({ vat_reason })} />
+      ) : null}
+    </>
+  );
 
   if (!wide)
     return (

@@ -228,6 +228,10 @@ export type QuotationLine = {
   cost_from_costing?: boolean;
   is_disbursement: boolean;
   tax_code_id: string | null;
+  /** Why this service has no VAT; never printed. */
+  vat_reason?: string | null;
+  /** The VAT its charge is sold at: at 0 % there, no VAT needs no reason. */
+  sale_tax_rate_percent?: number | string | null;
   container_type_ref_id?: string | null;
   container_type_code?: string | null;
   container_type_en?: string | null;
