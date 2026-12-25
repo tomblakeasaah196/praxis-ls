@@ -214,6 +214,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CHECKLIST_CANCELLED` | — | 1× | — |
 | `CHECKLIST_CLOSED` | — | 1× | — |
 | `CHECKLIST_HAS_WORK` | — | 1× | — |
+| `CHECK_BUSY` | 503 | 1× | — |
 | `CLAIM_DECIDED` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
@@ -251,6 +252,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_START_TOO_FAR` | 422 | 1× | — |
 | `CONTRACT_STATUS_BY_STEP` | — | 2× | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | 3× | — |
+| `COPY_EMAILS_GONE` | 409 | 1× | — |
+| `COPY_EMAIL_NOT_IN_CONVERSATION` | — | 1× | — |
+| `COPY_NOT_READY` | 409 | 1× | — |
+| `COPY_NOT_WITHDRAWABLE` | 409 | 1× | — |
+| `COPY_PORTAL_OFF` | — | 1× | — |
+| `COPY_TOO_HEAVY` | 422 | 1× | — |
+| `COPY_TOO_LONG` | 422 | 1× | — |
 | `COSTING_EMPTY` | 422 | 1× | — |
 | `COSTING_EXISTS` | — | 1× | — |
 | `COSTING_NOT_APPROVED` | 403 | 2× | — |
@@ -565,7 +573,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 999× | — |
+| `NOT_FOUND` | 404, 422 | 1000× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -636,7 +644,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ENTITY_REF` | 422 | 7× | — |
 | `NO_EXPENSE_ACCOUNT` | 422 | 4× | — |
 | `NO_FIELD_SET` | — | 1× | — |
-| `NO_FILE` | 400 | 5× | — |
+| `NO_FILE` | 400 | 6× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
 | `NO_FX_RATE` | 422 | 1× | — |
 | `NO_ITEMS` | 422 | 2× | — |
