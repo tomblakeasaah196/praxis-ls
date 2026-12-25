@@ -28,6 +28,9 @@ const { enqueue } = require("../../../jobs/queue-producer");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { tellNote } = require("../../../shared/notifications/notify-note");
+const { NOTE_MODULES } = require("../../../shared/people/readers");
+const { guarded } = require("../../../shared/notifications/record-label");
 const tasksRepo = require("../../dashboard/workspace/tasks.repo");
 const tasksService = require("../../dashboard/workspace/tasks.service");
 const workspaceEvents = require("../../dashboard/workspace/workspace.events");
@@ -179,6 +182,16 @@ async function addNote(client, { meetingId, body, isMinutes = false, actor = {} 
     meeting_id: meetingId, author_id: await resolveActorId(client, actor.user_id), body, is_minutes: isMinutes === true,
   });
   await audit(client, { actorUserId: actor.user_id || null, action: events.NOTE_ADDED, moduleKey: events.MODULE, entityRef: ref(meetingId), after: { note_id: note.meeting_note_id } });
+  await tellNote(client, {
+    moduleKey: NOTE_MODULES.meeting, entityRef: ref(meetingId),
+    // A meeting has no page of its own: it opens over the company it was with,
+    // else on the calendar.
+    url: m.lead_id ? `/sales/leads/${m.lead_id}?meeting=${meetingId}`
+      : m.calendar_event_id ? `/workspace/calendar?event=${m.calendar_event_id}` : null,
+    title: m.subject, text: body, actorId: actor.user_id || null,
+    on: (await guarded(client, () => repo.peopleOn(client, meetingId))) || [],
+    variant: isMinutes === true ? "MINUTES" : null,
+  });
   return note;
 }
 

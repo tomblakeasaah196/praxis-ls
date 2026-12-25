@@ -3,6 +3,9 @@
  * who wrote it and when. A note Praxis wrote says so. The form's own "Notes" is
  * what the task asks for, so these carry another name.
  *
+ * Whoever is on the task is told of a new one, and an @ brings a colleague onto
+ * it (owner, 25/12/2026). A personal task is nobody else's: no names there.
+ *
  * Whoever gave the task reads the last one in the message that says it is done.
  */
 import * as React from "react";
@@ -10,7 +13,7 @@ import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { NoteBox, NoteText } from "@/components/note-box";
 import { useToast } from "@/components/ui/toast";
 import { workspaceTask } from "@shared";
 import type { Audience, Task } from "../api";
@@ -31,6 +34,7 @@ export function NotesSection({
   const add = useAddTaskNote();
   const [draft, setDraft] = React.useState("");
   const notes = task.notes ?? [];
+  const on = task.is_personal ? null : "task";
   const parsed = workspaceTask.note.safeParse({ body: draft });
 
   async function submit() {
@@ -50,7 +54,7 @@ export function NotesSection({
         <ul className="space-y-2">
           {notes.map((n) => (
             <li key={n.task_note_id} className="rounded-md border px-3 py-2 text-sm">
-              <p className="whitespace-pre-wrap break-words">{n.body}</p>
+              <p className="whitespace-pre-wrap break-words"><NoteText on={on} text={n.body} /></p>
               <p className="micro mt-1 text-muted-foreground">
                 {n.auto
                   ? tv("{{when}}, added automatically", { when: dateTimeFmt(n.created_at, timeZone) })
@@ -64,13 +68,14 @@ export function NotesSection({
       )}
       {!readOnly && (
         <div className="mt-2 space-y-2">
-          <Textarea
+          <NoteBox
+            on={on}
+            multiline
             rows={2}
             value={draft}
             maxLength={workspaceTask.NOTE_MAX}
-            placeholder={tr("Add a note")}
             aria-label={tr("New note")}
-            onChange={(e) => setDraft(e.target.value)}
+            onValueChange={setDraft}
           />
           <Button size="sm" variant="outline" onClick={() => void submit()} loading={add.isPending} disabled={!parsed.success}>
             {tr("Add Note")}

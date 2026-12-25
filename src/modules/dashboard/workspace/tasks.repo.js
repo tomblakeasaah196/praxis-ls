@@ -728,6 +728,16 @@ async function listWatchers(client, taskId) {
   return rows;
 }
 
+/** Does this person watch the task, or have they written in its notes? */
+async function isFollowing(client, taskId, userId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM task_watcher WHERE task_id = $1 AND user_id = $2)
+         OR EXISTS (SELECT 1 FROM task_note WHERE task_id = $1 AND created_by = $2) AS yes`,
+    [taskId, userId],
+  );
+  return Boolean(rows[0] && rows[0].yes);
+}
+
 async function addWatcher(client, taskId, userId) {
   const { rows } = await client.query(
     `INSERT INTO task_watcher (task_id, user_id) VALUES ($1,$2)
@@ -2497,7 +2507,7 @@ async function analyticsComposition(client, { visibility, filters }) {
 
 module.exports = {
   visibleWhere,
-  listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, findTasks, watchedAmong, updateTask, softDeleteTask, detachChildren,
+  listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, findTasks, watchedAmong, isFollowing, updateTask, softDeleteTask, detachChildren,
   listAssignees,
   listSubtasks, insertSubtask, updateSubtask, deleteSubtask,
   listWatchers, addWatcher, removeWatcher,

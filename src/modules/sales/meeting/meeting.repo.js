@@ -16,7 +16,23 @@ async function update(client, id, fields = {}) {
 }
 
 async function listNotes(client, id) {
-  return (await client.query("SELECT * FROM meeting_note WHERE meeting_id = $1 ORDER BY created_at", [id])).rows;
+  return (await client.query(
+    "SELECT n.*, u.full_name AS author_name FROM meeting_note n LEFT JOIN app_user u ON u.user_id = n.author_id " +
+      "WHERE n.meeting_id = $1 ORDER BY n.created_at",
+    [id],
+  )).rows;
+}
+
+/** The staff on a meeting: whoever organised it, the colleagues invited who did not decline, and everybody who wrote a note on it. */
+async function peopleOn(client, id) {
+  const { rows } = await client.query(
+    `SELECT m.organiser_id AS user_id FROM meeting m WHERE m.meeting_id = $1
+      UNION SELECT p.user_id FROM meeting m JOIN calendar_participant p ON p.calendar_event_id = m.calendar_event_id
+             WHERE m.meeting_id = $1 AND p.response_status <> 'DECLINED'
+      UNION SELECT n.author_id FROM meeting_note n WHERE n.meeting_id = $1`,
+    [id],
+  );
+  return rows.map((r) => r.user_id).filter(Boolean);
 }
 
 async function list(client, q = {}) {
@@ -136,7 +152,7 @@ async function updatePrompt(client, id, fields = {}) {
 }
 
 module.exports = {
-  insert, get, update, insertNote, listNotes, list,
+  insert, get, update, insertNote, listNotes, peopleOn, list,
   upsertSection, getSection, listSections, latestDiscovery,
   listPrompts, getPrompt, insertPrompt, updatePrompt,
 };

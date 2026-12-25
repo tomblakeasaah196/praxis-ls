@@ -35,6 +35,8 @@ const events = require("./training.events");
 const rules = require("./training.rules");
 const minutes = require("./training.minutes");
 const diary = require("./training.diary");
+const { tellNote } = require("../../../shared/notifications/notify-note");
+const { guarded } = require("../../../shared/notifications/record-label");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const vault = require("../../vault/document_vault/document_vault.service");
 const transcription = require("../../../services/ai/transcription.service");
@@ -240,6 +242,12 @@ async function addNote(client, { trainingId, body, isMinutes = false, actor = {}
     is_minutes: isMinutes === true,
   });
   await audit(client, { actorUserId: actor.user_id || null, action: events.NOTE_ADDED, moduleKey: events.MODULE, entityRef: ref(trainingId), after: { note_id: note.training_note_id } });
+  await tellNote(client, {
+    moduleKey: events.MODULE, entityRef: ref(trainingId),
+    title: t.title, text: body, actorId: actor.user_id || null,
+    on: (await guarded(client, () => repo.peopleOn(client, trainingId))) || [],
+    variant: isMinutes === true ? "MINUTES" : null,
+  });
   return note;
 }
 
