@@ -40,6 +40,9 @@ const OURS: Record<string, string> = {
   paper: "Driving licence 1234 · Paul Ndongo",
   holder: "the CEO / Executive",
   typed: "The price is wrong. Ask Paul.",
+  problem: "Unverified bank account",
+  problems: "Missing Taxpayer Card, Unverified bank account",
+  cells: "BANK, MOBILE_MONEY",
 };
 const filled = (text: string, values: string[], ours: Record<string, string> = {}) => {
   let at = 0;

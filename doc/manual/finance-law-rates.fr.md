@@ -66,24 +66,24 @@ retenue par douzième chaque mois.
    **Rates** (« Taux ») de la paie).
 2. Appuyez sur **Scales, Caps & Risk Classes (IRPP / CNPS)** (« Barèmes, plafonds et classes de risque
    (IRPP / CNPS) ») si le détail n'est pas affiché.
-3. Pour la RAV ou la TDL, sous **Fixed amounts by band** :
+3. Pour la RAV ou la TDL, sous **Fixed amounts by band** (« Montants fixes par tranche ») :
 
    | Champ | Ce qu'il faut saisir |
    |---|---|
-   | **Up to** | Le haut de la tranche, en XAF. La limite de chaque tranche est supérieure à la précédente |
+   | **Up to** (« Jusqu'à ») | Le haut de la tranche, en XAF. La limite de chaque tranche est supérieure à la précédente |
    | Montant | Ce qui est dû pour un salaire dans cette tranche |
-   | **Above** | Le montant pour tout salaire au-dessus de la dernière limite |
-   | **Amounts Are** | **Per Month** pour la RAV, **Per Year** pour la TDL, comme la loi les énonce |
-   | **Nothing Due Below** | Le salaire en dessous duquel rien n'est dû (TDL : `62000`). Laissez vide s'il n'y en a pas |
+   | **Above** (« Au-delà de ») | Le montant pour tout salaire au-dessus de la dernière limite |
+   | **Amounts Are** (« Montants ») | **Per Month** (« Par mois ») pour la RAV, **Per Year** (« Par an ») pour la TDL, comme la loi les énonce |
+   | **Nothing Due Below** (« Rien n'est dû en dessous de ») | Le salaire en dessous duquel rien n'est dû (TDL : `62000`). Laissez vide s'il n'y en a pas |
 
-   Appuyez sur **+ Add band** pour une autre tranche. Appuyez sur ✕ pour en retirer une.
-4. Pour l'IRPP, modifiez les tranches et les pourcentages sous **Progressive scale (barème)**.
+   Appuyez sur **+ Add band** (« Ajouter une tranche ») pour une autre tranche. Appuyez sur ✕ pour en retirer une.
+4. Pour l'IRPP, modifiez les tranches et les pourcentages sous **Progressive scale (barème)** (« Barème progressif »).
 5. Réglez **Effective From** (« En vigueur à partir du ») et **Legal Reference** (« Référence légale »),
    puis appuyez sur **Amend Rate**.
 
 ### Ce qui se passe pour la paie {#rates-payroll needs="MOD-07 edit"}
 
-Quand vous modifiez un taux de paie, chaque mois de paie à l'état **Computed** qui se termine à la nouvelle
+Quand vous modifiez un taux de paie, chaque mois de paie à l'état **Computed** (« Calculée ») qui se termine à la nouvelle
 date ou après est recalculé avec le nouveau taux, immédiatement. Un message nomme les mois concernés. Un mois
 déjà soumis, approuvé, validé ou payé n'est pas modifié. Un mois encore ouvert prend le nouveau taux lors de
 son calcul.
@@ -97,11 +97,11 @@ jusqu'à ce que vous le recalculiez depuis son traitement de paie.
 |---|---|---|
 | Payroll recomputed with the new rate: January 2027 | Les mois nommés utilisent désormais le nouveau taux | Vérifiez les totaux du traitement de paie |
 | The January 2027 payroll was not recomputed and keeps the old rate: *reason* | Ce mois n'a pas pu être recalculé | Ouvrez le traitement de paie et appuyez sur **Compute** une fois la cause réglée |
-| The table needs one top band, for everything above the last limit. | **Above** n'a pas de montant | Saisissez le montant de la tranche supérieure |
+| The table needs one top band, for everything above the last limit. | **Above** (« Au-delà de ») n'a pas de montant | Saisissez le montant de la tranche supérieure |
 | Each band's upper limit must be higher than the one before it. | Deux limites sont égales ou dans le désordre | Corrigez les limites |
 | Every band needs an amount of 0 or more. | Une tranche n'a pas de montant | Saisissez `0` pour une tranche où rien n'est dû |
 | Both accounts are required | Le compte de débit ou de crédit est vide | Laissez les comptes tels qu'ils étaient : les retenues de paie sont débitées au 422 |
-| The new rate must start after 01/01/2027, the start of the latest version. The earliest date allowed is 02/01/2027. | **Effective From** est antérieur ou égal au jour où commence la dernière version | Choisissez un jour plus tardif, ou retirez d'abord la dernière version si sa date est fausse |
+| The new rate must start after 01/01/2027, the start of the latest version. The earliest date allowed is 02/01/2027. | **Effective From** (« En vigueur à partir du ») est antérieur ou égal au jour où commence la dernière version | Choisissez un jour plus tardif, ou retirez d'abord la dernière version si sa date est fausse |
 
 #### Voir aussi
 

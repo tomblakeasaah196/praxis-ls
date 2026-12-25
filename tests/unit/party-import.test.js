@@ -227,8 +227,8 @@ describe("a record on file is filled only where it is empty", () => {
     expect(r.changes.map((c) => c.key)).toEqual(["phone"]);
     expect(r.fill.master).toEqual({ phone: "+237 677 00 00 00" });
     expect(r.kept).toEqual(expect.arrayContaining([
-      { column: "Email", recorded: "accounts@acme.example", file: "new@acme.example" },
-      { column: "Payment terms (days)", recorded: 30, file: 60 },
+      { key: "email", column: "Email", recorded: "accounts@acme.example", file: "new@acme.example" },
+      { key: "payment_terms_days", column: "Payment terms (days)", recorded: 30, file: 60 },
     ]));
   });
 

@@ -366,10 +366,10 @@ pour revenir à la liste.
 
 ### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
 
-1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics**, **Details**
+1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics** (« Général »), **Details**
    (« Détails ») et **Review** (« Vérification »).
    ![Le formulaire de nouvelle ligne](shot:mds-dict-new)
-2. Choisissez sa **Direction** : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
+2. Choisissez sa **Direction** (« Nature ») : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
    **Disbursement** (« Débours ») ou **Asset** (« Immobilisation »). Le code en découle.
 3. Remplissez les informations de base :
 
@@ -404,8 +404,8 @@ ligne facturable a besoin d'une règle Sale, sinon aucune facture ne peut la por
 3. {needs="MOD-05 delete"} Pour cesser d'utiliser une ligne, appuyez sur **Deactivate** (« Désactiver »),
    lisez ce qui l'utilise encore et appuyez sur **Deactivate Line** (« Désactiver la ligne »).
 
-Changer la **Direction** d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
-numéro est libéré. Passer une ligne en **Overhead / Admin** la retire des services qui la proposent, après
+Changer la **Direction** (« Nature ») d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
+numéro est libéré. Passer une ligne en **Overhead / Admin** (« Frais généraux / administration ») la retire des services qui la proposent, après
 confirmation aussi. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
 portent déjà la conservent. Si une nouvelle ligne d'une fiche de coût ou d'une facture la nomme encore,
 l'enregistrement est refusé et le message indique la ligne à utiliser à la place.
@@ -421,7 +421,7 @@ l'enregistrement est refusé et le message indique la ligne à utiliser à la pl
 | Account <code> belongs to one client or supplier, and this line is used for all of them. | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
 | That client heading is no longer in use. Pick another heading, or leave it empty. | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
 | That provider kind is not in your list. Add it in Dictionary Settings first. | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
-| The line could not be given a code just now. Please save again. | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** |
+| The line could not be given a code just now. Please save again. | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** (« Enregistrer les modifications ») |
 
 ### Les règles de comptabilisation {#mds-dict-posting needs="MOD-05 edit"}
 
@@ -445,7 +445,7 @@ a au plus une règle par contexte.
 Le formulaire propose des règles pour une nouvelle ligne à partir de son sens et de sa catégorie, et pour
 une ligne facturable il propose aussi la règle Sale. Vérifiez-les avant d'enregistrer. Une personne qui
 tient le dictionnaire sans le plan comptable choisit quand même ses comptes dans la liste ; **Create
-Account** n'est proposé qu'à la personne qui peut en ajouter un.
+Account** (« Créer le compte ») n'est proposé qu'à la personne qui peut en ajouter un.
 
 > **Tip:** Une facture qui refuse une ligne la nomme : *Line #E002 Bank Charges has no Sale rule, so it
 > cannot be posted on this document.* Ouvrez cette ligne ici et ajoutez la règle.
@@ -459,7 +459,7 @@ est **Estimated** (« Estimé ») sur les chiffrages, ce qui est **Committed** (
 de commande et les demandes de fonds pas encore comptabilisés, et ce qui est **Actual** (« Réel ») dans le
 grand livre.
 
-1. Choisissez la période : **This month** (« Ce mois-ci »), **Quarter** (« Trimestre »), **12 months** ou
+1. Choisissez la période : **This month** (« Ce mois-ci »), **Quarter** (« Trimestre »), **12 months** (« 12 mois ») ou
    **Custom** (« Personnalisé »).
 2. Pour la restreindre à un dossier, cherchez-le dans **Operations file** (« Dossier d'opérations »).
 3. Appuyez sur un chiffre pour lister ses documents sous **Underlying Documents** (« Documents
@@ -553,11 +553,11 @@ peut pas être retiré : définissez-en un nouveau.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | A rate from <date> is already set here. Withdraw it first, or start this rate after that day. | Un tarif prévu pour plus tard bloque le vôtre | Retirez-le, ou faites commencer le vôtre après ce jour |
-| This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. | Vous avez choisi le jour de début d'un tarif déjà en vigueur | Choisissez une date **Effective From** ultérieure |
+| This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. | Vous avez choisi le jour de début d'un tarif déjà en vigueur | Choisissez une date **Effective From** (« En vigueur à partir du ») ultérieure |
 | This rate has been in force since <date>, so it cannot be withdrawn. Set a new rate instead. | Seul un tarif prévu pour plus tard peut être retiré | Définissez un nouveau tarif à partir du jour où il doit changer |
-| A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | La ligne est un débours | Décochez **Price includes VAT** |
+| A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | La ligne est un débours | Décochez **Price includes VAT** (« Prix TTC (TVA incluse) ») |
 | No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead. | La ligne n'a pas de code de taxe | Saisissez le montant hors TVA, ou donnez un code de taxe à la ligne |
-| Set the company's base currency first, or name a currency for this rate. | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** |
+| Set the company's base currency first, or name a currency for this rate. | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** (« Autre devise ») |
 | The rate cannot be negative. | Le tarif est inférieur à zéro | Saisissez zéro ou plus |
 
 [Vidéo : définir un tarif pour plus tard](video:mds1-services-costs-rates@04:00)
@@ -608,7 +608,7 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 1. Appuyez sur le ⋮, puis sur **Import** (« Importer »).
 2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
    avec le code de la ligne, le transporteur, le type de conteneur, le tarif, sa devise et sa date
-   **Effective from** au format `dd/mm/yyyy`.
+   **Effective from** (« En vigueur à partir du ») au format `dd/mm/yyyy`.
 3. Appuyez sur **Upload Filled Sheet** (« Charger le fichier rempli ») et choisissez le fichier.
 4. Vérifiez l'aperçu : rangées **All** (« Tous »), **Valid** (« Valide ») ou **Rejected** (« Rejeté »),
    chaque rangée refusée avec sa raison.

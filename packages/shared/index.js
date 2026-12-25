@@ -49,6 +49,7 @@ const currencies = require("./data/currencies");
 const timezones = require("./data/timezones");
 const legalForms = require("./data/legal-forms");
 const taxRegimes = require("./data/tax-regimes");
+const shippedNames = require("./data/shipped-names");
 const incoterms = require("./data/incoterms");
 const serviceScope = require("./rules/service-scope");
 const quoteEngine = require("./rules/quote-engine");
@@ -218,6 +219,9 @@ exports.legalForms = legalForms;
 // Cameroon tax regimes (REEL, SIMPLIFIE, LIBERATOIRE, FRANCHISE, NORMAL, FORFAIT) —
 // the picker, the API schema and the migration all read from one file.
 exports.taxRegimes = taxRegimes;
+// The French of the names Praxis ships in a company's own lists: document types,
+// client and supplier categories. The screens and the Excel templates say them.
+exports.shippedNames = shippedNames;
 // NOTE: expectedRegistrations() lives in ./data/registrations.js as a ready
 // module but is deliberately NOT re-exported here yet. `check:schemas` requires
 // every index export to be consumed by BOTH the API and the client; the two

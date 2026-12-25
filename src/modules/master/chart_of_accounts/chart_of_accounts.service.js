@@ -16,10 +16,10 @@ async function create(client, { data, actor = {} }) {
   assertCodeClass(data.code, data.class);
   await client.query("BEGIN");
   try {
-    if (await repo.get(client, data.code)) throw new AppError("EXISTS", "account " + data.code + " already exists", 409);
+    if (await repo.get(client, data.code)) throw new AppError("EXISTS", `Account ${data.code} already exists`, 409);
     if (data.parent_code) {
       const parent = await repo.get(client, data.parent_code);
-      if (!parent) throw new AppError("NO_PARENT", "parent account " + data.parent_code + " not found", 422);
+      if (!parent) throw new AppError("NO_PARENT", `Parent account ${data.parent_code} not found`, 422);
       if (parent.is_postable) await repo.update(client, data.parent_code, { is_postable: false }); // parent now has a child
     }
     const row = await repo.insert(client, { ...data, is_system: false });
@@ -32,13 +32,13 @@ async function create(client, { data, actor = {} }) {
 
 async function update(client, { code, patch, actor = {} }) {
   const before = await repo.get(client, code);
-  if (!before) throw new AppError("NOT_FOUND", "account not found", 404);
+  if (!before) throw new AppError("NOT_FOUND", "Account not found", 404);
   // System (statutory) rows: only label/flags editable, not code/class/parent.
   const allowed = before.is_system ? ["label_fr", "label_en", "requires_analytic", "is_active"] : ["label_fr", "label_en", "normal_balance", "is_postable", "requires_analytic", "is_active", "parent_code"];
   const fields = {};
   for (const k of allowed) if (patch[k] !== undefined) fields[k] = patch[k];
   // A postable account must be a leaf.
-  if (fields.is_postable === true && (await repo.children(client, code)).length) throw new AppError("NOT_LEAF", "an account with children cannot be postable", 422);
+  if (fields.is_postable === true && (await repo.children(client, code)).length) throw new AppError("NOT_LEAF", "An account with accounts under it cannot be postable", 422);
   const row = await repo.update(client, code, fields);
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "account:" + code, before, after: row });
   return row;
@@ -46,8 +46,8 @@ async function update(client, { code, patch, actor = {} }) {
 
 async function remove(client, { code, actor = {} }) {
   const before = await repo.get(client, code);
-  if (!before) throw new AppError("NOT_FOUND", "account not found", 404);
-  if (before.is_system) throw new AppError("SYSTEM_ACCOUNT", "statutory accounts cannot be deleted (deactivate instead)", 422);
+  if (!before) throw new AppError("NOT_FOUND", "Account not found", 404);
+  if (before.is_system) throw new AppError("SYSTEM_ACCOUNT", "An account of the OHADA chart cannot be deleted. Deactivate it instead", 422);
   const ref = await repo.referencedBy(client, code);
   if (ref) throw new AppError("REFERENCED", "account " + code + " is referenced by " + ref + ". Deactivate instead of delete", 409);
   await client.query("BEGIN");

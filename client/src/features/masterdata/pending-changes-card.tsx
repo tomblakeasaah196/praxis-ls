@@ -15,7 +15,7 @@
  * A rejection always says why, as on the Approvals list.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -132,7 +132,7 @@ export function PendingChangesCard({
                 <p className="text-muted-foreground">
                   {c.requested_by_name
                     ? tv("Raised by {{name}}", { name: c.requested_by_name })
-                    : tr("Raised")}
+                    : trc("Raised", "change")}
                   {c.requested_at ? ` · ${dateFmt(c.requested_at)}` : ""}
                   {decider ? ` · ${tv("Decided by {{who}}", { who: decider })}` : ""}
                 </p>

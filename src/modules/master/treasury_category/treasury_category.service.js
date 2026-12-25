@@ -75,7 +75,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
   if (flagChanged) {
     const usage = await repo.countUsage(client, id);
     if (usage > 0) {
-      throw new AppError("CATEGORY_LOCKED", "Cannot change the field groups of a category with " + usage + " existing account(s).", 422);
+      throw new AppError("CATEGORY_LOCKED", `${usage === 1 ? "1 account uses" : `${usage} accounts use`} this category, so its field groups cannot change.`, 422);
     }
   }
 
@@ -91,7 +91,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
     // Audit #33: Prevent category-parent changes once accounts exist
     const usage = await repo.countUsage(client, id);
     if (usage > 0) {
-      throw new AppError("CATEGORY_LOCKED", "Cannot change the parent ledger account of a category with " + usage + " existing account(s).", 422);
+      throw new AppError("CATEGORY_LOCKED", `${usage === 1 ? "1 account uses" : `${usage} accounts use`} this category, so its parent ledger account cannot change.`, 422);
     }
     const parent = await repo.getCoa(client, patch.coa_parent_code);
     rules.assertCoaParent(parent);
@@ -122,7 +122,7 @@ async function remove(client, { id, actor = {} }) {
   if (!before) throw new AppError("NOT_FOUND", "Treasury category not found", 404);
   if (before.is_system) throw new AppError("SYSTEM_CATEGORY", "Built-in categories cannot be deleted.", 422);
   const usage = await repo.countUsage(client, id);
-  if (usage > 0) throw new AppError("IN_USE", "This category is used by " + usage + " treasury account(s). Deactivate it instead.", 409);
+  if (usage > 0) throw new AppError("IN_USE", `${usage === 1 ? "1 account uses" : `${usage} accounts use`} this category. Deactivate it instead.`, 409);
   const ok = await repo.del(client, id);
   if (!ok) throw new AppError("NOT_FOUND", "Treasury category not found", 404);
   await audit(client, {

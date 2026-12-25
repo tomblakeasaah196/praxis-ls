@@ -182,7 +182,7 @@ function unwrap(raw: unknown): Stored {
 const optionsAbout = (
   lead: string,
   options: { label: string; means: string }[],
-) => [lead, ...options.map((o) => `${tr(o.label)}: ${tr(o.means)}`)].join(" ");
+) => [lead, ...options.map((o) => tv("{{label}}: {{value}}", { label: tr(o.label), value: tr(o.means) }))].join(" ");
 
 export function MilestonePolicyForm({
   serviceTypeId,

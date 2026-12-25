@@ -168,6 +168,7 @@ export function NewCategoryModal({
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
+              // @french:keep a product's name
               placeholder="Airtel SmartCash"
             />
           </Field>

@@ -13,7 +13,7 @@
  * from. That was the whole point of the audit.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { useParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -24,6 +24,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { money, dateFmt, dateTimeFmt, cell } from "@/lib/format";
+import { accountCategoryName } from "@/lib/names";
+import { serverWords } from "@/lib/server-words";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -54,12 +56,13 @@ const RENEWAL_TONE: Record<"APPROACHING" | "DUE" | "EXPIRED", Tone> = {
 /** "Expired 3 days ago" / "Expires in 12 days" — the renewal reminder. */
 function renewalLabel(state: "APPROACHING" | "DUE" | "EXPIRED", days: number | null): string {
   if (state === "EXPIRED") {
-    return days === null ? tr("Expired") : `${tr("Expired")} ${Math.abs(days)} ${tr("day(s) ago")}`;
+    return days === null ? tr("Expired") : tn(Math.abs(days), "Expired {{n}} day ago", "Expired {{n}} days ago");
   }
   if (days === 0) return tr("Expires today");
-  return `${tr("Expires in")} ${days ?? "?"} ${tr("day(s)")}`;
+  return days === null ? tr("Expiring Soon") : tn(days, "Expires in {{n}} day", "Expires in {{n}} days");
 }
 
+// @french:keep each tab's address (?tab=); its name is TAB_LABEL
 const TABS = [
   "Overview",
   "Statement",
@@ -438,7 +441,7 @@ export function TreasuryDossier({
             <Pill tone={activeTone}>{a.is_active ? tr("Active") : tr("Inactive")}</Pill>
           </div>
           <p className="micro text-muted-foreground">
-            {c ? <>{c.label} · </> : null}
+            {c ? <>{accountCategoryName(c.label)} · </> : null}
             {tr("Ledger Account")}{" "}
             <code className="rounded bg-muted px-1">{cell(a.coa_code)}</code>
             {c ? (
@@ -621,7 +624,7 @@ export function TreasuryDossier({
       {/* Readiness — the empty-state that explains itself. */}
       {data.readiness.percent < 100 && (
         <Section
-          title={`${tr("Readiness")} · ${data.readiness.done}/${data.readiness.total}`}
+          title={`${trc("Readiness", "setup")} · ${data.readiness.done}/${data.readiness.total}`}
           description={tr("What is still missing before this account is fully set up.")}
         >
           <div className="grid gap-1.5 sm:grid-cols-2">
@@ -636,7 +639,7 @@ export function TreasuryDossier({
                     <div className="text-foreground">{tr(i.label)}</div>
                     {i.hint && (
                       <div className="micro text-muted-foreground">
-                        {tr(i.hint)}
+                        {serverWords(i.hint)}
                       </div>
                     )}
                   </div>
@@ -799,9 +802,9 @@ export function TreasuryDossier({
                 </Td>
                 <Td r>
                   {l.reversed_by_entry_no ? (
-                    <Pill tone="mute">{tr("Reversed by #")}{l.reversed_by_entry_no}</Pill>
+                    <Pill tone="mute">{tv("Reversed by #{{number}}", { number: l.reversed_by_entry_no })}</Pill>
                   ) : l.reverses_entry_no ? (
-                    <Pill tone="blue">{tr("Reversal of #")}{l.reverses_entry_no}</Pill>
+                    <Pill tone="blue">{tv("Reversal of #{{number}}", { number: l.reverses_entry_no })}</Pill>
                   ) : l.status === "validated" && canApprove ? (
                     <Button
                       variant="ghost"
@@ -809,7 +812,7 @@ export function TreasuryDossier({
                       onClick={async () => {
                         const reason = await prompt({
                           title: tr("Reverse Journal Entry"),
-                          label: tr("Reason for Reversing Entry #") + l.entry_no,
+                          label: tv("Reason for Reversing Entry #{{number}}", { number: l.entry_no }),
                           placeholder: tr("e.g. Inadvertent duplicate or wrong account"),
                         });
                         if (!reason) return;
@@ -934,7 +937,7 @@ export function TreasuryDossier({
             head={
               <>
                 <Th>{tr("Name")}</Th>
-                <Th>{tr("Role")}</Th>
+                <Th>{trc("Role", "signatory")}</Th>
                 <Th>{tr("Type")}</Th>
                 <Th>{tr("Rule")}</Th>
                 <Th r>{tr("Limit")}</Th>
@@ -968,8 +971,8 @@ export function TreasuryDossier({
                 <Td>
                   <span className="micro">
                     {sig.rule_type === "SINGLE_SIGNATURE"
-                      ? tr("Single signature")
-                      : tr("Joint signature required")}
+                      ? tr("Single Signature")
+                      : tr("Joint Signature Required")}
                   </span>
                 </Td>
                 <Td r>
@@ -1045,7 +1048,7 @@ export function TreasuryDossier({
                 <Th>{tr("Number")}</Th>
                 <Th>{tr("Issue Date")}</Th>
                 <Th>{tr("Expiry Date")}</Th>
-                <Th>{tr("File")}</Th>
+                <Th>{trc("File", "upload")}</Th>
                 <Th>{tr("Status")}</Th>
                 {canEdit && <Th r>{tr("Actions")}</Th>}
               </>
@@ -1085,7 +1088,7 @@ export function TreasuryDossier({
                     vaultId={doc.vault_id}
                     docType={TREASURY_VAULT_TYPE}
                     entityRef={`treasury_account_document:${doc.document_id}`}
-                    labelWhenEmpty={tr("Attach file")}
+                    labelWhenEmpty={tr("Attach File")}
                     onError={setDocError}
                     onAttached={async (vaultId) => {
                       await api.attachDocumentScan(id, doc.document_id, { vault_id: vaultId });

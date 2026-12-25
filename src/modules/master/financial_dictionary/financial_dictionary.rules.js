@@ -298,36 +298,54 @@ const TIERS = ["BASIC", "ADVANCED", "FULL"];
  * `enum` drives the Excel data-validation dropdown; `required` drives the
  * per-row rejection. `code` is absent by design — it is minted server-side from
  * the direction (#<L><NNN>), so a spreadsheet cannot smuggle one in.
+ *
+ * `fr` is the column in the French template: its header, its width where the
+ * French is longer, and `words`, what its dropdown offers for each code. The
+ * parser turns such a word back into its code, so everything below reads codes
+ * whichever template was filled in. The words are the screen's own
+ * (client/src/features/masterdata/financial-dictionary-labels.ts).
  */
 const IMPORT_COLUMNS = [
-  { key: "label_fr", header: "Name (FR) *", width: 32, required: true },
-  { key: "label_en", header: "Name (EN)", width: 32 },
-  { key: "category", header: "Category *", width: 14, required: true, enum: CATEGORIES },
-  { key: "direction", header: "Direction *", width: 14, required: true, enum: DIRECTIONS },
-  { key: "subcategory", header: "Sub-category", width: 20, ref: "SUBCATEGORY" },
-  { key: "applicability_mode", header: "Applicability", width: 20, enum: APPLICABILITIES },
-  { key: "service_type_keys", header: "Service keys (comma)", width: 26 },
-  { key: "tier", header: "Tier", width: 12, enum: TIERS },
-  { key: "unit_of_measure", header: "Unit", width: 16, ref: "UNIT" },
-  { key: "default_price", header: "Default price", width: 14, number: true },
-  { key: "currency", header: "Currency", width: 10 },
-  { key: "is_billable", header: "Billable (Y/N)", width: 14, bool: true },
-  { key: "provider_kind", header: "Provider kind", width: 20, ref: "PROVIDER_KIND" },
-  { key: "proof_source", header: "Proof source", width: 22, ref: "PROOF_SOURCE" },
-  { key: "receipt_requirement", header: "Receipt requirement", width: 24, enum: RECEIPTS },
-  { key: "requires_justification", header: "Justification (Y/N)", width: 18, bool: true },
-  { key: "disbursement_vat_transparent", header: "Show upstream VAT (Y/N)", width: 22, bool: true },
-  { key: "description", header: "Description", width: 40 },
+  { key: "label_fr", header: "Name (FR) *", fr: { header: "Nom (FR) *" }, width: 32, required: true },
+  { key: "label_en", header: "Name (EN)", fr: { header: "Nom (EN)" }, width: 32 },
+  {
+    key: "category", header: "Category *", width: 14, required: true, enum: CATEGORIES,
+    fr: { header: "Catégorie *", width: 18, words: { disbursement: "Débours", service: "Service", overhead: "Frais généraux", asset: "Immobilisation", other: "Autre" } },
+  },
+  {
+    key: "direction", header: "Direction *", width: 14, required: true, enum: DIRECTIONS,
+    fr: { header: "Nature *", width: 20, words: { REVENUE: "Chiffre d'affaires", EXPENSE: "Dépense", DISBURSEMENT: "Débours", ASSET: "Immobilisation" } },
+  },
+  { key: "subcategory", header: "Sub-category", fr: { header: "Sous-catégorie" }, width: 20, ref: "SUBCATEGORY" },
+  {
+    key: "applicability_mode", header: "Applicability", width: 20, enum: APPLICABILITIES,
+    fr: { header: "Applicabilité", width: 32, words: { SERVICE_SCOPED: "Lié à des services", ANY_OPERATIONS: "Toute opération", NON_OPERATIONAL: "Frais généraux / administration" } },
+  },
+  { key: "service_type_keys", header: "Service keys (comma)", fr: { header: "Clés de service (séparées par une virgule)", width: 42 }, width: 26 },
+  { key: "tier", header: "Tier", fr: { header: "Palier", words: { BASIC: "Basique", ADVANCED: "Avancé", FULL: "Complet" } }, width: 12, enum: TIERS },
+  { key: "unit_of_measure", header: "Unit", fr: { header: "Unité" }, width: 16, ref: "UNIT" },
+  { key: "default_price", header: "Default price", fr: { header: "Prix par défaut", width: 16 }, width: 14, number: true },
+  { key: "currency", header: "Currency", fr: { header: "Devise" }, width: 10 },
+  { key: "is_billable", header: "Billable (Y/N)", fr: { header: "Facturable (O/N)", width: 18 }, width: 14, bool: true },
+  { key: "provider_kind", header: "Provider kind", fr: { header: "Type de prestataire", width: 22 }, width: 20, ref: "PROVIDER_KIND" },
+  { key: "proof_source", header: "Proof source", fr: { header: "Source du justificatif", width: 24 }, width: 22, ref: "PROOF_SOURCE" },
+  {
+    key: "receipt_requirement", header: "Receipt requirement", width: 24, enum: RECEIPTS,
+    fr: { header: "Exigence de reçu", words: { ALWAYS_REQUIRED: "Toujours exigé", CONDITIONALLY_REQUIRED: "Exigé sous condition", NOT_REQUIRED: "Non requis" } },
+  },
+  { key: "requires_justification", header: "Justification (Y/N)", fr: { header: "Justification exigée (O/N)", width: 26 }, width: 18, bool: true },
+  { key: "disbursement_vat_transparent", header: "Show upstream VAT (Y/N)", fr: { header: "Montrer la TVA du fournisseur (O/N)", width: 34 }, width: 22, bool: true },
+  { key: "description", header: "Description", fr: { header: "Description" }, width: 40 },
   // OHADA mapping — one debit/credit pair per context. At least one complete
   // pair is what makes a row importable at all (see validateImportRow).
-  { key: "sale_debit", header: "Sale · debit account", width: 20, account: true },
-  { key: "sale_credit", header: "Sale · credit account", width: 20, account: true },
-  { key: "sale_tax_code", header: "Sale · tax code", width: 16, taxCode: true },
-  { key: "purchase_debit", header: "Purchase · debit account", width: 22, account: true },
-  { key: "purchase_credit", header: "Purchase · credit account", width: 22, account: true },
-  { key: "purchase_tax_code", header: "Purchase · tax code", width: 18, taxCode: true },
-  { key: "disbursement_debit", header: "Disbursement · debit account", width: 24, account: true },
-  { key: "disbursement_credit", header: "Disbursement · credit account", width: 24, account: true },
+  { key: "sale_debit", header: "Sale · debit account", fr: { header: "Vente · compte débité", width: 22 }, width: 20, account: true },
+  { key: "sale_credit", header: "Sale · credit account", fr: { header: "Vente · compte crédité", width: 22 }, width: 20, account: true },
+  { key: "sale_tax_code", header: "Sale · tax code", fr: { header: "Vente · code de taxe", width: 20 }, width: 16, taxCode: true },
+  { key: "purchase_debit", header: "Purchase · debit account", fr: { header: "Achat · compte débité" }, width: 22, account: true },
+  { key: "purchase_credit", header: "Purchase · credit account", fr: { header: "Achat · compte crédité" }, width: 22, account: true },
+  { key: "purchase_tax_code", header: "Purchase · tax code", fr: { header: "Achat · code de taxe", width: 20 }, width: 18, taxCode: true },
+  { key: "disbursement_debit", header: "Disbursement · debit account", fr: { header: "Débours · compte débité" }, width: 24, account: true },
+  { key: "disbursement_credit", header: "Disbursement · credit account", fr: { header: "Débours · compte crédité" }, width: 24, account: true },
 ];
 
 const str = (v) => (v === null || v === undefined ? "" : String(typeof v === "object" && v.text ? v.text : v).trim());
@@ -439,9 +457,9 @@ function validateImportRow(raw = {}, ctx = {}) {
     if (currency.length !== 3) reasons.push(`Currency "${currency}" must be a 3-letter code`);
     else out.currency = currency;
   }
-  for (const k of ["is_billable", "requires_justification", "disbursement_vat_transparent"]) {
+  for (const [k, label] of [["is_billable", "Billable"], ["requires_justification", "Justification"], ["disbursement_vat_transparent", "Show upstream VAT"]]) {
     const b = parseBool(raw[k]);
-    if (b === null) reasons.push(`${k.replace(/_/g, " ")} must be Y or N (got "${str(raw[k])}")`);
+    if (b === null) reasons.push(`${label} must be Y or N (got "${str(raw[k])}")`);
     else if (b !== undefined) out[k] = b;
   }
 
@@ -468,13 +486,14 @@ function validateImportRow(raw = {}, ctx = {}) {
     const taxRaw = str(raw[`${ctxName}_tax_code`]);
     if (!debit && !credit && !taxRaw) continue;
     if (!debit || !credit) {
-      reasons.push(`${ctxName}: both a debit and a credit account are required (got debit "${debit || "blank"}", credit "${credit || "blank"}")`);
+      const missing = !debit && !credit ? "both are empty" : debit ? "the credit account is empty" : "the debit account is empty";
+      reasons.push(`${ctxName}: both a debit and a credit account are required (${missing})`);
       continue;
     }
     let bad = false;
-    for (const [side, code] of [["debit", debit], ["credit", credit]]) {
-      if (accounts.size && !accounts.has(code)) { reasons.push(`${ctxName}: ${side} account "${code}" is not a postable account`); bad = true; }
-    }
+    const unknown = (code) => accounts.size > 0 && !accounts.has(code);
+    if (unknown(debit)) { reasons.push(`${ctxName}: debit account "${debit}" is not a postable account`); bad = true; }
+    if (unknown(credit)) { reasons.push(`${ctxName}: credit account "${credit}" is not a postable account`); bad = true; }
     let taxCodeId = null;
     if (taxRaw) {
       taxCodeId = taxCodes.get(taxRaw) || taxCodes.get(taxRaw.toUpperCase()) || null;

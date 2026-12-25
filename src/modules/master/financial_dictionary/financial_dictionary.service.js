@@ -210,9 +210,11 @@ async function startReview(c, { actor = {}, enqueue }) {
 /** Why a line's posting differs from the suggestion, in one line each. Pure. */
 function postingDifferences(item, current, suggestion) {
   const reasons = [];
-  if (suggestion.direction !== item.direction) reasons.push(`direction: ${item.direction} here, ${suggestion.direction} suggested`);
+  // The screen's own words for a direction: "Revenue", and not REVENUE.
+  const words = (direction) => direction.charAt(0) + direction.slice(1).toLowerCase();
+  if (suggestion.direction !== item.direction) reasons.push(`Direction: ${words(item.direction)} here, ${words(suggestion.direction)} suggested`);
   if (Boolean(suggestion.is_disbursement) !== Boolean(item.is_disbursement)) {
-    reasons.push(suggestion.is_disbursement ? "suggested as a débours (re-billed at cost, no VAT)" : "suggested as not a débours");
+    reasons.push(suggestion.is_disbursement ? "Suggested as a débours (re-billed at cost, no VAT)" : "Suggested as not a débours");
   }
   const byCtx = new Map(current.map((r) => [r.applies_context, r]));
   for (const s of suggestion.rules) {
@@ -327,9 +329,10 @@ async function linkSibling(c, { id, linkTo = null, standsAlone = false, actor = 
         [group, item.direction, id],
       );
       if (clash[0] || (target.direction === item.direction)) {
+        const answer = dictionarySibling.answerFor(dictionarySibling.modeOf(item.direction), "en");
         throw new AppError(
           "SIBLING_MODE_TAKEN",
-          `That service already has a ${dictionarySibling.answerFor(dictionarySibling.modeOf(item.direction), "en").toLowerCase()} line${clash[0] ? ` (${clash[0].code})` : ""}. A service holds one line per way it is charged.`,
+          `That service already has a line "${answer}"${clash[0] ? ` (${clash[0].code})` : ""}. A service holds one line per way it is charged.`,
           409,
         );
       }
@@ -617,7 +620,9 @@ async function update(c, { id, patch, actor }) {
     if (kept) {
       throw new AppError(
         "LINE_ON_SERVICES",
-        `This line is still offered on ${kept === 1 ? "1 service" : `${kept} services`}. Take it off them before you make it an overhead.`,
+        kept === 1
+          ? "This line is still offered on 1 service. Take it off that service before you make it an overhead."
+          : `This line is still offered on ${kept} services. Take it off them before you make it an overhead.`,
         422,
       );
     }
@@ -905,6 +910,7 @@ async function rateEvolution(c, id, q = {}) {
         container_type_ref_id: r.container_type_ref_id || null,
         container_type_code: r.container_type_code || null,
         container_type_name: r.container_type_name || null,
+        container_type_name_fr: r.container_type_name_fr || null,
         currency: r.currency || base || item.currency || null,
         points: [],
       });
@@ -1056,12 +1062,12 @@ async function importContext(c) {
 
 /** The .xlsx a user downloads: enum dropdowns + this tenant's real references.
  *  Branded via resolveContext on the caller's connection. */
-async function importTemplate(c) {
+async function importTemplate(c, { lang = "en" } = {}) {
   const [ctx, context] = await Promise.all([
     importContext(c),
-    resolveContext(c, { title: "Financial Dictionary Import Template" }),
+    resolveContext(c, { title: importer.WORDS[lang].title }),
   ]);
-  return importer.buildTemplate({ accounts: ctx.accounts, taxCodes: ctx.taxCodes, serviceTypes: ctx.serviceTypes, refs: ctx.refs, context });
+  return importer.buildTemplate({ accounts: ctx.accounts, taxCodes: ctx.taxCodes, serviceTypes: ctx.serviceTypes, refs: ctx.refs, context, lang });
 }
 
 /**
@@ -1199,9 +1205,9 @@ async function importCommit(c, { rows = [], actor, canPrice = true }) {
 
 /** The rejected rows as an .xlsx the user fixes and re-uploads. Branded like
  *  the template it answers, so the fix-and-reupload loop stays one product. */
-async function importErrorFile(c, rejected) {
-  const context = await resolveContext(c, { title: "Financial Dictionary Rejected Rows" });
-  return importer.buildErrorFile(rejected, context);
+async function importErrorFile(c, rejected, { lang = "en" } = {}) {
+  const context = await resolveContext(c, { title: importer.WORDS[lang].rejectedTitle });
+  return importer.buildErrorFile(rejected, context, { lang });
 }
 
 /* ── dictionary_ref registry (dropdown values, gear-modal editable) ─────────── */

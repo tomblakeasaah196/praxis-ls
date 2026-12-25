@@ -187,7 +187,7 @@ async function discard(client, { id, actor = {} }) {
     if (check.history.length) {
       throw new AppError(
         "CLIENT_HAS_HISTORY",
-        `This client already has ${check.history.map((h) => `${h.count} ${h.label}`).join(", ")}. Deactivate instead.`,
+        `This client already has ${check.history.map((h) => `${h.label} (${h.count})`).join(", ")}. Deactivate instead.`,
         409,
         { history: check.history },
       );

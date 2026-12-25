@@ -16,7 +16,10 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, trc, tv, currentLocale } from "@/lib/i18n";
+import { tr, trc, tn, tv, currentLocale } from "@/lib/i18n";
+import { countryName, countryTerms, currencyName, currencyTerms } from "@/lib/names";
+import { fold } from "@/lib/search-match";
+import { serverWords } from "@/lib/server-words";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
@@ -41,7 +44,7 @@ import { Modal, Field, Select, ConfirmDialog } from "@/components/ui/modal";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useToast } from "@/components/ui/toast";
 import { PageSettingsButton } from "@/components/page-settings-button";
-import { smartCell, num, dateTimeFmt, dateFmt, todayISO } from "@/lib/format";
+import { num, dateTimeFmt, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 
 /* ── Types ────────────────────────────────────────────────────────────────── */
@@ -266,6 +269,9 @@ function Sparkline({
   const cur = active != null ? points[active] : null;
   const first = points[0];
   const last = points[points.length - 1];
+  /** "01/12/2026: 1 EUR = 655.957 XAF" */
+  const said = (p: SparkPoint) =>
+    tv("{{label}}: {{value}}", { label: dateFmt(p.date), value: `1 ${quote} = ${fmtSig(p.value)} ${base}` });
 
   /** Map a pointer event on the SVG to the nearest point index (viewBox units). */
   const nearest = (e: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>): number | null => {
@@ -284,7 +290,12 @@ function Sparkline({
         height={h}
         viewBox={`0 0 ${w} ${h}`}
         role="img"
-        aria-label={`Rate trend for ${base}→${quote}, ${points.length} points from ${dateFmt(first.date)} to ${dateFmt(last.date)}`}
+        aria-label={tv("Rate trend for {{pair}}, {{n}} points from {{from}} to {{to}}", {
+          pair: `${base}→${quote}`,
+          n: points.length,
+          from: dateFmt(first.date),
+          to: dateFmt(last.date),
+        })}
         className="overflow-visible"
         onMouseMove={(e) => setActive(nearest(e))}
         onMouseLeave={() => setActive(null)}
@@ -326,7 +337,7 @@ function Sparkline({
               r={2}
               tabIndex={0}
               role="button"
-              aria-label={`${dateFmt(p.date)}: 1 ${quote} = ${fmtSig(p.value)} ${base}${p.override ? " (manual override)" : ""}`}
+              aria-label={p.override ? tv("{{point}} (manual override)", { point: said(p) }) : said(p)}
               className="cursor-pointer fill-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onFocus={() => setActive(i)}
               onBlur={() => setActive((a) => (a === i ? null : a))}
@@ -354,12 +365,12 @@ function Sparkline({
       >
         {cur ? (
           <span className="num whitespace-nowrap">
-            {dateFmt(cur.date)}: 1 {quote} = {fmtSig(cur.value)} {base}
-            {cur.override ? " · manual" : cur.source ? ` · ${cur.source}` : ""}
+            {said(cur)}
+            {cur.override ? ` · ${tr("manual")}` : cur.source ? ` · ${cur.source}` : ""}
           </span>
         ) : (
           <span className="whitespace-nowrap">
-            Hover or focus a point for its date and exact rate.
+            {tr("Hover or focus a point for its date and exact rate.")}
           </span>
         )}
       </div>
@@ -389,13 +400,9 @@ function CountryChips({
 
   const shown = React.useMemo(() => {
     if (!expanded) return countries.slice(0, COUNTRY_PREVIEW);
-    const needle = q.trim().toLowerCase();
+    const needle = fold(q);
     if (!needle) return countries;
-    return countries.filter(
-      (c) =>
-        c.name.toLowerCase().includes(needle) ||
-        c.code.toLowerCase().includes(needle),
-    );
+    return countries.filter((c) => countryTerms(c.code).includes(needle));
   }, [countries, expanded, q]);
 
   const Chip = (co: { code: string; name: string }) => (
@@ -404,7 +411,7 @@ function CountryChips({
       className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
     >
       <span aria-hidden>{flagOf(co.code)}</span>
-      {co.name}
+      {countryName(co.code)}
     </span>
   );
 
@@ -412,7 +419,7 @@ function CountryChips({
     <div className="mt-4">
       <div className="mb-1 flex items-center justify-between gap-2">
         <div className="text-xs text-muted-foreground">
-          Used in {total} {total === 1 ? "country" : "countries"}
+          {tn(total, "Used in {{n}} country", "Used in {{n}} countries")}
         </div>
         {hidden > 0 && (
           <button
@@ -424,15 +431,15 @@ function CountryChips({
               setQ("");
             }}
           >
-            {expanded ? "Show fewer" : `Show all ${total}`}
+            {expanded ? tr("Show Fewer") : tv("Show All {{n}}", { n: total })}
           </button>
         )}
       </div>
       {expanded && hidden > 0 && (
         <Input
           className="mb-2"
-          placeholder="Search countries…"
-          aria-label="Search countries"
+          placeholder={tr("Search countries…")}
+          aria-label={tr("Search countries")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -446,7 +453,7 @@ function CountryChips({
       >
         {shown.length === 0 ? (
           <span className="px-1 py-0.5 text-xs text-muted-foreground">
-            No country matches “{q}”.
+            {tv("No country matches “{{q}}”.", { q: q.trim() })}
           </span>
         ) : (
           shown.map(Chip)
@@ -458,7 +465,7 @@ function CountryChips({
             aria-expanded={false}
             onClick={() => setExpanded(true)}
           >
-            +{hidden} more
+            {tv("+{{n}} more", { n: hidden })}
           </button>
         )}
       </div>
@@ -485,6 +492,16 @@ function SectionCard({
     </div>
   );
 }
+
+/** Where a rate comes from: the feed, by its own name, or a person. */
+const sourceName = (source?: string | null): string => (source === "manual" ? tr("Manual") : source || "—");
+
+/**
+ * The name to save. Left as the form offered it, it stays Praxis's own, so each reader has the currency in
+ * their language; only a name somebody typed is the company's.
+ */
+const keptName = (code: string, typed: string, stored?: string | null): string =>
+  typed.trim() === currencyName(code, stored) ? stored || ccyLib.byCode(code)?.name || typed.trim() : typed.trim();
 
 /* ── Add currency (from the ISO-4217 catalogue) ───────────────────────────── */
 
@@ -520,7 +537,7 @@ function AddCurrencyModal({
     setCode(c);
     const cat = ccyLib.byCode(c);
     if (cat) {
-      setName(cat.name);
+      setName(currencyName(c));
       setSymbol(cat.symbol || "");
       setDecimals(cat.decimals);
     }
@@ -534,7 +551,7 @@ function AddCurrencyModal({
         method: "POST",
         body: {
           code,
-          name,
+          name: keptName(code, name),
           symbol: symbol || null,
           decimals: Number(decimals),
         },
@@ -555,12 +572,12 @@ function AddCurrencyModal({
       open={open}
       onClose={onClose}
       title={tr("Add Currency")}
-      description="Search the ISO-4217 library by currency or by country ('Holland' finds EUR). Details prefill from the catalogue and stay editable."
+      description={tr("Search the ISO-4217 library by currency or by country ('Holland' finds EUR). Details prefill from the catalogue and stay editable.")}
       size="lg"
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
             {tr("Add Currency")}
@@ -589,7 +606,7 @@ function AddCurrencyModal({
               <Input
                 value={symbol}
                 onChange={(e) => setSymbol(e.target.value)}
-                placeholder="e.g. €"
+                placeholder={tr("e.g. €")}
               />
             </Field>
             <Field
@@ -642,7 +659,7 @@ function EditCurrencyModal({
 
   React.useEffect(() => {
     if (!row) return;
-    setName(row.name ?? "");
+    setName(currencyName(row.code, row.name));
     setSymbol(row.symbol ?? "");
     setDecimals(row.decimals ?? 2);
     setError(null);
@@ -659,7 +676,7 @@ function EditCurrencyModal({
       await tenant(`/currencies/${row.code}`, {
         method: "PATCH",
         body: {
-          name: name.trim(),
+          name: keptName(row.code, name, row.name),
           symbol: symbol || null,
           ...(changedDecimals ? { decimals: Number(decimals) } : {}),
         },
@@ -677,19 +694,19 @@ function EditCurrencyModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={row ? `Edit ${row.code}` : "Edit Currency"}
-      description="Change how this currency is named and formatted. The code is fixed."
+      title={row ? tv("Edit {{code}}", { code: row.code }) : tr("Edit Currency")}
+      description={tr("Change how this currency is named and formatted. The code is fixed.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             onClick={submit}
             loading={busy}
             disabled={!name.trim() || busy}
           >
-            Save
+            {tr("Save")}
           </Button>
         </>
       }
@@ -785,6 +802,8 @@ function SetRateForm({
   const fixed = base && quote ? ccyLib.fixedParity(quote, base) : null;
   const canSubmit =
     !!base && !!quote && base !== quote && !fixed && stored > 0 && !busy;
+  const baseName = base || trc("base", "currency");
+  const quoteName = quote || trc("quote", "currency");
 
   async function submit() {
     setBusy(true);
@@ -808,11 +827,11 @@ function SetRateForm({
       open={open}
       onClose={onClose}
       title={tr("Set FX Rate")}
-      description="Record a manual rate for a currency pair (as-of dated). It stands over the daily feed until a newer rate replaces it or you choose “Follow the feed again”."
+      description={tr("Record a manual rate for a currency pair (as-of dated). It stands over the daily feed until a newer rate replaces it or you choose “Follow the feed again”.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
             {trc("Save Rate", "fx")}
@@ -821,7 +840,7 @@ function SetRateForm({
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={tr("Base")} required>
+        <Field label={trc("Base", "fx")} required>
           <Select value={base} onChange={(e) => setBase(e.target.value)}>
             <option value="">{tr("Select…")}</option>
             {codes.map((c) => (
@@ -832,13 +851,16 @@ function SetRateForm({
           </Select>
         </Field>
         <Field
-          label={tr("Quote")}
+          label={trc("Quote", "fx")}
           required
           error={
             base && quote && base === quote
               ? tr("Base and quote must differ")
               : fixed
-                ? `${tr("Fixed parity")} (${fixed.authority}): 1 ${quote} = ${fmtSig(fixed.rate)} ${base}. ${tr("It cannot be set by hand.")}`
+                ? tv("Fixed parity ({{authority}}): {{rate}}. It cannot be set by hand.", {
+                    authority: fixed.authority,
+                    rate: `1 ${quote} = ${fmtSig(fixed.rate)} ${base}`,
+                  })
                 : undefined
           }
         >
@@ -855,8 +877,11 @@ function SetRateForm({
           label={tr("Rate")}
           hint={
             stored > 0
-              ? `1 ${quote || "quote"} = ${rate} ${base || "base"} · saved as 1 ${base || "base"} = ${fmtRate(stored)} ${quote || "quote"}`
-              : `1 ${quote || "quote"} = ? ${base || "base"}`
+              ? tv("{{typed}} · saved as {{stored}}", {
+                  typed: `1 ${quoteName} = ${rate} ${baseName}`,
+                  stored: `1 ${baseName} = ${fmtRate(stored)} ${quoteName}`,
+                })
+              : `1 ${quoteName} = ? ${baseName}`
           }
           error={
             tooLarge
@@ -965,7 +990,7 @@ function FxSettingsModal({
       open={open}
       onClose={onClose}
       title={tr("Automatic FX Sync")}
-      description="Daily rates from exchangerate-api.com, against every active currency, every night. The key is encrypted. Only the last 4 characters are ever shown."
+      description={tr("Daily rates from exchangerate-api.com, against every active currency, every night. The key is encrypted. Only the last 4 characters are ever shown.")}
       headerRight={
         <Pill tone={isSet ? "ok" : "mute"}>
           <span>{isSet ? `${tr("Key Set")} …${last4}` : tr("No Key")}</span>
@@ -979,10 +1004,10 @@ function FxSettingsModal({
             onClick={test}
             disabled={!isSet && !secret}
           >
-            Test
+            {trc("Test", "action")}
           </Button>
           <Button loading={busy} onClick={save} disabled={!secret}>
-            Save
+            {tr("Save")}
           </Button>
         </>
       }
@@ -992,8 +1017,8 @@ function FxSettingsModal({
           label={tr("API Key")}
           hint={
             isSet
-              ? "Leave blank to keep the current key."
-              : "Paste your exchangerate-api.com key."
+              ? tr("Leave blank to keep the current key.")
+              : tr("Paste your exchangerate-api.com key.")
           }
         >
           <Input
@@ -1096,7 +1121,12 @@ function CurrencyDossier({
         const n = r.rebased?.length ?? 0;
         toast.success(
           n > 0
-            ? tv("{{code}} is now the base currency. {{n}} rates were converted.", { code, n })
+            ? tn(
+                n,
+                "{{code}} is now the base currency. {{n}} rate was converted.",
+                "{{code}} is now the base currency. {{n}} rates were converted.",
+                { code },
+              )
             : tv("{{code}} is now the base currency", { code }),
         );
       } else if (kind === "delete") {
@@ -1145,7 +1175,7 @@ function CurrencyDossier({
   if (!d)
     return (
       <div className="rounded-2xl border bg-card p-8">
-        <LoadingRow label="Loading currency…" />
+        <LoadingRow label={tr("Loading currency…")} />
       </div>
     );
 
@@ -1207,7 +1237,7 @@ function CurrencyDossier({
                 </Pill>
                 {c.most_used && <Pill tone="orange">{tr("Most Used")}</Pill>}
               </div>
-              <p className="text-sm text-muted-foreground">{c.name}</p>
+              <p className="text-sm text-muted-foreground">{currencyName(c.code, c.name)}</p>
             </div>
           </div>
           {(mayEdit || offerDelete) && (
@@ -1284,7 +1314,7 @@ function CurrencyDossier({
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Stat
-            label={tr("Added")}
+            label={trc("Added", "date")}
             value={c.created_at ? dateFmt(c.created_at) : "—"}
           />
           <Stat
@@ -1297,7 +1327,7 @@ function CurrencyDossier({
 
       {/* Rate history & trend */}
       <SectionCard
-        title={`${tr("Rate History vs")} ${d.base ?? tr("Base")}`}
+        title={d.base ? tv("Rate History vs {{base}}", { base: d.base }) : tr("Rate History")}
         right={
           points.length >= 2 && d.base ? (
             <Sparkline
@@ -1318,11 +1348,11 @@ function CurrencyDossier({
         {c.is_base ? (
           /* @prose:keep says why a base currency has no rate to set. */
           <p className="text-sm text-muted-foreground">
-            This is the base currency. Every amount is expressed relative to it.
+            {tr("This is the base currency. Every amount is expressed relative to it.")}
           </p>
         ) : !d.base ? (
           <p className="text-sm text-muted-foreground">
-            No base currency is set yet.
+            {tr("No base currency is set yet.")}
           </p>
         ) : (
           <>
@@ -1358,9 +1388,9 @@ function CurrencyDossier({
               {fixed ? null : (
                 latest && (
                   <div className="text-xs text-muted-foreground">
-                    {smartCell(latest.source)} · {dateFmt(latest.as_of_date)}
+                    {sourceName(latest.source)} · {dateFmt(latest.as_of_date)}
                     {latest.fetched_at
-                      ? ` · ${tr("fetched")} ${dateTimeFmt(latest.fetched_at)}`
+                      ? ` · ${tv("fetched {{when}}", { when: dateTimeFmt(latest.fetched_at) })}`
                       : ""}
                   </div>
                 )
@@ -1393,7 +1423,10 @@ function CurrencyDossier({
                   )
                 }
               >
-                {`${tr("A manual rate stands")}: 1 ${code} = ${fmtQuoted(standing.rate)} ${d.base} (${dateFmt(standing.as_of_date)}${standing.set_by_name ? ` · ${standing.set_by_name}` : ""}). ${tr("The daily feed does not replace it until you release it.")}`}
+                {tv("A manual rate stands: {{rate}} ({{set}}). The daily feed does not replace it until you release it.", {
+                  rate: `1 ${code} = ${fmtQuoted(standing.rate)} ${d.base}`,
+                  set: [dateFmt(standing.as_of_date), standing.set_by_name].filter(Boolean).join(" · "),
+                })}
               </Callout>
             )}
             {fixed && history.length > 0 && (
@@ -1421,7 +1454,7 @@ function CurrencyDossier({
                       <TR>
                         <TH>{tr("As Of")}</TH>
                         <TH className="text-right">
-                          {tr("Rate")} ({d.base} per 1 {code})
+                          {tv("Rate ({{base}} per 1 {{code}})", { base: d.base, code })}
                         </TH>
                         <TH>{tr("Source")}</TH>
                         <TH>{tr("Override")}</TH>
@@ -1444,11 +1477,11 @@ function CurrencyDossier({
                           <TD className="num text-right text-sm">
                             {fmtQuoted(r.rate)}
                           </TD>
-                          <TD className="text-sm">{smartCell(r.source)}</TD>
+                          <TD className="text-sm">{sourceName(r.source)}</TD>
                           <TD className="text-sm">
                             {r.is_override ? (
                               <Pill tone={r.released_at ? "mute" : "warn"}>
-                                {r.released_at ? tr("Released") : tr("Manual")}
+                                {r.released_at ? trc("Released", "rate") : tr("Manual")}
                               </Pill>
                             ) : (
                               "—"
@@ -1493,7 +1526,7 @@ function CurrencyDossier({
         title={tr("Usage Across the System")}
         right={
           <Pill tone={d.usage_total > 0 ? "blue" : "mute"}>
-            <span>{tv("{{n}} records", { n: num(d.usage_total) })}</span>
+            <span>{tn(d.usage_total, "{{n}} record", "{{n}} records")}</span>
           </Pill>
         }
       >
@@ -1508,7 +1541,7 @@ function CurrencyDossier({
                 key={u.table}
                 className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
               >
-                <span>{u.label}</span>
+                <span>{tr(u.label)}</span>
                 <span className="num font-medium">{num(u.count)}</span>
               </div>
             ))}
@@ -1526,7 +1559,7 @@ function CurrencyDossier({
                 <span className="num font-medium">
                   1 {code} = {fmtQuoted(d.last_sync.rate)} {d.base}
                 </span>{" "}
-                · {smartCell(d.last_sync.source)}
+                · {sourceName(d.last_sync.source)}
                 <div className="text-xs text-muted-foreground">
                   {d.last_sync.fetched_at
                     ? dateTimeFmt(d.last_sync.fetched_at)
@@ -1599,7 +1632,7 @@ function CurrencyDossier({
         onClose={() => setConfirm(null)}
         onConfirm={() => run("release")}
         busy={busy}
-        title={`${tr("Release the manual rate for")} ${code}?`}
+        title={tv("Release the manual rate for {{code}}?", { code })}
         body={
           <>
             {tr(
@@ -1711,16 +1744,31 @@ function SyncStatusBanner({
         : tr("Rates do not update by themselves each night."),
     );
   if (run) {
+    const when = lastAt ? dateTimeFmt(lastAt) : null;
+    const reason = run.reason ? serverWords(run.reason) : null;
     if (run.status === "error")
       bits.push(
-        `${tr("Last sync failed")}${lastAt ? ` ${dateTimeFmt(lastAt)}` : ""}${run.reason ? `: ${run.reason}` : "."}`,
+        when
+          ? reason
+            ? tv("Last sync failed {{when}}: {{reason}}", { when, reason })
+            : tv("Last sync failed {{when}}.", { when })
+          : reason
+            ? tv("Last sync failed: {{reason}}", { reason })
+            : tr("Last sync failed."),
       );
     else if (run.status === "skipped")
-      bits.push(`${tr("Last sync was skipped")}${run.reason ? `: ${run.reason}` : "."}`);
-    else if (okRun)
-      bits.push(
-        `${tr("Last synced")} ${lastAt ? dateTimeFmt(lastAt) : tr("recently")} (${run.updated_count} ${run.updated_count === 1 ? tr("rate") : tr("rates")}${run.trigger === "cron" ? `, ${tr("nightly")}` : ""})${run.unsupported?.length ? ` · ${tr("no rate for")} ${run.unsupported.join(", ")}` : ""}${run.reason ? ` · ${run.reason}` : ""}.`,
-      );
+      bits.push(reason ? tv("Last sync was skipped: {{reason}}", { reason }) : tr("Last sync was skipped."));
+    else if (okRun) {
+      const rates = tn(run.updated_count, "{{n}} rate", "{{n}} rates");
+      const parts = [
+        when
+          ? tv("Last synced {{when}} ({{rates}})", { when, rates: run.trigger === "cron" ? tv("{{rates}}, nightly", { rates }) : rates })
+          : tv("Last synced recently ({{rates}})", { rates }),
+        run.unsupported?.length ? tv("no rate for {{list}}", { list: run.unsupported.join(", ") }) : null,
+        reason,
+      ];
+      bits.push(`${parts.filter(Boolean).join(" · ").replace(/\.$/, "")}.`);
+    }
     if (stale && okRun) bits.push(tr("Rates may be out of date."));
   } else {
     bits.push(tr("No sync has run yet."));
@@ -1817,13 +1865,9 @@ export function CurrenciesPage() {
   }, [cur.rows]);
 
   const filtered = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = fold(q);
     if (!needle) return rows;
-    return rows.filter(
-      (c) =>
-        String(c.code).toLowerCase().includes(needle) ||
-        String(c.name).toLowerCase().includes(needle),
-    );
+    return rows.filter((c) => `${currencyTerms(String(c.code))} ${fold(String(c.name ?? ""))}`.includes(needle));
   }, [rows, q]);
 
   const codes = rows.map((c) => String(c.code)).filter(Boolean);
@@ -1872,21 +1916,22 @@ export function CurrenciesPage() {
       if (r.skipped === true)
         setSyncMsg({
           ok: false,
-          text: r.reason || tr("The sync was skipped."),
+          text: r.reason ? serverWords(r.reason) : tr("The sync was skipped."),
         });
       else {
         const n = r.updated?.length ?? 0;
         const missing = r.unsupported?.length ?? 0;
         const tail = missing
-          ? ` (${tr("no rate from the provider for")} ${r.unsupported!.join(", ")})`
+          ? ` (${tv("no rate from the provider for {{list}}", { list: r.unsupported!.join(", ") })})`
           : "";
         const fixedTail = r.fixed?.length
-          ? ` ${r.fixed.map((f) => `${f.quote} (${f.authority})`).join(", ")} ${tr("at fixed parity: not synced.")}`
+          ? ` ${tv("{{list}} at fixed parity: not synced.", { list: r.fixed.map((f) => `${f.quote} (${f.authority})`).join(", ") })}`
           : "";
-        setSyncMsg({
-          ok: true,
-          text: `${tv("Synced {{n}} rates for {{base}}", { n, base: r.base ?? "" })}${r.fetched_at ? ` ${tr("at")} ${dateTimeFmt(r.fetched_at)}` : ""}${tail}.${fixedTail}`,
-        });
+        const base = r.base ?? "";
+        const synced = r.fetched_at
+          ? tn(n, "Synced {{n}} rate for {{base}} at {{when}}", "Synced {{n}} rates for {{base}} at {{when}}", { base, when: dateTimeFmt(r.fetched_at) })
+          : tn(n, "Synced {{n}} rate for {{base}}", "Synced {{n}} rates for {{base}}", { base });
+        setSyncMsg({ ok: true, text: `${synced}${tail}.${fixedTail}` });
       }
       reloadAll();
     } catch (e) {
@@ -1904,7 +1949,7 @@ export function CurrenciesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title={tr("Currencies")}
-        description="Add currencies from the world library, set your base, sync live rates, and open a 360 on any one. A manual rate stands until you release it; the CFA franc and euro parity is fixed."
+        description={tr("Add currencies from the world library, set your base, sync live rates, and open a 360 on any one. A manual rate stands until you release it; the CFA franc and euro parity is fixed.")}
         action={
           (mayEdit || mayEditSettings) && (
             <div className="flex flex-wrap items-center gap-2">
@@ -1962,7 +2007,7 @@ export function CurrenciesPage() {
       ) : (
         <SplitPane
           storageKey="settings.currencies"
-          label="Currency list width"
+          label={tr("Currency list width")}
           defaultSize={300}
           min={240}
           max={520}
@@ -1970,7 +2015,7 @@ export function CurrenciesPage() {
           active={!!selId}
           recordKey={selId}
           onClose={() => pick(null)}
-          sheetTitle={openCurrency ? `${openCurrency.code} · ${openCurrency.name}` : selId}
+          sheetTitle={openCurrency ? `${openCurrency.code} · ${currencyName(openCurrency.code, openCurrency.name)}` : selId}
         >
           <IndexPane>
             <Input
@@ -1998,7 +2043,7 @@ export function CurrenciesPage() {
                     </span>
                     <span className="num w-10 font-medium">{c.code}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {c.name}
+                      {currencyName(c.code, c.name)}
                     </span>
                     {/* One pill vocabulary with the 360 (audit C-08). */}
                     {c.is_base && <Pill tone="blue">{tr("Base")}</Pill>}

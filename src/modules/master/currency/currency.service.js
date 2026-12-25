@@ -17,6 +17,7 @@ const { currencies } = require("@praxis/shared");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const { dayFirst } = require("../../../shared/date/day-first");
 
 const today = () => new Date().toISOString().slice(0, 10);
 const up = (c) => String(c || "").toUpperCase().trim();
@@ -38,7 +39,7 @@ async function rateFor(client, { base, quote, date }) {
   if (fixed) return { base: b, quote: q, ...fixed };
   const rows = await repo.ratesForPair(client, b, q, d);
   const row = pickRate(rows, b, q, d);
-  if (!row) throw new AppError("NO_FX_RATE", "No FX rate for " + b + "->" + q + " on/before " + d, 422);
+  if (!row) throw new AppError("NO_FX_RATE", `No exchange rate from ${b} to ${q} on or before ${dayFirst(d)}`, 422);
   return row;
 }
 
@@ -126,7 +127,7 @@ async function rateMap(client, { date, extra = [] } = {}) {
 }
 
 async function setRate(client, { base, quote, rate, asOfDate, source = "manual", isOverride = true, actor = {} }) {
-  if (!(Number(rate) > 0)) throw new AppError("BAD_RATE", "rate must be > 0", 422);
+  if (!(Number(rate) > 0)) throw new AppError("BAD_RATE", "The rate must be above 0", 422);
   const fixed = currencies.fixedParity(base, quote);
   if (fixed) throw new AppError("FIXED_PARITY", fixedParityMessage(fixed), 422, { base: fixed.base, quote: fixed.quote, rate: fixed.rate, authority: fixed.authority });
   // Persist the actor on the rate row (audit #9 — "who set it") AND in the
@@ -224,7 +225,7 @@ const dossier = (client, code) => dossierSvc.dossier(client, code);
  * embedded in the 360; this endpoint serves the "load more" beyond it.
  */
 async function rateHistoryPage(client, { base, quote, limit, offset } = {}) {
-  if (!base || !quote) throw new AppError("VALIDATION_ERROR", "base and quote are required", 422);
+  if (!base || !quote) throw new AppError("VALIDATION_ERROR", "Choose both currencies of the pair", 422);
   const r = await repo.rateHistory(client, { base, quote, limit, offset });
   return { data: r.rows, total: r.total, limit: r.limit, offset: r.offset, has_more: r.offset + r.rows.length < r.total };
 }

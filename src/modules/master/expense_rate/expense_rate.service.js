@@ -16,6 +16,7 @@ const importer = require("./expense_rate.import");
 const { resolveContext } = require("../../../services/spreadsheet");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { dayFirst } = require("../../../shared/date/day-first");
 const { expenseRate } = require("@praxis/shared");
 const currencyRepo = require("../currency/currency.repo");
 
@@ -24,11 +25,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 const dayOf = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 /** The day before an ISO day: where a superseded rate's window closes. */
 const dayBefore = (iso) => new Date(Date.parse(dayOf(iso) + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
-/** A day as a PERSON reads it here, day-first, for a message on screen. */
-const dayFirst = (v) => {
-  const [y, m, d] = dayOf(v).split("-");
-  return d && m && y ? `${d}/${m}/${y}` : dayOf(v);
-};
 
 /** The company's base currency: what a rate is in unless someone says
  *  otherwise (services audit X-06; never a hard-coded XAF). */
@@ -286,12 +282,12 @@ async function importContext(client) {
 /** The .xlsx a user downloads: the column contract + this tenant's real values.
  *  Branded via resolveContext on the caller's connection — the template is the
  *  artefact a customer sees first, so it wears the tenant's colours. */
-async function importTemplate(client) {
+async function importTemplate(client, { lang = "en" } = {}) {
   const [ctx, context] = await Promise.all([
     importContext(client),
-    resolveContext(client, { title: "Expense Rates Import Template" }),
+    resolveContext(client, { title: lang === "fr" ? "Modèle d'importation des taux de frais" : "Expense Rates Import Template" }),
   ]);
-  return importer.buildTemplate({ ...ctx, context });
+  return importer.buildTemplate({ ...ctx, context, lang });
 }
 
 /** Parse + validate an upload. Writes NOTHING — staging first, like the dict

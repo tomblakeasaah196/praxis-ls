@@ -177,3 +177,92 @@ describe("expense-rate template round-trip", () => {
     expect(ref.getCell("B3").value).toBe("Ocean freight");
   });
 });
+
+describe("the templates in French", () => {
+  const load = async (buf) => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    return wb;
+  };
+  const DICT = {
+    context: CONTEXT,
+    lang: "fr",
+    accounts: [{ code: "6271", label_fr: "Services bancaires" }],
+    taxCodes: [],
+    serviceTypes: [{ key: "FREIGHT", service_type_id: "st-1", name_en: "Freight", name_fr: "Fret" }],
+    refs: { SUBCATEGORY: [{ code: "THC", name_en: "Terminal handling", name_fr: "Manutention" }], UNIT: [{ code: "CONTAINER_20", name_en: "20' container" }], PROOF_SOURCE: [], PROVIDER_KIND: [] },
+  };
+
+  it("words every column, in both", () => {
+    for (const c of [...DICT_COLUMNS, ...RATE_COLUMNS]) expect(c.fr?.header).toBeTruthy();
+    for (const c of DICT_COLUMNS.filter((x) => x.enum)) expect(Object.keys(c.fr.words).sort()).toEqual([...c.enum].sort());
+  });
+
+  it("writes a dropdown Excel accepts: no comma in a word, 255 characters at most", () => {
+    for (const c of DICT_COLUMNS.filter((x) => x.enum)) {
+      const words = Object.values(c.fr.words);
+      expect(words.filter((w) => w.includes(","))).toEqual([]);
+      expect(words.join(",").length).toBeLessThanOrEqual(255);
+      expect(new Set(words).size).toBe(words.length);
+    }
+  });
+
+  it("the dictionary's: headers, dropdowns, sample and reference, and reads back as codes", async () => {
+    const buf = await dict.buildTemplate(DICT);
+    const wb = await load(buf);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Lignes", "Référence"]);
+    const ws = wb.getWorksheet("Lignes");
+    const at = (key) => DICT_COLUMNS.findIndex((c) => c.key === key) + 1;
+    expect(ws.getRow(1).getCell(at("direction")).value).toBe("Nature *");
+    expect(ws.getCell(3, at("direction")).dataValidation.formulae[0]).toBe('"Chiffre d\'affaires,Dépense,Débours,Immobilisation"');
+    expect(ws.getCell(3, at("is_billable")).dataValidation.formulae[0]).toBe('"O,N"');
+    expect(ws.getCell(2, at("receipt_requirement")).value).toBe("Toujours exigé");
+
+    // The sample is skipped, as in English; once its description is changed, it is a row like any other.
+    expect((await dict.parseUpload(buf)).sample_skipped).toBe(1);
+    ws.getCell(2, at("description")).value = "Notre ligne";
+    const parsed = await dict.parseUpload(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(parsed.sheet).toBe("Lignes");
+    expect(parsed.rows[0]).toMatchObject({ category: "disbursement", direction: "DISBURSEMENT", applicability_mode: "ANY_OPERATIONS", receipt_requirement: "ALWAYS_REQUIRED", is_billable: "O" });
+    const lookups = {
+      accounts: new Set(["4731", "4011", "4111"]),
+      refs: { SUBCATEGORY: ["THC"], UNIT: ["CONTAINER_20"], PROOF_SOURCE: ["PORT_TERMINAL"], PROVIDER_KIND: ["PORT_TERMINAL"] },
+    };
+    expect(rules.validateImportRow(parsed.rows[0], lookups)).toMatchObject({ valid: true, reasons: [], data: { is_billable: true, requires_justification: false } });
+  });
+
+  it("the rejected rows come back in French words, a wrong one as it was typed, and read back as codes", async () => {
+    const buf = await dict.buildErrorFile(
+      [{ row: 4, reasons: ["La catégorie est obligatoire"], raw: { label_fr: "Fret", category: "nimporte", direction: "REVENUE" } }],
+      CONTEXT,
+      { lang: "fr" },
+    );
+    const ws = (await load(buf)).getWorksheet("Lignes rejetées");
+    expect(ws.getRow(1).getCell(2).value).toBe("Motif du rejet");
+    expect(ws.getCell("B2").value).toBe("La catégorie est obligatoire");
+    expect((await dict.parseUpload(buf)).rows[0]).toMatchObject({ label_fr: "Fret", category: "nimporte", direction: "REVENUE" });
+  });
+
+  it("the expense rates': its own words, and the same keys once filled in", async () => {
+    const buf = await rates.buildTemplate({
+      context: CONTEXT,
+      lang: "fr",
+      dictionaryItems: [{ dictionary_item_id: "d-1", code: "OCEAN_FREIGHT", label_en: "Ocean freight", label_fr: "Fret maritime" }],
+      rateProviders: [{ rate_provider_id: "p-1", code: "MAERSK", name: "Maersk" }],
+      containerTypes: [],
+    });
+    const wb = await load(buf);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Taux", "Référence"]);
+    expect(wb.getWorksheet("Référence").getCell("B3").value).toBe("Fret maritime");
+    const ws = wb.getWorksheet("Taux");
+    const cells = { dictionary_item: "Fret maritime", rate_provider: "Maersk", rate: 1250.5, currency: "XAF", effective_from: "01/09/2026" };
+    for (const [key, value] of Object.entries(cells)) ws.getCell(2, RATE_COLUMNS.findIndex((c) => c.key === key) + 1).value = value;
+    const parsed = await rates.parseUploaded(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(parsed.rows).toEqual([cells]);
+  });
+
+  it("carry no em dash or double dash", () => {
+    const said = JSON.stringify([DICT_COLUMNS.map((c) => c.fr), RATE_COLUMNS.map((c) => c.fr), dict.WORDS.fr]);
+    expect(said).not.toMatch(/\u2014|\u2013|--/);
+  });
+});

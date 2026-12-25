@@ -23,7 +23,7 @@
  * independent, so each is behind its own toggle.
  */
 import { Input } from "@/components/ui/input";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { num } from "@/lib/format";
 import { Select } from "@/components/ui/modal";
@@ -316,7 +316,7 @@ export function BracketsEditor({
     <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
       {/* @prose:keep says a simple percentage code needs none of this. */}
       <p className="micro text-muted-foreground">
-        Leave all of these off for a simple percentage code.
+        {tr("Leave all of these off for a simple percentage code.")}
       </p>
 
       {/* Progressive scale (IRPP) */}
@@ -324,15 +324,15 @@ export function BracketsEditor({
         <Toggle
           on={state.scaleOn}
           onChange={(v) => set({ scaleOn: v })}
-          title="Progressive scale (barème)"
-          about="e.g. IRPP annual brackets: a rate per income band."
+          title={tr("Progressive scale (barème)")}
+          about={tr("e.g. IRPP annual brackets: a rate per income band.")}
         />
         {state.scaleOn && (
           <div className="space-y-2 pl-6">
             {state.rows.map((r, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="w-12 shrink-0 micro text-muted-foreground">
-                  Up to
+                <span className="w-16 shrink-0 micro text-muted-foreground">
+                  {tr("Up to")}
                 </span>
                 <Input
                   type="number"
@@ -358,15 +358,15 @@ export function BracketsEditor({
                   size="sm"
                   variant="ghost"
                   onClick={() => removeRow(i)}
-                  aria-label="Remove band"
+                  aria-label={tr("Remove band")}
                 >
                   ✕
                 </Button>
               </div>
             ))}
             <div className="flex items-center gap-2">
-              <span className="w-12 shrink-0 micro text-muted-foreground">
-                Above
+              <span className="w-16 shrink-0 micro text-muted-foreground">
+                {tr("Above")}
               </span>
               <span
                 className="num rounded-md border bg-background px-3 py-2 text-right text-sm text-muted-foreground"
@@ -387,7 +387,7 @@ export function BracketsEditor({
               <span className="micro text-muted-foreground">%</span>
             </div>
             <Button size="sm" variant="outline" onClick={addRow}>
-              + Add band
+              + {tr("Add band")}
             </Button>
 
             {/* Deductions applied before the scale (IRPP) */}
@@ -395,8 +395,8 @@ export function BracketsEditor({
               <Toggle
                 on={state.deductionsOn}
                 onChange={(v) => set({ deductionsOn: v })}
-                title="Pre-tax deductions"
-                about="Applied to the base before the scale (IRPP net-taxable)."
+                title={tr("Pre-tax deductions")}
+                about={tr("Applied to the base before the scale (IRPP net-taxable).")}
               />
               {state.deductionsOn && (
                 <div className="mt-2 space-y-2 pl-6">
@@ -406,11 +406,11 @@ export function BracketsEditor({
                       checked={state.cnpsPension}
                       onChange={(e) => set({ cnpsPension: e.target.checked })}
                     />
-                    Deduct CNPS pension first
+                    {tr("Deduct CNPS pension first")}
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="micro text-muted-foreground">
-                      Professional allowance
+                      {tr("Professional allowance")}
                     </span>
                     <Input
                       type="number"
@@ -425,7 +425,7 @@ export function BracketsEditor({
                     />
                     <span className="micro text-muted-foreground">%</span>
                     <span className="ml-3 micro text-muted-foreground">
-                      Annual abatement
+                      {tr("Annual abatement")}
                     </span>
                     <Input
                       type="number"
@@ -450,8 +450,8 @@ export function BracketsEditor({
         <Toggle
           on={state.capOn}
           onChange={(v) => set({ capOn: v })}
-          title="Contribution cap"
-          about="Base is capped, e.g. CNPS ceiling 750,000 XAF/month."
+          title={tr("Contribution cap")}
+          about={tr("Base is capped, e.g. CNPS ceiling 750,000 XAF/month.")}
         />
         {state.capOn && (
           <div className="flex items-center gap-2 pl-6">
@@ -475,8 +475,8 @@ export function BracketsEditor({
         <Toggle
           on={state.riskOn}
           onChange={(v) => set({ riskOn: v })}
-          title="Risk classes"
-          about="A rate per class, e.g. work-injury office / ops / high."
+          title={tr("Risk classes")}
+          about={tr("A rate per class, e.g. work-injury office / ops / high.")}
         />
         {state.riskOn && (
           <div className="space-y-2 pl-6">
@@ -486,6 +486,7 @@ export function BracketsEditor({
                   className="w-40"
                   value={r.name}
                   onChange={(e) => setRisk(i, { name: e.target.value })}
+                  // @french:keep the class is stored by its code
                   placeholder="office"
                 />
                 <span className="micro text-muted-foreground">→</span>
@@ -503,14 +504,14 @@ export function BracketsEditor({
                   size="sm"
                   variant="ghost"
                   onClick={() => removeRisk(i)}
-                  aria-label="Remove class"
+                  aria-label={tr("Remove class")}
                 >
                   ✕
                 </Button>
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={addRisk}>
-              + Add class
+              + {tr("Add class")}
             </Button>
           </div>
         )}
@@ -521,14 +522,14 @@ export function BracketsEditor({
         <Toggle
           on={state.bandsOn}
           onChange={(v) => set({ bandsOn: v })}
-          title="Fixed amounts by band"
+          title={tr("Fixed amounts by band")}
         />
         {state.bandsOn && (
           <div className="space-y-2 pl-6">
             {state.bands.map((r, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="w-12 shrink-0 micro text-muted-foreground">
-                  Up to
+                <span className="w-16 shrink-0 micro text-muted-foreground">
+                  {tr("Up to")}
                 </span>
                 <Input
                   type="number"
@@ -538,7 +539,7 @@ export function BracketsEditor({
                   value={r.limit}
                   onChange={(e) => setBand(i, { limit: e.target.value })}
                   placeholder="100000"
-                  aria-label={`Band ${i + 1} upper limit`}
+                  aria-label={tv("Band {{n}} upper limit", { n: i + 1 })}
                 />
                 <span className="micro text-muted-foreground">XAF →</span>
                 <Input
@@ -549,22 +550,22 @@ export function BracketsEditor({
                   value={r.amount}
                   onChange={(e) => setBand(i, { amount: e.target.value })}
                   placeholder="750"
-                  aria-label={`Band ${i + 1} amount`}
+                  aria-label={tv("Band {{n}} amount", { n: i + 1 })}
                 />
                 <span className="micro text-muted-foreground">{tr("XAF")}</span>
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => removeBand(i)}
-                  aria-label="Remove band"
+                  aria-label={tr("Remove band")}
                 >
                   ✕
                 </Button>
               </div>
             ))}
             <div className="flex items-center gap-2">
-              <span className="w-12 shrink-0 micro text-muted-foreground">
-                Above
+              <span className="w-16 shrink-0 micro text-muted-foreground">
+                {tr("Above")}
               </span>
               <span
                 className="num rounded-md border bg-background px-3 py-2 text-right text-sm text-muted-foreground"
@@ -581,16 +582,16 @@ export function BracketsEditor({
                 value={state.topAmount}
                 onChange={(e) => set({ topAmount: e.target.value })}
                 placeholder="13000"
-                aria-label="Top band amount"
+                aria-label={tr("Top band amount")}
               />
               <span className="micro text-muted-foreground">{tr("XAF")}</span>
             </div>
             <Button size="sm" variant="outline" onClick={addBand}>
-              + Add band
+              + {tr("Add band")}
             </Button>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="micro text-muted-foreground">
-                Amounts Are
+                {tr("Amounts Are")}
               </span>
               <Select
                 className="w-36"
@@ -598,13 +599,13 @@ export function BracketsEditor({
                 onChange={(e) =>
                   set({ amountPeriod: e.target.value as "month" | "year" })
                 }
-                aria-label="Amounts are per"
+                aria-label={tr("Amounts are per")}
               >
-                <option value="month">Per Month</option>
-                <option value="year">Per Year</option>
+                <option value="month">{tr("Per Month")}</option>
+                <option value="year">{tr("Per Year")}</option>
               </Select>
               <span className="ml-3 micro text-muted-foreground">
-                Nothing Due Below
+                {tr("Nothing Due Below")}
               </span>
               <Input
                 type="number"
@@ -614,7 +615,7 @@ export function BracketsEditor({
                 value={state.floor}
                 onChange={(e) => set({ floor: e.target.value })}
                 placeholder="62000"
-                aria-label="Nothing due below"
+                aria-label={tr("Nothing due below")}
               />
               <span className="micro text-muted-foreground">{tr("XAF")}</span>
             </div>

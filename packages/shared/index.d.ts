@@ -696,6 +696,7 @@ export declare namespace countries {
   function sortOrder(code: string): number;
   function requirementsFor(code: string): RegistrationRequirement[];
   function byCode(code: string): Country | undefined;
+  function nameIn(code: string | null | undefined, lang: string): string;
   function phoneCodeFor(code: string): string;
 }
 
@@ -829,6 +830,14 @@ export declare namespace taxRegimes {
   function byCode(code: string): TaxRegime | null;
   function labelFor(code: string, lang?: string): string;
   function hintFor(code: string, lang?: string): string;
+}
+
+/** Names Praxis ships in a company's own lists, English to French. See data/shipped-names.js. */
+export declare namespace shippedNames {
+  const DOCUMENT_TYPES: Readonly<Record<string, string>>;
+  const CLIENT_CATEGORIES: Readonly<Record<string, string>>;
+  const SUPPLIER_CATEGORIES: Readonly<Record<string, string>>;
+  function sayName(list: Readonly<Record<string, string>>, name: string | null | undefined, lang: string): string;
 }
 
 /**

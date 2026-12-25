@@ -344,7 +344,8 @@ const USAGE_MODULES: Record<api.DictUsageKind, string[]> = {
   rates: [],
 };
 
-/** The tab VALUES stay as they were; the words shown are Title Case (FD-17). */
+// The tab VALUES stay as they were; the words shown are Title Case (FD-17).
+// @french:keep the tabs' values: TAB_LABEL names them
 const TABS = [
   "Overview",
   "Spend",
@@ -572,7 +573,7 @@ function DictDossier({
             <KV k={tr("Code")} v={<span className="num">{it.code}</span>} />
             <KV k={tr("Name (FR)")} v={it.label_fr || "—"} />
             <KV k={tr("Name (EN)")} v={it.label_en || "—"} />
-            <KV k={tr("Direction")} v={dirLabel(it.direction)} />
+            <KV k={trc("Direction", "line")} v={dirLabel(it.direction)} />
             <KV
               k={tr("Category")}
               v={categoryLabel(it.category) + (sub ? ` · ${sub}` : "")}
@@ -662,7 +663,7 @@ function DictDossier({
       {pricing && (
         <SetRateModal
           itemId={id}
-          title={`${tr("Standard rate")}: ${name}`}
+          title={tv("{{label}}: {{value}}", { label: tr("Standard rate"), value: name })}
           providerLabel={tr("Standard rate")}
           providerId={null}
           containerTypeId={null}
@@ -736,7 +737,7 @@ function DictDossier({
                     </td>
                     <td className="px-3 py-2 text-xs">
                       {r.tax_code_id ? (
-                        taxCodeLabel({ code: r.tax_code, rate_percent: r.tax_rate_percent }) || tr("Set")
+                        taxCodeLabel({ code: r.tax_code, rate_percent: r.tax_rate_percent }) || trc("Set", "state")
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

@@ -16,18 +16,14 @@
  * stored anywhere: a cached answer has no sources to show, says so, and offers
  * "Search again" for them.
  */
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { dateFmt } from "@/lib/format";
+import { serverWords } from "@/lib/server-words";
+import { CONFIDENCE } from "./posting-confidence";
 import type { PostingSuggestion } from "@/lib/masterdata-api";
-
-const CONFIDENCE: Record<string, { tone: Tone; label: string }> = {
-  high: { tone: "ok", label: "High confidence" },
-  medium: { tone: "warn", label: "Medium confidence" },
-  low: { tone: "bad", label: "Low confidence" },
-};
 
 /** The one line that says where a suggestion came from. */
 function sourceLine(s: PostingSuggestion): string {
@@ -35,9 +31,11 @@ function sourceLine(s: PostingSuggestion): string {
     case "search":
       return `${tr("Suggested from a web search")}${s.model ? ` · ${s.model}` : ""}`;
     case "cache":
-      return `${tr("From the shared answer")}${s.answered_at ? ` ${tr("of")} ${dateFmt(s.answered_at)}` : ""} · ${tr("no cost")}`;
+      return s.answered_at
+        ? tv("From the shared answer of {{date}} · no cost", { date: dateFmt(s.answered_at) })
+        : tr("From the shared answer · no cost");
     case "near_cache":
-      return `${tr("From the shared answer for")} “${s.matched_label ?? ""}” · ${tr("no cost")}`;
+      return tv("From the shared answer for “{{label}}” · no cost", { label: s.matched_label ?? "" });
     default:
       return tr("Suggested without a web search");
   }
@@ -83,7 +81,7 @@ export function PostingSuggestionPanel({
         className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground"
         role="status"
       >
-        {tr("No suggestion this time: fill the posting by hand.")} {error}
+        {tr("No suggestion this time: fill the posting by hand.")} {serverWords(error ?? "")}
       </div>
     );
   }
@@ -127,7 +125,7 @@ export function PostingSuggestionPanel({
       </div>
       {suggestion.fallback_reason && (
         <p className="micro">
-          {tr("Why")}: {suggestion.fallback_reason}.
+          {tv("Why: {{reason}}.", { reason: serverWords(suggestion.fallback_reason) })}
         </p>
       )}
       <p className="text-xs text-foreground">{suggestion.rationale}</p>
@@ -139,7 +137,7 @@ export function PostingSuggestionPanel({
               className="flex flex-wrap items-center gap-2 text-xs"
             >
               <span>
-                {m.code} {tr("is not in your chart of accounts.")}
+                {tv("{{code}} is not in your chart of accounts.", { code: m.code })}
               </span>
               {onMint && (
                 <Button
@@ -148,7 +146,7 @@ export function PostingSuggestionPanel({
                   variant="outline"
                   onClick={() => onMint(m.code, m.i, m.side)}
                 >
-                  {tr("Create")} {m.code}
+                  {tv("Create {{name}}", { name: m.code })}
                 </Button>
               )}
             </div>

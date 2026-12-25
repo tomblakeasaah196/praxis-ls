@@ -13,13 +13,9 @@
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
+const { dayFirst: dmy } = require("../../../shared/date/day-first");
 const { APPLIES_TO, BASE_RULE } = require("./tax_jurisdiction.options");
 
-/** "2027-01-01" → "01/01/2027", the way the screen shows a date. */
-const dmy = (iso) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
-};
 /** The ISO day after/before an ISO day, computed in UTC so no zone moves it. */
 const shiftDay = (iso, days) => new Date(Date.parse(String(iso).slice(0, 10) + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
 
@@ -147,7 +143,7 @@ function pickEffective(rows, date) {
     const to = r.effective_to ? Date.parse(r.effective_to) : Infinity;
     return d >= from && d <= to;
   });
-  if (eff.length === 0) throw new AppError("NO_EFFECTIVE_CODE", "No version of this tax code is in force on " + dmy(date) + ".", 422);
+  if (eff.length === 0) throw new AppError("NO_EFFECTIVE_CODE", `No version of this tax code is in force on ${dmy(date)}.`, 422);
   eff.sort((a, b) => Date.parse(b.effective_from) - Date.parse(a.effective_from));
   return eff[0];
 }

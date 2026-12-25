@@ -5,6 +5,7 @@
  *  the item's default. */
 "use strict";
 const { AppError } = require("../../../utils/errors");
+const { dayFirst } = require("../../../shared/date/day-first");
 
 function within(row, date) {
   const from = row.effective_from ? Date.parse(row.effective_from) : -Infinity;
@@ -31,11 +32,11 @@ function pickRate(rows, { date, rateProviderId = null, containerTypeRefId = null
   // route through the validation reporter and surface as
   // `ValidationError: NO_RATE: unknown` in the error centre — noise for a
   // condition the product treats as normal.
-  if (eff.length === 0) throw new AppError("NO_RATE", "no expense rate effective at " + date, 404);
+  if (eff.length === 0) throw new AppError("NO_RATE", `No expense rate is in force on ${dayFirst(date)}`, 404);
   const eligible = eff.filter((r) =>
     (!r.rate_provider_id || r.rate_provider_id === rateProviderId) &&
     (!r.container_type_ref_id || r.container_type_ref_id === containerTypeRefId));
-  if (eligible.length === 0) throw new AppError("NO_RATE_MATCH", "no expense rate matches the given provider/container type", 404);
+  if (eligible.length === 0) throw new AppError("NO_RATE_MATCH", "No expense rate matches this carrier or authority and this container type", 404);
   const score = (r) => (r.rate_provider_id ? 2 : 0) + (r.container_type_ref_id ? 1 : 0);
   eligible.sort((a, b) => score(b) - score(a) || Date.parse(b.effective_from) - Date.parse(a.effective_from));
   return eligible[0];
@@ -45,20 +46,21 @@ function pickRate(rows, { date, rateProviderId = null, containerTypeRefId = null
  * G7 — bulk Excel import contract (meeting §11.3: "an Excel template the
  * client fills, which we import"). The column list is the single contract for
  * the template, the parser and the error file — a column can never exist in
- * one and not the others.
+ * one and not the others. `fr` is what the French template says; a file is
+ * read back in either language.
  */
 const IMPORT_COLUMNS = [
-  { key: "dictionary_item", header: "Dictionary item (name or code)", width: 34, required: true },
-  { key: "rate_provider", header: "Rate provider (name or code)", width: 26 },
-  { key: "container_type", header: "Container type (code)", width: 18 },
-  { key: "rate", header: "Rate", width: 12, required: true },
-  { key: "currency", header: "Currency", width: 10 },
+  { key: "dictionary_item", header: "Dictionary item (name or code)", fr: { header: "Ligne du dictionnaire (nom ou code)" }, width: 34, required: true },
+  { key: "rate_provider", header: "Rate provider (name or code)", fr: { header: "Fournisseur (nom ou code)" }, width: 26 },
+  { key: "container_type", header: "Container type (code)", fr: { header: "Type de conteneur (code)" }, width: 24 },
+  { key: "rate", header: "Rate", fr: { header: "Taux" }, width: 12, required: true },
+  { key: "currency", header: "Currency", fr: { header: "Devise" }, width: 10 },
   // A date typed in Excel arrives as a date cell, and a person in this
   // corridor types it day-first: both are accepted (toDay below), so the
   // header names no format.
-  { key: "effective_from", header: "Effective from", width: 16, required: true, aliases: ["Effective from (YYYY-MM-DD)"] },
-  { key: "effective_to", header: "Effective to", width: 16, aliases: ["Effective to (YYYY-MM-DD)"] },
-  { key: "note", header: "Note", width: 30 },
+  { key: "effective_from", header: "Effective from", fr: { header: "En vigueur à partir du" }, width: 22, required: true, aliases: ["Effective from (YYYY-MM-DD)"] },
+  { key: "effective_to", header: "Effective to", fr: { header: "En vigueur jusqu'au" }, width: 20, aliases: ["Effective to (YYYY-MM-DD)"] },
+  { key: "note", header: "Note", fr: { header: "Note" }, width: 30 },
 ];
 
 /** Resolve human identifiers → ids. All lookups are case-insensitive. */

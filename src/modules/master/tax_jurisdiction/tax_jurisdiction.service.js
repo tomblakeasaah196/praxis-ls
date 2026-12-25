@@ -225,7 +225,7 @@ async function withdrawVersion(client, { jurisdictionId, taxCodeId, actor = {}, 
 /** Read the tax code effective at a date (mirrors determination.effectiveTax). */
 async function effectiveCode(client, { jurisdictionId, code, date = null }) {
   const rows = await repo.codesByKey(client, jurisdictionId, code);
-  if (rows.length === 0) throw new AppError("NOT_FOUND", "This jurisdiction has no tax code " + code + ".", 404);
+  if (rows.length === 0) throw new AppError("NOT_FOUND", `This jurisdiction has no tax code ${code}.`, 404);
   return pickEffective(rows, date || new Date().toISOString().slice(0, 10));
 }
 

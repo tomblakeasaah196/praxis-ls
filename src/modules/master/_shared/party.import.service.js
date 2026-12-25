@@ -38,7 +38,7 @@
  */
 "use strict";
 
-const { partyCommon } = require("@praxis/shared");
+const { partyCommon, countries: world, shippedNames } = require("@praxis/shared");
 const { buildTemplate, parseUploaded } = require("./party.import");
 const { buildPlan, rowWrites, createPayload } = require("./party.import.rules");
 const { KIND, MAX_ROWS } = require("./party.import.columns");
@@ -69,11 +69,15 @@ async function loadLookups(client, kind) {
     ),
     masterConfigRepo.loadConfig(client, k.appliesTo),
   ]);
+  // The French beside each name Praxis ships: the French template lists it, and
+  // a sheet that says « Chargeur » or « Cameroun » finds its record by it.
+  const shipped = kind === "client" ? shippedNames.CLIENT_CATEGORIES : shippedNames.SUPPLIER_CATEGORIES;
+  const inFrench = (list) => (t) => ({ ...t, name_fr: shippedNames.sayName(list, t.name, "fr") });
   return {
     entities: entities.rows,
-    categories: categories.rows,
-    countries: countries.rows,
-    docTypes: docTypes.rows,
+    categories: categories.rows.map(inFrench(shipped)),
+    countries: countries.rows.map((x) => ({ ...x, name_fr: world.nameIn(x.code, "fr") })),
+    docTypes: docTypes.rows.map(inFrench(shippedNames.DOCUMENT_TYPES)),
     config,
   };
 }
@@ -146,11 +150,10 @@ async function loadExisting(client, kind) {
 
 /* ── Template ──────────────────────────────────────────────────────────── */
 
-async function template(client, kind) {
-  const k = KIND[kind];
-  const context = await resolveContext(client, { title: `${k.Title} import template` });
-  const L = await loadLookups(client, kind);
-  return buildTemplate(kind, { context, entities: L.entities, categories: L.categories, countries: L.countries, docTypes: L.docTypes });
+async function template(client, kind, { lang = "en" } = {}) {
+  const context = await resolveContext(client);
+  const { entities, categories, countries, docTypes } = await loadLookups(client, kind);
+  return buildTemplate(kind, { context, entities, categories, countries, docTypes, lang });
 }
 
 /* ── Preview ───────────────────────────────────────────────────────────── */
@@ -228,11 +231,13 @@ async function addChildren(client, kind, partyId, { documents = [], bank = null,
     }));
     if (out && !isPending(out)) regsWritten.push(reg);
   }
+  // @french:keep each is said whole, with its fault: "The contact could not be added: …"
   if (contact) {
     await attempt("The contact", () => partyResource(kind, "contacts").create(client, {
       parentId: partyId, data: shaped(partyCommon.contactCreate, { ...contact, is_primary: true }, "Contact"), actor, env,
     }));
   }
+  // @french:keep the same
   if (address) {
     await attempt("The address", () => partyResource(kind, "addresses").create(client, {
       parentId: partyId, data: shaped(partyCommon.addressCreate, { ...address, is_primary: true }, "Address"), actor, env,
@@ -244,6 +249,7 @@ async function addChildren(client, kind, partyId, { documents = [], bank = null,
       parentId: partyId, data: shaped(partyCommon.documentCreate, doc, label), actor, env,
     }));
   }
+  // @french:keep the same
   if (bank) {
     await attempt("The bank account", () => partyResource(kind, "banks").create(client, {
       parentId: partyId, data: shaped(partyCommon.bankCreate, bank, "Bank account"), actor, env,

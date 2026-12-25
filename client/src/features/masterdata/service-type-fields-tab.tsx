@@ -19,7 +19,7 @@
  * invoice cites a field that no longer exists. Cloning costs one click.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { facetRoleLabel, fieldTypeLabel } from "./service-type-labels";
@@ -442,7 +442,7 @@ function fieldCells({ field, editable, onPatch, onRemove, onEditOptions, busy }:
     origin: field.is_system ? (
       <Pill tone="mute">{tr("Shipped")}</Pill>
     ) : (
-      <Pill tone="blue">{tr("Yours")}</Pill>
+      <Pill tone="blue">{trc("Yours", "field")}</Pill>
     ),
     action:
       editable && field.is_active ? (
@@ -863,14 +863,14 @@ function NewFieldForm({
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Booking reference"
+            placeholder="Booking reference" // @french:keep the sample for the English label
           />
         </Field>
         <Field label={tr("Label (FR)")} required className="sm:col-span-3">
           <Input
             value={labelFr}
             onChange={(e) => setLabelFr(e.target.value)}
-            placeholder="Référence de réservation"
+            placeholder="Référence de réservation" // @french:keep the sample for the French label
           />
         </Field>
         <Field label={tr("Type")} className="sm:col-span-3">

@@ -21,7 +21,7 @@
  */
 
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -46,6 +46,7 @@ import { useResource } from "@/lib/use-resource";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import { EntityPicker } from "@/components/entity-picker";
 import * as api from "@/lib/masterdata-api";
+import { clientCategoryName } from "@/lib/names";
 import { useRequiredFields, requiredMessage, missingRequired } from "./required-fields";
 import { sentForApproval } from "./pending-changes";
 import { FormSection } from "./form-section";
@@ -188,7 +189,7 @@ export function ClientForm({
       open
       onClose={onClose}
       title={isNew ? tr("New Client") : tr("Edit Client")}
-      description="Customer master record: country, registrations, contact and terms."
+      description={tr("Customer master record: country, registrations, contact and terms.")}
     >
       <Form
         form={form}
@@ -282,23 +283,25 @@ export function ClientForm({
           </FormField>
           <FormField form={form} name="legal_name" label={tr("Legal Name")} required>
             {(field) => (
+              // @french:keep a sample name
               <Input {...field} value={String(field.value ?? "")} placeholder="Acme SA" />
             )}
           </FormField>
           <FormField form={form} name="trading_name" label={tr("Trading Name")} required={req("trading_name")}>
             {(field) => (
+              // @french:keep a sample name
               <Input {...field} value={String(field.value ?? "")} placeholder="Acme" />
             )}
           </FormField>
           <FormField form={form} name="client_type_id" label={tr("Category")} required={req("client_type_id")}>
             {(field) => (
               <Select {...field} value={String(field.value ?? "")}>
-                <option value="">{tr("None")}</option>
+                <option value="">{trc("None", "feminine")}</option>
                 {(categories.data || [])
                   .filter((c) => c.is_active !== false || c.client_type_id === field.value)
                   .map((c) => (
                     <option key={c.client_type_id} value={c.client_type_id}>
-                      {c.name}
+                      {clientCategoryName(c.name)}
                     </option>
                   ))}
               </Select>
@@ -352,7 +355,7 @@ export function ClientForm({
             form={form}
             name="entity_id"
             label={tr("Corporate Entity")}
-            about="Which of our entities bills this client. Only active entities are offered for a new link; an existing link to a deactivated entity stays as history."
+            about={tr("Which of our entities bills this client. Only active entities are offered for a new link; an existing link to a deactivated entity stays as history.")}
           >
             {(field) => (
               // PR-09: a server-searched picker, ACTIVE entities only (Q6).
@@ -360,7 +363,7 @@ export function ClientForm({
                 label={tr("Corporate Entity")}
                 value={field.value ? String(field.value) : null}
                 onChange={(id) => field.onChange(id ?? "")}
-                placeholder={tr("None")}
+                placeholder={trc("None", "feminine")}
               />
             )}
           </FormField>
@@ -381,7 +384,7 @@ export function ClientForm({
                   id="client-contact-name"
                   value={contact.name}
                   onChange={(e) => setContact({ ...contact, name: e.target.value })}
-                  placeholder="Awa Njoya"
+                  placeholder="Awa Njoya" // @french:keep a sample name
                 />
               </Field>
               <Field label={tr("Contact Email")} htmlFor="client-contact-email">
@@ -412,7 +415,7 @@ export function ClientForm({
                   id="client-address-line"
                   value={address.line1}
                   onChange={(e) => setAddress({ ...address, line1: e.target.value })}
-                  placeholder="Akwa"
+                  placeholder="Akwa" // @french:keep a sample place
                 />
               </Field>
               <Field label={tr("City")} htmlFor="client-address-city">
@@ -482,13 +485,13 @@ export function ClientForm({
             name="default_currency"
             label={tr("Currency")}
             required={req("default_currency")}
-            about="The currency this client is invoiced in when a document does not say."
+            about={tr("The currency this client is invoiced in when a document does not say.")}
           >
             {(field) => (
               <CurrencySelect
                 value={String(field.value ?? "")}
                 onChange={field.onChange}
-                placeholder={tr("None")}
+                placeholder={trc("None", "feminine")}
                 aria-label={tr("Currency")}
               />
             )}
@@ -497,7 +500,7 @@ export function ClientForm({
             form={form}
             name="email"
             label={tr("Billing Email")}
-            about="Where invoices and receipts are sent."
+            about={tr("Where invoices and receipts are sent.")}
           >
             {(field) => (
               <Input
@@ -514,7 +517,7 @@ export function ClientForm({
             name="phone"
             label={tr("Phone")}
             required={req("phone")}
-            about="The company's own number. Contacts carry theirs separately."
+            about={tr("The company's own number. Contacts carry theirs separately.")}
           >
             {(field) => (
               <Input

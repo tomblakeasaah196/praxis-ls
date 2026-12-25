@@ -26,6 +26,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { pageShell } from "@/lib/layout";
 import { dateFmt, money, num } from "@/lib/format";
+import { accountCategoryName } from "@/lib/names";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import * as api from "@/lib/treasury-api";
@@ -48,7 +49,7 @@ function AccountCard({ a }: { a: api.AccountPosition }) {
         <div className="min-w-0">
           <p className="truncate font-medium text-foreground">{a.label}</p>
           <p className="micro truncate">
-            {[a.category_label, a.bank_name || a.momo_network, a.coa_code].filter(Boolean).join(" · ")}
+            {[accountCategoryName(a.category_label), a.bank_name || a.momo_network, a.coa_code].filter(Boolean).join(" · ")}
           </p>
         </div>
         {a.is_primary && <Pill tone="blue">{tr("Primary")}</Pill>}

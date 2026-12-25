@@ -17,7 +17,7 @@
  */
 import * as React from "react";
 import { quoteEngine } from "@shared";
-import { localName, tr } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
@@ -143,7 +143,7 @@ function GenericRulesDialog({
       <Table density="compact">
         <THead>
           <TR>
-            <TH>{tr("Work")}</TH>
+            <TH>{trc("Work", "covered")}</TH>
             <TH>{tr("Importing")}</TH>
             <TH>{tr("Exporting")}</TH>
           </TR>
@@ -207,6 +207,7 @@ export function ServiceTypeWebQuoting({
   React.useEffect(() => {
     const next: Record<string, string> = {};
     for (const r of routing?.own || []) {
+      // @french:keep the select's value
       next[cellKey(r.direction, r.span)] = r.outcome === "TYPE" ? `TYPE:${r.service_type_id}` : r.outcome;
     }
     setOwn(next);
@@ -355,7 +356,7 @@ export function ServiceTypeWebQuoting({
           <Table density="compact" data-testid="web-routing-own">
             <THead>
               <TR>
-                <TH>{tr("Work")}</TH>
+                <TH>{trc("Work", "covered")}</TH>
                 {quoteEngine.DIRECTIONS.map((d) => <TH key={d}>{tr(DIRECTION_LABEL[d])}</TH>)}
               </TR>
             </THead>
@@ -374,7 +375,7 @@ export function ServiceTypeWebQuoting({
                           disabled={!canWrite}
                           onChange={(e) => setOwn((o) => ({ ...o, [k]: e.target.value }))}
                         >
-                          <option value="">{`${tr("Generic")}: ${g ? tr(OUTCOME_LABEL[g]) : tr("Desk Review")}`}</option>
+                          <option value="">{tv("Generic: {{outcome}}", { outcome: tr(OUTCOME_LABEL[g || "DESK"]) })}</option>
                           {outcomesFor(direction).map((o) => (
                             <option key={o} value={o}>{tr(OUTCOME_LABEL[o])}</option>
                           ))}

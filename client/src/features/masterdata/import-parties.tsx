@@ -43,10 +43,12 @@ import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
-import { num, enumLabel } from "@/lib/format";
-import { tr } from "@/lib/i18n";
-import * as api from "@/lib/party-import-api";
+import { num, enumLabel, labelOf } from "@/lib/format";
+import { clientCategoryName, countryName, documentTypeName, supplierCategoryName } from "@/lib/names";
+import { tr, trc, trx, tv, tn } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
+import * as api from "@/lib/party-import-api";
+import { PAYMENT_METHOD_LABEL } from "./party-labels";
 
 const PAGE_SIZE = 50;
 const XLSX = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -68,26 +70,42 @@ const WORDS = {
     module: "MOD-03",
     title: "Import Clients",
     list: "/master/clients",
-    one: "client",
-    many: "clients",
     load: "Load Clients",
     goTo: "Go to Clients",
     lacksRight: "Importing needs the right to create and edit clients",
+    another: "A different one: create a new client",
+    ask: (created: number, filled: number) =>
+      tn(created, "Create {{n}} client and fill {{filled}}?", "Create {{n}} clients and fill {{filled}}?", { filled: num(filled) }),
   },
   supplier: {
     module: "MOD-04",
     title: "Import Suppliers",
     list: "/master/suppliers",
-    one: "supplier",
-    many: "suppliers",
     load: "Load Suppliers",
     goTo: "Go to Suppliers",
     lacksRight: "Importing needs the right to create and edit suppliers",
+    another: "A different one: create a new supplier",
+    ask: (created: number, filled: number) =>
+      tn(created, "Create {{n}} supplier and fill {{filled}}?", "Create {{n}} suppliers and fill {{filled}}?", { filled: num(filled) }),
   },
 } as const;
 
-const show = (v: api.PartyImportChange["after"]) =>
-  v === null || v === undefined || v === "" ? tr("empty") : String(v);
+const yesNo = (v: string) => (v === "Yes" || v === "No" ? tr(v) : v);
+
+/** The columns whose values are words of ours or codes; every other one holds what the company typed. */
+const VALUE: Record<string, (v: string, kind: api.PartyKind) => string> = {
+  no_niu: yesNo,
+  is_withholding_agent: yesNo,
+  is_non_resident: yesNo,
+  country: (v) => (/^[A-Z]{2}$/.test(v) ? countryName(v) : v),
+  category: (v, kind) => (kind === "client" ? clientCategoryName(v) : supplierCategoryName(v)),
+  payment_methods: (v) => v.split(", ").map((m) => (PAYMENT_METHOD_LABEL[m] ? labelOf(PAYMENT_METHOD_LABEL, m) : m)).join(", "),
+  doc1_type: documentTypeName,
+  doc2_type: documentTypeName,
+};
+
+const show = (kind: api.PartyKind, key: string, v: api.PartyImportChange["after"]) =>
+  v === null || v === undefined || v === "" ? tr("empty") : (VALUE[key]?.(String(v), kind) ?? String(v));
 
 export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
   const w = WORDS[kind];
@@ -200,7 +218,7 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
   async function load() {
     if (!file || !preview || toLoad === 0) return;
     const ok = await confirm({
-      title: `${tr("Create")} ${num(counts.create)} ${tr(w.many)} ${tr("and fill")} ${num(counts.fill)}?`,
+      title: w.ask(counts.create, counts.fill),
       body: (
         <div className="space-y-2">
           <p>
@@ -208,8 +226,11 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
           </p>
           {counts.review + counts.blocked > 0 && (
             <p>
-              {num(counts.review + counts.blocked)}{" "}
-              {tr("rows are not loaded. Fix them in the file and upload it again: rows already loaded will then show as already on file.")}
+              {tn(
+                counts.review + counts.blocked,
+                "{{n}} row is not loaded. Fix it in the file and upload it again: rows already loaded will then show as already on file.",
+                "{{n}} rows are not loaded. Fix them in the file and upload it again: rows already loaded will then show as already on file.",
+              )}
             </p>
           )}
         </div>
@@ -224,7 +245,7 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
       const out = await api.commitPartyImport(kind, file.url, file.name, decisions);
       setResult(out);
       setPreview(null);
-      toast.success(`${num(out.summary.created)} ${tr("created")}, ${num(out.summary.filled)} ${tr("filled")}`);
+      toast.success(tv("{{created}} created, {{filled}} filled", { created: num(out.summary.created), filled: num(out.summary.filled) }));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -299,21 +320,21 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
               </Callout>
             )}
             {counts.review > 0 && (
-              <Callout tone="warn" title={`${num(counts.review)} ${tr("rows look like a record on file")}`}>
+              <Callout tone="warn" title={tn(counts.review, "{{n}} row looks like a record on file", "{{n}} rows look like a record on file")}>
                 {tr("The likeness is not certain enough to decide alone. Pick the record in the row, choose to create a new one, or leave the row out.")}
               </Callout>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-                <Pill tone="ok">{num(counts.create)} {tr("new")}</Pill>
+                <Pill tone="ok">{trc("{{n}} new", "import", { n: num(counts.create) })}</Pill>
                 <Pill tone="blue">
-                  {num(counts.fill)} {tr("filled")} ({num(counts.fields)} {tr("fields")})
+                  {tn(counts.fields, "{{filled}} filled ({{n}} field)", "{{filled}} filled ({{n}} fields)", { filled: num(counts.fill) })}
                 </Pill>
-                <Pill tone="mute">{num(counts.unchanged)} {tr("already on file")}</Pill>
-                {counts.review > 0 && <Pill tone="warn">{num(counts.review)} {tr("to pick")}</Pill>}
-                {counts.blocked > 0 && <Pill tone="bad">{num(counts.blocked)} {tr("not loaded")}</Pill>}
-                {counts.skip > 0 && <Pill tone="mute">{num(counts.skip)} {tr("skipped")}</Pill>}
+                <Pill tone="mute">{tv("{{n}} already on file", { n: num(counts.unchanged) })}</Pill>
+                {counts.review > 0 && <Pill tone="warn">{tv("{{n}} to pick", { n: num(counts.review) })}</Pill>}
+                {counts.blocked > 0 && <Pill tone="bad">{trc("{{n}} not loaded", "import", { n: num(counts.blocked) })}</Pill>}
+                {counts.skip > 0 && <Pill tone="mute">{trc("{{n}} skipped", "import", { n: num(counts.skip) })}</Pill>}
               </div>
               <Segmented<Filter>
                 label={tr("Show rows")}
@@ -325,7 +346,7 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
                   { value: "fill", label: tr("Filled") },
                   { value: "review", label: tr("To Pick") },
                   { value: "problems", label: tr("Problems") },
-                  { value: "unchanged", label: tr("On File") },
+                  { value: "unchanged", label: trc("On File", "import") },
                 ]}
               />
             </div>
@@ -351,8 +372,9 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
                     {pageRows.map((r) => (
                       <PreviewRow
                         key={r.row}
+                        kind={kind}
                         r={r}
-                        one={w.one}
+                        another={tr(w.another)}
                         outcome={outcome(r)}
                         decision={decisions[String(r.row)] ?? null}
                         onDecide={(v) => decide(r.row, v)}
@@ -369,7 +391,7 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
                 {tr("Choose Another File")}
               </Button>
               <Button onClick={load} loading={busy === "load"} disabled={toLoad === 0}>
-                {tr("Load")} {num(toLoad)} {tr("Rows")}
+                {tn(toLoad, "Load {{n}} Row", "Load {{n}} Rows")}
               </Button>
             </div>
           </>
@@ -380,7 +402,7 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
             result={result}
             module={w.module}
             onAgain={startOver}
-            goTo={w.goTo}
+            goTo={tr(w.goTo)}
             onDone={canOpen(w.list) ? () => navigate(w.list) : null}
           />
         )}
@@ -390,14 +412,17 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
 }
 
 function PreviewRow({
+  kind,
   r,
-  one,
+  another,
   outcome,
   decision,
   onDecide,
 }: {
+  kind: api.PartyKind;
   r: api.PartyImportRow;
-  one: string;
+  /** "A different one: create a new client". */
+  another: string;
   outcome: api.PartyImportAction;
   decision: string | null;
   onDecide: (value: string | null) => void;
@@ -418,7 +443,7 @@ function PreviewRow({
         <div className="space-y-1 text-sm">
           {r.action === "review" && (
             <Select
-              aria-label={`${tr("Which record is row")} ${r.row}`}
+              aria-label={tv("Which record is row {{n}}", { n: r.row })}
               value={decision && decision !== "skip" ? decision : ""}
               onChange={(e) => onDecide(e.target.value || null)}
               className="max-w-md"
@@ -426,45 +451,49 @@ function PreviewRow({
               <option value="">{tr("Pick which record this is")}</option>
               {r.candidates.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {[c.name, c.ref, c.status ? enumLabel(c.status) : null, c.reasons.join(", ")].filter(Boolean).join(" · ")}
+                  {[c.name, c.ref, c.status ? enumLabel(c.status) : null, c.reasons.map(serverWords).join(", ")].filter(Boolean).join(" · ")}
                 </option>
               ))}
-              <option value="new">{`${tr("A different one: create a new")} ${tr(one)}`}</option>
+              <option value="new">{another}</option>
             </Select>
           )}
           {r.errors.map((m) => (
-            <p key={m} className="text-bad">{m}</p>
+            <p key={m} className="text-bad">{serverWords(m)}</p>
           ))}
           {r.warnings.map((m) => (
-            <p key={m} className="text-warn">{m}</p>
+            <p key={m} className="text-warn">{serverWords(m)}</p>
           ))}
           {outcome === "fill" && r.action === "fill" && (
             <ul className="space-y-0.5">
               {r.changes.map((c) => (
                 <li key={c.key}>
-                  <span className="text-muted-foreground">{c.column}:</span>{" "}
-                  <span className="font-medium text-foreground">{show(c.after)}</span>
+                  {trx("{{label}}: {{value}}", {
+                    label: <span className="text-muted-foreground">{tr(c.column)}</span>,
+                    value: <span className="font-medium text-foreground">{show(kind, c.key, c.after)}</span>,
+                  })}
                 </li>
               ))}
             </ul>
           )}
           {outcome === "create" && r.action === "create" && (
             <p className="text-muted-foreground">
-              {num(r.changes.length)} {tr("fields filled")}
+              {tn(r.changes.length, "{{n}} field filled", "{{n}} fields filled")}
             </p>
           )}
           {r.kept.length > 0 && (
             <details>
               <summary className="cursor-pointer text-muted-foreground">
-                {num(r.kept.length)} {tr("kept as recorded")}
+                {tv("{{n}} kept as recorded", { n: num(r.kept.length) })}
               </summary>
               <ul className="mt-1 space-y-0.5">
                 {r.kept.map((k) => (
-                  <li key={k.column}>
-                    <span className="text-muted-foreground">{k.column}:</span>{" "}
-                    <span className="font-medium text-foreground">{show(k.recorded)}</span>{" "}
+                  <li key={k.key}>
+                    {trx("{{label}}: {{value}}", {
+                      label: <span className="text-muted-foreground">{tr(k.column)}</span>,
+                      value: <span className="font-medium text-foreground">{show(kind, k.key, k.recorded)}</span>,
+                    })}{" "}
                     <span className="text-muted-foreground">
-                      ({tr("the file says")} {show(k.file)})
+                      {tv("(the file says {{value}})", { value: show(kind, k.key, k.file) })}
                     </span>
                   </li>
                 ))}
@@ -476,7 +505,7 @@ function PreviewRow({
       <TD className="align-top">
         {loadable ? (
           <Checkbox
-            label={<span className="sr-only">{`${tr("Load row")} ${r.row}`}</span>}
+            label={<span className="sr-only">{tv("Load row {{n}}", { n: r.row })}</span>}
             checked={decision !== "skip"}
             onCheckedChange={(on) => onDecide(on ? null : "skip")}
           />
@@ -508,20 +537,21 @@ function ResultPanel({
     <Panel title={tr("Import Finished")}>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <Pill tone="ok">{num(s.created)} {tr("created")}</Pill>
-          <Pill tone="blue">{num(s.filled)} {tr("filled")}</Pill>
-          <Pill tone="mute">{num(s.unchanged)} {tr("already on file")}</Pill>
-          {s.pending > 0 && <Pill tone="warn">{num(s.pending)} {tr("waiting for approval")}</Pill>}
-          {s.not_loaded + s.skipped > 0 && <Pill tone="warn">{num(s.not_loaded + s.skipped)} {tr("not loaded")}</Pill>}
-          {s.failed > 0 && <Pill tone="bad">{num(s.failed)} {tr("failed")}</Pill>}
+          <Pill tone="ok">{trc("{{n}} created", "import", { n: num(s.created) })}</Pill>
+          <Pill tone="blue">{trc("{{n}} filled", "import", { n: num(s.filled) })}</Pill>
+          <Pill tone="mute">{tv("{{n}} already on file", { n: num(s.unchanged) })}</Pill>
+          {s.pending > 0 && <Pill tone="warn">{tv("{{n}} waiting for approval", { n: num(s.pending) })}</Pill>}
+          {s.not_loaded + s.skipped > 0 && <Pill tone="warn">{trc("{{n}} not loaded", "import", { n: num(s.not_loaded + s.skipped) })}</Pill>}
+          {s.failed > 0 && <Pill tone="bad">{trc("{{n}} failed", "import", { n: num(s.failed) })}</Pill>}
         </div>
         {look.length > 0 && (
           <Callout tone={s.failed ? "bad" : "warn"} title={tr("Rows to look at")}>
             <ul className="space-y-1">
               {look.map((x) => (
                 <li key={x.row}>
-                  {tr("Row")} {x.row}
-                  {x.name ? `, ${x.name}` : ""}: {serverWords(x.message)}
+                  {x.name
+                    ? tv("Row {{n}}, {{name}}: {{message}}", { n: x.row, name: x.name, message: serverWords(x.message ?? "") })
+                    : tv("Row {{n}}: {{message}}", { n: x.row, message: serverWords(x.message ?? "") })}
                 </li>
               ))}
             </ul>
@@ -533,7 +563,7 @@ function ResultPanel({
               {tr("Import Another File")}
             </Button>
           )}
-          {onDone && <Button onClick={onDone}>{tr(goTo)}</Button>}
+          {onDone && <Button onClick={onDone}>{goTo}</Button>}
         </div>
       </div>
     </Panel>

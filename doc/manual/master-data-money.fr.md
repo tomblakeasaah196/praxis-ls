@@ -75,10 +75,10 @@ arrière pour retrouver la liste. ![Treasury sur un téléphone](shot:mdm-treasu
    | **Label** (« Libellé ») | Le nom sous lequel on le choisira, par exemple *Afriland First Bank 521-1* | Oui |
    | **Currency** (« Devise ») | La devise du compte | Oui |
    | **Bank Name** (« Nom de la banque »), **Branch** (« Agence »), **Account Number** (« Numéro de compte »), **IBAN**, **SWIFT / BIC** | Pour un compte bancaire, comme sur le courrier de la banque | Pour le vérifier |
-   | **MoMo Network**, **MoMo Number** | Pour un portefeuille Mobile Money | Oui, pour un portefeuille |
-   | **Custodian** (« Dépositaire »), **Float Limit** | Pour une caisse de menues dépenses : le collègue qui répond de l'argent, et le montant maximum qu'elle doit contenir | Oui, pour une caisse de menues dépenses |
-   | **Opening Balance**, **Opening Date** | Ce que contenait le compte le jour où vous commencez à utiliser Praxis | Non |
-   | **Statement Day** | Le jour du mois où la banque arrête son relevé | Non |
+   | **MoMo Network** (« Réseau MoMo »), **MoMo Number** (« Numéro MoMo ») | Pour un portefeuille Mobile Money | Oui, pour un portefeuille |
+   | **Custodian** (« Dépositaire »), **Float Limit** (« Plafond d'encaisse ») | Pour une caisse de menues dépenses : le collègue qui répond de l'argent, et le montant maximum qu'elle doit contenir | Oui, pour une caisse de menues dépenses |
+   | **Opening Balance** (« Solde d'ouverture »), **Opening Date** (« Date d'ouverture ») | Ce que contenait le compte le jour où vous commencez à utiliser Praxis | Non |
+   | **Statement Day** (« Jour du relevé ») | Le jour du mois où la banque arrête son relevé | Non |
 
 4. Appuyez sur **Create Account** (« Créer le compte »). Le compte et son compte comptable sont créés, et sa
    page s'ouvre. Tant qu'il manque une information obligatoire, le bouton reste indisponible et le formulaire
@@ -99,7 +99,7 @@ pour en faire le compte par défaut de sa catégorie.
 
 - **Category** (« Catégorie ») porte la mention **Permanent**. Un compte créé sans catégorie peut en
   recevoir une, une seule fois, ici.
-- Modifier l'**Opening Balance** d'un compte qui a déjà des écritures demande un
+- Modifier l'**Opening Balance** (« Solde d'ouverture ») d'un compte qui a déjà des écritures demande un
   **Reason for the Change** (« Motif de la modification »), conservé avec la modification.
 - Modifier la banque, le numéro de compte, l'IBAN, le code SWIFT ou le numéro Mobile Money d'un compte
   vérifié le repasse en **Unverified** (« Non vérifié ») : contrôlez les nouvelles informations et vérifiez-le
@@ -150,7 +150,7 @@ La page d'un compte dit ce qu'il contient et ce qu'il attend.
 |---|---|
 | Le haut | Son libellé, **Primary** (« Principal »), **Verified** (« Vérifié ») ou **Unverified** (« Non vérifié »), **Active** (« Actif ») ou **Inactive** (« Inactif »), sa catégorie et son compte comptable |
 | **Edit** (« Modifier »), **Verify** (« Vérifier »), le ⋮ | Modifier ses informations, le vérifier, et **Account Actions** (« Actions sur le compte ») ([Les actions sur le compte](#mdm-account-actions)) |
-| Les chiffres | **Balance** (« Solde »), **Opening Balance**, **Debits Posted** (« Débits comptabilisés »), **Credits Posted** (« Crédits comptabilisés »), **Net This Month** (« Net du mois »), **Net This Year** (« Net de l'année »), et le nombre de lignes de relevé pas encore rapprochées. Appuyez sur l'un d'eux pour voir les lignes qui le composent |
+| Les chiffres | **Balance** (« Solde »), **Opening Balance** (« Solde d'ouverture »), **Debits Posted** (« Débits comptabilisés »), **Credits Posted** (« Crédits comptabilisés »), **Net This Month** (« Net du mois »), **Net This Year** (« Net de l'année »), et le nombre de lignes de relevé pas encore rapprochées. Appuyez sur l'un d'eux pour voir les lignes qui le composent |
 | **Readiness** (« Préparation ») | Ce qui manque encore pour que le compte soit complet, par exemple un IBAN ou le courrier de la banque. Disparaît quand il ne manque plus rien |
 
 Ses sections :
@@ -159,7 +159,7 @@ Ses sections :
 |---|---|
 | **Overview** (« Vue d'ensemble ») | Ses informations bancaires ou Mobile Money, ses derniers mouvements et qui l'a vérifié |
 | **Statement** (« Relevé ») | Les dernières écritures passées sur le compte, avec **Posted** (« Comptabilisé »), **Draft** (« Brouillon ») ou **Reversed** (« Extourné ») sur chacune |
-| **Reconciliation** | Les relevés importés et rapprochés de la comptabilité, ou pour une caisse, les comptages, à consulter. Le travail lui-même se fait dans la trésorerie ([Rapprochements et comptages de caisse](#mdm-reconciliation)) |
+| **Reconciliation** (« Rapprochement ») | Les relevés importés et rapprochés de la comptabilité, ou pour une caisse, les comptages, à consulter. Le travail lui-même se fait dans la trésorerie ([Rapprochements et comptages de caisse](#mdm-reconciliation)) |
 | **Ledger Account** (« Compte comptable ») | Son compte comptable et le compte de regroupement sous lequel il se trouve |
 | **Signatories** (« Signataires ») | Qui peut signer sur le compte, et la lettre d'habilitation ([Les signataires](#mdm-signatories)) |
 | **Documents** | Les pièces de la banque : le RIB, le mandat, la lettre d'ouverture ([Les documents](#mdm-documents)) |
@@ -174,8 +174,8 @@ Ses sections :
 1. Ouvrez le compte et appuyez sur **Signatories** (« Signataires »).
 2. Appuyez sur **Add Signatory** (« Ajouter un signataire »). Saisissez le **Full Name** (« Nom complet »), sa
    **Role or Title** (« Fonction ou titre »), son **Email** (« E-mail ») et son **Phone** (« Téléphone »).
-3. Choisissez le **Signatory Type** (**Primary Signatory**, « Signataire principal », ou
-   **Joint Signatory**, « Signataire conjoint ») et la **Signing Rule** (**Single Signature**, « Signature
+3. Choisissez le **Signatory Type** (« Type de signataire ») (**Primary Signatory**, « Signataire principal », ou
+   **Joint Signatory**, « Signataire conjoint ») et la **Signing Rule** (« Règle de signature ») (**Single Signature**, « Signature
    unique », ou **Joint Signature Required**, « Signature conjointe requise »). Le **Spending Limit** est le
    montant maximum qu'il peut signer ; laissez-le vide pour aucune limite.
 4. Indiquez **Effective From** (« En vigueur à partir du »), et **Effective To** (« En vigueur jusqu'au ») si
@@ -191,7 +191,7 @@ signataires actifs, et la range dans **Documents**.
 
 1. Ouvrez le compte et appuyez sur **Documents**, puis sur **Attach Document** (« Joindre un document »).
 2. Choisissez le **Document Type** (« Type de document »), par exemple le RIB ou la lettre d'ouverture,
-   indiquez son **Title** (« Titre »), son **Document Number** (« Numéro du document »), son **Issue Date** et
+   indiquez son **Title** (« Titre »), son **Document Number** (« Numéro du document »), son **Issue Date** (« Date d'émission ») et
    son **Expiry Date** (« Date d'expiration »), et choisissez le scan.
 3. Appuyez sur **Attach Document**. Un aperçu s'affiche pendant l'envoi, avec le pourcentage jusqu'à la fin.
 
@@ -203,7 +203,7 @@ Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôl
 
 ### Rapprochements et comptages de caisse {#mdm-reconciliation needs="MOD-83 edit"}
 
-**Reconciliation** compare ce que dit la banque avec ce que dit la comptabilité. Il se fait dans
+**Reconciliation** (« Rapprochement ») compare ce que dit la banque avec ce que dit la comptabilité. Il se fait dans
 [Trésorerie · Rapprochement](/treasury/reconciliation), qui liste ce que chaque compte attend : des lignes
 de relevé à rapprocher, des comptages à attester ou à approuver, des rapprochements à signer. Appuyez sur un
 compte pour y travailler. Sur la page du compte, la section **Reconciliation** garde les mêmes relevés,
@@ -269,7 +269,7 @@ Un compte principal désigne d'abord son successeur.
 2. Choisissez le compte actif de la même catégorie qui devient principal, ou aucun.
 3. Appuyez sur **Deactivate Account** (« Désactiver le compte »).
 
-Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify**, **Set as Primary** et **Deactivate** affichent
+Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify** (« Vérifier »), **Set as Primary** (« Définir comme principal ») et **Deactivate** affichent
 **Sent for approval** (« Envoyé pour approbation ») et attendent votre approbateur.
 
 [Vidéo : désactiver le compte principal](video:mdm1-treasury-currencies-tax@02:55)
@@ -279,10 +279,10 @@ Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify**, **Set as Primary** 
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
 | Sent for approval | L'action attend votre approbateur (LIVE seulement) | Rien : vous êtes prévenu de la décision |
-| Fill in IBAN or SWIFT / BIC first, using Edit. (par exemple) | **Verify** a besoin de ces informations | Appuyez sur **Edit** et ajoutez-les |
-| An inactive account cannot be the primary account. Activate it first. | Le compte est inactif | Appuyez sur **Activate**, puis sur **Set as Primary** |
+| Fill in IBAN or SWIFT / BIC first, using Edit. (par exemple) | **Verify** (« Vérifier ») a besoin de ces informations | Appuyez sur **Edit** (« Modifier ») et ajoutez-les |
+| An inactive account cannot be the primary account. Activate it first. | Le compte est inactif | Appuyez sur **Activate** (« Activer »), puis sur **Set as Primary** (« Définir comme principal ») |
 | The new primary account must be another active account in the same category. | Le successeur choisi ne peut pas prendre le relais | Choisissez-en un autre, ou aucun |
-| Add at least one active signatory before generating the authorisation letter. | **Authorisation Letter** a besoin d'un signataire | Appuyez d'abord sur **Add Signatory** |
+| Add at least one active signatory before generating the authorisation letter. | **Authorisation Letter** (« Lettre d'habilitation ») a besoin d'un signataire | Appuyez d'abord sur **Add Signatory** (« Ajouter un signataire ») |
 
 ## Les modifications de trésorerie soumises à approbation {#mdm-approvals screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
 
@@ -316,7 +316,7 @@ Vous n'approuvez jamais votre propre modification. Cela fonctionne comme pour le
 ## Devises {#mdm-currencies screen=/master/currencies needs="MOD-08 view"}
 
 Currencies liste les devises qu'utilise votre entreprise, avec la page de la devise choisie à côté de la
-liste. L'une d'elles est votre devise **Base** : chaque montant de la comptabilité est tenu dans cette
+liste. L'une d'elles est votre devise **Base** (« Devise de base ») : chaque montant de la comptabilité est tenu dans cette
 devise, et chaque autre devise a un taux de change par rapport à elle.
 
 ![La liste Currencies et la page d'une devise](shot:mdm-currencies)
@@ -387,11 +387,11 @@ demande d'abord confirmation.
 
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
-| The exchange-rate provider refused the key. Check it under Settings. | La clé enregistrée pour le fournisseur est fausse ou expirée | Demandez à votre administrateur de la saisir de nouveau dans **Settings** |
+| The exchange-rate provider refused the key. Check it under Settings. | La clé enregistrée pour le fournisseur est fausse ou expirée | Demandez à votre administrateur de la saisir de nouveau dans **Settings** (« Paramètres ») |
 | No exchange-rate key is set. Add one under Settings to sync rates automatically. | Aucune clé n'a jamais été enregistrée | Demandez à votre administrateur d'en ajouter une |
-| The exchange-rate provider could not be reached. Try again in a few minutes. | Le fournisseur n'a pas répondu | Appuyez plus tard sur **Sync Now** |
+| The exchange-rate provider could not be reached. Try again in a few minutes. | Le fournisseur n'a pas répondu | Appuyez plus tard sur **Sync Now** (« Synchroniser maintenant ») |
 | The base currency cannot change once journal entries are posted. | Des écritures existent déjà dans la devise de base | Rien : la base reste |
-| The decimals cannot change once the currency is used: every stored amount is read with them. | **Decimals** est permanent | Rien |
+| The decimals cannot change once the currency is used: every stored amount is read with them. | **Decimals** (« Décimales ») est permanent | Rien |
 | The base currency cannot be deactivated. Set another base first. | C'est la devise de base | Rien, sauf si votre entreprise est encore en démarrage |
 
 ## Fiscalité {#mdm-tax screen=/master/tax-jurisdictions needs="MOD-07 view"}
@@ -457,8 +457,8 @@ Une juridiction qui a des codes de taxe reste active : sa page le dit à la plac
 |---|---|---|
 | Choose both the account the tax code debits and the account it credits. A code mapped on one side only posts nowhere. | L'un des deux comptes est vide | Choisissez les deux |
 | Both accounts must be postable accounts of the chart of accounts. A heading such as 44 or 52 cannot be posted to. | Un compte choisi est un compte de regroupement | Choisissez un compte en dessous |
-| Choose what the tax code applies to from the list. | **Applies To** est vide ou inconnu | Choisissez dans la liste |
-| The rate must be between 0 and 100. | **Rate %** est hors limites | Corrigez-le |
+| Choose what the tax code applies to from the list. | **Applies To** (« S'applique à ») est vide ou inconnu | Choisissez dans la liste |
+| The rate must be between 0 and 100. | **Rate %** (« Taux % ») est hors limites | Corrigez-le |
 | This tax code needs a rate or a scale. | Ni l'un ni l'autre n'est rempli | Saisissez le taux, ou ouvrez le barème |
 
 #### Voir aussi

@@ -36,7 +36,7 @@
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { PageSettingsButton } from "@/components/page-settings-button";
@@ -66,6 +66,8 @@ import { shell } from "./shared";
 import { SetRateModal, ApplyToCarriersModal } from "./rate-modals";
 import { ExpenseRateImportModal } from "./expense-rates-import";
 import { categoryLabel } from "./financial-dictionary-labels";
+import { dictLabel } from "@/lib/dict-label";
+import { typeLabel } from "@/lib/container-types";
 import { DICTIONARY_PAGE_SIZE, useDictionaryRegister } from "./dictionary-register";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
@@ -86,9 +88,6 @@ const DIR_FILTER = [
 
 const seriesKey = (providerId: string | null, containerTypeId: string | null) =>
   `${providerId || ""}|${containerTypeId || ""}`;
-
-/** A container type as the dialog names it ("20'"), its code as the fallback. */
-const typeName = (ct: api.DictRef) => ct.name_en || ct.name_fr || ct.code;
 
 /* ══════════════════ Carrier / authority quick-add + settings ══════════════ */
 
@@ -532,11 +531,11 @@ function DefaultRateGrid({
           {containerTypes.map((ct) => (
             <tr key={ct.ref_id}>
               <td className="px-3 py-1.5">
-                {typeName(ct)} <span className="micro">{ct.code}</span>
+                {typeLabel(ct)} <span className="micro">{ct.code}</span>
               </td>
               <td className="px-1 py-1">
                 <RateCell
-                  where={typeName(ct)}
+                  where={typeLabel(ct)}
                   series={seriesMap.get(seriesKey(null, ct.ref_id))}
                   onClick={onEdit && (() => onEdit(ct))}
                 />
@@ -592,8 +591,8 @@ function CarrierRateGrid({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-                <th className="px-3 py-2">{authority ? tr("Authority") : tr("Carrier")}</th>
-                <th className="px-3 py-2 text-right">{tr("Rate")}</th>
+                <th className="px-3 py-2">{authority ? trc("Authority", "owner") : tr("Carrier")}</th>
+                <th className="px-3 py-2 text-right">{trc("Rate", "price")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -625,7 +624,7 @@ function CarrierRateGrid({
             <thead>
               <tr className="border-b bg-muted/50 text-left text-xs uppercase text-muted-foreground">
                 <th className="sticky left-0 z-10 bg-muted/50 px-3 py-2">
-                  {authority ? tr("Authority") : tr("Carrier")}
+                  {authority ? trc("Authority", "owner") : tr("Carrier")}
                 </th>
                 {/* The carrier's rate for any type: costing's second rung (ER-06). */}
                 <th className="whitespace-nowrap px-2 py-2 text-right">
@@ -637,7 +636,7 @@ function CarrierRateGrid({
                     title={ct.code}
                     className="whitespace-nowrap px-2 py-2 text-right"
                   >
-                    {typeName(ct)}
+                    {typeLabel(ct)}
                   </th>
                 ))}
               </tr>
@@ -658,7 +657,7 @@ function CarrierRateGrid({
                   {containerTypes.map((ct) => (
                     <td key={ct.ref_id} className="min-w-[88px] px-1 py-1">
                       <RateCell
-                        where={`${p.name}, ${typeName(ct)}`}
+                        where={`${p.name}, ${typeLabel(ct)}`}
                         series={seriesMap.get(
                           seriesKey(p.rate_provider_id, ct.ref_id),
                         )}
@@ -685,6 +684,7 @@ function CarrierRateGrid({
 // haul is the same document whether the leg runs on a truck, a wagon or a
 // barge, and four near-empty tabs would read as four separate rate stories.
 // "Other" holds the providers of kind OTHER, which no tab listed (ER-06).
+// @french:keep the tabs' values: TAB_LABEL names them
 const RATE_TABS = [
   "Default rate",
   "Sea carriers",
@@ -743,7 +743,7 @@ function RateDossier({
   // carrier is `create`. Dictionary access alone changes nothing here.
   const can = useCan("MOD-10");
   const typesRes = useResource(() => api.listDictRefs("CONTAINER_TYPE"), []);
-  const [tab, setTab] = React.useState<RateTab>("Default rate");
+  const [tab, setTab] = React.useState<RateTab>("Default rate"); // @french:keep a tab's value
   const [editing, setEditing] = React.useState<{
     provider: api.RateProvider | null;
     type: api.DictRef | null;
@@ -797,7 +797,7 @@ function RateDossier({
                 {item.code}
               </span>
               <h2 className="truncate text-lg font-semibold text-foreground">
-                {item.label_en || item.label_fr}
+                {dictLabel(item)}
               </h2>
               {item.direction && (
                 <Pill tone={DIR_TONE[item.direction] || "mute"}>
@@ -816,7 +816,7 @@ function RateDossier({
           {/* The same history the dictionary's Cost & Evolution tab draws
               (ER-10): offered only to a reader who may open the dictionary. */}
           <AccessLink
-            to={`/master/financial-dictionary?focus=${encodeURIComponent(id)}&tab=${encodeURIComponent("Cost & evolution")}`}
+            to={`/master/financial-dictionary?focus=${encodeURIComponent(id)}&tab=${encodeURIComponent("Cost & evolution")}`} // @french:keep a tab's value
             className="text-sm text-primary-ink underline-offset-2 hover:underline"
           >
             {tr("Rate History")}
@@ -907,7 +907,7 @@ function RateDossier({
           providerId={editing.provider?.rate_provider_id ?? null}
           providerLabel={editing.provider?.name ?? tr("Standard Rate")}
           containerTypeId={editing.type?.ref_id ?? null}
-          containerTypeLabel={editing.type ? typeName(editing.type) : null}
+          containerTypeLabel={editing.type ? typeLabel(editing.type) : null}
           current={editingSeries?.current || null}
           upcoming={editingSeries?.upcoming || null}
           onClose={() => setEditing(null)}
@@ -969,7 +969,7 @@ function VatNoteReview({
               onClick={() => onOpen(r.dictionary_item_id)}
             >
               <span className="num font-semibold">{r.item_code}</span>{" "}
-              {r.item_label_en || r.item_label_fr}
+              {localName(r.item_label_en, r.item_label_fr)}
               {r.provider_name ? ` · ${r.provider_name}` : ""}
               {r.container_type_code ? ` · ${r.container_type_code}` : ""}
               {": "}
@@ -1059,7 +1059,7 @@ export function ExpenseRatesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title={tr("Expense Rates")}
-        description="Rates per shipping line, airline and authority. Feeds costing and the financial dictionary picker."
+        description={tr("Rates per shipping line, airline and authority. Feeds costing and the financial dictionary picker.")}
         action={
           <div className="flex items-center gap-2">
             <PageSettingsButton
@@ -1115,7 +1115,7 @@ export function ExpenseRatesPage() {
           onClose={() => setSelId(null)}
           sheetTitle={
             selected
-              ? `${selected.code} · ${selected.label_en || selected.label_fr || ""}`
+              ? `${selected.code} · ${localName(selected.label_en, selected.label_fr)}`
               : null
           }
         >
@@ -1140,7 +1140,7 @@ export function ExpenseRatesPage() {
                         {r.code}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {r.label_en || r.label_fr}
+                        {localName(r.label_en, r.label_fr)}
                       </span>
                     </span>
                     {r.pricing_mode === "FORMULA" ? (

@@ -35,9 +35,7 @@ async function getBaseCode(client) {
   if (rows.length > 1) {
     throw new AppError(
       "BASE_CURRENCY_CORRUPT",
-      "More than one base currency is flagged (" +
-        rows.map((r) => r.code).join(", ") +
-        "). Apply migration 13951 or set the base again to repair before FX can resolve.",
+      `More than one base currency is set (${rows.map((r) => r.code).join(", ")}). Set the base currency again before converting anything.`,
       500,
     );
   }
@@ -185,6 +183,10 @@ const TABLE_LABELS = {
   journal_line: "Journal lines",
   journal_entry: "Journal entries",
   debt: "Debts / financing",
+  debt_engagement: "Debts / financing",
+  dictionary_item: "Dictionary lines",
+  office_expense: "Office expenses",
+  regie_advance: "Regie advances",
   asset: "Assets",
   client_master: "Clients",
   supplier_master: "Suppliers",

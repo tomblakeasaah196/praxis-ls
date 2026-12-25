@@ -9,7 +9,7 @@
  * stay live. See `doc/SERVICE_TYPE_WEB_PROFILE_ENGINEERING_GUIDE.md` §3.1.
  */
 import * as React from "react";
-import { localName, tr, trc } from "@/lib/i18n";
+import { localName, tr, trc, trx, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,8 +44,8 @@ type Lang = "fr" | "en";
 type MediaRole = "COVER" | "ICON" | "GALLERY";
 
 function imageProblem(file: File): string | null {
-  if (!file.size) return "That image is empty.";
-  if (file.size > IMAGE_MAX_BYTES) return "Images must be no larger than 10 MB.";
+  if (!file.size) return tr("That image is empty.");
+  if (file.size > IMAGE_MAX_BYTES) return tr("Images must be no larger than 10 MB.");
   // A browser reports an EMPTY type for a file whose extension the operating
   // system has no registry entry for, and `.webp` is the one that still hits
   // that on Windows — so treating "" as "not an image" refused genuine WebP
@@ -54,7 +54,7 @@ function imageProblem(file: File): string | null {
   // only an outright mismatch is worth refusing here. Same rule as
   // `vault-file.scanFileProblem`.
   if (file.type && !IMAGE_ACCEPT.split(",").includes(file.type.toLowerCase())) {
-    return "Choose a PNG, JPEG or WebP image.";
+    return tr("Choose a PNG, JPEG or WebP image.");
   }
   return null;
 }
@@ -102,7 +102,7 @@ function CharCount({
       {n}/{max}
       {fallback != null && !value.trim() ? (
         <span className="ml-2 opacity-80">
-          · {tr("Falls back to")}: {fallback || "—"}
+          · {tv("{{label}}: {{value}}", { label: tr("Falls back to"), value: fallback || "—" })}
         </span>
       ) : null}
     </span>
@@ -659,7 +659,7 @@ export function ServiceTypeWebTab({
   const formDraft = useFormDraft<api.ServiceTypeWebProfilePatch>({
     key: `service-type-web:${serviceTypeId}`,
     values: draft,
-    label: "Website copy",
+    label: tr("Website copy"),
     maxBytes: 512 * 1024,
     enabled: !readOnly,
   });
@@ -988,7 +988,7 @@ export function ServiceTypeWebTab({
         />
         <p className="micro text-muted-foreground">
           {tr(
-            "Customer-facing copy follows the brand register (BRAND_GLOSSARY_FR_EN.md): clear, professional, never marketing-speak.",
+            "Your customers read this text: keep it clear and professional, never marketing-speak.",
           )}
         </p>
         {error && <ErrorState message={error} />}
@@ -1185,7 +1185,7 @@ export function ServiceTypeWebTab({
         />
         <p className="micro text-muted-foreground max-w-md">
           {tr(
-            "Copy is customer-facing. Follow BRAND_GLOSSARY_FR_EN.md register rules in both languages.",
+            "Your customers read this text: keep it clear and professional in both languages.",
           )}
         </p>
       </div>
@@ -1308,7 +1308,7 @@ export function ServiceTypeWebTab({
                   <option key={g.group_id} value={g.group_id}>
                     {g.name_fr}
                     {g.name_en ? ` · ${g.name_en}` : ""}
-                    {g.is_active === false ? ` · ${tr("hidden")}` : ""}
+                    {g.is_active === false ? ` · ${trc("hidden", "feminine")}` : ""}
                   </option>
                 ))}
               </Select>
@@ -1392,7 +1392,7 @@ export function ServiceTypeWebTab({
                 disabled={mediaLocked || busy}
                 accept={IMAGE_ACCEPT}
                 label={`${tr("Cover image")} · ${tr("required to publish")}`}
-                hint="PNG, JPEG or WebP · 10 MB maximum"
+                hint={tr("PNG, JPEG or WebP · 10 MB maximum")}
                 error={mediaError ?? fileDropProps(coverUpload.items[0]).error}
                 onPick={(file) => onUpload("COVER", file)}
               />
@@ -1439,7 +1439,7 @@ export function ServiceTypeWebTab({
                 disabled={mediaLocked || busy}
                 accept={IMAGE_ACCEPT}
                 label={tr("Icon (optional)")}
-                hint="PNG, JPEG or WebP · 10 MB maximum"
+                hint={tr("PNG, JPEG or WebP · 10 MB maximum")}
                 onPick={(file) => onUpload("ICON", file)}
               />
             )}
@@ -1552,18 +1552,18 @@ export function ServiceTypeWebTab({
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Field
-            label={`slug_${lang}`}
+            label={lang === "fr" ? tr("Slug (FR)") : tr("Slug (EN)")}
             hint={
               slugLocked
                 ? tr("Unpublish before changing slugs or media")
-                : `${tr("Suggestion")}: ${slugSuggestion}`
+                : tv("Suggestion: {{value}}", { value: slugSuggestion })
             }
           >
             <div className="flex gap-2">
               <Input
                 value={currentSlug}
                 disabled={slugLocked}
-                aria-label={`slug_${lang}`}
+                aria-label={lang === "fr" ? tr("Slug (FR)") : tr("Slug (EN)")}
                 data-testid={`web-slug-${lang}`}
                 onChange={(e) => {
                   // Typed value is stored as-is — never silently rewrite on save.
@@ -1584,24 +1584,26 @@ export function ServiceTypeWebTab({
             {currentSlug && !isValidSlug(currentSlug) && (
               <p className="micro text-destructive mt-1">
                 {tr("Slug must be lowercase ASCII with single dashes.")}{" "}
-                {tr("Suggestion")}: {slugSuggestion}
+                {tv("Suggestion: {{value}}", { value: slugSuggestion })}
               </p>
             )}
             {slugHint[lang] && !slugLocked && (
               <p className="micro mt-1">
-                {tr("Suggestion")}:{" "}
-                <button
-                  type="button"
-                  className="text-primary-ink underline"
-                  onClick={() => setField(slugKey, slugHint[lang]!)}
-                >
-                  {slugHint[lang]}
-                </button>
+                {trx("Suggestion: {{value}}", {
+                  value: (
+                    <button
+                      type="button"
+                      className="text-primary-ink underline"
+                      onClick={() => setField(slugKey, slugHint[lang]!)}
+                    >
+                      {slugHint[lang]}
+                    </button>
+                  ),
+                })}
               </p>
             )}
             <p className="micro text-muted-foreground mt-1" data-testid="web-slug-preview">
-              {tr("Preview")}: /{lang}/
-              {currentSlug || slugSuggestion || "…"}
+              {tv("Preview: {{value}}", { value: `/${lang}/${currentSlug || slugSuggestion || "…"}` })}
             </p>
           </Field>
           <div className="space-y-3">

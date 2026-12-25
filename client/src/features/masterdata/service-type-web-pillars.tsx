@@ -23,7 +23,7 @@
  * something (CLAUDE.md, doc/FRONTEND_GUIDE.md §3.10).
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tn, tv, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -49,6 +49,15 @@ const L = api.SERVICE_TYPE_WEB_LIMITS;
  * typo'd name would draw nothing with no error anywhere.
  */
 const ICONS = ["ship", "plane", "truck", "train", "document", "warehouse", "globe"] as const;
+const ICON_LABEL: Record<(typeof ICONS)[number], string> = {
+  ship: "Ship",
+  plane: "Plane",
+  truck: "Truck",
+  train: "Train",
+  document: "Document",
+  warehouse: "Warehouse",
+  globe: "Globe",
+};
 
 type Draft = {
   key: string;
@@ -132,11 +141,11 @@ function PillarForm({
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <Field
-          label={tr("Anchor")}
+          label={trc("Anchor", "link")}
           required
           hint={
             isNew
-              ? `${tr("Suggestion")}: ${keySuggestion || ""}`
+              ? tv("Suggestion: {{value}}", { value: keySuggestion || "" })
               : tr("Changing this breaks links already shared to this section.")
           }
         >
@@ -144,7 +153,7 @@ function PillarForm({
             <Input
               value={draft.key}
               disabled={disabled || busy}
-              aria-label={tr("Anchor")}
+              aria-label={trc("Anchor", "link")}
               placeholder="freight"
               onChange={(e) => set("key", e.target.value.toLowerCase())}
             />
@@ -161,6 +170,7 @@ function PillarForm({
             )}
           </div>
           <p className="micro text-muted-foreground mt-1">
+            {/* @french:keep an address */}
             /services#{draft.key || keySuggestion || "…"}
           </p>
         </Field>
@@ -170,16 +180,16 @@ function PillarForm({
             disabled={disabled || busy}
             onChange={(e) => set("icon", e.target.value)}
           >
-            <option value="">{tr("None")}</option>
+            <option value="">{trc("None", "feminine")}</option>
             {ICONS.map((name) => (
               <option key={name} value={name}>
-                {name}
+                {tr(ICON_LABEL[name])}
               </option>
             ))}
           </Select>
         </Field>
         <Field
-          label={tr("Order")}
+          label={trc("Order", "sort")}
           about={tr("Lower shows first on the page.")}
         >
           <Input
@@ -318,9 +328,11 @@ export function ServiceTypeWebPillars({
     const ok = await confirm({
       title: tr("Delete this pillar?"),
       body: count
-        ? `${tr("The")} ${count} ${tr(
-            "service(s) under it stay published and move to the unnamed group at the foot of the services page.",
-          )}`
+        ? tn(
+            count,
+            "The service under it stays published and moves to the unnamed group at the foot of the services page.",
+            "The {{n}} services under it stay published and move to the unnamed group at the foot of the services page.",
+          )
         : tr("No services sit under it, so nothing on the page moves."),
       confirmLabel: tr("Delete pillar"),
       cancelLabel: tr("Keep it"),
@@ -332,9 +344,11 @@ export function ServiceTypeWebPillars({
       const out = await api.deleteServiceTypeWebGroup(g.group_id);
       if (out.released_services > 0) {
         setNote(
-          `${out.released_services} ${tr(
-            "service(s) moved to the unnamed group at the foot of the services page.",
-          )}`,
+          tn(
+            out.released_services,
+            "{{n}} service moved to the unnamed group at the foot of the services page.",
+            "{{n}} services moved to the unnamed group at the foot of the services page.",
+          ),
         );
       }
     });
@@ -402,7 +416,7 @@ export function ServiceTypeWebPillars({
                           <span className="font-mono">#{g.key}</span>
                           {g.icon ? ` · ${g.icon}` : ""}
                           {" · "}
-                          {g.service_count ?? 0} {tr("service(s)")}
+                          {tn(g.service_count ?? 0, "{{n}} service", "{{n}} services")}
                         </span>
                       </div>
                       {canWrite && (

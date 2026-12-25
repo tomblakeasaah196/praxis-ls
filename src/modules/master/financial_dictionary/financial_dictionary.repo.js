@@ -491,6 +491,7 @@ const USAGE_RATES_SQL = `
     SELECT er.expense_rate_id AS row_id, er.rate, er.currency, er.effective_from, er.effective_to, er.note,
            rp.name AS provider_name, rp.kind AS provider_kind,
            ct.code AS container_type_code, COALESCE(ct.name_en, ct.name_fr) AS container_type_name,
+           ct.name_fr AS container_type_name_fr,
            ${TOTAL_COL}
       FROM expense_rate er
       LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
@@ -699,7 +700,8 @@ async function spendDocumentsPage(c, id, from, to, { lens = null, dossierId = nu
 async function rateHistory(c, id) {
   const { rows } = await c.query(
     `SELECT er.*, rp.name AS provider_name, rp.kind AS provider_kind_resolved,
-            ct.code AS container_type_code, COALESCE(ct.name_en, ct.name_fr) AS container_type_name
+            ct.code AS container_type_code, COALESCE(ct.name_en, ct.name_fr) AS container_type_name,
+            ct.name_fr AS container_type_name_fr
        FROM expense_rate er
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
        LEFT JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id

@@ -8,7 +8,7 @@
  * company's client, and its letterhead heads the printed and signed copies.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { Modal, Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,7 +213,7 @@ function CompanyFormPanel({
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "link", label: tr("Link") },
+          { value: "link", label: trc("Link", "noun") },
           ...(canEdit ? [{ value: "form" as const, label: tr("Form") }, { value: "settings" as const, label: tr("Settings") }] : []),
         ]}
       />
@@ -235,7 +235,7 @@ function CompanyFormPanel({
         <div className="space-y-4">
           {form.link_url ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
-              <Pill tone={form.is_enabled ? "ok" : "warn"}>{form.is_enabled ? tr("Live") : tr("Paused")}</Pill>
+              <Pill tone={form.is_enabled ? "ok" : "warn"}>{form.is_enabled ? trc("Live", "online") : tr("Paused")}</Pill>
               <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{form.link_url}</code>
               <Button size="sm" variant="outline" onClick={copy}>
                 {copied ? tr("Copied") : tr("Copy Link")}
@@ -270,7 +270,7 @@ function CompanyFormPanel({
           <div className="flex items-center gap-1.5">
             <p className="micro">{tr("The email and the printed form are in the language picked.")}</p>
             <InfoHint label={tr("About the language")}>
-              The company can still switch between English, French and German on the form itself.
+              {tr("The company can still switch between English, French and German on the form itself.")}
             </InfoHint>
           </div>
 
@@ -362,7 +362,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
 
   const NONE = "__none";
   const termOptions = [
-    { value: NONE, label: tr("None") },
+    { value: NONE, label: trc("None", "feminine") },
     ...(docs.data || []).map((d) => ({ value: d.doc_key, label: d.title_en || d.doc_key })),
   ];
 
@@ -416,7 +416,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
           error={errors.notify}
           about={tr("Each signed application is also emailed to these addresses, for a shared mailbox or somebody outside Praxis.")}
         >
-          <Input value={notify} onChange={(e) => setNotify(e.target.value)} placeholder="info@example.com, sales@example.com" />
+          <Input value={notify} onChange={(e) => setNotify(e.target.value)} placeholder="info@example.com, sales@example.com" /* @french:keep sample addresses */ />
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

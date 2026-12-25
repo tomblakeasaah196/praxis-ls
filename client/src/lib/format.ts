@@ -128,10 +128,16 @@ export function num(value: number | string | null | undefined): string {
   return Number.isFinite(n) ? n.toLocaleString(currentLocale()) : "—";
 }
 
-/** A share out of a hundred: "60%", and "60 %" in French, which sets the sign apart. */
-export function percentFmt(value: number | string | null | undefined): string {
-  const n = num(value);
-  return n === "—" ? n : `${n}${currentLocale() === "fr-FR" ? "\u202f" : ""}%`;
+/**
+ * A share out of a hundred: "60%", and "60 %" in French, which sets the sign apart.
+ * `decimals` keeps the same number of figures in a column of rates ("12.0%").
+ */
+export function percentFmt(value: number | string | null | undefined, { decimals }: { decimals?: number } = {}): string {
+  const figures =
+    decimals === undefined || value === null || value === undefined || value === "" || !Number.isFinite(Number(value))
+      ? num(value)
+      : Number(value).toLocaleString(currentLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return figures === "—" ? figures : `${figures}${currentLocale() === "fr-FR" ? "\u202f" : ""}%`;
 }
 
 /**

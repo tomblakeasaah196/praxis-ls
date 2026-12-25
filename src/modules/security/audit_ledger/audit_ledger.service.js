@@ -118,7 +118,7 @@ async function getReview(client, id) {
 }
 async function decideEntry(client, { reviewId, entryId, decision, note, actor }) {
   if (!REVIEW_DECISIONS.includes(decision)) {
-    throw new AppError("BAD_DECISION", "decision must be " + REVIEW_DECISIONS.join("|"), 422);
+    throw new AppError("BAD_DECISION", `The decision must be one of ${REVIEW_DECISIONS.join(", ")}`, 422);
   }
   const row = await repo.decideEntry(client, { reviewId, entryId, decision, note, decidedBy: actor.user_id });
   if (!row) throw new AppError("NOT_FOUND", "Review entry not found", 404);

@@ -5,7 +5,7 @@
  * form, its review step and the import preview say the same thing.
  */
 import { readerName } from "@/lib/dict-label";
-import { enumLabel, labelOf } from "@/lib/format";
+import { enumLabel, labelOf, percentFmt } from "@/lib/format";
 import { dictionaryPosting } from "@shared";
 import type * as api from "@/lib/masterdata-api";
 
@@ -58,7 +58,7 @@ export function taxCodeLabel(t: {
   if (t.rate_percent === null || t.rate_percent === undefined || t.rate_percent === "")
     return code;
   const rate = Number(t.rate_percent);
-  return Number.isFinite(rate) ? `${rate}% (${code})` : code;
+  return Number.isFinite(rate) ? `${percentFmt(rate)} (${code})` : code;
 }
 
 /** A reference value (unit, sub-category, provider kind, proof source) by its

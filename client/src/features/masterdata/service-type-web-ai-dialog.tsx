@@ -1,5 +1,5 @@
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv, tn, trc } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/modal";
@@ -42,6 +42,7 @@ type Licence = "structure" | "tighten" | "rewrite";
 type Level = api.ServiceTypeWebToneLevel;
 
 const LEVELS: Level[] = ["off", "light", "strong"];
+const LEVEL_LABEL: Record<Level, string> = { off: "Off", light: "Light", strong: "Strong" };
 
 const AXIS_COPY: Record<
   api.ServiceTypeWebToneAxis,
@@ -183,7 +184,7 @@ function LevelPicker({
           aria-pressed={value === l}
           onClick={() => onChange(l)}
           className={cn(
-            "rounded-md border px-2.5 py-1 text-xs capitalize transition-colors",
+            "rounded-md border px-2.5 py-1 text-xs transition-colors",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--brand-blue))]",
             value === l
               ? "border-transparent bg-[rgb(var(--brand-blue))] text-white"
@@ -191,7 +192,7 @@ function LevelPicker({
             disabled && "opacity-50",
           )}
         >
-          {l}
+          {trc(LEVEL_LABEL[l], "level")}
         </button>
       ))}
     </div>
@@ -351,12 +352,10 @@ export function ServiceTypeWebAiDialog({
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>
-              {tr("Discard")}
+              {trc("Discard", "draft")}
             </Button>
             <Button onClick={applyAccepted} disabled={acceptedCount === 0}>
-              {acceptedCount === 1
-                ? tr("Apply 1 field")
-                : `${tr("Apply")} ${acceptedCount} ${tr("fields")}`}
+              {tn(acceptedCount, "Apply {{n}} field", "Apply {{n}} fields")}
             </Button>
           </>
         }
@@ -394,7 +393,7 @@ export function ServiceTypeWebAiDialog({
             <div className="rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-semibold">
-                  {tr("FAQ")} · {faqRows.length} {tr("questions, both languages")}
+                  {tr("FAQ")} · {tn(faqRows.length, "{{n}} question, both languages", "{{n}} questions, both languages")}
                 </span>
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                   <input
@@ -451,7 +450,7 @@ export function ServiceTypeWebAiDialog({
                         {tr("Now")}
                       </p>
                       <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                        {now.text || tr("— empty —")}
+                        {now.text || tr("(empty)")}
                       </p>
                     </div>
                     <div className="min-w-0">
@@ -519,7 +518,7 @@ export function ServiceTypeWebAiDialog({
       description={stepTitle}
       headerRight={
         <span className="text-xs text-muted-foreground">
-          {tr("Step")} {step}/3
+          {tv("Step {{n}} of {{total}}", { n: step, total: 3 })}
         </span>
       }
       footer={
@@ -671,7 +670,7 @@ export function ServiceTypeWebAiDialog({
 
             <Field
               label={tr("Anything Else (Optional)")}
-              about={tr("In your own words: a angle to take, a term to prefer, something to avoid.")}
+              about={tr("In your own words: an angle to take, a term to prefer, something to avoid.")}
             >
               <Textarea
                 rows={3}
@@ -761,11 +760,11 @@ function FieldEditor({
           <span className={cn(over && "text-[rgb(var(--bad))]")}>
             {cap != null
               ? `${text.length}/${cap}`
-              : `${text.length} ${tr("characters")}`}
+              : tn(text.length, "{{n}} character", "{{n}} characters")}
           </span>
           {highlights && (
             <span className={cn(tooMany && "text-[rgb(var(--bad))]")}>
-              {lines}/{L.HIGHLIGHTS_MAX} {tr("highlights")}
+              {tv("{{n}} of {{max}} highlights", { n: lines, max: L.HIGHLIGHTS_MAX })}
             </span>
           )}
         </div>

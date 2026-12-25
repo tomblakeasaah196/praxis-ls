@@ -44,8 +44,8 @@ describe("Treasury · petty-cash count sheet", () => {
     const user = userEvent.setup();
     render([]);
 
-    await user.type(await screen.findByLabelText(/quantity of 10000/i), "14");
-    await user.type(screen.getByLabelText(/quantity of 5000/i), "3");
+    await user.type(await screen.findByLabelText(/quantity of 10,000 /i), "14");
+    await user.type(screen.getByLabelText(/quantity of 5,000 /i), "3");
 
     // 14 × 10 000 + 3 × 5 000 = 155 000.
     await waitFor(() => expect(screen.getByText(/155[  ,]?000/)).toBeInTheDocument());
@@ -83,9 +83,9 @@ describe("Treasury · petty-cash count sheet", () => {
       <CashCountSheet accountId="t2" currency="EUR" floatLimit={null} />,
       { routes: { "/reconciliation/cash-counts": [] } },
     );
-    expect(await screen.findByLabelText(/quantity of 500$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/quantity of 200$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/quantity of 20$/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/quantity of 500\b/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/quantity of 200\b/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/quantity of 20\b/i)).toBeInTheDocument();
     // A person picker, never a database id typed by hand.
     expect(screen.queryByPlaceholderText(/uuid/i)).toBeNull();
     expect(screen.queryByText(/user id/i)).toBeNull();
@@ -115,7 +115,7 @@ describe("Treasury · petty-cash count sheet", () => {
   it("carries no dash in what it prints (A-06)", async () => {
     const user = userEvent.setup();
     const { container } = render([], 100000);
-    await user.type(await screen.findByLabelText(/quantity of 10000/i), "14");
+    await user.type(await screen.findByLabelText(/quantity of 10,000 /i), "14");
     await screen.findByText(/over the float limit/i);
     expect(container.textContent || "").not.toMatch(/[\u2013\u2014]/);
   });
@@ -128,7 +128,7 @@ describe("Treasury · petty-cash count sheet", () => {
   it("warns when the float has drifted above its limit", async () => {
     const user = userEvent.setup();
     render([], 100000);
-    await user.type(await screen.findByLabelText(/quantity of 10000/i), "14");
+    await user.type(await screen.findByLabelText(/quantity of 10,000 /i), "14");
     expect(await screen.findByText(/over the float limit/i)).toBeInTheDocument();
   });
 

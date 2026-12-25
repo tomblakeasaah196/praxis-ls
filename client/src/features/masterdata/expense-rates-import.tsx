@@ -18,7 +18,7 @@
  * spreadsheet, which has nothing to compress or preview.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -274,7 +274,7 @@ export function ExpenseRateImportModal({
                     <th scope="col" className="px-3 py-2">{tr("Dictionary Item")}</th>
                     <th scope="col" className="px-3 py-2">{tr("Carrier or Authority")}</th>
                     <th scope="col" className="px-3 py-2">{tr("Container Type")}</th>
-                    <th scope="col" className="px-3 py-2 text-right">{tr("Rate")}</th>
+                    <th scope="col" className="px-3 py-2 text-right">{trc("Rate", "price")}</th>
                     <th scope="col" className="px-3 py-2">{tr("Effective From")}</th>
                     <th scope="col" className="px-3 py-2">{tr("State")}</th>
                   </tr>

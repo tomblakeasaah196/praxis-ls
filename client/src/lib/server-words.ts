@@ -145,20 +145,40 @@ function oneOf(part: string): string | null {
   if (whole !== null) return whole;
   const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
   const [, more] = /^(\d+) more$/.exec(words) ?? [];
-  const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words);
+  const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? inSmall(words);
   return name === null ? null : name + typed;
 }
 
+/** "identical name", a text of the app in the middle of a sentence: « nom identique », from "Identical name". */
+function inSmall(words: string): string | null {
+  const said = /^\p{Ll}/u.test(words) ? nameInFrench(words.charAt(0).toUpperCase() + words.slice(1)) : null;
+  return said && small(said);
+}
+
 const JOINTS: Record<string, string> = { ", ": ", ", " and ": " et ", " or ": " ou " };
+const COMMAS = /(, )(?![^(]*\))/;
+const AND_OR = /( and | or )(?![^(]*\))/;
 
 /**
  * "Draft, Active or Archived": the app's own words, one after the other, or null when one of them has no French.
+ * A name can hold an "or" of its own ("leads or meetings (2)"), so each is looked for whole before it is cut there.
  * A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
  */
-function listWords(text: string): string | null {
-  const said = text.split(/(, | and | or )(?![^(]*\))/).map((part, i) => (i % 2 ? JOINTS[part] : oneOf(part) ?? (/\p{Ll}/u.test(part.replace(/ \([^]*\)$/, "")) ? null : part)));
+function listWords(text: string, joint: RegExp = COMMAS): string | null {
+  const cut = (part: string) => (joint === COMMAS && AND_OR.test(part) ? listWords(part, AND_OR) : null);
+  const same = (part: string) => (/\p{Ll}/u.test(part.replace(/ \([^]*\)$/, "")) ? null : part);
+  const said = text.split(joint).map((part, i) => (i % 2 ? JOINTS[part] : oneOf(part) ?? cut(part) ?? same(part)));
   return said.every((s) => s !== null) ? said.join("") : null;
 }
+
+/** "Missing Taxpayer Card, NIU awaiting digital scan": what is still wrong, each a sentence of its own. Null when one has no French. */
+function faultWords(text: string): string | null {
+  const said = text.split(/, (?![^(]*\))/).map(problemWords);
+  return said.every((s) => s !== null) ? said.join(", ") : null;
+}
+
+/** "BANK, MOBILE_MONEY, CASH": what a cell of an Excel template takes, in the words of the French template ("BANK_cell"). */
+const cellWords = (text: string): string => text.split(", ").map((code) => french[`${code}_cell`] ?? code).join(", ");
 
 /** The "and" the server writes in a list of names: the one before the count of the rest, or before the last name. */
 const BEFORE_REST = / and (?=\d+ more$)/;
@@ -244,6 +264,10 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
+  if (gap === "cells") return cellWords(text);
+  // What went wrong, in a sentence of its own: "The contact could not be added: Email is already used."
+  if (gap === "problem") return problemWords(text);
+  if (gap === "problems") return faultWords(text);
   if (gap === "fields") return TWO.test(text) ? null : namesOf(text, BEFORE_REST);
   if (gap === "charges") return TWO.test(text) ? null : namesOf(text, BEFORE_LAST);
   if (gap === "field") return nameInFrench(text);
@@ -307,6 +331,19 @@ function sentenceBySentence(text: string, alert: boolean): string | null {
 }
 const stopped = (text: string | null): string => (/[.!?…]$/.test(text ?? "") ? text ?? "" : `${text}.`);
 
+/** What is wrong, after the name of what it is about: « adresse e-mail non valide ». Null when it has no French. */
+function problemWords(text: string): string | null {
+  const said = inDictionary(text) ?? sentenceBySentence(text, false);
+  return said && small(said);
+}
+
+/** "Email: Invalid email address", as a file's row says it: a box, then what is wrong with it. Both have French, or the line stays as it came. */
+function boxAndProblem(text: string): string | null {
+  const [, box, problem] = /^([^:.]{2,40}): ([^]+)$/.exec(text) ?? [];
+  const [field, said] = box ? [nameInFrench(box), problemWords(problem)] : [null, null];
+  return field && said ? tv("{{field}}: {{problem}}", { field, problem: said }) : null;
+}
+
 /** A sentence the server or a rule wrote. One nobody has translated is shown as it came. */
 export function serverWords(message: string): string;
 export function serverWords(message: string | null | undefined): string | undefined;
@@ -321,7 +358,7 @@ function inWords(message: string, alert: boolean): string {
   if (words === undefined) {
     if (known.size > 500) known.clear();
     const text = plain(message.trim());
-    words = inDictionary(text, alert) ?? sentenceBySentence(text, alert) ?? message;
+    words = inDictionary(text, alert) ?? sentenceBySentence(text, alert) ?? (alert ? null : boxAndProblem(text)) ?? message;
     known.set(asked, words);
   }
   return words;
@@ -454,7 +491,7 @@ const FRAGMENT =
 /** A field's name in French, or null when the dictionary does not have it. "Date" is the same word in both. */
 function nameInFrench(name: string): string | null {
   const said = trWords(name);
-  const title = name.replace(/(?<= )\p{Ll}/gu, (letter) => letter.toUpperCase());
+  const title = name.replace(/(?<=^| )\p{Ll}/gu, (letter) => letter.toUpperCase());
   return said !== name || [name, title].some((form) => Object.prototype.hasOwnProperty.call(french, form)) ? said : null;
 }
 

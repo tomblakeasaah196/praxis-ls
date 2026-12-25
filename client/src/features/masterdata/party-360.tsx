@@ -12,7 +12,7 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, trc, trx, tv, tn } from "@/lib/i18n";
 import { stageLabel } from "@/lib/stage-name";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useNavigate } from "react-router-dom";
@@ -28,8 +28,10 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, moneyCompact, num, dateFmt, enumLabel, labelOf } from "@/lib/format";
-import { countryName } from "@/lib/names";
+import { money, moneyCompact, num, percentFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
+import { invoiceStatus } from "@/features/finance/shared";
+import { MERGED_RECORD } from "./merged-records";
+import { clientCategoryName, countryName, documentTypeName, supplierCategoryName } from "@/lib/names";
 import { useIsCompact } from "@/lib/use-media-query";
 import { cn } from "@/lib/cn";
 import { SmartCountryPicker } from "@/components/smart-country-picker";
@@ -51,6 +53,7 @@ import {
 import { EyeIcon } from "@/components/ui/icons";
 import * as api from "@/lib/masterdata-api";
 import { useDiscardDraft } from "./party-discard";
+import { PAYMENT_METHOD_LABEL } from "./party-labels";
 import { PendingChangesCard } from "./pending-changes-card";
 import { sentForApproval } from "./pending-changes";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -784,7 +787,7 @@ export function AddDocumentModal({
           </Field>
           <Field
             label={tr("Number")}
-            about="Generated automatically when the document is added."
+            about={tr("Generated automatically when the document is added.")}
           >
             <Input
               value={tr("Assigned on save")}
@@ -792,7 +795,7 @@ export function AddDocumentModal({
               className="bg-muted text-muted-foreground"
             />
           </Field>
-          <Field label={tr("Issued")}>
+          <Field label={trc("Issued", "document")}>
             <DateField
               value={values.issued_on || ""}
               onChange={(iso) => set("issued_on", iso)}
@@ -805,13 +808,13 @@ export function AddDocumentModal({
             />
           </Field>
           <Field
-            label="Physical Archive Ref"
-            about="Only for paper originals: where the hard copy is filed."
+            label={tr("Physical Archive Ref")}
+            about={tr("Only for paper originals: where the hard copy is filed.")}
             className="sm:col-span-2"
           >
             <Input
               value={values.physical_ref || ""}
-              placeholder="Box A-12"
+              placeholder={tr("Box A-12")}
               onChange={(e) => set("physical_ref", e.target.value)}
             />
           </Field>
@@ -819,7 +822,7 @@ export function AddDocumentModal({
 
         {canAttach && (
           <FileDrop
-            label="Document File"
+            label={tr("Document File")}
             file={file}
             onPick={pick}
             accept={SCAN_ACCEPT}
@@ -827,7 +830,7 @@ export function AddDocumentModal({
             error={fileError}
             uploadProgress={uploadProgress}
             uploadSuccess={uploadSuccess}
-            hint="PDF or image, up to 25 MB. You can attach it later from the row."
+            hint={tr("PDF or image, up to 25 MB. You can attach it later from the row.")}
           />
         )}
 
@@ -940,8 +943,9 @@ function DuplicatesPanel({
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="orange">{tr("Possible Duplicates")}</Pill>
         <span className="micro">
-          This {kind} looks like {strong.length} existing record
-          {strong.length === 1 ? "" : "s"}. Review before trading.
+          {kind === "client"
+            ? tn(strong.length, "This client looks like {{n}} existing record. Review before trading.", "This client looks like {{n}} existing records. Review before trading.")
+            : tn(strong.length, "This supplier looks like {{n}} existing record. Review before trading.", "This supplier looks like {{n}} existing records. Review before trading.")}
         </span>
       </div>
       <ul className="mt-2.5 space-y-1.5">
@@ -965,7 +969,7 @@ function DuplicatesPanel({
             </div>
             {canMerge && (
               <Button size="sm" variant="outline" onClick={() => onMerge(c)}>
-                Merge…
+                {tr("Merge…")}
               </Button>
             )}
           </li>
@@ -1013,7 +1017,7 @@ function MergeModal({
     try {
       const r = await api.mergeParty(kind, survivorId, survivorId, loser.id);
       onDone(
-        r && r.pending ? "Merge submitted for approval" : "Records merged",
+        r && r.pending ? tr("Merge submitted for approval") : tr("Records merged"),
       );
       onClose();
     } catch (e) {
@@ -1027,7 +1031,7 @@ function MergeModal({
       open
       onClose={onClose}
       title={tr("Merge Duplicate")}
-      description="Everything on the losing record is reattached to the survivor, its aliases are preserved, and it is archived (never deleted). This cannot be undone from the UI."
+      description={tr("Everything on the losing record is reattached to the survivor, its aliases are preserved, and it is archived (never deleted). This cannot be undone from the UI.")}
     >
       <div className="space-y-3 text-sm">
         <div className="rounded-lg border p-3">
@@ -1050,13 +1054,12 @@ function MergeModal({
           ) : (
             <div>
               <p className="mb-1 micro font-medium text-foreground">
-                {preview.total} record{preview.total === 1 ? "" : "s"} will move
-                to the survivor:
+                {tn(preview.total, "{{n}} record will move to the survivor:", "{{n}} records will move to the survivor:")}
               </p>
               <ul className="space-y-0.5">
                 {preview.moves.map((m) => (
                   <li key={`${m.table}.${m.column}`} className="micro">
-                    {m.count} × {m.table.replace(/_/g, " ")}
+                    {tv("{{label}}: {{value}}", { label: labelOf(MERGED_RECORD, m.table), value: num(m.count) })}
                   </li>
                 ))}
               </ul>
@@ -1064,8 +1067,7 @@ function MergeModal({
           ))}
         <label className="block space-y-1">
           <span className="font-medium text-foreground">
-            Type the survivor ref{" "}
-            <code className="micro">{survivorRef || "—"}</code> to confirm
+            {trx("Type the survivor ref {{ref}} to confirm", { ref: <code className="micro">{survivorRef || "—"}</code> })}
           </span>
           <Input
             value={confirm}
@@ -1328,7 +1330,7 @@ function AgingCard({
             >
               {compact ? moneyCompact(aging[key]) : money(aging[key])}
             </div>
-            <div className="micro">{label}</div>
+            <div className="micro">{trc(label, "aging")}</div>
           </button>
         ))}
       </div>
@@ -1360,11 +1362,11 @@ function AgingDetailModal({
     <Modal
       open
       onClose={onClose}
-      title={`Aging: ${label}`}
+      title={tv("Aging: {{label}}", { label: trc(label, "aging") })}
       description={
         kind === "client"
-          ? "Open receivables in this bucket."
-          : "Open payables in this bucket."
+          ? tr("Open receivables in this bucket.")
+          : tr("Open payables in this bucket.")
       }
       size="lg"
     >
@@ -1377,8 +1379,7 @@ function AgingDetailModal({
       ) : (
         <div className="space-y-3">
           <p className="micro">
-            {detail.data.count} invoice{detail.data.count === 1 ? "" : "s"} ·{" "}
-            {money(detail.data.total)} as of {dateFmt(detail.data.as_of)}
+            {tn(detail.data.count, "{{n}} invoice · {{amount}} as of {{date}}", "{{n}} invoices · {{amount}} as of {{date}}", { amount: money(detail.data.total), date: dateFmt(detail.data.as_of) })}
           </p>
           <MiniTable
             empty={false}
@@ -1386,7 +1387,7 @@ function AgingDetailModal({
               <>
                 <Th>{tr("Invoice")}</Th>
                 <Th>{tr("Due date")}</Th>
-                <Th>{isCurrent ? "Due in" : "Overdue by"}</Th>
+                <Th>{isCurrent ? tr("Due in") : tr("Overdue by")}</Th>
                 <Th r>{tr("Amount")}</Th>
               </>
             }
@@ -1397,12 +1398,12 @@ function AgingDetailModal({
                 <Td>{dateFmt(i.due_on)}</Td>
                 <Td>
                   {i.days_overdue > 0
-                    ? `${i.days_overdue} day${i.days_overdue === 1 ? "" : "s"} overdue`
+                    ? tn(i.days_overdue, "{{n}} day overdue", "{{n}} days overdue")
                     : i.days_until_due
-                      ? `Due in ${i.days_until_due} day${i.days_until_due === 1 ? "" : "s"}`
+                      ? tn(i.days_until_due, "Due in {{n}} day", "Due in {{n}} days")
                       : i.due_on
-                        ? "Due today"
-                        : "No due date"}
+                        ? tr("Due today")
+                        : tr("No due date")}
                 </Td>
                 <Td r>
                   {money(i.amount)}
@@ -1509,7 +1510,7 @@ function SupplierTermsCard({
     [tr("Rating"), party.rating ? `${party.rating} / 5` : "—"],
     [
       tr("Withholding Rate"),
-      wht !== null && wht !== undefined && wht !== "" ? `${Number(wht)}%` : "—",
+      percentFmt(wht),
     ],
     [tr("Non-Resident"), party.is_non_resident ? tr("Yes") : tr("No")],
   ];
@@ -1529,14 +1530,6 @@ function SupplierTermsCard({
     </div>
   );
 }
-
-const PAYMENT_METHOD_LABEL: Record<string, string> = {
-  BANK: "Bank Transfer",
-  BANK_TRANSFER: "Bank Transfer",
-  CHEQUE: "Cheque",
-  CASH: "Cash",
-  MOBILE_MONEY: "Mobile Money",
-};
 
 /* The KPI drill-in dialog itself lives in components/kpi-details-modal — the entity
  * dossier opens the same one. The row derivation below is party-specific. */
@@ -1623,7 +1616,7 @@ function KpiDetails({
   let description: string | undefined;
   let headers: KpiDetailHeader[] = [];
   let rows: KpiDetailRow[] = [];
-  let empty = "Nothing to show.";
+  let empty = tr("Nothing to show.");
   const partyLabel = data.party.legal_name || data.party.name || "";
 
   if (isClient) {
@@ -1631,11 +1624,11 @@ function KpiDetails({
     const dossiers = data.dossiers || [];
     const key = open as ClientKpiKind;
     headers = [
-      { label: "Number" },
-      { label: "Type" },
-      { label: "Status" },
-      { label: "Due" },
-      { label: "Total", right: true },
+      { label: tr("Number") },
+      { label: tr("Type") },
+      { label: tr("Status") },
+      { label: tr("Due") },
+      { label: tr("Total"), right: true },
     ];
     const toInvoiceRow = (
       i: api.Client360["invoices"][number],
@@ -1644,8 +1637,8 @@ function KpiDetails({
       href: focusHref(MODULE_ROUTE.invoice, i.invoice_id),
       cells: [
         i.doc_number || i.invoice_id.slice(0, 8),
-        i.type ? enumLabel(i.type) : "—",
-        i.status ? enumLabel(i.status) : "—",
+        i.type ? enumLabel(i.type, "invoice") : "—",
+        i.status ? invoiceStatus(i.status) : "—",
         dateFmt(i.payment_due_on),
         money(i.total_ttc),
       ],
@@ -1654,25 +1647,25 @@ function KpiDetails({
     if (key === "outstanding") {
       title = tv("Outstanding · {{party}}", { party: partyLabel });
       description =
-        "Invoices with an open balance: click a row to open the invoice.";
+        tr("Invoices with an open balance: click a row to open the invoice.");
       rows = invoices
         .filter((i) => isOpenInvoiceStatus(i.status))
         .map(toInvoiceRow);
-      empty = "No open invoices on the recent list.";
+      empty = tr("No open invoices on the recent list.");
     } else if (key === "overdue") {
       title = tv("Overdue · {{party}}", { party: partyLabel });
       description =
-        "Invoices past their payment due date with an open balance.";
+        tr("Invoices past their payment due date with an open balance.");
       rows = invoices
         .filter(
           (i) =>
             isOpenInvoiceStatus(i.status) && isOverdueDue(i.payment_due_on),
         )
         .map(toInvoiceRow);
-      empty = "No overdue invoices on the recent list.";
+      empty = tr("No overdue invoices on the recent list.");
     } else if (key === "ytd_revenue") {
       title = tv("YTD Revenue · {{party}}", { party: partyLabel });
-      description = "Invoices issued this calendar year (recent list).";
+      description = tr("Invoices issued this calendar year (recent list).");
       // YTD is by issue date server-side; the 360 payload gives us created_at
       // via `payment_due_on` fallback isn't safe, so rely on the recent set.
       const yearInv = invoices.filter((i) => {
@@ -1680,18 +1673,18 @@ function KpiDetails({
         return currentYear(anyI.created_at) || currentYear(i.payment_due_on);
       });
       rows = yearInv.map(toInvoiceRow);
-      empty = "No invoices this year on the recent list.";
+      empty = tr("No invoices this year on the recent list.");
     } else if (key === "dossiers") {
       title = tv("Operations Files in Progress · {{party}}", {
         party: partyLabel,
       });
       description =
-        "Open operations files for this client: click a row to open the file.";
+        tr("Open operations files for this client: click a row to open the file.");
       headers = [
-        { label: "Reference" },
-        { label: "Title" },
-        { label: "Status" },
-        { label: "Created" },
+        { label: tr("Reference") },
+        { label: tr("Title") },
+        { label: tr("Status") },
+        { label: tr("Created") },
       ];
       rows = dossiers
         .filter((ds) => {
@@ -1713,18 +1706,18 @@ function KpiDetails({
             dateFmt(ds.created_at),
           ],
         }));
-      empty = "No in-progress operations files.";
+      empty = tr("No in-progress operations files.");
     }
   } else {
     const supInvoices = data.supplier_invoices || [];
     const pos = data.purchase_orders || [];
     const key = open as SupplierKpiKind;
     headers = [
-      { label: "Number" },
-      { label: "Status" },
-      { label: "Due" },
-      { label: "WHT", right: true },
-      { label: "Total", right: true },
+      { label: tr("Number") },
+      { label: tr("Status") },
+      { label: tr("Due") },
+      { label: tr("WHT"), right: true },
+      { label: tr("Total"), right: true },
     ];
     const toBillRow = (
       i: api.Supplier360["supplier_invoices"][number],
@@ -1733,7 +1726,7 @@ function KpiDetails({
       href: focusHref(MODULE_ROUTE.supplier_invoice, i.supplier_invoice_id),
       cells: [
         i.doc_number || i.supplier_invoice_id.slice(0, 8),
-        i.status ? enumLabel(i.status) : "—",
+        i.status ? invoiceStatus(i.status) : "—",
         dateFmt(i.due_on),
         money(i.wht_total, i.currency),
         money(i.amount_ttc, i.currency),
@@ -1741,23 +1734,23 @@ function KpiDetails({
     });
     if (key === "payables") {
       title = tv("Payables · {{party}}", { party: partyLabel });
-      description = "Posted supplier invoices with an open balance.";
+      description = tr("Posted supplier invoices with an open balance.");
       // The KPI's own filter (party-360.service.js supplierKpis): posted
       // invoices only, so a draft is not counted here either (P-04).
       rows = supInvoices
         .filter((i) => i.status === "POSTED_LOCKED")
         .map(toBillRow);
-      empty = "No open supplier invoices on the recent list.";
+      empty = tr("No open supplier invoices on the recent list.");
     } else if (key === "overdue") {
       title = tv("Overdue Payables · {{party}}", { party: partyLabel });
-      description = "Supplier invoices past their due date.";
+      description = tr("Supplier invoices past their due date.");
       rows = supInvoices
         .filter((i) => i.status === "POSTED_LOCKED" && isOverdueDue(i.due_on))
         .map(toBillRow);
-      empty = "No overdue payables on the recent list.";
+      empty = tr("No overdue payables on the recent list.");
     } else if (key === "ytd_spend") {
       title = tv("YTD Spend · {{party}}", { party: partyLabel });
-      description = "Supplier invoices from this calendar year (recent list).";
+      description = tr("Supplier invoices from this calendar year (recent list).");
       // Posted or paid, as the KPI sums them (P-04).
       const yearInv = supInvoices.filter((i) => {
         const anyI = i as unknown as { created_at?: string | null };
@@ -1767,15 +1760,15 @@ function KpiDetails({
         );
       });
       rows = yearInv.map(toBillRow);
-      empty = "No supplier invoices this year on the recent list.";
+      empty = tr("No supplier invoices this year on the recent list.");
     } else if (key === "open_pos") {
       title = tv("Open Purchase Orders · {{party}}", { party: partyLabel });
-      description = "POs that are not yet closed or cancelled.";
+      description = tr("POs that are not yet closed or cancelled.");
       headers = [
-        { label: "Number" },
-        { label: "Status" },
-        { label: "Created" },
-        { label: "Total", right: true },
+        { label: tr("Number") },
+        { label: tr("Status") },
+        { label: tr("Created") },
+        { label: tr("Total"), right: true },
       ];
       rows = pos
         .filter((p) => {
@@ -1792,7 +1785,7 @@ function KpiDetails({
             money(p.total_ttc),
           ],
         }));
-      empty = "No open POs on the recent list.";
+      empty = tr("No open POs on the recent list.");
     }
   }
 
@@ -1994,7 +1987,7 @@ export function PartyDossier({
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="This record could not be loaded."
+        hint={tr("This record could not be loaded.")}
       />
     );
 
@@ -2015,7 +2008,7 @@ export function PartyDossier({
     p.compliance_state === "WARN" && missingPapers.length > 0;
   const docTypeOptions = (docTypes.data || []).map((t) => ({
     value: t.document_type_id,
-    label: t.name,
+    label: documentTypeName(t.name),
   }));
   // Conversion bridge (§6): the linked opposite-kind counterpart, if any.
   const linkedId = isClient ? p.linked_supplier_id : p.linked_client_id;
@@ -2127,7 +2120,7 @@ export function PartyDossier({
     await api.documents.update(kind, partyId, doc.document_id, {
       vault_id: vaultId,
     });
-    toast.success("Scan attached: the document is now marked scanned.");
+    toast.success(tr("Scan attached: the document is now marked scanned."));
     reload();
   }
 
@@ -2178,7 +2171,7 @@ export function PartyDossier({
    */
   async function removeDocument(doc: api.PartyDocument) {
     const what =
-      [doc.document_type_name, doc.document_number].filter(Boolean).join(" ") ||
+      [documentTypeName(doc.document_type_name), doc.document_number].filter(Boolean).join(" ") ||
       tr("This document");
     const party = isClient ? tr("client") : tr("supplier");
     const toTrash = !!doc.vault_id;
@@ -2248,14 +2241,14 @@ export function PartyDossier({
               )}
               {!isClient && p.avl_status && (
                 <Pill tone={AVL_TONE[p.avl_status] || "mute"}>
-                  AVL {enumLabel(p.avl_status)}
+                  {tv("AVL {{status}}", { status: enumLabel(p.avl_status) })}
                 </Pill>
               )}
             </div>
             <p className="mt-1 micro">
               {[
                 p.ref,
-                p.category_name,
+                (isClient ? clientCategoryName : supplierCategoryName)(p.category_name),
                 p.niu
                   ? `NIU ${p.niu}`
                   : (p as { no_niu?: boolean }).no_niu && tr("No NIU"),
@@ -2266,8 +2259,7 @@ export function PartyDossier({
             {/* Aliases preserved from merges / former names (§5.2). */}
             {(d.aliases || []).length > 0 && (
               <p className="mt-1 micro">
-                Also known as:{" "}
-                {(d.aliases || []).map((a) => a.alias).join(", ")}
+                {tv("Also known as: {{aliases}}", { aliases: (d.aliases || []).map((a) => a.alias).join(", ") })}
               </p>
             )}
           </div>
@@ -2385,8 +2377,7 @@ export function PartyDossier({
         </div>
         {blocked && p.hard_block_reason && (
           <div className="mt-3 rounded-lg border border-bad/40 bg-bad-fill/40 px-3 py-2 text-sm text-foreground">
-            <span className="font-medium">{tr("Blocked")}:</span>{" "}
-            {p.hard_block_reason}
+            {trx("{{label}}: {{value}}", { label: <span className="font-medium">{tr("Blocked")}</span>, value: p.hard_block_reason })}
           </div>
         )}
         {error && (
@@ -2509,7 +2500,7 @@ export function PartyDossier({
           anywhere: a document list runs several screens deep, and without the
           pinned strip the only way to another section is back to the top. */}
       <SectionTabs
-        label={isClient ? "Client sections" : "Supplier sections"}
+        label={isClient ? tr("Client sections") : tr("Supplier sections")}
         value={tab}
         onChange={setTab}
         sticky
@@ -2631,7 +2622,7 @@ export function PartyDossier({
                 {tr("Payables")}
               </h3>
               <SvgBars
-                ariaLabel="Supplier payables"
+                ariaLabel={tr("Supplier payables")}
                 fmt={money}
                 data={[
                   { label: tr("Payables"), value: d.kpis.payables },
@@ -2712,7 +2703,7 @@ export function PartyDossier({
             >
               {d.documents.map((doc: api.PartyDocument) => (
                 <tr key={doc.document_id}>
-                  <Td>{doc.document_type_name || "—"}</Td>
+                  <Td>{documentTypeName(doc.document_type_name) || "—"}</Td>
                   <Td>
                     {doc.document_number ||
                       (doc.physical_ref ? `📄 ${doc.physical_ref}` : "—")}
@@ -2877,7 +2868,7 @@ export function PartyDossier({
                         className="text-sm text-primary-ink underline"
                         href={`tel:${c.phone}`}
                       >
-                        {tr("Call")}
+                        {trc("Call", "verb")}
                       </a>
                     )}
                     {c.phone && (
@@ -3119,9 +3110,7 @@ export function PartyDossier({
                 <Td>{o.full_name}</Td>
                 <Td>{o.nationality ? countryName(o.nationality) : "—"}</Td>
                 <Td r>
-                  {o.ownership_percent != null
-                    ? `${o.ownership_percent}%`
-                    : "—"}
+                  {percentFmt(o.ownership_percent)}
                 </Td>
                 <Td>
                   {o.is_pep ? <Pill tone="orange">{tr("PEP")}</Pill> : "—"}
@@ -3196,8 +3185,7 @@ export function PartyDossier({
               {tr("Operations Files")}
             </h3>
             <span className="micro">
-              Operations files for this client: status, milestone progress and
-              billed value.
+              {tr("Operations files for this client: status, milestone progress and billed value.")}
             </span>
           </div>
           <MiniTable
@@ -3297,8 +3285,8 @@ export function PartyDossier({
                       {i.doc_number || i.invoice_id.slice(0, 8)}
                     </DeepLink>
                   </Td>
-                  <Td>{enumLabel(i.type)}</Td>
-                  <Td>{enumLabel(i.status)}</Td>
+                  <Td>{enumLabel(i.type, "invoice")}</Td>
+                  <Td>{i.status ? invoiceStatus(i.status) : "—"}</Td>
                   <Td>{dateFmt(i.payment_due_on)}</Td>
                   <Td r>{money(i.total_ttc)}</Td>
                 </tr>
@@ -3312,7 +3300,7 @@ export function PartyDossier({
               empty={d.supplier_invoices.length === 0}
               head={
                 <>
-                  <Th>{tr("Bill")}</Th>
+                  <Th>{trc("Bill", "supplier")}</Th>
                   <Th>{tr("Status")}</Th>
                   <Th>{tr("Due")}</Th>
                   <Th r>{tr("WHT")}</Th>
@@ -3330,7 +3318,7 @@ export function PartyDossier({
                       {i.doc_number || i.supplier_invoice_id.slice(0, 8)}
                     </DeepLink>
                   </Td>
-                  <Td>{enumLabel(i.status)}</Td>
+                  <Td>{i.status ? invoiceStatus(i.status) : "—"}</Td>
                   <Td>{dateFmt(i.due_on)}</Td>
                   <Td r>{money(i.wht_total, i.currency)}</Td>
                   <Td r>{money(i.amount_ttc, i.currency)}</Td>
@@ -3365,7 +3353,7 @@ export function PartyDossier({
           fields={CONTACT_FIELDS}
           onSubmit={async (v) => {
             await api.contacts.create(kind, partyId, v as Partial<api.Contact>);
-            toast.success("Contact added");
+            toast.success(tr("Contact added"));
             reload();
           }}
         />
@@ -3381,7 +3369,7 @@ export function PartyDossier({
               partyId,
               v as Partial<api.Address>,
             );
-            toast.success("Address added");
+            toast.success(tr("Address added"));
             reload();
           }}
         />
@@ -3422,8 +3410,8 @@ export function PartyDossier({
           onAdded={(fileAttached) => {
             toast.success(
               fileAttached
-                ? "Document added: scan attached."
-                : "Document added.",
+                ? tr("Document added: scan attached.")
+                : tr("Document added."),
             );
             reload();
           }}
@@ -3460,7 +3448,7 @@ export function PartyDossier({
               partyId,
               v as Partial<api.BeneficialOwner>,
             );
-            toast.success("Owner added");
+            toast.success(tr("Owner added"));
             reload();
           }}
         />
@@ -3554,7 +3542,7 @@ function PartyDocumentCard({
 }) {
   return (
     <RecordCard
-      title={doc.document_type_name || "Untitled"}
+      title={documentTypeName(doc.document_type_name) || tr("Untitled")}
       subtitle={doc.document_number || doc.physical_ref || undefined}
       pills={
         <>
@@ -3718,7 +3706,7 @@ function Section({
             {extra}
             {onAdd && (
               <Button size="sm" variant="outline" onClick={onAdd}>
-                + Add
+                {tr("+ Add")}
               </Button>
             )}
           </div>

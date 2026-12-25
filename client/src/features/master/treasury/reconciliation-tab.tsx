@@ -24,7 +24,8 @@
  *   arithmetic is spelled out instead.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { FileDrop } from "@/components/ui/file-drop";
@@ -32,16 +33,17 @@ import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
-import { money, dateFmt, cell } from "@/lib/format";
+import { money, dateFmt, cell, labelOf, num as numFmt } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
 import { useReconCan } from "./recon-access";
 import { AccessLink } from "@/components/ui/access-link";
 import { Select } from "@/components/ui/select";
 import { CashCountSheet } from "./cash-count-sheet";
 import { matchStrength } from "./treasury-helpers";
-import { serverWords } from "@/lib/server-words";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm,.pdf,.xml,.sta,.mt940";
+/** The three ways a statement writes a day; the layout keeps the code. */
+const DATE_ORDERS = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];
 const num = (v: unknown) => Number(v ?? 0);
 
 /** Match status → the pill tone that reads correctly at a glance. */
@@ -60,19 +62,51 @@ const MATCH_TONE: Record<recon.MatchStatus, Tone> = {
  * matched; the percentage stays beside it.
  */
 
-/** A line's or a reconciliation's status in words, never the stored code. */
-const STATUS_WORDS: Record<string, string> = {
+/** A statement line's status in words, never the stored code. */
+const LINE_STATUS: Record<recon.MatchStatus, string> = {
   MATCHED: "Matched",
   POSTED: "Posted",
   PARTIAL: "Partly matched",
   SUGGESTED: "Suggested",
   UNMATCHED: "Unmatched",
   IGNORED: "Set aside",
+};
+/** A reconciliation's. */
+const STATUS_WORDS: Record<string, string> = {
   DRAFT: "Draft",
   APPROVED_LOCKED: "Approved",
   CANCELLED: "Cancelled",
 };
 const statusWords = (v: string) => tr(STATUS_WORDS[v] || "Draft");
+
+/** Where an imported statement stands. */
+const STATEMENT_STATUS: Record<string, string> = {
+  UPLOADED: "Uploaded",
+  NEEDS_MAPPING: "Needs Mapping",
+  PARSED: "Read",
+  VALIDATED: "Validated",
+  RECONCILING: "Being Reconciled",
+  RECONCILED: "Reconciled",
+  CLOSED: "Closed",
+  REJECTED: "Rejected",
+};
+
+/** What a statement's columns can hold. */
+const FIELD_LABEL: Record<recon.CanonicalField, string> = {
+  booking_date: "Booking Date",
+  value_date: "Value Date",
+  description: "Description",
+  debit: "Debit",
+  credit: "Credit",
+  amount: "Amount",
+  direction: "Debit or Credit Mark",
+  running_balance: "Running Balance",
+  external_ref: "Reference",
+  counterparty: "Counterparty",
+  fee: "Fee",
+  cheque_no: "Cheque Number",
+  currency: "Currency",
+};
 
 /** A section heading with its explanation behind the ⓘ (a sibling, never a child). */
 function Heading({ title, about }: { title: string; about?: string }) {
@@ -90,7 +124,7 @@ function FootingBanner({ footing, currency }: { footing: recon.FootingResult; cu
   if (footing.foots === true) {
     return (
       <Callout tone="ok" title={tr("This statement adds up")}>
-        <p className="micro text-muted-foreground">{footing.reason}</p>
+        <p className="micro text-muted-foreground">{serverWords(footing.reason)}</p>
         {footing.fees_included_in_balance === true && (
           <p className="micro text-muted-foreground">
             {tr("This provider's balance already has each fee deducted. Fees are posted separately.")}
@@ -102,7 +136,7 @@ function FootingBanner({ footing, currency }: { footing: recon.FootingResult; cu
   if (footing.foots === false) {
     return (
       <Callout tone="bad" title={tr("This statement does not add up")}>
-        <p className="micro text-muted-foreground">{footing.reason}</p>
+        <p className="micro text-muted-foreground">{serverWords(footing.reason)}</p>
         {/* Full-precision money in three fixed columns wrapped mid-number on a
             phone — the same defect the party 360's Aging card had. Stacked
             below `sm`, three-across once three columns can hold the figure. */}
@@ -134,7 +168,7 @@ function FootingBanner({ footing, currency }: { footing: recon.FootingResult; cu
   }
   return (
     <Callout tone="warn" title={tr("Could not verify the totals")}>
-      <p className="micro text-muted-foreground">{footing.reason}</p>
+      <p className="micro text-muted-foreground">{serverWords(footing.reason)}</p>
     </Callout>
   );
 }
@@ -170,7 +204,7 @@ function MappingPane({
         entity_id: entityId,
         source_kind: result.file.source_kind,
         institution: institution || null,
-        label: institution || `${result.file.source_kind} layout`,
+        label: institution || tv("{{kind}} layout", { kind: result.file.source_kind }),
         header_signature: result.proposal.profile.header_signature,
         column_map: map,
         sign_convention: result.proposal.profile.sign_convention,
@@ -203,16 +237,16 @@ function MappingPane({
           catch downstream, so it is raised here in its own right. */}
       {detection.date.ambiguous && (
         <Callout tone="warn" title={tr("Check the date order")}>
-          <p className="micro text-muted-foreground">{detection.date.reason}</p>
+          <p className="micro text-muted-foreground">{serverWords(detection.date.reason)}</p>
           <div className="mt-2 flex gap-2">
-            {["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].map((f) => (
+            {DATE_ORDERS.map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setDateFormat(f)}
                 className={`rounded-md border px-2 py-1 text-xs ${dateFormat === f ? "border-primary bg-primary/10 text-primary-ink" : "text-muted-foreground"}`}
               >
-                {f}
+                {tr(f)}
               </button>
             ))}
           </div>
@@ -222,13 +256,13 @@ function MappingPane({
       {verification.errors.length > 0 && (
         <Callout tone="bad" title={tr("This mapping does not fit the file")}>
           <ul className="micro mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
-            {verification.errors.map((e) => <li key={e}>{e}</li>)}
+            {verification.errors.map((e) => <li key={e}>{serverWords(e)}</li>)}
           </ul>
         </Callout>
       )}
       {verification.warnings.map((w) => (
         <Callout key={w} tone="warn">
-          <span className="micro text-muted-foreground">{w}</span>
+          <span className="micro text-muted-foreground">{serverWords(w)}</span>
         </Callout>
       ))}
 
@@ -255,10 +289,10 @@ function MappingPane({
           <tbody>
             {fields.map((f) => (
               <tr key={f} className="border-t">
-                <td className="px-3 py-1.5">{f.replace(/_/g, " ")}</td>
+                <td className="px-3 py-1.5">{tr(FIELD_LABEL[f])}</td>
                 <td className="px-3 py-1.5">
                   <Select
-                    aria-label={f}
+                    aria-label={tr(FIELD_LABEL[f])}
                     value={map[f] ?? ""}
                     onChange={(e) => setMap({ ...map, [f]: e.target.value || null })}
                     className="h-8 px-2 py-1"
@@ -413,14 +447,14 @@ function MatchQueue({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Pill tone="ok">{counts.matched} {tr("matched")}</Pill>
-        <Pill tone="warn">{counts.suggested} {tr("to review")}</Pill>
-        <Pill tone="bad">{counts.unmatched} {tr("unmatched")}</Pill>
-        {counts.ignored > 0 && <Pill tone="mute">{counts.ignored} {tr("set aside")}</Pill>}
+        <Pill tone="ok">{tn(counts.matched, "1 matched", "{{n}} matched")}</Pill>
+        <Pill tone="warn">{tv("{{n}} to review", { n: numFmt(counts.suggested) })}</Pill>
+        <Pill tone="bad">{tn(counts.unmatched, "1 unmatched", "{{n}} unmatched")}</Pill>
+        {counts.ignored > 0 && <Pill tone="mute">{tn(counts.ignored, "1 set aside", "{{n}} set aside")}</Pill>}
         {canCreate && (
           <div className="ml-auto">
             <Button onClick={runMatcher} disabled={busy}>
-              {busy ? tr("Matching…") : tr("Find matches")}
+              {busy ? tr("Matching…") : tr("Find Matches")}
             </Button>
           </div>
         )}
@@ -447,7 +481,7 @@ function MatchQueue({
                   <td className="px-3 py-1.5">
                     {cell(l.description || l.counterparty)}
                     {l.external_ref && <span className="micro ml-2 text-muted-foreground">{l.external_ref}</span>}
-                    {l.ignored_reason && <span className="micro ml-2 text-muted-foreground">· {l.ignored_reason}</span>}
+                    {l.ignored_reason && <span className="micro ml-2 text-muted-foreground">· {serverWords(l.ignored_reason)}</span>}
                   </td>
                   <td className={`px-3 py-1.5 text-right tabular-nums ${num(l.amount) < 0 ? "text-bad" : ""}`}>
                     {money(num(l.amount), l.currency || currency)}
@@ -458,7 +492,7 @@ function MatchQueue({
                     )}
                   </td>
                   <td className="px-3 py-1.5">
-                    <Pill tone={MATCH_TONE[l.match_status]}>{statusWords(l.match_status)}</Pill>
+                    <Pill tone={MATCH_TONE[l.match_status]}>{labelOf(LINE_STATUS, l.match_status, "line")}</Pill>
                   </td>
                   <td className="px-3 py-1.5 text-right">
                     {l.match_status !== "IGNORED" && !l.duplicate_of && (
@@ -467,7 +501,7 @@ function MatchQueue({
                         className="text-xs text-primary-ink underline-offset-2 hover:underline"
                         onClick={() => void openLine(l.statement_line_id)}
                       >
-                        {open === l.statement_line_id ? tr("Close") : tr("Review")}
+                        {open === l.statement_line_id ? tr("Close") : trc("Review", "verb")}
                       </button>
                     )}
                   </td>
@@ -547,7 +581,7 @@ function MatchQueue({
                               {/* Why the engine believes these are the same
                                   money — the audit answer, on the screen. */}
                               <span className="micro w-full text-muted-foreground">
-                                {(m.reasons || []).join(" · ")}
+                                {(m.reasons || []).map((why) => serverWords(why)).join(" · ")}
                               </span>
                               {m.status !== "CONFIRMED" && canEdit && (
                                 <span className="ml-auto flex gap-2">
@@ -662,7 +696,7 @@ function ReconciliationPane({
 
       {issued && (
         <Callout tone="ok" title={tr("Filed in the vault")}>
-          {tr("Reconciliation Statement")} {issued}
+          {tv("Reconciliation Statement {{number}}", { number: issued })}
           {row && row.status !== "APPROVED_LOCKED"
             ? `. ${tr("It is marked Draft until the reconciliation is approved.")}`
             : ""}
@@ -699,7 +733,11 @@ function ReconciliationPane({
             </p>
           )}
           <p className="micro mt-2 text-muted-foreground">
-            {row.matched_count} {tr("matched")} · {row.unmatched_statement_count} {tr("statement lines outstanding")} · {row.unmatched_ledger_count} {tr("ledger lines outstanding")}
+            {[
+              tn(row.matched_count, "1 matched", "{{n}} matched"),
+              tn(row.unmatched_statement_count, "{{n}} statement line outstanding", "{{n}} statement lines outstanding"),
+              tn(row.unmatched_ledger_count, "{{n}} ledger line outstanding", "{{n}} ledger lines outstanding"),
+            ].join(" · ")}
           </p>
         </div>
       ) : (
@@ -793,9 +831,11 @@ export function ReconciliationTab({
         filename: file.name,
       });
       setNotice(
-        `${tr("Imported")} ${r.imported} ${tr("lines")}`
-        + (r.duplicates ? ` · ${r.duplicates} ${tr("already present from an earlier statement")}` : "")
-        + (r.rejected.length ? ` · ${r.rejected.length} ${tr("rows could not be read")}` : ""),
+        [
+          tn(r.imported, "{{n}} line imported", "{{n}} lines imported"),
+          r.duplicates ? tn(r.duplicates, "1 already present from an earlier statement", "{{n}} already present from an earlier statement") : "",
+          r.rejected.length ? tn(r.rejected.length, "{{n}} row could not be read", "{{n}} rows could not be read") : "",
+        ].filter(Boolean).join(" · "),
       );
       setPreview(null);
       setFile(null);
@@ -862,18 +902,18 @@ export function ReconciliationTab({
           <div className="space-y-3">
             {preview.already_imported && (
               <Callout tone="warn">
-                {tr("You have already imported this exact file on")} {dateFmt(preview.already_imported.imported_at)}.
+                {tv("You already imported this exact file on {{date}}.", { date: dateFmt(preview.already_imported.imported_at) })}
               </Callout>
             )}
 
             <div className="flex flex-wrap gap-2">
               <Pill tone="mute">{preview.file.source_kind}</Pill>
-              <Pill tone="mute">{preview.line_count} {tr("lines")}</Pill>
+              <Pill tone="mute">{tn(preview.line_count, "{{n}} line", "{{n}} lines")}</Pill>
               {preview.duplicate_count > 0 && (
-                <Pill tone="warn">{preview.duplicate_count} {tr("already present")}</Pill>
+                <Pill tone="warn">{tn(preview.duplicate_count, "1 already present", "{{n}} already present")}</Pill>
               )}
               {preview.rejected.length > 0 && (
-                <Pill tone="bad">{preview.rejected.length} {tr("unreadable")}</Pill>
+                <Pill tone="bad">{tn(preview.rejected.length, "1 unreadable", "{{n}} unreadable")}</Pill>
               )}
               {preview.profile && <Pill tone="ok">{preview.profile.label}</Pill>}
             </div>
@@ -882,7 +922,7 @@ export function ReconciliationTab({
               <Callout tone="warn" title={tr("These figures were read off a scan")}>
                 <p className="micro text-muted-foreground">
                   {tr("This PDF had no text layer, so it was read by OCR. The numbers below are a reading of a picture, not an export from the institution.")}{" "}
-                  {preview.ocr.pages_read}/{preview.ocr.pages} {tr("page(s) read.")}{" "}
+                  {tv("Pages read: {{read}} of {{total}}.", { read: numFmt(preview.ocr.pages_read), total: numFmt(preview.ocr.pages) })}{" "}
                   {tr("Check them against the paper; the totals check below is the arithmetic backstop.")}
                 </p>
               </Callout>
@@ -928,7 +968,7 @@ export function ReconciliationTab({
                     if (existing) setSelected(existing);
                   }}
                 >
-                  {tr("View existing statement")}
+                  {tr("View Existing Statement")}
                 </Button>
                 <p className="micro text-muted-foreground">
                   {tr("This exact file was already imported. Re-importing is disabled.")}
@@ -940,7 +980,7 @@ export function ReconciliationTab({
               </p>
             ) : (
               <Button onClick={doImport} disabled={busy}>
-                {busy ? tr("Importing…") : tr("Import this statement")}
+                {busy ? tr("Importing…") : tr("Import This Statement")}
               </Button>
             )}
           </div>
@@ -964,10 +1004,10 @@ export function ReconciliationTab({
               <thead className="bg-muted/50">
                 <tr>
                   <th className="px-3 py-2 text-left font-medium">{tr("Period")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("File")}</th>
+                  <th className="px-3 py-2 text-left font-medium">{trc("File", "upload")}</th>
                   <th className="px-3 py-2 text-right font-medium">{tr("Lines")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Unmatched")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Adds up")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{trc("Unmatched", "lines")}</th>
+                  <th className="px-3 py-2 text-left font-medium">{tr("Adds Up")}</th>
                   <th className="px-3 py-2 text-left font-medium">{tr("Status")}</th>
                 </tr>
               </thead>
@@ -989,11 +1029,11 @@ export function ReconciliationTab({
                     <td className="px-3 py-1.5 text-right tabular-nums">{s.unmatched_count === null || s.unmatched_count === undefined ? "" : String(s.unmatched_count)}</td>
                     <td className="px-3 py-1.5">
                       {/* Three states, not two: null means we could not check. */}
-                      {s.foots === true ? <Pill tone="ok">{tr("yes")}</Pill>
-                        : s.foots === false ? <Pill tone="bad">{tr("no")}</Pill>
-                          : <Pill tone="mute">{tr("not checkable")}</Pill>}
+                      {s.foots === true ? <Pill tone="ok">{tr("Yes")}</Pill>
+                        : s.foots === false ? <Pill tone="bad">{tr("No")}</Pill>
+                          : <Pill tone="mute">{tr("Not Checkable")}</Pill>}
                     </td>
-                    <td className="px-3 py-1.5"><Pill tone="mute">{s.status.toLowerCase()}</Pill></td>
+                    <td className="px-3 py-1.5"><Pill tone="mute">{labelOf(STATEMENT_STATUS, s.status, "statement")}</Pill></td>
                   </tr>
                 ))}
               </tbody>

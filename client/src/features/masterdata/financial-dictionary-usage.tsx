@@ -31,7 +31,7 @@
  */
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
-import { tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import { useListPaged } from "@/lib/use-resource";
 import { dateFmt, enumLabel, money, num } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
@@ -210,7 +210,7 @@ function docRow(r: api.DictUsageDoc, spec: DocSpec): KpiDetailRow {
 }
 
 function rateRow(r: api.DictUsageRate, itemId: string): KpiDetailRow {
-  const equipment = r.container_type_name || r.container_type_code;
+  const equipment = localName(r.container_type_name, r.container_type_name_fr) || r.container_type_code;
   return {
     id: r.row_id,
     href: focusHref(EXPENSE_RATES_ROUTE, itemId),
@@ -234,7 +234,7 @@ function rateRow(r: api.DictUsageRate, itemId: string): KpiDetailRow {
         </Pill>
       ) : r.superseded ? (
         <Pill key="state" tone="mute">
-          {tr("Superseded")}
+          {trc("Superseded", "rate")}
         </Pill>
       ) : (
         <Pill key="state" tone="blue">
@@ -284,9 +284,9 @@ export function DictUsageDrill({
     );
     const headers: KpiDetailHeader[] = [
       { label: tr("Carrier / authority") },
-      { label: tr("Rate"), right: true },
-      { label: tr("From") },
-      { label: tr("To") },
+      { label: trc("Rate", "price"), right: true },
+      { label: trc("From", "date") },
+      { label: trc("To", "date") },
       { label: tr("State") },
     ];
     return (

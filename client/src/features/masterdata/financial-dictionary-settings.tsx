@@ -5,8 +5,9 @@
  * shape as master-data-settings.tsx.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
-import { num } from "@/lib/format";
+import { localName, tr, trx, tv, tn } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
+import { CONFIDENCE } from "./posting-confidence";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { SectionTabs } from "@/components/ui/section-tabs";
@@ -19,6 +20,8 @@ import { marks } from "@praxis/shared";
 import * as api from "@/lib/masterdata-api";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import { useCan } from "@/lib/route-access";
+import { num } from "@/lib/format";
+import { familyName } from "@/lib/container-types";
 
 const KINDS: { kind: api.DictRefKind; label: string }[] = [
   { kind: "SUBCATEGORY", label: "Sub-Categories" },
@@ -81,11 +84,11 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
   const isContainer = kind === "CONTAINER_TYPE";
   const teuError =
     isContainer && !(Number(form.teu) > 0)
-      ? "TEU is required and must be greater than 0."
+      ? tr("TEU is required and must be greater than 0.")
       : null;
   const sizeError =
     isContainer && !form.size.trim()
-      ? "Size is the rate-card lookup key: required."
+      ? tr("Size is the rate-card lookup key: required.")
       : null;
 
   const families = React.useMemo(() => {
@@ -111,7 +114,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
   async function submit() {
     setTouched(true);
     if (!form.code || !form.name_fr) {
-      toast.error("Code and French name are required");
+      toast.error(tr("Code and French name are required"));
       return;
     }
     if (teuError || sizeError) return;
@@ -139,7 +142,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
             }
           : undefined,
       });
-      toast.success("Value added");
+      toast.success(tr("Value added"));
       reset();
       setAdding(false);
       list.reload();
@@ -189,11 +192,11 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="micro">
-          Values a manager can extend. Seeded rows are marked{" "}
-          <em>{tr("System")}</em> but stay editable.
-          {isHeading
-            ? ` ${tr("The order below is the order quotations and invoices print their families in, unless a document sets its own.")}`
-            : ""}
+          {trx("Values a manager can extend. Seeded rows are marked {{system}} but stay editable.", {
+            system: <em>{tr("System")}</em>,
+          })}
+          {isHeading &&
+            ` ${tr("The order below is the order quotations and invoices print their families in, unless a document sets its own.")}`}
         </p>
         {can("create") && (
           <Button
@@ -204,7 +207,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
               reset();
             }}
           >
-            + Add new
+            {tr("+ Add new")}
           </Button>
         )}
       </div>
@@ -220,8 +223,8 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
               }
             />
             <Input
-              placeholder="Nom (FR)"
-              aria-label="Nom (FR)"
+              placeholder={tr("Name (FR)")}
+              aria-label={tr("Name (FR)")}
               value={form.name_fr}
               onChange={(e) =>
                 setForm((s) => ({ ...s, name_fr: e.target.value }))
@@ -242,7 +245,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                 label={tr("TEU")}
                 required
                 error={touched ? teuError || undefined : undefined}
-                about="Capacity. A 20' is 1, a 40' is 2."
+                about={tr("Capacity. A 20' is 1, a 40' is 2.")}
               >
                 <Input
                   type="number"
@@ -258,13 +261,13 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                 />
               </Field>
               <Field
-                label="Size Key"
+                label={tr("Size Key")}
                 required
                 error={touched ? sizeError || undefined : undefined}
-                about="What the rate card calls it: 20, 40, 40HC."
+                about={tr("What the rate card calls it: 20, 40, 40HC.")}
               >
                 <Input
-                  placeholder="50HC"
+                  placeholder="50HC" // @french:keep a sample code
                   value={form.size}
                   onChange={(e) =>
                     setForm((s) => ({
@@ -275,8 +278,8 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                 />
               </Field>
               <Field
-                label="Family"
-                about="Groups the sized variants of one kind."
+                label={tr("Family")}
+                about={tr("Groups the sized variants of one kind.")}
               >
                 <Select
                   value={form.family}
@@ -286,17 +289,17 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                 >
                   {families.map((f) => (
                     <option key={f} value={f}>
-                      {f}
+                      {familyName(f)}
                     </option>
                   ))}
                 </Select>
               </Field>
               <Field
-                label="Also Known As"
-                about="Comma-separated, for the finder's search."
+                label={tr("Also Known As")}
+                about={tr("Comma-separated, for the finder's search.")}
               >
                 <Input
-                  placeholder="50hq, 50dc"
+                  placeholder="50hq, 50dc" // @french:keep sample codes
                   value={form.aliases}
                   onChange={(e) =>
                     setForm((s) => ({ ...s, aliases: e.target.value }))
@@ -304,9 +307,9 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                 />
               </Field>
               <Field
-                label="Marks Token"
+                label={tr("Marks Token")}
                 className="sm:col-span-2"
-                hint={`How it prints on marks & numbers: e.g. 02*${form.marks_token.trim() || previewToken}. Leave blank to use the derived value.`}
+                hint={tv("How it prints on marks & numbers: e.g. 02*{{marks_token}}. Leave blank to use the derived value.", { marks_token: form.marks_token.trim() || previewToken })}
               >
                 <Input
                   placeholder={previewToken}
@@ -327,10 +330,10 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                 reset();
               }}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button size="sm" loading={busy} onClick={submit}>
-              Add
+              {tr("Add")}
             </Button>
           </div>
         </div>
@@ -342,7 +345,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
       ) : (list.data || []).length === 0 ? (
         <EmptyState
           title={tr("Nothing yet")}
-          hint={can("create") ? "Add your first value." : undefined}
+          hint={can("create") ? tr("Add your first value.") : undefined}
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -359,7 +362,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                         size="sm"
                         variant="ghost"
                         disabled={i === 0}
-                        aria-label={`${tr("Move up")}: ${r.name_en || r.name_fr}`}
+                        aria-label={tv("{{label}}: {{value}}", { label: tr("Move up"), value: localName(r.name_en, r.name_fr) })}
                         onClick={() => void shift(i, -1)}
                       >
                         ↑
@@ -368,7 +371,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                         size="sm"
                         variant="ghost"
                         disabled={i === all.length - 1}
-                        aria-label={`${tr("Move down")}: ${r.name_en || r.name_fr}`}
+                        aria-label={tv("{{label}}: {{value}}", { label: tr("Move down"), value: localName(r.name_en, r.name_fr) })}
                         onClick={() => void shift(i, 1)}
                       >
                         ↓
@@ -392,9 +395,9 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                       ) : (
                         <span className="text-destructive">{tr("no TEU")}</span>
                       )}
-                      {r.extra?.size ? ` · ${r.extra.size}` : ""}
-                      {r.extra?.family ? ` · ${r.extra.family}` : ""}
-                      {` · prints ${marks.marksTokenFor(r)}`}
+                      {["", r.extra?.size, r.extra?.family && familyName(r.extra.family), tv("prints {{token}}", { token: marks.marksTokenFor(r) })]
+                        .filter((x) => x != null)
+                        .join(" · ")}
                     </td>
                   )}
                   <td className="px-3 py-1.5">
@@ -406,7 +409,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                         onClick={() => toggle(r)}
                         className="text-sm text-primary-ink underline"
                       >
-                        {(r.is_active ?? true) ? "Deactivate" : "Activate"}
+                        {(r.is_active ?? true) ? tr("Deactivate") : tr("Activate")}
                       </button>
                     </td>
                   )}
@@ -499,7 +502,7 @@ export function SiblingPairing() {
             <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-[14rem] flex-1">
                 <DictionaryFinder
-                  label={`${tr("Link")} ${r.code} ${tr("to")}`}
+                  label={tv("Link {{code}} to", { code: r.code })}
                   placeholder={tr("Link to the other line of this service…")}
                   allowEmpty={false}
                   groupSiblings={false}
@@ -630,8 +633,8 @@ export function PostingReviewPanel({
             {running
               ? `${tr("Running")} · ${review.examined}/${review.total}`
               : review.status === "failed"
-                ? `${tr("Stopped")}: ${review.error ?? ""}`
-                : `${tr("Done")} · ${review.mismatches} ${tr("to look at")} · ${review.fresh_calls} ${tr("web searches")}`}
+                ? tv("Stopped: {{reason}}", { reason: serverWords(review.error ?? "") })
+                : `${tr("Done")} · ${tv("{{n}} to look at", { n: num(review.mismatches) })} · ${tn(review.fresh_calls, "{{n}} web search", "{{n}} web searches")}`}
           </span>
         )}
       </div>
@@ -651,20 +654,10 @@ export function PostingReviewPanel({
                 {l.code}
               </span>
               <span className="text-sm text-foreground">
-                {l.label_en || l.label_fr}
+                {localName(l.label_en, l.label_fr)}
               </span>
               {l.confidence && (
-                <Pill
-                  tone={
-                    l.confidence === "high"
-                      ? "ok"
-                      : l.confidence === "medium"
-                        ? "warn"
-                        : "bad"
-                  }
-                >
-                  {tr(l.confidence)}
-                </Pill>
+                <Pill tone={CONFIDENCE[l.confidence].tone}>{tr(CONFIDENCE[l.confidence].label)}</Pill>
               )}
               {onOpenItem && can("edit") && (
                 <Button
@@ -681,7 +674,7 @@ export function PostingReviewPanel({
             </div>
             <ul className="list-disc pl-5 text-xs text-muted-foreground">
               {l.reasons.map((r, i) => (
-                <li key={i}>{r}</li>
+                <li key={i}>{serverWords(r)}</li>
               ))}
             </ul>
           </div>
@@ -689,9 +682,10 @@ export function PostingReviewPanel({
       )}
       {unanswered.length > 0 && (
         <p className="micro">
-          {unanswered.length}{" "}
-          {tr(
-            "line(s) could not be compared this run (no web search answer): run the review again later.",
+          {tn(
+            unanswered.length,
+            "{{n}} line could not be compared this run (no web search answer): run the review again later.",
+            "{{n}} lines could not be compared this run (no web search answer): run the review again later.",
           )}
         </p>
       )}

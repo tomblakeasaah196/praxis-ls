@@ -84,7 +84,7 @@ import { KpiDetailsModal } from "@/components/kpi-details-modal";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
-import { num, dateFmt, todayISO } from "@/lib/format";
+import { num, percentFmt, dateFmt, todayISO } from "@/lib/format";
 import {
   BracketsEditor,
   buildBrackets,
@@ -352,6 +352,7 @@ function NewJurisdictionForm({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
+              // @french:keep the name of a jurisdiction, as an example
               placeholder="Cameroun (CEMAC)"
             />
           </Field>
@@ -706,6 +707,7 @@ export function CodeFormModal({
             <Input
               value={legalRef}
               onChange={(e) => setLegalRef(e.target.value)}
+              // @french:keep a reference to the law, written in French
               placeholder="CGI TVA / LF 2026"
             />
           </Field>
@@ -1360,18 +1362,14 @@ function JurisdictionDossier({ id }: { id: string }) {
         <KpiTile
           label={tr(KPI_LABEL.vat)}
           value={
-            vatStd?.rate_percent != null
-              ? `${num(vatStd.rate_percent as number)}%`
-              : "—"
+            percentFmt(vatStd?.rate_percent as number | null | undefined)
           }
           tone="info"
         />
         <KpiTile
           label={tr(KPI_LABEL.income)}
           value={
-            isStd?.rate_percent != null
-              ? `${num(isStd.rate_percent as number)}%`
-              : "—"
+            percentFmt(isStd?.rate_percent as number | null | undefined)
           }
           tone="info"
         />

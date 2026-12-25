@@ -331,7 +331,7 @@ export function MilestoneOwnersDialog({
                 >
                   <Input
                     value={draft.name}
-                    placeholder="Marine surveyor"
+                    placeholder="Marine surveyor" // @french:keep the sample for the English name
                     onChange={(e) => {
                       const name = e.target.value;
                       setDraft((d) => ({
@@ -347,7 +347,7 @@ export function MilestoneOwnersDialog({
                 <Field label={tr("Name (French)")} about={tr("Blank uses the English name.")}>
                   <Input
                     value={draft.name_fr}
-                    placeholder="Expert maritime"
+                    placeholder="Expert maritime" // @french:keep the sample for the French name
                     onChange={(e) => setDraft((d) => ({ ...d, name_fr: e.target.value }))}
                   />
                 </Field>

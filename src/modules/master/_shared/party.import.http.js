@@ -24,9 +24,11 @@ function importHandlers(kind) {
   const k = KIND[kind];
   return {
     importTemplate: asyncHandler(async (req, res) => {
-      const buffer = await req.tenantDb((c) => importer.template(c, kind));
+      const lang = req.query.lang === "fr" ? "fr" : "en";
+      const base = lang === "fr" ? `modele-import-${k.fr.plural}` : `${k.label}-import-template`;
+      const buffer = await req.tenantDb((c) => importer.template(c, kind, { lang }));
       res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-      res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: `${k.label}-import-template`, env: req.env, extension: "xlsx" })}"`);
+      res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base, env: req.env, extension: "xlsx" })}"`);
       res.send(Buffer.from(buffer));
     }),
     importPreview: asyncHandler(async (req, res) => {
