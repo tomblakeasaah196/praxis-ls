@@ -12,7 +12,7 @@ const { rounding } = require("@praxis/shared");
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
 const { withVat, vatRows } = require("./vat-amounts");
-const { partsOf, rowsReaching } = require("./printed-amounts");
+const { partsOf, rowsReaching, takenOff } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
@@ -311,6 +311,8 @@ const TEMPLATES = {
         ? `${data.pay_days > 0 ? `${data.pay_days} ${cfg.language === "fr" ? "jours" : "days"}` : (cfg.language === "fr" ? "immédiat" : "immediate")} (${data.payment_means})`
         : "";
       const priced = pricedLines(data, ccy, cfg);
+      const off = [data.air_rate > 0 ? data.totals.withholding : 0, data.adv_paid > 0 ? data.adv_paid : 0];
+      const [withheld, advance] = has(data.totals.net_payable) ? takenOff(data.totals.total_ttc, off, data.totals.net_payable, k.decimalsOf(ccy, cfg)) : off;
       const body = [
         k.standardHead(entity, cfg, { title: { fr: "Bon de commande", en: "Purchase order" }, number: data.number, meta: [
           [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
@@ -328,8 +330,8 @@ const TEMPLATES = {
           [{ fr: "Total HT", en: "Subtotal" }, priced.subtotal],
           ...priced.vat,
           [{ fr: "Total TTC", en: "Total" }, k.money(data.totals.total_ttc, ccy, cfg), { grand: true }],
-          has(data.air_rate) && data.air_rate > 0 ? [{ fr: `Retenue à la source ${data.air_rate}%`, en: `Withholding ${data.air_rate}%` }, "- " + k.money(data.totals.withholding, ccy, cfg)] : null,
-          has(data.adv_paid) && data.adv_paid > 0 ? [{ fr: "Acompte versé", en: "Advance paid" }, "- " + k.money(data.adv_paid, ccy, cfg)] : null,
+          has(data.air_rate) && data.air_rate > 0 ? [{ fr: `Retenue à la source ${data.air_rate}%`, en: `Withholding ${data.air_rate}%` }, less(withheld, ccy, cfg)] : null,
+          has(data.adv_paid) && data.adv_paid > 0 ? [{ fr: "Acompte versé", en: "Advance paid" }, less(advance, ccy, cfg)] : null,
           has(data.totals.net_payable) ? [{ fr: "Net à payer", en: "Net payable" }, k.money(data.totals.net_payable, ccy, cfg), { grand: true }] : null,
         ], cfg),
         cfg.show && cfg.show.words !== false && has(data.amount_in_words) ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? k.decimalsOf(ccy, cfg)) : "",
@@ -358,7 +360,7 @@ const TEMPLATES = {
         ...vat,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
         ...(Number(d.totals.wht_total) > 0 ? [
-          [{ fr: "Retenue à la source", en: "Tax withheld" }, less(d.totals.wht_total, ccy, cfg)],
+          [{ fr: "Retenue à la source", en: "Tax withheld" }, less(takenOff(d.totals.total_ttc, [d.totals.wht_total], d.totals.net_payable, k.decimalsOf(ccy, cfg))[0], ccy, cfg)],
           [{ fr: "Net à payer", en: "Amount to pay" }, k.money(d.totals.net_payable, ccy, cfg), { grand: true }],
         ] : []),
       ],

@@ -67,7 +67,7 @@ const PAPERS = {
 const page = (docType, language, over, settings) => {
   const { sampleData, build } = registry.get(docType);
   const data = { ...sampleData, advance_received: 0, ...over };
-  return readPaper(build({ ...data, amount_in_words: data.totals.total_ttc }, cfg(language, settings), ENTITY, null));
+  return readPaper(build({ ...data, amount_in_words: data.totals.net_payable ?? data.totals.total_ttc }, cfg(language, settings), ENTITY, null));
 };
 
 /** Papers written before amounts were whole, the same ones on every run. */
@@ -127,6 +127,26 @@ test("the total, the advance and what is left make one subtraction", () => {
   // The email that carries it says the same three.
   const { body } = registry.emailCopy("FINAL_INVOICE", { ...PAPERS.FINAL_INVOICE(lines), advance_received: 500.6, currency: "XAF" }, { language: "en", entity: ENTITY });
   expect([...body.replace(/\s/g, " ").matchAll(/([\d ]*\d) XAF/g)].map((m) => m[1].trim())).toEqual(["1 000", "501", "499"]);
+});
+
+// What we withhold and what we paid before come off what we owe a supplier.
+const OWED = {
+  SUPPLIER_INVOICE: (t) => ({ wht_total: cents(t.service_ht * 0.022) }),
+  PURCHASE_ORDER: (t) => ({ withholding: cents(t.service_ht * 0.022), advance: cents(t.total_ttc * 0.3 + 0.37) }),
+};
+describe.each(Object.keys(OWED))("%s, with something to take off its total", (docType) => {
+  test.each(["en", "fr"])("the total less what comes off it is what is paid, and what the words say (%s)", (language) => {
+    for (let seed = 1; seed <= 25; seed += 1) {
+      const over = PAPERS[docType](recorded(seed), seed);
+      const { advance = 0, ...off } = OWED[docType](over.totals);
+      const net = cents(over.totals.total_ttc - advance - sum(Object.values(off)));
+      const { total, after, text } = page(docType, language, { ...over, air_rate: 2.2, adv_paid: advance, totals: { ...over.totals, ...off, net_payable: net } });
+      const amounts = after.map(([, amount]) => amount);
+      const left = amounts.pop();
+      expect([seed, amounts.length > 0, amounts.reduce((n, v) => n + v, total), left]).toEqual([seed, true, Math.round(net), Math.round(net)]);
+      expect([seed, text.includes(kit.words(left, language, 0))]).toEqual([seed, true]);
+    }
+  });
 });
 
 test("whole amounts print as they are", () => {

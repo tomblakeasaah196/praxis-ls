@@ -259,9 +259,9 @@ d("amounts in whole francs (real Postgres)", () => {
       const { data } = await svc.templates.loadRecord(c, kind, recordId);
       expect([kind, data.lines.map((l) => l.amount).filter((a) => !Number.isInteger(a))]).toEqual([kind, []]);
       for (const language of ["en", "fr"]) {
-        const paper = readPaper(registry.get(kind).build(data, { ...kit.defaults(), language }, { legal_name: "Example" }, null));
-        expect([kind, language, paper.total, addedUp(paper)]).toEqual([kind, language, total, { rows: total, parts: total }]);
-        expect([kind, language, paper.text.includes(kit.words(total, language, 0))]).toEqual([kind, language, true]);
+        const page = readPaper(registry.get(kind).build(data, { ...kit.defaults(), language }, { legal_name: "Example" }, null));
+        expect([kind, language, page.total, addedUp(page)]).toEqual([kind, language, total, { rows: total, parts: total }]);
+        expect([kind, language, page.text.includes(kit.words(total, language, 0))]).toEqual([kind, language, true]);
       }
     }
     const own = await accountOf("client", clientId);

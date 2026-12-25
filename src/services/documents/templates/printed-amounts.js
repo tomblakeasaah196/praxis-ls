@@ -46,4 +46,14 @@ function rowsReaching(rows, ht, decimals = 2) {
   return list.map((r, i) => ({ ...r, amount: amounts[i], ...(has(r.unit) && Number(r.qty) === 1 ? { unit: amounts[i] } : {}) }));
 }
 
-module.exports = { partsOf, rowsReaching };
+/**
+ * What comes off a total (a tax withheld, an advance), so that the page makes
+ * one subtraction: the total and what is `left` print as they stand, the second
+ * being what is paid and written in words, and `offs` reach what is between them.
+ */
+function takenOff(total, offs, left, decimals = 2) {
+  const [from, to] = [total, left].map((v) => addUp([v], null, decimals)[0]);
+  return addUp(offs, from - to, decimals);
+}
+
+module.exports = { partsOf, rowsReaching, takenOff };
