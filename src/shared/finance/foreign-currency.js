@@ -10,11 +10,11 @@
  * ONE RULE for every path that moves money: payments, cash advances, receipts,
  * client advances, loans, supplier bills and transfers between our accounts.
  *
- *   · the account's line is what the account's own currency gained or lost;
+ *   · the account's line is what the account gained or lost, in its currency;
  *   · what is settled leaves the books at the francs it was booked at, so the
  *     client's, the supplier's or the lender's account closes at zero;
  *   · what is new is worth what was really paid for it;
- *   · the difference between the two is a gain (776) or a loss (676).
+ *   · the difference between the two sides is a gain (776) or a loss (676).
  *
  * A currency with no rate on the day is refused, never taken as 1.
  */
@@ -22,7 +22,7 @@
 
 const { rounding: { round } } = require("@praxis/shared");
 const currencySvc = require("../../modules/master/currency/currency.service");
-const { decimalsTable } = require("./currency-decimals");
+const { decimalsOf, decimalsTable } = require("./currency-decimals");
 const { dayText } = require("../text/figures");
 const { AppError } = require("../../utils/errors");
 
@@ -61,6 +61,13 @@ async function rateToBase(client, code, date = today()) {
   if (rate !== null) return rate;
   const c = codeOf(code);
   throw new AppError("FX_RATE_MISSING", `There is no ${c} rate for ${dayText(date)}. Add it in Master Data › Currencies first.`, 422, { currency: c, date });
+}
+
+/** What an amount is worth in francs on a day: what an approval limit is compared with. */
+async function inFrancs(client, amount, code, date = today()) {
+  if (amount === null || amount === undefined) return null;
+  if (isBase(code)) return Number(amount);
+  return round(Number(amount) * (await rateToBase(client, code, date)), await decimalsOf(client, BASE));
 }
 
 /** The rate that gives an amount those francs. A line too small to be worth one keeps the day's own. */
@@ -112,16 +119,19 @@ function closing({ own, base }, { before = 0, now, decimals }) {
   return round2(upTo(round2(Number(before) + Number(now))) - upTo(round2(before)));
 }
 
+/** The amount of a line, on whichever side it is. */
+const amountOn = (line) => Number(line.debit || 0) || Number(line.credit || 0);
+
 /** A journal line in its own currency, worth those francs. A line in francs is left as it is. */
 function worth(line, { currency, base, rate = 1 }) {
   if (isBase(currency)) return line;
-  return { ...line, currency: codeOf(currency), fx_rate: rateGiving(Number(line.debit || 0) || Number(line.credit || 0), base, rate) };
+  return { ...line, currency: codeOf(currency), fx_rate: rateGiving(amountOn(line), base, rate) };
 }
 
 /** Lines that are all in one currency, sharing `total` francs between them. */
 function worthOf(lines, { currency, total, rate = 1, decimals }) {
   if (isBase(currency)) return lines;
-  const parts = spread(lines.map((l) => Number(l.debit || 0) || Number(l.credit || 0)), total, decimals);
+  const parts = spread(lines.map(amountOn), total, decimals);
   return lines.map((l, i) => worth(l, { currency, base: parts[i], rate }));
 }
 
@@ -177,6 +187,25 @@ async function exchange(client, { amount, currency, accountCurrency, accountAmou
   };
 }
 
+/**
+ * The entry of one such movement: the document's lines, the account's own line,
+ * and the exchange difference. `francs` is what each of the document's lines is
+ * worth: what it was booked at when it settles something (`closing`), its share
+ * of what was paid when it is new (`spread`). `into` is money coming in.
+ *
+ * Francs on both sides is the entry it has always been.
+ */
+function movement({ lines, francs = null, money, accountCode, into = false, accounts }) {
+  const legs = isBase(money.currency) ? lines : lines.map((l, i) => worth(l, { currency: money.currency, base: francs[i], rate: money.rate }));
+  const own = worth(
+    { account_code: accountCode, debit: into ? money.account_amount : 0, credit: into ? 0 : money.account_amount },
+    { currency: money.account_currency, base: money.worth, rate: money.account_rate },
+  );
+  const entry = into ? [own, ...legs] : [...legs, own];
+  return isBase(money.currency) && isBase(money.account_currency) ? entry : withDifference(entry, accounts);
+}
+
 module.exports = {
-  BASE, isBase, rateOrNull, rateToBase, valued, rateGiving, ledgerFrancs, spread, closing, worth, worthOf, withDifference, exchange,
+  BASE, isBase, rateOrNull, rateToBase, inFrancs, valued, rateGiving, ledgerFrancs, spread, closing,
+  worth, worthOf, withDifference, exchange, movement,
 };

@@ -137,6 +137,51 @@ describe("an entry in two currencies", () => {
   });
 });
 
+describe("the entry of one movement", () => {
+  const accounts = { fx_loss: "676", fx_gain: "776" };
+  const settle = (debit) => [{ account_code: "401101", debit, credit: 0 }];
+
+  test("francs from a franc account: the two lines it has always had, with nothing added to them", async () => {
+    const money = await fx.exchange(client, { amount: 566438, currency: "XAF", accountCurrency: "XAF", date: on });
+    expect(fx.movement({ lines: settle(566438), money, accountCode: "5211", accounts })).toEqual([
+      { account_code: "401101", debit: 566438, credit: 0 },
+      { account_code: "5211", debit: 0, credit: 566438 },
+    ]);
+  });
+
+  test("a bill of 1,000 dollars booked at 600, paid from the euro account", async () => {
+    const money = await fx.exchange(client, { amount: 1000, currency: "USD", accountCurrency: "EUR", date: on });
+    const lines = fx.movement({ lines: settle(1000), francs: [600000], money, accountCode: "521103", accounts });
+    expect(lines).toEqual([
+      { account_code: "401101", debit: 1000, credit: 0, currency: "USD", fx_rate: 600 },
+      { account_code: "521103", debit: 0, credit: 923.08, currency: "EUR", fx_rate: 655.95614681 },
+      { account_code: "676", debit: 5500, credit: 0 },
+    ]);
+    expect(ledger.checkPostable(lines).ok).toBe(true);
+  });
+
+  test("a client pays 6,000,000 francs with 10,000 dollars that are worth 6,055,000: a gain", async () => {
+    const money = await fx.exchange(client, { amount: 6000000, currency: "XAF", accountCurrency: "USD", accountAmount: 10000, date: on });
+    const lines = fx.movement({ lines: [{ account_code: "411101", debit: 0, credit: 6000000 }], money, accountCode: "521104", into: true, accounts });
+    expect(lines).toEqual([
+      { account_code: "521104", debit: 10000, credit: 0, currency: "USD", fx_rate: 605.5 },
+      { account_code: "411101", debit: 0, credit: 6000000 },
+      { account_code: "776", debit: 0, credit: 55000 },
+    ]);
+    expect(ledger.checkPostable(lines).ok).toBe(true);
+  });
+});
+
+describe("what an approval limit is compared with", () => {
+  test("francs as they are, another currency at the day's rate, and none without one", async () => {
+    expect(await fx.inFrancs(client, 1475000, "XAF", on)).toBe(1475000);
+    expect(await fx.inFrancs(client, 5000, "EUR", on)).toBe(3279785);
+    expect(await fx.inFrancs(client, 5000, "USD", on)).toBe(3027500);
+    expect(await fx.inFrancs(client, null, "USD", on)).toBeNull();
+    expect((await refusal(fx.inFrancs(client, 5000, "NGN", on))).code).toBe("FX_RATE_MISSING");
+  });
+});
+
 describe("money moving between a document and an account", () => {
   const move = (input) => fx.exchange(client, { date: on, ...input });
 
