@@ -13,6 +13,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MessageText } from "./message-text";
+import { wordsOf } from "./page-links";
 import { LinkCard, LinkCards } from "./link-card";
 import * as api from "@/lib/smartcomm-api";
 import type { LinkPreview } from "@/lib/smartcomm-api";
@@ -139,6 +140,14 @@ describe("MessageText — what becomes clickable", () => {
   it("an address of ours that is no screen, and a site that only looks like ours, stay as typed", () => {
     const { container } = inRouter(<MessageText body={`${window.location.origin}/api/tenant/files/1 https://smartls.example/sales/leads`} />);
     expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("target"))).toEqual(["_blank", "_blank"]);
+  });
+
+  it("the conversation list names a page of ours too, and leaves other addresses alone", () => {
+    const here = window.location.origin;
+    expect(wordsOf(`see ${here}/sales/leads, /costing/requests?focus=4f873a78-9790-460d and https://maersk.com/x`)).toBe(
+      "see Leads, Costing request and https://maersk.com/x",
+    );
+    expect(wordsOf("no link here")).toBe("no link here");
   });
 
   it("leaves an unknown path as plain text", () => {

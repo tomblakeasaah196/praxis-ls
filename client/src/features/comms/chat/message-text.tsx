@@ -2,12 +2,10 @@ import * as React from "react";
 import type { JSONContent } from "@tiptap/react";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCanOpenRoute } from "@/lib/route-access";
-import { linkDetect } from "@praxis/shared";
-import { areaForPath } from "@/app/layout/areas";
-import { labelForPath } from "@/app/layout/nav-trail";
 import { tr } from "@/lib/i18n";
 import { parseMessage } from "./message-format";
 import { MentionText } from "./mention-text";
+import { messageLinks, type DetectedLink } from "./page-links";
 
 /**
  * The words of a message, with the links in them made real.
@@ -57,27 +55,6 @@ import { MentionText } from "./mention-text";
  * what is INSIDE an element and leaves the element where it is, so React only
  * ever adds and removes elements here, and those are still in place.
  */
-
-type DetectedLink = ReturnType<typeof linkDetect.extractLinks>[number];
-
-/**
- * A page of this app whose whole address was copied from the browser bar
- * (MAI-26): the same chip as the link Praxis writes itself, opening in the same
- * window. A record is named by what it is, any other screen by its name in the
- * menu. Null for everybody else's site, and for an address of ours that is not
- * a screen (a file, a page of the website), which stay as they were typed.
- */
-function ownPage(link: DetectedLink): DetectedLink | null {
-  if (link.kind !== "web") return null;
-  const url = new URL(link.href);
-  if (url.origin !== window.location.origin) return null;
-  const path = `${url.pathname}${url.search}`;
-  const [record] = linkDetect.extractLinks(path);
-  const named = record?.kind === "app" && record.raw === path ? record.label : null;
-  if (!named && !areaForPath(url.pathname)) return null;
-  // The rest of `link` is where it stands in the message, which is still the long address's place.
-  return { ...link, kind: "app", href: path, label: named || labelForPath(url.pathname).label };
-}
 
 /** The bubble's own ground shows through, so a link is not allowed to be a colour
  *  the tenant's theme happens not to contrast with: on the primary bubble the
@@ -164,13 +141,12 @@ function AppLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
 
 /** One text node, with its links turned into elements. */
 function renderText(text: string, mine: boolean): React.ReactNode {
-  const found = linkDetect.extractLinks(text);
+  const found = messageLinks(text);
   // Words always in an element of their own: see "NO BARE TEXT" above.
   if (!found.length) return <span>{text}</span>;
   const out: React.ReactNode[] = [];
   let cursor = 0;
-  found.forEach((detected, i) => {
-    const link = ownPage(detected) ?? detected;
+  found.forEach((link, i) => {
     if (link.start > cursor) out.push(<span key={`w${cursor}`}>{text.slice(cursor, link.start)}</span>);
     const key = `${link.start}-${i}`;
     if (link.kind === "app") out.push(<AppLink key={key} link={link} mine={mine} />);

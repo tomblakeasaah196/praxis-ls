@@ -2002,6 +2002,24 @@ export const en = {
     "A direct conversation cannot be left.": "A direct conversation cannot be left.",
     "That file is not in a conversation you are in.": "That file is not in a conversation you are in.",
     "Type at least two letters to search.": "Type at least two letters to search.",
+    "Write a message": "Write a message",
+    "Write a message…": "Write a message…",
+    "Email signature preview": "Email signature preview",
+    "No signature to preview yet.": "No signature to preview yet.",
+    "Phrase Name": "Phrase Name",
+    "Phrase Text": "Phrase Text",
+    "A test call through the relay did not connect within {{s}} seconds, although the relay answered: it refused the credential.":
+      "A test call through the relay did not connect within {{s}} seconds, although the relay answered: it refused the credential.",
+    "Tell support the relay (TURN) is refusing calls; this report names the run.":
+      "Tell support the relay (TURN) is refusing calls; this report names the run.",
+    "Tell support: copy this report, it names the request.":
+      "Tell support: copy this report, it names the request.",
+    "The server refused this step ({{status}} {{code}}): {{msg}}":
+      "The server refused this step ({{status}} {{code}}): {{msg}}",
+    "This network did not let a test call reach the relay within {{s}} seconds.":
+      "This network did not let a test call reach the relay within {{s}} seconds.",
+    "Try another network (mobile data instead of this Wi-Fi). If it fails on every network, tell support.":
+      "Try another network (mobile data instead of this Wi-Fi). If it fails on every network, tell support.",
     "Write a message or attach a file.": "Write a message or attach a file.",
     "The sender can no longer post in this conversation.": "The sender can no longer post in this conversation.",
     "Some of the details are not valid.": "Some of the details are not valid.",
@@ -16820,6 +16838,25 @@ export const fr: Dict = {
     "A direct conversation cannot be left.": "On ne peut pas quitter une conversation directe.",
     "That file is not in a conversation you are in.": "Ce fichier ne se trouve dans aucune de vos conversations.",
     "Type at least two letters to search.": "Saisissez au moins deux lettres pour lancer la recherche.",
+    "Write a message": "Écrire un message",
+    "Write a message…": "Écrivez un message…",
+    "Email signature preview": "Aperçu de la signature e-mail",
+    "No signature to preview yet.":
+      "Aucune signature à afficher pour l'instant.",
+    "Phrase Name": "Nom de la phrase",
+    "Phrase Text": "Texte de la phrase",
+    "A test call through the relay did not connect within {{s}} seconds, although the relay answered: it refused the credential.":
+      "Un appel d'essai par le relais n'a pas abouti en {{s}} secondes, alors que le relais a répondu : il a refusé l'identifiant.",
+    "Tell support the relay (TURN) is refusing calls; this report names the run.":
+      "Signalez au support que le relais (TURN) refuse les appels ; ce rapport indique l'essai concerné.",
+    "Tell support: copy this report, it names the request.":
+      "Signalez-le au support : copiez ce rapport, il indique la demande concernée.",
+    "The server refused this step ({{status}} {{code}}): {{msg}}":
+      "Le serveur a refusé cette étape ({{status}} {{code}}) : {{msg}}",
+    "This network did not let a test call reach the relay within {{s}} seconds.":
+      "Ce réseau n'a pas laissé un appel d'essai atteindre le relais en {{s}} secondes.",
+    "Try another network (mobile data instead of this Wi-Fi). If it fails on every network, tell support.":
+      "Essayez un autre réseau (les données mobiles au lieu de ce Wi-Fi). Si l'échec se répète sur tous les réseaux, signalez-le au support.",
     "Write a message or attach a file.": "Écrivez un message ou joignez un fichier.",
     "The sender can no longer post in this conversation.": "L'expéditeur ne peut plus écrire dans cette conversation.",
     "Some of the details are not valid.": "Certaines informations ne sont pas valides.",

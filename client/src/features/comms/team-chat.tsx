@@ -67,6 +67,7 @@ import { useBranding } from "@/app/branding/branding-context";
 import { PeoplePicker } from "./chat/people-picker";
 import { ConversationMenu } from "./chat/conversation-menu";
 import { GroupInfoDialog } from "./chat/group-info";
+import { wordsOf } from "./chat/page-links";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "./channel-title";
 import { isRefusedChannel } from "./refused-channel";
@@ -237,7 +238,7 @@ function PinIcon() {
 function channelPreview(c: api.Channel): string {
   const lm = c.last_message;
   if (!lm) return tr("No messages yet");
-  if (lm.body) return lm.body;
+  if (lm.body) return wordsOf(lm.body);
   if (lm.has_voice_note) return tr("Voice note");
   if (lm.has_erp) return tr("Shared a record");
   if (lm.first_media_kind === "IMAGE") {
