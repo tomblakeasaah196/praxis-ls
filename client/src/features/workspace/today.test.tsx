@@ -193,7 +193,7 @@ const DAY_OK = {
 /** The panel failing the way it did live: a 500 from the day query. */
 const DAY_FAIL = {
   data: undefined,
-  error: Object.assign(new Error("Something went wrong on our side — please try again."), { code: "INTERNAL_ERROR" }),
+  error: Object.assign(new Error("Something went wrong on our side. Please try again."), { code: "INTERNAL_ERROR" }),
   isLoading: false,
   refetch: vi.fn(),
 };
