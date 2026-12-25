@@ -937,6 +937,8 @@ the audit log.
 
 Your notes are the same on your computer and your phone, and the same in LIVE and in TEST.
 
+[Watch: My Notes from beginning to end](video:nt1-my-notes@00:00)
+
 ### Write a Note {#ws-notes-write}
 
 1. Press **My Notes**, the notepad in your company's colour near the bottom of the rail. `Alt+N` does the same
@@ -951,6 +953,10 @@ To keep the window out of your way, drag it by its top bar, or resize it from it
 opens where you left it. With the keyboard, press `Tab` until its name is outlined, then use the arrow keys.
 **Open Full Page** shows My Notes in [My Workspace](/workspace/notes), with more room.
 
+[Watch: opening My Notes and writing](video:nt1-my-notes@00:38)
+
+[Watch: moving the window and changing its size](video:nt1-my-notes@01:05)
+
 ### Star What Matters {#ws-notes-star}
 
 1. Press in the margin, to the left of the line. A star appears and the line is coloured. With the cursor on
@@ -962,6 +968,10 @@ Press the star again to take it off.
 
 ![The lines you starred, in every note](shot:ws-notes-starred)
 
+[Watch: starring a line](video:nt1-my-notes@02:14)
+
+[Watch: all your starred lines](video:nt1-my-notes@08:08)
+
 ### Make a List of Things to Do {#ws-notes-tick}
 
 1. Press **Tick Box**, or type `[ ]` and a space at the start of a line.
@@ -970,6 +980,10 @@ Press the star again to take it off.
 
 At the start of a line, a few signs and a space shape it as you type: `-` begins a list, `1.` a numbered list and
 `##` a heading. In a list, `Tab` moves a line under the one above, and `Shift+Tab` moves it back.
+
+[Watch: a list with boxes to tick](video:nt1-my-notes@02:28)
+
+[Watch: lists made with a sign and a space](video:nt1-my-notes@09:46)
 
 ### Take Notes of a Meeting or About a File {#ws-notes-link}
 
@@ -992,6 +1006,10 @@ A link does not share the note. Links are offered in LIVE only, because the file
 
 ![A note about a call and an operations file](shot:ws-notes-link)
 
+[Watch: notes of a meeting](video:nt1-my-notes@01:46)
+
+[Watch: a note about an operations file](video:nt1-my-notes@06:33)
+
 ### Make a Line into a Task {#ws-notes-task needs="MOD-00A create"}
 
 1. Put the cursor on the line, then press **Make a Task**.
@@ -1000,6 +1018,8 @@ A link does not share the note. Links are offered in LIVE only, because the file
 
 The line now shows how the task is getting on, such as *To Do*, and it changes as the task does. Press it to open
 the task. The person who does the task sees the task, never your note.
+
+[Watch: from a line to a task](video:nt1-my-notes@04:44)
 
 ### Be Reminded {#ws-notes-remind}
 
@@ -1010,6 +1030,8 @@ the task. The person who does the task sees the task, never your note.
 The time shows under the note's title. At that time the bell shows the note's name, and so does your phone if you
 allowed notifications on it; press it to open the note. An email about it says only
 that you have a reminder. To take it off, open **Remind Me…** again and press **Remove Reminder**.
+
+[Watch: being reminded of a note](video:nt1-my-notes@07:21)
 
 ### Send a Note or Download It {#ws-notes-send}
 
@@ -1023,6 +1045,10 @@ They receive a copy of the words. They cannot open the note, and what you change
 
 **Download as PDF** makes a page with your company's letterhead, for a file or a printer.
 
+[Watch: sending a note](video:nt1-my-notes@05:35)
+
+[Watch: a note as a PDF](video:nt1-my-notes@06:14)
+
 ### Speak Instead of Typing {#ws-notes-speak}
 
 1. Put the cursor where the words should go, and press **Speak**. The first time, allow the microphone.
@@ -1031,6 +1057,8 @@ They receive a copy of the words. They cannot open the note, and what you change
 
 The recording is turned into text and not kept. **Speak** and **Tidy Up** show only when your company has switched
 Praxis AI on.
+
+[Watch: speaking a note](video:nt1-my-notes@02:55)
 
 ### Let Praxis AI Tidy a Note {#ws-notes-tidy}
 
@@ -1048,6 +1076,8 @@ After **Keep**, your own words are still there for 30 days: press **Note Actions
 
 ![A note Praxis AI has tidied](shot:ws-notes-tidy)
 
+[Watch: tidying a note](video:nt1-my-notes@03:56)
+
 ### Ask Praxis AI About Your Notes {#ws-notes-ask}
 
 Press **Ask Praxis AI About My Notes** under the list, finish the question, and send it: *In my notes: what did the
@@ -1057,12 +1087,18 @@ came from.
 > **Important:** Your notes and the answers stay yours. The question itself can be read by the administrators who
 > watch over the use of Praxis AI, as with any question you ask it.
 
+[Watch: asking Praxis AI about your notes](video:nt1-my-notes@08:18)
+
 ### On a Phone {#ws-notes-phone}
 
 My Notes takes the whole screen. Press the arrow at the top left for your list of notes, and the cross at the
 top right to go back to what you were doing.
 
 ![My Notes on a phone](shot:ws-notes-phone)
+
+[Watch: My Notes on a phone](video:nt1-my-notes@08:42)
+
+[Watch: writing with no connection](video:nt1-my-notes@09:11)
 
 ### Delete a Note or Bring It Back {#ws-notes-delete}
 
@@ -1075,6 +1111,8 @@ top right to go back to what you were doing.
 
 When someone leaves the company, their notes are locked with their account and erased 90 days later. Nobody
 reads them in between.
+
+[Watch: deleting a note and bringing it back](video:nt1-my-notes@09:53)
 
 #### Messages You May See
 

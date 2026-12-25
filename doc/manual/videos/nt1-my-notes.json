@@ -1,0 +1,1052 @@
+{
+  "schema": 1,
+  "slug": "nt1-my-notes",
+  "title": {
+    "fr": "Mes notes",
+    "en": "My Notes"
+  },
+  "series": "My Notes",
+  "voice": "fr",
+  "duration": 649.84,
+  "file": "Praxis-LS-17-Mes-Notes-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-17-Mes-Notes-FR-EN.en.vtt",
+    "fr": "Praxis-LS-17-Mes-Notes-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-17-Mes-Notes-FR-EN.jpg",
+  "audience": "all",
+  "routes": [
+    "/workspace/calendar",
+    "/workspace/tasks",
+    "/workspace",
+    "/comms",
+    "/operations/files",
+    "/workspace/notes",
+    "/"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 38.42
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Un carnet sur tous vos écrans",
+        "en": "A notebook over any screen"
+      },
+      "start": 38.42,
+      "end": 105.92
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "En réunion",
+        "en": "In a meeting"
+      },
+      "start": 105.92,
+      "end": 175.27
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Parler au lieu de taper",
+        "en": "Speaking instead of typing"
+      },
+      "start": 175.27,
+      "end": 236.57
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Remettre une note au propre",
+        "en": "Tidying a note"
+      },
+      "start": 236.57,
+      "end": 284.18
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "D'une ligne à une tâche",
+        "en": "From a line to a task"
+      },
+      "start": 284.18,
+      "end": 335.22
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Envoyer la note",
+        "en": "Sending the note"
+      },
+      "start": 335.22,
+      "end": 393.15
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Une note sur un dossier",
+        "en": "A note about a file"
+      },
+      "start": 393.15,
+      "end": 441.26
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Se faire rappeler",
+        "en": "Being reminded"
+      },
+      "start": 441.26,
+      "end": 475.19
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Retrouver ce qu'on a écrit",
+        "en": "Finding what you wrote"
+      },
+      "start": 475.19,
+      "end": 522.13
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Chez le client, au téléphone",
+        "en": "At the client's, on a phone"
+      },
+      "start": 522.13,
+      "end": 574.12
+    },
+    {
+      "n": 12,
+      "title": {
+        "fr": "Une liste pour vous, et la corbeille",
+        "en": "A list for yourself, and deleting"
+      },
+      "start": 574.12,
+      "end": 618.15
+    },
+    {
+      "n": 13,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 618.15,
+      "end": 649.84
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 7.27,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue. Cette vidéo vous présente «My Notes», “Mes notes” en français : votre carnet personnel dans «Praxis LS».",
+      "en": "Welcome. This video introduces My Notes, your personal notebook in Praxis LS."
+    },
+    {
+      "start": 7.97,
+      "end": 13.45,
+      "chapter": 1,
+      "route": null,
+      "fr": "Une réunion, un appel, une visite chez un client : vous écrivez, ou vous parlez, et rien ne se perd.",
+      "en": "A meeting, a call, a visit to a client: you write, or you speak, and nothing is lost."
+    },
+    {
+      "start": 14.15,
+      "end": 18.66,
+      "chapter": 1,
+      "route": null,
+      "fr": "Ensuite, une ligne devient une tâche, un message, un rappel ou une page à imprimer.",
+      "en": "Then a line becomes a task, a message, a reminder or a page to print."
+    },
+    {
+      "start": 19.36,
+      "end": 27.05,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les écrans de cette vidéo sont en anglais. Les boutons sont donc nommés en anglais, comme à l'écran, et les principaux aussi en français.",
+      "en": "The screens in this video are in English. So buttons are named in English, as on screen, and the main ones in French too."
+    },
+    {
+      "start": 27.75,
+      "end": 31,
+      "chapter": 1,
+      "route": null,
+      "fr": "Si votre Praxis est en français, tout est à la même place.",
+      "en": "If your Praxis is in French, everything is in the same place."
+    },
+    {
+      "start": 31.7,
+      "end": 37.97,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Brice Mbarga, responsable des opérations d'import. Les personnes et les données sont fictives.",
+      "en": "We follow Brice Mbarga, the Import Operations Lead. The people and data are fictional."
+    },
+    {
+      "start": 38.77,
+      "end": 43.91,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "À gauche de l'écran, vers le bas, une icône est en couleur : un carnet et un crayon. C'est «My Notes».",
+      "en": "On the left of the screen, near the bottom, one icon is in colour: a notepad and a pen. That is “My Notes”."
+    },
+    {
+      "start": 44.62,
+      "end": 49.93,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "Brice appuie dessus. Son carnet s'ouvre par-dessus son travail, et le curseur attend déjà.",
+      "en": "Brice presses it. His notebook opens over his work, and the cursor is already waiting."
+    },
+    {
+      "start": 50.64,
+      "end": 54.47,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "Il écrit tout de suite. Pas de nom à donner, pas de dossier à choisir.",
+      "en": "He writes straight away. No name to give, no folder to choose."
+    },
+    {
+      "start": 55.17,
+      "end": 59.28,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "Et rien à enregistrer. «Saved» apparaît tout seul : la note est à l'abri.",
+      "en": "And nothing to save. “Saved” appears by itself: the note is safe."
+    },
+    {
+      "start": 59.98,
+      "end": 65.08,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "«Only you can see these» : personne d'autre ne peut ouvrir vos notes, quel que soit son rôle.",
+      "en": "“Only you can see these”: nobody else can open your notes, whatever their role."
+    },
+    {
+      "start": 65.79,
+      "end": 68.44,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "La fenêtre gêne ? Tirez-la par sa barre du haut.",
+      "en": "Is the window in the way? Drag it by its top bar."
+    },
+    {
+      "start": 69.14,
+      "end": 74.38,
+      "chapter": 2,
+      "route": "/workspace/calendar",
+      "fr": "Ou changez sa taille par le coin en bas à droite. Elle s'ouvrira au même endroit la prochaine fois.",
+      "en": "Or resize it from the bottom right corner. It will open in the same place next time."
+    },
+    {
+      "start": 75.1,
+      "end": 79.51,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Changez d'écran : la note vous suit. Vous lisez derrière, et vous écrivez devant.",
+      "en": "Go to another screen: the note follows you. You read behind it, and you write in front."
+    },
+    {
+      "start": 80.21,
+      "end": 85.67,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Au clavier, c'est encore plus rapide. «Alt» et «N» ferment le carnet, puis le rouvrent.",
+      "en": "With the keyboard it is even quicker. “Alt” and “N” close the notebook, then open it again."
+    },
+    {
+      "start": 86.38,
+      "end": 91.44,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Dans la demi-heure, il revient sur la même note. Plus tard, il s'ouvre sur une page blanche.",
+      "en": "Within half an hour, it comes back to the same note. Later, it opens on a blank page."
+    },
+    {
+      "start": 92.14,
+      "end": 98.12,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Même un formulaire ouvert ne l'arrête pas. En pleine saisie, «Alt» et «N», et le carnet passe devant.",
+      "en": "Even an open form does not stop it. In the middle of filling it in, “Alt” and “N”, and the notebook comes to the front."
+    },
+    {
+      "start": 98.84,
+      "end": 105.47,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Pour plus de place, «Open Full Page». Vous y revenez aussi par «My Workspace», sous l'onglet «My Notes».",
+      "en": "For more room, “Open Full Page”. You also get back there from “My Workspace”, under the “My Notes” tab."
+    },
+    {
+      "start": 106.27,
+      "end": 112.37,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Brice s'assoit pour la réunion hebdomadaire des opérations. «Alt» et «N» : une page blanche.",
+      "en": "Brice sits down for the weekly operations meeting. “Alt” and “N”: a blank page."
+    },
+    {
+      "start": 113.07,
+      "end": 118.55,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "La réunion est dans son calendrier. Praxis lui propose donc «Notes for», suivi de son nom.",
+      "en": "The meeting is in his calendar. So Praxis offers him “Notes for” and its name."
+    },
+    {
+      "start": 119.26,
+      "end": 123.36,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Un clic, et le titre, l'heure, le lieu et les participants sont écrits pour lui.",
+      "en": "One click, and the title, the time, the place and the people are written for him."
+    },
+    {
+      "start": 124.07,
+      "end": 126.91,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Il n'a plus qu'à écouter, et à écrire une ligne par idée.",
+      "en": "All he has to do is listen, and write one line for each point."
+    },
+    {
+      "start": 128.81,
+      "end": 133.5,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Puis vient la phrase à ne pas oublier : le client veut sa livraison avant vendredi midi.",
+      "en": "Then comes the line he must not forget: the client wants the delivery before Friday noon."
+    },
+    {
+      "start": 134.2,
+      "end": 138.19,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Il clique dans la marge, à gauche de la ligne. Une étoile : c'est important.",
+      "en": "He clicks in the margin, to the left of the line. A star: this matters."
+    },
+    {
+      "start": 138.89,
+      "end": 143.41,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Au clavier, «Alt» et «S» font la même chose, sans quitter la ligne.",
+      "en": "With the keyboard, “Alt” and “S” do the same, without leaving the line."
+    },
+    {
+      "start": 144.12,
+      "end": 147.8,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Maintenant, ce qu'il y a à faire. Un titre d'abord, avec «Heading».",
+      "en": "Now, what there is to do. A heading first, with “Heading”."
+    },
+    {
+      "start": 148.51,
+      "end": 154.36,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Puis «Tick Box» : chaque ligne devient une case à cocher. La touche «Enter» en ajoute une autre.",
+      "en": "Then “Tick Box”: each line becomes a box to tick. The “Enter” key adds another."
+    },
+    {
+      "start": 156.22,
+      "end": 160.42,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "La nouvelle date est partie au client pendant la réunion. Brice coche la case.",
+      "en": "The new date went to the client during the meeting. Brice ticks the box."
+    },
+    {
+      "start": 161.13,
+      "end": 164.92,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Dans la liste, à gauche, la note compte pour lui : «1 of 3 done».",
+      "en": "In the list on the left, the note counts for him: “1 of 3 done”."
+    },
+    {
+      "start": 165.61,
+      "end": 170.2,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Et pour la mise en forme, l'essentiel : «Bullets», «Bold» et «Highlight».",
+      "en": "And for the layout, just what you need: “Bullets”, “Bold” and “Highlight”."
+    },
+    {
+      "start": 170.91,
+      "end": 174.81,
+      "chapter": 3,
+      "route": "/workspace/calendar",
+      "fr": "Il surligne le jour promis. Un double-clic sur le mot, puis «Highlight».",
+      "en": "He highlights the day that was promised. A double click on the word, then “Highlight”."
+    },
+    {
+      "start": 175.63,
+      "end": 180.51,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "La réunion s'achève, et il reste beaucoup à écrire. Au lieu de taper, Brice va parler.",
+      "en": "The meeting is ending, and there is a lot left to write. Instead of typing, Brice will speak."
+    },
+    {
+      "start": 181.21,
+      "end": 187.76,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Il place le curseur à l'endroit où les mots doivent aller, puis il appuie sur le micro : «Speak», “Dicter” en français.",
+      "en": "He puts the cursor where the words should go, then presses the microphone: “Speak”, or “Dicter” in French."
+    },
+    {
+      "start": 188.47,
+      "end": 196.88,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "La première fois, le navigateur demande à utiliser le micro. Acceptez, avec «Allow» ou “Autoriser” : sans cela, Praxis ne vous entend pas.",
+      "en": "The first time, the browser asks to use the microphone. Accept, with “Allow”: without it, Praxis cannot hear you."
+    },
+    {
+      "start": 197.58,
+      "end": 202.1,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Le bouton passe au rouge, et «Listening» compte les secondes. Praxis l'écoute.",
+      "en": "The button turns red, and “Listening” counts the seconds. Praxis is listening to him."
+    },
+    {
+      "start": 202.8,
+      "end": 211.06,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Brice, en anglais : “La grue du terminal est en réparation jusqu'à mercredi. Carine enverra le camion de jeudi à la porte quatre, pas à la porte deux.”",
+      "en": "Brice: “The crane at the terminal is under repair until Wednesday. Carine will send the Thursday truck to gate four, not gate two.”"
+    },
+    {
+      "start": 211.77,
+      "end": 215.13,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Il a fini. Il appuie de nouveau : «Stop and Write It Down».",
+      "en": "He has finished. He presses again: “Stop and Write It Down”."
+    },
+    {
+      "start": 215.85,
+      "end": 220.17,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Et voilà ses deux phrases dans la note, là où était le curseur. Il n'a rien tapé.",
+      "en": "And there are his two sentences in the note, where the cursor was. He typed nothing."
+    },
+    {
+      "start": 220.88,
+      "end": 226.32,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Parlez français ou anglais, pendant cinq minutes au plus. Praxis écrit dans la langue que vous parlez.",
+      "en": "Speak French or English, for five minutes at most. Praxis writes in the language you speak."
+    },
+    {
+      "start": 227.02,
+      "end": 231.31,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "Relisez toujours. Dans le bruit, un nom ou un chiffre peut être mal entendu.",
+      "en": "Always read it again. With noise around, a name or a figure can be misheard."
+    },
+    {
+      "start": 232.01,
+      "end": 236.11,
+      "chapter": 4,
+      "route": "/workspace/calendar",
+      "fr": "L'enregistrement, lui, n'est pas gardé. Seuls les mots restent, dans votre note.",
+      "en": "The recording itself is not kept. Only the words stay, in your note."
+    },
+    {
+      "start": 236.93,
+      "end": 240.7,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Un client appelle. Brice note au vol, vite et mal, comme tout le monde.",
+      "en": "A client calls. Brice takes it down in a hurry, fast and untidy, as everyone does."
+    },
+    {
+      "start": 242.97,
+      "end": 247.14,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Des fautes, des moitiés de mots, aucun ordre. Demain, il ne s'y retrouvera plus.",
+      "en": "Mistakes, half words, no order. Tomorrow he will not make sense of it."
+    },
+    {
+      "start": 247.84,
+      "end": 254.28,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Sous la note, il appuie sur «Tidy Up», “Mettre au propre” en français. Praxis s'en occupe en quelques secondes.",
+      "en": "Under the note, he presses “Tidy Up”, or “Mettre au propre” in French. Praxis takes care of it in a few seconds."
+    },
+    {
+      "start": 254.98,
+      "end": 260.56,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Les fautes sont corrigées. Les lignes sont rangées sous des titres, et ce qu'il faut faire a sa case à cocher.",
+      "en": "The mistakes are corrected. The lines are sorted under headings, and what has to be done has its box to tick."
+    },
+    {
+      "start": 261.27,
+      "end": 266.74,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Praxis ne doit rien ajouter ni rien oublier. Mais comparez quand même les noms, les dates et les montants.",
+      "en": "Praxis must not add anything or leave anything out. Still, compare the names, the dates and the amounts."
+    },
+    {
+      "start": 267.44,
+      "end": 271.53,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Vous préférez votre version ? «Put Mine Back» vous rend vos propres mots.",
+      "en": "Do you prefer your own version? “Put Mine Back” gives you back your own words."
+    },
+    {
+      "start": 272.25,
+      "end": 276.83,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Brice, lui, relance «Tidy Up», et garde la version propre avec «Keep».",
+      "en": "Brice runs “Tidy Up” again, and keeps the clean version with “Keep”."
+    },
+    {
+      "start": 277.54,
+      "end": 283.73,
+      "chapter": 5,
+      "route": "/workspace",
+      "fr": "Et s'il change d'avis demain, «Undo Tidy Up» est dans le menu «Note Actions», pendant trente jours.",
+      "en": "And if he changes his mind tomorrow, “Undo Tidy Up” is in the “Note Actions” menu, for thirty days."
+    },
+    {
+      "start": 284.54,
+      "end": 289.66,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Revenons à la réunion. «Appeler le transporteur» : cette ligne, c'est Carine qui doit s'en charger.",
+      "en": "Back to the meeting. Call the transporter: that line is for Carine to take care of."
+    },
+    {
+      "start": 290.36,
+      "end": 295.41,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Le curseur est sur la ligne. Brice appuie sur «Make a Task», “Créer une tâche” en français.",
+      "en": "The cursor is on the line. Brice presses “Make a Task”, or “Créer une tâche” in French."
+    },
+    {
+      "start": 296.12,
+      "end": 300.24,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Le formulaire s'ouvre, et la ligne en est déjà le titre. Rien à recopier.",
+      "en": "The form opens, and the line is already its title. Nothing to copy."
+    },
+    {
+      "start": 300.95,
+      "end": 304.33,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Dans «Assigned To», il cherche Carine, et la choisit.",
+      "en": "In “Assigned To”, he looks for Carine, and picks her."
+    },
+    {
+      "start": 305.04,
+      "end": 308.16,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "«Add Task» : la tâche est chez Carine, et elle est prévenue.",
+      "en": "“Add Task”: the task is with Carine, and she has been told."
+    },
+    {
+      "start": 308.86,
+      "end": 312.61,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Dans la note, la ligne porte maintenant l'état de la tâche : «To Do».",
+      "en": "In the note, the line now carries the status of the task: “To Do”."
+    },
+    {
+      "start": 313.43,
+      "end": 318.6,
+      "chapter": 6,
+      "route": "/workspace/tasks",
+      "fr": "Chez Carine, la tâche est sur son tableau. Elle ne voit que la tâche, jamais la note de Brice.",
+      "en": "On Carine's side, the task is on her board. She sees the task only, never Brice's note."
+    },
+    {
+      "start": 319.3,
+      "end": 323.15,
+      "chapter": 6,
+      "route": "/workspace/tasks",
+      "fr": "Elle l'ouvre et la passe en «In Progress» : elle appelle le transporteur.",
+      "en": "She opens it and moves it to “In Progress”: she is calling the transporter."
+    },
+    {
+      "start": 324.12,
+      "end": 329.37,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Et la note de Brice le sait déjà : «In Progress». Il suit le travail sans déranger personne.",
+      "en": "And Brice's note already knows: “In Progress”. He follows the work without disturbing anyone."
+    },
+    {
+      "start": 330.07,
+      "end": 334.76,
+      "chapter": 6,
+      "route": "/workspace/tasks",
+      "fr": "Un clic sur cet état ouvre la tâche elle-même. Le carnet reste ouvert, à côté.",
+      "en": "A click on that status opens the task itself. The notebook stays open, beside it."
+    },
+    {
+      "start": 335.57,
+      "end": 343.79,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "Votre note est privée, jusqu'à ce que vous l'envoyiez vous-même. Dans «Note Actions», les trois points, choisissez «Send Note», “Envoyer la note”.",
+      "en": "Your note is private, until you send it yourself. In “Note Actions”, the three dots, choose “Send Note”, or “Envoyer la note”."
+    },
+    {
+      "start": 344.51,
+      "end": 347.69,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "Vous lisez d'abord exactement ce que les autres vont lire.",
+      "en": "First you read exactly what the others will read."
+    },
+    {
+      "start": 348.39,
+      "end": 352.47,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "Toute la note, ou seulement les lignes étoilées, avec «Only Starred Lines».",
+      "en": "The whole note, or only the starred lines, with “Only Starred Lines”."
+    },
+    {
+      "start": 353.18,
+      "end": 356.91,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "Changez ces mots comme vous voulez. Votre note, elle, reste comme elle est.",
+      "en": "Change these words as you like. Your note stays as it is."
+    },
+    {
+      "start": 357.62,
+      "end": 362.53,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "«Send in Chat» montre ses conversations. Il envoie au groupe «Kribi Imports».",
+      "en": "“Send in Chat” shows his conversations. He sends to the “Kribi Imports” group."
+    },
+    {
+      "start": 366.04,
+      "end": 371.64,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "Et si vous écrivez vos e-mails dans Praxis, «Write an Email» ouvre un message où tout est déjà écrit.",
+      "en": "And if you write your emails in Praxis, “Write an Email” opens a message with everything already written."
+    },
+    {
+      "start": 374.85,
+      "end": 380.64,
+      "chapter": 7,
+      "route": "/workspace/calendar",
+      "fr": "Et «Download as PDF» en fait une page à l'en-tête de la société, à classer ou à imprimer.",
+      "en": "And “Download as PDF” turns it into a page with the company's letterhead, to file or to print."
+    },
+    {
+      "start": 382.37,
+      "end": 386.45,
+      "chapter": 7,
+      "route": null,
+      "fr": "La voici : le titre, les lignes, l'étoile et les cases, comme dans la note.",
+      "en": "Here it is: the title, the lines, the star and the boxes, as in the note."
+    },
+    {
+      "start": 387.27,
+      "end": 392.7,
+      "chapter": 7,
+      "route": "/comms",
+      "fr": "Au même moment, Nadège lit le compte rendu dans le groupe. Elle reçoit une copie des mots, pas la note.",
+      "en": "At the same moment, Nadège reads the minutes in the group. She receives a copy of the words, not the note."
+    },
+    {
+      "start": 393.51,
+      "end": 398.24,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Brice lit un dossier quand le client appelle. Il ouvre son carnet, par-dessus le dossier.",
+      "en": "Brice is reading a file when the client calls. He opens his notebook, over the file."
+    },
+    {
+      "start": 398.96,
+      "end": 403.85,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Praxis voit quel dossier est à l'écran, et propose «Link to», suivi de son numéro.",
+      "en": "Praxis sees which file is on screen, and offers “Link to” and its number."
+    },
+    {
+      "start": 404.55,
+      "end": 408.57,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Un clic, et la note est attachée au dossier. Il écrit ce que dit le client.",
+      "en": "One click, and the note is attached to the file. He writes what the client says."
+    },
+    {
+      "start": 409.28,
+      "end": 412.46,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "S'il en fait une tâche, elle part déjà avec le bon dossier.",
+      "en": "If he makes a task of it, it already goes with the right file."
+    },
+    {
+      "start": 413.84,
+      "end": 418.86,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Le lendemain, il rouvre ce dossier. Un point sur l'icône lui dit : vous avez une note ici.",
+      "en": "The next day, he opens that file again. A dot on the icon tells him: you have a note here."
+    },
+    {
+      "start": 419.56,
+      "end": 423.39,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Elle est tout en haut de sa liste, sous «About» et le numéro du dossier.",
+      "en": "It is at the very top of his list, under “About” and the file's number."
+    },
+    {
+      "start": 424.1,
+      "end": 429.11,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Le numéro sous le titre rouvre le dossier. La petite croix, à côté, enlève le lien.",
+      "en": "The number under the title opens the file again. The small cross beside it removes the link."
+    },
+    {
+      "start": 429.82,
+      "end": 434.85,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Une note déjà commencée ? Le même «Link to» vous attend dans «Note Actions».",
+      "en": "A note you have already begun? The same “Link to” is waiting in “Note Actions”."
+    },
+    {
+      "start": 435.56,
+      "end": 440.8,
+      "chapter": 8,
+      "route": "/operations/files",
+      "fr": "Cela marche aussi pour un client, une facture, un bon de commande ou une facture de fournisseur.",
+      "en": "It also works for a client, an invoice, a purchase order or a supplier invoice."
+    },
+    {
+      "start": 441.61,
+      "end": 448.11,
+      "chapter": 9,
+      "route": "/workspace/calendar",
+      "fr": "Cette note, Brice veut la relire au bon moment. «Note Actions», puis «Remind Me», “Me le rappeler” en français.",
+      "en": "Brice wants to read this note again at the right moment. “Note Actions”, then “Remind Me”, or “Me le rappeler” in French."
+    },
+    {
+      "start": 448.82,
+      "end": 453.59,
+      "chapter": 9,
+      "route": "/workspace/calendar",
+      "fr": "Dans une heure, demain à huit heures, ou le jour et l'heure de votre choix, dans «Another Time».",
+      "en": "In an hour, tomorrow at eight, or the day and time you choose, in “Another Time”."
+    },
+    {
+      "start": 454.3,
+      "end": 460.02,
+      "chapter": 9,
+      "route": "/workspace/calendar",
+      "fr": "Il choisit demain, huit heures. Le rappel s'affiche sous le titre, et une horloge apparaît dans la liste.",
+      "en": "He picks tomorrow at eight. The reminder shows under the title, and a clock appears in the list."
+    },
+    {
+      "start": 460.72,
+      "end": 464.21,
+      "chapter": 9,
+      "route": "/workspace/calendar",
+      "fr": "Plus besoin ? Un clic sur le rappel, puis «Remove Reminder».",
+      "en": "No longer needed? A click on the reminder, then “Remove Reminder”."
+    },
+    {
+      "start": 465.02,
+      "end": 471.81,
+      "chapter": 9,
+      "route": "/workspace/calendar",
+      "fr": "À l'heure dite, la cloche prévient Brice, en haut de l'écran. Son téléphone sonne aussi, s'il y a autorisé les notifications.",
+      "en": "When the time comes, the bell tells Brice, at the top of the screen. His phone rings too, if he has allowed notifications on it."
+    },
+    {
+      "start": 472.52,
+      "end": 474.73,
+      "chapter": 9,
+      "route": "/workspace/notes",
+      "fr": "Un clic sur l'alerte, et la note s'ouvre.",
+      "en": "A click on the alert, and the note opens."
+    },
+    {
+      "start": 475.54,
+      "end": 481.59,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "Quelques semaines plus tard, tout est là. La liste se range seule : aujourd'hui, cette semaine, puis mois par mois.",
+      "en": "A few weeks later, everything is there. The list sorts itself: today, this week, then month by month."
+    },
+    {
+      "start": 482.3,
+      "end": 486.46,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "Une note à garder sous la main ? «Star Note» la place en haut, sous «Starred».",
+      "en": "A note to keep close at hand? “Star Note” puts it at the top, under “Starred”."
+    },
+    {
+      "start": 488.14,
+      "end": 493.33,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "«Starred Lines», “Lignes étoilées”, réunit toutes vos lignes étoilées, chacune sous sa note.",
+      "en": "“Starred Lines”, or “Lignes étoilées”, gathers all your starred lines, each under its note."
+    },
+    {
+      "start": 494.04,
+      "end": 497.96,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "Vous cherchez un mot ? «Search your notes» lit chaque ligne de chaque note.",
+      "en": "Looking for a word? “Search your notes” reads every line of every note."
+    },
+    {
+      "start": 498.67,
+      "end": 503.09,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "Et si le mot vous échappe, posez la question. «Ask Praxis AI About My Notes».",
+      "en": "And if the word escapes you, ask the question. “Ask Praxis AI About My Notes”."
+    },
+    {
+      "start": 503.8,
+      "end": 508.77,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "La question est commencée. Brice la termine : qu'a dit le client sur la date de livraison ?",
+      "en": "The question is begun. Brice finishes it: what did the client say about the delivery date?"
+    },
+    {
+      "start": 509.47,
+      "end": 514.64,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "Praxis lit ses notes à lui, et celles de personne d'autre. La réponse donne la note d'où elle vient.",
+      "en": "Praxis reads his own notes, and nobody else's. The answer gives the note it comes from."
+    },
+    {
+      "start": 515.34,
+      "end": 521.68,
+      "chapter": 10,
+      "route": "/workspace/notes",
+      "fr": "Et depuis n'importe quel écran, «Control» et «K», puis le mot «notes», ouvrent aussi votre carnet.",
+      "en": "And from any screen, “Control” and “K”, then the word “notes”, open your notebook too."
+    },
+    {
+      "start": 522.49,
+      "end": 526.83,
+      "chapter": 11,
+      "route": "/",
+      "fr": "Le lendemain, Brice visite l'entrepôt d'un client. Son carnet est dans sa poche.",
+      "en": "The next day, Brice visits a client's warehouse. His notebook is in his pocket."
+    },
+    {
+      "start": 527.54,
+      "end": 531.86,
+      "chapter": 11,
+      "route": "/",
+      "fr": "Il appuie sur «Quick actions», le bouton rond, puis sur «My Notes».",
+      "en": "He taps “Quick actions”, the round button, then “My Notes”."
+    },
+    {
+      "start": 532.56,
+      "end": 537.8,
+      "chapter": 11,
+      "route": "/",
+      "fr": "Le carnet prend tout l'écran. Un titre, puis il appuie sur «Speak» : ses mains sont occupées.",
+      "en": "The notebook takes the whole screen. A title, then he taps “Speak”: his hands are full."
+    },
+    {
+      "start": 538.5,
+      "end": 544.46,
+      "chapter": 11,
+      "route": "/",
+      "fr": "Brice, en anglais : “La porte de l'entrepôt fait trois mètres de haut. Envoyez le petit camion, pas la remorque de quarante pieds.”",
+      "en": "Brice: “The warehouse door is three metres high. Send the small truck, not the forty foot trailer.”"
+    },
+    {
+      "start": 545.17,
+      "end": 549.33,
+      "chapter": 11,
+      "route": "/",
+      "fr": "«Stop and Write It Down». La hauteur de la porte est notée, devant la porte.",
+      "en": "“Stop and Write It Down”. The height of the door is noted, in front of the door."
+    },
+    {
+      "start": 551.56,
+      "end": 556.11,
+      "chapter": 11,
+      "route": "/",
+      "fr": "Au fond de l'entrepôt, plus de réseau. Il continue d'écrire, comme si de rien n'était.",
+      "en": "At the back of the warehouse, there is no network. He keeps writing, as if nothing had happened."
+    },
+    {
+      "start": 556.81,
+      "end": 562.41,
+      "chapter": 11,
+      "route": "/",
+      "fr": "«Kept on this device» : la note attend sur le téléphone. Elle s'enregistre quand la connexion revient.",
+      "en": "“Kept on this device”: the note waits on the phone. It saves when the connection is back."
+    },
+    {
+      "start": 563.14,
+      "end": 568.59,
+      "chapter": 11,
+      "route": "/",
+      "fr": "Et si la même note a changé ailleurs entre-temps, Praxis garde les deux versions. Rien n'est écrasé.",
+      "en": "And if the same note was changed elsewhere in the meantime, Praxis keeps both versions. Nothing is overwritten."
+    },
+    {
+      "start": 569.3,
+      "end": 573.67,
+      "chapter": 11,
+      "route": "/",
+      "fr": "La flèche, en haut à gauche, montre toutes ses notes. Celles du bureau sont là aussi.",
+      "en": "The arrow, at the top left, shows all his notes. The ones from the office are there too."
+    },
+    {
+      "start": 574.48,
+      "end": 580.38,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Un carnet sert aussi aux petites choses de la vie. Tapez deux crochets, puis un espace : une case apparaît.",
+      "en": "A notebook is also for the small things in life. Type two square brackets, then a space: a box appears."
+    },
+    {
+      "start": 581.09,
+      "end": 585.6,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Ce ne sont pas des tâches de l'entreprise. Personne ne les voit, et personne ne les suit.",
+      "en": "These are not company tasks. Nobody sees them, and nobody follows them up."
+    },
+    {
+      "start": 586.3,
+      "end": 592.34,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Un tiret et un espace commencent une liste. Le chiffre un, un point et un espace, une liste numérotée.",
+      "en": "A hyphen and a space start a list. The figure one, a full stop and a space, a numbered list."
+    },
+    {
+      "start": 593.15,
+      "end": 596.75,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Tout est fait ? «Note Actions», puis «Delete Note».",
+      "en": "All done? “Note Actions”, then “Delete Note”."
+    },
+    {
+      "start": 597.46,
+      "end": 600.41,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Un clic de trop ? «Undo» la ramène aussitôt.",
+      "en": "One click too many? “Undo” brings it back at once."
+    },
+    {
+      "start": 601.11,
+      "end": 606.86,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Supprimée pour de bon, elle attend encore trente jours dans «Recently Deleted», en bas de la liste.",
+      "en": "Deleted for real, it still waits thirty days in “Recently Deleted”, at the bottom of the list."
+    },
+    {
+      "start": 607.56,
+      "end": 613.19,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "«Delete for Good» l'efface tout de suite, et cette fois sans retour. Praxis demande donc d'abord.",
+      "en": "“Delete for Good” erases it now, and this time there is no way back. So Praxis asks first."
+    },
+    {
+      "start": 614.22,
+      "end": 617.69,
+      "chapter": 12,
+      "route": "/workspace",
+      "fr": "Brice préfère «Put Back» : la note revient dans sa liste.",
+      "en": "Brice prefers “Put Back”: the note returns to his list."
+    },
+    {
+      "start": 618.5,
+      "end": 623.99,
+      "chapter": 13,
+      "route": null,
+      "fr": "Vous savez maintenant prendre des notes sur n'importe quel écran, en réunion, au bureau ou chez un client.",
+      "en": "You can now take notes over any screen, in a meeting, at the office or at a client's."
+    },
+    {
+      "start": 624.69,
+      "end": 630.08,
+      "chapter": 13,
+      "route": null,
+      "fr": "Vous savez parler au lieu de taper, remettre une note au propre, et confier une ligne à un collègue.",
+      "en": "You can speak instead of typing, tidy a note, and give a line to a colleague."
+    },
+    {
+      "start": 630.78,
+      "end": 635.1,
+      "chapter": 13,
+      "route": null,
+      "fr": "Vous savez l'envoyer, vous la faire rappeler, et la retrouver des semaines plus tard.",
+      "en": "You can send it, be reminded of it, and find it again weeks later."
+    },
+    {
+      "start": 635.8,
+      "end": 642.45,
+      "chapter": 13,
+      "route": null,
+      "fr": "Commencez aujourd'hui. À votre prochaine réunion, appuyez sur «Alt» et «N», et écrivez la première ligne.",
+      "en": "Start today. At your next meeting, press “Alt” and “N”, and write the first line."
+    },
+    {
+      "start": 643.15,
+      "end": 649.39,
+      "chapter": 13,
+      "route": null,
+      "fr": "Chaque geste de cette vidéo est écrit dans le «Help Center», sous «My Notes». Merci d'avoir regardé.",
+      "en": "Every step in this video is written in the Help Center, under My Notes. Thank you for watching."
+    }
+  ]
+}

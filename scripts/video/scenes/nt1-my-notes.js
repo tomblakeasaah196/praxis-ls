@@ -46,6 +46,17 @@ const cursorAfter = async (s, says) => {
   await s.page.keyboard.press("End");
   await s.wait(0.2);
 };
+/** On a phone: a tap just after the last word of a line. "End" on the keyboard moves nothing there. */
+const tapAfter = async (s, says) => {
+  const at = await line(s, says).evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const last = [...r.getClientRects()].pop();
+    return { x: last.right + 2, y: last.top + last.height / 2 };
+  });
+  await s.page.touchscreen.tap(at.x, at.y);
+  await s.wait(0.6);
+};
 /** The margin of a line, where its star is. */
 const margin = async (s, says) => {
   const at = await line(s, says).boundingBox();
@@ -592,7 +603,7 @@ module.exports = {
             en: "At the back of the warehouse, there is no network. He keeps writing, as if nothing had happened.",
             // The words he dictated are saved before the network goes: they are what the other device then changes.
             before: async (s) => { await s.wait(1.5); await saved(s); await s.page.context().setOffline(true); },
-            do: async (s) => { await words(s).tap(); await s.page.keyboard.press("Control+End"); await s.key("Enter"); await write(s, "Forklift on site, 3 tonnes", 60); } },
+            do: async (s) => { await tapAfter(s, "The warehouse door"); await s.key("Enter"); await write(s, "Forklift on site, 3 tonnes", 60); } },
           { fr: "«Kept on this device» : la note attend sur le téléphone. Elle s'enregistre quand la connexion revient.",
             en: "“Kept on this device”: the note waits on the phone. It saves when the connection is back.",
             do: (s) => text(s, /^Kept on this device/).waitFor({ state: "visible", timeout: 12000 }),
