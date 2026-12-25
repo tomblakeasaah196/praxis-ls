@@ -825,10 +825,13 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     // spent_on is in a closed period we refuse with PERIOD_CLOSED, naming the
     // period, the line and the earliest open date (guide §4.3).
     for (const l of sheet.lines) {
+      // The file already carries what the sheet says. A bill of 59,625 francs
+      // reads 90.90 on a sheet in euros, and 90.90 euros are 59,626 francs.
+      if (l.actual_ttc === l.posted_ttc) continue;
       const spentOn = l.spent_on || null;
       const delta = rules.round2(inFrancs(rules.carriedFor(l, l.actual_ttc, decimals)) - (Number(l.posted) || 0));
 
-      if (Math.abs(delta) < 0.005) continue; // no-op: the file already agrees
+      if (Math.abs(delta) < 0.005) continue;
       // One cost per line and per round: a file re-opened and settled again
       // records its new difference, and the same round cannot record twice.
       const settled = `${ref(header.reconciliation_id)}:settle:r${header.revision}:${l.costing_line_id}`;
