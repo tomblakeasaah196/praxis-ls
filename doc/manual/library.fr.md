@@ -227,7 +227,7 @@ Un document du personnel retiré sur la fiche même de l'employé va dans la cor
 | You may not remove this document. | Vous ne pouvez pas retirer ce genre de document | Demandez à qui peut le retirer |
 | That document is already in the Trash. | Quelqu'un l'a retiré avant vous | Rien |
 | A certified conversation is kept and cannot be removed. | C'est à cette copie qu'un exemplaire imprimé est comparé | Rien |
-| This file is not a PDF, an image, or an Office document | Le type du fichier n'est pas accepté | Enregistrez-le en PDF ou en image et téléversez-le à nouveau |
+| This file is not a PDF, an image, or an Office document | Le type du fichier n'est pas accepté | Enregistrez-le en PDF ou en image et importez-le à nouveau |
 | File is empty | Le fichier n'a pas de contenu | Choisissez le bon fichier |
 | A newer version of this file exists. Replace that one. | Quelqu'un a importé une version depuis que vous l'avez ouvert | Ouvrez la version la plus récente et appuyez sur **Upload New Version** (« Nouvelle version ») |
 | Some files did not upload. Try again. | Un fichier n'est pas arrivé au serveur | Appuyez à nouveau sur **Upload** (« Importer ») |

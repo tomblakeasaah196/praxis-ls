@@ -270,7 +270,7 @@ L'alerte passe dans **Waived**, avec votre motif et votre nom, et l'Audit Log l'
 | Nothing open | Tous les contrôles exécutés sont revenus sans problème | Rien |
 | Checks finished. | Les contrôles ont été relancés | Lisez les cartes |
 | Request recorded. TEST mode holds the email: nothing is delivered. | Vous êtes dans TEST | Passez dans LIVE pour l'envoyer |
-| No mailbox to send from. (« Aucune boîte aux lettres pour envoyer. ») | Votre entreprise n'a pas de boîte aux lettres connectée | Connectez-en une d'abord dans Smart Comms (« Communications ») |
+| No mailbox to send from. (« Aucune boîte aux lettres pour l'envoi. ») | Votre entreprise n'a pas de boîte aux lettres connectée | Connectez-en une d'abord dans Smart Comms (« Communications ») |
 
 ## Utilisateurs {#ctl-users screen=/control/users}
 
@@ -451,7 +451,7 @@ tout accès supplémentaire donné à elle seule.
    | **View** (« Consultation ») | Ouvrir, lire et exporter |
    | **Work** (« Saisie ») | Consultation, plus l'ajout et la modification |
    | **Approve** (« Approbation ») | Saisie, plus l'approbation et le visa financier |
-   | **Full** (« Accès complet ») | Tout, y compris supprimer, décaisser et les tests en direct |
+   | **Full** (« Accès complet ») | Tout, y compris supprimer, décaisser et les tests réels |
 
    **Custom** (« Personnalisé ») signifie que les actions ont été réglées une par une.
 3. Cela s'applique aussitôt à toutes les personnes qui ont le rôle.

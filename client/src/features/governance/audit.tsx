@@ -494,7 +494,7 @@ export function AuditPage() {
     },
     {
       key: "entity_label",
-      label: tr("Record"),
+      label: trc("Record", "audit"),
       render: (r) => r.entity_label || auditRecordNoun(r.entity_ref, lang) || "—",
     },
     {
@@ -535,7 +535,7 @@ export function AuditPage() {
     },
     {
       key: "entity_ref",
-      label: tr("Record"),
+      label: trc("Record", "audit"),
       render: (r) => (
         <span className="text-muted-foreground">
           {r.entity_label || auditRecordNoun(r.entity_ref, lang) || "-"}
@@ -596,10 +596,10 @@ export function AuditPage() {
   const restoreCols: Column<SoftDelete>[] = [
     {
       key: "entity_ref",
-      label: tr("Record"),
+      label: trc("Record", "audit"),
       render: (r) => (
         <span className="font-medium text-foreground">
-          {auditRecordNoun(r.entity_ref, lang) || tr("Record")}
+          {auditRecordNoun(r.entity_ref, lang) || trc("Record", "audit")}
           <span className="num ml-2 text-xs text-muted-foreground">{shortId(r.entity_ref.split(":").pop() || "")}</span>
         </span>
       ),

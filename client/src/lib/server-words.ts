@@ -32,7 +32,7 @@ type Pattern = { key: string; names: string[]; words: number; piece: string; tex
 let patterns: Pattern[] | null = null;
 const MIN_LETTERS = 7;
 /** The short ones that are looked for all the same: who sent it, one that starts with its label or with a name in quotes, and one whose gap takes only what the dictionary has. */
-const SHORT = /^From \{\{who\}\}$|^[^{:]+: |^“\{\{(typed|task)\}\}” |\{\{(record|event|field2)\}\}/;
+const SHORT = /^From \{\{who\}\}$|^Cost on \{\{ref\}\}$|^[^{:]+: |^“\{\{(typed|task)\}\}” |\{\{(record|event|field2)\}\}/;
 /** Below this, only a name written with a capital goes in the gap: "Missing Taxpayer Card", and never "Missing attestation". */
 const SURE = 8;
 
