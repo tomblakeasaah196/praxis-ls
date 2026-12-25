@@ -15,6 +15,8 @@
  * itself, with a title, an area, tags and an expiry of its own.
  */
 import { tenant, uploadFile } from "@/lib/api-client";
+import { localName, trc } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
 import * as md from "@/lib/masterdata-api";
 import * as hr from "@/lib/hr-api";
 
@@ -26,6 +28,8 @@ export type LibraryRow = {
   doc_id: string;
   name: string;
   type_label: string | null;
+  /** The French of a type from the company's own Document Type list. */
+  type_label_fr?: string | null;
   number: string | null;
   party: string | null;
   belongs_to: string | null;
@@ -89,7 +93,13 @@ export type ActivityRow = {
   action: ActivityAction;
   created_at: string;
   doc_name?: string | null;
+  /** What the document's name is made of (rowName). */
+  doc?: Pick<LibraryRow, "name" | "category" | "type_label" | "type_label_fr" | "doc_type" | "doc_type_ref_id" | "number" | "party"> | null;
 };
+/** A document's status, in the word its filter uses: one waiting is "to check" in French, not "waiting". */
+export const statusWord = (status: string): string =>
+  status.toUpperCase() === "PENDING" ? trc("Pending", "document") : status;
+
 export const ACTIVITY_LABEL: Record<ActivityAction, string> = {
   OPENED: "Opened",
   DOWNLOADED: "Downloaded",
@@ -253,6 +263,33 @@ export async function fileDocument(file: File, f: UploadFiling, ctx: Ctx): Promi
   }
 }
 
-/** What a row is called on screen: its name, else its file's. */
-export const rowName = (r: Pick<LibraryRow, "name" | "original_name" | "file_name">, fallback: string) =>
-  r.name || r.original_name || r.file_name || fallback;
+type Typed = Pick<LibraryRow, "type_label"> & Partial<Pick<LibraryRow, "type_label_fr" | "doc_type" | "doc_type_ref_id">>;
+
+/** A paper of a client, a supplier, an entity or an employee: its type is from a list the company can add to. */
+const REGISTER_PAPER = /^((CLIENT|SUPPLIER|ENTITY|EMPLOYEE)_DOCUMENT$|EMP_)/;
+
+/**
+ * What kind of document it is, in the reader's language. A type the company
+ * named keeps the name it was given, or the French it was given with it.
+ */
+export function typeName(r: Typed): string {
+  const label = r.type_label || "";
+  if (r.doc_type_ref_id || r.type_label_fr) return localName(label, r.type_label_fr);
+  const paper = documentTypeName(label);
+  if (paper !== label || REGISTER_PAPER.test(r.doc_type || "")) return paper;
+  return label && trc(label, "document");
+}
+
+/**
+ * What a row is called on screen: its name, else its file's. The server starts
+ * the name of a document with its type ("Bill of Lading SBX-2026-0001").
+ */
+export function rowName(
+  r: Pick<LibraryRow, "name"> & Partial<Typed & Pick<LibraryRow, "original_name" | "file_name" | "category" | "number" | "party">>,
+  fallback: string,
+): string {
+  const type = r.type_label;
+  if (r.name && type && r.category !== "mail" && (r.number || r.party) && r.name.startsWith(type))
+    return typeName({ ...r, type_label: type }) + r.name.slice(type.length);
+  return r.name || r.original_name || r.file_name || fallback;
+}

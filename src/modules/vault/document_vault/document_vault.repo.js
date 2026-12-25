@@ -129,7 +129,7 @@ async function namedRows(client, ids) {
             dv.original_name, dv.uploaded_by, dv.storage_path, dv.client_id, dv.dossier_id, dv.content_hash,
             dv.title, dv.tags, dv.expires_on, dv.replaces_doc_id, dv.doc_type_ref_id,
             ${library.SIGNED} AS signed, NOT ${library.CURRENT} AS replaced,
-            ${c.type_label} AS type_label,
+            ${c.type_label} AS type_label, ${c.type_label_fr} AS type_label_fr,
             -- A document in the Trash has lost its record (DOC-15): its number and
             -- party are read from the snapshot Restore will put back.
             COALESCE(${c.number}, dv.trash_payload->'row'->>'document_number', dv.trash_payload->'row'->>'title') AS number,

@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import i18n, { screenLang, tr } from "@/lib/i18n";
+import i18n, { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { useAuth } from "@/app/auth/auth-context";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -17,15 +17,17 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import {
   ACTIVITY_LABEL,
+  statusWord,
   documentVersions,
   expiryState,
   rowName,
+  typeName,
   type ActivityRow,
   type LibraryRow,
 } from "@/lib/document-library-api";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
-import { StatusPill, Pill } from "@/components/ui/pill";
+import { StatusPill, statusTone, Pill } from "@/components/ui/pill";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { VaultPreviewBody } from "@/components/vault-preview-dialog";
 
@@ -70,7 +72,7 @@ function DocumentActivity({ docId }: { docId: string }) {
         {lines.rows.map((a) => (
           <li key={a.activity_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="min-w-0 truncate">
-              <span className="font-medium">{tr(ACTIVITY_LABEL[a.action])}</span>
+              <span className="font-medium">{trc(ACTIVITY_LABEL[a.action], "document")}</span>
               {a.user_name ? ` · ${a.user_name}` : ""}
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">{dateTimeFmt(a.created_at)}</span>
@@ -151,7 +153,7 @@ export function DocumentSignatures({ row }: { row: LibraryRow }) {
               ) : null}
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
-              {s.status ? <StatusPill status={s.status} /> : null}
+              {s.status ? <StatusPill status={statusWord(s.status)} tone={statusTone(s.status)} /> : null}
               <span className="num">{dateTimeFmt(s.signed_at)}</span>
               {s.verify_code ? <span className="num">{s.verify_code}</span> : null}
               {can("approve") && !s.revoked_at ? (
@@ -207,10 +209,10 @@ export function DocumentPanel({
       <div className="space-y-1">
         <h2 className="text-base font-semibold leading-snug">{name}</h2>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {row.status ? <StatusPill status={row.status} /> : null}
+          {row.status ? <StatusPill status={statusWord(row.status)} tone={statusTone(row.status)} /> : null}
           {row.signed ? <Pill tone="ok">{tr("Signed")}</Pill> : null}
           <ExpiryPill expires={row.expires} />
-          {row.type_label ? <span>{row.type_label}</span> : null}
+          {row.type_label ? <span>{typeName(row)}</span> : null}
           {!mail && row.area_label ? <span>· {areaLabel(row)}</span> : null}
         </div>
       </div>
@@ -268,8 +270,8 @@ export function DocumentPanel({
                   aria-current={v.doc_id === row.doc_id ? "true" : undefined}
                 >
                   <span className="font-medium">
-                    {tr("Version")} {v.version_no}
-                    {v.doc_id === row.doc_id ? ` · ${tr("Open")}` : ""}
+                    {tv("Version {{n}}", { n: v.version_no })}
+                    {v.doc_id === row.doc_id ? ` · ${trc("Open", "version")}` : ""}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {dateFmt(v.created_at)}

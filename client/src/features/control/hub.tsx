@@ -29,6 +29,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { useAiEnabled } from "@/components/ai-actions";
+import { menuName } from "@/lib/i18n";
 import { ApprovalsPage } from "@/features/governance/approvals";
 import { ApprovalChainsPage } from "@/features/governance/approval-chains";
 import { AuditPage } from "@/features/governance/audit";
@@ -61,7 +62,7 @@ export function ControlHub() {
   // @access:open a redirect, not an offer: the hub then opens only a tab the reader holds.
   if (!aiEnabled && section === "ai") return <Navigate to="/control" replace />;
   return (
-    <TabbedHub eyebrow="Control" basePath="/control" tabs={aiEnabled ? TABS : WITHOUT_AI} />
+    <TabbedHub eyebrow={menuName("Control")} basePath="/control" tabs={aiEnabled ? TABS : WITHOUT_AI} />
   );
 }
 

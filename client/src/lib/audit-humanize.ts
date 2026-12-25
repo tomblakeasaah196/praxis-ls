@@ -57,6 +57,7 @@ export type Kind =
  * detail modal opens, the "Sensitive" pill's colour. Keep this map explicit
  * so the widget can render a legend without divining it from CSS.
  */
+// @french:keep the names of colours, never shown
 export const kindToTone: Record<Kind, Tone> = {
   security: "blue",
   message: "blue",
@@ -93,6 +94,7 @@ type SpecialText =
       sensitive?: boolean;
     });
 
+// @french:keep the English half: lib/audit-action.ts says it in French
 const SPECIALS: Record<string, SpecialText> = {
   // ── operations (live QA, 08/12/2026) ──────────────────────────────────
   // A single past participle the generic layer cannot place: Today read
@@ -496,6 +498,7 @@ const SPECIALS: Record<string, SpecialText> = {
 // God-Mode is always sensitive and always says the same thing at the
 // coarsest granularity, so a prefix match (not an exact match) covers the
 // whole family (godmode.purge, godmode.something_new_someone_adds_later).
+// @french:keep the English half: lib/audit-action.ts says it in French
 function godmodeSpecial(
   action: string,
 ): { text: string; kind: Kind; sensitive: boolean } | null {
@@ -526,6 +529,7 @@ function godmodeSpecial(
 // convention is inconsistent enough (see `grep -rn "action:" src/modules/`)
 // that recognising both is easier than fixing every call site.
 
+// @french:keep the English half: lib/audit-action.ts says it in French
 const VERBS: Record<string, { past: string; kind: Kind }> = {
   create: { past: "created", kind: "create" },
   created: { past: "created", kind: "create" },
@@ -699,6 +703,7 @@ const VERBS: Record<string, { past: string; kind: Kind }> = {
 };
 
 // States a scheduler records about a record. "{n}" is the noun.
+// @french:keep the English half: lib/audit-action.ts says it in French
 const STATES: Record<string, string> = {
   expiring: "{n} is about to expire",
   expired: "{n} expired",
@@ -714,6 +719,7 @@ const STATES: Record<string, string> = {
 // someone adds an entity called `attendance`. Enumerated on purpose — an
 // unknown entity_ref type falls through to the generic phrasing below.
 
+// @french:keep the English half: lib/audit-action.ts says it in French
 const NOUN_ARTICLE: Record<string, string> = {
   final_invoice: "an invoice",
   proforma: "a proforma",
@@ -875,6 +881,7 @@ const NOUN_ARTICLE: Record<string, string> = {
 };
 
 /** "document_vault" → "Document", for a Record column with no record name: the noun without its article. */
+// @french:keep the English half: lib/audit-action.ts says it in French
 export function recordNounEn(type: string | null | undefined): string | null {
   const n = type ? NOUN_ARTICLE[type.toLowerCase()] : null;
   if (!n) return null;
@@ -920,6 +927,7 @@ function ARTICLE_FOR(word: string): string {
  * server override (a break-glass grant, say) still shows even if the humaniser
  * doesn't know the specific action key.
  */
+// @french:keep the English half: lib/audit-action.ts says it in French
 export function humanize(row: AuditFeedRow): {
   text: string;
   kind: Kind;

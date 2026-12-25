@@ -82,6 +82,36 @@ export const roleName = (name?: string | null): string =>
 /** The five categories of treasury account every company starts with; the others are its own. */
 const SHIPPED_ACCOUNT_CATEGORIES = new Set(["Bank", "Cash", "Petty Cash", "MTN Mobile Money", "Orange Money"]);
 
+/** The approval chains every company starts with. One a person named is said as typed. */
+const SHIPPED_CHAINS = new Set([
+  "Account opening approval",
+  "Cash request",
+  "Cash request, second approval",
+  "Client change approval",
+  "Corporate entity change approval",
+  "Costing",
+  "Delivery Note",
+  "Final invoice",
+  "Leave request",
+  "Payroll run",
+  "Purchase order",
+  "Purchase request",
+  "Quotation",
+  "Supplier change approval",
+  "Supplier invoice",
+  "Transit Order",
+  "Treasury account change approval",
+]);
+
+/** "Cash request submitted": what starts an approval. The list is Praxis's own. */
+export const approvalEventName = (name?: string | null): string => (name ? trc(name, "event") : "");
+
+/** "Leave request": an approval chain. One set up from an event carries the event's name until somebody renames it. */
+export const chainName = (name?: string | null, event?: string | null): string => {
+  if (name && SHIPPED_CHAINS.has(name)) return trc(name, "chain");
+  return name && name === event ? approvalEventName(name) : name || "";
+};
+
 /** "Billing: Invoices": what a permission is called, from its English name. */
 export const permissionName = (name: string): string => {
   const [, french] = Object.values(moduleNames.MODULE_NAMES).find((m) => m.name[0] === name)?.name ?? [];

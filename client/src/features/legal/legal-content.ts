@@ -44,6 +44,7 @@ export type LegalDoc = {
   sections: LegalSection[];
 };
 
+// @french:keep the legal texts are English on purpose: the binding version, see above
 export const COMPANY = {
   name: "JBS PRAXIS LIMITED",
   rc: "RC 9985884",
@@ -53,8 +54,10 @@ export const COMPANY = {
   email: "support@praxisls.com",
 } as const;
 
+// @french:keep the legal texts are English on purpose: the binding version, see above
 const UPDATED = "16 November 2026";
 
+// @french:keep the legal texts are English on purpose: the binding version, see above
 export const PRIVACY: LegalDoc = {
   title: "Privacy Policy",
   updated: UPDATED,
@@ -186,6 +189,7 @@ export const PRIVACY: LegalDoc = {
   ],
 };
 
+// @french:keep the legal texts are English on purpose: the binding version, see above
 export const TERMS: LegalDoc = {
   title: "Terms of Service",
   updated: UPDATED,

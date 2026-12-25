@@ -17,7 +17,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { num, dateFmt } from "@/lib/format";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -28,7 +28,7 @@ import { StatusPill, type Tone } from "@/components/ui/pill";
 import { useList, useListPaged, useResource } from "@/lib/use-resource";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { useAiEnabled } from "@/components/ai-actions";
-import { libraryTiles, rowName, type LibraryRow } from "@/lib/document-library-api";
+import { libraryTiles, rowName, statusWord, typeName, type LibraryRow } from "@/lib/document-library-api";
 import * as aiApi from "@/lib/ai-governance-api";
 import {
   VaultPreviewDialog,
@@ -114,7 +114,7 @@ export function ControlOverview() {
             value={shown(tiles.error, tiles.data?.all)}
             hint={
               tiles.data
-                ? `${num(tiles.data.this_month)} ${tr("this month")}`
+                ? tv("{{n}} this month", { n: num(tiles.data.this_month) })
                 : undefined
             }
             onClick={() => navigate("/library/documents")}
@@ -128,7 +128,7 @@ export function ControlOverview() {
               budget
                 ? budget.cap_xaf === null
                   ? tr("No limit")
-                  : `${tr("of")} ${cfa(budget.cap_xaf)}`
+                  : tv("of {{amount}}", { amount: cfa(budget.cap_xaf) })
                 : undefined
             }
             tone={budget?.state === "BLOCK" ? "bad" : budget?.state === "WARN" ? "warn" : "accent"}
@@ -156,7 +156,7 @@ export function ControlOverview() {
           ) : (
             <ul className="space-y-2 text-sm">
               {recent.rows.map((d) => {
-                const name = rowName(d, d.type_label || tr("Document"));
+                const name = rowName(d, typeName(d) || tr("Document"));
                 return (
                   <li
                     key={d.doc_id}
@@ -169,7 +169,7 @@ export function ControlOverview() {
                         setPreview({ doc_id: d.doc_id, title: name, filename: d.download_name })
                       }
                     >
-                      <StatusPill status={tr(d.status || "PENDING")} tone={docTone(d.status)} />
+                      <StatusPill status={statusWord(d.status || "PENDING")} tone={docTone(d.status)} />
                       <span className="min-w-0 truncate text-foreground">{name}</span>
                     </button>
                     <span className="num shrink-0 text-muted-foreground">

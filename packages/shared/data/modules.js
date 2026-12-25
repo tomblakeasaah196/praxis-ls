@@ -63,7 +63,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64T": M(
-    ["Smart Comms: Chat", "Comms intelligentes : Discussions"],
+    ["Smart Comms: Chat", "Communications : Discussions"],
     [
       "Team chat with colleagues: direct messages and groups, with files and voice notes.",
       "La messagerie d'équipe entre collègues : messages directs et groupes, avec fichiers et notes vocales.",
@@ -75,7 +75,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64V": M(
-    ["Smart Comms: Calls", "Comms intelligentes : Appels"],
+    ["Smart Comms: Calls", "Communications : Appels"],
     [
       "Voice calls between colleagues, their history, summaries and transcripts.",
       "Les appels vocaux entre collègues, leur historique, leurs résumés et transcriptions.",
@@ -87,7 +87,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-72": M(
-    ["Smart Comms: Mail", "Comms intelligentes : Messagerie"],
+    ["Smart Comms: Mail", "Communications : Messagerie"],
     [
       "Email: read and answer mail, file a conversation to a client or file, and summarise it.",
       "L'e-mail : lire et répondre, rattacher une conversation à un client ou un dossier, la résumer.",
@@ -99,7 +99,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64C": M(
-    ["Smart Comms: Client Inbox", "Comms intelligentes : Boîte de réception clients"],
+    ["Smart Comms: Client Inbox", "Communications : Boîte de réception clients"],
     [
       "Every client's portal conversations in one list, for the people who answer clients.",
       "Toutes les conversations du portail client dans une seule liste, pour ceux qui répondent aux clients.",
@@ -110,7 +110,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64S": M(
-    ["Smart Comms: Email Setup", "Comms intelligentes : Configuration e-mail"],
+    ["Smart Comms: Email Setup", "Communications : Configuration e-mail"],
     [
       "How email is set up: the person's own mailbox and signature, and for administrators the company's mailboxes and system email.",
       "La configuration de l'e-mail : sa propre boîte et sa signature, et pour les administrateurs les boîtes de l'entreprise et l'e-mail système.",
@@ -199,7 +199,7 @@ const MODULE_NAMES = {
   "MOD-41": M(["Fleet: Work Orders", "Flotte : Ordres de travail"], ["Repairs and maintenance on vehicles.", "Les réparations et l'entretien des véhicules."]),
   "MOD-42": M(["Fleet: Dispatch", "Flotte : Affectation des véhicules"], ["Which vehicle and driver take which trip.", "Quel véhicule et quel chauffeur font quel trajet."]),
   "MOD-43": M(["Fleet: Fuel Log", "Flotte : Journal de carburant"], ["Fuel bought and kilometres driven.", "Le carburant acheté et les kilomètres parcourus."]),
-  "MOD-44": M(["Fleet: Driver Licences", "Flotte : Permis des chauffeurs"], ["Drivers and their licences.", "Les chauffeurs et leurs permis."]),
+  "MOD-44": M(["Fleet: Driver Licences", "Flotte : Permis de conduire"], ["Drivers and their licences.", "Les chauffeurs et leurs permis."]),
   "MOD-45": M(["Fleet: Incidents", "Flotte : Incidents"], ["Accidents, damage and the claims that follow.", "Les accidents, dégâts et réclamations qui suivent."]),
 
   // ── Fulfil: Costing (platform 0147) ──────────────────────────────────────
@@ -220,7 +220,7 @@ const MODULE_NAMES = {
   "MOD-50": M(["Billing: Proformas & Deposits", "Facturation : Proformas et acomptes"], ["Proformas and the deposits clients pay against them.", "Les proformas et les acomptes que les clients versent en réponse."]),
   "MOD-51": M(["Billing: Invoices", "Facturation : Factures"], ["Final invoices and credit notes.", "Les factures définitives et les avoirs."]),
   "MOD-52": M(["Billing: Invoice Ageing", "Facturation : Balance âgée"], ["What clients owe and the payments received: the Ageing view of Invoices.", "Ce que les clients doivent et les paiements reçus : la vue Balance âgée des factures."]),
-  "MOD-53": M(["Treasury: Financing", "Trésorerie : Financements"], ["Loans and other financing, and their repayments.", "Les prêts et autres financements, et leurs remboursements."]),
+  "MOD-53": M(["Treasury: Financing", "Trésorerie : Financement"], ["Loans and other financing, and their repayments.", "Les prêts et autres financements, et leurs remboursements."]),
   "MOD-54": M(["Accounting: Assets", "Comptabilité : Immobilisations"], ["Fixed assets and their depreciation.", "Les immobilisations et leurs amortissements."]),
   "MOD-55": M(["Accounting: Journals", "Comptabilité : Journaux"], ["Journal entries in the OHADA chart.", "Les écritures comptables selon le plan OHADA."]),
   "MOD-56": M(["Accounting: General Ledger", "Comptabilité : Grand livre"], ["The general ledger and the balances behind every report.", "Le grand livre et les soldes derrière chaque rapport."]),
@@ -291,17 +291,17 @@ const MODULE_NAMES = {
     ["The document vault and electronic signatures.", "Le coffre de documents et les signatures électroniques."],
     { approve: ["Also certify documents.", "Aussi certifier des documents."] },
   ),
-  "MOD-65": M(["Control: Compliance Flags", "Contrôle : Alertes de conformité"], ["Documents and records that break a compliance rule.", "Les documents et fiches qui enfreignent une règle de conformité."]),
+  "MOD-65": M(["Control: Compliance Flags", "Contrôle interne : Alertes de conformité"], ["Documents and records that break a compliance rule.", "Les documents et fiches qui enfreignent une règle de conformité."]),
   "MOD-66": M(["Library: Document Verification", "Bibliothèque : Vérification des documents"], ["Checks that a document's QR code matches the original.", "Vérifie que le code QR d'un document correspond à l'original."]),
   "MOD-73": M(["Library: File Repository", "Bibliothèque : Dépôt de fichiers"], ["The file repository behind the vault.", "Le dépôt de fichiers derrière le coffre."]),
-  "MOD-75": M(["Control", "Contrôle"], ["The Control area itself.", "L'espace Contrôle lui-même."]),
+  "MOD-75": M(["Control", "Contrôle interne"], ["The Control area itself.", "L'espace Contrôle interne lui-même."]),
   "MOD-67": M(
-    ["Control: Users & Roles", "Contrôle : Utilisateurs et rôles"],
+    ["Control: Users & Roles", "Contrôle interne : Utilisateurs et rôles"],
     ["Users, roles, approvals, workflows and who may open what.", "Les utilisateurs, rôles, approbations, flux de travail et qui peut ouvrir quoi."],
     { approve: ["Also change people's access.", "Aussi modifier les accès des personnes."] },
   ),
-  "MOD-68": M(["Control: Sessions", "Contrôle : Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
-  "MOD-69": M(["Control: Audit Log", "Contrôle : Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
+  "MOD-68": M(["Control: Sessions", "Contrôle interne : Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
+  "MOD-69": M(["Control: Audit Log", "Contrôle interne : Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
   "MOD-70": M(["Settings & Admin", "Paramètres & admin"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
   // Its own key since 15/12/2026 (D1, WS-01): the website rode MOD-29, so every
   // Operations user could publish pages and the Super Admin could not.

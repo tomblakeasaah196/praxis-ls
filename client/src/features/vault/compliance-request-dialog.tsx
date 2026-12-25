@@ -21,6 +21,8 @@ import { useToast } from "@/components/ui/toast";
 import { RecipientField } from "@/features/comms/inbox/composer/recipient-field";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
+import { serverWords } from "@/lib/server-words";
 import {
   requestOptions,
   sendRequest,
@@ -244,7 +246,7 @@ function RequestForm({
           extra={contactSuggestions}
           placeholder={tr("name@company.com")}
         />
-        {errors.to && <p className="mt-1 text-xs text-destructive">{errors.to}</p>}
+        {errors.to && <p className="mt-1 text-xs text-destructive">{serverWords(errors.to)}</p>}
       </div>
 
       <div>
@@ -257,7 +259,7 @@ function RequestForm({
           onChange={setCc}
           extra={contactSuggestions}
         />
-        {errors.cc && <p className="mt-1 text-xs text-destructive">{errors.cc}</p>}
+        {errors.cc && <p className="mt-1 text-xs text-destructive">{serverWords(errors.cc)}</p>}
       </div>
 
       <fieldset>
@@ -272,9 +274,9 @@ function RequestForm({
               onCheckedChange={(on) => toggle(d.document_type_id, on)}
               label={
                 <span className="flex flex-wrap items-center gap-2">
-                  <span>{d.name}</span>
+                  <span>{documentTypeName(d.name)}</span>
                   {d.problem && (
-                    <span className="text-xs text-muted-foreground">{tr(d.problem)}</span>
+                    <span className="text-xs text-muted-foreground">{serverWords(d.problem)}</span>
                   )}
                   {d.requested && (
                     <span className="text-xs text-muted-foreground">

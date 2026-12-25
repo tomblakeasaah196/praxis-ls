@@ -1,6 +1,6 @@
 ---
 title: Bibliothèque
-summary: Tous les documents classés dans Praxis au même endroit : en trouver un, l'ouvrir, téléverser un fichier ou une nouvelle version, retirer ce qui ne sert plus et le restaurer depuis la corbeille pendant 30 jours.
+summary: Tous les documents classés dans Praxis au même endroit : en trouver un, l'ouvrir, importer un fichier ou une nouvelle version, retirer ce qui ne sert plus et le restaurer depuis la corbeille pendant 30 jours.
 ---
 
 La bibliothèque contient chaque document classé dans Praxis, où qu'il ait été classé : la licence d'un
@@ -17,7 +17,7 @@ La bibliothèque a deux onglets : **Documents**, où vous trouvez, ouvrez et cla
 Vous voyez dans la bibliothèque ce que vos autres accès vous permettent d'ouvrir. Un bulletin de paie suit
 la paie, le document d'un client suit les clients, le document d'un dossier d'opérations suit les
 opérations, et la pièce jointe d'un e-mail suit les boîtes de réception que vous lisez. Chacun voit les
-documents qu'il a lui-même téléversés et ceux qui le concernent.
+documents qu'il a lui-même importés et ceux qui le concernent.
 
 Une [conversation certifiée](#sc-chat-certify) n'est vue que par la personne qui l'a imprimée, pas par un
 administrateur ni par le CEO.
@@ -25,7 +25,7 @@ administrateur ni par le CEO.
 Voici les rôles avec lesquels démarre une nouvelle entreprise ; votre administrateur peut les modifier
 dans [Control · Roles](/control/roles).
 
-| Rôle | Téléverser | Retirer et restaurer | Supprimer définitivement | Activité |
+| Rôle | Importer | Retirer et restaurer | Supprimer définitivement | Activité |
 |---|---|---|---|---|
 | Super Admin | Oui | Tout document | Oui | Oui |
 | Accountant | Oui | Les documents des fournisseurs et de vos propres sociétés | Non | Non |
@@ -39,8 +39,8 @@ fournisseur, des entités juridiques ceux de vos propres sociétés, les RH ceux
 accès complet à la bibliothèque retire n'importe quoi. L'onglet **Trash** (« Corbeille ») n'apparaît qu'à
 une personne qui peut retirer quelque chose.
 
-**Activity** (« Activité » : qui a ouvert, téléchargé ou téléversé quoi) est réservée aux administrateurs
-de la bibliothèque, au Super Admin et au CEO. Qui a téléversé un fichier voit aussi l'activité de ce
+**Activity** (« Activité » : qui a ouvert, téléchargé ou importé quoi) est réservée aux administrateurs
+de la bibliothèque, au Super Admin et au CEO. Qui a importé un fichier voit aussi l'activité de ce
 fichier.
 
 [Vidéo : la corbeille de la comptable](video:lib1-library@04:17)
@@ -60,7 +60,7 @@ choisissez ouvert à côté de la liste.
 | Les tuiles | **All** (« Tous »), **Added This Month** (« Ajoutés ce mois-ci »), **Pending Review** (« À vérifier »), **Expiring Soon** (« Expire bientôt ») et **Signed** (« Signé »). Appuyez sur l'une pour n'afficher que ceux-là ; appuyez sur **All** pour retirer tous les filtres |
 | Les domaines | **Finance**, **Sales** (« Ventes »), **Operations** (« Opérations »), **Procurement** (« Achats »), **HR** (« RH »), **Company** (« Société ») : la partie de l'entreprise à laquelle appartient un document |
 | La liste | Chaque document par son nom, avec son type, son domaine et le jour de son ajout. **Expiring Soon**, **Expired** (« Expiré ») ou **Pending** apparaît à côté d'un document qui demande votre attention |
-| **Upload Documents** (« Téléverser des documents ») | Classe de nouveaux documents ([Téléverser des documents](#lib-upload)) |
+| **Upload Documents** (« Importer des documents ») | Classe de nouveaux documents ([Importer des documents](#lib-upload)) |
 
 Un document est nommé d'après sa fiche : son type, son numéro et à qui il appartient, par exemple
 *Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA*. Un fichier classé dans la seule
@@ -89,7 +89,7 @@ lui-même :
 | Les factures, devis, bons de commande, bulletins de paie et les autres documents que Praxis imprime | Sous leur domaine, nommés par leur numéro |
 | La pièce jointe d'un e-mail | Dans **Mail Attachments** (« Pièces jointes »), nommée par son fichier et l'objet de l'e-mail |
 | Une copie certifiée d'e-mails | Dans **Mail Attachments** (« Pièces jointes »), avec l'objet des e-mails, pour qui peut lire la conversation ([Créer une copie certifiée](#sc-mail-certified)) |
-| **Upload Documents** (« Téléverser des documents »), ici | Sous le domaine que vous avez choisi |
+| **Upload Documents** (« Importer des documents »), ici | Sous le domaine que vous avez choisi |
 
 [Vidéo : rien n'est classé deux fois](video:lib1-library@01:03)
 
@@ -104,12 +104,12 @@ lui-même :
    | Filtre | Ce qu'il garde |
    |---|---|
    | **Document Type** (« Type de document ») | Un seul type |
-   | **Belongs To** (« Appartient à ») | Les documents d'une **Corporate Entity** (« Entité »), d'un **Client**, d'un **Supplier** (« Fournisseur »), d'un **Employee** (« Employé ») ou d'un **Operations File** (« Dossier d'opérations ») |
-   | **Added From** (« Ajouté depuis »), **Added To** (« Ajouté jusqu'au ») | Ajoutés entre deux jours |
+   | **Belongs To** (« Rattaché à ») | Les documents d'une **Corporate Entity** (« Entité »), d'un **Client**, d'un **Supplier** (« Fournisseur »), d'un **Employee** (« Employé ») ou d'un **Operations File** (« Dossier d'opérations ») |
+   | **Added From** (« Ajouté à partir du »), **Added To** (« Ajouté jusqu'au ») | Ajoutés entre deux jours |
    | **Status** (« Statut ») | **Verified** (« Vérifié »), **Pending Review** (« À vérifier ») ou **Archived** (« Archivé »). Les documents archivés n'apparaissent qu'ici |
    | **Expiry** (« Expiration ») | **Expiring Soon** (« Expire bientôt », dans les 60 jours) ou **Expired** (« Expiré ») |
    | **Format** | PDF, **Image** ou **Office File** (« Fichier Office ») |
-   | **Added By Me** (« Ajoutés par moi ») | Seulement ce que vous avez téléversé |
+   | **Added By Me** (« Ajoutés par moi ») | Seulement ce que vous avez importé |
    | **Signed** (« Signé ») | Seulement les documents signés |
 
 5. Appuyez sur **Done** (« Terminé »). **More Filters** indique alors combien de filtres sont actifs.
@@ -130,25 +130,25 @@ Sous l'aperçu :
 
 | Partie | Ce qu'elle montre |
 |---|---|
-| **Belongs To** (« Appartient à ») | La fiche, ou **Mail Subject** (« Objet du message ») pour la pièce jointe d'un e-mail |
+| **Belongs To** (« Rattaché à ») | La fiche, ou **Mail Subject** (« Objet du message ») pour la pièce jointe d'un e-mail |
 | **Number** (« Numéro »), **File Name** (« Nom du fichier »), **Added** (« Ajouté »), **Added By** (« Ajouté par ») | Ce qu'est le fichier et qui l'a classé |
 | **Expiry Date** (« Date d'expiration »), **Tags** (« Étiquettes ») | Quand il expire, et les mots avec lesquels il a été étiqueté |
 | **Version** | De quelle version il s'agit |
 | **Versions** | Toutes les versions, de la plus récente à la plus ancienne. Appuyez sur une version antérieure pour la voir |
 | **Signatures** | Qui l'a signé, pour un document signé. Un administrateur de la bibliothèque peut **Revoke** (« Révoquer ») une signature, en donnant la raison |
-| **Activity** (« Activité ») | Qui l'a ouvert, téléchargé ou remplacé, pour un administrateur de la bibliothèque ou la personne qui l'a téléversé |
+| **Activity** (« Activité ») | Qui l'a ouvert, téléchargé ou remplacé, pour un administrateur de la bibliothèque ou la personne qui l'a importé |
 
 ![Les versions d'un document](shot:lib-versions)
 
 [Vidéo : ouvrir un document](video:lib1-library@01:19)
 
-### Téléverser des documents {#lib-upload needs="MOD-64 create"}
+### Importer des documents {#lib-upload needs="MOD-64 create"}
 
-1. Dans [Library · Documents](/library/documents), appuyez sur **Upload Documents** (« Téléverser des
+1. Dans [Library · Documents](/library/documents), appuyez sur **Upload Documents** (« Importer des
    documents »). ![Upload Documents](shot:lib-upload)
 2. Sous **Files** (« Fichiers »), choisissez un ou plusieurs fichiers : un PDF, une image, un fichier texte
    ou Office, jusqu'à 25 Mo chacun. Chaque fichier montre un aperçu et sa progression.
-3. Choisissez à quoi il appartient, dans **Belongs To** (« Appartient à ») :
+3. Choisissez à quoi il appartient, dans **Belongs To** (« Rattaché à ») :
 
    | Choix | Ce qu'il fait |
    |---|---|
@@ -170,9 +170,9 @@ Sous l'aperçu :
 5. Appuyez sur **Upload** (« Importer »). Chaque fichier affiche sa progression. Quand tous sont arrivés, la
    fenêtre se ferme et un message dit ce qui est arrivé.
 
-[Vidéo : téléverser un document](video:lib1-library@02:04)
+[Vidéo : importer un document](video:lib1-library@02:04)
 
-### Téléverser une nouvelle version {#lib-new-version needs="MOD-64 create"}
+### Importer une nouvelle version {#lib-new-version needs="MOD-64 create"}
 
 1. Ouvrez le document.
 2. Appuyez sur **Upload New Version** (« Nouvelle version »).
@@ -211,7 +211,7 @@ Un document du personnel retiré sur la fiche même de l'employé va dans la cor
 ### La vue Activité {#lib-activity needs="MOD-64 approve"}
 
 1. Dans [Library · Documents](/library/documents), appuyez sur **Activity** (« Activité »).
-2. Appuyez sur **Opened** (« Ouvert »), **Downloaded** (« Téléchargé »), **Uploaded** (« Téléversé »),
+2. Appuyez sur **Opened** (« Ouvert »), **Downloaded** (« Téléchargé »), **Uploaded** (« Importé »),
    **New Version** (« Nouvelle version ») ou **Archived** (« Archivé ») pour ne voir que cela, ou sur
    **All** (« Tous »). ![La vue Activité](shot:lib-activity)
 3. Appuyez sur une ligne pour ouvrir son document.
@@ -227,9 +227,9 @@ Un document du personnel retiré sur la fiche même de l'employé va dans la cor
 | You may not remove this document. | Vous ne pouvez pas retirer ce genre de document | Demandez à qui peut le retirer |
 | That document is already in the Trash. | Quelqu'un l'a retiré avant vous | Rien |
 | A certified conversation is kept and cannot be removed. | C'est à cette copie qu'un exemplaire imprimé est comparé | Rien |
-| This file is not a PDF, an image, or an Office document | Le type du fichier n'est pas accepté | Enregistrez-le en PDF ou en image et téléversez-le à nouveau |
+| This file is not a PDF, an image, or an Office document | Le type du fichier n'est pas accepté | Enregistrez-le en PDF ou en image et importez-le à nouveau |
 | File is empty | Le fichier n'a pas de contenu | Choisissez le bon fichier |
-| A newer version of this file exists. Replace that one. | Quelqu'un a téléversé une version depuis que vous l'avez ouvert | Ouvrez la version la plus récente et appuyez sur **Upload New Version** (« Nouvelle version ») |
+| A newer version of this file exists. Replace that one. | Quelqu'un a importé une version depuis que vous l'avez ouvert | Ouvrez la version la plus récente et appuyez sur **Upload New Version** (« Nouvelle version ») |
 | Some files did not upload. Try again. | Un fichier n'est pas arrivé au serveur | Appuyez à nouveau sur **Upload** (« Importer ») |
 | Customs Brokerage Agreement 2027 is in the Library. | Le fichier que vous avez titré est arrivé | Rien |
 | 3 documents are in the Library. | Tous les fichiers choisis sont arrivés | Rien |

@@ -737,7 +737,7 @@ const REGISTRY = {
     a: ["a document", "un document", "le document"],
     from: `document_vault t ${CLIENT} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.doc_id",
     cols: { title: "COALESCE(NULLIF(t.title, ''), t.original_name, t.doc_type)", party: "COALESCE(c.name, s.name)", ends: isoDay("t.expires_on"), file: "d.ref" },
-    card: (r, k) => ({ title: r.title, client: r.party, facts: [[["Document", "Document"], r.title], [["Belongs to", "Concerne"], r.party], [["Expires", "Expire le"], k.day(r.ends, { year: "always" })], [["File", "Dossier"], r.file]] }),
+    card: (r, k) => ({ title: r.title, client: r.party, facts: [[["Document", "Document"], r.title], [["Belongs to", "Rattaché à"], r.party], [["Expires", "Expire le"], k.day(r.ends, { year: "always" })], [["File", "Dossier"], r.file]] }),
   },
   email_thread: {
     a: ["an email conversation", "une conversation", "la conversation"], f: true,

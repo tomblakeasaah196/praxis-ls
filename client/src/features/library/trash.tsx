@@ -12,7 +12,7 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { errMsg, useListPaged } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
@@ -20,6 +20,7 @@ import { useCan } from "@/lib/route-access";
 import {
   deleteDocumentForGood,
   restoreDocument,
+  rowName,
   type LibraryRow,
 } from "@/lib/document-library-api";
 import { DataList, PageHeader, type Column } from "@/components/data-list";
@@ -90,8 +91,8 @@ export function TrashPage() {
       await restoreDocument(row.doc_id);
       toast.success(
         row.trash_kind === "library"
-          ? tv("{{name}} is back in the Library.", { name: row.name })
-          : tv("{{name}} is back on its record.", { name: row.name }),
+          ? tv("{{name}} is back in the Library.", { name: rowName(row, tr("Document")) })
+          : tv("{{name}} is back on its record.", { name: rowName(row, tr("Document")) }),
       );
       list.reload();
     } catch (e) {
@@ -109,7 +110,7 @@ export function TrashPage() {
       title: tr("Delete this document for good?"),
       body: (
         <div className="space-y-2">
-          <p>{row.name}</p>
+          <p>{rowName(row, tr("Document"))}</p>
           <p>{tr("The file and its record in the Library are deleted now. It cannot be restored afterwards.")}</p>
         </div>
       ),
@@ -120,7 +121,7 @@ export function TrashPage() {
     setBusy(row.doc_id);
     try {
       await deleteDocumentForGood(row.doc_id);
-      toast.success(tv("{{name}} is deleted for good.", { name: row.name }));
+      toast.success(tv("{{name}} is deleted for good.", { name: rowName(row, tr("Document")) }));
       list.reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -130,8 +131,8 @@ export function TrashPage() {
   }
 
   const columns: Column<LibraryRow>[] = [
-    { key: "name", label: tr("Document"), render: (r) => <span className="font-medium text-foreground">{r.name}</span> },
-    { key: "belongs_to", label: tr("From"), render: (r) => r.belongs_to || "-" },
+    { key: "name", label: tr("Document"), render: (r) => <span className="font-medium text-foreground">{rowName(r, tr("Document"))}</span> },
+    { key: "belongs_to", label: trc("From", "record"), render: (r) => r.belongs_to || "-" },
     { key: "trashed_by_name", label: tr("Removed By"), render: (r) => r.trashed_by_name || tr("Someone") },
     { key: "trashed_at", label: tr("Removed"), render: (r) => <span className="num">{dateFmt(r.trashed_at)}</span> },
     {
@@ -141,7 +142,7 @@ export function TrashPage() {
         const left = daysLeft(r);
         return (
           <Pill tone={left <= 3 ? "bad" : left <= 7 ? "warn" : "mute"}>
-            {left === 0 ? tr("Today") : tv("{{n}} days", { n: left })}
+            {left === 0 ? tr("Today") : tn(left, "{{n}} day", "{{n}} days")}
           </Pill>
         );
       },

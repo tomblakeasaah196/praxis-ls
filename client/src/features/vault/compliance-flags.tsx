@@ -40,6 +40,9 @@ import {
   type Waiver,
 } from "@/lib/compliance-api";
 import { ComplianceCard } from "./compliance-card";
+import { flagTitle, recordTitle } from "./compliance-words";
+import { serverWords } from "@/lib/server-words";
+import { documentTypeName } from "@/lib/names";
 import { SEVERITY_LABEL, severityTone } from "./compliance-severity";
 import { RequestDocumentsDialog } from "./compliance-request-dialog";
 
@@ -110,16 +113,16 @@ export function ComplianceFlagsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Compliance Flags")}
-        description="Everything the compliance checks found, one card per client, supplier or record. Upload or request a missing document, open the record to fix the rest, or waive a flag with a reason."
+        description={tr("Everything the compliance checks found, one card per client, supplier or record. Upload or request a missing document, open the record to fix the rest, or waive a flag with a reason.")}
         action={
           <div className="flex flex-wrap items-center gap-3">
             <Segmented
-              label="Compliance section"
+              label={tr("Compliance section")}
               value={section}
               onChange={setSection}
               options={[
                 { value: "flags", label: trc("Flags", "compliance") },
-                { value: "waived", label: tr("Waived") },
+                { value: "waived", label: trc("Waived", "flags") },
                 { value: "rules", label: tr("Rules") },
               ]}
             />
@@ -221,7 +224,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Chips
-          label="Filter by area"
+          label={tr("Filter by area")}
           value={area}
           onChange={setArea}
           options={(["all", "documents", "parties", "staff", "finance", "signatures"] as const)
@@ -247,7 +250,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
             value={severity}
             onValueChange={setSeverity}
             className="h-9 w-40"
-            options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))}
+            options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: trc(o.label, "compliance") }))}
           />
         </div>
       </div>
@@ -303,7 +306,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
           initialTypeId={uploading.typeId ?? undefined}
           typeOptions={(data?.document_types ?? [])
             .filter((t) => t.applies_to === "BOTH" || t.applies_to === "ALL" || t.applies_to === uploadKind.toUpperCase())
-            .map((t) => ({ value: t.document_type_id, label: t.name }))}
+            .map((t) => ({ value: t.document_type_id, label: documentTypeName(t.name) }))}
           canAttach={mayAttach(uploadKind)}
           onClose={() => setUploading(null)}
           onAdded={async (fileAttached) => {
@@ -336,7 +339,7 @@ function WaivedList({ canRevoke }: { canRevoke: boolean }) {
 
   async function revoke(w: Waiver) {
     const ok = await confirm({
-      title: tv("Revoke the waiver on {{what}}?", { what: w.title }),
+      title: tv("Revoke the waiver on {{what}}?", { what: flagTitle(w) }),
       body: tr("The flag comes back on the next check if the problem is still there."),
       confirmLabel: tr("Revoke Waiver"),
       destructive: true,
@@ -363,19 +366,19 @@ function WaivedList({ canRevoke }: { canRevoke: boolean }) {
           <li key={w.waiver_id} className="flex flex-wrap items-start gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               <p className="text-sm">
-                <span className="font-medium text-foreground">{w.title}</span>
-                {w.problem && <span className="text-muted-foreground"> {w.problem}</span>}
+                <span className="font-medium text-foreground">{flagTitle(w)}</span>
+                {w.problem && <span className="text-muted-foreground"> {serverWords(w.problem)}</span>}
                 <span className="text-muted-foreground"> · </span>
                 {w.url ? (
                   <AccessLink to={w.url} whenDenied="text" className="text-foreground underline-offset-2 hover:underline">
-                    {w.name}
+                    {recordTitle(w)}
                   </AccessLink>
                 ) : (
-                  <span className="text-foreground">{w.name}</span>
+                  <span className="text-foreground">{recordTitle(w)}</span>
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                “{w.reason}” · {[w.waived_by_name, dateFmt(w.waived_at)].filter(Boolean).join(", ")}
+                {tv("“{{typed}}”", { typed: w.reason })} · {[w.waived_by_name, dateFmt(w.waived_at)].filter(Boolean).join(", ")}
               </p>
             </div>
             {canRevoke && (
@@ -412,8 +415,8 @@ function RulesList() {
         const sev = String(r.severity || "INFO");
         return (
           <li key={r.rule_key} className="flex items-center gap-3 px-4 py-2.5">
-            <span className="min-w-0 flex-1 text-sm text-foreground">{r.describe || r.rule_key}</span>
-            <Pill tone={severityTone(sev)}>{tr(SEVERITY_LABEL[sev] ?? sev)}</Pill>
+            <span className="min-w-0 flex-1 text-sm text-foreground">{serverWords(r.describe) || r.rule_key}</span>
+            <Pill tone={severityTone(sev)}>{trc(SEVERITY_LABEL[sev] ?? sev, "compliance")}</Pill>
           </li>
         );
       })}

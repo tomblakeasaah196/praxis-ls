@@ -14,7 +14,8 @@
  * Version takes one file and keeps everything else from the file it replaces.
  */
 import * as React from "react";
-import { tr, trc } from "@/lib/i18n";
+import { localName, tr, trc } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
 import { cell } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -73,12 +74,12 @@ function useTypeOptions(belongs: BelongsKind) {
   return useResource<{ value: string; label: string }[]>(async () => {
     if (belongs === "entity" || belongs === "client" || belongs === "supplier") {
       const applies = belongs === "entity" ? "ENTITY" : belongs === "client" ? "CLIENT" : "SUPPLIER";
-      return (await md.listDocumentTypes(applies)).map((t) => ({ value: t.document_type_id, label: String(t.name ?? t.code) }));
+      return (await md.listDocumentTypes(applies)).map((t) => ({ value: t.document_type_id, label: documentTypeName(String(t.name ?? t.code)) }));
     }
     if (belongs === "employee") {
-      return (await hr.employeeDocumentTypes()).map((t) => ({ value: t.document_type_id, label: t.name }));
+      return (await hr.employeeDocumentTypes()).map((t) => ({ value: t.document_type_id, label: documentTypeName(t.name) }));
     }
-    return (await md.listDictRefs("DOCUMENT_TYPE")).map((t) => ({ value: t.ref_id, label: t.name_en || t.name_fr }));
+    return (await md.listDictRefs("DOCUMENT_TYPE")).map((t) => ({ value: t.ref_id, label: localName(t.name_en, t.name_fr) }));
   }, [belongs]);
 }
 
@@ -314,9 +315,9 @@ export function DocumentUploadDialog({
             </Field>
 
             {library && (
-              <Field label={tr("Area_document")} required>
+              <Field label={trc("Area", "document")} required>
                 <Select
-                  aria-label={tr("Area_document")}
+                  aria-label={trc("Area", "document")}
                   value={filing.area}
                   onValueChange={(v) => set({ area: v as Area })}
                   options={AREAS.map((a) => ({ value: a, label: tr(AREA_LABEL[a]) }))}
