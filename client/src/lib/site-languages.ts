@@ -13,7 +13,7 @@
  */
 import * as React from "react";
 import { siteLanguages } from "@praxis/shared";
-import { tr } from "./i18n";
+import { tr, trc } from "./i18n";
 import { loadSiteMeta } from "./site-content-api";
 
 export type SiteLang = "en" | "fr";
@@ -39,6 +39,10 @@ export function useRequiredSiteLanguage(): SiteLang {
 /** "English" or "French", for a label. */
 export const languageName = (lang: SiteLang): string =>
   lang === "fr" ? tr("French") : tr("English");
+
+/** The same between brackets after a label, where French writes it small: « Description (anglais) ». */
+export const languageAside = (lang: SiteLang): string =>
+  lang === "fr" ? trc("French", "aside") : trc("English", "aside");
 
 /** The message a form shows beside a required half left blank. */
 export const requiredMessage = (lang: SiteLang): string =>

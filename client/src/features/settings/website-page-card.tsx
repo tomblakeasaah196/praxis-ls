@@ -35,7 +35,7 @@ import { Pill } from "@/components/ui/pill";
 import { SettingsCard } from "@/components/settings/controls";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { fetchBranding } from "@/lib/branding";
@@ -168,6 +168,7 @@ type Loaded = {
   heroFallback: string | null;
 };
 
+// @french:keep technical keys
 const shareKeys = (key: string) => ({ title: `site.share.${key}Title`, description: `site.share.${key}Description` });
 
 const biFrom = (fr: string | null | undefined, en: string | null | undefined): Bi => ({ fr: fr ?? "", en: en ?? "" });
@@ -524,7 +525,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
               )}
               {def.bands.includes("handle") && (
                 <Band title={tr("What We Handle")}>
-                  <ListBand value={drafts.handle} onChange={set("handle")} itemLabel={tr("Item")} addLabel={tr("Add an Item")} />
+                  <ListBand value={drafts.handle} onChange={set("handle")} itemLabel={trc("Item", "approval")} addLabel={tr("Add an Item")} />
                 </Band>
               )}
               {def.bands.includes("nominate") && (
@@ -538,7 +539,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
                     value={drafts.lookingFor}
                     onChange={set("lookingFor")}
                     headingPlaceholder={ph("site.careers.lookingFor")}
-                    itemLabel={tr("Item")}
+                    itemLabel={trc("Item", "approval")}
                     addLabel={tr("Add an Item")}
                   />
                 </Band>

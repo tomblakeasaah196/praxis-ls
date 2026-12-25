@@ -932,7 +932,7 @@ export const fr = {
       services: "Services",
       track: "Suivi",
       portfolio: "Nos réalisations",
-      insights: "Analyses",
+      insights: "Actualités",
       careers: "Carrières",
       contact: "Contact",
       servicesToggle: "Afficher les services",
@@ -1001,7 +1001,7 @@ export const fr = {
       more: "Toutes les annonces",
     },
     insights: {
-      kicker: "Analyses",
+      kicker: "Actualités",
       title: "Ce que nous apprenons",
       titleMain: "Ce que nous",
       titleAccent: "apprenons",

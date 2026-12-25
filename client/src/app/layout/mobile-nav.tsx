@@ -19,7 +19,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT, tr, trc } from "@/lib/i18n";
+import { navT, sectionT, tr, trc } from "@/lib/i18n";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { Dialog } from "@/components/ui/dialog";
@@ -73,7 +73,7 @@ function FamilySheet({
                         onClick={onClose}
                         className="rounded-md px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
                       >
-                        {navT(t, s.label)}
+                        {sectionT(t, s.label)}
                       </Link>
                     ))}
                   </div>

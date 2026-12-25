@@ -13,7 +13,7 @@ import { usePwaInstall } from "@/lib/pwa-install";
 import { useBranding } from "@/app/branding/branding-context";
 import { XIcon } from "@/components/ui/icons";
 import { InAppBrowserNotice } from "./in-app-browser-notice";
-import { tr, tv, trx } from "@/lib/i18n";
+import { tr, trc, tv, trx } from "@/lib/i18n";
 import { inAppBrowser } from "@/lib/in-app-browser";
 
 const DISMISS_KEY_ANDROID = "pwa-install-dismissed";
@@ -190,7 +190,7 @@ export function InstallBanner() {
                 disabled={busy || !canInstall}
                 className="rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                {busy ? tr("Installing…") : pwa.installButton || tr("Install")}
+                {busy ? tr("Installing…") : pwa.installButton || trc("Install", "action")}
               </button>
               <button
                 type="button"

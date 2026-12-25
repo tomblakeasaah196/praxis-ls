@@ -56,7 +56,7 @@ export function WebsiteSideNav() {
               to={s.to}
               aria-current={current === s.to ? "page" : undefined}
               className={cn(
-                "flex h-9 items-center rounded-[calc(var(--radius)-2px)] border-l-2 px-3 text-sm font-medium transition-colors",
+                "flex min-h-9 items-center rounded-[calc(var(--radius)-2px)] border-l-2 px-3 py-1.5 text-sm font-medium transition-colors",
                 "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
                 current === s.to
                   ? "border-[var(--primary)] bg-muted text-foreground"

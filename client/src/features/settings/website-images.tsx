@@ -23,14 +23,14 @@ import { ImageUpload } from "@/components/ui/image-upload";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/settings/controls";
 import { tr } from "@/lib/i18n";
+import { fileSizeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { fileToDataUrl } from "@/lib/image-compress";
 import * as api from "@/lib/site-brand-api";
 import { useCan } from "@/lib/route-access";
-import { useRequiredSiteLanguage, languageName } from "@/lib/site-languages";
+import { useRequiredSiteLanguage, languageAside } from "@/lib/site-languages";
 import type { AltDraft, AltDrafts } from "./website-images-model";
 
-const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
 /** The smallest derivative there is, or the original: a thumbnail. */
 function thumbUrl(slot: api.ImageSlot): string | null {
@@ -144,7 +144,7 @@ export function PhotoSlot({
               maxBytes={api.IMAGE_LIMITS.maxBytes}
               disabled={busy}
               label={slot.doc_id ? tr("Replace Photograph") : tr("Upload Photograph")}
-              hint={`JPEG, PNG or WebP · ${slot.aspect} · ${api.IMAGE_LIMITS.minWidth} px · ${mb(api.IMAGE_LIMITS.maxBytes)} MB`}
+              hint={[tr("JPEG, PNG or WebP"), slot.aspect, `${api.IMAGE_LIMITS.minWidth} px`, fileSizeFmt(api.IMAGE_LIMITS.maxBytes)].join(" · ")}
               send={async (file, ctx) =>
                 api.uploadImage(
                   slot.key,
@@ -167,7 +167,7 @@ export function PhotoSlot({
           {halves.map((half, i) => (
             <Field
               key={half}
-              label={`${tr("Description")} (${languageName(half)})`}
+              label={`${tr("Description")} (${languageAside(half)})`}
               about={
                 i === 0
                   ? tr("What a screen reader says for the picture, and what a search engine reads. Describe the scene in a few words: a container quay at dusk, a truck on a laterite road.")

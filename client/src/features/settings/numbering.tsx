@@ -26,7 +26,7 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { numbering } from "@praxis/shared";
 import { errMsg } from "@/lib/use-resource";
@@ -371,7 +371,7 @@ export function NumberingEditor({
             readOnly={!mayEdit}
           />
         </Field>
-        <Field label={tr("Reset")} error={fieldErrors.reset}>
+        <Field label={trc("Reset", "numbering")} error={fieldErrors.reset}>
           <Select
             value={reset}
             onChange={(e) => patch({ reset: e.target.value as Reset })}
@@ -541,7 +541,7 @@ export function NumberingPage() {
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Document Numbering")}
-        description="How each document type is numbered: the company's Document Prefix, then the code, the year and the counter."
+        description={tr("How each document type is numbered: the company's Document Prefix, then the code, the year and the counter.")}
       />
       {/* The Settings tab strip on a phone, where the ribbon has none. */}
       <HubTabs />
@@ -553,10 +553,10 @@ export function NumberingPage() {
             onChange={(e) => setSelected(e.target.value)}
           >
             {DOC_NUMBER_MODULES.map((g) => (
-              <optgroup key={g.group} label={tr(g.group)}>
+              <optgroup key={g.group} label={trc(g.group, "numbering")}>
                 {g.items.map((it) => (
                   <option key={it.key} value={it.key}>
-                    {tr(it.label)}
+                    {trc(it.label, "numbering")}
                   </option>
                 ))}
               </optgroup>
@@ -566,8 +566,8 @@ export function NumberingPage() {
         <NumberingEditor
           key={selected}
           moduleKey={selected}
-          label={tr(DOC_MODULE_LABEL[selected] || selected)}
-          labelOf={(k) => tr(DOC_MODULE_LABEL[k] || k)}
+          label={trc(DOC_MODULE_LABEL[selected] || selected, "numbering")}
+          labelOf={(k) => trc(DOC_MODULE_LABEL[k] || k, "numbering")}
         />
       </div>
     </section>

@@ -15,7 +15,7 @@
  *     enabled only when something changed (LS-07), as on Appearance.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -230,7 +230,7 @@ export function LoginEditor() {
             desc={tr("Headline and supporting line shown on the sign-in screen.")}
           >
             <div className="flex flex-col gap-4">
-              <Field label={tr("Headline")}>
+              <Field label={trc("Headline", "hero")}>
                 <TextArea
                   rows={2}
                   value={form.headline}

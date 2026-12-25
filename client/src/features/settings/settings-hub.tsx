@@ -50,6 +50,7 @@ const TABS = hubTabs("/settings", {
 });
 
 export function SettingsHub() {
+  // @french:keep the hub translates its eyebrow when it draws it (navT)
   return <TabbedHub eyebrow="Settings & Admin" basePath="/settings" tabs={TABS} />;
 }
 

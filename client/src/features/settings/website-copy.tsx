@@ -60,7 +60,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SettingsCard } from "@/components/settings/controls";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { tr } from "@/lib/i18n";
+import { screenLang, tn, tr, trc, tv } from "@/lib/i18n";
+import { num } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-content-api";
 import {
@@ -89,6 +90,14 @@ const emptyDraft = (): Draft => ({ fr: "", en: "" });
  *  against `useRequiredSiteLanguage`, the rule the API refuses with. */
 const isSet = (d: Draft | undefined) =>
   Boolean(d && (d.hidden || d.fr.trim() || d.en.trim()));
+
+/** What names a line in French: its standard sentence, shortened. The English name of a
+ *  line is made from its key ("Carriers Lead"), and a key has no French. */
+const NAME_MAX = 70;
+const standardWords = (text: string): string => {
+  const words = text.replace(/\s+/g, " ").trim();
+  return words.length > NAME_MAX ? `${words.slice(0, NAME_MAX).replace(/\s+\S*$/, "")}…` : words;
+};
 
 export function WebsiteCopyPage() {
   const [catalogue, setCatalogue] = React.useState<api.CopyCatalogue | null>(null);
@@ -258,8 +267,8 @@ export function WebsiteCopyPage() {
           // Titles are required by the schema and never rendered for this row —
           // it has no URL and no nav position. They are what an administrator
           // sees if they ever meet it in an audit log, so they say what it is.
-          title_fr: tr("Textes du site"),
-          title_en: tr("Site copy"),
+          title_fr: "Textes du site",
+          title_en: "Site copy", // @french:keep the two titles are stored, one per language
           // Last in nav order. It is not in the nav, but `sort_order` also
           // decides which page wins when two override the same key, and the
           // one screen that writes overrides should be the one that wins.
@@ -359,14 +368,12 @@ export function WebsiteCopyPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Pill tone={live ? "ok" : "mute"}>
-                  {live ? tr("Live") : tr("Draft")}
+                  {live ? trc("Live", "online") : tr("Draft")}
                 </Pill>
                 <span className="text-sm text-muted-foreground">
-                  {overriddenTotal === 1
-                    ? tr("1 sentence in your words")
-                    : `${overriddenTotal} ${tr("sentences in your words")}`}
+                  {tn(overriddenTotal, "{{n}} sentence in your words", "{{n}} sentences in your words")}
                   {" · "}
-                  {`${shown.length} ${tr("available")}`}
+                  {tv("{{n}} available", { n: num(shown.length) })}
                 </span>
               </div>
               {page && can("edit") ? (
@@ -422,11 +429,11 @@ export function WebsiteCopyPage() {
                     >
                       <span className="min-w-0">
                         <span className="block text-sm font-medium text-foreground">
-                          {section.label}
+                          {trc(section.label, "page")}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {section.pages.length
-                            ? section.pages.join(" · ")
+                            ? section.pages.map((p) => trc(p, "page")).join(" · ")
                             : tr("Not shown on any page")}
                         </span>
                       </span>
@@ -456,7 +463,7 @@ export function WebsiteCopyPage() {
                           <div key={row.key} className="grid gap-2">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <span className="text-sm font-medium text-foreground">
-                                {row.label}
+                                {screenLang() === "fr" ? standardWords(row.default_fr) || row.label : row.label}
                               </span>
                               <span className="flex items-center gap-3">
                                 {row.hideable ? (
@@ -482,7 +489,7 @@ export function WebsiteCopyPage() {
                                     <span className="text-xs text-muted-foreground">
                                       {half === required
                                         ? languageName(half)
-                                        : `${languageName(half)} ${tr("(Optional)")}`}
+                                        : `${languageName(half)} (${trc("Optional", "aside")})`}
                                     </span>
                                     <Control
                                       value={draft[half]}
@@ -530,7 +537,7 @@ export function WebsiteCopyPage() {
                 {tr("Discard Changes")}
               </Button>
               <Button onClick={save} disabled={busy || incomplete.length > 0}>
-                {busy ? tr("Saving…") : tr("Save Wording")}
+                {busy ? tr("Saving…") : trc("Save Wording", "site")}
               </Button>
             </div>
           )}

@@ -26,6 +26,6 @@ describe("Settings labels carry their own French", () => {
 
   it("the Calls company setting is not a language", () => {
     expect(read("calls-page.tsx")).not.toMatch(/label=\{tr\("Company Default"\)\}/);
-    expect(fr.strings["Company Setting"]).toBe("Réglage de l'entreprise");
+    expect(fr.strings["Company Setting"]).toBe("Paramètre de l'entreprise");
   });
 });

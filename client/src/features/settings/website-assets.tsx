@@ -235,7 +235,7 @@ export function AssetSlotField({
           />
         ) : (
           <div className="flex h-14 w-[140px] items-center justify-center rounded border border-dashed border-[var(--border)] text-xs text-muted-foreground">
-            {trc("None", "feminine") /* an image: « Aucune » */}
+            {trc("None", "image")}
           </div>
         )}
 

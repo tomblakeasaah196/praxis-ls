@@ -23,7 +23,7 @@
  * render another's icon.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -168,6 +168,22 @@ function Warnings({ items }: { items: PwaWarning[] }) {
   );
 }
 
+/** The choices, and the names the Identity preview repeats. */
+const displayModes = (): { value: EffectivePwa["display"]; label: string }[] => [
+  { value: "standalone", label: trc("Standalone", "window") },
+  { value: "fullscreen", label: tr("Full Screen") },
+  { value: "minimal-ui", label: tr("Minimal UI") },
+  { value: "browser", label: trc("Browser", "window") },
+];
+const orientations = (): { value: EffectivePwa["orientation"]; label: string }[] => [
+  { value: "any", label: trc("Any", "orientation") },
+  { value: "portrait", label: tr("Portrait") },
+  { value: "landscape", label: tr("Landscape") },
+];
+
+/** "20%", and "20 %" in French, which sets the sign apart. */
+const percentSign = () => (screenLang() === "fr" ? "\u202f%" : "%");
+
 export function PwaPage() {
   const { branding, ready, pwaConfig, setPwaConfig, pwaFailed, reload } =
     useBranding();
@@ -244,12 +260,10 @@ export function PwaPage() {
   }, [dirty]);
   const leaveEl = useLeaveGuard(dirty && canEdit);
 
-  const iconIssues = React.useMemo(
-    () => iconWarnings(cfg, source),
-    [cfg, source],
-  );
-  const splashIssues = React.useMemo(() => splashWarnings(cfg), [cfg]);
-  const manifestIssues = React.useMemo(() => manifestWarnings(cfg), [cfg]);
+  // Not memoised: their sentences follow the reader's language.
+  const iconIssues = iconWarnings(cfg, source);
+  const splashIssues = splashWarnings(cfg);
+  const manifestIssues = manifestWarnings(cfg);
 
   async function onSave() {
     // A failed read leaves the defaults in the form; saving them would replace
@@ -340,35 +354,35 @@ export function PwaPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Slider
             label={tr("Zoom")}
-            unit="%"
+            unit={percentSign()}
             step={1}
             {...num("iconZoom", cfg.iconZoom)}
           />
           <Slider
             label={tr("Safe-Zone Padding")}
-            unit="%"
+            unit={percentSign()}
             {...num("maskablePadding", cfg.maskablePadding)}
             about={tr("20% is the platform recommendation.")}
           />
           <Slider
             label={tr("Nudge Left or Right")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconOffsetX", cfg.iconOffsetX)}
           />
           <Slider
             label={tr("Nudge Up or Down")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconOffsetY", cfg.iconOffsetY)}
           />
           <Slider
             label={tr("Padding (Plain Icon)")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconPadding", cfg.iconPadding)}
             about={tr("Used where the icon isn't cropped: iOS, desktop, the install dialog.")}
           />
           <Slider
             label={tr("Corner Rounding (Plain Icon)")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconRadius", cfg.iconRadius)}
             about={tr("Ignored on the maskable variant: the launcher supplies the shape.")}
           />
@@ -384,7 +398,7 @@ export function PwaPage() {
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label="Plain icon background colour"
+                aria-label={tr("Plain icon background colour")}
                 value={
                   cfg.iconBackground === "transparent"
                     ? "#ffffff"
@@ -419,7 +433,7 @@ export function PwaPage() {
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label="Maskable icon background colour"
+                aria-label={tr("Maskable icon background colour")}
                 value={cfg.maskableBackground}
                 onChange={(e) => set("maskableBackground", e.target.value)}
                 className="h-8 w-8 flex-none cursor-pointer rounded border bg-transparent p-0.5"
@@ -447,14 +461,14 @@ export function PwaPage() {
           <AppIcon cfg={cfg} size={84} />
           <div className="text-center">
             <p className="font-display text-base">{cfg.name}</p>
-            <p className="micro mt-0.5">Home screen label: {cfg.shortName}</p>
+            <p className="micro mt-0.5">{tv("Home screen label: {{name}}", { name: cfg.shortName })}</p>
           </div>
           <dl className="w-full space-y-1 text-xs">
             {[
-              ["display", cfg.display],
-              ["orientation", cfg.orientation],
-              ["theme_color", cfg.themeColor],
-              ["background_color", cfg.backgroundColor],
+              [tr("Display Mode"), displayModes().find((o) => o.value === cfg.display)?.label],
+              [tr("Orientation"), orientations().find((o) => o.value === cfg.orientation)?.label],
+              [tr("Theme Colour"), cfg.themeColor],
+              [tr("Launch Background"), cfg.backgroundColor],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">{k}</dt>
@@ -503,23 +517,14 @@ export function PwaPage() {
             <Segmented
               value={cfg.display}
               onChange={(v) => set("display", v)}
-              options={[
-                { value: "standalone", label: "Standalone" },
-                { value: "fullscreen", label: "Full Screen" },
-                { value: "minimal-ui", label: "Minimal UI" },
-                { value: "browser", label: "Browser" },
-              ]}
+              options={displayModes()}
             />
           </FormField>
           <FormField label={tr("Orientation")}>
             <Segmented
               value={cfg.orientation}
               onChange={(v) => set("orientation", v)}
-              options={[
-                { value: "any", label: "Any" },
-                { value: "portrait", label: "Portrait" },
-                { value: "landscape", label: "Landscape" },
-              ]}
+              options={orientations()}
             />
           </FormField>
           <Warnings items={manifestIssues} />
@@ -538,7 +543,7 @@ export function PwaPage() {
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label="Theme colour"
+                aria-label={tr("Theme Colour")}
                 value={cfg.themeColor}
                 onChange={(e) => set("themeColor", e.target.value)}
                 className="h-8 w-8 flex-none cursor-pointer rounded border bg-transparent p-0.5"
@@ -568,7 +573,7 @@ export function PwaPage() {
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label="Launch background colour"
+                aria-label={tr("Launch background colour")}
                 value={cfg.backgroundColor}
                 onChange={(e) => set("backgroundColor", e.target.value)}
                 className="h-8 w-8 flex-none cursor-pointer rounded border bg-transparent p-0.5"
@@ -624,10 +629,10 @@ export function PwaPage() {
                   )}
                 >
                   <span className="block text-sm font-semibold text-foreground">
-                    {p.label}
+                    {p.value === "none" ? trc("None", "animation") : tr(p.label)}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {p.desc}
+                    {tr(p.desc)}
                   </span>
                 </button>
               ))}
@@ -642,18 +647,18 @@ export function PwaPage() {
               <FormField label={tr("Tagline")}>
                 <Input
                   {...text("splashTagline")}
-                  placeholder={cfg.splashTagline}
+                  placeholder={tr(cfg.splashTagline)}
                   maxLength={60}
                 />
               </FormField>
               <Field
-                label={tr("Background")}
+                label={trc("Background", "splash")}
                 about={tr("Text colour is chosen automatically for contrast.")}
               >
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
-                    aria-label="Splash background colour"
+                    aria-label={tr("Splash background colour")}
                     value={cfg.splashBackground}
                     onChange={(e) => set("splashBackground", e.target.value)}
                     className="h-8 w-8 flex-none cursor-pointer rounded border bg-transparent p-0.5"
@@ -670,7 +675,7 @@ export function PwaPage() {
               </Field>
               <Slider
                 label={tr("Minimum Hold")}
-                unit="ms"
+                unit={"\u00a0ms"}
                 step={50}
                 {...num("splashDuration", cfg.splashDuration)}
                 about={tr("It stays up this long even when the app is ready sooner, so keep it short.")}
@@ -697,18 +702,18 @@ export function PwaPage() {
             <AppIcon cfg={cfg} size={40} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-foreground">
-                {cfg.installTitle || `Install ${cfg.name}`}
+                {cfg.installTitle || tv("Install {{brandName}}", { brandName: cfg.name })}
               </p>
               <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
                 {cfg.installBody ||
-                  `Add ${cfg.name} to your device for a faster, full-screen app that works offline.`}
+                  tv("Add {{brandName}} to your device for a faster, full-screen app that works offline.", { brandName: cfg.name })}
               </p>
               <div className="mt-3 flex items-center gap-2">
                 <span className="rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground">
-                  {cfg.installButton || "Install"}
+                  {cfg.installButton || trc("Install", "action")}
                 </span>
                 <span className="px-3 py-1.5 text-sm text-muted-foreground">
-                  Not now
+                  {tr("Not now")}
                 </span>
               </div>
             </div>
@@ -716,7 +721,7 @@ export function PwaPage() {
           <p className="micro mb-2 mt-5">{tr("On iOS")}</p>
           <div className="rounded-2xl border bg-popover p-3.5 text-[13px] leading-snug text-muted-foreground shadow-l">
             {cfg.installIosBody ||
-              `Tap Share, then Add to Home Screen to use ${cfg.name} like an app: full screen, on your home screen.`}
+              tv("Tap Share, then Add to Home Screen to use {{brandName}} like an app: full screen, on your home screen.", { brandName: cfg.name })}
           </div>
         </div>
       }
@@ -735,15 +740,15 @@ export function PwaPage() {
           <FormField label={tr("Title")}>
             <Input
               {...text("installTitle")}
-              placeholder={`Install ${cfg.name}`}
+              placeholder={tv("Install {{brandName}}", { brandName: cfg.name })}
               maxLength={60}
             />
           </FormField>
-          <FormField label={tr("Body")}>
+          <FormField label={trc("Body", "text")}>
             <Textarea
               {...text("installBody")}
               rows={2}
-              placeholder={`Add ${cfg.name} to your device for a faster, full-screen app that works offline.`}
+              placeholder={tv("Add {{brandName}} to your device for a faster, full-screen app that works offline.", { brandName: cfg.name })}
               maxLength={200}
             />
           </FormField>
@@ -751,14 +756,14 @@ export function PwaPage() {
             <Textarea
               {...text("installIosBody")}
               rows={2}
-              placeholder="Tap Share, then Add to Home Screen…"
+              placeholder={tr("Tap Share, then Add to Home Screen…")}
               maxLength={200}
             />
           </FormField>
           <FormField label={tr("Button")}>
             <Input
               {...text("installButton")}
-              placeholder="Install"
+              placeholder={trc("Install", "action")}
               maxLength={24}
             />
           </FormField>
@@ -780,7 +785,7 @@ export function PwaPage() {
                 aria-hidden
               />
               {cfg.offlineText ||
-                "You're offline: some data may be out of date."}
+                tr("You're offline: some data may be out of date.")}
             </div>
           </div>
           <div>
@@ -788,21 +793,21 @@ export function PwaPage() {
             <div className="flex items-center gap-3 rounded-xl border bg-popover p-3 pl-4 shadow-l">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground">
-                  {cfg.updateTitle || "New version available"}
+                  {cfg.updateTitle || tr("New version available")}
                 </p>
                 <p className="text-[13px] text-muted-foreground">
-                  {cfg.updateBody || "Reload to get the latest update."}
+                  {cfg.updateBody || tr("Reload to get the latest update.")}
                 </p>
               </div>
               <span className="flex-none rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground">
-                {cfg.updateButton || "Reload"}
+                {cfg.updateButton || tr("Reload")}
               </span>
             </div>
           </div>
           <div>
             <p className="micro mb-2">{tr("Ready Offline")}</p>
             <div className="rounded-xl border bg-popover p-3 pl-4 text-sm font-medium text-foreground shadow-l">
-              {cfg.offlineReadyText || "Ready to work offline."}
+              {cfg.offlineReadyText || tr("Ready to work offline.")}
             </div>
           </div>
         </div>
@@ -816,14 +821,14 @@ export function PwaPage() {
           <FormField label={tr("Offline Notice")}>
             <Input
               {...text("offlineText")}
-              placeholder="You're offline: some data may be out of date."
+              placeholder={tr("You're offline: some data may be out of date.")}
               maxLength={120}
             />
           </FormField>
           <FormField label={tr("Ready Offline Confirmation")}>
             <Input
               {...text("offlineReadyText")}
-              placeholder="Ready to work offline."
+              placeholder={tr("Ready to work offline.")}
               maxLength={120}
             />
           </FormField>
@@ -831,14 +836,14 @@ export function PwaPage() {
             <FormField label={tr("Update Title")}>
               <Input
                 {...text("updateTitle")}
-                placeholder="New version available"
+                placeholder={tr("New version available")}
                 maxLength={60}
               />
             </FormField>
             <FormField label={tr("Update Button")}>
               <Input
                 {...text("updateButton")}
-                placeholder="Reload"
+                placeholder={tr("Reload")}
                 maxLength={24}
               />
             </FormField>
@@ -846,7 +851,7 @@ export function PwaPage() {
           <FormField label={tr("Update Body")}>
             <Input
               {...text("updateBody")}
-              placeholder="Reload to get the latest update."
+              placeholder={tr("Reload to get the latest update.")}
               maxLength={120}
             />
           </FormField>
@@ -903,7 +908,7 @@ export function PwaPage() {
               <Field label={tr("Dark Theme")}>
                 <input
                   type="color"
-                  aria-label="Title bar colour, dark theme"
+                  aria-label={tr("Title bar colour, dark theme")}
                   value={cfg.titlebarDark}
                   onChange={(e) => set("titlebarDark", e.target.value)}
                   className="h-8 w-full cursor-pointer rounded border bg-transparent p-0.5"
@@ -912,7 +917,7 @@ export function PwaPage() {
               <Field label={tr("Light Theme")}>
                 <input
                   type="color"
-                  aria-label="Title bar colour, light theme"
+                  aria-label={tr("Title bar colour, light theme")}
                   value={cfg.titlebarLight}
                   onChange={(e) => set("titlebarLight", e.target.value)}
                   className="h-8 w-full cursor-pointer rounded border bg-transparent p-0.5"
@@ -943,13 +948,13 @@ export function PwaPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Slider
                 label={tr("Opacity")}
-                unit="%"
+                unit={percentSign()}
                 {...num("titlebarImageOpacity", cfg.titlebarImageOpacity)}
                 about={tr("Capped at 60%: above that, text on the bar starts to lose contrast.")}
               />
               <Slider
                 label={tr("Blur")}
-                unit="px"
+                unit={"\u00a0px"}
                 {...num("titlebarBlur", cfg.titlebarBlur)}
                 about={tr("Softens detail into texture. A little goes a long way.")}
               />
@@ -971,7 +976,7 @@ export function PwaPage() {
           <TitleBarStatus />
           {/* @prose:keep nothing on this screen can break the app's header. */}
           <p className="text-sm text-muted-foreground">
-            Nothing here can leave the app without a usable header.
+            {tr("Nothing here can leave the app without a usable header.")}
           </p>
         </div>
       </SettingsCard>
@@ -1059,7 +1064,7 @@ export function PwaPage() {
       <Tabs
         value={tab}
         onValueChange={setTab}
-        label="App and PWA sections"
+        label={tr("App and PWA sections")}
         tabs={TABS.map((t) => ({ ...t, label: tr(t.label), content: PANELS[t.value] }))}
       />
     </section>

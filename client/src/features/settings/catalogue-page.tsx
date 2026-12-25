@@ -14,7 +14,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { pageShell } from "@/lib/layout";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { currentLocale, navT, tr } from "@/lib/i18n";
+import { currentLocale, navT, tr, trc } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -139,10 +139,10 @@ export function ModuleCataloguePage() {
           tone="accent"
         />
         <Stat
-          label={tr("On")}
+          label={trc("On", "modules")}
           value={rows === null ? "…" : String(rows.length - offCount)}
         />
-        <Stat label={tr("Off")} value={rows === null ? "…" : String(offCount)} />
+        <Stat label={trc("Off", "modules")} value={rows === null ? "…" : String(offCount)} />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

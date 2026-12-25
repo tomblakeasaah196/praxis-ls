@@ -53,7 +53,7 @@ qu'une fois.
 
 #### Voir aussi
 
-- [Mes RH](#ws-my-hr) : ce que chacun voit et fait pour lui-même
+- [Mon dossier RH](#ws-my-hr) : ce que chacun voit et fait pour lui-même
 - [Rôles](/control/roles) : qui peut ouvrir chaque section
 
 ```legend hr-empower

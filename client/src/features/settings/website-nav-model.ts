@@ -1,14 +1,14 @@
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 
 export type WebsiteSection = { to: string; label: () => string };
 
 export const WEBSITE_SECTIONS: WebsiteSection[] = [
   { to: "/settings/website", label: () => tr("Pages") }, // @access:open drawn only inside the website screens, which need MOD-80 already
-  { to: "/settings/website/about", label: () => tr("About") }, // @access:open drawn only inside the website screens, which need MOD-80 already
-  { to: "/settings/website/partners", label: () => tr("Proof") }, // @access:open drawn only inside the website screens, which need MOD-80 already
-  { to: "/settings/website/articles", label: () => tr("Insights") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/about", label: () => trc("About", "page") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/partners", label: () => trc("Proof", "site") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/articles", label: () => trc("Insights", "site") }, // @access:open drawn only inside the website screens, which need MOD-80 already
   { to: "/settings/website/documents", label: () => tr("Documents") }, // @access:open drawn only inside the website screens, which need MOD-80 already
-  { to: "/settings/website/social", label: () => tr("Social") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/social", label: () => trc("Social", "network") }, // @access:open drawn only inside the website screens, which need MOD-80 already
   { to: "/settings/website/theme", label: () => tr("Theme") }, // @access:open drawn only inside the website screens, which need MOD-80 already
   { to: "/settings/website/copy", label: () => tr("Wording") }, // @access:open drawn only inside the website screens, which need MOD-80 already
 ];

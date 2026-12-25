@@ -56,7 +56,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { useList, useRefresh, errMsg } from "@/lib/use-resource";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import * as site from "@/lib/site-content-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -240,9 +240,7 @@ export function WebsiteInsightsPage() {
             <span className="whitespace-nowrap text-xs">
               <Pill tone="ok">{tr("Pinned")}</Pill>{" "}
               <span className="text-muted-foreground">
-                {/* tr() takes one argument — no interpolation — so the label and
-                    the date are concatenated rather than templated. */}
-                {tr("until") + " " + fmtDay(r.pinned_until)}
+                {tv("until {{date}}", { date: fmtDay(r.pinned_until) })}
               </span>
             </span>
           );
@@ -320,8 +318,8 @@ export function WebsiteInsightsPage() {
     <WebsiteFrame>
     <ListPage<api.InsightArticle>
       eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-      title={tr("Insights")}
-      description="Articles on your public site: what they are called, whether they are live, and what is in them."
+      title={trc("Insights", "site")}
+      description={tr("Articles on your public site: what they are called, whether they are live, and what is in them.")}
       width="wide"
       tabs={<WebsiteNav />}
       action={
@@ -348,8 +346,7 @@ export function WebsiteInsightsPage() {
           />
           {meta && !meta.website_enabled ? (
             <Callout className="w-full" tone="warn" title={tr("The public site is off")}>
-              Articles can be written and published here, but nothing serves them
-              until the website package is switched on for this workspace.
+              {tr("Articles can be written and published here, but nothing serves them until the website package is switched on for this workspace.")}
             </Callout>
           ) : null}
         </div>
@@ -373,8 +370,8 @@ export function WebsiteInsightsPage() {
                   : tr("No articles yet"),
               hint:
                 kind === "announcement"
-                  ? "An announcement is an article with its kind set to Announcement: a partnership, a certification, a corridor opening. Pin one and it appears in the band under your home page's hero."
-                  : "Everything here is currently an announcement. Clear the filter to see them.",
+                  ? tr("An announcement is an article with its kind set to Announcement: a partnership, a certification, a corridor opening. Pin one and it appears in the band under your home page's hero.")
+                  : tr("Everything here is currently an announcement. Clear the filter to see them."),
               action: (
                 <Button variant="outline" onClick={() => setKind("all")}>
                   {tr("Show everything")}
@@ -384,7 +381,7 @@ export function WebsiteInsightsPage() {
           : {
               title: tr("No articles yet"),
               /* @prose:keep Insights is already linked from the public site. */
-              hint: "Insights is already in your site's navigation, so it is a live link.",
+              hint: tr("Insights is already in your site's navigation, so it is a live link."),
               action: can("edit") ? (
                 <Button onClick={() => setCreating(true)}>{tr("New Article")}</Button>
               ) : undefined,
@@ -425,10 +422,10 @@ export function WebsiteInsightsPage() {
         body={
           <>
             {publishing?.is_published
-              ? "It stays here as a draft and its address stops answering. Anyone holding the link gets a not-found."
+              ? tr("It stays here as a draft and its address stops answering. Anyone holding the link gets a not-found.")
               : publishing && publishing.published_at && new Date(publishing.published_at).getTime() > Date.now()
-                ? tr("Its date is still ahead, so it is scheduled: it appears on your site on") + " " + fmtDay(publishing.published_at) + "."
-                : "It goes live at its address and appears on the Insights page of your site, under its date."}
+                ? tv("Its date is still ahead, so it is scheduled: it appears on your site on {{date}}.", { date: fmtDay(publishing.published_at) })
+                : tr("It goes live at its address and appears on the Insights page of your site, under its date.")}
             {actionError && <ErrorState message={actionError} />}
           </>
         }
@@ -466,9 +463,7 @@ export function WebsiteInsightsPage() {
         }
         body={
           <>
-            The text goes with it and cannot be brought back. To take a
-            published article off the site without losing it, unpublish it
-            instead.
+            {tr("The text goes with it and cannot be brought back. To take a published article off the site without losing it, unpublish it instead.")}
             {actionError && <ErrorState message={actionError} />}
           </>
         }
@@ -538,7 +533,7 @@ function ArticleForm({
       open
       onClose={onClose}
       title={isAnnouncement ? tr("New Announcement") : tr("New Article")}
-      description="It starts as a draft. Nothing is served until you publish it."
+      description={tr("It starts as a draft. Nothing is served until you publish it.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Segmented<api.InsightKind>
@@ -679,7 +674,7 @@ function ImportArticlesDialog({
       open
       onClose={onClose}
       title={tr("Import Articles")}
-      description="Markdown files with front matter (title, slug, date, kind, tags, byline, role, excerpt, meta and cover), with their cover images in the same selection. Each article becomes a draft for you to read before it is published; each image becomes the cover of the article that names it."
+      description={tr("Markdown files with front matter (title, slug, date, kind, tags, byline, role, excerpt, meta and cover), with their cover images in the same selection. Each article becomes a draft for you to read before it is published; each image becomes the cover of the article that names it.")}
     >
       <form
         className="space-y-4"
@@ -706,7 +701,7 @@ function ImportArticlesDialog({
         <UploadList items={covers.items} onRemove={covers.remove} onRetry={covers.retry} />
         {skipped.length > 0 && (
           <Callout tone="warn" title={tr("Not imported")}>
-            {tr("Only Markdown and JPEG, PNG or WebP images can be imported:") + " " + skipped.join(", ")}
+            {tv("Only Markdown and JPEG, PNG or WebP images can be imported: {{typed}}", { typed: skipped.join(", ") })}
           </Callout>
         )}
         {done.length > 0 && (
@@ -718,7 +713,7 @@ function ImportArticlesDialog({
                   {r.article.published_at ? " · " + fmtDay(r.article.published_at) : ""}
                   {coversOn.includes(api.headline(r.article)) ? " · " + tr("cover on") : ""}
                   {r.ignored.length
-                    ? " · " + tr("not imported:") + " " + r.ignored.join(", ")
+                    ? " · " + tv("not imported: {{typed}}", { typed: r.ignored.join(", ") })
                     : ""}
                 </li>
               ))}

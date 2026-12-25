@@ -60,7 +60,7 @@ export const fr = {
     aboutDescription: "Qui nous sommes, où nous travaillons et comment nous menons chaque dossier.",
     servicesTitle: "Services",
     servicesDescription: "Ce que nous prenons en charge, de bout en bout, par mer, air et terre.",
-    insightsTitle: "Analyses",
+    insightsTitle: "Actualités",
     insightsDescription: "Les notes du bureau sur la douane, le fret et les routes que nous travaillons.",
     trackTitle: "Suivre un envoi",
     trackDescription: "Suivez votre envoi avec la référence de dossier indiquée sur vos documents.",

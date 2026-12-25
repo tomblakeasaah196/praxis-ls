@@ -34,7 +34,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT, tv, tr } from "@/lib/i18n";
+import { navT, sectionT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -104,7 +104,7 @@ function EntryLines({ entry }: { entry: TrailEntry }) {
           {navT(t, entry.context)}
         </span>
       )}
-      <span className="truncate leading-tight">{navT(t, entry.label)}</span>
+      <span className="truncate leading-tight">{(entry.context ? sectionT : navT)(t, entry.label)}</span>
     </span>
   );
 }
@@ -134,7 +134,7 @@ function ArrowButton({
     if (enabled) onGo(direction);
   });
 
-  const place = target && [target.context, target.label].flatMap((w) => (w ? [navT(t, w)] : [])).join(" · ");
+  const place = target && [target.context ? navT(t, target.context) : "", (target.context ? sectionT : navT)(t, target.label)].filter(Boolean).join(" · ");
   const tip = place
     ? tv("{{label}}: {{place}}", { label, place })
     : direction === -1

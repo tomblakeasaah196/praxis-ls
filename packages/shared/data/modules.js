@@ -135,8 +135,8 @@ const MODULE_NAMES = {
     ["Messages that arrive from the website and other channels.", "Les messages qui arrivent du site web et des autres canaux."],
   ),
   "MOD-26": M(
-    ["Sales & CRM: Success Stories", "Ventes & CRM : Témoignages"],
-    ["The success stories shown to clients.", "Les témoignages montrés aux clients."],
+    ["Sales & CRM: Success Stories", "Ventes & CRM : Études de cas"],
+    ["The success stories shown to clients.", "Les études de cas montrées aux clients."],
   ),
   "MOD-27": M(
     ["Sales & CRM: Quotations", "Ventes & CRM : Devis"],
@@ -187,7 +187,7 @@ const MODULE_NAMES = {
   ),
   "MOD-33": M(["Warehouse: Inbound / GRN", "Entrepôt : Entrées / BR"], ["Goods arriving at the warehouse.", "Les marchandises qui arrivent à l'entrepôt."]),
   "MOD-34": M(["Warehouse: Locations", "Entrepôt : Emplacements"], ["Warehouse zones, aisles and bins.", "Les zones, allées et casiers de l'entrepôt."]),
-  "MOD-35": M(["Warehouse: Inventory", "Entrepôt : Inventaire"], ["Stock on hand and its movements.", "Le stock disponible et ses mouvements."]),
+  "MOD-35": M(["Warehouse: Inventory", "Entrepôt : Stocks"], ["Stock on hand and its movements.", "Le stock disponible et ses mouvements."]),
   "MOD-36": M(["Warehouse: Outbound", "Entrepôt : Sorties"], ["Goods leaving the warehouse.", "Les marchandises qui quittent l'entrepôt."]),
   "MOD-37": M(["Warehouse: Equipment", "Entrepôt : Équipement"], ["Handling equipment such as forklifts.", "Le matériel de manutention, comme les chariots élévateurs."]),
   "MOD-38": M(["Warehouse: Cycle Counts", "Entrepôt : Comptages"], ["Stock counts and their differences.", "Les comptages de stock et leurs écarts."]),
@@ -203,7 +203,7 @@ const MODULE_NAMES = {
   "MOD-45": M(["Fleet: Incidents", "Flotte : Incidents"], ["Accidents, damage and the claims that follow.", "Les accidents, dégâts et réclamations qui suivent."]),
 
   // ── Fulfil: Costing (platform 0147) ──────────────────────────────────────
-  "MOD-46": M(["Costing: Costing", "Coûts : Coûts"], ["Cost sheets for a file before it is billed.", "Les fiches de prix de revient d'un dossier avant facturation."]),
+  "MOD-46": M(["Costing: Costing", "Coûts : Chiffrages"], ["Cost sheets for a file before it is billed.", "Les fiches de prix de revient d'un dossier avant facturation."]),
   "MOD-47": M(["Costing: Cost Tracking", "Coûts : Suivi des coûts"], ["Actual costs on each file as they come in.", "Les coûts réels de chaque dossier au fil de l'eau."]),
   "MOD-48": M(
     ["Costing: Project Cost Reconciliation", "Coûts : Rapprochement des coûts projet"],
@@ -285,7 +285,7 @@ const MODULE_NAMES = {
     ["Bank and cash accounts, their reconciliation, and payment gateways.", "Les comptes bancaires et de caisse, leur rapprochement et les passerelles de paiement."],
   ),
   "MOD-10": M(["Master Data: Expense Rates", "Données de base : Taux de frais"], ["Standard rates for expenses and carriers.", "Les taux standard des frais et des transporteurs."]),
-  "MOD-63": M(["Settings & Admin: Scheduled Reports", "Paramètres & admin : Rapports planifiés"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
+  "MOD-63": M(["Settings & Admin: Scheduled Reports", "Paramètres et administration : Rapports planifiés"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
   "MOD-64": M(
     ["Library: Documents & Signatures", "Bibliothèque : Documents et signatures"],
     ["The document vault and electronic signatures.", "Le coffre de documents et les signatures électroniques."],
@@ -302,7 +302,7 @@ const MODULE_NAMES = {
   ),
   "MOD-68": M(["Control: Sessions", "Contrôle interne : Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
   "MOD-69": M(["Control: Audit Log", "Contrôle interne : Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
-  "MOD-70": M(["Settings & Admin", "Paramètres & admin"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
+  "MOD-70": M(["Settings & Admin", "Paramètres et administration"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
   // Its own key since 15/12/2026 (D1, WS-01): the website rode MOD-29, so every
   // Operations user could publish pages and the Super Admin could not.
   "MOD-80": M(

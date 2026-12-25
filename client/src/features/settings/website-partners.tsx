@@ -38,7 +38,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Select } from "@/components/ui/select";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -183,7 +183,7 @@ export function WebsitePartnersPage() {
       <div className="space-y-5">
         <PageHeader
           eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-          title={tr("Proof")}
+          title={trc("Proof", "site")}
           description={tr("Carriers, clients and memberships, and the certifications you publish.")}
           action={
             can("edit") && (
@@ -335,7 +335,7 @@ export function WebsitePartnersPage() {
             </div>
           )}
           {!creds?.length ? (
-            <p className="text-sm text-muted-foreground">{tr("None yet.")}</p>
+            <p className="text-sm text-muted-foreground">{trc("None yet.", "feminine")}</p>
           ) : (
             <ul className="space-y-4">
               {creds.map((c) => (
@@ -350,7 +350,7 @@ export function WebsitePartnersPage() {
                         }
                       />
                     </Field>
-                    <Field label={tr("Issued By")}>
+                    <Field label={trc("Issued By", "certification")}>
                       <Input
                         defaultValue={c.issuer ?? ""}
                         readOnly={!editable}
@@ -377,7 +377,7 @@ export function WebsitePartnersPage() {
                         onSave={(url) => run(() => api.updateCredential(c.credential_id, { url }))}
                       />
                     </Field>
-                    <Field label={tr("Issued")}>
+                    <Field label={trc("Issued", "date")}>
                       <DateOnBlur
                         value={c.issued_on}
                         disabled={!editable}
@@ -416,9 +416,9 @@ export function WebsitePartnersPage() {
                     {isExpired(c) ? (
                       <Pill tone="bad">{tr("Expired: not shown on the site")}</Pill>
                     ) : c.is_active ? (
-                      <Pill tone="ok">{tr("Shown")}</Pill>
+                      <Pill tone="ok">{trc("Shown", "feminine")}</Pill>
                     ) : (
-                      <Pill>{tr("Not shown")}</Pill>
+                      <Pill>{trc("Not shown", "feminine")}</Pill>
                     )}
                     {editable && (
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void removeCredential(c)}>

@@ -16,6 +16,8 @@
  * next to a picture of the problem is a decision.
  */
 import { contrast, parseHex } from "@/lib/theme";
+import { tr, tv } from "@/lib/i18n";
+import { num } from "@/lib/format";
 import { iconLayout, type EffectivePwa } from "@/lib/pwa-config";
 
 export type PwaWarning = {
@@ -75,9 +77,9 @@ export function iconWarnings(
     out.push({
       id: "no-icon",
       tone: "info",
-      title: "No app icon set",
+      title: tr("No app icon set"),
       detail:
-        "The home-screen icon falls back to a letter mark on your brand colour. That installs fine: upload a square image to replace it.",
+        tr("The home-screen icon falls back to a letter mark on your brand colour. That installs fine: upload a square image to replace it."),
     });
     return out; // the checks below are all about a source that isn't there
   }
@@ -91,16 +93,16 @@ export function iconWarnings(
       out.push({
         id: "not-square",
         tone: "warn",
-        title: "The source image isn't square",
-        detail: `It's ${source.width}×${source.height}. App icons are square, so it will be fitted inside one with empty space on two sides, and a wide wordmark ends up as a thin strip in the middle of the tile.`,
+        title: tr("The source image isn't square"),
+        detail: tv("It's {{width}}×{{height}}. App icons are square, so it will be fitted inside one with empty space on two sides, and a wide wordmark ends up as a thin strip in the middle of the tile.", source),
       });
     }
     if (Math.min(source.width, source.height) < MIN_SOURCE_PX) {
       out.push({
         id: "too-small",
         tone: "warn",
-        title: `Smaller than ${MIN_SOURCE_PX}px`,
-        detail: `It's ${source.width}×${source.height}. Chrome needs a 512px icon to offer the install prompt, and it's also what the launch screen scales up. Below that it will look soft.`,
+        title: tv("Smaller than {{n}}px", { n: MIN_SOURCE_PX }),
+        detail: tv("It's {{width}}×{{height}}. Chrome needs a 512px icon to offer the install prompt, and it's also what the launch screen scales up. Below that it will look soft.", source),
       });
     }
   }
@@ -109,9 +111,9 @@ export function iconWarnings(
     out.push({
       id: "safe-zone",
       tone: "warn",
-      title: "Artwork reaches outside the maskable safe zone",
+      title: tr("Artwork reaches outside the maskable safe zone"),
       detail:
-        "Android crops the icon to the launcher's shape: a circle on Pixel, a squircle on Samsung. Anything outside the dashed circle may be cut off. Raise the safe-zone padding, or reduce the zoom.",
+        tr("Android crops the icon to the launcher's shape: a circle on Pixel, a squircle on Samsung. Anything outside the dashed circle may be cut off. Raise the safe-zone padding, or reduce the zoom."),
     });
   }
 
@@ -119,9 +121,9 @@ export function iconWarnings(
     out.push({
       id: "transparent-plain",
       tone: "info",
-      title: "The plain icon is transparent",
+      title: tr("The plain icon is transparent"),
       detail:
-        "That's fine on iOS and on desktop. The maskable variant is still filled with your brand colour, because a transparent maskable icon shows the wallpaper through the crop.",
+        tr("That's fine on iOS and on desktop. The maskable variant is still filled with your brand colour, because a transparent maskable icon shows the wallpaper through the crop."),
     });
   }
 
@@ -132,9 +134,9 @@ export function iconWarnings(
     out.push({
       id: "same-backgrounds",
       tone: "info",
-      title: "Both icon backgrounds are the same colour",
+      title: tr("Both icon backgrounds are the same colour"),
       detail:
-        "Not a problem. Just confirming the maskable variant won't look different from the plain one.",
+        tr("Not a problem. Just confirming the maskable variant won't look different from the plain one."),
     });
   }
 
@@ -151,9 +153,9 @@ export function splashWarnings(cfg: EffectivePwa): PwaWarning[] {
     out.push({
       id: "splash-accent",
       tone: "warn",
-      title: "Your brand colour barely shows on the splash background",
+      title: tr("Your brand colour barely shows on the splash background"),
       detail:
-        "The progress bar, the glow and the ring preset are all drawn in the brand colour. Against this background they'll be close to invisible: pick a different splash background, or a preset that doesn't rely on the accent.",
+        tr("The progress bar, the glow and the ring preset are all drawn in the brand colour. Against this background they'll be close to invisible: pick a different splash background, or a preset that doesn't rely on the accent."),
     });
   }
 
@@ -161,8 +163,8 @@ export function splashWarnings(cfg: EffectivePwa): PwaWarning[] {
     out.push({
       id: "splash-too-short",
       tone: "info",
-      title: "The splash may lift before the animation finishes",
-      detail: `It's set to hold for ${cfg.splashDuration}ms, and it lifts as soon as boot finishes after that. On a warm cache the animation will be cut short.`,
+      title: tr("The splash may lift before the animation finishes"),
+      detail: tv("It's set to hold for {{ms}}ms, and it lifts as soon as boot finishes after that. On a warm cache the animation will be cut short.", { ms: cfg.splashDuration }),
     });
   }
 
@@ -170,8 +172,8 @@ export function splashWarnings(cfg: EffectivePwa): PwaWarning[] {
     out.push({
       id: "splash-too-long",
       tone: "warn",
-      title: "That's a long hold",
-      detail: `${(cfg.splashDuration / 1000).toFixed(1)}s of waiting on every launch, even when the app is ready sooner. Staff open this many times a day.`,
+      title: tr("That's a long hold"),
+      detail: tv("{{seconds}}s of waiting on every launch, even when the app is ready sooner. Staff open this many times a day.", { seconds: num((cfg.splashDuration / 1000).toFixed(1)) }),
     });
   }
 
@@ -184,9 +186,9 @@ export function manifestWarnings(cfg: EffectivePwa): PwaWarning[] {
     out.push({
       id: "display-browser",
       tone: "warn",
-      title: "Display mode 'browser' is not installable",
+      title: tr("Display mode 'browser' is not installable"),
       detail:
-        "Chrome and Edge won't offer the install prompt for a manifest in browser mode: the app opens as a normal tab. Use standalone unless you specifically want that.",
+        tr("Chrome and Edge won't offer the install prompt for a manifest in browser mode: the app opens as a normal tab. Use standalone unless you specifically want that."),
     });
   }
   /**
@@ -202,9 +204,11 @@ export function manifestWarnings(cfg: EffectivePwa): PwaWarning[] {
     out.push({
       id: "display-blocks-titlebar",
       tone: "warn",
-      title: `The title bar design cannot apply in ${cfg.display === "browser" ? "browser" : "full screen"} mode`,
+      title: cfg.display === "browser"
+        ? tr("The title bar design cannot apply in browser mode")
+        : tr("The title bar design cannot apply in full screen mode"),
       detail:
-        "Taking over the title bar needs a window that has one. In this display mode the operating system keeps drawing its own, so an installed app shows two bars stacked. Switch to Standalone to use the Title bar tab.",
+        tr("Taking over the title bar needs a window that has one. In this display mode the operating system keeps drawing its own, so an installed app shows two bars stacked. Switch to Standalone to use the Title bar tab."),
     });
   }
 
@@ -212,9 +216,9 @@ export function manifestWarnings(cfg: EffectivePwa): PwaWarning[] {
     out.push({
       id: "long-name",
       tone: "info",
-      title: "Long app name",
+      title: tr("Long app name"),
       detail:
-        "The full name shows in the install dialog and app settings. The short name is what a home screen shows.",
+        tr("The full name shows in the install dialog and app settings. The short name is what a home screen shows."),
     });
   }
   return out;

@@ -1294,7 +1294,7 @@
         "costing_unlock",
         "quote_costing"
       ],
-      "title_fr": "Coûts",
+      "title_fr": "Chiffrages",
       "synonyms": [
         "prix de revient",
         "cotation interne"
@@ -1617,7 +1617,8 @@
         "record_goods_received",
         "send_goods_received_to_warehouse"
       ],
-      "title_fr": "Marchandises reçues"
+      "title_fr": "Réceptions",
+      "synonyms": ["marchandises reçues"]
     },
     {
       "id": "proc_supplier_invoices",
@@ -1825,7 +1826,8 @@
         "generate_success_story",
         "publish_success_story"
       ],
-      "title_fr": "Témoignages"
+      "title_fr": "Études de cas",
+      "synonyms": ["témoignages"]
     },
     {
       "id": "my_signature",
@@ -2046,13 +2048,14 @@
     {
       "id": "workspace_my_hr",
       "title": "My HR",
-      "title_fr": "Mes RH",
+      "title_fr": "Mon dossier RH",
       "route": "/workspace/my-hr",
       "area": "home",
       "module_key": null,
       "purpose": "The signed-in employee's own HR, as tabs: an overview of what is waiting on them (queries to answer, reviews to respond to) and their leave left, last net pay, advance owed and attendance; then attendance, leave balances and requests, payslips with PDF download and advances, performance reviews and appraisals, contracts, and queries and sanctions. Ungated: it reads only the caller's own records.",
       "actions": [],
       "synonyms": [
+        "mes rh",
         "self-service",
         "my appraisals",
         "my queries",
@@ -2863,7 +2866,7 @@
       "id": "hub_settings",
       "route": "/settings",
       "title": "Settings & Admin",
-      "title_fr": "Paramètres & admin",
+      "title_fr": "Paramètres et administration",
       "synonyms": ["settings", "paramètres", "admin", "administration", "configuration"]
     }
   ],
@@ -4504,7 +4507,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "overview",
       "title": "My HR: Overview",
-      "title_fr": "Mes RH : vue d'ensemble",
+      "title_fr": "Mon dossier RH : vue d'ensemble",
       "record_types": []
     },
     {
@@ -4512,7 +4515,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "attendance",
       "title": "My HR: Attendance",
-      "title_fr": "Mes RH : présence",
+      "title_fr": "Mon dossier RH : présence",
       "record_types": []
     },
     {
@@ -4520,7 +4523,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "leave",
       "title": "My HR: Leave",
-      "title_fr": "Mes RH : congés",
+      "title_fr": "Mon dossier RH : congés",
       "record_types": []
     },
     {
@@ -4528,7 +4531,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "pay",
       "title": "My HR: Pay",
-      "title_fr": "Mes RH : paie",
+      "title_fr": "Mon dossier RH : paie",
       "record_types": []
     },
     {
@@ -4536,7 +4539,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "reviews",
       "title": "My HR: Reviews",
-      "title_fr": "Mes RH : évaluations",
+      "title_fr": "Mon dossier RH : évaluations",
       "record_types": []
     },
     {
@@ -4544,7 +4547,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "trainings",
       "title": "My HR: Trainings",
-      "title_fr": "Mes RH : formations",
+      "title_fr": "Mon dossier RH : formations",
       "record_types": []
     },
     {
@@ -4552,7 +4555,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "contracts",
       "title": "My HR: Contracts",
-      "title_fr": "Mes RH : contrats",
+      "title_fr": "Mon dossier RH : contrats",
       "record_types": []
     },
     {
@@ -4560,7 +4563,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "documents",
       "title": "My HR: Documents",
-      "title_fr": "Mes RH : documents",
+      "title_fr": "Mon dossier RH : documents",
       "record_types": []
     },
     {
@@ -4568,7 +4571,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "discipline",
       "title": "My HR: Discipline",
-      "title_fr": "Mes RH : discipline",
+      "title_fr": "Mon dossier RH : discipline",
       "record_types": []
     },
     {
@@ -4576,7 +4579,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "balance",
       "title": "My HR: Leave Balance",
-      "title_fr": "Mes RH : solde de congés",
+      "title_fr": "Mon dossier RH : solde de congés",
       "record_types": []
     },
     {
@@ -4584,7 +4587,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "requests",
       "title": "My HR: Leave Requests",
-      "title_fr": "Mes RH : demandes de congé",
+      "title_fr": "Mon dossier RH : demandes de congé",
       "record_types": []
     },
     {
@@ -4592,7 +4595,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "payslips",
       "title": "My HR: Payslips",
-      "title_fr": "Mes RH : bulletins de paie",
+      "title_fr": "Mon dossier RH : bulletins de paie",
       "record_types": []
     },
     {
@@ -4600,7 +4603,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "advance-requests",
       "title": "My HR: Advance Requests",
-      "title_fr": "Mes RH : demandes d'avance",
+      "title_fr": "Mon dossier RH : demandes d'avance",
       "record_types": []
     },
     {
@@ -4608,7 +4611,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "deductions",
       "title": "My HR: Advances and Deductions",
-      "title_fr": "Mes RH : avances et retenues",
+      "title_fr": "Mon dossier RH : avances et retenues",
       "record_types": []
     },
     {
@@ -4632,7 +4635,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "queries",
       "title": "My HR: Queries",
-      "title_fr": "Mes RH : demandes d'explication",
+      "title_fr": "Mon dossier RH : demandes d'explication",
       "record_types": []
     },
     {
@@ -4640,7 +4643,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "sanctions",
       "title": "My HR: Sanctions",
-      "title_fr": "Mes RH : sanctions",
+      "title_fr": "Mon dossier RH : sanctions",
       "record_types": []
     }
   ]
