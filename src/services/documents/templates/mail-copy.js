@@ -46,7 +46,7 @@ const WORDS = {
   step2: L("The page names the company that issued this copy, and lists each email with its sender, its recipients, its date and its subject.", "La page nomme l’entreprise qui a émis cette copie et liste chaque e-mail avec son expéditeur, ses destinataires, sa date et son objet."),
   step3: L("Drop the PDF file there. The page answers whether it is the exact file issued, or names the email whose text was changed. The file is not kept.", "Déposez-y le fichier PDF. La page indique s’il s’agit du fichier exact qui a été émis, ou nomme l’e-mail dont le texte a été modifié. Le fichier n’est pas conservé."),
   paper: L("A paper copy can be compared with the list on the page. To check its full text, ask the company for the PDF file.", "Une copie papier peut être comparée à la liste affichée sur la page. Pour vérifier le texte complet, demandez le fichier PDF à l’entreprise."),
-  statement: L("{company} certifies that the emails above are reproduced in full, as they are held in its mailbox on Praxis LS.", "{company} certifie que les e-mails ci-dessus sont reproduits en entier, tels qu’ils sont conservés dans sa boîte aux lettres sur Praxis LS."),
+  statement: L("{company} certifies that the emails above are reproduced in full, as they are held in its mailbox.", "{company} certifie que les e-mails ci-dessus sont reproduits en entier, tels qu’ils sont conservés dans sa boîte aux lettres."),
   page: L("Page", "Page"),
   of: L("of", "sur"),
   verifyAt: L("Check this copy at", "Vérifiez cette copie sur"),
