@@ -549,7 +549,7 @@ peut pas être retiré : définissez-en un nouveau.
 | A rate from <date> is already set here. Withdraw it first, or start this rate after that day. | Un tarif prévu pour plus tard bloque le vôtre | Retirez-le, ou faites commencer le vôtre après ce jour |
 | This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. | Vous avez choisi le jour de début d'un tarif déjà en vigueur | Choisissez une date **Effective From** ultérieure |
 | This rate has been in force since <date>, so it cannot be withdrawn. Set a new rate instead. | Seul un tarif prévu pour plus tard peut être retiré | Définissez un nouveau tarif à partir du jour où il doit changer |
-| A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | La ligne est un débours | Décochez **Price includes VAT** |
+| A disbursement is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | La ligne est un débours | Décochez **Price includes VAT** |
 | No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead. | La ligne n'a pas de code de taxe | Saisissez le montant hors TVA, ou donnez un code de taxe à la ligne |
 | Set the company's base currency first, or name a currency for this rate. | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** |
 | The rate cannot be negative. | Le tarif est inférieur à zéro | Saisissez zéro ou plus |

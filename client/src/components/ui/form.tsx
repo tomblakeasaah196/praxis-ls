@@ -65,7 +65,7 @@ import {
 } from "react-hook-form";
 import { Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
-import { errMsg } from "@/lib/use-resource";
+import { errMsg, fieldMessages } from "@/lib/use-resource";
 import { ApiError } from "@/lib/api-client";
 
 /** One leaf of RHF's error tree: the dotted path, and the message to show. */
@@ -163,12 +163,9 @@ export function Form<TFieldValues extends FieldValues>({
           typeof e.fields === "object"
         ) {
           let routed = false;
-          for (const [name, messages] of Object.entries(
-            e.fields as Record<string, string[] | string>,
-          )) {
-            const message = Array.isArray(messages)
-              ? messages.join(", ")
-              : String(messages);
+          for (const [name, value] of Object.entries(e.fields)) {
+            const message = fieldMessages(name, value).join(", ");
+            if (!message) continue;
             // Only fields the form actually has; anything else falls through to
             // the banner rather than being silently dropped.
             const alias = errorAliases?.[name];

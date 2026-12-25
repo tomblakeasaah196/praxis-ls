@@ -53,6 +53,11 @@
 
 const { logger } = require("../../config/logger");
 
+/** Who a quotation is for: its client, else the company that asked, else the lead. */
+const QUOTED_TO = "COALESCE(NULLIF(c.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''))";
+/** Who a costing is for: the client of its file, else whoever its request came from, read as above. */
+const COSTED_FOR = `COALESCE(NULLIF(dc.name, ''), ${QUOTED_TO})`;
+
 /**
  * type -> how to read one record's label.
  *   from   the table (alias `t`) and any joins, aliased so the column checker can read them
@@ -67,10 +72,12 @@ const REGISTRY = {
   // Finance. `invoice` also holds credit notes.
   invoice: {
     noun: "Invoice",
-    from: "invoice t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    from: "invoice t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
     pk: "t.invoice_id",
     label: "t.doc_number",
-    party: "c.name",
+    // Numbered when it is posted: its approver is asked about a draft.
+    draft: "'for ' || NULLIF(c.name, '')",
+    party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE c.name END",
   },
   payment_receipt: {
     noun: "Payment",
@@ -139,12 +146,18 @@ const REGISTRY = {
     label: "t.name",
     party: "t.subject",
   },
+  // Often for a prospect who is no client yet: the company that asked, or the
+  // lead. Numbered once approved, so its approver is asked about a draft: it is
+  // named by who it is for, and by the request it answers.
   quotation: {
     noun: "Quotation",
-    from: "quotation t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    from:
+      "quotation t LEFT JOIN client_master c ON c.client_id = t.client_id " +
+      "LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN lead l ON l.lead_id = t.lead_id",
     pk: "t.quotation_id",
     label: "t.doc_number",
-    party: "c.name",
+    draft: `'for ' || ${QUOTED_TO}`,
+    party: `CASE WHEN t.doc_number IS NULL THEN q.public_ref ELSE ${QUOTED_TO} END`,
   },
 
   // Client portal
@@ -182,12 +195,18 @@ const REGISTRY = {
     label: "t.ref",
     party: "t.company_name",
   },
+  // On a file, or for a request that has no file yet. Numbered when it is first
+  // submitted; until then it is named by who it is for, as a quotation is.
   costing: {
     noun: "Costing",
-    from: "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    from:
+      "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master dc ON dc.client_id = d.client_id " +
+      "LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master c ON c.client_id = q.client_id " +
+      "LEFT JOIN lead l ON l.lead_id = q.lead_id",
     pk: "t.costing_id",
     label: "t.doc_number",
-    party: "d.ref",
+    draft: `'for ' || ${COSTED_FOR}`,
+    party: `CASE WHEN t.doc_number IS NULL THEN COALESCE(d.ref, q.public_ref) ELSE COALESCE(${COSTED_FOR}, d.ref, q.public_ref) END`,
   },
   cash_request: {
     noun: "Cash request",
@@ -215,10 +234,11 @@ const REGISTRY = {
   },
   supplier_invoice: {
     noun: "Supplier invoice",
-    from: "supplier_invoice t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id",
+    from: "supplier_invoice t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
     pk: "t.supplier_invoice_id",
-    label: "COALESCE(t.doc_number, t.supplier_ref)",
-    party: "s.name",
+    label: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))",
+    draft: "'from ' || NULLIF(s.name, '')",
+    party: "CASE WHEN COALESCE(t.doc_number, NULLIF(t.supplier_ref, '')) IS NULL THEN d.ref ELSE s.name END",
   },
 
   // HR

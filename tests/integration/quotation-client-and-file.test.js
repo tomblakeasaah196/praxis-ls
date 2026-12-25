@@ -43,6 +43,7 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
   const handler = require("../../src/orchestration/handlers/quotation-accepted-win-request");
   const candidates = require("../../src/modules/vault/signature_request/signature_request.candidates");
   const portal = require("../../src/modules/portal/portal_quotation.service");
+  const recordLabel = require("../../src/shared/notifications/record-label");
   let pool;
   let c;
 
@@ -144,7 +145,11 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
     const name = `Savane ${tag()}`;
     const lead = await prospect(name);
     const q = await draft(lead);
+    // Without a number yet, an alert says who it is for: a prospect is no client, and a code says nothing.
+    const called = () => recordLabel.resolve(c, `quotation:${q.quotation_id}`);
+    expect(await called()).toMatchObject({ noun: "Quotation", label: `for ${name}` });
     const sent = await send(q.quotation_id);
+    expect(await called()).toMatchObject({ label: sent.doc_number, party: name });
     const block = { name, lines: ["Awa Ndiaye", lead.email] };
     expect((await row(q.quotation_id)).party_snapshot).toEqual(block);
     const sealed = await seal(q.quotation_id);
@@ -226,6 +231,9 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       expect(invoice.client_id && invoice.dossier_id).toBeTruthy();
       const { rows: lines } = await c.query("SELECT label, qty::float AS qty, unit_price::float AS unit_price FROM invoice_line WHERE invoice_id = $1 ORDER BY line_no", [invoiceId]);
       expect(lines).toEqual(LINES);
+      // Typed by hand on the quotation, they name no charge: Submit asks for each by its words, before anybody approves.
+      const invoices = require("../../src/modules/finance/final_invoice/final_invoice.service");
+      expect(await invoices.previewTotals(c, { invoiceId })).toMatchObject({ totals: null, unnamed: LINES.map((l, i) => ({ line_no: i + 1, label: l.label })) });
 
       await expect(quotations.convert(c, { id: q.quotation_id, actor })).rejects.toMatchObject({ code: "QUOTATION_ALREADY_INVOICED", status: 409 });
       expect((await one("SELECT count(*)::int AS n FROM invoice WHERE dossier_id = $1", [made.dossier_id])).n).toBe(1);

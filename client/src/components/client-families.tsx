@@ -158,7 +158,7 @@ export function FamilyBulkBar({
   if (!count) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2" role="group" aria-label={tr("Move the ticked lines")}>
-      <span className="text-sm font-semibold text-foreground">{tv("{{count}} lines ticked", { count })}</span>
+      <span className="text-sm font-semibold text-foreground">{count === 1 ? tr("1 line ticked") : tv("{{count}} lines ticked", { count })}</span>
       <Select aria-label={tr("Move to family…")} value={target} onChange={(e) => setTarget(e.target.value)} className="h-9 w-auto min-w-[14rem] py-0">
         <option value="">{tr("Move to family…")}</option>
         <option value="catalogue">{tr("Each line's catalogue family")}</option>

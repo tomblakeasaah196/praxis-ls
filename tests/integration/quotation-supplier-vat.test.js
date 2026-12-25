@@ -313,6 +313,12 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
       expect(no).toMatchObject({ code: "CHARGE_NEVER_BILLED", status: 422 });
       expect(no.message).toMatch(/Remove it from this invoice\./);
     }
+    // What we pay ourselves often has a twin the client is billed: the refusal names it, never one that is not billed either.
+    const { group } = await one("SELECT gen_random_uuid() AS group", []);
+    await c.query("UPDATE dictionary_item SET sibling_group = $1 WHERE dictionary_item_id = ANY($2::uuid[])", [group, [truck, stamp, port]]);
+    const named = await refusal(draft([{ dictionary_item_id: truck, qty: 1, unit_price: 5000 }]));
+    expect(named.lines[0].billed_as).toEqual([{ label_en: "Port Charges", label_fr: "Port Charges" }]);
+    expect(named.message).toMatch(/ To bill Truck Hire, use Port Charges\.$/);
     // Finance corrects a figure on the draft: the line's nature stays the charge's.
     const edited = await invoices.updateDraft(c, { invoiceId: inv.invoice_id, lines: [{ dictionary_item_id: port, qty: 1, unit_price: 20000, supplier_vat_amount: 3850, is_disbursement: false }], actor });
     expect(edited.lines.map((l) => [l.is_disbursement, Number(l.line_ht)])).toEqual([[true, 23850]]);

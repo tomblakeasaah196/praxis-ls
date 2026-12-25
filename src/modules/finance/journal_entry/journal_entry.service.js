@@ -36,9 +36,7 @@ async function buildAndInsert(client, input) {
   const journal = await repo.getJournal(client, { journalId, journalCode, entityId });
   if (!journal) throw new AppError("UNKNOWN_JOURNAL", "No journal for " + (journalCode || journalId), 422);
 
-  const period = await repo.getPeriodForDate(client, { entityId, date: entryDate });
-  if (!period) throw new AppError("NO_PERIOD", await noPeriodMessage(client, entityId, entryDate), 422);
-  if (period.status !== "OPEN") throw new AppError("PERIOD_NOT_OPEN", "Period " + period.code + " is " + period.status, 422);
+  const period = await openPeriodFor(client, { entityId, entryDate });
 
   if (validate && !sourceDocRef) throw new AppError("SOURCE_DOC_REQUIRED", "A validated entry requires source_doc_ref", 422);
 
@@ -178,18 +176,50 @@ async function reverse(client, { entryId, reason = null, entryDate = null, actor
   );
 }
 
+const isoDay = (d) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
+
+/** What is wrong with the month of a day, and the first day that can be used instead. */
+async function whyNotOpen(client, { entityId, entryDate, period }) {
+  const day = isoDay(entryDate);
+  const start = await repo.booksStart(client, entityId);
+  const open = start ? await repo.earliestOpenPeriod(client, { entityId, onOrAfter: period ? day : start }) : null;
+  return { day, reason: period ? "CLOSED" : start ? "NO_MONTH" : "NO_BOOKS", first_open: open ? isoDay(open.starts_on) : null };
+}
+
 /**
  * "The books have no month for 28/12/2026. The first open month starts on
  * 01/01/2027." It said "No accounting period covers 2026-12-28", which names
- * neither what is missing nor what to pick instead (PAY-08).
+ * neither what is missing nor what to pick instead (PAY-08). `books` carries
+ * the same facts for a screen to say it in the reader's language.
  */
-async function noPeriodMessage(client, entityId, entryDate) {
-  const dmy = (d) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10).split("-").reverse().join("/");
-  const said = `The books have no month for ${dmy(entryDate)}.`;
-  const start = await repo.booksStart(client, entityId);
-  if (!start) return `${said} This company's accounting months are not set up yet.`;
-  const open = await repo.earliestOpenPeriod(client, { entityId, onOrAfter: start });
-  return open ? `${said} The first open month starts on ${dmy(open.starts_on)}.` : said;
+function dayRefused(books) {
+  const dmy = (d) => d.split("-").reverse().join("/");
+  const closed = books.reason === "CLOSED";
+  const said = closed ? `The month of ${dmy(books.day)} is closed in the books.` : `The books have no month for ${dmy(books.day)}.`;
+  const instead = books.reason === "NO_BOOKS"
+    ? " This company's accounting months are not set up yet."
+    : books.first_open
+      ? ` The ${closed ? "next" : "first"} open month starts on ${dmy(books.first_open)}.`
+      : "";
+  const message = said + instead;
+  return closed ? new AppError("PERIOD_NOT_OPEN", message, 422, { books }) : new AppError("NO_PERIOD", message, 422, { books });
+}
+
+/**
+ * The month an entry on this day goes into; refuses a day the books cannot
+ * take. A document that waits for an approval asks before it is sent, so its
+ * approver is never the one to learn that the month does not exist (E2E-88).
+ */
+async function openPeriodFor(client, { entityId, entryDate }) {
+  const period = await repo.getPeriodForDate(client, { entityId, date: entryDate });
+  if (period && period.status === "OPEN") return period;
+  throw dayRefused(await whyNotOpen(client, { entityId, entryDate, period }));
+}
+
+/** The same, for a screen to show while the day is being chosen: null when the books can take it. */
+async function dayNotOpen(client, { entityId, entryDate }) {
+  const period = await repo.getPeriodForDate(client, { entityId, date: entryDate });
+  return period && period.status === "OPEN" ? null : whyNotOpen(client, { entityId, entryDate, period });
 }
 
 /**
@@ -295,4 +325,7 @@ async function getPeriodForDate(client, { entityId, date }) {
  *  has none. A document dated before it belongs to the opening balances. */
 const booksStart = (client, entityId) => repo.booksStart(client, entityId);
 
-module.exports = { post, postWithin, booksStart, reverse, reverseWithin, get, list, listPaged, buildAndInsert, earliestOpenPeriod, getPeriodForDate };
+module.exports = {
+  post, postWithin, booksStart, reverse, reverseWithin, get, list, listPaged, buildAndInsert, earliestOpenPeriod, getPeriodForDate,
+  openPeriodFor, dayNotOpen,
+};

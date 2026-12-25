@@ -12,6 +12,7 @@ import { lineName } from "@/lib/dict-label";
 import { amount, money } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
+import { BooksDayNotice } from "@/components/books-day";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SupplierVatField } from "@/components/supplier-vat";
-import { chargeRefusal } from "@/lib/charge-refusal";
+import { chargeRefusal, pickCharge } from "@/lib/charge-refusal";
 import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
 import { NO_SUPPLIER_VAT, storedSupplierVat, supplierVatToSave } from "@/lib/supplier-vat";
@@ -63,11 +64,7 @@ const billed = (lines: InvLine[]) => lines.filter((l) => l.dictionary_item_id &&
  */
 function lineWithoutCharge(lines: InvLine[]): string | null {
   const at = lines.findIndex((l) => !l.dictionary_item_id && Number(l.amount) > 0);
-  if (at < 0) return null;
-  const named = lines[at].label.trim();
-  return named
-    ? tv("Pick the charge for “{{line}}”, or remove that line.", { line: named })
-    : tv("Pick the charge for line {{n}}, or remove that line.", { n: at + 1 });
+  return at < 0 ? null : pickCharge({ line_no: at + 1, label: lines[at].label.trim() });
 }
 
 /** One line the accepted quotation does not cover, as the server reports it. */
@@ -412,7 +409,8 @@ export function InvoiceSubmitForm({
 
   React.useEffect(() => {
     if (!invoice) return;
-    setEntryDate(fin.today());
+    // Sent back by its approver, it keeps the date it was submitted with.
+    setEntryDate(String(invoice.issued_on || "") || fin.today());
     setError(null);
   }, [invoice]);
 
@@ -424,21 +422,27 @@ export function InvoiceSubmitForm({
   > | null>(null);
   // Known before anyone is asked to approve it. While the figures load, or when
   // they cannot be read, the server still refuses an incomplete invoice.
-  const needs = totals?.missing ?? [];
-  const canSubmit = !!id && !!entryDate && needs.length === 0 && !busy;
+  const needs = [...new Set([...(totals?.missing ?? []).map((what) => tr(STILL_NEEDS[what])), ...(totals?.unnamed ?? []).map((l) => pickCharge(l))])];
+  const figures = totals?.totals;
+  const books = totals?.books ?? null;
+  const canSubmit = !!id && !!entryDate && needs.length === 0 && !books && !busy;
   React.useEffect(() => {
     if (!id) {
       setTotals(null);
       return;
     }
     let live = true;
+    setError(null);
     fin
       .getInvoiceTotals(id, entryDate)
       .then((tt) => {
         if (live) setTotals(tt);
       })
-      .catch(() => {
-        if (live) setTotals(null);
+      .catch((e) => {
+        if (!live) return;
+        // Why there are no figures is why it would be refused: a charge with no Sale rule.
+        setTotals(null);
+        setError(chargeRefusal(e));
       });
     return () => {
       live = false;
@@ -453,7 +457,7 @@ export function InvoiceSubmitForm({
       onSubmitted();
       onClose();
     } catch (e) {
-      setError(errMsg(e));
+      setError(chargeRefusal(e));
     } finally {
       setBusy(false);
     }
@@ -471,7 +475,7 @@ export function InvoiceSubmitForm({
       <div className="space-y-4">
         <Field
           label={tr("Invoice Date")}
-          about={tr("If somebody has to approve the invoice, it is dated the day they approve it instead.")}
+          about={tr("It dates the invoice, its entry in the books and its due date, whenever it is approved.")}
           required
           className="sm:max-w-xs"
         >
@@ -480,6 +484,7 @@ export function InvoiceSubmitForm({
             onChange={setEntryDate}
           />
         </Field>
+        {books && <BooksDayNotice books={books} onUse={setEntryDate} />}
         {needs.length > 0 && (
           <Callout
             tone="warn"
@@ -491,11 +496,11 @@ export function InvoiceSubmitForm({
             }
           >
             {needs.map((what) => (
-              <p key={what}>{tr(STILL_NEEDS[what])}</p>
+              <p key={what}>{what}</p>
             ))}
           </Callout>
         )}
-        {totals && (
+        {totals && figures && (
           <div className="rounded-lg border border-border bg-card/40 p-3 text-sm">
             <div className="micro mb-2 uppercase tracking-wide">
               {tr("Before posting")}
@@ -503,21 +508,21 @@ export function InvoiceSubmitForm({
             <div className="grid grid-cols-2 gap-y-1">
               <span className="text-muted-foreground">{tr("Services (HT)")}</span>
               <span className="num text-right">
-                {amount(totals.totals.subtotal_ht, "XAF")}
+                {amount(figures.subtotal_ht, "XAF")}
               </span>
               <span className="text-muted-foreground">
                 {tr("Disbursements")}
               </span>
               <span className="num text-right">
-                {amount(totals.totals.disbursement_total, "XAF")}
+                {amount(figures.disbursement_total, "XAF")}
               </span>
               <span className="text-muted-foreground">{tr("VAT")}</span>
               <span className="num text-right">
-                {amount(totals.totals.tax_total, "XAF")}
+                {amount(figures.tax_total, "XAF")}
               </span>
               <span className="font-medium text-foreground">{tr("Total TTC")}</span>
               <span className="num text-right font-medium text-primary-ink">
-                {amount(totals.totals.total, "XAF")}
+                {amount(figures.total, "XAF")}
               </span>
               {totals.advance_applied > 0 && (
                 <>

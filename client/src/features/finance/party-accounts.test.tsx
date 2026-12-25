@@ -10,8 +10,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
-import { choose, untilOffered } from "@/test/choose";
+import { choose, optionsOf, untilOffered } from "@/test/choose";
 import { fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { ApiError } from "@/lib/api-client";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { NavAccess } from "@/lib/nav-access";
@@ -23,6 +24,7 @@ const FILE = id("c");
 const INVOICE = id("d");
 const NOTE = id("e");
 const BANK = id("f");
+const OTHER_ENTITY = id("7");
 
 const h = vi.hoisted(() => ({
   createCreditNote: vi.fn(),
@@ -32,6 +34,10 @@ const h = vi.hoisted(() => ({
   createReceipt: vi.fn(),
   postReceipt: vi.fn(),
   totals: {} as Record<string, unknown>,
+  /** The days the books cannot take. */
+  closed: {} as Record<string, unknown>,
+  /** Why the figures cannot be read, when they cannot. */
+  refusal: null as Error | null,
 }));
 
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
@@ -44,7 +50,10 @@ vi.mock("@/lib/finance-api", async (importOriginal) => ({
   payAdvance: h.payAdvance,
   createReceipt: h.createReceipt,
   postReceipt: h.postReceipt,
-  getInvoiceTotals: async () => h.totals,
+  getInvoiceTotals: async (_id: string, day: string) => {
+    if (h.refusal) throw h.refusal;
+    return { ...h.totals, books: h.closed[day] ?? null };
+  },
 }));
 
 const access = {
@@ -55,7 +64,7 @@ const access = {
 const ROUTES = {
   "/entities": [{ entity_id: ENTITY, legal_name: "Demo Freight SARL", code: "DEMO" }],
   "/clients": [{ client_id: CLIENT, name: "Example Trading", code: "EX" }],
-  "/treasury-accounts": [{ treasury_account_id: BANK, label: "Main bank", kind: "BANK", currency: "XAF", coa_code: "5211" }],
+  "/treasury-accounts": [{ treasury_account_id: BANK, entity_id: ENTITY, label: "Main bank", kind: "BANK", currency: "XAF", coa_code: "5211", is_primary: true, is_active: true }],
   "/operations": [{ dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY }],
   "/final-invoices": [{
     invoice_id: INVOICE, entity_id: ENTITY, client_id: CLIENT, client_name: "Example Trading", dossier_id: FILE, dossier_ref: "DEMO-SFI-2026-0007",
@@ -82,6 +91,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   fixtures.current = { routes: ROUTES };
   for (const fn of [h.createCreditNote, h.postCreditNote, h.submitInvoice, h.payAdvance, h.createReceipt, h.postReceipt]) fn.mockResolvedValue({});
+  h.closed = {};
+  h.refusal = null;
   h.totals = { totals: { subtotal_ht: 100000, disbursement_total: 0, tax_total: 19250, total: 119250 }, advance_applied: 0, net_due: 119250, line_count: 1, missing: [] };
 });
 
@@ -145,6 +156,24 @@ describe("a credit note", () => {
     expect(screen.queryByLabelText("Description, line 2")).toBeNull();
   });
 
+  it("for no invoice, takes the client and the company of the file it is recorded on", async () => {
+    const { CreditNoteCreateForm } = await import("./credit-note-forms");
+    const user = userEvent.setup();
+    show(<CreditNoteCreateForm open onClose={() => {}} onCreated={() => {}} />, {
+      ...ROUTES,
+      "/entities": [{ entity_id: OTHER_ENTITY, legal_name: "Second Company SARL", code: "SEC" }, ...ROUTES["/entities"]],
+    });
+    await user.click(screen.getByRole("combobox", { name: /operations file/i }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Entity" })).toHaveTextContent("Demo Freight SARL"));
+    expect(screen.getByRole("button", { name: "Client" })).toHaveTextContent("Example Trading");
+    await user.type(screen.getByLabelText("Description, line 1"), "Goodwill gesture");
+    await user.type(screen.getByLabelText("Amount, line 1"), "5000");
+    await user.click(screen.getByRole("button", { name: "Create Draft" }));
+    await waitFor(() => expect(h.createCreditNote).toHaveBeenCalledTimes(1));
+    expect(h.createCreditNote.mock.calls[0][0]).toMatchObject({ entity_id: ENTITY, client_id: CLIENT, dossier_id: FILE });
+  });
+
   it("is posted under its own id", async () => {
     const { CreditNotePostForm } = await import("./credit-note-forms");
     const user = userEvent.setup();
@@ -173,6 +202,23 @@ describe("an invoice to submit", () => {
     expect(onEdit).toHaveBeenCalledWith(INVOICE);
   });
 
+  // A quotation lets a charge be typed by hand; the invoice made from it cannot be posted until one is chosen.
+  it("names a line whose charge is still to be chosen, and shows no figures before", async () => {
+    h.totals = { ...h.totals, totals: null, unnamed: [{ line_no: 5, label: "Weekend release" }] };
+    const { onEdit, user, submit } = await open([]);
+    expect(await screen.findByText("Pick the charge for “Weekend release”, or remove that line.")).toBeInTheDocument();
+    expect(screen.queryByText("Before posting")).toBeNull();
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Edit Draft" }));
+    expect(onEdit).toHaveBeenCalledWith(INVOICE);
+  });
+
+  it("says why there are no figures when they cannot be worked out", async () => {
+    h.refusal = new ApiError("NO_POSTING_RULE", "Line #R009 Handling has no Sale rule, so it cannot be posted on this document. Add a Sale rule to it in the Financial Dictionary.", 422, { dictionary_item_id: id("9"), context: "sale" } as never);
+    await open([]);
+    expect(await screen.findByText(/^Line #R009 Handling has no Sale rule/)).toBeInTheDocument();
+  });
+
   it("is submitted with its date once nothing is missing", async () => {
     const { user, submit } = await open([]);
     await screen.findByText(/119[,\s]250/);
@@ -180,6 +226,34 @@ describe("an invoice to submit", () => {
     expect(screen.queryByText("Advance to deduct")).toBeNull();
     await user.click(submit);
     await waitFor(() => expect(h.submitInvoice).toHaveBeenCalledWith(INVOICE, { entry_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
+  });
+});
+
+/** E2E-88: the date chosen here was lost, and the approver was refused for a month nobody had chosen. */
+describe("the date of an invoice", () => {
+  const submitForm = async (invoice: Record<string, unknown>) => {
+    const { InvoiceSubmitForm } = await import("./invoice-forms");
+    show(<InvoiceSubmitForm invoice={{ invoice_id: INVOICE, status: "DRAFT", ...invoice }} onClose={() => {}} onSubmitted={() => {}} onEdit={() => {}} />);
+    return { user: userEvent.setup(), submit: screen.getByRole("button", { name: "Submit Invoice" }) };
+  };
+
+  it("is refused before anybody is asked to approve it when the books have no month for it, with the first day that can be used", async () => {
+    h.closed = { "2026-11-15": { day: "2026-11-15", reason: "NO_MONTH", first_open: "2027-01-01" } };
+    const { user, submit } = await submitForm({ issued_on: "2026-11-15" });
+    expect(await screen.findByText("The books have no month for 15/11/2026. The first open month starts on 01/01/2027.")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Use 01/01/2027" }));
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(screen.queryByText("Choose Another Date")).toBeNull();
+    await user.click(submit);
+    await waitFor(() => expect(h.submitInvoice).toHaveBeenCalledWith(INVOICE, { entry_date: "2027-01-01" }));
+  });
+
+  it("is still the one it was submitted with after its approver sent it back", async () => {
+    const { user, submit } = await submitForm({ issued_on: "2027-01-04" });
+    await screen.findByText(/119[,\s]250/);
+    await user.click(submit);
+    await waitFor(() => expect(h.submitInvoice).toHaveBeenCalledWith(INVOICE, { entry_date: "2027-01-04" }));
   });
 });
 
@@ -225,6 +299,35 @@ describe("money received", () => {
     expect(form.queryByText("Choose the client's file. If there is none yet, open it first.")).toBeNull();
     await user.click(save);
     await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, dossier_id: FILE, amount: 60000 })));
+  });
+
+  it("an advance goes into one of the company's own bank, cash or mobile money accounts, its main one unless another is chosen", async () => {
+    const { ProformasPage } = await import("./proformas");
+    const user = userEvent.setup();
+    const account = (n: string, over: Record<string, unknown>) =>
+      ({ treasury_account_id: id(n), entity_id: ENTITY, kind: "BANK", currency: "XAF", is_active: true, is_primary: false, ...over });
+    show(<ProformasPage />, {
+      ...ROUTES,
+      "/treasury-accounts": [
+        account("1", { label: "Cash box", kind: "CASH", coa_code: "57111" }),
+        account("2", { label: "Main bank", coa_code: "5211", is_primary: true }),
+        account("3", { label: "Closed bank", coa_code: "5213", is_active: false }),
+        account("4", { label: "Their bank", coa_code: "5214", entity_id: OTHER_ENTITY, is_primary: true }),
+      ],
+    });
+    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    const form = within(await screen.findByRole("dialog"));
+    // The file names the client and the company, and the company its own accounts.
+    await user.click(form.getByRole("combobox", { name: /operations file/i }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+    const received = form.getByRole("combobox", { name: /treasury account/i });
+    await waitFor(() => expect(received).toHaveTextContent("Main bank · 5211"));
+    expect(optionsOf(received).filter((words) => /·/.test(words))).toEqual(["Cash box · 57111", "Main bank · 5211"]);
+    choose(received, id("1"));
+    await user.type(form.getByRole("spinbutton", { name: /amount/i }), "60000");
+    await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
+    await user.click(form.getByRole("button", { name: "Record Advance" }));
+    await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ entity_id: ENTITY, client_id: CLIENT, treasury_coa: "57111" })));
   });
 
   it("choosing another client lets go of the first one's file", async () => {

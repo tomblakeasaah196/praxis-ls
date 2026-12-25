@@ -102,8 +102,9 @@ function lineDoc(opts) {
     const signers = opts.signers ? opts.signers(data) : null;
     const sig = signers && signers.length ? k.signerBlock(signers, cfg) : k.signatureBlock(cfg);
     const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped, sign: opts.sign });
+    const number = data.draft ? k.t({ fr: "Brouillon", en: "Draft" }, cfg.language) : data.number;
     const body = [
-      k.standardHead(entity, cfg, { title: opts.title, number: data.number, meta: opts.meta(data) }),
+      k.standardHead(entity, cfg, { title: opts.title, number, meta: opts.meta(data) }),
       k.parties([
         { label: { fr: "Émetteur", en: "From" }, name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] },
         { label: opts.partyLabel || { fr: "Client", en: "Bill to" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] },
@@ -117,9 +118,18 @@ function lineDoc(opts) {
       sig,
       k.standardFoot(entity, cfg, verify),
     ].join("");
-    return k.shell(k.t(opts.title, cfg.language) + " " + (data.number || ""), body, cfg);
+    return k.shell(k.t(opts.title, cfg.language) + " " + (number || ""), body, cfg);
   };
 }
+
+/**
+ * What was paid on the client's behalf, a row of its own: without it a credit
+ * note of 10,000 and its VAT came to 31,925 with no word on the difference
+ * (E2E-90). None, no row.
+ */
+const disbursementsRow = (d, ccy, cfg, sign = "") => (Number(d.totals.disbursement_total) > 0
+  ? [{ fr: "Débours", en: "Disbursements" }, sign + k.money(d.totals.disbursement_total, ccy, cfg)]
+  : null);
 
 /* ── sample data (shared shape) ──────────────────────────────────────────── */
 const sampleParty = { name: "CIMENCAM SA", lines: ["Douala, Cameroun", "NIU P012345678", "contact@cimencam.cm"] };
@@ -165,7 +175,7 @@ const TEMPLATES = {
       meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.dossier_ref]],
       totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
-        [{ fr: "Débours", en: "Disbursements" }, k.money(d.totals.disbursement_total, ccy, cfg)],
+        disbursementsRow(d, ccy, cfg),
         ...vat,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
@@ -217,6 +227,7 @@ const TEMPLATES = {
       sign: "-",
       totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, "-" + k.money(d.totals.service_ht, ccy, cfg)],
+        disbursementsRow(d, ccy, cfg, "-"),
         ...vat,
         [{ fr: "Total avoir TTC", en: "Credit total" }, "-" + k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],

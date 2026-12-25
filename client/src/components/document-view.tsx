@@ -33,6 +33,7 @@ import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { dateFmt, enumLabel, money, num } from "@/lib/format";
+import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
@@ -61,6 +62,15 @@ const SENDABLE = new Set([
   "PAYSLIP",
   "DUNNING_LETTER",
 ]);
+
+/** What a draft of each kind still waits for. One with no entry only says it is a draft. */
+const DRAFT_WAITS: Record<string, string> = {
+  PAYSLIP: "It can be sent once its payroll is validated.",
+  FINAL_INVOICE: "It gets its number, and can be sent, once it is approved and posted.",
+  CREDIT_NOTE: "It gets its number, and can be sent, once it is posted.",
+  SUPPLIER_INVOICE: "It gets its number once it is posted.",
+  COSTING: "It gets its number once it is submitted for approval.",
+};
 
 /** Where a record is edited, for the types that have a page of their own. */
 const RECORD_ROUTE: Record<string, (id: string) => string> = {
@@ -390,14 +400,15 @@ export function DocumentPage() {
 
   return (
     <section className="w-full animate-fade-in">
-      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+      {/* On a phone the title has the row below Back, or its number is cut. */}
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={() => navigate(-1)}>
           {tr("Back")}
         </Button>
-        <div className="min-w-0 flex-1">
+        <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate font-display text-xl tracking-tight">{heading}</h1>
-            {info?.status && <Pill tone={STATUS_TONE(info.status)}>{enumLabel(info.status)}</Pill>}
+            {info?.status && <Pill tone={STATUS_TONE(info.status)}>{statusWords(info.status, docType)}</Pill>}
           </div>
           {info?.party && <div className="truncate text-sm text-muted-foreground">{info.party}</div>}
         </div>
@@ -454,7 +465,7 @@ export function DocumentPage() {
             )}
             {info?.draft && (
               <Callout tone="info" title={tr("Draft")}>
-                {tr("It can be sent once its payroll is validated.")}
+                {DRAFT_WAITS[docType] && tr(DRAFT_WAITS[docType])}
               </Callout>
             )}
             {canSend && (

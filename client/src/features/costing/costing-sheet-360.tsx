@@ -857,7 +857,7 @@ export function CostingSheet360({
                       setLines(moveLines(lines || [], selection.selected, heading));
                       setDirty(true);
                       selection.clear();
-                      announce(tv("{{count}} lines moved to their new family.", { count: n }));
+                      announce(n === 1 ? tr("1 line moved to its new family.") : tv("{{count}} lines moved to their new family.", { count: n }));
                     }}
                   />
                 </div>

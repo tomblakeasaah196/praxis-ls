@@ -42,8 +42,10 @@ const NOTIFIABLE = {
    * it (the `validate` column), priority HIGH, because "nobody was told" is
    * exactly the complaint this event exists to make impossible. */
   "reconciliation.settlement_due": { action: "validate", title: "Final invoice drafted on an unreconciled file", priority: "HIGH", link: sheet },
+  // Not `invoice.issued`: that one only opens its approval, whose people are
+  // asked by the chain. It told everybody an invoice was "final and numbered"
+  // while it was still to be approved (INV-02).
   "invoice.posted": { action: "view", title: "Invoice posted" },
-  "invoice.issued": { action: "view", title: "Invoice issued" },
   // Filed as an `invoice:`, but it is on its own list.
   "credit_note.posted": { action: "view", title: "Credit note posted", link: () => "/billing/credit-notes" },
   "journal.reversed": { action: "view", title: "Journal entry reversed" },

@@ -203,7 +203,9 @@ Publishing a chain works `default_offset_days` out again from the weights
   it again. A late document can be added at any time, even on a closed file.
 - **`auto_advance_on_event`** is one of `fileClosing.STAGE_EVENTS`
   (`packages/shared`). The stage waiting for `dossier.completed` is completed by
-  closing the file and by nothing else.
+  closing the file and by nothing else. One waiting for `invoice.issued` is
+  completed when that invoice is posted: the event itself is raised when the
+  invoice is submitted, to ask for its approval (INV-02).
 - **Closing** a file with an optional stage not done is not closing it early. Any
   other stage not done takes the `approve` right and a reason. A closed file's
   chain is read only.

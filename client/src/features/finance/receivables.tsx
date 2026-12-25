@@ -548,7 +548,7 @@ export function ReceivablesPage() {
                   {rm.client_id ? ` · ${clientName[rm.client_id] || ""}` : ""}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="micro">{tv("{{n}} days late", { n: rm.days_overdue })}</span>
+                  <span className="micro">{rm.days_overdue === 1 ? tr("1 day late") : tv("{{n}} days late", { n: rm.days_overdue })}</span>
                   <span className="num">{money(rm.outstanding)}</span>
                 </span>
               </li>

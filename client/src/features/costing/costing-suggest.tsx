@@ -161,7 +161,7 @@ function LineRow({
           {line.container_type_label && (
             <Pill tone="blue">{boxName(line)}</Pill>
           )}
-          {line.is_disbursement && <Pill tone="mute">{tr("Débours")}</Pill>}
+          {line.is_disbursement && <Pill tone="mute">{tr("Disbursement")}</Pill>}
           {/* A span, so the Pill keeps the words as written ("VAT 19.25%"). */}
           <Pill tone="mute"><span>{carried}</span></Pill>
         </div>

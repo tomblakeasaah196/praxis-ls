@@ -148,11 +148,24 @@ async function noRuleError(client, dictionaryItemId, context) {
   );
 }
 
+/** Lines with no charge, as a quotation allows them typed by hand: only a charge says which account a line goes to. */
+const withoutCharge = (lines) =>
+  lines.map((ln, i) => (ln.dictionary_item_id ? null : { line_no: i + 1, label: String(ln.label || "").trim() })).filter(Boolean);
+
+function noChargeError(lines) {
+  const said = lines.map((ln) => (ln.label ? `“${ln.label}”` : `line ${ln.line_no}`));
+  const names = said.length === 1 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`;
+  const message = `Pick the charge for ${names}, or remove ${said.length === 1 ? "that line" : "those lines"}.`;
+  return new AppError("LINE_NEEDS_CHARGE", message, 422, { lines });
+}
+
 /**
  * DB resolve: economic lines -> resolvedLines -> compute(). Each economic line is
- * { dictionary_item_id, amount, is_disbursement?, dossier_id? }.
+ * { dictionary_item_id, amount, label?, is_disbursement?, dossier_id? }.
  */
 async function resolve(client, { context, counterpartAccount, entryDate, currency, lines }) {
+  const unnamed = withoutCharge(lines);
+  if (unnamed.length) throw noChargeError(unnamed);
   const resolvedLines = [];
   for (const ln of lines) {
     const rule = (await client.query(
@@ -212,4 +225,4 @@ async function postDocument(client, opts) {
   return { ...posted, totals: determined.totals };
 }
 
-module.exports = { compute, toCents, resolve, postDocument, effectiveTax };
+module.exports = { compute, toCents, resolve, withoutCharge, postDocument, effectiveTax };

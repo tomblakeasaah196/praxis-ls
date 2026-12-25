@@ -88,7 +88,10 @@ describe("DN-05: a second post of the same draft takes no number", () => {
     jest.spyOn(repo, "getInvoice").mockResolvedValue({ invoice_id: "i1", status: "DRAFT", entity_id: "e1" });
     jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "x", qty: 1, unit_price: 100 }]);
     const update = jest.spyOn(repo, "updateInvoice");
-    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) ? { rows: [{ invoice_id: "i1", status: "SUBMITTED_FOR_APPROVAL" }] } : null));
+    const c = fakeClient((sql) => {
+      if (/FOR UPDATE/.test(sql)) return { rows: [{ invoice_id: "i1", status: "SUBMITTED_FOR_APPROVAL" }] };
+      return /FROM accounting_period/.test(sql) ? { rows: [{ period_id: "p1", status: "OPEN" }] } : null;
+    });
     await expect(service.submit(c, { invoiceId: "i1", entryDate: "2026-12-15" })).rejects.toMatchObject({ code: "ALREADY_POSTED" });
     expect(update).not.toHaveBeenCalled();
   });

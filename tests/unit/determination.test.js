@@ -169,6 +169,16 @@ describe("determination — resolve (DB wiring, mocked client)", () => {
     ).rejects.toThrow(/has no Sale rule/);
   });
 
+  // A quotation lets a charge be typed by hand. All of them at once, by the words typed.
+  it("asks for the charge of every line that names none", async () => {
+    const asked = (lines) => resolve(fakeClient({ rule: null }), { context: "sale", counterpartAccount: "4111", entryDate: "2026-02-01", lines }).catch((e) => e);
+    const one = await asked([{ dictionary_item_id: "x", amount: 1 }, { label: "Weekend release", amount: 35000 }]);
+    expect(one).toMatchObject({ code: "LINE_NEEDS_CHARGE", status: 422, details: { lines: [{ line_no: 2, label: "Weekend release" }] } });
+    expect(one.message).toBe("Pick the charge for “Weekend release”, or remove that line.");
+    const three = await asked([{ label: "Night watch", amount: 1 }, { label: " ", amount: 1 }, { dictionary_item_id: null, label: "Escort", amount: 1 }]);
+    expect(three.message).toBe("Pick the charge for “Night watch”, line 2 and “Escort”, or remove those lines.");
+  });
+
   // Services audit FD-01: the refusal used to read "No posting_rule for item
   // <uuid> (sale)". It names the line as a person knows it, and says what to do.
   it("names the line by its code and name, not its id", async () => {

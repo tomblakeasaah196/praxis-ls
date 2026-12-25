@@ -17,7 +17,7 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
-import { amount as figure } from "@/lib/format";
+import { amount as figure, todayISO } from "@/lib/format";
 import { followSupplierVat, NO_SUPPLIER_VAT, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
 import { rateOf } from "@/lib/vat";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
@@ -138,14 +138,15 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
   const usableSuppliers = (suppliers || []).filter(
     (s) => s.registration_status === "ACTIVE" && s.verification_status === "VERIFIED" && s.avl_status === "APPROVED",
   );
-  const [f, setF] = React.useState({
+  const [f, setF] = React.useState(() => ({
     entity_id: "",
     supplier_id: "",
     dossier_id: "",
     supplier_ref: "",
+    invoice_date: todayISO(),
     due_on: "",
     withheld: "",
-  });
+  }));
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   // One company: nothing to choose.
   const onlyEntity = entities?.length === 1 ? entities[0].entity_id : "";
@@ -177,7 +178,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
   const withheld = Number(f.withheld) || 0;
   const toPay = beforeVat + vat - withheld;
   const ready =
-    !!entityId && !!f.supplier_id && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
+    !!entityId && !!f.supplier_id && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -193,6 +194,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
         supplier_id: f.supplier_id,
         dossier_id: f.dossier_id || undefined,
         supplier_ref: f.supplier_ref || undefined,
+        invoice_date: f.invoice_date,
         due_on: f.due_on || undefined,
         wht_total: withheld || undefined,
         lines: billed.map((l) => ({
@@ -259,6 +261,13 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
           />
           <Field label={tr("Supplier's Invoice Number")}>
             <Input value={f.supplier_ref} onChange={(e) => set("supplier_ref", e.target.value)} />
+          </Field>
+          <Field
+            label={tr("Invoice Date")}
+            about={tr("The date written on the supplier's invoice. It goes into the books on that day.")}
+            required
+          >
+            <DateField value={f.invoice_date} onChange={(iso) => set("invoice_date", iso)} />
           </Field>
           <Field label={tr("Due On")}>
             <DateField value={f.due_on} onChange={(iso) => set("due_on", iso)} />
