@@ -1431,6 +1431,9 @@ function SettleModal({
   const total = Object.values(figures).reduce((s, v) => s + v, 0);
   const asked = useDebounced(JSON.stringify(figures), 300);
   const preview = useResource(() => api.previewSettlement(dossierId, JSON.parse(asked)), [dossierId, asked]);
+  // The last answer stays until the next one is in: the window would jump at every figure typed.
+  const owedRef = React.useRef(preview.data);
+  owedRef.current = preview.data ?? owedRef.current;
   // POST /reconciliation/:id/settle is Finance's `validate` on MOD-76.
   const can = useCan("MOD-76");
 
@@ -1487,7 +1490,7 @@ function SettleModal({
           </Callout>
         )}
         {preview.error && <ErrorState message={preview.error} />}
-        {preview.data && <StillOwed left={preview.data} />}
+        {!preview.error && owedRef.current && <StillOwed left={owedRef.current} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}

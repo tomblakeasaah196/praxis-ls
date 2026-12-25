@@ -160,8 +160,10 @@ async function approvalsOf(client, ids) {
 
 /**
  * `owed` is what a POSTED bill still owes the supplier, and null before that:
- * its totals are written at posting. `draft_ttc` is what the lines and the VAT
- * of one not posted yet add up to, so the list does not show it at 0.
+ * its totals are written at posting. It is in the bill's own currency, and
+ * `owed_xaf` in francs, for whatever adds several up. `draft_ttc` is what the
+ * lines and the VAT of one not posted yet add up to, so the list does not show
+ * it at 0.
  */
 async function listSI(client, q = {}) {
   const { limit, offset } = page(q);
@@ -172,6 +174,7 @@ async function listSI(client, q = {}) {
   const { rows } = await client.query(
     `SELECT si.*, si.doc_number AS ref,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${supplierOwedSql("si")} END AS owed,
+            CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${billFrancsSql(supplierOwedSql("si"))} END AS owed_xaf,
             CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
               SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = si.currency
                WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc

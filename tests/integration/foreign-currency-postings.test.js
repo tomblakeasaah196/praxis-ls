@@ -487,6 +487,23 @@ d("money in another currency (real Postgres)", () => {
     expect(procurement).toEqual({ count: 4, total: 100000 + 600000 + 6100, unconverted: { count: 1, currencies: ["NGN"] } });
   }));
 
+  test("the lists say each order's and each bill's worth in francs, so a total never adds euros to them", () => isolated(async () => {
+    const { supplier_id: supplier } = await one("INSERT INTO supplier_master (name) VALUES ($1) RETURNING supplier_id", [`Fx lists ${tag}`]);
+    for (const [currency, total, day] of [["XAF", 100000, FEB], ["USD", 10, MAR], ["NGN", 5000, MAR]]) {
+      await c.query("INSERT INTO purchase_order (supplier_id, currency, total_ttc, created_at) VALUES ($1, $2, $3, $4::date)", [supplier, currency, total, day]);
+    }
+    const orders = await svc.orders.list(c, { supplier_id: supplier });
+    expect(Object.fromEntries(orders.map((o) => [o.currency, o.total_ttc_xaf]))).toEqual({ XAF: 100000, USD: 6100, NGN: null });
+    expect(orders[0]).not.toHaveProperty("day");
+    await c.query(
+      `INSERT INTO supplier_invoice (entity_id, supplier_id, currency, fx_rate, amount_ht, vat_total, wht_total, amount_ttc, amount_paid, status)
+       VALUES ($1, $2, 'EUR', 655.957, 100, 0, 0, 100, 25.5, 'POSTED_LOCKED'), ($1, $2, 'XAF', 1, 400, 0, 0, 400, 0, 'POSTED_LOCKED')`,
+      [ENTITY, supplier],
+    );
+    const bills = await svc.bills.list(c, { supplier_id: supplier });
+    expect(Object.fromEntries(bills.map((b) => [b.currency, [Number(b.owed), Number(b.owed_xaf)]]))).toEqual({ EUR: [74.5, 48869], XAF: [400, 400] });
+  }));
+
   test("a month without another currency reads as it always did in the general ledger", () => isolated(async () => {
     await pay(await approve(await asked({ amount: 1000 })), { from: euros, on: FEB });
     await pay(await approve(await asked({ amount: 500, currency: "XAF" })), { from: francs, on: FEB });

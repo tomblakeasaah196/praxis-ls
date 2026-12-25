@@ -378,6 +378,7 @@ export function JustifyForm({
   const missingReceipt =
     self && overhead && lines.some((l) => Number(l.spent_amount || 0) > 0 && !l.proof_vault_id);
 
+  const currency = request.currency || "XAF";
   const budget = lines.reduce((s, l) => s + Number(l.budget_amount || 0), 0);
   const spent = lines.reduce((s, l) => s + Number(l.spent_amount || 0), 0);
   const advanced = Number(detail?.amount ?? request.total_budget ?? 0);
@@ -449,7 +450,7 @@ export function JustifyForm({
                   <tr key={i} className="border-b border-border/60 last:border-0">
                     <td className="py-2 pr-3">{l.label || "—"}</td>
                     <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
-                      {money(l.budget_amount)}
+                      {money(l.budget_amount, currency)}
                     </td>
                     <td className="py-2 text-right">
                       <Input
@@ -479,10 +480,10 @@ export function JustifyForm({
                 <tr className="font-medium">
                   <td className="py-2 pr-3">{tr("Total")}</td>
                   <td className="num py-2 pr-3 text-right tabular-nums">
-                    {money(budget)}
+                    {money(budget, currency)}
                   </td>
                   <td className="num py-2 text-right tabular-nums">
-                    {money(spent)}
+                    {money(spent, currency)}
                   </td>
                   {receipts && <td />}
                 </tr>

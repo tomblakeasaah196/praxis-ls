@@ -4,7 +4,7 @@ const validator = require("./purchase_order.validator");
 module.exports = {
   entity: "purchase_order", module_key: "MOD-60", screens: [],
   reads: [
-    { key: "list_purchase_orders", service: service.list, permission: { module: "MOD-60", action: "view" }, describe: "List purchase orders." },
+    { key: "list_purchase_orders", service: service.list, permission: { module: "MOD-60", action: "view" }, describe: "List purchase orders. Each amount is in the order's own currency; total_ttc_xaf is its total in francs at the rate of its day, null when its currency has no rate: add that one up, never total_ttc across currencies." },
     { key: "get_purchase_order", service: service.get, permission: { module: "MOD-60", action: "view" }, describe: "Get a purchase order with items." },
   ],
   writes: [

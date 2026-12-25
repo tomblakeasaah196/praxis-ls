@@ -43,6 +43,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { useExchange } from "@/lib/use-exchange";
 import { OtherAmount } from "@/components/other-amount";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
+import { heldTotal } from "@/lib/held-total";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { regieStateLabel, regieTone } from "./regie-model";
@@ -141,13 +142,13 @@ export function MyAdvances({
   if (error) return <ErrorState message={error} />;
   if (rows.length === 0) return null;
 
-  const owed = rows.reduce((s, r) => s + (Number(r.open_balance) || 0), 0);
+  const owed = heldTotal(rows);
 
   return (
     <Panel
       title={tr("My Advances")}
       // @prose:keep a count and an amount
-      subtitle={tv("{{n}} open · {{amount}} to justify", { n: num(rows.length), amount: money(owed) })}
+      subtitle={tv("{{n}} open · {{amount}} to justify", { n: num(rows.length), amount: money(owed.amount, owed.currency) })}
       className="mb-4"
     >
       <ul className="divide-y divide-border">
