@@ -12,7 +12,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 
 | Video | Scene | Status |
 | --- | --- | --- |
-| Introduction, part 1: Premiers pas (sign-in and the shell, desktop and phone, Getting Help) | `p1-first-steps.js` | Re-filmed 07/12/2026, 9:13, 11 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
+| Introduction, part 1: Premiers pas (sign-in and the shell, desktop and phone, Getting Help) | `p1-first-steps.js` | Re-filmed 07/12/2026, its chapter 9 (Getting Help) again on 25/12/2026, 9:36, 11 chapters; manifest in `doc/manual/videos/`, for JBS Praxis to upload in Help Videos (§5) in place of the film of 07/12 |
 | Introduction, part 2: Se connecter en toute sécurité (passkey, Quick PIN, lock screen, two-step) | `p2-secure-sign-in.js` | Re-filmed 07/12/2026, 5:46, 9 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
 | My Workspace, part 1: Votre journée et votre travail (Today, Tasks, Calendar, Analytics) | `ws1-your-day.js` | Filmed 08/12/2026, 9:14, 9 chapters; manifest in `doc/manual/videos/`, 30 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | My Workspace, part 2: Vos RH, votre signature et vos notifications (My HR, My Signature, Notifications) | `ws2-your-hr.js` | Filmed 08/12/2026, 9:35, 10 chapters; manifest in `doc/manual/videos/`, 34 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
@@ -816,6 +816,10 @@ part 4 says who reads payslips now that they follow the salary setting, with a n
 - [x] 16/12/2026 · Settings & Admin (`set1-settings-admin.js`), with its manifest and the chapter's `video:` moments.
 - [x] 23/12/2026 · Empower, parts 1 to 4 (`emp1-your-people.js` to `emp4-pay-and-performance.js`), with their manifests and the four chapters' `video:` moments.
 - [x] 25/12/2026 · My Notes (`nt1-my-notes.js`) and Getting Help (`hc1-getting-help.js`), with their manifests and their chapters' `video:` moments.
+- [x] 25/12/2026 · Part 1's chapter 9, Getting Help, filmed again on the screens of today, ending on the Getting Help video.
+      The rest of part 1 is the film of 07/12: what has moved since is the welcome (it says the app is shown in
+      English), the **FR** button, Transact's areas, Monitor without **Support & Feedback**, the left column without
+      **My Notes**, and the Control Tower of that day.
 - [ ] 17/12/2026 · Finance split into Billing, Payments, Accounting and Treasury (Transact restructure, PR 1).
       Part 1's ribbon tour (chapter 7) and Praxis AI part 1 were filmed on the retired Finance hub: their manifests
       now name `/billing`, where `/finance` lands, so the Help Center keeps sending people to them, but the picture

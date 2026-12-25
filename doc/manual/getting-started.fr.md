@@ -269,7 +269,7 @@ Si quelqu'un d'autre a besoin de l'appareil, appuyez sur **Not you?** (« Ce n'e
 Cet appareil vous reconnaît toujours après la déconnexion, et une clé d'accès ajoutée y reste. Pour retirer
 une clé d'accès d'un appareil, supprimez-la dans [My Workspace · My Security](/workspace/my-security).
 
-[Vidéo : se déconnecter](video:p1-first-steps@08:15)
+[Vidéo : se déconnecter](video:p1-first-steps@08:38)
 
 ## Aide {#gs-help screen=/help}
 

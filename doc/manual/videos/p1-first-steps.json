@@ -9,7 +9,7 @@
   "part": 1,
   "parts": 2,
   "voice": "fr",
-  "duration": 553.02,
+  "duration": 575.89,
   "file": "Praxis-LS-01-Premiers-Pas-FR-EN.mp4",
   "captions": {
     "en": "Praxis-LS-01-Premiers-Pas-FR-EN.en.vtt",
@@ -23,7 +23,9 @@
     "/",
     "/operations",
     "/billing",
-    "/help"
+    "/help",
+    "/workspace/tasks",
+    "/help/videos"
   ],
   "chapters": [
     {
@@ -105,7 +107,7 @@
         "en": "Getting help"
       },
       "start": 439.53,
-      "end": 495.49
+      "end": 518.36
     },
     {
       "n": 10,
@@ -113,8 +115,8 @@
         "fr": "Se déconnecter",
         "en": "Signing out"
       },
-      "start": 495.49,
-      "end": 526.53
+      "start": 518.36,
+      "end": 549.4
     },
     {
       "n": 11,
@@ -122,8 +124,8 @@
         "fr": "Pour conclure",
         "en": "Wrapping up"
       },
-      "start": 526.53,
-      "end": 553.02
+      "start": 549.4,
+      "end": 575.89
     }
   ],
   "cues": [
@@ -712,160 +714,176 @@
       "en": "The “LIVE” button at the top shows the environment. Tap it to switch to TEST, with the same confirmation as on a computer."
     },
     {
-      "start": 439.89,
-      "end": 444.27,
+      "start": 439.88,
+      "end": 444.26,
       "chapter": 9,
-      "route": "/",
+      "route": "/workspace/tasks",
       "fr": "Une question sur un écran ? L'aide de Praxis LS est toujours à portée de main.",
       "en": "A question about a screen? Praxis LS help is always within reach."
     },
     {
-      "start": 444.96,
-      "end": 450.85,
+      "start": 444.97,
+      "end": 451.81,
       "chapter": 9,
-      "route": "/",
-      "fr": "Appuyez sur «Help», en bas de la colonne de gauche. La touche point d'interrogation l'ouvre aussi.",
+      "route": "/workspace/tasks",
+      "fr": "Appuyez sur «Help», “Aide” en français, en bas de la colonne de gauche. La touche point d'interrogation l'ouvre aussi.",
       "en": "Press “Help” at the bottom of the left column. The question mark key opens it too."
     },
     {
-      "start": 451.56,
-      "end": 455.4,
+      "start": 452.52,
+      "end": 456.36,
       "chapter": 9,
-      "route": "/",
+      "route": "/workspace/tasks",
       "fr": "L'aide s'ouvre à côté de l'écran, pour lire une étape et la faire en même temps.",
       "en": "Help opens beside the screen, so you can read a step and do it at the same time."
     },
     {
-      "start": 456.1,
-      "end": 459.29,
+      "start": 457.07,
+      "end": 461.11,
       "chapter": 9,
-      "route": "/",
-      "fr": "«For This Screen» montre le guide de l'écran où vous êtes.",
+      "route": "/workspace/tasks",
+      "fr": "«For This Screen», “Pour cet écran”, montre le guide de l'écran où vous êtes.",
       "en": "“For This Screen” shows the guide for the screen you are on."
     },
     {
-      "start": 459.99,
-      "end": 464.48,
+      "start": 461.82,
+      "end": 467.28,
       "chapter": 9,
-      "route": "/",
-      "fr": "Pour chercher autre chose, tapez dans «Search Help». Par exemple, «password».",
+      "route": "/workspace/tasks",
+      "fr": "Pour chercher autre chose, tapez dans «Search Help», “Rechercher dans l'aide”. Par exemple, «password».",
       "en": "To look for something else, type in “Search Help”. For example, “password”."
     },
     {
-      "start": 465.18,
-      "end": 468.93,
+      "start": 467.99,
+      "end": 473.21,
       "chapter": 9,
       "route": "/help",
-      "fr": "Appuyez sur «Open Help Center» pour voir tout le guide.",
+      "fr": "Appuyez sur «Open Help Center», “Ouvrir le centre d'aide”, pour voir tout le guide.",
       "en": "Press “Open Help Center” to see the whole guide."
     },
     {
-      "start": 469.64,
-      "end": 475.53,
+      "start": 474.8,
+      "end": 482.23,
       "chapter": 9,
       "route": "/help",
-      "fr": "Le «Help Center» rassemble chaque chapitre. Chacun ne montre que les écrans que vous pouvez ouvrir.",
-      "en": "The Help Center holds every chapter. Each one shows only the screens you can open."
+      "fr": "Le «Help Center» range chaque article dans un dossier, comme la barre du haut. Vous n'y voyez que les écrans que vous pouvez ouvrir.",
+      "en": "The Help Center keeps every article in a folder, as the top bar does. You see only the screens you can open."
     },
     {
-      "start": 476.23,
-      "end": 484.04,
+      "start": 482.93,
+      "end": 491.97,
       "chapter": 9,
-      "route": "/help",
-      "fr": "Plus bas, «Videos» rassemble les vidéos de formation. Un clic sur une ligne de leur transcription vous amène au moment exact.",
-      "en": "Further down, “Videos” holds the training videos. A click on a line of their transcript takes you to that exact moment."
+      "route": "/help/videos",
+      "fr": "L'onglet «Videos» rassemble les vidéos de formation, dans les mêmes dossiers. Un clic sur une ligne de leur transcription vous amène au moment exact.",
+      "en": "The “Videos” tab holds the training videos, in the same folders. A click on a line of their transcript takes you to that exact moment."
     },
     {
-      "start": 484.84,
-      "end": 490.63,
+      "start": 492.78,
+      "end": 497.96,
       "chapter": 9,
       "route": "/",
-      "fr": "Sur téléphone, l'aide est dans le bouton flottant. Appuyez sur «Quick actions», puis sur «Help».",
-      "en": "On a phone, help is in the floating button. Tap “Quick actions”, then “Help”."
+      "fr": "Sur téléphone, l'aide est dans le bouton rond, en bas à droite. Touchez-le, puis touchez «Help».",
+      "en": "On a phone, help is in the round button, bottom right. Tap it, then tap “Help”."
     },
     {
-      "start": 491.34,
-      "end": 495.04,
+      "start": 498.68,
+      "end": 502.38,
       "chapter": 9,
       "route": "/",
       "fr": "Le même guide s'ouvre, à la partie qui parle de l'écran où vous êtes.",
       "en": "The same guide opens, at the part about the screen you are on."
     },
     {
-      "start": 495.84,
-      "end": 499.5,
+      "start": 503.09,
+      "end": 509.82,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Il y a d'autres façons d'obtenir une réponse. Une vidéo les montre toutes : «Getting Help», “Trouver de l'aide” en français.",
+      "en": "There are other ways to get an answer. One video shows them all: “Getting Help”."
+    },
+    {
+      "start": 510.53,
+      "end": 516.41,
+      "chapter": 9,
+      "route": "/help/videos",
+      "fr": "Vous la trouverez dans le «Help Center», à l'onglet «Videos», dans le dossier «Getting Started».",
+      "en": "You will find it in the Help Center, on the “Videos” tab, in the “Getting Started” folder."
+    },
+    {
+      "start": 518.71,
+      "end": 522.37,
       "chapter": 10,
       "route": "/",
       "fr": "Pour finir votre journée, ouvrez le menu du compte, en haut à droite.",
       "en": "To end your day, open the account menu at the top right."
     },
     {
-      "start": 500.2,
-      "end": 506.14,
+      "start": 523.07,
+      "end": 529.01,
       "chapter": 10,
       "route": "/",
       "fr": "«Lock screen» verrouille l'écran quand vous vous absentez un instant. Nous le verrons dans la deuxième vidéo.",
       "en": "“Lock screen” locks the screen when you step away for a moment. We cover it in the second video."
     },
     {
-      "start": 506.84,
-      "end": 509.06,
+      "start": 529.71,
+      "end": 531.93,
       "chapter": 10,
       "route": "/",
       "fr": "Pour quitter, appuyez sur «Sign out».",
       "en": "To leave, press “Sign out”."
     },
     {
-      "start": 509.76,
-      "end": 513.96,
+      "start": 532.63,
+      "end": 536.83,
       "chapter": 10,
       "route": "/login",
       "fr": "Une fenêtre demande confirmation. Appuyez de nouveau sur «Sign out».",
       "en": "A window asks for confirmation. Press “Sign out” again."
     },
     {
-      "start": 514.65,
-      "end": 520.23,
+      "start": 537.52,
+      "end": 543.1,
       "chapter": 10,
       "route": "/login",
       "fr": "Vous revenez à la fenêtre de connexion. Cet appareil vous reconnaît et vous salue par votre prénom.",
       "en": "You return to the sign-in window. This device recognises you and greets you by first name."
     },
     {
-      "start": 520.93,
-      "end": 526.08,
+      "start": 543.8,
+      "end": 548.95,
       "chapter": 10,
       "route": "/login",
       "fr": "Sur un ordinateur partagé, appuyez sur «Not you?» pour laisser la place à un collègue.",
       "en": "On a shared computer, press “Not you?” to make room for a colleague."
     },
     {
-      "start": 526.88,
-      "end": 533.58,
+      "start": 549.75,
+      "end": 556.45,
       "chapter": 11,
       "route": null,
       "fr": "Voilà pour la prise en main. Vous savez recevoir votre invitation, vous connecter, et retrouver un mot de passe oublié.",
       "en": "That wraps up getting started. You can receive your invitation, sign in and recover a forgotten password."
     },
     {
-      "start": 534.28,
-      "end": 543.2,
+      "start": 557.15,
+      "end": 566.07,
       "chapter": 11,
       "route": null,
       "fr": "Vous savez aussi distinguer «LIVE» et «TEST», lire la «Control Tower», vous repérer sur ordinateur comme sur téléphone, et ouvrir l'aide.",
       "en": "You can also tell LIVE from TEST, read the Control Tower, find your way around on a computer and a phone, and open help."
     },
     {
-      "start": 543.9,
-      "end": 550.41,
+      "start": 566.77,
+      "end": 573.28,
       "chapter": 11,
       "route": null,
       "fr": "Dans la prochaine vidéo, nous verrons des connexions plus sûres : «Quick PIN», clés d'accès et vérification en deux étapes.",
       "en": "In the next video we cover safer sign-in: Quick PIN, passkeys and two-step verification."
     },
     {
-      "start": 551.11,
-      "end": 552.57,
+      "start": 573.98,
+      "end": 575.44,
       "chapter": 11,
       "route": null,
       "fr": "Merci d'avoir regardé.",

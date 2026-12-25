@@ -251,7 +251,7 @@ If someone else needs the device, press **Not you?** to sign in as them.
 This device still recognises you after you sign out, and a passkey you added stays on it. To take a
 passkey off a device, remove it in [My Workspace · My Security](/workspace/my-security).
 
-[Watch: signing out](video:p1-first-steps@08:15)
+[Watch: signing out](video:p1-first-steps@08:38)
 
 ## Help {#gs-help screen=/help}
 
