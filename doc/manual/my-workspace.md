@@ -1149,7 +1149,7 @@ Your clock-in shows in this table the moment you make it.
 
 ## Leave {#ws-my-hr-leave screen=/workspace/my-hr?tab=leave}
 
-Leave has two views: **Leave Balance**, the days you have left of each type of leave, and **My
+Leave has two views: **Leave Balance**, the days you have left of each type of leave, and **My Leave
 Requests**, every leave you have asked for.
 
 ![Your leave balance](shot:ws-my-hr-leave)
@@ -1188,7 +1188,7 @@ How you get your days:
 
    Under the dates, Praxis says what the leave uses, such as *This uses 4 days of 2026, 18.5 left.*, and
    where your days come from.
-4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Requests**
+4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Leave Requests**
    as **Requested**. HR is told.
 
 Weekends and public holidays inside the dates are not counted. When a type of leave needs a document,
@@ -1212,9 +1212,9 @@ needs no document.
 | A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
-## My Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
+## My Leave Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
 
-**My Requests** lists every leave you asked for, newest first, 25 at a time.
+**My Leave Requests** lists every leave you asked for, newest first, 25 at a time.
 
 ![Your leave requests](shot:ws-my-hr-leave-requests)
 
@@ -1234,7 +1234,7 @@ needs no document.
 
 ### Withdraw or Cancel Leave {#ws-cancel-leave}
 
-1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Requests**.
+1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Leave Requests**.
 2. On the request, press **Withdraw Request** (not answered yet) or **Cancel Leave** (approved).
 3. **Withdraw this request?** or **Cancel this leave?** opens and says how many days go back to your
    balance. Type why in **Reason for Cancelling**, in a few words.
@@ -2825,7 +2825,7 @@ as: brice
 crop: viewport
 sources: client/src/features/hr/my-hr-paged.tsx
 marks:
-  1: navigation "Leave views" | Leave Balance and My Requests
+  1: navigation "Leave views" | Leave Balance and My Leave Requests
   2: text "2026: 27.5 earned, 5 taken" | Where the days come from
   3: button "Request Leave" | Ask HR for leave
 ```

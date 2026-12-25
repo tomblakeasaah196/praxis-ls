@@ -576,7 +576,7 @@ suivantes »). Une tâche enfant ne peut pas se répéter.
 ### Ajouter un observateur {#ws-task-watchers needs="MOD-00A edit"}
 
 Un observateur est prévenu quand la tâche change de colonne ou qu'un blocage sur elle est levé, et il peut
-recevoir un ping.
+recevoir une relance.
 
 1. Ouvrez la tâche.
 2. Sous **Watching** (« Observateurs »), tapez un nom dans **Add a Watcher** (« Ajouter un observateur ») et
@@ -584,26 +584,26 @@ recevoir un ping.
 3. Pour retirer quelqu'un, appuyez sur **Remove** (« Retirer ») à côté de son nom. Pour ne plus suivre une
    tâche vous-même, appuyez sur **Stop Watching** (« Ne plus suivre »).
 
-### Envoyer un ping aux personnes d'une tâche {#ws-task-ping needs="MOD-00A edit"}
+### Relancer les personnes d'une tâche {#ws-task-ping needs="MOD-00A edit"}
 
-Un ping est une relance, par exemple « Des nouvelles ? », envoyée sous forme de notification à l'auteur de la
-tâche, à la personne à qui elle est attribuée et à ses observateurs. Il ne vous est jamais envoyé, ni à
-personne d'autre.
+Une relance est un court message, par exemple « Des nouvelles ? », envoyé sous forme de notification à
+l'auteur de la tâche, à la personne à qui elle est attribuée et à ses observateurs. Elle ne vous est jamais
+envoyée, ni à personne d'autre.
 
-![Envoyer un ping aux personnes d'une tâche](shot:ws-task-ping)
+![Relancer les personnes d'une tâche](shot:ws-task-ping)
 
 1. Ouvrez la tâche.
-2. Sous **Watching** (« Observateurs »), appuyez sur **Ping everyone on this task** (« Envoyer un ping à tout
-   le monde »). **The ping goes to** (« Le ping est envoyé à ») liste qui le recevra, et pourquoi :
+2. Sous **Watching** (« Observateurs »), appuyez sur **Ping everyone on this task** (« Relancer tout le
+   monde »). **The ping goes to** (« La relance est envoyée à ») liste qui la recevra, et pourquoi :
    **Creator** (« Auteur »), **Assignee** (« Responsable ») ou **Watcher** (« Observateur »).
 3. Tapez un message si vous le souhaitez. Il est facultatif.
-4. Appuyez sur **Send the ping** (« Envoyer le ping »). Pinged 1 person (« Ping envoyé à 1 personne »), ou le nombre de personnes, s'affiche.
+4. Appuyez sur **Send the ping** (« Envoyer la relance »). Pinged 1 person (« Relance envoyée à 1 personne »), ou le nombre de personnes, s'affiche.
    Appuyez sur **Cancel** (« Annuler ») pour ne rien envoyer.
 
 Quand personne d'autre n'est sur la tâche, le bouton ne peut pas être utilisé : attribuez la tâche ou ajoutez
 d'abord un observateur.
 
-[Vidéo : envoyer un ping aux personnes d'une tâche](video:ws1-your-day@05:07)
+[Vidéo : relancer les personnes d'une tâche](video:ws1-your-day@05:07)
 
 ### Signaler un blocage {#ws-task-blockage needs="MOD-00A edit"}
 
@@ -735,7 +735,7 @@ l'utiliser.
 | That would make the two tasks wait for each other, so neither could ever start. (« Les deux tâches s'attendraient l'une l'autre, et aucune ne pourrait commencer. ») | L'autre tâche attend déjà celle-ci. | Retirez l'une des deux attentes. |
 | That dependency is already recorded. (« Cette dépendance est déjà enregistrée. ») | Cette tâche attend déjà celle-là. | Rien. |
 | No task matches that. (« Aucune tâche ne correspond. ») | Aucune tâche que vous pouvez voir ne contient ces mots. | Essayez un autre mot. |
-| There is nobody to ping. Assign the task or add a watcher first. (« Il n'y a personne à qui envoyer un ping. Attribuez la tâche ou ajoutez un observateur. ») | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
+| There is nobody to ping. Assign the task or add a watcher first. (« Il n'y a personne à relancer. Attribuez la tâche ou ajoutez d'abord un observateur. ») | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
 | Say what is blocking the work. A blockage with no note is a badge with nothing behind it. (« Dites ce qui bloque le travail. Un blocage sans note n'explique rien à personne. ») | Le champ du blocage est vide. | Dites ce qui bloque le travail. |
 | Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand vous avez ajouté des personnes, il indique aussi combien ont été prévenues. | Rien. |
 | A finished task cannot be blocked. Reopen it first if the hold is real. (« Une tâche terminée ne peut pas être bloquée. Rouvrez-la d'abord si le blocage est réel. ») | La tâche est **Done** ou annulée. | Changez d'abord son statut. |
@@ -1283,7 +1283,7 @@ Votre pointage d'entrée s'affiche dans ce tableau dès que vous le faites.
 ## Congés {#ws-my-hr-leave screen=/workspace/my-hr?tab=leave}
 
 Leave a deux vues : **Leave Balance** (« Solde de congés »), les jours qui vous restent pour chaque type de
-congé, et **My Requests** (« Mes demandes »), tous les congés que vous avez demandés.
+congé, et **My Leave Requests** (« Mes demandes de congé »), tous les congés que vous avez demandés.
 
 ![Votre solde de congés](shot:ws-my-hr-leave)
 
@@ -1326,7 +1326,7 @@ Comment vous obtenez vos jours :
    Sous les dates, Praxis indique ce que le congé utilise, par exemple *This uses 4 days of 2026, 18.5 left.*
    (« Cette demande utilise 4 jours de 2026, il en restera 18,5. »), et l'origine de vos jours.
 4. Appuyez sur **Send Request** (« Envoyer la demande »). **Leave request sent to HR.** (« Demande de congé envoyée aux RH. ») s'affiche, et la
-   demande se trouve sous **My Requests** (« Mes demandes ») avec le statut **Requested** (« Demandé »). Les
+   demande se trouve sous **My Leave Requests** (« Mes demandes de congé ») avec le statut **Requested** (« Demandé »). Les
    RH sont prévenues.
 
 Les week-ends et les jours fériés compris dans les dates ne sont pas comptés. Quand un type de congé exige un
@@ -1351,9 +1351,9 @@ aucun document.
 | Un message indiquant que les dates ne contiennent que des week-ends et des jours fériés | Chaque jour choisi est un week-end ou un jour férié. | Vérifiez les dates. |
 | No employee record on this account (« Aucune fiche employé sur ce compte ») | Votre compte n'est lié à aucun employé. | Demandez aux RH de le lier. |
 
-## Mes demandes {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
+## Mes demandes de congé {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
 
-**My Requests** (« Mes demandes ») liste tous les congés que vous avez demandés, du plus récent au plus
+**My Leave Requests** (« Mes demandes de congé ») liste tous les congés que vous avez demandés, du plus récent au plus
 ancien, 25 à la fois.
 
 ![Vos demandes de congé](shot:ws-my-hr-leave-requests)
@@ -1375,7 +1375,7 @@ ancien, 25 à la fois.
 ### Retirer ou annuler un congé {#ws-cancel-leave}
 
 1. Ouvrez [My Workspace · My HR](/workspace/my-hr), appuyez sur **Leave** (« Congés »), puis sur
-   **My Requests** (« Mes demandes »).
+   **My Leave Requests** (« Mes demandes de congé »).
 2. Sur la demande, appuyez sur **Withdraw Request** (« Retirer la demande ») (pas encore de réponse) ou sur
    **Cancel Leave** (« Annuler le congé ») (approuvé).
 3. **Withdraw this request?** (« Retirer cette demande ? ») ou **Cancel this leave?** (« Annuler ce congé ? »)
@@ -2231,7 +2231,7 @@ des filtres pour les atteindre.
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications), ou appuyez sur **View all
    notifications** (« Voir toutes les notifications ») sous la cloche.
 2. Appuyez sur le titre de la notification. Ce qu'elle concerne s'ouvre, par exemple la tâche pour laquelle
-   vous avez reçu un ping, et la notification est marquée comme lue.
+   quelqu'un vous a relancé, et la notification est marquée comme lue.
 
 Un titre en texte simple ne mène nulle part : le message est toute la notification. Un titre est aussi en
 texte simple quand il concerne un écran que votre accès n'inclut pas.
@@ -2687,9 +2687,9 @@ fonction est désactivée.
 
 ```legend ws-task-ping
 1: Ajoute une personne qui suit la tâche
-2: Qui reçoit le ping, et pourquoi
+2: Qui reçoit la relance, et pourquoi
 3: Votre message, si vous en avez un
-4: Envoie le ping
+4: Envoie la relance
 ```
 
 ```legend ws-task-blockage-add

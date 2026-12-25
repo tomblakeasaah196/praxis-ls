@@ -24,11 +24,11 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** A bare `YYYY-MM-DD` as midnight at the start of that day in the workplace zone. */
 function dayStart(value, tz, field) {
   const m = DAY.exec(String(value));
-  if (!m) throw new AppError("VALIDATION_ERROR", `${field} must be a date (YYYY-MM-DD)`, 422, { [field]: ["Use YYYY-MM-DD"] });
+  if (!m) throw new AppError("VALIDATION_ERROR", "Choose a valid date.", 422, { [field]: ["Use YYYY-MM-DD"] });
   const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const check = new Date(Date.UTC(year, month - 1, day));
   if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-    throw new AppError("VALIDATION_ERROR", `${field} is not a real date`, 422, { [field]: ["Not a real date"] });
+    throw new AppError("VALIDATION_ERROR", "That date does not exist.", 422, { [field]: ["Not a real date"] });
   }
   return { year, month, day, tz };
 }

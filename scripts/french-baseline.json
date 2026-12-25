@@ -4097,16 +4097,6 @@
   "{{sheet}} stopped at {{exported}} rows, the most one file ho… #3065133a",
   "{{sheet}} stopped at {{exported}} rows, the most one file ho… #9391dc22"
  ],
- "src/modules/ai/assistant/assistant.controller.js": [
-  "That is not an answer table."
- ],
- "src/modules/ai/assistant/assistant.service.js": [
-  "That answer is not one of yours.",
-  "That table is not part of one of your answers."
- ],
- "src/modules/ai/assistant/assistant.validator.js": [
-  "at least one of title, pinned or archived is required"
- ],
  "src/modules/ai/governance/governance.service.js": [
   "Feature flag {{featureKey}} not found",
   "The monthly AI budget must be zero or more"
@@ -4391,49 +4381,6 @@
   "Unknown retirement kind {{kind}}",
   "kind must be one of {{RETIREMENT_KINDS}}"
  ],
- "src/modules/dashboard/support/feature-survey.service.js": [
-  "Sign in to answer.",
-  "Some answers are missing or not valid.",
-  "This questionnaire is closed: it cannot be forwarded.",
-  "This questionnaire is closed: it no longer takes answers.",
-  "This questionnaire was not sent to your organisation."
- ],
- "src/modules/dashboard/support/feature-survey.validator.js": [
-  "Invalid request body",
-  "This questionnaire was not sent to your organisation."
- ],
- "src/modules/dashboard/support/support.controller.js": [
-  "Only an administrator of your organisation can forward a questionnaire."
- ],
- "src/modules/dashboard/support/support.validator.js": [
-  "Invalid request body"
- ],
- "src/modules/dashboard/workspace/tasks.service.js": [
-  "A finished task cannot be blocked. Reopen it first if the hold is real.",
-  "A reminder is relative OR at a time, never both.",
-  "A reminder needs minutes-before or a time; an empty one is not armed.",
-  "A repeating task needs a due date to repeat from. Set one, o… #a96a06ad",
-  "A task cannot wait for itself.",
-  "Minutes-before must be a whole number, zero or more.",
-  "Repeat rule: {{message}}",
-  "That task is already a child task. Work breaks down one leve… #9ab2c167",
-  "That would make the two tasks wait for each other, so neithe… #b4b39dc5",
-  "The reminder's exact time is not a readable moment.",
-  "There is nobody to ping. Assign the task or add a watcher first.",
-  "This task already has an active blockage. Resolve it before… #b98b308f",
-  "This task has an active blockage: \"{{note}}\". Resolve the bl… #6c7f311c",
-  "This task is still waiting on another task. Finish it, or ov… #29db1601",
-  "This task is still waiting on {{blocking_count}} other tasks… #d766b666",
-  "this dependency already exists",
-  "{{n}} event is already booked at {{location}} during this ti… #b27bbe5c",
-  "“{{label}}” is a milestone of another operations file. Pick… #5022541b"
- ],
- "src/modules/dashboard/workspace/tasks.validator.js": [
-  "a blockage needs an explanation",
-  "a reminder is minutes-before OR at a time, not both and not neither",
-  "expected YYYY-MM-DD, YYYY-MM-DDTHH:mm, or an ISO 8601 instant",
-  "invite a user OR name an external attendee, not both and not neither"
- ],
  "src/modules/documents/template/template.routes.js": [
   "No permission to generate {{docType}} documents (needs {{owningKey}})",
   "No permission to view {{docType}} documents (needs {{owningKey}})",
@@ -4585,46 +4532,6 @@
  "src/modules/fleet/work_order/work_order.service.js": [
   "Cannot add parts to a {{status}} work order",
   "Cannot move work order {{status}} → {{status2}}"
- ],
- "src/modules/help/help-video-views.service.js": [
-  "There is no such video."
- ],
- "src/modules/help/help-video.controller.js": [
-  "There is no such video."
- ],
- "src/modules/help/help-video.files.js": [
-  "The poster must be a JPEG, PNG or WebP picture.",
-  "This is not a WebVTT file: it must start with WEBVTT. Use th… #a1064114"
- ],
- "src/modules/help/help-video.service.js": [
-  "Piece {{n}} is not one of the {{piece_count}} pieces of this file.",
-  "Piece {{n}} should be {{expected}} bytes and arrived as {{body}}.",
-  "Pieces {{value}} have not arrived.",
-  "Pieces {{value}}… have not arrived.",
-  "That file is already uploaded.",
-  "That file is {{bytes}} MB; the limit for this file is {{max}} MB.",
-  "That upload is already finished. Start a new one to replace the files.",
-  "That upload was not found. Start it again.",
-  "The file arrived incomplete. Upload it again.",
-  "The video's length does not match this release's manifest.",
-  "There is no such video.",
-  "This release changed the video's length. Upload the new file… #c2419bdc",
-  "This release ships no video by that name.",
-  "This video has no file yet.",
-  "This video is not part of your access.",
-  "This video is {{seconds}} ({{seconds2}} s) long; this releas… #f61848fd",
-  "This video link has expired. Open the video again.",
-  "Upload the video's files before publishing it."
- ],
- "src/modules/help/help-video.tickets.js": [
-  "This video link has expired. Open the video again."
- ],
- "src/modules/help/help-video.validator.js": [
-  "A piece is at most {{PIECE_BYTES}} bytes.",
-  "Send the piece as application/octet-stream."
- ],
- "src/modules/help/help.controller.js": [
-  "Help page not found"
  ],
  "src/modules/hr/candidate/candidate.controller.js": [
   "Candidate not found",
@@ -5472,13 +5379,6 @@
   "This category is used by {{usage}} treasury account(s). Deac… #9b7f5c46",
   "Treasury category not found"
  ],
- "src/modules/notification/notification.service.js": [
-  "A rotation token and a valid PushSubscription are required",
-  "A valid PushSubscription (endpoint + keys) is required",
-  "That rotation token is not valid",
-  "{{field}} is not a real date",
-  "{{field}} must be a date (YYYY-MM-DD)"
- ],
  "src/modules/operations/_shared/live-service-types.js": [
   "Service types are the same in Live and Test, and are changed… #1aea7f13"
  ],
@@ -5896,9 +5796,6 @@
   "{{field}} must be a string or null",
   "{{field}} must be {{MAX_FONT_LEN}} characters or fewer"
  ],
- "src/modules/preference/preference.validator.js": [
-  "Invalid request body"
- ],
  "src/modules/procurement/goods_received/goods_received.controller.js": [
   "GRN not found"
  ],
@@ -6223,7 +6120,6 @@
   "{{field}} names \"{{id}}\", which is not a KPI in the catalog."
  ],
  "src/modules/security/role_kpi/role_kpi.validator.js": [
-  "Invalid request body",
   "PUT requires an explicit `config` (use null to reset)"
  ],
  "src/modules/security/scope/scope.members.js": [
@@ -6237,9 +6133,6 @@
   "That parent sits beneath this scope: it would make the organigramme loop",
   "That person is not in HR records, or has left",
   "This department still has {{held}}. Move them first, then remove it."
- ],
- "src/modules/security/scope/scope.validator.js": [
-  "Invalid request body"
  ],
  "src/modules/security/session/session.service.js": [
   "Sessions aren't deleted. Revoke it with POST /sessions/:id/k… #38169ec6"
@@ -6320,133 +6213,6 @@
   "Unknown platform '{{platform}}'.",
   "Unknown service type key(s): {{unknown}}.",
   "Unknown service type: {{unknown}}. Pick one from the catalogue."
- ],
- "src/modules/smartcomm/smartcomm.call.pipeline.service.js": [
-  "A draft can be rewritten {{REGENERATE_MAX}} times",
-  "A part can be re-run {{PART_MAX_MANUAL_RUNS}} times",
-  "A recording part exceeds {{MAX_PART_BYTES}} MB",
-  "Call not found",
-  "Call recording is switched off for this company",
-  "No audio in this upload",
-  "Only a draft that has not been sent can be regenerated",
-  "Only a part that failed can be re-run",
-  "Only the caller can send this summary",
-  "Part {{maxPart}} was already uploaded for this side",
-  "That draft was discarded",
-  "That language is not supported",
-  "That part of the recording does not exist",
-  "That recording part could not be read as audio.",
-  "That recording part is too large to upload. The rest of the… #8855adfa",
-  "That summary has already been sent",
-  "The audio for that part has been deleted",
-  "The draft is already in that language",
-  "The part is not a complete WebM, MP4 or Ogg audio file",
-  "The summary could not be rewritten right now. Try again.",
-  "There is no draft waiting to be discarded",
-  "There is no summary for this call yet",
-  "There is nothing recorded yet",
-  "This call ended too long ago to add its recording.",
-  "This call is not being recorded.",
-  "This call no longer accepts recordings",
-  "This call was answered without recording",
-  "This call's recording has reached its size limit",
-  "This call's recording is too large to store any more of it.",
-  "This side already declared a different number of parts",
-  "This side declared {{declared}} parts",
-  "You can only complete your own side of a call",
-  "You can only upload your own side of a call"
- ],
- "src/modules/smartcomm/smartcomm.call.service.js": [
-  "Call not found",
-  "Calls are available on direct conversations",
-  "That person has calls on do not disturb",
-  "That person is not taking calls right now. Send them a message instead.",
-  "That person's account is not active",
-  "The caller cannot answer their own call",
-  "This call has already ended",
-  "Too many calls just now. Try again in a minute."
- ],
- "src/modules/smartcomm/smartcomm.controller.js": [
-  "No file in this upload",
-  "No preview image for that link",
-  "Test run not found",
-  "The live transcript upload has been retired"
- ],
- "src/modules/smartcomm/smartcomm.diagnostics.service.js": [
-  "Recording passes on the server's check of the uploaded parts",
-  "Step \"{{key}}\" is not reported by the device",
-  "Test calls are limited to {{DAILY_CAP}} runs a day for your… #7368197d",
-  "Test run not found",
-  "That signal does not belong to this run",
-  "The part is empty",
-  "The part is too large",
-  "This test run has finished"
- ],
- "src/modules/smartcomm/smartcomm.env.js": [
-  "Chat is real in both modes, so work done in TEST is not posted to it"
- ],
- "src/modules/smartcomm/smartcomm.erp.service.js": [
-  "Type at least two characters"
- ],
- "src/modules/smartcomm/smartcomm.media.service.js": [
-  "A voice note is capped at two minutes",
-  "Media exceeds {{MAX_MEDIA_BYTES}} MB",
-  "That attachment is not a voice note",
-  "That file is larger than {{MAX_MEDIA_BYTES}} MB. Send it as… #058fd96a",
-  "That recording is longer than two minutes. Send it in parts,… #1dbe24b1"
- ],
- "src/modules/smartcomm/smartcomm.people.js": [
-  "Person not found"
- ],
- "src/modules/smartcomm/smartcomm.repo.js": [
-  "This list position is not one the server gave out"
- ],
- "src/modules/smartcomm/smartcomm.routes.js": [
-  "Chat no longer has Mute: everyone is told of every message."
- ],
- "src/modules/smartcomm/smartcomm.schedule.service.js": [
-  "A message needs text or attachments",
-  "Call summaries are shared from the call, not attached",
-  "Choose a future time within one year",
-  "Choose a valid timezone",
-  "File must belong to this conversation",
-  "Media must belong to this conversation",
-  "Pending scheduled message not found",
-  "Record reference is incomplete",
-  "Reply must belong to this conversation",
-  "Scheduled delivery is not available in this environment",
-  "This conversation is not available for sending",
-  "This request key was already used for another schedule"
- ],
- "src/modules/smartcomm/smartcomm.service.js": [
-  "A direct conversation has only its two people and no name of its own.",
-  "A member is an admin or a member.",
-  "An auditor's conversation cannot be left.",
-  "Choose a PNG, JPG, WEBP or GIF picture.",
-  "Message info is for messages you sent",
-  "Message was deleted",
-  "No file in this upload",
-  "Only the group's admins can change it.",
-  "Only the person who owns this group can make or remove admins.",
-  "Only the person who owns this group can remove an admin.",
-  "Quick phrase not found",
-  "That person is not in this group.",
-  "The group's owner cannot be removed.",
-  "The group's owner is always its admin.",
-  "The picture must be 5 MB or smaller.",
-  "You can only delete your own message",
-  "You can only edit your own message"
- ],
- "src/modules/smartcomm/smartcomm.turn.secret.service.js": [
-  "rotation needs TURN_SECRET_SOURCE=vault on the host",
-  "there is no secret to rotate — set one first"
- ],
- "src/modules/smartcomm/smartcomm.validator.js": [
-  "Call summaries are shared from the call, not attached",
-  "Keep the description under 500 characters.",
-  "at most 20 details",
-  "not a domain name",
-  "send exactly one of archived, pinned"
  ],
  "src/modules/treasury/treasury_transfer/treasury_transfer.controller.js": [
   "Transfer not found"
@@ -6696,7 +6462,6 @@
  ],
  "src/modules/workflow/workflow.validator.js": [
   "Choose who answers this step.",
-  "Invalid request body",
   "The upper amount is below the lower one."
  ],
  "src/server.js": [

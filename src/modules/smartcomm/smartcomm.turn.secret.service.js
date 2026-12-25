@@ -192,7 +192,7 @@ async function rotate({ actor = null, now = Date.now() } = {}) {
   const stored = parseStored(row && row.secret);
   const current = stored.current || String(config.TURN_CREDENTIAL_SECRET || "");
   if (!current) {
-    const e = new Error("there is no secret to rotate — set one first");
+    const e = new Error("there is no secret to rotate. Set one first");
     e.status = 409;
     throw e;
   }

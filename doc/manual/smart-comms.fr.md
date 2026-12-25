@@ -9,23 +9,23 @@ Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration 
 et compose votre signature e-mail. Chacun voit les onglets que son rôle autorise : vous n'avez donc peut-être
 pas les cinq.
 
-Chat, Calls et Mail sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
-**TEST** : un collègue est le même collègue dans les deux. Le Client Inbox et Email Setup suivent le
+Les discussions, les appels et la messagerie sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
+**TEST** : un collègue est le même collègue dans les deux. La boîte de réception clients et la configuration e-mail suivent le
 sélecteur : dans **TEST**, ils montrent les clients d'exemple et les paramètres de test.
 
-## Chat {#sc-chat screen=/comms}
+## Discussions {#sc-chat screen=/comms}
 
-Chat est la messagerie interne de votre entreprise : une conversation directe avec un collègue, ou un groupe
-avec plusieurs. Vous pouvez envoyer du texte, des fichiers, des fiches de Praxis et des messages vocaux, et
+C'est là que vous discutez entre collègues : une conversation directe avec un collègue, ou un groupe
+avec plusieurs. Vous pouvez envoyer du texte, des fichiers, des fiches de Praxis et des notes vocales, et
 appeler un collègue depuis votre conversation directe avec lui.
 
-![Chat, avec vos conversations à gauche](shot:sc-chat)
+![Discussions, avec vos conversations à gauche](shot:sc-chat)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Les onglets | **Chat** (« Discussions »), **Mail** (« Messagerie »), **Client Inbox** (« Boîte de réception clients »), **Calls** (« Appels ») et **Email Setup** (« Configuration e-mail ») : ceux que votre rôle peut ouvrir |
 | **Chats** (« Discussions ») | Vos conversations, les plus récentes d'abord. Le nombre à côté du titre compte celles qui ont des messages que vous n'avez pas lus |
-| **New** (« Nouveau ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
+| **New** (« Nouvelle ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
 | **Search conversations** (« Rechercher des conversations ») | Trouve une conversation par le nom d'une personne, le nom du groupe ou un mot de ses messages |
 | Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
 | **Missed voice call** (« Appel vocal manqué ») | Le dernier élément de cette conversation est un appel resté sans réponse. Un appel que vous avez passé affiche **Outgoing voice call** (« Appel vocal sortant ») avec sa durée, par exemple 4 min |
@@ -33,15 +33,15 @@ appeler un collègue depuis votre conversation directe avec lui.
 Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation l'ouvre, et **Back to chats**
 (« Retour aux discussions ») ramène à la liste.
 
-[Vidéo : un tour de Chat](video:sc1-chat-and-calls@00:29)
+[Vidéo : un tour des discussions](video:sc1-chat-and-calls@00:29)
 
-### Garder Chat et Mail ouverts pendant que vous travaillez {#sc-drawer}
+### Garder vos discussions et votre messagerie ouvertes pendant que vous travaillez {#sc-drawer}
 
 Vous pouvez garder vos conversations et votre courrier à côté de n'importe quel écran, sans quitter ce que
 vous faites.
 
-1. Appuyez sur **Messages** dans les raccourcis à gauche. **Chat and Mail** (« Chat et Mail ») s'ouvre à
-   droite, par-dessus l'écran où vous êtes. ![Chat et Mail à côté d'un autre écran](shot:sc-drawer)
+1. Appuyez sur **Messages** dans les raccourcis à gauche. **Chat and Mail** (« Discussions et messagerie ») s'ouvre à
+   droite, par-dessus l'écran où vous êtes. ![Discussions et messagerie à côté d'un autre écran](shot:sc-drawer)
 2. Appuyez sur **Chat** ou **Mail** en haut pour passer de l'un à l'autre. Chacun fonctionne comme sur sa
    propre page, un volet à la fois : appuyez sur une conversation pour l'ouvrir, et sur la flèche de retour
    pour revenir à la liste.
@@ -54,19 +54,19 @@ vous faites.
    nouveau sur l'épingle.
 5. Appuyez sur **Close** (« Fermer ») pour le ranger. Appuyez de nouveau sur **Messages** pour l'ouvrir.
 
-Ce que vous étiez en train d'écrire est gardé. Pendant que vous enregistrez un message vocal, qu'un fichier
+Ce que vous étiez en train d'écrire est gardé. Pendant que vous enregistrez une note vocale, qu'un fichier
 attend d'être envoyé ou que vous écrivez un e-mail, un clic ailleurs le laisse ouvert.
 
 Il reste tel que vous l'avez laissé quand vous passez à un autre écran. Un lien dans un message, par exemple
 une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit à sa barre, sauf s'il est épinglé. **Open Full Page**
-(« Ouvrir en pleine page ») ouvre la page complète de Chat ou de Mail. Sur un téléphone, il occupe tout
+(« Ouvrir en pleine page ») ouvre la page complète des discussions ou de la messagerie. Sur un téléphone, il occupe tout
 l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se place au-dessus.
 
 ### Lire une conversation et y répondre {#sc-chat-read}
 
 1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur une conversation. Ses messages s'ouvrent à côté de la
    liste, et ils sont marqués comme lus pour vous. ![Une conversation de groupe](shot:sc-chat-thread)
-2. Saisissez votre message dans **Write a message** et envoyez-le.
+2. Saisissez votre message dans **Write a message** (« Écrire un message ») et envoyez-le.
 3. Pour répondre à un message précis, pointez-le et appuyez sur **Reply to this message** (« Répondre à ce
    message »). Votre réponse affiche au-dessus d'elle le message auquel elle répond, comme sur l'image.
    Appuyez sur cette citation pour aller au message auquel elle répond : la conversation défile jusqu'à lui
@@ -79,7 +79,7 @@ l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se
 | L'heure, par exemple `09:41` | Le moment de l'envoi. Les jours sont séparés par **Today** (« Aujourd'hui »), **Yesterday** (« Hier ») ou la date, par exemple `29 Nov 2026` |
 | Une coche | Envoyé |
 | Deux coches | Distribué à tous les participants de la conversation |
-| Deux coches colorées, **Read** | Tout le monde l'a lu |
+| Deux coches colorées, **Read** (« Lu ») | Tout le monde l'a lu |
 | **(edited)** (« (modifié) ») | Il a été modifié après l'envoi |
 | **This message was deleted** (« Ce message a été supprimé ») | Son auteur l'a supprimé pour tout le monde |
 | **Not sent** (« Non envoyé ») avec **Retry** (« Réessayer ») | Il n'a pas quitté votre appareil. Appuyez sur **Retry** |
@@ -122,8 +122,8 @@ animée.
 2. Continuez à taper le début d'un nom pour réduire la liste, ou parcourez-la avec les flèches.
 3. Appuyez sur **Enter** (Entrée) ou **Tab** (Tabulation), ou appuyez sur la personne, pour écrire son nom.
    Il s'affiche dans la couleur d'accent.
-4. Choisissez **@all**, **Everyone in this conversation** (« Tout le monde dans cette conversation »), pour
-   nommer tous les membres à la fois. Puis envoyez.
+4. Choisissez **@all** (« @tous »), **Everyone in this conversation** (« Tout le monde dans cette
+   conversation »), pour nommer tous les membres à la fois. Puis envoyez.
 
 | Ce qui se passe | Pour qui |
 |---|---|
@@ -131,12 +131,12 @@ animée.
 | La même notification pour **@all** | Chaque membre du groupe |
 | **@** à côté de la conversation, lu **You were mentioned** (« Nouvelle mention ») | Toute personne nommée dans un message qu'elle n'a pas encore lu |
 | Une bulle au bord coloré, et votre propre nom sur fond de la couleur d'accent | Toute personne nommée, quand elle lit la conversation |
-| **1 mention of you, jump to it** (« 1 mention de vous, y aller ») | Toute personne nommée dont la mention se trouve plus haut que ce qui est affiché. Appuyez dessus pour aller au message |
+| **1 mention of you, jump to it** (« 1 message vous mentionne : l'afficher ») | Toute personne nommée dont la mention se trouve plus haut que ce qui est affiché. Appuyez dessus pour aller au message |
 
 Seuls les membres de la conversation peuvent être nommés. Appuyer sur un nom dans un message ouvre la fiche
 de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la personne ajoutée est prévenue.
 
-### Envoyer un fichier, une fiche ou un message vocal {#sc-chat-attach needs="MOD-64T create"}
+### Envoyer un fichier, une fiche ou une note vocale {#sc-chat-attach needs="MOD-64T create"}
 
 1. Dans une conversation, appuyez sur **Add to Message** (« Ajouter au message »).
 2. Choisissez ce que vous ajoutez :
@@ -148,13 +148,13 @@ de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la per
    | **Insert Emoji** (« Insérer un émoji ») | Un émoji dans votre texte |
 
 3. Ajoutez du texte si vous le souhaitez, et envoyez.
-4. Pour un message vocal, appuyez sur **Record a voice note** (« Enregistrer un message vocal »), parlez, puis
-   envoyez-le. Un message vocal peut être transcrit pour pouvoir être lu.
+4. Pour une note vocale, appuyez sur **Record a voice note** (« Enregistrer une note vocale »), parlez, puis
+   envoyez-le. Une note vocale peut être transcrite pour pouvoir être lue.
 
 Tous les participants de la conversation peuvent ouvrir et télécharger ses fichiers. Une personne qui quitte
 la conversation ne peut plus les ouvrir.
 
-[Vidéo : un fichier, une fiche ou un message vocal](video:sc1-chat-and-calls@01:59)
+[Vidéo : un fichier, une fiche ou une note vocale](video:sc1-chat-and-calls@01:59)
 
 ### Agir sur un message {#sc-chat-message}
 
@@ -165,7 +165,7 @@ appuyez longuement sur le message :
 |---|---|
 | **Reply** (« Répondre ») | Répond à ce message ([Lire une conversation et y répondre](#sc-chat-read)) |
 | **Forward** (« Transférer ») | L'envoie dans une autre conversation. Choisissez la conversation et appuyez sur **Forward** |
-| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde dans vos messages favoris, pour vous seul |
+| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde parmi vos messages marqués d'une étoile, pour vous seul |
 | **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
 | {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, après confirmation avec **Delete Message** (« Supprimer le message ») |
@@ -179,13 +179,13 @@ conversation imprimée une preuve ([Imprimer et authentifier une conversation](#
 
 [Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
 
-### Les tâches qui arrivent dans Chat {#sc-chat-task}
+### Les tâches qui arrivent dans vos discussions {#sc-chat-task}
 
 Quand quelqu'un vous confie une tâche, elle vous parvient aussitôt comme un message direct de cette personne,
 avec la tâche en dessous. Le message porte la mention **Automatic message** (« Message automatique »), car
 Praxis l'écrit au nom de cette personne.
 
-![Une tâche confiée dans Chat](shot:sc-chat-task)
+![Une tâche confiée dans une discussion](shot:sc-chat-task)
 
 La carte est vivante : elle montre toujours la tâche telle qu'elle est maintenant, avec sa priorité, son
 statut, son échéance quand elle en a une, et la personne qui s'en occupe. Appuyez sur **Open Task** (« Ouvrir
@@ -209,7 +209,7 @@ Une nouvelle demande venue de votre site, un message, un paiement à vérifier :
 personnes habilitées à ce travail. La carte dit ce que la personne souhaite, qui appeler, et combien de
 personnes l'ont reçue.
 
-![Une tâche envoyée à votre équipe dans Chat](shot:sc-chat-team-task)
+![Une tâche envoyée à votre équipe dans une discussion](shot:sc-chat-team-task)
 
 Appuyez sur **Take It** (« Je m'en occupe ») et la tâche est à vous. La carte de chacun affiche alors votre
 nom, et personne d'autre ne peut la prendre
@@ -238,7 +238,7 @@ historique verrouillé avant d'imprimer. Seules les personnes de la conversation
 |---|---|
 | Chaque message | Son numéro, son auteur, son heure, et quand il a été distribué et lu |
 | Un message modifié ou supprimé | Une mention avec l'heure. Un message supprimé garde son numéro, sans ses mots |
-| Un message écrit par Praxis | Une mention qui dit que le système l'a écrit au nom de cette personne ([Les tâches qui arrivent dans Chat](#sc-chat-task)) |
+| Un message écrit par Praxis | Une mention qui dit que le système l'a écrit au nom de cette personne ([Les tâches qui arrivent dans vos discussions](#sc-chat-task)) |
 | Les photos | Les photos elles-mêmes |
 | Les notes vocales | Leurs mots, transcrits automatiquement, et leur durée |
 | Les fichiers | Leur nom et leur empreinte, pas leur contenu |
@@ -257,7 +257,7 @@ Personne dans la conversation n'est prévenu.
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
-1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouveau »).
+1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouvelle »).
 2. Cherchez un collègue par son nom ou son poste, et appuyez sur son nom.
 3. Pour une conversation directe, appuyez sur **Start Chat** (« Démarrer la discussion »). Si vous en avez
    déjà une avec cette personne, elle s'ouvre.
@@ -277,8 +277,8 @@ Personne dans la conversation n'est prévenu.
 
 | Sur la carte | Ce qu'elle montre |
 |---|---|
-| On leave until 20/12/2026 | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
-| **Work** (« Travail ») | Son service, son site, son **Manager**, son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Heures ouvrées ») et sa date d'arrivée, **Joined** (« Arrivée ») |
+| On leave until 20/12/2026 (« En congé jusqu'au 20/12/2026 ») | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
+| **Work** (« Travail ») | Son service, son site, son responsable, **Line Manager** (« Responsable hiérarchique »), son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Horaires de travail ») et sa date d'arrivée, **Joined** (« Arrivée ») |
 | **Contact** | Son e-mail professionnel et ses téléphones. Appuyez sur l'un d'eux pour écrire ou appeler |
 | **Shared With You** (« Partagé avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
 
@@ -286,7 +286,7 @@ Appuyez sur le nom du responsable pour voir sa carte ; **Back** (« Retour ») r
 monde voit la même carte : seules des informations professionnelles y figurent.
 
 Appuyez sur une photo sous **Shared With You** (« Partagé avec vous ») pour la voir en grand, puis sur
-**Show in Chat** (« Afficher dans le chat ») pour aller au message qui l'a apportée : la conversation
+**Show in Chat** (« Afficher dans la conversation ») pour aller au message qui l'a apportée : la conversation
 s'ouvre, défile jusqu'à lui et l'entoure un instant. Le compte à côté des photos, par exemple 18 photos,
 3 fichiers, ouvre toutes les photos et tous les fichiers que vous avez partagés ; appuyez sur **Files**
 (« Fichiers ») pour les fichiers, et sur **Show in Chat** à côté de l'un d'eux pour aller à son message.
@@ -300,27 +300,27 @@ Une notification indiquant qu'un collègue vous a nommé s'ouvre de la même fa�
 2. **Group Info** montre la photo du groupe, son nom, son nombre de membres, sa description, qui l'a créé
    et quand, ainsi que les photos et fichiers qui y ont été partagés.
 3. Appuyez sur un membre pour lui envoyer un **Message** ou l'appeler avec **Call** (« Appeler »), ou sur
-   **View Profile** (« Voir le profil ») pour voir sa carte. Au delà de six membres, **Search Members**
+   **View Profile** (« Voir le profil ») pour voir sa carte. Au-delà de six membres, **Search Members**
    (« Rechercher des membres ») en trouve un par son nom.
 4. Appuyez sur **Leave Group** (« Quitter le groupe ») en bas pour quitter le groupe, après confirmation.
    Le groupe n'apparaît plus dans vos discussions.
 
-Le créateur du groupe en est le propriétaire, **Owner** (« Propriétaire »), et peut nommer des membres
-admins. Le propriétaire et les admins gèrent le groupe ; les autres membres y lisent et y écrivent.
+Le créateur du groupe en est le propriétaire, **Owner** (« Propriétaire »), et peut donner à
+d'autres membres le rôle d'administrateur. Le propriétaire et les administrateurs gèrent le groupe ; les autres membres y lisent et y écrivent.
 
 | Choix | Qui l'a | Ce qu'il fait |
 |---|---|---|
-| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Retirer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
-| Le nom du groupe | Le propriétaire et les admins | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
-| **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les admins | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
-| **Add People** (« Ajouter des personnes ») | Le propriétaire et les admins | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
-| **Remove from Group** (« Retirer du groupe ») | Le propriétaire et les admins | Retire quelqu'un, après confirmation. Il ne voit plus la conversation ni ses fichiers. Seul le propriétaire peut retirer un admin |
-| **Make Group Admin** (« Nommer admin du groupe ») / **Dismiss as Admin** (« Retirer le rôle d'admin ») | Le propriétaire | Permet à un membre de gérer le groupe, ou le lui retire |
+| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Retirer la photo ») | Le propriétaire et les administrateurs | Définit l'image que tout le monde voit à côté du groupe |
+| Le nom du groupe | Le propriétaire et les administrateurs | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
+| **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les administrateurs | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
+| **Add People** (« Ajouter des personnes ») | Le propriétaire et les administrateurs | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
+| **Remove from Group** (« Retirer du groupe ») | Le propriétaire et les administrateurs | Retire quelqu'un, après confirmation. Il ne voit plus la conversation ni ses fichiers. Seul le propriétaire peut retirer un administrateur |
+| **Make Group Admin** (« Donner le rôle d'administrateur ») / **Dismiss as Admin** (« Retirer le rôle d'administrateur ») | Le propriétaire | Permet à un membre de gérer le groupe, ou le lui retire |
 
 Chaque modification s'affiche dans la conversation sous forme d'une ligne grise que tout le monde voit,
 par exemple « Brice a ajouté Nadège » ou « Nadège a changé la photo du groupe ». Quand le propriétaire
-quitte le groupe, l'admin le plus ancien devient propriétaire, ou le membre le plus ancien s'il n'y a pas
-d'admin.
+quitte le groupe, l'administrateur le plus ancien devient propriétaire, ou le membre le plus ancien s'il n'y
+a pas d'administrateur.
 
 **Conversation Options** propose aussi **Pin** (« Épingler ») et **Unpin** (« Désépingler »), qui gardent la
 conversation en haut de votre liste, pour vous seul. Un groupe ne peut pas être mis en sourdine : chacun
@@ -334,7 +334,7 @@ Un auditeur invité par votre entreprise peut vous poser une question en vous d�
 arrive sous la forme d'une conversation appelée (Auditor) suivie de son nom, et vous seul la voyez.
 Répondez-y comme à toute conversation : vous pouvez écrire, envoyer un fichier et enregistrer un message
 vocal. Les fiches, les appels et les positions ne peuvent pas être envoyés à un auditeur, et la
-conversation ne peut pas être quittée. Votre CEO et les personnes qui gèrent **Portal Access**
+conversation ne peut pas être quittée. Votre directeur général et les personnes qui gèrent **Portal Access**
 (« Accès portail ») peuvent lire toutes les conversations d'un auditeur depuis la ligne de cet auditeur,
 avec **Read Conversations** (« Lire les conversations »). Quand l'accès de l'auditeur prend fin, la
 conversation reste dans votre liste, en lecture seule.
@@ -343,26 +343,26 @@ conversation reste dans votre liste, en lecture seule.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No conversations yet | Vous n'avez encore discuté avec personne. | Appuyez sur **New** (« Nouveau »). |
-| No conversations match. | Rien ne correspond à votre recherche. | Modifiez ou effacez la recherche. |
-| No messages yet: say hello. | La conversation est nouvelle. | Écrivez le premier message. |
-| You can read this conversation but not write in it. | Votre rôle vous permet de lire Chat, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
-| Couldn't send that message. Your draft is still here. | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
-| Couldn't save your edit. Your words are still here. | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
-| The clean-up would have changed what your message says. | Praxis AI a rendu un autre nombre, un autre nom ou un autre sens : sa correction a été refusée. Rien n'a été envoyé. | Envoyez votre message tel quel, ou corrigez-le vous-même. |
-| The clean-up did not work. | Praxis AI n'a pas répondu. Rien n'a été envoyé. | Envoyez votre message tel quel. |
-| This month's AI budget is used up. | Votre entreprise a dépensé ce qu'elle avait prévu pour Praxis AI ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
-| Couldn't delete that message. | La suppression n'a pas abouti. | Réessayez. |
-| That file type isn't accepted here: choose a file instead. | Ce que vous avez collé ou déposé n'est pas un fichier que Chat accepte. | Utilisez **Attach File** (« Joindre un fichier »). |
-| You left the group. | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un admin de vous ajouter à nouveau si besoin. |
-| You are not in this conversation. | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au propriétaire du groupe ou à un admin de vous ajouter. |
-| Only the group's admins can change it. | Vous êtes membre, pas admin. | Adressez-vous au propriétaire ou à un admin. |
-| That message could not be opened. It may have been deleted. | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
-| This auditor's access has ended. The conversation is kept, read only. | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
-| No messages on this day | Personne n'a écrit à la date saisie pour l'impression. | Appuyez sur le bouton qui mène au jour le plus proche avec des messages. |
-| The last message was sent before the first one | Les deux messages à imprimer sont dans le mauvais ordre. | Choisissez un dernier message plus tardif, ou un premier message plus ancien. |
-| This period cannot be certified | Un message ne correspond plus à son historique verrouillé : il a été changé hors de Praxis. | Prévenez votre administrateur, et choisissez une période sans lui. |
-| This period is too long | Elle contient plus qu'un certificat ne peut en contenir. Le message donne la limite. | Choisissez une période plus courte et imprimez le reste ensuite. |
+| No conversations yet (« Aucune conversation pour l'instant ») | Vous n'avez encore discuté avec personne. | Appuyez sur **New** (« Nouvelle »). |
+| No conversations match. (« Aucune conversation ne correspond. ») | Rien ne correspond à votre recherche. | Modifiez ou effacez la recherche. |
+| No messages yet: say hello. (« Pas encore de messages : dites bonjour. ») | La conversation est nouvelle. | Écrivez le premier message. |
+| You can read this conversation but not write in it. (« Vous pouvez lire cette conversation, mais pas y écrire. ») | Votre rôle vous permet de lire les discussions, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
+| Couldn't send that message. Your draft is still here. (« Impossible d'envoyer ce message. Votre brouillon est toujours là. ») | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
+| Couldn't save your edit. Your words are still here. (« Impossible d'enregistrer votre modification. Votre texte est toujours là. ») | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
+| The clean-up would have changed what your message says. (« La correction aurait changé le sens de votre message. ») | Praxis AI a rendu un autre nombre, un autre nom ou un autre sens : sa correction a été refusée. Rien n'a été envoyé. | Envoyez votre message tel quel, ou corrigez-le vous-même. |
+| The clean-up did not work. (« La correction n'a pas fonctionné. ») | Praxis AI n'a pas répondu. Rien n'a été envoyé. | Envoyez votre message tel quel. |
+| This month's AI budget is used up. (« Le budget IA de ce mois est épuisé. ») | Votre entreprise a dépensé ce qu'elle avait prévu pour Praxis AI ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
+| Couldn't delete that message. (« Impossible de supprimer ce message. ») | La suppression n'a pas abouti. | Réessayez. |
+| That file type isn't accepted here: choose a file instead. (« Ce type de fichier n'est pas accepté ici : choisissez plutôt un fichier accepté. ») | Ce que vous avez collé ou déposé n'est pas un fichier que les discussions acceptent. | Utilisez **Attach File** (« Joindre un fichier »). |
+| You left the group. (« Vous avez quitté le groupe. ») | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un administrateur de vous ajouter à nouveau si besoin. |
+| You are not in this conversation. (« Vous ne faites pas partie de cette conversation. ») | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au propriétaire du groupe ou à un administrateur de vous ajouter. |
+| Only the group's admins can change it. (« Seuls les administrateurs du groupe peuvent le modifier. ») | Vous êtes membre, pas administrateur. | Adressez-vous au propriétaire ou à un administrateur. |
+| That message could not be opened. It may have been deleted. (« Ce message n'a pas pu être ouvert. Il a peut-être été supprimé. ») | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
+| This auditor's access has ended. The conversation is kept, read only. (« L'accès de cet auditeur a pris fin. La conversation est conservée, en lecture seule. ») | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
+| No messages on this day (« Aucun message ce jour-là ») | Personne n'a écrit à la date saisie pour l'impression. | Appuyez sur le bouton qui mène au jour le plus proche avec des messages. |
+| The last message was sent before the first one (« Le dernier message a été envoyé avant le premier ») | Les deux messages à imprimer sont dans le mauvais ordre. | Choisissez un dernier message plus tardif, ou un premier message plus ancien. |
+| This period cannot be certified (« Cette période ne peut pas être certifiée ») | Un message ne correspond plus à son historique verrouillé : il a été changé hors de Praxis. | Prévenez votre administrateur, et choisissez une période sans lui. |
+| This period is too long (« Cette période est trop longue ») | Elle contient plus qu'un certificat ne peut en contenir. Le message donne la limite. | Choisissez une période plus courte et imprimez le reste ensuite. |
 
 
 [Vidéo : le menu du groupe](video:sc1-chat-and-calls@02:12)
@@ -377,11 +377,11 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
 
 1. Ouvrez votre conversation directe avec lui dans [Smart Comms · Chat](/comms).
 2. Appuyez sur **Start a voice call** (« Démarrer un appel vocal ») en haut. Son appareil sonne ; le vôtre
-   affiche **Calling…** (« Appel en cours… ») et vous entendez une sonnerie douce jusqu'à ce qu'il réponde,
+   affiche **Calling…** (« Appel… ») et vous entendez une sonnerie douce jusqu'à ce qu'il réponde,
    refuse ou ne réponde pas.
    ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
-3. Pendant l'appel : **Mute** (« Muet ») ou **Unmute** (« Réactiver le son ») pour couper ou rétablir votre
-   micro, **Yard noise filter** (« Filtre de bruit de la cour ») pour atténuer un environnement bruyant,
+3. Pendant l'appel : **Mute** (« Couper le micro ») ou **Unmute** (« Réactiver le micro ») pour couper ou rétablir votre
+   micro, **Yard noise filter** (« Filtre anti-bruit ») pour atténuer un environnement bruyant,
    **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Terminer
    l'appel ») pour raccrocher. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
    (« 1 minute restante ») s'affiche avant.
@@ -406,7 +406,7 @@ actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a 
 2. Lisez et corrigez le **Summary** (« Résumé »).
 3. Pour l'avoir dans l'autre langue, appuyez sur **English** (« Anglais ») ou **French** (« Français ») à côté
    de **Rewrite in:** (« Réécrire en : »). Vos propres modifications sont remplacées, après confirmation avec
-   **Rewrite It** (« Le réécrire »).
+   **Rewrite It** (« Réécrire »).
 4. Vérifiez les **Key Points** (« Points clés ») : de courtes phrases sur ce qui a été décidé ou soulevé,
    écrites dans la langue du résumé même quand l'appel mélangeait les langues. Les mots exacts sont dans la
    transcription. Retirez ceux que vous ne voulez pas garder.
@@ -415,7 +415,7 @@ actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a 
    `dd/mm/yyyy`.
 6. Appuyez sur **Send to Conversation** (« Envoyer dans la conversation »). Le résumé est publié dans la
    conversation, pour vous deux, avec l'heure du début de l'appel et sa durée, par exemple
-   `16/12/2026, 23:11 · 17 min 33 s`. **Discard** (« Écarter ») l'abandonne à la place, après confirmation avec
+   `16/12/2026, 23:11 · 17 min 33 s`. **Discard** (« Abandonner ») l'abandonne à la place, après confirmation avec
    **Discard Summary** (« Abandonner le résumé »).
 
 **Show Transcript** (« Afficher la transcription ») affiche chaque mot de l'appel, côte à côte. Quand la
@@ -430,10 +430,10 @@ jour ») en envoie un nouveau.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **With** (« Avec ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
-| **When** (« Quand ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
+| **With** (« Interlocuteur ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
+| **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
-| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
+| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
 
 **Call Settings** (« Paramètres des appels ») ouvre les réglages de sonnerie de cet appareil.
@@ -442,18 +442,18 @@ jour ») en envoie un nouveau.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No calls yet | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
-| No answer | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
-| Call declined | Votre collègue a refusé l'appel. | Écrivez-lui. |
-| That person is already on a call | Sa ligne est occupée. | Réessayez plus tard. |
-| Could not connect the call | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
-| The call was lost: the connection ended | La connexion internet a été coupée. | Rappelez. |
-| Answered on another device | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
-| Their device looks offline: it may not ring until they open the app | Son téléphone ou son ordinateur n'a pas été vu récemment. | Patientez, ou écrivez-lui. |
-| This call was not recorded, so there is no summary. | Quelqu'un a répondu sans enregistrer. | Rien. |
-| The transcript could not be produced, so there is no summary. | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
-| Summary sent to the conversation | Votre résumé est publié. | Rien. |
-| Could not send the summary. Try again. | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
+| No calls yet (« Aucun appel pour l'instant ») | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
+| No answer (« Sans réponse ») | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
+| Call declined (« Appel refusé ») | Votre collègue a refusé l'appel. | Écrivez-lui. |
+| That person is already on a call (« Cette personne est déjà en appel ») | Sa ligne est occupée. | Réessayez plus tard. |
+| Could not connect the call (« Impossible d'établir l'appel ») | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
+| The call was lost: the connection ended (« La communication a été perdue : la connexion s'est interrompue ») | La connexion internet a été coupée. | Rappelez. |
+| Answered on another device (« Appel pris sur un autre appareil ») | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
+| Their device looks offline: it may not ring until they open the app (« Son appareil semble hors ligne : il risque de ne pas sonner tant que l'application n'est pas ouverte ») | Son téléphone ou son ordinateur n'a pas été vu récemment. | Patientez, ou écrivez-lui. |
+| This call was not recorded, so there is no summary. (« Cet appel n'a pas été enregistré, il n'y a donc pas de résumé. ») | Quelqu'un a répondu sans enregistrer. | Rien. |
+| The transcript could not be produced, so there is no summary. (« La transcription n'a pas pu être produite, il n'y a donc pas de résumé. ») | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
+| Summary sent to the conversation (« Résumé envoyé dans la conversation ») | Votre résumé est publié. | Rien. |
+| Could not send the summary. Try again. (« Impossible d'envoyer le résumé. Réessayez. ») | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
 
 
 [Vidéo : la liste des appels et la fiche d'un appel](video:sc1-chat-and-calls@03:56)
@@ -654,8 +654,8 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 2. Choisissez la conversation : **General** (« Général »), ou le dossier dont il a parlé, par exemple
    `SBX-2026-0001`.
 3. Saisissez votre réponse dans **Reply to the client…** et envoyez-la. **Add to the Reply** (« Ajouter à la
-   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer un message vocal ») enregistre un
-   message vocal.
+   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer une note vocale ») enregistre un
+   note vocale.
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
 **Conversation Info** (« Infos de la conversation ») montre le chargé de compte du client, **Account
@@ -811,7 +811,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 ```
 
 ```legend sc-drawer
-1: Chat et Mail, à une pression l'un de l'autre
+1: Les discussions et la messagerie, à une pression l'une de l'autre
 2: Le garde ouvert quand vous cliquez ailleurs
 3: Le réduit à une barre
 4: La page complète
@@ -823,7 +823,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 2: Une réponse cite le message auquel elle répond
 3: Fichiers, fiches et émojis
 4: Votre message
-5: Un message vocal
+5: Une note vocale
 ```
 
 ```legend sc-chat-clean-up

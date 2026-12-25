@@ -254,7 +254,7 @@ gives you the same PDF again. Only you can download them. Nobody in the conversa
 | On the card | What it shows |
 |---|---|
 | On leave until 20/12/2026 | They are away on approved leave or a mission, and when they are back. The kind of leave is never shown |
-| **Work** | Their department, branch, **Manager**, workplace, **Local Time**, **Working Hours** and when they **Joined** |
+| **Work** | Their department, branch, **Line Manager**, workplace, **Local Time**, **Working Hours** and when they **Joined** |
 | **Contact** | Their work email and phones. Press one to write or call |
 | **Shared With You** | The groups you are both in, and the photos and files you have sent each other. Press one to open it |
 

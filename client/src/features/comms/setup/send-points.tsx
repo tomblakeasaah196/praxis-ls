@@ -70,11 +70,11 @@ function sectionAddress(lines: api.SendPoint[]): { address: string | null; mixed
 }
 
 /** The address a row sends from, or what stands in for it. */
-function Address({ address, mixed, fallback }: { address: string | null; mixed?: boolean; fallback: boolean }) {
+function Address({ address, mixed, fallback, indent }: { address: string | null; mixed?: boolean; fallback: boolean; indent?: boolean }) {
   return (
     // On a phone, on its own line under the name: beside it, a French name and
     // « Adresse par défaut » were drawn over each other.
-    <span className="order-last flex w-full min-w-0 items-center gap-2 pl-[1.375rem] sm:order-none sm:w-auto sm:pl-0">
+    <span className={cn("order-last flex w-full min-w-0 items-center gap-2 sm:order-none sm:w-auto sm:pl-0", indent && "pl-[1.375rem]")}>
       <span className="num truncate text-sm text-muted-foreground">
         {mixed ? tr("Several addresses") : address || tr("Default address")}
       </span>
@@ -269,7 +269,7 @@ export function SendPointsSection() {
                   />
                   <span className="text-sm font-medium">{label}</span>
                 </button>
-                <Address address={summary.address} mixed={summary.mixed} fallback={summary.isDefault} />
+                <Address address={summary.address} mixed={summary.mixed} fallback={summary.isDefault} indent />
                 <Button
                   type="button"
                   size="sm"
