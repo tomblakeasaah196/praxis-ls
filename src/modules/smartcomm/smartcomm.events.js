@@ -5,6 +5,8 @@ module.exports = {
   GROUP_CREATED: "comms.channel_created",
   MESSAGE_POSTED: "comms.message_posted",
   EXPORTED: "comms.certified_export",
+  // Somebody read what a message said before it was edited or deleted (15800).
+  HISTORY_READ: "comms.message_history_read",
   // 1:1 voice calls (PR-1). CALL_STARTED at dial, CALL_ENDED when the call
   // reaches ENDED, CALL_CLOSED for the other terminal states (NO_ANSWER,
   // CANCELLED, DECLINED, BUSY, FAILED) — closed, not ended, because no call

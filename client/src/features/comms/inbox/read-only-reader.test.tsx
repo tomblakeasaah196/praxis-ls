@@ -120,6 +120,26 @@ describe("a reader with Mail at View", () => {
   });
 });
 
+describe("Make a Certified Copy is Export on Mail's (15785)", () => {
+  const offered = async (grants: string[]) => {
+    granted.clear();
+    grants.forEach((g) => granted.add(g));
+    const { unmount } = renderScreen(
+      <ThreadView thread={detail} loading={false} busy={false} onMove={vi.fn()} onStream={vi.fn()} onToggleRead={vi.fn()} />,
+    );
+    const open = screen.queryByRole("button", { name: "Conversation actions" });
+    if (open) await userEvent.click(open);
+    const found = screen.queryByRole("menuitem", { name: "Make a Certified Copy" }) !== null;
+    unmount();
+    return found;
+  };
+
+  it("offers it to a role that may export, and not to one that may only edit", async () => {
+    expect(await offered(["MOD-72:edit"])).toBe(false);
+    expect(await offered(["MOD-72:export"])).toBe(true);
+  });
+});
+
 describe("Turn Into a Record lists only what the person may create (M5)", () => {
   const routes = {
     "/mail/threads/t1/convert": {

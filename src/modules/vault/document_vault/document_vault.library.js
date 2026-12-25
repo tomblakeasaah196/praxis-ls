@@ -15,8 +15,10 @@
  * question, `readable(reach)`, so they cannot disagree about what a person may
  * see. The rule (owner decision, 4 Dec 2026):
  *
- *   - the CEO reads everything;
+ *   - the CEO reads everything but a private document;
  *   - the uploader reads what they uploaded;
+ *   - a PRIVATE document (a certified conversation, PRIVATE_PREFIXES) is read by
+ *     the person who asked for it and by nobody else, the CEO included;
  *   - a MAIL attachment is read by whoever may read that message (mailbox owner
  *     or member, and the thread's own visibility), a draft's by its author,
  *     and by a holder of Full on the vault (MOD-64 delete: owner decision
@@ -172,7 +174,20 @@ const RECORDS = {
   meeting:           { from: `meeting x ${CLIENT("x.client_id")}`, pk: "x.meeting_id", number: "x.subject", party: "c.name", owners: ["MOD-21"] },
   quote_request:     { from: "quote_request x", pk: "x.quote_request_id", number: "x.public_ref", party: "COALESCE(NULLIF(x.requester_company, ''), x.requester_name)", entity: "x.entity_id", owners: ["MOD-20"] },
   sop_document:      { from: "sop_document x", pk: "x.sop_document_id", number: "x.title", owners: ["MOD-16"] },
+  comms_certificate: { from: "comms_certificate x", pk: "x.certificate_id", number: "x.number", party: "x.conversation_name", entity: "x.entity_id", owners: [] },
 };
+
+/**
+ * Records whose file is read by the person who made it and by NOBODY else: not
+ * a vault administrator, not the CEO. A certified conversation is other
+ * people's private messages, and only somebody in the conversation may ask for
+ * one (owner decision, 24/12/2026: "Only people in it"). Whoever holds the PDF
+ * can hand it on; the vault does not do it for them. Nor is it removed: it is
+ * the copy a reprint and the public check are compared with.
+ */
+const PRIVATE_PREFIXES = ["comms_certificate"];
+/** Whether a vault row is one of those, from its `entity_ref`. */
+const isPrivate = (doc) => PRIVATE_PREFIXES.includes(String((doc && doc.entity_ref) || "").split(":")[0]);
 
 /** Personal documents by type, whatever reference they were filed under. */
 const PERSONAL_TYPES = [
@@ -181,7 +196,7 @@ const PERSONAL_TYPES = [
 ];
 
 /** Mail: read by who may read the message, never by the vault administrator. */
-const MAIL_PREFIXES = ["email_message", "email_draft", "email_attachment", "email_thread"];
+const MAIL_PREFIXES = ["email_message", "email_draft", "email_attachment", "email_thread", "email_certified_copy"];
 
 /**
  * Files that are not documents anyone looks for: website pictures, chat media,
@@ -213,6 +228,7 @@ const AREA_KEYS = [...new Set(AREAS.map((a) => a.key))];
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const arr = (values) => (values.length ? `ARRAY[${values.map(quote).join(", ")}]::text[]` : "ARRAY[]::text[]");
+const PRIVATE_SQL = `r.p = ANY(${arr(PRIVATE_PREFIXES)})`;
 
 /** "Final invoice" → "Final Invoice": a type's name is chrome, Title Case. */
 const capitalised = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
@@ -450,7 +466,8 @@ function columns() {
     client_ref: `COALESCE(dv.client_id, ${perPrefixBy(clientOf)})`,
     supplier_ref: `COALESCE(dv.supplier_id, ${perPrefixBy(supplierOf)})`,
     mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)
-                        WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid) END`,
+                        WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid)
+                        WHEN r.p = 'email_certified_copy' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_certified_copy x WHERE x.email_certified_copy_id = r.rid) END`,
   };
 }
 
@@ -459,37 +476,44 @@ function columns() {
  * Returns SQL over `dv` and `r`. `reach` comes from `reachFor()`.
  */
 function readable(reach, params, cols = columns()) {
-  if (reach.ceo) return "TRUE";
   const bind = (v, cast) => {
     params.push(v);
     return `$${params.length}::${cast}`;
   };
-  const user = bind(reach.userId, "uuid");
+  const user = bind(reach.userId || null, "uuid");
+  if (reach.ceo) return `(NOT (${PRIVATE_SQL}) OR dv.uploaded_by = ${user})`;
   const employee = bind(reach.employeeId, "uuid");
   const modules = bind(reach.modules, "text[]");
   const admin = bind(Boolean(reach.admin), "boolean");
   const allMail = bind(Boolean(reach.allMail), "boolean");
   // A message the reader may open: their mailbox (owned or shared with them,
   // not archived) and the thread's own visibility.
+  const inVisibleThread = `c.status <> 'ARCHIVED'
+           AND (c.owner_user_id = ${user}
+                OR EXISTS (SELECT 1 FROM email_connection_member cm
+                            WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
+           AND ${mailVisibility.clause(user)}`;
   const visibleMessage = (id) => `EXISTS (
         SELECT 1 FROM email_message m
           JOIN email_thread t ON t.email_thread_id = m.email_thread_id
           JOIN email_connection c ON c.email_connection_id = t.email_connection_id
          WHERE m.email_message_id = ${id}
-           AND c.status <> 'ARCHIVED'
-           AND (c.owner_user_id = ${user}
-                OR EXISTS (SELECT 1 FROM email_connection_member cm
-                            WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
-           AND ${mailVisibility.clause(user)})`;
+           AND ${inVisibleThread})`;
   // One stored file can belong to many emails (owner decision 10/12/2026:
   // one copy of each file). It is read through ANY email that carries it and
   // that the reader may open, never through the vault row's own reference
   // alone: the second mailbox's member reaches the copy the first mailbox's
-  // email stored, and a stranger to both reaches nothing.
+  // email stored, and a stranger to both reaches nothing. A certified copy
+  // (15785) is read by whoever may read the conversation it was made from.
   const mail = `(CASE
       WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN ${visibleMessage("r.rid")}
       WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN EXISTS (
         SELECT 1 FROM email_draft x WHERE x.email_draft_id = r.rid AND x.user_id = ${user})
+      WHEN r.p = 'email_certified_copy' AND r.rid IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM email_certified_copy x
+          JOIN email_thread t ON t.email_thread_id = x.email_thread_id
+          JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+         WHERE x.email_certified_copy_id = r.rid AND ${inVisibleThread})
       ELSE FALSE END
     OR EXISTS (SELECT 1 FROM email_attachment ea
                 WHERE ea.vault_id = dv.doc_id AND ea.email_message_id IS NOT NULL
@@ -507,6 +531,7 @@ function readable(reach, params, cols = columns()) {
     : "TRUE";
   return `(dv.uploaded_by = ${user}
     OR CASE
+         WHEN ${PRIVATE_SQL} THEN FALSE
          WHEN ${cols.category} = 'mail' THEN (${allMail} OR ${mail})
          WHEN ${cols.personal} THEN (${cols.owners}) && ${modules} AND ${payInSight}
                                    OR (${employee} IS NOT NULL AND ${cols.subject_employee} = ${employee})
@@ -616,5 +641,5 @@ module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
-  FORMATS, SIGNED, CURRENT, removableFor, legalRecord,
+  FORMATS, SIGNED, CURRENT, removableFor, legalRecord, isPrivate,
 };

@@ -314,6 +314,7 @@ describe("an alert, in French", () => {
     // On two lines, or with a dot in it: what follows the last one is still who it is from.
     expect(reason("Another reason: 30 days\nand not 15 · as agreed")).toBe("Autre motif : 30 days\nand not 15 · as agreed · De Paul Ndongo");
     expect(reason("Autre motif: 30 jours\net pas 15")).toBe("Autre motif: 30 jours\net pas 15 · De Paul Ndongo");
+    expect(reason("Another reason: trucks · From the port to Bali")).toBe("Autre motif : trucks · From the port to Bali · De Paul Ndongo");
     // Recorded by a colleague, it comes from nobody. A client can also give no reason at all.
     const alone = (line: string) => seen("Acme declined quotation SLS-QT-0003", line, "quotation.declined_by_client")[1];
     expect(alone("Another reason")).toBe("Autre motif");
@@ -342,16 +343,19 @@ describe("an alert, in French", () => {
   it("takes whatever stands between quotation marks for what was typed", () => {
     for (const task of ["Call the port. Note: bring the BL", "Review. Paul Ndi is waiting for an answer"])
       expect(seen("Coming up", `“${task}” starts Thu 24 Dec, 14:00.`)[1]).toBe(`« ${task} » commence le jeu. 24 déc., 14:00.`);
+    expect(seen("Still no reply", "No reply yet on «Fwd: Vessel arrived is late on file SM-1 · SLS».")[1]).toBe("« Fwd: Vessel arrived is late on file SM-1 · SLS » est toujours sans réponse.");
   });
 
   it("leaves a note as it is, whatever it ends with", () => {
     const note = (text: string) => seen("Costing to price: SQ-2026-0012 · Acme", `Needed by 24/12/2026 17:00\nNote: ${text}`)[1];
-    expect(note("Urgent")).toBe("Attendu pour le 24/12/2026 17:00\nNote : Urgent");
-    expect(note("2 x 40' HC\nPlease try again.")).toBe("Attendu pour le 24/12/2026 17:00\nNote : 2 x 40' HC\nPlease try again.");
+    for (const typed of ["Urgent", "To be confirmed", "2 x 40' HC\nPlease try again.", "Paul Ndongo asked for a quote", "The delivery is late on file SLS-IMP-2026-0007"])
+      expect(note(typed)).toBe(`Attendu pour le 24/12/2026 17:00\nNote : ${typed}`);
   });
 
-  it("leaves a milestone the name the server gave it, in the reader's language", () => {
-    expect(seen("Location is late on file SM-1", "It was due on 22 December. In charge: Paul Ndi.")[0]).toBe("Jalon en retard : Location, dossier SM-1");
+  it("leaves an alert the server wrote in French as it is, and the name of a milestone in one from before", () => {
+    const late: [string, string] = ["Jalon en retard : Location, dossier SM-1", "Il était prévu le 22 décembre. Responsable du dossier : Paul Ndi."];
+    expect(seen(...late)).toEqual(late);
+    expect(seen("Location is late on file SM-1", "It was due on 22 December. In charge: Paul Ndi.")).toEqual(late);
   });
 
   it("still says what the app put there itself", () => {

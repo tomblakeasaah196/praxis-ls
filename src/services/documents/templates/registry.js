@@ -20,6 +20,7 @@ const payslipDocument = require("./payslip");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
 const accountOpening = require("./account-opening");
 const employmentContract = require("./employment-contract");
+const conversationCertificate = require("./conversation-certificate");
 const documentFacts = require("./document-facts");
 
 const has = (v) => v !== undefined && v !== null;
@@ -1231,20 +1232,7 @@ const TEMPLATES = {
     },
   },
 
-  COMMS_CERTIFIED_EXPORT: {
-    docType: "COMMS_CERTIFIED_EXPORT", title: { fr: "Export certifié", en: "Certified export" }, module: "smartcomm", fields: ["chain-of-custody"],
-    build: (d, cfg, entity, verify) => {
-      const msgs = (d.messages || []).map((m) => `<div class="box" style="margin-bottom:6px"><div class="micro">${k.esc(m.at)} · ${k.esc(m.author)}</div><div>${k.esc(m.text)}</div></div>`).join("");
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Export certifié de conversation", en: "Certified conversation export" }, number: d.number, meta: [[{ fr: "Canal", en: "Channel" }, d.channel], [{ fr: "Période", en: "Period" }, d.period]] }),
-        k.section({ fr: "Chaîne de possession", en: "Chain of custody" }, `<div class="box">${k.t({ fr: "Empreinte", en: "Hash" }, cfg.language)}: ${k.esc(d.hash || NONE)}</div>`, cfg),
-        k.section({ fr: "Messages", en: "Messages" }, msgs || `<div class="muted">${NONE}</div>`, cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Certified export " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "EXP-2026-0003", channel: "WhatsApp, CIMENCAM", period: "2026-07", hash: "a1b2c3d4e5f6a7b8", messages: [{ at: "2026-07-20 10:12", author: "Agent", text: "Bonjour, votre conteneur est arrivé au port." }, { at: "2026-07-20 10:15", author: "Client", text: "Merci, quand pouvons-nous le récupérer ?" }], currency: "XAF" },
-  },
+  COMMS_CERTIFIED_EXPORT: conversationCertificate,
 };
 
 /* ── Phase 3 — statements, reports & tax filings ─────────────────────────────

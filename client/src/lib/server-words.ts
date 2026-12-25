@@ -73,7 +73,7 @@ const VERBS = new Set("a an this that these those is are was were be been has ha
 const LINKS = new Set("and or of the for to in on at by with from".split(" "));
 
 /** They end with a full stop and no sentence does: "Ets. Kamga", "Mrs. Ngo", "Paul N. Atangana", "Kamga S.A. Douala". */
-const SHORTENED = "(?<![\\p{L}\\d])(?:\\p{Lu}|Ets|Éts|Sté|Ste|St|Soc|Cie|Co|Inc|Ltd|Mr|Mrs|Ms|Mme|Mlle|Dr|Pr|Prof|Capt|No)";
+const SHORTENED = "(?<![\\p{L}\\d])(?:\\p{Lu}|Ets|Éts|Sté|Ste|St|Soc|Cie|Co|Mr|Mrs|Ms|Mme|Mlle|Dr|Pr|Prof|Capt|No)";
 /** Two sentences where one name or one date is looked for: "Paul Ndi. Open it", "4 January 2027. In charge", and never "J. Mbarga". */
 const TWO = new RegExp(`(?:\\p{Ll}{2}|\\d{2})(?<!${SHORTENED})[.!?] \\p{Lu}`, "u");
 /** Between two sentences. */
@@ -337,7 +337,8 @@ const TYPED_IN = /^typed\d*$/;
 
 /** What goes in a gap of the French sentence, or null when the words found there are not what the gap stands for. */
 function filling(text: string, gap: string, first: boolean, alert: boolean): string | null {
-  if (TYPED_IN.test(gap)) return text;
+  // At the start of a sentence, a line above or an open quotation mark says that it began before these words.
+  if (TYPED_IN.test(gap)) return first && /[\n«“]/.test(text) ? null : text;
   if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
@@ -492,7 +493,7 @@ const REASONED = /^quotation\.declined_by_client$/;
 const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the |^(We have started on it|Open it to (see the fix|read why))\b/;
 
 /** A word or two with no full stop is somebody's name, or what they typed: "Kribi Foods", and never « Aucun » for a company called "None". */
-const isSomebodys = (text: string): boolean => !/[.!?]$|^(From|Note:) \S/.test(text) && text.split(/\s+/).length < 3;
+const isSomebodys = (text: string): boolean => !/[.!?]$|^From \S/.test(text) && text.split(/\s+/).length < 3;
 
 /** The reasons to decline a quotation that Praxis ships (migrations/tenant/10784). One the company added is said as it wrote it. */
 const DECLINED = new Set([
@@ -531,7 +532,7 @@ function linesOf(text: string): string[] {
 function partByPart(line: string): string {
   const by = line.includes("\n") ? "\n" : PARTS;
   const parts = by === PARTS ? line.split(by) : linesOf(line);
-  const said = parts.map((part) => figure(part) ?? (isSomebodys(part) ? part : inWords(part, true)));
+  const said = parts.map((part) => (part.startsWith("Note: ") ? tv("Note: {{typed}}", { typed: part.slice(6) }) : figure(part) ?? (isSomebodys(part) ? part : inWords(part, true))));
   return said.some((s, i) => s === parts[i] && !isSomebodys(s) && !isValue(s, "part", true)) ? line : said.join(by);
 }
 

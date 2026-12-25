@@ -133,6 +133,9 @@ const PROCESSORS = [
   // burst of presses, or three organisations connecting at once, is a line,
   // never several backlogs in memory together (faults 188dd4a9, c96af756).
   { name: "mail-sync-now", concurrency: 1, handler: require("./handlers/mail-sync-now") },
+  // Certified copies of emails: the originals are read back from the mail
+  // server one at a time, and the PDF is printed on the shared browser.
+  { name: "mail-certified-copy", concurrency: 1, handler: require("./handlers/mail-certified-copy") },
   // Concurrency 1 per tenant: the rows are claimed with FOR UPDATE SKIP LOCKED
   // so parallel flushers are safe, but a shared mail host is the bottleneck and
   // hammering it with concurrent SMTP sessions is how a mailbox gets suspended.

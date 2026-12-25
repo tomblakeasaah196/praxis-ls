@@ -67,6 +67,8 @@ import { useBranding } from "@/app/branding/branding-context";
 import { PeoplePicker } from "./chat/people-picker";
 import { ConversationMenu } from "./chat/conversation-menu";
 import { GroupInfoDialog } from "./chat/group-info";
+import { MessageHistoryDialog } from "./chat/message-history";
+import { CertifyDialog } from "./certificate/certify-dialog";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "./channel-title";
 import { isRefusedChannel } from "./refused-channel";
@@ -1086,6 +1088,9 @@ function Thread({
     [msgs, calls, pending, groupEvents],
   );
   const [infoFor, setInfoFor] = React.useState<api.CommMessage | null>(null);
+  const [historyFor, setHistoryFor] = React.useState<api.CommMessage | null>(null);
+  /** Print and Authenticate, from the conversation menu. */
+  const [certifying, setCertifying] = React.useState(false);
   /** The sender whose name was tapped: their person card. */
   const [personFor, setPersonFor] = React.useState<PersonTarget | null>(null);
   /** Group Info (16 Dec 2026), opened from the header and the menu. */
@@ -1573,6 +1578,7 @@ function Thread({
             }}
             onLeft={onLeft}
             onOpenInfo={openInfo || undefined}
+            onCertify={() => setCertifying(true)}
           />
         )}
       </div>
@@ -1722,6 +1728,7 @@ function Thread({
                     onReply={(message) => { if (!composerBusy.current) setReplyTo(message); }}
                     onForward={setForwarding}
                     onInfo={setInfoFor}
+                    onHistory={setHistoryFor}
                     onSenderOpen={
                       item.message.sender_user_id && item.message.sender_user_id !== meId
                         ? () =>
@@ -1835,6 +1842,15 @@ function Thread({
       )}
 
       <MessageInfoDialog message={infoFor} onClose={() => setInfoFor(null)} />
+      {historyFor && <MessageHistoryDialog messageId={historyFor.message_id} onClose={() => setHistoryFor(null)} />}
+      {certifying && ch.data && (
+        <CertifyDialog
+          source={{ kind: "CHAT", groupId: channelId }}
+          name={channelTitle(ch.data)}
+          lastAt={msgs[msgs.length - 1]?.created_at}
+          onClose={() => setCertifying(false)}
+        />
+      )}
       <PersonCardDialog target={personFor} onClose={() => setPersonFor(null)} />
 
       <ForwardDialog

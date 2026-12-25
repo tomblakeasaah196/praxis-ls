@@ -4722,6 +4722,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portal/chat/certificate/messages": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/chat/certificate/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/chat/certificates": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/chat/certificates/:id/file": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portal/chat/inbox": {
       "auth": true,
       "rbac": true,
@@ -6176,6 +6200,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/smartcomm/certificates/:id/file": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/smartcomm/channels": {
       "auth": true,
       "rbac": true,
@@ -6183,6 +6213,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/smartcomm/channels/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/channels/:id/certificate/messages": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/channels/:id/certificate/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/channels/:id/certificates": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -6273,6 +6321,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/smartcomm/media/:mediaId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/messages/:id/history": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11303,6 +11357,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/portal/chat/certificates": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/portal/chat/messages": {
       "auth": true,
       "rbac": true,
@@ -12515,7 +12575,7 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/smartcomm/channels/:id/certify": {
+    "POST /api/tenant/smartcomm/channels/:id/certificates": {
       "auth": true,
       "rbac": true,
       "validated": false,

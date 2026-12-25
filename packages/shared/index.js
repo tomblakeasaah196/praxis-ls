@@ -25,6 +25,7 @@ const carrier = require("./schemas/carrier");
 const access = require("./schemas/access");
 const moduleNames = require("./data/modules");
 const clientPortal = require("./schemas/client-portal");
+const conversationCertificate = require("./schemas/conversation-certificate");
 const compliance = require("./schemas/compliance");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
@@ -59,6 +60,7 @@ const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
 const costingRequest = require("./schemas/costing-request");
+const mailCopy = require("./schemas/mail-copy");
 const workspaceTask = require("./schemas/workspace-task");
 const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
@@ -130,6 +132,9 @@ exports.carrier = carrier;
 // and "Send by email" on a team message. Shared because the Accept dialog must
 // ask for exactly the fields the API refuses an accept without.
 exports.clientPortal = clientPortal;
+// Print and Authenticate: a conversation certified as evidence. Shared because
+// the dialog and the API must agree on what one certificate can hold.
+exports.conversationCertificate = conversationCertificate;
 // Compliance flags (Vault › Compliance Flags): Waive with a reason, Request by
 // email, Approve and Send back a file that came back. Shared because each
 // dialog must refuse what the API refuses, in the same words.
@@ -276,6 +281,8 @@ exports.quoteRequest = quoteRequest;
 exports.lead = lead;
 // Costing requests (ENG-04): Sales asks Operations to price a request.
 exports.costingRequest = costingRequest;
+// Certified copies of emails: what the window sends and the API accepts.
+exports.mailCopy = mailCopy;
 exports.workspaceTask = workspaceTask;
 // The Account Opening Form B2B (owner, 18/12/2026): the answers a company signs
 // to become a client, the register and tax rules by country, and the staff

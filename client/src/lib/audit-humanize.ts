@@ -193,9 +193,22 @@ const SPECIALS: Record<string, SpecialText> = {
     };
   },
   "comms.certified_export": {
-    text: "You exported a conversation",
+    text: "You printed and authenticated a conversation",
     kind: "export",
   },
+  "comms.message_history_read": {
+    text: "You looked up what an edited or deleted message said",
+    kind: "view",
+    sensitive: true,
+  },
+
+  // ── certified copies of emails ────────────────────────────────────────
+  "email.copy.issued": { text: "You issued a certified copy of emails", kind: "export" },
+  "email.copy.downloaded": { text: "You downloaded a certified copy of emails", kind: "export" },
+  "email.copy.withdrawn": { text: "You withdrew a certified copy of emails", kind: "delete" },
+  // Nobody is signed in on the public page, so these two have no "you".
+  "email.copy.opened": { text: "A certified copy of emails was looked up by its code", kind: "view" },
+  "email.copy.checked": { text: "A file was checked against a certified copy of emails", kind: "view" },
 
   // ── RBAC / governance ─────────────────────────────────────────────────
   // permission.changed is emitted through events.UPDATED (see

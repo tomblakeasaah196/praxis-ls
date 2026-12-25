@@ -6,7 +6,8 @@
  * no adding or removing people, no leaving, and the pin mark on a list row
  * could never appear because nothing set it. Now:
  *
- *   anyone          Group Info or Contact Info, Pin / Unpin, Leave Group (a group)
+ *   anyone          Group Info or Contact Info, Pin / Unpin, Print and
+ *                   Authenticate (24 Dec 2026), Leave Group (a group)
  *
  * Renaming, the photo, the description and who is in it moved into Group Info
  * (chat/group-info.tsx, 16 Dec 2026), which holds the server's rule for who
@@ -107,6 +108,7 @@ export function ConversationMenu({
   onChanged,
   onLeft,
   onOpenInfo,
+  onCertify,
 }: {
   channel: api.Channel;
   /** Something about the conversation changed: re-read it and the list. */
@@ -115,6 +117,8 @@ export function ConversationMenu({
   onLeft: () => void;
   /** Open Group Info (a group) or the other person's card (a direct conversation). */
   onOpenInfo?: () => void;
+  /** Open Print and Authenticate: the conversation certified as a PDF. */
+  onCertify?: () => void;
 }) {
   const toast = useToast();
   const [confirm, confirmElement] = useConfirm();
@@ -179,6 +183,8 @@ export function ConversationMenu({
         >
           {channel.is_pinned ? tr("Unpin") : tr("Pin")}
         </DropdownItem>
+        {/* @access:open certifying needs only Chat view and a place in the conversation, which the reader has. */}
+        {onCertify && <DropdownItem onSelect={onCertify}>{tr("Print and Authenticate")}</DropdownItem>}
         {group && (
           <>
             <DropdownSeparator />

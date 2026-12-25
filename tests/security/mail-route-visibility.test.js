@@ -36,6 +36,7 @@ const ROUTERS = [
   ["binding", "../../src/modules/mail/binding/binding.routes"],
   ["triage", "../../src/modules/mail/triage/triage.routes"],
   ["assist", "../../src/modules/mail/assist/assist.routes"],
+  ["certified_copy", "../../src/modules/mail/certified_copy/certified_copy.routes"],
 ];
 
 /**

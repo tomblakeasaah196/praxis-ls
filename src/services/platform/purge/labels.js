@@ -116,6 +116,7 @@ const WORDS = {
   email_thread_lock: ["email conversation lock", "email conversation locks"],
   email_send_log: ["record of an email Praxis sent", "records of emails Praxis sent"],
   email_archive: ["sealed email record", "sealed email records"],
+  email_certified_copy: ["certified copy of emails", "certified copies of emails"],
 
   // Internal chat
   comms_group: ["chat group", "chat groups"],

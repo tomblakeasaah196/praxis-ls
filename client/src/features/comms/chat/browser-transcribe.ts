@@ -30,9 +30,9 @@
  * paragraph about: a control that appears to work and does nothing.
  *
  * It is also why the words this produces are shown to the reader and NEVER
- * written back to the conversation. `smartcomm.service.js` renders every
- * message into a SHA-256'd certified export, and a transcript in that record
- * has to be something the workspace's own provider produced from the stored
+ * written back to the conversation. A certified conversation prints a voice
+ * note's words (`smartcomm.certificate.service.js`), and a transcript in that
+ * record has to be something the workspace's own provider produced from the stored
  * bytes — not what one member's laptop thought it heard across a desk.
  *
  * ── ENGLISH OR FRENCH ─────────────────────────────────────────────────────

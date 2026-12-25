@@ -25,6 +25,7 @@ const repo = require("./portal_chat.repo");
 const vault = require("../vault/document_vault/document_vault.service");
 const notifications = require("../notification/notification.service");
 const notificationRepo = require("../notification/notification.repo");
+const certificate = require("../smartcomm/smartcomm.certificate.service");
 const accountManager = require("../master/client_master/account_manager.service");
 const storage = require("../../services/storage.service");
 const imagePipeline = require("../../services/image-pipeline.service");
@@ -389,6 +390,13 @@ async function staffMessages(c, { clientId, thread, before = null }) {
   };
 }
 
+/** The thread a certificate is asked for: the client's own, or one of their shipments (15800). */
+async function certificateSource(c, { clientId, thread }) {
+  const dossier = await staffDossier(c, { clientId, thread });
+  if (!(await repo.clientName(c, { clientId }))) throw new AppError("NOT_FOUND", "That client was not found.", 404);
+  return certificate.clientSource(clientId, dossier && dossier.dossier_id);
+}
+
 /** The team has read a thread — the client's messages in it show "seen". */
 async function staffRead(c, { clientId, thread }) {
   const dossier = await staffDossier(c, { clientId, thread });
@@ -598,6 +606,6 @@ const KIND_LINE = {
 
 module.exports = {
   threads, unread, messages, read, send, clientAttachment,
-  staffThreads, staffMessages, staffRead, staffSend, staffAttachment, staffInbox, staffMilestoneQuestions,
+  staffThreads, staffMessages, staffRead, staffSend, staffAttachment, staffInbox, staffMilestoneQuestions, certificateSource,
   sniffAudio, PAGE, INBOX_MODULE,
 };

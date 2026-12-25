@@ -46,7 +46,7 @@ import { cn } from "@/lib/cn";
 import { useBranding } from "@/app/branding/branding-context";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { InfoIcon, MailIcon } from "@/components/ui/icons";
+import { InfoIcon, MailIcon, PrinterIcon } from "@/components/ui/icons";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { TabList, TabsContent, TabsRoot, type TabItem } from "@/components/ui/tabs";
@@ -64,6 +64,7 @@ import { ClientChatTools, ShareLocationDialog, type SharedPlace } from "./client
 import { FileOnQuoteRequestDialog, type ChatFile } from "@/features/sales/file-on-quote-request";
 import { DeliveryLine, SendByEmailDialog, type DeliveryPerson } from "./client-message-email";
 import { AccountManagerCard } from "./account-manager";
+import { CertifyDialog } from "@/features/comms/certificate/certify-dialog";
 import { DayDivider, JumpToLatest } from "@/features/comms/chat/thread-aids";
 import { NEAR_BOTTOM_PX, startsNewDay, useLatestTracker } from "@/features/comms/chat/thread-days";
 
@@ -466,6 +467,8 @@ export function ClientChatPanel({
   const [emailing, setEmailing] = React.useState<Message | null>(null);
   const can = useCan("MOD-64C");
   const canReply = can("edit");
+  /** Print and Authenticate: this thread certified as a PDF. */
+  const [certifying, setCertifying] = React.useState(false);
   const canEmail = canReply;
   const scroller = React.useRef<HTMLDivElement>(null);
   const box = React.useRef<HTMLTextAreaElement>(null);
@@ -708,17 +711,29 @@ export function ClientChatPanel({
    * icon button nested in a heading joins that heading's accessible name.
    */
   const infoButton = (
-    <button
-      type="button"
-      className={cn(ROUND_BUTTON, "h-9 w-9", infoOpen && "bg-accent text-foreground")}
-      aria-label={tr("Conversation Info")}
-      title={tr("Conversation Info")}
-      aria-expanded={infoOpen}
-      aria-controls={infoBeside && infoOpen ? infoId : undefined}
-      onClick={() => setInfoOpen(!infoOpen)}
-    >
-      <InfoIcon width={18} height={18} />
-    </button>
+    <>
+      {/* @access:open certifying needs only Client Inbox view, which this panel already asks for. */}
+      <button
+        type="button"
+        className={cn(ROUND_BUTTON, "h-9 w-9")}
+        aria-label={tr("Print and Authenticate")}
+        title={tr("Print and Authenticate")}
+        onClick={() => setCertifying(true)}
+      >
+        <PrinterIcon width={18} height={18} />
+      </button>
+      <button
+        type="button"
+        className={cn(ROUND_BUTTON, "h-9 w-9", infoOpen && "bg-accent text-foreground")}
+        aria-label={tr("Conversation Info")}
+        title={tr("Conversation Info")}
+        aria-expanded={infoOpen}
+        aria-controls={infoBeside && infoOpen ? infoId : undefined}
+        onClick={() => setInfoOpen(!infoOpen)}
+      >
+        <InfoIcon width={18} height={18} />
+      </button>
+    </>
   );
 
   return (
@@ -917,6 +932,14 @@ export function ClientChatPanel({
       {canReply ? <ShareLocationDialog open={placing} onClose={() => setPlacing(false)} onSend={(p) => void sendPlace(p)} busy={busy} /> : null}
       {canEmail ? <SendByEmailDialog message={emailing} onClose={() => setEmailing(null)} onSent={() => void load(false)} /> : null}
       {canFileOnRequest ? <FileOnQuoteRequestDialog clientId={clientId} file={filing} onClose={() => setFiling(null)} /> : null}
+      {certifying ? (
+        <CertifyDialog
+          source={{ kind: "CLIENT", clientId, thread }}
+          name={[page?.client_name, thread === "general" ? tr("General") : page?.dossier_ref || tr("Shipment")].filter(Boolean).join(" · ")}
+          lastAt={page?.messages[page.messages.length - 1]?.created_at}
+          onClose={() => setCertifying(false)}
+        />
+      ) : null}
     </div>
   );
 }

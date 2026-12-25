@@ -75,6 +75,8 @@ describe("in French", () => {
     expect(toPin("Delivery Address (Akwa and Bonanjo)")).toBe("Adresse de livraison (Akwa and Bonanjo)");
     expect(toPin("Place of Delivery (Bonapriso), Delivery Address (Akwa, Bali and Bonanjo) and 2 more"))
       .toBe("Lieu de livraison (Bonapriso), Adresse de livraison (Akwa, Bali and Bonanjo) et 2 de plus");
+    expect(said("Commodity and Guarding (day and night) are not billed to clients. Remove them from this invoice. The costing still counts them as our cost."))
+      .toMatch(/^Non facturés aux clients : Marchandise et Guarding \(day and night\)\./);
   });
 
   it("shows a sentence nobody translated as it came, never half of it", () => {

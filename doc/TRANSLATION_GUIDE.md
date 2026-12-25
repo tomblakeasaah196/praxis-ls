@@ -169,7 +169,7 @@ throw new AppError("ON_HOLD", `Client ${row.code} is on hold`, 409);
 - A value leaves a gap, and the words around it are what the sentence is recognised by. What you call the gap
   matters in two cases: the names in the table below, and the ones that take a number and nothing else:
   `{{n}}`, `{{count}}`, `{{total}}`, `{{days}}`, `{{hours}}`, `{{minutes}}`, `{{pct}}`, `{{percent}}`. An amount and
-  a day are written the French way whatever the gap is called.
+  a day are written the French way in any gap but those kept for somebody's words or a name.
 - Several sentences are looked up one by one, so one that is already in the dictionary needs nothing more.
 - A choice inside a sentence is two sentences, and each needs its French:
   `` `${n} file${n === 1 ? "" : "s"} left` `` is "{{n}} file left" and "{{n}} files left".
@@ -206,8 +206,13 @@ no French, the whole line stays in English: never half of each.
 
 **An alert that only passes on what somebody wrote** (a chat message, the name of a task) is shown exactly as
 they wrote it. Add its event to `TYPED` in `server-words.ts`, to `MESSAGE` when its title is a person's name,
-or to `REASONED` when its line opens with a reason somebody gave and the server's words come after it. Otherwise
-a message that says "Approved" reaches a French reader as « Approuvé ».
+or to `REASONED` when its line is a reason somebody gave, then " · From " and who it is from. Otherwise a message
+that says "Approved" reaches a French reader as « Approuvé ».
+
+**A phone shows an alert as the server wrote it**, so its banner is in English, but for the alerts the server
+writes whole in the language the reader has the app in (`appLanguage()`): tasks, and late milestones, whose names
+come in two languages. When part of an alert depends on the reader's language, write all of it that way, both
+versions side by side as `[English, French]` (`src/modules/operations/milestone/milestone.late.js`).
 
 The email of the same alert has its own words in both languages (`src/shared/notifications/mail/words.js`),
 printed documents have their own templates, and Help has a French file beside each chapter
