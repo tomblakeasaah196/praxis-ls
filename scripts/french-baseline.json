@@ -2799,7 +2799,6 @@
   "a line amount must be > 0",
   "at least one line is required",
   "context must be 'sale' or 'purchase'",
-  "débours line needs a credit account (e.g. 4731)",
   "purchase line needs an expense account (6xx)",
   "service line needs a revenue account (706/707)",
   "taxed line needs an output-VAT account (4432)",
