@@ -506,12 +506,25 @@ export const postMessage = (
     },
   });
 
+/** Something in a corrected message the writer should look at before it goes. */
+export type CleanUpCheck = {
+  kind: "number" | "link" | "name" | "reference" | "meaning";
+  value?: string;
+};
 /**
- * The message corrected, for the composer to send: accents, spelling, grammar
- * and clumsy words, in the language it was written in. It sends nothing.
+ * The message corrected: accents, spelling, grammar and clumsy words, in the
+ * language it was written in. `text` is ready to send. When it is null, the
+ * corrected message is in `draft` and `check` says what to look at first.
  */
+export type CleanUpResult = {
+  text: string | null;
+  draft?: string | null;
+  changed: boolean;
+  check?: CleanUpCheck[];
+};
+/** It sends nothing: the composer does. */
 export const cleanUpMessage = (channelId: string, text: string) =>
-  tenant<{ text: string; changed: boolean }>(`/smartcomm/channels/${channelId}/clean-up`, {
+  tenant<CleanUpResult>(`/smartcomm/channels/${channelId}/clean-up`, {
     method: "POST",
     body: { text },
   });

@@ -340,6 +340,11 @@ Le code d'une ligne indique son sens : `#R` pour un produit, `#E` pour une dépe
 (payé pour le client et refacturé à l'identique) et `#A` pour un actif, par exemple un dépôt qui vous est
 rendu.
 
+Un service que vous achetez pour le revendre, comme le fret maritime, terrestre ou aérien, a deux lignes sous
+un même nom. `Fret Maritime` (`#R`) est ce que le client paie, avec votre marge et votre TVA. `Fret
+Maritime (charge propre)` (`#E`) reçoit la facture du transporteur. Le tarif d'un transporteur peut être
+défini sur l'une ou l'autre.
+
 La page de la ligne montre ses noms, ses pastilles (sens, **Active** (« Actif ») ou **Inactive**), combien
 de chiffrages, demandes de fonds, factures, bons de commande et tarifs l'utilisent (appuyez sur l'un
 d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
@@ -402,7 +407,8 @@ ligne facturable a besoin d'une règle Sale, sinon aucune facture ne peut la por
 Changer la **Direction** d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
 numéro est libéré. Passer une ligne en **Overhead / Admin** la retire des services qui la proposent, après
 confirmation aussi. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
-portent déjà la conservent.
+portent déjà la conservent. Si une nouvelle ligne d'une fiche de coût ou d'une facture la nomme encore,
+l'enregistrement est refusé et le message indique la ligne à utiliser à la place.
 
 #### Messages que vous pouvez voir
 

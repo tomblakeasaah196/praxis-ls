@@ -339,8 +339,11 @@ export function trWords(words: string, context = "state"): string {
  * Subscribe the calling component (usually an app root) to language changes.
  * tr() reads the global i18next instance, so without this a component would
  * keep its first language until remount.
+ *
+ * Returns the language, for a `useMemo` whose list holds words: without it in
+ * the dependencies, the list stays in the language it was first made in.
  */
-export function useLang(): void {
+export function useLang(): string {
   const [, force] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => {
     const bump = () => force();
@@ -349,6 +352,7 @@ export function useLang(): void {
       i18n.off("languageChanged", bump);
     };
   }, []);
+  return i18n.language;
 }
 
 /** A name the server holds in both languages, in the reader's own; the other

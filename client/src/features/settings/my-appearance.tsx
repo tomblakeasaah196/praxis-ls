@@ -14,7 +14,7 @@
  * user opened this page.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useBranding } from "@/app/branding/branding-context";
 import {
@@ -36,8 +36,8 @@ import { TowerCard } from "./tower-card";
 
 /** What the tenant set for a slot, named for humans. */
 function inheritedLabel(value: string | null | undefined) {
-  if (!value) return "the app default (Inter)";
-  return fontByValue(value)?.name ?? "a custom font";
+  if (!value) return tr("the app default (Inter)");
+  return fontByValue(value)?.name ?? tr("a custom font");
 }
 
 export function MyAppearancePage() {
@@ -89,7 +89,7 @@ export function MyAppearancePage() {
       applyTextSize(userAppearance.textSize);
       setMsg({
         kind: "err",
-        text: err instanceof ApiError ? err.message : "Couldn't save the text size. Try again.",
+        text: err instanceof ApiError ? err.message : tr("Couldn't save the text size. Try again."),
       });
     } finally {
       setSizeBusy(false);
@@ -129,13 +129,13 @@ export function MyAppearancePage() {
       setDraft(saved);
       setMsg({
         kind: "ok",
-        text: "Cleared. You're back on the workspace fonts.",
+        text: tr("Cleared. You're back on the workspace fonts."),
       });
     } catch (err) {
       setMsg({
         kind: "err",
         text:
-          err instanceof ApiError ? err.message : "Couldn't reset. Try again.",
+          err instanceof ApiError ? err.message : tr("Couldn't reset. Try again."),
       });
     } finally {
       setBusy(false);
@@ -170,7 +170,7 @@ export function MyAppearancePage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("My Appearance")}
-        description="Your own typography. Applies to you across every device you sign in on, and to nobody else."
+        description={tr("Your own typography. Applies to you across every device you sign in on, and to nobody else.")}
       />
       <HubTabs />
 
@@ -178,7 +178,7 @@ export function MyAppearancePage() {
         <div className="flex min-w-0 flex-col gap-5">
           <SettingsCard
             title={tr("Text size")}
-            desc="Makes everything larger or smaller for you: text, rows and buttons together. Saved to your account, so it follows you to every device."
+            desc={tr("Makes everything larger or smaller for you: text, rows and buttons together. Saved to your account, so it follows you to every device.")}
           >
             <div className={sizeBusy ? "pointer-events-none opacity-70" : undefined}>
               <Segmented<TextSize>
@@ -195,8 +195,8 @@ export function MyAppearancePage() {
           </SettingsCard>
 
           <SettingsCard
-            title="Typography"
-            desc="Fifteen self-hosted families. Leave a field on the workspace default to keep following your organisation's brand."
+            title={tr("Typography")}
+            desc={tr("Fifteen self-hosted families. Leave a field on the workspace default to keep following your organisation's brand.")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={tr("Display Font")}>
@@ -207,7 +207,7 @@ export function MyAppearancePage() {
                   onChange={(v) => set("fontDisplay", v)}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Workspace default: {inheritedLabel(branding.fontDisplay)}
+                  {tv("Workspace default: {{font}}", { font: inheritedLabel(branding.fontDisplay) })}
                 </p>
               </Field>
               <Field label={tr("Body Font")}>
@@ -218,7 +218,7 @@ export function MyAppearancePage() {
                   onChange={(v) => set("fontBody", v)}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Workspace default: {inheritedLabel(branding.fontBody)}
+                  {tv("Workspace default: {{font}}", { font: inheritedLabel(branding.fontBody) })}
                 </p>
               </Field>
               <Field label={tr("Mono Font")}>
@@ -229,7 +229,7 @@ export function MyAppearancePage() {
                   onChange={(v) => set("fontMono", v)}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Workspace default: {inheritedLabel(branding.fontMono)}
+                  {tv("Workspace default: {{font}}", { font: inheritedLabel(branding.fontMono) })}
                 </p>
               </Field>
             </div>
@@ -276,21 +276,19 @@ export function MyAppearancePage() {
                   fontFamily: effective.display || "var(--font-display)",
                 }}
               >
-                Consignment SLAS-2026-0142 cleared
+                {tr("Consignment SLAS-2026-0142 cleared")}
               </div>
               <p
                 className="text-sm opacity-80"
                 style={{ fontFamily: effective.body || "var(--font-body)" }}
               >
-                Body text as you will read it all day. The quick brown fox
-                clears customs at Douala and continues to Yaoundé with 12 pallets,
-                4,800 kg, delivered against a signed waybill.
+                {tr("Body text as you will read it all day. The quick brown fox clears customs at Douala and continues to Yaoundé with 12 pallets, 4,800 kg, delivered against a signed waybill.")}
               </p>
               <code
                 className="block text-xs opacity-80"
                 style={{ fontFamily: effective.mono || "var(--font-mono)" }}
               >
-                INV-2026-0142 · 12,000,000 XAF · 0O1lI
+                {tr("INV-2026-0142 · 12,000,000 XAF · 0O1lI")}
               </code>
             </div>
           </SettingsCard>
@@ -300,7 +298,7 @@ export function MyAppearancePage() {
               does nothing is a button that teaches people not to trust buttons. */}
             {hasOverrides && (
               <Button variant="ghost" onClick={onReset} disabled={busy}>
-                Reset to workspace fonts
+                {tr("Reset to workspace fonts")}
               </Button>
             )}
             <Button loading={busy} onClick={onSave}>

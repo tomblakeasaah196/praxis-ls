@@ -30,6 +30,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
+const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { moneyText } = require("../../../shared/text/figures");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
@@ -289,6 +290,7 @@ async function replaceLines(client, costingId, lines) {
   // Before ANY write, so a refused amendment leaves the sheet exactly as it
   // was rather than half-applied and rolled back.
   await assertNoClaims(client, dropped);
+  await assertOffered(client, lines, { kept: prior });
 
   await repo.deleteLinesExcept(client, costingId, keptIds);
   for (const w of writes) {

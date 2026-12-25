@@ -214,6 +214,18 @@ describe("a quote request may keep a port nobody has confirmed (PRT-05)", () => 
     expect(onTyped).toHaveBeenCalledWith("Port of Nowhere");
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it("lets each choice under the list grow with a long name (PRT-07)", async () => {
+    const user = userEvent.setup();
+    renderPicker({ kinds: ["SEAPORT"], onTyped: vi.fn(), canCreate: true });
+    await user.type(await open(user), "Port imaginaire de Bonamoussadi");
+    const choices = [await screen.findByRole("button", { name: /^Keep “Port/ }), ...screen.getAllByRole("button", { name: /^(Search worldwide for|Add) “Port/ })];
+    expect(choices).toHaveLength(3);
+    for (const choice of choices) {
+      expect(choice).toHaveClass("h-auto", "whitespace-normal");
+      expect(choice).not.toHaveClass("h-9");
+    }
+  });
 });
 
 describe("picking from the catalogue", () => {

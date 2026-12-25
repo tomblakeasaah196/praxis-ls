@@ -29,8 +29,8 @@
  */
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
-import { useShell } from "./shell-context";
 import { tr } from "@/lib/i18n";
+import { useShell } from "./shell-context";
 
 export function AccessBanner() {
   const { grantNotice, dismissGrantNotice } = useShell();

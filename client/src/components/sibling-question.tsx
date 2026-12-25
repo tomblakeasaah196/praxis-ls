@@ -140,6 +140,7 @@ export function SiblingGuard({
     fulfilment,
     info.direction,
     info.siblings,
+    { retired: info.is_active === false },
   );
   if (!m) return null;
   return (

@@ -1232,21 +1232,6 @@
   "restoreCols.label in <DataList>",
   "reviewCols.label in <DataList>"
  ],
- "client/src/features/governance/notifications.tsx": [
-  "All",
-  "Category",
-  "High Priority",
-  "Mark All Read",
-  "Mark Read",
-  "Notification",
-  "Notifications section",
-  "Opens the list",
-  "Priority",
-  "Unread",
-  "What the system has told you. A security change to your acco… #2a94c0a5",
-  "When",
-  "columns.label in <DataList>"
- ],
  "client/src/features/help/guide-body.tsx": [
   "${…}:"
  ],
@@ -2621,23 +2606,6 @@
   "What this role is responsible for",
   "columns.label in <DataList>"
  ],
- "client/src/features/security/sessions.tsx": [
-  "All other sessions revoked",
-  "Device",
-  "Every other sign-in on your account stops working at once, o… #007e8656",
-  "Last Seen",
-  "No other sessions to revoke.",
-  "Revoke",
-  "Revoke All Others",
-  "Revoke Session",
-  "Revoke all other sessions?",
-  "Revoke this session?",
-  "Session revoked",
-  "Started",
-  "State",
-  "That session was already revoked.",
-  "That sign-in stops working at once, and the next attempt to… #74a10cea"
- ],
  "client/src/features/security/shared.tsx": [
   "Cancel",
   "Delete",
@@ -2759,23 +2727,6 @@
   "per 1",
   "· manual"
  ],
- "client/src/features/settings/my-appearance.tsx": [
-  "Body text as you will read it all day. The quick brown fox c… #79dc8841",
-  "Cleared. You're back on the workspace fonts.",
-  "Consignment SLAS-2026-0142 cleared",
-  "Couldn't reset. Try again.",
-  "Couldn't save the text size. Try again.",
-  "Fifteen self-hosted families. Leave a field on the workspace… #5479bb88",
-  "INV-2026-0142 · 12,000,000 XAF · 0O1lI",
-  "Largest",
-  "Makes everything larger or smaller for you: text, rows and b… #7164a0e3",
-  "Reset to workspace fonts",
-  "Typography",
-  "Workspace default:",
-  "Your own typography. Applies to you across every device you… #99b64623",
-  "inheritedLabel(…)",
-  "the app default (Inter)"
- ],
  "client/src/features/settings/numbering.tsx": [
   "How each document type is numbered: the company's Document P… #2beb0ee1"
  ],
@@ -2873,15 +2824,6 @@
   "Your brand colour barely shows on the splash background",
   "full screen"
  ],
- "client/src/features/settings/rail-card.tsx": [
-  ". Unpin one to add another.",
-  "Nothing to pin yet. This list fills in with the areas your r… #1fbcd1ca",
-  "Rail shortcuts",
-  "Reset to defaults",
-  "The strip of icons down the left of every screen. Up to ${…}… #4ba801b2",
-  "of",
-  "pinned"
- ],
  "client/src/features/settings/settings-hub.tsx": [
   "Settings & Admin"
  ],
@@ -2918,15 +2860,6 @@
  "client/src/features/settings/tax-jurisdictions.tsx": [
   "CGI TVA / LF 2026",
   "Cameroun (CEMAC)"
- ],
- "client/src/features/settings/tower-card.tsx": [
-  ". Unpin one to add another.",
-  "Control Tower shortcuts",
-  "Nothing to pin yet. This list fills in with the areas your r… #1fbcd1ca",
-  "Reset to defaults",
-  "The Applications block on your home screen. Pick up to ${…};… #39ecdae7",
-  "of",
-  "pinned"
  ],
  "client/src/features/settings/website-about-sections.tsx": [
   "Add Office",
@@ -3357,7 +3290,6 @@
  ],
  "client/src/features/vault/my-signature/my-signature-page.tsx": [
   "As Uploaded",
-  "Set {{date}}",
   "Signatures are not turned on for your company.",
   "The background is not one plain colour, so it will be kept.… #43bdf67e",
   "Will Be Saved As",
@@ -7741,7 +7673,6 @@
   "Account is suspended or locked",
   "An invitation needs an email address to send to",
   "Authentication required",
-  "Avatar must be 5 MB or smaller",
   "Cannot remove the CEO role from the last active CEO",
   "Cannot remove the last active CEO",
   "Cannot suspend/lock the last active CEO",
@@ -7766,7 +7697,6 @@
   "That PIN isn't right. {{left}} attempts left before your Qui… #cb4ac6fc",
   "That employee record isn't in your LIVE staff list. Logins a… #aaab3500",
   "That employee record no longer exists. Pick another or clear the link.",
-  "That's not your current password.",
   "The invitation email could not be sent. Any link sent before… #6b00e846",
   "This account is not active",
   "This account is suspended or locked. Make it Active before s… #5d35be85",
@@ -7780,13 +7710,11 @@
   "User not found",
   "You cannot change your own roles. Ask another administrator.",
   "You cannot remove yourself. Ask another administrator.",
-  "Your new password must be different from your current one.",
   "status must be ACTIVE/SUSPENDED/LOCKED"
  ],
  "src/modules/security/app_user/session-policy.js": [
   "For your security, confirm your password to add a new way to sign in.",
   "Session expired due to inactivity",
-  "That's not your current password.",
   "This session has been open for a full day. Sign in again to continue.",
   "You have been signed in for {{min}} hours. Sign in again to continue.",
   "You have been signed in for {{min}} minutes. Sign in again to continue."
@@ -7802,9 +7730,7 @@
   "Passkey support is not installed on this server",
   "Passkeys need a secure connection to this workspace.",
   "That passkey belongs to a different account.",
-  "That passkey request expired. Try again.",
   "That passkey request is not a sign-in. Try again.",
-  "That passkey request was already used. Try again.",
   "That passkey request was not issued here. Try again.",
   "That passkey request was not issued to you. Try again.",
   "This device's passkey is no longer registered to your accoun… #3f9b1d5d",
@@ -7812,7 +7738,6 @@
   "This passkey request did not come from this workspace.",
   "User not found",
   "You already have {{MAX_PASSKEYS_PER_USER}} passkeys. Remove… #5dea0812",
-  "Your device's passkey could not be verified. Try again.",
   "Your passkey could not be verified. Try again."
  ],
  "src/modules/security/audit_ledger/audit_ledger.controller.js": [
@@ -7899,7 +7824,6 @@
   "Invalid request body"
  ],
  "src/modules/security/session/session.service.js": [
-  "No other sessions to revoke.",
   "No permission to kill another user's session",
   "Session not found",
   "Session was already revoked",
@@ -8725,8 +8649,6 @@
  ],
  "src/shared/security/password-policy.js": [
   "Password must contain {{missing}}{{value}}",
-  "Password must not contain the name part of your email address.",
-  "This password has appeared in a known data breach. Please ch… #8b19ad57",
   "a lowercase letter",
   "an uppercase letter"
  ]

@@ -19,7 +19,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT, tr } from "@/lib/i18n";
+import { navT, tr, trc } from "@/lib/i18n";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { Dialog } from "@/components/ui/dialog";
@@ -134,7 +134,7 @@ export function BottomNav({ onMenu }: { onMenu?: () => void }) {
     <>
       <nav
         className="lux-botnav flex md:hidden"
-        aria-label={tr("Primary")}
+        aria-label={trc("Primary", "navigation")}
         aria-busy={!ready || undefined}
       >
         {!ready ? (

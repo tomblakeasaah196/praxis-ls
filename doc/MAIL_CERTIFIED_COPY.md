@@ -36,7 +36,7 @@ website is not fetched, and its place is marked; 100 emails at most in one copy.
 - **Signed by the sender's mail server** (`dkim.js`, RFC 6376 and 8463). Read from the original the mailbox
   kept, with the key the domain publishes today. It proves the domain sent these words. An email with no
   signature, or whose key was since removed, says so. It is never presented as a fault.
-- **The file** (`file-check.js`, in a worker thread). The uploaded PDF is compared in three steps:
+- **The file** (`file-check.js`, in a process of its own, so that a crash of the native drawing library never reaches the app). The uploaded PDF is compared in three steps:
   1. the same bytes: the exact file issued;
   2. the same words, in order: a saved or printed-again copy;
   3. the same look, page by page, so that text covered or drawn over is found. When most of a page's rows

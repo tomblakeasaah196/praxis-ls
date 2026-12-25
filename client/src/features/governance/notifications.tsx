@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { alertWords } from "@/lib/server-words";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
@@ -227,20 +227,21 @@ function PreferencesPanel() {
         <table className="w-full text-sm">
           <thead className="bg-muted/60">
             <tr>
-              <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+              <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground sm:px-3">
                 {tr("Category")}
               </th>
               {COLUMNS.map((ch) => (
                 <th
                   key={ch}
-                  className="px-3 py-2 text-center text-xs font-medium text-muted-foreground"
+                  className="px-2 py-2 text-center text-xs font-medium text-muted-foreground sm:px-3"
                   title={
                     ch === INTERRUPT
                       ? tr("Plays a sound, keeps the banner on screen until you deal with it, and vibrates a phone")
                       : undefined
                   }
                 >
-                  {tr(COLUMN_LABEL[ch] || ch)}
+                  {/* "E-mail" stays whole on a phone. */}
+                  <span className={ch === "EMAIL" ? "whitespace-nowrap" : undefined}>{tr(COLUMN_LABEL[ch] || ch)}</span>
                 </th>
               ))}
             </tr>
@@ -250,16 +251,16 @@ function PreferencesPanel() {
               const locked = isSecurity(c);
               return (
                 <tr key={c} className="border-t">
-                  <td className="px-3 py-2 font-medium text-foreground">
-                    {tr(labelOf(c))}
+                  <td className="px-2 py-2 font-medium text-foreground sm:px-3">
+                    <span className="mr-2">{tr(labelOf(c))}</span>
                     {locked && (
-                      <span className="ml-2 align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      <span className="inline-block whitespace-nowrap align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                         {tr("Always On")}
                       </span>
                     )}
                   </td>
                   {COLUMNS.map((ch) => (
-                    <td key={ch} className="px-3 py-2 text-center">
+                    <td key={ch} className="px-2 py-2 text-center sm:px-3">
                       {/* The Checkbox primitive, so the grid has the same
                           box, focus ring and disabled look as every other
                           checkbox. The column heading is the visible label;
@@ -272,7 +273,7 @@ function PreferencesPanel() {
                           checked={locked ? true : !!value[key(c, ch)]}
                           disabled={locked}
                           onCheckedChange={() => !locked && toggle(c, ch)}
-                          label={<span className="sr-only">{`${tr(COLUMN_LABEL[ch] || ch)}: ${tr(labelOf(c))}`}</span>}
+                          label={<span className="sr-only">{tv("{{label}}: {{value}}", { label: tr(COLUMN_LABEL[ch] || ch), value: tr(labelOf(c)) })}</span>}
                         />
                       </span>
                     </td>
@@ -401,7 +402,7 @@ export function NotificationsPage() {
   // readable; it is a link only when the screen would let them in, as in the
   // bell.
   const canOpen = useCanOpenRoute();
-  const categoryLabel = (k: string) => categoryOptions.find((c) => c.key === k)?.label || k;
+  const categoryLabel = (k: string) => tr(categoryOptions.find((c) => c.key === k)?.label || k);
 
   async function markRead(id: string) {
     setBusy(id);
@@ -446,7 +447,7 @@ export function NotificationsPage() {
        * ⌘-click for a new tab, the target in the status bar, and Tab reaching
        * exactly the rows that lead somewhere.
        */
-      label: "Notification",
+      label: tr("Notification"),
       render: (r) => {
         const said = alertWords(r.title, r.body, r.event_type_key);
         const linked = notificationLink(r);
@@ -480,7 +481,9 @@ export function NotificationsPage() {
               )}
             </div>
             {said.body && (
-              <div className="truncate text-xs text-muted-foreground">
+              // Two lines at most, and it wraps: kept on one line, the longest
+              // message pushed the row's own button out of the table.
+              <div className="line-clamp-2 text-xs text-muted-foreground">
                 {said.body}
               </div>
             )}
@@ -488,7 +491,7 @@ export function NotificationsPage() {
                 stronger one — see the same note in notification-bell.tsx. */}
             {target?.precision === "section" && (
               <div className="text-micro text-muted-foreground">
-                Opens the list
+                {tr("Opens the list")}
               </div>
             )}
           </div>
@@ -497,7 +500,7 @@ export function NotificationsPage() {
     },
     {
       key: "priority",
-      label: "Priority",
+      label: tr("Priority"),
       render: (r) => (
         <Pill
           tone={String(r.priority).toUpperCase() === "HIGH" ? "bad" : "mute"}
@@ -508,7 +511,7 @@ export function NotificationsPage() {
     },
     {
       key: "category",
-      label: "Category",
+      label: tr("Category"),
       render: (r) =>
         r.category ? (
           <Pill tone={r.category === "security" ? "bad" : "blue"}>
@@ -520,8 +523,8 @@ export function NotificationsPage() {
     },
     {
       key: "created_at",
-      label: "When",
-      render: (r) => <span className="num">{dateTimeFmt(r.created_at)}</span>,
+      label: tr("When"),
+      render: (r) => <span className="num whitespace-nowrap">{dateTimeFmt(r.created_at)}</span>,
     },
     {
       key: "_a",
@@ -534,10 +537,11 @@ export function NotificationsPage() {
             <Button
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               disabled={busy === r.notification_id}
               onClick={() => markRead(r.notification_id)}
             >
-              Mark Read
+              {tr("Mark Read")}
             </Button>
           )}
         </RowActions>
@@ -553,7 +557,7 @@ export function NotificationsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Notifications")}
-        description="What the system has told you. A security change to your account always arrives here as a high-priority alert."
+        description={tr("What the system has told you. A security change to your account always arrives here as a high-priority alert.")}
         action={
           tab === "inbox" && unreadCount > 0 ? (
             <Button
@@ -561,14 +565,14 @@ export function NotificationsPage() {
               onClick={markAll}
               loading={busy === "__all"}
             >
-              Mark All Read
+              {tr("Mark All Read")}
             </Button>
           ) : undefined
         }
       />
       <HubTabs />
       <Segmented
-        label="Notifications section"
+        label={tr("Notifications section")}
         variant="solid"
         className="mb-4"
         value={tab}
@@ -593,7 +597,7 @@ export function NotificationsPage() {
               Total is "everything", so it clears whatever is set. */}
           <KpiRow>
             <KpiTile
-              label={tr("Unread")}
+              label={trc("Unread", "notifications")}
               value={figure(summary.data?.unread)}
               active={filters.unread}
               ariaLabel={tr("Show unread notifications")}
@@ -607,7 +611,7 @@ export function NotificationsPage() {
               onClick={clear}
             />
             <KpiTile
-              label="High Priority"
+              label={tr("High Priority")}
               value={figure(summary.data?.high)}
               active={filters.priority === "HIGH"}
               ariaLabel={tr("Show high priority notifications")}
@@ -618,8 +622,8 @@ export function NotificationsPage() {
           </KpiRow>
           <div className="mb-3 flex flex-wrap gap-1.5">
             {[
-              { k: false, label: "All" },
-              { k: true, label: "Unread" },
+              { k: false, label: trc("All", "notifications") },
+              { k: true, label: trc("Unread", "notifications") },
             ].map((o) => (
               <button
                 key={String(o.k)}
@@ -662,7 +666,7 @@ export function NotificationsPage() {
                 <option value="">{tr("All Categories")}</option>
                 {categoryOptions.map((c) => (
                   <option key={c.key} value={c.key}>
-                    {c.label}
+                    {tr(c.label)}
                   </option>
                 ))}
               </Select>
