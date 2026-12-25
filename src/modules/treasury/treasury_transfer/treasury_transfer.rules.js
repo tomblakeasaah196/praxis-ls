@@ -24,9 +24,10 @@
  */
 "use strict";
 
-const { treasuryTransfer } = require("@praxis/shared");
+const { treasuryTransfer, rounding: { round } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 const round8 = (n) => Math.round(Number(n || 0) * 1e8) / 1e8;
 
@@ -41,33 +42,48 @@ function assertMove(from, to) {
  * What arrives, from what leaves. Same currency: the same amount, rate 1, and
  * a different target amount is refused (money does not change on its way
  * between two accounts in one currency). Different currencies: the target
- * amount or the agreed rate, the other derived.
+ * amount or the agreed rate, the other derived. Each in what its own currency
+ * has: `decimals(code)`.
  */
-function resolveAmounts({ amount, currency, targetCurrency, targetAmount = null, exchangeRate = null }) {
-  const out = round2(amount);
+function resolveAmounts({ amount, currency, targetCurrency, targetAmount = null, exchangeRate = null, decimals }) {
+  const out = round(amount, decimals(currency));
   if (!(out > 0)) throw new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
   const same = String(currency || "XAF").toUpperCase() === String(targetCurrency || "XAF").toUpperCase();
   if (same) {
-    if (targetAmount !== null && targetAmount !== undefined && Math.abs(round2(targetAmount) - out) > 0.005) {
+    if (targetAmount !== null && targetAmount !== undefined && round(targetAmount, decimals(targetCurrency)) !== out) {
       throw new AppError("SAME_CURRENCY", "Both accounts hold the same currency, so the same amount arrives", 422);
     }
     return { amount: out, target_amount: out, exchange_rate: 1 };
   }
   if (targetAmount !== null && targetAmount !== undefined && Number(targetAmount) > 0) {
-    return { amount: out, target_amount: round2(targetAmount), exchange_rate: round8(Number(targetAmount) / out) };
+    const arrives = round(targetAmount, decimals(targetCurrency));
+    return { amount: out, target_amount: arrives, exchange_rate: round8(arrives / out) };
   }
   if (exchangeRate !== null && exchangeRate !== undefined && Number(exchangeRate) > 0) {
-    return { amount: out, target_amount: round2(out * Number(exchangeRate)), exchange_rate: round8(exchangeRate) };
+    return { amount: out, target_amount: round(out * Number(exchangeRate), decimals(targetCurrency)), exchange_rate: round8(exchangeRate) };
   }
   throw new AppError("RATE_REQUIRED", `The accounts hold ${currency} and ${targetCurrency}. Give the amount that arrives, or the rate agreed with the bank.`, 422);
 }
 
-/** The send entry: Dr 585 at the base value / Cr the source in its own currency. */
-function sendLegs({ amount, sourceCoa, currency, rateToBase, transitCoa = "585" }) {
-  const base = round2(Number(amount) * Number(rateToBase || 1));
+/**
+ * What an account's own amount is worth in the base currency, rounded to what
+ * that has, and the rate that gives exactly it: the ledger works a line's base
+ * value out from its rate, and both sides of the entry must meet.
+ */
+function valued(amount, rateToBase, decimals) {
+  const own = Number(amount);
+  const rate = Number(rateToBase || 1);
+  if (rate === 1) return { own, base: own, rate };
+  const base = round(own * rate, decimals);
+  return { own, base, rate: round8(base / own) };
+}
+
+/** The send entry: Dr 585 at the base value / Cr the source in its own currency. `decimals` are the base's. */
+function sendLegs({ amount, sourceCoa, currency, rateToBase, transitCoa = "585", decimals }) {
+  const { own, base, rate } = valued(amount, rateToBase, decimals);
   return [
     { account_code: transitCoa, debit: base, credit: 0, currency: "XAF", fx_rate: 1 },
-    { account_code: sourceCoa, debit: 0, credit: round2(amount), currency: currency || "XAF", fx_rate: Number(rateToBase || 1) },
+    { account_code: sourceCoa, debit: 0, credit: own, currency: currency || "XAF", fx_rate: rate },
   ];
 }
 
@@ -75,12 +91,11 @@ function sendLegs({ amount, sourceCoa, currency, rateToBase, transitCoa = "585" 
  * The receipt entry: Dr the target in its own currency / Cr 585 at the base
  * value that was sent, and the difference on the exchange rate.
  */
-function receiveLegs({ targetAmount, targetCoa, targetCurrency, rateToBase, transitValue, transitCoa = "585", fxLoss = "676", fxGain = "776" }) {
-  const rate = Number(rateToBase || 1);
-  const arrived = round2(Number(targetAmount) * rate);
+function receiveLegs({ targetAmount, targetCoa, targetCurrency, rateToBase, transitValue, transitCoa = "585", fxLoss = "676", fxGain = "776", decimals }) {
+  const { own, base: arrived, rate } = valued(targetAmount, rateToBase, decimals);
   const sent = round2(transitValue);
   const legs = [
-    { account_code: targetCoa, debit: round2(targetAmount), credit: 0, currency: targetCurrency || "XAF", fx_rate: rate },
+    { account_code: targetCoa, debit: own, credit: 0, currency: targetCurrency || "XAF", fx_rate: rate },
   ];
   const diff = round2(arrived - sent);
   if (diff < -0.005) legs.push({ account_code: fxLoss, debit: -diff, credit: 0, currency: "XAF", fx_rate: 1 });
@@ -118,11 +133,11 @@ function floatWarning({ kind, floatLimit, balance, incoming }) {
  * surplus belongs to a cash count of the whole box); short needs a note, and
  * the shortfall leaves through a payment request.
  */
-function countOutcome({ targetAmount, counted, note }) {
+function countOutcome({ targetAmount, counted, note, decimals }) {
   if (counted === null || counted === undefined || counted === "") {
     throw new AppError("COUNT_REQUIRED", "Count the cash that arrived before confirming it", 422);
   }
-  const c = round2(counted);
+  const c = round(counted, decimals);
   const expected = round2(targetAmount);
   if (c > expected + 0.005) {
     throw new AppError("COUNT_OVER", `The count (${c}) is more than was sent (${expected}). Count again, or record the surplus in a cash count.`, 422);

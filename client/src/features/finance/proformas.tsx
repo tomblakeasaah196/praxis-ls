@@ -14,6 +14,7 @@ import * as React from "react";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { tenant, ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { errMsg, useList } from "@/lib/use-resource";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -23,6 +24,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import * as fin from "@/lib/finance-api";
 import { useOptions, optionLabel, withChosen } from "./shared";
@@ -82,6 +84,7 @@ function AdvancePaymentForm({
   // The company's own accounts: its main one until another is chosen, and
   // never one that belongs to another company.
   const accounts = (treasury || []).filter((a) => a.is_active !== false && a.entity_id === entityId);
+  const decimals = useDecimalsOf()("XAF");
   const treasuryAccount = accounts.find((a) => a.treasury_account_id === treasuryId) ?? accounts.find((a) => a.is_primary);
   const amt = amount.trim() === "" ? 0 : Number(amount);
   const canSubmit =
@@ -171,15 +174,7 @@ function AdvancePaymentForm({
             onClear={() => setFile(NO_FILE)}
           />
           <Field label={tr("Amount")} required>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0"
-            />
+            <AmountInput className="num text-right" decimals={decimals} value={amount} onChange={setAmount} placeholder="0" />
           </Field>
           <Field
             label={tr("Treasury Account")}

@@ -11,6 +11,7 @@ import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { tenant, ApiError } from "@/lib/api-client";
 import { dateFmt, amount, smartCell } from "@/lib/format";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { errMsg } from "@/lib/use-resource";
 import { cn } from "@/lib/cn";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -27,6 +28,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import * as fin from "@/lib/finance-api";
 import { useOptions, optionLabel } from "./shared";
@@ -75,6 +77,7 @@ function JournalEntryForm({
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const { opts: accounts } = useOptions(fin.loadPostableAccounts, open);
   const toast = useToast();
+  const decimals = useDecimalsOf()("XAF");
 
   const form = useZodForm(journalEntry.post, {
     defaultValues: {
@@ -251,14 +254,14 @@ function JournalEntryForm({
                   className="[&>label]:sr-only"
                 >
                   {(field) => (
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                    <AmountInput
                       className="num text-right"
                       placeholder={tr("Debit")}
-                      {...field}
+                      decimals={decimals}
+                      name={field.name}
                       value={String(field.value ?? "")}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
                     />
                   )}
                 </FormField>
@@ -269,14 +272,14 @@ function JournalEntryForm({
                   className="[&>label]:sr-only"
                 >
                   {(field) => (
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                    <AmountInput
                       className="num text-right"
                       placeholder={tr("Credit")}
-                      {...field}
+                      decimals={decimals}
+                      name={field.name}
                       value={String(field.value ?? "")}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
                     />
                   )}
                 </FormField>

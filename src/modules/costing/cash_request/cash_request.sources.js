@@ -28,12 +28,16 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
+const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const partyAccounting = require("../../master/party-accounting.service");
 const { netPayable } = require("../../procurement/supplier_invoice/supplier_invoice.rules");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
+const { moneyText } = require("../../../shared/text/figures");
 
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 const one = async (client, sql, params) => (await client.query(sql, params)).rows[0] || null;
@@ -214,17 +218,22 @@ const LOAN_REPAYMENT = {
     const eng = await one(client, "SELECT * FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
     if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
     if (eng.status !== "ACTIVE") throw new AppError("NOT_ACTIVE", "Only an active loan can be repaid", 422);
-    const principal = round2(principalPart);
-    const interest = round2(interestPart);
-    if (!(principal + interest > 0)) {
+    if (!(Number(principalPart || 0) + Number(interestPart || 0) > 0)) {
       throw new AppError("BAD_AMOUNT", "Say how much of this instalment is principal and how much is interest", 422);
     }
     const repaid = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS p FROM debt_repayment WHERE debt_engagement_id = $1", [id]);
     // Principal already asked for but not yet repaid: a request's Principal line.
     const pending = asked ? round2(asked.principal_pending || 0) : 0;
     const left = round2(Number(eng.principal) - Number(repaid.p) - pending);
+    const principal = round(principalPart, await decimalsSettling(client, eng.currency, left));
+    const interest = round(interestPart, await decimalsOf(client, eng.currency));
     if (principal > left + 0.005) {
-      throw new AppError("OVER_PRINCIPAL", `Only ${left} of the principal is left to repay`, 422, { principal_left: left });
+      throw new AppError(
+        "OVER_PRINCIPAL",
+        left > 0 ? `Only ${moneyText(left, eng.currency)} of the principal is left to repay` : "All of the principal is already repaid, or already asked for",
+        422,
+        { principal_left: Math.max(0, left) },
+      );
     }
     const lines = [];
     if (principal > 0) lines.push({ label: "Principal", budget_amount: principal, settle_account: eng.coa_code || await account(client, "loan", "162") });
@@ -264,7 +273,7 @@ const TAX = {
     if (!["APPROVED", "FILED", "PAID"].includes(d.status)) {
       throw new AppError("BAD_STATE", "Approve or file the declaration before asking for its payment", 422);
     }
-    const due = d.amount_due === null || d.amount_due === undefined ? round2(amount) : round2(d.amount_due);
+    const due = d.amount_due === null || d.amount_due === undefined ? round(amount, await decimalsOf(client, "XAF")) : round2(d.amount_due);
     if (!(due > 0)) throw new AppError("NOTHING_DUE", "This declaration has no amount due. Enter the amount to pay", 422);
     const [role, fallback] = TAX_ROLE[d.kind] || ["tax_other", "641"];
     const split = d.kind === "WHT" ? await withheldLines(client, d, due) : null;

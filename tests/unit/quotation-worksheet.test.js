@@ -14,7 +14,11 @@ const { quotation: shared } = require("@praxis/shared");
 const { listHtml } = require("../../src/services/documents/templates/list-text");
 const { subjectWithNumber } = require("../../src/modules/commercial/quotation/quotation.send");
 
-const total = (lines, prices) => Math.round(lines.reduce((a, l, i) => a + Number(l.qty) * prices[i], 0) * 100) / 100;
+const { lineMoney } = require("@praxis/shared");
+
+/** In francs (E2E-83): what the lines print, added up. */
+const total = (lines, prices) => lines.reduce((a, l, i) => a + lineMoney.lineAmount({ ...l, unit_price: prices[i] }, 0), 0);
+const spread = (lines, price) => shared.spreadFamilyPrice(lines, price, 0);
 
 describe("One Price spreads over the service lines", () => {
   const lines = [
@@ -24,7 +28,7 @@ describe("One Price spreads over the service lines", () => {
   ];
 
   test("by cost, disbursements untouched, adding up to the price typed", () => {
-    const prices = shared.spreadFamilyPrice(lines, 720000);
+    const prices = spread(lines, 720000);
     expect(prices[2]).toBe(320000);
     expect(total(lines, prices)).toBe(720000);
     // 400 000 left for services, shared 100 000 : 100 000 of cost.
@@ -32,21 +36,20 @@ describe("One Price spreads over the service lines", () => {
     expect(prices[1]).toBe(100000);
   });
 
-  test("an awkward price still adds up to the franc", () => {
+  test("an awkward price: what the lines print still adds up to the price typed, to the franc", () => {
     const three = [{ qty: 3, unit_price: 0, unit_cost: 1 }, { qty: 1, unit_price: 0, unit_cost: 1 }, { qty: 7, unit_price: 0, unit_cost: 1 }];
-    const prices = shared.spreadFamilyPrice(three, 1000001);
-    expect(Math.abs(total(three, prices) - 1000001)).toBeLessThan(0.05);
+    expect(total(three, spread(three, 1000001))).toBe(1000001);
   });
 
   test("no cost known: by current price, else equally", () => {
-    expect(shared.spreadFamilyPrice([{ qty: 1, unit_price: 30 }, { qty: 1, unit_price: 10 }], 80)).toEqual([60, 20]);
-    expect(shared.spreadFamilyPrice([{ qty: 1, unit_price: 0 }, { qty: 1, unit_price: 0 }], 80)).toEqual([40, 40]);
+    expect(spread([{ qty: 1, unit_price: 30 }, { qty: 1, unit_price: 10 }], 80)).toEqual([60, 20]);
+    expect(spread([{ qty: 1, unit_price: 0 }, { qty: 1, unit_price: 0 }], 80)).toEqual([40, 40]);
   });
 
   test("refuses a price below the disbursements, or a family of disbursements only", () => {
-    expect(shared.spreadFamilyPrice(lines, 300000)).toBeNull();
-    expect(shared.spreadFamilyPrice([lines[2]], 400000)).toBeNull();
-    expect(shared.spreadFamilyPrice(lines, -1)).toBeNull();
+    expect(spread(lines, 300000)).toBeNull();
+    expect(spread([lines[2]], 400000)).toBeNull();
+    expect(spread(lines, -1)).toBeNull();
   });
 
   test("the family choices are Show Lines, One Total and One Price; One Total by default", () => {

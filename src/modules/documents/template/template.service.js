@@ -6,9 +6,10 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const { lineMoney } = require("@praxis/shared");
+const { lineMoney, rounding: { round, percentOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
@@ -669,7 +670,7 @@ const boxOf = (l) => {
  */
 const headingFields = (l) => ({
   is_disbursement: l.is_disbursement === true,
-  supplier_vat: lineMoney.supplierVatOf(l),
+  supplier_vat: lineMoney.supplierVatOf(l, 2),
   client_heading: l.client_heading || null,
   client_heading_code: l.client_heading_code || null,
   client_heading_fr: l.client_heading_fr || null,
@@ -690,23 +691,23 @@ function lineTaxRate(l) {
 }
 
 /**
- * What a quoted line comes to, with the supplier's VAT on a charge passed on
- * (15775). One saved before that column keeps the very figure its signature
- * covers.
+ * What a quoted line comes to: the amount it was saved with (15810). One saved
+ * before that keeps the very figure its signature covers, cents included.
  */
-const quotedAmount = (l) => (l.supplier_vat_amount === null || l.supplier_vat_amount === undefined
-  ? Number(l.qty) * Number(l.unit_price)
-  : lineMoney.lineAmount(l));
+function quotedAmount(l) {
+  const cents = [l.line_ht, l.supplier_vat_amount].every((v) => v === null || v === undefined);
+  return cents ? Number(l.qty) * Number(l.unit_price) : lineMoney.lineAmount(l, 2);
+}
 
 /**
  * An invoice's totals. They are stored when it is posted; until then they are
  * worked out from its lines, so a draft shows what it will charge, not zeros.
  */
-function totalsOfInvoice(i, lines) {
+function totalsOfInvoice(i, lines, decimals) {
   if (i.entry_id || !lines.length) {
     return { service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total), vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc) };
   }
-  return invoiceTotals(lines.map((l) => ({ amount: Number(l.line_ht), isDisbursement: l.is_disbursement === true, taxRate: lineTaxRate(l) })));
+  return invoiceTotals(lines.map((l) => ({ amount: Number(l.line_ht), isDisbursement: l.is_disbursement === true, taxRate: lineTaxRate(l) })), decimals);
 }
 
 /** The CLIENT_HEADING registry, for resolving a line's text override to a
@@ -768,12 +769,12 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // `label` and `tax` stay as signed (canonical v1). Beside them, the
         // charge's names for the sheet to print in its own language, and the
         // true rate the printed VAT is worked out from.
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l, l.line_ht), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: the family order the client accepted on the quotation. Render
         // only — canonical.js hashes `lines`, so the order never moves a hash.
         family_order: Array.isArray(i.family_order) ? i.family_order : null,
-        totals: totalsOfInvoice(i, lr.rows),
+        totals: totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency)),
         currency: i.currency,
       },
     };
@@ -807,7 +808,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         party,
         // The dictionary's names travel beside the stored label, which is what a
         // signature hashes: the sheet prints the client-facing one (E2E-49).
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l), tax: 19.25, tax_rate: lineTaxRate(l), amount: quotedAmount(l), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l, quotedAmount(l)), tax: 19.25, tax_rate: lineTaxRate(l), amount: quotedAmount(l), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: this quotation's own family order. Render only, like the grouping.
         family_order: Array.isArray(q.family_order) ? q.family_order : null,
@@ -894,6 +895,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       [recordId],
     );
     const ttc = Number(si.amount_ttc || 0);
+    const decimals = await decimalsSettling(client, si.currency, ttc);
     // The supplier's VAT is typed once, for the whole invoice. A line's own is
     // known only when the lines name their codes; otherwise no VAT column.
     const coded = lr.rows.some((l) => l.tax_rate_percent !== null && l.tax_rate_percent !== undefined);
@@ -903,7 +905,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         number: si.doc_number || null, draft: !si.doc_number, date: si.invoice_date || si.created_at, status: si.status, supplier_ref: si.supplier_ref,
         due: si.due_on, po_ref: si.po_doc_number,
         party: { name: si.supplier_name || "—", lines: [si.supplier_address, si.supplier_city, si.supplier_niu && `NIU ${si.supplier_niu}`].filter(Boolean) },
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price), ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: round(Number(l.qty) * Number(l.unit_price), decimals), ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
         totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc },
         amount_in_words: ttc,
         currency: si.currency || "XAF",
@@ -947,10 +949,12 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         WHERE poi.po_id = $1 ORDER BY poi.po_item_id`,
       [recordId],
     );
-    const ht = lr.rows.reduce((s2, l) => s2 + Number(l.qty) * Number(l.unit_price), 0);
+    const decimals = await decimalsSettling(client, po.currency, po.total_ttc);
+    const amountOf = (l) => round(Number(l.qty) * Number(l.unit_price), decimals);
+    const ht = lr.rows.reduce((s2, l) => s2 + amountOf(l), 0);
     const ttc = Number(po.total_ttc) || ht;
     const vat = Number(po.total_vat) || Math.max(0, ttc - ht);
-    const withholding = Math.round((ht * Number(po.air_rate || 0)) / 100 * 100) / 100;
+    const withholding = percentOf(ht, po.air_rate, decimals);
     const net = po.net_payable !== null && po.net_payable !== undefined ? Number(po.net_payable) : Math.round((ttc - withholding - Number(po.adv_paid || 0)) * 100) / 100;
     return {
       entity_id: po.entity_id || null,
@@ -961,7 +965,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         payment_means: po.payment_means, pay_days: Number(po.pay_days || 0),
         air_rate: Number(po.air_rate || 0), adv_paid: Number(po.adv_paid || 0), remarks: po.remarks,
         party: { name: po.supplier_name || "—", lines: [po.supplier_address, po.supplier_city, po.supplier_niu && `NIU ${po.supplier_niu}`].filter(Boolean) },
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: l.vat_rate !== null && l.vat_rate !== undefined ? String(l.vat_rate) : "", amount: Number(l.qty) * Number(l.unit_price) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: l.vat_rate !== null && l.vat_rate !== undefined ? String(l.vat_rate) : "", amount: amountOf(l) })),
         totals: { service_ht: ht, vat_total: vat, total_ttc: ttc, withholding, net_payable: net },
         amount_in_words: net,
         issuer_name: po.issuer_name || null,
@@ -987,7 +991,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const pr = rows[0];
     if (!pr) return null;
     const lr = await client.query("SELECT label, qty, unit_price FROM purchase_request_line WHERE pr_id = $1 ORDER BY purchase_request_line_id", [recordId]);
-    const lines = lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price) }));
+    const decimals = await decimalsOf(client, null);
+    const lines = lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: round(Number(l.qty) * Number(l.unit_price), decimals) }));
     const total = lines.reduce((s2, l) => s2 + l.amount, 0);
     return {
       // The requester's employing entity (DT-03): a request has no file.
@@ -1071,7 +1076,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // §3.5 — the voucher footer: Subtotal / VAT / TOTAL PAYABLE, same rule the
     // service applies (lazy require: see the transit-order branch note).
     const crRules = require("../../costing/cash_request/cash_request.rules");
-    const totals = crRules.computeTotals(crLines);
+    const decimals = await decimalsSettling(client, cr.currency, cr.amount);
+    const totals = crRules.computeTotals(crLines, decimals);
 
     /*
      * The budget each line draws on, joined by `costing_line_id`.
@@ -1107,7 +1113,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
 
     const lines = crLines.map((l) => {
       const b = l.costing_line_id ? budgetByLine.get(l.costing_line_id) : null;
-      const claim = crRules.lineClaim(l);
+      const claim = crRules.lineClaim(l, decimals);
       return {
         label: l.label,
         costing_line_id: l.costing_line_id || null,
@@ -1455,7 +1461,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // 12766 persisted these. The recompute is the fallback for a row written
     // before it, never the preference — see the header.
     const stored = c.total_ttc !== null && c.total_ttc !== undefined;
-    const computed = stored ? null : rules.computeCosting(lines);
+    const decimals = await decimalsOf(client, c.currency);
+    const computed = stored ? null : rules.computeCosting(lines, decimals);
     const totals = stored
       ? {
         total_ht: Number(c.total_ht || 0),
@@ -1478,7 +1485,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     try {
       const snapshot = await costingRepo.latestSnapshot(client, recordId);
       if (snapshot) {
-        const diff = rules.diffLines(snapshot.lines || [], lines);
+        const diff = rules.diffLines(snapshot.lines || [], lines, decimals);
         if (diff.has_changes) {
           amendment = { ...diff, since_revision: snapshot.revision, approved_at: snapshot.approved_at };
         }

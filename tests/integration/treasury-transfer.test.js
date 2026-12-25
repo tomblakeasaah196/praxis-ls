@@ -261,10 +261,10 @@ d("treasury transfers (real Postgres)", () => {
     const got = await transfers.receive(client, { id: t.treasury_transfer_id, receivedOn: today, actor: checker });
     await checkLedger();
     expect(await legs(sent.send_entry_id)).toEqual([["585", 655957, 0], [bank.coa_code, 0, 655957]]);
-    expect(await legs(got.receive_entry_id)).toEqual([[euro.coa_code, 990, 0], ["676", 6559.57, 0], ["585", 0, 655957]]);
-    // Balanced in the base currency: 990 EUR at 655.957 is 649 397.43.
+    expect(await legs(got.receive_entry_id)).toEqual([[euro.coa_code, 990, 0], ["676", 6560, 0], ["585", 0, 655957]]);
+    // Balanced in the base currency, in whole francs (E2E-83): 990 EUR at 655.957 is 649,397.43.
     const base = (await client.query("SELECT SUM(debit_base) AS d, SUM(credit_base) AS c FROM journal_line WHERE entry_id = $1", [got.receive_entry_id])).rows[0];
-    expect(Number(base.d)).toBeCloseTo(Number(base.c), 2);
+    expect([Number(base.d), Number(base.c)]).toEqual([655957, 655957]);
   }));
 
   test("into a euro account at a gain on the rate: Dr target / Cr 585 + Cr 776", () => isolated(async () => {
@@ -272,7 +272,7 @@ d("treasury transfers (real Postgres)", () => {
     await transfers.send(client, { id: t.treasury_transfer_id, sentOn: today, actor: checker });
     const got = await transfers.receive(client, { id: t.treasury_transfer_id, receivedOn: today, actor: checker });
     await checkLedger();
-    expect(await legs(got.receive_entry_id)).toEqual([[euro.coa_code, 1010, 0], ["776", 0, 6559.57], ["585", 0, 655957]]);
+    expect(await legs(got.receive_entry_id)).toEqual([[euro.coa_code, 1010, 0], ["776", 0, 6560], ["585", 0, 655957]]);
   }));
 
   /* ── the custodian's count (§7.2) ─────────────────────────────────────── */

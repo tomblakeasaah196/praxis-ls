@@ -22,6 +22,7 @@
 
 const costingRepo = require("../costing/costing.repo");
 const { netAmountSql, REVERSAL_CATEGORY } = require("../../../shared/finance/cost-entry-sql");
+const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
 /**
  * Posted HT for a budget line, SIGNED by category.
@@ -276,7 +277,7 @@ async function setStatus(client, id, { sql, params = [] }) {
  * against it, what has been paid, whatever a human has entered, and what the
  * ledger already knows.
  *
- * `LINE_VAT_SQL` and `claimsLateral` come from `costing.repo` rather than being
+ * `LINE_AMOUNTS` and `claimsLateral` come from `costing.repo` rather than being
  * written again here: the budget bar the cash request draws against and the
  * budget column on this sheet have to be the same number, and the only way to
  * guarantee that is one definition. See `claimsLateral`'s header.
@@ -300,16 +301,16 @@ async function setStatus(client, id, { sql, params = [] }) {
  */
 async function gridFor(client, { dossierId, reconciliationId }) {
   const claims = costingRepo.claimsLateral({ committing: "$3", pending: "$4" });
-  const vat = costingRepo.LINE_VAT_SQL;
+  const line = costingRepo.LINE_AMOUNTS;
   const { rows } = await client.query(
     `SELECT cl.costing_line_id, cl.line_no, cl.label, cl.dictionary_item_id,
             cl.is_disbursement, cl.qty, cl.unit_cost,
             di.code                              AS item_code,
             COALESCE(di.label_en, di.label_fr)   AS item_label,
             dr.code                              AS container_type_code,
-            ROUND(cl.qty * cl.unit_cost, 2)               AS net,
-            ROUND(${vat}, 2)                              AS vat,
-            ROUND(cl.qty * cl.unit_cost + ${vat}, 2)      AS budget_ttc,
+            ${line.net}                                   AS net,
+            ${line.vat}                                   AS vat,
+            ${line.ttc}                                   AS budget_ttc,
             claims.committed, claims.pending, claims.disbursed,
             COALESCE(post.posted_ht, 0)                   AS posted_ht,
             COALESCE(post.posted_ttc, 0)                  AS posted_ttc,
@@ -320,6 +321,7 @@ async function gridFor(client, { dossierId, reconciliationId }) {
             COALESCE(docs.document_count, 0)              AS document_count
        FROM costing_line cl
        JOIN costing c            ON c.costing_id = cl.costing_id
+       ${costingRepo.currencyJoin("c")}
        LEFT JOIN tax_code tc     ON tc.tax_code_id = cl.tax_code_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
        LEFT JOIN dictionary_ref dr  ON dr.ref_id = cl.container_type_ref_id
@@ -341,9 +343,9 @@ async function gridFor(client, { dossierId, reconciliationId }) {
                 -- for both shapes. If net + vat is zero (a zero line) we read HT
                 -- as TTC — there is no cash to mis-state.
                 ROUND(COALESCE(${POSTED_HT_SIGNED_SQL}, 0)
-                      * CASE WHEN (cl.qty * cl.unit_cost + ${vat}) > 0
-                             THEN (cl.qty * cl.unit_cost + ${vat}) / NULLIF(cl.qty * cl.unit_cost, 0)
-                             ELSE 1 END, 2) AS posted_ttc
+                      * CASE WHEN ${line.ttc} > 0
+                             THEN ${line.ttc} / NULLIF(${line.net}, 0)
+                             ELSE 1 END, cur.decimals) AS posted_ttc
            FROM cost_entry ce
           WHERE ce.costing_line_id = cl.costing_line_id
             AND ce.dossier_id = c.dossier_id
@@ -569,9 +571,10 @@ async function receiptsOwed(client, { userId = null } = {}) {
             p.received_by AS owed_by,
             u.full_name    AS owed_by_name,
             r.reconciliation_id,
-            ROUND(crl.budget_amount * (1 + COALESCE(crl.vat_percent, 0) / 100), 2) AS claimed_ttc
+            crl.budget_amount + ROUND(crl.budget_amount * COALESCE(crl.vat_percent, 0) / 100, cur.decimals) AS claimed_ttc
        FROM cash_request_line crl
        JOIN cash_request cr        ON cr.cash_request_id = crl.cash_request_id
+       ${costingRepo.currencyJoin("cr")}
        JOIN cash_request_payment p ON p.cash_request_id = cr.cash_request_id
        JOIN costing_line cl        ON cl.costing_line_id = crl.costing_line_id
        JOIN costing c              ON c.costing_id = cl.costing_id
@@ -662,15 +665,16 @@ async function bindSettlementStatement(client, { reconciliationId, revision, doc
  */
 async function spendTimeline(client, { dossierId }) {
   const posted = netAmountSql("ce");
+  const line = costingRepo.LINE_AMOUNTS;
   const { rows } = await client.query(
     `SELECT day, SUM(ttc) AS actual_ttc FROM (
         SELECT COALESCE(ce.spent_on, ce.created_at::date) AS day,
-               (${posted}) * COALESCE((cl.qty * cl.unit_cost + ${costingRepo.LINE_VAT_SQL})
-                                      / NULLIF(cl.qty * cl.unit_cost, 0), 1) AS ttc
+               ROUND((${posted}) * COALESCE(${line.ttc} / NULLIF(${line.net}, 0), 1), cur.decimals) AS ttc
           FROM cost_entry ce
           JOIN costing_line cl ON cl.costing_line_id = ce.costing_line_id
           LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
           JOIN costing ct ON ct.costing_id = cl.costing_id
+          ${costingRepo.currencyJoin("ct")}
          WHERE ct.dossier_id = $1 AND ct.status = 'APPROVED_LOCKED'
      ) s
      GROUP BY day ORDER BY day`,
@@ -692,7 +696,7 @@ async function acceptedQuotations(client, dossierIds) {
   const { rows } = await client.query(
     `SELECT q.dossier_id, q.quotation_id, q.doc_number, q.currency,
             COALESCE(q.answered_at, q.created_at) AS agreed_on,
-            COALESCE(SUM(ql.qty * ql.unit_price) FILTER (WHERE NOT ql.is_disbursement), 0) AS quoted_ht
+            COALESCE(SUM(${lineAmountSql("ql")}) FILTER (WHERE NOT ql.is_disbursement), 0) AS quoted_ht
        FROM quotation q
        LEFT JOIN quotation_line ql ON ql.quotation_id = q.quotation_id
       WHERE q.dossier_id = ANY($1::uuid[])
@@ -715,8 +719,7 @@ async function acceptedQuotations(client, dossierIds) {
  * `budget_ht` is NULL, not 0, when the file has no approved costing any more.
  */
 async function settledFiles(client, { since, timeZone }) {
-  const net = "cl.qty * cl.unit_cost";
-  const vat = costingRepo.LINE_VAT_SQL;
+  const line = costingRepo.LINE_AMOUNTS;
   const { rows } = await client.query(
     `SELECT r.dossier_id, r.settled_at,
             to_char(r.settled_at AT TIME ZONE $2, 'YYYY-MM') AS month,
@@ -730,11 +733,12 @@ async function settledFiles(client, { since, timeZone }) {
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
        LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
        LEFT JOIN costing ct ON ct.dossier_id = r.dossier_id AND ct.status = 'APPROVED_LOCKED'
+       LEFT ${costingRepo.currencyJoin("ct")}
        LEFT JOIN LATERAL (
-         SELECT SUM(ROUND(${net}, 2)) AS budget_ht,
+         SELECT SUM(${line.net}) AS budget_ht,
                 SUM(CASE
                       WHEN rl.line_id IS NOT NULL THEN
-                        rl.actual_ttc * CASE WHEN (${net}) > 0 THEN (${net}) / (${net} + ${vat}) ELSE 1 END
+                        ROUND(rl.actual_ttc * CASE WHEN ${line.net} > 0 THEN ${line.net} / ${line.ttc} ELSE 1 END, cur.decimals)
                       ELSE GREATEST(COALESCE(post.posted_ht, 0), 0)
                     END) AS actual_ht
            FROM costing_line cl

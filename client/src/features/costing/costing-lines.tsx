@@ -42,6 +42,7 @@ import { money, amount } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
 import { priceCostingLine } from "@/lib/costing-api";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useSelectOnEntry } from "@/lib/use-select-on-entry";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,10 +52,10 @@ import type { LineSelection } from "@/lib/client-families-state";
 import {
   BLANK_LINE,
   NO_VAT,
-  computeTotals,
   deboursVatChoice,
   deboursVatFromRate,
   lineKey,
+  lineNet,
   lineVat,
   parseTyped,
   pct,
@@ -64,6 +65,7 @@ import {
   vatWords,
   withVatDefault,
   type LineDraft,
+  type SheetTotals,
   type VatCode,
 } from "./costing-model";
 
@@ -161,6 +163,7 @@ export function LineGrid({
   selection?: LineSelection;
 }) {
   const wide = useMediaQuery(GRID_QUERY, true);
+  const decimals = useDecimalsOf()(currency);
   const fig = (v: unknown) => amount(v, currency);
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -234,7 +237,7 @@ export function LineGrid({
     const merged = { ...lines[i], ...patch };
     const rate = rateOf(merged.upstream_vat_rate_percent);
     if (merged.is_disbursement && merged.vat_mode !== "AMOUNT" && rate !== null) {
-      merged.upstream_vat_amount = deboursVatFromRate(merged, rate);
+      merged.upstream_vat_amount = deboursVatFromRate(merged, rate, decimals);
     }
     replaceLine(i, merged);
   };
@@ -254,7 +257,7 @@ export function LineGrid({
       vat_mode: "RATE",
       upstream_vat_rate_percent: rate,
       upstream_vat_tax_code_id: code ? code.tax_code_id : null,
-      upstream_vat_amount: deboursVatFromRate(lines[i], rate),
+      upstream_vat_amount: deboursVatFromRate(lines[i], rate, decimals),
     });
   };
 
@@ -270,7 +273,7 @@ export function LineGrid({
         // Carry the current figure across so switching does not blank it.
         upstream_vat_amount:
           l.upstream_vat_amount ??
-          deboursVatFromRate(l, rateOf(l.upstream_vat_rate_percent) ?? fallback),
+          deboursVatFromRate(l, rateOf(l.upstream_vat_rate_percent) ?? fallback, decimals),
       });
     } else {
       const rate = rateOf(l.upstream_vat_rate_percent) ?? fallback;
@@ -280,7 +283,7 @@ export function LineGrid({
         upstream_vat_tax_code_id:
           l.upstream_vat_tax_code_id ??
           (rateOf(defaultTax?.rate_percent) === rate ? (defaultTax?.tax_code_id ?? null) : null),
-        upstream_vat_amount: deboursVatFromRate(l, rate),
+        upstream_vat_amount: deboursVatFromRate(l, rate, decimals),
       });
     }
   };
@@ -316,6 +319,7 @@ export function LineGrid({
             client_heading_en: hit.client_heading_en ?? null,
           },
           vatOfCharge(hit, vatCodes, companyVat),
+          decimals,
         ),
       );
       if (!made.length) return;
@@ -354,6 +358,7 @@ export function LineGrid({
             vat_mode: undefined,
           },
           vatOfCharge(id ? hit : null, vatCodes, companyVat),
+          decimals,
         ),
       );
       if (id && changed) fillPrice(id, null);
@@ -388,6 +393,7 @@ export function LineGrid({
           vat_mode: undefined,
         },
         vatOfCharge(to, vatCodes, companyVat),
+        decimals,
       ),
     );
     if (!Number(l.unit_cost))
@@ -483,7 +489,7 @@ export function LineGrid({
    */
   const vatReadOnly = (l: LineDraft) => (
     <span className="block text-right">
-      <span className="num">{fig(lineVat(l))}</span>
+      <span className="num">{fig(lineVat(l, decimals))}</span>
       <span className="micro block">{vatWords(l, vatCodes)}</span>
     </span>
   );
@@ -492,7 +498,7 @@ export function LineGrid({
   const vatAmount = (l: LineDraft) => (
     <span className="flex flex-wrap items-baseline justify-between gap-x-2">
       <span className="micro text-muted-foreground">{l.is_disbursement ? tr("Supplier VAT") : tr("VAT")}</span>
-      <span className="num ml-auto text-sm text-foreground">{fig(lineVat(l))}</span>
+      <span className="num ml-auto text-sm text-foreground">{fig(lineVat(l, decimals))}</span>
     </span>
   );
   const vatCell = (l: LineDraft, i: number) => {
@@ -623,7 +629,6 @@ export function LineGrid({
     return (
       <ol className="space-y-3" aria-label={tr("Lines")}>
         {lines.map((l, i) => {
-          const lineAmount = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
           return (
             <li
               key={`${lineKey(l)}-${i}`}
@@ -651,7 +656,7 @@ export function LineGrid({
                 // Read, not edited: which VAT, and its amount, on one line.
                 <div className="mt-2 flex items-baseline justify-between gap-2">
                   <span className="micro">{vatWords(l, vatCodes)}</span>
-                  <span className="num text-sm">{fig(lineVat(l))}</span>
+                  <span className="num text-sm">{fig(lineVat(l, decimals))}</span>
                 </div>
               ) : (
                 <div className="mt-2">
@@ -668,7 +673,7 @@ export function LineGrid({
               <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2">
                 {!readOnly ? rowActions(i) : <span className="micro">{tr("Amount")}</span>}
                 <span className="num text-base font-semibold text-foreground">
-                  {fig(lineAmount)}
+                  {fig(lineNet(l, decimals))}
                 </span>
               </div>
             </li>
@@ -697,8 +702,6 @@ export function LineGrid({
           </THead>
           <TBody>
             {lines.map((l, i) => {
-              const lineAmount =
-                (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
               return (
                 <TR key={`${lineKey(l)}-${i}`}>
                   {selection && <TD className="pr-0">{tickCell(i)}</TD>}
@@ -708,7 +711,7 @@ export function LineGrid({
                   <TD className="min-w-[8.25rem] px-2 text-right">{unitCell(l, i)}</TD>
                   <TD className="min-w-[9.75rem] px-2">{vatCell(l, i)}</TD>
                   {familyCell && <TD className="min-w-[10rem] px-2">{familyCell(l, i)}</TD>}
-                  <TD className="num px-2 text-right">{fig(lineAmount)}</TD>
+                  <TD className="num px-2 text-right">{fig(lineNet(l, decimals))}</TD>
                   {!readOnly && <TD className="pl-0">{rowActions(i)}</TD>}
                 </TR>
               );
@@ -745,14 +748,15 @@ export function VatPanel({
   let passThrough = 0;
   let passThroughVat = 0;
   let noCode = 0;
+  const decimals = useDecimalsOf()(currency);
   for (const l of lines) {
-    const amt = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
+    const amt = lineNet(l, decimals);
     if (l.is_disbursement) {
       passThrough += amt;
       // 12768: a disbursement carries its supplier's VAT, and it is in the
       // total. Kept in its own row rather than folded into the rate bands so a
       // reader can see how much of the VAT is the suppliers', re-billed at cost.
-      passThroughVat += Number(l.upstream_vat_amount) || 0;
+      passThroughVat += lineVat(l, decimals);
       continue;
     }
     const rate = rateOf(l.tax_rate_percent) ?? 0;
@@ -763,7 +767,7 @@ export function VatPanel({
     const k = String(rate);
     const b = bands.get(k) || { rate, base: 0, vat: 0 };
     b.base += amt;
-    b.vat += (amt * rate) / 100;
+    b.vat += lineVat(l, decimals);
     bands.set(k, b);
   }
   const r = (n: number) => Math.round(n * 100) / 100;
@@ -828,13 +832,12 @@ export function VatPanel({
 /** The footer: the legacy sheet's three figures, with the suppliers' VAT on
  *  disbursements inside them and named in the VAT tile (12768). */
 export function TotalsFooter({
-  lines,
+  totals: t,
   currency,
 }: {
-  lines: LineDraft[];
+  totals: SheetTotals;
   currency: string;
 }) {
-  const t = computeTotals(lines);
   const fig = (v: unknown) => amount(v, currency);
   return (
     <KpiRow stack>

@@ -153,7 +153,8 @@ async function listSI(client, q = {}) {
     `SELECT si.*, si.doc_number AS ref,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${supplierOwedSql("si")} END AS owed,
             CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
-              SELECT ROUND(SUM(l.qty * l.unit_price), 2) FROM supplier_invoice_line l WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc
+              SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = si.currency
+               WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc
        FROM supplier_invoice si WHERE ` + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
     params,
   );

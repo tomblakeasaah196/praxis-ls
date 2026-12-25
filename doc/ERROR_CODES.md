@@ -371,7 +371,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FX_RATE_MISSING` | 422 | — |
 | `GENERATION_UNAVAILABLE` | 502 | — |
 | `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
-| `GL_POST_FAILED` | 422, 500 | — |
+| `GL_POST_FAILED` | 422 | — |
 | `GONE` | 410 | — |
 | `GOOGLE_AUTH_FAILED` | 502 | — |
 | `GOOGLE_BAD_CLIENT` | 502 | — |
@@ -731,7 +731,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_CLAIMED` | — | — |
 | `OVER_DISBURSED` | 422 | — |
 | `OVER_PAID` | 422 | — |
-| `OVER_PRINCIPAL` | 422 | — |
+| `OVER_PRINCIPAL` | — | — |
 | `OVER_REQUESTED` | 422 | — |
 | `OVER_RETIRED` | 422 | — |
 | `OVER_SPENT` | — | — |

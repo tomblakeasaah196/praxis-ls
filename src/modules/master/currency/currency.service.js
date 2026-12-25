@@ -14,6 +14,7 @@ const dossierSvc = require("./currency.dossier");
 const sync = require("./currency.sync");
 const { pickRate, fixedRate, convert, rebaseRates } = require("./currency.rules");
 const { currencies } = require("@praxis/shared");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
@@ -77,7 +78,8 @@ function parityToXaf(code, explicit) {
 
 async function convertAmount(client, { amount, base, quote, date }) {
   const row = await rateFor(client, { base, quote, date });
-  return { amount: Number(amount), base, quote, rate: Number(row.rate), converted: convert(amount, row), as_of_date: row.as_of_date, source: row.source };
+  const converted = convert(amount, row, await decimalsOf(client, quote));
+  return { amount: Number(amount), base, quote, rate: Number(row.rate), converted, as_of_date: row.as_of_date, source: row.source };
 }
 
 /**

@@ -27,7 +27,7 @@ describe("computeCosting", () => {
   ];
 
   it("totals are the legacy footer: Subtotal (HT) / VAT / Total Estimate", () => {
-    const t = computeCosting(lines);
+    const t = computeCosting(lines, 0);
     expect(t.service_cost).toBe(2000000);
     expect(t.disbursement_total).toBe(8000000);
     expect(t.total_ht).toBe(10000000);
@@ -36,7 +36,7 @@ describe("computeCosting", () => {
   });
 
   it("has NO margin or sell fields (§2.2 — margin is a pricing question)", () => {
-    const t = computeCosting(lines);
+    const t = computeCosting(lines, 0);
     for (const gone of [
       "margin_percent",
       "margin_amount",
@@ -56,13 +56,13 @@ describe("computeCosting", () => {
         tax_rate_percent: 10,
       },
       { qty: 1, unit_cost: 50000, is_disbursement: false, tax_rate_percent: 5 },
-    ]);
+    ], 0);
     expect(t.vat_total).toBe(22500); // 200,000×10% + 50,000×5%
     expect(t.total_ttc).toBe(272500);
   });
 
   it("keeps total_cost for readers that summed the old shape", () => {
-    const t = computeCosting(lines);
+    const t = computeCosting(lines, 0);
     expect(t.total_cost).toBe(t.total_ht);
   });
 });

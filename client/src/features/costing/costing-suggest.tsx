@@ -27,6 +27,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
@@ -122,13 +123,14 @@ function LineRow({
   currency: string;
   companyVat?: CompanyVat | null;
 }) {
+  const decimals = useDecimalsOf()(currency);
   const note = priceNote(line, carrier);
   const siblings = line.siblings || [];
   // E2E-07: say the VAT the imported line will actually carry, worked out by
   // the very function the import uses, so the dialog and the sheet cannot
   // disagree (it used to say "No VAT" on lines that arrived at 19.25%).
   const carried = vatWords(
-    withVatDefault(fromSuggestion(line), defaultVat(vatCodes, companyVat)),
+    withVatDefault(fromSuggestion(line), defaultVat(vatCodes, companyVat), decimals),
     vatCodes,
   );
   return (

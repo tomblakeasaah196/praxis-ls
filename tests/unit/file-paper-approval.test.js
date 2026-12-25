@@ -40,7 +40,7 @@ const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
 
 const PAPERS = [
   ["transit order", {
-    service: orders, repo: orderRepo, lock: "lockTO", prefix: "transit_order", chain: "transit_order.submitted", amount: 30993968.25,
+    service: orders, repo: orderRepo, lock: "lockTO", prefix: "transit_order", chain: "transit_order.submitted", amount: 30993968,
     change: { instructions: "Call first" }, incomplete: { service_direction: null },
     row: { transit_order_id: ID, status: "DRAFT", entity_id: "e1", dossier_id: "d1", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 47250, declared_currency: "EUR", declared_fx_to_xaf: 655.957, submitted_docs: [] },
   }],

@@ -341,8 +341,10 @@ Un lien vers une devise depuis ⌘K ouvre cet écran sur elle.
    autrement. **Preview** (« Aperçu ») montre l'affichage d'un montant.
 3. Appuyez sur **Add Currency**.
 
-**Decimals** porte la mention **Permanent** dès que la devise est utilisée quelque part : la changer
-changerait chaque montant déjà enregistré.
+**Decimals** fixe aussi l'arrondi des montants. Le franc CFA n'a pas de décimale : une facture, un paiement
+et leurs écritures en comptabilité sont en francs entiers ; l'euro et le dollar gardent leurs centimes. Ce
+réglage porte la mention **Permanent** dès que la devise est utilisée quelque part : le changer changerait
+chaque montant déjà enregistré.
 
 ### Les taux de change {#mdm-currency-rates needs="MOD-08 edit"}
 

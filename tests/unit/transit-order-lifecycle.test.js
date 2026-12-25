@@ -383,9 +383,9 @@ describe("the declared value carries its currency", () => {
    * "e.g. 50.000 EUR" — the currency lived inside the string. The rebuild had a
    * bare numeric, which looks precise and is not: duty is assessed in XAF.
    */
-  it("converts to XAF at the stated rate", () => {
+  it("converts to XAF at the stated rate, in whole francs", () => {
     const v = rules.computeValues({ declared_value: 47250, declared_fx_to_xaf: 655.957 }, []);
-    expect(v.declared_value_xaf).toBeCloseTo(30993968.25, 1);
+    expect(v.declared_value_xaf).toBe(30993968); // 30,993,968.25
   });
 
   it("reports when the cargo lines do not sum to the declared value", () => {

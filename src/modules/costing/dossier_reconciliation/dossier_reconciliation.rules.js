@@ -20,6 +20,9 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
+
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const num = (n) => Number(n) || 0;
 
@@ -285,7 +288,7 @@ function submissionBlockers(lines = []) {
  *
  * Pure, so the arithmetic is pinned by a test without a database.
  */
-function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null, dossierId = null }) {
+function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null, dossierId = null, decimals }) {
   const total = round2(amount);
   const spent = lines.filter((l) => Number(l.actual_ttc) > 0);
   if (!(total > 0) || !spent.length) return [];
@@ -293,7 +296,7 @@ function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null
   const out = [];
   let running = 0;
   spent.forEach((l, i) => {
-    const share = i === spent.length - 1 ? round2(total - running) : round2((total * Number(l.actual_ttc)) / weight);
+    const share = i === spent.length - 1 ? round2(total - running) : round((total * Number(l.actual_ttc)) / weight, decimals);
     running = round2(running + share);
     if (!(share > 0)) return;
     const account = accountOf(l);
@@ -306,7 +309,7 @@ function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null
     const vatAccount = vatAccountOf(l);
     const ratio = !l.is_disbursement && vatAccount && gross > 0 && net > 0 && net < gross ? net / gross : 1;
     if (ratio < 1) {
-      const ht = round2(share * ratio);
+      const ht = round(share * ratio, decimals);
       out.push({ ...base, amount: ht });
       if (round2(share - ht) > 0) out.push({ account_code: vatAccount, amount: round2(share - ht), dossier_id: null });
     } else {

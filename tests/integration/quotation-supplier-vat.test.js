@@ -9,9 +9,10 @@
  * 7,243,125: the client was asked for less than the work costs, and the Margin
  * tab said all was well. The figures below are that costing's. A charge paid
  * for the client is billed at what it cost us, supplier VAT included, with no
- * margin and no VAT of ours on top (owner, 22/12/2026).
+ * margin and no VAT of ours on top (owner, 22/12/2026). In whole francs since
+ * 24/12/2026 (E2E-83): the VAT on Port Charges is 855,663, not 855,662.50.
  *
- *   1. AT ZERO MARGIN a quotation is its costing's total, to the centime, and
+ *   1. AT ZERO MARGIN a quotation is its costing's total, to the franc, and
  *      priced, it is above its cost by the margin on our own service alone.
  *   2. LOCKED AT COST: any other price is refused by the server, not hidden by
  *      a screen.
@@ -47,7 +48,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
   const quotations = require("../../src/modules/commercial/quotation/quotation.service");
   const invoices = require("../../src/modules/finance/final_invoice/final_invoice.service");
   const creditNotes = require("../../src/modules/finance/credit_note/credit_note.service");
-  const { lineAmountSql, billedSql } = require("../../src/shared/finance/line-money.sql");
+  const { lineAmountSql, lineCostSql, billedSql } = require("../../src/shared/finance/line-money.sql");
 
   let pool;
   let raw;
@@ -197,28 +198,28 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
 
   test("at zero margin a quotation is its costing's total, and priced, it is above it by our own margin", () => isolated(async () => {
     const { costing } = await costed();
-    expect(Number(costing.total_ttc)).toBe(8341537.5);
+    expect(Number(costing.total_ttc)).toBe(8341538);
 
     const before = await quotations.fromCostingPreview(c, { costingId: costing.costing_id });
-    expect(before.totals).toEqual({ total_ht: 8331912.5, vat_total: 9625, total_ttc: 8341537.5 });
+    expect(before.totals).toEqual({ total_ht: 8331913, vat_total: 9625, total_ttc: 8341538 });
 
     const q = await quotations.createFromCosting(c, { costingId: costing.costing_id, actor });
-    expect(money(q)).toEqual({ ht: 8331912.5, ttc: Number(costing.total_ttc) });
+    expect(money(q)).toEqual({ ht: 8331913, ttc: Number(costing.total_ttc) });
     expect(q.lines.map((l) => [l.label, Number(l.unit_price), Number(l.unit_cost), l.supplier_vat_amount === null ? null : Number(l.supplier_vat_amount), l.tax_code_id])).toEqual([
       ["Agency Fees", 50000, 50000, null, vat],
-      ["Port Charges", 4445000, 4445000, 855662.5, null],
+      ["Port Charges", 4445000, 4445000, 855663, null],
       ["Handling", 1250000, 1250000, 481250, null],
     ]);
     // The supplier's VAT is on both sides: it makes no profit and hides no loss.
-    expect(await figures(q.quotation_id)).toEqual({ price: 8331912.5, cost: 8331912.5, margin: 0 });
+    expect(await figures(q.quotation_id)).toEqual({ price: 8331913, cost: 8331913, margin: 0 });
 
     const sold = await quotations.updateDraft(c, { id: q.quotation_id, lines: asSent(q, priced(250000)), actor });
-    // 7,243,125 on 22/12/2026, below the 8,341,537.50 it costs.
-    expect(money(sold)).toEqual({ ht: 8531912.5, ttc: 8580037.5 });
-    expect(await figures(q.quotation_id)).toEqual({ price: 8531912.5, cost: 8331912.5, margin: 200000 });
+    // 7,243,125 on 22/12/2026, below the 8,341,538 it costs.
+    expect(money(sold)).toEqual({ ht: 8531913, ttc: 8580038 });
+    expect(await figures(q.quotation_id)).toEqual({ price: 8531913, cost: 8331913, margin: 200000 });
     // One VAT line of ours, and the total adds up to the lines.
     expect(money(sold).ttc - money(sold).ht).toBe(250000 * 0.1925);
-    expect(shared.figuresOf(sold.lines, { ownCost: sold.own_cost_total })).toMatchObject(await figures(q.quotation_id));
+    expect(shared.figuresOf(sold.lines, { ownCost: sold.own_cost_total, decimals: 0 })).toMatchObject(await figures(q.quotation_id));
   }));
 
   test("what we pay for the client is priced at its cost, and the server refuses anything else", () => isolated(async () => {
@@ -230,7 +231,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
     expect(no).toMatchObject({ code: "PRICE_NOT_AT_COST", status: 422, lines: [{ line_no: 2, label: "Port Charges", cost: 4445000, price: 5000000 }] });
     expect(no.message).toMatch(/Port Charges costs 4,445,000\sXAF and is priced at 5,000,000\sXAF/);
     // Nothing was saved: the draft still says what it said.
-    expect(money(await quotations.get(c, q.quotation_id))).toEqual({ ht: 8331912.5, ttc: 8341537.5 });
+    expect(money(await quotations.get(c, q.quotation_id))).toEqual({ ht: 8331913, ttc: 8341538 });
     // A box ticked by hand does not open the door: the charge says what it is.
     expect((await refusal(quotations.updateDraft(c, { id: q.quotation_id, lines: dearer.map((l) => ({ ...l, is_disbursement: false })), actor }))).code).toBe("PRICE_NOT_AT_COST");
     // Below its cost is refused like above it.
@@ -240,7 +241,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
     // Typed by hand with one figure, that figure is its cost.
     const typed = await quotations.updateDraft(c, { id: q.quotation_id, lines: [{ dictionary_item_id: port, label: "Port Charges", qty: 3, unit_price: 1000, supplier_vat_amount: 577.5 }], actor });
     expect(typed.lines.map((l) => [Number(l.unit_price), Number(l.unit_cost), l.is_disbursement])).toEqual([[1000, 1000, true]]);
-    expect(money(typed)).toEqual({ ht: 3577.5, ttc: 3577.5 });
+    expect(money(typed)).toEqual({ ht: 3578, ttc: 3578 });
   }));
 
   test("an own cost and a charge never billed are left out, named, and still our cost", () => isolated(async () => {
@@ -253,7 +254,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
     // Stamp duty counts with the VAT its supplier charged: nobody gives it back to us.
     expect(q.own_costs.map((o) => [o.label, Number(o.amount)])).toEqual([["Truck Hire", 80000], ["Stamp Duty", 11925]]);
     expect(Number(q.own_cost_total)).toBe(91925);
-    expect(await figures(q.quotation_id)).toEqual({ price: 8331912.5, cost: 8423837.5, margin: -91925 });
+    expect(await figures(q.quotation_id)).toEqual({ price: 8331913, cost: 8423838, margin: -91925 });
 
     // Below its cost: a written reason first, and it covers what nobody is billed.
     expect(await refusal(quotations.submitForApproval(c, { id: q.quotation_id, actor }))).toMatchObject({ status: 422 });
@@ -286,16 +287,16 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
 
     const { invoice_id: invoiceId } = await quotations.convert(c, { id: q.quotation_id, actor });
     const draft = await invoices.get(c, invoiceId);
-    expect(draft.lines.map((l) => [l.label, Number(l.line_ht), l.is_disbursement])).toEqual([["Agency Fees", 250000, false], ["Port Charges", 5300662.5, true], ["Handling", 2981250, true]]);
+    expect(draft.lines.map((l) => [l.label, Number(l.line_ht), l.is_disbursement])).toEqual([["Agency Fees", 250000, false], ["Port Charges", 5300663, true], ["Handling", 2981250, true]]);
 
     const { posted } = await invoices.submit(c, { invoiceId, entryDate: today, actor });
     await c.query("SET CONSTRAINTS ALL IMMEDIATE");
     await c.query("SET CONSTRAINTS ALL DEFERRED");
-    expect(Number(posted.invoice.total_ttc)).toBe(8580037.5);
+    expect(Number(posted.invoice.total_ttc)).toBe(8580038);
     const own = (await one("SELECT coa_aux_account AS code FROM client_master WHERE client_id = $1", [clientId])).code;
     const { rows } = await c.query("SELECT account_code, SUM(debit)::numeric AS debit, SUM(credit)::numeric AS credit FROM journal_line WHERE entry_id = $1 GROUP BY 1 ORDER BY 1", [posted.invoice.entry_id]);
     expect(rows.map((r) => [r.account_code, Number(r.debit), Number(r.credit)])).toEqual([
-      [own, 8580037.5, 0], ["4432", 0, 48125], ["4731", 0, 8281912.5], ["7061", 0, 250000],
+      [own, 8580038, 0], ["4432", 0, 48125], ["4731", 0, 8281913], ["7061", 0, 250000],
     ]);
   }));
 
@@ -354,20 +355,24 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
   }));
 
   test("the rule and its SQL twins agree", async () => {
-    const cases = [];
-    for (const passedOn of [true, false]) {
-      for (const [qty, price, cost, supplierVat] of [["1", "1000", "1000", "192.5"], ["3", "333.33", "333.33", null], ["2.5", "17.77", "9.99", "0.01"], ["0.333", "100000", null, "19250"], ["1", "0", "0", "0"]]) {
-        cases.push([passedOn, qty, price, cost, supplierVat]);
+    // [currency, decimals, qty, price, cost, supplier's VAT, the amount it was saved with]
+    const figuresIn = [
+      ["XAF", 0, "1", "1000", "1000", "193", "1193"], ["XAF", 0, "3", "333.33", "333.33", null, "1000"], ["XAF", 0, "2.5", "17.77", "9.99", "1", "45"],
+      ["XAF", 0, "0.333", "100000", null, "19250", "52550"], ["XAF", 0, "1", "0", "0", "0", "0"],
+      ["EUR", 2, "3", "333.33", "333.33", "192.5", "1192.49"], ["EUR", 2, "2.5", "17.77", "9.99", "0.01", "44.44"],
+      // Saved before a line kept its amount (15810): worked out as it was then, to the cent.
+      ["EUR", 2, "3", "333.33", "333.33", "192.5", null], ["EUR", 2, "2.5", "17.77", "9.99", null, null],
+    ];
+    for (const [currency, decimals, qty, price, cost, supplierVat, amount] of figuresIn) {
+      for (const passedOn of [true, false]) {
+        const line = { is_disbursement: passedOn, qty, unit_price: price, unit_cost: cost, supplier_vat_amount: supplierVat, line_ht: amount };
+        const row = await one(
+          `SELECT ${lineAmountSql("t")} AS amount, ${lineCostSql("t", "t.currency")} AS cost
+             FROM (SELECT $1::boolean AS is_disbursement, $2::numeric(18,4) AS qty, $3::numeric(18,2) AS unit_price, $4::numeric(18,2) AS unit_cost, $5::numeric(18,2) AS supplier_vat_amount, $6::numeric(18,2) AS line_ht, $7::text AS currency) t`,
+          [passedOn, qty, price, cost, supplierVat, amount, currency],
+        );
+        expect([line, Number(row.amount), Number(row.cost)]).toEqual([line, lineMoney.lineAmount(line, decimals), lineMoney.lineCost(line, decimals)]);
       }
-    }
-    for (const [passedOn, qty, price, cost, supplierVat] of cases) {
-      const line = { is_disbursement: passedOn, qty, unit_price: price, unit_cost: cost, supplier_vat_amount: supplierVat };
-      const row = await one(
-        `SELECT ${lineAmountSql("t", "unit_price")} AS amount, ${lineAmountSql("t", "unit_cost")} AS cost
-           FROM (SELECT $1::boolean AS is_disbursement, $2::numeric(18,4) AS qty, $3::numeric(18,2) AS unit_price, $4::numeric(18,2) AS unit_cost, $5::numeric(18,2) AS supplier_vat_amount) t`,
-        [passedOn, qty, price, cost, supplierVat],
-      );
-      expect([line, Number(row.amount), Number(row.cost)]).toEqual([line, lineMoney.lineAmount(line), lineMoney.lineCost(line)]);
     }
 
     const { rows } = await c.query(`SELECT code, direction, is_disbursement, is_billable, ${billedSql("di")} AS billed FROM dictionary_item di`);

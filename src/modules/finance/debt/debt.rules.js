@@ -11,7 +11,9 @@
  *  non-postable account, so anything reaching those defaults failed at posting
  *  time. Kept in sync with shared/config/finance-accounts.FALLBACK. */
 "use strict";
+const { rounding: { round } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
 
 function buildDrawdownLines({ principal, treasuryCoa = "5211", loanCoa = "162" }) {
@@ -57,8 +59,8 @@ function addMonths(d, k) {
  * The repayment schedule of a loan (Transact restructure §7.4): monthly
  * instalments from the start to the due date, each the same amount (an
  * annuity at the yearly rate), interest first on what is still owed, the last
- * instalment taking the rounding. Without a rate, equal parts of the
- * principal.
+ * instalment taking the rounding (to the `decimals` of the loan's currency).
+ * Without a rate, equal parts of the principal.
  *
  * Computed, never stored: the terms are on the engagement, the repayments in
  * the ledger, so a stored schedule could only drift (§1.8, "a stored balance
@@ -68,7 +70,7 @@ function addMonths(d, k) {
  *
  * @returns {{ lines: Array<{ no:number, due_on:string, payment:number, principal:number, interest:number, balance_after:number, status:string }>, reason: string|null }}
  */
-function buildSchedule({ principal, interestRate = null, startedOn = null, dueOn = null, repaidPrincipal = 0, today = new Date() }) {
+function buildSchedule({ principal, interestRate = null, startedOn = null, dueOn = null, repaidPrincipal = 0, today = new Date(), decimals }) {
   const p = round2(Number(principal) || 0);
   const start = parse(startedOn);
   const end = parse(dueOn);
@@ -79,14 +81,14 @@ function buildSchedule({ principal, interestRate = null, startedOn = null, dueOn
   if (end.getUTCDate() > start.getUTCDate()) n += 1;
   n = Math.max(1, Math.min(n, 600));
   const r = Number(interestRate) > 0 ? Number(interestRate) / 100 / 12 : 0;
-  const payment = r > 0 ? round2((p * r) / (1 - Math.pow(1 + r, -n))) : round2(p / n);
+  const payment = round(r > 0 ? (p * r) / (1 - Math.pow(1 + r, -n)) : p / n, decimals);
   const todayIso = iso(parse(today) || parse(new Date()));
   const repaid = round2(repaidPrincipal);
   const lines = [];
   let owed = p;
   let cumulative = 0;
   for (let k = 1; k <= n; k++) {
-    const interest = round2(owed * r);
+    const interest = round(owed * r, decimals);
     const last = k === n;
     const part = last ? owed : Math.min(owed, round2(payment - interest));
     owed = round2(owed - part);

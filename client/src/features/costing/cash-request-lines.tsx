@@ -23,7 +23,6 @@
  * and so does its justification tick, which may be raised above the catalogue's
  * requirement but never lowered below it.
  */
-import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
@@ -32,13 +31,14 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { money, num } from "@/lib/format";
 import { tr } from "@/lib/i18n";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import {
-  computeTotals,
   isOverBudget,
   lineAmount,
   lineClaim,
   lineRemainingAfter,
   type LineDraft,
+  type RequestTotals,
 } from "./cash-request-model";
 
 /* ── The grid ──────────────────────────────────────────────────────────────── */
@@ -54,6 +54,7 @@ export function CashLineGrid({
   readOnly: boolean;
   onChange: (next: LineDraft[]) => void;
 }) {
+  const decimals = useDecimalsOf()(currency);
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
@@ -83,9 +84,9 @@ export function CashLineGrid({
         </THead>
         <TBody>
           {lines.map((l, i) => {
-            const claim = lineClaim(l);
-            const after = lineRemainingAfter(l);
-            const over = isOverBudget(l);
+            const claim = lineClaim(l, decimals);
+            const after = lineRemainingAfter(l, decimals);
+            const over = isOverBudget(l, decimals);
             const dim = !l.picked ? "opacity-45" : "";
             return (
               <TR key={l.cash_request_line_id || l.costing_line_id || `new-${i}`} className={dim}>
@@ -169,7 +170,7 @@ export function CashLineGrid({
                 <TD className="num text-right font-medium tabular-nums">
                   {money(claim, currency)}
                   {l.vat_percent ? (
-                    <span className="micro block">{tr("net")} {money(lineAmount(l), currency)}</span>
+                    <span className="micro block">{tr("net")} {money(lineAmount(l, decimals), currency)}</span>
                   ) : null}
                 </TD>
                 {budgeted && (
@@ -218,13 +219,12 @@ export function CashLineGrid({
  * was approved.
  */
 export function CashTotalsFooter({
-  lines,
+  totals: t,
   currency,
 }: {
-  lines: LineDraft[];
+  totals: RequestTotals;
   currency: string;
 }) {
-  const t = React.useMemo(() => computeTotals(lines), [lines]);
   const row = (label: string, value: number, grand = false) => (
     <div className={`flex items-baseline justify-between ${grand ? "border-t border-border pt-2" : ""}`}>
       <span className={grand ? "text-sm font-medium text-foreground" : "micro"}>{label}</span>

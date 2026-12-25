@@ -1,6 +1,7 @@
 /** Purchase order (MOD-60) — pure lifecycle + totals.
  *  DRAFT→ISSUED_LOCKED→APPROVED_LOCKED→RECEIVED→CLOSED (or CANCELLED from DRAFT/ISSUED). */
 "use strict";
+const { rounding: { round, percentOf } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const NEXT = {
@@ -54,20 +55,8 @@ function poPayState(current, requested, paid) {
   return full ? "PAID" : "PARTIAL";
 }
 
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
-/** Sum of qty*unit_price across items, in major units (HT). */
-function computeTotal(items) {
-  if (!Array.isArray(items) || items.length === 0) throw new AppError("NO_ITEMS", "a purchase order needs at least one item", 422);
-  let cents = 0;
-  items.forEach((it, i) => {
-    const qty = Number(it.qty);
-    const up = Number(it.unit_price);
-    if (!Number.isFinite(qty) || qty <= 0) throw new AppError("INVALID_QTY", `item ${i + 1}: qty must be > 0`, 422);
-    if (!Number.isFinite(up) || up < 0) throw new AppError("INVALID_PRICE", `item ${i + 1}: unit_price must be >= 0`, 422);
-    cents += Math.round(up * 100) * qty;
-  });
-  return round2(cents / 100);
-}
 
 /**
  * HT / VAT / TTC totals for a PO, with VAT resolved per line.
@@ -75,11 +64,11 @@ function computeTotal(items) {
  * `taxRateOf(dictionaryItemId)` returns the effective VAT rate percent for a
  * line (from the dictionary item's tax_code — versioned rows, never literals),
  * or 0/null when the item has none. A line without a tax code is HT-only; a
- * débours line is exactly that case. Rounding is per line (each line's VAT
- * rounded to centimes, then summed) so the document's line table always adds
- * up to its totals.
+ * débours line is exactly that case. Rounding is per line (each line's amount
+ * and VAT rounded to what the currency has, then summed) so the document's line
+ * table always adds up to its totals.
  */
-function computeTotals(items, taxRateOf) {
+function computeTotals(items, taxRateOf, decimals) {
   if (!Array.isArray(items) || items.length === 0) throw new AppError("NO_ITEMS", "a purchase order needs at least one item", 422);
   const rateOf = typeof taxRateOf === "function" ? taxRateOf : () => 0;
   let ht = 0;
@@ -89,20 +78,16 @@ function computeTotals(items, taxRateOf) {
     const up = Number(it.unit_price);
     if (!Number.isFinite(qty) || qty <= 0) throw new AppError("INVALID_QTY", `item ${i + 1}: qty must be > 0`, 422);
     if (!Number.isFinite(up) || up < 0) throw new AppError("INVALID_PRICE", `item ${i + 1}: unit_price must be >= 0`, 422);
-    const lineHt = round2(qty * up);
+    const lineHt = round(qty * up, decimals);
     ht += lineHt;
-    const rate = Number(rateOf(it.dictionary_item_id || null) || 0);
-    if (rate > 0) vat += round2((lineHt * rate) / 100);
+    vat += percentOf(lineHt, rateOf(it.dictionary_item_id || null), decimals);
   });
   return { total_ht: round2(ht), total_vat: round2(vat), total_ttc: round2(ht + vat) };
 }
 
 /** Net payable = TTC − withholding (air_rate % of HT) − advance already paid. */
-function netPayable({ total_ttc, total_ht, air_rate, adv_paid }) {
-  const ttc = Number(total_ttc || 0);
-  const ht = Number(total_ht || 0);
-  const air = round2((ht * Number(air_rate || 0)) / 100);
-  return round2(ttc - air - Number(adv_paid || 0));
+function netPayable({ total_ttc, total_ht, air_rate, adv_paid }, decimals) {
+  return round2(Number(total_ttc || 0) - percentOf(total_ht, air_rate, decimals) - round(adv_paid, decimals));
 }
 
 /** Due date = delivery date + payment days, when both are known. */
@@ -114,4 +99,4 @@ function dueOn(deliveryOn, payDays) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { NEXT, assertTransition, computeTotal, computeTotals, netPayable, dueOn, UNLOCK_FLOW, poPayState };
+module.exports = { NEXT, assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, poPayState };

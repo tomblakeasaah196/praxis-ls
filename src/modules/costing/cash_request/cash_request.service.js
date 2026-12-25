@@ -14,6 +14,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./cash_request.repo");
 const events = require("./cash_request.events");
 const {
@@ -44,6 +45,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
+const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const rules = require("./cash_request.rules");
 const sources = require("./cash_request.sources");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -61,10 +63,17 @@ const ref = (id) => "cash_request:" + id;
  */
 const receiptRef = (paymentId) => "cash_payment_receipt:" + paymentId;
 
-// Money rounds to two places everywhere in this module. Its twin lives in
-// cash_request.rules (private there for the same reason): a rule file that
-// imports a helper from a service is a rule file with a dependency.
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+
+/**
+ * The decimals a request's lines are written with. What a person types has its
+ * currency's own: whole francs (E2E-83). What a source asks for keeps the figure
+ * the source owes, already rounded there: a bill from before whole francs, or a
+ * charge on a bank statement, is paid to the cent it was recorded at.
+ */
+const lineDecimals = (client, sourceKind, currency) =>
+  (rules.MANUAL_KINDS.includes(sourceKind || "MANUAL_OPS") ? decimalsOf(client, currency) : 2);
 
 /**
  * One payload line's columns (12771).
@@ -77,12 +86,14 @@ const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
  * (the AI actions and today's create form both do) is read as 1 × that amount,
  * which is exactly what it meant.
  */
-function lineFields(l, lineNo) {
+function lineFields(l, lineNo, decimals) {
   const shaped = l.qty !== undefined || l.unit_cost !== undefined;
   const qty = shaped ? Number(l.qty ?? 1) : 1;
   const unit = shaped ? Number(l.unit_cost ?? 0) : Number(l.budget_amount || 0);
   const q = Number.isFinite(qty) && qty > 0 ? qty : 1;
-  const u = Number.isFinite(unit) && unit > 0 ? unit : 0;
+  const priced = Number.isFinite(unit) && unit > 0 ? unit : 0;
+  // A price for one keeps two decimals in every currency; an amount asked for whole does not.
+  const u = shaped ? priced : round(priced, decimals);
   return {
     dictionary_item_id: l.dictionary_item_id || null,
     // The budget line this claim draws down. NULL on an overhead request, which
@@ -92,7 +103,7 @@ function lineFields(l, lineNo) {
     line_no: lineNo,
     qty: q,
     unit_cost: round2(u),
-    budget_amount: round2(q * u),
+    budget_amount: round(q * u, decimals),
     spent_amount: l.spent_amount || 0,
     is_disbursement: l.is_disbursement === true,
     proof_vault_id: l.proof_vault_id || null,
@@ -153,7 +164,7 @@ async function assertLinesOnCosting(client, costingId, lines = []) {
   }
 }
 
-async function replaceLines(client, id, rawLines) {
+async function replaceLines(client, id, rawLines, decimals) {
   // Q17 — the catalogue's floor, applied HERE because this is the one function
   // every writer of lines goes through (create, edit, import). Defaulting it at
   // three call sites is defaulting it at two of them within a year.
@@ -168,7 +179,7 @@ async function replaceLines(client, id, rawLines) {
   const kept = new Set();
   const writes = [];
   lines.forEach((l, i) => {
-    const fields = lineFields(l, i + 1);
+    const fields = lineFields(l, i + 1, decimals);
     let match = l.cash_request_line_id ? byId.get(l.cash_request_line_id) : null;
     if (!match && fields.costing_line_id) match = byCostingLine.get(fields.costing_line_id);
     if (match && !kept.has(match.cash_request_line_id)) {
@@ -219,8 +230,9 @@ async function replaceLines(client, id, rawLines) {
  * the caller is trying to invent a line at justification, and silently dropping
  * it would lose spend somebody recorded.
  */
-async function applySpend(client, id, lines) {
-  const existing = await repo.listLines(client, id);
+async function applySpend(client, cr, lines) {
+  const existing = await repo.listLines(client, cr.cash_request_id);
+  const decimals = await decimalsSettling(client, cr.currency, cr.amount);
   if (lines.length > existing.length) {
     throw new AppError(
       "LINE_COUNT_MISMATCH",
@@ -234,7 +246,7 @@ async function applySpend(client, id, lines) {
     const l = lines[i];
     const target = (l.cash_request_line_id && byId.get(l.cash_request_line_id)) || existing[i];
     if (!target) continue;
-    const fields = { spent_amount: Number(l.spent_amount || 0) };
+    const fields = { spent_amount: round(l.spent_amount, decimals) };
     // Only overwrite the proof when one is offered — a payload that omits it is
     // not a payload that revokes it.
     if (l.proof_vault_id !== undefined) fields.proof_vault_id = l.proof_vault_id || null;
@@ -421,19 +433,24 @@ async function resolveMoney(client, { ledger = null, currency = null, explicitRa
  * `lineFields` is idempotent, so a row read back from the database and a raw
  * payload both arrive at the same figure.
  */
-function moneyFields(lines, money) {
+async function moneyFields(client, lines, money, decimals) {
   // §3.5 — `amount` is the TOTAL PAYABLE (subtotal + per-line VAT): the cash
   // actually being requested. It was the HT sum, which under-funded every taxed
   // spend.
-  const amount = computeTotals(lines.map((l, i) => lineFields(l, i + 1))).total_payable;
+  const amount = computeTotals(lines.map((l, i) => lineFields(l, i + 1, decimals)), decimals).total_payable;
   return {
     amount,
     currency: money.currency,
     exchange_rate_to_xaf: money.exchange_rate_to_xaf,
     // The only column any cross-request sum may use — costing.total_ttc_xaf's
     // rule, one document down.
-    amount_xaf: round2(amount * money.exchange_rate_to_xaf),
+    amount_xaf: await inXaf(client, amount, money),
   };
+}
+
+/** An amount of a request, in francs. One already in francs is the figure itself. */
+async function inXaf(client, amount, { currency, exchange_rate_to_xaf: rate }) {
+  return (currency || "XAF") === "XAF" ? amount : round(amount * Number(rate || 1), await decimalsOf(client, "XAF"));
 }
 
 /**
@@ -494,13 +511,14 @@ async function createDraft(client, { dossierId = null, costingId = null, request
   // one names its own. Resolved before BEGIN: both are plain reads.
   const ledger = costingId ? await costingService.budget(client, costingId) : null;
   const money = await resolveMoney(client, { ledger, currency, explicitRate: exchangeRateToXaf });
+  const decimals = await lineDecimals(client, kind, money.currency);
   if (!inTransaction) await client.query("BEGIN");
   try {
     const cr = await repo.insertCR(client, {
       source_kind: kind, source_id: sourceId || null, is_cash_advance: cashAdvance,
       dossier_id: cat === "OPS" ? dossierId : null, costing_id: costingId,
       requested_by: requestedBy || actor.user_id || null, status: "DRAFT",
-      ...moneyFields(lines, money),
+      ...await moneyFields(client, lines, money, decimals),
       beneficiary, category: cat,
       cost_center: cat === "OVH" ? costCenter : null,
       overhead_justification: cat === "OVH" ? overheadJustification : null,
@@ -510,7 +528,7 @@ async function createDraft(client, { dossierId = null, costingId = null, request
     });
     if (lines.length) {
       await assertLinesOnCosting(client, cr.costing_id, lines);
-      await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines));
+      await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines, decimals));
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(cr.cash_request_id), after: cr });
     if (inTransaction) return cr;
@@ -557,10 +575,6 @@ async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor
       if (cat === "OPS") { fields.cost_center = null; fields.overhead_justification = null; }
       if (cat === "OVH") { fields.dossier_id = null; }
     }
-    if (Array.isArray(lines)) {
-      await assertLinesOnCosting(client, fields.costing_id !== undefined ? fields.costing_id : cr.costing_id, lines);
-      await checkProof(client, cr, await replaceLines(client, id, lines));
-    }
 
     /*
      * 12771 — the money, recomputed whenever anything it depends on moves: the
@@ -583,9 +597,17 @@ async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor
         currency: patch.currency !== undefined ? patch.currency : cr.currency,
         explicitRate: patch.exchange_rate_to_xaf,
       });
+      const decimals = await lineDecimals(client, cr.source_kind, money.currency);
+      if (Array.isArray(lines)) {
+        await assertLinesOnCosting(client, costingId, lines);
+        await checkProof(client, cr, await replaceLines(client, id, lines, decimals));
+      } else {
+        // The same lines, in what the currency they are now in has.
+        await replaceLines(client, id, await repo.listLines(client, id), decimals);
+      }
       // From the lines AS WRITTEN — read back rather than trusting the payload,
       // so the stored total and the line set cannot diverge.
-      Object.assign(fields, moneyFields(await repo.listLines(client, id), money));
+      Object.assign(fields, await moneyFields(client, await repo.listLines(client, id), money, decimals));
     }
     if (Object.keys(fields).length) await repo.update(client, id, fields);
     await client.query("COMMIT");
@@ -699,10 +721,11 @@ async function importCostingLines(client, { id, actor = {} }) {
 
   const lines = claimable.map(claimFromBudgetLine);
   const money = await resolveMoney(client, { ledger });
+  const decimals = await lineDecimals(client, cr.source_kind, money.currency);
   await client.query("BEGIN");
   try {
-    await checkProof(client, cr, await replaceLines(client, id, lines));
-    await repo.update(client, id, moneyFields(lines, money));
+    await checkProof(client, cr, await replaceLines(client, id, lines, decimals));
+    await repo.update(client, id, await moneyFields(client, lines, money, decimals));
     await audit(client, { actorUserId: actor.user_id || null, action: "cash_request.lines_imported", moduleKey: events.MODULE, entityRef: ref(id), after: { costing_id: cr.costing_id, line_count: lines.length, skipped_exhausted: ledger.lines.length - claimable.length } });
     await client.query("COMMIT");
     return get(client, id);
@@ -769,7 +792,7 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
     );
   }
 
-  const breaches = budgetBreaches(lines, ledger.lines);
+  const breaches = budgetBreaches(lines, ledger.lines, await decimalsSettling(client, cr.currency, cr.amount));
   if (breaches.length) {
     // At approval this is a refusal; at submission a written reason is enough,
     // because the reason is what tells the approver the sheet needs amending.
@@ -1107,7 +1130,8 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
   if (!(outstanding > 0)) {
     throw new AppError("FULLY_DISBURSED", "This request has already been disbursed in full", 422);
   }
-  const pay = amount === null || amount === undefined ? outstanding : round2(amount);
+  const decimals = await decimalsSettling(client, cr.currency, requested);
+  const pay = amount === null || amount === undefined ? outstanding : round(amount, decimals);
   if (!(pay > 0)) throw new AppError("BAD_AMOUNT", "disbursement amount must be > 0", 422);
 
   // Derive the resulting status BEFORE any posting, so an over-payment is
@@ -1116,7 +1140,7 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
   assertTransition(cr.status, nextStatus);
 
   const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
-  const payXaf = round2(pay * Number(cr.exchange_rate_to_xaf || 1));
+  const payXaf = await inXaf(client, pay, cr);
   // A payroll or an advance paid before the company's books start has no month
   // to be posted in: it is recorded without an entry, like the payroll itself
   // (PAY-08). The account's balance starts with the books, so it is not
@@ -1153,10 +1177,10 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
     const { accounts, disbursementAccount } = await settleAccounts(client, lines, cr);
     const vatAccounts = await inputVatAccounts(client, lines, { onDate: date });
     const legs = rules.directPaymentLines({
-      lines, accounts, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,
-      vatAccounts, disbursementAccount,
+      lines, accounts, before: alreadyPaid, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,
+      vatAccounts, disbursementAccount, decimals,
     });
-    const shareOf = apportionSettlement(lines, pay);
+    const { shares: shareOf } = rules.paymentShares(lines, { before: alreadyPaid, pay, decimals });
     shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));
     if (!unposted) ({ entry } = await journalEntry.buildAndInsert(client, {
       // The treasury journal, as the régie issue uses (finance.regie.journals).
@@ -1296,7 +1320,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
   await client.query("BEGIN");
   try {
     // Advisory only: the proof gate MOVED to reconciliation submit (owner Q7).
-    const written = lines.length ? await applySpend(client, id, lines) : [];
+    const written = lines.length ? await applySpend(client, cr, lines) : [];
     if (lines.length) await checkProof(client, cr, written);
 
     /*
@@ -1310,7 +1334,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
      * in reconciliation."
      */
 
-    const spent = sumField(lines, "spent_amount");
+    const spent = sumField(written, "spent_amount");
     let retired = null;
 
     // Régie retirement: ONLY for non-ops (overhead) advances. OPS advances are
@@ -1432,7 +1456,7 @@ async function submitJustification(client, { id, lines = [], actor = {}, ip = nu
 
   await client.query("BEGIN");
   try {
-    if (lines.length) await applySpend(client, id, lines);
+    if (lines.length) await applySpend(client, cr, lines);
     const all = await repo.listLines(client, id);
     const spent = sumField(all, "spent_amount");
 
@@ -1587,7 +1611,7 @@ async function closeBalance(client, { id, reason = null, actor = {} }) {
     assertTransition(cr.status, "CLOSED_SHORT");
     const paid = await repo.paymentsTotal(client, id);
     const lines = await repo.listLines(client, id);
-    const shares = apportionSettlement(lines, paid);
+    const shares = apportionSettlement(lines, paid, await decimalsSettling(client, cr.currency, cr.amount));
 
     for (let i = 0; i < lines.length; i += 1) {
        
@@ -1696,7 +1720,7 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
     if (!(left > 0)) {
       throw new AppError("NOTHING_LEFT_TO_REQUEST", `${d.label} is already paid, or a payment request already asks for all of it`, 409, { asked: asked.asked });
     }
-    total = amount === null || amount === undefined ? left : round2(amount);
+    total = amount === null || amount === undefined ? left : round(amount, await decimalsSettling(client, d.currency, left));
     if (!(total > 0) || total > left + 0.005) {
       throw new AppError("OVER_REQUESTED", `Only ${left} of ${d.label} is left to request`, 422, { left });
     }
@@ -1951,7 +1975,7 @@ async function get(client, id) {
   cr.lines = await repo.listLines(client, id);
   cr.payments = await repo.listPayments(client, id);
   // §3.5 — the voucher footer, derived from the lines on every read.
-  cr.totals = computeTotals(cr.lines);
+  cr.totals = computeTotals(cr.lines, await decimalsSettling(client, cr.currency, cr.amount));
   cr.budget_control = await budgetControlFor(client, cr);
   // What asked for this money, in words the screen can link (TRX-30).
   const src = cr.source_kind && sources.SOURCES[cr.source_kind];
@@ -1977,7 +2001,7 @@ async function budgetControlFor(client, cr) {
   try {
     const ledger = await costingService.budget(client, cr.costing_id, { excludeCashRequestId: cr.cash_request_id });
     return {
-      ...budgetControl({ lines: cr.lines, ledger: ledger.lines, costing: ledger }),
+      ...budgetControl({ lines: cr.lines, ledger: ledger.lines, costing: ledger, decimals: await decimalsSettling(client, cr.currency, cr.amount) }),
       can_fund: ledger.can_fund,
       currency: ledger.currency,
     };

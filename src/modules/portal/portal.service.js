@@ -437,7 +437,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   const lines = out.lines.map((l) => ({
     label: l.label,
     qty: Number(l.qty),
-    unit: lineMoney.unitBilled(l),
+    unit: lineMoney.unitBilled(l, l.line_ht),
     amount: Number(l.line_ht),
     tax: l.is_disbursement || l.tax_rate_percent === null || l.tax_rate_percent === undefined ? null : Number(l.tax_rate_percent),
     is_disbursement: l.is_disbursement === true,

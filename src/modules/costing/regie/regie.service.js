@@ -26,6 +26,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./regie.repo");
 const currencySvc = require("../../master/currency/currency.service");
 const events = require("./regie.events");
@@ -38,6 +39,7 @@ const { logger } = require("../../../config/logger");
 const { withSavepoint } = require("../../../services/documents/operation-reference");
 const { AppError } = require("../../../utils/errors");
 const { getRule } = require("../../../shared/config/settings");
+const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
@@ -95,12 +97,13 @@ async function policy(client) {
 }
 
 /**
- * The advance's amount expressed in XAF, for approval-threshold routing.
- * `workflow_step.min_amount_xaf` / `max_amount_xaf` compare against this, so an
- * EUR advance must be converted or every threshold would misfire.
+ * An amount of the advance (all of it, unless said) in francs, for
+ * approval-threshold routing. `workflow_step.min_amount_xaf` / `max_amount_xaf`
+ * compare against this, so an EUR advance must be converted or every threshold
+ * would misfire.
  */
-const amountXaf = (advance) =>
-  Math.round(Number(advance.amount || 0) * Number(advance.exchange_rate_to_xaf || 1) * 100) / 100;
+const amountXaf = async (client, advance, amount = advance.amount) =>
+  round(Number(amount || 0) * Number(advance.exchange_rate_to_xaf || 1), await decimalsOf(client, "XAF"));
 
 // ── Issue ───────────────────────────────────────────────────────────────────
 
@@ -172,7 +175,7 @@ async function issueWithin(client, opts) {
   const chain = await executor.start(client, {
     eventTypeKey: events.ISSUED,
     entityRef: ref(advance.regie_advance_id),
-    amountXaf: amountXaf(advance),
+    amountXaf: await amountXaf(client, advance),
     actorUserId: actor.user_id || null,
   });
 
@@ -209,7 +212,7 @@ const RETIRE_WORDS = {
 
 async function retireCore(client, opts) {
   const {
-    advanceId, kind, dossierId = null, amount, proofVaultId = null, memo = null,
+    advanceId, kind, dossierId = null, proofVaultId = null, memo = null,
     entityId = null, entryDate = null, sourceDocRef = null, actor = {}, ip = null,
     // 15530: a receipt split per line account, and the cash box returned cash
     // lands in (its own ledger account, never the 571 grouping).
@@ -219,6 +222,7 @@ async function retireCore(client, opts) {
 
   const advance = await repo.getForUpdate(client, advanceId);
   if (!advance) throw new AppError("NOT_FOUND", "Régie advance not found", 404);
+  const amount = round(opts.amount, await decimalsSettling(client, advance.currency, advance.amount));
 
   rules.assertRetirable(
     advance,
@@ -364,7 +368,7 @@ async function writeOff(client, opts) {
   const chain = await executor.start(client, {
     eventTypeKey: events.WRITE_OFF,
     entityRef: ref(advanceId),
-    amountXaf: Math.round(Number(amount ?? rules.openBalance(advance)) * Number(advance.exchange_rate_to_xaf || 1) * 100) / 100,
+    amountXaf: await amountXaf(client, advance, amount ?? rules.openBalance(advance)),
     actorUserId: actor.user_id || null,
   });
   // A chain was opened: the write-off is pending a decision, so nothing posts
@@ -545,7 +549,7 @@ async function get(client, id) {
   advance.retirements = await repo.listRetirements(client, id);
   advance.claims = await repo.listClaims(client, id);
   advance.open_balance = rules.openBalance(advance);
-  advance.amount_xaf = amountXaf(advance);
+  advance.amount_xaf = await amountXaf(client, advance);
   advance.days_to_window = rules.daysToWindow(advance, today);
   advance.is_aged = rules.isAged(advance, today);
   advance.is_due_soon = rules.isDueSoon(advance, today, pol.warnBeforeWindowDays);
@@ -670,7 +674,8 @@ async function mineClaim(client, holderUserId, { advanceId, kind, amount, dossie
   if (kind !== "RECEIPT" && kind !== "CASH_RETURN") {
     throw new AppError("NOT_YOURS_TO_DECIDE", "Only Finance can write off an advance. Declare a receipt, or the cash you returned.", 403);
   }
-  const amt = round2(amount);
+  // As `retireCore` will post it, once Finance confirms.
+  const amt = round(amount, await decimalsSettling(client, advance.currency, advance.amount));
   const left = round2(rules.openBalance(advance) - (await pendingClaimsTotal(client, advanceId)));
   if (!(amt > 0)) throw new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
   if (amt > left + 0.005) {

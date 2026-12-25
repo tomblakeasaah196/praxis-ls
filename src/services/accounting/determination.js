@@ -13,28 +13,24 @@
  *            input VAT 4452); the supplier's own account, under 4011, is
  *            credited the full TTC.
  *
- * `compute` is pure (no DB) and cent-accurate so it is unit-testable against the
- * KB worked numbers. `resolve` does the DB lookups (posting_rule + the tax_code
- * version effective at the entry date, KB §23.13) and hands the result to compute.
+ * `compute` is pure (no DB) so it is unit-testable against the KB worked numbers.
+ * Every leg is whole in the document's currency, francs for XAF, and VAT is
+ * worked out line by line, so the entry balances to the franc and is the very
+ * total the document prints (E2E-83). `resolve` does the DB lookups
+ * (posting_rule + the tax_code version effective at the entry date, KB §23.13)
+ * and hands the result to compute.
  * `postDocument` resolves then posts one validated entry via the ledger engine.
  * The final authority on balance is still the DB trigger in 0220_ledger.sql.
  */
 "use strict";
 
+const { rounding: { percentOf, sumOf } } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
+const { decimalsOf } = require("../../shared/finance/currency-decimals");
+const { amountOf } = require("./invoicing.rules");
 const journalEntry = require("../../modules/finance/journal_entry/journal_entry.service");
 
-const toCents = (v) => {
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) throw new AppError("INVALID_AMOUNT", "amount must be a non-negative number", 422);
-  const c = Math.round(n * 100);
-  if (Math.abs(n * 100 - c) > 1e-6) throw new AppError("INVALID_AMOUNT", "amount may have at most 2 decimals", 422);
-  return c;
-};
-const major = (cents) => cents / 100;
-const taxCents = (htCents, ratePercent) => Math.round((htCents * Number(ratePercent)) / 100);
-
-function compute({ context, counterpartAccount, currency = "XAF", resolvedLines }) {
+function compute({ context, counterpartAccount, currency = "XAF", decimals, resolvedLines }) {
   if (context !== "sale" && context !== "purchase") {
     throw new AppError("BAD_CONTEXT", "context must be 'sale' or 'purchase'", 422);
   }
@@ -44,16 +40,14 @@ function compute({ context, counterpartAccount, currency = "XAF", resolvedLines 
   }
 
   const legs = [];
-  let subtotalCents = 0;
-  let taxTotalCents = 0;
-  let disbursementCents = 0;
+  const [services, passedOn, taxes] = [[], [], []];
 
-  const push = (account, side, cents, extra = {}) => {
-    if (cents <= 0) return;
+  const push = (account, side, amount, extra = {}) => {
+    if (amount <= 0) return;
     legs.push({
       account_code: account,
-      debit: side === "debit" ? major(cents) : 0,
-      credit: side === "credit" ? major(cents) : 0,
+      debit: side === "debit" ? amount : 0,
+      credit: side === "credit" ? amount : 0,
       dossier_id: extra.dossierId || null,
       dictionary_item_id: extra.dictionaryItemId || null,
       is_disbursement: extra.isDisbursement === true,
@@ -63,52 +57,52 @@ function compute({ context, counterpartAccount, currency = "XAF", resolvedLines 
   };
 
   for (const ln of resolvedLines) {
-    const htCents = toCents(ln.amount);
-    if (htCents === 0) throw new AppError("ZERO_LINE", "a line amount must be > 0", 422);
+    const ht = amountOf(ln.amount, decimals);
+    if (ht === 0) throw new AppError("ZERO_LINE", "a line amount must be > 0", 422);
 
     if (context === "sale") {
       if (ln.isDisbursement) {
         if (!ln.creditAccount) throw new AppError("NO_DISBURSEMENT_ACCOUNT", "débours line needs a credit account (e.g. 4731)", 422);
-        push(ln.creditAccount, "credit", htCents, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId, isDisbursement: true });
-        disbursementCents += htCents;
+        push(ln.creditAccount, "credit", ht, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId, isDisbursement: true });
+        passedOn.push(ht);
       } else {
         if (!ln.creditAccount) throw new AppError("NO_REVENUE_ACCOUNT", "service line needs a revenue account (706/707)", 422);
-        push(ln.creditAccount, "credit", htCents, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId });
-        subtotalCents += htCents;
+        push(ln.creditAccount, "credit", ht, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId });
+        services.push(ht);
         if (ln.taxRate) {
           if (!ln.taxCreditAccount) throw new AppError("NO_VAT_ACCOUNT", "taxed line needs an output-VAT account (4432)", 422);
-          const t = taxCents(htCents, ln.taxRate);
+          const t = percentOf(ht, ln.taxRate, decimals);
           push(ln.taxCreditAccount, "credit", t, { taxCodeId: ln.taxCodeId });
-          taxTotalCents += t;
+          taxes.push(t);
         }
       }
     } else {
       if (!ln.debitAccount) throw new AppError("NO_EXPENSE_ACCOUNT", "purchase line needs an expense account (6xx)", 422);
-      push(ln.debitAccount, "debit", htCents, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId });
-      subtotalCents += htCents;
+      push(ln.debitAccount, "debit", ht, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId });
+      services.push(ht);
       if (ln.taxRate) {
         if (!ln.taxDebitAccount) throw new AppError("NO_VAT_ACCOUNT", "taxed purchase line needs an input-VAT account (4452)", 422);
-        const t = taxCents(htCents, ln.taxRate);
+        const t = percentOf(ht, ln.taxRate, decimals);
         push(ln.taxDebitAccount, "debit", t, { taxCodeId: ln.taxCodeId });
-        taxTotalCents += t;
+        taxes.push(t);
       }
     }
   }
 
-  const counterpartCents = subtotalCents + taxTotalCents + disbursementCents;
+  const total = sumOf([...services, ...taxes, ...passedOn], decimals);
   if (context === "sale") {
-    legs.unshift({ account_code: counterpartAccount, debit: major(counterpartCents), credit: 0, dossier_id: null, dictionary_item_id: null, is_disbursement: false, tax_code_id: null, currency });
+    legs.unshift({ account_code: counterpartAccount, debit: total, credit: 0, dossier_id: null, dictionary_item_id: null, is_disbursement: false, tax_code_id: null, currency });
   } else {
-    legs.push({ account_code: counterpartAccount, debit: 0, credit: major(counterpartCents), dossier_id: null, dictionary_item_id: null, is_disbursement: false, tax_code_id: null, currency });
+    legs.push({ account_code: counterpartAccount, debit: 0, credit: total, dossier_id: null, dictionary_item_id: null, is_disbursement: false, tax_code_id: null, currency });
   }
 
   return {
     lines: legs,
     totals: {
-      subtotal_ht: major(subtotalCents),
-      tax_total: major(taxTotalCents),
-      disbursement_total: major(disbursementCents),
-      total: major(counterpartCents),
+      subtotal_ht: sumOf(services, decimals),
+      tax_total: sumOf(taxes, decimals),
+      disbursement_total: sumOf(passedOn, decimals),
+      total,
     },
   };
 }
@@ -202,7 +196,7 @@ async function resolve(client, { context, counterpartAccount, entryDate, currenc
       dictionaryItemId: ln.dictionary_item_id,
     });
   }
-  return compute({ context, counterpartAccount, currency, resolvedLines });
+  return compute({ context, counterpartAccount, currency, decimals: await decimalsOf(client, currency), resolvedLines });
 }
 
 /**
@@ -226,4 +220,4 @@ async function postDocument(client, opts) {
   return { ...posted, totals: determined.totals };
 }
 
-module.exports = { compute, toCents, resolve, withoutCharge, postDocument, effectiveTax };
+module.exports = { compute, resolve, withoutCharge, postDocument, effectiveTax };

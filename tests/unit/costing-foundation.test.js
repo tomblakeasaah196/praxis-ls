@@ -29,8 +29,17 @@ jest.mock("../../src/config/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
 }));
 
-const rules = require("../../src/modules/costing/costing/costing.rules");
+const costingRules = require("../../src/modules/costing/costing/costing.rules");
 const suggest = require("../../src/modules/costing/costing/costing.suggest");
+
+/** The rules on a sheet in francs, which have no cents (E2E-83). */
+const rules = {
+  ...costingRules,
+  computeCosting: (lines) => costingRules.computeCosting(lines, 0),
+  snapshotLines: (lines) => costingRules.snapshotLines(lines, 0),
+  diffLines: (before, after) => costingRules.diffLines(before, after, 0),
+  toXaf: (total, rate) => costingRules.toXaf(total, rate, 0),
+};
 
 const DOSSIER = "22222222-2222-2222-2222-222222222222";
 const ITEM_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -48,8 +57,14 @@ describe("computeCosting", () => {
       { qty: 1, unit_cost: 100 },
     ]);
     expect(t.total_ht).toBe(400);
-    expect(t.vat_total).toBe(38.5);
-    expect(t.total_ttc).toBe(438.5);
+    expect(t.vat_total).toBe(39); // 38.50, in whole francs
+    expect(t.total_ttc).toBe(439);
+  });
+
+  test("the VAT is rounded line by line, so the total is what the lines add up to; euros keep their cents", () => {
+    const line = { qty: 1, unit_cost: 475000, tax_rate_percent: 19.25 };
+    expect(rules.computeCosting([line, line]).vat_total).toBe(182876); // 91,438 twice, not 182,875
+    expect(costingRules.computeCosting([{ qty: 3, unit_cost: 0.35, tax_rate_percent: 19.25 }], 2)).toMatchObject({ total_ht: 1.05, vat_total: 0.2, total_ttc: 1.25 });
   });
 
   test("a disbursement is never taxed, whatever rate rides on the row", () => {
@@ -86,13 +101,14 @@ describe("computeCosting", () => {
       { qty: 1, unit_cost: 1000, tax_rate_percent: 19.25, upstream_vat_amount: 500 },
     ]);
     expect(t.upstream_vat_total).toBe(0);
-    expect(t.vat_total).toBe(192.5);
+    expect(t.vat_total).toBe(193); // 192.50
   });
 });
 
 describe("toXaf", () => {
-  test("converts at the sheet's own rate — the one its approver saw", () => {
+  test("converts at the sheet's own rate — the one its approver saw — to whole francs", () => {
     expect(rules.toXaf(1000, 600)).toBe(600000);
+    expect(rules.toXaf(1234.56, 655.957)).toBe(809818); // 809,818.27
   });
   test("a missing, zero or nonsense rate falls back to identity, never to zero", () => {
     // Multiplying by a null rate would silently erase the sheet from every

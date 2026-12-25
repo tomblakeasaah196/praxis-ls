@@ -118,10 +118,13 @@ describe("rateFor / convertAmount / setRate — the service every reader uses", 
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("convertAmount converts at the parity", async () => {
-    const out = await service.convertAmount({}, { amount: 100, base: "EUR", quote: "XAF", date: "2026-10-01" });
+  it("convertAmount converts at the parity, into what the target currency has", async () => {
+    // 100 EUR is 65,595.70: the franc has no cents (E2E-83). 100,000 XAF is 152.449 EUR: the euro has two.
+    const db = { query: async () => ({ rows: [] }) };
+    const out = await service.convertAmount(db, { amount: 100, base: "EUR", quote: "XAF", date: "2026-10-01" });
     expect(out.rate).toBe(PARITY);
-    expect(out.converted).toBe(65595.7);
+    expect(out.converted).toBe(65596);
+    expect((await service.convertAmount(db, { amount: 100000, base: "XAF", quote: "EUR", date: "2026-10-01" })).converted).toBe(152.45);
   });
 
   it("a hand-entered EUR rate is refused, in either direction", async () => {
