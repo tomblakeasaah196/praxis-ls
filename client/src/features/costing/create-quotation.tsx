@@ -4,11 +4,13 @@
  *
  * The costing is priced on the server (src/modules/commercial/quotation/quotation.pricing.js):
  *
- *   · débours pass through at cost, with no margin and no VAT of ours;
+ *   · débours pass through at what we really pay, the supplier's VAT included,
+ *     with no margin and no VAT of ours;
  *   · our services start at what the costing says: Sales types the prices on
  *     the worksheet (owner, 17/12/2026: no default margin);
- *   · our own costs are not billed — they are the floor the services must
- *     cover, said in so many words, with a warning when they do not.
+ *   · what no client is billed (our own costs, a charge whose Billable is off)
+ *     is left out and named with its amount, once (owner, 23/12/2026). It is the
+ *     floor the services must cover, with a warning when they do not.
  *
  * The dialog shows exactly that before anything is written, lets the pricer
  * tie it to the client's quote request (the one that fits is pre-picked), and
@@ -20,11 +22,12 @@
  */
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { quotation as shared } from "@shared";
+import { lineMoney, quotation as shared } from "@shared";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { DateField } from "@/components/ui/date-field";
 import { Callout } from "@/components/ui/callout";
+import { LeftOut } from "@/components/left-out";
 import { Pill } from "@/components/ui/pill";
 import { Tooltip } from "@/components/ui/tooltip";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
@@ -181,6 +184,7 @@ function PreviewBody({
   // On a phone each line is a row of its own: the table hid its prices.
   const wide = useMediaQuery("(min-width: 640px)", true);
   const nameOf = (l: Parameters<typeof lineName>[0] & Parameters<typeof boxName>[0]) => [lineName(l), boxName(l)].filter(Boolean).join(", ");
+  const supplierVat = p.lines.reduce((sum, l) => sum + lineMoney.supplierVatOf(l), 0);
   return (
     <div className="space-y-4">
       {drafts.length > 0 && (
@@ -202,34 +206,31 @@ function PreviewBody({
         <div className="rounded-lg border p-3">
           <p className="micro">{tr("Total (HT)")}</p>
           <p className="num text-lg font-semibold text-foreground">{money(p.totals.total_ht, ccy)}</p>
-          <p className="micro num">
-            {tr("TTC")} {money(p.totals.total_ttc, ccy)}
-          </p>
+          {supplierVat > 0 ? (
+            <p className="micro">
+              {tr("of which supplier VAT")} <span className="num">{amount(supplierVat, ccy)}</span>
+            </p>
+          ) : null}
         </div>
         <div className="rounded-lg border p-3">
-          <p className="micro">{tr("Own costs on this file")}</p>
-          <p className="num text-lg font-semibold text-foreground">{money(p.floor.own_cost_total, ccy)}</p>
-          <p className="micro">{tr("Not billed: the services must cover them.")}</p>
+          <p className="micro">{tr("Total (TTC)")}</p>
+          <p className="num text-lg font-semibold text-foreground">{money(p.totals.total_ttc, ccy)}</p>
+          <p className="micro">
+            {tr("VAT")} <span className="num">{amount(p.totals.vat_total, ccy)}</span>
+          </p>
         </div>
       </div>
 
-      {p.floor.own_cost_total > 0 &&
-        (p.floor.covered ? (
-          <Callout tone="ok" title={tr("Own costs covered.")}>
-            {tv("The services billed ({{services}}) cover what this file costs us ({{own}}).", {
-              services: money(p.floor.service_total, ccy),
-              own: money(p.floor.own_cost_total, ccy),
-            })}
-          </Callout>
-        ) : (
-          <Callout tone="warn" title={tr("The services do not cover our own costs.")}>
-            {tv("They bill {{services}} against {{own}} of own costs, {{short}} short. Raise the service lines on the draft before sending it.", {
-              services: money(p.floor.service_total, ccy),
-              own: money(p.floor.own_cost_total, ccy),
-              short: money(p.floor.shortfall, ccy),
-            })}
-          </Callout>
-        ))}
+      <LeftOut own={p.own_costs} currency={ccy} />
+      {p.floor.own_cost_total > 0 && !p.floor.covered ? (
+        <Callout tone="warn" title={tr("The services do not cover our own costs.")}>
+          {tv("They bill {{services}} against {{own}} of own costs, {{short}} short. Raise the service lines on the draft before sending it.", {
+            services: money(p.floor.service_total, ccy),
+            own: money(p.floor.own_cost_total, ccy),
+            short: money(p.floor.shortfall, ccy),
+          })}
+        </Callout>
+      ) : null}
 
       {p.unclassified.length > 0 && (
         <Callout tone="warn" title={tr("Not in the catalogue:")}>
@@ -245,19 +246,15 @@ function PreviewBody({
                 <span className="block text-foreground">{nameOf(l)}</span>
                 <span className="flex flex-wrap items-center gap-2">
                   {natureOf(l)}
-                  <span className="num micro">{`${num(l.qty)} × ${amount(l.unit_price, ccy)}`}</span>
+                  <span className="num micro">{`${num(l.qty)} × ${amount(l.unit_cost, ccy)}`}</span>
+                  {lineMoney.supplierVatOf(l) > 0 ? (
+                    <span className="micro">
+                      {tr("Supplier VAT")} <span className="num">{amount(lineMoney.supplierVatOf(l), ccy)}</span>
+                    </span>
+                  ) : null}
                 </span>
               </span>
-              <span className="num whitespace-nowrap font-medium text-foreground">{amount(l.qty * l.unit_price, ccy)}</span>
-            </li>
-          ))}
-          {p.own_costs.map((l, i) => (
-            <li key={`own-${i}`} className="space-y-1 px-3 py-2.5 text-sm text-muted-foreground">
-              <span className="block">{nameOf(l)}</span>
-              <span className="flex flex-wrap items-center gap-2">
-                <Pill tone="orange">{tr("Own Cost, Not Billed")}</Pill>
-                <span className="num micro">{`${num(l.qty)} × ${amount(l.unit_cost, ccy)}`}</span>
-              </span>
+              <span className="num whitespace-nowrap font-medium text-foreground">{amount(lineMoney.lineAmount(l), ccy)}</span>
             </li>
           ))}
         </ul>
@@ -270,7 +267,7 @@ function PreviewBody({
               <TH>{tr("Nature")}</TH>
               <TH className="text-right">{tr("Qty")}</TH>
               <TH className="text-right">{tr("Unit Cost")}</TH>
-              <TH className="text-right">{tr("Unit Price")}</TH>
+              {supplierVat > 0 ? <TH className="text-right">{tr("Supplier VAT")}</TH> : null}
               <TH className="text-right">{tr("Amount")}</TH>
             </TR>
           </THead>
@@ -281,20 +278,10 @@ function PreviewBody({
                 <TD>{natureOf(l)}</TD>
                 <TD className="num text-right">{num(l.qty)}</TD>
                 <TD className="num text-right">{amount(l.unit_cost, ccy)}</TD>
-                <TD className="num text-right">{amount(l.unit_price, ccy)}</TD>
-                <TD className="num text-right">{amount(l.qty * l.unit_price, ccy)}</TD>
-              </TR>
-            ))}
-            {p.own_costs.map((l, i) => (
-              <TR key={`own-${i}`}>
-                <TD className="text-sm text-muted-foreground">{nameOf(l)}</TD>
-                <TD>
-                  <Pill tone="orange">{tr("Own Cost, Not Billed")}</Pill>
-                </TD>
-                <TD className="num text-right text-muted-foreground">{num(l.qty)}</TD>
-                <TD className="num text-right text-muted-foreground">{amount(l.unit_cost, ccy)}</TD>
-                <TD className="num text-right text-muted-foreground" />
-                <TD className="num text-right text-muted-foreground" />
+                {supplierVat > 0 ? (
+                  <TD className="num text-right">{lineMoney.supplierVatOf(l) > 0 ? amount(lineMoney.supplierVatOf(l), ccy) : ""}</TD>
+                ) : null}
+                <TD className="num text-right">{amount(lineMoney.lineAmount(l), ccy)}</TD>
               </TR>
             ))}
           </TBody>

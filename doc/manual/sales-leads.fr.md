@@ -26,10 +26,30 @@ cours quitte la liste mais reste dans Master Data ; une nouvelle demande le fait
 | **Due Today** (« Pour aujourd'hui ») et **Overdue** (« En retard ») | Les sociétés dont la prochaine étape est due aujourd'hui, ou en retard. |
 | **Open Value** (« Valeur en cours ») | Ce que valent les demandes en cours, si votre rôle peut voir les montants. |
 | **List** (« Liste ») et **Board** (« Tableau ») | Les mêmes sociétés en lignes, ou en colonnes selon leur avancement. |
+| Le bouton en forme de roue, **Task Settings** (« Réglages des tâches ») | À qui un nouveau prospect est envoyé, et son degré d'urgence ([Choisir de qui viennent les tâches automatiques](#ws-tasks-settings)). Affiché aux personnes qui peuvent approuver dans My Workspace. |
 
 Chaque ligne montre le nom de la société, s'il s'agit d'un **Prospect** ou d'un **Client**, et sa prochaine
 étape avec sa date. Une société marquée **No next step** (« Pas de prochaine étape ») en a besoin : ouvrez-la
 et fixez-en une.
+
+### Prendre un nouveau prospect {#sales-leads-take needs="MOD-20 edit"}
+
+Quand quelqu'un demande un devis sur votre site, dans le portail client ou par e-mail, la société rejoint la
+liste avec **No Owner Yet** (« Pas encore de responsable »), et toutes les personnes qui travaillent sur les
+prospects reçoivent aussitôt la tâche dans [Chat](#sc-chat-task). La première qui la prend devient responsable
+du prospect.
+
+1. Appuyez sur **Take It** (« Je m'en occupe ») sur le message dans Chat, ou ouvrez la société et appuyez sur
+   **Take It** dans **Next Step** (« Prochaine étape »). **This lead is yours** (« Ce prospect est à vous »)
+   s'affiche.
+2. Répondez-lui : [écrivez à la société](#sales-lead-email), ou appelez et [notez-le](#sales-lead-log).
+
+La tâche se ferme toute seule dès que vous avez répondu, avec une note qui dit comment et quand. Une relance
+est fixée deux jours ouvrés plus tard ; appuyez sur **Change** (« Modifier ») dans **Next Step** pour choisir
+un autre jour. Quand personne ne l'a prise dans les 4 heures ouvrées, tout le monde est prévenu une seconde
+fois, et la tête de votre entreprise aussi.
+
+Une demande d'une société qui a déjà un responsable va à ce responsable seulement.
 
 ### Trouver une société {#sales-leads-find}
 
@@ -237,7 +257,8 @@ quand le chiffrage est prêt ou retiré.
 2. Appuyez dessus. Le devis s'ouvre sur sa feuille de calcul avec les lignes du chiffrage, chacune à son
    coût, adressé à la société d'où vient la demande. Si le client vous écrit en français, le brouillon le
    signale : appuyez sur **Switch to French** (« Passer au français »), et ses lignes, ses conditions et sa
-   page changent de langue.
+   page changent de langue. Un coût qui n'est facturé à personne est laissé de côté, et l'onglet **Margin**
+   (« Marge ») le nomme.
 3. Saisissez vos prix, faites-le approuver, puis envoyez-le : voir [Devis](#sales-quotations).
 
 Sans chiffrage, **New Quotation** (« Nouveau devis ») dans **Company Actions** (« Actions sur la société »)
@@ -313,7 +334,7 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
 | Onglet | Ce qu'il montre |
 |---|---|
 | **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), sa **VAT** (« TVA ») en taux et en montant, et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** et **Total (TTC)**. |
-| **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. |
+| **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. Les coûts comptés dans le chiffrage et non facturés au client y sont nommés, et ils diminuent la marge. |
 | **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. |
 
 La liste des devis montre pour chacun sa société, sa demande, son total et son statut. Si votre rôle voit les
@@ -324,7 +345,9 @@ totaux au-dessus de la liste. Les totaux suivent la recherche et le statut chois
 
 1. Ouvrez le devis. Les lignes venues d'un chiffrage arrivent à leur coût : rien n'est majoré à votre place.
 2. Saisissez chaque **Unit Price** (« Prix unitaire »). La marge de la ligne, de sa famille et du devis
-   change pendant la saisie. Une ligne sans coût compte comme ne coûtant rien.
+   change pendant la saisie. Une ligne sans coût compte comme ne coûtant rien. Un débours n'a pas de prix à
+   saisir : il est facturé **At Cost** (« Au coût réel »), c'est-à-dire son coût unitaire plus la **Supplier
+   VAT** (« TVA fournisseur ») indiquée à côté.
 3. Choisissez comment chaque famille s'imprime, à côté de son nom :
 
    | Choix | Ce que voit le client |
@@ -339,7 +362,8 @@ totaux au-dessus de la liste. Les totaux suivent la recherche et le statut chois
 
 Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
 devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
-affiche 0 : il est facturé à son coût réel, et une phrase sous le total le dit.
+affiche 0 : il est facturé à son coût réel, TVA du fournisseur comprise, et une phrase sous le total le dit. Le
+total montre ensuite vos prestations, leur TVA et ce que vous payez pour le client, chacun sur sa ligne.
 
 Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
@@ -391,6 +415,8 @@ En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 | Add at least one line before sending this quotation for approval | La feuille de calcul est vide. | Ajoutez une ligne ou importez un chiffrage. |
 | Choose the client or the prospect this quotation is for | Personne n'est désigné sur le devis. | Choisissez la société sous **Details** (« Détails »). |
 | The price cannot be below the family's disbursements, and the family needs at least one service line. | Le **One Price** saisi est trop bas. | Saisissez un prix supérieur aux débours de la famille. |
+| Not billed to clients: Facility Payment. Remove it, then save again. | C'est un de vos propres coûts, un dépôt, ou une ligne dont **Billable** (« Facturable ») est décoché dans le [dictionnaire financier](/master/financial-dictionary). | Retirez la ligne. Le chiffrage la compte toujours. |
+| Set back to cost. | Ce brouillon a été commencé avant que les débours soient facturés à leur coût réel, et l'un d'eux avait un autre prix. | Vérifiez-le, puis appuyez sur **Save Worksheet**. |
 
 ## Marges {#sales-margins screen=/sales/margins}
 
@@ -405,7 +431,7 @@ les prix.
 | 3, 6, 12 ou 24 mois | Jusqu'où remonter. Un devis compte dans le mois de son envoi, ou de sa création s'il est encore un brouillon. |
 | **All** (« Tous »), **Draft** (« Brouillon »), **Sent** (« Envoyé ») et les autres statuts | Seulement les devis de ce statut. |
 | **Currency** (« Devise ») | Apparaît quand vous avez établi des devis dans plusieurs devises. Deux devises ne sont jamais additionnées. |
-| **Price** (« Prix »), **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** | Hors TVA, sur toutes les lignes. Le pourcentage est la marge sur le prix. |
+| **Price** (« Prix »), **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** | Hors votre TVA, sur toutes les lignes. Le coût compte aussi ce qui n'est pas facturé au client. Le pourcentage est la marge sur le prix. |
 | **By Status**, **By Month**, **By Service** et **By Client** (« Par statut, par mois, par service, par client ») | Les mêmes totaux, répartis. Les services et les clients commencent par la marge la plus faible. |
 
 Chaque offre compte une fois, dans la dernière version envoyée. La marge d'un devis dont une ligne n'a pas de

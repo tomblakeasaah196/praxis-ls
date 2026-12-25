@@ -19,6 +19,9 @@ describe("the words of a task's message", () => {
     CHANGED: { name: "Alice", from: "Marie Boss", due, priority: "HIGH" },
     MOVED: { name: "Alice", from: "Marie Boss", other: "Bruno Next" },
     OVERDUE: { name: "Alice", from: "Marie Boss", due },
+    OFFERED: { name: "Alice", from: "First Chief", due },
+    REMINDER: { name: "Alice", from: "First Chief", due },
+    WAITING: { name: "First", company: "Towers Import", other: "Bruno Next", due },
   };
 
   it.each(Object.keys(words.KINDS))("%s is said in both languages, with nothing left unfilled", (kind) => {
@@ -27,9 +30,13 @@ describe("the words of a task's message", () => {
       if (kind === "CHANGED" && !Object.keys(facts).length) continue;
       const en = words.say({ kind, facts }, "en");
       const fr = words.say({ kind, facts }, "fr");
-      expect(en).toMatch(/^Hello/);
-      expect(fr).toMatch(/^Bonjour/);
-      for (const text of [en, fr, words.ring({ kind, facts }, "en").title, words.ring({ kind, facts }, "fr").title]) {
+      // The head of the company is told a lead waits by a bell, with no message.
+      if (kind === "WAITING") expect([en, fr]).toEqual([null, null]);
+      else {
+        expect(en).toMatch(/^Hello/);
+        expect(fr).toMatch(/^Bonjour/);
+      }
+      for (const text of [...(kind === "WAITING" ? [] : [en, fr]), words.ring({ kind, facts }, "en").title, words.ring({ kind, facts }, "fr").title]) {
         expect(text).toBeTruthy();
         expect(text).not.toMatch(/[{}]|undefined|null|—|--/);
       }

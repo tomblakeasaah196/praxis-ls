@@ -51,6 +51,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { moneyText } = require("../text/figures");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (ref) => {
@@ -106,7 +107,7 @@ const EVENTS = {
   "payment_proof.submitted": {
     conversation: "payments",
     title: (company) => `${company} reported a payment`,
-    body: (p) => [p.amount ? `${new Intl.NumberFormat("en-GB").format(Number(p.amount))} ${p.currency || ""}`.trim() : null, who(p.by) && `From ${who(p.by)}`]
+    body: (p) => [p.amount ? moneyText(p.amount, p.currency) : null, who(p.by) && `From ${who(p.by)}`]
       .filter(Boolean).join(" · "),
     url: (clientId) => `/master/clients?focus=${clientId}&tab=Portal`,
   },
@@ -166,7 +167,9 @@ async function quoteRequestCreated(client, { entityRef, actorUserId }) {
   // who can work the request see it in-app; the CEO-role users are emailed.
   const repo = require("../../modules/notification/notification.repo");
   const service = require("../../modules/notification/notification.service");
-  const editors = notMe(await repo.recipientsWithPermission(client, QUOTE_MODULE, "edit"));
+  // The editors its task was given to (LED-09) heard of it from the task.
+  const asked = await require("../../modules/dashboard/workspace/team-task.service").toldByTask(client, entityRef);
+  const editors = notMe(await repo.recipientsWithPermission(client, QUOTE_MODULE, "edit")).filter((u) => !asked.includes(u));
   const ceo = notMe(await repo.roleCodeRecipients(client, ["CEO"]));
   const from = q.requester_company || q.requester_name || "A website visitor";
   const title = `New quote request from the website`;

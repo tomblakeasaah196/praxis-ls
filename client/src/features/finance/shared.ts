@@ -17,6 +17,7 @@ import * as React from "react";
 import type { Option } from "@/lib/finance-api";
 import { tr } from "@/lib/i18n";
 import { enumLabel } from "@/lib/format";
+import { followSupplierVat, type SupplierVat } from "@/lib/supplier-vat";
 
 /**
  * Load a set of select options once, when `enabled` flips true — i.e. when a
@@ -79,13 +80,15 @@ export const invoiceStatus = (s: string) => tr(INVOICE_STATUS[s.toUpperCase()] ?
  * the same shape — amounts are held as STRINGS while typing so a half-entered
  * "1200." is not coerced to a number mid-keystroke.
  */
-export type InvLine = {
+export type InvLine = Partial<SupplierVat> & {
   dictionary_item_id: string;
   /** The UNIT price on an invoice line (qty × this is the extension); the
    *  amount itself on a credit-note line. */
   amount: string;
   /** Invoice lines: how many units. Absent/blank = 1. */
   qty?: string;
+  /** Paid for the client, and billed at what it cost us. The charge says so
+   *  (its row in the Financial Dictionary), never the person typing. */
   is_disbursement: boolean;
   label: string;
   /** Which container type this charge was for (0663). Empty for the great
@@ -102,6 +105,15 @@ export type InvLine = {
   tax_code_id?: string | null;
 };
 
+/** What a line's supplier VAT is charged on: its quantity at its unit price. */
+export const netOf = (l: InvLine) => ({ qty: l.qty ?? "1", unit_cost: l.amount });
+
+/** An invoice's line once something on it has changed: the supplier's VAT follows its figures. */
+export function editInvLine(l: InvLine, patch: Partial<InvLine>): InvLine {
+  const next = { ...l, ...patch };
+  return { ...next, ...followSupplierVat(next.is_disbursement ? next : {}, netOf(next)) };
+}
+
 export const blankInvLine = (): InvLine => ({
   dictionary_item_id: "",
   amount: "",
@@ -116,7 +128,8 @@ export const blankInvLine = (): InvLine => ({
  * sum, not a quantity × rate, so dividing one would be a guess dressed up as a
  * calculation. Each new line arrives with the original's amount and the operator
  * prices it — the point of the expansion is that the equipment is recorded, not
- * that the money is inferred.
+ * that the money is inferred. The charge picked says whether they are paid for
+ * the client.
  */
 export function expandInvLines(
   lines: InvLine[],
@@ -124,9 +137,10 @@ export function expandInvLines(
   id: string,
   label: string,
   picks: { container_type_ref_id: string; label: string }[],
+  isDisbursement: boolean,
 ): InvLine[] {
   if (!picks.length) return lines;
-  const base = lines[at];
+  const base = editInvLine(lines[at], { is_disbursement: isDisbursement });
   const made: InvLine[] = picks.map((p) => ({
     ...base,
     dictionary_item_id: id,

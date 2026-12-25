@@ -3,6 +3,10 @@
  * a payment on it is a LIABILITY (customer advance): Dr <treasury> / Cr the
  * client's own advance account under 4191, cleared later by the final invoice
  * (E2E-77). All SQL is in proforma.repo.
+ *
+ * AN ADVANCE NAMES ITS FILE (E2E-79, owner's decision of 24/12/2026). An invoice
+ * deducts the advances of its own file, so one recorded without a file was
+ * deducted from nothing: the client paid it, then was asked for the full amount.
  */
 "use strict";
 
@@ -15,6 +19,20 @@ const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const { AppError } = require("../../../utils/errors");
 const { accountFor } = require("../../../shared/config/finance-accounts");
+const { FILE_NEEDED } = require("./proforma.rules");
+
+const refused = (code, message) => new AppError(code, message, 422, { dossier_id: [message] });
+
+/** The file the money is for: this client's, and run by the company that received it. */
+async function assertFile(client, { dossierId, clientId, entityId }) {
+  const file = dossierId ? await repo.fileFor(client, dossierId) : null;
+  if (!file) throw refused("DOSSIER_REQUIRED", FILE_NEEDED);
+  if (!file.client_id) throw refused("CLIENT_REQUIRED", `File ${file.ref} has no client yet. Choose its client on the file first, or choose another file.`);
+  if (file.client_id !== clientId) throw refused("CLIENT_MISMATCH", `File ${file.ref} belongs to another client. Choose one of this client's files.`);
+  if (file.entity_id && file.entity_id !== entityId) {
+    throw refused("ENTITY_MISMATCH", `File ${file.ref} belongs to another company of the group. Choose that company, or one of this company's files.`);
+  }
+}
 
 async function recordPayment(client, opts) {
   const {
@@ -24,6 +42,7 @@ async function recordPayment(client, opts) {
   } = opts;
   if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
   partyAccounting.assertParty("client", clientId);
+  await assertFile(client, { dossierId, clientId, entityId });
 
   // "521" is a non-postable grouping (9000:77) — the ledger trigger refused it,
   // so a proforma payment failed unless the caller named an account. It now

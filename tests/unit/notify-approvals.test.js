@@ -38,7 +38,7 @@ describe("onTaskOpened", () => {
       eventTypeKey: "approval.pending",
     });
     expect(service.notify.mock.calls[0][1].body).toMatch(
-      /Invoice 9f8c1234 is awaiting your approval: 1,500,000 XAF/,
+      /Invoice 9f8c1234 is awaiting your approval: 1,500,000\sXAF/,
     );
   });
 

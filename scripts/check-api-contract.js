@@ -166,7 +166,7 @@ function tierOf(route) {
 }
 
 function buildSurface() {
-  const { mountTenantModules, mountReport } = require("../src/shared/http/module-loader");
+  const { mountTenantModules } = require("../src/shared/http/module-loader");
   const tenantRouter = express.Router();
   mountTenantModules(tenantRouter);
 
@@ -184,20 +184,23 @@ function buildSurface() {
     if (r.pickList) byKey[r.key].pick_list = true;
   }
 
-  const report = mountReport();
-  const tiers = { public: 0, "self-scoped": 0, "pick-list": 0, gated: 0 };
-  for (const v of Object.values(byKey)) tiers[v.tier] += 1;
-
   return {
     generated_by: "scripts/check-api-contract.js",
     api_version: require("../src/middleware/api-version").CURRENT,
-    modules_mounted: report.mounted.length,
-    route_count: Object.keys(byKey).length,
-    // API-F23 — the access tiers, counted. Published so a wrong number is
-    // visible in a diff rather than discovered by a consumer.
-    tiers,
     routes: Object.fromEntries(Object.entries(byKey).sort(([a], [b]) => a.localeCompare(b))),
   };
+}
+
+/**
+ * The size of the surface, with its access tiers counted (API-F23). Said by the
+ * check, never stored: a total in a committed file makes every two branches that
+ * add a route clash, or merge cleanly to a number that is wrong.
+ */
+function sizeOf(surface) {
+  const tiers = { public: 0, "self-scoped": 0, "pick-list": 0, gated: 0 };
+  for (const v of Object.values(surface.routes)) tiers[v.tier] += 1;
+  const by = Object.entries(tiers).map(([tier, n]) => `${n} ${tier}`).join(", ");
+  return `${Object.keys(surface.routes).length} routes (${by})`;
 }
 
 /**
@@ -249,10 +252,7 @@ function main() {
   if (UPDATE) {
     fs.mkdirSync(path.dirname(SNAPSHOT), { recursive: true });
     fs.writeFileSync(SNAPSHOT, `${JSON.stringify(surface, null, 2)}\n`);
-    console.warn(
-      `Wrote ${path.relative(ROOT, SNAPSHOT)} — ` +
-        `${surface.route_count} routes across ${surface.modules_mounted} modules. Commit it.`,
-    );
+    console.warn(`Wrote ${path.relative(ROOT, SNAPSHOT)} — ${sizeOf(surface)}. Commit it.`);
     process.exit(0);
   }
 
@@ -267,7 +267,7 @@ function main() {
 
       node scripts/check-api-contract.js --update
 
-  It is a snapshot of ${surface.route_count} routes across ${surface.modules_mounted} modules.
+  It is a snapshot of ${sizeOf(surface)}.
   Reviewing that first diff is the point — it is the only time anyone reads the
   whole surface at once.`);
     process.exit(1);
@@ -288,7 +288,7 @@ function main() {
 
   if (breaking === 0) {
     console.warn(
-      `API contract: ${surface.route_count} routes, no removals and no weakened gates` +
+      `API contract: ${sizeOf(surface)}, no removals and no weakened gates` +
         `${added.length ? ` (${added.length} added)` : ""}.`,
     );
     if (added.length) {

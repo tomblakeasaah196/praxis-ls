@@ -35,13 +35,16 @@ function owesNextStep({ status, client_id: clientId }, openRequests = 0) {
  * `parts(date)` returns the local wall clock of an instant and `instant(parts)`
  * turns a wall clock back into an instant; both are injected so this stays a
  * pure function of its inputs (lead.service passes the workspace clock's).
+ * `closed(parts)` says a day is a public holiday: a request that arrives on
+ * Christmas morning is due the next working day, and nobody is reminded of it
+ * on the holiday (25/12/2026).
  */
 const DAY_START = 8;
 const DAY_END = 17;
-function addWorkingHours(from, hours, { parts, instant }) {
+function addWorkingHours(from, hours, { parts, instant, closed = () => false }) {
   let remaining = hours * 60;
   let p = parts(from);
-  const isWorkday = (x) => x.weekday >= 1 && x.weekday <= 5;
+  const isWorkday = (x) => x.weekday >= 1 && x.weekday <= 5 && !closed(x);
   const nextMorning = (x) => {
     let n = parts(instant({ ...x, hour: 12, minute: 0 }).getTime() + 24 * 3600 * 1000);
     while (!isWorkday(n)) n = parts(instant({ ...n, hour: 12, minute: 0 }).getTime() + 24 * 3600 * 1000);

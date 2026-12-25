@@ -114,7 +114,7 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
           if (column !== "invoice_id") st.invoice = { ...st.invoice, [column]: params[Number(at) - 1] };
         return { rows: [st.invoice] };
       }
-      if (/^SELECT advance_id/.test(s)) return { rows: advances };
+      if (/FROM advance a WHERE/.test(s)) return { rows: advances };
       if (/^UPDATE advance SET applied_amount/.test(s)) {
         st.applied.push([params[0], params[1]]);
         return { rows: [] };
@@ -124,6 +124,9 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
         return { rows: params[0].some((code) => code.startsWith("70")) ? [{}] : [] };
       if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
       if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
+      // The charges the lines name, as the Financial Dictionary has them.
+      if (/^SELECT .* FROM dictionary_item WHERE dictionary_item_id = ANY/.test(s))
+        return { rows: params[0].map((id) => ({ dictionary_item_id: id, code: id, label_en: `Charge ${id}`, direction: "REVENUE", is_disbursement: false, is_billable: true })) };
 
       /**
        * §2.7 — the pricing guard asks the tenant what its policy is

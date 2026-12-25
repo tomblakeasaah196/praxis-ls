@@ -18,6 +18,7 @@ const REASON = "Price too high: went with 2 others";
 const factsOf = (key) => ({
   what: STEPS[key].en.includes("{what}") ? "SQ-2026-0042" : null,
   reason: STEPS[key].reason ? REASON : null,
+  company: STEPS[key].en.includes("{company}") ? "Towers Test & Co: Douala" : null,
 });
 
 describe("the sentences", () => {
@@ -35,6 +36,11 @@ describe("the sentences", () => {
   test("the reference and the client's reason are kept as they are", () => {
     expect(say(`Follow up the refusal of SLAS-SQ-2026-0004: ${REASON}`, "fr")).toBe(`Donner suite au refus de SLAS-SQ-2026-0004 : ${REASON}`);
     expect(say("Follow up the refusal of SLAS-SQ-2026-0004", "fr")).toBe("Donner suite au refus de SLAS-SQ-2026-0004");
+  });
+
+  test("a request with no company's name on it is still a sentence", () => {
+    expect(write("ANSWER_WEBSITE_FROM")).toBe("Answer the website request from this company");
+    expect(say("Answer the website request from this company", "fr")).toBe("Répondre à la demande du site web de cette société");
   });
 
   test("a request with no reference is still a sentence", () => {

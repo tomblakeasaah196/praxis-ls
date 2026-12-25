@@ -22,7 +22,7 @@
 import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { QuotationFamilyMode, QuotationLanguage } from "@shared";
-import { quotation as shared, transitionActions } from "@praxis/shared";
+import { lineMoney, quotation as shared, transitionActions } from "@praxis/shared";
 import { tr, trc, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,9 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { chargeRefusal } from "@/lib/charge-refusal";
 import { errMsg } from "@/lib/use-resource";
+import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import {
   convertQuotation,
   downloadQuotationPdf,
@@ -66,10 +68,9 @@ import {
 } from "@/lib/quotation-api";
 import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
-import { cleanLines, partyName, toQLine, useCopy, type QLine } from "./quotation-model";
+import { cleanLines, linesAtCost, partyName, toQLine, useCopy, type QLine } from "./quotation-model";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
-import { useSalesTaxCodes } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
@@ -101,7 +102,7 @@ function QuotationEditor({ id }: { id: string }) {
 
   const [q, setQ] = React.useState<Quotation | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [lines, setLines] = React.useState<QLine[]>([]);
+  const [stored, setLines] = React.useState<QLine[]>([]);
   const [familyOrder, setFamilyOrder] = React.useState<string[] | null>(null);
   const [billing, setBilling] = React.useState<Record<string, QuotationFamilyMode>>({});
   const [dirty, setDirty] = React.useState(false);
@@ -116,6 +117,11 @@ function QuotationEditor({ id }: { id: string }) {
   const pending = q?.approval_state === "PENDING";
   const editable = status === "DRAFT" && can("edit") && !pending;
   const tax = useSalesTaxCodes(Boolean(q));
+  // A draft from before a charge paid for the client was locked at its cost is
+  // shown, and saved, at that cost (QUO-04). A sent quotation stays as sent.
+  const lines = React.useMemo(() => (editable ? linesAtCost(stored) : stored), [editable, stored]);
+  const setBack = editable ? stored.filter(lineMoney.pricedOffCost) : [];
+  const toSave = dirty || setBack.length > 0;
 
   /** Take the stored quotation as the truth: lines, families and how each prints. */
   const adopt = React.useCallback((next: Quotation) => {
@@ -171,7 +177,7 @@ function QuotationEditor({ id }: { id: string }) {
           setSaving("saved");
         } catch (e) {
           setSaving("error");
-          setSaveError(errMsg(e));
+          setSaveError(chargeRefusal(e));
         }
       };
       chain.current = chain.current.then(run, run);
@@ -203,7 +209,7 @@ function QuotationEditor({ id }: { id: string }) {
       if (done) toast.success(done);
       await load();
     } catch (e) {
-      toast.error(errMsg(e));
+      toast.error(chargeRefusal(e));
     } finally {
       setBusy(false);
     }
@@ -211,8 +217,8 @@ function QuotationEditor({ id }: { id: string }) {
 
   async function onSubmitForApproval() {
     if (!q) return;
-    if (dirty) await save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing });
-    const figures = shared.figuresOf(lines);
+    if (toSave) await save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing });
+    const figures = shared.figuresOf(lines, { ownCost: q.own_cost_total });
     if (shared.needsLossReason(figures)) {
       // At or below cost (owner, 23/12/2026): the approver must know it was meant.
       const reason = await prompt({
@@ -337,7 +343,7 @@ function QuotationEditor({ id }: { id: string }) {
       );
     } else if (approved && mayMove("SENT")) {
       primary = (
-        <Button size="sm" disabled={dirty || busy} title={dirty ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("send")}>
+        <Button size="sm" disabled={toSave || busy} title={toSave ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("send")}>
           {tr("Send")}
         </Button>
       );
@@ -394,6 +400,11 @@ function QuotationEditor({ id }: { id: string }) {
           }
         >
           {clientLanguage === "FR" ? tr("The quotation is in English.") : tr("The quotation is in French.")}
+        </Callout>
+      ) : null}
+      {setBack.length > 0 ? (
+        <Callout tone="info" title={tr("Set back to cost.")}>
+          {tv("What we pay for the client is billed at what it cost us: {{names}}. Save the worksheet to keep it.", { names: setBack.map((l) => l.label).join(", ") })}
         </Callout>
       ) : null}
       {superseded ? <Callout tone="warn" title={tr("A newer version has been sent.")}>{tr("This version is withdrawn and its link no longer opens.")}</Callout> : null}
@@ -477,7 +488,7 @@ function QuotationEditor({ id }: { id: string }) {
               <Button size="sm" variant="outline" onClick={() => setDialog("import")}>
                 {tr("Import From Costing")}
               </Button>
-              <Button size="sm" disabled={!dirty} onClick={() => void save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing })}>
+              <Button size="sm" disabled={!toSave} onClick={() => void save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing })}>
                 {tr("Save Worksheet")}
               </Button>
             </div>
@@ -505,7 +516,7 @@ function QuotationEditor({ id }: { id: string }) {
           taxCodesDegraded={tax.degraded}
           companyVat={q.sales_vat}
         />
-        <Totals lines={lines} currency={ccy} taxCodes={tax.codes} />
+        <Totals lines={lines} currency={ccy} taxCodes={tax.codes} ownCost={Number(q.own_cost_total) || 0} />
       </section>
 
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-notes">
@@ -599,14 +610,14 @@ function QuotationEditor({ id }: { id: string }) {
         label={tr("Quotation")}
         tabs={[
           { value: "worksheet", label: tr("Worksheet"), content: worksheet },
-          { value: "margin", label: tr("Margin"), content: <MarginView lines={lines} currency={ccy} taxCodes={tax.codes} familyOrder={familyOrder} /> },
+          { value: "margin", label: tr("Margin"), content: <MarginView lines={lines} currency={ccy} taxCodes={tax.codes} familyOrder={familyOrder} ownCost={Number(q.own_cost_total) || 0} ownCosts={q.own_costs} /> },
           {
             value: "preview",
             label: tr("Preview"),
             content:
               tab === "preview" ? (
                 <div className="space-y-2">
-                  {dirty ? <p className="text-sm text-muted-foreground">{tr("The preview shows the saved quotation. Save the worksheet to see your changes.")}</p> : null}
+                  {toSave ? <p className="text-sm text-muted-foreground">{tr("The preview shows the saved quotation. Save the worksheet to see your changes.")}</p> : null}
                   <QuotationPreview id={id} language={language} stamp={stamp} />
                 </div>
               ) : null,

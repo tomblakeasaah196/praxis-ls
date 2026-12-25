@@ -14,8 +14,9 @@
  * `GET /leads`, which answers one page, its total and the three tiles over the
  * same set, so a tile never disagrees with the rows under it.
  *
- * The settings button beside Capture Lead (SET-09) opens who a website lead
- * goes to, for an approver only (MOD-20 `approve`).
+ * The settings button beside Capture Lead opens Task Settings (LED-09): who a
+ * new lead is sent to is one of its lines. For whoever may change them there,
+ * a person who may approve in My Workspace (MOD-00A `approve`).
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -46,7 +47,7 @@ import { CaptureLeadDialog } from "./lead-capture";
 import { DueDate } from "./due-date";
 import { LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
-import { LeadSettingsDialog } from "./lead-settings";
+import { TaskSettingsDialog } from "@/features/workspace/tasks/task-settings";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { DEFAULT_LEAD_VIEW, emptyViewHint, nothingAnywhere, otherLeadViews } from "./leads-view-memory";
 import { useRequestCompany, type RequestCompany } from "./request-company";
@@ -99,6 +100,7 @@ function LeadIndexRow({ r, selected, onOpen, moneyVisible }: { r: LeadRow; selec
 
 export function LeadsPage() {
   const can = useCan("MOD-20");
+  const canSettings = useCan("MOD-00A")("approve");
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const [params, setParams] = useSearchParams();
@@ -203,11 +205,11 @@ export function LeadsPage() {
         action={
           <div className="flex flex-wrap items-center gap-2">
             {can("create") && <Button onClick={() => setCapture(true)}>{tr("Capture Lead")}</Button>}
-            {can("approve") && <PageSettingsButton label={tr("Lead Settings")} onClick={() => setSettings(true)} />}
+            {canSettings && <PageSettingsButton label={tr("Task Settings")} onClick={() => setSettings(true)} />}
           </div>
         }
       />
-      <LeadSettingsDialog open={settings && can("approve")} onClose={() => setSettings(false)} />
+      <TaskSettingsDialog open={settings && canSettings} onClose={() => setSettings(false)} />
       <HubTabs />
 
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

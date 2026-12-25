@@ -24,6 +24,7 @@ import { boxName } from "@/lib/container-types";
 import { dictLabel, lineName } from "@/lib/dict-label";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { amount } from "@/lib/format";
+import { STD_RATE } from "@/lib/supplier-vat";
 import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
 
@@ -54,11 +55,6 @@ export const statusLabel = (s?: string | null) =>
 export const suggestionKey = (l: api.SuggestedLine) =>
   `${l.dictionary_item_id}|${l.container_type_ref_id || "-"}`;
 
-
-/** The standard rate, as a last-resort default for a supplier's VAT when the
- *  tax-code list has not loaded yet. The company's own standard rate is
- *  preferred everywhere it is available (`defaultVat`, lib/vat). */
-export const STD_RATE = 19.25;
 
 /** "4,500,000" and "1", never "4500000" or "1.0000"; blank stays blank. */
 export const qtyText = (v: unknown, maxDecimals = 4): string => {

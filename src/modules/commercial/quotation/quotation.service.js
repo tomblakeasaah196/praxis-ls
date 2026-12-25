@@ -7,9 +7,9 @@
  * Meeting 6, PR 4 added three things:
  *
  *   · FROM A COSTING IN ONE CLICK (G1) — `fromCostingPreview` / `createFromCosting`
- *     price a costing (quotation.pricing: débours at cost, services at cost
- *     until Sales types a price, own costs not billed but kept as the floor)
- *     and open a DRAFT.
+ *     price a costing (quotation.pricing: débours at cost, the supplier's VAT
+ *     included; services at cost until Sales types a price; own costs not
+ *     billed, named, and held against the margin) and open a DRAFT.
  *   · THE REQUEST IT ANSWERS — `quote_request_id`, picked by staff (or found
  *     through an opportunity from before the lean revamp, whose request 14512
  *     made); the portal's request page reads it. Since the revamp it is the one
@@ -25,7 +25,7 @@
  */
 "use strict";
 
-const { quotation: shared } = require("@praxis/shared");
+const { quotation: shared, lineMoney } = require("@praxis/shared");
 const repo = require("./quotation.repo");
 const events = require("./quotation.events");
 const rules = require("./quotation.rules");
@@ -40,6 +40,7 @@ const { getRule, getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
+const { catalogueItems, withNature, assertBilled, assertAtCost } = require("../../../shared/finance/billed-charges");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "quotation:" + id;
@@ -108,33 +109,36 @@ async function saveTerms(client, { data, actor = {} }) {
 const termsIn = (std, language) => (language === "FR" ? std.terms_fr : std.terms_en);
 
 /**
- * One nature per charge everywhere (E2E-09, owner 17/12/2026): a line that
- * names a catalogue charge is a disbursement exactly when the catalogue says
- * so, as on the costing sheet. Only a line typed freely chooses its own.
+ * What the quotation's lines may say, against the catalogue as it is now:
+ *
+ *   one nature per charge everywhere (E2E-09, owner 17/12/2026): a line that
+ *   names a catalogue charge is a disbursement exactly when the catalogue says
+ *   so, as on the costing sheet; only a line typed freely chooses its own;
+ *   nothing a client is never billed (E2E-75);
+ *   a disbursement priced at what it cost us (QUO-04).
+ *
+ * Checked when the lines are saved, and again before the quotation is approved
+ * and before it goes out: a draft can wait while the catalogue changes.
  */
-async function catalogueNatures(client, lines) {
-  const ids = [...new Set(lines.map((l) => l.dictionary_item_id).filter(Boolean))];
-  if (!ids.length) return new Map();
-  const { rows } = await client.query(
-    "SELECT dictionary_item_id, is_disbursement FROM dictionary_item WHERE dictionary_item_id = ANY($1::uuid[])",
-    [ids],
-  );
-  return new Map((rows || []).map((r) => [String(r.dictionary_item_id), r.is_disbursement === true]));
+async function checkedLines(client, lines, { currency = "XAF" } = {}) {
+  const items = await catalogueItems(client, lines);
+  const known = withNature(lines, items);
+  assertBilled(known, items);
+  assertAtCost(known, { currency });
+  return known;
 }
 
-async function replaceLines(client, id, input) {
-  const natures = await catalogueNatures(client, input);
-  const lines = input.map((l) => {
-    const known = l.dictionary_item_id ? natures.get(String(l.dictionary_item_id)) : undefined;
-    return known === undefined ? l : { ...l, is_disbursement: known };
-  });
+async function replaceLines(client, id, input, { currency = "XAF" } = {}) {
+  const lines = (await checkedLines(client, input, { currency })).map(lineMoney.atCost);
   await repo.deleteLines(client, id);
   for (let i = 0; i < lines.length; i += 1) {
     const l = lines[i];
+    const passedOn = l.is_disbursement === true;
+    const vat = l.supplier_vat_amount;
     /// eslint-disable-next-line no-await-in-loop
     // container_type_ref_id (0663): which box the line was priced for, carried
     // through from the costing sheet so the quote says what it is quoting.
-    await repo.insertLine(client, { quotation_id: id, dictionary_item_id: l.dictionary_item_id || null, label: l.label || "Line", qty: l.qty || 1, unit_price: l.unit_price || 0, unit_cost: l.unit_cost === null || l.unit_cost === undefined || l.unit_cost === "" ? null : Number(l.unit_cost), is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null, container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null, line_no: i + 1 });
+    await repo.insertLine(client, { quotation_id: id, dictionary_item_id: l.dictionary_item_id || null, label: l.label || "Line", qty: l.qty || 1, unit_price: l.unit_price || 0, unit_cost: l.unit_cost === null || l.unit_cost === undefined || l.unit_cost === "" ? null : Number(l.unit_cost), is_disbursement: passedOn, supplier_vat_amount: passedOn && vat !== null && vat !== undefined && vat !== "" ? lineMoney.supplierVatOf(l) : null, tax_code_id: passedOn ? null : l.tax_code_id || null, container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null, line_no: i + 1 });
   }
 }
 async function recompute(client, id) {
@@ -244,6 +248,7 @@ async function createDraft(client, { data, actor = {} }) {
       family_order: data.family_order ? JSON.stringify(normaliseFamilyOrder(data.family_order)) : null,
       created_from: data.created_from || "MANUAL",
       own_cost_total: data.own_cost_total ?? null,
+      own_costs: data.own_costs && data.own_costs.length ? JSON.stringify(data.own_costs) : null,
       title: data.title || (request && request.title) || null,
       // English, unless the caller chose French: one click on the editor
       // switches it (ENG-05). Never both (LNG-01).
@@ -275,7 +280,7 @@ async function createDraft(client, { data, actor = {} }) {
     if (Array.isArray(data.sections) && data.sections.length) rows = quotationSections.merge(rows, data.sections);
     await quotationSections.assertStories(client, rows);
     await quotationSections.write(client, q.quotation_id, rows);
-    if (data.lines && data.lines.length) { await replaceLines(client, q.quotation_id, data.lines); await recompute(client, q.quotation_id); }
+    if (data.lines && data.lines.length) { await replaceLines(client, q.quotation_id, data.lines, { currency: q.currency }); await recompute(client, q.quotation_id); }
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(q.quotation_id), after: q });
     return q.quotation_id;
   });
@@ -316,6 +321,9 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
     }
     // New charges, new figures: the reason given for the old ones goes with them.
     if (Array.isArray(lines) && before.loss_reason) fields.loss_reason = null;
+    // Lines taken from a costing bring what that costing counted and nobody is
+    // billed. Read here, never taken from the screen: it lowers the margin.
+    if (Array.isArray(lines) && fields.costing_id !== undefined) Object.assign(fields, await ownCostsOf(client, fields.costing_id));
     if (fields.quote_request_id !== undefined || patch.opportunity_id !== undefined) {
       fields.quote_request_id = await resolveQuoteRequest(client, {
         quoteRequestId: fields.quote_request_id !== undefined ? fields.quote_request_id : before.quote_request_id,
@@ -337,7 +345,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
       await quotationSections.assertStories(client, rows);
       await quotationSections.write(client, id, rows);
     }
-    if (Array.isArray(lines)) { await replaceLines(client, id, lines); await recompute(client, id); }
+    if (Array.isArray(lines)) { await replaceLines(client, id, lines, { currency: fields.currency || before.currency }); await recompute(client, id); }
     await audit(client, { actorUserId: actor.user_id || null, action: "quotation.updated", moduleKey: events.MODULE, entityRef: ref(id), before: { status: before.status }, after: { fields: Object.keys(fields), lines: Array.isArray(lines) ? lines.length : null, sections: Array.isArray(patch.sections) ? patch.sections.map((x) => x.section_key) : null } });
   });
   return get(client, id);
@@ -380,6 +388,8 @@ async function ensureRequest(client, row, actor = {}) {
  */
 async function issue(client, { before, entityId = null, actor = {} }) {
   assertParty(before);
+  // Sent again, it is the offer the client already holds.
+  if (before.status === "DRAFT") await checkedLines(client, await repo.listLines(client, before.quotation_id), { currency: before.currency });
   // sent_by is a plain uuid, resolved like every actor write (DATA 2.4): a
   // sandbox send by a live-only user stores nobody rather than a dangling id.
   const fields = {
@@ -533,6 +543,8 @@ async function convertToInvoice(client, quotation, actor = {}) {
     qty: Number(l.qty) || 1,
     unit_price: Number(l.unit_price) || 0,
     is_disbursement: l.is_disbursement,
+    // What we really pay the supplier, its VAT included, reaches the invoice (15775).
+    supplier_vat_amount: l.is_disbursement === true ? l.supplier_vat_amount ?? null : null,
     tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
     label: l.label,
     container_type_ref_id: l.container_type_ref_id || null,
@@ -671,7 +683,7 @@ async function readCosting(client, costingId) {
   const unclassified = [];
   const lines = (await repo.costingLinesToQuote(client, costingId)).map((l) => {
     const dict = l.dict_direction
-      ? { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement }
+      ? { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement, is_billable: l.dict_is_billable }
       : null;
     const rate = l.tax_rate_percent === null || l.tax_rate_percent === undefined ? null : Number(l.tax_rate_percent);
     // A line sold at 0 % has no VAT to add. Its code still crosses, below.
@@ -686,8 +698,11 @@ async function readCosting(client, costingId) {
       qty: Number(l.qty) || 1,
       unit_cost: Math.round((Number(l.unit_cost) || 0) * 100) / 100,
       unit_price: 0,
+      // The supplier's VAT on what we pay for the client, as the costing holds it.
+      supplier_vat_amount: nature.is_disbursement && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined ? Number(l.upstream_vat_amount) : null,
       is_disbursement: nature.is_disbursement,
       vat_applicable: nature.vat_applicable,
+      own_cost: nature.own_cost,
       cost_nature: nature.nature,
       client_heading: headingOf(l),
       container_type_ref_id: l.container_type_ref_id || null,
@@ -747,6 +762,7 @@ const quoteLineOf = (l) => ({
   qty: l.qty,
   unit_cost: l.unit_cost,
   unit_price: l.unit_price,
+  supplier_vat_amount: l.is_disbursement === true ? l.supplier_vat_amount ?? null : null,
   is_disbursement: l.is_disbursement === true,
   tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
   tax_rate_percent: l.is_disbursement === true ? null : l.tax_rate_percent ?? null,
@@ -761,6 +777,22 @@ const quoteLineOf = (l) => ({
   client_heading: l.client_heading || null,
   cost_nature: l.cost_nature || null,
 });
+
+/** What a costing counted and nobody is billed: named on the screens, and held against the margin. */
+const ownCostOf = (l) => ({
+  label: l.label, item_label_en: l.item_label_en || null, item_label_fr: l.item_label_fr || null,
+  qty: l.qty, unit_cost: l.unit_cost, amount: l.amount,
+});
+
+/** The same for a quotation whose lines are replaced by a costing's; nothing when it names none. */
+async function ownCostsOf(client, costingId) {
+  if (!costingId) return { own_cost_total: null, own_costs: null };
+  const { priced } = await priceCosting(client, costingId);
+  return {
+    own_cost_total: priced.floor.own_cost_total,
+    own_costs: priced.own.length ? JSON.stringify(priced.own.map(ownCostOf)) : null,
+  };
+}
 
 /**
  * What "Create quotation" would produce, without writing anything: the lines
@@ -796,7 +828,7 @@ async function buildPreview(client, costingId) {
     // OFF: no margin, the services quoted at cost (the screen says "No margin").
     margin_enabled: marginEnabled,
     lines,
-    own_costs: priced.own.map((l) => ({ label: l.label, item_label_en: l.item_label_en || null, item_label_fr: l.item_label_fr || null, qty: l.qty, unit_cost: l.unit_cost, amount: Math.round(l.qty * l.unit_cost * 100) / 100 })),
+    own_costs: priced.own.map(ownCostOf),
     floor: priced.floor,
     totals: computeTotals(lines, vat),
     unclassified: link.unclassified,
@@ -832,7 +864,7 @@ async function createFromCosting(client, { costingId, quoteRequestId = undefined
         entity_id: c.entity_id || (asked && asked.entity_id) || null, client_id: partyClientId, lead_id: leadId, dossier_id: c.dossier_id, costing_id: c.costing_id,
         currency: c.currency, margin_percent: preview.target_margin_percent, valid_until: validUntil,
         quote_request_id: requestId || null, family_order: c.family_order || null,
-        created_from: "COSTING", own_cost_total: preview.floor.own_cost_total,
+        created_from: "COSTING", own_cost_total: preview.floor.own_cost_total, own_costs: preview.own_costs,
         lines: preview.lines,
       },
       actor,
@@ -980,12 +1012,13 @@ const approvalAmount = (q) => (String(q.currency || "XAF").toUpperCase() === "XA
 
 /**
  * A quotation priced at or below what it costs us needs a written reason first
- * (owner, 23/12/2026). It is kept on the draft, so the approver reads it beside
- * the figures, and it is dropped when the charges change: a reason given for
- * other prices is not a reason for these (`updateDraft`).
+ * (owner, 23/12/2026). What the costing counted and the client is not billed is
+ * part of that cost. The reason is kept on the draft, so the approver reads it
+ * beside the figures, and it is dropped when the charges change: a reason given
+ * for other prices is not a reason for these (`updateDraft`).
  */
 function lossReasonFor(before, lines, given) {
-  const figures = shared.figuresOf(lines);
+  const figures = shared.figuresOf(lines, { ownCost: before.own_cost_total });
   if (!shared.needsLossReason(figures)) return null;
   const reason = String(given || before.loss_reason || "").trim().slice(0, 1000);
   if (reason.length >= shared.LOSS_REASON_MIN) return reason;
@@ -1006,6 +1039,7 @@ async function submitForApproval(client, { id, lossReason = null, actor = {} }) 
   assertParty(before);
   const lines = await repo.listLines(client, id);
   if (!lines.length) throw new AppError("QUOTATION_NO_LINES", "Add at least one line before sending this quotation for approval", 422);
+  await checkedLines(client, lines, { currency: before.currency });
   const reason = lossReasonFor(before, lines, lossReason);
   const executor = require("../../../services/workflow/executor");
   await atomically(client, async () => {
@@ -1081,7 +1115,7 @@ async function declineReasons(client) {
 
 module.exports = {
   createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
-  targetMargin, readSettings, saveSettings, readTerms, saveTerms, catalogueNatures, replaceLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
+  targetMargin, readSettings, saveSettings, readTerms, saveTerms, replaceLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
   submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
   adoptClient, fileOf, attachToFile,
 };

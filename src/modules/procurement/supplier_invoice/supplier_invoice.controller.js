@@ -10,6 +10,7 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
     res.json({ data: row });
   }),
+  chargeBooking: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.chargeBooking(c, req.params.id)) })),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, {

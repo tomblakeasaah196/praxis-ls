@@ -1036,7 +1036,7 @@ export function App() {
               <Route path="comms/:section" element={<CommsHub />} />
               {/* Settings › Commercial moved to the pages it governs (SET-08,
                   SET-09): the default margin to the Quotations page's settings
-                  button, the default sales owner to the Leads page's. */}
+                  button, who a new lead goes to in Task Settings (LED-09). */}
               <Route
                 path="settings/commercial"
                 element={<KeepQueryRedirect to="/sales/quotations?settings=open" />}

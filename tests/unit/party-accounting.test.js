@@ -8,6 +8,7 @@ const {
   ownAccount,
   accountOnEntry,
   settlingAccount,
+  ensureMirror,
 } = require("../../src/modules/master/party-accounting.service");
 
 describe("nextAuxCode", () => {
@@ -25,7 +26,14 @@ describe("mirrorCodeFor", () => {
   it("shares the aux suffix under the mirror control account", () => {
     expect(mirrorCodeFor("41110007", "4191")).toBe("41910007"); // client advances received
     expect(mirrorCodeFor("40110003", "4091")).toBe("40910003"); // supplier advances paid
-    expect(mirrorCodeFor("40110003", "4474")).toBe("44740003"); // supplier WHT
+  });
+});
+
+describe("tax withheld from a supplier", () => {
+  it("has no account per supplier: it is owed to the State, and a child would make 4474 a heading (E2E-77)", async () => {
+    const client = { query: jest.fn() };
+    await expect(ensureMirror(client, { kind: "supplier", partyId: "s1", mirror: "WHT" })).rejects.toMatchObject({ code: "BAD_MIRROR" });
+    expect(client.query).not.toHaveBeenCalled();
   });
 });
 

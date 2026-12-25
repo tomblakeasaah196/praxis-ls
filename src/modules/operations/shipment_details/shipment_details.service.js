@@ -349,6 +349,9 @@ async function assertPlacesVerified(client, fields, { columns, details }) {
   }
 }
 
+/** A field as the lists of what is missing name it, in both languages. */
+const labelOf = (f) => ({ key: f.key, label_en: f.label_en || f.label_fr || f.key, label_fr: f.label_fr || f.label_en || f.key });
+
 /** The places a write names: every point-role GEO_PLACE field that carries text. */
 function placesGiven(fields, { columns, details }) {
   const out = [];
@@ -421,7 +424,6 @@ async function settlePlaces(client, given, { columns, details }) {
  * Staff opening a file still go through the gates.
  */
 async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct = {} }) {
-  const labelOf = (f) => ({ key: f.key, label_en: f.label_en || f.label_fr || f.key, label_fr: f.label_fr || f.label_en || f.key });
   const given = values || {};
   const fieldSet = serviceTypeId ? await repo.activeFieldSet(client, serviceTypeId) : null;
   if (!fieldSet) {
@@ -482,6 +484,29 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
         .map(labelOf),
       dropped,
     },
+  };
+}
+
+/**
+ * What a file still waits for, in the words of its own form: the places nobody
+ * has pinned yet and the required answers nobody has given. The same two lists
+ * `openWithWhatIsKnown` gives at the opening, read from the file as it is now.
+ */
+async function leftOn(client, { file }) {
+  const fieldSet = (await repo.fieldSetById(client, file.service_type_field_set_id))
+    || (file.service_type_id ? await repo.activeFieldSet(client, file.service_type_id) : null);
+  if (!fieldSet) return { to_pin: [], to_fill: [] };
+  const fields = (await repo.fieldsOf(client, fieldSet.service_type_field_set_id)).filter((f) => f.is_active !== false);
+  const columns = { ...file };
+  const details = { ...(file.details_json || {}) };
+  const { unverified } = await settlePlaces(client, placesGiven(fields, { columns, details }), { columns, details });
+  const linked = (f) => (f.column_name === "pol" && file.pol_place_id) || (f.column_name === "pod" && file.pod_place_id);
+  return {
+    to_pin: unverified.filter(({ field }) => !linked(field)).map(({ field, value }) => ({ ...labelOf(field), value })),
+    to_fill: fields
+      .filter((f) => f.is_required && !rules.isSystemFilled(f))
+      .filter((f) => isBlank(f.column_name ? file[f.column_name] : details[f.key]))
+      .map(labelOf),
   };
 }
 
@@ -852,4 +877,4 @@ async function snapshotOnto(client, { table, id, dossierId }) {
   }
 }
 
-module.exports = { applyValues, answerFor, applyNewService, openWithWhatIsKnown, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };
+module.exports = { applyValues, answerFor, applyNewService, openWithWhatIsKnown, leftOn, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };

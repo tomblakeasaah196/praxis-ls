@@ -117,4 +117,24 @@ const route = (row) => [row.origin_location, row.destination_location].map(text)
 /** "Air Freight Import", in the reader's language. */
 const service = (row, language) => values(row, language).SERVICE;
 
-module.exports = { load, facts, values, shipment, route, service, containersText, LABELS };
+/** What the task that answers a request says about it (workspace/team-task.words.js), in both languages. */
+function taskFacts(row) {
+  const fr = new Map(facts(row, "fr").map((f) => [f.role, f]));
+  const said = new Set(["SERVICE", "ORIGIN", "DESTINATION"]);
+  const asked = service(row, "en");
+  return {
+    contact: text(row.requester_name) || null,
+    phone: text(row.requester_phone) || null,
+    email: text(row.requester_email) || null,
+    number: text(row.public_ref) || null,
+    service: asked ? { en: asked, fr: service(row, "fr") } : null,
+    route: route(row) || null,
+    lines: facts(row, "en").filter((f) => !said.has(f.role)).map((f) => ({
+      en: [f.label.en, f.value],
+      fr: [f.label.fr, (fr.get(f.role) || f).value],
+    })),
+    note: text(row.additional_notes) || null,
+  };
+}
+
+module.exports = { load, facts, values, shipment, route, service, taskFacts, containersText, LABELS };

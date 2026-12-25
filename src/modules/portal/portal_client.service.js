@@ -25,6 +25,7 @@
 
 const crypto = require("crypto");
 const repo = require("./portal_client.repo");
+const tasks = require("./portal_client.tasks");
 const bundles = require("./invoice_bundle.service");
 const chat = require("./portal_chat.service");
 const quotations = require("./portal_quotation.service");
@@ -417,6 +418,7 @@ async function uploadForRequest(c, { clientId, requestId, file, email, name = nu
   // reviewer must not have to guess which of two scans the client meant.
   if (request.status === "SUBMITTED" && request.answer_doc_id) await repo.archiveVaultDoc(c, request.answer_doc_id);
   await repo.submitRequest(c, { requestId, clientId, docId: doc.doc_id, email });
+  await tasks.documentSent(c, { requestId, clientId, by: byOf(email, name) });
   await emitEvent(c, {
     eventTypeKey: "client_request.submitted",
     moduleKey: MODULE_OPS,
@@ -434,6 +436,7 @@ async function answerRequest(c, { clientId, requestId, text, email, name = null 
     throw new AppError("REQUEST_CLOSED", "This request is already closed", 409);
   }
   await repo.submitRequest(c, { requestId, clientId, text: String(text).trim(), email });
+  await tasks.documentSent(c, { requestId, clientId, by: byOf(email, name) });
   await emitEvent(c, {
     eventTypeKey: "client_request.submitted",
     moduleKey: MODULE_OPS,
@@ -456,6 +459,7 @@ async function shareDocument(c, { clientId, dossierId = null, docTypeCode = null
     client_id: clientId, dossier_id: dossierId, source: "CLIENT", kind: "DOCUMENT", doc_type_code: docTypeCode,
     note, status: "SUBMITTED", answer_doc_id: doc.doc_id, answered_by_email: email, answered_at: new Date(),
   });
+  await tasks.documentSent(c, { requestId: row.client_request_id, clientId, by: byOf(email, name) });
   await emitEvent(c, {
     eventTypeKey: "client_request.submitted",
     moduleKey: MODULE_OPS,
@@ -633,6 +637,7 @@ async function submitProof(c, { clientId, email, name = null, amount, currency, 
     await c.query("ROLLBACK");
     throw err;
   }
+  await tasks.paymentSaid(c, { proofId: row.payment_proof_id, by: byOf(email, name) });
   await emitEvent(c, {
     eventTypeKey: "payment_proof.submitted",
     moduleKey: MODULE_FINANCE,
@@ -915,6 +920,7 @@ async function reviewRequest(c, { requestId, decision, note = null, document = n
     });
     return reviewed;
   });
+  await tasks.documentReviewed(c, { requestId, decision, actor });
   await emitEvent(c, {
     eventTypeKey: "client_request.reviewed", moduleKey: MODULE_OPS, entityRef: `client_request:${requestId}`,
     actorUserId: actor.user_id || null, payload: { client_id: row.client_id, status: next },
@@ -975,6 +981,7 @@ async function confirmProof(c, { proofId, treasuryAccountId = null, actor = {} }
     actorUserId: actor.user_id || null, action: "payment_proof.confirmed", moduleKey: MODULE_FINANCE,
     entityRef: `payment_proof:${proofId}`, after: { receipt_id: receiptId, amount: proof.amount, currency: proof.currency },
   });
+  await tasks.paymentReviewed(c, { proofId, confirmed: true, actor });
   await emitEvent(c, {
     eventTypeKey: "payment_proof.confirmed", moduleKey: MODULE_FINANCE, entityRef: `payment_proof:${proofId}`,
     actorUserId: actor.user_id || null, payload: { client_id: proof.client_id, amount: Number(proof.amount), receipt_id: receiptId },
@@ -996,6 +1003,7 @@ async function rejectProof(c, { proofId, note, actor = {} }) {
     actorUserId: actor.user_id || null, action: "payment_proof.rejected", moduleKey: MODULE_FINANCE,
     entityRef: `payment_proof:${proofId}`, after: { note },
   });
+  await tasks.paymentReviewed(c, { proofId, confirmed: false, actor });
   await emitEvent(c, {
     eventTypeKey: "payment_proof.rejected", moduleKey: MODULE_FINANCE, entityRef: `payment_proof:${proofId}`,
     actorUserId: actor.user_id || null, payload: { client_id: row.client_id },

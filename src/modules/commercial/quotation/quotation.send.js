@@ -283,6 +283,7 @@ async function revise(client, { id, actor = {} }) {
       valid_until: null, status: "DRAFT", quote_request_id: before.quote_request_id,
       family_order: before.family_order ? JSON.stringify(before.family_order) : null,
       created_from: "REVISION", own_cost_total: before.own_cost_total,
+      own_costs: before.own_costs ? JSON.stringify(before.own_costs) : null,
       title: before.title, language: before.language, default_output: before.default_output, template_id: before.template_id,
       version, supersedes_id: id,
       // The worksheet travels; the approval does not: a revision is approved again.
@@ -293,7 +294,8 @@ async function revise(client, { id, actor = {} }) {
     for (const l of lines) {
       await repo.insertLine(client, {
         quotation_id: copy.quotation_id, dictionary_item_id: l.dictionary_item_id || null, label: l.label, qty: l.qty,
-        unit_price: l.unit_price, unit_cost: l.unit_cost ?? null, is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
+        unit_price: l.unit_price, unit_cost: l.unit_cost ?? null, supplier_vat_amount: l.supplier_vat_amount ?? null,
+        is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
         container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading || null, line_no: l.line_no,
       });
     }
