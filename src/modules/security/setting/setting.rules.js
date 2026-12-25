@@ -102,6 +102,7 @@ function assertValue(section, key, value) {
     if (!parsed.success) {
       const fields = parsed.error.flatten().fieldErrors;
       const first = Object.values(fields)[0];
+      // @french:keep the setting's own key, then what is wrong with it: only the API can send one the form refuses
       throw new AppError("BAD_SCHEME", "numbering." + key + ": " + ((first && first[0]) || "not a numbering scheme"), 422, fields);
     }
   }

@@ -48,6 +48,9 @@ const OURS: Record<string, string> = {
   problems: "Missing Taxpayer Card, Unverified bank account",
   cells: "BANK, MOBILE_MONEY",
   module: "Billing: Invoices",
+  doc_type: "FINAL_INVOICE",
+  missing: "role and scope",
+  held: "3 people, 1 department under it",
 };
 const filled = (text: string, values: string[], ours: Record<string, string> = {}) => {
   let at = 0;
