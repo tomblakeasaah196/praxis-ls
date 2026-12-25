@@ -313,6 +313,19 @@ describe("what the server says", () => {
     expect(server(`throw Object.assign(new Error("The database is away."), { status: 503 });`)).toEqual([]);
   });
 
+  it("puts a box's own mistake together from the box and the mistake", () => {
+    const words = { Email: "Adresse e-mail", "Invalid email address": "Adresse invalide", "Row {{n}} has no name": "La ligne {{n}} n'a pas de nom" };
+    const left = (message) => scanServer({
+      root: ROOT,
+      french: frenchOf(readDictionary(dictionary(words))),
+      sources: { [path.join(ROOT, "src/modules/x/x.service.js")]: `throw new AppError("X", ${message}, 422);` },
+    }).map((f) => f.text);
+    expect(left(`"Email: invalid email address"`)).toEqual([]);
+    // Neither a box nobody named nor a mistake nobody translated is taken for one.
+    expect(left(`"Phone: invalid email address"`)).toEqual(["Phone: invalid email address"]);
+    expect(left(`"Email: already in use"`)).toEqual(["Email: already in use"]);
+  });
+
   it("tells a value from the words the server chose to put in its place", () => {
     // A helper that answers "" or a day leaves one gap; a choice between two endings is two sentences.
     expect(server("const dmy = (d) => (d ? `${d.day}/${d.month}` : \"\"); throw new AppError(\"X\", `They started on ${dmy(row.at)}`, 422);")).toEqual(["They started on {{at}}"]);
