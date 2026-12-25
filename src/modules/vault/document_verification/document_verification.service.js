@@ -56,6 +56,7 @@ const summary = require("../../../services/signatures/summary");
 const tokens = require("../../../services/signatures/tokens");
 const presets = require("../../../services/signatures/presets");
 const { maskIp, coarseUserAgent } = require("../../../services/signatures/mask");
+const mailCopy = require("../../mail/certified_copy/public");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const { AppError } = require("../../../utils/errors");
@@ -311,6 +312,18 @@ async function afterScan(client, sig, { isNewIp, via }) {
 }
 
 /**
+ * The certified copy a code opens, or the same 404 as a code that never
+ * existed. Mail lives in the live environment only, so a test link opens none.
+ */
+async function findMailCopy(client, { code, env = "live" }) {
+  const copy = env === "live" && tokens.isValidCode(code)
+    ? await mailCopy.find(client, tokens.normaliseCode(code))
+    : null;
+  if (!copy) throw notFound();
+  return copy;
+}
+
+/**
  * The same code, on a certified conversation (Print and Authenticate, 15800).
  * Nobody signed it, so there is no signer and no signature to show: who took
  * part, the period, how many messages, and the file's fingerprint for the page
@@ -343,7 +356,17 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
   // and a well-formed unknown one leave by the same door.
   if (!tokens.isValidCode(code)) throw notFound();
   const sig = await sigRepo.getByVerifyCode(client, tokens.normaliseCode(code));
-  if (!sig) return resolveConversation(client, { code: tokens.normaliseCode(code), language, env });
+  if (!sig) {
+    // The two other things a printed code can open: a certified copy of emails
+    // (live only: mail has no test environment), and a certified conversation.
+    const copy = env === "live" ? await mailCopy.find(client, tokens.normaliseCode(code)) : null;
+    if (copy) {
+      return mailCopy.view(client, copy, {
+        lang: language, via: viaOf(via), ip, issuer: await repo.legalBlock(client).catch(() => null),
+      });
+    }
+    return resolveConversation(client, { code: tokens.normaliseCode(code), language, env });
+  }
 
   // ── The one live read on this page, and it is not the summary ───────────
   let liveDoc = null;
@@ -446,4 +469,4 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
  * history, and the retention sweep is that data's lifecycle. This module owns
  * the public read and the write that happens during it, and nothing else.
  */
-module.exports = { resolve, contentVerdict, artifactVerdict, viaOf, langOf };
+module.exports = { resolve, findMailCopy, contentVerdict, artifactVerdict, viaOf, langOf };

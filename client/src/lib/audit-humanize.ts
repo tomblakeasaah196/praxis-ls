@@ -202,6 +202,14 @@ const SPECIALS: Record<string, SpecialText> = {
     sensitive: true,
   },
 
+  // ── certified copies of emails ────────────────────────────────────────
+  "email.copy.issued": { text: "You issued a certified copy of emails", kind: "export" },
+  "email.copy.downloaded": { text: "You downloaded a certified copy of emails", kind: "export" },
+  "email.copy.withdrawn": { text: "You withdrew a certified copy of emails", kind: "delete" },
+  // Nobody is signed in on the public page, so these two have no "you".
+  "email.copy.opened": { text: "A certified copy of emails was looked up by its code", kind: "view" },
+  "email.copy.checked": { text: "A file was checked against a certified copy of emails", kind: "view" },
+
   // ── RBAC / governance ─────────────────────────────────────────────────
   // permission.changed is emitted through events.UPDATED (see
   // permission.service.js:159); the humaniser matches on the concrete key.

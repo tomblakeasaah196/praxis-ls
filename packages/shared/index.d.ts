@@ -1839,6 +1839,15 @@ export declare namespace costingRequest {
   const aiById: z.ZodTypeAny;
 }
 
+/** Certified copies of emails. See schemas/mail-copy.js. */
+export declare namespace mailCopy {
+  /** The most emails one copy may hold. */
+  const MAX_EMAILS: number;
+  const LANGUAGES: ReadonlyArray<"en" | "fr">;
+  const issue: z.ZodType<{ message_ids: string[]; language: "en" | "fr" }, unknown>;
+  const withdraw: z.ZodType<{ reason: string }, unknown>;
+}
+
 /** Task Settings, a task's notes and its moves (LED-09). See schemas/workspace-task.js. */
 /** The tasks the app gives out by itself. */
 export type AutoTaskKind = "LEAD_NEW" | "ENQUIRY" | "QUOTATION_ACCEPTED" | "PAYMENT_PROOF" | "CLIENT_DOCUMENT";

@@ -75,6 +75,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { Pill } from "@/components/ui/pill";
+import { MailCopyView, type MailCopyPayload } from "./mail-copy-view";
 import { Skeleton } from "@/components/ui/skeleton";
 /* A LOCAL copy of the rule, held to the server's by `tests/unit/verify-code-
    parity.test.js` at the repo root. Not an `@praxis/shared` import: D-1 says
@@ -92,6 +93,9 @@ type Verdict = {
   label: string;
   message: string;
 };
+
+/** A printed code opens a signature, or a certified copy of emails (`kind`). */
+type Answer = (Payload & { kind?: undefined }) | MailCopyPayload | ConversationAnswer;
 
 type SummaryField = { key: string; label: string; value: string };
 
@@ -383,9 +387,10 @@ export function VerifyPage() {
   const c: Copy = (key) => t(`site.verify.${key}`);
 
   const [code, setCode] = React.useState(routeCode || "");
-  const [answer, setAnswer] = React.useState<Payload | ConversationAnswer | null>(null);
+  const [answer, setAnswer] = React.useState<Answer | null>(null);
+  const copy = answer?.kind === "mail_copy" ? answer : null;
+  const conversation = answer?.kind === "CONVERSATION" ? answer : null;
   const data = answer && !answer.kind ? answer : null;
-  const conversation = answer && answer.kind === "CONVERSATION" ? answer : null;
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
@@ -404,7 +409,7 @@ export function VerifyPage() {
     const ac = new AbortController();
     setBusy(true);
     setMissing(false);
-    publicGet<Payload | ConversationAnswer>(`/v/${encodeURIComponent(code)}`, {
+    publicGet<Answer>(`/v/${encodeURIComponent(code)}`, {
       signal: ac.signal,
       query: {
         lang,
@@ -489,6 +494,7 @@ export function VerifyPage() {
           </div>
         )}
 
+        {copy && <MailCopyView key={code} code={code} copy={copy} lang={lang} />}
         {conversation && <ConversationProof c={c} lang={lang} answer={conversation} />}
 
         {data && headline && (
@@ -645,10 +651,11 @@ export function VerifyPage() {
         )}
 
         {/* About signatures: a certified conversation has none, and its checks
-            are not logged, so neither the explainer nor the line is true of it. */}
+            are not logged, so neither the explainer nor the line is true of it.
+            A copy of emails has none either, but its checks are logged. */}
         {!conversation && (
           <div className="mt-10 space-y-3 border-t border-border pt-4">
-            <HowDisclosure c={c} />
+            {!copy && <HowDisclosure c={c} />}
             {/* Q13 — one line, always, whether or not a document resolved. */}
             <p className="text-xs text-muted-foreground">{c("privacy")}</p>
           </div>

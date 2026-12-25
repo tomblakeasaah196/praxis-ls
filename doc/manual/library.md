@@ -84,6 +84,7 @@ You do not need to file a document twice. Whatever is filed on a record appears 
 | An operations file's documents | Under **Operations**, with **Open Record** to the file |
 | Invoices, quotations, purchase orders, payslips and the other documents Praxis prints | Under their area, named by their number |
 | An email's attachment | In **Mail Attachments**, named by its file and the email's subject |
+| A certified copy of emails | In **Mail Attachments**, with the emails' subject, for whoever may read the conversation ([Make a Certified Copy](#sc-mail-certified)) |
 | **Upload Documents**, here | Under the area you chose |
 
 [Watch: nothing is filed twice](video:lib1-library@01:03)

@@ -35,6 +35,7 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 const controller = require("./document_verification.controller");
 const validator = require("./document_verification.validator");
 
@@ -47,6 +48,13 @@ const limit = makeLimiter({ name: "signature-verify", max: 60, windowMs: 15 * 60
 // it rather than scanned it, which is the difference between a document checked
 // at a border post and one read down a phone line.
 router.get("/:code", limit, validator.validate, controller.resolve);
+
+// POST /v/:code/check: is this PDF the certified copy of emails this code was
+// printed on? (mail/certified_copy/file-check.js). Reading a stranger's file
+// costs more than looking a code up, so it has a tighter limit of its own, and
+// the code is checked before the file is taken in.
+const checkLimit = makeLimiter({ name: "mail-copy-check", max: 20, windowMs: 15 * 60 * 1000 });
+router.post("/:code/check", limit, checkLimit, validator.validate, controller.findCopy, singleFile("file"), controller.checkFile);
 
 module.exports = {
   basePath: "/v",

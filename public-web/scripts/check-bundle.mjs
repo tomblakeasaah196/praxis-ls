@@ -377,8 +377,18 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * its words in two languages included, and no library came with it. Only a
  * visitor with a code to check downloads it, and first paint kept to its own limit.
  * Measured 276.7; two tenths over it.
+ *
+ * ── 276.9 → 278.4, FOR A CERTIFIED COPY OF EMAILS, CHECKED (25/12/2026) ──────
+ *
+ * The code printed on a certified copy opens the page every printed code opens,
+ * and that page now also compares a PDF with the one issued. What a visitor gets
+ * for it is the answer a dispute turns on: is this file the one the company
+ * issued. It is the list of emails, the upload's progress and nothing else:
+ * every word on it comes from the server and the comparison is made there.
+ * Loaded only by somebody opening a printed code. Measured 278.2; two tenths
+ * over it.
  */
-const DEFERRED_BUDGET_KB = 276.9;
+const DEFERRED_BUDGET_KB = 278.4;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

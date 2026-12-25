@@ -625,3 +625,41 @@ export type ArchiveVerdict = {
   message?: string | null;
 };
 export const verifyArchive = () => tenant<ArchiveVerdict>("/mail/archive/verify");
+
+/* ═══ Certified copies of emails (24/12/2026) ══════════════════════════════
+ *
+ * A PDF of one email, a few or a whole conversation, with a code on every page
+ * that anyone can check on the public verification page. */
+
+export type CertifiedCopy = {
+  email_certified_copy_id: string;
+  /** Printed on every page: HJ4M-7KN7-QYD1. */
+  code: string;
+  status: "PREPARING" | "READY" | "FAILED";
+  /** Why it could not be prepared, in words. */
+  failure: string | null;
+  language: "en" | "fr";
+  emails: number;
+  /** How many the conversation held when the copy was made. */
+  emails_total: number;
+  page_count: number | null;
+  /** The PDF in Documents, once it is ready: what Send by Email attaches. */
+  document_vault_id: string | null;
+  issued_by_name: string;
+  issued_at: string;
+  withdrawn_at: string | null;
+  withdrawn_reason: string | null;
+};
+
+export const listCertifiedCopies = (threadId: string) => tenant<CertifiedCopy[]>(`/mail/threads/${threadId}/certified-copies`);
+/** Answers at once with a copy still being prepared; the list says when it is ready. */
+export const issueCertifiedCopy = (threadId: string, body: { message_ids: string[]; language: "en" | "fr" }) =>
+  tenant<CertifiedCopy>(`/mail/threads/${threadId}/certified-copies`, { method: "POST", body });
+export const withdrawCertifiedCopy = (threadId: string, id: string, reason: string) =>
+  tenant<CertifiedCopy>(`/mail/threads/${threadId}/certified-copies/${id}/withdraw`, { method: "POST", body: { reason } });
+export const certifiedCopyFilename = (c: CertifiedCopy) =>
+  `${c.language === "en" ? "Certified Copy" : "Copie certifiée"} ${c.code}.pdf`;
+export async function downloadCertifiedCopy(threadId: string, c: CertifiedCopy) {
+  const { tenantDownload } = await import("./api-client");
+  await tenantDownload(`/mail/threads/${threadId}/certified-copies/${c.email_certified_copy_id}/download`, certifiedCopyFilename(c));
+}

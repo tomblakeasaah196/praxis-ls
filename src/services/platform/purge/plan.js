@@ -632,6 +632,14 @@ async function planMail(c, nodes, choice, h) {
     if (choice === "delete") {
       for (const t of threads) h.addNode("email_thread", "email_thread_id", t, { via: "mail", phase: "doc", parent: root.key });
       for (const f of files) h.addNode("document_vault", "doc_id", f, { via: "mail", phase: "file", parent: root.key });
+      // A certified copy (15785) IS those emails, on paper. Its key only clears
+      // itself when a conversation goes, so a purge has to take it by name.
+      if (await tableExists(c, "email_certified_copy")) {
+        const { rows: copies } = await c.query("SELECT * FROM email_certified_copy WHERE email_thread_id = ANY($1::uuid[])", [ids]);
+        const { rows: pdfs } = await c.query("SELECT * FROM document_vault WHERE doc_id = ANY($1::uuid[])", [copies.map((x) => x.document_vault_id).filter(Boolean)]);
+        for (const x of copies) h.addNode("email_certified_copy", "email_certified_copy_id", x, { via: "mail", phase: "doc", parent: root.key });
+        for (const f of pdfs) h.addNode("document_vault", "doc_id", f, { via: "mail", phase: "file", parent: root.key });
+      }
     } else {
       for (const t of threads) {
         if (t.entity_ref && refSet.has(t.entity_ref)) h.addUnlink("email_thread", "email_thread_id", t, "entity_ref", root.key);

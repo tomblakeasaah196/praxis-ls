@@ -1,7 +1,7 @@
 /**
- * What the two answers of the verification page are drawn with: the page of a
- * signed document (verify-page.tsx) and the proof of a certified conversation
- * (conversation-proof.tsx).
+ * What the three answers of the verification page are drawn with: the page of a
+ * signed document (verify-page.tsx), the proof of a certified conversation
+ * (conversation-proof.tsx) and a certified copy of emails (mail-copy-view.tsx).
  */
 import * as React from "react";
 
