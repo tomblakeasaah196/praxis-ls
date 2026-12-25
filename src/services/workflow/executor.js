@@ -553,7 +553,7 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   );
   const task = rows[0];
   if (!task) throw new AppError("NOT_FOUND", "Approval task not found", 404);
-  if (task.status !== "PENDING") throw new AppError("ALREADY_ACTED", "Task already " + task.status, 422);
+  if (task.status !== "PENDING") throw new AppError("ALREADY_ACTED", `Task already ${task.status.toLowerCase()}`, 422);
 
   const allowed = KIND_ACTIONS[task.step_kind] || Object.keys(ACTION_STATUS);
   if (!allowed.includes(action)) {

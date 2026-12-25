@@ -467,7 +467,7 @@ function readerOf(french) {
   const takes = (gap, text) => {
     // What it cost comes after its name: "cash request {{ref}} ({{amount}})".
     if (gap === "record") return isRecord(text.replace(/ \(\{\{\w+\}\}\)$/, ""));
-    if (/^(list|fields|charges|people)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ (more|others)$/, "")) || isWord(part));
+    if (/^(list|fields|charges|kpis|people)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ (more|others?)$/, "")) || isWord(part));
     // What a program calls a right: "MOD-00A.edit", "{{module}}.{{action}}".
     if (gap === "key") return /^(\{\{\w+\}\}|[\w-]+)(\.(\{\{\w+\}\}|\w+))*$/.test(text);
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;

@@ -27,7 +27,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { fileSizeFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload, type UploadItem } from "@/lib/use-upload";
@@ -493,7 +493,7 @@ export function FilePicker({
       >
         <UploadIcon />
         <p className="text-sm">
-          <span className="text-primary-ink underline">{tr("Choose a file")}</span>{" "}
+          <span className="text-primary-ink underline">{trc("Choose a file", "sentence")}</span>{" "}
           {tr("or drag it here")}
         </p>
         {hint && <p className="micro text-muted-foreground">{hint}</p>}

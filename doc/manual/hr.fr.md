@@ -31,7 +31,7 @@ Une section que vous ne pouvez pas ouvrir n'est pas dans la rangée. Sur un tél
 | [Organisation](/hr/organisation) | L'organigramme : les départements, leurs responsables et qui rend compte à qui | [Organisation](#people-organisation) |
 | [Paie](/hr/payroll) | La paie du mois : la préparer, la valider, la verser, et les avances sur salaire | [Paie](#pay-payroll), [Une paie](#pay-run-page), [Quand une paie est fausse](#pay-wrong), [Retenues](#pay-deductions) |
 | [Recrutement](/hr/recruitment) | Les postes à pourvoir, les candidats, les entretiens et les offres | [Recrutement](#hiring-recruitment), [Candidats](#hiring-candidates), [Vivier de talents](#hiring-pool) |
-| [Évaluations](/hr/appraisals) | Les évaluations de performance, les KPI et les primes | [Évaluations](#hr-appraisals), [Modèles de KPI](#hr-appraisal-templates), [Plans de succession](#hiring-succession) |
+| [Évaluations](/hr/appraisals) | Les évaluations de performance, les indicateurs et les primes | [Évaluations](#hr-appraisals), [Modèles d'indicateurs](#hr-appraisal-templates), [Plans de succession](#hiring-succession) |
 | [Discipline](/hr/discipline) | Les demandes d'explication, les sanctions, et ce qui suit des retards répétés | [Discipline](#time-discipline) |
 | [Présences](/hr/attendance) | Qui est au travail, qui est en retard, et les corrections | [Présences](#time-attendance), [Historique des présences](#time-history) |
 | [Congés](/hr/leave) | Les demandes, les soldes et les types de congé | [Congés](#time-leave), [Paramètres des congés](#time-leave-settings) |
@@ -46,7 +46,7 @@ qu'une fois.
 - Ses heures ouvrées disent quand elle est attendue. Une journée de retard ou d'absence peut arriver sur sa
   paie, si votre entreprise le retient, et des retards répétés lui valent une demande d'explication.
 - Son responsable décide en premier de ses congés, et note son évaluation.
-- L'intitulé de son poste choisit les KPI de son évaluation.
+- L'intitulé de son poste choisit les indicateurs de son évaluation.
 - Son salaire de base et ses indemnités sont ce que la paie verse. Les congés sans solde approuvés et les
   avances sur salaire en sont retirés.
 - Son dernier jour de travail met fin à tout cela le même jour.

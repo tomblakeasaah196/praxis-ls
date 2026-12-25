@@ -1109,7 +1109,7 @@ The table's columns:
 | Column | What it shows |
 |---|---|
 | **Date** | The day |
-| **Status** | Present, Late, Absent, On leave, Holiday, Weekend or Off, with the type of leave on a leave day. **Waived** when HR waived a deduction, **Changed by HR** when HR corrected the day |
+| **Status** | Present, Late, Absent, On Leave, On Mission, Suspended, Holiday or Day Off, with the type of leave on a leave day. **Waived** when HR waived a deduction, **Changed by HR** when HR corrected the day |
 | **Clock In** and **Clock Out** | Your first clock-in and last clock-out that day |
 | **Late** | The minutes late |
 | **On Site** | Where you clocked in: **On-site**, **Off-site**, **No worksite** (no worksite is set for you), **Delayed GPS** (the location came after the tap) or **Location Not Verified** (the clock-in carried no location) |
@@ -1755,7 +1755,8 @@ offered to you here.
 2. Choose your **Department**, and say why in **Justification**.
 3. For each thing to buy, choose the item, then enter the quantity and the unit price. Press **Add item**
    for another.
-4. Press **Create request**. The request is a draft, and it opens.
+4. Press **Create request**. A request without a reason, or a line without an item, is not created: the form
+   says what is missing. The request is a draft, and it opens.
 5. Press **Submit**, and confirm. Procurement approves it and raises the order.
 
 #### Messages You May See
@@ -1769,7 +1770,7 @@ offered to you here.
 | You can raise an operations request only on a file you work on. Ask Finance to raise it for you. | The file is not one you own or have an open task on. | Choose one of your files, or ask Finance. |
 | Choose the operations file this money is for | An operations request needs its file. | Choose the file. |
 | Finance validates, approves and pays a request. You can submit it or reopen it. | You tried a step that is Finance's. | Nothing. Finance decides. |
-| Only Finance can write off an advance. Record a receipt, or return the cash. | A write-off is Finance's decision. | Record a receipt, or return the cash. |
+| Only Finance can write off an advance. Declare a receipt, or the cash you returned. | A write-off is Finance's decision. | Declare a receipt, or the cash you returned. |
 
 #### Related
 

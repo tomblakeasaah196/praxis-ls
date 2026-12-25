@@ -1,6 +1,6 @@
 ---
 title: Personnel et RH · Paie et performance
-summary: La paie du mois pas à pas, la liste de paie, que faire quand une paie est fausse, les retenues et les avances sur salaire. Puis les évaluations de performance : campagnes, notes, désaccords, primes et modèles de KPI.
+summary: La paie du mois pas à pas, la liste de paie, que faire quand une paie est fausse, les retenues et les avances sur salaire. Puis les évaluations de performance : campagnes, notes, désaccords, primes et modèles d'indicateurs.
 ---
 
 Ce chapitre réunit les deux pages où le travail devient de l'argent et une note. **Payroll** (« Paie »)
@@ -416,24 +416,24 @@ Un changement après le calcul de la paie demande un **Recompute** (« Recalcule
 ## Évaluations {#hr-appraisals screen=/hr/appraisals}
 
 L'écran des évaluations est celui où les RH mènent les évaluations de performance. Une campagne donne à
-chaque personne concernée un ensemble de KPI. Chacun se note, puis les notes de son responsable sont
+chaque personne concernée un ensemble d'indicateurs. Chacun se note, puis les notes de son responsable sont
 saisies, et le résultat lui est communiqué. Une prime peut suivre, versée avec la paie suivante.
 
 ![L'écran des évaluations](shot:hr-appraisals)
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Templates** (« Modèles ») | Les modèles de KPI, un par intitulé de poste ([Modèles de KPI](#hr-appraisal-templates)) |
+| **Templates** (« Modèles ») | Les modèles d'indicateurs, un par intitulé de poste ([Modèles d'indicateurs](#hr-appraisal-templates)) |
 | **New Round** (« Nouvelle campagne ») | Lance une campagne ([Lancer une campagne](#hr-appraisal-new-round)) |
 | **Appraisals**, **Succession Plans** (« Plans de succession ») | Les deux vues de la page. La seconde est expliquée dans [Plans de succession](#hiring-succession) |
 | **Rounds** (« Campagnes ») | Les six dernières campagnes : l'étape, la période, et combien de personnes se sont notées ou ont été réglées. Un bouton affiche les plus anciennes |
-| **Ratings** (« Notes ») | Chaque KPI noté : la personne, la note sur 5, son score pondéré et une éventuelle prime |
+| **Ratings** (« Notes ») | Chaque indicateur noté : la personne, la note sur 5, son score pondéré et une éventuelle prime |
 
 Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 
 | Étape | Ce qui se passe |
 |---|---|
-| **Open** | Chaque personne de la campagne se note. Les RH peuvent encore modifier les KPI de chacun |
+| **Open** | Chaque personne de la campagne se note. Les RH peuvent encore modifier les indicateurs de chacun |
 | **Scoring** (« Notation ») | Les autoévaluations sont verrouillées. Les notes sont saisies et chaque évaluation est soumise |
 | **Released** (« Publié ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
 | **Closed** (« Clôturé ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
@@ -464,22 +464,22 @@ font avancer la campagne et publient les résultats.
 5. Lisez les notes qui suivent :
    - **Templates added for new roles** (« Modèles ajoutés pour de nouveaux postes ») : les postes qui
      n'avaient pas de modèle, complétés depuis la bibliothèque des postes. Vérifiez-les dans
-     [Modèles de KPI](#hr-appraisal-templates).
+     [Modèles d'indicateurs](#hr-appraisal-templates).
    - **On the company default** (« Sur le modèle par défaut de l'entreprise ») : les personnes sans intitulé
-     de poste, ou dont le poste n'a pas de modèle. Elles reçoivent les KPI du modèle par défaut.
+     de poste, ou dont le poste n'a pas de modèle. Elles reçoivent les indicateurs du modèle par défaut.
 6. Appuyez sur **Done** (« Terminé »).
 
-Les KPI de chaque personne sont copiés depuis le modèle de son intitulé de poste au lancement de la
+Les indicateurs de chaque personne sont copiés depuis le modèle de son intitulé de poste au lancement de la
 campagne. Modifier un modèle ensuite ne change pas une campagne déjà lancée.
 
 [Vidéo : une campagne et ses étapes](video:emp4-pay-and-performance@03:37)
 
-### Modifier les KPI de quelqu'un {#pay-round-kpis needs="MOD-13 edit"}
+### Modifier les indicateurs de quelqu'un {#pay-round-kpis needs="MOD-13 edit"}
 
 Seulement tant que la campagne est **Open**.
 
 1. Sur la campagne, appuyez sur **Reviews** (« Évaluations »), puis sur le nom de la personne.
-2. Appuyez sur **Add KPI** (« Ajouter un KPI ») pour lui en donner un de plus, sur la croix à côté d'un KPI
+2. Appuyez sur **Add KPI** (« Ajouter un indicateur ») pour lui en donner un de plus, sur la croix à côté d'un indicateur
    pour le retirer, ou saisissez une autre pondération.
 3. Ramenez les pondérations à 100 %. La notation ne commence pas tant que celles de tous n'y sont pas.
 
@@ -498,15 +498,15 @@ Seulement tant que la campagne est **Open**.
 
 ### Noter une campagne d'après les données {#hr-appraisal-score needs="MOD-13 edit"}
 
-Un KPI noté d'après les données, par exemple **Punctuality** (« Ponctualité ») ou **Prospects Gained**
+Un indicateur noté d'après les données, par exemple **Punctuality** (« Ponctualité ») ou **Prospects Gained**
 (« Prospects gagnés »), peut être calculé pour tout le monde en une fois.
 
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals).
 2. Sur une campagne ouverte, ou en cours de notation, appuyez sur **Score From Evidence** (« Noter d'après
    les données »).
-3. Une ligne indique combien de KPI ont été notés, et combien ont été laissés tels quels.
+3. Une ligne indique combien d'indicateurs ont été notés, et combien ont été laissés tels quels.
 
-Les chiffres vont sous **Evidence** (« Preuves ») dans chaque évaluation. C'est une proposition. Une note
+Les chiffres vont sous **Evidence** (« Données ») dans chaque évaluation. C'est une proposition. Une note
 donnée par une personne n'est jamais remplacée, et une évaluation soumise n'est pas touchée : vous pouvez
 donc appuyer de nouveau sans risque.
 
@@ -517,21 +517,21 @@ donc appuyer de nouveau sans risque.
 1. Sur une campagne en **Scoring**, appuyez sur **Reviews** (« Évaluations »), puis sur le nom de la
    personne.
    ![Une évaluation en cours de notation](shot:pay-review)
-2. Pour chaque KPI, lisez **Self** (« Auto », sa propre note) et **Evidence** (« Preuves », ce que disent
+2. Pour chaque indicateur, lisez **Self** (« Auto-évaluation », sa propre note) et **Evidence** (« Données », ce que disent
    les données).
 3. Saisissez votre note dans **Rating** (« Note »). Si vous laissez le champ vide, la note des données
    est utilisée.
 4. Si votre note n'est pas celle que donnent les données, **Why differ from the evidence?** (« Pourquoi
    s'écarter des données ? ») s'ouvre. Écrivez une courte raison, puis appuyez sur **Save Rating**
    (« Enregistrer la note »).
-5. Si un KPI indique **Reached** (« Atteint »), saisissez le chiffre atteint par la personne. Sa note est
+5. Si un indicateur indique **Reached** (« Atteint »), saisissez le chiffre atteint par la personne. Sa note est
    calculée à partir de l'objectif.
 6. Sous **Manager's Comments** (« Commentaires du responsable »), écrivez ce qui s'est bien passé, ce qui
    demande de l'attention et la suite. Le texte est enregistré quand vous quittez le champ. **Draft with
    AI** (« Rédiger avec l'IA ») vous donne un premier texte à modifier.
-7. Appuyez sur **Submit Review** (« Envoyer l'évaluation »). Chaque KPI doit avoir une note.
+7. Appuyez sur **Submit Review** (« Envoyer l'évaluation »). Chaque indicateur doit avoir une note.
 
-Quand des KPI ont une note basse, l'évaluation les nomme, avec les [formations](#hiring-trainings) à venir.
+Quand des indicateurs ont une note basse, l'évaluation les nomme, avec les [formations](#hiring-trainings) à venir.
 
 La personne ne voit rien avant la publication de la campagne. D'ici là, quelqu'un qui peut approuver les
 évaluations peut ouvrir l'évaluation et appuyer sur **Send Back to Draft** (« Remettre en brouillon ») pour
@@ -561,7 +561,7 @@ répondez une seule fois : parlez-en avec elle avant d'écrire.
 ### Recommander une prime {#hr-appraisal-reward needs="MOD-13 approve"}
 
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals).
-2. Sous **Ratings** (« Notes »), appuyez sur **Recommend Reward** (« Recommander une prime ») sur le KPI.
+2. Sous **Ratings** (« Notes »), appuyez sur **Recommend Reward** (« Recommander une prime ») sur l'indicateur.
 3. Saisissez le **Reward Amount (XAF)** (« Montant de la prime (XAF) »), et un **Label** (« Libellé ») à
    imprimer sur le bulletin si vous le souhaitez. Laissé vide, le bulletin imprime les mots affichés en gris,
    avec le nom de la campagne.
@@ -581,37 +581,37 @@ elle affiche **Locked** (« Verrouillé »).
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | No active employee matches who you chose | Les départements ou les personnes choisis ne comptent personne d'actif. | Choisissez d'autres départements ou d'autres personnes. |
-| This round would leave out *names*: they have no KPI template and the company default has no KPIs. | Certaines personnes n'auraient aucun KPI. | Ajoutez des KPI au modèle par défaut dans [Modèles de KPI](#hr-appraisal-templates), puis relancez la campagne. |
-| The weights must add up to 100% before scoring starts. Correct them for *names*. | Les KPI de quelqu'un pèsent plus ou moins que 100 %, ou l'un d'eux n'a pas de pondération. | [Modifiez ses KPI](#pay-round-kpis), puis commencez la notation. |
+| This round would leave out *names*: they have no KPI template and the company default has no KPIs. | Certaines personnes n'auraient aucun indicateur. | Ajoutez des indicateurs au modèle par défaut dans [Modèles d'indicateurs](#hr-appraisal-templates), puis relancez la campagne. |
+| The weights must add up to 100% before scoring starts. Correct them for *names*. | Les indicateurs de quelqu'un pèsent plus ou moins que 100 %, ou l'un d'eux n'a pas de pondération. | [Modifiez ses indicateurs](#pay-round-kpis), puis commencez la notation. |
 | *n* reviews are still drafts. Submit them, then release the round. | Des évaluations ne sont pas encore soumises. | Ouvrez chacune et appuyez sur **Submit Review**, puis publiez la campagne. |
 | Rate every KPI before submitting. Still without a rating: *KPIs* | Ni vous ni les données n'avez donné de note. | Saisissez une note pour chacun. |
 | Say why you differ from the evidence | Votre note n'est pas celle calculée d'après les données, et vous n'avez pas donné de raison. | Écrivez une courte raison. |
-| No attendance recorded | Les données ne contiennent rien pour ce KPI sur la période : il n'a pas de preuve. | Notez-le vous-même. |
+| No attendance recorded | Les données ne contiennent rien pour cet indicateur sur la période : il n'a pas de note calculée. | Notez-le vous-même. |
 | Praxis AI could not write a draft just now. Write your comment, or try again later. | L'IA n'était pas disponible. | Écrivez le commentaire vous-même. |
 | This reward was already paid in a validated payroll run and can't be changed | La prime a été versée. | Rien. Une nouvelle prime peut être recommandée sur une autre note. |
 | No appraisal rounds yet | Aucune campagne n'a été lancée. | Appuyez sur **New Round**. |
 
-## Modèles de KPI {#hr-appraisal-templates screen=/hr/appraisals}
+## Modèles d'indicateurs {#hr-appraisal-templates screen=/hr/appraisals}
 
-Un modèle est l'ensemble des KPI qu'une campagne donne à tous ceux qui ont un même intitulé de poste : un
+Un modèle est l'ensemble des indicateurs qu'une campagne donne à tous ceux qui ont un même intitulé de poste : un
 modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des évaluations pour les ouvrir.
 
-![Les modèles de KPI](shot:hr-appraisal-templates)
+![Les modèles d'indicateurs](shot:hr-appraisal-templates)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Le nom d'un modèle | Par exemple *Accountant* |
-| **Default** (« Par défaut ») | Le modèle par défaut de l'entreprise : les KPI de toute personne dont le poste n'a pas de modèle, ou qui n'a pas d'intitulé de poste. Chaque entreprise en a un, nommé *Company Default* tant que vous ne le renommez pas |
+| **Default** (« Par défaut ») | Le modèle par défaut de l'entreprise : les indicateurs de toute personne dont le poste n'a pas de modèle, ou qui n'a pas d'intitulé de poste. Chaque entreprise en a un, nommé *Company Default* tant que vous ne le renommez pas |
 | L'intitulé de poste | Le poste auquel le modèle s'applique |
 | **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Built In** (« Fourni ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
-| Les KPI | Chaque KPI, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
+| Les indicateurs | Chaque indicateur, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
 | Le nombre de postes sans modèle | Les intitulés de poste de votre personnel qui n'ont pas encore de modèle, avec **Fill Now** (« Compléter maintenant ») |
 
 [Vidéo : les objectifs de chaque métier](video:emp4-pay-and-performance@03:57)
 
-### Ce qu'est un KPI {#hr-appraisal-kpi}
+### Ce qu'est un indicateur {#hr-appraisal-kpi}
 
-Chaque KPI a une pondération, et les pondérations d'un modèle totalisent 100. Un KPI est de l'un de ces
+Chaque indicateur a une pondération, et les pondérations d'un modèle totalisent 100. Un indicateur est de l'un de ces
 deux types :
 
 | Type | Ce qu'il contient | Comment il est noté |
@@ -637,7 +637,7 @@ deux types :
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals) et appuyez sur **Templates**.
 2. Sous la note qui indique combien de postes n'ont pas de modèle, appuyez sur **Fill Now** (« Compléter
    maintenant »).
-3. Une ligne nomme les modèles ajoutés. Chacun vient de la bibliothèque des postes, qui contient les KPI
+3. Une ligne nomme les modèles ajoutés. Chacun vient de la bibliothèque des postes, qui contient les indicateurs
    des postes courants. Un poste absent de la bibliothèque est proposé par Praxis AI à partir de son seul
    intitulé, puis conservé pour la prochaine fois.
 4. Vérifiez chaque nouveau modèle, et changez ce qui ne convient pas à votre entreprise ([Modifier un modèle](#hr-appraisal-template-edit)).
@@ -651,27 +651,27 @@ même façon.
 2. Appuyez sur **New Template** (« Nouveau modèle »).
 3. Choisissez le **Job Title** (« Intitulé du poste »), et saisissez un **Template Name** (« Nom du
    modèle »).
-4. Appuyez sur **Draft with AI** (« Rédiger avec l'IA »). Les KPI se remplissent depuis la bibliothèque
+4. Appuyez sur **Draft with AI** (« Rédiger avec l'IA »). Les indicateurs se remplissent depuis la bibliothèque
    des postes ou, pour un poste qu'elle n'a pas, par Praxis AI. Une note indique lequel :
    **From the Role Library** ou **Drafted by AI**.
    ![Un modèle proposé par la bibliothèque des postes](shot:hr-appraisal-template-new)
-5. Vérifiez chaque KPI : changez son texte, son objectif, son unité ou sa pondération. Appuyez sur
-   **Add KPI** (« Ajouter un KPI ») pour en ajouter un, ou sur la croix à côté d'un KPI pour le retirer.
+5. Vérifiez chaque indicateur : changez son texte, son objectif, son unité ou sa pondération. Appuyez sur
+   **Add KPI** (« Ajouter un indicateur ») pour en ajouter un, ou sur la croix à côté d'un indicateur pour le retirer.
 6. Quand les pondérations indiquent **Weights total 100%** (« Les pondérations totalisent 100 % »),
    appuyez sur **Save Template** (« Enregistrer le modèle »). Rien n'est enregistré avant.
 
-Pour écrire un modèle vous-même, passez **Draft with AI** et saisissez chaque KPI. Si vous en avez déjà
+Pour écrire un modèle vous-même, passez **Draft with AI** et saisissez chaque indicateur. Si vous en avez déjà
 saisi, Praxis demande avant qu'une proposition les remplace.
 
 ### Modifier un modèle {#hr-appraisal-template-edit needs="MOD-13 edit"}
 
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals) et appuyez sur **Templates**.
 2. Appuyez sur **Edit** (« Modifier ») sur le modèle. ![La modification du modèle par défaut](shot:hr-appraisal-template-edit)
-3. Pour chaque KPI, choisissez **Number** ou **Words**, puis remplissez son objectif et son unité, ou ce
+3. Pour chaque indicateur, choisissez **Number** ou **Words**, puis remplissez son objectif et son unité, ou ce
    qui est attendu.
 4. Appuyez sur **Save Template** (« Enregistrer le modèle »).
 
-Les campagnes déjà lancées gardent les KPI qu'elles ont reçus. Pour retirer un modèle, appuyez sur
+Les campagnes déjà lancées gardent les indicateurs qu'elles ont reçus. Pour retirer un modèle, appuyez sur
 **Delete** (« Supprimer »), puis sur **Delete Template** (« Supprimer le modèle »). Le modèle par défaut
 ne peut pas être supprimé, et il reste le modèle par défaut.
 
@@ -681,9 +681,9 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 |---|---|---|
 | Weights total 90%, not 100% | Les pondérations ne totalisent pas 100. **Save Template** attend qu'elles le fassent. | Modifiez les pondérations. |
 | There is already a template for that job title | Chaque poste a un seul modèle. | Appuyez plutôt sur **Edit** sur le modèle existant. |
-| Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later. | L'IA n'était pas disponible. | Saisissez les KPI, ou réessayez plus tard. |
+| Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later. | L'IA n'était pas disponible. | Saisissez les indicateurs, ou réessayez plus tard. |
 | No template was added: the role library has none for *roles* and Praxis AI could not draft them. | Ces postes ne sont pas dans la bibliothèque, et l'IA n'était pas disponible. | Ajoutez-les avec **New Template**. |
-| The company default cannot be deleted | Chaque entreprise garde un modèle par défaut. | Modifiez plutôt ses KPI. |
+| The company default cannot be deleted | Chaque entreprise garde un modèle par défaut. | Modifiez plutôt ses indicateurs. |
 
 #### Voir aussi
 
@@ -761,7 +761,7 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 ```
 
 ```legend hr-appraisals
-1: Les modèles de KPI
+1: Les modèles d'indicateurs
 2: Lance une campagne
 3: Les personnes de la campagne
 4: Fait avancer la campagne
@@ -793,13 +793,13 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 ```legend hr-appraisal-templates
 1: Ajoute un modèle pour un poste
 2: Complète chaque poste sans modèle
-3: Les KPI de toutes les autres personnes
+3: Les indicateurs de toutes les autres personnes
 ```
 
 ```legend hr-appraisal-template-new
 1: Le poste
-2: Remplit les KPI du poste
-3: L'origine des KPI
+2: Remplit les indicateurs du poste
+3: L'origine des indicateurs
 4: L'unité de l'objectif
 ```
 
@@ -808,5 +808,5 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 2: L'objectif
 3: Son unité
 4: Noté à la main ou d'après les données
-5: Un KPI en texte
+5: Un indicateur en texte
 ```

@@ -11,7 +11,7 @@
  */
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
-import { currentLocale, tr, trc, trWords, tv } from "./i18n";
+import { currentLocale, tn, tr, trc, trWords, tv } from "./i18n";
 import { documentTypeName, roleName } from "./names";
 
 const inFrench = () => currentLocale().startsWith("fr");
@@ -204,8 +204,10 @@ function oneOf(part: string): string | null {
   const whole = nameInFrench(part);
   if (whole !== null) return whole;
   const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
-  const [, more] = /^(\d+) more$/.exec(words) ?? [];
-  const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words);
+  const [, count, rest] = /^(\d+) (more|others?)$/.exec(words) ?? [];
+  const more = rest === "more" ? tv("{{n}} more", { n: count }) : tn(Number(count), "{{n}} other", "{{n}} others");
+  // "at least 8 characters" is a sentence with a gap, and no name.
+  const name = count ? more : nameInFrench(words) ?? (/\d/.test(words) ? inDictionary(words) : null);
   return name === null ? null : name + typed;
 }
 
@@ -223,25 +225,30 @@ function listWords(text: string): string | null {
 }
 
 /** The "and" the server writes in a list of names: the one before the count of the rest, or before the last name. */
-const BEFORE_REST = / and (?=\d+ more$)/;
+const BEFORE_REST = / and (?=\d+ (?:more|others?)$)/;
 const BEFORE_LAST = / and (?![^(]*\))/;
 
 /**
  * "Commodity, Our Own Field and 2 more": names Praxis ships or the company chose, which stay as it wrote them. One can
  * hold an "and" of its own ("Crane and Lifting"): where two could be the server's, those names are left as they came.
  */
-function namesOf(text: string, joint: RegExp): string {
+function namesOf(text: string, joint: RegExp, french: (name: string) => string | null = oneOf): string {
   const names = text.split(/, (?![^(]*\))/);
   const last = names.pop() ?? "";
   // "Tax and Legal Registrations" is one name, and not two.
   const ends = oneOf(last) === null ? last.split(joint) : [last];
-  const say = (name: string) => oneOf(name) ?? name;
+  const say = (name: string) => french(name) ?? oneOf(name) ?? name;
   return [...names.map(say), ends.length === 2 ? ends.map(say).join(JOINTS[" and "]) : say(last)].join(", ");
 }
 
-/** "Awa Ngono, Paul Atiock and 2 others": who, and how many more. */
+/** "Awa Ngono, Paul Atiock (a KPI has no weight) and 2 others": who, what is said of them, and how many more. */
 const people = (text: string): string | null =>
-  TWO.test(text) ? null : text.replace(/ and (\d+) (?:others|more)$/, (_, n: string) => ` ${tv("and {{n}} others", { n })}`).replace(/ and /g, JOINTS[" and "]);
+  TWO.test(text)
+    ? null
+    : text
+        .replace(/ and (\d+) (?:others?|more)$/, (_, n: string) => ` ${tn(Number(n), "and {{n}} other", "and {{n}} others")}`)
+        .replace(/ and /g, JOINTS[" and "])
+        .replace(/\((\p{Ll}[^)]*)\)/gu, (_, said: string) => `(${small(inDictionary(said) ?? said)})`);
 
 /** What a refusal of the server says inside a sentence of its own, in French when it has some. */
 const why = (text: string): string | null => {
@@ -335,12 +342,17 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
   if (gap === "fields") return NEXT.test(text) ? null : namesOf(text, BEFORE_REST);
+  if (gap === "kpis") return NEXT.test(text) ? null : namesOf(text, BEFORE_REST, (name) => french[`${name}_kpi`] ?? null);
   if (gap === "charges") return NEXT.test(text) ? null : namesOf(text, BEFORE_LAST);
   if (gap === "people") return people(text);
   if (gap === "why") return why(text);
   if (/^field\d*$/.test(gap)) return nameInFrench(text);
   // A name Praxis ships or the company chose: a type of document, a charge. Never two sentences.
-  if (gap === "named") return nameInFrench(text) ?? (TWO.test(text) ? null : text);
+  if (gap === "named") {
+    // In a sentence the server writes it small: "annual leave".
+    const known = /^\p{Ll}/u.test(text) ? nameInFrench(text.charAt(0).toUpperCase() + text.slice(1)) : null;
+    return known ? small(known) : nameInFrench(text) ?? (TWO.test(text) ? null : text);
+  }
   if (gap === "paper") return paperWords(text);
   if (gap === "task") return titleWords(text);
   if (gap === "elapsed") return elapsed(text);
