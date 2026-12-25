@@ -93,7 +93,11 @@ export function ImportCostingDialog({
         {error ? <ErrorState message={error} /> : null}
         {preview ? (
           <div className="rounded-lg border p-3 text-sm">
-            <p>{tv("{{count}} lines, each at its cost.", { count: preview.lines.length })}</p>
+            <p>
+              {preview.lines.length === 1
+                ? tr("1 line, at its cost.")
+                : tv("{{count}} lines, each at its cost.", { count: preview.lines.length })}
+            </p>
             <p className="num font-semibold">
               {tr("Cost (HT)")}: {money(preview.totals.total_ht, ccy)}
             </p>

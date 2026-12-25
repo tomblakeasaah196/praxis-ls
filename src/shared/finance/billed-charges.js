@@ -19,13 +19,17 @@ const { lineMoney } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 const { moneyText } = require("../text/figures");
 
-/** The catalogue rows the lines name, by id. */
+/** The catalogue rows the lines name, by id, each with the names its twins are billed under. */
 async function catalogueItems(client, lines) {
   const ids = [...new Set((lines || []).map((l) => l.dictionary_item_id).filter(Boolean).map(String))];
   if (!ids.length) return new Map();
   const { rows } = await client.query(
-    `SELECT dictionary_item_id, code::text AS code, label_en, label_fr, direction, is_disbursement, is_billable
-       FROM dictionary_item WHERE dictionary_item_id = ANY($1::uuid[])`,
+    `SELECT d.dictionary_item_id, d.code::text AS code, d.label_en, d.label_fr, d.direction, d.is_disbursement, d.is_billable,
+            (SELECT jsonb_agg(jsonb_build_object('label_en', t.label_en, 'label_fr', t.label_fr) ORDER BY t.code)
+               FROM dictionary_item t
+              WHERE t.sibling_group = d.sibling_group AND t.is_billable AND t.is_active
+                AND t.direction IN ('DISBURSEMENT', 'REVENUE')) AS billed_as
+       FROM dictionary_item d WHERE d.dictionary_item_id = ANY($1::uuid[])`,
     [ids],
   );
   return new Map((rows || []).map((r) => [String(r.dictionary_item_id), r]));
@@ -62,7 +66,9 @@ function assertBilled(lines, items, { what = "quotation", agreed = () => false }
   const at = [];
   lines.forEach((l, i) => {
     const item = itemOf(items, l);
-    if (lineMoney.neverBilled(item) && !agreed(l)) at.push({ line_no: i + 1, label: nameOf(l, item, i), code: item.code || null });
+    if (lineMoney.neverBilled(item) && !agreed(l)) {
+      at.push({ line_no: i + 1, label: nameOf(l, item, i), code: item.code || null, billed_as: item.billed_as || [] });
+    }
   });
   if (!at.length) return;
   const names = listed([...new Set(at.map((x) => x.label))]);
@@ -74,6 +80,8 @@ function assertBilled(lines, items, { what = "quotation", agreed = () => false }
   const invoiced = one
     ? `${names} is not billed to clients. Remove it from this invoice. The costing still counts it as our cost.`
     : `${names} are not billed to clients. Remove them from this invoice. The costing still counts them as our cost.`;
+  // `billed_as` says what to use instead: "Gate-Pass Fee" is what we pay
+  // ourselves, and the client is billed "Gate-Pass Fee (Client Account)".
   throw new AppError("CHARGE_NEVER_BILLED", what === "invoice" ? invoiced : quoted, 422, { lines: at });
 }
 

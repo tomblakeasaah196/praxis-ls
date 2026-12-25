@@ -39,7 +39,7 @@ describe("figuresOf: what one quotation earns", () => {
       { label: "Clearance", qty: 2, unit_price: 150, unit_cost: 100 },
       { label: "Duties", qty: 1, unit_price: 500, unit_cost: 500, is_disbursement: true },
     ]);
-    expect(f).toEqual({ price: 800, cost: 700, margin: 100, percent: 12.5, uncosted: 0 });
+    expect(f).toEqual({ price: 800, cost: 700, margin: 100, percent: 12.5, uncosted: 0, passed_on: false });
   });
 
   test("a line with no cost counts at 0 and is counted", () => {
@@ -48,12 +48,14 @@ describe("figuresOf: what one quotation earns", () => {
   });
 
   test("no price has no percentage, and that is not 0 %", () => {
-    expect(shared.figuresOf([])).toEqual({ price: 0, cost: 0, margin: 0, percent: null, uncosted: 0 });
+    expect(shared.figuresOf([])).toEqual({ price: 0, cost: 0, margin: 0, percent: null, uncosted: 0, passed_on: false });
     expect(shared.marginOf(0, 50)).toMatchObject({ margin: -50, percent: null });
   });
 
-  test("at or below cost needs a reason, above it does not", () => {
+  test("at or below cost needs a reason, above it does not; charges all passed on at cost need none", () => {
     expect([-1, 0, 0.01].map((margin) => shared.needsLossReason({ margin }))).toEqual([true, true, false]);
+    // Below cost even so, our own costs on the file are paid by nobody: that is explained.
+    expect([-1, 0].map((margin) => shared.needsLossReason({ margin, passed_on: true }))).toEqual([true, false]);
   });
 });
 

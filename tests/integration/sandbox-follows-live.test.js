@@ -48,6 +48,12 @@ d("the sandbox follows live people, one way (14250)", () => {
     await q("DELETE FROM live.app_user WHERE email LIKE $1", [`%${tag.toLowerCase()}@mirror.test`]);
     await q("DELETE FROM live.employee WHERE full_name LIKE $1", [`%${tag}%`]);
     await q("DELETE FROM sandbox.employee WHERE full_name LIKE $1", [`%${tag}%`]);
+    // A new company opens its own books (15260), and nothing deletes them for it.
+    for (const schema of ["live", "sandbox"]) {
+      for (const table of ["accounting_period", "journal"]) {
+        await q(`DELETE FROM ${schema}.${table} WHERE entity_id IN (SELECT entity_id FROM ${schema}.corporate_entity WHERE code LIKE $1)`, [`M${tag}%`]);
+      }
+    }
     await q("DELETE FROM live.corporate_entity WHERE code LIKE $1", [`M${tag}%`]);
     await q("DELETE FROM sandbox.corporate_entity WHERE code LIKE $1", [`M${tag}%`]);
     await pool.end();

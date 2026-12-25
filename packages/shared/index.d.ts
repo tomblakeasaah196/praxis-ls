@@ -2147,13 +2147,13 @@ export declare namespace quotation {
   ): number[] | null;
   /** Price, cost, margin and margin % from two sums. */
   function marginOf(price: unknown, cost: unknown): QuotationMargin;
-  /** What a quotation earns over its lines, before our VAT; `ownCost` is paid and not billed. `uncosted` lines count at a cost of 0. */
+  /** What a quotation earns over its lines, before our VAT; `ownCost` is paid and not billed. `uncosted` lines count at a cost of 0; `passed_on`: every charge is one we pay for the client. */
   function figuresOf(
     lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean; label?: unknown }>,
     opts?: { ownCost?: unknown },
-  ): QuotationMargin & { uncosted: number };
-  /** At or below cost: Send for Approval then needs a written reason. */
-  function needsLossReason(figures: { margin: number }): boolean;
+  ): QuotationMargin & { uncosted: number; passed_on: boolean };
+  /** At or below cost, unless it is only what we pay for the client, at what it costs: Send for Approval then needs a written reason. */
+  function needsLossReason(figures: { margin: number; passed_on?: boolean }): boolean;
   const LOSS_REASON_MIN: number;
   const submitForApproval: z.ZodType<{ loss_reason?: string | null }, unknown>;
   /** Quotation Settings: the standard Terms, per language. */

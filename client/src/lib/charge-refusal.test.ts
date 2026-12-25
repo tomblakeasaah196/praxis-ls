@@ -41,6 +41,24 @@ describe("a charge that may not be billed, or not at that price", () => {
     expect(chargeRefusal(refused("CHARGE_NEVER_BILLED", both))).not.toContain("Not billed");
   });
 
+  it("names what a client is billed instead, where there is something: our own gate pass, and theirs", () => {
+    const twin = { label_en: "Gate-Pass Fee (Client Account)", label_fr: "Laissez-passer (compte client)" };
+    const gatePass = { label: "Gate-Pass Fee", billed_as: [twin] };
+    const refusal = refused("CHARGE_NEVER_BILLED", [gatePass, gatePass, { label: "Facility Payment", billed_as: [] }]);
+    expect(chargeRefusal(refusal)).toBe(
+      "Not billed to clients: Gate-Pass Fee, Facility Payment. Remove it, then save again. To bill Gate-Pass Fee, use Gate-Pass Fee (Client Account).",
+    );
+    setLang("fr");
+    expect(chargeRefusal(refusal)).toMatch(/Pour facturer Gate-Pass Fee, utilisez Laissez-passer \(compte client\)\.$/);
+  });
+
+  it("a line typed by hand is asked for its charge by name, on a credit note too", () => {
+    const unnamed = refused("LINE_NEEDS_CHARGE", [{ line_no: 2, label: "Weekend release" }, { line_no: 5, label: "" }]);
+    const said = "Pick the charge for “Weekend release”, or remove that line. Pick the charge for line 5, or remove that line.";
+    expect(chargeRefusal(unnamed)).toBe(said);
+    expect(creditRefusal(unnamed)).toBe(said);
+  });
+
   it("a charge no longer offered is named with what takes its place, told apart by the code", () => {
     const retired = refused("CHARGE_RETIRED", [
       { label: "Ocean Freight", label_fr: "Fret Maritime", code: "#D081", instead: { label_en: "Ocean Freight", label_fr: "Fret Maritime", code: "#R021" } },

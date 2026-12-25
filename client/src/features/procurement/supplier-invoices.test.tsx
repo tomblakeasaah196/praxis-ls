@@ -13,16 +13,19 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, untilOffered } from "@/test/choose";
 import { apiError, fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { ApiError } from "@/lib/api-client";
+import { todayISO } from "@/lib/format";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { NavAccess } from "@/lib/nav-access";
 
-const h = vi.hoisted(() => ({ create: vi.fn() }));
+const h = vi.hoisted(() => ({ create: vi.fn(), post: vi.fn() }));
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
 vi.mock("@/lib/procurement-api", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createSupplierInvoice: h.create,
+  postSupplierInvoice: h.post,
 }));
 
 import { SupplierInvoicesPage } from "./supplier-invoices";
@@ -70,7 +73,7 @@ const ROUTES: Record<string, RouteFixture> = {
     return ACCOUNTS.filter((a) => `${a.code} ${a.label_en}`.toLowerCase().includes(typed.toLowerCase()));
   },
   "/supplier-invoices": [
-    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", amount_ttc: 0, draft_ttc: 357750, owed: null },
+    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", amount_ttc: 0, draft_ttc: 357750, owed: null },
     { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", amount_ttc: 119250, owed: 113750 },
     { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0 },
   ],
@@ -87,6 +90,7 @@ const show = () =>
 beforeEach(() => {
   searches.length = 0;
   h.create.mockReset().mockResolvedValue({ supplier_invoice_id: "new" });
+  h.post.mockReset().mockResolvedValue({});
 });
 
 describe("the list", () => {
@@ -103,6 +107,34 @@ describe("the list", () => {
     show();
     const tile = (await screen.findAllByText("Still to Pay"))[0].closest("div") as HTMLElement;
     await waitFor(() => expect(tile.parentElement).toHaveTextContent(/113,750 XAF/));
+  });
+});
+
+/** E2E-88: a bill went into the books on the day somebody pressed Post, whatever its own date. */
+describe("posting a bill", () => {
+  const openPost = async (user: ReturnType<typeof userEvent.setup>) => {
+    show();
+    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    return within(await screen.findByRole("dialog"));
+  };
+
+  it("goes into the books on the bill's own date", async () => {
+    const user = userEvent.setup();
+    const form = await openPost(user);
+    await user.click(form.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledWith("aaaaaaaa-1", { entry_date: "2026-12-10" }));
+  });
+
+  it("offers the first open day when the bill's month is not open", async () => {
+    const user = userEvent.setup();
+    h.post.mockRejectedValueOnce(new ApiError("PERIOD_NOT_OPEN", "The server's own words.", 422, { books: { day: "2026-12-10", reason: "NO_MONTH", first_open: "2027-01-01" } } as never));
+    const form = await openPost(user);
+    await user.click(form.getByRole("button", { name: "Post" }));
+    expect(await form.findByText("The books have no month for 10/12/2026. The first open month starts on 01/01/2027.")).toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Post" })).toBeDisabled();
+    await user.click(form.getByRole("button", { name: "Use 01/01/2027" }));
+    await user.click(form.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(h.post).toHaveBeenLastCalledWith("aaaaaaaa-1", { entry_date: "2027-01-01" }));
   });
 });
 
@@ -155,6 +187,7 @@ describe("entering a bill", () => {
     await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
     expect(h.create.mock.calls[0][0]).toMatchObject({
       dossier_id: "file-1",
+      invoice_date: todayISO(),
       lines: [
         { dictionary_item_id: HAULAGE, label: "Road Haulage", unit_price: 300000, vat_amount: 57750, expense_account: "6131" },
         { dictionary_item_id: PORT, label: "Port Charges", unit_price: 200000, vat_amount: 38500, expense_account: "4731" },

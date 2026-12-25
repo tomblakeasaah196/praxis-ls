@@ -123,6 +123,15 @@ describe("errMsg (F12 — the double-wrap defect)", () => {
     expect(errMsg(e)).toBe("Payroll is paid in XAF.");
   });
 
+  it.each([
+    ["the ids and codes of a charge with no Sale rule", { dictionary_item_id: "3f2a1111-2222-4333-8444-555555555555", context: "sale" }],
+    ["what is still missing", { missing: ["client_id", "dossier_id"] }],
+    ["a status, a figure and a day", { status: "DRAFT", principal_left: 500, date: "2026-12-24" }],
+    ["the name of the line at fault", { costing_line_id: "3f2a1111-2222-4333-8444-555555555555", label: "Night delivery" }],
+  ])("never prints %s in place of the refusal", (_what, fields) => {
+    expect(errMsg(new ApiError("X", "The refusal itself.", 422, fields as never))).toBe("The refusal itself.");
+  });
+
   it("says one repeated message once", () => {
     expect(
       errMsg(

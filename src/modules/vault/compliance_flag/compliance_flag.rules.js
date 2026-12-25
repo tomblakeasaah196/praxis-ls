@@ -17,7 +17,7 @@ const CATALOGUE = {
   "cost_entry.missing_proof": { severity: "WARN", describe: "An operations file cost entry has no proof document attached (KB §6 compliance)." },
   "procurement.unmatched": { severity: "WARN", describe: "A posted supplier invoice has no matched goods-received note (three-way match)." },
   "regie.aged_unjustified": { severity: "RED", describe: "A régie d'avance is aged and unjustified (581 unresolved)." },
-  "disbursement.tax_violation": { severity: "RED", describe: "A débours journal line carries a tax code — débours must be tax-free (KB §23.5)." },
+  "disbursement.tax_violation": { severity: "RED", describe: "A disbursement in the journal carries a tax code. Disbursements must be tax-free (KB §23.5)." },
   "signature.wet_unreconciled": { severity: "RED", describe: "A paper-signature copy was printed and has not returned within the tenant's unreconciled-days control." },
   ...PROOF_OBLIGATIONS,
 };

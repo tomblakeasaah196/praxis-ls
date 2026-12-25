@@ -264,6 +264,8 @@ export type SupplierInvoice = {
   /** What is left to pay the supplier once posted: the total less the tax withheld and what was paid. */
   owed?: number | string | null;
   status: string;
+  /** The date on the bill. Empty on one entered before it was asked. */
+  invoice_date?: string | null;
   due_on?: string | null;
   created_at?: string;
 };
@@ -277,6 +279,7 @@ export type SupplierInvoiceInput = {
   currency?: string;
   vat_total?: number;
   wht_total?: number;
+  invoice_date?: string;
   due_on?: string;
   lines: SupplierInvoiceLine[];
 };

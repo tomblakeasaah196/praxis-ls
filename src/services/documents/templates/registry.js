@@ -107,8 +107,9 @@ function lineDoc(opts) {
     const signers = opts.signers ? opts.signers(data) : null;
     const sig = signers && signers.length ? k.signerBlock(signers, cfg) : k.signatureBlock(cfg);
     const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped, sign: opts.sign });
+    const number = data.draft ? k.t({ fr: "Brouillon", en: "Draft" }, cfg.language) : data.number;
     const body = [
-      k.standardHead(entity, cfg, { title: opts.title, number: data.number, meta: opts.meta(data) }),
+      k.standardHead(entity, cfg, { title: opts.title, number, meta: opts.meta(data) }),
       k.parties([
         { label: { fr: "Émetteur", en: "From" }, name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] },
         { label: opts.partyLabel || { fr: "Client", en: "Bill to" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] },
@@ -122,7 +123,7 @@ function lineDoc(opts) {
       sig,
       k.standardFoot(entity, cfg, verify),
     ].join("");
-    return k.shell(k.t(opts.title, cfg.language) + " " + (data.number || ""), body, cfg);
+    return k.shell(k.t(opts.title, cfg.language) + " " + (number || ""), body, cfg);
   };
 }
 

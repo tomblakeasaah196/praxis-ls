@@ -566,7 +566,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     subtotal: [
       { key: "doc_count", label: "Sheets", money: false },
       { key: "planned_total", label: "Planned", money: true },
-      { key: "planned_disbursement", label: "Débours", money: true },
+      { key: "planned_disbursement", label: "Disbursements", money: true },
     ],
     head: () => (
       <>
@@ -575,7 +575,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         <Th>{tr("Client")}</Th>
         <Th>{tr("Status")}</Th>
         <Th r>{tr("Planned")}</Th>
-        <Th r>{tr("Of Which Débours")}</Th>
+        <Th r>{tr("Of Which Disbursements")}</Th>
       </>
     ),
     row: (r) => (
@@ -598,7 +598,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Planned"), money(r.planned_total, r.currency)],
-          [tr("Of Which Débours"), money(r.planned_disbursement, r.currency)],
+          [tr("Of Which Disbursements"), money(r.planned_disbursement, r.currency)],
         ]}
       />
     ),

@@ -96,7 +96,7 @@ function ourRationale(answer, accounts) {
   );
   const vat =
     answer.vat_treatment === "DISBURSEMENT"
-      ? "A débours: re-billed at cost, no VAT of ours."
+      ? "A disbursement: re-billed at cost, no VAT of ours."
       : answer.vat_treatment === "EXEMPT"
         ? "No VAT."
         : "Standard VAT applies.";
@@ -138,7 +138,7 @@ function shape({ source, answer: asked, ctx, model = null, entry = null, extra =
   };
 }
 
-const SALE_ADDED = "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a débours).";
+const SALE_ADDED = "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a disbursement).";
 
 function local(ctx, q, similar, reason) {
   const { answer, basis } = rules.localSuggestion({ category: q.category, direction: q.direction, similar });

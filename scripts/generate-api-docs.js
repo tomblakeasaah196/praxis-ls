@@ -90,16 +90,15 @@ function walk(dir, out = []) {
 }
 
 function collectErrorCodes() {
-  const codes = new Map(); // code -> { count, statuses:Set, files:Set }
+  const codes = new Map(); // code -> { statuses:Set, files:Set }
   const re = /new AppError\(\s*["'`]([A-Z0-9_]+)["'`]\s*,\s*(?:[^,]*,\s*)?(\d{3})?/g;
   for (const file of walk(path.join(ROOT, "src"))) {
     const src = fs.readFileSync(file, "utf8");
     let m;
     while ((m = re.exec(src)) !== null) {
       const code = m[1];
-      if (!codes.has(code)) codes.set(code, { count: 0, statuses: new Set(), files: new Set() });
+      if (!codes.has(code)) codes.set(code, { statuses: new Set(), files: new Set() });
       const rec = codes.get(code);
-      rec.count += 1;
       if (m[2]) rec.statuses.add(Number(m[2]));
       rec.files.add(path.relative(ROOT, file));
     }
@@ -228,9 +227,9 @@ function renderErrors(codes) {
   L.push("**GENERATED — do not edit by hand.** `node scripts/generate-api-docs.js`");
   L.push("");
   L.push(
-    "Closes API F-5. Every `AppError` code raised anywhere in `src/`, with how often it is "
-    + "raised and the HTTP status it carries. There was no exported enum, so nothing prevented "
-    + "the 189th code — and the long tail contains near-synonyms a consumer cannot switch on.",
+    "Closes API F-5. Every `AppError` code raised anywhere in `src/`, with the HTTP status it "
+    + "carries. There was no exported enum, so nothing prevented the 189th code — and the long "
+    + "tail contains near-synonyms a consumer cannot switch on.",
   );
   L.push("");
   L.push("Every error body has the same shape:");
@@ -255,22 +254,22 @@ function renderErrors(codes) {
       + "until a version boundary lets it be retired.",
     );
     L.push("");
-    L.push("| Alias | Prefer | Raised |");
-    L.push("|---|---|---|");
+    L.push("| Alias | Prefer |");
+    L.push("|---|---|");
     for (const [alias, canonical] of dupes.sort()) {
-      L.push(`| \`${alias}\` | \`${canonical}\` | ${codes.get(alias).count}× |`);
+      L.push(`| \`${alias}\` | \`${canonical}\` |`);
     }
     L.push("");
   }
 
   L.push("## All codes");
   L.push("");
-  L.push("| Code | Status | Raised | Alias of |");
-  L.push("|---|---|---|---|");
+  L.push("| Code | Status | Alias of |");
+  L.push("|---|---|---|");
   for (const code of [...codes.keys()].sort()) {
     const r = codes.get(code);
     const st = [...r.statuses].sort().join(", ") || "—";
-    L.push(`| \`${code}\` | ${st} | ${r.count}× | ${ALIASES[code] ? `\`${ALIASES[code]}\`` : "—"} |`);
+    L.push(`| \`${code}\` | ${st} | ${ALIASES[code] ? `\`${ALIASES[code]}\`` : "—"} |`);
   }
   L.push("");
   return `${L.join("\n")}\n`;
