@@ -21,6 +21,10 @@
  *   7. A RECEIPT ON THE SHEET answers the reminder the payment request raised and
  *      stays on the cost it proves. Neither the settlement nor the morning check
  *      asks for it again.
+ *   8. A FILE BUDGETED IN EUROS is settled in euros; its costs, the books and the
+ *      till are in francs (E2E-95).
+ *   9. CASH STILL MISSING does not stop Finance, who is told before settling who
+ *      holds how much of it, and what nobody answers for.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
@@ -76,8 +80,8 @@ d("settling the cash of an operations file (real Postgres)", () => {
     return id;
   }
 
-  /** A file whose approved costing holds the three charges. */
-  async function newFile() {
+  /** A file whose approved costing holds the three charges, at these prices. */
+  async function newFile({ currency = "XAF", prices = [30000, 50000, 40000] } = {}) {
     const n = `${tag}${Math.floor(Math.random() * 1e6)}`;
     const { client_id: clientId } = await one(
       "INSERT INTO client_master (name, legal_name, name_norm, ref, registration_status, payment_terms_days) VALUES ($1,$1,lower($1),$2,'DRAFT',30) RETURNING client_id",
@@ -85,10 +89,10 @@ d("settling the cash of an operations file (real Postgres)", () => {
     );
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`K-${n}`, ENTITY, clientId]);
     const costing = await svc.costings.createDraft(c, {
-      data: { dossier_id: dossierId, lines: [
-        { dictionary_item_id: pass, label: "Gate pass", qty: 1, unit_cost: 30000, is_disbursement: false },
-        { dictionary_item_id: port, label: "Port", qty: 1, unit_cost: 50000, is_disbursement: true, upstream_vat_rate_percent: 19.25 },
-        { dictionary_item_id: truck, label: "Truck", qty: 1, unit_cost: 40000, is_disbursement: true },
+      data: { dossier_id: dossierId, currency, lines: [
+        { dictionary_item_id: pass, label: "Gate pass", qty: 1, unit_cost: prices[0], is_disbursement: false },
+        { dictionary_item_id: port, label: "Port", qty: 1, unit_cost: prices[1], is_disbursement: true, upstream_vat_rate_percent: 19.25 },
+        { dictionary_item_id: truck, label: "Truck", qty: 1, unit_cost: prices[2], is_disbursement: true },
       ] }, actor,
     });
     await c.query("UPDATE costing SET status = 'APPROVED_LOCKED' WHERE costing_id = $1", [costing.costing_id]);
@@ -162,6 +166,9 @@ d("settling the cash of an operations file (real Postgres)", () => {
     svc.sheet.mapUnaccounted(c, { ...file.step, costEntryId, costingLineId: file.lineOf(item).costing_line_id });
   const balance = async (code) =>
     Number((await one("SELECT COALESCE(SUM(debit - credit), 0) AS n FROM journal_line WHERE account_code = $1", [code])).n);
+  /** The same in francs, for an account that also holds amounts of another currency. */
+  const inFrancs = async (code) =>
+    Number((await one("SELECT COALESCE(SUM(debit_base - credit_base), 0) AS n FROM journal_line WHERE account_code = $1", [code])).n);
   const statusOf = async (id) => (await one("SELECT status FROM cash_request WHERE cash_request_id = $1", [id])).status;
 
   beforeAll(async () => {
@@ -248,6 +255,28 @@ d("settling the cash of an operations file (real Postgres)", () => {
     expect(costs.map((r) => Number(r.amount)).sort((a, b) => b - a)).toEqual([59625, 40000, 22000]);
   }));
 
+  test("a file budgeted in euros is settled in euros, and its costs, the books and the till are in francs", () => isolated(async () => {
+    const file = await newFile({ currency: "EUR", prices: [300, 500, 400] });
+    const advance = await paid(file, pass, [300], { isCashAdvance: true, from: till }); // 196,787 francs left the till
+    await putOn(file, port, await portBill(file)); // a bill of 59,625 francs
+    const sheet = await type(file, pass, 200);
+    expect(sheet.currency).toBe("EUR");
+    expect(sheet.lines.map((l) => [l.label, l.actual_ttc, l.advanced, l.outstanding])).toEqual([
+      ["Gate pass", 200, 300, 100], ["Port", 90.9, 0, 0], ["Truck", 0, 0, 0],
+    ]);
+    await receiptOn(file, pass);
+
+    const [tillBefore, expenseBefore] = [await balance(till.coa_code), await inFrancs("6051")];
+    const heldBefore = await inFrancs("5811");
+    await settle(file, { [pass]: 100 });
+    expect((await balance(till.coa_code)) - tillBefore).toBe(65596);
+    expect((await inFrancs("6051")) - expenseBefore).toBe(131191);
+    expect((await inFrancs("5811")) - heldBefore).toBe(-196787);
+    expect(await figures(advance)).toEqual([300, 200, 100]);
+    const costs = await svc.costs.listByDossier(c, file.dossierId, {});
+    expect(costs.map((r) => Number(r.amount)).sort((a, b) => b - a)).toEqual([131191, 59625]);
+  }));
+
   test("a request paid in two parts waits while one of them is not accounted for", () => isolated(async () => {
     const file = await newFile();
     const advance = await paid(file, pass, [20000, 10000], { isCashAdvance: true, from: till });
@@ -257,6 +286,35 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await settle(file);
     expect(await statusOf(advance)).toBe("DISBURSED");
     expect(await figures(advance)).toEqual([30000, 22000, 0]);
+  }));
+
+  test("who still has cash to account for is said before settling, and is what the settlement leaves open", () => isolated(async () => {
+    const file = await newFile();
+    const holder = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Ama Example', 'x') RETURNING user_id", [`holder-${tag}@example.test`]);
+    const advance = await paid(file, pass, [20000, 10000], { isCashAdvance: true, from: till });
+    await c.query("UPDATE regie_advance SET holder_user_id = $2 WHERE regie_advance_id IN (SELECT regie_advance_id FROM cash_request_payment WHERE cash_request_id = $1)", [advance, holder.user_id]);
+    await paid(file, truck, [40000], { isCashAdvance: false, from: bank });
+    await type(file, pass, 12000);
+    await type(file, truck, 35000);
+    await receiptOn(file, pass);
+
+    const { doc_number: number } = await one("SELECT doc_number FROM cash_request WHERE cash_request_id = $1", [advance]);
+    const left = async (back) => {
+      const { held, unheld, currency } = await svc.sheet.settlePreview(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: back } });
+      return [currency, held.map((h) => [h.holder_name, h.cash_request_ref, h.amount]), unheld];
+    };
+    // 18,000 of the cash and 5,000 of the transfer are not explained.
+    expect(await left(0)).toEqual(["XAF", [["Ama Example", number, 18000]], 5000]);
+    expect(await left(18000)).toEqual(["XAF", [], 5000]);
+    const before = await balance(till.coa_code);
+    expect(await left(11000)).toEqual(["XAF", [["Ama Example", number, 7000]], 5000]);
+    expect(await balance(till.coa_code)).toBe(before);
+
+    await settle(file, { [pass]: 11000 });
+    expect(await figures(advance)).toEqual([30000, 12000, 11000]);
+    expect(await statusOf(advance)).toBe("DISBURSED");
+    const news = await one("SELECT payload FROM event_log WHERE event_type_key = 'reconciliation.settled' ORDER BY created_at DESC LIMIT 1");
+    expect(news.payload).toMatchObject({ outstanding_ttc: 12000, currency: "XAF" });
   }));
 
   test("two people held cash: the one who spent theirs is not asked for the other's", () => isolated(async () => {

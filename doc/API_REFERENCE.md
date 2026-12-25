@@ -831,6 +831,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reasons` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reject` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/settle` | — |
+| POST | `/api/tenant/costing/reconciliations/:dossierId/settle/preview` | — |
 | GET | `/api/tenant/costing/reconciliations/:dossierId/statement` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/statement/send` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/submit` | — |
@@ -2972,6 +2973,7 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/treasury-accounts/:id/documents/:docId` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/scan` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/verify` | — |
+| GET | `/api/tenant/treasury-accounts/:id/exchange` | — |
 | GET | `/api/tenant/treasury-accounts/:id/lines` | — |
 | POST | `/api/tenant/treasury-accounts/:id/primary` | — |
 | POST | `/api/tenant/treasury-accounts/:id/reverse-entry` | — |

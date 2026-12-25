@@ -220,7 +220,9 @@ async function emitEvent(client, e) {
   if (isApprovable && e.entityRef) {
      
     const executor = require("../../services/workflow/executor");
-    const amountXaf = e.payload && (e.payload.amount_xaf ?? e.payload.amount ?? e.payload.total_ttc);
+    // The limits are in francs: an amount in another currency is unknown to them, and every step applies.
+    const { amount_xaf: francs, amount, total_ttc: total, currency } = e.payload || {};
+    const amountXaf = francs ?? ((currency || "XAF") === "XAF" ? amount ?? total : null);
     await executor.start(client, { eventTypeKey: key, entityRef: e.entityRef, amountXaf: amountXaf ?? null, actorUserId: e.actorUserId || null });
   }
 

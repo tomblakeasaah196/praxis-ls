@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
+const { eachInFrancs } = require("../../../shared/finance/orders-in-francs");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 const getPO = (client, id) => getById(client, "purchase_order", "po_id", id);
@@ -24,8 +25,8 @@ async function listPO(client, q = {}) {
   const wh = ["1=1"];
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   if (q.supplier_id) { params.push(q.supplier_id); wh.push("supplier_id = $" + params.length); }
-  const { rows } = await client.query("SELECT *, doc_number AS ref FROM purchase_order WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
-  return rows;
+  const { rows } = await client.query("SELECT *, doc_number AS ref, created_at::date::text AS day FROM purchase_order WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
+  return eachInFrancs(client, rows);
 }
 
 /**

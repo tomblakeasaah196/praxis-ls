@@ -15,6 +15,7 @@
 "use strict";
 
 const { AppError } = require("../../../utils/errors");
+const { moneyText } = require("../../../shared/text/figures");
 
 const num = (v) => Number(v || 0);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -198,7 +199,7 @@ function assertRetirable(advance, { kind, amount, dossierId, proofVaultId }, opt
   if (num(amount) > open) {
     throw new AppError(
       "OVER_RETIRED",
-      `Cannot retire ${num(amount)} against an open balance of ${open}`,
+      `Cannot retire ${moneyText(num(amount), advance.currency)} against an open balance of ${moneyText(open, advance.currency)}`,
       422,
     );
   }
@@ -259,7 +260,8 @@ function retirementLines({ kind, amount, dossierId, debitAccount = null, debitLi
 /**
  * The Cash Advances page's three figures (TRX-43): what staff hold, how much
  * of it is overdue, and how much falls due within the week. Pure, over the
- * open advances, so the arithmetic is the same one `isAged` uses.
+ * open advances, so the arithmetic is the same one `isAged` uses. In francs:
+ * an advance in another currency counts at the rate it was booked at.
  */
 function advanceKpis(rows, today, weekDays = 7) {
   let held = 0;
@@ -268,7 +270,7 @@ function advanceKpis(rows, today, weekDays = 7) {
   let dueWeek = 0;
   let dueWeekCount = 0;
   for (const r of rows || []) {
-    const open = openBalance(r);
+    const open = openBalance(r) * num(r.exchange_rate_to_xaf || 1);
     if (!(open > 0)) continue;
     held += open;
     const left = daysToWindow(r, today);

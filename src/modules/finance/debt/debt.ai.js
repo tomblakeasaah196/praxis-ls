@@ -10,6 +10,6 @@ module.exports = {
   ],
   writes: [
     { key: "create_debt", service: (c, p, actor) => service.createEngagement(c, { entityId: p.entity_id, dossierId: p.dossier_id, lenderKind: p.lender_kind, lenderName: p.lender_name, principal: p.principal, currency: p.currency, interestRate: p.interest_rate, coaCode: p.coa_code, startedOn: p.started_on, dueOn: p.due_on, actor }), schema: validator.schemas.create, permission: { module: "MOD-53", action: "create" }, confirm: true, describe: "Record a loan/financing engagement." },
-    { key: "drawdown_debt", service: (c, p, actor) => service.drawdown(c, { id: p.debt_id, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, treasuryCoa: p.treasury_coa, actor }), schema: validator.schemas.aiDrawdown, permission: { module: "MOD-53", action: "approve" }, confirm: true, describe: "Post a loan drawdown (by debt id): Dr treasury / Cr 162." },
+    { key: "drawdown_debt", service: (c, p, actor) => service.drawdown(c, { id: p.debt_id, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, treasuryCoa: p.treasury_coa, accountAmount: p.account_amount, actor }), schema: validator.schemas.aiDrawdown, permission: { module: "MOD-53", action: "approve" }, confirm: true, describe: "Post a loan drawdown (by debt id): Dr treasury / Cr 162." },
   ],
 };

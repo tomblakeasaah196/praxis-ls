@@ -317,7 +317,7 @@ describe("lines and payments come back in a meaningful order", () => {
     // two different balances, both sealed.
     const c = spy();
     await repo.listPayments(c, "id");
-    expect(c.sql[0]).toContain("ORDER BY paid_on, cash_request_payment_id");
+    expect(c.sql[0]).toContain("ORDER BY p.paid_on, p.created_at, p.cash_request_payment_id");
   });
 });
 

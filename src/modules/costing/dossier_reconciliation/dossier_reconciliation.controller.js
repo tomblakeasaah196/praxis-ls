@@ -96,6 +96,11 @@ module.exports = {
       dossierId: req.params.dossierId, reason: req.body.reason, actor: actor(req), ip: ip(req),
     })))),
 
+  settlePreview: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.settlePreview(c, {
+      dossierId: req.params.dossierId, returned: req.body.returned,
+    })) })),
+
   settle: asyncHandler(async (req, res) =>
     sendSheet(req, res, await req.tenantDb((c) => service.settle(c, {
       dossierId: req.params.dossierId, returned: req.body.returned, actor: actor(req), ip: ip(req),

@@ -12,6 +12,7 @@ const { rounding } = require("@praxis/shared");
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
 const { withVat, vatRows } = require("./vat-amounts");
+const { partsOf, rowsReaching, takenOff } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
@@ -30,7 +31,7 @@ const has = (v) => v !== undefined && v !== null;
 const datedOn = (d) => k.dateFmt(d.date || d.posted_on);
 // The empty-value marker in a cell, not copy.
 const NONE = "—";
-/** An amount taken off what stands above it, or credited. Nothing at all prints "0", never "-0" (E2E-101). */
+/** An amount taken off what stands above it. Nothing at all prints "0", never "-0" (E2E-101). */
 const less = (amount, ccy, cfg) => {
   const v = rounding.round(Number(amount) || 0, k.decimalsOf(ccy, cfg));
   return `${v > 0 ? "-" : ""}${k.money(v || 0, ccy, cfg)}`;
@@ -45,10 +46,10 @@ const LINE_COLS = [
   { key: "amount", label: { fr: "Montant HT", en: "Amount" }, num: true },
 ];
 
-/** Format a raw line into display strings (money/qty). VAT is an amount, never a rate (vat-amounts.js). A catalogue's charge is named in the sheet's language. */
+/** Format a raw line into display strings (money/qty). VAT is an amount, never a rate (vat-amounts.js). */
 function fmtLines(lines = [], ccy, cfg = {}) {
   return lines.map((l) => ({
-    label: l.dictionary_label_en || l.dictionary_label_fr ? quotationDocument.lineName(l, cfg.language) : l.label,
+    label: l.label,
     qty: has(l.qty) ? String(l.qty) : "",
     unit: has(l.unit) ? k.money(l.unit, ccy, cfg) : "",
     tax: has(l.vat) ? k.money(l.vat, ccy, cfg) : "",
@@ -74,46 +75,48 @@ function displayLines(lines = []) {
 
 /**
  * The priced table and what its total is made of, from one reading of the lines
- * so they agree: `table` is the line table, `vat` one row for each rate
- * charged, `made` everything above the grand total of a paper a client reads
- * (client-totals.js). The VAT column goes when the document does not know each
- * line's VAT (vat-amounts.js). `credited`: the amounts are given back.
+ * so they agree and add up (printed-amounts.js): `table` is the line table,
+ * `subtotal` the total before VAT, `vat` one row for each rate charged, `made`
+ * everything above the grand total of a paper a client reads (client-totals.js).
+ * The VAT column goes when the document does not know each line's VAT
+ * (vat-amounts.js).
  */
-function pricedLines(data, ccy, cfg, { grouped = false, credited = false } = {}) {
+function pricedLines(data, ccy, cfg, { grouped = false } = {}) {
   const t = data.totals || {};
-  const total = data.totals ? t.vat_total : null;
   const decimals = k.decimalsOf(ccy, cfg);
-  const inMoney = (rows) => rows.map((r) => [r.label, (credited ? less : k.money)(r.amount, ccy, cfg)]);
-  const known = withVat(data.lines, { total, decimals });
+  const inMoney = (rows) => rows.map((r) => [r.label, k.money(r.amount, ccy, cfg)]);
+  const p = partsOf(data.lines, { services: t.service_ht, passedOn: t.disbursement_total, vat: t.vat_total, total: t.total_ttc }, decimals);
+  const known = withVat(data.lines, { total: p.vat, decimals });
   const lines = displayLines(known || data.lines);
   // `grouped`: one printed line per client heading (14130, QUO-02). The data,
   // and the signature over it, stays the detailed lines. `family_order`
   // (meeting 6, G2) is the order this document chose; absent, the registry's.
   const shown = grouped ? groupLines(lines, cfg.language, data.client_headings, data.family_order) : lines;
   return {
-    table: k.lineTable(known ? LINE_COLS : LINE_COLS.filter((c) => c.key !== "tax"), fmtLines(shown, ccy, cfg), cfg),
-    vat: inMoney(vatRows(known, total, { decimals })),
-    made: inMoney(madeOf({ lines: known || data.lines, services: t.service_ht, passedOn: t.disbursement_total, vatTotal: total, decimals })),
+    table: k.lineTable(known ? LINE_COLS : LINE_COLS.filter((c) => c.key !== "tax"), fmtLines(rowsReaching(shown, p.ht, decimals), ccy, cfg), cfg),
+    subtotal: k.money(p.ht, ccy, cfg),
+    vat: inMoney(vatRows(known, p.vat, { decimals })),
+    made: inMoney(madeOf({ lines: known || data.lines, services: p.services, passedOn: p.passedOn, vatTotal: p.vat, decimals })),
   };
 }
 
 /**
  * Shared builder for the line-item + totals family (invoice / proforma /
  * credit note). `opts`: { title, meta, totalsRows(data, ccy, cfg, priced),
- * notesLabel, words?, credited?, received? }: `priced` carries the rows of
- * `pricedLines` above, and `words` adds the amount-in-words block (the legacy
- * PO and invoice both carried it; see kit.wordsBlock). `received` is a paper
- * somebody sent us: it comes from them, to us.
+ * notesLabel, words?, received? }: `priced` carries the rows of `pricedLines`
+ * above, and `words` adds the amount-in-words block (the legacy PO and invoice
+ * both carried it; see kit.wordsBlock), under the title it gives or the kit's.
+ * `received` is a paper somebody sent us: it comes from them, to us.
  */
 function lineDoc(opts) {
   return (data, cfg, entity, verify) => {
     const ccy = data.currency || cfg.base_currency || "XAF";
     const words = opts.words && cfg.show && cfg.show.words !== false && has(data.amount_in_words)
-      ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? entity.default_currency_decimals)
+      ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? k.decimalsOf(ccy, cfg), opts.words === true ? undefined : opts.words)
       : "";
     const signers = opts.signers ? opts.signers(data) : null;
     const sig = signers && signers.length ? k.signerBlock(signers, cfg) : k.signatureBlock(cfg);
-    const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped, credited: opts.credited });
+    const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped });
     const us = { name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] };
     const them = { name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] };
     const number = data.draft ? k.t({ fr: "Brouillon", en: "Draft" }, cfg.language) : data.number;
@@ -167,19 +170,26 @@ const sopProse = (html) => String(html || "")
 
 /**
  * The client's advance deducted when the invoice was posted, and what it leaves
- * to pay (INV-08). Under the total, which stays what was billed and what a
+ * to pay: `{ advance, left }`, or null without one. Each figure as it prints, so
+ * the total less the advance is what is left.
+ */
+function advanceOf(d, ccy, cfg) {
+  const [total, advance] = [(d.totals || {}).total_ttc, d.advance_received].map((v) => rounding.round(v, k.decimalsOf(ccy, cfg)));
+  return advance > 0 ? { advance, left: Math.max(total - advance, 0) } : null;
+}
+
+/**
+ * Both under the total (INV-08), which stays what was billed and what a
  * signature covers. Money received since is not here: the paper stays what was
  * issued, and the client's statement follows it.
  */
 function afterAdvance(d, ccy, cfg) {
-  const advance = Number(d.advance_received) || 0;
-  if (!(advance > 0)) return [];
-  return [
-    [{ fr: "Avance reçue", en: "Advance received" }, less(advance, ccy, cfg)],
-    [{ fr: "Reste à payer", en: "Left to pay" }, k.money(leftToPay(d), ccy, cfg), { grand: true }],
-  ];
+  const off = advanceOf(d, ccy, cfg);
+  return off ? [
+    [{ fr: "Avance reçue", en: "Advance received" }, less(off.advance, ccy, cfg)],
+    [{ fr: "Reste à payer", en: "Left to pay" }, k.money(off.left, ccy, cfg), { grand: true }],
+  ] : [];
 }
-const leftToPay = (d) => Math.max(rounding.round(Number(d.totals.total_ttc) - (Number(d.advance_received) || 0), 2), 0);
 
 const TEMPLATES = {
   FINAL_INVOICE: {
@@ -192,17 +202,18 @@ const TEMPLATES = {
       // client reads "Customs Formalities", not the six lines behind it.
       grouped: true,
       title: { fr: "Facture", en: "Invoice" },
-      meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.dossier_ref]],
+      meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.file_ref]],
       totalsRows: (d, ccy, cfg, { made }) => [
         ...made,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
         ...afterAdvance(d, ccy, cfg),
       ],
       // The legacy invoice printed "ARRÊTÉE LA PRÉSENTE FACTURE À LA SOMME DE :"
-      // (printfi.php): kept, in the document's one language.
-      words: true,
+      // (printfi.php): kept, in the document's one language. What is written out
+      // is what was billed, never what an advance leaves to pay.
+      words: { fr: "Arrêtée la présente facture à la somme de :", en: "Amount in words" },
     }),
-    sampleData: { number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", dossier_ref: "SBX-2026-0001", party: sampleParty, lines: sampleLines, totals: sampleTotals, advance_received: 500000, amount_in_words: sampleTotals.total_ttc, currency: "XAF" },
+    sampleData: { number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", file_ref: "SBX-2026-0001", party: sampleParty, lines: sampleLines, totals: sampleTotals, advance_received: 500000, amount_in_words: sampleTotals.total_ttc, currency: "XAF" },
   },
 
   PROFORMA_ADVANCE: {
@@ -239,16 +250,24 @@ const TEMPLATES = {
     title: { fr: "Avoir", en: "Credit note" },
     module: "finance/credit_note",
     fields: ["reason", "red accent"],
+    // Its amounts carry no sign, in its lines as in its total: the title and
+    // "Credit total" say which way the money goes, as the screen and the email
+    // that carries it do. Its lines are the families of the invoice it corrects,
+    // so the client finds the same words on both papers (25/12/2026).
     build: lineDoc({
+      grouped: true,
       title: { fr: "Avoir", en: "Credit note" },
-      meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref], [{ fr: "Motif", en: "Reason" }, d.reason]],
-      credited: true,
+      meta: (d) => [
+        [{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref],
+        [{ fr: "Dossier", en: "File" }, d.file_ref], [{ fr: "Motif", en: "Reason" }, d.reason],
+      ],
       totalsRows: (d, ccy, cfg, { made }) => [
         ...made,
-        [{ fr: "Total avoir TTC", en: "Credit total" }, less(d.totals.total_ttc, ccy, cfg), { grand: true }],
+        [{ fr: "Total avoir TTC", en: "Credit total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
+      words: { fr: "Arrêté le présent avoir à la somme de :", en: "Amount in words" },
     }),
-    sampleData: { number: "AVR-2026-0003", date: "2026-07-27", original_ref: "FCT-2026-0001", reason: "Remise commerciale", party: sampleParty, lines: [sampleLines[0]], totals: { service_ht: 900000, vat_total: 173250, total_ttc: 1073250 }, currency: "XAF" },
+    sampleData: { number: "AVR-2026-0003", date: "2026-07-27", original_ref: "FCT-2026-0001", file_ref: "SBX-2026-0001", reason: "Remise commerciale", party: sampleParty, lines: [sampleLines[0]], totals: { service_ht: 900000, vat_total: 173250, total_ttc: 1073250 }, amount_in_words: 1073250, currency: "XAF" },
   },
 
   PAYMENT_RECEIPT: {
@@ -292,6 +311,8 @@ const TEMPLATES = {
         ? `${data.pay_days > 0 ? `${data.pay_days} ${cfg.language === "fr" ? "jours" : "days"}` : (cfg.language === "fr" ? "immédiat" : "immediate")} (${data.payment_means})`
         : "";
       const priced = pricedLines(data, ccy, cfg);
+      const off = [data.air_rate > 0 ? data.totals.withholding : 0, data.adv_paid > 0 ? data.adv_paid : 0];
+      const [withheld, advance] = has(data.totals.net_payable) ? takenOff(data.totals.total_ttc, off, data.totals.net_payable, k.decimalsOf(ccy, cfg)) : off;
       const body = [
         k.standardHead(entity, cfg, { title: { fr: "Bon de commande", en: "Purchase order" }, number: data.number, meta: [
           [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
@@ -306,14 +327,14 @@ const TEMPLATES = {
         ], cfg),
         priced.table,
         k.totals([
-          [{ fr: "Total HT", en: "Subtotal" }, k.money(data.totals.service_ht, ccy, cfg)],
+          [{ fr: "Total HT", en: "Subtotal" }, priced.subtotal],
           ...priced.vat,
           [{ fr: "Total TTC", en: "Total" }, k.money(data.totals.total_ttc, ccy, cfg), { grand: true }],
-          has(data.air_rate) && data.air_rate > 0 ? [{ fr: `Retenue à la source ${data.air_rate}%`, en: `Withholding ${data.air_rate}%` }, "- " + k.money(data.totals.withholding, ccy, cfg)] : null,
-          has(data.adv_paid) && data.adv_paid > 0 ? [{ fr: "Acompte versé", en: "Advance paid" }, "- " + k.money(data.adv_paid, ccy, cfg)] : null,
+          has(data.air_rate) && data.air_rate > 0 ? [{ fr: `Retenue à la source ${data.air_rate}%`, en: `Withholding ${data.air_rate}%` }, less(withheld, ccy, cfg)] : null,
+          has(data.adv_paid) && data.adv_paid > 0 ? [{ fr: "Acompte versé", en: "Advance paid" }, less(advance, ccy, cfg)] : null,
           has(data.totals.net_payable) ? [{ fr: "Net à payer", en: "Net payable" }, k.money(data.totals.net_payable, ccy, cfg), { grand: true }] : null,
         ], cfg),
-        cfg.show && cfg.show.words !== false && has(data.amount_in_words) ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? entity.default_currency_decimals) : "",
+        cfg.show && cfg.show.words !== false && has(data.amount_in_words) ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? k.decimalsOf(ccy, cfg)) : "",
         data.remarks ? k.section({ fr: "Observations", en: "Remarks" }, `<div class="box">${k.esc(data.remarks).replace(/\n/g, "<br>")}</div>`, cfg) : "",
         k.termsBlock(cfg),
         k.signerBlock([
@@ -334,12 +355,12 @@ const TEMPLATES = {
     build: (data, cfg, entity, verify) => lineDoc({
       title: { fr: "Facture fournisseur", en: "Supplier invoice" }, partyLabel: { fr: "Fournisseur", en: "Supplier" }, received: true,
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "N° fournisseur", en: "Supplier ref" }, d.supplier_ref], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "PO", en: "PO" }, d.po_ref]],
-      totalsRows: (d, ccy, _cfg, { vat }) => [
-        [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
+      totalsRows: (d, ccy, _cfg, { subtotal, vat }) => [
+        [{ fr: "Total HT", en: "Subtotal" }, subtotal],
         ...vat,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
         ...(Number(d.totals.wht_total) > 0 ? [
-          [{ fr: "Retenue à la source", en: "Tax withheld" }, less(d.totals.wht_total, ccy, cfg)],
+          [{ fr: "Retenue à la source", en: "Tax withheld" }, less(takenOff(d.totals.total_ttc, [d.totals.wht_total], d.totals.net_payable, k.decimalsOf(ccy, cfg))[0], ccy, cfg)],
           [{ fr: "Net à payer", en: "Amount to pay" }, k.money(d.totals.net_payable, ccy, cfg), { grand: true }],
         ] : []),
       ],
@@ -668,7 +689,7 @@ const TEMPLATES = {
         k.lineTable(cols, lineRows, cfg),
         k.totals(totalsRows, cfg),
         cfg.show && cfg.show.words !== false && has(data.amount_in_words)
-          ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? entity.default_currency_decimals)
+          ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? k.decimalsOf(ccy, cfg))
           : "",
         data.purpose ? k.section({ fr: "Objet", en: "Purpose" }, `<div class="box">${k.esc(data.purpose)}</div>`, cfg) : "",
         data.overhead_justification
@@ -776,7 +797,7 @@ const TEMPLATES = {
         k.section({ fr: "Montant décaissé", en: "Amount disbursed" },
           `<div class="box" style="font-size:20px;font-weight:700">${k.money(data.amount, ccy, cfg)}</div>`, cfg),
         cfg.show && cfg.show.words !== false && has(data.amount_in_words)
-          ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? entity.default_currency_decimals)
+          ? k.wordsBlock(data.amount_in_words, ccy, cfg, data.currency_decimals ?? k.decimalsOf(ccy, cfg))
           : "",
         ledger,
         data.memo ? k.section({ fr: "Objet", en: "Memo" }, `<div class="box">${k.esc(data.memo)}</div>`, cfg) : "",
@@ -1723,9 +1744,11 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
   const totals = data.totals || {};
   const ccy = data.currency || "XAF";
   const amount = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? "" : k.money(Number(v), ccy));
+  const off = advanceOf(data, ccy);
   return {
     number: data.number || "",
-    dossier_ref: data.dossier_ref || "",
+    // An invoice names its file beside what its signature covers (`file_ref`).
+    dossier_ref: data.dossier_ref || data.file_ref || "",
     date: k.dateFmt(data.date) || "",
     delivery_date: k.dateFmt(data.delivery_date) || "",
     delivery_on: k.dateFmt(data.delivery_on) || "",
@@ -1735,7 +1758,7 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     total: amount(totals.total_ttc ?? data.total),
     amount: amount(data.amount),
     // Only when an advance was deducted: what is left to pay is then not the total.
-    ...(Number(data.advance_received) > 0 ? { advance: amount(data.advance_received), left: amount(leftToPay(data)) } : {}),
+    ...(off ? { advance: amount(off.advance), left: amount(off.left) } : {}),
     period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
     // Whoever the document is addressed to, by the same reading the file name
     // and the View page use: a contract's `party` is a label, not a name.

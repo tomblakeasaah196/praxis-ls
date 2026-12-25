@@ -312,9 +312,16 @@ The column adds up to that total to the franc, so each line is taxed at its own
 code's rate and the rounding is shared out by `templates/vat-amounts.js`
 (`withVat`, `vatRows`); a new template with prices uses it. A document that does
 not know each line's VAT (a purchase request) has no VAT column. A line we only
-pass on shows `0` with "At cost" beside its name.
+pass on shows `0`, and nothing beside its name (owner, 25/12/2026).
 `tests/unit/document-tax-display.test.js` reads the printed column of every
 template, in both languages, and fails on anything else.
+
+**A paper adds up as it is read.** The total prints as it was billed and booked;
+the parts above it, and the rows, are the whole amounts that reach it
+(`templates/printed-amounts.js`, `partsOf`, `rowsReaching`), and so is what comes
+off it (`takenOff`: a tax withheld, an advance). A new record is whole in its
+currency already; one recorded with parts of a franc before 25/12/2026 needs it.
+`tests/unit/printed-amounts.test.js` adds up every priced paper of such a record.
 
 ### Phase 2 — Operations & procurement
 

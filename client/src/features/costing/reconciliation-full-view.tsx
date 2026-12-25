@@ -74,7 +74,7 @@ function GradeCell({
 }
 
 /** The strip the sheet and the drawer share: three verdicts, three questions. */
-export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: ReconSheet["totals"] }) {
+export function GradesStrip({ grades, totals, currency }: { grades: ReconGrades; totals: ReconSheet["totals"]; currency: string }) {
   const exec = grades.execution;
   const acc = grades.accountability;
   // Null for a role that does not see margins (Field Visibility): the question
@@ -95,8 +95,8 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
           exec.key === "PENDING"
             ? tr("Nobody has confirmed the amounts yet.")
             : exec.key === "WITHIN_BUDGET"
-              ? tv("{{amount}} left of the budget.", { amount: money(totals.variance) })
-              : tv("{{amount}} over the budget.", { amount: money(-totals.variance) })
+              ? tv("{{amount}} left of the budget.", { amount: money(totals.variance, currency) })
+              : tv("{{amount}} over the budget.", { amount: money(-totals.variance, currency) })
         }
       />
       <GradeCell
@@ -109,8 +109,8 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
             : acc.key === "ACCOUNTED"
               ? tr("What was not spent was handed back.")
               : acc.key === "UNCONFIRMED"
-                ? tv("{{amount}} was paid out in cash. Say what was spent.", { amount: money(acc.amount) })
-                : tv("{{amount}} still to account for.", { amount: money(acc.amount) })
+                ? tv("{{amount}} was paid out in cash. Say what was spent.", { amount: money(acc.amount, currency) })
+                : tv("{{amount}} still to account for.", { amount: money(acc.amount, currency) })
         }
       />
       {com && <GradeCell
@@ -127,8 +127,8 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
             : totals.margin_ht === null || totals.margin_ht === undefined
               ? tr("Nobody has confirmed the amounts yet.")
               : com.key === "PROFITABLE"
-                ? tv("Our services were quoted {{amount}} above their real cost, before VAT.", { amount: money(totals.margin_ht) })
-                : tv("Our services were quoted {{amount}} below their real cost, before VAT.", { amount: money(-totals.margin_ht) })
+                ? tv("Our services were quoted {{amount}} above their real cost, before VAT.", { amount: money(totals.margin_ht, currency) })
+                : tv("Our services were quoted {{amount}} below their real cost, before VAT.", { amount: money(-totals.margin_ht, currency) })
         }
       />}
     </div>
@@ -196,6 +196,7 @@ export function FullViewDrawer({
   );
 
   // Worked out on every render: both write words, and a word follows EN / FR at once.
+  const inSheet = (n: number) => money(n, sheet.currency);
   const bars = spendByLine(sheet.lines);
   const fall = waterfallOf(sheet);
 
@@ -231,9 +232,9 @@ export function FullViewDrawer({
             actual={sheet.totals.actual_ttc}
             labels={{ budget: tr("Budget"), disbursed: tr("Disbursed"), actual: tr("Actual") }}
             values={{
-              budget: money(sheet.totals.budget_ttc),
-              disbursed: money(sheet.totals.disbursed),
-              actual: money(sheet.totals.actual_ttc),
+              budget: inSheet(sheet.totals.budget_ttc),
+              disbursed: inSheet(sheet.totals.disbursed),
+              actual: inSheet(sheet.totals.actual_ttc),
             }}
           />
         </section>
@@ -244,7 +245,7 @@ export function FullViewDrawer({
             description={tr("The budget, the cash paid out and the real cost of every line.")}
             height={Math.min(360, 56 + bars.data.length * 30)}
             ariaLabel={tr("The budget, the cash paid out and the real cost of every line.")}>
-            <SeriesBars data={bars.data} series={bars.series} height={Math.min(320, 32 + bars.data.length * 28)} formatValue={money} />
+            <SeriesBars data={bars.data} series={bars.series} height={Math.min(320, 32 + bars.data.length * 28)} formatValue={inSheet} />
           </Chart>
         </section>
 
@@ -257,7 +258,7 @@ export function FullViewDrawer({
             <Waterfall
               data={fall}
               height={280}
-              formatValue={money}
+              formatValue={inSheet}
               seriesTone={{ positive: "bad", negative: "ok", total: "neutral" }}
               legendLabels={{ positive: tr("Over the budget"), negative: tr("Under the budget"), total: tr("Totals") }}
             />
@@ -278,7 +279,7 @@ export function FullViewDrawer({
             <Trend
               data={trend}
               height={260}
-              formatValue={money}
+              formatValue={inSheet}
               valueLabel={tr("Total spent")}
               benchmarkLabel={tr("Budget")}
             />

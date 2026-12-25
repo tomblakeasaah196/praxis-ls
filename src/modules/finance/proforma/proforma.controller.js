@@ -16,7 +16,7 @@ module.exports = {
     const b = req.body;
     const result = await req.tenantDb((c) => service.recordPayment(c, {
       entityId: b.entity_id, clientId: b.client_id, dossierId: b.dossier_id,
-      amount: b.amount, treasuryCoa: b.treasury_coa, entryDate: b.entry_date,
+      amount: b.amount, accountAmount: b.account_amount, treasuryCoa: b.treasury_coa, entryDate: b.entry_date,
       sourceDocRef: b.source_doc_ref, actor: req.user || { user_id: null }, ip: req.ip,
     }));
     res.status(201).json({ data: result });

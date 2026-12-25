@@ -35,11 +35,15 @@ const ref = (id) => "invoice:" + id;
 /**
  * A credit takes back what was billed, so each line has the nature its invoice
  * gave that charge; on a note against no invoice, the Financial Dictionary's.
+ * It stands in the family it had there too: a charge moved to another heading on
+ * the invoice reads the same on the note that corrects it.
  */
 async function replaceLines(client, note, asked, { reversesInvoiceId = null } = {}) {
   const invoiceId = note.invoice_id;
   const decimals = await decimalsOf(client, note.currency);
-  const billed = naturesOf(reversesInvoiceId ? await repo.listLines(client, reversesInvoiceId) : []);
+  const original = reversesInvoiceId ? await repo.listLines(client, reversesInvoiceId) : [];
+  const billed = naturesOf(original);
+  const asBilled = (l) => original.find((o) => o.dictionary_item_id && String(o.dictionary_item_id) === String(l.dictionary_item_id));
   const lines = withNature(asked, await catalogueItems(client, asked), (l) => billed.get(String(l.dictionary_item_id)));
   await repo.deleteLines(client, invoiceId);
   for (let i = 0; i < lines.length; i += 1) {
@@ -48,7 +52,7 @@ async function replaceLines(client, note, asked, { reversesInvoiceId = null } = 
     await repo.insertLine(client, {
       invoice_id: invoiceId, dictionary_item_id: ln.dictionary_item_id || null,
       label: ln.label || "Line", qty: 1, unit_price: amount, is_disbursement: ln.is_disbursement === true,
-      container_type_ref_id: ln.container_type_ref_id || null,
+      container_type_ref_id: ln.container_type_ref_id || null, client_heading: (asBilled(ln) || {}).client_heading || null,
       line_ht: amount, line_no: i + 1,
     });
   }

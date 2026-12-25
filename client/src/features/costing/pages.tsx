@@ -1421,7 +1421,7 @@ export function CashRequestsPage() {
       key: "total_budget",
       label: tr("Budget"),
       className: "num text-right",
-      render: (r) => money(r.total_budget),
+      render: (r) => money(r.total_budget, r.currency || "XAF"),
     },
     {
       key: "status",

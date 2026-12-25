@@ -4,7 +4,7 @@ const validator = require("./supplier_invoice.validator");
 module.exports = {
   entity: "supplier_invoice", module_key: "MOD-61", screens: [],
   reads: [
-    { key: "list_supplier_invoices", service: service.list, permission: { module: "MOD-61", action: "view" }, describe: "List supplier invoices." },
+    { key: "list_supplier_invoices", service: service.list, permission: { module: "MOD-61", action: "view" }, describe: "List supplier invoices. Each amount is in the invoice's own currency; owed_xaf is what is still to pay in francs: add that one up, never owed across currencies." },
     { key: "get_supplier_invoice", service: service.get, permission: { module: "MOD-61", action: "view" }, describe: "Get a supplier invoice with lines." },
   ],
   writes: [

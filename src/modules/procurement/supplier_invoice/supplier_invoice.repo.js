@@ -1,7 +1,7 @@
 /** Supplier-invoice repository (MOD-61). All SI / SI-line SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
-const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
@@ -81,7 +81,7 @@ async function paymentsTotal(client, id) {
  * Recompute supplier_master.cached_payables / cached_overdue from the invoices
  * themselves — never incremented, so a reversed payment cannot drift the cache
  * (Landing A's rule). Payable = Σ(what each bill still owes them) over
- * posted/paid invoices, the tax withheld left out (supplierOwedSql); overdue is
+ * posted/paid invoices, in francs, the tax withheld left out (supplierOwedSql); overdue is
  * the same sum restricted to invoices past their due date (the legacy's
  * cached_overdue, which the rebuild never wrote until 10721).
  */
@@ -90,13 +90,13 @@ async function refreshSupplierCache(client, supplierId) {
   const { rows } = await client.query(
     `UPDATE supplier_master
         SET cached_payables = COALESCE((
-              SELECT SUM(${supplierOwedSql("si")})
+              SELECT SUM(${billFrancsSql(supplierOwedSql("si"))})
                 FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')
             ), 0),
             cached_overdue = COALESCE((
-              SELECT SUM(${supplierOwedSql("si")})
+              SELECT SUM(${billFrancsSql(supplierOwedSql("si"))})
                 FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')
@@ -160,8 +160,10 @@ async function approvalsOf(client, ids) {
 
 /**
  * `owed` is what a POSTED bill still owes the supplier, and null before that:
- * its totals are written at posting. `draft_ttc` is what the lines and the VAT
- * of one not posted yet add up to, so the list does not show it at 0.
+ * its totals are written at posting. It is in the bill's own currency, and
+ * `owed_xaf` in francs, for whatever adds several up. `draft_ttc` is what the
+ * lines and the VAT of one not posted yet add up to, so the list does not show
+ * it at 0.
  */
 async function listSI(client, q = {}) {
   const { limit, offset } = page(q);
@@ -172,6 +174,7 @@ async function listSI(client, q = {}) {
   const { rows } = await client.query(
     `SELECT si.*, si.doc_number AS ref,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${supplierOwedSql("si")} END AS owed,
+            CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${billFrancsSql(supplierOwedSql("si"))} END AS owed_xaf,
             CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
               SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = si.currency
                WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc

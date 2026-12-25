@@ -95,7 +95,7 @@ const schemas = {
   // used the bare `disburse` schema and called `service.disburse(c, payload)`,
   // which arrives with `id: undefined` and 404s on every attempt. Pre-existing;
   // fixed alongside 10719 rather than left as an action that cannot work.
-  aiDisburse: z.object({ cash_request_id: z.string().guid(), amount: z.number().positive().optional(), entity_id: z.string().guid().optional(), entry_date: d, treasury_account_id: z.string().guid(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
+  aiDisburse: z.object({ cash_request_id: z.string().guid(), amount: z.number().positive().optional(), account_amount: z.number().positive().optional(), entity_id: z.string().guid().optional(), entry_date: d, treasury_account_id: z.string().guid(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
   aiJustify: z.object({ cash_request_id: z.string().guid(), lines: z.array(line), entity_id: z.string().guid().optional(), entry_date: d.optional() }),
   // `amount` is OPTIONAL and defaults server-side to the whole outstanding
   // balance, so a single full payment stays a body without an amount. Positive
@@ -105,7 +105,10 @@ const schemas = {
   // decides the credit. `treasury_coa` and `source_doc_ref` are gone: a typed
   // ledger code is how a payment out of the cash box used to leave the bank in
   // the books, and the posting is always made under the request's own name.
-  disburse: z.object({ amount: z.number().positive().optional(), entity_id: z.string().guid().optional(), entry_date: d, treasury_account_id: z.string().guid(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
+  //
+  // `account_amount` (E2E-95): what left the paying account, in its own
+  // currency, when the bank applied another rate than the day's.
+  disburse: z.object({ amount: z.number().positive().optional(), account_amount: z.number().positive().optional(), entity_id: z.string().guid().optional(), entry_date: d, treasury_account_id: z.string().guid(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
   // entity_id / entry_date are needed because justify now RETIRES the linked
   // régie advance in the same transaction, and that posting needs an entity and
   // a date. Both optional: entity_id falls back to the one stored on the advance

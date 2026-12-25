@@ -33,6 +33,7 @@ const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const fx = require("../../../shared/finance/foreign-currency");
 const { moneyText } = require("../../../shared/text/figures");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
@@ -723,6 +724,12 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   if (SUBMIT.has(to)) {
     const number = await ensureDocNumber(client, before);
     if (number && !before.doc_number) patch.doc_number = number;
+    // Its budget and its approval limits are in francs: a rate nobody had when
+    // it was drafted is looked up now, and none on file is a refusal (E2E-95).
+    if (fx.lacksRate(before.currency, before.exchange_rate_to_xaf)) {
+      patch.exchange_rate_to_xaf = await fx.rateToBase(client, before.currency);
+      patch.total_ttc_xaf = toXaf(before.total_ttc, patch.exchange_rate_to_xaf, await decimalsOf(client, "XAF"));
+    }
   }
   // `validated_by` / `validated_at` are no longer written (E2E-02): nobody
   // validates. They stay on the rows the old flow validated.

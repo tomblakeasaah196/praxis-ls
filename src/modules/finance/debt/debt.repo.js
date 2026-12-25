@@ -12,6 +12,18 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getEngagement(client, id);
   return updateOne(client, "debt_engagement", "debt_engagement_id", id, fields, "*", null);
 }
+/** The entry that brought the loan in. Null when one did already, unless it was reversed since. */
+async function markDrawn(client, id, entryId) {
+  const { rows } = await client.query(
+    `UPDATE debt_engagement e SET drawdown_entry_id = $2
+      WHERE e.debt_engagement_id = $1
+        AND (e.drawdown_entry_id IS NULL
+             OR EXISTS (SELECT 1 FROM journal_entry r WHERE r.corrects_entry_id = e.drawdown_entry_id))
+      RETURNING *`,
+    [id, entryId],
+  );
+  return rows[0] || null;
+}
 async function listRepayments(client, id) {
   const { rows } = await client.query("SELECT * FROM debt_repayment WHERE debt_engagement_id = $1 ORDER BY paid_on", [id]);
   return rows;
@@ -72,6 +84,6 @@ async function repaymentsAwaitingApproval(client) {
 }
 
 module.exports = {
-  insertEngagement, getEngagement, insertRepayment, update, remove, listRepayments, repaidTotals, list,
+  insertEngagement, getEngagement, markDrawn, insertRepayment, update, remove, listRepayments, repaidTotals, list,
   activeWithRepaid, lentBalance, repaymentsAwaitingApproval,
 };

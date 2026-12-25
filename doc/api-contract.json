@@ -6892,6 +6892,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/treasury-accounts/:id/exchange": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/treasury-accounts/:id/lines": {
       "auth": true,
       "rbac": true,
@@ -9606,6 +9612,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/costing/reconciliations/:dossierId/settle": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/costing/reconciliations/:dossierId/settle/preview": {
       "auth": true,
       "rbac": true,
       "validated": false,

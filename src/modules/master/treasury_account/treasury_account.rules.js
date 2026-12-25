@@ -270,7 +270,20 @@ function assertOpeningBalanceCorrection({ hasJournals, reason }) {
   return true;
 }
 
+/** An account keeps its currency once money has moved on it: 5,000 francs would become 5,000 euros. */
+function assertCurrencyChange({ moved, from, to }) {
+  if (moved) {
+    throw new AppError(
+      "ACCOUNT_CURRENCY_LOCKED",
+      `Money has already moved on this account in ${from}, so its currency can no longer change. Open another account in ${to}.`,
+      422,
+    );
+  }
+  return true;
+}
+
 module.exports = {
+  assertCurrencyChange,
   assertCreate, assertCoaParent, assertMomoFeeAccount, nextLeafCode,
   assertVerificationPrerequisites, verificationMissing, identityOf, assertOpeningBalanceCorrection,
   // legacy re-exports

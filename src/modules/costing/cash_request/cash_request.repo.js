@@ -100,16 +100,20 @@ async function listLines(client, id) {
 }
 async function listPayments(client, id) {
   /*
-   * The id as the tie-break, because this order is not only a display: the
-   * payment receipt is NUMBERED from it (DF-2026-0007 / R2), and its running
-   * balance is derived from everything ordered before it. `paid_on` is a DATE,
-   * so two instalments released on one day would order arbitrarily — and two
-   * receipts could each claim to be the second, with two different balances,
-   * both sealed. The receipt projection sorts by the same pair for the same
-   * reason; they must not drift.
+   * In the order they were recorded within a day, because this order is not
+   * only a display: the payment receipt is NUMBERED from it (DF-2026-0007 / R2),
+   * and its running balance is derived from everything ordered before it.
+   * `paid_on` is a DATE, so two instalments released on one day would order
+   * arbitrarily, and the second could take the number and the balance of a
+   * receipt already handed over. The id only settles rows written together.
+   * The receipt projection and the request's page sort by the same three for
+   * the same reason; they must not drift.
    */
   const { rows } = await client.query(
-    "SELECT * FROM cash_request_payment WHERE cash_request_id = $1 ORDER BY paid_on, cash_request_payment_id",
+    `SELECT p.*, ta.label AS account_label, ta.currency AS account_currency
+       FROM cash_request_payment p
+       LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
+      WHERE p.cash_request_id = $1 ORDER BY p.paid_on, p.created_at, p.cash_request_payment_id`,
     [id],
   );
   return rows;
@@ -210,16 +214,19 @@ async function kpis(client, q = {}) {
       // 15570: justifications the requester submitted, waiting for Finance.
       "COUNT(*) FILTER (WHERE status IN ('DISBURSED','CLOSED_SHORT') AND justification_submitted_at IS NOT NULL)::int AS to_check, " +
       "COUNT(*) FILTER (WHERE status = 'REJECTED')::int AS rejected, " +
-      "COALESCE(SUM(disbursed_amount), 0) AS disbursed_total_xaf, " +
+      // In francs: what each payment was worth the day the money left (15850),
+      // and for one recorded before, its request's own rate.
+      "COALESCE(SUM(COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * cash_request.exchange_rate_to_xaf)) FROM cash_request_payment p " +
+      "  WHERE p.cash_request_id = cash_request.cash_request_id), disbursed_amount * exchange_rate_to_xaf)), 0) AS disbursed_total_xaf, " +
       // Approved but not yet in the holder's hands. Excludes CLOSED_SHORT: a
       // request settled short is owed nothing more.
-      "COALESCE(SUM(amount - disbursed_amount) FILTER " +
+      "COALESCE(SUM((amount - disbursed_amount) * exchange_rate_to_xaf) FILTER " +
       "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS outstanding_xaf, " +
       // TRX-37: the Finance queue's three figures.
       "COALESCE(SUM(amount_xaf) FILTER (WHERE status IN ('SUBMITTED','VALIDATED')), 0) AS waiting_approval_xaf, " +
       "COALESCE(SUM((amount - disbursed_amount) * exchange_rate_to_xaf) FILTER " +
       "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS approved_not_paid_xaf, " +
-      "COALESCE((SELECT SUM(p.amount * c2.exchange_rate_to_xaf) FROM cash_request_payment p " +
+      "COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * c2.exchange_rate_to_xaf)) FROM cash_request_payment p " +
       "  JOIN cash_request c2 ON c2.cash_request_id = p.cash_request_id " +
       "  WHERE p.paid_on >= date_trunc('month', CURRENT_DATE) " +
       "    AND c2.cash_request_id IN (SELECT cash_request_id FROM cash_request " + where + ")), 0) AS paid_this_month_xaf " +

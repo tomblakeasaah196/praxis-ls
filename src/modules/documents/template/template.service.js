@@ -436,12 +436,8 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   // Currency catalogue + the entity's default currency, so templates render the
   // symbol ("FCFA") and correct decimals, and fall back to the entity's base
   // currency (not a hardcoded XAF) when a document has no currency column.
-  const currencies = await currencyCatalog(client);
-  cfg.currencies = currencies;
-  const base = (entity.default_currency || "").trim() || "XAF";
-  cfg.base_currency = base;
-  const b = currencies[base];
-  entity.default_currency_decimals = b ? b.decimals : kit.isoDecimals(base);
+  cfg.currencies = await currencyCatalog(client);
+  cfg.base_currency = (entity.default_currency || "").trim() || "XAF";
   // The company's time zone, so a timestamp prints the day it was there (DT-05).
   cfg.time_zone = await companyTimeZone(client);
 
@@ -729,9 +725,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
       "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, " +
-        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number " +
+        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number, " +
+        "orig.family_order AS original_family_order, d.ref AS file_ref " +
         "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id " +
         "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id " +
+        "LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
         "LEFT JOIN journal_entry je ON je.entry_id = i.entry_id WHERE i.invoice_id = $1",
       [recordId],
     );
@@ -754,6 +752,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         WHERE il.invoice_id = $1 ORDER BY il.line_no`,
       [recordId, i.taxed_on],
     );
+    const totals = totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency));
     return {
       entity_id: i.entity_id,
       data: {
@@ -771,13 +770,19 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // true rate the printed VAT is worked out from.
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l, l.line_ht), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
-        // G2: the family order the client accepted on the quotation. Render
-        // only — canonical.js hashes `lines`, so the order never moves a hash.
-        family_order: Array.isArray(i.family_order) ? i.family_order : null,
+        // G2: the family order the client accepted on the quotation; a credit
+        // note's is its invoice's. Render only — canonical.js hashes `lines`, so
+        // the order never moves a hash.
+        family_order: [i.family_order, i.original_family_order].find(Array.isArray) || null,
         // Beside the totals, which a signature covers: the advance deducted when
         // it was posted, so the paper says what is left to pay (INV-08).
         advance_received: Number(i.advance_applied) || 0,
-        totals: totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency)),
+        // Not `dossier_ref`, the name a signature covers: it was never given, so
+        // naming the file there would make every signed invoice read as changed.
+        file_ref: i.file_ref || null,
+        totals,
+        // What was billed, whatever an advance leaves to pay.
+        amount_in_words: totals.total_ttc > 0 ? totals.total_ttc : null,
         currency: i.currency,
       },
     };
@@ -1274,16 +1279,16 @@ async function loadRecord(client, docType, recordId, opts = {}) {
      * Where this instalment sits in the request: everything paid UP TO AND
      * INCLUDING it, and what was still outstanding after it.
      *
-     * `paid_on, cash_request_payment_id` as the ordering, not `paid_on` alone:
-     * two instalments released on one day would otherwise order arbitrarily,
-     * and the two receipts could both claim to be the second — with two
-     * different balances, both sealed.
+     * The order of `cash_request.repo.listPayments`, not `paid_on` alone: two
+     * instalments released on one day would otherwise order arbitrarily, and
+     * the second could take the number and the balance of a receipt already
+     * handed over.
      */
     const { rows: siblings } = await client.query(
       `SELECT cash_request_payment_id, amount
          FROM cash_request_payment
         WHERE cash_request_id = $1
-        ORDER BY paid_on, cash_request_payment_id`,
+        ORDER BY paid_on, created_at, cash_request_payment_id`,
       [p.cash_request_id],
     );
     let paidToDate = 0;

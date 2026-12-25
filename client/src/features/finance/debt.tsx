@@ -354,7 +354,7 @@ function DebtDrawer({
       open
       onClose={onClose}
       size="lg"
-      title={`${debt.lender_name || debt.lender_kind || "Facility"} · ${money(debt.principal)}`}
+      title={`${debt.lender_name || debt.lender_kind || "Facility"} · ${money(debt.principal, debt.currency || "XAF")}`}
       description={debt.due_on ? `Due ${dateFmt(debt.due_on)}` : undefined}
     >
       {d.loading ? (
@@ -367,19 +367,19 @@ function DebtDrawer({
             <div className="rounded-lg border border-border bg-card/40 px-3.5 py-2.5">
               <div className="micro mb-1">Principal</div>
               <div className="num text-lg font-medium">
-                {money(x.principal)}
+                {money(x.principal, x.currency || "XAF")}
               </div>
             </div>
             <div className="rounded-lg border border-border bg-card/40 px-3.5 py-2.5">
               <div className="micro mb-1">Repaid</div>
               <div className="num text-lg font-medium">
-                {money(x.repaid?.principal)}
+                {money(x.repaid?.principal, x.currency || "XAF")}
               </div>
             </div>
             <div className="rounded-lg border border-border bg-card/40 px-3.5 py-2.5">
               <div className="micro mb-1">{tr("Outstanding")}</div>
               <div className="num text-lg font-medium text-primary-ink">
-                {money(x.outstanding_principal)}
+                {money(x.outstanding_principal, x.currency || "XAF")}
               </div>
             </div>
           </div>
@@ -411,10 +411,10 @@ function DebtDrawer({
                     <span className="num">{dateFmt(rp.paid_on)}</span>
                     <span className="flex items-center gap-4">
                       <span className="micro">
-                        int {money(rp.interest_part)}
+                        int {money(rp.interest_part, x.currency || "XAF")}
                       </span>
                       <span className="num text-primary-ink">
-                        {money(rp.principal_part)}
+                        {money(rp.principal_part, x.currency || "XAF")}
                       </span>
                     </span>
                   </li>
@@ -468,7 +468,7 @@ export function DebtPage() {
       key: "principal",
       label: "Principal",
       className: "num text-right",
-      render: (r) => money(r.principal),
+      render: (r) => money(r.principal, r.currency || "XAF"),
     },
     {
       key: "interest_rate",

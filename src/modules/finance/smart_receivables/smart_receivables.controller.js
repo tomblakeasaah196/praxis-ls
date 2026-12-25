@@ -14,7 +14,7 @@ module.exports = {
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, {
-      clientId: b.client_id, method: b.method, treasuryAccountId: b.treasury_account_id, amount: b.amount, receivedOn: b.received_on, actor: actor(req),
+      clientId: b.client_id, method: b.method, treasuryAccountId: b.treasury_account_id, amount: b.amount, accountAmount: b.account_amount, receivedOn: b.received_on, actor: actor(req),
     }));
     res.status(201).json({ data });
   }),

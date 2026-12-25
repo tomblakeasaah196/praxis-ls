@@ -426,6 +426,49 @@ describe("money received", () => {
     await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, { entity_id: undefined, entry_date: "2026-12-15", source_doc_ref: undefined }));
   });
 
+  describe("money that reaches an account kept in dollars (E2E-95)", () => {
+    const DOLLARS = { treasury_account_id: BANK, entity_id: ENTITY, label: "Dollar bank", kind: "BANK", currency: "USD", coa_code: "52112", is_primary: true, is_active: true };
+    const IN_DOLLARS: Record<string, RouteFixture> = {
+      "/treasury-accounts": [DOLLARS],
+      [`/treasury-accounts/${BANK}/exchange`]: { on: "2026-12-25", amount: 610000, currency: "XAF", rate: 1, account_amount: 1000, account_currency: "USD", account_rate: 610 },
+    };
+
+    it("a receipt is typed in dollars and says the francs counted for the client", async () => {
+      const user = await receipts({}, IN_DOLLARS);
+      await user.click(await screen.findByRole("button", { name: "New Receipt" }));
+      const form = within(await screen.findByRole("dialog"));
+      await waitFor(() => expect(form.getByRole("combobox", { name: /receiving account/i })).toHaveTextContent("Dollar bank · 52112 · USD"));
+      await user.type(form.getByRole("textbox", { name: /^amount \(USD\)/i }), "1000");
+      const counted = form.getByRole("textbox", { name: /counted for the client \(XAF\)/i });
+      await waitFor(() => expect(counted).toHaveValue("610,000"));
+      expect(form.getByText("1 USD = 610 XAF on 25/12/2026")).toBeInTheDocument();
+      await untilOffered(form.getByRole("combobox", { name: /client/i }), CLIENT);
+      choose(form.getByRole("combobox", { name: /client/i }), CLIENT);
+      await user.click(form.getByRole("button", { name: "Create Receipt" }));
+      // The server works the francs out itself, on the day of the receipt.
+      await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, account_amount: 1000, amount: undefined })));
+    });
+
+    it("an advance takes the francs agreed with the client when they are typed", async () => {
+      const { ProformasPage } = await import("./proformas");
+      const user = userEvent.setup();
+      show(<ProformasPage />, { ...ROUTES, ...IN_DOLLARS });
+      await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+      const form = within(await screen.findByRole("dialog"));
+      await user.click(form.getByRole("combobox", { name: /operations file/i }));
+      await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+      await waitFor(() => expect(form.getByRole("combobox", { name: /treasury account/i })).toHaveTextContent("Dollar bank · 52112 · USD"));
+      await user.type(form.getByRole("textbox", { name: /^amount \(USD\)/i }), "1000");
+      const counted = form.getByRole("textbox", { name: /counted for the client \(XAF\)/i });
+      await waitFor(() => expect(counted).toHaveValue("610,000"));
+      await user.clear(counted);
+      await user.type(counted, "600000");
+      await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
+      await user.click(form.getByRole("button", { name: "Record Advance" }));
+      await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ account_amount: 1000, amount: 600000 })));
+    });
+  });
+
   it("a receipt of a closed month is posted on the first day that can be used, once somebody agrees", async () => {
     h.postReceipt.mockRejectedValueOnce(new ApiError("PERIOD_NOT_OPEN", "The server's own words.", 422, { books: { day: "2026-12-15", reason: "CLOSED", first_open: "2027-01-01" } } as never));
     const user = await receipts();

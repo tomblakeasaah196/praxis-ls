@@ -2,15 +2,19 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 
+const HOW_MUCH = "Enter the amount received.";
 const schemas = {
   create: z.object({
     // Whose money it is: the amount goes to that client's own account.
     client_id: z.string().guid(),
     method: z.enum(["BANK", "CASH", "MOBILE_MONEY", "CHEQUE"]).optional(),
     treasury_account_id: z.string().guid().optional().nullable(),
-    amount: z.number().positive(),
+    // What it pays off, in francs, and what reached an account held in another
+    // currency (E2E-95). Either is enough: the day's rate gives the other.
+    amount: z.number().positive().optional(),
+    account_amount: z.number().positive().optional(),
     received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  }),
+  }).refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: HOW_MUCH, path: ["amount"] }),
   // The account the money landed in says the company, and the receipt the day.
   post: z.object({
     entity_id: z.string().guid().optional(),

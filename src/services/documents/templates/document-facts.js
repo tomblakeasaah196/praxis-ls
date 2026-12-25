@@ -129,7 +129,7 @@ function facts(docType, d = {}, extras = {}) {
   let out;
   switch (docType) {
     case "FINAL_INVOICE":
-      out = [fact("client", party), fact("file", d.dossier_ref), fact("issued", d.date, "date"), fact("due", d.due, "date"),
+      out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("due", d.due, "date"),
         moneyFact("total", t.total_ttc, ccy), moneyFact("owed", extras.owed, ccy), fact("off_quotation", extras.off_quotation)];
       break;
     case "PROFORMA_ADVANCE":
@@ -141,7 +141,7 @@ function facts(docType, d = {}, extras = {}) {
         moneyFact("total", t.total_ttc, ccy)];
       break;
     case "CREDIT_NOTE":
-      out = [fact("client", party), fact("issued", d.date, "date"), fact("original", d.original_ref),
+      out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("original", d.original_ref),
         moneyFact("total", t.total_ttc, ccy), fact("reason", d.reason)];
       break;
     case "PAYMENT_RECEIPT":

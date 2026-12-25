@@ -3,6 +3,7 @@
 "use strict";
 const { rounding: { round, percentOf } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
+const fx = require("../../../shared/finance/foreign-currency");
 
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -427,9 +428,16 @@ const STAGES = {
  * `before` is what earlier instalments paid: line by line and VAT included, the
  * instalments of a request add up to it.
  *
+ * `money` is the movement when a currency other than the franc is in it
+ * (`fx.exchange`), and `booked` what the books already hold of the debt it
+ * settles (`legFrancs`).
+ *
  * Pure, so a test can pin every row of §2.2 without a database.
  */
-function directPaymentLines({ lines = [], accounts = [], before = 0, pay, creditAccount, dossierId = null, vatAccounts = [], disbursementAccount = null, decimals }) {
+function directPaymentLines({
+  lines = [], accounts = [], before = 0, pay, creditAccount, dossierId = null, vatAccounts = [], disbursementAccount = null, decimals,
+  money = null, booked = null, fxAccounts = null,
+}) {
   if (!creditAccount) throw new AppError("NO_PAYING_ACCOUNT", "The paying account has no ledger account", 422);
   const { was, shares } = paymentShares(lines, { before, pay, decimals });
   const out = [];
@@ -459,8 +467,47 @@ function directPaymentLines({ lines = [], accounts = [], before = 0, pay, credit
       out.push({ ...base, debit: share });
     }
   });
-  out.push({ account_code: creditAccount, debit: 0, credit: round2(pay) });
-  return out;
+  const moved = money || { currency: fx.BASE, account_currency: fx.BASE, account_amount: round2(pay) };
+  const francs = fx.isBase(moved.currency) ? null : legFrancs(out, { worth: moved.worth, booked, decimals: moved.base_decimals });
+  return fx.movement({ lines: out, francs, money: moved, accountCode: creditAccount, accounts: fxAccounts });
+}
+
+/**
+ * What each leg of a payment in another currency is worth in francs (E2E-95).
+ * New spending takes its share of what was really paid for it. A debt the books
+ * already hold leaves them at the francs it was booked at, whatever the day's
+ * rate, so the supplier's or the lender's account closes at zero.
+ */
+function legFrancs(legs, { worth, booked, decimals }) {
+  const parts = fx.spread(legs.map((l) => l.debit), worth, decimals);
+  let paid = booked ? booked.paid : 0;
+  return legs.map((l, i) => {
+    if (!booked || l.account_code !== booked.account_code) return parts[i];
+    const francs = fx.closing(booked, { before: paid, now: l.debit, decimals });
+    paid = round2(paid + l.debit);
+    return francs;
+  });
+}
+
+/**
+ * What a request's lines were spent on, over the advances that paid for them:
+ * each instalment of cash is an advance of its own, used up before the next.
+ * What is above them all stays on the last, which refuses it.
+ */
+function overAdvances(lines, opens) {
+  const left = lines.map((l) => ({ ...l, amount: round2(Number(l.amount)) }));
+  return opens.map((open, i) => {
+    let room = i === opens.length - 1 ? Infinity : Number(open);
+    const taken = [];
+    for (const l of left) {
+      const part = Math.min(l.amount, room);
+      if (!(part > 0)) continue;
+      taken.push({ ...l, amount: part });
+      l.amount = round2(l.amount - part);
+      room = round2(room - part);
+    }
+    return taken;
+  });
 }
 
 module.exports = {
@@ -468,5 +515,5 @@ module.exports = {
   lineClaim, budgetBreaches, apportionSettlement, paymentShares, budgetControl, statusWords,
   TRANSITION_SEAL, DISBURSE_SEAL, RECEIPT_SEAL,
   SOURCE_KINDS, MANUAL_KINDS, assertSourceKind, sourceKindForCategory, defaultCashAdvance,
-  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, directPaymentLines,
+  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, directPaymentLines, overAdvances,
 };

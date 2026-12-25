@@ -49,7 +49,7 @@ import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt, todayISO } from "@/lib/format";
+import { amount, money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
@@ -229,16 +229,18 @@ function PaymentsPanel({
    * The balance after each instalment, and the reference its receipt prints.
    *
    * Both are derived from the SAME ordering the server uses to number a receipt
-   * (`paid_on`, then the payment id — see the CASH_PAYMENT_RECEIPT projection),
-   * so the "R2" on this screen and the "R2" on the paper are the same tranche.
-   * Two payments released on one day would otherwise order arbitrarily here and
-   * deterministically there, and the two would disagree.
+   * (`paid_on`, then when it was recorded, then the payment id; see the
+   * CASH_PAYMENT_RECEIPT projection), so the "R2" on this screen and the "R2" on
+   * the paper are the same tranche. Two payments released on one day would
+   * otherwise order arbitrarily here and deterministically there, and the two
+   * would disagree.
    */
   const unnumbered = tr("Payment Request");
   const rows = React.useMemo(() => {
     const ordered = [...(payments || [])].sort(
       (a, b) =>
         String(a.paid_on).localeCompare(String(b.paid_on)) ||
+        String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) ||
         a.cash_request_payment_id.localeCompare(b.cash_request_payment_id),
     );
     let running = 0;
@@ -302,14 +304,19 @@ function PaymentsPanel({
                   {/* The currency is in the three figures above: repeated in
                       each cell, it pushed the date received out of the panel. */}
                   <TD className="num whitespace-nowrap text-right tabular-nums">
-                    {num(p.amount)}
+                    {amount(p.amount, currency)}
+                    {p.account_amount != null && p.account_currency && p.account_currency !== currency && (
+                      <span className="micro block" title={p.account_label || undefined}>
+                        {money(p.account_amount, p.account_currency)}
+                      </span>
+                    )}
                   </TD>
                   {/* Running, not final: a request paid in tranches is read to
                       answer "how much is left", and nobody should have to
                       subtract down a column to find out. Same figure the
                       printed receipt for this instalment carries. */}
                   <TD className="num whitespace-nowrap text-right tabular-nums">
-                    {num(p.balance)}
+                    {amount(p.balance, currency)}
                   </TD>
                   <TD>
                     {p.received_at ? (

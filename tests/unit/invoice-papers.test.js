@@ -4,6 +4,8 @@
  *
  *   · an invoice whose client had paid an advance says what was deducted and
  *     what is left to pay (INV-08), on the page and in the email that carries it;
+ *   · an invoice and a credit note name their operations file and write their
+ *     total in words, outside what a signature covers;
  *   · a supplier's bill comes from the supplier, to us, and reads in the order
  *     it is paid: with VAT, less the tax withheld, what they receive (INV-06);
  *   · nothing prints as "-0" (E2E-101).
@@ -59,6 +61,44 @@ describe("an invoice after an advance", () => {
   });
 });
 
+describe("the operations file, and the total in words", () => {
+  const said = { file_ref: "DEMO-2026-0044", amount_in_words: 321095 };
+
+  test.each([
+    ["FINAL_INVOICE", "en", "File: DEMO-2026-0044", "Amount in words THREE HUNDRED TWENTY-ONE THOUSAND NINETY-FIVE XAF"],
+    ["FINAL_INVOICE", "fr", "Dossier : DEMO-2026-0044", "Arrêtée la présente facture à la somme de : TROIS CENT VINGT ET UN MILLE QUATRE-VINGT-QUINZE XAF"],
+    ["CREDIT_NOTE", "en", "File: DEMO-2026-0044", "Amount in words THREE HUNDRED TWENTY-ONE THOUSAND NINETY-FIVE XAF"],
+    ["CREDIT_NOTE", "fr", "Dossier : DEMO-2026-0044", "Arrêté le présent avoir à la somme de : TROIS CENT VINGT ET UN MILLE QUATRE-VINGT-QUINZE XAF"],
+  ])("%s (%s)", (docType, language, file, words) => {
+    const paper = text(page(docType, language, { ...BILLED, ...said }));
+    expect(paper).toContain(file);
+    expect(paper.toUpperCase()).toContain(words.toUpperCase());
+  });
+
+  test("what is written out is what was billed, not what an advance leaves to pay", () => {
+    const paper = text(page("FINAL_INVOICE", "en", { ...BILLED, ...said, advance_received: 50000 })).toUpperCase();
+    expect(paper).toContain("THREE HUNDRED TWENTY-ONE THOUSAND NINETY-FIVE");
+    expect(paper).not.toContain("TWO HUNDRED SEVENTY-ONE THOUSAND NINETY-FIVE");
+  });
+
+  test("a paper with neither says neither, and no signed record moves", () => {
+    const paper = text(page("FINAL_INVOICE", "en", { ...BILLED, file_ref: null, amount_in_words: null }));
+    expect(paper).not.toMatch(/Amount in words|\bFile\b|null|undefined/);
+    const { sampleData } = registry.get("FINAL_INVOICE");
+    const hash = (over) => canonical.hash("FINAL_INVOICE", { ...sampleData, ...BILLED, ...over });
+    expect(hash(said)).toBe(hash({ file_ref: null, amount_in_words: null }));
+  });
+
+  test("the email and the side panel name the file too", () => {
+    const { sampleData } = registry.get("FINAL_INVOICE");
+    const { subject } = registry.emailCopy("FINAL_INVOICE", { ...sampleData, ...BILLED, ...said }, { language: "en", entity: ENTITY });
+    expect(subject).toBe("Invoice FCT-2026-0001, file DEMO-2026-0044");
+    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) {
+      expect(facts(docType, { ...registry.get(docType).sampleData, ...said })).toContainEqual({ key: "file", value: "DEMO-2026-0044", kind: "text" });
+    }
+  });
+});
+
 describe("a supplier's bill", () => {
   const BILL = {
     lines: [{ label: "Lift off", qty: 1, unit: 150000, amount: 150000, vat_amount: 28875 }],
@@ -97,6 +137,6 @@ describe("a supplier's bill", () => {
 test.each(["en", "fr"])("a credit note of a charge without VAT prints 0, never -0 (%s)", (language) => {
   const over = { lines: [{ label: "Stamp Duty", qty: 1, unit: 20000, amount: 20000, tax: 0, tax_rate: null, is_disbursement: true }], totals: { service_ht: 0, disbursement_total: 20000, vat_total: 0, total_ttc: 20000 } };
   const html = text(page("CREDIT_NOTE", language, over));
-  expect(html).not.toMatch(/-\s?0 XAF/);
-  expect(html).toContain("-20 000 XAF");
+  expect(html).not.toMatch(/-\s?\d[\d ]*XAF/);
+  expect(html).toContain("20 000 XAF");
 });

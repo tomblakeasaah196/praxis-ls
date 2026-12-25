@@ -40,7 +40,10 @@ import { useUpload } from "@/lib/use-upload";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useExchange } from "@/lib/use-exchange";
+import { OtherAmount } from "@/components/other-amount";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
+import { heldTotal } from "@/lib/held-total";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { regieStateLabel, regieTone } from "./regie-model";
@@ -139,13 +142,13 @@ export function MyAdvances({
   if (error) return <ErrorState message={error} />;
   if (rows.length === 0) return null;
 
-  const owed = rows.reduce((s, r) => s + (Number(r.open_balance) || 0), 0);
+  const owed = heldTotal(rows);
 
   return (
     <Panel
       title={tr("My Advances")}
       // @prose:keep a count and an amount
-      subtitle={tv("{{n}} open · {{amount}} to justify", { n: num(rows.length), amount: money(owed) })}
+      subtitle={tv("{{n}} open · {{amount}} to justify", { n: num(rows.length), amount: money(owed.amount, owed.currency) })}
       className="mb-4"
     >
       <ul className="divide-y divide-border">
@@ -461,11 +464,15 @@ function ReturnCashForm({
     treasury_account_id: "",
     memo: "",
     entry_date: todayISO(),
+    account_amount: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const amt = f.amount === "" ? open : Number(f.amount);
+  // The holder declares what they hand back; Finance, who posts it, sees what it is in the box.
+  const box = port.self ? null : choices.find((b) => b.treasury_account_id === f.treasury_account_id);
+  const exchange = useExchange({ account: box, currency: advance.currency, amount: amt, on: f.entry_date });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -477,6 +484,7 @@ function ReturnCashForm({
         treasury_account_id: f.treasury_account_id,
         memo: f.memo || undefined,
         entry_date: f.entry_date,
+        account_amount: exchange.crosses && f.account_amount ? Number(f.account_amount) : undefined,
       });
       onSaved();
       onClose();
@@ -516,7 +524,7 @@ function ReturnCashForm({
             </Select>
           </Field>
           <Field
-            label={tr("Amount")}
+            label={exchange.currency === "XAF" ? tr("Amount") : tv("Amount ({{currency}})", { currency: exchange.currency })}
             about={tr("Leave blank to return the whole open balance.")}
             error={
               amt > open
@@ -531,9 +539,19 @@ function ReturnCashForm({
               className="num text-right"
               placeholder={num(open)}
               value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
+              onChange={(e) => setF((s) => ({ ...s, amount: e.target.value, account_amount: "" }))}
             />
           </Field>
+          {exchange.crosses && (
+            <OtherAmount
+              side="account"
+              exchange={exchange}
+              label={tv("Amount That Arrives ({{currency}})", { currency: exchange.accountCurrency })}
+              about={tr("Worked out at the day's rate. Type what really reached the account if it was another amount.")}
+              value={f.account_amount}
+              onChange={(v) => set("account_amount", v)}
+            />
+          )}
           {!port.self && (
             <Field label={tr("Date")} required>
               <DateField
