@@ -3,7 +3,8 @@
  *
  * Each charge says it in its own purchase rule (`posting_rule`, context
  * `purchase`): the tax code named there debits 4453 for transport, 4452 for
- * purchases, and so on (KB §8.4, §8.5). A supplier's bill, a payment and a
+ * purchases, and so on (KB §8.4, §8.5); a service we resell has it on its
+ * own-cost line (purchase-rule.sql). A supplier's bill, a payment and a
  * file's settlement each put the whole of it on one general account, so the
  * VAT on a carrier's bill was deducted as VAT on purchases.
  *
@@ -22,6 +23,7 @@
 "use strict";
 
 const { accountFor } = require("../config/finance-accounts");
+const { purchaseRuleJoin } = require("./purchase-rule.sql");
 
 const idsOf = (lines, key) => [...new Set(lines.map((l) => l && l[key]).filter(Boolean).map(String))];
 
@@ -40,11 +42,8 @@ async function inputVatAccounts(client, lines, { onDate = null } = {}) {
     `WITH named AS (
        SELECT 'code' AS via, tc.tax_code_id AS id, tc.tax_code_id FROM tax_code tc WHERE tc.tax_code_id = ANY($1::uuid[])
        UNION ALL
-       SELECT 'charge', rule.dictionary_item_id, rule.tax_code_id
-         FROM (SELECT DISTINCT ON (pr.dictionary_item_id) pr.dictionary_item_id, pr.tax_code_id
-                 FROM posting_rule pr
-                WHERE pr.dictionary_item_id = ANY($2::uuid[]) AND pr.applies_context = 'purchase'
-                ORDER BY pr.dictionary_item_id, pr.created_at) rule
+       SELECT 'charge', charge.id, bought.tax_code_id
+         FROM unnest($2::uuid[]) AS charge(id) ${purchaseRuleJoin("charge.id")}
      )
      SELECT named.via, named.id::text AS id, COALESCE(in_force.posts_debit_account, tc.posts_debit_account) AS account
        FROM named

@@ -11,7 +11,7 @@
  * the Financial Dictionary, its codes and its posting rules (Serge Ndzana, Finance); and Expense Rates, where
  * a rate is set for later and withdrawn again (decision D1). Josiane Ekambi keeps the services.
  *
- * The rates are the ones `ground.ensureMasterDataServices` sets on #D081 Ocean Freight: CMA CGM's 20' in
+ * The rates are the ones `ground.ensureMasterDataServices` sets on Ocean Freight: CMA CGM's 20' in
  * force, and Maersk's set for later. A take that saves a CMA CGM rate for later is withdrawn again by
  * `ground.resetMasterDataServicesTakes`, so every take starts from the same grid.
  */
@@ -66,7 +66,7 @@ module.exports = {
     left: "smartls.praxisls.com",
   },
 
-  /** The ground: branding, company, cast, the TEST sample data and the sample rates of #D081. */
+  /** The ground: branding, company, cast, the TEST sample data and the sample rates of Ocean Freight. */
   async prepare({ log }) {
     await ground.applyBranding(log);
     await ground.ensureCast({ log });
@@ -292,7 +292,7 @@ module.exports = {
               do: async (s) => { await s.wait(1.2); await s.type(search(s, "Search code or name"), "ocean freight", { delay: 60 }); await s.wait(1.6); } },
             { fr: "Il touche la ligne : sa page s'ouvre, avec ses noms, son sens et ce qui l'utilise.",
               en: "He taps the line: its page opens, with its names, its direction and what uses it.",
-              do: async (s) => { await s.click(s.page.getByRole("button", { name: /#D081/ }).first()); await s.wait(1.6); } },
+              do: async (s) => { await s.click(s.page.getByRole("button", { name: /#(D081|R\d+)/ }).first()); await s.wait(1.6); } },
             { fr: "Le chiffre «Rates» compte ses tarifs. Serge le touche : la liste s'ouvre, chaque tarif avec sa compagnie, son conteneur et ses dates.",
               en: "The Rates figure counts its rates. Serge taps it: the list opens, each rate with its shipping line, its container and its dates.",
               do: async (s) => { const rates = s.page.getByRole("button", { name: /Rates$/ }).first(); await bring(s, rates); await s.click(rates); await s.wait(1.8); } },
