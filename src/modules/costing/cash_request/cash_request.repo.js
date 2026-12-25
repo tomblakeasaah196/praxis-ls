@@ -100,19 +100,20 @@ async function listLines(client, id) {
 }
 async function listPayments(client, id) {
   /*
-   * The id as the tie-break, because this order is not only a display: the
-   * payment receipt is NUMBERED from it (DF-2026-0007 / R2), and its running
-   * balance is derived from everything ordered before it. `paid_on` is a DATE,
-   * so two instalments released on one day would order arbitrarily — and two
-   * receipts could each claim to be the second, with two different balances,
-   * both sealed. The receipt projection sorts by the same pair for the same
-   * reason; they must not drift.
+   * In the order they were recorded within a day, because this order is not
+   * only a display: the payment receipt is NUMBERED from it (DF-2026-0007 / R2),
+   * and its running balance is derived from everything ordered before it.
+   * `paid_on` is a DATE, so two instalments released on one day would order
+   * arbitrarily, and the second could take the number and the balance of a
+   * receipt already handed over. The id only settles rows written together.
+   * The receipt projection and the request's page sort by the same three for
+   * the same reason; they must not drift.
    */
   const { rows } = await client.query(
     `SELECT p.*, ta.label AS account_label, ta.currency AS account_currency
        FROM cash_request_payment p
        LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
-      WHERE p.cash_request_id = $1 ORDER BY p.paid_on, p.cash_request_payment_id`,
+      WHERE p.cash_request_id = $1 ORDER BY p.paid_on, p.created_at, p.cash_request_payment_id`,
     [id],
   );
   return rows;

@@ -9,7 +9,7 @@ src = open("client/src/app/layout/areas.ts").read()
 labels = set(re.findall(r'label: "([^"]+)"', src))
 navm = open("client/src/app/layout/nav-model.ts").read()
 labels |= set(re.findall(r'(?:heading|label): "([^"]+)"', navm))
-labels |= {"Search (⌘K)", "Edit shortcuts", "Shortcuts", "Primary"}
+labels |= {"Edit shortcuts", "Shortcuts", "Primary"}
 
 # ---- 2. FR translations (hand-written) ----
 FR = {
@@ -70,7 +70,7 @@ FR = {
  "Templates": "Modèles", "Custom fields": "Champs personnalisés",
  "Pipeline stages": "Étapes du pipeline", "Scheduled reports": "Rapports planifiés",
  "API keys": "Clés API", "Module catalogue": "Catalogue des modules",
- "Mailbox": "Boîte mail", "Search (⌘K)": "Recherche (⌘K)",
+ "Mailbox": "Boîte mail",
  "Edit shortcuts": "Modifier les raccourcis", "Shortcuts": "Raccourcis",
  "Primary": "Principal",
 }

@@ -1280,16 +1280,16 @@ async function loadRecord(client, docType, recordId, opts = {}) {
      * Where this instalment sits in the request: everything paid UP TO AND
      * INCLUDING it, and what was still outstanding after it.
      *
-     * `paid_on, cash_request_payment_id` as the ordering, not `paid_on` alone:
-     * two instalments released on one day would otherwise order arbitrarily,
-     * and the two receipts could both claim to be the second — with two
-     * different balances, both sealed.
+     * The order of `cash_request.repo.listPayments`, not `paid_on` alone: two
+     * instalments released on one day would otherwise order arbitrarily, and
+     * the second could take the number and the balance of a receipt already
+     * handed over.
      */
     const { rows: siblings } = await client.query(
       `SELECT cash_request_payment_id, amount
          FROM cash_request_payment
         WHERE cash_request_id = $1
-        ORDER BY paid_on, cash_request_payment_id`,
+        ORDER BY paid_on, created_at, cash_request_payment_id`,
       [p.cash_request_id],
     );
     let paidToDate = 0;

@@ -181,7 +181,7 @@ ouvrir la liste. **Nothing is waiting on you.** (« Rien ne vous attend. ») s'a
 **Applications** contient une carte pour chaque domaine que vous pouvez ouvrir. Appuyez sur une carte pour
 ouvrir le domaine, ou sur une page qui y figure pour y aller directement. **More** (« Plus ») affiche les autres, et
 **Less** (« Moins ») les masque à nouveau. **Browse everything** (« Tout parcourir ») ouvre la recherche
-([Rechercher avec ⌘K](#gs-search)).
+([Rechercher avec Ctrl+K](#gs-search)).
 
 ![La synthèse et les applications](shot:ct-briefing)
 

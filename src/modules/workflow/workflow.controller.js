@@ -4,6 +4,7 @@ const { asyncHandler, AppError } = require("../../utils/errors");
 const identityCache = require("../../shared/cache/identity-cache");
 const service = require("./workflow.service");
 const { holdsApprove } = require("./approval-permission");
+const { withFacts } = require("./approval-facts");
 
 const actor = (req) => req.user || { user_id: null };
 
@@ -178,7 +179,8 @@ module.exports = {
       const labels = list.length
         ? await require("../dashboard/workspace/workspace.repo").refNumbers(c, list.map((r) => r.entity_ref))
         : {};
-      return list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] }));
+      // A money record also says whose it is, how much and of what day (INV-05).
+      return withFacts(c, list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] })), viewer);
     });
     // What the queue needs to ask the right question: is this the caller's own
     // item, and may they decide it anyway (the CEO, APR-01).

@@ -153,6 +153,7 @@ d("money in another currency (real Postgres)", () => {
       treasury: at("master/treasury_account/treasury_account.service"), treasury360: at("master/treasury-360.service"),
       reconciliation: at("master/reconciliation/reconciliation.service"), statements: at("finance/financial_statement/financial_statement.repo"),
       outflows: at("finance/outflow/outflow.service"), reports: at("vault/report/report.repo"),
+      papers: at("documents/template/template.service"),
     };
     // Who may approve what, and how it is signed, are other suites' subjects.
     jest.spyOn(at("vault/document_signature/signing-proof.service"), "settle")
@@ -227,6 +228,21 @@ d("money in another currency (real Postgres)", () => {
     await refused(() => pay(id, { from: francs, accountAmount: 99000 }), { code: "SAME_CURRENCY" });
     const out = await pay(id, { from: francs });
     expect(await legs(out.entry_id)).toEqual([["6221", 100000, "XAF", 100000], [francs.coa_code, -100000, "XAF", -100000]]);
+  }));
+
+  test("instalments of one day keep the order they were paid in, and each receipt its number and its balance", () => isolated(async () => {
+    const id = await approve(await asked({ amount: 1000 }));
+    const paid = [];
+    for (const amount of [400, 300, 200, 50]) {
+      const { payment } = await pay(id, { from: euros, amount });
+      paid.push(payment.cash_request_payment_id);
+      // Every row of this suite is written in one transaction, so in one instant.
+      await c.query("UPDATE cash_request_payment SET created_at = now() + $2 * interval '1 minute' WHERE cash_request_payment_id = $1", [payment.cash_request_payment_id, paid.length]);
+    }
+    expect((await svc.requests.get(c, id)).payments.map((p) => p.cash_request_payment_id)).toEqual(paid);
+    const receipts = [];
+    for (const paymentId of paid) receipts.push((await svc.papers.loadRecord(c, "CASH_PAYMENT_RECEIPT", paymentId)).data);
+    expect(receipts.map((r) => [r.instalment_no, r.balance])).toEqual([[1, 600], [2, 300], [3, 100], [4, 50]]);
   }));
 
   test("an account is weighed in what it holds: 200,000 euros are not in it, whatever the francs", () => isolated(async () => {
@@ -485,6 +501,23 @@ d("money in another currency (real Postgres)", () => {
     }
     const { procurement } = await require("../../src/modules/operations/operations_file/operations_file.repo").overview(c, file);
     expect(procurement).toEqual({ count: 4, total: 100000 + 600000 + 6100, unconverted: { count: 1, currencies: ["NGN"] } });
+  }));
+
+  test("the lists say each order's and each bill's worth in francs, so a total never adds euros to them", () => isolated(async () => {
+    const { supplier_id: supplier } = await one("INSERT INTO supplier_master (name) VALUES ($1) RETURNING supplier_id", [`Fx lists ${tag}`]);
+    for (const [currency, total, day] of [["XAF", 100000, FEB], ["USD", 10, MAR], ["NGN", 5000, MAR]]) {
+      await c.query("INSERT INTO purchase_order (supplier_id, currency, total_ttc, created_at) VALUES ($1, $2, $3, $4::date)", [supplier, currency, total, day]);
+    }
+    const orders = await svc.orders.list(c, { supplier_id: supplier });
+    expect(Object.fromEntries(orders.map((o) => [o.currency, o.total_ttc_xaf]))).toEqual({ XAF: 100000, USD: 6100, NGN: null });
+    expect(orders[0]).not.toHaveProperty("day");
+    await c.query(
+      `INSERT INTO supplier_invoice (entity_id, supplier_id, currency, fx_rate, amount_ht, vat_total, wht_total, amount_ttc, amount_paid, status)
+       VALUES ($1, $2, 'EUR', 655.957, 100, 0, 0, 100, 25.5, 'POSTED_LOCKED'), ($1, $2, 'XAF', 1, 400, 0, 0, 400, 0, 'POSTED_LOCKED')`,
+      [ENTITY, supplier],
+    );
+    const bills = await svc.bills.list(c, { supplier_id: supplier });
+    expect(Object.fromEntries(bills.map((b) => [b.currency, [Number(b.owed), Number(b.owed_xaf)]]))).toEqual({ EUR: [74.5, 48869], XAF: [400, 400] });
   }));
 
   test("a month without another currency reads as it always did in the general ledger", () => isolated(async () => {

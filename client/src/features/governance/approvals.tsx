@@ -9,6 +9,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
 import { chainName } from "@/lib/names";
+import type { RecordFacts } from "@/lib/record-label";
 import { serverWords } from "@/lib/server-words";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,8 @@ type ApprovalTask = {
   /** The record's number or name when the server read it ("SLAS-CST-2026-0004",
    *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
   entity_label?: string | null;
+  /** Whose money record it is, how much and of what day (INV-05). */
+  entity_facts?: RecordFacts | null;
 };
 /** A leave or mission request opens in its own dialog; an advance has a screen. */
 const opensHere = (r: ApprovalTask) => Boolean(r.leave_employee) && r.leave_kind !== "salary_advance" && !r.decided_on_record;

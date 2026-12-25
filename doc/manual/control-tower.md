@@ -168,7 +168,7 @@ nothing.
 
 **Applications** holds a card for each area you can open. Press a card to open the area, or a page
 named on it to go straight there. **More** shows the rest, and **Less** hides them again. **Browse
-everything** opens search ([Search With ⌘K](#gs-search)).
+everything** opens search ([Search With Ctrl+K](#gs-search)).
 
 ![Briefing and Applications](shot:ct-briefing)
 

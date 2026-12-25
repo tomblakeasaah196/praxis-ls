@@ -122,7 +122,7 @@ company gave you access to: an area you cannot open is not shown.
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing** |
 | The rail | On the left: back and forward, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
-| **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
+| **Search** | Finds any page, record or action ([Search With Ctrl+K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
 | **EN** or **FR**, with its flag | The language you are in now. Press it to change to the other one, or point at it to choose between **English** and **Français**. The change follows you on every device you sign in on, and your emails are written in that language |
@@ -154,14 +154,14 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 
 [Watch: the workspace on a phone](video:p1-first-steps@06:46)
 
-## Search With ⌘K {#gs-search}
+## Search With Ctrl+K {#gs-search}
 
 Search finds pages, tabs, records such as clients, files and invoices, and actions such as **New
 invoice**. It shows only what you can open.
 
 ![Searching for invoices](shot:gs-search)
 
-1. Press **Search** at the top, or press `⌘K` on a Mac (`Ctrl+K` on Windows).
+1. Press **Search** at the top, or press `Ctrl+K` (`⌘K` on a Mac).
 2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
    **Tabs**, records, **Help** and **Actions**.
 3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.
@@ -170,6 +170,8 @@ invoice**. It shows only what you can open.
 > moments of the training videos that show it: press one to play the video from that second.
 
 [Watch: search](video:p1-first-steps@04:46)
+
+[Watch: finding a page from a French word](video:hc1-getting-help@04:30)
 
 ## LIVE and TEST {#gs-live-test}
 
@@ -258,6 +260,10 @@ a step and do it at the same time.
 
 ![Help beside the screen](shot:gs-help)
 
+[Watch: every way to get help, from beginning to end](video:hc1-getting-help@00:00)
+
+[Watch: which one to choose](video:hc1-getting-help@06:53)
+
 ### Open Help Beside a Screen {#gs-open-help}
 
 1. Press **Help** in the rail on the left, or press `?` on any screen (not while typing in a box). On a
@@ -280,6 +286,14 @@ the step or the video moment. When Help has no short answer, the results below i
 Help stays open while you work on a computer. Press `Esc` or **Close Help** to close it.
 
 [Watch: opening Help](video:p1-first-steps@07:19)
+
+[Watch: the small ⓘ on the screen](video:hc1-getting-help@00:36)
+
+[Watch: reading the steps beside the screen](video:hc1-getting-help@01:07)
+
+[Watch: searching Help, and asking a question](video:hc1-getting-help@02:03)
+
+[Watch: Help on a phone](video:hc1-getting-help@06:25)
 
 ### The Help Center {#gs-help-center}
 
@@ -304,6 +318,12 @@ steps you read are numbered for you.
 
 A video you opened shows **Watched** on its card, and one you played to the end shows **Finished**. Your
 company can see who watched its training videos, and for how long: the ⓘ beside a video's title says so.
+
+[Watch: the folders, an article and its steps](video:hc1-getting-help@02:49)
+
+[Watch: finding a video, and playing it from the right second](video:hc1-getting-help@03:35)
+
+[Watch: sending a colleague a link to a moment](video:hc1-getting-help@04:23)
 
 ### See Who Watched a Video {#gs-video-viewers needs="MOD-81 view"}
 

@@ -7,7 +7,8 @@
 "use strict";
 
 const fx = require("./foreign-currency");
-const { sumOf } = require("@praxis/shared").rounding;
+const { decimalsOf } = require("./currency-decimals");
+const { round, sumOf } = require("@praxis/shared").rounding;
 
 /** `where` is the caller's own SQL over `purchase_order`, with its `params`. */
 async function ordersInFrancs(client, where, params = []) {
@@ -30,4 +31,23 @@ async function ordersInFrancs(client, where, params = []) {
   return { count: rows.reduce((s, r) => s + r.n, 0), total: sumOf(amounts, 2), unconverted };
 }
 
-module.exports = { ordersInFrancs };
+/**
+ * The same for a list: each order with `total_ttc_xaf`, null where its currency
+ * has no rate, so a total over the page never adds euros to francs. `day` is the
+ * order's own (a date as text), and does not leave with the rows.
+ */
+async function eachInFrancs(client, rows) {
+  if (!rows.length) return rows;
+  const decimals = await decimalsOf(client, fx.BASE);
+  const rates = new Map();
+  for (const { currency, day } of rows) {
+    const key = `${currency} ${day}`;
+    if (!rates.has(key)) rates.set(key, await fx.rateOrNull(client, currency, day || undefined));
+  }
+  return rows.map(({ day, ...r }) => {
+    const rate = rates.get(`${r.currency} ${day}`);
+    return { ...r, total_ttc_xaf: rate === null ? null : rate === 1 ? Number(r.total_ttc || 0) : round(Number(r.total_ttc || 0) * rate, decimals) };
+  });
+}
+
+module.exports = { ordersInFrancs, eachInFrancs };

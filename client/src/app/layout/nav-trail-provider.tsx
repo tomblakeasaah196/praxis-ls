@@ -33,6 +33,7 @@ import { NavTrailContext, type NavTrailValue } from "./nav-trail-context";
 // half-filled form. Shared with the rail's Alt+R refresh, which has the same
 // problem for the same reason (Option+R types "®").
 import { isEditing } from "@/lib/is-editing";
+import { isApple } from "@/lib/keys";
 
 /** The stack position React Router stamped on this entry. Missing only before
  *  the router's first `replaceState`, where 0 is the right answer anyway. */
@@ -126,9 +127,7 @@ export function NavTrailProvider({ children }: { children: React.ReactNode }) {
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented || e.repeat) return;
       if (isEditing(e.target)) return;
-      const mac = /Mac|iPhone|iPad/.test(
-        navigator.platform || navigator.userAgent,
-      );
+      const mac = isApple();
       const back =
         (e.altKey && !e.ctrlKey && !e.metaKey && e.key === "ArrowLeft") ||
         (mac && e.metaKey && !e.altKey && e.key === "[");

@@ -29,7 +29,7 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({ getGrants: (...a) =>
 const { search: shared } = require("@praxis/shared");
 const service = require("../../src/services/search/search.service");
 const registry = require("../../src/services/search/registry");
-const { recordProvider } = require("../../src/services/search/provider");
+const { recordProvider, isSlip } = require("../../src/services/search/provider");
 const gate = require("../../scripts/check-search-registry");
 const { buildCatalogue, checkSql, checkTables } = require("../../scripts/db/check-query-columns");
 
@@ -186,6 +186,34 @@ describe("the search", () => {
     const c3 = fakeClient();
     await service.search(c3, { q: "ab", allowed: new Set(["MOD-02"]) });
     expect(c3.sql.find((s) => /LIMIT \$4/.test(s.text)).text).not.toMatch(/<%/);
+  });
+
+  it("forgives a slip, not a word that only begins the same way", () => {
+    expect(isSlip("ngeuma", "jean nguema")).toBe(true);
+    expect(isSlip("maresk", "maersk cameroun")).toBe(true);
+    expect(isSlip("contaner", "container cleaning")).toBe(true);
+    expect(isSlip("solta douala", "solta sarl")).toBe(true);
+    // "congé" shares half its trigrams with each of these.
+    expect(isSlip("conge", "container cleaning")).toBe(false);
+    expect(isSlip("conge", "certificate of conformity")).toBe(false);
+    // Another number is another record, and three letters cannot tell.
+    expect(isSlip("0009", "slas-qte-2026-0002")).toBe(false);
+    expect(isSlip("ab cd", "abcd")).toBe(false);
+  });
+
+  it("drops a row found by likeness alone unless it is a slip away, and still fills the group", async () => {
+    const rows = [
+      { id: "1", title: "Typed as it is", search_rank: 2, search_words: "conge annuel" },
+      { id: "2", title: "Container Cleaning", search_rank: 0.5, search_words: "container cleaning" },
+      { id: "3", title: "Congo Terminal", search_rank: 0.57, search_words: "congo terminal" },
+      { id: "4", title: "Congo Fret", search_rank: 0.57, search_words: "congo fret" },
+    ];
+    const c = fakeClient((text) => (/FROM client_master c\b/.test(text) ? rows : []));
+    const out = await service.search(c, { q: "congé", limit: 2, allowed: new Set(["MOD-03"]) });
+    expect(out.groups[0].items.map((i) => i.id)).toEqual(["1", "3"]);
+    const read = c.sql.find((s) => /FROM client_master c\b/.test(s.text) && /LIMIT \$4/.test(s.text));
+    expect(read.text).toMatch(/AS search_words/);
+    expect(read.text).toMatch(/LIMIT \$4 \* 12/);
   });
 
   it("treats a typed % or _ as a letter, not a wildcard", async () => {

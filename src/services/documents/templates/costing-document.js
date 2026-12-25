@@ -41,6 +41,7 @@ const k = require("./kit");
 const incoterms = require("@praxis/shared/data/incoterms");
 const pages = require("./costing-pages");
 const { addUp } = require("./vat-amounts");
+const { rowsReaching } = require("./printed-amounts");
 const { poBoxLine } = require("../../../modules/master/entity-letterhead.service");
 
 /** Lines a one-page sheet prints at full size; past this it tightens by FIT_STEP a line. */
@@ -357,19 +358,21 @@ function build(data, cfg, entity, verify) {
   const title = { fr: "Chiffrage", en: "Costing" };
 
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
-  // Both columns add up to the figure under them (vat-amounts.js), even on a
-  // costing priced in cents. VAT is an amount on every line, 0 where there is
-  // none: our own fees at their rate, a disbursement at the VAT its supplier
-  // charged.
+  // Both columns add up to the figure under them (vat-amounts.js), and those
+  // two to the total, even on a costing priced in cents. VAT is an amount on
+  // every line, 0 where there is none: our own fees at their rate, a
+  // disbursement at the VAT its supplier charged.
   const decimals = k.decimalsOf(ccy, cfg);
-  const amounts = addUp((data.lines || []).map(amountOf), t.total_ht, decimals);
+  const [ht, vat] = addUp([t.total_ht, t.vat_total], t.total_ttc, decimals);
+  const printed = rowsReaching(data.lines, ht, decimals);
+  const amounts = printed.map((l) => l.amount);
   const vatAmounts = addUp(
     (data.lines || []).map((l) => (l.is_disbursement ? Number(l.upstream_vat) || 0 : (amountOf(l) * (Number(l.tax) || 0)) / 100)),
-    t.vat_total,
+    vat,
     decimals,
   );
   const ofDisbursements = (values) => (data.lines || []).reduce((sum, l, i) => (l.is_disbursement ? sum + values[i] : sum), 0);
-  const rows = (data.lines || []).map((l, i) => {
+  const rows = printed.map((l, i) => {
     const [label, code] = lineName(l, lang);
     return {
       label,
@@ -383,10 +386,10 @@ function build(data, cfg, entity, verify) {
 
   const L = (fr, en) => ({ fr, en });
   const totalsRows = [
-    [L("Sous-total (HT)", "Subtotal (excl. VAT)"), k.figure(t.total_ht, ccy, cfg)],
+    [L("Sous-total (HT)", "Subtotal (excl. VAT)"), k.figure(ht, ccy, cfg)],
     has(t.disbursement_total) && Number(t.disbursement_total) > 0
       ? [L("dont débours (au coût)", "of which disbursements (at cost)"), k.figure(ofDisbursements(amounts), ccy, cfg), "sub"] : null,
-    [L("TVA", "VAT"), k.figure(t.vat_total, ccy, cfg)],
+    [L("TVA", "VAT"), k.figure(vat, ccy, cfg)],
     has(t.upstream_vat_total) && Number(t.upstream_vat_total) > 0
       ? [L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), k.figure(ofDisbursements(vatAmounts), ccy, cfg), "sub"] : null,
     [L("Total estimé (TTC)", "Total estimate (incl. VAT)"), k.money(t.total_ttc, ccy, cfg), "g"],

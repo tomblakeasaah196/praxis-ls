@@ -703,6 +703,12 @@ function FileSheet() {
     }
   }
 
+  /** A window says why its own step was refused, and never an older refusal. */
+  const openAfresh = (setOpen: (open: boolean) => void) => {
+    setActionError(null);
+    setOpen(true);
+  };
+
   async function commitLine(line: api.ReconLine) {
     const draft = drafts[line.costing_line_id];
     if (draft === undefined) return;
@@ -856,10 +862,10 @@ function FileSheet() {
                 )}
                 {s.status === "SUBMITTED" && can("validate") && (
                   <>
-                    <Button loading={busy} onClick={() => setSettleOpen(true)}>
+                    <Button loading={busy} onClick={() => openAfresh(setSettleOpen)}>
                       {tr("Settle")}
                     </Button>
-                    <Button variant="outline" disabled={busy} onClick={() => setRejectOpen(true)}>
+                    <Button variant="outline" disabled={busy} onClick={() => openAfresh(setRejectOpen)}>
                       {tr("Send Back")}
                     </Button>
                   </>
@@ -1121,6 +1127,7 @@ function FileSheet() {
       {rejectOpen && (
         <SendBackModal
           busy={busy}
+          refused={actionError}
           onClose={() => setRejectOpen(false)}
           onSend={async (reason) => {
             if (await run(() => api.rejectReconciliation(dossierId, reason))) setRejectOpen(false);
@@ -1134,6 +1141,7 @@ function FileSheet() {
           currency={currency}
           decimals={decimals}
           busy={busy}
+          refused={actionError}
           onClose={() => setSettleOpen(false)}
           onSettle={async (returned) => {
             if (await run(() => api.settleReconciliation(dossierId, returned))) {
@@ -1353,10 +1361,12 @@ function SendStatementModal({
 
 function SendBackModal({
   busy,
+  refused,
   onClose,
   onSend,
 }: {
   busy: boolean;
+  refused: string | null;
   onClose: () => void;
   onSend: (reason: string) => void;
 }) {
@@ -1374,6 +1384,7 @@ function SendBackModal({
         <Field label={tr("Reason")} required>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
         </Field>
+        {refused && <ErrorState message={refused} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
@@ -1403,6 +1414,7 @@ function SettleModal({
   currency,
   decimals,
   busy,
+  refused,
   onClose,
   onSettle,
 }: {
@@ -1411,6 +1423,7 @@ function SettleModal({
   currency: string;
   decimals: number;
   busy: boolean;
+  refused: string | null;
   onClose: () => void;
   onSettle: (returned: Record<string, number>) => void;
 }) {
@@ -1431,6 +1444,9 @@ function SettleModal({
   const total = Object.values(figures).reduce((s, v) => s + v, 0);
   const asked = useDebounced(JSON.stringify(figures), 300);
   const preview = useResource(() => api.previewSettlement(dossierId, JSON.parse(asked)), [dossierId, asked]);
+  // The last answer stays until the next one is in: the window would jump at every figure typed.
+  const owedRef = React.useRef(preview.data);
+  owedRef.current = preview.data ?? owedRef.current;
   // POST /reconciliation/:id/settle is Finance's `validate` on MOD-76.
   const can = useCan("MOD-76");
 
@@ -1487,7 +1503,8 @@ function SettleModal({
           </Callout>
         )}
         {preview.error && <ErrorState message={preview.error} />}
-        {preview.data && <StillOwed left={preview.data} />}
+        {!preview.error && owedRef.current && <StillOwed left={owedRef.current} />}
+        {refused && <ErrorState message={refused} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}

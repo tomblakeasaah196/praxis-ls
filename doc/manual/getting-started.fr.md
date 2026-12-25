@@ -131,7 +131,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 | Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances ») |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation ») |
 | Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Search** (« Rechercher »), **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
-| **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
+| **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec Ctrl+K](#gs-search)) |
 | **Clock In** (« Pointer ») | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
 | **EN** ou **FR**, avec son drapeau | La langue où vous êtes en ce moment. Appuyez dessus pour passer à l'autre, ou placez le pointeur dessus pour choisir entre **English** et **Français**. Le changement vous suit sur chaque appareil où vous vous connectez, et vos e-mails sont écrits dans cette langue |
@@ -164,14 +164,14 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 
 [Vidéo : l'espace de travail sur un téléphone](video:p1-first-steps@06:46)
 
-## Rechercher avec ⌘K {#gs-search}
+## Rechercher avec Ctrl+K {#gs-search}
 
 La recherche trouve les pages, les onglets, les fiches (clients, dossiers, factures) et les actions, par
 exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous pouvez ouvrir.
 
 ![Rechercher des factures](shot:gs-search)
 
-1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `⌘K` sur Mac (`Ctrl+K` sous Windows).
+1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `Ctrl+K` (`⌘K` sur Mac).
 2. Tapez quelques mots : le nom d'une page, le nom d'un client, un numéro de dossier. Les résultats sont
    groupés : **Pages**, **Tabs** (« Onglets »), fiches, **Help** (« Aide ») et **Actions**.
 3. Appuyez sur un résultat, ou déplacez-vous avec les touches fléchées et appuyez sur `Enter`. `Esc` ferme la
@@ -182,6 +182,8 @@ exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous
 > cette seconde.
 
 [Vidéo : la recherche](video:p1-first-steps@04:46)
+
+[Vidéo : trouver une page avec un mot français](video:hc1-getting-help@04:30)
 
 ## LIVE et TEST {#gs-live-test}
 
@@ -276,6 +278,10 @@ vous lisez une étape et vous la faites en même temps.
 
 ![L'aide à côté de l'écran](shot:gs-help)
 
+[Vidéo : toutes les façons d'obtenir de l'aide, du début à la fin](video:hc1-getting-help@00:00)
+
+[Vidéo : laquelle choisir](video:hc1-getting-help@06:53)
+
 ### Ouvrir l'aide à côté d'un écran {#gs-open-help}
 
 1. Appuyez sur **Help** (« Aide ») dans le rail à gauche, ou sur `?` depuis n'importe quel écran (pas
@@ -293,7 +299,7 @@ vous lisez une étape et vous la faites en même temps.
    de l'aide pour prévenir l'équipe Praxis, avec une capture d'écran
    ([Signaler un problème](#sf-report)).
 
-Quand Praxis AI est activé dans votre entreprise, **Ask** (« Demander ») se trouve à côté de **Search Help**.
+Quand Praxis AI est activé dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
 Tapez une question et appuyez sur **Ask**, ou sur `Enter` : la réponse, **Answer** (« Réponse »), tient en
 quelques phrases tirées du guide et des vidéos que vous pouvez ouvrir. Chaque phrase porte les numéros des
 sources sur lesquelles elle s'appuie, listées en dessous. Appuyez sur une source pour ouvrir l'étape ou le moment
@@ -303,6 +309,14 @@ L'aide reste ouverte pendant que vous travaillez sur un ordinateur. Appuyez sur 
 (« Fermer l'aide ») pour la fermer.
 
 [Vidéo : ouvrir l'aide](video:p1-first-steps@07:19)
+
+[Vidéo : le petit ⓘ sur l'écran](video:hc1-getting-help@00:36)
+
+[Vidéo : lire les étapes à côté de l'écran](video:hc1-getting-help@01:07)
+
+[Vidéo : chercher dans l'aide, et poser une question](video:hc1-getting-help@02:03)
+
+[Vidéo : l'aide sur un téléphone](video:hc1-getting-help@06:25)
 
 ### Le centre d'aide {#gs-help-center}
 
@@ -334,6 +348,12 @@ sont numérotées pour vous.
 Une vidéo que vous avez ouverte porte **Watched** (« Vue ») sur sa carte, et une vidéo regardée jusqu'au bout
 porte **Finished** (« Terminée »). Votre entreprise peut voir qui a regardé ses vidéos de formation, et pendant
 combien de temps : le ⓘ à côté du titre d'une vidéo le dit.
+
+[Vidéo : les dossiers, un article et ses étapes](video:hc1-getting-help@02:49)
+
+[Vidéo : trouver une vidéo, et la lire à la bonne seconde](video:hc1-getting-help@03:35)
+
+[Vidéo : envoyer à un collègue le lien d'un moment](video:hc1-getting-help@04:23)
 
 ### Voir qui a regardé une vidéo {#gs-video-viewers needs="MOD-81 view"}
 

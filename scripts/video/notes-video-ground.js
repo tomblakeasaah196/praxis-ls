@@ -331,4 +331,4 @@ async function ensureNotesVideoData(log = console.warn) {
   await lay("blank");
 }
 
-module.exports = { ensureNotesVideoData, lay, laySent, changeElsewhere, filePath, ID, MEETING, CLIENT, FILE_TITLE, WRITTEN, TASK_TITLE, liveClient, with_, people };
+module.exports = { ensureNotesVideoData, lay, laySent, changeElsewhere, filePath, ID, MEETING, CLIENT, FILE_TITLE, WRITTEN, TASK_TITLE, liveClient, with_, people, clockIn };

@@ -87,7 +87,7 @@ function stamp(sec) {
   return `${p(h)}:${p(m)}:${p(s)},${p(ms === 1000 ? 999 : ms, 3)}`;
 }
 
-async function assemble(plan, out, { audioDir, python }) {
+async function assemble(plan, out, { audioDir, python, part = false, takes = out }) {
   const work = path.join(out, "work");
   fs.mkdirSync(work, { recursive: true });
   const shooter = await cards.open();
@@ -113,7 +113,7 @@ async function assemble(plan, out, { audioDir, python }) {
     };
 
     for (const [k, shot] of plan.shots.entries()) {
-      const take = takeOf(shot, out);
+      const take = takeOf(shot, takes);
       const length = take.end - take.start;
       if (!chapters.length || chapters[chapters.length - 1].number !== shot.chapter)
         chapters.push({ number: shot.chapter, title: `${shot.chapterName} / ${shot.chapterEn}`, name: shot.chapterName, en: shot.chapterEn, start: offset });
@@ -154,7 +154,7 @@ async function assemble(plan, out, { audioDir, python }) {
         ffmpeg(["-loop", "1", "-framerate", String(FPS), "-i", still, "-f", "concat", "-safe", "0", "-i", barList,
           "-filter_complex", `[1:v]fps=${FPS},scale=1920:120[b];[0:v][b]vstack=inputs=2,format=yuv420p[v]`, "-map", "[v]", ...enc]);
       } else {
-        const shotDir = path.join(out, "shots", shot.id);
+        const shotDir = path.join(takes, "shots", shot.id);
         const frames = take.frames.map((f) => ({ file: path.join(shotDir, f.file), t: f.t - take.start }));
         const frameList = path.join(work, `frames-${shot.id}.txt`);
         concatList(frameList, frames, 0, length);
@@ -202,6 +202,9 @@ async function assemble(plan, out, { audioDir, python }) {
     fs.writeFileSync(path.join(out, `${plan.file}.${lang}.srt`), rows.join("\n"));
     fs.writeFileSync(path.join(out, `${plan.file}.${lang}.vtt`), vtt(subtitles[lang]));
   }
+
+  // One chapter for a finished film (replace-chapter.js): that film has its own manifest and poster.
+  if (part) return { final, length: offset, cues, subtitles, meta: plan.meta };
 
   // The Help Center's files. The poster is the opening card, as a viewer first sees the video.
   const manifest = buildManifest(plan, { cues, chapters, length: offset });

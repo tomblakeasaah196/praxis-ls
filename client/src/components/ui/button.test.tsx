@@ -4,13 +4,16 @@
  * It read the English word only, so every button of the French interface was
  * plain where the English one had its icon (24/12/2026).
  */
-import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import i18n, { tr } from "@/lib/i18n";
 import { Button } from "./button";
 
 const drawing = (label: string) => {
-  const { unmount } = render(<Button>{label}</Button>);
-  const svg = screen.getByRole("button", { name: label }).querySelector("svg");
+  const { unmount, container } = render(<Button>{label}</Button>);
+  const svg = container.querySelector("button svg");
   const html = svg && svg.innerHTML;
   unmount();
   return html;
@@ -44,6 +47,49 @@ describe("the icon of a button", () => {
   ])("%s and « %s » carry the same one", (en, fr) => {
     expect(drawing(en)).toBeTruthy();
     expect(drawing(fr)).toBe(drawing(en));
+  });
+
+  /* The French of a label may start with any word. What is looked at is the
+     English behind it, so no translation can take an icon away (WSP-08). */
+  describe("on a French screen", () => {
+    afterEach(() => i18n.changeLanguage("en"));
+
+    it.each([
+      ["Mark All Read", "Tout marquer comme lu"],
+      ["Create Another", "En créer un autre"],
+      ["Find Matches", "Rapprocher"],
+      ["Record Advance", "Enregistrer l'avance"],
+      ["Search again", "Relancer la recherche"],
+      // « Exportation » is also the word for a direction, which has no icon.
+      ["Export", "Exportation"],
+    ])("%s keeps its icon as « %s »", async (en, fr) => {
+      const inEnglish = drawing(en);
+      await i18n.changeLanguage("fr");
+      expect(tr(en)).toBe(fr);
+      expect(inEnglish).toBeTruthy();
+      expect(drawing(tr(en))).toBe(inEnglish);
+    });
+
+    it("gives none to a label that has none in English", async () => {
+      expect(drawing("Withdraw Request")).toBeNull();
+      await i18n.changeLanguage("fr");
+      expect(tr("Withdraw Request")).toBe("Retirer la demande");
+      expect(drawing(tr("Withdraw Request"))).toBeNull();
+    });
+
+    it("no button of the app loses its icon", async () => {
+      const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
+      const labels = new Set<string>();
+      for (const f of files)
+        for (const [button] of readFileSync(join("src", f), "utf8").matchAll(/<Button\b[\s\S]*?<\/Button>/g))
+          for (const [, label] of button.matchAll(/\btr\(\s*"([^"]+)"/g))
+            // A longer one is the sentence of a hint, not a label.
+            if (label.length <= 60) labels.add(label);
+      expect(labels.size).toBeGreaterThan(500);
+      const withIcon = [...labels].filter((l) => drawing(l));
+      await i18n.changeLanguage("fr");
+      expect(withIcon.filter((l) => !drawing(tr(l)))).toEqual([]);
+    });
   });
 
   it("belongs to the whole first word", () => {

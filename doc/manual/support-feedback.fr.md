@@ -31,6 +31,8 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
 
 [Vidéo : signaler un problème sur un téléphone](video:mt2-support@03:31)
 
+[Vidéo : le bulletin qui ne se télécharge pas, et la réponse](video:hc1-getting-help@05:39)
+
 ### Envoyer un ticket {#sf-send}
 
 1. Sur l'écran où se trouve le problème, appuyez sur **Report a Problem** (« Signaler un problème »). La

@@ -27,7 +27,7 @@ import { act, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, optionsOf } from "@/test/choose";
 
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -406,6 +406,32 @@ describe("the sheet", () => {
     await user.click(box.getByRole("button", { name: "Settle" }));
     await waitFor(() => expect(asked).toHaveBeenCalledWith(`/costing/reconciliations/${DOSSIER}/settle`, { method: "POST", body: { returned: { "cl-1": 10000 } } }));
     asked.mockRestore();
+  });
+
+  /** The refusal used to land on the page behind the window: the button seemed to do nothing. */
+  it.each([
+    ["Settle", "settle", async () => {}],
+    ["Send Back", "reject", async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(within(screen.getByRole("dialog")).getByRole("textbox", { name: /Reason/ }), "The haulage is wrong");
+    }],
+  ])("says inside the window why %s was refused, and forgets it once closed", async (button, route, fill) => {
+    const user = userEvent.setup();
+    const why = "The advance of payment request DFR-2026-0007 already has more handed back.";
+    renderScreen(<ReconciliationPage />, {
+      routes: {
+        ...routes(sheet({ status: "SUBMITTED", reconciliation_id: "r-1" })),
+        [`/costing/reconciliations/${DOSSIER}/${route}`]: apiError(422, why, "REGIE_OVER_RETIRED"),
+        [`/costing/reconciliations/${DOSSIER}/settle/preview`]: { currency: "XAF", held: [], unheld: 0 },
+      },
+    });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: button }));
+    await fill(user);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: button }));
+    expect(await within(screen.getByRole("dialog")).findByText(why)).toBeInTheDocument();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: button }));
+    expect(within(screen.getByRole("dialog")).queryByText(why)).toBeNull();
   });
 
   it("stops offering the editor once the sheet is with Finance", async () => {

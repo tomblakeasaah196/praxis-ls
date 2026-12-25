@@ -32,6 +32,8 @@ them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 
 [Watch: Report a Problem on a phone](video:mt2-support@03:31)
 
+[Watch: the payslip that does not download, and the answer](video:hc1-getting-help@05:39)
+
 ### Send a Ticket {#sf-send}
 
 1. On the screen where the problem is, press **Report a Problem**. The window opens over that screen.
