@@ -40365,7 +40365,7 @@ export const fr: Dict = {
     "A raw CSS font-family. It only shows where the font is installed or self-hosted; the library above is guaranteed on every device.": "Une valeur CSS font-family. La police ne s'affiche que là où elle est installée ou hébergée ; celles de la liste ci-dessus s'affichent sur tous les appareils.",
     "About {{what}}": "À propos : {{what}}",
     "All_notifications": "Toutes",
-    "Sales & CRM": "Ventes et CRM",
+    "Sales & CRM": "Ventes & CRM",
     "Push delivery isn't set up on this deployment yet. Your administrator needs to generate a VAPID keypair in the Platform Console.": "L'envoi des notifications push n'est pas encore configuré ici. Votre administrateur doit générer une paire de clés VAPID dans la console de la plateforme.",
     "This workspace is missing the push tables. Your administrator needs to run the outstanding database migrations.": "Il manque les tables des notifications push dans cet espace. Votre administrateur doit lancer les migrations en attente de la base de données.",
     "This device was registered against an older signing key and has been reconnected. Send the test again.": "Cet appareil était enregistré avec une ancienne clé et vient d'être reconnecté. Renvoyez le test.",
