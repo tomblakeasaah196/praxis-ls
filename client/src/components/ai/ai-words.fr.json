@@ -1258,6 +1258,7 @@
     "value_amount": "Valeur",
     "vat_amount": "Montant de TVA",
     "vat_percent": "TVA (%)",
+    "vat_reason": "Motif de l'absence de TVA",
     "vat_registered": "Assujettie à la TVA",
     "vat_total": "Total TVA",
     "vault_id": "Document",

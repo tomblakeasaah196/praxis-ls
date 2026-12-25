@@ -49,6 +49,35 @@ describe("a charge paid for the client", () => {
   });
 });
 
+/* Owner, 23/12/2026: "own fees start at 19.25%, choosing 0% needs a written reason". */
+describe("a service with no VAT", () => {
+  const needs = (l, facts) => m.needsVatReason(service(l), facts);
+
+  test("says why, whether no VAT was picked or a rate of 0 %", () => {
+    expect(needs({}, { rate: null, ruled: 19.25 })).toBe(true);
+    expect(needs({}, { rate: "0.0000", ruled: 19.25 })).toBe(true);
+    expect(needs({}, { rate: null, ruled: null })).toBe(true);
+    expect(needs({}, {})).toBe(true);
+    expect(needs({}, { rate: "19.2500", ruled: 19.25 })).toBe(false);
+  });
+
+  test("nothing is asked where nobody chose it", () => {
+    // Paid for the client: it carries no VAT of ours.
+    expect(m.needsVatReason(passedOn(), {})).toBe(false);
+    // Sold at 0 % by the dictionary itself, which is the accountant's word.
+    expect(needs({}, { rate: null, ruled: "0.0000" })).toBe(false);
+    // No price yet, and a company that charges no VAT.
+    expect(needs({ unit_price: 0 }, {})).toBe(false);
+    expect(needs({}, { charged: false })).toBe(false);
+  });
+
+  test("a reason has at least ten characters that say something", () => {
+    for (const none of [null, undefined, "", "exempt", "         .", "  exempted  "]) expect(m.vatReasonGiven(none)).toBe(false);
+    expect(m.vatReasonGiven("Exempt: transit")).toBe(true);
+    expect(m.VAT_REASON_MIN).toBe(10);
+  });
+});
+
 describe("whole in its currency (E2E-83)", () => {
   const byTheKilo = { is_disbursement: false, qty: 1001, unit_price: 12.5, unit_cost: 10.25 };
 

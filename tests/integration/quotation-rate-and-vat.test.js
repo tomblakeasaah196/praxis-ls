@@ -12,6 +12,11 @@
  * on the paper and in the books. A service sold without VAT says why before it
  * is approved, and Finance may correct either before the invoice is posted.
  *
+ * WHAT WAS REALLY PAID (owner, 23/12/2026). A charge paid for the client may be
+ * billed at the cost recorded on its file, supplier VAT included, with no
+ * reason. Anything else that is not the quoted price still needs one, and a
+ * quoted line is billed once.
+ *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
  * `migrations` job sets them; skipped otherwise, like every suite here.
@@ -425,6 +430,118 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       expect(await vatBooked(row.entry_id)).toBe(-1925);
       expect(Number(row.total_ttc)).toBe(61925);
       expect((await paper("CREDIT_NOTE", noteId)).data.totals).toMatchObject({ vat_total: 1925 });
+    }));
+  });
+
+  describe("what the file really paid", () => {
+    const REASON = { pricingOverride: { reason: "Agreed with the client by email" } };
+    /** What a posted supplier bill leaves: the cost on the file, VAT included, and the bill that says how much of it is VAT. */
+    async function paid(dossierId, net, vat, item = port) {
+      const { supplier_id: supplierId } = await one("INSERT INTO supplier_master (name) VALUES ($1) RETURNING supplier_id", [`Example Terminal ${tag}`]);
+      const { supplier_invoice_id: billId } = await one(
+        `INSERT INTO supplier_invoice (entity_id, supplier_id, dossier_id, amount_ht, vat_total, amount_ttc, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'POSTED_LOCKED') RETURNING supplier_invoice_id`, [ENTITY, supplierId, dossierId, net, vat, net + vat]);
+      await c.query("INSERT INTO supplier_invoice_line (supplier_invoice_id, dictionary_item_id, label, qty, unit_price, vat_amount, line_no) VALUES ($1, $2, 'Terminal handling', 1, $3, $4, 1)", [billId, item, net, vat]);
+      await c.query("INSERT INTO cost_entry (dossier_id, dictionary_item_id, category, amount, spent_on) VALUES ($1, $2, 'procurement', $3, $4)", [dossierId, item, net + vat, day(0)]);
+    }
+    const accepted = async (lines, extra) => {
+      const q = await quote(lines, extra);
+      await send(q.id);
+      await quotations.accept(c, { id: q.id, actor });
+      return q;
+    };
+    const bill = (on, lines, extra = {}) => invoices.createDraft(c, { entityId: ENTITY, clientId: on.clientId, dossierId: on.dossierId, lines, actor, ...extra });
+    const real = (over = {}) => ({ dictionary_item_id: port, label: "Port dues", qty: 1, unit_price: 50000, supplier_vat_amount: 9625, ...over });
+    const costOf = async (on, invoiceId = null) => (await invoices.realCosts(c, { dossierId: on.dossierId, invoiceId })).find((r) => r.dictionary_item_id === port);
+    const audited = async () => (await c.query("SELECT entity_ref, after_json FROM immutable_ledger WHERE action = 'final_invoice.billed_at_real_cost'")).rows;
+
+    test("is billed with no reason, supplier VAT included, and the audit log says so", isolated(async () => {
+      const q = await accepted([clearing(100000), dues(30000)]);
+      await refused(() => bill(q, [real()]), {
+        code: "NOT_PRICED_BY_QUOTATION", details: { violations: [expect.objectContaining({ code: "PRICE_MISMATCH", quoted: 30000, billed: 59625, vat_included: true })] },
+      });
+      expect(await costOf(q)).toMatchObject({ quoted: 30000, recorded: 0, billed: 0, left: 0, left_vat: 0 });
+
+      await paid(q.dossierId, 50000, 9625);
+      expect(await costOf(q)).toEqual({ dictionary_item_id: port, quoted: 30000, recorded: 59625, billed: 0, left: 59625, left_vat: 9625 });
+      const made = await bill(q, [clearing(100000), real()]);
+      expect(made).toMatchObject({ pricing_override_reason: null });
+      expect(made.lines.map((l) => [Number(l.line_ht), l.is_disbursement])).toEqual([[100000, false], [59625, true]]);
+      expect(await audited()).toEqual([{ entity_ref: "invoice:new", after_json: expect.objectContaining({ quotation_id: q.id, charges: [expect.objectContaining({ dictionary_item_id: port })] }) }]);
+      const { posted } = await invoices.submit(c, { invoiceId: made.invoice_id, entryDate: day(0), actor });
+      expect(posted.totals).toMatchObject({ subtotal_ht: 100000, disbursement_total: 59625, tax_total: 19250, total: 178875 });
+    }));
+
+    test("another amount than the cost, or the quoted price, still needs the reason", isolated(async () => {
+      const q = await accepted([dues(30000)]);
+      await paid(q.dossierId, 50000, 9625);
+      for (const over of [{ unit_price: 50002 }, { supplier_vat_amount: null }, { unit_price: 60000, supplier_vat_amount: 11550 }]) {
+        await refused(() => bill(q, [real(over)]), { code: "NOT_PRICED_BY_QUOTATION" });
+      }
+      // One franc apart is a price for one that does not divide.
+      await bill(q, [real({ unit_price: 50001 })]);
+      expect(await audited()).toHaveLength(1);
+      // The price the client accepted never needs one.
+      const other = await accepted([dues(30000)]);
+      await paid(other.dossierId, 50000, 9625);
+      await bill(other, [dues(30000)]);
+      expect(await audited()).toHaveLength(1);
+    }));
+
+    test("what the file's other invoices bill is not billed again", isolated(async () => {
+      const q = await accepted([dues(30000)]);
+      await paid(q.dossierId, 50000, 9625);
+      const first = await bill(q, [dues(30000)]);
+      expect(await costOf(q)).toMatchObject({ billed: 30000, left: 29625, left_vat: 9625 });
+      // Its own lines are not "already billed" while it is being changed.
+      expect(await costOf(q, first.invoice_id)).toMatchObject({ billed: 0, left: 59625 });
+      await refused(() => bill(q, [real()]), { code: "NOT_PRICED_BY_QUOTATION" });
+      await bill(q, [real({ unit_price: 20000 })]);
+      expect(await costOf(q)).toMatchObject({ billed: 59625, left: 0, left_vat: 0 });
+      await c.query("UPDATE invoice SET status = 'CANCELLED' WHERE invoice_id = $1", [first.invoice_id]);
+      expect(await costOf(q)).toMatchObject({ billed: 29625, left: 30000 });
+    }));
+
+    test("never covers our own service, nor a charge the client never saw on the quotation", isolated(async () => {
+      const q = await accepted([clearing(100000)]);
+      await paid(q.dossierId, 120000, 0, fee);
+      await paid(q.dossierId, 50000, 9625);
+      await refused(() => bill(q, [clearing(120000)]), { details: { violations: [expect.objectContaining({ code: "PRICE_MISMATCH" })] } });
+      await refused(() => bill(q, [real()]), { details: { violations: [expect.objectContaining({ code: "NOT_QUOTED" })] } });
+      expect(await costOf(q)).toMatchObject({ quoted: null, recorded: 59625 });
+      expect(await bill(q, [real()], REASON)).toMatchObject({ pricing_override_reason: REASON.pricingOverride.reason });
+    }));
+
+    test("in euros it is compared in francs, with what the quotation said beside it", isolated(async () => {
+      const q = await accepted([dues(40, { supplier_vat_amount: 7.7 })], { currency: "EUR" });
+      await paid(q.dossierId, 50000, 9625);
+      expect(await costOf(q)).toMatchObject({ quoted: Math.round(47.7 * 655.957), recorded: 59625, left: 59625 });
+      expect((await bill(q, [real()])).lines.map((l) => Number(l.line_ht))).toEqual([59625]);
+    }));
+
+    test("a quoted line is billed once: in parts up to its quantity, never twice", isolated(async () => {
+      const q = await accepted([clearing(1000, { qty: 40 })]);
+      const part = (qty) => clearing(1000, { qty });
+      await bill(q, [part(25), part(15)]);
+      await bill(q, [part(42)]);
+      await refused(() => bill(q, [part(40), part(40)]), {
+        code: "NOT_PRICED_BY_QUOTATION", details: { violations: [expect.objectContaining({ line_no: 2, code: "QUOTED_ONCE", quoted: 40 })] },
+      });
+      await bill(q, [part(40), part(40)], REASON);
+      // Two boxes billed for one quoted: covered by what the file really paid for both.
+      const boxes = await accepted([dues(30000)]);
+      const two = [real({ unit_price: 30000, supplier_vat_amount: null }), real({ unit_price: 20000 })];
+      await refused(() => bill(boxes, two), { code: "NOT_PRICED_BY_QUOTATION" });
+      await paid(boxes.dossierId, 50000, 9625);
+      expect((await bill(boxes, two)).lines).toHaveLength(2);
+    }));
+
+    test("a line typed by hand and known by its price alone is named before the invoice is submitted", isolated(async () => {
+      const q = await accepted([clearing(100000), { dictionary_item_id: null, label: "Forklift at the depot", qty: 1, unit_price: 60000, unit_cost: 0, tax_code_id: std }]);
+      const lift = await charge("Handling", "REVENUE", "7061", std);
+      const { invoice_id: invoiceId } = await bill(q, [clearing(100000), { dictionary_item_id: lift, label: "Handling", qty: 1, unit_price: 60000 }]);
+      const { by_price: byPrice } = await invoices.previewTotals(c, { invoiceId, entryDate: day(0) });
+      expect(byPrice).toEqual([{ line_no: 2, label: "Handling", quoted_as: "Forklift at the depot" }]);
     }));
   });
 });

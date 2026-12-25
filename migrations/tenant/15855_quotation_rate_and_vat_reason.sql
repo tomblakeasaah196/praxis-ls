@@ -27,6 +27,11 @@
 --   invoice_line.vat_reason      the same, brought from the quotation or
 --                                written by Finance before the invoice is posted
 --
+-- On an invoice an EMPTY reason and none at all are two things. Empty: no VAT
+-- was chosen, and why is still owed. None, with no tax code either: nobody said
+-- (every line written before this), and the charge's own rule decides, as it
+-- always did.
+--
 -- ── THE 13791 RULE ─────────────────────────────────────────────────────────
 -- Existing tables gain PLAIN columns only.
 --
@@ -57,8 +62,8 @@ ALTER TABLE invoice ADD COLUMN IF NOT EXISTS quotation_id uuid;
 COMMENT ON COLUMN quotation.fx_rate IS
   'What one unit of the quotation''s currency is worth in francs, fixed when it was first sent (15855). NULL on a draft, and on a quotation in francs.';
 COMMENT ON COLUMN quotation_line.vat_reason IS
-  'Why this service carries no VAT (15855). NULL on a taxed line, and on a charge paid for the client, which never carries ours.';
+  'Why this service carries no VAT (15855). NULL on a taxed line, while the reason is still owed, and on a charge paid for the client, which never carries our VAT.';
 COMMENT ON COLUMN invoice_line.vat_reason IS
-  'Why this service carries no VAT (15855). NULL on a taxed line, and on a charge paid for the client, which never carries ours.';
+  'Why this service carries no VAT (15855). Empty: no VAT was chosen and the reason is still owed. NULL with no tax_code_id: nobody said, the charge''s own rule decides.';
 COMMENT ON COLUMN invoice.quotation_id IS
   'The quotation this invoice was made from (15855). NULL on one written by hand, which is checked against its file''s accepted quotation.';

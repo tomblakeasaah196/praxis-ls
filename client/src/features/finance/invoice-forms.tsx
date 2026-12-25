@@ -8,7 +8,7 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr, tv } from "@/lib/i18n";
 import { boxName } from "@/lib/container-types";
 import { lineName } from "@/lib/dict-label";
-import { amount, money } from "@/lib/format";
+import { amount, money, num } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { BooksDayNotice } from "@/components/books-day";
@@ -123,7 +123,9 @@ function differenceText(d: Difference): string {
       ? tv("{{line}}: quoted as a disbursement, billed as a service", { line })
       : tv("{{line}}: quoted as a service, billed as a disbursement", { line });
   }
-  if (d.code === "QUOTED_ONCE") return tv("{{line}}: billed on more lines than the quotation has. Put the whole quantity on one line.", { line });
+  if (d.code === "QUOTED_ONCE") {
+    return tv("{{line}}: billed on several lines that together pass the quantity quoted ({{count}}). Remove the extra one, or put the whole quantity on one line.", { line, count: num(d.quoted) });
+  }
   return d.code === "NO_PRICE" ? tv("{{line}}: no price", { line }) : tv("{{line}}: not on the quotation", { line });
 }
 

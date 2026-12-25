@@ -29,8 +29,8 @@
  *                   note for every real-world variance.
  *
  * An extra line NOT on the quotation is a violation: that is precisely how an
- * unagreed charge reaches a client's bill. So is the same quoted line billed
- * twice on one invoice.
+ * unagreed charge reaches a client's bill. So is one quoted line billed twice
+ * on the same invoice; in parts it may be, up to the quantity quoted.
  *
  * A charge paid for the client may be billed at what the file really paid
  * instead (`atRealCost`): nothing is added to it either way.
@@ -76,8 +76,13 @@ const known = (ln) => ({
 const SAME_CHARGE = [["box", "words", "price"], ["box", "words"], ["box", "price"], ["box"], ["words", "price"], ["words"], ["price"], []];
 const TYPED_BY_HAND = [["words", "price"], ["words"], ["price"]];
 
+/** A line's quantity in whole ten-thousandths, as it is stored. */
+const quantityOf = (ln) => units(Number(asked(ln).qty) || 1, 4);
+
 /**
- * The quoted line each invoice line bills, and each quoted line once.
+ * The quoted line each invoice line bills, and each quoted line once: on one
+ * line whatever its quantity, or on several that together do not go past the
+ * quantity quoted.
  *
  * By the catalogue item, then by the container type (0663): a quotation may
  * price "THC" differently for a 20' and a 40', and collapsing those would let
@@ -88,29 +93,34 @@ const TYPED_BY_HAND = [["words", "price"], ["words"], ["price"]];
  * words; and by its price once Finance has given it the charge it posts under,
  * which it must have before the invoice can be posted.
  *
- * @returns {{quoted: object|null, by_price?: boolean, taken?: boolean}[]} one
- *   for each line: `by_price` when nothing but the price says so, which a
- *   person checks; `taken` when the quotation has the charge, and other lines
- *   of this invoice already bill it
+ * @returns {{quoted: object|null, by_price?: boolean, taken?: object}[]} one for
+ *   each line: `by_price` when nothing but the price says so, which a person
+ *   checks; `taken`, the quoted line that other lines of this invoice bill
+ *   already
  */
 function matchQuoted(lines, quotedLines) {
   const billed = lines.map(known);
   const offered = quotedLines.map(known);
   const named = new Set(offered.map((o) => o.item).filter(Boolean));
   const mayBe = (l, o) => (o.item ? l.item === o.item : !named.has(l.item));
-  const free = new Set(offered.keys());
+  const left = quotedLines.map(quantityOf);
+  const claimed = new Set();
   const found = lines.map(() => null);
-  const pass = (keys, typed) => billed.forEach((l, i) => {
+  const pass = (keys, typed, inParts) => billed.forEach((l, i) => {
     if (found[i]) return;
-    const at = [...free].find((k) => !offered[k].item === typed && mayBe(l, offered[k]) && keys.every((key) => l[key] === offered[k][key]));
-    if (at === undefined) return;
-    free.delete(at);
+    const quantity = quantityOf(lines[i]);
+    const at = offered.findIndex((o, k) => !o.item === typed && (inParts ? left[k] >= quantity : !claimed.has(k)) && mayBe(l, o) && keys.every((key) => l[key] === o[key]));
+    if (at < 0) return;
+    claimed.add(at);
+    left[at] -= quantity;
     found[i] = { quoted: quotedLines[at], by_price: typed && !keys.includes("words") };
   });
-  for (const keys of SAME_CHARGE) pass(keys, false);
-  for (const keys of TYPED_BY_HAND) pass(keys, true);
+  for (const inParts of [false, true]) {
+    for (const keys of SAME_CHARGE) pass(keys, false, inParts);
+    for (const keys of TYPED_BY_HAND) pass(keys, true, inParts);
+  }
   return found.map((f, i) => f || {
-    quoted: null, taken: offered.some((o) => mayBe(billed[i], o) && (o.item || (o.words && o.words === billed[i].words))),
+    quoted: null, taken: quotedLines.find((q, k) => mayBe(billed[i], offered[k]) && (offered[k].item || (offered[k].words && offered[k].words === billed[i].words))),
   });
 }
 
@@ -159,7 +169,10 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
     if (!q) {
       violations.push(
         taken
-          ? { line_no: i + 1, label: at, code: "QUOTED_ONCE", message: `"${at}" is billed on more lines than the accepted quotation has for it: put the whole quantity on one line` }
+          ? {
+            line_no: i + 1, label: at, code: "QUOTED_ONCE", quoted: Number(taken.qty) || 1,
+            message: `"${at}" is billed on several lines that together pass the quantity quoted (${Number(taken.qty) || 1}): remove the extra one, or put the whole quantity on one line`,
+          }
           : { line_no: i + 1, label: at, code: "NOT_QUOTED", message: `"${at}" is not on the accepted quotation` },
       );
       return;

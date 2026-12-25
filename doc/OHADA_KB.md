@@ -539,6 +539,12 @@ A credit note against it never takes the total credited above the invoice's own 
 
 An invoice carries both parties' tax number (CGI 2022, art. 150). For a client in the country with none on record, the Submit window says so and offers to add it there; it never refuses.
 
+**The VAT is the one the client accepted** (owner, 23/12/2026). The entry reads each line's own VAT, brought from the quotation, and Finance may correct it before posting. Our own services start at the standard rate. One with no VAT, or at 0%, says why in writing, for its approver; nothing is asked where the dictionary itself sells the charge at 0%, nor of a company that charges no VAT (`src/shared/finance/line-vat.js`).
+
+**A débours is billed as quoted, or at what the file really paid for it**: the cost recorded there, its supplier's VAT included, less what the file's other invoices bill of it. That needs no reason (CGI art. 137(3)); any other amount does (`final_invoice.rules.js`, `atRealCost`).
+
+**An invoice is in francs.** One made from a quotation in another currency uses the rate that quotation was sent with and prints (`src/shared/finance/quotation-in-francs.js`).
+
 Then clear the advance:
 
 ```
