@@ -313,6 +313,10 @@ list. Every quotation, costing sheet, purchase order, cash request and invoice l
 A line's code says its direction: `#R` for a revenue, `#E` for an expense, `#D` for a disbursement (a
 débours, paid for the client and passed through) and `#A` for an asset, such as a deposit that comes back.
 
+A service you buy and resell, such as ocean, inland or air freight, has two lines under one name. `Ocean
+Freight` (`#R`) is what the client is billed, with your margin and your VAT. `Ocean Freight (Own Cost)`
+(`#E`) is where the carrier's bill is posted. A carrier's rate can be set on either.
+
 The line's page shows its names, its pills (direction, **Active** or **Inactive**), how many costings, cash
 requests, invoices, purchase orders and rates use it (press one to open them, if your role may), and its
 tabs:
@@ -369,7 +373,8 @@ rule, or no invoice can carry it.
 
 Changing a line's **Direction** gives it a new code, and asks first: its old number is given back. Making a
 line an **Overhead / Admin** one takes it off the services that offer it, and asks first too. A deactivated
-line is no longer offered on new documents; documents that already carry it keep it.
+line is no longer offered on new documents; documents that already carry it keep it. If a new line of a
+costing sheet or an invoice still names it, saving is refused and the message says which line to use instead.
 
 #### Messages You May See
 

@@ -1625,6 +1625,10 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/mail/threads/:id/breakglass` | — |
 | GET | `/api/tenant/mail/threads/:id/cards` | — |
 | GET | `/api/tenant/mail/threads/:id/cards/:card/readiness` | — |
+| GET | `/api/tenant/mail/threads/:id/certified-copies` | — |
+| POST | `/api/tenant/mail/threads/:id/certified-copies` | — |
+| GET | `/api/tenant/mail/threads/:id/certified-copies/:copyId/download` | — |
+| POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/withdraw` | — |
 | POST | `/api/tenant/mail/threads/:id/claim` | — |
 | POST | `/api/tenant/mail/threads/:id/convert` | — |
 | POST | `/api/tenant/mail/threads/:id/converted` | — |
@@ -3010,6 +3014,7 @@ Every mounted route, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/v/:code` | yes |
+| POST | `/api/tenant/v/:code/check` | yes |
 
 ### `tenant/vacancies`
 

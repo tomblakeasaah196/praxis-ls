@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
 const getSI = (client, id) => getById(client, "supplier_invoice", "supplier_invoice_id", id);
@@ -112,7 +113,7 @@ async function accountsNeedingFile(client, codes) {
 
 /**
  * How a charge is booked on a supplier's bill: the account of its purchase
- * rule, whether that account is followed file by file, and the VAT it is bought
+ * rule (a service we resell has it on its own-cost line), whether that account is followed file by file, and the VAT it is bought
  * at when the rule names one. The day's version of the tax code is the one that
  * counts, as in posting.
  */
@@ -122,11 +123,7 @@ async function chargeBooking(client, dictionaryItemId) {
             coa.code AS expense_account, coa.label_fr AS account_label_fr, coa.label_en AS account_label_en,
             coa.requires_analytic, vat.rate_percent AS vat_rate_percent
        FROM dictionary_item di
-       LEFT JOIN LATERAL (
-         SELECT pr.debit_account, pr.tax_code_id FROM posting_rule pr
-          WHERE pr.dictionary_item_id = di.dictionary_item_id AND pr.applies_context = 'purchase'
-          ORDER BY pr.created_at ASC LIMIT 1
-       ) rule ON true
+       ${purchaseRuleJoin("di.dictionary_item_id", "rule")}
        LEFT JOIN chart_of_accounts coa ON coa.code = rule.debit_account AND coa.is_postable
        LEFT JOIN tax_code named ON named.tax_code_id = rule.tax_code_id AND named.kind = 'VAT'
        LEFT JOIN LATERAL (
