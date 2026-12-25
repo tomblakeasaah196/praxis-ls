@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { axe } from "vitest-axe";
+import { axe } from "jest-axe";
 import { choose, optionsOf, untilOffered } from "@/test/choose";
 import { ApiError } from "@/lib/api-client";
 import { setLang } from "@/lib/i18n";
@@ -100,7 +100,7 @@ describe("what each line is charged", () => {
     // 10,000 of them at 49.05 each: the client accepted 490,476, not 490,500.
     await edit([service({ qty: "10000", unit_price: "49.05", line_ht: "490476.00" })]);
     expect(total("Services (HT)")).toContain("490,476");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "5000" } });
+    fireEvent.change(screen.getByLabelText("Quantity, line 1"), { target: { value: "5000" } });
     expect(total("Services (HT)")).toContain("245,250");
   });
 });
@@ -121,7 +121,7 @@ describe("a line nobody has spoken for", () => {
     await edit([service({ tax_code_id: null })], FRANCHISE);
     expect(vatOf()).toHaveTextContent("No VAT");
     expect(why()).toBeNull();
-    expect(total("VAT")).toMatch(/0 XAF/);
+    expect(total("VAT")).toBe("0");
   });
 });
 
@@ -130,7 +130,7 @@ describe("a service without VAT", () => {
     const { save, user } = await edit([service()]);
     await untilOffered(vatOf(), "VAT 19.25%");
     choose(vatOf(), "No VAT");
-    expect(total("VAT")).toMatch(/0 XAF/);
+    expect(total("VAT")).toBe("0");
     fireEvent.change(why()!, { target: { value: `  ${REASON} ` } });
     await user.click(save);
     await waitFor(() => expect(h.save).toHaveBeenCalled());
