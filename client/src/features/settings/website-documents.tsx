@@ -254,7 +254,7 @@ function Editor({
             label={tr("Kind")}
             value={(form.kind as api.DocumentKind) || "POLICY"}
             options={[
-              { value: "POLICY", label: tr("Policy") },
+              { value: "POLICY", label: trc("Policy", "kind") },
               { value: "LEGAL", label: trc("Legal", "kind") },
             ]}
             onChange={(v) => set("kind", v)}
@@ -444,7 +444,7 @@ export function WebsiteDocumentsPage() {
                   {titleOf(d)}
                 </button>
                 <span className="text-xs text-muted-foreground">
-                  {d.kind === "LEGAL" ? trc("Legal", "kind") : tr("Policy")}
+                  {d.kind === "LEGAL" ? trc("Legal", "kind") : trc("Policy", "kind")}
                   {d.version_label ? ` · v${d.version_label}` : ""}
                   {d.published_at ? ` · ${dateFmt(d.published_at)}` : ""}
                 </span>

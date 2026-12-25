@@ -14,7 +14,7 @@ labels |= {"Search (⌘K)", "Edit shortcuts", "Shortcuts", "Primary"}
 # ---- 2. FR translations (hand-written) ----
 FR = {
  "Control Tower": "Tour de contrôle", "My workspace": "Mon espace de travail",
- "Praxis AI": "IA Praxis", "Smart Comms": "Comms intelligentes",
+ "Praxis AI": "IA Praxis", "Smart Comms": "Communications",
  "Support & feedback": "Support & retours", "Sales & CRM": "Ventes & CRM",
  "Commercial": "Commercial", "Procurement": "Achats", "Operations": "Opérations",
  "Warehouse": "Entrepôt", "Fleet": "Flotte", "Finance": "Finance",
@@ -29,11 +29,11 @@ FR = {
  "Quote requests": "Demandes de devis", "Opportunities": "Opportunités",
  "Proposals": "Propositions", "Company profile": "Profil d'entreprise",
  "Meetings": "Réunions", "Campaigns": "Campagnes", "Partnerships": "Partenariats",
- "Success stories": "Témoignages", "Quotations": "Devis",
+ "Success stories": "Études de cas", "Quotations": "Devis",
  "Margin simulation": "Simulation de marge",
  "Extra-charge simulation": "Simulation de frais supplémentaires",
  "Requests": "Demandes",
- "Purchase orders": "Commandes fournisseurs", "Goods received": "Marchandises reçues",
+ "Purchase orders": "Commandes fournisseurs", "Goods received": "Réceptions",
  "Supplier invoices": "Factures fournisseurs", "Files": "Dossiers",
  "Milestones": "Jalons", "Transit orders": "Ordres de transit",
  "Delivery notes": "Bordereaux de livraison", "Locations": "Emplacements",

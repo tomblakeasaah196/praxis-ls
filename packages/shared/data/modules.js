@@ -63,7 +63,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64T": M(
-    ["Smart Comms: Chat", "Comms intelligentes : Discussions"],
+    ["Smart Comms: Chat", "Communications : Discussions"],
     [
       "Team chat with colleagues: direct messages and groups, with files and voice notes.",
       "La messagerie d'équipe entre collègues : messages directs et groupes, avec fichiers et notes vocales.",
@@ -75,7 +75,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64V": M(
-    ["Smart Comms: Calls", "Comms intelligentes : Appels"],
+    ["Smart Comms: Calls", "Communications : Appels"],
     [
       "Voice calls between colleagues, their history, summaries and transcripts.",
       "Les appels vocaux entre collègues, leur historique, leurs résumés et transcriptions.",
@@ -87,7 +87,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-72": M(
-    ["Smart Comms: Mail", "Comms intelligentes : Messagerie"],
+    ["Smart Comms: Mail", "Communications : Messagerie"],
     [
       "Email: read and answer mail, file a conversation to a client or file, and summarise it.",
       "L'e-mail : lire et répondre, rattacher une conversation à un client ou un dossier, la résumer.",
@@ -99,7 +99,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64C": M(
-    ["Smart Comms: Client Inbox", "Comms intelligentes : Boîte de réception clients"],
+    ["Smart Comms: Client Inbox", "Communications : Boîte de réception clients"],
     [
       "Every client's portal conversations in one list, for the people who answer clients.",
       "Toutes les conversations du portail client dans une seule liste, pour ceux qui répondent aux clients.",
@@ -110,7 +110,7 @@ const MODULE_NAMES = {
     },
   ),
   "MOD-64S": M(
-    ["Smart Comms: Email Setup", "Comms intelligentes : Configuration e-mail"],
+    ["Smart Comms: Email Setup", "Communications : Configuration e-mail"],
     [
       "How email is set up: the person's own mailbox and signature, and for administrators the company's mailboxes and system email.",
       "La configuration de l'e-mail : sa propre boîte et sa signature, et pour les administrateurs les boîtes de l'entreprise et l'e-mail système.",
@@ -135,8 +135,8 @@ const MODULE_NAMES = {
     ["Messages that arrive from the website and other channels.", "Les messages qui arrivent du site web et des autres canaux."],
   ),
   "MOD-26": M(
-    ["Sales & CRM: Success Stories", "Ventes & CRM : Témoignages"],
-    ["The success stories shown to clients.", "Les témoignages montrés aux clients."],
+    ["Sales & CRM: Success Stories", "Ventes & CRM : Études de cas"],
+    ["The success stories shown to clients.", "Les études de cas montrées aux clients."],
   ),
   "MOD-27": M(
     ["Sales & CRM: Quotations", "Ventes & CRM : Devis"],
@@ -187,7 +187,7 @@ const MODULE_NAMES = {
   ),
   "MOD-33": M(["Warehouse: Inbound / GRN", "Entrepôt : Entrées / BR"], ["Goods arriving at the warehouse.", "Les marchandises qui arrivent à l'entrepôt."]),
   "MOD-34": M(["Warehouse: Locations", "Entrepôt : Emplacements"], ["Warehouse zones, aisles and bins.", "Les zones, allées et casiers de l'entrepôt."]),
-  "MOD-35": M(["Warehouse: Inventory", "Entrepôt : Inventaire"], ["Stock on hand and its movements.", "Le stock disponible et ses mouvements."]),
+  "MOD-35": M(["Warehouse: Inventory", "Entrepôt : Stocks"], ["Stock on hand and its movements.", "Le stock disponible et ses mouvements."]),
   "MOD-36": M(["Warehouse: Outbound", "Entrepôt : Sorties"], ["Goods leaving the warehouse.", "Les marchandises qui quittent l'entrepôt."]),
   "MOD-37": M(["Warehouse: Equipment", "Entrepôt : Équipement"], ["Handling equipment such as forklifts.", "Le matériel de manutention, comme les chariots élévateurs."]),
   "MOD-38": M(["Warehouse: Cycle Counts", "Entrepôt : Comptages"], ["Stock counts and their differences.", "Les comptages de stock et leurs écarts."]),
@@ -203,7 +203,7 @@ const MODULE_NAMES = {
   "MOD-45": M(["Fleet: Incidents", "Flotte : Incidents"], ["Accidents, damage and the claims that follow.", "Les accidents, dégâts et réclamations qui suivent."]),
 
   // ── Fulfil: Costing (platform 0147) ──────────────────────────────────────
-  "MOD-46": M(["Costing: Costing", "Coûts : Coûts"], ["Cost sheets for a file before it is billed.", "Les fiches de prix de revient d'un dossier avant facturation."]),
+  "MOD-46": M(["Costing: Costing", "Coûts : Chiffrages"], ["Cost sheets for a file before it is billed.", "Les fiches de prix de revient d'un dossier avant facturation."]),
   "MOD-47": M(["Costing: Cost Tracking", "Coûts : Suivi des coûts"], ["Actual costs on each file as they come in.", "Les coûts réels de chaque dossier au fil de l'eau."]),
   "MOD-48": M(
     ["Costing: Project Cost Reconciliation", "Coûts : Rapprochement des coûts projet"],

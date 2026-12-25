@@ -36,7 +36,7 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
    [Aujourd'hui](#ws-today).
 3. Appuyez sur un onglet pour changer de section : **Today** (« Aujourd'hui »), **Tasks**
    (« Tâches »), **Calendar** (« Calendrier »), **My Notes** (« Mes notes »), **Analytics** (« Analyses »),
-   **My Requests** (« Mes demandes »), **My HR** (« Mes RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
+   **My Requests** (« Mes demandes »), **My HR** (« Mon dossier RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
    (« Mon apparence ») ou **My Security** (« Ma sécurité »). Sur un téléphone, les onglets sont en haut de
    la page : faites-les glisser sur le côté pour les voir tous.
 
@@ -1353,13 +1353,13 @@ Chart 1 of 7 (« Graphique 1 sur 7 ») nomme celui qui est à l'écran. Appuyez 
 - [My Workspace · Tasks](/workspace/tasks), où s'ouvre chaque chiffre
 - [Calendrier](#ws-calendar), pour les échéances jour par jour
 
-## Mes RH {#ws-my-hr screen=/workspace/my-hr}
+## Mon dossier RH {#ws-my-hr screen=/workspace/my-hr}
 
 My HR rassemble tout ce que les RH détiennent sur vous : vos présences, vos congés, votre paie, vos
 évaluations, vos contrats, vos documents et votre dossier disciplinaire. La page s'ouvre sur **Overview**
 (« Vue d'ensemble »), qui montre d'abord ce qui vous attend, puis les chiffres que l'on vient consulter.
 Cette page n'est visible que par vous et par les RH. Vous pouvez aussi l'ouvrir depuis votre nom, en haut à droite,
-**My HR** (« Mes RH »).
+**My HR** (« Mon dossier RH »).
 
 ![Votre vue d'ensemble RH](shot:ws-my-hr)
 
@@ -2182,7 +2182,7 @@ ils ne vous sont donc pas proposés ici.
 #### Voir aussi
 
 - [Justifier l'argent reçu](#ws-today-cash)
-- [Mes RH](#ws-my-hr), pour les avances sur salaire, que les RH reprennent sur votre paie
+- [Mon dossier RH](#ws-my-hr), pour les avances sur salaire, que les RH reprennent sur votre paie
 
 ## Ma signature {#ws-my-signature screen=/workspace/my-signature}
 
@@ -2545,7 +2545,7 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 | Carte | À quoi elle sert |
 |---|---|
 | **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** (« Très grand ») |
-| **Typography** (« Typographie ») | La **Display Font** (« Police des titres »), la **Body Font** (« Police du texte ») et la **Mono Font** (« Police à chasse fixe ») dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
+| **Typography** (« Typographie ») | La **Display Font** (« Police des titres »), la **Body Font** (« Police du texte ») et la **Mono Font** (« Police des chiffres et références ») dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
 | **Preview** (« Aperçu ») | L'effet de vos choix, avant de les enregistrer |
 
 ### Changer l'apparence de Praxis pour vous {#ws-my-appearance-change}

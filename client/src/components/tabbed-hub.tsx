@@ -32,7 +32,7 @@
 import { pageShell } from "@/lib/layout";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT, tv } from "@/lib/i18n";
+import { navT, sectionT, tv } from "@/lib/i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { TabList, TabsRoot, TabsContent } from "@/components/ui/tabs";
@@ -169,7 +169,7 @@ export function TabbedHub({
     <div className={cn(carried && "md:hidden")}>
       <TabList
         label={tv("{{eyebrow}} sections", { eyebrow: navT(t, eyebrow) })}
-        tabs={tabs.map((x) => ({ value: x.key, label: navT(t, x.label) }))}
+        tabs={tabs.map((x) => ({ value: x.key, label: sectionT(t, x.label) }))}
       />
     </div>
   );

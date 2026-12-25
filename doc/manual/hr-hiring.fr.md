@@ -21,7 +21,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | CEO | Tout sur ces pages | Tout |
 | Human Resources | Tout sur ces pages | Tout : publier un poste, embaucher, terminer une séance, écrire une procédure et créer son PDF, préparer les listes des nouveaux collègues |
 | Super Admin, Management, Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
-| Tous les autres rôles | Leurs propres formations seulement, dans **My HR** (« Mes RH ») | Rien ici. On peut montrer un candidat à un collègue pendant 14 jours ([Demander l'avis d'un collègue](#hiring-candidate-note)) |
+| Tous les autres rôles | Leurs propres formations seulement, dans **My HR** (« Mon dossier RH ») | Rien ici. On peut montrer un candidat à un collègue pendant 14 jours ([Demander l'avis d'un collègue](#hiring-candidate-note)) |
 
 > **Important:** Pour écrire à un candidat, il faut aussi le droit d'envoyer des e-mails, qui se donne à
 > part. Le rôle Human Resources l'a, avec l'écran [Mail](/comms/mail). Les RH ne lisent toujours que les boîtes
@@ -541,7 +541,7 @@ gens ont réussi reste enregistré, et **Turn On** (« Activer ») la remet.
    beaucoup à la fois, choisissez un **Department** ou un **Role** sous **Book a Department or Role**
    (« Inscrire un département ou un poste »), puis appuyez sur **Book** (« Inscrire »).
 
-Chaque personne est prévenue, et la séance est dans son calendrier et dans **My HR** (« Mes RH »). Si vous
+Chaque personne est prévenue, et la séance est dans son calendrier et dans **My HR** (« Mon dossier RH »). Si vous
 déplacez ou annulez la séance, elle est prévenue de nouveau et son calendrier suit. **Remove** (« Retirer »)
 libère une place tant que la séance n'est pas terminée.
 

@@ -368,7 +368,7 @@ export function CostingPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
-        title={tr("Costing")}
+        title={trc("Costing", "list")}
         description={tr(
           "What each operations file will cost us: HT, VAT and TTC. Pricing lives in the quotation.",
         )}

@@ -82,7 +82,7 @@ describe("French labels the Help Center quotes", () => {
     setLang("fr");
     expect(tr("To")).toBe("À");
     expect(tr("Email")).toBe("E-mail");
-    expect(tr("My HR")).toBe("Mes RH");
+    expect(tr("My HR")).toBe("Mon dossier RH");
     expect(tr("Effective From")).toBe("En vigueur à partir du");
     expect(tr("Query")).toBe("Demande d'explication");
     expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel à relire");

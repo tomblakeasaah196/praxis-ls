@@ -56,7 +56,7 @@ que Praxis imprime et aux e-mails qu'il envoie.
 | **Theme Mode** | **Dark** (« Sombre ») ou **Light** (« Clair ») : l'apparence de toute personne qui n'a pas choisi la sienne dans [My Appearance](/workspace/my-appearance). Les personnes qui ont choisi gardent leur choix |
 | **Colours** (« Couleurs ») | Les couleurs de la marque : **Primary** (« Principal »), **Text on Primary** (« Texte sur la couleur principale »), **Secondary** (« Secondaire »), **Accent**, **Accent Deep** (« Accent foncé »), **Accent Glow** (« Accent lumineux »), **Info**, **Success** (« Succès »), **Warning** (« Avertissement ») et **Danger** |
 | **Logos & Favicon** (« Logos et favicon ») | **Logo**, **Alt Logo** (« Logo alternatif », affiché à la place du logo dans le thème sombre : la barre latérale, la page de connexion, le pied de page du site et le portail client) et **Favicon**, la petite image de l'onglet du navigateur |
-| **Typography & Shape** (« Typographie et forme ») | **Display Font** (« Police des titres »), **Body Font** (« Police du texte ») et **Mono Font** (« Police à chasse fixe »), et **Corner Radius** (« Arrondi des angles ») |
+| **Typography & Shape** (« Typographie et forme ») | **Display Font** (« Police des titres »), **Body Font** (« Police du texte ») et **Mono Font** (« Police des chiffres et références »), et **Corner Radius** (« Arrondi des angles ») |
 | **Preview** (« Aperçu ») | Le rendu de vos choix ensemble, avant d'enregistrer |
 
 ### Modifier l'apparence de votre entreprise {#set-appearance-change needs="MOD-70 edit"}
@@ -164,7 +164,7 @@ dans les résultats de recherche.
 |---|---|
 | **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique **Draft** (« Brouillon ») ou **Published** (« Publié ») |
 | **Whole Site** (« Tout le site ») | **Site Options** (« Options du site » : les langues, l'en-tête, la page affichée pour une adresse qui n'existe pas) et **SEO and AI** (« SEO et IA » : le résumé que lisent les moteurs de recherche et les assistants IA) |
-| Les sections à côté de la liste | **About** (« À propos »), **Proof** (« Références »), **Insights** (« Analyses »), **Documents**, **Social** (« Réseaux sociaux »), **Theme** (« Thème ») et **Wording** (« Textes ») : ce que plusieurs pages partagent |
+| Les sections à côté de la liste | **About** (« À propos »), **Proof** (« Partenaires et certifications »), **Insights** (« Actualités »), **Documents**, **Social** (« Réseaux sociaux »), **Theme** (« Thème ») et **Wording** (« Textes ») : ce que plusieurs pages partagent |
 
 Sur un téléphone, les sections forment une seule liste **Section** en haut, et la fiche d'une page s'ouvre
 en plein écran.
@@ -215,8 +215,8 @@ Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine 
 | Section | Ce qu'elle contient |
 |---|---|
 | **About** (« À propos ») | L'histoire de la page About : **Positioning** (« Positionnement »), **Our Story** (« Notre histoire »), **How We Work**, **The Leader's Message**, **Offices** (« Bureaux »), **Who We Move For**, **Standards and Closing**, **Mission and Vision** (« Mission et vision »), **Timeline** (« Chronologie »), **ESG**, **About Photographs** (« Photographies de la page À propos »), **Group Leadership** (« Direction du groupe ») et **Company Leadership** (« Direction des sociétés ») |
-| **Proof** (« Références ») | **Partners and Clients**, et **Certifications and Licences** : les références qu'affichent la page About, la page d'accueil, la page Trust, le pied de page et la fiche SEO and AI. Une certification expirée quitte le site d'elle-même |
-| **Insights** (« Analyses ») | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier |
+| **Proof** (« Partenaires et certifications ») | **Partners and Clients**, et **Certifications and Licences** : les références qu'affichent la page About, la page d'accueil, la page Trust, le pied de page et la fiche SEO and AI. Une certification expirée quitte le site d'elle-même |
+| **Insights** (« Actualités ») | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier |
 | **Documents** | **Trust Documents** : vos politiques et votre politique de confidentialité, chacune avec un brouillon que vous modifiez et une copie publiée que lisent les visiteurs |
 | **Social** | **Footer Links** (« Liens du pied de page ») : un lien par plateforme. Un lien vide n'est pas affiché |
 | **Theme** | **Website Theme** : **Brand Colours** (« Couleurs de la marque »), **Type**, **Shape and First Impression** (« Forme et première impression ») et **Labels** (« Libellés »), avec un aperçu clair et un aperçu sombre. Praxis fonce une couleur difficile à lire et indique ce qu'il a changé |

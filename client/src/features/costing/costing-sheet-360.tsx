@@ -1267,7 +1267,7 @@ export function CostingSheet360Page() {
   return (
     <Record360Page
       basePath={COSTING_BASE}
-      backLabel={tr("Costing")}
+      backLabel={trc("Costing", "list")}
       id={costingId}
     >
       <CostingSheet360 id={costingId} variant="page" />

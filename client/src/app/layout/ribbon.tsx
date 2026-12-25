@@ -31,7 +31,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
-import { navT, tv, tr } from "@/lib/i18n";
+import { navT, sectionT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
 import {
@@ -174,7 +174,7 @@ function NavCluster({
         }))
       : area.sections.map((s: AreaSection) => ({
           key: s.key,
-          label: navT(t, s.label),
+          label: sectionT(t, s.label),
           to: sectionRoute(area.area, s),
         }));
 

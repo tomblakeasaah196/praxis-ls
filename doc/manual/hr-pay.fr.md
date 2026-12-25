@@ -8,7 +8,7 @@ prépare la paie du mois, la fait approuver et la remet aux Finances pour paieme
 (« Évaluations ») mène les évaluations : ce que chacun devait atteindre, comment il s'en est sorti, et la
 prime qui peut suivre.
 
-Ce que chacun voit pour lui-même est dans [Mes RH](#ws-my-hr) : ses bulletins, ses avances et ses
+Ce que chacun voit pour lui-même est dans [Mon dossier RH](#ws-my-hr) : ses bulletins, ses avances et ses
 évaluations.
 
 ## Qui peut faire quoi {#pay-access}
@@ -22,7 +22,7 @@ Voici les rôles d'une entreprise qui démarre. La vôtre peut les changer dans
 | Ressources humaines | Tout sur ces pages | Tout : calculer, soumettre, approuver et valider une paie, enregistrer les retenues, répondre aux demandes d'avance, mener les campagnes et noter |
 | Super administrateur | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ce rôle consulte |
 | Direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
-| Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mes RH ») | Leurs propres notes et réponses |
+| Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mon dossier RH ») | Leurs propres notes et réponses |
 | Le responsable hiérarchique d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
 
 Personne ne décide de sa propre paie. Vous ne pouvez pas enregistrer une avance pour vous-même, corriger
@@ -61,7 +61,7 @@ Une paie passe par ces étapes, affichées en haut de sa page :
 | **Computed** (« Calculée ») | Chacun a un bulletin. Elle peut être recalculée autant de fois que vous voulez | Vérifiez-la, puis soumettez-la |
 | **Submitted** (« Soumise ») | Elle attend l'approbation. Les montants sont figés | Approuvez ou rejetez |
 | **Approved** (« Approuvée ») | Les montants sont acceptés | Validez-la |
-| **Validated** (« Validée ») | Elle est comptabilisée, les bulletins sont scellés et chacun voit le sien dans Mes RH | Demandez aux Finances de payer |
+| **Validated** (« Validée ») | Elle est comptabilisée, les bulletins sont scellés et chacun voit le sien dans Mon dossier RH | Demandez aux Finances de payer |
 | **Paid** (« Payé ») | L'argent est parti | Envoyez les bulletins |
 | **Rejected** (« Rejeté ») | Elle a été refusée. Rien n'a été comptabilisé | Relancez le mois |
 
@@ -183,7 +183,7 @@ mois de chaque avance et met votre nom sur chaque bulletin.
 2. Appuyez sur **Validate and Post** (« Valider et comptabiliser »), lisez le total et confirmez.
 3. Confirmez que c'est bien vous, avec votre empreinte ou votre mot de passe.
 
-Chacun peut maintenant lire son bulletin dans Mes RH.
+Chacun peut maintenant lire son bulletin dans Mon dossier RH.
 
 Un mois antérieur à l'ouverture des comptes de votre société dans Praxis n'est pas comptabilisé, et la page
 indique **Before the Books** (« Avant l'ouverture des comptes »). C'est normal.
@@ -303,7 +303,7 @@ montant dû peut être retiré avec **Take Back** (« Retirer ») sur le même b
 ## Retenues {#pay-deductions screen=/hr/payroll?tab=deductions}
 
 Tout ce que la paie retire du net de quelqu'un est ici, avec ce qui reste à reprendre. Les demandes que les
-employés envoient depuis Mes RH sont en haut.
+employés envoient depuis Mon dossier RH sont en haut.
 
 ![Les demandes d'avance et les retenues](shot:pay-deductions)
 
@@ -343,7 +343,7 @@ Trois règles viennent de la loi, et Praxis les respecte :
 
 ### Répondre à une demande d'avance {#pay-advance-decide needs="MOD-17 approve"}
 
-L'employé choisit le montant et les mois dans Mes RH, et signe l'accord ([Demandes
+L'employé choisit le montant et les mois dans Mon dossier RH, et signe l'accord ([Demandes
 d'avance](#ws-my-hr-advance-requests)).
 
 1. Ouvrez [People & HR · Payroll](/hr/payroll?tab=deductions) sur **Deductions**.
@@ -408,7 +408,7 @@ Un changement après le calcul de la paie demande un **Recompute** (« Recalcule
 |---|---|---|
 | No signed instrument on file (« Aucun acte signé au dossier ») | La retenue n'a ni accord ni décision de justice | Utilisez **Attach the Paper**, ou continuez en sachant qu'elle peut être contestée |
 | These instalments never clear the deduction. (« Ces échéances ne soldent jamais la retenue. ») | Le montant mensuel est trop petit pour le nombre de mois | Augmentez l'un des deux |
-| The employee has not signed this request yet (« L'employé n'a pas encore signé cette demande ») | Il manque sa signature, donc elle ne peut pas être approuvée | Demandez-lui de signer dans Mes RH |
+| The employee has not signed this request yet (« L'employé n'a pas encore signé cette demande ») | Il manque sa signature, donc elle ne peut pas être approuvée | Demandez-lui de signer dans Mon dossier RH |
 | A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | Les Finances ont été sollicitées | Laissez les Finances payer |
 | You cannot record an advance for yourself. Ask somebody else who approves payroll. (« Vous ne pouvez pas enregistrer une avance pour vous-même. Adressez-vous à une autre personne qui approuve la paie. ») | C'est la vôtre | Demandez à un collègue |
 | Deductions waiting for a schedule (« Retenues en attente d'un échéancier ») | Des retenues sont en pause | Ouvrez chacune, vérifiez ses mois, puis appuyez sur **Save and Activate** (« Enregistrer et activer ») |
@@ -435,11 +435,11 @@ Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 |---|---|
 | **Open** (« Ouverte ») | Chaque personne de la campagne se note. Les RH peuvent encore modifier les indicateurs de chacun |
 | **Scoring** (« Notation ») | Les auto-évaluations sont verrouillées. Les notes sont saisies et chaque évaluation est soumise |
-| **Released** (« Publiée ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
+| **Released** (« Publiée ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mon dossier RH |
 | **Closed** (« Clôturée ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
 
 Chaque responsable hiérarchique note les personnes qui lui sont rattachées, depuis son propre **My HR**
-(« Mes RH »), et personne d'autre ([Noter votre équipe](#ws-rate-team)). Il est informé quand la notation
+(« Mon dossier RH »), et personne d'autre ([Noter votre équipe](#ws-rate-team)). Il est informé quand la notation
 commence. Les Ressources humaines peuvent noter tout le monde, et elles seules changent les indicateurs,
 font avancer la campagne et publient les résultats.
 
@@ -553,7 +553,7 @@ d'accord. Les RH et la personne qui a soumis l'évaluation sont informés aussit
 4. Écrivez **Your Answer** (« Votre réponse »), puis appuyez sur **Answer and Finalise** (« Répondre et
    finaliser »).
 
-L'évaluation devient **Finalised** (« Finalisée »), et la personne lit votre réponse dans Mes RH. Vous
+L'évaluation devient **Finalised** (« Finalisée »), et la personne lit votre réponse dans Mon dossier RH. Vous
 répondez une seule fois : parlez-en avec elle avant d'écrire.
 
 [Vidéo : répondre à un désaccord](video:emp4-pay-and-performance@04:42)
@@ -785,7 +785,7 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 
 ```legend pay-dispute
 1: Ce que la personne a écrit
-2: Elle la lit dans Mes RH
+2: Elle la lit dans Mon dossier RH
 3: Corrigez-la d'abord si elle a raison
 4: Vous répondez une seule fois
 ```

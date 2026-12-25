@@ -216,6 +216,14 @@ export function navT(t: (k: string, o?: { defaultValue?: string }) => string, la
 }
 
 /**
+ * A section's name in the row under its area. The "Costing" area is « Coûts »
+ * and its first section, the list of costings, is « Chiffrages »: English has
+ * one word for both. A section with no name of its own reads as the menu does.
+ */
+export const sectionT = (t: (k: string, o?: { defaultValue?: string }) => string, label: string): string =>
+  t(`nav.${label}_section`, { defaultValue: navT(t, label) });
+
+/**
  * A page's heading when the menu's name for it is not what the word means
  * elsewhere: "Statements" is « États financiers » in the menu and « Relevés »
  * beside a bank account. The heading then says what the menu does.

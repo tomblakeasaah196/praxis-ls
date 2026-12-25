@@ -21,7 +21,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | CEO | Tout Personnel et RH | Tout |
 | Human Resources | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
 | Super Admin, Management, Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Management et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
-| Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mes RH ») | Rien ici |
+| Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mon dossier RH ») | Rien ici |
 
 Trois actions de ces pages relèvent plutôt de Control, parce qu'elles décident qui peut se connecter et
 voir quoi : ouvrir un accès à quelqu'un, ajouter un département et en déplacer un. Elles reviennent au CEO
@@ -290,7 +290,7 @@ classé se trouve en dessous, avec sa copie.
 2. Cochez chaque document, choisissez le jour sous **Send By** (« À envoyer avant le »), et écrivez un
    **Message** si vous voulez dire pourquoi.
 3. Envoyez la demande. La personne reçoit un e-mail avec un lien qui s'ouvre sans compte, et la demande
-   figure aussi dans **My HR** (« Mes RH »).
+   figure aussi dans **My HR** (« Mon dossier RH »).
 4. **Link Ready** (« Lien prêt ») montre le même lien. Appuyez sur **Copy** (« Copier ») pour l'envoyer par
    messagerie à quelqu'un qui n'a pas d'e-mail.
 
