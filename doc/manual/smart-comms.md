@@ -57,6 +57,9 @@ opens on the screen itself and the drawer shrinks to its bar, unless it is pinne
 Mail page. On a phone it fills the screen. During a call, the call keeps its own bar and the drawer's bar
 sits above it.
 
+The address of a Praxis page, copied from your browser and sent in a message, reads as the name of the page,
+and opens the same way. Somebody whose role does not open that page reads its name only.
+
 ### Read and Answer a Conversation {#sc-chat-read}
 
 1. Open [Smart Comms · Chat](/comms) and press a conversation. Its messages open beside the list, and

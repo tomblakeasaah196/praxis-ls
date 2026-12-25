@@ -62,6 +62,9 @@ une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit �
 (« Ouvrir en pleine page ») ouvre la page complète de Chat ou de Mail. Sur un téléphone, il occupe tout
 l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se place au-dessus.
 
+L'adresse d'une page de Praxis, copiée depuis votre navigateur et envoyée dans un message, s'affiche sous le
+nom de la page et s'ouvre de la même façon. Une personne dont le rôle n'ouvre pas cette page n'en lit que le nom.
+
 ### Lire une conversation et y répondre {#sc-chat-read}
 
 1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur une conversation. Ses messages s'ouvrent à côté de la

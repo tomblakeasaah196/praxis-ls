@@ -11573,6 +11573,8 @@ export const en = {
     "Not Printed": "Not Printed",
     "More Options": "More Options",
     "Renumber Past Codes": "Renumber Past Codes",
+    "New codes read this way. Past ones stay as they are until you press Renumber Past Codes, in More Options.":
+      "New codes read this way. Past ones stay as they are until you press Renumber Past Codes, in More Options.",
     "Renumber Client Codes": "Renumber Client Codes",
     "Renumber 1 Client": "Renumber 1 Client",
     "Renumber {{count}} Clients": "Renumber {{count}} Clients",
@@ -26363,6 +26365,8 @@ export const fr: Dict = {
     "Not Printed": "Non imprimée",
     "More Options": "Plus d'options",
     "Renumber Past Codes": "Renuméroter les anciens codes",
+    "New codes read this way. Past ones stay as they are until you press Renumber Past Codes, in More Options.":
+      "Les nouveaux codes se lisent ainsi. Les anciens restent tels quels jusqu'à ce que vous appuyiez sur Renuméroter les anciens codes, dans Plus d'options.",
     "Renumber Client Codes": "Renuméroter les codes clients",
     "Renumber 1 Client": "Renuméroter 1 client",
     "Renumber {{count}} Clients": "Renuméroter {{count}} clients",

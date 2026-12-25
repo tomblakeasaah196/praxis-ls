@@ -114,6 +114,33 @@ describe("MessageText — what becomes clickable", () => {
     expect(container.textContent).not.toContain("/costing/requests");
   });
 
+  it("an address of ours copied from the browser bar is the same chip, in the same window (MAI-26)", () => {
+    const here = window.location.origin;
+    const { container } = inRouter(
+      <MessageText body={`see ${here}/workspace/tasks?task=4f873a78-9790-460d and ${here}/sales/leads please`} />, "/elsewhere",
+    );
+    expect(container.textContent).toBe("see ↗Task and ↗Leads please");
+    expect(screen.getByRole("link", { name: /Leads/ })).toHaveAttribute("href", "/sales/leads");
+    const task = screen.getByRole("link", { name: /Task/ });
+    expect(task).not.toHaveAttribute("target");
+    expect(task.textContent).not.toContain("http");
+    fireEvent.click(task);
+    expect(screen.getByText("task screen")).toBeInTheDocument();
+  });
+
+  it("and only its name, for a reader who cannot open it", () => {
+    access.open = false;
+    const body = `see ${window.location.origin}/costing/requests?focus=4f873a78-9790-460d please`;
+    const { container } = inRouter(<MessageText body={body} />, "/elsewhere");
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.textContent).toBe("see Costing request please");
+  });
+
+  it("an address of ours that is no screen, and a site that only looks like ours, stay as typed", () => {
+    const { container } = inRouter(<MessageText body={`${window.location.origin}/api/tenant/files/1 https://smartls.example/sales/leads`} />);
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("target"))).toEqual(["_blank", "_blank"]);
+  });
+
   it("leaves an unknown path as plain text", () => {
     const { container } = inRouter(<MessageText body="read /not/a/route for details" />);
     expect(container.querySelector("a")).toBeNull();
