@@ -313,9 +313,6 @@
   "rev ${…}",
   "unaccounted spend cost(s) must be mapped to a budget line, o… #b12dce0f"
  ],
- "client/src/features/dashboard/use-control-tower.ts": [
-  "buildRevenueDrill(…)"
- ],
  "client/src/features/finance/asset-forms.tsx": [
   "Accumulated depr.",
   "Acquired On",
@@ -687,13 +684,11 @@
   "Add vehicle",
   "Cancel",
   "Choose a vehicle from the list.",
-  "Company car",
   "Deactivate",
   "Dispose",
   "Due soon",
   "Expired",
   "In",
-  "Low-bed",
   "New Vehicle",
   "New vehicle",
   "No vehicle selected",
@@ -5974,18 +5969,10 @@
   "You raised this transfer, so someone else must approve it.",
   "{{label}} has no ledger account. Set one in Master Data first."
  ],
- "src/modules/vault/compliance_flag/compliance_flag.repo.js": [
-  "Aged unjustified advance ({{amount}}{{value}}",
-  "Disbursement line carries a tax code (entry {{entry_id}}{{value}}",
-  "No proof for cost entry ({{amount}}) on dossier {{dossier_id}}",
-  "Posted supplier invoice without a matched GRN"
- ],
  "src/modules/vault/compliance_flag/compliance_flag.routes.js": [
   "Resolve is now Waive, and a reason is required."
  ],
  "src/modules/vault/compliance_flag/compliance_flag.service.js": [
-  "Flag not found",
-  "This flag is already closed",
   "Waiver not found",
   "kind must be client or supplier"
  ],

@@ -109,7 +109,9 @@ describe("tn, a sentence that counts", () => {
 
   it("never says 1 for none, when the text writes the 1 itself", () => {
     setLang("fr");
-    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 fichiers", "1 fichier"]);
+    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 fichier", "1 fichier"]);
+    setLang("en");
+    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 files", "1 file"]);
   });
 
   it("takes a meaning of its own", () => {

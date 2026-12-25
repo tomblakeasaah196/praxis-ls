@@ -19,7 +19,7 @@
  * deliberately so typing does not issue a request per keystroke.
  */
 import * as React from "react";
-import { localName, tn, tr, tv } from "@/lib/i18n";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -288,14 +288,14 @@ export function TowerFilters({ value, page, onChange }: Props) {
         </Select>
       </Field>
 
-      <Field label={tr("From")}>
+      <Field label={trc("From", "date")}>
         <DateField
           value={draft.from ?? ""}
           onChange={(iso) => set("from", iso || undefined)}
         />
       </Field>
 
-      <Field label={tr("To")}>
+      <Field label={trc("To", "date")}>
         <DateField
           value={draft.to ?? ""}
           onChange={(iso) => set("to", iso || undefined)}
@@ -687,13 +687,13 @@ export function TowerFilters({ value, page, onChange }: Props) {
                   ))}
                 </Select>
               </Field>
-              <Field label={tr("From")}>
+              <Field label={trc("From", "date")}>
                 <DateField
                   value={draft.from ?? ""}
                   onChange={(iso) => set("from", iso || undefined)}
                 />
               </Field>
-              <Field label={tr("To")}>
+              <Field label={trc("To", "date")}>
                 <DateField
                   value={draft.to ?? ""}
                   onChange={(iso) => set("to", iso || undefined)}

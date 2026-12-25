@@ -251,13 +251,20 @@ export function tv(label: string, vars: Record<string, string | number>): string
  *
  *   tn(n, "{{n}} file", "{{n}} files")
  *   tn(n, "1 active", "{{n}} active", "driver")   a word with a meaning of its own (trc)
+ *
+ * A text that writes the 1 itself never says "1" for none: French takes it with a
+ * 0 in its place, « 0 brouillon ».
  */
 export function tn(n: number, one: string, many: string, more: string | Record<string, string | number> = {}): string {
-  // A text that writes the 1 itself is for one, and never for none.
-  const single = n === 1 || (currentLocale().startsWith("fr") && Math.abs(n) < 2 && !/\b1\b/.test(one));
-  const label = single ? one : many;
+  const writesOne = /\b1\b/.test(one);
+  const less = currentLocale().startsWith("fr") && Math.abs(n) < 2;
   const vars = { n: n.toLocaleString(currentLocale()) };
-  return typeof more === "string" ? trc(label, more, vars) : tv(label, { ...vars, ...more });
+  const say = (label: string) => (typeof more === "string" ? trc(label, more, vars) : tv(label, { ...vars, ...more }));
+  if (n === 0 && less && writesOne) {
+    const said = say(one);
+    if (said.match(/\b1\b/g)?.length === 1) return said.replace(/\b1\b/, "0");
+  }
+  return say(n === 1 || (less && !writesOne) ? one : many);
 }
 
 /**

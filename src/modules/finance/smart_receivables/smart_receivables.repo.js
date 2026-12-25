@@ -77,16 +77,20 @@ async function openInvoices(client, { clientId = null, forUpdate = false }) {
  * passed `q.limit` straight from the query string, so a non-numeric or
  * unbounded value reached the SQL unclamped.
  *
+ * `month=current` keeps the receipts of this month that reached the books: what
+ * the Control Tower's tile adds up.
+ *
  * @returns {Promise<{rows: Array<object>, total: number}>}
  */
-async function listReceipts(client, { clientId = null, limit, offset, q: text = null } = {}) {
+async function listReceipts(client, { clientId = null, limit, offset, q: text = null, month = null } = {}) {
   const { limit: lim, offset: off } = page({ limit, offset });
   const params = [lim, off];
   const wh = ["1=1"];
   if (clientId) { params.push(clientId); wh.push("r.client_id = $" + params.length); }
   if (text) { params.push("%" + text + "%"); wh.push("c.name ILIKE $" + params.length); }
+  if (month === "current") wh.push("r.status = 'POSTED_LOCKED' AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
   const { rows } = await client.query(
-    `SELECT r.*, ${TOTAL_COL} FROM payment_receipt r ` +
+    `SELECT r.*, c.name AS client_name, ${TOTAL_COL} FROM payment_receipt r ` +
       "LEFT JOIN client_master c ON c.client_id = r.client_id " +
       "WHERE " + wh.join(" AND ") +
       " ORDER BY r.received_on DESC, r.created_at DESC LIMIT $1 OFFSET $2",

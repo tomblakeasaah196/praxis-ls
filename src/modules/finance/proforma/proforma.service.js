@@ -83,4 +83,6 @@ const listPaged = (client, q) => repo.listAdvances(client, q);
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, q) => (await repo.listAdvances(client, q)).rows;
 
-module.exports = { recordPayment, get, list, listPaged };
+const listProformas = (client, q) => repo.listProformas(client, q);
+
+module.exports = { recordPayment, get, list, listPaged, listProformas };

@@ -1,0 +1,50 @@
+/** What an approval is about, in the reader's words: the queue's own rows, and the Control Tower's. */
+import { daysText, leaveKindLabel, periodText } from "@/features/hr/leave-model";
+import { humanizeRef } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
+import { recordKind, recordLabel } from "@/lib/record-label";
+import { subjectWords } from "@/lib/server-words";
+
+export type ApprovalRecord = {
+  entity_ref?: string | null;
+  leave_kind?: string | null;
+  leave_employee?: string | null;
+  leave_starts?: string | null;
+  leave_ends?: string | null;
+  leave_type?: string | null;
+  leave_days?: number | string | null;
+  subject?: string | null;
+  entity_label?: string | null;
+  raised_by_name?: string | null;
+};
+
+/** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). */
+export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string } {
+  if (r.leave_employee) {
+    // The type and the number of days, not only the word Leave (TIM-18).
+    const kind = (r.leave_kind || "leave") === "leave" && r.leave_type ? tr(r.leave_type) : leaveKindLabel(r.leave_kind);
+    // "from 03/07/2026 to 05/07/2026": words, never a dash (Control audit A-08).
+    const dates = periodText(r.leave_starts, r.leave_ends);
+    const days = Number(r.leave_days) > 0 ? daysText(r.leave_days) : "";
+    return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
+  }
+  // A master-data change names the record and the change (audit A-05).
+  if (r.subject) return { title: subjectWords(r.subject), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
+  const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
+  if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
+  return { title: refTitle(r.entity_ref), sub: raised };
+}
+
+/**
+ * A record's type and its own reference, never a piece of its id (E2E-24):
+ * "Costing b9ed1e9e" told nobody which costing. A reference that is a
+ * number or code ("dossier:SLAS-OPS-2026-0001") is kept; an id is not, and the
+ * row's link opens the record itself.
+ */
+function refTitle(ref?: string | null): string {
+  if (!ref) return "";
+  const i = ref.indexOf(":");
+  const id = i === -1 ? "" : ref.slice(i + 1);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) return humanizeRef(ref);
+  return recordKind(ref);
+}

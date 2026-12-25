@@ -91,7 +91,7 @@ const words = (p: Drill): string[] => [
 
 /** Words French spells as English does. */
 const SAME = new Set(
-  "Client Clients Date Document Documents ETA Maintenance Mobile Module Proforma Proformas Route Terminal Type Utilisation XAF money port".split(" "),
+  "Client Clients Date Document Dossier Documents ETA Maintenance Mobile Module Proforma Proformas Route Terminal Type Utilisation XAF money port".split(" "),
 );
 const read = (s: string) => s.replace(/\S*\d\S*/g, " ").match(/\p{L}{2,}/gu) ?? [];
 
@@ -155,5 +155,37 @@ describe("a file's own words, in French", () => {
     expect(greeting(at(9), "N1")).toBe("Bonjour, N1");
     expect(greeting(at(14))).toBe("Bonjour");
     expect(greeting(at(19))).toBe("Bonsoir");
+  });
+});
+
+describe("what a window calls its rows, in French", () => {
+  const first = (p: Drill) => p.rows.map((r) => (typeof r.cells[0] === "string" ? r.cells[0] : r.cells[0].text));
+
+  it("names what waits for approval, never its code", async () => {
+    await i18n.changeLanguage("fr");
+    const names = first(d.buildApprovalsDrill(rows(
+      { entity_ref: "leave_allowance:930a32b2-1111-4111-8111-111111111111", leave_employee: "N1", leave_type: "Annual leave" },
+      { entity_ref: "payroll_run:930a32b2-1111-4111-8111-111111111111" },
+    )));
+    expect(names[0]).toBe("Congé annuel · N1");
+    expect(names[1]).not.toMatch(/930a32b2|_/);
+  });
+
+  it("says what is wrong and how serious it is", async () => {
+    await i18n.changeLanguage("fr");
+    const panel = d.buildComplianceDrill(rows(
+      { message: "Missing Work / residence permit", severity: "WARN" },
+      { message: "Driving licence expires in 21d", severity: "ESCALATED" },
+    ));
+    expect(first(panel)[0].replace(/[\u00a0\u202f]/g, " ")).toBe("Manquant : Permis de travail ou titre de séjour");
+    expect(panel.rows.map((r) => (r.cells[1] as { text: string }).text)).toEqual(["Avertissement", "Escaladé"]);
+  });
+
+  it("writes none as one in French: a list with nothing in it is singular", async () => {
+    await i18n.changeLanguage("fr");
+    expect(d.buildJournalsDrill([]).badge.text).toBe("0 brouillon");
+    expect(d.buildComplianceDrill([]).badge.text).toBe("0 non résolue");
+    await i18n.changeLanguage("en");
+    expect(d.buildJournalsDrill([]).badge.text).toBe("0 drafts");
   });
 });

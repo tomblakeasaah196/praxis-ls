@@ -14,11 +14,14 @@
  * it, `escHtml` is gone, and the whole class of bug goes with it.
  */
 import type { Tone } from "@/components/ui/pill";
+import { approvalRecord } from "@/features/governance/approval-words";
 import { runStatus } from "@/features/hr/payroll-shared";
-import { dateFmt, friendlyModule } from "@/lib/format";
+import { SEVERITY_LABEL, severityTone } from "@/features/vault/compliance-severity";
+import { dateFmt, friendlyModule, percentFmt } from "@/lib/format";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { stageLabel as leadStage } from "@/lib/lead-api";
 import { ownerLabelFrom } from "@/lib/operations-api";
+import { serverWords } from "@/lib/server-words";
 import { stageLabel } from "@/lib/stage-name";
 import { daysBetween, fileRoute, grouped, isLockedFinal, str, type Row } from "./model";
 
@@ -164,7 +167,7 @@ export function buildRevenueDrill(
         String(v.count),
         grouped(v.total),
         scannedTotal > 0
-          ? `${Math.round((v.total / scannedTotal) * 100)}%`
+          ? percentFmt(Math.round((v.total / scannedTotal) * 100))
           : "—",
       ],
     })),
@@ -203,7 +206,7 @@ export function buildSlaDrill(dossiers: Row[] | null): Drill {
       text: tn(measured.length, "1 arrival measured", "{{n}} arrivals measured"),
     },
     meta: [
-      { label: tr("On Time"), value: pct === null ? "—" : `${pct}%` },
+      { label: tr("On Time"), value: pct === null ? "—" : percentFmt(pct) },
       { label: tr("Measured"), value: String(measured.length) },
       { label: tr("Late"), value: String(late.length) },
     ],
@@ -316,7 +319,7 @@ export function buildFleetDrill(vehicles: Row[] | null): Drill {
       {
         label: tr("Utilisation"),
         value: all.length
-          ? `${Math.round((active.length / all.length) * 100)}%`
+          ? percentFmt(Math.round((active.length / all.length) * 100))
           : "—",
       },
     ],
@@ -325,7 +328,7 @@ export function buildFleetDrill(vehicles: Row[] | null): Drill {
       key: str(v.vehicle_id) || str(v.registration),
       cells: [
         str(v.registration) || str(v.vehicle_id).slice(0, 8),
-        str(v.category) || "—",
+        word(v.category, "vehicle") || "—",
         {
           text: word(v.status),
           tone: (str(v.status).toUpperCase() === "ACTIVE"
@@ -371,7 +374,7 @@ export function buildFilesActiveDrill(dossiers: Row[] | null): Drill {
       { label: tr("File") },
       { label: tr("Route") },
       { label: tr("Status") },
-      { label: tr("Opened"), align: "right" },
+      { label: trc("Opened", "date"), align: "right" },
     ],
     rows: open.slice(0, 8).map((d) => ({
       key: str(d.dossier_id) || str(d.ref),
@@ -429,11 +432,11 @@ export function buildApprovalsDrill(rows: Row[] | null): Drill {
     title: tr("Approvals Awaiting"),
     badge: { tone: "orange", text: tn(list.length, "1 open task", "{{n}} open tasks") },
     meta: [{ label: tr("Pending"), value: String(list.length) }],
-    columns: [{ label: tr("Record") }, { label: tr("Module") }, { label: tr("Raised"), align: "right" }],
+    columns: [{ label: trc("Record", "approval") }, { label: tr("Module") }, { label: trc("Raised", "approval"), align: "right" }],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.task_id) || str(r.entity_ref),
       cells: [
-        str(r.entity_ref) || str(r.workflow_id).slice(0, 8) || "—",
+        approvalRecord(r).title || "—",
         r.module_key ? friendlyModule(str(r.module_key)) : "—",
         dateFmt(r.created_at),
       ],
@@ -450,8 +453,6 @@ export function buildApprovalsDrill(rows: Row[] | null): Drill {
  *  first because that is what the register is for. */
 export function buildComplianceDrill(rows: Row[] | null): Drill {
   const list = rows || [];
-  const sevTone = (s: string): Tone =>
-    s === "HIGH" || s === "CRITICAL" ? "bad" : s === "MEDIUM" ? "warn" : "mute";
   return {
     title: tr("Open Compliance Flags"),
     badge: { tone: "bad", text: tn(list.length, "1 unresolved", "{{n}} unresolved") },
@@ -459,15 +460,15 @@ export function buildComplianceDrill(rows: Row[] | null): Drill {
       { label: tr("Open Flags"), value: String(list.length) },
       {
         label: trc("High", "count"),
-        value: String(list.filter((r) => sevTone(str(r.severity).toUpperCase()) === "bad").length),
+        value: String(list.filter((r) => severityTone(str(r.severity)) === "bad").length),
       },
     ],
     columns: [{ label: trc("Flag", "compliance") }, { label: tr("Severity") }, { label: tr("Raised"), align: "right" }],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.flag_id) || String(r.id ?? ""),
       cells: [
-        str(r.title) || str(r.note).slice(0, 48) || str(r.flag_id).slice(0, 8) || "—",
-        { text: word(r.severity, "severity"), tone: sevTone(str(r.severity).toUpperCase()) },
+        serverWords(str(r.message)) || "—",
+        { text: tr(SEVERITY_LABEL[str(r.severity)] ?? word(r.severity, "severity")), tone: severityTone(str(r.severity)) },
         dateFmt(r.created_at),
       ],
     })),
@@ -479,12 +480,12 @@ export function buildComplianceDrill(rows: Row[] | null): Drill {
   };
 }
 
-/** Proformas · open → the advances/proforma list. `kpis().proformas` counts
- *  ALL proformas, so the headline stays the aggregate and the table shows
+/** Proformas · open → the proforma invoices (`/proformas`). The tile counts
+ *  ALL of them, so the headline stays the aggregate and the table shows
  *  the recent ones with their money. */
 export function buildProformasDrill(rows: Row[] | null, currency: string, authoritativeCount: number | null): Drill {
   const list = rows || [];
-  const total = list.reduce((s, r) => s + (Number(r.total_ttc ?? r.amount) || 0), 0);
+  const total = list.reduce((s, r) => s + (Number(r.total_ttc) || 0), 0);
   return {
     title: tr("Proforma Invoices"),
     badge: {
@@ -501,11 +502,11 @@ export function buildProformasDrill(rows: Row[] | null, currency: string, author
       { label: currency, align: "right" },
     ],
     rows: list.slice(0, 8).map((r) => ({
-      key: str(r.advance_id) || str(r.doc_number),
+      key: str(r.invoice_id) || str(r.doc_number),
       cells: [
-        str(r.doc_number) || str(r.advance_id).slice(0, 8),
+        str(r.doc_number) || tr("Draft"),
         word(r.status),
-        grouped(Number(r.total_ttc ?? r.amount) || 0),
+        grouped(Number(r.total_ttc) || 0),
       ],
     })),
     note:
@@ -854,7 +855,7 @@ export function buildLeaveDrill(rows: Row[] | null): Drill {
       key: str(r.leave_request_id) || str(r.employee_id),
       cells: [
         str(r.employee_name) || str(r.employee_id).slice(0, 8) || "—",
-        str(r.leave_type_name) || tr("Leave"),
+        tr(str(r.leave_type_name) || "Leave"),
         dateFmt(r.starts_on),
         dateFmt(r.ends_on),
       ],
@@ -973,7 +974,7 @@ export function buildWarehouseOccupancyDrill(
     })
     .sort((a, b) => b.pct - a.pct);
   const measurable = !!pair && pair.denominator > 0;
-  const headline = measurable ? `${Math.round(pair.value)}%` : "—";
+  const headline = measurable ? percentFmt(Math.round(pair.value)) : "—";
   const label = (l: Row) =>
     str(l.label) || [str(l.zone), str(l.aisle), str(l.rack), str(l.bin), str(l.yard)].filter(Boolean).join("-") || str(l.location_id).slice(0, 8);
   return {
@@ -988,14 +989,14 @@ export function buildWarehouseOccupancyDrill(
       { label: tr("Locations with Capacity"), value: String(withCap.length) },
       { label: tr("Full (≥ 90 %)"), value: String(withCap.filter((x) => x.pct >= 90).length) },
     ],
-    columns: [{ label: trc("Location", "warehouse") }, { label: tr("On Hand"), align: "right" }, { label: tr("Capacity"), align: "right" }, { label: tr("Occupied"), align: "right" }],
+    columns: [{ label: trc("Location", "warehouse") }, { label: tr("On Hand"), align: "right" }, { label: tr("Capacity"), align: "right" }, { label: trc("Occupied", "capacity"), align: "right" }],
     rows: withCap.slice(0, 8).map(({ l, cap, used, pct }) => ({
       key: str(l.location_id),
       cells: [
         label(l),
         grouped(used),
         grouped(cap),
-        { text: `${pct}%`, tone: (pct >= 90 ? "warn" : pct === 0 ? "mute" : "orange") as Tone },
+        { text: percentFmt(pct), tone: (pct >= 90 ? "warn" : pct === 0 ? "mute" : "orange") as Tone },
       ],
     })),
     note: measurable
@@ -1150,7 +1151,7 @@ export function buildAttritionDrill(rows: Row[] | null): Drill {
  * the card. The modal must not contradict the tile it opened from.
  */
 
-/** Cash collected · MTD → posted receipts this month (`/payments`). */
+/** Cash collected · MTD → posted receipts this month (`/receivables?month=current`). */
 export function buildCashCollectedDrill(rows: Row[] | null, currency: string): Drill {
   const list = rows || [];
   const total = list.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
@@ -1158,10 +1159,10 @@ export function buildCashCollectedDrill(rows: Row[] | null, currency: string): D
     title: tr("Cash Collected This Month"),
     badge: { tone: "ok", text: `${grouped(total)} ${currency}` },
     meta: [
-      { label: tr("Receipts"), value: String(list.length) },
+      { label: trc("Receipts", "money"), value: String(list.length) },
       { label: tv("Collected ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: trc("Received", "date") }, { label: tr("Method") }, { label: currency, align: "right" }],
+    columns: [{ label: trc("Received", "date") }, { label: trc("Method", "payment") }, { label: currency, align: "right" }],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.receipt_id),
       cells: [dateFmt(r.received_on), word(r.method, "method") || "—", grouped(Number(r.amount) || 0)],
@@ -1273,10 +1274,10 @@ export function buildMarginDrill(
   const withheld = list.some((r) => !figuresOf(r));
   return {
     title: tr("Margin on Closed Files"),
-    badge: { tone: "orange", text: marginPct === null ? tr("Not measurable") : `${marginPct} %` },
+    badge: { tone: "orange", text: marginPct === null ? tr("Not measurable") : percentFmt(marginPct) },
     meta: [
       { label: tr("Closed Files Measured"), value: String(closedCount) },
-      { label: tr("Average Margin"), value: marginPct === null ? "—" : `${marginPct} %` },
+      { label: tr("Average Margin"), value: marginPct === null ? "—" : percentFmt(marginPct) },
     ],
     columns: [{ label: tr("Quotation") }, { label: tr("Client") }, { label: tr("Margin"), align: "right" }],
     rows: list.slice(0, 8).map((r) => {
@@ -1286,7 +1287,7 @@ export function buildMarginDrill(
         cells: [
           str(r.doc_number) || str(r.title) || "—",
           str(r.client_name) || "—",
-          pct === null || pct === undefined ? "—" : `${pct} %`,
+          pct === null || pct === undefined ? "—" : percentFmt(pct),
         ],
       };
     }),

@@ -5,6 +5,8 @@ const { sendPaged } = require("../../../shared/http/paged");
 module.exports = {
   list: asyncHandler(async (req, res) =>
     sendPaged(res, await req.tenantDb((c) => service.listPaged(c, req.query)))),
+  proformas: asyncHandler(async (req, res) =>
+    sendPaged(res, await req.tenantDb((c) => service.listProformas(c, req.query)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Advance not found", 404);
