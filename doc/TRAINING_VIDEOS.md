@@ -223,6 +223,7 @@ a line that only points never costs a take), `tour` and `mailPage` (the invitati
 ```bash
 export PRAXIS_CHROMIUM=/opt/pw-browsers/chromium VIDEO_PYTHON=~/.video-venv/bin/python VIDEO_OUT=/tmp/video/<scene>
 node scripts/video/make.js <scene> script      # read it: French and English, with a word count
+node scripts/ai/sync-actions.js --tenant=<slug>    # a fresh copy only: without it Praxis AI cannot use what the code gained since
 node scripts/video/make.js <scene> rehearse     # every move with no voice and no film, one picture a line: do it before the first filming
 node scripts/video/make.js <scene> narrate     # cached by text: only changed lines are spoken again
 node scripts/video/make.js <scene> film        # or --only=c03s01,c04s02 to refilm some shots

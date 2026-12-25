@@ -17,10 +17,10 @@
 const ground = require("../ground");
 const notes = require("../notes-video-ground");
 const { SPOKEN, HURRIED, QUESTION, willHear } = require("../notes-ai");
-const { button, dialog, field, text, soft, tour } = require("../helpers");
+const { button, dialog, text, soft, tour } = require("../helpers");
 
 const { WRITTEN, MEETING, TASK_TITLE } = notes;
-const BRICE = Object.freeze({ lang: "en", name: "bm_george", speed: 0.92 });
+const BRICE = Object.freeze({ lang: "en", name: "bf_emma", speed: 0.92 }); // bm_george, a man, once its voice file may be fetched
 
 /* ── the window, the way a person finds things in it ─────────────────────────────────────────── */
 
@@ -587,7 +587,8 @@ module.exports = {
             do: async (s) => { await s.click(inNote(s, "Stop and Write It Down")); await line(s, "The warehouse door").waitFor({ state: "visible", timeout: 15000 }); } },
           { fr: "Au fond de l'entrepôt, plus de réseau. Il continue d'écrire, comme si de rien n'était.",
             en: "At the back of the warehouse, there is no network. He keeps writing, as if nothing had happened.",
-            before: (s) => s.page.context().setOffline(true),
+            // The words he dictated are saved before the network goes: they are what the other device then changes.
+            before: async (s) => { await s.wait(1.5); await saved(s); await s.page.context().setOffline(true); },
             do: async (s) => { await words(s).tap(); await s.page.keyboard.press("Control+End"); await s.key("Enter"); await write(s, "Forklift on site, 3 tonnes", 60); } },
           { fr: "«Kept on this device» : la note attend sur le téléphone. Elle s'enregistre quand la connexion revient.",
             en: "“Kept on this device”: the note waits on the phone. It saves when the connection is back.",

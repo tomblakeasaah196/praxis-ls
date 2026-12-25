@@ -86,7 +86,7 @@ const ASK = {
     const notes = rs.flatMap((r) => (r && r.notes) || (r && r.data && r.data.notes) || []);
     const said = (n) => (n.lines || []).find((l) => /client wants delivery/i.test(l));
     const note = notes.find(said);
-    if (!note) throw new Error("The meeting note is not in what Praxis AI read: run the scene's ground first.");
+    if (!note) throw new Error(`The meeting note is not in what Praxis AI read: run the scene's ground first. It read: ${JSON.stringify(rs).slice(0, 400)}`);
     const line = said(note).replace(/^client /i, "The client ");
     return say(`${line}. You wrote it, with a star, in [${note.title}](${note.link}).`);
   },
