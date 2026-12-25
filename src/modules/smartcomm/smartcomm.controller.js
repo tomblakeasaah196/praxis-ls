@@ -109,8 +109,9 @@ module.exports = {
     res.json({ data });
   }),
   /**
-   * Clean Up and Send: the message corrected, for the composer to send. The
-   * request's connection is given back while the model writes (see the service).
+   * Clean Up and Send: the message corrected, in `text` for the composer to
+   * send, or in `draft` when it must be looked at first. The request's
+   * connection is given back while the model writes (see the service).
    */
   cleanUp: asyncHandler(async (req, res) => {
     const data = await cleanup.cleanUp({

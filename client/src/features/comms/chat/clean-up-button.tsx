@@ -1,6 +1,6 @@
 /**
  * Clean Up and Send: the pencil with a tick at the end of the message box
- * (owner decisions, 24 Dec 2026).
+ * (owner decisions, 24 and 25 Dec 2026).
  *
  * People here type French on English keyboards, with no accents, and were
  * taking each message to another AI and back to have it corrected. This does
@@ -11,8 +11,9 @@
  *     accident: it asks "Finished writing?" first;
  *   · one press per message. The composer takes the button away the moment it
  *     is confirmed, and it comes back with the next message;
- *   · confirming corrects AND sends. Nothing is sent if the correction fails:
- *     the words stay in the box and Send still works.
+ *   · confirming corrects AND sends. A correction the app cannot be sure of
+ *     waits in the box instead (clean-up-waiting.tsx). If none comes, nothing is
+ *     sent: the words stay in the box, Send still works, and so does this.
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -103,8 +104,8 @@ export function CleanUpButton({
           <InfoHint label={tr("About Clean Up")}>
             {tr(
               editing
-                ? "Corrects accents, spelling, grammar and clumsy words in the language you wrote in, then saves the message. Names, amounts and references stay as you typed them."
-                : "Corrects accents, spelling, grammar and clumsy words in the language you wrote in, then sends the message. Names, amounts and references stay as you typed them.",
+                ? "Corrects accents, spelling, grammar and clumsy words in the language you wrote in, then saves the message. Names, amounts, references and links stay as you typed them. If one of them needs a look, the corrected message waits in the box first."
+                : "Corrects accents, spelling, grammar and clumsy words in the language you wrote in, then sends the message. Names, amounts, references and links stay as you typed them. If one of them needs a look, the corrected message waits in the box first.",
             )}
           </InfoHint>
         </p>

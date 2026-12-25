@@ -8,8 +8,6 @@ function reason(e: unknown): string {
       return tr("This month's AI budget is used up.");
     case "RATE_LIMITED":
       return tr("You have cleaned up many messages in the last minute.");
-    case "CLEAN_UP_UNSAFE":
-      return tr("The clean-up would have changed what your message says.");
     default:
       return tr("The clean-up did not work.");
   }
