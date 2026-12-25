@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
 
 export function OtpInput({
   length = 6,
@@ -75,7 +76,7 @@ export function OtpInput({
     <div
       className="flex justify-center gap-2"
       role="group"
-      aria-label="One-time code"
+      aria-label={tr("One-time code")}
     >
       {Array.from({ length }).map((_, i) => (
         <input

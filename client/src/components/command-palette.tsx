@@ -285,7 +285,8 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
         ? { key: "act:ask-ai", label: tv("Ask Praxis AI about “{{q}}”", { q }), Icon: AiIcon, run: () => askAi(q) }
         : { key: "act:ask-ai", label: tr("Ask Praxis AI…"), Icon: AiIcon, run: () => askAi() },
     ];
-  }, [canOpen, go, askAi, q]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fr: the labels are words
+  }, [canOpen, go, askAi, q, fr]);
 
   const sections: Section[] = React.useMemo(() => {
     // ── "which record?" for a chosen tab ──────────────────────────────────

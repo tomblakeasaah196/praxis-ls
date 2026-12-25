@@ -57,6 +57,7 @@ import { createPortal } from "react-dom";
 import { ClockPunch } from "@/components/clock-punch";
 import { useQuickActions } from "@/components/quick-actions";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 
 type IP = React.SVGProps<SVGSVGElement>;
 const s = (p: IP) => ({
@@ -249,7 +250,7 @@ export function FloatingActions({
                 key={a.key}
                 type="button"
                 onClick={a.onSelect}
-                aria-label={showBadge ? `${a.label}, ${messageBadge} unread` : a.label}
+                aria-label={showBadge ? tv("{{label}}, {{n}} unread", { label: a.label, n: messageBadge }) : a.label}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:bg-accent"
               >
                 <span aria-hidden className="text-muted-foreground">
@@ -275,7 +276,7 @@ export function FloatingActions({
           if (draggedRef.current) return;
           setOpen((o) => !o);
         }}
-        aria-label="Quick actions (drag to move)"
+        aria-label={tr("Quick actions (drag to move)")}
         aria-expanded={open}
         aria-controls={open ? "quick-actions-menu" : undefined}
         className={cn(
