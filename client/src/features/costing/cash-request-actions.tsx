@@ -35,7 +35,7 @@ import { OtherAmount } from "@/components/other-amount";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useExchange } from "@/lib/use-exchange";
 import { useList, errMsg } from "@/lib/use-resource";
-import { dateDmy, money, todayISO } from "@/lib/format";
+import { dateDmy, money, num, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";

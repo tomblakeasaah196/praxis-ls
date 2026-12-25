@@ -99,7 +99,9 @@ async function createDraft(client, { entityId, supplierId = null, poId = null, g
     const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, currency);
-    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(whtTotal, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
+    // What it is worth until it is posted, when the entry's own rate replaces it.
+    const rate = (await fx.rateOrNull(client, currency, invoiceDate || undefined)) ?? 1;
+    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, fx_rate: rate, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(whtTotal, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines, decimals);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
     await client.query("COMMIT");

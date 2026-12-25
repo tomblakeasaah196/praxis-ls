@@ -77,7 +77,10 @@ export type PayAdvanceInput = {
   client_id: string;
   /** What it is for: an invoice deducts the advances of its own file. */
   dossier_id: string;
-  amount: number;
+  /** In francs: what an invoice deducts. Either of the two amounts gives the other at the day's rate. */
+  amount?: number;
+  /** What reached an account kept in another currency, in that currency. */
+  account_amount?: number;
   treasury_coa?: string;
   entry_date: string;
   source_doc_ref: string;
@@ -737,6 +740,7 @@ export type TreasuryAccount = {
   kind: string;
   label: string;
   coa_code: string;
+  currency?: string | null;
 };
 export const listTreasuryAccounts = () =>
   tenant<TreasuryAccount[]>("/treasury-accounts");

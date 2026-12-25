@@ -84,6 +84,6 @@ async function repaymentsAwaitingApproval(client) {
 }
 
 module.exports = {
-  insertEngagement, getEngagement, insertRepayment, update, remove, listRepayments, repaidTotals, list,
+  insertEngagement, getEngagement, markDrawn, insertRepayment, update, remove, listRepayments, repaidTotals, list,
   activeWithRepaid, lentBalance, repaymentsAwaitingApproval,
 };

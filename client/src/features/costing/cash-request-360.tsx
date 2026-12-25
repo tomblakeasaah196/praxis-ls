@@ -303,6 +303,11 @@ function PaymentsPanel({
                       each cell, it pushed the date received out of the panel. */}
                   <TD className="num whitespace-nowrap text-right tabular-nums">
                     {num(p.amount)}
+                    {p.account_amount != null && p.account_currency && p.account_currency !== currency && (
+                      <span className="micro block" title={p.account_label || undefined}>
+                        {money(p.account_amount, p.account_currency)}
+                      </span>
+                    )}
                   </TD>
                   {/* Running, not final: a request paid in tranches is read to
                       answer "how much is left", and nobody should have to

@@ -37,4 +37,16 @@ async function heldIn(client, { id = null, code = null, entityId = null }) {
   return String((a && a.currency) || "XAF").trim();
 }
 
-module.exports = { receivingAccount, heldIn };
+/** Among these ledger accounts, the banks, tills and mobile money accounts, each with the currency it is kept in. */
+async function currenciesHeld(client, { codes, entityId = null }) {
+  if (!codes.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (coa_code) coa_code, currency FROM treasury_account
+      WHERE coa_code = ANY($1::text[])
+      ORDER BY coa_code, (entity_id = $2::uuid) DESC NULLS LAST, is_active DESC, created_at`,
+    [codes, entityId],
+  );
+  return new Map(rows.map((a) => [String(a.coa_code).trim(), String(a.currency || "XAF").trim()]));
+}
+
+module.exports = { receivingAccount, heldIn, currenciesHeld };

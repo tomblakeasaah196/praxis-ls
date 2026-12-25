@@ -15,6 +15,8 @@ import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/amount-input";
+import { OtherAmount } from "@/components/other-amount";
+import { useExchange } from "@/lib/use-exchange";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";

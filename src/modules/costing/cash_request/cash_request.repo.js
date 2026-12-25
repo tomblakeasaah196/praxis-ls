@@ -109,7 +109,10 @@ async function listPayments(client, id) {
    * reason; they must not drift.
    */
   const { rows } = await client.query(
-    "SELECT * FROM cash_request_payment WHERE cash_request_id = $1 ORDER BY paid_on, cash_request_payment_id",
+    `SELECT p.*, ta.label AS account_label, ta.currency AS account_currency
+       FROM cash_request_payment p
+       LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
+      WHERE p.cash_request_id = $1 ORDER BY p.paid_on, p.cash_request_payment_id`,
     [id],
   );
   return rows;

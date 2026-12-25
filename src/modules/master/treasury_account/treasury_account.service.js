@@ -217,6 +217,13 @@ async function categoryFields(client, { before, patch, intended = patch }) {
 
 const KIND_WORD = { BANK: "Bank", CASH: "Cash", MOMO: "Mobile Money" };
 
+/** Whether money has been recorded on this account. */
+async function hasMoved(client, account) {
+  if (!account.coa_code) return false;
+  const { rows } = await client.query("SELECT 1 FROM journal_line WHERE account_code = $1 LIMIT 1", [account.coa_code]);
+  return rows.length > 0;
+}
+
 /** The direct write of an edit: TEST, the plain fields in LIVE, an approved change. */
 async function writeUpdate(client, { id, before, patch = {}, intended = patch, actor = {} }) {
   const fields = await categoryFields(client, { before, patch, intended });
@@ -235,22 +242,19 @@ async function writeUpdate(client, { id, before, patch = {}, intended = patch, a
     }
   }
 
+  // Its entries are amounts of the currency it had (E2E-95).
+  if (patch.currency !== undefined && patch.currency !== before.currency) {
+    rules.assertCurrencyChange({ moved: await hasMoved(client, before), from: before.currency, to: patch.currency });
+  }
+
   // Audit #13: Controlled opening balance correction
   if (
     patch.opening_balance !== undefined &&
     before.opening_balance !== null &&
     Number(patch.opening_balance) !== Number(before.opening_balance)
   ) {
-    let hasJournals = false;
-    if (before.coa_code) {
-      const { rows } = await client.query(
-        "SELECT 1 FROM journal_line WHERE account_code = $1 LIMIT 1",
-        [before.coa_code]
-      );
-      hasJournals = rows.length > 0;
-    }
     rules.assertOpeningBalanceCorrection({
-      hasJournals,
+      hasJournals: await hasMoved(client, before),
       reason: patch.opening_balance_reason,
     });
   }

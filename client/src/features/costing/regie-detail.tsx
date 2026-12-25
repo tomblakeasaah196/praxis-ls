@@ -40,6 +40,8 @@ import { useUpload } from "@/lib/use-upload";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useExchange } from "@/lib/use-exchange";
+import { OtherAmount } from "@/components/other-amount";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";

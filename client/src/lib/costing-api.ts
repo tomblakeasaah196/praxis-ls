@@ -1288,6 +1288,10 @@ export type CashPayment = {
   memo?: string | null;
   regie_advance_id?: string | null;
   treasury_account_id?: string | null;
+  /** The account it left, and what left it, in that account's currency. */
+  account_label?: string | null;
+  account_currency?: string | null;
+  account_amount?: number | null;
   received_by?: string | null;
   received_at?: string | null;
   received_ack_kind?: "IN_APP" | "WET_SCAN" | null;
@@ -1645,7 +1649,14 @@ export const myRegie = () => tenant<RegieWatch[]>("/regie/mine");
  */
 export const returnRegieCash = (
   id: string,
-  body: { amount: number; treasury_account_id: string; entry_date?: string; memo?: string },
+  body: {
+    amount: number;
+    /** What reached the account, in its own currency, when it is not the day's rate. */
+    account_amount?: number;
+    treasury_account_id: string;
+    entry_date?: string;
+    memo?: string;
+  },
 ) => tenant<RegieDetail>(`/regie/${id}/return-cash`, { method: "POST", body });
 
 /** TRX-43: the advances headline, over every open advance. */
