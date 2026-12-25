@@ -40,7 +40,7 @@ const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { financeAccounts } = require("../../../shared/config/finance-accounts");
-const { rateToBase } = require("../../../shared/finance/foreign-currency");
+const { rateToBase, inFrancs } = require("../../../shared/finance/foreign-currency");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const { rounding: { round } } = require("@praxis/shared");
 const { decimalsOf, decimalsTable, decimalsSettling } = require("../../../shared/finance/currency-decimals");
@@ -170,7 +170,7 @@ async function submit(client, { id, actor = {} }) {
     const updated = await repo.update(client, id, fields);
     await executor.start(client, {
       eventTypeKey: events.SUBMITTED, entityRef: ref(id),
-      amountXaf: round(Number(t.amount) * (await rateToBase(client, t.currency, today())), await decimalsOf(client)),
+      amountXaf: await inFrancs(client, t.amount, t.currency),
       actorUserId: actor.user_id || null,
       fallback: { moduleKey: events.MODULE, action: "approve", label: "Treasury transfer" },
     });
@@ -202,7 +202,7 @@ async function approve(client, { id, actor = {}, viaChain = false }) {
     rules.assertMove(t.status, "APPROVED");
     assertChecker(t, actor);
     const source = await usableAccount(client, t.source_account_id, "source");
-    rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label });
+    rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
     const updated = await repo.update(client, id, {
       status: "APPROVED", approved_by: await resolveActorId(client, actor.user_id), approved_at: new Date().toISOString(),
     });
@@ -278,7 +278,7 @@ async function cancel(client, { id, reason = null, actor = {} }) {
 async function sendWithin(client, t, { sentOn, actor }) {
   rules.assertMove(t.status, "IN_TRANSIT");
   const source = await usableAccount(client, t.source_account_id, "source");
-  rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label });
+  rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
   const accts = await financeAccounts(client);
   const rate = await rateToBase(client, t.currency, sentOn);
   const { entry } = await journalEntry.buildAndInsert(client, {

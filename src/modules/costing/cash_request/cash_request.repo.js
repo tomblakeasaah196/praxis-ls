@@ -210,16 +210,19 @@ async function kpis(client, q = {}) {
       // 15570: justifications the requester submitted, waiting for Finance.
       "COUNT(*) FILTER (WHERE status IN ('DISBURSED','CLOSED_SHORT') AND justification_submitted_at IS NOT NULL)::int AS to_check, " +
       "COUNT(*) FILTER (WHERE status = 'REJECTED')::int AS rejected, " +
-      "COALESCE(SUM(disbursed_amount), 0) AS disbursed_total_xaf, " +
+      // In francs: what each payment was worth the day the money left (15845),
+      // and for one recorded before, its request's own rate.
+      "COALESCE(SUM(COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * cash_request.exchange_rate_to_xaf)) FROM cash_request_payment p " +
+      "  WHERE p.cash_request_id = cash_request.cash_request_id), disbursed_amount * exchange_rate_to_xaf)), 0) AS disbursed_total_xaf, " +
       // Approved but not yet in the holder's hands. Excludes CLOSED_SHORT: a
       // request settled short is owed nothing more.
-      "COALESCE(SUM(amount - disbursed_amount) FILTER " +
+      "COALESCE(SUM((amount - disbursed_amount) * exchange_rate_to_xaf) FILTER " +
       "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS outstanding_xaf, " +
       // TRX-37: the Finance queue's three figures.
       "COALESCE(SUM(amount_xaf) FILTER (WHERE status IN ('SUBMITTED','VALIDATED')), 0) AS waiting_approval_xaf, " +
       "COALESCE(SUM((amount - disbursed_amount) * exchange_rate_to_xaf) FILTER " +
       "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS approved_not_paid_xaf, " +
-      "COALESCE((SELECT SUM(p.amount * c2.exchange_rate_to_xaf) FROM cash_request_payment p " +
+      "COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * c2.exchange_rate_to_xaf)) FROM cash_request_payment p " +
       "  JOIN cash_request c2 ON c2.cash_request_id = p.cash_request_id " +
       "  WHERE p.paid_on >= date_trunc('month', CURRENT_DATE) " +
       "    AND c2.cash_request_id IN (SELECT cash_request_id FROM cash_request " + where + ")), 0) AS paid_this_month_xaf " +

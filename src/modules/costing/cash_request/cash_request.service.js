@@ -46,6 +46,8 @@ const { AppError } = require("../../../utils/errors");
 const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
+const fx = require("../../../shared/finance/foreign-currency");
+const { moneyText } = require("../../../shared/text/figures");
 const rules = require("./cash_request.rules");
 const sources = require("./cash_request.sources");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -453,6 +455,22 @@ async function inXaf(client, amount, { currency, exchange_rate_to_xaf: rate }) {
   return (currency || "XAF") === "XAF" ? amount : round(amount * Number(rate || 1), await decimalsOf(client, "XAF"));
 }
 
+/** What the approval limits are compared with: the request in francs. 5,000 euros were weighed as 5,000 francs (E2E-95). */
+function approvalAmount(cr) {
+  const amount = fx.isBase(cr.currency) ? cr.amount : cr.amount_xaf;
+  return amount === null || amount === undefined ? null : Number(amount);
+}
+
+/**
+ * A draft may wait for its rate; what is sent, approved and paid may not. The
+ * rate nobody had when it was drafted, looked up now, or a refusal.
+ */
+async function rateNow(client, cr) {
+  if (!fx.lacksRate(cr.currency, cr.exchange_rate_to_xaf)) return {};
+  const rate = await fx.rateToBase(client, cr.currency);
+  return { exchange_rate_to_xaf: rate, amount_xaf: await inXaf(client, Number(cr.amount), { currency: cr.currency, exchange_rate_to_xaf: rate }) };
+}
+
 /**
  * Advisory proof check over the lines just written (MOD-05 §Q4).
  *
@@ -853,7 +871,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   }
   if (!inTransaction) await client.query("BEGIN");
   try {
-    const fields = { status: to };
+    const fields = { status: to, ...(["SUBMITTED", "VALIDATED", "APPROVED"].includes(to) ? await rateNow(client, cr) : {}) };
     if (to === "SUBMITTED" && !cr.doc_number && entityId) {
       const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
       fields.doc_number = number;
@@ -911,7 +929,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       // First approval leg: finance validates. No workflow bound → autoApproved
       // and the manual VALIDATED path stays available (W8 pattern).
       await executor.start(client, {
-        eventTypeKey: await chainEvent(client, "disbursal.requested", updated.source_kind), entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
+        eventTypeKey: await chainEvent(client, "disbursal.requested", updated.source_kind), entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null,
         // No chain: Validate on the request decides it, on the list meanwhile.
         fallback: { moduleKey: events.MODULE, action: "validate", label: "Cash request validation" },
       });
@@ -921,7 +939,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       // workflow on disbursal.validated). Completion → APPROVED via the
       // onApproved handler below.
       await executor.start(client, {
-        eventTypeKey: await chainEvent(client, "disbursal.validated", updated.source_kind), entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
+        eventTypeKey: await chainEvent(client, "disbursal.validated", updated.source_kind), entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null,
         fallback: { moduleKey: events.MODULE, label: "Cash request approval" },
       });
     }
@@ -938,7 +956,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
        * authorises the treasury to act, and the act itself is `disburse`, which
        * moves real money and must stay a deliberate human step.
        */
-      await executor.start(client, { eventTypeKey: "disbursal.approved", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null });
+      await executor.start(client, { eventTypeKey: "disbursal.approved", entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null });
     }
     /*
      * The seal, LAST — after the row is updated and after the chain is opened,
@@ -1115,8 +1133,12 @@ async function beforeBooks(client, { cr, entityId, date }) {
  *
  * Each instalment of a cash advance is its own régie advance, with its own
  * window (10719's rule, unchanged).
+ *
+ * `amount` is in the request's currency. Paid from an account held in another,
+ * what leaves it is worked out at the day's rate, or is `accountAmount` when
+ * the bank applied its own (E2E-95).
  */
-async function disburseWithin(client, { id, amount = null, entityId = null, entryDate = null, treasuryAccountId = null, holderUserId = null, memo = null, actor = {}, ip = null, afterTheFact = false }) {
+async function disburseWithin(client, { id, amount = null, accountAmount = null, entityId = null, entryDate = null, treasuryAccountId = null, holderUserId = null, memo = null, actor = {}, ip = null, afterTheFact = false }) {
   // FOR UPDATE: two concurrent instalments would otherwise both read the same
   // total, both derive PARTIALLY_DISBURSED, and leave the cache understating
   // the cash actually issued.
@@ -1140,21 +1162,21 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
   assertTransition(cr.status, nextStatus);
 
   const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
-  const payXaf = await inXaf(client, pay, cr);
+  const date = entryDate || new Date().toISOString().slice(0, 10);
+  const money = await fx.exchange(client, { amount: pay, currency: cr.currency, accountCurrency: acct.currency, accountAmount, date });
   // A payroll or an advance paid before the company's books start has no month
   // to be posted in: it is recorded without an entry, like the payroll itself
   // (PAY-08). The account's balance starts with the books, so it is not
   // weighed either.
   const unposted = await beforeBooks(client, { cr, entityId: entityId || acct.entity_id, date: entryDate });
-  if (!afterTheFact && !unposted && payXaf > acct.balance + 0.005) {
+  if (!afterTheFact && !unposted && money.account_amount > acct.balance + 0.005) {
     throw new AppError(
       "INSUFFICIENT_FUNDS",
-      `${acct.label} holds ${acct.balance}. It cannot pay ${payXaf}. Pick another account, or move money into this one first.`,
+      `${acct.label} holds ${moneyText(acct.balance, acct.currency)}. It cannot pay ${moneyText(money.account_amount, acct.currency)}. Pick another account, or move money into this one first.`,
       422,
-      { treasury_account_id: acct.treasury_account_id, balance: acct.balance, amount: payXaf },
+      { treasury_account_id: acct.treasury_account_id, balance: acct.balance, amount: money.account_amount },
     );
   }
-  const date = entryDate || new Date().toISOString().slice(0, 10);
   const postingEntity = entityId || acct.entity_id;
   if (!postingEntity) throw new AppError("ENTITY_REQUIRED", "entity_id is required to disburse (journal posting)", 422);
 
@@ -1165,9 +1187,8 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
 
   if (cr.is_cash_advance) {
     const advance = await regie.issueWithin(client, {
-      holderUserId: holderUserId || cr.requested_by, amount: pay, entityId: postingEntity, entryDate: date,
+      holderUserId: holderUserId || cr.requested_by, money, entityId: postingEntity, entryDate: date,
       sourceDocRef: ref(id), treasuryCoa: acct.coa_code,
-      currency: cr.currency || "XAF", exchangeRateToXaf: cr.exchange_rate_to_xaf || undefined,
       actor, ip,
     });
     entry = advance.entry;
@@ -1176,9 +1197,12 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
     if (!lines.length) throw new AppError("NO_LINES", "A payment request needs at least one line", 422);
     const { accounts, disbursementAccount } = await settleAccounts(client, lines, cr);
     const vatAccounts = await inputVatAccounts(client, lines, { onDate: date });
+    const src = cr.source_id ? sources.SOURCES[cr.source_kind] : null;
     const legs = rules.directPaymentLines({
       lines, accounts, before: alreadyPaid, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,
-      vatAccounts, disbursementAccount, decimals,
+      vatAccounts, disbursementAccount, decimals, money,
+      booked: !fx.isBase(cr.currency) && src && src.booked ? await src.booked(client, cr.source_id) : null,
+      fxAccounts: await financeAccounts(client),
     });
     const { shares: shareOf } = rules.paymentShares(lines, { before: alreadyPaid, pay, decimals });
     shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));
@@ -1196,6 +1220,9 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
     cash_request_id: id,
     treasury_account_id: acct.treasury_account_id,
     amount: pay,
+    // On the account, in its own currency, and what that was worth in francs.
+    account_amount: money.account_amount,
+    amount_xaf: money.worth,
     paid_on: date,
     entry_id: entry ? entry.entry_id : null,
     regie_advance_id: regieAdvanceId,
@@ -1264,13 +1291,14 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
 
   // The float warning (TRX-32): a cash box left above the cash it should
   // hold. Advisory: returned to the screen, never a refusal.
-  const after = round2(acct.balance - payXaf);
+  const after = round2(acct.balance - money.account_amount);
   const warning = acct.float_limit !== null && acct.float_limit !== undefined && after > Number(acct.float_limit)
     ? { code: "ABOVE_FLOAT", balance: after, float_limit: Number(acct.float_limit) }
     : null;
   return {
     cash_request: updated, regie_advance_id: regieAdvanceId, payment, entry_id: entry ? entry.entry_id : null,
-    outstanding: round2(requested - paidNow), not_posted: unposted, paying_account: { treasury_account_id: acct.treasury_account_id, label: acct.label, balance_after: after }, warning,
+    outstanding: round2(requested - paidNow), not_posted: unposted, warning,
+    paying_account: { treasury_account_id: acct.treasury_account_id, label: acct.label, currency: money.account_currency, amount: money.account_amount, balance_after: after },
   };
 }
 
@@ -1288,6 +1316,31 @@ async function sourceTotal(client, cr) {
     if (err && err.status && err.status < 500) return { total: null };
     throw err;
   }
+}
+
+/**
+ * The cash handed out for a request: each instalment is an advance of its own,
+ * first paid first. `open` is what is not accounted for yet, and `declared`
+ * what its holder says of it that Finance has not confirmed.
+ */
+async function cashHeld(client, cr) {
+  const { rows } = await client.query(
+    `SELECT regie_advance_id, holder_user_id, amount, justified_amount, returned_amount
+       FROM regie_advance
+      WHERE regie_advance_id = $1
+         OR regie_advance_id IN (SELECT regie_advance_id FROM cash_request_payment WHERE cash_request_id = $2)
+      ORDER BY issued_on, created_at, doc_number`,
+    [cr.regie_advance_id || null, cr.cash_request_id],
+  );
+  const advances = rows.map((a) => ({ ...a, open: round2(Number(a.amount) - Number(a.justified_amount) - Number(a.returned_amount)) }));
+  return { advances, open: round2(advances.reduce((s, a) => s + a.open, 0)) };
+}
+
+/** What the holders have declared on those advances and Finance has not decided yet. */
+async function declaredOn(client, { advances }, kind = null) {
+  let sum = 0;
+  for (const a of advances) sum += await regie.pendingClaimsTotal(client, a.regie_advance_id, kind);
+  return round2(sum);
 }
 
 /**
@@ -1354,27 +1407,32 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
         if (missing) {
           throw new AppError("LINE_ACCOUNT_REQUIRED", `Line "${missing.label}" has no account to charge. Pick the item it was spent on, or its account.`, 422);
         }
-        retired = await regie.retireCore(client, {
-          advanceId: cr.regie_advance_id,
-          kind: "RECEIPT",
-          dossierId: null,
-          debitLines,
-          amount: spent,
-          proofVaultId: proof ? proof.proof_vault_id : null,
-          memo: "Justified by cash request " + (cr.doc_number || id),
-          entityId, entryDate,
-          sourceDocRef: ref(id),
-          actor, ip,
-          policy: pol,
-        });
+        // A request paid in two is two advances: the first alone used to be
+        // retired, so what the second one paid for could never be justified.
+        const held = await cashHeld(client, cr);
+        const taken = rules.overAdvances(debitLines, held.advances.map((a) => a.open));
+        for (const [i, paidFor] of taken.entries()) {
+          if (!paidFor.length) continue;
+          retired = await regie.retireCore(client, {
+            advanceId: held.advances[i].regie_advance_id,
+            kind: "RECEIPT",
+            dossierId: null,
+            debitLines: paidFor,
+            amount: round2(paidFor.reduce((s, l) => s + l.amount, 0)),
+            proofVaultId: proof ? proof.proof_vault_id : null,
+            memo: "Justified by cash request " + (cr.doc_number || id),
+            entityId, entryDate,
+            sourceDocRef: ref(id),
+            actor, ip,
+            policy: pol,
+          });
+        }
 
-        const open = Number(retired.advance.amount)
-          - Number(retired.advance.justified_amount)
-          - Number(retired.advance.returned_amount);
+        const open = round2(held.open - spent);
         if (open > 0 && !pol.allowPartialJustification) {
           throw new AppError(
             "ADVANCE_NOT_CLEARED",
-            `${Math.round(open * 100) / 100} of this advance is still open. Record the unspent cash returned (or a write-off) before justifying the request`,
+            `${moneyText(open, cr.currency)} of this advance is still open. Record the unspent cash returned (or a write-off) before justifying the request`,
             422,
           );
         }
@@ -1387,20 +1445,13 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
     // which is the exact bug this guard was written to prevent. Overhead
     // advances (dossier_id NULL) take the old path below.
     if (isOpsAdvance && cr.regie_advance_id) {
-      // eslint-disable-next-line no-await-in-loop
-      const { rows: [adv] } = await client.query(
-        "SELECT amount, justified_amount, returned_amount FROM regie_advance WHERE regie_advance_id = $1",
-        [cr.regie_advance_id],
-      );
-      if (adv) {
-        const open = Number(adv.amount) - Number(adv.justified_amount) - Number(adv.returned_amount);
-        if (open > 0.005) {
-          throw new AppError(
-            "ADVANCE_NOT_CLEARED",
-            `This request draws on a régie advance for an operations file; the reconciliation settles it. ${Math.round(open * 100) / 100} is still outstanding. Record it on the file's Budget Reconciliation.`,
-            422,
-          );
-        }
+      const { open } = await cashHeld(client, cr);
+      if (open > 0.005) {
+        throw new AppError(
+          "ADVANCE_NOT_CLEARED",
+          `This request draws on a régie advance for an operations file; the reconciliation settles it. ${moneyText(open, cr.currency)} is still outstanding. Record it on the file's Budget Reconciliation.`,
+          422,
+        );
       }
     }
 
@@ -1432,14 +1483,14 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
 const sameUser = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 
 /** The receipts must be ones filed against this request or its advance. */
-async function assertProofsBelong(client, cr, lines) {
+async function assertProofsBelong(client, cr, held, lines) {
   const ids = [...new Set(lines.map((l) => l.proof_vault_id).filter(Boolean))];
   if (!ids.length) return;
   const { rows } = await client.query(
     "SELECT doc_id, entity_ref FROM document_vault WHERE doc_id = ANY($1::uuid[])",
     [ids],
   );
-  const own = new Set([ref(cr.cash_request_id), cr.regie_advance_id ? "regie_advance:" + cr.regie_advance_id : null].filter(Boolean));
+  const own = new Set([ref(cr.cash_request_id), ...held.advances.map((a) => "regie_advance:" + a.regie_advance_id)]);
   const ok = new Set(rows.filter((r) => own.has(r.entity_ref)).map((r) => String(r.doc_id)));
   if (ids.some((d) => !ok.has(String(d)))) {
     throw new AppError("RECEIPT_NOT_THIS_REQUEST", "A receipt is not one attached to this request. Attach it here, then submit again.", 422);
@@ -1469,22 +1520,18 @@ async function submitJustification(client, { id, lines = [], actor = {}, ip = nu
       if (missing) {
         throw new AppError("RECEIPT_REQUIRED", `Attach the receipt for "${missing.label || "Line"}". Finance checks each amount against its receipt.`, 422);
       }
-      await assertProofsBelong(client, cr, all);
-      const { rows: [adv] } = await client.query(
-        "SELECT amount, justified_amount, returned_amount FROM regie_advance WHERE regie_advance_id = $1",
-        [cr.regie_advance_id],
-      );
-      const open = adv ? round2(Number(adv.amount) - Number(adv.justified_amount) - Number(adv.returned_amount)) : 0;
-      const declared = await regie.pendingClaimsTotal(client, cr.regie_advance_id);
-      if (spent > round2(open - declared) + 0.005) {
-        throw new AppError("OVER_SPENT", `The lines add up to ${spent}, more than the ${round2(open - declared)} left on the advance.`, 422);
+      const held = await cashHeld(client, cr);
+      await assertProofsBelong(client, cr, held, all);
+      const open = round2(held.open - (await declaredOn(client, held)));
+      if (spent > open + 0.005) {
+        throw new AppError("OVER_SPENT", `The lines add up to ${moneyText(spent, cr.currency)}, more than the ${moneyText(open, cr.currency)} left on the advance.`, 422);
       }
       const pol = await regie.policy(client);
-      const left = round2(open - declared - spent);
+      const left = round2(open - spent);
       if (left > 0.005 && !pol.allowPartialJustification) {
         throw new AppError(
           "ADVANCE_NOT_CLEARED",
-          `${left} of this advance is not accounted for. Return the unspent cash on the advance first, then submit.`,
+          `${moneyText(left, cr.currency)} of this advance is not accounted for. Return the unspent cash on the advance first, then submit.`,
           422,
         );
       }
@@ -1503,12 +1550,9 @@ async function submitJustification(client, { id, lines = [], actor = {}, ip = nu
 }
 
 /** Nobody confirms money they asked for, spent, or declared. */
-async function assertNotTheirOwn(client, cr, actor) {
-  const holder = cr.regie_advance_id
-    ? (await client.query("SELECT holder_user_id FROM regie_advance WHERE regie_advance_id = $1", [cr.regie_advance_id])).rows[0]?.holder_user_id
-    : null;
+async function assertNotTheirOwn(cr, held, actor) {
   const me = actor && actor.user_id;
-  if (!me || [cr.requested_by, cr.justification_submitted_by, holder].some((u) => sameUser(u, me))) {
+  if (!me || [cr.requested_by, cr.justification_submitted_by, ...held.advances.map((a) => a.holder_user_id)].some((u) => sameUser(u, me))) {
     throw new AppError("NOT_YOURS_TO_CONFIRM", "Someone other than the person who asked for or spent this money checks its justification.", 403);
   }
 }
@@ -1519,10 +1563,11 @@ async function confirmJustification(client, { id, entityId = null, entryDate = n
   if (!cr.justification_submitted_at) {
     throw new AppError("NOTHING_TO_CONFIRM", "No justification is waiting on this request.", 409);
   }
-  await assertNotTheirOwn(client, cr, actor);
+  const held = await cashHeld(client, cr);
+  await assertNotTheirOwn(cr, held, actor);
   // Returned cash the holder declared is not on the advance until Finance
   // confirms it, and `justify` refuses an advance that does not net to zero.
-  if (cr.regie_advance_id && (await regie.pendingClaimsTotal(client, cr.regie_advance_id, "CASH_RETURN")) > 0) {
+  if ((await declaredOn(client, held, "CASH_RETURN")) > 0) {
     throw new AppError("CONFIRM_RETURN_FIRST", "The holder also returned cash on this advance. Confirm it on the advance first.", 422);
   }
   // The submitted lines, as stored: `applySpend` keeps each line's receipt
@@ -1540,7 +1585,7 @@ async function returnJustification(client, { id, reason, actor = {}, ip = null }
   if (!cr.justification_submitted_at) {
     throw new AppError("NOTHING_TO_CONFIRM", "No justification is waiting on this request.", 409);
   }
-  await assertNotTheirOwn(client, cr, actor);
+  await assertNotTheirOwn(cr, await cashHeld(client, cr), actor);
   const updated = await repo.update(client, id, {
     justification_submitted_at: null,
     justification_submitted_by: null,
@@ -1722,7 +1767,7 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
     }
     total = amount === null || amount === undefined ? left : round(amount, await decimalsSettling(client, d.currency, left));
     if (!(total > 0) || total > left + 0.005) {
-      throw new AppError("OVER_REQUESTED", `Only ${left} of ${d.label} is left to request`, 422, { left });
+      throw new AppError("OVER_REQUESTED", `Only ${moneyText(left, d.currency)} of ${d.label} is left to request`, 422, { left });
     }
     lines = sharedOut(d.lines, { already: round2(Number(d.paid_outside || 0) + asked.asked), total });
   }

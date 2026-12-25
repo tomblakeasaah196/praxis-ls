@@ -34,6 +34,7 @@ const { getRule } = require("../../../shared/config/settings");
 const { financeAccounts } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const fx = require("../../../shared/finance/foreign-currency");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
@@ -153,14 +154,12 @@ async function updateDraft(client, { supplierInvoiceId, patch = {}, lines: asked
 const entryDay = async (client, si) => si.entry_on || si.invoice_date || numbering.companyToday(client, si.entity_id);
 
 /**
- * What the approval chain weighs it by: its total with VAT, in francs. In
- * another currency it is unknown, and every step of the chain then applies.
+ * Ask for its approval: from the tenant's chain, else from whoever may post it,
+ * on the Approvals list. The chain weighs its total with VAT, in francs at the
+ * rate of the day it is posted on.
  */
-const amountXaf = (si, total) => ((si.currency || "XAF") === "XAF" ? total : null);
-
-/** Ask for its approval: from the tenant's chain, else from whoever may post it, on the Approvals list. */
-const askApproval = (client, si, { total, actor }) => executor.start(client, {
-  eventTypeKey: events.MATCHED, entityRef: ref(si.supplier_invoice_id), amountXaf: amountXaf(si, total), actorUserId: actor.user_id || null,
+const askApproval = async (client, si, { total, day, actor }) => executor.start(client, {
+  eventTypeKey: events.MATCHED, entityRef: ref(si.supplier_invoice_id), amountXaf: await fx.inFrancs(client, total, si.currency, day), actorUserId: actor.user_id || null,
   fallback: { moduleKey: events.MODULE, action: POST_ACTION, label: "Supplier invoice approval" },
 });
 
@@ -218,10 +217,11 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
       // A clean match asks for its approval, by the whole of it. It used to
       // pass an amount the match never gave, so a chain with limits sent every
       // invoice through all of its steps.
-      const started = await askApproval(client, si, { total: result.invoice_total_ht + Number(si.vat_total || 0), actor });
+      const day = await entryDay(client, si);
+      const started = await askApproval(client, si, { total: result.invoice_total_ht + Number(si.vat_total || 0), day, actor });
       // Its approval will post it on its own date: if the books cannot take that
       // day, the person who sends it is told, not the one who approves it (E2E-88).
-      if (!started.autoApproved) await journalEntry.openPeriodFor(client, { entityId: si.entity_id, entryDate: await entryDay(client, si) });
+      if (!started.autoApproved) await journalEntry.openPeriodFor(client, { entityId: si.entity_id, entryDate: day });
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.MATCHED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: result });
     await client.query("COMMIT");
@@ -265,18 +265,18 @@ async function submit(client, { supplierInvoiceId, entryDate: chosen = null, act
     await journalEntry.openPeriodFor(client, { entityId: si.entity_id, entryDate });
     const { totals } = await entryOf(client, si, entryDate);
     const updated = await repo.update(client, supplierInvoiceId, { entry_on: entryDate });
-    const approval = await askApproval(client, si, { total: totals.amount_ttc, actor });
+    const approval = await askApproval(client, si, { total: totals.amount_ttc, day: entryDate, actor });
     await audit(client, { actorUserId: actor.user_id || null, action: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { entry_on: entryDate, amount_ttc: totals.amount_ttc } });
     return { supplier_invoice: updated, approval };
   });
 }
 
 /** One the tenant's chain decides goes there first: posting it directly would skip the chain (INV-04). */
-async function assertNoChainDecides(client, si, total) {
+async function assertNoChainDecides(client, si, { total, day }) {
   const id = si.supplier_invoice_id;
   const decides = await executor.chainDecides(client, events.MATCHED);
   const request = (await repo.approvalsOf(client, [id])).get(id);
-  if (!standing(request, decides(amountXaf(si, total))).by_chain) return;
+  if (!standing(request, decides(await fx.inFrancs(client, total, si.currency, day))).by_chain) return;
   throw new AppError("APPROVAL_NEEDED", "This invoice is approved before it is posted. Submit it for approval.", 422);
 }
 
@@ -295,7 +295,7 @@ async function postCore(client, { supplierInvoiceId, entryDate: chosen = null, s
   await assertNoPendingChain(client, ref(supplierInvoiceId), { viaChain, what: "supplier invoice" });
   const entryDate = chosen || (await entryDay(client, si));
   const built = await entryOf(client, si, entryDate);
-  if (!viaChain) await assertNoChainDecides(client, si, built.totals.amount_ttc);
+  if (!viaChain) await assertNoChainDecides(client, si, { total: built.totals.amount_ttc, day: entryDate });
 
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: "AC", entityId: si.entity_id, entryDate,
@@ -449,7 +449,7 @@ async function list(client, q) {
   if (!drafts.length) return bills;
   const decides = await executor.chainDecides(client, events.MATCHED);
   const requests = await repo.approvalsOf(client, drafts.map((b) => b.supplier_invoice_id));
-  for (const b of drafts) b.approval = standing(requests.get(b.supplier_invoice_id), decides(amountXaf(b, Number(b.draft_ttc))));
+  for (const b of drafts) b.approval = standing(requests.get(b.supplier_invoice_id), decides(await fx.francsOrNull(client, b.draft_ttc, b.currency)));
   return bills;
 }
 

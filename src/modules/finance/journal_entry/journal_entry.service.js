@@ -16,20 +16,36 @@ const events = require("./journal_entry.events");
 const { assertBalanced, assertNoCompensation } = require("./journal_entry.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
+const fx = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
 
 const money = (v) => Number(v || 0).toFixed(2);
+
+/**
+ * A line in another currency keeps the rate that turned it into francs (KB
+ * §23, rule 12). One that says none takes the day's: written at 1, its 5,000
+ * euros were 5,000 francs in the books (E2E-95).
+ */
+async function withRates(client, lines, date) {
+  const rated = [];
+  for (const l of lines) {
+    const bare = !fx.isBase(l.currency) && !(Number(l.fx_rate) > 0);
+    rated.push(bare ? { ...l, fx_rate: await fx.rateToBase(client, l.currency, date) } : l);
+  }
+  return rated;
+}
 
 async function buildAndInsert(client, input) {
   const {
     journalId = null, journalCode = null, entityId, entryDate,
     description = null, sourceDocRef = null, source = "SYSTEM_AUTO",
-    correctsEntryId = null, reversalReason = null, lines,
+    correctsEntryId = null, reversalReason = null,
     validate = true, actor = {}, ip = null,
   } = input;
 
   if (!entityId) throw new AppError("ENTITY_REQUIRED", "entityId is required", 422);
   if (!entryDate) throw new AppError("DATE_REQUIRED", "entryDate is required", 422);
+  const lines = await withRates(client, input.lines || [], entryDate);
   assertBalanced(lines);
   assertNoCompensation(lines);
 

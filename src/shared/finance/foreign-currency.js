@@ -63,11 +63,38 @@ async function rateToBase(client, code, date = today()) {
   throw new AppError("FX_RATE_MISSING", `There is no ${c} rate for ${dayFirst(date)}. Add it in Master Data › Currencies first.`, 422, { currency: c, date });
 }
 
+/**
+ * Whether nobody has said this currency's rate yet. A draft keeps 1 meanwhile,
+ * so 1 is a rate only for a currency that is worth a franc.
+ */
+const lacksRate = (code, rate) => !isBase(code)
+  && currencySvc.parityToXaf(codeOf(code), null) !== 1
+  && !(Number(rate) > 0 && Number(rate) !== 1);
+
+const francsAt = async (client, amount, rate) => (rate === 1 ? Number(amount) : round(Number(amount) * rate, await decimalsOf(client, BASE)));
+
 /** What an amount is worth in francs on a day: what an approval limit is compared with. */
 async function inFrancs(client, amount, code, date = today()) {
   if (amount === null || amount === undefined) return null;
-  if (isBase(code)) return Number(amount);
-  return round(Number(amount) * (await rateToBase(client, code, date)), await decimalsOf(client, BASE));
+  return francsAt(client, amount, await rateToBase(client, code, date));
+}
+
+/** The same for a list or a task, which no missing rate may stop: null, and every approval step then applies. */
+async function francsOrNull(client, amount, code, date = today()) {
+  if (amount === null || amount === undefined) return null;
+  const rate = await rateOrNull(client, code, date);
+  return rate === null ? null : francsAt(client, amount, rate);
+}
+
+/** What an entry put on one account: the amount in its own currency, and its francs. Null when it put nothing there. */
+async function bookedOn(client, { entryId, accountCode }) {
+  if (!entryId || !accountCode) return null;
+  const { rows: [r] } = await client.query(
+    `SELECT ABS(SUM(debit - credit)) AS own, ABS(SUM(debit_base - credit_base)) AS base
+       FROM journal_line WHERE entry_id = $1 AND account_code = $2`,
+    [entryId, accountCode],
+  );
+  return r && Number(r.own) > 0 ? { own: Number(r.own), base: Number(r.base) } : null;
 }
 
 /** The rate that gives an amount those francs. A line too small to be worth one keeps the day's own. */
@@ -158,6 +185,7 @@ function withDifference(lines, { fx_loss: loss, fx_gain: gain }) {
  *   account_amount   on the account, in its currency
  *   asked            what the document's amount is worth that day, in francs
  *   worth            the francs that moved with the account
+ *   base_decimals    of the franc, to share `worth` over several lines
  *
  * The two are one figure unless the bank's rate was not the day's: a cent lost
  * in turning francs into euros is not an exchange difference.
@@ -184,6 +212,7 @@ async function exchange(client, { amount, currency, accountCurrency, accountAmou
     amount: pay, currency: from, rate,
     account_amount: moved, account_currency: to, account_rate: accountRate,
     asked, worth: moved === byRate ? asked : valued(moved, accountRate, decimals(BASE)).base,
+    base_decimals: decimals(BASE),
   };
 }
 
@@ -206,6 +235,7 @@ function movement({ lines, francs = null, money, accountCode, into = false, acco
 }
 
 module.exports = {
-  BASE, isBase, rateOrNull, rateToBase, inFrancs, valued, rateGiving, ledgerFrancs, spread, closing,
+  BASE, isBase, lacksRate, rateOrNull, rateToBase, inFrancs, francsOrNull, bookedOn,
+  valued, rateGiving, ledgerFrancs, spread, closing,
   worth, worthOf, withDifference, exchange, movement,
 };
