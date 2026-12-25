@@ -34,7 +34,7 @@ module.exports = {
   file: "Praxis-LS-13-Vos-Employes-FR-EN",
   clock: CLOCK,
   meta: { title: "Praxis LS · Empower, partie 1 : vos employés / Empower, Part 1: Your People", artist: "JBS Praxis" },
-  help: { title: { fr: "Empower, partie 1 : vos employés", en: "Empower, Part 1: Your People" }, series: "Empower", part: 1, parts: 4 },
+  help: { title: { fr: "Équipes, partie 1 : vos employés", en: "Empower, Part 1: Your People" }, series: "Empower", part: 1, parts: 4 },
   opening: {
     eyebrow: "Formation Praxis LS · Empower · Partie 1",
     title: "Vos employés",

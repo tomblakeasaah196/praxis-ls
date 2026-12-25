@@ -34,7 +34,7 @@ module.exports = {
   id: "ctl2-decisions-and-the-record",
   file: "Praxis-LS-12-Decisions-Registre-FR-EN",
   meta: { title: "Praxis LS · Control, partie 2 : les décisions et le registre / Control, Part 2: Decisions and the Record", artist: "JBS Praxis" },
-  help: { title: { fr: "Control, partie 2 : les décisions et le registre", en: "Control, Part 2: Decisions and the Record" }, series: "Control", part: 2, parts: 2 },
+  help: { title: { fr: "Contrôle, partie 2 : les décisions et le registre", en: "Control, Part 2: Decisions and the Record" }, series: "Control", part: 2, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Control · Partie 2",
     title: "Les décisions et le registre",

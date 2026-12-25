@@ -818,7 +818,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 [Vidéo : configurer votre signature](video:sc2-mail-and-setup@03:59)
 
 ```legend sc-chat
-1: Les onglets de Smart Comms
+1: Les onglets de Communications
 2: Démarre une conversation
 3: Trouve une conversation
 4: Un groupe épinglé avec des messages non lus

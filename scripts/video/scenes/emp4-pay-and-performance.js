@@ -26,7 +26,7 @@ module.exports = {
   file: "Praxis-LS-16-Paie-Evaluations-FR-EN",
   clock: CLOCK,
   meta: { title: "Praxis LS · Empower, partie 4 : paie et évaluations / Empower, Part 4: Pay and Performance", artist: "JBS Praxis" },
-  help: { title: { fr: "Empower, partie 4 : paie et évaluations", en: "Empower, Part 4: Pay and Performance" }, series: "Empower", part: 4, parts: 4 },
+  help: { title: { fr: "Équipes, partie 4 : paie et évaluations", en: "Empower, Part 4: Pay and Performance" }, series: "Empower", part: 4, parts: 4 },
   opening: {
     eyebrow: "Formation Praxis LS · Empower · Partie 4",
     title: "Paie et évaluations",

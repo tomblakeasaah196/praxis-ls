@@ -8,7 +8,7 @@ comment elles sont recrutées et formées, quand elles travaillent, ce qu'elles 
 progressent. Votre équipe RH y travaille chaque jour. Les autres la rencontrent de l'autre côté, dans
 [My HR](#ws-my-hr), où chacun voit ses présences, ses congés, sa paie, ses évaluations et ses documents.
 
-## Le flux de travail Empower {#hr-empower}
+## Le flux de travail Équipes {#hr-empower}
 
 **Empower** (« Équipes ») est un flux de travail du ruban. Il contient un seul domaine, **People & HR**
 (« Personnel & RH »). Il n'est là que pour les personnes à qui votre entreprise l'a donné.

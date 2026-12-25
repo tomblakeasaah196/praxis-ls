@@ -18,7 +18,7 @@
  * written. One renderer, both directions (components/markdown.tsx).
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field } from "@/components/ui/modal";
@@ -35,11 +35,11 @@ import {
   postReply,
   uploadTicketImage,
   ticketAttachmentUrl,
-  KIND_LABEL,
   KIND_TONE,
-  STATUS_LABEL,
   STATUS_TONE,
   isResolved,
+  kindWords,
+  statusWords,
   type Ticket,
   type TicketAttachment,
   type TicketReply,
@@ -91,7 +91,7 @@ function AttachmentImage({ att }: { att: TicketAttachment }) {
       type="button"
       onClick={() => window.open(url, "_blank", "noopener")}
       className="block rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={`${tr("Open image")}: ${att.file_name}`}
+      aria-label={tv("{{label}}: {{value}}", { label: tr("Open image"), value: att.file_name })}
       title={att.file_name}
     >
       <img
@@ -215,19 +215,17 @@ export function TicketThreadModal({
       title={t?.title || tr("Ticket")}
       description={
         t
-          ? `${KIND_LABEL[t.kind] || t.kind} · ${
-              STATUS_LABEL[t.status] || t.status
-            } · ${dateTimeFmt(t.created_at)}`
+          ? `${kindWords(t.kind)} · ${statusWords(t.status)} · ${dateTimeFmt(t.created_at)}`
           : undefined
       }
       headerRight={
         t ? (
           <div className="flex gap-2">
             <Pill tone={KIND_TONE[t.kind] || "mute"}>
-              {KIND_LABEL[t.kind] || t.kind}
+              {kindWords(t.kind)}
             </Pill>
             <Pill tone={STATUS_TONE[t.status] || "mute"}>
-              {STATUS_LABEL[t.status] || t.status}
+              {statusWords(t.status)}
             </Pill>
           </div>
         ) : null

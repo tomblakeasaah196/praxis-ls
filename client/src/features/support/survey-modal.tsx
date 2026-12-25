@@ -182,7 +182,9 @@ function ForwardDialog({ survey, lang, onClose }: { survey: Survey; lang: Survey
         survey.survey_id,
         Object.entries(picked).map(([user_id, language]) => ({ user_id, language })),
       );
-      toast.success(t("Forwarded to {{n}}. They are told in their notifications and by email.", { n: out.forwarded }));
+      toast.success(out.forwarded === 1
+        ? t("Forwarded to 1 colleague, who is told in their notifications and by email.")
+        : t("Forwarded to {{n}} colleagues, who are told in their notifications and by email.", { n: out.forwarded }));
       onClose();
     } catch (e) {
       setError(errMsg(e));

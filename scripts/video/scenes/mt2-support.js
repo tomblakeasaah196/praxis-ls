@@ -52,7 +52,7 @@ module.exports = {
   file: "Praxis-LS-08-Support-Feedback-FR-EN",
   meta: { title: "Praxis LS · Monitor, partie 2 : signaler un problème / Monitor, Part 2: Support & Feedback", artist: "JBS Praxis" },
   /** Every signed-in person may report a problem, so every signed-in person may watch how. */
-  help: { title: { fr: "Monitor, partie 2 : signaler un problème", en: "Monitor, Part 2: Support & Feedback" }, series: "Monitor", part: 2, parts: 2, audience: "all" },
+  help: { title: { fr: "Pilotage, partie 2 : signaler un problème", en: "Monitor, Part 2: Support & Feedback" }, series: "Monitor", part: 2, parts: 2, audience: "all" },
   opening: {
     eyebrow: "Formation Praxis LS · Monitor · Partie 2",
     title: "Signaler un problème",

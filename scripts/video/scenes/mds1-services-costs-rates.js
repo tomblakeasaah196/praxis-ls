@@ -50,7 +50,7 @@ module.exports = {
   id: "mds1-services-costs-rates",
   file: "Praxis-LS-12-Services-Couts-Tarifs-FR-EN",
   meta: { title: "Praxis LS · Master Data, partie 4 : vos services, coûts et tarifs / Master Data, Part 4: Your Services, Costs and Rates", artist: "JBS Praxis" },
-  help: { title: { fr: "Master Data, partie 4 : vos services, coûts et tarifs", en: "Master Data, Part 4: Your Services, Costs and Rates" }, series: "Master Data", part: 4, parts: 4 },
+  help: { title: { fr: "Données de base, partie 4 : vos services, coûts et tarifs", en: "Master Data, Part 4: Your Services, Costs and Rates" }, series: "Master Data", part: 4, parts: 4 },
   opening: {
     eyebrow: "Formation Praxis LS · Master Data · Partie 4",
     title: "Vos services, coûts et tarifs",

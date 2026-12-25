@@ -49,11 +49,11 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 | **Transport Mode** (« Mode de transport ») | **All Modes** (« Tous les modes »), **Air** (« Aérien »), **Sea** (« Maritime »), **Land** (« Route »), **Rail** (« Ferroviaire »), ou **No Transport** (« Sans transport ») pour un travail qui ne déplace rien, par exemple l'entreposage ou le dédouanement |
 | **Territory** (« Territoire ») | Un code de pays, par exemple `CM` |
 | **Service Type** (« Type de service ») | L'un des types de service de votre entreprise, ou **All Service Types** (« Tous les types de service ») |
-| **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« De ») et **To** (« À ») : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
+| **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« Du ») et **To** (« Au ») : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
 | **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
-| **Layer** (« Couche ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Dans une installation ») (un travail fait en un seul lieu) |
+| **Layer** (« Situation ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Sur site ») (un travail fait en un seul lieu) |
 | **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu n'est pas encore vérifié |
-| **Completion** (« Achèvement ») | **Open Only** (« Ouverts uniquement »), ou **Include Completed** (« Inclure les terminés ») pour faire revenir les dossiers terminés |
+| **Completion** (« Avancement ») | **Open Only** (« Ouverts uniquement »), ou **Include Completed** (« Inclure les terminés ») pour faire revenir les dossiers terminés |
 | **Page Size** (« Lignes par page ») | Le nombre de dossiers par page : 25, 50 ou 100 lignes |
 
 ### Filtrer la tour {#ct-filter}
@@ -198,8 +198,8 @@ au-dessus, et rien sur quoi cliquer par erreur.
 
 1. Appuyez sur **Meeting View** (« Vue réunion »). **Operations Meeting** (« Réunion des opérations »)
    s'ouvre par-dessus l'écran. ![La vue réunion](shot:ct-meeting)
-2. Lisez les nombres en haut : **Active Files** (« Dossiers actifs »), **Moving** (« En transit »),
-   **At a Facility** (« Dans une installation »), **Need a Location** (« Localisation requise ») et, si vous pouvez
+2. Lisez les nombres en haut : **Active Files** (« Dossiers actifs »), **Moving** (« En mouvement »),
+   **At a Facility** (« Sur site »), **Need a Location** (« À localiser ») et, si vous pouvez
    ouvrir les approbations, **Approvals Waiting** (« Approbations en attente »). Les filtres choisis
    s'affichent sur une seule ligne.
 3. Appuyez sur la ligne d'un dossier sur la carte pour afficher son itinéraire à côté.
@@ -225,14 +225,14 @@ départ.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No live shipments | Aucun dossier ouvert ne correspond aux filtres. | Appuyez sur **Reset**. |
-| No routes to plot | Aucun des dossiers affichés n'a de trajet à tracer. | Regardez sous la carte, ou appuyez sur **Reset**. |
-| No structured itinerary | Le dossier n'a pas encore de tronçons. | Appuyez sur **Open the operations file** et ajoutez ses tronçons. |
-| Everything is on the map | Les lieux de chaque dossier ouvert sont vérifiés. | Rien. |
-| Nothing is waiting on you. | Votre synthèse n'a aucun nombre. | Rien. |
-| No activity yet | Vous n'avez encore rien fait dans Praxis. | Rien. |
-| Test data: the Control Tower is in TEST. | Vous êtes dans TEST : les dossiers sont des données d'exemple. | Passez à LIVE pour votre vrai travail ([LIVE et TEST](#gs-live-test)). |
-| N hidden | Certains indicateurs que vous avez choisis ne sont pas disponibles ici. | Appuyez sur **Edit Tiles** (« Modifier les tuiles ») pour en choisir d'autres. |
+| No live shipments (« Aucune expédition en cours ») | Aucun dossier ouvert ne correspond aux filtres. | Appuyez sur **Reset** (« Réinitialiser »). |
+| No routes to plot (« Aucun trajet à tracer ») | Aucun des dossiers affichés n'a de trajet à tracer. | Regardez sous la carte, ou appuyez sur **Reset**. |
+| No structured itinerary (« Aucun itinéraire détaillé ») | Le dossier n'a pas encore de tronçons. | Appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations ») et ajoutez ses tronçons. |
+| Everything is on the map (« Tout est sur la carte ») | Les lieux de chaque dossier ouvert sont vérifiés. | Rien. |
+| Nothing is waiting on you. (« Rien ne vous attend. ») | Votre synthèse n'a aucun nombre. | Rien. |
+| No activity yet (« Aucune activité pour l'instant ») | Vous n'avez encore rien fait dans Praxis. | Rien. |
+| Test data: the Control Tower is in TEST. (« Données de test : la Tour de contrôle est en TEST. ») | Vous êtes dans TEST : les dossiers sont des données d'exemple. | Passez à LIVE pour votre vrai travail ([LIVE et TEST](#gs-live-test)). |
+| N hidden (« Tuiles masquées : N ») | Certains indicateurs que vous avez choisis ne sont pas disponibles ici. | Appuyez sur **Edit Tiles** (« Modifier les tuiles ») pour en choisir d'autres. |
 
 #### Voir aussi
 

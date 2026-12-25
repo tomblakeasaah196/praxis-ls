@@ -2733,43 +2733,9 @@
   "to keep its label legible.",
   "your accent"
  ],
- "client/src/features/support/support-api.ts": [
-  "Bug",
-  "Data",
-  "Feature"
- ],
- "client/src/features/support/support-page.tsx": [
-  "${…} star${…}",
-  "Cancel",
-  "How Satisfied Are You?",
-  "KIND_LABEL[…]",
-  "No ticket matches that",
-  "No tickets yet",
-  "Press Report a Problem to reach the Praxis team.",
-  "Raised",
-  "Raised By",
-  "Rating",
-  "Report a problem to the Praxis team with a screenshot, follo… #e3f293f2",
-  "STATUS_LABEL[…]",
-  "Status",
-  "Ticket",
-  "Type",
-  "columns.label in <DataList>"
- ],
  "client/src/features/support/survey-modal.tsx": [
   "survey-${…}-label",
   "survey-${…}-problem"
- ],
- "client/src/features/support/ticket-thread.tsx": [
-  "Add any detail that would help…",
-  "KIND_LABEL[…]",
-  "Loading image",
-  "No replies yet. When the Praxis team answers, it appears her… #f84c3051",
-  "Open image",
-  "STATUS_LABEL[…]",
-  "Screenshots (optional)",
-  "Show the Praxis team what you are seeing.",
-  "Ticket"
  ],
  "client/src/features/vault/compliance-flags.tsx": [
   "Compliance section",

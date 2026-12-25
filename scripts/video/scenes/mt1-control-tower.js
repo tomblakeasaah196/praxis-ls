@@ -33,7 +33,7 @@ module.exports = {
   file: "Praxis-LS-07-Control-Tower-FR-EN",
   meta: { title: "Praxis LS · Monitor, partie 1 : la Tour de contrôle / Monitor, Part 1: the Control Tower", artist: "JBS Praxis" },
   /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2). No audience: the screens it films decide. */
-  help: { title: { fr: "Monitor, partie 1 : la Tour de contrôle", en: "Monitor, Part 1: the Control Tower" }, series: "Monitor", part: 1, parts: 2 },
+  help: { title: { fr: "Pilotage, partie 1 : la Tour de contrôle", en: "Monitor, Part 1: the Control Tower" }, series: "Monitor", part: 1, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Monitor · Partie 1",
     title: "La Tour de contrôle",

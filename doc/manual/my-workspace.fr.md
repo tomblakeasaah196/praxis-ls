@@ -8,13 +8,13 @@ rendez-vous que vous partagez avec vos collègues, l'avancement de ce travail, e
 signature, notifications, apparence et connexion. Chaque personne de votre entreprise y a accès. Ce que chacun y voit
 lui est propre.
 
-## Le flux de travail Monitor {#ws-monitor}
+## Le flux de travail Pilotage {#ws-monitor}
 
 **Monitor** (« Pilotage ») est le premier flux de travail du ruban. Il regroupe les domaines que vous suivez
 et utilisez chaque jour, quel que soit votre métier, plutôt que le travail d'un service. My Workspace est
 l'un d'eux.
 
-![Le flux de travail Monitor et ses domaines](shot:ws-monitor)
+![Le flux de travail Pilotage et ses domaines](shot:ws-monitor)
 
 | Domaine | À quoi il sert |
 |---|---|
@@ -2729,7 +2729,7 @@ fonction est désactivée.
 
 
 ```legend ws-monitor
-1: Le flux de travail Monitor
+1: Le flux de travail Pilotage
 2: Ses domaines
 3: Ce chapitre
 ```
