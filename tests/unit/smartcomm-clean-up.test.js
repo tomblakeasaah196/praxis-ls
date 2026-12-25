@@ -146,6 +146,26 @@ describe("heavy texting shorthand, written out, is still the same message", () =
   });
 });
 
+describe("a writer in a language they are still learning", () => {
+  it.each([
+    ["I am agree with you, I have send the document since yesterday", "I agree with you. I sent the document yesterday."],
+    ["pls send me the facture before midi", "Please send me the invoice before noon."],
+    ["je suis fini avec le dossier, je vais envoyer toi le invoice demain", "J'ai fini le dossier. Je t'enverrai la facture demain."],
+    ["their is 2 containers left, we should of called them", "There are 2 containers left. We should have called them."],
+    ["jai pa compri ce ke tu ma di", "Je n'ai pas compris ce que tu m'as dit."],
+    ["plis col me wen de truk arive", "Please call me when the truck arrives."],
+    ["how many days you need for finish the dedouanement", "How many days do you need to finish the customs clearance?"],
+    ["he say me that he come at 15h30 with 2 trucks", "He told me that he is coming at 15h30 with 2 trucks."],
+    ["je me sens que ce travail prend trop long", "J'ai l'impression que ce travail prend trop de temps."],
+    // Counted as English, and rightly corrected in French: it held both.
+    ["je suis arrive at the port, le agent he is not here", "Je suis arrivé au port, l'agent n'est pas là."],
+    ["il me manque the BL for the container MSKU4567890", "Il me manque le BL pour le conteneur MSKU4567890."],
+    ["merci for your help", "Thank you for your help."],
+  ])("%s", (typed, corrected) => {
+    expect(review(typed, corrected)).toEqual({ text: corrected, check: [] });
+  });
+});
+
 describe("full polish, whichever model answered", () => {
   it.each([
     ["attends 1 peu s'il te plaît", "Attends un peu s'il te plaît."],
@@ -204,6 +224,7 @@ describe("what cannot be put back for certain waits in the box, corrected, with 
 describe("what is not a correction of the message at all is set aside", () => {
   it.each([
     ["a translation", "je vous envoi le document demain", "I will send you the document tomorrow."],
+    ["a translation the other way", "The driver is on the road and he will be late", "Le chauffeur est sur la route et il sera en retard."],
     ["a refusal", "ce client est vraiment un menteur et un voleur", "Je suis désolé, je ne peux pas aider avec cela."],
     ["an essay", "ok merci", "Merci beaucoup pour votre retour rapide, je reste à votre entière disposition pour toute question."],
     ["half the message", "je vous envoi le document demain et je passe au bureau lundi", "Je vous envoie."],
@@ -258,10 +279,19 @@ describe("damage of any kind never leaves unnoticed", () => {
 });
 
 describe("what the model is asked", () => {
-  it("names the language when it is sure, and asks for it to be worked out when not", () => {
-    expect(rules.systemPrompt("fr")).toMatch(/is in French\. Correct it in French/);
-    expect(rules.systemPrompt("en")).toMatch(/is in English\. Correct it in English/);
-    expect(rules.systemPrompt(null)).toMatch(/French or in English: work out which/);
+  it("says which language it looks like, as a hint, and asks for it to be worked out when not sure", () => {
+    expect(rules.systemPrompt("fr")).toMatch(/looks like French\./);
+    expect(rules.systemPrompt("en")).toMatch(/looks like English\./);
+    expect(rules.systemPrompt(null)).toMatch(/work out which/);
+    // Said as a fact, it had the French half of a mixed message translated.
+    for (const l of ["fr", "en", null]) expect(rules.systemPrompt(l)).toMatch(/in each language, keep both/);
+  });
+
+  it("describes every writer and every company, not one person, one keyboard or one country", () => {
+    for (const l of ["fr", "en", null]) {
+      expect(rules.systemPrompt(l)).toMatch(/their own language or in one they are still learning/);
+      expect(rules.systemPrompt(l)).not.toMatch(/Africa|Cameroon|English keyboard/);
+    }
   });
 
   it("asks for one JSON object, and never names the label the message comes in as the answer's", () => {

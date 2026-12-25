@@ -31,40 +31,60 @@ const { termsIn } = require("../mail/assist/assist.glossary");
 
 /* ── What the model is asked ──────────────────────────────────────────────── */
 
-const LANGUAGE_LINE = {
-  fr: "The message is in French. Correct it in French.",
-  en: "The message is in English. Correct it in English.",
-  null: "The message is in French or in English: work out which, and correct it in that same language. If it mixes the two, keep each part in the language it was written in.",
+/*
+ * EVERY WRITER, NOT ONE (owner, 25/12/2026). The first instruction described a
+ * person typing French on an English keyboard in Central Africa, which is one
+ * of the people who use this. The others: a French speaker writing English, an
+ * English speaker writing French, either of them slipping in their own
+ * language, and a company in any country. It names the trade and nothing else.
+ */
+
+/** What the words look like. A hint: a message half in each language reads as either. */
+const LOOKS_LIKE = {
+  fr: "This one looks like French.",
+  en: "This one looks like English.",
+  null: "This one is too short or too mixed to tell from outside: work out which.",
 };
 
-/** Typed, and as it must come back. Invented: nobody's real message. */
+/** Typed, and as it must come back: one of each writer above. Invented: nobody's real message. */
 const EXAMPLES = [
   ["slt, attends 1 peu stp, j'arrive", "Salut, attends un peu, s'il te plaît, j'arrive."],
   ["bjr a tous, le camion et arrive o port hier soir, merci de verifier les 2 BL", "Bonjour à tous, le camion est arrivé au port hier soir. Merci de vérifier les 2 BL."],
-  ["pls the driver dont came yet, can u call him latter", "Please, the driver has not come yet. Can you call him later?"],
+  ["i am agree with you, i have send the document since yesterday", "I agree with you. I sent the document yesterday."],
+  ["pls send me the facture before midi", "Please send me the invoice before noon."],
+  ["je suis fini avec le dossier, je vais envoyer toi le invoice demain", "J'ai fini le dossier. Je t'enverrai la facture demain."],
+  ["their is 2 containers left, we should of called them", "There are 2 containers left. We should have called them."],
+  ["hello team, le client veut savoir if we can deliver tomorow", "Hello team, le client veut savoir if we can deliver tomorrow."],
 ];
 
 function systemPrompt(language) {
   return [
-    "You proofread one chat message between colleagues at a freight forwarding company in Central Africa, just before it is sent. "
-      + "The writer often types French on an English keyboard, so accents, cedillas and apostrophes are missing. "
-      + "Give back the message as a careful writer would have typed it.",
-    LANGUAGE_LINE[language],
+    "You proofread one chat message between colleagues at a logistics company, just before it is sent. It is in French, in English, or in both. "
+      + "The writer may be writing in their own language or in one they are still learning, and may be on a keyboard without accents or typing fast. "
+      + "Expect any kind of mistake: spelling, words written as they sound, grammar, missing accents, a word borrowed from the other language. "
+      + "Give back the message as a careful native writer would have typed it.",
+    [
+      `The language of the message. ${LOOKS_LIKE[language]}`,
+      "- Correct it in the language it is written in. Never translate a message into the other language.",
+      "- When it is in one language with a few words of the other dropped in, put those words in the language of the message.",
+      "- When whole parts of it are in each language, keep both, and correct each part in its own.",
+      "- Trade words that colleagues use as they are in both languages (packing list, booking, manifest) stay as they are.",
+    ].join("\n"),
     [
       "Always do this, even for a short or casual message:",
-      "- Put back every missing accent, cedilla and apostrophe.",
-      "- Start every sentence with a capital letter and end it with its punctuation mark. A question ends with a question mark.",
       "- Fix every mistake of spelling, grammar, conjugation, tense and agreement.",
+      "- Make it sound natural. When a sentence is put together the way the writer's own language would do it, rebuild it the way a native speaker says it, with the same meaning.",
       "- Replace a wrong or clumsy word with the right everyday one.",
+      "- In French, put back every missing accent, cedilla and apostrophe.",
+      "- Start every sentence with a capital letter and end it with its punctuation mark. A question ends with a question mark.",
       "- Write every shorthand out in full: stp is s'il te plaît, svp is s'il vous plaît, bcp is beaucoup, slt is salut, bjr is bonjour, "
-        + "pr is pour, tt is tout, vs is vous, ke is que, pls is please, u is you. \"1 peu\" is un peu, \"2main\" is demain, \"koi 2 neuf\" is quoi de neuf.",
+        + "pr is pour, tt is tout, vs is vous, ke is que, pls is please, u is you, thx is thanks. \"1 peu\" is un peu, \"2main\" is demain, \"2moro\" is tomorrow.",
       "- Write a message typed all in capitals in ordinary letters.",
     ].join("\n"),
     [
       "Never do this:",
-      "- Never translate.",
-      "- Never change the meaning. \"Tu\" stays \"tu\", \"vous\" stays \"vous\", a friendly message stays friendly, and the length stays about the same.",
-      "- Never add a greeting, a thank you, a signature or any information, and never leave anything out.",
+      "- Never change the meaning. \"Tu\" stays \"tu\", \"vous\" stays \"vous\", a friendly message stays friendly, a firm one stays firm, and the length stays about the same.",
+      "- Never add a greeting, a thank you, a signature or any information, and never leave any out. When you cannot tell what the writer meant, stay with their words.",
       "- Never change the name of a person, a company or a place, an @mention, a link, an email address, a reference, an abbreviation of the trade (BL, ETA, FOB) or an emoji.",
       "- Never change how a count, an amount, a date or a time is written: 15000 stays 15000, and 2 camions stays 2 camions.",
       "- Never use bold, italics, headings or long dashes. Keep the line breaks, and the \"- \" or \"1. \" at the start of a line.",
@@ -180,7 +200,10 @@ function stray(original, read) {
   const alike = likeness(original, read);
   const now = whichLanguage(read);
   const was = whichLanguage(original);
-  if (now && was && now !== was && alike < 0.7) return "other";
+  // "je suis arrive at the port, le agent he is not here" counts as English and
+  // is put right in French: it already held both. A translation came from a
+  // message with nothing of the other language in it.
+  if (now && was && now !== was && alike < 0.7 && scoreLanguage(original)[now] === 0) return "other";
   const typed = weight(original);
   const got = weight(read);
   if (got > typed * 1.8 + 40 || got < typed * 0.45) return "other";
@@ -188,7 +211,8 @@ function stray(original, read) {
   if (typed >= 24 && alike < 0.25) return "other";
   if (typed >= 34 && alike < 0.4) return "doubt";
   const leant = was || leaning(original);
-  if (now && leant && now !== leant && alike < 0.6) return "doubt";
+  // Spelled by ear ("plis col me wen de truk arive") is still 0.5 alike; a translation is under 0.4.
+  if (now && leant && now !== leant && alike < 0.45) return "doubt";
   if (original.includes("?") && !read.includes("?")) return "doubt";
   return null;
 }
