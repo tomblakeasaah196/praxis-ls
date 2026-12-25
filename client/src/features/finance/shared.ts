@@ -15,7 +15,6 @@
  */
 import * as React from "react";
 import type { Option } from "@/lib/finance-api";
-import { labelOf } from "@/lib/format";
 import { followSupplierVat, type SupplierVat } from "@/lib/supplier-vat";
 
 /**
@@ -59,18 +58,8 @@ export function optionLabel(o: Option) {
   return o.extra ? `${o.extra} · ${o.label}` : o.label;
 }
 
-/** Where an invoice stands, as a person says it: its code would read "Posted locked". */
-const INVOICE_STATUS: Record<string, string> = {
-  DRAFT: "Draft",
-  SUBMITTED_FOR_VALIDATION: "Waiting for approval",
-  SUBMITTED_FOR_APPROVAL: "Waiting for approval",
-  ISSUED_LOCKED: "Issued",
-  APPROVED_LOCKED: "Approved",
-  POSTED_LOCKED: "Posted",
-  CANCELLED: "Cancelled",
-  REVERSED: "Reversed",
-};
-export const invoiceStatus = (s: string) => labelOf(INVOICE_STATUS, INVOICE_STATUS[s.toUpperCase()] ? s.toUpperCase() : s);
+/** Where an invoice, a credit note or a receipt stands. */
+export { statusWords as invoiceStatus } from "@/lib/status-words";
 
 /**
  * A document line under edit.

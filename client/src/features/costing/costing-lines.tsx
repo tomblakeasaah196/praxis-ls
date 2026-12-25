@@ -425,7 +425,7 @@ export function LineGrid({
       )}
       <p className="micro mt-0.5 flex flex-wrap items-center gap-1.5">
         {l.item_code && <span className="num">{l.item_code}</span>}
-        {l.is_disbursement && <Pill tone="mute">{tr("Débours")}</Pill>}
+        {l.is_disbursement && <Pill tone="mute">{tr("Disbursement")}</Pill>}
         {l.container_type_label && !readOnly && (
           <Pill tone="blue">{l.container_type_label}</Pill>
         )}

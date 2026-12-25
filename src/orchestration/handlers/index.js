@@ -40,9 +40,10 @@ register({ eventKey: "delivery_note.created", handlerKey: "delivery_note.created
 // them completes it (15755 re-points the seeded stages); `created` is a draft.
 register({ eventKey: "delivery_note.issued", handlerKey: "delivery_note.issued:advance-milestone", feature: null, run: advanceMilestone.run });
 register({ eventKey: "delivery_note.delivered", handlerKey: "delivery_note.delivered:advance-milestone", feature: null, run: advanceMilestone.run });
-// The seeded chains close their final-invoice stage on invoice.issued, so the
-// tail of every file completes itself instead of waiting for a manual tick.
-register({ eventKey: "invoice.issued", handlerKey: "invoice.issued:advance-milestone", feature: null, run: advanceMilestone.run });
+// The invoice being POSTED completes the final-invoice stage, so the tail of
+// every file closes itself instead of waiting for a manual tick. Not
+// `invoice.issued`: that one opens its approval (INV-02).
+register({ eventKey: "invoice.posted", handlerKey: "invoice.posted:advance-milestone", feature: null, run: advanceMilestone.run });
 register(require("./milestone-completed-signal"));              // milestone.advanced → dossier.milestones_completed (all done)
 
 // ── Own direct costs → dossier margin (analytical; no GL double-post) ──

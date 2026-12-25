@@ -2,7 +2,7 @@
 
 **GENERATED — do not edit by hand.** `node scripts/generate-api-docs.js`
 
-Closes API F-5. Every `AppError` code raised anywhere in `src/`, with how often it is raised and the HTTP status it carries. There was no exported enum, so nothing prevented the 189th code — and the long tail contains near-synonyms a consumer cannot switch on.
+Closes API F-5. Every `AppError` code raised anywhere in `src/`, with the HTTP status it carries. There was no exported enum, so nothing prevented the 189th code — and the long tail contains near-synonyms a consumer cannot switch on.
 
 Every error body has the same shape:
 
@@ -16,1095 +16,1097 @@ Every error body has the same shape:
 
 Recorded, deliberately NOT renamed: a code a client already switches on cannot be changed without breaking it. Prefer the canonical form in new code; the alias stays until a version boundary lets it be retired.
 
-| Alias | Prefer | Raised |
-|---|---|---|
-| `BAD_AMOUNT` | `INVALID_AMOUNT` | 18× |
-| `BAD_STATE` | `BAD_STATUS` | 43× |
-| `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 4× |
-| `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
-| `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
-| `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
+| Alias | Prefer |
+|---|---|
+| `BAD_AMOUNT` | `INVALID_AMOUNT` |
+| `BAD_STATE` | `BAD_STATUS` |
+| `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` |
+| `FORBIDDEN` | `PERMISSION_DENIED` |
+| `NOT_A_MEMBER` | `PERMISSION_DENIED` |
+| `NOT_YOURS` | `PERMISSION_DENIED` |
 
 ## All codes
 
-| Code | Status | Raised | Alias of |
-|---|---|---|---|
-| `2FA_NOT_IMPLEMENTED` | 501 | 1× | — |
-| `ABOVE_OWN_ACCESS` | — | 1× | — |
-| `ACCEPT_FIELDS_REQUIRED` | 422 | 3× | — |
-| `ACCOUNT_INACTIVE` | 422 | 4× | — |
-| `ACCOUNT_MANAGER_INACTIVE` | 422 | 1× | — |
-| `ACCOUNT_MISMATCH` | 422 | 1× | — |
-| `ACCOUNT_NOT_CASH_CAPABLE` | 422 | 1× | — |
-| `ACCOUNT_NOT_POSTABLE` | 422 | 2× | — |
-| `ACCOUNT_OF_ONE_PARTY` | — | 1× | — |
-| `ACCOUNT_REQUIRED` | 422 | 1× | — |
-| `ACTIVATION_REQUIREMENTS_MISSING` | 422 | 2× | — |
-| `ADVANCE_NOT_CLEARED` | 422 | 3× | — |
-| `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
-| `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
-| `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
-| `AI_BUDGET_USED_UP` | 403 | 1× | — |
-| `AI_UNAVAILABLE` | 403, 503 | 10× | — |
-| `ALLOCATION_EXCEEDS` | 422 | 1× | — |
-| `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
-| `ALREADY_ACTED` | 422 | 1× | — |
-| `ALREADY_ARCHIVED` | 409 | 1× | — |
-| `ALREADY_CLAIMED` | 409 | 1× | — |
-| `ALREADY_CLIENT` | 409 | 1× | — |
-| `ALREADY_CLOCKED_IN` | 409 | 3× | — |
-| `ALREADY_CLOSED` | 422 | 3× | — |
-| `ALREADY_DECIDED` | 409, 422 | 4× | — |
-| `ALREADY_DECLINED` | 409 | 1× | — |
-| `ALREADY_DELIVERED` | — | 1× | — |
-| `ALREADY_DISOWNED` | 409 | 2× | — |
-| `ALREADY_DISPOSED` | 422 | 1× | — |
-| `ALREADY_EXISTS` | 409 | 2× | — |
-| `ALREADY_HAS_ACCESS` | 409 | 1× | — |
-| `ALREADY_INSTANTIATED` | 409 | 1× | — |
-| `ALREADY_IN_TEAM` | 409 | 1× | — |
-| `ALREADY_IN_TRASH` | 409 | 1× | — |
-| `ALREADY_LEFT` | 422 | 2× | — |
-| `ALREADY_MATCHED` | 409 | 2× | — |
-| `ALREADY_MERGED` | 409 | 2× | — |
-| `ALREADY_ON_VACANCY` | 409 | 2× | — |
-| `ALREADY_PAID` | 409 | 2× | — |
-| `ALREADY_POSTED` | 409 | 3× | — |
-| `ALREADY_PROPOSED` | 409 | 1× | — |
-| `ALREADY_RECONCILED` | 409 | 1× | — |
-| `ALREADY_REPLACED` | 409 | 1× | — |
-| `ALREADY_REQUESTED` | 409 | 3× | — |
-| `ALREADY_RESTORED` | 409 | 2× | — |
-| `ALREADY_REVERSED` | 409 | 1× | — |
-| `ALREADY_REVIEWED` | 409 | 3× | — |
-| `ALREADY_REVOKED` | 409 | 2× | — |
-| `ALREADY_SENT` | 409 | 2× | — |
-| `ALREADY_SETTLED` | 409 | 3× | — |
-| `ALREADY_SIGNED` | 409 | 5× | — |
-| `ALREADY_SUBMITTED` | 409, 422 | 2× | — |
-| `ALSO_NOTIFY_INACTIVE` | 422 | 2× | — |
-| `ANSWERS_INCOMPLETE` | 422 | 1× | — |
-| `ANSWER_STILL_POSSIBLE` | — | 1× | — |
-| `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
-| `APPLICATION_LOCKED` | 409 | 7× | — |
-| `APPLICATION_NOT_SUBMITTED` | 409 | 3× | — |
-| `APPROVAL_NEEDED` | — | 1× | — |
-| `APPROVAL_PENDING` | 422 | 1× | — |
-| `ARCHIVED_RETENTION` | 409 | 1× | — |
-| `ASSET_DISPOSED` | 422 | 1× | — |
-| `ASSIGNEE_UNAVAILABLE` | 422 | 1× | — |
-| `ATTACHMENT_TOO_LARGE` | — | 1× | — |
-| `ATTENDANCE_LIVE_ONLY` | — | 1× | — |
-| `ATTENDEE_ATTENDED` | 409 | 1× | — |
-| `AUDIO_TOO_LARGE` | 413 | 1× | — |
-| `AUDITOR_ACCESS_ENDED` | — | 1× | — |
-| `AUDITOR_CHAT_LIMITED` | — | 1× | — |
-| `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 25× | — |
-| `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
-| `BAD_ACTION` | 422 | 4× | — |
-| `BAD_AMOUNT` | 422 | 18× | `INVALID_AMOUNT` |
-| `BAD_APPLIES_TO` | 422 | 1× | — |
-| `BAD_ASSURANCE` | 500 | 1× | — |
-| `BAD_ATTACHMENT` | 422 | 1× | — |
-| `BAD_AUDIO` | 400, 422 | 5× | — |
-| `BAD_AUDIO_TYPE` | — | 1× | — |
-| `BAD_BANDS` | 422 | 1× | — |
-| `BAD_BASE` | 400 | 1× | — |
-| `BAD_CAP` | 422 | 1× | — |
-| `BAD_CATEGORY` | 422 | 1× | — |
-| `BAD_CHANGE` | 422 | 4× | — |
-| `BAD_CLOSE_REASON` | 500 | 1× | — |
-| `BAD_CODE` | 422 | 2× | — |
-| `BAD_CONTEXT` | 422 | 1× | — |
-| `BAD_CREDENTIALS` | 401 | 1× | — |
-| `BAD_DATE` | 422 | 2× | — |
-| `BAD_DATES` | 422 | 1× | — |
-| `BAD_DECISION` | 422 | 3× | — |
-| `BAD_DOC_TYPE` | 422 | 7× | — |
-| `BAD_FEE_ACCOUNT` | — | 1× | — |
-| `BAD_FILE` | 400, 422 | 28× | — |
-| `BAD_FILE_TYPE` | 422 | 13× | — |
-| `BAD_FONT` | 422 | 3× | — |
-| `BAD_HEADERS` | 422 | 1× | — |
-| `BAD_HOST` | 400 | 4× | — |
-| `BAD_IMAGE` | 400 | 7× | — |
-| `BAD_INPUT` | 422 | 4× | — |
-| `BAD_KIND` | 422 | 3× | — |
-| `BAD_LANGUAGE` | 422 | 1× | — |
-| `BAD_LAYOUT` | 422 | 1× | — |
-| `BAD_LEGACY_KIND` | — | 1× | — |
-| `BAD_LINE` | 422 | 1× | — |
-| `BAD_MARGIN` | — | 1× | — |
-| `BAD_METHOD` | 422 | 2× | — |
-| `BAD_MIRROR` | 422 | 1× | — |
-| `BAD_MONTH` | 422 | 1× | — |
-| `BAD_NETWORK` | 422 | 1× | — |
-| `BAD_OPTION` | 422 | 1× | — |
-| `BAD_ORIGINAL` | 422 | 2× | — |
-| `BAD_OTP_SUBJECT` | 422 | 1× | — |
-| `BAD_PARENT` | 422, 500 | 3× | — |
-| `BAD_PARTY_KIND` | 422 | 13× | — |
-| `BAD_PORTAL` | 422 | 1× | — |
-| `BAD_PRINCIPAL` | 422 | 2× | — |
-| `BAD_PROOF_METHOD` | 500 | 1× | — |
-| `BAD_PWA_VALUE` | 422 | 2× | — |
-| `BAD_RATE` | 422 | 3× | — |
-| `BAD_REFERENCE` | 422 | 2× | — |
-| `BAD_REPLACEMENT` | 422 | 2× | — |
-| `BAD_REQUEST` | 400 | 6× | — |
-| `BAD_RESOURCE` | 500 | 1× | — |
-| `BAD_ROLE` | 422 | 2× | — |
-| `BAD_SAVEPOINT` | 500 | 1× | — |
-| `BAD_SCHEME` | 422 | 1× | — |
-| `BAD_SCOPE` | 422 | 4× | — |
-| `BAD_SEARCH` | 422 | 2× | — |
-| `BAD_SECRET` | 422 | 2× | — |
-| `BAD_SECTION` | — | 1× | — |
-| `BAD_SIGNATURE` | 422 | 1× | — |
-| `BAD_SNAPSHOT_TARGET` | 500 | 1× | — |
-| `BAD_SOURCE_KIND` | 422 | 4× | — |
-| `BAD_STATE` | 400, 409, 422 | 43× | `BAD_STATUS` |
-| `BAD_STATUS` | 422 | 6× | — |
-| `BAD_STEP` | 422 | 1× | — |
-| `BAD_STORAGE_BUFFER` | 400 | 4× | — |
-| `BAD_STORAGE_KEY` | 400 | 3× | — |
-| `BAD_STORAGE_PART` | 400 | 1× | — |
-| `BAD_TARGET` | 422 | 1× | — |
-| `BAD_TEMPLATE` | 422 | 4× | — |
-| `BAD_TEXT_SIZE` | — | 1× | — |
-| `BAD_THEME` | 422 | 1× | — |
-| `BAD_TIMEZONE` | — | 2× | — |
-| `BAD_TOKEN` | 500 | 1× | — |
-| `BAD_TOTALS` | 422 | 1× | — |
-| `BAD_TRAINING_MODE` | — | 1× | — |
-| `BAD_TRANSITION` | 409, 422 | 3× | — |
-| `BAD_VALUE` | 400, 422 | 15× | — |
-| `BAD_WINDOW` | 422 | 2× | — |
-| `BASE_CURRENCY` | 409, 422 | 2× | — |
-| `BASE_CURRENCY_CORRUPT` | — | 1× | — |
-| `BASE_CURRENCY_LOCKED` | 409 | 1× | — |
-| `BEFORE_BOOKS` | — | 1× | — |
-| `BEFORE_START_DATE` | 422 | 1× | — |
-| `BRANDING_READ_SLOW` | 500 | 1× | — |
-| `BREACHED_PASSWORD` | 422 | 1× | — |
-| `BUDGET_EXHAUSTED` | 422 | 1× | — |
-| `BUNDLE_TOO_LARGE` | 413 | 1× | — |
-| `CALLEE_BUSY` | 409 | 1× | — |
-| `CALLEE_DND` | 409 | 1× | — |
-| `CALLEE_INACTIVE` | 422 | 1× | — |
-| `CALLER_BUSY` | 409 | 1× | — |
-| `CALL_MOVED_ON` | 409 | 4× | — |
-| `CALL_NOT_STARTED` | 409 | 1× | — |
-| `CANCELLED` | 409 | 1× | — |
-| `CAPABILITY_REQUIRED` | 403 | 1× | — |
-| `CASH_ADVANCE_LOCKED` | 422 | 1× | — |
-| `CASH_BOX_REQUIRED` | 422 | 1× | — |
-| `CATALOGUE_TAKEN` | 409 | 1× | — |
-| `CATEGORY_FIXED` | 422 | 1× | — |
-| `CATEGORY_INACTIVE` | 422 | 1× | — |
-| `CATEGORY_KIND_MISMATCH` | 422 | 1× | — |
-| `CATEGORY_LOCKED` | 422 | 2× | — |
-| `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
-| `CEO_ROLE_FIXED` | 409 | 2× | — |
-| `CERTIFICATE_CHANGED` | 409 | 1× | — |
-| `CERTIFICATE_NOT_KEPT` | 500 | 1× | — |
-| `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
-| `CHARGE_NEVER_BILLED` | 422 | 1× | — |
-| `CHARGE_RETIRED` | 422 | 1× | — |
-| `CHECKLIST_CANCELLED` | — | 1× | — |
-| `CHECKLIST_CLOSED` | — | 1× | — |
-| `CHECKLIST_HAS_WORK` | — | 1× | — |
-| `CHECK_BUSY` | 503 | 1× | — |
-| `CLAIM_DECIDED` | 409 | 1× | — |
-| `CLASH_DETECTED` | 409 | 1× | — |
-| `CLASS_MISMATCH` | 422 | 1× | — |
-| `CLEAN_UP_FAILED` | 422 | 1× | — |
-| `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
-| `CLIENT_HAS_HISTORY` | — | 1× | — |
-| `CLIENT_HEADING_RETIRED` | — | 1× | — |
-| `CLIENT_MISMATCH` | 422 | 1× | — |
-| `CLIENT_NOT_DRAFT` | 409 | 2× | — |
-| `CLIENT_NOT_FOUND` | 422 | 2× | — |
-| `CLIENT_REQUIRED` | 422 | 18× | — |
-| `CLOCK_OUT_TIME_NEEDED` | 422 | 1× | — |
-| `CLOSES_WITH_FILE` | 422 | 1× | — |
-| `CLOSE_BLOCKED` | 422 | 1× | — |
-| `COA_IS_MANAGED` | 422 | 1× | — |
-| `CODE_BUSY` | 409 | 2× | — |
-| `CODE_IN_USE` | 422 | 2× | — |
-| `CODE_RESERVED` | 422 | 1× | — |
-| `CODE_TAKEN` | 409 | 2× | — |
-| `COLUMN_TAKEN` | 422 | 1× | — |
-| `COMMS_LIVE_ONLY` | — | 2× | — |
-| `COMPANY_REQUIRED` | 422 | 2× | — |
-| `COMPANY_SIGNS_FIRST` | — | 1× | — |
-| `COMPLIANCE_BLOCKED` | 409 | 3× | — |
-| `CONFIRM_RETURN_FIRST` | 422 | 1× | — |
-| `CONFLICT` | 409 | 3× | — |
-| `CONTAINERS_DISABLED` | — | 1× | — |
-| `CONTAINER_ON_NOTE` | 409 | 1× | — |
-| `CONTAINER_TYPE_UNKNOWN` | 422 | 1× | — |
-| `CONTRACT_INCOMPLETE` | 422 | 1× | — |
-| `CONTRACT_NOT_DRAFT` | 422 | 1× | — |
-| `CONTRACT_NOT_ISSUED` | 422 | 1× | — |
-| `CONTRACT_NOT_OPEN` | 422 | 2× | — |
-| `CONTRACT_PAY_HIDDEN` | — | 1× | — |
-| `CONTRACT_START_TOO_FAR` | 422 | 1× | — |
-| `CONTRACT_STATUS_BY_STEP` | — | 2× | — |
-| `CONTRACT_TEXT_FROZEN` | 422 | 3× | — |
-| `COPY_EMAILS_GONE` | 409 | 1× | — |
-| `COPY_EMAIL_NOT_IN_CONVERSATION` | — | 1× | — |
-| `COPY_NOT_READY` | 409 | 1× | — |
-| `COPY_NOT_WITHDRAWABLE` | 409 | 1× | — |
-| `COPY_PORTAL_OFF` | — | 1× | — |
-| `COPY_TOO_HEAVY` | 422 | 1× | — |
-| `COPY_TOO_LONG` | 422 | 1× | — |
-| `COSTING_EMPTY` | 422 | 1× | — |
-| `COSTING_EXISTS` | — | 1× | — |
-| `COSTING_NOT_APPROVED` | 403 | 2× | — |
-| `COSTING_NOT_READY` | 422 | 2× | — |
-| `COSTING_REQUEST_EXISTS` | 409 | 1× | — |
-| `COST_CENTER_REQUIRED` | 422 | 1× | — |
-| `COUNT_NOT_ATTESTED` | 409, 422 | 2× | — |
-| `COUNT_OVER` | — | 1× | — |
-| `COUNT_REQUIRED` | 422 | 1× | — |
-| `COUNT_SHEET_DISAGREES` | 422 | 1× | — |
-| `CREDENTIAL_TAKEN` | 409 | 2× | — |
-| `CREDIT_ABOVE_INVOICE` | — | 1× | — |
-| `CURRENCY_DECIMALS_LOCKED` | 409 | 1× | — |
-| `CURRENCY_IN_USE` | — | 1× | — |
-| `CURRENCY_MISMATCH` | 422 | 1× | — |
-| `CURRENCY_UNKNOWN` | 422 | 1× | — |
-| `CUSTODIAN_ATTESTATION_REQUIRED` | 403 | 1× | — |
-| `CUSTODIAN_REQUIRED` | 403 | 1× | — |
-| `CYCLIC_PARENT` | 422 | 2× | — |
-| `DATE_BEFORE_OPENING` | 422 | 1× | — |
-| `DATE_REQUIRED` | 422 | 1× | — |
-| `DAY_NOT_OVER` | 422 | 1× | — |
-| `DEBOURS_ALWAYS_HT` | — | 1× | — |
-| `DECIDE_ON_RECORD` | 422 | 1× | — |
-| `DEDUCTION_ON_HOLD` | — | 1× | — |
-| `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
-| `DEFAULT_TEMPLATE` | 422 | 2× | — |
-| `DEPARTMENT_NOT_EMPTY` | — | 1× | — |
-| `DEVICE_REVOKED` | 422 | 1× | — |
-| `DIAGNOSTICS_BAD_SIGNAL` | 409 | 1× | — |
-| `DIAGNOSTICS_DAILY_CAP` | 429 | 1× | — |
-| `DIAGNOSTICS_RUN_CLOSED` | 409 | 1× | — |
-| `DIRECTION_MISMATCH` | 422 | 1× | — |
-| `DIRECT_CONVERSATION` | 422 | 2× | — |
-| `DOCUMENTS_MISSING` | 422 | 1× | — |
-| `DOCUMENT_AMENDED` | 409 | 3× | — |
-| `DOCUMENT_NOT_YOURS` | 422 | 1× | — |
-| `DOCUMENT_UNREADABLE` | — | 1× | — |
-| `DOC_PREFIX_IN_USE` | — | 2× | — |
-| `DOC_TYPE_NOT_SIGNABLE` | 422 | 1× | — |
-| `DOSSIERS_REQUIRED` | 422 | 1× | — |
-| `DOSSIER_REQUIRED` | 422 | 2× | — |
-| `DRAFT_UNAVAILABLE` | — | 1× | — |
-| `DRIVER_LICENCE_REQUIRED` | 422 | 1× | — |
-| `DUPLICATE` | 409 | 5× | — |
-| `DUPLICATE_CODE` | 409 | 2× | — |
-| `DUPLICATE_DOSSIER` | 422 | 1× | — |
-| `DUPLICATE_KEY` | 422 | 2× | — |
-| `DUPLICATE_ORDER` | — | 1× | — |
-| `DUPLICATE_STATEMENT` | — | 1× | — |
-| `DUP_TILE` | 422 | 1× | — |
-| `EFFECTIVE_FROM_TOO_EARLY` | 422 | 1× | — |
-| `EMAIL_FAILED` | 502 | 1× | — |
-| `EMAIL_NOT_ON_FILE` | — | 1× | — |
-| `EMAIL_REQUIRED` | 422 | 3× | — |
-| `EMAIL_SEND_FAILED` | 502 | 3× | — |
-| `EMAIL_TAKEN` | 409 | 2× | — |
-| `EMPLOYEE_INACTIVE` | 422 | 1× | — |
-| `EMPLOYEE_LEFT` | 422 | 1× | — |
-| `EMPLOYEE_NOT_FOUND` | 404, 422 | 4× | `NOT_FOUND` |
-| `EMPLOYEE_REQUIRED` | 422 | 2× | — |
-| `EMPLOYEE_SUSPENDED` | 422 | 1× | — |
-| `EMPLOYEE_TERMINATED` | 409 | 2× | — |
-| `EMPTY_ARTICLE` | 422 | 1× | — |
-| `EMPTY_AUDIO` | 422 | 4× | — |
-| `EMPTY_DRAFT` | 422 | 2× | — |
-| `EMPTY_FILE` | 422 | 3× | — |
-| `EMPTY_IMAGE` | 422 | 1× | — |
-| `EMPTY_MESSAGE` | 422 | 4× | — |
-| `EMPTY_PAGE` | 422 | 1× | — |
-| `EMPTY_RECONCILIATION` | 422 | 1× | — |
-| `EMPTY_SEAL` | 422 | 1× | — |
-| `EMPTY_SET` | 422 | 1× | — |
-| `EMPTY_SIGNATURE` | 422 | 2× | — |
-| `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
-| `EMPTY_STATEMENT` | 422 | 2× | — |
-| `EMPTY_TRANSCRIPT` | 422 | 1× | — |
-| `ENDS_REVERSED` | 422 | 1× | — |
-| `END_BEFORE_START` | 422 | 1× | — |
-| `END_DATE_PAST` | 422 | 1× | — |
-| `END_DATE_REQUIRED` | 422 | 2× | — |
-| `END_IN_FUTURE` | 422 | 1× | — |
-| `ENTITLEMENT_CHECK_UNAVAILABLE` | — | 1× | — |
-| `ENTITLEMENT_EXCEEDED` | — | 1× | — |
-| `ENTITY_MISMATCH` | 422 | 1× | — |
-| `ENTITY_NOT_IN_IDENTITY_SCHEMA` | — | 1× | — |
-| `ENTITY_REQUIRED` | 422 | 9× | — |
-| `ENTRY_NOT_ON_ACCOUNT` | 400 | 1× | — |
-| `ESIGN_UNAVAILABLE` | 409 | 2× | — |
-| `EVENT_FORBIDDEN` | 403 | 2× | — |
-| `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
-| `EVIDENCE_NOT_ON_FILE` | 422 | 1× | — |
-| `EVIDENCE_REQUIRED` | — | 1× | — |
-| `EXISTS` | 409 | 4× | — |
-| `EXTERNAL_SIGNING_OFF` | — | 1× | — |
-| `FEATURE_DISABLED` | 403 | 4× | — |
-| `FIELD_NOT_WRITABLE` | — | 2× | — |
-| `FILES_TOO_LARGE` | 413 | 3× | — |
-| `FILE_REQUIRED` | 422 | 4× | — |
-| `FILE_TOO_LARGE` | 413 | 6× | — |
-| `FILE_TYPE_NOT_ALLOWED` | — | 1× | — |
-| `FIXED_PARITY` | 422 | 3× | — |
-| `FLAG_CLOSED` | 409 | 1× | — |
-| `FORBIDDEN` | 403 | 11× | `PERMISSION_DENIED` |
-| `FORM_CHANGED` | 409 | 2× | — |
-| `FULLY_DISBURSED` | 422 | 1× | — |
-| `FULLY_PAID` | 422 | 1× | — |
-| `FX_NOT_HERE` | — | 1× | — |
-| `FX_RATE_MISSING` | 422 | 1× | — |
-| `GENERATION_UNAVAILABLE` | 502 | 1× | — |
-| `GENERATION_WINDOW_TOO_LARGE` | 500 | 1× | — |
-| `GL_POST_FAILED` | 422, 500 | 2× | — |
-| `GONE` | 410 | 1× | — |
-| `GOOGLE_AUTH_FAILED` | 502 | 1× | — |
-| `GOOGLE_BAD_CLIENT` | 502 | 1× | — |
-| `GOOGLE_GRANT_EXPIRED` | 401 | 1× | — |
-| `GOOGLE_REDIRECT_MISMATCH` | 502 | 1× | — |
-| `GROUP_OWNER` | 422 | 2× | — |
-| `GUARDRAIL_BLOCKED` | 422 | 1× | — |
-| `GUARDRAIL_REASON_TOO_SHORT` | 422 | 1× | — |
-| `HARD_BLOCKED` | 409 | 1× | — |
-| `HAS_ACTIVITY` | 409 | 1× | — |
-| `HAS_SUBSIDIARIES` | 409 | 1× | — |
-| `HELP_FILE_REFUSED` | 422 | 2× | — |
-| `HELP_FILE_TOO_LARGE` | 413 | 1× | — |
-| `HELP_PIECES_MISSING` | — | 1× | — |
-| `HELP_PIECE_OUT_OF_RANGE` | 422 | 1× | — |
-| `HELP_PIECE_SIZE` | 422 | 1× | — |
-| `HELP_REVISION_CLOSED` | 409 | 1× | — |
-| `HELP_REVISION_INCOMPLETE` | — | 1× | — |
-| `HELP_REVISION_NOT_FOUND` | 404 | 1× | — |
-| `HELP_TICKET_INVALID` | 403 | 3× | — |
-| `HELP_UPLOAD_FINISHED` | 409 | 1× | — |
-| `HELP_UPLOAD_NOT_FOUND` | 404 | 1× | — |
-| `HELP_VIDEO_FORBIDDEN` | 403 | 1× | — |
-| `HELP_VIDEO_NOT_FOUND` | 404 | 4× | — |
-| `HELP_VIDEO_NOT_SHIPPED` | 404 | 1× | — |
-| `HELP_VIDEO_NO_FILE` | 404, 409 | 2× | — |
-| `HELP_VIDEO_STALE` | 409 | 1× | — |
-| `HINTERLAND_DIRECTION_REQUIRED` | 422 | 1× | — |
-| `HOLDER_IS_THE_COMPANY` | 422 | 1× | — |
-| `HOST_TAKEN` | 409 | 1× | — |
-| `HUMAN_CHECK_FAILED` | 422 | 1× | — |
-| `HUMAN_CHECK_REQUIRED` | — | 1× | — |
-| `IDEMPOTENCY_IN_PROGRESS` | 409 | 1× | — |
-| `IDEMPOTENCY_KEY_INVALID` | 400 | 1× | — |
-| `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
-| `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
-| `IMAGE_TOO_LARGE` | 413 | 11× | — |
-| `IMPORT_EMPTY` | 422 | 2× | — |
-| `IMPORT_EMPTY_FILE` | 400 | 2× | — |
-| `IMPORT_ROW_INVALID` | 422 | 2× | — |
-| `IMPORT_TOO_LARGE` | 422 | 2× | — |
-| `IMPORT_UNREADABLE` | 422 | 2× | — |
-| `INACTIVE_SERVICE_TYPE` | 422 | 1× | — |
-| `INCOMPLETE` | — | 2× | — |
-| `INCOMPLETE_APPLICATION` | 422 | 1× | — |
-| `INCOMPLETE_PROFILE` | — | 1× | — |
-| `INCOTERM_NOT_OFFERED` | 422 | 1× | — |
-| `INELIGIBLE_DOSSIER` | — | 1× | — |
-| `INSUFFICIENT_FUNDS` | — | 2× | — |
-| `INSUFFICIENT_LEAVE` | — | 1× | — |
-| `INTERVIEW_CLOSED` | 409 | 1× | — |
-| `INVALID_2FA_CODE` | 401 | 2× | — |
-| `INVALID_AMOUNT` | 422 | 6× | — |
-| `INVALID_CHALLENGE` | 400 | 12× | — |
-| `INVALID_CODE` | — | 1× | — |
-| `INVALID_CREDENTIALS` | 401 | 3× | — |
-| `INVALID_CURRENT_PASSWORD` | 403 | 4× | — |
-| `INVALID_CURSOR` | 400 | 3× | — |
-| `INVALID_DATE` | 422 | 1× | — |
-| `INVALID_DAYS` | 422 | 1× | — |
-| `INVALID_FIELD` | — | 1× | — |
-| `INVALID_INVITE` | 400 | 1× | — |
-| `INVALID_MARGIN` | 100, 422 | 2× | — |
-| `INVALID_PRICE` | 422 | 2× | — |
-| `INVALID_PUBLIC_MEDIA` | 422 | 1× | — |
-| `INVALID_QTY` | 422 | 2× | — |
-| `INVALID_RESET_TOKEN` | 400 | 1× | — |
-| `INVALID_ROTATION` | 422 | 1× | — |
-| `INVALID_SNOOZE` | 422 | 1× | — |
-| `INVALID_SORT` | — | 2× | — |
-| `INVALID_STATE` | 422 | 1× | — |
-| `INVALID_SUBSCRIPTION` | 422 | 2× | — |
-| `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 43× | — |
-| `INVALID_VALUE` | 409, 422 | 13× | — |
-| `INVITE_FAILED` | 502 | 1× | — |
-| `INVITE_NOT_SENT` | 502 | 1× | — |
-| `INVOICE_INCOMPLETE` | 422 | 1× | — |
-| `INVOICE_NOT_ISSUED` | 409 | 1× | — |
-| `INVOICE_POSTED` | 422 | 1× | — |
-| `IN_CHARGE_INACTIVE` | 422 | 1× | — |
-| `IN_USE` | 409 | 3× | — |
-| `ISSUER_NOT_SIGNED` | 409 | 1× | — |
-| `ITINERARY_INVALID` | 422 | 2× | — |
-| `ITINERARY_LEG_LOCKED` | 422 | 1× | — |
-| `ITINERARY_LEG_NOT_FOUND` | 404 | 1× | — |
-| `JOIN_LINK_REQUIRED` | 422 | 1× | — |
-| `JOURNAL_NOT_VALIDATED` | 422 | 1× | — |
-| `KEPT_AS_EVIDENCE` | 409 | 1× | — |
-| `KEY_IMMUTABLE` | 422 | 1× | — |
-| `KEY_RESERVED` | 422 | 2× | — |
-| `KEY_TAKEN` | 422 | 4× | — |
-| `KPI_NOT_LIVE` | — | 1× | — |
-| `KPI_NOT_PARTITIONED` | 500 | 2× | — |
-| `KPI_NOT_READABLE` | — | 1× | — |
-| `LAST_ADMIN` | 409 | 1× | — |
-| `LAST_CEO` | 409 | 4× | — |
-| `LAST_HOST` | — | 1× | — |
-| `LAST_ROOT_ADMIN` | 409 | 2× | — |
-| `LATER_RATE_SET` | — | 1× | — |
-| `LEAD_ARCHIVED` | 409 | 2× | — |
-| `LEAD_EXISTS` | 409 | 1× | — |
-| `LEAD_MERGED` | 409 | 1× | — |
-| `LEAD_NOT_FOUND` | 422 | 2× | — |
-| `LEAVE_ALREADY_TAKEN` | — | 1× | — |
-| `LEAVE_FIRST_YEAR` | — | 1× | — |
-| `LEAVE_OVERLAP` | 409 | 1× | — |
-| `LEDGER_LINE_ALREADY_MATCHED` | 409 | 2× | — |
-| `LIMIT_REACHED` | 422 | 1× | — |
-| `LINE_ACCOUNT_REQUIRED` | 422 | 3× | — |
-| `LINE_COUNT_MISMATCH` | 422 | 1× | — |
-| `LINE_HAS_CLAIMS` | — | 1× | — |
-| `LINE_NOT_ON_COSTING` | 422 | 2× | — |
-| `LINE_ON_SERVICES` | 422 | 1× | — |
-| `LINE_REQUIRED` | 422 | 1× | — |
-| `LINK_UNAVAILABLE` | — | 1× | — |
-| `LOCATION_REQUIRED` | 422 | 1× | — |
-| `LOCKED` | 422 | 39× | — |
-| `LOCKED_NOT_DEFAULT` | — | 1× | — |
-| `LOGIN_THROTTLED` | 429 | 1× | — |
-| `LOSS_REASON_REQUIRED` | — | 1× | — |
-| `MAILBOX_ADDRESS_IN_USE` | — | 1× | — |
-| `MAILBOX_ARCHIVED` | 422 | 3× | — |
-| `MAILBOX_AUTH_FAILED` | — | 1× | — |
-| `MAILBOX_FORBIDDEN` | 403 | 3× | — |
-| `MAILBOX_OAUTH_REQUIRED` | — | 1× | — |
-| `MAIL_FROM_MISSING` | 422 | 2× | — |
-| `MAIL_ROUTE_TRAPPED` | 422 | 1× | — |
-| `MAIL_SEND_FAILED` | — | 1× | — |
-| `MAIL_SOURCE_UNAVAILABLE` | 404 | 1× | — |
-| `MAINTENANCE_READ_ONLY` | 423 | 1× | — |
-| `MANDATORY_ITEMS_OUTSTANDING` | 422 | 1× | — |
-| `MARGIN_HIDDEN` | 403 | 2× | — |
-| `MEMBER_INVALID` | 422 | 1× | — |
-| `MEMBER_IS_SELF` | 422 | 1× | — |
-| `MEMBER_TAKEN` | 422 | 1× | — |
-| `MERGE_SAME_RECORD` | 422 | 1× | — |
-| `MESSAGE_NOT_FOUND` | 404 | 2× | — |
-| `METHOD_FIELDS_REQUIRED` | — | 1× | — |
-| `METHOD_NOT_ALLOWED` | — | 1× | — |
-| `METHOD_REQUIRED` | — | 1× | — |
-| `MILESTONE_MISMATCH` | 422 | 3× | — |
-| `MISSING_FIELDS` | 422 | 1× | — |
-| `MISSING_REQUIRED_FIELDS` | — | 2× | — |
-| `MISSING_VALUE` | 422 | 1× | — |
-| `MONITOR_TARGET_ORDER` | 422 | 1× | — |
-| `MS_AUTH_FAILED` | 502 | 1× | — |
-| `MS_BAD_SECRET` | 502 | 1× | — |
-| `MS_CONSENT_REQUIRED` | 502 | 1× | — |
-| `MS_REDIRECT_MISMATCH` | 502 | 1× | — |
-| `NAME_REQUIRED` | 422 | 3× | — |
-| `NEEDS_MAPPING` | 409 | 1× | — |
-| `NEGATIVE_STOCK` | 422 | 1× | — |
-| `NEXT_STEP_REQUIRED` | — | 1× | — |
-| `NOBODY_CAN_PRICE` | 422 | 1× | — |
-| `NOBODY_TO_REMIND` | — | 1× | — |
-| `NOTHING_DUE` | 422 | 1× | — |
-| `NOTHING_LEFT_TO_REQUEST` | — | 1× | — |
-| `NOTHING_OUTSTANDING` | 409 | 1× | — |
-| `NOTHING_REQUESTED` | 409 | 1× | — |
-| `NOTHING_TO_BILL` | — | 1× | — |
-| `NOTHING_TO_CONFIRM` | 409 | 2× | — |
-| `NOTHING_TO_DECIDE` | 409 | 1× | — |
-| `NOTHING_TO_DISPATCH` | 409 | 1× | — |
-| `NOTHING_TO_DRAFT` | 422 | 1× | — |
-| `NOTHING_TO_PAY` | 422 | 2× | — |
-| `NOTHING_TO_POST` | 422 | 1× | — |
-| `NOTHING_TO_RENUMBER` | 409 | 1× | — |
-| `NOTHING_TO_REVIEW` | 409 | 2× | — |
-| `NOTHING_TO_SCORE` | 422 | 1× | — |
-| `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
-| `NOTHING_TO_UNDO` | 409 | 1× | — |
-| `NOT_ACTIVE` | 422 | 3× | — |
-| `NOT_AGED` | 422 | 1× | — |
-| `NOT_AN_ANNOUNCEMENT` | 422 | 1× | — |
-| `NOT_AN_OFFICER` | — | 1× | — |
-| `NOT_APPROVABLE` | 400 | 1× | — |
-| `NOT_ARCHIVED` | 409 | 2× | — |
-| `NOT_AUTHOR` | 403 | 2× | — |
-| `NOT_A_CASH_BOX` | 422 | 1× | — |
-| `NOT_A_DIRECT_CHANNEL` | 422 | 1× | — |
-| `NOT_A_DOCUMENT` | 422 | 1× | — |
-| `NOT_A_DRAFT` | 422 | 2× | — |
-| `NOT_A_MEMBER` | 403 | 7× | `PERMISSION_DENIED` |
-| `NOT_A_PASSPORT_PHOTO` | 422 | 1× | — |
-| `NOT_A_PAYMENT` | 422 | 1× | — |
-| `NOT_A_RECORD` | — | 1× | — |
-| `NOT_A_VOICE_NOTE` | 422 | 1× | — |
-| `NOT_BINDABLE` | 409 | 1× | — |
-| `NOT_CALLER` | 403 | 1× | — |
-| `NOT_CASH_ACCOUNT` | 422 | 1× | — |
-| `NOT_CLOSED` | 409 | 1× | — |
-| `NOT_COMPLETED` | 409 | 1× | — |
-| `NOT_CONFIGURED` | 400 | 2× | — |
-| `NOT_CONNECTED` | 409 | 2× | — |
-| `NOT_DISPATCHABLE` | 409 | 1× | — |
-| `NOT_DOCUMENT` | 422 | 1× | — |
-| `NOT_DONE` | 422 | 1× | — |
-| `NOT_DRAFT` | 409 | 1× | — |
-| `NOT_EDITABLE` | 400 | 1× | — |
-| `NOT_ELIGIBLE` | 403 | 4× | — |
-| `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 1000× | — |
-| `NOT_GROUP_ADMIN` | 403 | 1× | — |
-| `NOT_GROUP_OWNER` | 403 | 2× | — |
-| `NOT_IN_TRASH` | 409 | 1× | — |
-| `NOT_LEAF` | 422 | 1× | — |
-| `NOT_LINKED` | 422 | 1× | — |
-| `NOT_NUMBERED` | — | 1× | — |
-| `NOT_ON_FILE` | 422 | 1× | — |
-| `NOT_ON_THIS_FILE` | 409 | 1× | — |
-| `NOT_OPEN` | 409, 422 | 3× | — |
-| `NOT_OPERATIONAL` | 422 | 1× | — |
-| `NOT_PENDING` | 409, 422 | 2× | — |
-| `NOT_PERSONAL` | 422 | 1× | — |
-| `NOT_PRICED_BY_QUOTATION` | — | 1× | — |
-| `NOT_PUBLISHED` | 422 | 1× | — |
-| `NOT_QUERIED` | 422 | 1× | — |
-| `NOT_READY` | 409 | 3× | — |
-| `NOT_RELEASED` | 422 | 1× | — |
-| `NOT_RENUMBERED` | 422 | 1× | — |
-| `NOT_REPRINTABLE` | 409 | 1× | — |
-| `NOT_REVERSIBLE` | 422 | 1× | — |
-| `NOT_SENT` | 422 | 1× | — |
-| `NOT_SIGNABLE` | 422 | 1× | — |
-| `NOT_SIGNED` | 409 | 1× | — |
-| `NOT_SIGNED_OFF` | 422 | 1× | — |
-| `NOT_STORED` | 409 | 1× | — |
-| `NOT_TENANT_CAUSED` | — | 1× | — |
-| `NOT_TO_TAKE` | 422 | 1× | — |
-| `NOT_TREASURY_CLASS` | 422 | 2× | — |
-| `NOT_TWO_BANKS` | — | 1× | — |
-| `NOT_VERIFIABLE` | 422 | 1× | — |
-| `NOT_VOIDABLE` | 409 | 1× | — |
-| `NOT_YOURS` | 403 | 3× | `PERMISSION_DENIED` |
-| `NOT_YOURS_TO_CONFIRM` | 403 | 2× | — |
-| `NOT_YOURS_TO_DECIDE` | — | 2× | — |
-| `NOT_YOUR_FILE` | 403 | 2× | — |
-| `NOT_YOUR_SIDE` | 403 | 2× | — |
-| `NOT_YOUR_SIGNATURE` | 403 | 1× | — |
-| `NOT_YOUR_TEAM` | 403 | 1× | — |
-| `NO_ACCEPTED_QUOTATION` | — | 1× | — |
-| `NO_ACCOUNT` | 500 | 2× | — |
-| `NO_ACTOR` | 401 | 6× | — |
-| `NO_AGING_ENTRY` | 422 | 1× | — |
-| `NO_ANSWERS` | 409 | 1× | — |
-| `NO_APPROVED_COSTING` | — | 1× | — |
-| `NO_ASSET_ACCOUNT` | 422 | 1× | — |
-| `NO_BASE_CURRENCY` | — | 1× | — |
-| `NO_CANONICAL_PAYLOAD` | 422 | 1× | — |
-| `NO_CARRIER` | 422 | 1× | — |
-| `NO_CATEGORY` | 422 | 2× | — |
-| `NO_CHANGES` | 400 | 1× | — |
-| `NO_COA` | 422 | 1× | — |
-| `NO_COMPANY` | — | 1× | — |
-| `NO_CONTENT_HASH` | 422 | 1× | — |
-| `NO_CONTROL_ACCOUNT` | 500 | 1× | — |
-| `NO_COSTING` | 422 | 2× | — |
-| `NO_COUNTERPART` | 422 | 1× | — |
-| `NO_CUSTODIAN` | 422 | 2× | — |
-| `NO_DISBURSEMENT_ACCOUNT` | 422 | 1× | — |
-| `NO_DOCUMENT_LOADER` | — | 1× | — |
-| `NO_DOC_TYPE` | 422 | 3× | — |
-| `NO_DOSSIER` | 422 | 2× | — |
-| `NO_EFFECTIVE_CODE` | 422 | 1× | — |
-| `NO_EFFECTIVE_TAX` | 422 | 1× | — |
-| `NO_EMAIL_ON_FILE` | — | 1× | — |
-| `NO_EMPLOYEE` | 400, 422 | 13× | — |
-| `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
-| `NO_ENTITY` | 422 | 1× | — |
-| `NO_ENTITY_REF` | 422 | 7× | — |
-| `NO_EXPENSE_ACCOUNT` | 422 | 4× | — |
-| `NO_FIELD_SET` | — | 1× | — |
-| `NO_FILE` | 400 | 6× | — |
-| `NO_FINGERPRINT` | 422 | 1× | — |
-| `NO_FX_RATE` | 422 | 1× | — |
-| `NO_ITEMS` | 422 | 2× | — |
-| `NO_JOURNAL` | 422 | 1× | — |
-| `NO_LEDGER_ACCOUNT` | 422 | 3× | — |
-| `NO_LINES` | 422 | 10× | — |
-| `NO_MAILBOX` | 409, 422 | 3× | — |
-| `NO_MODULE` | 422 | 2× | — |
-| `NO_NAME_STAMP` | 422 | 1× | — |
-| `NO_NETWORK` | 422 | 2× | — |
-| `NO_ONE_IN_SCOPE` | 422 | 1× | — |
-| `NO_OPEN_PERIOD` | 422 | 1× | — |
-| `NO_OPEN_SHIFT` | 404, 409 | 2× | — |
-| `NO_ORIGIN` | 422 | 1× | — |
-| `NO_OWNER` | 422 | 1× | — |
-| `NO_PARENT` | 422 | 1× | — |
-| `NO_PARTIES` | 422 | 1× | — |
-| `NO_PAYING_ACCOUNT` | 422 | 2× | — |
-| `NO_PAYROLL_LEFT` | — | 2× | — |
-| `NO_PERIOD` | 404, 422 | 3× | — |
-| `NO_POSTING_RULE` | — | 1× | — |
-| `NO_RATE` | 404, 422 | 2× | — |
-| `NO_RATE_MATCH` | 404 | 1× | — |
-| `NO_REASON` | 422 | 2× | — |
-| `NO_REBASE_RATE` | — | 1× | — |
-| `NO_RECIPIENT` | 422 | 5× | — |
-| `NO_RECIPIENT_TIMEZONE` | — | 1× | — |
-| `NO_REPLY_ADDRESS` | 422 | 1× | — |
-| `NO_REVENUE_ACCOUNT` | 422 | 1× | — |
-| `NO_SCHEDULE` | 422 | 1× | — |
-| `NO_SENDER` | 409 | 2× | — |
-| `NO_SERVICE_TYPE` | 422 | 3× | — |
-| `NO_SIGNATORIES` | 422 | 1× | — |
-| `NO_SIGNATURE_ON_FILE` | — | 2× | — |
-| `NO_SIGNED_COPY` | 422 | 2× | — |
-| `NO_SLUG` | 422 | 1× | — |
-| `NO_STANDING_OVERRIDE` | 409 | 1× | — |
-| `NO_SUMMARY` | 404 | 2× | — |
-| `NO_TARIFF` | 422 | 1× | — |
-| `NO_TEMPLATE` | 422 | 4× | — |
-| `NO_TENANT` | 500 | 1× | — |
-| `NO_TENANT_CONTEXT` | 500 | 7× | — |
-| `NO_USER_ACCOUNT` | — | 2× | — |
-| `NO_VAT_ACCOUNT` | 422 | 2× | — |
-| `NO_VAT_RATE` | — | 1× | — |
-| `NO_VERIFY_CODE` | 503 | 1× | — |
-| `NO_WEBSITE_INBOX` | 422 | 1× | — |
-| `NO_WORKING_DAYS` | 422 | 1× | — |
-| `NUDGE_QUOTA_EXHAUSTED` | 429 | 1× | — |
-| `OAUTH_CANCELLED` | 400 | 2× | — |
-| `OAUTH_PROBE_FAILED` | 502 | 1× | — |
-| `OAUTH_REDIRECT_MISCONFIGURED` | — | 1× | — |
-| `ODOMETER_BACKWARDS` | 422 | 1× | — |
-| `OPENING_BALANCE_REASON_REQUIRED` | — | 1× | — |
-| `OPS_CODE_TAKEN` | 422 | 1× | — |
-| `OPS_CONTEXT_REQUIRED` | 422 | 3× | — |
-| `OPS_MARKER_EXHAUSTED` | 500 | 1× | — |
-| `OPS_MARKER_TARGET_GONE` | 422 | 1× | — |
-| `ORDER_LOCKED` | 422 | 1× | — |
-| `ORIGIN_MISMATCH` | 400 | 2× | — |
-| `OTHER_COMPANY` | 409 | 2× | — |
-| `OTP_COOLDOWN` | 429 | 2× | — |
-| `OTP_EXHAUSTED` | 410 | 1× | — |
-| `OTP_EXPIRED` | 410 | 1× | — |
-| `OTP_INVALID` | 422 | 2× | — |
-| `OTP_NOT_ISSUED` | 409 | 1× | — |
-| `OTP_REQUIRED` | 403 | 1× | — |
-| `OVERHEAD_JUSTIFICATION_REQUIRED` | 422 | 1× | — |
-| `OVERRIDE_NOT_VIA_AI` | — | 1× | — |
-| `OVERRIDE_REASON_REQUIRED` | 422 | 2× | — |
-| `OVERRIDE_REQUIRED` | 422 | 1× | — |
-| `OVER_ALLOCATED` | 422 | 1× | — |
-| `OVER_BUDGET` | — | 1× | — |
-| `OVER_BUDGET_REASON_REQUIRED` | — | 1× | — |
-| `OVER_CLAIMED` | — | 1× | — |
-| `OVER_DISBURSED` | 422 | 1× | — |
-| `OVER_PAID` | 422 | 2× | — |
-| `OVER_PRINCIPAL` | 422 | 1× | — |
-| `OVER_REQUESTED` | 422 | 1× | — |
-| `OVER_RETIRED` | 422 | 2× | — |
-| `OVER_SPENT` | — | 1× | — |
-| `OWN_EMPLOYMENT` | 422 | 1× | — |
-| `OWN_RECORD` | 403 | 1× | — |
-| `OWN_ROLE` | — | 1× | — |
-| `PAPER_ALREADY_APPROVED` | 409 | 1× | — |
-| `PAPER_AWAITING_APPROVAL` | 409, 422 | 2× | — |
-| `PAPER_NOT_APPROVED` | 422 | 1× | — |
-| `PAPER_NOT_AWAITING` | 409 | 1× | — |
-| `PAPER_SIGNING_UNAVAILABLE` | 422 | 1× | — |
-| `PARENT_POSTABLE` | 422 | 2× | — |
-| `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
-| `PARTY_GONE` | — | 2× | — |
-| `PART_AUDIO_DELETED` | 409 | 1× | — |
-| `PART_COUNT_TOO_LOW` | 409 | 1× | — |
-| `PART_NOT_DECLARED` | 409 | 1× | — |
-| `PART_NOT_FAILED` | 409 | 1× | — |
-| `PART_NOT_FOUND` | 404 | 2× | — |
-| `PASSKEY_LIMIT` | 409 | 2× | — |
-| `PASSKEY_REVOKED` | — | 2× | — |
-| `PASSWORD_REQUIRED` | — | 1× | — |
-| `PAYING_ACCOUNT_REQUIRED` | 422 | 1× | — |
-| `PAYLOAD_TOO_LARGE` | 413 | 1× | — |
-| `PAYMENT_REQUESTED` | 409 | 1× | — |
-| `PAYMENT_REQUEST_REQUIRED` | 422 | 1× | — |
-| `PAYROLL_COUNTRY` | — | 1× | — |
-| `PAYROLL_NOT_POSTED` | — | 2× | — |
-| `PAYSLIP_HIDDEN` | — | 1× | — |
-| `PAYSLIP_NOT_ISSUED` | 422 | 2× | — |
-| `PAY_THROUGH_REQUEST` | — | 1× | — |
-| `PDF_TIMEOUT` | 503 | 2× | — |
-| `PERIOD_CLOSED` | 422 | 1× | — |
-| `PERIOD_NOT_INTACT` | — | 1× | — |
-| `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERIOD_TOO_LONG` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 21× | — |
-| `PERSONAL_MAILBOX` | — | 1× | — |
-| `PERSONAL_ROLE` | 409 | 5× | — |
-| `PHOTO_NOT_A_PICTURE` | — | 1× | — |
-| `PHOTO_NOT_CHECKED` | — | 1× | — |
-| `PHOTO_NOT_SCANNED` | — | 1× | — |
-| `PHOTO_PDF_NO_PICTURE` | — | 1× | — |
-| `PICK_LIST_SHAPE` | 500 | 2× | — |
-| `PIN_EXPIRED` | 422 | 1× | — |
-| `PIN_LOGIN_UNAVAILABLE` | 401 | 1× | — |
-| `PLACE_NAME_TAKEN` | 409 | 1× | — |
-| `PLACE_NOT_STORED` | — | 1× | — |
-| `PLACE_PROVIDER_UNAVAILABLE` | 502 | 1× | — |
-| `PLACE_SUGGESTION_EXPIRED` | 409 | 1× | — |
-| `PLAN_IN_USE` | 409 | 1× | — |
-| `POOL_EXHAUSTED` | 500 | 1× | — |
-| `PORTAL_ADMIN_REQUIRED` | 403 | 1× | — |
-| `PORTAL_FORBIDDEN` | 403 | 1× | — |
-| `PORTAL_SCOPE` | 403 | 2× | — |
-| `PORTAL_USER_INACTIVE` | 401 | 2× | — |
-| `PORT_NOT_PICKED` | 422 | 1× | — |
-| `PORT_NOT_VERIFIED` | 422 | 1× | — |
-| `POSTING_RULES_INVALID` | 422 | 2× | — |
-| `PO_NOT_RECEIVABLE` | 422 | 1× | — |
-| `PREFIX_IN_USE` | 422 | 1× | — |
-| `PREFIX_TAKEN` | 422 | 1× | — |
-| `PRESET_NOT_ALLOWED` | 422 | 3× | — |
-| `PREVIEW_UNAVAILABLE` | 422 | 1× | — |
-| `PREVIEW_UNREADABLE` | 422 | 2× | — |
-| `PRICE_NOT_AT_COST` | — | 1× | — |
-| `PRICING_ALWAYS_ON` | 422 | 1× | — |
-| `PRIMARY_DEACTIVATION_BLOCKED` | — | 1× | — |
-| `PRIMARY_HOST` | — | 1× | — |
-| `PRINT_CODE_EXHAUSTED` | 500 | 1× | — |
-| `PRIVILEGED_ROLE` | 403 | 1× | — |
-| `PRIVILEGED_TARGET` | 403 | 4× | — |
-| `PROCEDURE_HAS_TEXT` | — | 1× | — |
-| `PROCEDURE_HAS_VERSION_IN_FORCE` | — | 1× | — |
-| `PROCEDURE_NOT_IN_FORCE` | — | 1× | — |
-| `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
-| `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |
-| `PROOF_REQUIRED` | 422 | 1× | — |
-| `PROTECTED` | 422 | 1× | — |
-| `PROTECTED_ROLE` | 409 | 1× | — |
-| `PROVIDER_KIND_UNKNOWN` | 422 | 1× | — |
-| `PROVIDER_NOT_ENABLED` | — | 1× | — |
-| `PROVIDER_UNSUPPORTED` | 400 | 3× | — |
-| `PUBLIC_ADDRESS_NEEDS_LABEL` | 422 | 1× | — |
-| `PUBLISHED` | 422 | 2× | — |
-| `PUBLISHED_SET` | — | 1× | — |
-| `PURGE_ACK_REQUIRED` | 409 | 1× | — |
-| `PURGE_BAD_DECISION` | 422 | 1× | — |
-| `PURGE_BAD_TYPE` | 422 | 3× | — |
-| `PURGE_BLOCKED` | 409 | 4× | — |
-| `PURGE_CODE_EXPIRED` | 403 | 1× | — |
-| `PURGE_CODE_INVALID` | 403 | 2× | — |
-| `PURGE_CODE_LIMIT` | 429 | 1× | — |
-| `PURGE_CODE_LOCKED` | 403 | 1× | — |
-| `PURGE_DRY_RUN_FAILED` | 409 | 1× | — |
-| `PURGE_FILES_GONE` | 410 | 1× | — |
-| `PURGE_FILE_REQUIRED` | 422 | 1× | — |
-| `PURGE_LINK_INVALID` | 404 | 2× | — |
-| `PURGE_NAME_REQUIRED` | 422 | 2× | — |
-| `PURGE_NOT_FOUND` | — | 1× | — |
-| `PURGE_NO_CEO` | 409 | 1× | — |
-| `PURGE_NO_ITEMS` | 422 | 1× | — |
-| `PURGE_PLAN_CHANGED` | — | 1× | — |
-| `PURGE_REASON_REQUIRED` | 422 | 1× | — |
-| `PURGE_REFUSED` | 409 | 1× | — |
-| `PURGE_STATE` | 409 | 8× | — |
-| `PURGE_TOO_MANY` | 422 | 1× | — |
-| `QUERY_ALREADY_CLOSED` | — | 1× | — |
-| `QUERY_ALREADY_SANCTIONED` | 409 | 1× | — |
-| `QUERY_EMPLOYEE_MISMATCH` | 422 | 1× | — |
-| `QUERY_NOT_OPEN` | 409 | 1× | — |
-| `QUEUE_UNAVAILABLE` | 503 | 1× | — |
-| `QUOTATION_ALREADY_APPROVED` | 409 | 1× | — |
-| `QUOTATION_ALREADY_INVOICED` | 409 | 1× | — |
-| `QUOTATION_ANSWERED` | 409 | 3× | — |
-| `QUOTATION_AWAITING_APPROVAL` | 409, 422 | 2× | — |
-| `QUOTATION_CURRENCY` | — | 1× | — |
-| `QUOTATION_EXPIRED` | 409 | 3× | — |
-| `QUOTATION_MAIL_FAILED` | — | 1× | — |
-| `QUOTATION_NOT_ACCEPTED` | 409 | 1× | — |
-| `QUOTATION_NOT_APPROVED` | 422 | 1× | — |
-| `QUOTATION_NOT_AWAITING` | 409 | 1× | — |
-| `QUOTATION_NO_CLIENT` | — | 1× | — |
-| `QUOTATION_NO_LINES` | 422 | 1× | — |
-| `QUOTATION_PARTY_MISMATCH` | 422 | 1× | — |
-| `QUOTATION_PARTY_REQUIRED` | 422 | 1× | — |
-| `QUOTATION_SUPERSEDED` | 409 | 3× | — |
-| `QUOTE_ANSWERS_INCOMPLETE` | 422 | 1× | — |
-| `QUOTE_ANSWERS_INVALID` | 422 | 1× | — |
-| `QUOTE_REQUEST_NOT_FOUND` | 422 | 1× | — |
-| `QUOTE_REQUEST_OTHER_CLIENT` | 422 | 1× | — |
-| `QUOTE_REQUEST_OTHER_COMPANY` | — | 1× | — |
-| `RATE_IN_FORCE` | 422 | 1× | — |
-| `RATE_LIMITED` | 429 | 1× | — |
-| `RATE_NOT_EDITABLE` | 422 | 1× | — |
-| `RATE_ON_REVIEW` | 422 | 1× | — |
-| `RATE_REQUIRED` | — | 1× | — |
-| `RATE_STARTED` | — | 1× | — |
-| `RATINGS_MISSING` | 422 | 1× | — |
-| `REASON_REQUIRED` | 422 | 14× | — |
-| `REAUTH_REQUIRED` | 403 | 2× | — |
-| `RECEIPT_NOT_THIS_ADVANCE` | — | 1× | — |
-| `RECEIPT_NOT_THIS_REQUEST` | — | 1× | — |
-| `RECEIPT_REQUIRED` | 422 | 2× | — |
-| `RECEIVED_BEFORE_SENT` | 422 | 1× | — |
-| `RECEIVER_NOT_ACTIVE` | — | 1× | — |
-| `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
-| `RECIPIENT_REJECTED` | 422 | 2× | — |
-| `RECONCILIATION_DOES_NOT_BALANCE` | — | 1× | — |
-| `RECONCILIATION_LOCKED` | 409 | 1× | — |
-| `RECONCILIATION_UNSETTLED` | — | 1× | — |
-| `RECORDING_CLOSED` | 409 | 1× | — |
-| `RECORDING_DECLINED` | 409 | 1× | — |
-| `RECORDING_NOT_AUDIO` | — | 1× | — |
-| `RECORDING_OFF` | 409 | 1× | — |
-| `RECORDING_TOO_LARGE` | 413 | 1× | — |
-| `RECORD_REQUIRED` | 422 | 1× | — |
-| `REFERENCED` | 409 | 2× | — |
-| `REF_COLLISION_RETRY_EXHAUSTED` | 500 | 1× | — |
-| `REF_ENTITY_REQUIRED` | 422 | 2× | — |
-| `REF_IMMUTABLE` | 422 | 1× | — |
-| `REF_REQUIRED` | 422 | 2× | — |
-| `REF_SYSTEM_LOCKED` | 422 | 1× | — |
-| `REF_WRITE_REQUIRED` | 500 | 1× | — |
-| `REGENERATE_LIMIT` | 409 | 1× | — |
-| `REGIE_OVER_RETIRED` | — | 1× | — |
-| `REGISTRATION_NUMBER_REQUIRED` | 422 | 1× | — |
-| `REJECTION_REASON_REQUIRED` | 422 | 2× | — |
-| `RELATED_IS_SELF` | 422 | 1× | — |
-| `REMINDED_RECENTLY` | — | 1× | — |
-| `RENUMBER_CHANGED` | — | 1× | — |
-| `REPORTING_CYCLE` | 422 | 2× | — |
-| `REQUEST_CLOSED` | 409 | 5× | — |
-| `REQUEST_NOT_WON` | 409 | 1× | — |
-| `REQUEST_SETTLED` | 409 | 3× | — |
-| `REQUIRED_FIELDS_MISSING` | — | 1× | — |
-| `RERUN_LIMIT` | 409 | 1× | — |
-| `RESERVED_HOST` | 409 | 1× | — |
-| `RESTORE_NOT_SUPPORTED` | 422 | 2× | — |
-| `RESULT_SET_TOO_LARGE` | 500 | 1× | — |
-| `RETIRED_FIELD` | 422 | 1× | — |
-| `REVIEWS_INCOMPLETE` | 422 | 1× | — |
-| `REVISION_OPEN` | 409 | 1× | — |
-| `REWARD_LOCKED` | 409 | 3× | — |
-| `ROLE_CODE_LOCKED` | 422 | 1× | — |
-| `ROLE_IN_USE` | 409 | 1× | — |
-| `ROLE_NOT_FOUND` | 404, 422 | 3× | — |
-| `ROOT_LOCKED` | 409 | 1× | — |
-| `ROTATION_REJECTED` | 404 | 1× | — |
-| `ROUND_OPEN` | — | 1× | — |
-| `ROUTING_INVALID` | 422 | 2× | — |
-| `RULE_IN_USE` | — | 1× | — |
-| `RULE_KIND_TAKEN` | — | 1× | — |
-| `RULE_KIND_UNAVAILABLE` | — | 1× | — |
-| `RUN_EXISTS` | 409 | 1× | — |
-| `RUN_LOCKED` | 422 | 1× | — |
-| `RUN_NOT_PAID` | 422 | 2× | — |
-| `RUN_NOT_VALIDATED` | 422 | 2× | — |
-| `RUN_ON_RECORD` | — | 1× | — |
-| `RUN_OUT_OF_DATE` | — | 1× | — |
-| `RUN_PAID` | 409 | 1× | — |
-| `SALARY_CURRENCY` | — | 1× | — |
-| `SAME_ACCOUNT` | 422 | 1× | — |
-| `SAME_CURRENCY` | — | 1× | — |
-| `SAME_DATE` | 422 | 1× | — |
-| `SAME_LANGUAGE` | 422 | 1× | — |
-| `SAME_PASSWORD` | 422 | 1× | — |
-| `SAME_PERSON` | 422 | 2× | — |
-| `SAME_ROLE` | 422 | 1× | — |
-| `SANCTION_NOT_PENDING` | 409 | 1× | — |
-| `SANCTION_NOT_PREPARED` | 409 | 1× | — |
-| `SANDBOX_NO_EMAIL` | 409 | 2× | — |
-| `SCANNED_PDF` | 422 | 2× | — |
-| `SCAN_ENCODING_UNSUPPORTED` | — | 1× | — |
-| `SCAN_REQUIRED` | 422 | 3× | — |
-| `SCAN_UNREADABLE` | — | 1× | — |
-| `SCOPE_CYCLE` | 422 | 2× | — |
-| `SCOPE_FORBIDDEN` | 403 | 1× | — |
-| `SCORING_UNAVAILABLE` | 502 | 1× | — |
-| `SECTION_AUTOMATIC` | 422 | 2× | — |
-| `SELF_ACCESS_CHANGE` | 403 | 1× | — |
-| `SELF_APPROVAL` | — | 3× | — |
-| `SELF_DELETE` | 409 | 1× | — |
-| `SELF_GRANT_FORBIDDEN` | 403 | 1× | — |
-| `SELF_REMOVE` | 403, 409 | 2× | — |
-| `SELF_ROLE_CHANGE` | 403 | 1× | — |
-| `SELF_SCOPE` | 409 | 1× | — |
-| `SENDER_NOT_ACTIVE` | — | 1× | — |
-| `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
-| `SEND_RATE_LIMIT` | — | 2× | — |
-| `SERIES_STARTED` | — | 1× | — |
-| `SERVER_MISCONFIGURED` | 503 | 1× | — |
-| `SERVICE_PAUSED` | 424 | 1× | — |
-| `SERVICE_TYPES_LIVE_ONLY` | — | 1× | — |
-| `SERVICE_TYPE_FIXED` | — | 1× | — |
-| `SERVICE_TYPE_INVALID` | 422 | 2× | — |
-| `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
-| `SESSION_EXPIRED` | 401 | 3× | — |
-| `SESSION_REVOKED` | 401 | 11× | — |
-| `SETUP_REQUIRED` | 400 | 1× | — |
-| `SHARED_MAILBOX_NOT_PRIVATE` | — | 1× | — |
-| `SHIFT_DONE_TODAY` | 409 | 1× | — |
-| `SHORTFALL_UNEXPLAINED` | 422 | 1× | — |
-| `SIBLING_MODE_TAKEN` | — | 1× | — |
-| `SIDE_ALREADY_COMPLETE` | 409 | 1× | — |
-| `SIGNATURE_REQUIRED` | 409 | 2× | — |
-| `SIGNER_IDENTITY_NOT_ACCEPTED` | — | 2× | — |
-| `SIGNING_CLOSED` | 409 | 2× | — |
-| `SIGNING_INCOMPLETE` | 409 | 1× | — |
-| `SIGNING_NOT_STARTED` | 409 | 2× | — |
-| `SIGNING_PASSWORD_INVALID` | 403 | 1× | — |
-| `SIGNING_PAUSED` | 423 | 2× | — |
-| `SIGNING_PROOF_INVALID` | 400, 403 | 9× | — |
-| `SIGNING_PROOF_REQUIRED` | 428 | 6× | — |
-| `SIGNING_PROOF_STALE` | 409 | 1× | — |
-| `SIGNING_UNAVAILABLE` | 503 | 2× | — |
-| `SLUG_TAKEN` | 422 | 3× | — |
-| `SMTP_AUTH_FAILED` | 502 | 1× | — |
-| `SMTP_SEND_FAILED` | 200, 502 | 4× | — |
-| `SMTP_SEND_REJECTED` | 502 | 2× | — |
-| `SOP_HAS_NO_TEXT` | — | 1× | — |
-| `SOURCE_DOC_REQUIRED` | 422 | 1× | — |
-| `SOURCE_REQUIRED` | 422 | 1× | — |
-| `SPAM_REJECTED` | 422 | 3× | — |
-| `SPENT_ON_REQUIRED` | 422 | 1× | — |
-| `SPLIT_MISMATCH` | — | 1× | — |
-| `START_DATE_REQUIRED` | 422 | 1× | — |
-| `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
-| `STEPUP_REQUIRED` | 403 | 1× | — |
-| `STEP_EXISTS` | 409 | 1× | — |
-| `STORAGE_FOLDER_UNKNOWN` | 500 | 1× | — |
-| `STORAGE_LIMIT` | 413 | 2× | — |
-| `STORY_NOT_PUBLISHED` | 422 | 1× | — |
-| `SUBMISSION_BLOCKED` | 422 | 1× | — |
-| `SUMMARY_ALREADY_SENT` | 409 | 2× | — |
-| `SUMMARY_DISCARDED` | 409 | 1× | — |
-| `SUMMARY_NOT_PENDING` | 409 | 1× | — |
-| `SUMMARY_NOT_PENDING_REVIEW` | 409 | 1× | — |
-| `SUPPLIER_BLOCKED` | 409 | 1× | — |
-| `SUPPLIER_HAS_HISTORY` | — | 1× | — |
-| `SUPPLIER_NOT_DRAFT` | 409 | 2× | — |
-| `SUPPLIER_NOT_VERIFIED` | — | 1× | — |
-| `SUPPLIER_REQUIRED` | 422 | 1× | — |
-| `SURVEY_CLOSED` | 409 | 4× | — |
-| `SURVEY_INVALID` | 422 | 1× | — |
-| `SURVEY_NOT_SENT` | 409 | 1× | — |
-| `SURVEY_SENT` | 409 | 2× | — |
-| `SYSTEM_ACCOUNT` | 422 | 1× | — |
-| `SYSTEM_CATEGORY` | 422 | 1× | — |
-| `SYSTEM_RECORD` | 422 | 1× | — |
-| `SYSTEM_ROLE` | 409 | 1× | — |
-| `SYSTEM_TEMPLATE` | 422 | 1× | — |
-| `SYSTEM_TYPE` | 422 | 2× | — |
-| `TARIFF_GAP` | 422 | 1× | — |
-| `TASK_CLOSED` | 409 | 1× | — |
-| `TASK_TAKEN` | 409 | 1× | — |
-| `TAX_CODE_UNMAPPED` | 422 | 1× | — |
-| `TEMPLATE_IS_DEFAULT` | 409 | 2× | — |
-| `TEMPLATE_NOT_FOUND` | 422 | 1× | — |
-| `TENANT_MISMATCH` | 400 | 1× | — |
-| `TENANT_NOT_FOUND` | 404 | 1× | — |
-| `TENANT_NOT_LIVE` | 409 | 1× | — |
-| `TENANT_NOT_READY` | 423 | 1× | — |
-| `TENANT_REQUIRED` | 500 | 1× | — |
-| `TENANT_SUSPENDED` | 403 | 1× | — |
-| `TOKEN_EXPIRED` | 401 | 1× | — |
-| `TOO_FEW_STAGES` | 422 | 1× | — |
-| `TOO_MANY` | 422 | 1× | — |
-| `TOO_MANY_FILES` | 422 | 3× | — |
-| `TOO_MANY_OVERRIDES` | 422 | 1× | — |
-| `TOO_MANY_STAGES` | 422 | 2× | — |
-| `TOO_MANY_TILES` | 422 | 1× | — |
-| `TOP_NEVER_ASKED` | 409 | 1× | — |
-| `TRAINING_CLOSED` | — | 1× | — |
-| `TRAINING_FULL` | 422 | 2× | — |
-| `TRAINING_NOT_JOINABLE` | 422 | 1× | — |
-| `TRAINING_NOT_STARTED` | — | 2× | — |
-| `TRANSCRIPTION_UNAVAILABLE` | 502 | 3× | — |
-| `TREASURY_READ_DENIED` | — | 2× | — |
-| `TWO_COMPANIES` | — | 1× | — |
-| `UNACCOUNTED_SPEND` | — | 1× | — |
-| `UNAUTHORIZED` | 401 | 1× | — |
-| `UNDO_EXPIRED` | 409 | 1× | — |
-| `UNEXPECTED_FIELD` | 422 | 2× | — |
-| `UNKNOWN_ACTION` | 422 | 2× | — |
-| `UNKNOWN_CLIENT_TYPE` | 422 | 1× | — |
-| `UNKNOWN_CONTAINER` | 422 | 1× | — |
-| `UNKNOWN_CONTAINER_TYPE` | 422 | 1× | — |
-| `UNKNOWN_CURRENCY` | 422 | 1× | — |
-| `UNKNOWN_DECLINE_REASON` | 422 | 2× | — |
-| `UNKNOWN_DEPARTMENT` | 422 | 1× | — |
-| `UNKNOWN_DOC` | 404 | 8× | — |
-| `UNKNOWN_DOCUMENT_TYPE` | 422 | 1× | — |
-| `UNKNOWN_DOC_TYPE` | 422 | 2× | — |
-| `UNKNOWN_EMPLOYEE` | — | 1× | — |
-| `UNKNOWN_EVENT_TYPE` | 400 | 1× | — |
-| `UNKNOWN_FEATURE` | 422 | 1× | — |
-| `UNKNOWN_FIELD` | 422 | 2× | — |
-| `UNKNOWN_FILTER` | — | 1× | — |
-| `UNKNOWN_JOURNAL` | 422 | 1× | — |
-| `UNKNOWN_KPI_ID` | — | 1× | — |
-| `UNKNOWN_LOAD_MODE` | 422 | 1× | — |
-| `UNKNOWN_MARK` | 404 | 1× | — |
-| `UNKNOWN_METRIC` | 422 | 1× | — |
-| `UNKNOWN_MILESTONE_OWNER` | — | 1× | — |
-| `UNKNOWN_MODULE` | — | 1× | — |
-| `UNKNOWN_PAYLOAD_VERSION` | 422 | 1× | — |
-| `UNKNOWN_RATE` | 422 | 1× | — |
-| `UNKNOWN_REPORT` | 404, 422 | 2× | — |
-| `UNKNOWN_SERIES` | 404 | 1× | — |
-| `UNKNOWN_SIGN_REASON` | 422 | 2× | — |
-| `UNKNOWN_STEP` | 422 | 1× | — |
-| `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |
-| `UNSUPPORTED_FORMAT` | 422 | 2× | — |
-| `UNSUPPORTED_IMAGE` | 400, 415 | 11× | — |
-| `UNVERIFIED_PLACE` | — | 1× | — |
-| `USER_INACTIVE` | 401 | 5× | — |
-| `USER_NOT_ACTIVE` | 422 | 1× | — |
-| `USE_PAYMENT_REQUEST` | — | 1× | — |
-| `VACANCY_CLOSED` | — | 2× | — |
-| `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 408× | — |
-| `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
-| `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
-| `VAT_TOTAL_MISMATCH` | — | 1× | — |
-| `VAULT_DOC_FOREIGN` | 422 | 1× | — |
-| `VAULT_DOC_NOT_FOUND` | 422 | 1× | — |
-| `VEHICLE_COMMITTED` | — | 1× | — |
-| `VEHICLE_NOT_FOUND` | 404 | 1× | — |
-| `VEHICLE_UNAVAILABLE` | 422 | 1× | — |
-| `VERIFICATION_INCOMPLETE` | — | 1× | — |
-| `VERSION_STARTED` | — | 1× | — |
-| `VOICE_TOO_LONG` | 422 | 2× | — |
-| `WEAK_PASSWORD` | 422 | 2× | — |
-| `WEAK_PIN` | 422 | 2× | — |
-| `WEBAUTHN_UNAVAILABLE` | 500 | 1× | — |
-| `WEBAUTHN_VERIFICATION_FAILED` | 400 | 8× | — |
-| `WEIGHTS_NOT_100` | 422 | 2× | — |
-| `WRONG_ACTION_FOR_STEP` | 422 | 1× | — |
-| `WRONG_AUDIENCE` | 401 | 1× | — |
-| `WRONG_HOST` | — | 1× | — |
-| `ZERO_LINE` | 422 | 2× | — |
-| `ZERO_REPAYMENT` | 422 | 1× | — |
+| Code | Status | Alias of |
+|---|---|---|
+| `2FA_NOT_IMPLEMENTED` | 501 | — |
+| `ABOVE_OWN_ACCESS` | — | — |
+| `ACCEPT_FIELDS_REQUIRED` | 422 | — |
+| `ACCOUNT_INACTIVE` | 422 | — |
+| `ACCOUNT_MANAGER_INACTIVE` | 422 | — |
+| `ACCOUNT_MISMATCH` | 422 | — |
+| `ACCOUNT_NOT_CASH_CAPABLE` | 422 | — |
+| `ACCOUNT_NOT_POSTABLE` | 422 | — |
+| `ACCOUNT_OF_ONE_PARTY` | — | — |
+| `ACCOUNT_REQUIRED` | 422 | — |
+| `ACTIVATION_REQUIREMENTS_MISSING` | 422 | — |
+| `ADVANCE_NOT_CLEARED` | 422 | — |
+| `ADVANCE_REQUEST_OPEN` | 409 | — |
+| `ADVANCE_REQUEST_STALE` | 409 | — |
+| `AI_ACTION_FORBIDDEN` | 403 | — |
+| `AI_BUDGET_USED_UP` | 403 | — |
+| `AI_UNAVAILABLE` | 403, 503 | — |
+| `ALLOCATION_EXCEEDS` | 422 | — |
+| `ALREADY_ACKNOWLEDGED` | 409 | — |
+| `ALREADY_ACTED` | 422 | — |
+| `ALREADY_ARCHIVED` | 409 | — |
+| `ALREADY_CLAIMED` | 409 | — |
+| `ALREADY_CLIENT` | 409 | — |
+| `ALREADY_CLOCKED_IN` | 409 | — |
+| `ALREADY_CLOSED` | 422 | — |
+| `ALREADY_DECIDED` | 409, 422 | — |
+| `ALREADY_DECLINED` | 409 | — |
+| `ALREADY_DELIVERED` | — | — |
+| `ALREADY_DISOWNED` | 409 | — |
+| `ALREADY_DISPOSED` | 422 | — |
+| `ALREADY_EXISTS` | 409 | — |
+| `ALREADY_HAS_ACCESS` | 409 | — |
+| `ALREADY_INSTANTIATED` | 409 | — |
+| `ALREADY_IN_TEAM` | 409 | — |
+| `ALREADY_IN_TRASH` | 409 | — |
+| `ALREADY_LEFT` | 422 | — |
+| `ALREADY_MATCHED` | 409 | — |
+| `ALREADY_MERGED` | 409 | — |
+| `ALREADY_ON_VACANCY` | 409 | — |
+| `ALREADY_PAID` | 409 | — |
+| `ALREADY_POSTED` | 409 | — |
+| `ALREADY_PROPOSED` | 409 | — |
+| `ALREADY_RECONCILED` | 409 | — |
+| `ALREADY_REPLACED` | 409 | — |
+| `ALREADY_REQUESTED` | 409 | — |
+| `ALREADY_RESTORED` | 409 | — |
+| `ALREADY_REVERSED` | 409 | — |
+| `ALREADY_REVIEWED` | 409 | — |
+| `ALREADY_REVOKED` | 409 | — |
+| `ALREADY_SENT` | 409 | — |
+| `ALREADY_SETTLED` | 409 | — |
+| `ALREADY_SIGNED` | 409 | — |
+| `ALREADY_SUBMITTED` | 409, 422 | — |
+| `ALSO_NOTIFY_INACTIVE` | 422 | — |
+| `ANSWERS_INCOMPLETE` | 422 | — |
+| `ANSWER_STILL_POSSIBLE` | — | — |
+| `APPLICATION_HAS_NO_CLIENT` | 409 | — |
+| `APPLICATION_LOCKED` | 409 | — |
+| `APPLICATION_NOT_SUBMITTED` | 409 | — |
+| `APPROVAL_NEEDED` | — | — |
+| `APPROVAL_PENDING` | 422 | — |
+| `ARCHIVED_RETENTION` | 409 | — |
+| `ASSET_DISPOSED` | 422 | — |
+| `ASSIGNEE_UNAVAILABLE` | 422 | — |
+| `ATTACHMENT_TOO_LARGE` | — | — |
+| `ATTENDANCE_LIVE_ONLY` | — | — |
+| `ATTENDEE_ATTENDED` | 409 | — |
+| `AUDIO_TOO_LARGE` | 413 | — |
+| `AUDITOR_ACCESS_ENDED` | — | — |
+| `AUDITOR_CHAT_LIMITED` | — | — |
+| `AUDITOR_CONVERSATION` | 422 | — |
+| `AUTH_REQUIRED` | 401 | — |
+| `BACKUP_KEY_NOT_SET` | 503 | — |
+| `BAD_ACTION` | 422 | — |
+| `BAD_AMOUNT` | 422 | `INVALID_AMOUNT` |
+| `BAD_APPLIES_TO` | 422 | — |
+| `BAD_ASSURANCE` | 500 | — |
+| `BAD_ATTACHMENT` | 422 | — |
+| `BAD_AUDIO` | 400, 422 | — |
+| `BAD_AUDIO_TYPE` | — | — |
+| `BAD_BANDS` | 422 | — |
+| `BAD_BASE` | 400 | — |
+| `BAD_CAP` | 422 | — |
+| `BAD_CATEGORY` | 422 | — |
+| `BAD_CHANGE` | 422 | — |
+| `BAD_CLOSE_REASON` | 500 | — |
+| `BAD_CODE` | 422 | — |
+| `BAD_CONTEXT` | 422 | — |
+| `BAD_CREDENTIALS` | 401 | — |
+| `BAD_DATE` | 422 | — |
+| `BAD_DATES` | 422 | — |
+| `BAD_DECISION` | 422 | — |
+| `BAD_DOC_TYPE` | 422 | — |
+| `BAD_FEE_ACCOUNT` | — | — |
+| `BAD_FILE` | 400, 422 | — |
+| `BAD_FILE_TYPE` | 422 | — |
+| `BAD_FONT` | 422 | — |
+| `BAD_HEADERS` | 422 | — |
+| `BAD_HOST` | 400 | — |
+| `BAD_IMAGE` | 400 | — |
+| `BAD_INPUT` | 422 | — |
+| `BAD_KIND` | 422 | — |
+| `BAD_LANGUAGE` | 422 | — |
+| `BAD_LAYOUT` | 422 | — |
+| `BAD_LEGACY_KIND` | — | — |
+| `BAD_LINE` | 422 | — |
+| `BAD_MARGIN` | — | — |
+| `BAD_METHOD` | 422 | — |
+| `BAD_MIRROR` | 422 | — |
+| `BAD_MONTH` | 422 | — |
+| `BAD_NETWORK` | 422 | — |
+| `BAD_OPTION` | 422 | — |
+| `BAD_ORIGINAL` | 422 | — |
+| `BAD_OTP_SUBJECT` | 422 | — |
+| `BAD_PARENT` | 422, 500 | — |
+| `BAD_PARTY_KIND` | 422 | — |
+| `BAD_PORTAL` | 422 | — |
+| `BAD_PRINCIPAL` | 422 | — |
+| `BAD_PROOF_METHOD` | 500 | — |
+| `BAD_PWA_VALUE` | 422 | — |
+| `BAD_RATE` | 422 | — |
+| `BAD_REFERENCE` | 422 | — |
+| `BAD_REPLACEMENT` | 422 | — |
+| `BAD_REQUEST` | 400 | — |
+| `BAD_RESOURCE` | 500 | — |
+| `BAD_ROLE` | 422 | — |
+| `BAD_SAVEPOINT` | 500 | — |
+| `BAD_SCHEME` | 422 | — |
+| `BAD_SCOPE` | 422 | — |
+| `BAD_SEARCH` | 422 | — |
+| `BAD_SECRET` | 422 | — |
+| `BAD_SECTION` | — | — |
+| `BAD_SIGNATURE` | 422 | — |
+| `BAD_SNAPSHOT_TARGET` | 500 | — |
+| `BAD_SOURCE_KIND` | 422 | — |
+| `BAD_STATE` | 400, 409, 422 | `BAD_STATUS` |
+| `BAD_STATUS` | 422 | — |
+| `BAD_STEP` | 422 | — |
+| `BAD_STORAGE_BUFFER` | 400 | — |
+| `BAD_STORAGE_KEY` | 400 | — |
+| `BAD_STORAGE_PART` | 400 | — |
+| `BAD_TARGET` | 422 | — |
+| `BAD_TEMPLATE` | 422 | — |
+| `BAD_TEXT_SIZE` | — | — |
+| `BAD_THEME` | 422 | — |
+| `BAD_TIMEZONE` | — | — |
+| `BAD_TOKEN` | 500 | — |
+| `BAD_TOTALS` | 422 | — |
+| `BAD_TRAINING_MODE` | — | — |
+| `BAD_TRANSITION` | 409, 422 | — |
+| `BAD_VALUE` | 400, 422 | — |
+| `BAD_WINDOW` | 422 | — |
+| `BASE_CURRENCY` | 409, 422 | — |
+| `BASE_CURRENCY_CORRUPT` | — | — |
+| `BASE_CURRENCY_LOCKED` | 409 | — |
+| `BEFORE_BOOKS` | — | — |
+| `BEFORE_START_DATE` | 422 | — |
+| `BRANDING_READ_SLOW` | 500 | — |
+| `BREACHED_PASSWORD` | 422 | — |
+| `BUDGET_EXHAUSTED` | 422 | — |
+| `BUNDLE_TOO_LARGE` | 413 | — |
+| `CALLEE_BUSY` | 409 | — |
+| `CALLEE_DND` | 409 | — |
+| `CALLEE_INACTIVE` | 422 | — |
+| `CALLER_BUSY` | 409 | — |
+| `CALL_MOVED_ON` | 409 | — |
+| `CALL_NOT_STARTED` | 409 | — |
+| `CANCELLED` | 409 | — |
+| `CAPABILITY_REQUIRED` | 403 | — |
+| `CASH_ADVANCE_LOCKED` | 422 | — |
+| `CASH_BOX_REQUIRED` | 422 | — |
+| `CATALOGUE_TAKEN` | 409 | — |
+| `CATEGORY_FIXED` | 422 | — |
+| `CATEGORY_INACTIVE` | 422 | — |
+| `CATEGORY_KIND_MISMATCH` | 422 | — |
+| `CATEGORY_LOCKED` | 422 | — |
+| `CEO_OVERRIDE_CONFIRM` | 409 | — |
+| `CEO_ROLE_FIXED` | 409 | — |
+| `CERTIFICATE_CHANGED` | 409 | — |
+| `CERTIFICATE_NOT_KEPT` | 500 | — |
+| `CHANGE_ALREADY_PENDING` | 409 | — |
+| `CHARGE_NEVER_BILLED` | 422 | — |
+| `CHARGE_RETIRED` | 422 | — |
+| `CHECKLIST_CANCELLED` | — | — |
+| `CHECKLIST_CLOSED` | — | — |
+| `CHECKLIST_HAS_WORK` | — | — |
+| `CHECK_BUSY` | 503 | — |
+| `CLAIM_DECIDED` | 409 | — |
+| `CLASH_DETECTED` | 409 | — |
+| `CLASS_MISMATCH` | 422 | — |
+| `CLEAN_UP_FAILED` | 422 | — |
+| `CLIENT_CLOSED_REQUEST` | 499 | — |
+| `CLIENT_HAS_HISTORY` | — | — |
+| `CLIENT_HEADING_RETIRED` | — | — |
+| `CLIENT_MISMATCH` | 422 | — |
+| `CLIENT_NOT_DRAFT` | 409 | — |
+| `CLIENT_NOT_FOUND` | 422 | — |
+| `CLIENT_REQUIRED` | 422 | — |
+| `CLOCK_OUT_TIME_NEEDED` | 422 | — |
+| `CLOSES_WITH_FILE` | 422 | — |
+| `CLOSE_BLOCKED` | 422 | — |
+| `COA_IS_MANAGED` | 422 | — |
+| `CODE_BUSY` | 409 | — |
+| `CODE_IN_USE` | 422 | — |
+| `CODE_RESERVED` | 422 | — |
+| `CODE_TAKEN` | 409 | — |
+| `COLUMN_TAKEN` | 422 | — |
+| `COMMS_LIVE_ONLY` | — | — |
+| `COMPANY_REQUIRED` | 422 | — |
+| `COMPANY_SIGNS_FIRST` | — | — |
+| `COMPLIANCE_BLOCKED` | 409 | — |
+| `CONFIRM_RETURN_FIRST` | 422 | — |
+| `CONFLICT` | 409 | — |
+| `CONTAINERS_DISABLED` | — | — |
+| `CONTAINER_ON_NOTE` | 409 | — |
+| `CONTAINER_TYPE_UNKNOWN` | 422 | — |
+| `CONTRACT_INCOMPLETE` | 422 | — |
+| `CONTRACT_NOT_DRAFT` | 422 | — |
+| `CONTRACT_NOT_ISSUED` | 422 | — |
+| `CONTRACT_NOT_OPEN` | 422 | — |
+| `CONTRACT_PAY_HIDDEN` | — | — |
+| `CONTRACT_START_TOO_FAR` | 422 | — |
+| `CONTRACT_STATUS_BY_STEP` | — | — |
+| `CONTRACT_TEXT_FROZEN` | 422 | — |
+| `COPY_EMAILS_GONE` | 409 | — |
+| `COPY_EMAIL_NOT_IN_CONVERSATION` | — | — |
+| `COPY_NOT_READY` | 409 | — |
+| `COPY_NOT_WITHDRAWABLE` | 409 | — |
+| `COPY_PORTAL_OFF` | — | — |
+| `COPY_TOO_HEAVY` | 422 | — |
+| `COPY_TOO_LONG` | 422 | — |
+| `COSTING_EMPTY` | 422 | — |
+| `COSTING_EXISTS` | — | — |
+| `COSTING_NOT_APPROVED` | 403 | — |
+| `COSTING_NOT_READY` | 422 | — |
+| `COSTING_REQUEST_EXISTS` | 409 | — |
+| `COST_CENTER_REQUIRED` | 422 | — |
+| `COUNT_NOT_ATTESTED` | 409, 422 | — |
+| `COUNT_OVER` | — | — |
+| `COUNT_REQUIRED` | 422 | — |
+| `COUNT_SHEET_DISAGREES` | 422 | — |
+| `CREDENTIAL_TAKEN` | 409 | — |
+| `CREDIT_ABOVE_INVOICE` | — | — |
+| `CURRENCY_DECIMALS_LOCKED` | 409 | — |
+| `CURRENCY_IN_USE` | — | — |
+| `CURRENCY_MISMATCH` | 422 | — |
+| `CURRENCY_UNKNOWN` | 422 | — |
+| `CUSTODIAN_ATTESTATION_REQUIRED` | 403 | — |
+| `CUSTODIAN_REQUIRED` | 403 | — |
+| `CYCLIC_PARENT` | 422 | — |
+| `DATE_BEFORE_OPENING` | 422 | — |
+| `DATE_REQUIRED` | 422 | — |
+| `DAY_NOT_OVER` | 422 | — |
+| `DEBOURS_ALWAYS_HT` | — | — |
+| `DECIDE_ON_RECORD` | 422 | — |
+| `DEDUCTION_ON_HOLD` | — | — |
+| `DEFAULT_OUT_OF_SCOPE` | — | — |
+| `DEFAULT_TEMPLATE` | 422 | — |
+| `DEPARTMENT_NOT_EMPTY` | — | — |
+| `DEVICE_REVOKED` | 422 | — |
+| `DIAGNOSTICS_BAD_SIGNAL` | 409 | — |
+| `DIAGNOSTICS_DAILY_CAP` | 429 | — |
+| `DIAGNOSTICS_RUN_CLOSED` | 409 | — |
+| `DIRECTION_MISMATCH` | 422 | — |
+| `DIRECT_CONVERSATION` | 422 | — |
+| `DOCUMENTS_MISSING` | 422 | — |
+| `DOCUMENT_AMENDED` | 409 | — |
+| `DOCUMENT_NOT_YOURS` | 422 | — |
+| `DOCUMENT_UNREADABLE` | — | — |
+| `DOC_PREFIX_IN_USE` | — | — |
+| `DOC_TYPE_NOT_SIGNABLE` | 422 | — |
+| `DOSSIERS_REQUIRED` | 422 | — |
+| `DOSSIER_REQUIRED` | 422 | — |
+| `DRAFT_UNAVAILABLE` | — | — |
+| `DRIVER_LICENCE_REQUIRED` | 422 | — |
+| `DUPLICATE` | 409 | — |
+| `DUPLICATE_CODE` | 409 | — |
+| `DUPLICATE_DOSSIER` | 422 | — |
+| `DUPLICATE_KEY` | 422 | — |
+| `DUPLICATE_ORDER` | — | — |
+| `DUPLICATE_STATEMENT` | — | — |
+| `DUP_TILE` | 422 | — |
+| `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
+| `EMAIL_FAILED` | 502 | — |
+| `EMAIL_NOT_ON_FILE` | — | — |
+| `EMAIL_REQUIRED` | 422 | — |
+| `EMAIL_SEND_FAILED` | 502 | — |
+| `EMAIL_TAKEN` | 409 | — |
+| `EMPLOYEE_INACTIVE` | 422 | — |
+| `EMPLOYEE_LEFT` | 422 | — |
+| `EMPLOYEE_NOT_FOUND` | 404, 422 | `NOT_FOUND` |
+| `EMPLOYEE_REQUIRED` | 422 | — |
+| `EMPLOYEE_SUSPENDED` | 422 | — |
+| `EMPLOYEE_TERMINATED` | 409 | — |
+| `EMPTY_ARTICLE` | 422 | — |
+| `EMPTY_AUDIO` | 422 | — |
+| `EMPTY_DRAFT` | 422 | — |
+| `EMPTY_FILE` | 422 | — |
+| `EMPTY_IMAGE` | 422 | — |
+| `EMPTY_MESSAGE` | 422 | — |
+| `EMPTY_PAGE` | 422 | — |
+| `EMPTY_RECONCILIATION` | 422 | — |
+| `EMPTY_SEAL` | 422 | — |
+| `EMPTY_SET` | 422 | — |
+| `EMPTY_SIGNATURE` | 422 | — |
+| `EMPTY_SIGNATURE_MENU` | 422 | — |
+| `EMPTY_STATEMENT` | 422 | — |
+| `EMPTY_TRANSCRIPT` | 422 | — |
+| `ENDS_REVERSED` | 422 | — |
+| `END_BEFORE_START` | 422 | — |
+| `END_DATE_PAST` | 422 | — |
+| `END_DATE_REQUIRED` | 422 | — |
+| `END_IN_FUTURE` | 422 | — |
+| `ENTITLEMENT_CHECK_UNAVAILABLE` | — | — |
+| `ENTITLEMENT_EXCEEDED` | — | — |
+| `ENTITY_MISMATCH` | 422 | — |
+| `ENTITY_NOT_IN_IDENTITY_SCHEMA` | — | — |
+| `ENTITY_REQUIRED` | 422 | — |
+| `ENTRY_NOT_ON_ACCOUNT` | 400 | — |
+| `ESIGN_UNAVAILABLE` | 409 | — |
+| `EVENT_FORBIDDEN` | 403 | — |
+| `EVERY_LINE_NEEDS_BUDGET` | — | — |
+| `EVIDENCE_NOT_ON_FILE` | 422 | — |
+| `EVIDENCE_REQUIRED` | — | — |
+| `EXISTS` | 409 | — |
+| `EXTERNAL_SIGNING_OFF` | — | — |
+| `FEATURE_DISABLED` | 403 | — |
+| `FIELD_NOT_WRITABLE` | — | — |
+| `FILES_TOO_LARGE` | 413 | — |
+| `FILE_REQUIRED` | 422 | — |
+| `FILE_TOO_LARGE` | 413 | — |
+| `FILE_TYPE_NOT_ALLOWED` | — | — |
+| `FIXED_PARITY` | 422 | — |
+| `FLAG_CLOSED` | 409 | — |
+| `FORBIDDEN` | 403 | `PERMISSION_DENIED` |
+| `FORM_CHANGED` | 409 | — |
+| `FULLY_DISBURSED` | 422 | — |
+| `FULLY_PAID` | 422 | — |
+| `FX_NOT_HERE` | — | — |
+| `FX_RATE_MISSING` | 422 | — |
+| `GENERATION_UNAVAILABLE` | 502 | — |
+| `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
+| `GL_POST_FAILED` | 422, 500 | — |
+| `GONE` | 410 | — |
+| `GOOGLE_AUTH_FAILED` | 502 | — |
+| `GOOGLE_BAD_CLIENT` | 502 | — |
+| `GOOGLE_GRANT_EXPIRED` | 401 | — |
+| `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
+| `GROUP_OWNER` | 422 | — |
+| `GUARDRAIL_BLOCKED` | 422 | — |
+| `GUARDRAIL_REASON_TOO_SHORT` | 422 | — |
+| `HARD_BLOCKED` | 409 | — |
+| `HAS_ACTIVITY` | 409 | — |
+| `HAS_SUBSIDIARIES` | 409 | — |
+| `HELP_FILE_REFUSED` | 422 | — |
+| `HELP_FILE_TOO_LARGE` | 413 | — |
+| `HELP_PIECES_MISSING` | — | — |
+| `HELP_PIECE_OUT_OF_RANGE` | 422 | — |
+| `HELP_PIECE_SIZE` | 422 | — |
+| `HELP_REVISION_CLOSED` | 409 | — |
+| `HELP_REVISION_INCOMPLETE` | — | — |
+| `HELP_REVISION_NOT_FOUND` | 404 | — |
+| `HELP_TICKET_INVALID` | 403 | — |
+| `HELP_UPLOAD_FINISHED` | 409 | — |
+| `HELP_UPLOAD_NOT_FOUND` | 404 | — |
+| `HELP_VIDEO_FORBIDDEN` | 403 | — |
+| `HELP_VIDEO_NOT_FOUND` | 404 | — |
+| `HELP_VIDEO_NOT_SHIPPED` | 404 | — |
+| `HELP_VIDEO_NO_FILE` | 404, 409 | — |
+| `HELP_VIDEO_STALE` | 409 | — |
+| `HINTERLAND_DIRECTION_REQUIRED` | 422 | — |
+| `HOLDER_IS_THE_COMPANY` | 422 | — |
+| `HOST_TAKEN` | 409 | — |
+| `HUMAN_CHECK_FAILED` | 422 | — |
+| `HUMAN_CHECK_REQUIRED` | — | — |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | — |
+| `IDEMPOTENCY_KEY_INVALID` | 400 | — |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | — |
+| `IMAGE_PROCESSING_FAILED` | 422 | — |
+| `IMAGE_TOO_LARGE` | 413 | — |
+| `IMPORT_EMPTY` | 422 | — |
+| `IMPORT_EMPTY_FILE` | 400 | — |
+| `IMPORT_ROW_INVALID` | 422 | — |
+| `IMPORT_TOO_LARGE` | 422 | — |
+| `IMPORT_UNREADABLE` | 422 | — |
+| `INACTIVE_SERVICE_TYPE` | 422 | — |
+| `INCOMPLETE` | — | — |
+| `INCOMPLETE_APPLICATION` | 422 | — |
+| `INCOMPLETE_PROFILE` | — | — |
+| `INCOTERM_NOT_OFFERED` | 422 | — |
+| `INELIGIBLE_DOSSIER` | — | — |
+| `INSUFFICIENT_FUNDS` | — | — |
+| `INSUFFICIENT_LEAVE` | — | — |
+| `INTERVIEW_CLOSED` | 409 | — |
+| `INVALID_2FA_CODE` | 401 | — |
+| `INVALID_AMOUNT` | 422 | — |
+| `INVALID_CHALLENGE` | 400 | — |
+| `INVALID_CODE` | — | — |
+| `INVALID_CREDENTIALS` | 401 | — |
+| `INVALID_CURRENT_PASSWORD` | 403 | — |
+| `INVALID_CURSOR` | 400 | — |
+| `INVALID_DATE` | 422 | — |
+| `INVALID_DAYS` | 422 | — |
+| `INVALID_FIELD` | — | — |
+| `INVALID_INVITE` | 400 | — |
+| `INVALID_MARGIN` | 100, 422 | — |
+| `INVALID_PRICE` | 422 | — |
+| `INVALID_PUBLIC_MEDIA` | 422 | — |
+| `INVALID_QTY` | 422 | — |
+| `INVALID_RESET_TOKEN` | 400 | — |
+| `INVALID_ROTATION` | 422 | — |
+| `INVALID_SNOOZE` | 422 | — |
+| `INVALID_SORT` | — | — |
+| `INVALID_STATE` | 422 | — |
+| `INVALID_SUBSCRIPTION` | 422 | — |
+| `INVALID_TOKEN` | 401 | — |
+| `INVALID_TRANSITION` | 409, 422 | — |
+| `INVALID_VALUE` | 409, 422 | — |
+| `INVITE_FAILED` | 502 | — |
+| `INVITE_NOT_SENT` | 502 | — |
+| `INVOICE_INCOMPLETE` | 422 | — |
+| `INVOICE_NOT_ISSUED` | 409 | — |
+| `INVOICE_POSTED` | 422 | — |
+| `IN_CHARGE_INACTIVE` | 422 | — |
+| `IN_USE` | 409 | — |
+| `ISSUER_NOT_SIGNED` | 409 | — |
+| `ITINERARY_INVALID` | 422 | — |
+| `ITINERARY_LEG_LOCKED` | 422 | — |
+| `ITINERARY_LEG_NOT_FOUND` | 404 | — |
+| `JOIN_LINK_REQUIRED` | 422 | — |
+| `JOURNAL_NOT_VALIDATED` | 422 | — |
+| `KEPT_AS_EVIDENCE` | 409 | — |
+| `KEY_IMMUTABLE` | 422 | — |
+| `KEY_RESERVED` | 422 | — |
+| `KEY_TAKEN` | 422 | — |
+| `KPI_NOT_LIVE` | — | — |
+| `KPI_NOT_PARTITIONED` | 500 | — |
+| `KPI_NOT_READABLE` | — | — |
+| `LAST_ADMIN` | 409 | — |
+| `LAST_CEO` | 409 | — |
+| `LAST_HOST` | — | — |
+| `LAST_ROOT_ADMIN` | 409 | — |
+| `LATER_RATE_SET` | — | — |
+| `LEAD_ARCHIVED` | 409 | — |
+| `LEAD_EXISTS` | 409 | — |
+| `LEAD_MERGED` | 409 | — |
+| `LEAD_NOT_FOUND` | 422 | — |
+| `LEAVE_ALREADY_TAKEN` | — | — |
+| `LEAVE_FIRST_YEAR` | — | — |
+| `LEAVE_OVERLAP` | 409 | — |
+| `LEDGER_LINE_ALREADY_MATCHED` | 409 | — |
+| `LIMIT_REACHED` | 422 | — |
+| `LINE_ACCOUNT_REQUIRED` | 422 | — |
+| `LINE_COUNT_MISMATCH` | 422 | — |
+| `LINE_HAS_CLAIMS` | — | — |
+| `LINE_NEEDS_CHARGE` | 422 | — |
+| `LINE_NOT_ON_COSTING` | 422 | — |
+| `LINE_ON_SERVICES` | 422 | — |
+| `LINE_REQUIRED` | 422 | — |
+| `LINK_UNAVAILABLE` | — | — |
+| `LOCATION_REQUIRED` | 422 | — |
+| `LOCKED` | 422 | — |
+| `LOCKED_NOT_DEFAULT` | — | — |
+| `LOGIN_THROTTLED` | 429 | — |
+| `LOSS_REASON_REQUIRED` | — | — |
+| `MAILBOX_ADDRESS_IN_USE` | — | — |
+| `MAILBOX_ARCHIVED` | 422 | — |
+| `MAILBOX_AUTH_FAILED` | — | — |
+| `MAILBOX_FORBIDDEN` | 403 | — |
+| `MAILBOX_OAUTH_REQUIRED` | — | — |
+| `MAIL_FROM_MISSING` | 422 | — |
+| `MAIL_ROUTE_TRAPPED` | 422 | — |
+| `MAIL_SEND_FAILED` | — | — |
+| `MAIL_SOURCE_UNAVAILABLE` | 404 | — |
+| `MAINTENANCE_READ_ONLY` | 423 | — |
+| `MANDATORY_ITEMS_OUTSTANDING` | 422 | — |
+| `MARGIN_HIDDEN` | 403 | — |
+| `MEMBER_INVALID` | 422 | — |
+| `MEMBER_IS_SELF` | 422 | — |
+| `MEMBER_TAKEN` | 422 | — |
+| `MERGE_SAME_RECORD` | 422 | — |
+| `MESSAGE_NOT_FOUND` | 404 | — |
+| `METHOD_FIELDS_REQUIRED` | — | — |
+| `METHOD_NOT_ALLOWED` | — | — |
+| `METHOD_REQUIRED` | — | — |
+| `MILESTONE_MISMATCH` | 422 | — |
+| `MISSING_FIELDS` | 422 | — |
+| `MISSING_REQUIRED_FIELDS` | — | — |
+| `MISSING_VALUE` | 422 | — |
+| `MONITOR_TARGET_ORDER` | 422 | — |
+| `MS_AUTH_FAILED` | 502 | — |
+| `MS_BAD_SECRET` | 502 | — |
+| `MS_CONSENT_REQUIRED` | 502 | — |
+| `MS_REDIRECT_MISMATCH` | 502 | — |
+| `NAME_REQUIRED` | 422 | — |
+| `NEEDS_MAPPING` | 409 | — |
+| `NEGATIVE_STOCK` | 422 | — |
+| `NEXT_STEP_REQUIRED` | — | — |
+| `NOBODY_CAN_PRICE` | 422 | — |
+| `NOBODY_TO_REMIND` | — | — |
+| `NOTHING_DUE` | 422 | — |
+| `NOTHING_LEFT_TO_REQUEST` | — | — |
+| `NOTHING_OUTSTANDING` | 409 | — |
+| `NOTHING_REQUESTED` | 409 | — |
+| `NOTHING_TO_BILL` | — | — |
+| `NOTHING_TO_CONFIRM` | 409 | — |
+| `NOTHING_TO_DECIDE` | 409 | — |
+| `NOTHING_TO_DISPATCH` | 409 | — |
+| `NOTHING_TO_DRAFT` | 422 | — |
+| `NOTHING_TO_PAY` | 422 | — |
+| `NOTHING_TO_POST` | 422 | — |
+| `NOTHING_TO_RENUMBER` | 409 | — |
+| `NOTHING_TO_REVIEW` | 409 | — |
+| `NOTHING_TO_SCORE` | 422 | — |
+| `NOTHING_TO_SUMMARISE` | 422 | — |
+| `NOTHING_TO_UNDO` | 409 | — |
+| `NOT_ACTIVE` | 422 | — |
+| `NOT_AGED` | 422 | — |
+| `NOT_AN_ANNOUNCEMENT` | 422 | — |
+| `NOT_AN_OFFICER` | — | — |
+| `NOT_APPROVABLE` | 400 | — |
+| `NOT_ARCHIVED` | 409 | — |
+| `NOT_AUTHOR` | 403 | — |
+| `NOT_A_CASH_BOX` | 422 | — |
+| `NOT_A_DIRECT_CHANNEL` | 422 | — |
+| `NOT_A_DOCUMENT` | 422 | — |
+| `NOT_A_DRAFT` | 422 | — |
+| `NOT_A_MEMBER` | 403 | `PERMISSION_DENIED` |
+| `NOT_A_PASSPORT_PHOTO` | 422 | — |
+| `NOT_A_PAYMENT` | 422 | — |
+| `NOT_A_RECORD` | — | — |
+| `NOT_A_TREASURY_ACCOUNT` | 422 | — |
+| `NOT_A_VOICE_NOTE` | 422 | — |
+| `NOT_BINDABLE` | 409 | — |
+| `NOT_CALLER` | 403 | — |
+| `NOT_CASH_ACCOUNT` | 422 | — |
+| `NOT_CLOSED` | 409 | — |
+| `NOT_COMPLETED` | 409 | — |
+| `NOT_CONFIGURED` | 400 | — |
+| `NOT_CONNECTED` | 409 | — |
+| `NOT_DISPATCHABLE` | 409 | — |
+| `NOT_DOCUMENT` | 422 | — |
+| `NOT_DONE` | 422 | — |
+| `NOT_DRAFT` | 409 | — |
+| `NOT_EDITABLE` | 400 | — |
+| `NOT_ELIGIBLE` | 403 | — |
+| `NOT_ENABLED` | 400 | — |
+| `NOT_FOUND` | 404, 422 | — |
+| `NOT_GROUP_ADMIN` | 403 | — |
+| `NOT_GROUP_OWNER` | 403 | — |
+| `NOT_IN_TRASH` | 409 | — |
+| `NOT_LEAF` | 422 | — |
+| `NOT_LINKED` | 422 | — |
+| `NOT_NUMBERED` | — | — |
+| `NOT_ON_FILE` | 422 | — |
+| `NOT_ON_THIS_FILE` | 409 | — |
+| `NOT_OPEN` | 409, 422 | — |
+| `NOT_OPERATIONAL` | 422 | — |
+| `NOT_PENDING` | 409, 422 | — |
+| `NOT_PERSONAL` | 422 | — |
+| `NOT_PRICED_BY_QUOTATION` | — | — |
+| `NOT_PUBLISHED` | 422 | — |
+| `NOT_QUERIED` | 422 | — |
+| `NOT_READY` | 409 | — |
+| `NOT_RELEASED` | 422 | — |
+| `NOT_RENUMBERED` | 422 | — |
+| `NOT_REPRINTABLE` | 409 | — |
+| `NOT_REVERSIBLE` | 422 | — |
+| `NOT_SENT` | 422 | — |
+| `NOT_SIGNABLE` | 422 | — |
+| `NOT_SIGNED` | 409 | — |
+| `NOT_SIGNED_OFF` | 422 | — |
+| `NOT_STORED` | 409 | — |
+| `NOT_TENANT_CAUSED` | — | — |
+| `NOT_TO_TAKE` | 422 | — |
+| `NOT_TREASURY_CLASS` | 422 | — |
+| `NOT_TWO_BANKS` | — | — |
+| `NOT_VERIFIABLE` | 422 | — |
+| `NOT_VOIDABLE` | 409 | — |
+| `NOT_YOURS` | 403 | `PERMISSION_DENIED` |
+| `NOT_YOURS_TO_CONFIRM` | 403 | — |
+| `NOT_YOURS_TO_DECIDE` | — | — |
+| `NOT_YOUR_FILE` | 403 | — |
+| `NOT_YOUR_SIDE` | 403 | — |
+| `NOT_YOUR_SIGNATURE` | 403 | — |
+| `NOT_YOUR_TEAM` | 403 | — |
+| `NO_ACCEPTED_QUOTATION` | — | — |
+| `NO_ACCOUNT` | 500 | — |
+| `NO_ACTOR` | 401 | — |
+| `NO_AGING_ENTRY` | 422 | — |
+| `NO_ANSWERS` | 409 | — |
+| `NO_APPROVED_COSTING` | — | — |
+| `NO_ASSET_ACCOUNT` | 422 | — |
+| `NO_BASE_CURRENCY` | — | — |
+| `NO_CANONICAL_PAYLOAD` | 422 | — |
+| `NO_CARRIER` | 422 | — |
+| `NO_CATEGORY` | 422 | — |
+| `NO_CHANGES` | 400 | — |
+| `NO_COA` | 422 | — |
+| `NO_COMPANY` | — | — |
+| `NO_CONTENT_HASH` | 422 | — |
+| `NO_CONTROL_ACCOUNT` | 500 | — |
+| `NO_COSTING` | 422 | — |
+| `NO_COUNTERPART` | 422 | — |
+| `NO_CUSTODIAN` | 422 | — |
+| `NO_DISBURSEMENT_ACCOUNT` | 422 | — |
+| `NO_DOCUMENT_LOADER` | — | — |
+| `NO_DOC_TYPE` | 422 | — |
+| `NO_DOSSIER` | 422 | — |
+| `NO_EFFECTIVE_CODE` | 422 | — |
+| `NO_EFFECTIVE_TAX` | 422 | — |
+| `NO_EMAIL_ON_FILE` | — | — |
+| `NO_EMPLOYEE` | 400, 422 | — |
+| `NO_EMPLOYEE_RECORD` | 404 | — |
+| `NO_ENTITY` | 422 | — |
+| `NO_ENTITY_REF` | 422 | — |
+| `NO_EXPENSE_ACCOUNT` | 422 | — |
+| `NO_FIELD_SET` | — | — |
+| `NO_FILE` | 400 | — |
+| `NO_FINGERPRINT` | 422 | — |
+| `NO_FX_RATE` | 422 | — |
+| `NO_ITEMS` | 422 | — |
+| `NO_JOURNAL` | 422 | — |
+| `NO_LEDGER_ACCOUNT` | 422 | — |
+| `NO_LINES` | 422 | — |
+| `NO_MAILBOX` | 409, 422 | — |
+| `NO_MODULE` | 422 | — |
+| `NO_NAME_STAMP` | 422 | — |
+| `NO_NETWORK` | 422 | — |
+| `NO_ONE_IN_SCOPE` | 422 | — |
+| `NO_OPEN_PERIOD` | 422 | — |
+| `NO_OPEN_SHIFT` | 404, 409 | — |
+| `NO_ORIGIN` | 422 | — |
+| `NO_OWNER` | 422 | — |
+| `NO_PARENT` | 422 | — |
+| `NO_PARTIES` | 422 | — |
+| `NO_PAYING_ACCOUNT` | 422 | — |
+| `NO_PAYROLL_LEFT` | — | — |
+| `NO_PERIOD` | 404, 422 | — |
+| `NO_POSTING_RULE` | — | — |
+| `NO_RATE` | 404, 422 | — |
+| `NO_RATE_MATCH` | 404 | — |
+| `NO_REASON` | 422 | — |
+| `NO_REBASE_RATE` | — | — |
+| `NO_RECIPIENT` | 422 | — |
+| `NO_RECIPIENT_TIMEZONE` | — | — |
+| `NO_REPLY_ADDRESS` | 422 | — |
+| `NO_REVENUE_ACCOUNT` | 422 | — |
+| `NO_SCHEDULE` | 422 | — |
+| `NO_SENDER` | 409 | — |
+| `NO_SERVICE_TYPE` | 422 | — |
+| `NO_SIGNATORIES` | 422 | — |
+| `NO_SIGNATURE_ON_FILE` | — | — |
+| `NO_SIGNED_COPY` | 422 | — |
+| `NO_SLUG` | 422 | — |
+| `NO_STANDING_OVERRIDE` | 409 | — |
+| `NO_SUMMARY` | 404 | — |
+| `NO_TARIFF` | 422 | — |
+| `NO_TEMPLATE` | 422 | — |
+| `NO_TENANT` | 500 | — |
+| `NO_TENANT_CONTEXT` | 500 | — |
+| `NO_USER_ACCOUNT` | — | — |
+| `NO_VAT_ACCOUNT` | 422 | — |
+| `NO_VAT_RATE` | — | — |
+| `NO_VERIFY_CODE` | 503 | — |
+| `NO_WEBSITE_INBOX` | 422 | — |
+| `NO_WORKING_DAYS` | 422 | — |
+| `NUDGE_QUOTA_EXHAUSTED` | 429 | — |
+| `OAUTH_CANCELLED` | 400 | — |
+| `OAUTH_PROBE_FAILED` | 502 | — |
+| `OAUTH_REDIRECT_MISCONFIGURED` | — | — |
+| `ODOMETER_BACKWARDS` | 422 | — |
+| `OPENING_BALANCE_REASON_REQUIRED` | — | — |
+| `OPS_CODE_TAKEN` | 422 | — |
+| `OPS_CONTEXT_REQUIRED` | 422 | — |
+| `OPS_MARKER_EXHAUSTED` | 500 | — |
+| `OPS_MARKER_TARGET_GONE` | 422 | — |
+| `ORDER_LOCKED` | 422 | — |
+| `ORIGIN_MISMATCH` | 400 | — |
+| `OTHER_COMPANY` | 409 | — |
+| `OTP_COOLDOWN` | 429 | — |
+| `OTP_EXHAUSTED` | 410 | — |
+| `OTP_EXPIRED` | 410 | — |
+| `OTP_INVALID` | 422 | — |
+| `OTP_NOT_ISSUED` | 409 | — |
+| `OTP_REQUIRED` | 403 | — |
+| `OVERHEAD_JUSTIFICATION_REQUIRED` | 422 | — |
+| `OVERRIDE_NOT_VIA_AI` | — | — |
+| `OVERRIDE_REASON_REQUIRED` | 422 | — |
+| `OVERRIDE_REQUIRED` | 422 | — |
+| `OVER_ALLOCATED` | 422 | — |
+| `OVER_BUDGET` | — | — |
+| `OVER_BUDGET_REASON_REQUIRED` | — | — |
+| `OVER_CLAIMED` | — | — |
+| `OVER_DISBURSED` | 422 | — |
+| `OVER_PAID` | 422 | — |
+| `OVER_PRINCIPAL` | 422 | — |
+| `OVER_REQUESTED` | 422 | — |
+| `OVER_RETIRED` | 422 | — |
+| `OVER_SPENT` | — | — |
+| `OWN_EMPLOYMENT` | 422 | — |
+| `OWN_RECORD` | 403 | — |
+| `OWN_ROLE` | — | — |
+| `PAPER_ALREADY_APPROVED` | 409 | — |
+| `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
+| `PAPER_NOT_APPROVED` | 422 | — |
+| `PAPER_NOT_AWAITING` | 409 | — |
+| `PAPER_SIGNING_UNAVAILABLE` | 422 | — |
+| `PARENT_POSTABLE` | 422 | — |
+| `PARTICIPANT_FORBIDDEN` | 403 | — |
+| `PARTY_GONE` | — | — |
+| `PART_AUDIO_DELETED` | 409 | — |
+| `PART_COUNT_TOO_LOW` | 409 | — |
+| `PART_NOT_DECLARED` | 409 | — |
+| `PART_NOT_FAILED` | 409 | — |
+| `PART_NOT_FOUND` | 404 | — |
+| `PASSKEY_LIMIT` | 409 | — |
+| `PASSKEY_REVOKED` | — | — |
+| `PASSWORD_REQUIRED` | — | — |
+| `PAYING_ACCOUNT_REQUIRED` | 422 | — |
+| `PAYLOAD_TOO_LARGE` | 413 | — |
+| `PAYMENT_REQUESTED` | 409 | — |
+| `PAYMENT_REQUEST_REQUIRED` | 422 | — |
+| `PAYROLL_COUNTRY` | — | — |
+| `PAYROLL_NOT_POSTED` | — | — |
+| `PAYSLIP_HIDDEN` | — | — |
+| `PAYSLIP_NOT_ISSUED` | 422 | — |
+| `PAY_THROUGH_REQUEST` | — | — |
+| `PDF_TIMEOUT` | 503 | — |
+| `PERIOD_CLOSED` | 422 | — |
+| `PERIOD_NOT_INTACT` | — | — |
+| `PERIOD_NOT_OPEN` | 422 | — |
+| `PERIOD_TOO_LONG` | 422 | — |
+| `PERMISSION_DENIED` | 403 | — |
+| `PERSONAL_MAILBOX` | — | — |
+| `PERSONAL_ROLE` | 409 | — |
+| `PHOTO_NOT_A_PICTURE` | — | — |
+| `PHOTO_NOT_CHECKED` | — | — |
+| `PHOTO_NOT_SCANNED` | — | — |
+| `PHOTO_PDF_NO_PICTURE` | — | — |
+| `PICK_LIST_SHAPE` | 500 | — |
+| `PIN_EXPIRED` | 422 | — |
+| `PIN_LOGIN_UNAVAILABLE` | 401 | — |
+| `PLACE_NAME_TAKEN` | 409 | — |
+| `PLACE_NOT_STORED` | — | — |
+| `PLACE_PROVIDER_UNAVAILABLE` | 502 | — |
+| `PLACE_SUGGESTION_EXPIRED` | 409 | — |
+| `PLAN_IN_USE` | 409 | — |
+| `POOL_EXHAUSTED` | 500 | — |
+| `PORTAL_ADMIN_REQUIRED` | 403 | — |
+| `PORTAL_FORBIDDEN` | 403 | — |
+| `PORTAL_SCOPE` | 403 | — |
+| `PORTAL_USER_INACTIVE` | 401 | — |
+| `PORT_NOT_PICKED` | 422 | — |
+| `PORT_NOT_VERIFIED` | 422 | — |
+| `POSTING_RULES_INVALID` | 422 | — |
+| `PO_NOT_RECEIVABLE` | 422 | — |
+| `PREFIX_IN_USE` | 422 | — |
+| `PREFIX_TAKEN` | 422 | — |
+| `PRESET_NOT_ALLOWED` | 422 | — |
+| `PREVIEW_UNAVAILABLE` | 422 | — |
+| `PREVIEW_UNREADABLE` | 422 | — |
+| `PRICE_NOT_AT_COST` | — | — |
+| `PRICING_ALWAYS_ON` | 422 | — |
+| `PRIMARY_DEACTIVATION_BLOCKED` | — | — |
+| `PRIMARY_HOST` | — | — |
+| `PRINT_CODE_EXHAUSTED` | 500 | — |
+| `PRIVILEGED_ROLE` | 403 | — |
+| `PRIVILEGED_TARGET` | 403 | — |
+| `PROCEDURE_HAS_TEXT` | — | — |
+| `PROCEDURE_HAS_VERSION_IN_FORCE` | — | — |
+| `PROCEDURE_NOT_IN_FORCE` | — | — |
+| `PROFILE_ENTITY_MISMATCH` | 422 | — |
+| `PROFILE_SOURCE_KIND_MISMATCH` | 422 | — |
+| `PROOF_REQUIRED` | 422 | — |
+| `PROTECTED` | 422 | — |
+| `PROTECTED_ROLE` | 409 | — |
+| `PROVIDER_KIND_UNKNOWN` | 422 | — |
+| `PROVIDER_NOT_ENABLED` | — | — |
+| `PROVIDER_UNSUPPORTED` | 400 | — |
+| `PUBLIC_ADDRESS_NEEDS_LABEL` | 422 | — |
+| `PUBLISHED` | 422 | — |
+| `PUBLISHED_SET` | — | — |
+| `PURGE_ACK_REQUIRED` | 409 | — |
+| `PURGE_BAD_DECISION` | 422 | — |
+| `PURGE_BAD_TYPE` | 422 | — |
+| `PURGE_BLOCKED` | 409 | — |
+| `PURGE_CODE_EXPIRED` | 403 | — |
+| `PURGE_CODE_INVALID` | 403 | — |
+| `PURGE_CODE_LIMIT` | 429 | — |
+| `PURGE_CODE_LOCKED` | 403 | — |
+| `PURGE_DRY_RUN_FAILED` | 409 | — |
+| `PURGE_FILES_GONE` | 410 | — |
+| `PURGE_FILE_REQUIRED` | 422 | — |
+| `PURGE_LINK_INVALID` | 404 | — |
+| `PURGE_NAME_REQUIRED` | 422 | — |
+| `PURGE_NOT_FOUND` | — | — |
+| `PURGE_NO_CEO` | 409 | — |
+| `PURGE_NO_ITEMS` | 422 | — |
+| `PURGE_PLAN_CHANGED` | — | — |
+| `PURGE_REASON_REQUIRED` | 422 | — |
+| `PURGE_REFUSED` | 409 | — |
+| `PURGE_STATE` | 409 | — |
+| `PURGE_TOO_MANY` | 422 | — |
+| `QUERY_ALREADY_CLOSED` | — | — |
+| `QUERY_ALREADY_SANCTIONED` | 409 | — |
+| `QUERY_EMPLOYEE_MISMATCH` | 422 | — |
+| `QUERY_NOT_OPEN` | 409 | — |
+| `QUEUE_UNAVAILABLE` | 503 | — |
+| `QUOTATION_ALREADY_APPROVED` | 409 | — |
+| `QUOTATION_ALREADY_INVOICED` | 409 | — |
+| `QUOTATION_ANSWERED` | 409 | — |
+| `QUOTATION_AWAITING_APPROVAL` | 409, 422 | — |
+| `QUOTATION_CURRENCY` | — | — |
+| `QUOTATION_EXPIRED` | 409 | — |
+| `QUOTATION_MAIL_FAILED` | — | — |
+| `QUOTATION_NOT_ACCEPTED` | 409 | — |
+| `QUOTATION_NOT_APPROVED` | 422 | — |
+| `QUOTATION_NOT_AWAITING` | 409 | — |
+| `QUOTATION_NO_CLIENT` | — | — |
+| `QUOTATION_NO_LINES` | 422 | — |
+| `QUOTATION_PARTY_MISMATCH` | 422 | — |
+| `QUOTATION_PARTY_REQUIRED` | 422 | — |
+| `QUOTATION_SUPERSEDED` | 409 | — |
+| `QUOTE_ANSWERS_INCOMPLETE` | 422 | — |
+| `QUOTE_ANSWERS_INVALID` | 422 | — |
+| `QUOTE_REQUEST_NOT_FOUND` | 422 | — |
+| `QUOTE_REQUEST_OTHER_CLIENT` | 422 | — |
+| `QUOTE_REQUEST_OTHER_COMPANY` | — | — |
+| `RATE_IN_FORCE` | 422 | — |
+| `RATE_LIMITED` | 429 | — |
+| `RATE_NOT_EDITABLE` | 422 | — |
+| `RATE_ON_REVIEW` | 422 | — |
+| `RATE_REQUIRED` | — | — |
+| `RATE_STARTED` | — | — |
+| `RATINGS_MISSING` | 422 | — |
+| `REASON_REQUIRED` | 422 | — |
+| `REAUTH_REQUIRED` | 403 | — |
+| `RECEIPT_NOT_THIS_ADVANCE` | — | — |
+| `RECEIPT_NOT_THIS_REQUEST` | — | — |
+| `RECEIPT_REQUIRED` | 422 | — |
+| `RECEIVED_BEFORE_SENT` | 422 | — |
+| `RECEIVER_NOT_ACTIVE` | — | — |
+| `RECIPIENT_NOT_ALLOWED` | — | — |
+| `RECIPIENT_REJECTED` | 422 | — |
+| `RECONCILIATION_DOES_NOT_BALANCE` | — | — |
+| `RECONCILIATION_LOCKED` | 409 | — |
+| `RECONCILIATION_UNSETTLED` | — | — |
+| `RECORDING_CLOSED` | 409 | — |
+| `RECORDING_DECLINED` | 409 | — |
+| `RECORDING_NOT_AUDIO` | — | — |
+| `RECORDING_OFF` | 409 | — |
+| `RECORDING_TOO_LARGE` | 413 | — |
+| `RECORD_REQUIRED` | 422 | — |
+| `REFERENCED` | 409 | — |
+| `REF_COLLISION_RETRY_EXHAUSTED` | 500 | — |
+| `REF_ENTITY_REQUIRED` | 422 | — |
+| `REF_IMMUTABLE` | 422 | — |
+| `REF_REQUIRED` | 422 | — |
+| `REF_SYSTEM_LOCKED` | 422 | — |
+| `REF_WRITE_REQUIRED` | 500 | — |
+| `REGENERATE_LIMIT` | 409 | — |
+| `REGIE_OVER_RETIRED` | — | — |
+| `REGISTRATION_NUMBER_REQUIRED` | 422 | — |
+| `REJECTION_REASON_REQUIRED` | 422 | — |
+| `RELATED_IS_SELF` | 422 | — |
+| `REMINDED_RECENTLY` | — | — |
+| `RENUMBER_CHANGED` | — | — |
+| `REPORTING_CYCLE` | 422 | — |
+| `REQUEST_CLOSED` | 409 | — |
+| `REQUEST_NOT_WON` | 409 | — |
+| `REQUEST_SETTLED` | 409 | — |
+| `REQUIRED_FIELDS_MISSING` | — | — |
+| `RERUN_LIMIT` | 409 | — |
+| `RESERVED_HOST` | 409 | — |
+| `RESTORE_NOT_SUPPORTED` | 422 | — |
+| `RESULT_SET_TOO_LARGE` | 500 | — |
+| `RETIRED_FIELD` | 422 | — |
+| `REVIEWS_INCOMPLETE` | 422 | — |
+| `REVISION_OPEN` | 409 | — |
+| `REWARD_LOCKED` | 409 | — |
+| `ROLE_CODE_LOCKED` | 422 | — |
+| `ROLE_IN_USE` | 409 | — |
+| `ROLE_NOT_FOUND` | 404, 422 | — |
+| `ROOT_LOCKED` | 409 | — |
+| `ROTATION_REJECTED` | 404 | — |
+| `ROUND_OPEN` | — | — |
+| `ROUTING_INVALID` | 422 | — |
+| `RULE_IN_USE` | — | — |
+| `RULE_KIND_TAKEN` | — | — |
+| `RULE_KIND_UNAVAILABLE` | — | — |
+| `RUN_EXISTS` | 409 | — |
+| `RUN_LOCKED` | 422 | — |
+| `RUN_NOT_PAID` | 422 | — |
+| `RUN_NOT_VALIDATED` | 422 | — |
+| `RUN_ON_RECORD` | — | — |
+| `RUN_OUT_OF_DATE` | — | — |
+| `RUN_PAID` | 409 | — |
+| `SALARY_CURRENCY` | — | — |
+| `SAME_ACCOUNT` | 422 | — |
+| `SAME_CURRENCY` | — | — |
+| `SAME_DATE` | 422 | — |
+| `SAME_LANGUAGE` | 422 | — |
+| `SAME_PASSWORD` | 422 | — |
+| `SAME_PERSON` | 422 | — |
+| `SAME_ROLE` | 422 | — |
+| `SANCTION_NOT_PENDING` | 409 | — |
+| `SANCTION_NOT_PREPARED` | 409 | — |
+| `SANDBOX_NO_EMAIL` | 409 | — |
+| `SCANNED_PDF` | 422 | — |
+| `SCAN_ENCODING_UNSUPPORTED` | — | — |
+| `SCAN_REQUIRED` | 422 | — |
+| `SCAN_UNREADABLE` | — | — |
+| `SCOPE_CYCLE` | 422 | — |
+| `SCOPE_FORBIDDEN` | 403 | — |
+| `SCORING_UNAVAILABLE` | 502 | — |
+| `SECTION_AUTOMATIC` | 422 | — |
+| `SELF_ACCESS_CHANGE` | 403 | — |
+| `SELF_APPROVAL` | — | — |
+| `SELF_DELETE` | 409 | — |
+| `SELF_GRANT_FORBIDDEN` | 403 | — |
+| `SELF_REMOVE` | 403, 409 | — |
+| `SELF_ROLE_CHANGE` | 403 | — |
+| `SELF_SCOPE` | 409 | — |
+| `SENDER_NOT_ACTIVE` | — | — |
+| `SENDER_NOT_AUTHORIZED` | 422 | — |
+| `SEND_RATE_LIMIT` | — | — |
+| `SERIES_STARTED` | — | — |
+| `SERVER_MISCONFIGURED` | 503 | — |
+| `SERVICE_PAUSED` | 424 | — |
+| `SERVICE_TYPES_LIVE_ONLY` | — | — |
+| `SERVICE_TYPE_FIXED` | — | — |
+| `SERVICE_TYPE_INVALID` | 422 | — |
+| `SERVICE_TYPE_NOT_FOUND` | 422 | — |
+| `SESSION_EXPIRED` | 401 | — |
+| `SESSION_REVOKED` | 401 | — |
+| `SETUP_REQUIRED` | 400 | — |
+| `SHARED_MAILBOX_NOT_PRIVATE` | — | — |
+| `SHIFT_DONE_TODAY` | 409 | — |
+| `SHORTFALL_UNEXPLAINED` | 422 | — |
+| `SIBLING_MODE_TAKEN` | — | — |
+| `SIDE_ALREADY_COMPLETE` | 409 | — |
+| `SIGNATURE_REQUIRED` | 409 | — |
+| `SIGNER_IDENTITY_NOT_ACCEPTED` | — | — |
+| `SIGNING_CLOSED` | 409 | — |
+| `SIGNING_INCOMPLETE` | 409 | — |
+| `SIGNING_NOT_STARTED` | 409 | — |
+| `SIGNING_PASSWORD_INVALID` | 403 | — |
+| `SIGNING_PAUSED` | 423 | — |
+| `SIGNING_PROOF_INVALID` | 400, 403 | — |
+| `SIGNING_PROOF_REQUIRED` | 428 | — |
+| `SIGNING_PROOF_STALE` | 409 | — |
+| `SIGNING_UNAVAILABLE` | 503 | — |
+| `SLUG_TAKEN` | 422 | — |
+| `SMTP_AUTH_FAILED` | 502 | — |
+| `SMTP_SEND_FAILED` | 200, 502 | — |
+| `SMTP_SEND_REJECTED` | 502 | — |
+| `SOP_HAS_NO_TEXT` | — | — |
+| `SOURCE_DOC_REQUIRED` | 422 | — |
+| `SOURCE_REQUIRED` | 422 | — |
+| `SPAM_REJECTED` | 422 | — |
+| `SPENT_ON_REQUIRED` | 422 | — |
+| `SPLIT_MISMATCH` | — | — |
+| `START_DATE_REQUIRED` | 422 | — |
+| `STATEMENT_DOES_NOT_FOOT` | 409 | — |
+| `STEPUP_REQUIRED` | 403 | — |
+| `STEP_EXISTS` | 409 | — |
+| `STORAGE_FOLDER_UNKNOWN` | 500 | — |
+| `STORAGE_LIMIT` | 413 | — |
+| `STORY_NOT_PUBLISHED` | 422 | — |
+| `SUBMISSION_BLOCKED` | 422 | — |
+| `SUMMARY_ALREADY_SENT` | 409 | — |
+| `SUMMARY_DISCARDED` | 409 | — |
+| `SUMMARY_NOT_PENDING` | 409 | — |
+| `SUMMARY_NOT_PENDING_REVIEW` | 409 | — |
+| `SUPPLIER_BLOCKED` | 409 | — |
+| `SUPPLIER_HAS_HISTORY` | — | — |
+| `SUPPLIER_NOT_DRAFT` | 409 | — |
+| `SUPPLIER_NOT_VERIFIED` | — | — |
+| `SUPPLIER_REQUIRED` | 422 | — |
+| `SURVEY_CLOSED` | 409 | — |
+| `SURVEY_INVALID` | 422 | — |
+| `SURVEY_NOT_SENT` | 409 | — |
+| `SURVEY_SENT` | 409 | — |
+| `SYSTEM_ACCOUNT` | 422 | — |
+| `SYSTEM_CATEGORY` | 422 | — |
+| `SYSTEM_RECORD` | 422 | — |
+| `SYSTEM_ROLE` | 409 | — |
+| `SYSTEM_TEMPLATE` | 422 | — |
+| `SYSTEM_TYPE` | 422 | — |
+| `TARIFF_GAP` | 422 | — |
+| `TASK_CLOSED` | 409 | — |
+| `TASK_TAKEN` | 409 | — |
+| `TAX_CODE_UNMAPPED` | 422 | — |
+| `TEMPLATE_IS_DEFAULT` | 409 | — |
+| `TEMPLATE_NOT_FOUND` | 422 | — |
+| `TENANT_MISMATCH` | 400 | — |
+| `TENANT_NOT_FOUND` | 404 | — |
+| `TENANT_NOT_LIVE` | 409 | — |
+| `TENANT_NOT_READY` | 423 | — |
+| `TENANT_REQUIRED` | 500 | — |
+| `TENANT_SUSPENDED` | 403 | — |
+| `TOKEN_EXPIRED` | 401 | — |
+| `TOO_FEW_STAGES` | 422 | — |
+| `TOO_MANY` | 422 | — |
+| `TOO_MANY_FILES` | 422 | — |
+| `TOO_MANY_OVERRIDES` | 422 | — |
+| `TOO_MANY_STAGES` | 422 | — |
+| `TOO_MANY_TILES` | 422 | — |
+| `TOP_NEVER_ASKED` | 409 | — |
+| `TRAINING_CLOSED` | — | — |
+| `TRAINING_FULL` | 422 | — |
+| `TRAINING_NOT_JOINABLE` | 422 | — |
+| `TRAINING_NOT_STARTED` | — | — |
+| `TRANSCRIPTION_UNAVAILABLE` | 502 | — |
+| `TREASURY_READ_DENIED` | — | — |
+| `TWO_COMPANIES` | — | — |
+| `UNACCOUNTED_SPEND` | — | — |
+| `UNAUTHORIZED` | 401 | — |
+| `UNDO_EXPIRED` | 409 | — |
+| `UNEXPECTED_FIELD` | 422 | — |
+| `UNKNOWN_ACTION` | 422 | — |
+| `UNKNOWN_CLIENT_TYPE` | 422 | — |
+| `UNKNOWN_CONTAINER` | 422 | — |
+| `UNKNOWN_CONTAINER_TYPE` | 422 | — |
+| `UNKNOWN_CURRENCY` | 422 | — |
+| `UNKNOWN_DECLINE_REASON` | 422 | — |
+| `UNKNOWN_DEPARTMENT` | 422 | — |
+| `UNKNOWN_DOC` | 404 | — |
+| `UNKNOWN_DOCUMENT_TYPE` | 422 | — |
+| `UNKNOWN_DOC_TYPE` | 422 | — |
+| `UNKNOWN_EMPLOYEE` | — | — |
+| `UNKNOWN_EVENT_TYPE` | 400 | — |
+| `UNKNOWN_FEATURE` | 422 | — |
+| `UNKNOWN_FIELD` | 422 | — |
+| `UNKNOWN_FILTER` | — | — |
+| `UNKNOWN_JOURNAL` | 422 | — |
+| `UNKNOWN_KPI_ID` | — | — |
+| `UNKNOWN_LOAD_MODE` | 422 | — |
+| `UNKNOWN_MARK` | 404 | — |
+| `UNKNOWN_METRIC` | 422 | — |
+| `UNKNOWN_MILESTONE_OWNER` | — | — |
+| `UNKNOWN_MODULE` | — | — |
+| `UNKNOWN_PAYLOAD_VERSION` | 422 | — |
+| `UNKNOWN_RATE` | 422 | — |
+| `UNKNOWN_REPORT` | 404, 422 | — |
+| `UNKNOWN_SERIES` | 404 | — |
+| `UNKNOWN_SIGN_REASON` | 422 | — |
+| `UNKNOWN_STEP` | 422 | — |
+| `UNKNOWN_STEP_REFERENCE` | 422 | — |
+| `UNSUPPORTED_FORMAT` | 422 | — |
+| `UNSUPPORTED_IMAGE` | 400, 415 | — |
+| `UNVERIFIED_PLACE` | — | — |
+| `USER_INACTIVE` | 401 | — |
+| `USER_NOT_ACTIVE` | 422 | — |
+| `USE_PAYMENT_REQUEST` | — | — |
+| `VACANCY_CLOSED` | — | — |
+| `VACANCY_HAS_APPLICANTS` | — | — |
+| `VALIDATION_ERROR` | 400, 422 | — |
+| `VALIDATOR_NOT_LINE_MANAGER` | — | — |
+| `VARIANCE_UNEXPLAINED` | 422 | — |
+| `VAT_TOTAL_MISMATCH` | — | — |
+| `VAULT_DOC_FOREIGN` | 422 | — |
+| `VAULT_DOC_NOT_FOUND` | 422 | — |
+| `VEHICLE_COMMITTED` | — | — |
+| `VEHICLE_NOT_FOUND` | 404 | — |
+| `VEHICLE_UNAVAILABLE` | 422 | — |
+| `VERIFICATION_INCOMPLETE` | — | — |
+| `VERSION_STARTED` | — | — |
+| `VOICE_TOO_LONG` | 422 | — |
+| `WEAK_PASSWORD` | 422 | — |
+| `WEAK_PIN` | 422 | — |
+| `WEBAUTHN_UNAVAILABLE` | 500 | — |
+| `WEBAUTHN_VERIFICATION_FAILED` | 400 | — |
+| `WEIGHTS_NOT_100` | 422 | — |
+| `WRONG_ACTION_FOR_STEP` | 422 | — |
+| `WRONG_AUDIENCE` | 401 | — |
+| `WRONG_HOST` | — | — |
+| `ZERO_LINE` | 422 | — |
+| `ZERO_REPAYMENT` | 422 | — |
 

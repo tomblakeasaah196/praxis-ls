@@ -212,7 +212,7 @@ function postingDifferences(item, current, suggestion) {
   const reasons = [];
   if (suggestion.direction !== item.direction) reasons.push(`direction: ${item.direction} here, ${suggestion.direction} suggested`);
   if (Boolean(suggestion.is_disbursement) !== Boolean(item.is_disbursement)) {
-    reasons.push(suggestion.is_disbursement ? "suggested as a débours (re-billed at cost, no VAT)" : "suggested as not a débours");
+    reasons.push(suggestion.is_disbursement ? "suggested as a disbursement (re-billed at cost, no VAT)" : "suggested as not a disbursement");
   }
   const byCtx = new Map(current.map((r) => [r.applies_context, r]));
   for (const s of suggestion.rules) {

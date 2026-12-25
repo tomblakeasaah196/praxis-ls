@@ -275,7 +275,8 @@ async function values(client, { num, count, ratio }) {
     // outstanding invoice the whole expression is NULL and the tile hides.
     "SELECT round(SUM(o.outstanding * o.age) / NULLIF(SUM(o.outstanding), 0)) AS n FROM (" +
       `SELECT ${owedSql("i")} AS outstanding, ` +
-      "(CURRENT_DATE - COALESCE(i.issued_on, i.created_at::date)) AS age " +
+      // An invoice dated ahead of today has no age yet, never a negative one.
+      "GREATEST(0, CURRENT_DATE - COALESCE(i.issued_on, i.created_at::date)) AS age " +
       `FROM invoice i WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL}` +
       ") o WHERE o.outstanding > 0",
   );
