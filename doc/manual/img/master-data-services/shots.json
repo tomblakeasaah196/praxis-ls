@@ -1,35 +1,35 @@
 {
   "mds-dict-new": {
     "spec": "19e1e1c3b56886d2",
-    "source": "56c1e93b46d8a635",
+    "source": "9b5caea2bbec3821",
     "devices": [
       "desktop"
     ]
   },
   "mds-dict-posting": {
     "spec": "c56d71a611eed6fc",
-    "source": "56c1e93b46d8a635",
+    "source": "9b5caea2bbec3821",
     "devices": [
       "desktop"
     ]
   },
   "mds-dictionary": {
     "spec": "ad6d5ac5a33877cf",
-    "source": "56c1e93b46d8a635",
+    "source": "9b5caea2bbec3821",
     "devices": [
       "desktop"
     ]
   },
   "mds-rate-set": {
     "spec": "793e305ec4aac0bc",
-    "source": "bbda43bc10e79963",
+    "source": "99b4c661266fdd26",
     "devices": [
       "desktop"
     ]
   },
   "mds-rates": {
     "spec": "6c2a32f36939dc05",
-    "source": "bbda43bc10e79963",
+    "source": "99b4c661266fdd26",
     "devices": [
       "desktop"
     ]
