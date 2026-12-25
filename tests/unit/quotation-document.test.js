@@ -255,52 +255,19 @@ describe("the reading order and the figures", () => {
 });
 
 /**
- * A charge we only pass on carries no VAT of ours. An empty cell under VAT was
- * read as a missing tax, so the cell shows 0, two words beside the name say
- * what the charge is, and one sentence under the total says why.
+ * The rows are plain (owner, 25/12/2026): nothing beside a name and no sentence
+ * under the total says how a charge is billed. What was paid for the client is
+ * one row of the total.
  */
-describe("a passed-on charge says why it has no VAT", () => {
-  const why = { en: "They are billed at cost, with no VAT added.", fr: "Elles sont facturées à leur coût réel, sans TVA ajoutée." };
-  const cellOf = (h, label) => {
-    const rows = h.split("<tr").slice(1).map((r) => visible(`<tr${r.split("</tr>")[0]}`));
-    return rows.find((r) => r.includes(label)).replace(/\s+/g, " ").trim();
-  };
-
-  test.each([["en", "At cost"], ["fr", "Débours"]])("on its row and under the total (%s)", (language, words) => {
-    for (const family_billing of [{}, { CUSTOMS: "LINES" }]) {
-      const h = html({ family_billing }, language);
-      expect(cellOf(h, family_billing.CUSTOMS ? "Customs duties" : language === "fr" ? "Douane" : "Customs")).toContain(words);
-      expect(cellOf(h, "Port")).not.toContain(words);
-      expect(h).toContain(`<span class="tag">${words}</span>`);
-      expect(visible(h)).toContain(why[language]);
-      expect(h.indexOf(why[language])).toBeGreaterThan(h.indexOf('class="s-sum"'));
-    }
-  });
-
-  test("a family that mixes both says it in its name, not twice", () => {
-    const [freight, , , duties] = record().lines;
-    const h = html({ lines: [freight, { ...duties, client_heading_code: "FREIGHT", client_heading_en: "Freight", client_heading_fr: "Fret" }] });
-    expect(cellOf(h, "Freight: Disbursements")).toBeTruthy();
+test.each(["en", "fr"])("a charge paid for the client prints like any other row (%s)", (language) => {
+  const [freight, , , duties] = record().lines;
+  const inOneFamily = [freight, { ...duties, supplier_vat: 51681.42, client_heading_code: "FREIGHT", client_heading_en: "Freight", client_heading_fr: "Fret" }];
+  for (const over of [{}, { family_billing: { CUSTOMS: "LINES" } }, { lines: inOneFamily }]) {
+    const h = html({ ...over, terms: null }, language);
     expect(h).not.toContain('class="tag"');
-  });
-
-  /* QUO-05: the client is billed what we really pay, and the paper says so. */
-  test.each([
-    ["en", "They are billed at cost, the VAT they charge us included, with no VAT added."],
-    ["fr", "Elles sont facturées à leur coût réel, TVA de ces tiers comprise, sans TVA ajoutée."],
-  ])("with the supplier's VAT in the amount, the sentence says it is included (%s)", (language, sentence) => {
-    const lines = record().lines.map((l) => (l.is_disbursement ? { ...l, supplier_vat: 51681.42 } : l));
-    const text = visible(html({ lines }, language));
-    expect(text).toContain(sentence);
-    expect(text).not.toContain(why[language]);
-  });
-
-  test("nothing of it on a quotation with only our own services", () => {
-    const lines = record().lines.filter((l) => !l.is_disbursement);
-    const text = visible(html({ lines, terms: null }));
-    expect(text).not.toContain("At cost");
-    expect(text).not.toContain(why.en);
-  });
+    expect(visible(h)).not.toMatch(/at cost|coût réel/i);
+  }
+  expect(doc.priceRows(record({ lines: inOneFamily }), cfg(language)).map((r) => r.label)).toEqual([language === "fr" ? "Fret" : "Freight"]);
 });
 
 /**
@@ -322,9 +289,12 @@ describe("what the total is made of", () => {
     expect(made({ lines: [lines[3]], totals: { service_ht: 320000, vat_total: 0, total_ttc: 320000 } })[0]).toEqual(["Subtotal", 320000]);
   });
 
-  test("a service sold with no VAT is not called taxed", () => {
+  test("a service sold with no VAT is not called taxed: it stands apart", () => {
     const lines = record().lines.map((l, i) => (i === 0 ? { ...l, tax: null, tax_rate: 0 } : l));
-    expect(made({ lines, totals: { service_ht: 1505500, vat_total: 54958.75, total_ttc: 1560458.75 } })[0]).toEqual(["Services", 1185500]);
+    const free = lines[0].amount;
+    expect(made({ lines, totals: { service_ht: 1505500, vat_total: 54958.75, total_ttc: 1560458.75 } })).toEqual([
+      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54958.75], ["Paid on your behalf, no VAT", 320000],
+    ]);
   });
 });
 

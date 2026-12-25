@@ -958,7 +958,7 @@ export function DictForm({
             <Field
               label={tr("Client Heading")}
               about={tr(
-                "What the client reads on a quotation or invoice. Lines under one heading print as one line; disbursements and our fees print separately.",
+                "What the client reads on a quotation or invoice. Lines under one heading print as one line. What is taxed and what is paid on the client's behalf stand under the total.",
               )}
             >
               <Select

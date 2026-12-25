@@ -409,6 +409,8 @@ module.exports = {
               -- An account opening (15620) names the company that applied.
               COALESCE(pcr.summary, CASE WHEN ca.client_application_id IS NOT NULL
                 THEN 'Account opening · ' || ca.company_name || ' · ' || ca.ref END) AS subject,
+              COALESCE(pcr.summary_fr, CASE WHEN ca.client_application_id IS NOT NULL
+                THEN 'Ouverture de compte · ' || ca.company_name || ' · ' || ca.ref END) AS subject_fr,
               COALESCE(at.open_url, CASE WHEN ca.client_application_id IS NOT NULL
                 THEN '/master/clients?application=' || ca.client_application_id::text END, CASE pcr.party_kind
                 WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text

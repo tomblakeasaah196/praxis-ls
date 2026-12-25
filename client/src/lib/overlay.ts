@@ -18,8 +18,21 @@
 export const ABOVE_WINDOWS =
   '[data-transient], [data-above-windows], [data-call-surface="ring"], [data-call-surface="screen"], [data-call-surface="bar"]';
 
+const onNotice = (target: EventTarget | null): boolean => target instanceof Element && Boolean(target.closest(ABOVE_WINDOWS));
+
+/**
+ * The last press that landed on a notice. Radix asks about a press once its
+ * click is over, and by then the button pressed may be gone with what it
+ * closed: out of the page, it no longer says what it was on. The back arrow of
+ * My Notes closed the form under it this way (25/12/2026).
+ */
+let pressed: EventTarget | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", (e) => { pressed = onNotice(e.target) ? e.target : null; }, true);
+}
+
 export function fromNotice(e: { target: EventTarget | null }): boolean {
-  return e.target instanceof Element && Boolean(e.target.closest(ABOVE_WINDOWS));
+  return onNotice(e.target) || (e.target !== null && e.target === pressed);
 }
 
 /** `onInteractOutside` for an overlay that closes on a real outside press. */

@@ -62,6 +62,13 @@ describe("applyBrand — accessible accent text", () => {
   ] as const;
 
   for (const [name, hex] of brands) {
+    it(`derives a --primary-mark that reads as a glyph for ${name} (${hex})`, () => {
+      applyBrand({ primary: hex });
+      expect(contrast(readVar("--primary-mark-light"), WHITE)).toBeGreaterThanOrEqual(3);
+      expect(contrast(readVar("--primary-mark-light"), BACKGROUND)).toBeGreaterThanOrEqual(3);
+      expect(contrast(readVar("--primary-mark-dark"), DARK_CARD)).toBeGreaterThanOrEqual(3);
+    });
+
     it(`derives an AA-passing --primary-ink for ${name} (${hex})`, () => {
       applyBrand({ primary: hex });
       expect(

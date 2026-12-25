@@ -335,7 +335,8 @@ describe("E2E-33: house number format, and a live total", () => {
   it("shows 4,500,000 and 1, never 4500000.0000 or 1.0000", async () => {
     render();
     await screen.findByText("CST-2026-0050");
-    expect(screen.getByLabelText(/Unit cost, Ocean Freight/)).toHaveValue("4,500,000");
+    // The lines are drawn after the heading.
+    expect(await screen.findByLabelText(/Unit cost, Ocean Freight/)).toHaveValue("4,500,000");
     expect(screen.getByLabelText(/Quantity, Customs Duties/)).toHaveValue("1");
     expect(document.body.textContent).not.toMatch(/\.0000/);
   });

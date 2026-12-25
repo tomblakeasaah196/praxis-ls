@@ -1736,6 +1736,19 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/milestones/templates/:templateId/activate` | — |
 | PATCH | `/api/tenant/milestones/templates/stages/:stageId` | — |
 
+### `tenant/my-notes`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/my-notes/` | — |
+| DELETE | `/api/tenant/my-notes/:id` | — |
+| GET | `/api/tenant/my-notes/:id` | — |
+| PUT | `/api/tenant/my-notes/:id` | — |
+| DELETE | `/api/tenant/my-notes/:id/for-good` | — |
+| POST | `/api/tenant/my-notes/:id/restore` | — |
+| PUT | `/api/tenant/my-notes/:id/star` | — |
+| GET | `/api/tenant/my-notes/starred-lines` | — |
+
 ### `tenant/my-signature`
 
 | Method | Path | Body validated |

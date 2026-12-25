@@ -554,6 +554,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/my-notes/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "DELETE /api/tenant/my-notes/:id/for-good": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "DELETE /api/tenant/notifications/push/subscribe": {
       "auth": true,
       "rbac": false,
@@ -4270,6 +4282,24 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "GET /api/tenant/my-notes/": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/my-notes/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/my-notes/starred-lines": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "GET /api/tenant/my-signature/": {
       "auth": true,
@@ -10973,6 +11003,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/my-notes/:id/restore": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/my-signature/history/:id/disown": {
       "auth": true,
       "rbac": false,
@@ -13936,6 +13972,18 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "PUT /api/tenant/my-notes/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "PUT /api/tenant/my-notes/:id/star": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "PUT /api/tenant/my-signature/seals/:entityId/holders": {
       "auth": true,

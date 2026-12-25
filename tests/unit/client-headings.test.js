@@ -1,7 +1,8 @@
 "use strict";
 /**
  * PR 2 (tenant review "meeting 5") — quotations and invoices print one line per
- * client heading × nature, while storing and signing the detailed lines.
+ * client heading, while storing and signing the detailed lines. One line also
+ * when a family mixes our fees with amounts paid for the client (QUO-02).
  */
 const { groupLines, resolveHeading } = require("../../src/services/documents/templates/client-headings");
 const TPL = require("../../src/services/documents/templates/registry");
@@ -26,13 +27,19 @@ const DETAIL = [
 ];
 
 describe("groupLines — the printed client lines", () => {
-  test("six customs lines become two: disbursements and our fee, never mixed", () => {
+  test("six customs lines become one, whatever they are made of", () => {
     const out = groupLines(DETAIL, "en", REGISTRY);
-    expect(out.map((l) => [l.label, l.amount, l.tax])).toEqual([
-      ["Customs Formalities: Disbursements", 330000, null],
-      ["Customs Formalities: Service Fee", 170000, 19.25],
-      ["Port & Terminal Charges", 300000, null],
+    expect(out.map((l) => [l.label, l.amount, l.is_disbursement])).toEqual([
+      ["Customs Formalities", 500000, false],
+      ["Port & Terminal Charges", 300000, true],
     ]);
+  });
+
+  test("a rate is said of a family only when all of it is taxed at that one", () => {
+    const fee = (tax) => line("Fee", 1000, { tax, ...CUSTOMS });
+    expect(groupLines([fee(19.25), fee(19.25)], "en", REGISTRY)[0].tax).toBe(19.25);
+    expect(groupLines([fee(19.25), fee(0)], "en", REGISTRY)[0].tax).toBeNull();
+    expect(groupLines(DETAIL, "en", REGISTRY).map((l) => l.tax)).toEqual([null, null]);
   });
 
   test("the grouped lines add up to exactly the detail", () => {
@@ -40,8 +47,8 @@ describe("groupLines — the printed client lines", () => {
     expect(sum(groupLines(DETAIL, "en", REGISTRY))).toBe(sum(DETAIL));
   });
 
-  test("French headings and suffixes in a French document; English, never both, otherwise (LNG-01)", () => {
-    expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières\u00a0: Débours");
+  test("French headings in a French document; English, never both, otherwise (LNG-01)", () => {
+    expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières");
     expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).toBe(groupLines(DETAIL, "en", REGISTRY)[1].label);
     expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).not.toContain(" / ");
   });
@@ -70,15 +77,35 @@ describe("groupLines — the printed client lines", () => {
 describe("the printed quotation and invoice are grouped; their data is not", () => {
   const cfg = { language: "en", show: {} };
   const entity = { legal_name: "Tenant SARL", address: "Douala", niu: "M0" };
-  const html = (docType) =>
-    TPL.TEMPLATES[docType].build({ number: "Q-1", date: "2026-09-27", lines: DETAIL, client_headings: REGISTRY, totals: { service_ht: 170000, disbursement_total: 630000, vat_total: 32725, total_ttc: 832725 }, currency: "XAF" }, cfg, entity, null);
+  // A quotation's own subtotal holds both kinds of charge; an invoice keeps them apart.
+  const totals = { QUOTATION: { service_ht: 800000 }, FINAL_INVOICE: { service_ht: 170000, disbursement_total: 630000 } };
+  const html = (docType, language = "en") =>
+    TPL.TEMPLATES[docType].build({ number: "Q-1", date: "2026-09-27", lines: DETAIL, client_headings: REGISTRY, totals: { ...totals[docType], vat_total: 32725, total_ttc: 832725 }, currency: "XAF" }, { ...cfg, language }, entity, null);
+  const cells = (out) => out.split("<tr").slice(1)
+    .map((r) => r.split("</tr>")[0].split("<td").slice(1).map((c) => c.replace(/^[^>]*>/, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim()));
 
-  test.each(["QUOTATION", "FINAL_INVOICE"])("%s prints families, not the costing's lines", (docType) => {
+  test.each(["QUOTATION", "FINAL_INVOICE"])("%s prints one row to a family, not the costing's lines", (docType) => {
     const out = html(docType);
-    expect(out).toContain("Customs Formalities: Disbursements");
-    expect(out).toContain("Customs Formalities: Service Fee");
+    const rows = cells(out).filter((c) => /^(Customs|Port)/.test(c[0] || ""));
+    expect(rows.map((c) => c[0])).toEqual(["Customs Formalities", "Port & Terminal Charges"]);
+    expect(rows[0].some((c) => /^500 000\b/.test(c))).toBe(true);
     expect(out).not.toContain("Officer transport to customs");
     expect(out).not.toContain("Gate pass");
+  });
+
+  test.each([
+    ["en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT"]],
+    ["fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA"]],
+  ])("the two papers say the same of the total, in %s", (language, labels) => {
+    for (const docType of ["QUOTATION", "FINAL_INVOICE"]) {
+      const out = html(docType, language);
+      const text = out.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      const at = labels.map((l) => text.indexOf(l));
+      expect(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1]))).toBe(true);
+      for (const [i, amount] of ["170 000", "32 725", "630 000"].entries()) expect(text.slice(at[i] + labels[i].length).trim().startsWith(amount)).toBe(true);
+      // The rows are plain (owner, 25/12/2026).
+      expect(text).not.toMatch(/at cost|coût réel/i);
+    }
   });
 });
 
@@ -93,8 +120,7 @@ describe("family order — per document, with the registry as the default", () =
 
   test("no order: the registry's", () => {
     expect(labels(groupLines([...DETAIL, CUSTOM], "en", REGISTRY))).toEqual([
-      "Customs Formalities: Disbursements",
-      "Customs Formalities: Service Fee",
+      "Customs Formalities",
       "Port & Terminal Charges",
       "DAP Douala–Bangui",
     ]);
@@ -105,8 +131,7 @@ describe("family order — per document, with the registry as the default", () =
     expect(labels(out)).toEqual([
       "DAP Douala–Bangui",
       "Port & Terminal Charges",
-      "Customs Formalities: Disbursements",
-      "Customs Formalities: Service Fee",
+      "Customs Formalities",
     ]);
   });
 
@@ -122,6 +147,6 @@ describe("family order — per document, with the registry as the default", () =
       null,
     );
     expect(html.indexOf("Port &amp; Terminal Charges")).toBeGreaterThan(-1);
-    expect(html.indexOf("Port &amp; Terminal Charges")).toBeLessThan(html.indexOf("Customs Formalities: Disbursements"));
+    expect(html.indexOf("Port &amp; Terminal Charges")).toBeLessThan(html.indexOf("Customs Formalities"));
   });
 });

@@ -24,10 +24,17 @@
  * What is NOT the database being away: a pool with every connection in use
  * ("timeout exceeded when trying to connect", which has its own fault), a wrong
  * password, too many connections. The database answered, or was never asked.
+ *
+ * NOR IS THIS PROCESS BEING FROZEN (fault 0e40f52c, 25/12/2026). One piece of
+ * work held the worker's only thread for five seconds, just after a deploy. The
+ * database had answered at once and nobody was there to hear it: the first thing
+ * to run afterwards was pg-pool's own clock, and eight jobs were told the
+ * connection had timed out. `patiently` asks once more when the wait was ours.
  */
 
 "use strict";
 
+const { performance } = require("node:perf_hooks");
 const pg = require("pg");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
@@ -61,6 +68,11 @@ const DROPPED_WORDS = new Set([
   "Client has encountered a connection error and is not queryable",
   "timeout expired",
 ]);
+
+/** pg-pool's clock ran out: on a new connection, and on waiting for one in use. */
+const OUT_OF_TIME = new Set(["Connection terminated due to connection timeout", "timeout exceeded when trying to connect"]);
+/** Held for less than this, the thread was only at work. */
+const FROZEN_MS = 200;
 
 /**
  * What an error says about the database, or null when it says nothing.
@@ -269,6 +281,33 @@ function watchConnect(self, connect, cb, ok, failed) {
 }
 
 /**
+ * A pool's `connect` that asks once more when the time ran out because this
+ * process was too busy to hear the answer: for more than half of the wait, and
+ * for FROZEN_MS at least, its thread was held. Nothing had been sent yet, so asking again repeats nothing.
+ * A second failure is the caller's, and a database that is slow while we sit
+ * waiting is told at the first, as before.
+ */
+function patiently(connect) {
+  return function connectPatiently(cb) {
+    const from = performance.eventLoopUtilization();
+    const wasFrozen = (err) => {
+      if (!err || !OUT_OF_TIME.has(err.message)) return false;
+      const { utilization, active } = performance.eventLoopUtilization(from);
+      if (utilization <= 0.5 || active < FROZEN_MS) return false;
+      logger.warn({ busy_ms: Math.round(active) }, "this process was too busy to hear the database answer: asking for the connection again");
+      return true;
+    };
+    if (typeof cb === "function") {
+      return connect.call(this, (err, ...rest) => (wasFrozen(err) ? connect.call(this, cb) : cb(err, ...rest)));
+    }
+    return Promise.resolve(connect.call(this)).catch((err) => {
+      if (wasFrozen(err)) return connect.call(this);
+      throw err;
+    });
+  };
+}
+
+/**
  * A one-off client (a backup, a restore, a migration) that survives losing its
  * connection: the caller's own query or connect gets the error.
  */
@@ -291,7 +330,8 @@ function guardClient(client) {
  * Make a pool survive its database going away.
  *
  *   - every client has an `error` listener, idle or in use;
- *   - a connection that cannot be made is marked as the database's failure;
+ *   - a connection that cannot be made is marked as the database's failure,
+ *     after a second try when this process was the slow one (`patiently`);
  *   - while the database is KNOWN to be away, a request is refused at once
  *     rather than after the connection timeout (owner's decision, 24/12/2026:
  *     the connection screen straight away);
@@ -322,8 +362,8 @@ function guardPool(pool, { onDrop }) {
     });
   });
 
-  const connect = pool.connect;
-  if (typeof connect !== "function") return pool;
+  if (typeof pool.connect !== "function") return pool;
+  const connect = patiently(pool.connect);
   pool.connect = function guardedConnect(cb) {
     const ctx = requestContext.get();
     const use = ctx && ctx.dbUse;

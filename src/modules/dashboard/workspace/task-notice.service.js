@@ -175,17 +175,18 @@ const cardChanged = (client, taskId) =>
 
 /* ── sending ────────────────────────────────────────────────────────────── */
 
-/** Ring the bell, in the language the receiver has the app in. */
+/** Ring the bell. In both languages: the reader's screen and phone take theirs. */
 async function ringBell(client, n, task) {
   const { notify } = require("../../notification/notification.service");
-  const { appLanguage } = require("../../../shared/notifications/mail/language");
-  const lang = await appLanguage(client, n.to_user_id);
-  const said = words.ring(n, lang);
+  const lines = (lang) => {
+    const said = words.ring(n, lang);
+    return { title: said.title, body: [words.titleIn(task, lang), said.under].filter(Boolean).join("\n") };
+  };
   await notify(client, {
     userId: n.to_user_id,
     eventTypeKey: EVENTS[n.kind],
-    title: said.title,
-    body: [words.titleIn(task, lang), said.under].filter(Boolean).join("\n"),
+    ...lines("en"),
+    fr: lines("fr"),
     about: {
       actorUserId: n.from_user_id || null,
       person: n.facts.other || null,
@@ -297,4 +298,4 @@ async function sweepOverdue(client, { now = new Date(), limit = 100 } = {}) {
   return told;
 }
 
-module.exports = { SYSTEM, EVENTS, write, writeChange, writeDone, cardChanged, flush, sweepOverdue, dueFacts, urlOf };
+module.exports = { SYSTEM, EVENTS, write, writeChange, writeDone, cardChanged, flush, sweepOverdue, dueFacts, urlOf, ringBell };

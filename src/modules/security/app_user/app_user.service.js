@@ -1298,6 +1298,8 @@ async function resetPassword(client, { token, newPassword, ip }) {
       eventTypeKey: events.PASSWORD_RESET_COMPLETED,
       title: "Your password was changed",
       body: "Your password was reset and all sessions were signed out. If this wasn't you, contact your administrator immediately.",
+      titleFr: "Votre mot de passe a été changé",
+      bodyFr: "Votre mot de passe a été réinitialisé et toutes les sessions ont été fermées. Si ce n'était pas vous, contactez immédiatement votre administrateur.",
       entityRef: `app_user:${user.user_id}`,
       priority: "HIGH",
       category: "security",
@@ -1376,6 +1378,10 @@ async function changeOwnPassword(client, { userId, currentPassword, newPassword,
       body: killed.length
         ? `Your password was changed and your other ${killed.length === 1 ? "session was" : `${killed.length} sessions were`} signed out. If this wasn't you, contact your administrator immediately.`
         : "Your password was changed. If this wasn't you, contact your administrator immediately.",
+      titleFr: "Votre mot de passe a été changé",
+      bodyFr: killed.length
+        ? `Votre mot de passe a été changé et ${killed.length === 1 ? "votre autre session a été fermée" : `vos ${killed.length} autres sessions ont été fermées`}. Si ce n'était pas vous, contactez immédiatement votre administrateur.`
+        : "Votre mot de passe a été changé. Si ce n'était pas vous, contactez immédiatement votre administrateur.",
       entityRef: `app_user:${user.user_id}`,
       priority: "HIGH",
       category: "security",
@@ -1951,13 +1957,15 @@ const PIN_WINDOW_MAX = 10;
 const PIN_WINDOW_DAYS = 30;
 
 /** The one security alert every new way into an account raises (unconditional). */
-async function notifyCredentialChange(client, { userId, title, body, entityRef }) {
+async function notifyCredentialChange(client, { userId, title, body, titleFr, bodyFr, entityRef }) {
   try {
     await notificationRepo.insertForUser(client, {
       userId,
       eventTypeKey: null,
       title,
       body,
+      titleFr,
+      bodyFr,
       entityRef,
       priority: "HIGH",
       category: "security",
@@ -2009,6 +2017,10 @@ async function setQuickPin(client, { userId, pin, sessionId = null, currentPassw
     body: changed
       ? "Your Quick PIN was changed. The old one no longer works on any device. If this wasn't you, change your password now."
       : "A Quick PIN now signs you in on any device. If this wasn't you, turn it off in My security and change your password.",
+    titleFr: changed ? "Votre Quick PIN a été changé" : "Un Quick PIN a été créé sur votre compte",
+    bodyFr: changed
+      ? "Votre Quick PIN a été changé. L'ancien ne fonctionne plus sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe maintenant."
+      : "Un Quick PIN permet désormais de vous connecter sur n'importe quel appareil. Si ce n'était pas vous, désactivez-le dans Ma sécurité et changez votre mot de passe.",
     entityRef: "app_user:" + userId,
   });
   return { enabled: true, created_at: row.created_at, updated_at: row.updated_at, last_used_at: row.last_used_at };
@@ -2027,6 +2039,8 @@ async function removeQuickPin(client, { userId }) {
     userId,
     title: "Your Quick PIN was turned off",
     body: "Your Quick PIN no longer signs you in on any device. If this wasn't you, change your password.",
+    titleFr: "Votre Quick PIN a été désactivé",
+    bodyFr: "Votre Quick PIN ne permet plus de vous connecter, sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe.",
     entityRef: "app_user:" + userId,
   });
   return { enabled: false };
@@ -2073,6 +2087,11 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
           inRow >= PIN_MAX_FAILS
             ? `Someone entered a wrong Quick PIN ${PIN_MAX_FAILS} times in a row, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.`
             : `Your Quick PIN was entered wrongly ${PIN_WINDOW_MAX} times in ${PIN_WINDOW_DAYS} days, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.`,
+        titleFr: "Votre Quick PIN a été désactivé après trop d'essais incorrects",
+        bodyFr:
+          inRow >= PIN_MAX_FAILS
+            ? `Quelqu'un a saisi un mauvais Quick PIN ${PIN_MAX_FAILS} fois de suite\u00a0: il a été désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau PIN.`
+            : `Votre Quick PIN a été mal saisi ${PIN_WINDOW_MAX} fois en ${PIN_WINDOW_DAYS} jours\u00a0: il a été désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau PIN.`,
         entityRef: "app_user:" + user.user_id,
       });
     }

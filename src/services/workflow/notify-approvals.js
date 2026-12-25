@@ -168,12 +168,14 @@ async function onStep(client, { entityRef, actorUserId = null, nextRoleId = null
     if (!requester || String(requester) === String(actorUserId || "")) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
     const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
-    const who = await whoHasIt(client, { roleId: nextRoleId, userId: nextUserId });
+    const holder = await holderOf(client, { roleId: nextRoleId, userId: nextUserId });
+    const who = holder && (holder.isRole ? `the ${holder.name}` : holder.name);
     await service.notify(client, {
       userId: requester,
       eventTypeKey: "approval.step",
       title: "Approval step done",
       body: `Your ${what} passed a step${who ? ` and is now with ${who}` : ""}.`,
+      about: { holder: holder ? holder.name : null },
       entityRef,
       category: "approvals",
       priority: "NORMAL",
@@ -184,12 +186,6 @@ async function onStep(client, { entityRef, actorUserId = null, nextRoleId = null
     logger.error({ err, entityRef }, "[notify-approvals] onStep failed");
     return 0;
   }
-}
-
-/** "the CEO", "Ama Nkeng": who the next step waits on, or null. */
-async function whoHasIt(client, ids) {
-  const holder = await holderOf(client, ids);
-  return holder && (holder.isRole ? `the ${holder.name}` : holder.name);
 }
 
 /** The person, or the role when any holder of it may decide. */

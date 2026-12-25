@@ -40,6 +40,7 @@ const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { moneyText } = require("../../../shared/text/figures");
 const { demoteOtherPrimaries } = require("./primary");
 
 const KIND = {
@@ -143,6 +144,68 @@ const mask = (v) => {
   const s = String(v || "").replace(/\s+/g, "");
   return s.length > 4 ? `ending ${s.slice(-4)}` : s || "";
 };
+
+/**
+ * The same sentence in French, for the Approvals list, Today and the alert
+ * (`summary_fr`, 15795). Names and numbers are the ones `describe` uses; only the
+ * words around them change, and a figure takes French spacing.
+ */
+const FR = {
+  noun: { client: "Client", supplier: "Fournisseur", corporate_entity: "Entité", treasury_account: "Compte de trésorerie" },
+  status: {
+    DRAFT: "Brouillon", PENDING_REVIEW: "En attente de revue", ACTIVE: "Actif", SUSPENDED: "Suspendu",
+    DEACTIVATED: "Désactivé", ARCHIVED: "Archivé", INACTIVE: "Inactif",
+  },
+  identity: {
+    bank_name: "Nom de la banque", account_number: "Numéro de compte", iban: "IBAN", swift_bic: "SWIFT / BIC",
+    momo_number: "Numéro MoMo", momo_network: "Réseau MoMo",
+  },
+};
+function describeFr(changeType, payload = {}, previous = {}, extra = {}) {
+  const p = payload || {};
+  const was = previous || {};
+  const blank = (v) => v === null || v === undefined || v === "";
+  const amount = (v) => (blank(v) ? "aucun" : Number.isFinite(Number(v)) ? moneyText(v, null, "fr") : String(v));
+  const status = (v) => FR.status[String(v || "").toUpperCase()] || (v ? String(v) : "aucun");
+  const ending = (v) => mask(v).replace(/^ending /, "finissant par ");
+  // The new value first: "de aucun", "de Actif" are not French.
+  const move = (label, from, to) => `${label}\u00a0: ${to} (avant\u00a0: ${from})`;
+  switch (changeType) {
+    case "STATUS":
+      return move("Statut", status(was.registration_status), status(p.registration_status));
+    case "LEGAL_NAME":
+      return move("Raison sociale", (p.legal_name !== undefined ? was.legal_name : was.name) || "aucune", (p.legal_name !== undefined ? p.legal_name : p.name) || "aucune");
+    case "CREDIT_LIMIT":
+      return move("Plafond de crédit", amount(was.credit_limit), amount(p.credit_limit));
+    case "BANK_CREATE":
+      return `Nouveau compte bancaire\u00a0: ${[p.bank_name || p.momo_network, ending(p.account_number || p.iban || p.momo_number)].filter(Boolean).join(" ")}`.trim();
+    case "BANK_UPDATE":
+      return `Compte bancaire modifié\u00a0: ${[was.bank_name || p.bank_name, ending(was.account_number || was.iban || p.account_number)].filter(Boolean).join(" ")}`.trim();
+    case "TAX_REGISTRATION":
+      return move(p.kind || was.kind ? String(p.kind || was.kind).toUpperCase() : "Identifiant fiscal", was.number || "aucun", p.number || "aucun");
+    case "MERGE":
+      return `Fusion ${extra.loser_name ? `de ${extra.loser_name}` : "d'un doublon"} avec cette fiche`;
+    case "BLOCK":
+      return p.reason ? `Blocage\u00a0: ${p.reason}` : "Blocage";
+    case "UNBLOCK":
+      return "Déblocage";
+    case "VERIFY":
+      return "Vérification";
+    case "TREASURY_IDENTITY": {
+      const shown = (k, v) => (blank(v) ? "aucun" : MASKED.has(k) ? ending(v) || "aucun" : String(v));
+      const parts = Object.keys(p).filter((k) => FR.identity[k]).map((k) => move(FR.identity[k], shown(k, was[k]), shown(k, p[k])));
+      return parts.length ? parts.join("\u00a0; ") : "Coordonnées bancaires modifiées";
+    }
+    case "SET_PRIMARY":
+      return `Compte principal\u00a0: ce compte remplace ${was.primary_label || "aucun autre"}`;
+    case "DEACTIVATE":
+      if (p.replacement_label) return `Désactivation, avec ${p.replacement_label} comme nouveau compte principal`;
+      if (p.was_primary && p.force_clear_primary) return "Désactivation, sans compte principal";
+      return "Désactivation";
+    default:
+      return "Modification";
+  }
+}
 
 /**
  * The change in words, "what: from to to". Pure, so the 360 and the list read
@@ -298,12 +361,13 @@ async function raise(c, { kind, partyId, changeType, targetTable = null, targetI
     const extra = {};
     if (changeType === "MERGE" && payload.loser_id) extra.loser_name = partyName(await loadRecord(c, kind, payload.loser_id));
     const summary = `${k.noun} · ${partyName(record)} · ${describe(changeType, payload, previous, extra)}`;
+    const summaryFr = `${FR.noun[kind]} · ${partyName(record)} · ${describeFr(changeType, payload, previous, extra)}`;
     const requestedBy = await resolveActorId(c, actor.user_id);
     const row = await insertOne(
       c, "party_change_request",
-      { party_kind: kind, party_id: partyId, change_type: changeType, target_table: targetTable, target_id: targetId, payload, previous, summary, reason: reason || (extra.loser_name ? `Merge ${extra.loser_name} into ${partyName(record)}` : null), requested_by: requestedBy },
+      { party_kind: kind, party_id: partyId, change_type: changeType, target_table: targetTable, target_id: targetId, payload, previous, summary, summary_fr: summaryFr, reason: reason || (extra.loser_name ? `Merge ${extra.loser_name} into ${partyName(record)}` : null), requested_by: requestedBy },
       "*",
-      ["party_kind", "party_id", "change_type", "target_table", "target_id", "payload", "previous", "summary", "reason", "requested_by"],
+      ["party_kind", "party_id", "change_type", "target_table", "target_id", "payload", "previous", "summary", "summary_fr", "reason", "requested_by"],
     );
     const entityRef = `party_change:${row.change_request_id}`;
     await audit(c, {
@@ -738,5 +802,5 @@ module.exports = {
   isGoverned, envOf, approvalNeeded, raise, open, applyChange, applyApproved, markRejected,
   approve, reject, pendingFor, pendingTask, splitSensitive, pickSensitiveMaster,
   registrationChanges, governMasterEdit, settleMasterEdit,
-  assertNotRequester, describe, statusLabel, mirrorNiuRccm, eventFor,
+  assertNotRequester, describe, describeFr, statusLabel, mirrorNiuRccm, eventFor,
 };

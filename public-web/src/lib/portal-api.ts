@@ -535,6 +535,8 @@ export type PortalInvoiceDetail = {
     total_ttc: number;
   };
   lines: { label: string; amount: number; tax: number | null; is_disbursement: boolean }[];
+  /** What the total adds up from, in the printed invoice's own words. */
+  made_of: { label: string; amount: number }[];
   summary: InvoiceSummary | null;
   how_to_pay: PayTo | null;
   /** The supporting documents finance shared with it (14160), in the file's order. */
@@ -1007,8 +1009,6 @@ export type QuotationDetail = {
     totals: { ht: number; vat: number; ttc: number; made_of: { label: string; amount: number }[] };
     /** The price table's rows exactly as the PDF prints them. */
     lines: QuotationLine[];
-    /** Why the charges passed on carry no VAT, in the PDF's words; null when there are none. */
-    at_cost_why: string | null;
     decline_reason: string | null;
     answered_at: string | null;
   };

@@ -22,7 +22,7 @@ import { Callout } from "@/components/ui/callout";
 import { Pill } from "@/components/ui/pill";
 import { SettingsCard } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
-import { tr } from "@/lib/i18n";
+import { menuName, tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-content-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -77,7 +77,7 @@ export function WebsitePagesPage() {
     <WebsiteFrame>
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-        title={tr("Website Pages")}
+        title={menuName("Website Pages")}
         description={tr(
           "Each page of your public site, with the words, photographs and switches that page shows. Open one to edit it.",
         )}

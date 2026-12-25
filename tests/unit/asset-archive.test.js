@@ -17,7 +17,7 @@ const express = require("express");
 const request = require("supertest");
 
 const { isBuildFile, sendMissingBuildFile } = require("../../src/shared/http/spa-cache");
-const { archiveBuildAssets, sendArchivedAsset, KEEP_MS } = require("../../src/shared/http/asset-archive");
+const { archiveBuildAssets, sendArchivedAsset, keepsVersion, KEEP_MS, KEEP_SITE_MS } = require("../../src/shared/http/asset-archive");
 
 let root;
 let dist;
@@ -110,6 +110,34 @@ describe("archiveBuildAssets", () => {
     expect(fs.existsSync(path.join(archive, "old-AAAA.js"))).toBe(false);
     // The running version's own files are never removed, however old the copy.
     expect(fs.existsSync(path.join(archive, "new-BBBB.js"))).toBe(true);
+  });
+
+  it("keeps the website's a month, and says which versions it holds (67e8c4d4)", async () => {
+    const DAY = 24 * 60 * 60_000;
+    const [old, next] = ["a".repeat(40), "b".repeat(40)];
+    const t0 = Date.parse("2026-12-24T18:17:00Z");
+    const boot = (release, now) => archiveBuildAssets({ distAssets: path.join(dist, "assets"), archiveDir: archive, keepMs: KEEP_SITE_MS, release, now });
+    writeBuild({ "old-AAAA.js": "a" });
+    await boot(old, t0);
+
+    writeBuild({ "new-BBBB.js": "b" });
+    await boot(next, t0 + 29 * DAY);
+    expect(fs.existsSync(path.join(archive, "old-AAAA.js"))).toBe(true);
+    expect([old, next].map((v) => keepsVersion(archive, v))).toEqual([true, true]);
+
+    // Its files and its name go together.
+    await boot(next, t0 + 31 * DAY);
+    expect(fs.existsSync(path.join(archive, "old-AAAA.js"))).toBe(false);
+    expect([old, next].map((v) => keepsVersion(archive, v))).toEqual([false, true]);
+  });
+
+  it("a name that is not a version's is held by nobody, and writes nothing", async () => {
+    writeBuild({ "index-AAAA.js": "a" });
+    for (const release of ["", "unknown", "../../etc/passwd"]) {
+      await archiveBuildAssets({ distAssets: path.join(dist, "assets"), archiveDir: archive, release });
+      expect(keepsVersion(archive, release)).toBe(false);
+    }
+    expect(fs.readdirSync(archive)).toEqual(["index-AAAA.js"]);
   });
 
   it("copies a file once, and a second process booting the same version changes nothing", async () => {

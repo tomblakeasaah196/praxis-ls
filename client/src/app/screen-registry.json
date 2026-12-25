@@ -152,7 +152,7 @@
       "module_key": "MOD-80",
       "purpose": "The public website, page by page: one card for each page (Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify, Legal) with its photographs, words, section switches, search title and description, and whether it is published; plus the site options (languages, top rail) and the SEO and AI profile. The same website in Test and Live; publishing decides what visitors see.",
       "actions": [],
-      "title_fr": "Pages du site web"
+      "title_fr": "Pages du site"
     },
     {
       "id": "settings_website_page",
@@ -2020,6 +2020,28 @@
         "drill down to tasks"
       ],
       "title_fr": "Analyses"
+    },
+    {
+      "id": "workspace_notes",
+      "title": "My Notes",
+      "title_fr": "Mes notes",
+      "route": "/workspace/notes",
+      "area": "home",
+      "module_key": null,
+      "purpose": "The signed-in person's private notebook: write during a meeting or at any moment, star the lines that matter, tick off to-dos, and search every word. Also opens as a window over any screen from the left rail, the floating button on a phone, or Alt+N. Ungated: every call reads only the caller's own notes, and nobody else can open them.",
+      "actions": [],
+      "synonyms": [
+        "notes",
+        "notepad",
+        "jotter",
+        "memo",
+        "meeting notes",
+        "starred lines",
+        "bloc-notes",
+        "carnet",
+        "notes de réunion",
+        "pense-bête"
+      ]
     },
     {
       "id": "workspace_my_hr",

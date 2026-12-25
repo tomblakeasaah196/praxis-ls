@@ -18,7 +18,8 @@ const { logger } = require("../../config/logger");
 const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
 const { mailBrand, contextOrigin, PRODUCT } = require("../../services/mail-brand");
 const { organisationLanguage } = require("../../shared/notifications/mail/language");
-const { compose, PREFERENCES_PATH } = require("../../shared/notifications/mail/compose");
+const { compose, bell, PREFERENCES_PATH } = require("../../shared/notifications/mail/compose");
+const { WORDS } = require("../../shared/notifications/mail/words");
 const records = require("../../shared/notifications/mail/records");
 const { guarded } = require("../../shared/notifications/record-label");
 const { timezoneOf } = require("../dashboard/workspace/workspace.time");
@@ -50,6 +51,38 @@ async function gather(client, { entityRef = null, about = null }) {
   delete said.actorUserId;
   delete said.ref;
   return { about: said, record };
+}
+
+/**
+ * What the row, the pop-up and the phone say in French (WSP-03), or nulls when
+ * there are no French words and the reader keeps the English.
+ *
+ * From the words the email uses. A producer whose two lines are somebody's own
+ * words (a message, a mail) or that words them itself gives them as `fr`, whole
+ * or one of the two.
+ *
+ * Never throws: an alert that goes out in English is an alert; one that does not
+ * go out is not.
+ *
+ * @param {object} client  the producer's connection
+ * @param {object} alert   `{ eventTypeKey, title, body, entityRef }`
+ * @param {{ fr?: { title?: string, body?: string|null }|null, facts: () => Promise<{ about: object, record: object|null }> }} from
+ */
+async function inFrench(client, alert, { fr = null, facts }) {
+  const own = fr || {};
+  if (own.title && own.body !== undefined) return { titleFr: own.title, bodyFr: own.body };
+  let said = null;
+  if (WORDS[alert.eventTypeKey]) {
+    try {
+      const tz = await guarded(client, () => timezoneOf(client));
+      said = bell({ alert: { ...alert, ...(await facts()) }, lang: "fr", tz: tz || undefined });
+    } catch (err) {
+      logger.warn({ err, alert: alert.eventTypeKey }, "[notify] the alert is kept in English only"); // taxonomy: degraded-optional
+    }
+  }
+  const titleFr = own.title || (said && said.title) || null;
+  if (!titleFr) return { titleFr: null, bodyFr: null };
+  return { titleFr, bodyFr: own.body !== undefined ? own.body : (said && said.body) || null };
 }
 
 /** What every mail of one delivery shares: whose it is, where it opens, which clock. */
@@ -88,4 +121,4 @@ function draw({ notification, person, why, on }) {
   };
 }
 
-module.exports = { gather, setting, draw, companyOf, PREFERENCES_PATH };
+module.exports = { gather, inFrench, setting, draw, companyOf, PREFERENCES_PATH };

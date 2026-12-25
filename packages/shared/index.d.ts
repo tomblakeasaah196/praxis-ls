@@ -1870,6 +1870,40 @@ export type TaskStatusChange = {
   audience?: "mine" | "team" | "all";
   note?: string | null;
 };
+/** My Notes: what a note holds and how its lines are read (schemas/my-note.js). */
+export type NoteDoc = { type: "doc"; content?: unknown[]; [k: string]: unknown };
+export type NoteLine = {
+  text: string;
+  starred: boolean;
+  kind: "text" | "heading" | "bullet" | "number" | "todo";
+  /** How far it is indented. */
+  depth: number;
+  /** A ticked box. Always false for a line that is not one. */
+  done: boolean;
+};
+export type NoteStarredLine = { n: number; text: string; done: boolean };
+export type NoteDigest = {
+  /** The title, or the first line when there is none. */
+  label: string;
+  snippet: string;
+  text: string;
+  starred_lines: NoteStarredLine[];
+  todo_total: number;
+  todo_done: number;
+};
+export declare namespace myNote {
+  const MAX_TITLE: number;
+  const MAX_TEXT: number;
+  const PAGE: number;
+  function cleanDoc(doc: unknown): NoteDoc;
+  function linesOf(doc: unknown): NoteLine[];
+  function digest(note: { title?: string | null; doc: unknown }): NoteDigest;
+  function isBlank(note: { title?: string | null; doc: unknown }): boolean;
+  const save: z.ZodTypeAny;
+  const star: z.ZodTypeAny;
+  const list: z.ZodTypeAny;
+}
+
 export declare namespace workspaceTask {
   /** The most people an automatic task can come from. */
   const SENDERS_MAX: number;

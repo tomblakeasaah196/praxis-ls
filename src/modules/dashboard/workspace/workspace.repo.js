@@ -25,6 +25,7 @@ const APPROVAL_SELECT = `
          COALESCE(w.name, at.decision_label) AS workflow_name,
          (at.workflow_id IS NULL) AS decided_on_record,
          pcr.summary   AS subject,
+         pcr.summary_fr AS subject_fr,
          COALESCE(at.open_url, CASE pcr.party_kind
            WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
            WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text

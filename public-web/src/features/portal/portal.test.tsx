@@ -537,7 +537,15 @@ describe("an invoice's supporting documents", () => {
       vat_total: 100000,
       total_ttc: 1850000,
     },
-    lines: [{ label: "Port charges (PAD)", amount: 900000, tax: null, is_disbursement: true }],
+    lines: [
+      { label: "Port charges (PAD)", amount: 900000, tax: null, is_disbursement: true },
+      { label: "Customs formalities", amount: 850000, tax: null, is_disbursement: false },
+    ],
+    made_of: [
+      { label: "Services, taxed", amount: 350000 },
+      { label: "VAT 19.25%", amount: 100000 },
+      { label: "Paid on your behalf, no VAT", amount: 1400000 },
+    ],
     summary: INVOICE,
     how_to_pay: null,
     documents: {
@@ -575,6 +583,19 @@ describe("an invoice's supporting documents", () => {
     expect(document.body.textContent).not.toContain("Maersk demurrage");
     fireEvent.click(getByRole("button", { name: en.bill.docs.show }));
     getByText("Maersk demurrage");
+  });
+
+  it("reads as the printed invoice does: one row to a family, and what the total is made of", async () => {
+    stubApi(true, billing([200, { ok: true }]));
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, getByText } = await mount("/portal/billing");
+    fireEvent.click(getByText("FAC-2026-1182"));
+    const said = (el: Element | null | undefined) => el?.textContent?.replace(/\u00a0/g, " ");
+    expect(said((await findByText("Customs formalities")).closest("li"))).toBe("Customs formalities850,000 XAF");
+    const total = (label: string) => said(getByText(label).parentElement);
+    expect(total("Services, taxed")).toBe("Services, taxed350,000 XAF");
+    expect(total("VAT 19.25%")).toBe("VAT 19.25%100,000 XAF");
+    expect(total("Paid on your behalf, no VAT")).toBe("Paid on your behalf, no VAT1,400,000 XAF");
   });
 
   it("says so when the documents are too large to download together", async () => {
@@ -1126,7 +1147,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     quotation: {
       ...CARD,
       payment_terms_days: 30,
-      // What the total adds up from, and why a charge passed on has no VAT, in the PDF's own words.
+      // What the total adds up from, in the PDF's own words.
       totals: {
         ht: 1000000, vat: 100000, ttc: 1100000,
         made_of: [
@@ -1135,7 +1156,6 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
           { label: "Paid on your behalf, no VAT", amount: 400000 },
         ],
       },
-      at_cost_why: "Amounts we pay to third parties on your behalf.",
       // The price table's rows exactly as the PDF prints them.
       lines: [
         { kind: "group", label: "Port charges", qty: null, unit_price: null, amount: 400000, vat_rate: null, is_disbursement: true },
@@ -1232,12 +1252,10 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     // its lines, with the quantity only where there is more than one.
     const row = (text: string) => getByText(text).closest("li")?.textContent?.replace(/\u00a0/g, " ");
     await findByText("Port charges");
-    expect(row("Port charges")).toBe(`Port charges ${en.offer.atCost}400,000 XAF`);
+    expect(row("Port charges")).toBe("Port charges400,000 XAF");
     expect(row("Our services")).toBe("Our services");
     expect(row("Customs file")).toBe("Customs file250,000 XAF");
     expect(row("Truck to the warehouse")).toBe("Truck to the warehouse2.5 × 140,000 XAF350,000 XAF");
-    // A row with no VAT is not a missing tax: the page says why, as the PDF does.
-    getByText(/Amounts we pay to third parties on your behalf\./);
     getByText("FOB");
     getByText(en.offer.daysAfterInvoice.replace("{{days}}", "30"));
     // And what the total is made of: the two kinds of charge, each with its amount.

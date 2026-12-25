@@ -535,6 +535,10 @@ const TEXT_PAIRS = [
  */
 const APP_PAIRS = {
   client: [
+    // The accent as a glyph (My Notes on the rail, a star): non-text, 3:1.
+    ["--primary-mark on --card, non-text (light)", "primary-mark", "card", lightBody, AA_LARGE],
+    ["--primary-mark on --background, non-text (light)", "primary-mark", "background", lightBody, AA_LARGE],
+    ["--primary-mark on --card, non-text (dark)", "primary-mark", "card", darkBody, AA_LARGE],
     /*
      * ── THE CHAT BUBBLE, WHICH IS A GROUND ONE COMPONENT PAINTS AND ANOTHER
      *    WRITES ON ────────────────────────────────────────────────────────────
@@ -814,7 +818,7 @@ const names = Object.keys(INK_FOR).join("|");
 const INK_RE = new RegExp(
   // text-primary / hover:text-brand-blue — but never text-primary-ink or
   // text-primary-foreground, which are different tokens entirely.
-  String.raw`(?:^|[\s"'\`:])(?:[a-z-]+:)?text-(${names})\b(?!-(?:ink|foreground|fill))` +
+  String.raw`(?:^|[\s"'\`:])(?:[a-z-]+:)?text-(${names})\b(?!-(?:ink|mark|foreground|fill))` +
     // …or the arbitrary form: text-[rgb(var(--primary))], text-[var(--primary)]
     String.raw`|text-\[[^\]]*var\(--(${names})\)[^\]]*\]`,
   "g",

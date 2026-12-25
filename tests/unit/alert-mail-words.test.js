@@ -32,14 +32,12 @@ const CHOSEN = {
   "src/services/workflow/notify-approvals.js: approved": ["approval.approved", "approval.rejected"],
   "src/services/workflow/notify-approvals.js: escalation": ["approval.overdue", "approval.reminder"],
 };
-/** Bell only, on purpose (`inAppOnly`): it never becomes an email. */
-const BELL_ONLY = new Set(["approval.step"]);
 
 const { keys, unresolved } = alertKeys();
 const everyKey = [...new Set([
   ...keys.keys(), ...Object.keys(NOTIFIABLE), ...Object.values(CHOSEN).flat(),
   "document_vault.expiring", "document_vault.expired",
-])].filter((k) => !BELL_ONLY.has(k)).sort();
+])].sort();
 
 /** Every `[English, French]` in an entry, with a name for the failure message. */
 function lines(entry, at = "") {

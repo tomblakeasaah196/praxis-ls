@@ -43,6 +43,7 @@ const registry = require("../tenant/registry.service");
 const pooler = require("../tenant/pooler-stats.service");
 const provisioning = require("./provisioning.service");
 const { logger } = require("../../config/logger");
+const { capture } = require("../../shared/observability/capture");
 const { config } = require("../../config/env");
 const runtimeConfig = require("./runtime-config.service");
 
@@ -190,7 +191,7 @@ function statusFor(signals, thresholds = {}) {
     amber(`${signals.jobs_failed_24h} job failures in 24h`);
   }
   if (signals.error_count_24h > errorAmber) {
-    amber(`${signals.error_count_24h} errors in 24h`);
+    amber(`${signals.error_count_24h} open errors in 24h`);
   }
   if (signals.mail_verified === false) amber("mail domain not verified");
   if (signals.liveness_ms && signals.liveness_ms > livenessSlowMs) {
@@ -262,21 +263,55 @@ async function probeTenant(meta) {
   }
 }
 
-/** Per-tenant error counts from the tenant's own error log, if present. */
-async function errorSignals(meta) {
+/**
+ * Open errors per tenant in the last 24 hours, one query for the whole sweep.
+ *
+ * WHERE. platform.error_event, in the PLATFORM database: faults are kept there
+ * with a tenant_id, never in the tenant databases (migration 0090 says why).
+ * Until 25/12/2026 this opened each tenant database and asked for a table that
+ * is not there, so every sweep failed, the catch hid it, and the count was
+ * never known for anyone.
+ *
+ * WHAT IS COUNTED. Error GROUPS, not occurrences: the table holds one row per
+ * tenant and signature, so a loop that fired 4,000 times is 1 here. A group
+ * counts when it is
+ *   - fatal or error: a notice or a warning is recorded, not a failure;
+ *   - open: a fault marked fixed is no reason to colour a tenant today;
+ *   - last SEEN in the last 24 hours, whenever it began.
+ * That is what the Faults page lists for the tenant with Active, Fatal and
+ * Error, Last 24 Hours, and the first two are what the Open Faults tile counts
+ * (monitoring-faults.service.js). Change one and change the others.
+ *
+ * Returns a Map of the tenants that have any; a tenant that is not in it has
+ * none. Returns null when the read FAILED: not known, which is not zero.
+ */
+async function openErrorsByTenant() {
   try {
-    return await registry.withTenantConnection(meta, "live", async (client) => {
-      const { rows } = await client.query(
-        `SELECT count(*)::int AS n, max(created_at) AS last_at
-           FROM error_event WHERE created_at > now() - interval '24 hours'`,
-      );
-      return { error_count_24h: rows[0].n, last_error_at: rows[0].last_at };
-    });
-  } catch {
-    // No error_event table in this tenant, or it is unreachable — the liveness
-    // probe already covers unreachable, so this is simply "no signal".
-    return { error_count_24h: null, last_error_at: null };
+    const { rows } = await platformDb.query(
+      `SELECT tenant_id, count(*)::int AS n, max(last_seen) AS last_at
+         FROM platform.error_event
+        WHERE tenant_id IS NOT NULL
+          AND resolved_at IS NULL
+          AND level IN ('fatal', 'error')
+          AND last_seen > now() - interval '24 hours'
+        GROUP BY tenant_id`,
+    );
+    return new Map(rows.map((r) => [r.tenant_id, r]));
+  } catch (err) {
+    // A degraded read (class E, doc/ERROR_HANDLING.md): the sweep goes on, and
+    // the failure is one line in the log and one fault at notice, not one per
+    // tenant. The ticket screen says the count is not known.
+    logger.warn({ err }, "open errors per tenant not known for this health sweep");
+    capture(err, { origin: "worker", severity: "notice", route: "job/ops-sweep/health/open-errors" });
+    return null;
   }
+}
+
+/** One tenant's share of openErrorsByTenant(): a number, or null for not known. */
+function errorSignals(openErrors, tenantId) {
+  if (!openErrors) return { error_count_24h: null, last_error_at: null };
+  const own = openErrors.get(tenantId);
+  return { error_count_24h: own ? own.n : 0, last_error_at: own ? own.last_at : null };
 }
 
 /**
@@ -307,6 +342,8 @@ async function collectFleetHealth(opts = {}) {
     logger.warn({ err }, "fleet schema status unavailable for health sweep");
   }
 
+  const openErrors = await openErrorsByTenant();
+
   const poolStats = registry.poolStats();
   const poolByDb = new Map(poolStats.detail.map((p) => [p.db, p]));
 
@@ -322,7 +359,7 @@ async function collectFleetHealth(opts = {}) {
     const pool = poolByDb.get(meta.db_name) || {};
     const bouncer = poolerByDb.get(meta.db_name) || {};
     const liveness = await probeTenant(meta);
-    const errors = await errorSignals(meta);
+    const errors = errorSignals(openErrors, meta.tenant_id);
 
     // The ceiling this tenant's pool was actually built with. Per-tenant
     // (`tenant_database.pool_max`) with the deploy-wide default behind it —

@@ -72,6 +72,7 @@ const PROCESSORS = [
   // Sign-in history older than the retention window (security/session): one
   // bounded DELETE a tenant, once a day.
   { name: "session-retention", concurrency: 1, handler: require("./handlers/session-retention") },
+  { name: "notes-retention", concurrency: 1, handler: require("./handlers/notes-retention") },
   /**
    * Smart Comms link previews. Concurrency 2 rather than 1: the work is one
    * outbound HTTP request to a third party that may take seconds, and two
@@ -511,6 +512,11 @@ async function scheduleRecurring() {
   // nobody is waiting on the table the DELETE touches.
   await require("./queue-producer").enqueue("session-retention", "run", {}, {
     repeat: { pattern: "30 3 * * *", tz: "Africa/Douala" },
+    attempts: 1, removeOnComplete: 30, removeOnFail: 30,
+  });
+  // My Notes: what was deleted 30 days ago, and what a leaver left 90 days ago.
+  await require("./queue-producer").enqueue("notes-retention", "run", {}, {
+    repeat: { pattern: "40 3 * * *", tz: "Africa/Douala" },
     attempts: 1, removeOnComplete: 30, removeOnFail: 30,
   });
   // The relay's shared secret, when the console owns it. Every 10 minutes:
@@ -1467,6 +1473,11 @@ async function main() {
   // Faults the previous process could not write before it ended.
   require("../shared/observability/error-store").replaySpill();
   await initRedis();
+  // The Help Center's guide takes seconds to read, all of them on the one thread
+  // every job shares. The help-index job did it with the others already running,
+  // and their database connections timed out meanwhile (fault 0e40f52c). So it is
+  // read before the first job is taken, as server.js does before it listens.
+  require("../modules/help/help.service").warm();
   startWorkers();
   // Monitoring: the Worker check on Status reads this beat.
   require("../shared/observability/process-beat").start("worker");

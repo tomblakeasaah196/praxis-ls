@@ -236,13 +236,15 @@ function labelFromUserAgent(ua) {
   return os || browser || "This device";
 }
 
-async function notify(client, { userId, title, body, entityRef }) {
+async function notify(client, { userId, title, body, titleFr, bodyFr, entityRef }) {
   try {
     await notificationRepo.insertForUser(client, {
       userId,
       eventTypeKey: null,
       title,
       body,
+      titleFr,
+      bodyFr,
       entityRef,
       priority: "HIGH",
       category: "security",
@@ -386,6 +388,8 @@ async function verifyRegistration(client, { userId, attestation, challengeToken,
     userId,
     title: "A passkey was added to your account",
     body: `A passkey was added for "${row.label}". If this wasn't you, remove it in My security and change your password.`,
+    titleFr: "Une clé d'accès a été ajoutée à votre compte",
+    bodyFr: `Une clé d'accès a été ajoutée pour «\u00a0${row.label}\u00a0». Si ce n'était pas vous, supprimez-la dans Ma sécurité et changez votre mot de passe.`,
     entityRef: `webauthn_credential:${credIdB64}`,
   });
   logger.info({ user_id: userId, credential_id: credIdB64 }, "[webauthn] credential registered");
@@ -588,6 +592,8 @@ async function deleteCredential(client, { userId, credentialId }) {
     userId,
     title: "A passkey was removed from your account",
     body: `The passkey${row.label ? ` for "${row.label}"` : ""} can no longer sign you in. If this wasn't you, change your password.`,
+    titleFr: "Une clé d'accès a été supprimée de votre compte",
+    bodyFr: `La clé d'accès${row.label ? ` pour «\u00a0${row.label}\u00a0»` : ""} ne permet plus de vous connecter. Si ce n'était pas vous, changez votre mot de passe.`,
     entityRef: `webauthn_credential:${credentialId}`,
   });
   return { deleted: true };

@@ -362,8 +362,9 @@ totaux au-dessus de la liste. Les totaux suivent la recherche et le statut chois
 
 Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
 devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
-affiche 0 : il est facturé à son coût réel, TVA du fournisseur comprise, et une phrase sous le total le dit. Le
-total montre ensuite vos prestations, leur TVA et ce que vous payez pour le client, chacun sur sa ligne.
+affiche 0 : il est facturé au montant que vous payez, TVA du fournisseur comprise. Une famille qui réunit vos
+honoraires et des sommes payées pour le client reste une seule ligne. Le total montre ensuite vos prestations,
+leur TVA et ce que vous payez pour le client, chacun sur sa ligne. La facture s'imprime de la même façon.
 
 Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux

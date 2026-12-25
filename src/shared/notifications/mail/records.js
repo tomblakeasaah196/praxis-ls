@@ -560,10 +560,12 @@ const REGISTRY = {
   party_change: {
     a: ["a record change", "une modification de fiche", "la modification de fiche"], f: true,
     from: "party_change_request t LEFT JOIN app_user u ON u.user_id = t.requested_by", pk: "t.change_request_id",
-    cols: { kind: "t.party_kind", change: "t.summary", by: "u.full_name", reason: short("NULLIF(t.reason, '')"), at: instant("t.requested_at") },
+    cols: { kind: "t.party_kind", change: "t.summary", change_fr: "t.summary_fr", by: "u.full_name", reason: short("NULLIF(t.reason, '')"), at: instant("t.requested_at") },
     card: (r, k) => ({
       by: r.by, at: r.at,
-      facts: [[["Change", "Modification"], r.change], [["Record", "Fiche"], words(PARTY, r.kind, k)], [["Why", "Motif"], r.reason], [["Asked by", "Demandé par"], r.by]],
+      // It has no number: what it changes is what names it in the bell.
+      line: (k.lang === "fr" && r.change_fr) || r.change,
+      facts: [[["Change", "Modification"], (k.lang === "fr" && r.change_fr) || r.change], [["Record", "Fiche"], words(PARTY, r.kind, k)], [["Why", "Motif"], r.reason], [["Asked by", "Demandé par"], r.by]],
     }),
   },
   client: {

@@ -7,7 +7,10 @@
 const mockReport = jest.fn(async () => ({}));
 jest.mock("../../src/shared/observability/error-reporter", () => ({ report: (...a) => mockReport(...a) }));
 
+const fs = require("fs");
 const http = require("http");
+const os = require("os");
+const path = require("path");
 const express = require("express");
 const request = require("supertest");
 
@@ -17,8 +20,13 @@ const PERSON = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebK
 const styles = (file) => ({ kind: "chunk", surface: "public-web", severity: "warning", name: "StylesLoadFailed", message: "A page's styles would not load, even on a second try: it was shown without them", detail: { file, online: true } });
 const code = (file) => ({ kind: "chunk", surface: "public-web", severity: "error", name: "ChunkLoadFailed", message: "A page's code would not load, even after a reload", detail: { error: `Failed to fetch dynamically imported module: https://site.example.test${file}` } });
 
+const RUNNING = "a".repeat(40);
+const KEPT = "b".repeat(40);
+const LONG_GONE = "c".repeat(40);
+
 let site;
 let asked;
+let archive;
 
 /**
  * Our own server, with one stylesheet and one piece of code in its build. It
@@ -28,7 +36,8 @@ beforeAll(async () => {
   const app = express();
   site = http.createServer(app);
   await new Promise((r) => site.listen(0, "127.0.0.1", r));
-  process.env.PORT = String(site.address().port);
+  archive = fs.mkdtempSync(path.join(os.tmpdir(), "site-files-"));
+  Object.assign(process.env, { PORT: String(site.address().port), BUILD_SHA: RUNNING, PUBLIC_ASSET_ARCHIVE_PATH: archive });
   app.use(require("../../src/routes/client-errors").router);
   app.use("/public-assets", (req, res) => {
     asked.push(`${req.method} ${req.headers.host} ${req.path}`);
@@ -38,9 +47,18 @@ beforeAll(async () => {
     return res.status(404).end();
   });
 });
-afterAll(() => new Promise((r) => site.close(r)));
+afterAll(async () => {
+  await new Promise((r) => site.close(r));
+  fs.rmSync(archive, { recursive: true, force: true });
+});
+/** The versions whose files are kept (asset-archive.js). */
+function keep(...versions) {
+  for (const f of fs.readdirSync(archive)) fs.rmSync(path.join(archive, f));
+  for (const v of versions) fs.writeFileSync(path.join(archive, `version-${v}.txt`), "");
+}
 beforeEach(() => {
   asked = [];
+  keep(RUNNING, KEPT);
   mockReport.mockClear();
 });
 
@@ -74,6 +92,35 @@ describe("a robot that says a file would not load", () => {
 
   test("is still a fault for anything else that went wrong", async () => {
     expect(await send({ kind: "render", fatal: true, name: "TypeError", message: "x is undefined" }, ROBOT)).toBe(1);
+  });
+});
+
+/** 67e8c4d4 again, 24/12/2026 22:43: Bing's copy of the page was older than the files. */
+describe("a robot reading its own old copy of a page", () => {
+  const gone = (release) => ({ ...code("/public-assets/message-button-CQc4LGQa.js"), release });
+
+  test("from a version older than the files we keep, is not a fault", async () => {
+    expect(await send(gone(LONG_GONE), ROBOT)).toBe(0);
+  });
+
+  test("from a version whose files we keep, is one: a file of it is lost", async () => {
+    expect(await send(gone(KEPT), ROBOT)).toBe(1);
+    expect(await send(gone(RUNNING), ROBOT)).toBe(2);
+  });
+
+  test("is one when it does not say which version, or says something else", async () => {
+    expect(await send(gone(undefined), ROBOT)).toBe(1);
+    expect(await send(gone("unknown"), ROBOT)).toBe(2);
+    expect(await send(gone({ toString: "x" }), ROBOT)).toBe(3);
+  });
+
+  test("is one when we keep no files at all: then nothing says its copy is old", async () => {
+    keep();
+    expect(await send(gone(LONG_GONE), ROBOT)).toBe(1);
+  });
+
+  test("and a person on that same old page is always believed", async () => {
+    expect(await send(gone(LONG_GONE), PERSON)).toBe(1);
   });
 });
 

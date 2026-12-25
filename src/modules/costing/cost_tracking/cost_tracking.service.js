@@ -95,6 +95,7 @@ async function recordCostInner(client, opts) {
     requesterUserId: actor.user_id || null,
     amount,
     docLabel: "cost entry",
+    docLabelFr: "ce coût",
   });
   await emitEvent(client, { eventTypeKey: events.RECORDED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.RECORDED, moduleKey: events.MODULE, entityRef: "cost_entry:" + costEntry.cost_entry_id, after: costEntry, ip });

@@ -404,6 +404,7 @@ describe("the words a person types are not kept (§8.5)", () => {
   it("an access-log line keeps a search's path and loses its words", () => {
     expect(loggableUrl("/api/tenant/search?q=facture%200042&limit=5")).toBe("/api/tenant/search?[words not kept]");
     expect(loggableUrl("/api/tenant/search/?q=how%20to")).toBe("/api/tenant/search/?[words not kept]");
+    expect(loggableUrl("/api/tenant/my-notes?q=salary")).toBe("/api/tenant/my-notes?[words not kept]");
   });
 
   it("leaves every other address as it was", () => {

@@ -419,16 +419,20 @@ async function clientView(client, { clientId }) {
 /**
  * One invoice as its client reads it (meeting 5 — the portal showed a number
  * and a total and nothing about what was billed). The lines come back GROUPED
- * by client heading × nature, the same way the printed invoice groups them
- * (templates/client-headings.groupLines), so the portal and the PDF can never
- * show the client two different breakdowns of one invoice. The costing detail
- * stays ours.
+ * one to a family, the same way the printed invoice groups them
+ * (templates/client-headings.groupLines), with what the total adds up from in
+ * the paper's own words (templates/client-totals), so the portal and the PDF
+ * can never show the client two different breakdowns of one invoice. The
+ * costing detail stays ours.
  */
 async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   if (!clientId) throw new AppError("CLIENT_REQUIRED", "client_id required", 422);
   const out = await repo.clientInvoiceWithLines(client, { clientId, invoiceId });
   if (!out) throw new AppError("NOT_FOUND", "No such invoice for this client", 404);
   const { groupLines } = require("../../services/documents/templates/client-headings");
+  const { withVat } = require("../../services/documents/templates/vat-amounts");
+  const { madeOf } = require("../../services/documents/templates/client-totals");
+  const { decimalsOf } = require("../../services/documents/templates/kit");
   const language = lang === "en" ? "en" : "fr";
   const lines = out.lines.map((l) => ({
     label: l.label,
@@ -444,6 +448,11 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
     client_heading_sort: l.client_heading_sort ?? null,
   }));
   const i = out.invoice;
+  const decimals = decimalsOf(i.currency);
+  const made = madeOf({
+    lines: withVat(lines, { total: i.vat_total, decimals }) || lines,
+    services: i.service_ht, passedOn: i.disbursement_total, vatTotal: i.vat_total, decimals,
+  });
   return {
     invoice: {
       invoice_id: i.invoice_id, doc_number: i.doc_number, issued_on: i.issued_on,
@@ -454,6 +463,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
     lines: groupLines(lines, language, out.registry).map((g) => ({
       label: g.label, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement,
     })),
+    made_of: made.map((r) => ({ label: r.label[language], amount: r.amount })),
   };
 }
 

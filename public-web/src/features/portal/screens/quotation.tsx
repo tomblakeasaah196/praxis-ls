@@ -220,12 +220,6 @@ export function QuotationPage() {
           ))}
           <Total label={t("portal.offer.ttc")} value={money(q.totals.ttc, q.currency)} strong />
         </dl>
-        {/* The sentence the PDF prints: a line with no VAT is not a missing tax. */}
-        {q.at_cost_why ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            <span className="font-semibold">{t("portal.offer.atCost")}</span> {q.at_cost_why}
-          </p>
-        ) : null}
       </section>
 
       {open ? (
@@ -287,22 +281,12 @@ function Fact({ label, value, mono }: { label: string; value: string | null | un
 
 /** One printed row: a family's amount, or its name and then its lines. */
 function Line({ line, currency }: { line: QuotationLine; currency: string }) {
-  const { t } = useTranslation();
   if (line.kind === "family") return <li className="pt-4 pb-1.5 text-sm font-bold text-foreground">{line.label}</li>;
   const each = line.kind === "line" && line.qty !== null && line.qty !== 1 && line.unit_price !== null;
   return (
     <li className={cn("flex items-start justify-between gap-4 py-2.5", line.kind === "line" && "pl-3")}>
       <span className="min-w-0 text-sm text-foreground">
         {line.label}
-        {/* A space before the mark, not a margin: on a line of its own it then starts where the name does. */}
-        {line.is_disbursement ? (
-          <>
-            {" "}
-            <span className="align-middle">
-              <Pill plain>{t("portal.offer.atCost")}</Pill>
-            </span>
-          </>
-        ) : null}
         {each ? <span className="pt-num block text-muted-foreground">{`${quantity(line.qty as number)} × ${money(line.unit_price, currency)}`}</span> : null}
       </span>
       <span className="pt-num shrink-0 text-sm font-semibold text-foreground">{money(line.amount, currency)}</span>

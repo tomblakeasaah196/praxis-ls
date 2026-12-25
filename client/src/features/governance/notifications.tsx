@@ -6,7 +6,7 @@
 
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
-import { alertWords } from "@/lib/server-words";
+import { alertOf } from "@/lib/server-words";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -41,6 +41,9 @@ type Notification = {
   category?: string | null;
   title: string;
   body?: string | null;
+  /** The same in French, empty on an alert written before 15795. */
+  title_fr?: string | null;
+  body_fr?: string | null;
   entity_ref?: string | null;
   /** Stamped at write time (migration 13793); null on rows older than it, which
    *  `notificationLink` resolves from `entity_ref` instead. */
@@ -449,7 +452,7 @@ export function NotificationsPage() {
        */
       label: tr("Notification"),
       render: (r) => {
-        const said = alertWords(r.title, r.body, r.event_type_key);
+        const said = alertOf(r);
         const linked = notificationLink(r);
         const target = linked && canOpen(linked.url) ? linked : null;
         const heading = (
@@ -483,7 +486,7 @@ export function NotificationsPage() {
             {said.body && (
               // Two lines at most, and it wraps: kept on one line, the longest
               // message pushed the row's own button out of the table.
-              <div className="line-clamp-2 text-xs text-muted-foreground">
+              <div className="line-clamp-2 whitespace-pre-line text-xs text-muted-foreground">
                 {said.body}
               </div>
             )}

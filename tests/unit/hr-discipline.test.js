@@ -215,6 +215,8 @@ describe("sanctioning from the query", () => {
     expect(row.approved_by).toBeUndefined();
     expect(emitEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ eventTypeKey: "hr_sanction.approval_requested" }));
     const [, recipients, opts] = notifications.notifyMany.mock.calls[0];
+    // Read inside the app: the kind and the reason, not the email's "sign in to read it".
+    expect(opts.fr.body).toMatch(/^(Suspension|Rétrogradation|Licenciement|Amende)\. ./);
     expect(recipients).toEqual(["ceo-user"]); // the issuer is not asked to approve their own
     expect(opts).toMatchObject({ priority: "HIGH", url: "/hr/discipline?sanction=s-1" });
   });

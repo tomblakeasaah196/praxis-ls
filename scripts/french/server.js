@@ -62,6 +62,13 @@ const NAMES = [
   ["noun", "change", (keys) => keys.has("table") && keys.has("pk")],
   ["label", "record", (keys) => keys.has("moduleKey") && !keys.has("pk") && !keys.has("module")],
 ];
+/** `fr: { title, body }` beside them is the French the alert is kept with (migration 15795): there is nothing to look up. */
+const inFrench = (n) => {
+  const node = unwrap(n);
+  if (node?.type === "LogicalExpression") return [node.left, node.right].flatMap(inFrench);
+  if (node?.type === "ConditionalExpression") return [node.consequent, node.alternate].flatMap(inFrench);
+  return node?.type === "ObjectExpression" ? [node] : [];
+};
 /** The bell says each side of a " · " by itself. */
 const PARTS = " · ";
 const LOGS = /(^|\.)(logger|log|console|report)(\.|$)|^(report|reportFailure|log)$/;
@@ -334,6 +341,7 @@ function serverSentences({ root, sources = null }) {
   const passesOn = new Map();
   const out = [];
   const visited = new Set();
+  const french = new Set();
 
   /** `n` is said to a person. `by` is what cuts it into parts said one by one, `as` what its key ends with. */
   const say = (n, at, names, fn, { like = reads, by = null, as = null } = {}) => {
@@ -407,7 +415,8 @@ function serverSentences({ root, sources = null }) {
         const made = [...around, at.values].find((map) => map.has(node.left.object.name))?.get(node.left.object.name) ?? [];
         for (const e of made) if (e.type === "NewExpression" && nameOf(e.callee) === "Error") grew = say(e.arguments[0], at, around, inside) || grew;
       }
-      if (node.type === "ObjectExpression" && !silent && !/\.ai\.js$/.test(at.file)) {
+      if (node.type === "ObjectExpression") for (const p of node.properties) if (p.key?.name === "fr") inFrench(p.value).forEach((n) => french.add(n));
+      if (node.type === "ObjectExpression" && !silent && !french.has(node) && !/\.ai\.js$/.test(at.file)) {
         const keys = new Set(node.properties.map((p) => p.key && (p.key.name || p.key.value)));
         const alert = isAlert(keys) || (inCatalogue(at.file) && keys.has("title"));
         for (const p of alert ? node.properties : []) {
