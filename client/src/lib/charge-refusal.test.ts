@@ -59,8 +59,19 @@ describe("a charge that may not be billed, or not at that price", () => {
     expect(creditRefusal(unnamed)).toBe(said);
   });
 
+  it("a charge no longer offered is named with what takes its place, told apart by the code", () => {
+    const retired = refused("CHARGE_RETIRED", [
+      { label: "Ocean Freight", label_fr: "Fret Maritime", code: "#D081", instead: { label_en: "Ocean Freight", label_fr: "Fret Maritime", code: "#R021" } },
+      { label: "Old Fee", label_fr: "Ancien Frais", code: "#D900", instead: null },
+    ]);
+    expect(chargeRefusal(retired)).toBe("Ocean Freight (#D081) is no longer offered. Use Ocean Freight (#R021). Old Fee (#D900) is no longer offered. Choose another charge.");
+    setLang("fr");
+    expect(chargeRefusal(retired)).toBe("Fret Maritime (#D081) n'est plus proposé. Utilisez Fret Maritime (#R021). Ancien Frais (#D900) n'est plus proposé. Choisissez un autre frais.");
+  });
+
   it("anything else reads as the server said it", () => {
     expect(chargeRefusal(refused("CHARGE_NEVER_BILLED"))).toBe("The server's own words.");
+    expect(chargeRefusal(refused("CHARGE_RETIRED"))).toBe("The server's own words.");
     expect(chargeRefusal(refused("LOCKED", both))).toBe("The server's own words.");
   });
 });

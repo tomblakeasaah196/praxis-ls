@@ -1339,6 +1339,8 @@ export declare namespace dictionarySibling {
     context: "billed" | "own" | null | undefined,
     direction: string,
     siblings: readonly T[],
+    /** `retired`: the line's own charge is no longer offered. */
+    line?: { retired?: boolean },
   ): { to: T; to_mode: SiblingMode; reason: { en: string; fr: string } } | null;
 }
 

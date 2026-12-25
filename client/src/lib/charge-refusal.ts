@@ -1,11 +1,22 @@
 import { ApiError } from "@/lib/api-client";
-import { readerName } from "@/lib/dict-label";
+import { dictLabel, readerName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
 import { tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 
+type Named = { label?: string; label_fr?: string; label_en?: string; code?: string };
+
 /** A line the server refused, as it comes beside its words. */
-type Refused = { line_no?: number; label?: string; billed_as?: { label_en?: string | null; label_fr?: string | null }[] };
+type Refused = Named & {
+  line_no?: number;
+  /** What a client is billed in the place of our own cost. */
+  billed_as?: { label_en?: string | null; label_fr?: string | null }[];
+  /** What takes the place of a charge no longer offered. */
+  instead?: Named | null;
+};
+
+/** "Ocean Freight (#R003)": the charge it replaces has the same name, so the code tells them apart. */
+const withCode = (c: Named) => `${dictLabel({ label_en: c.label_en ?? c.label, label_fr: c.label_fr })} (${c.code})`;
 
 /** What to do about a line that names no charge: a quotation lets one be typed by hand. */
 export const pickCharge = ({ line_no: n, label }: { line_no?: number; label?: string }) =>
@@ -14,14 +25,19 @@ export const pickCharge = ({ line_no: n, label }: { line_no?: number; label?: st
     : tv("Pick the charge for line {{n}}, or remove that line.", { n: n ?? "" });
 
 /**
- * Why a charge may not be on a client's quotation or invoice, in the reader's
- * language. The server answers in English and names the charges inside its
+ * Why a charge may not be on a costing, a quotation or an invoice, in the
+ * reader's language. The server answers in English and names the charges inside its
  * sentence, so no dictionary can carry it; they also come beside it, and the
  * sentence is written here from those. Any other failure reads as usual.
  */
 export function chargeRefusal(e: unknown): string {
   const at = e instanceof ApiError ? (e.fields as unknown as { lines?: Refused[] } | undefined)?.lines : null;
   if (Array.isArray(at) && at.length && (e as ApiError).code === "LINE_NEEDS_CHARGE") return at.map(pickCharge).join(" ");
+  if (Array.isArray(at) && at.length && (e as ApiError).code === "CHARGE_RETIRED") {
+    return at.map((l) => (l.instead
+      ? tv("{{charge}} is no longer offered. Use {{instead}}.", { charge: withCode(l), instead: withCode(l.instead) })
+      : tv("{{charge}} is no longer offered. Choose another charge.", { charge: withCode(l) }))).join(" ");
+  }
   // One charge on two lines, a box of each size, is named once.
   const names = Array.isArray(at) ? [...new Set(at.map((l) => l.label).filter(Boolean))].join(", ") : "";
   if (names && (e as ApiError).code === "CHARGE_NEVER_BILLED") {

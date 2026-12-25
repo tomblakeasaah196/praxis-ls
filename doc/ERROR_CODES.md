@@ -211,6 +211,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CERTIFICATE_NOT_KEPT` | 500 | — |
 | `CHANGE_ALREADY_PENDING` | 409 | — |
 | `CHARGE_NEVER_BILLED` | 422 | — |
+| `CHARGE_RETIRED` | 422 | — |
 | `CHECKLIST_CANCELLED` | — | — |
 | `CHECKLIST_CLOSED` | — | — |
 | `CHECKLIST_HAS_WORK` | — | — |

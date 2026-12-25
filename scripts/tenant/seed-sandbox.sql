@@ -71,6 +71,8 @@ DECLARE
   -- dictionary items
   v_di_freight uuid; v_di_transit uuid; v_di_doc uuid; v_di_handling uuid;
   v_di_customs uuid; v_di_thc uuid; v_di_fuel uuid; v_di_ins uuid; v_di_comm uuid;
+  -- freight is our own sale (15815), or still paid on behalf in a company not changed yet
+  v_sold boolean;
   -- tax codes (looked up from the 9010 seed)
   v_tc_std uuid; v_tc_zero uuid;
   -- treasury
@@ -295,7 +297,8 @@ BEGIN
   -- below lands in the sandbox schema, and live.dictionary_item is not
   -- reachable from it. The prices and shipping-line data set here are
   -- deliberately sandbox-local for that reason.
-  SELECT dictionary_item_id INTO v_di_freight  FROM dictionary_item WHERE code = '#D081';  -- Ocean Freight
+  SELECT dictionary_item_id, direction = 'REVENUE' INTO v_di_freight, v_sold FROM dictionary_item
+   WHERE lower(label_en) = 'ocean freight' AND is_active ORDER BY (direction = 'REVENUE') DESC, code LIMIT 1;
   SELECT dictionary_item_id INTO v_di_transit  FROM dictionary_item WHERE code = '#R010';  -- Service Charges
   SELECT dictionary_item_id INTO v_di_doc      FROM dictionary_item WHERE code = '#D028';  -- Documentation Fee
   SELECT dictionary_item_id INTO v_di_handling FROM dictionary_item WHERE code = '#D049';  -- Equipment & Cargo Handling
@@ -315,7 +318,7 @@ BEGIN
 
   -- Sandbox-local demo pricing on the shared catalogue rows.
   UPDATE dictionary_item SET default_price = v.price, service_type_key = v.svc
-    FROM (VALUES ('#D081',1800000::numeric,'SEA_FREIGHT_IMPORT'),
+    FROM (VALUES ((SELECT code::text FROM dictionary_item WHERE dictionary_item_id = v_di_freight),1800000::numeric,'SEA_FREIGHT_IMPORT'),
                  ('#R010', 350000,NULL), ('#D028',  75000,NULL),
                  ('#D049', 220000,NULL), ('#D078', 120000,NULL))
          AS v(code, price, svc)
@@ -550,12 +553,11 @@ BEGIN
   -- ==========================================================================
   INSERT INTO costing (dossier_id,doc_number,margin_percent,status)
     VALUES (v_do1,'SBX-CST-0001',18.5,'APPROVED_LOCKED') RETURNING costing_id INTO v_co1;
-  -- Ocean freight is a disbursement in the real catalogue (#D081): the carrier
-  -- bills it, we advance it, the client repays it at cost. The flag follows the
-  -- item's direction — a costing line that disagrees with its own dictionary
-  -- item teaches the operator the wrong thing.
+  -- Ocean freight is ours: bought from the carrier, resold with our margin
+  -- (15815). The flag follows the charge's own nature, v_sold: a costing line
+  -- that disagrees with its dictionary item teaches the operator the wrong thing.
   INSERT INTO costing_line (costing_id,dictionary_item_id,label,qty,unit_cost,is_disbursement) VALUES
-    (v_co1,v_di_freight,'Fret maritime 40ft',40,2000000,true),
+    (v_co1,v_di_freight,'Fret maritime 40ft',40,2000000,NOT v_sold),
     (v_co1,v_di_customs,'Droits de douane',1,8500000,true),
     (v_co1,v_di_thc,'THC',40,180000,true);
   INSERT INTO costing (dossier_id,doc_number,margin_percent,status)
@@ -565,23 +567,30 @@ BEGIN
     (v_do1,v_di_freight,'Fret',80000000);
 
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,costing_id,quote_request_id,margin_percent,total_ht,total_ttc,status,valid_until)
-    VALUES ('SBX-QUO-0001',v_ent1,v_cl1,v_do1,v_co1,v_rq1,18.5,94800000,112318500,'SENT',CURRENT_DATE+20) RETURNING quotation_id INTO v_q1;
+    VALUES ('SBX-QUO-0001',v_ent1,v_cl1,v_do1,v_co1,v_rq1,18.5,0,0,'SENT',CURRENT_DATE+20) RETURNING quotation_id INTO v_q1;
   INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_cost,unit_price,is_disbursement,tax_code_id,line_no) VALUES
-    (v_q1,v_di_freight,'Fret maritime 40ft',40,2000000,2400000,true,NULL,1),
+    (v_q1,v_di_freight,'Fret maritime 40ft',40,2000000,CASE WHEN v_sold THEN 2400000 ELSE 2000000 END,NOT v_sold,CASE WHEN v_sold THEN v_tc_std END,1),
     (v_q1,v_di_transit,'Commission de transit',40,250000,350000,false,v_tc_std,2),
     (v_q1,v_di_customs,'Droits de douane (débours)',1,8500000,8500000,true,NULL,3);
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,margin_percent,total_ht,total_ttc,status,valid_until)
-    VALUES ('SBX-QUO-0002',v_ent1,v_cl3,v_do3,22.0,23560000,24052800,'DRAFT',CURRENT_DATE+30) RETURNING quotation_id INTO v_q2;
+    VALUES ('SBX-QUO-0002',v_ent1,v_cl3,v_do3,22.0,0,0,'DRAFT',CURRENT_DATE+30) RETURNING quotation_id INTO v_q2;
   -- A draft priced on its worksheet (owner, 17/12/2026): each line with its
   -- cost, so the Help picture shows the margin as Sales see it. Each charge
   -- keeps its catalogue nature (E2E-09): the disbursements at cost, the
-  -- margin on our fees and the commission on disbursements (#R001).
+  -- margin on the freight and our fees, 5% on what we advance (#R001).
   INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_cost,unit_price,is_disbursement,tax_code_id,line_no) VALUES
-    (v_q2,v_di_freight,'Fret maritime 20ft',10,1600000,1600000,true,NULL,1),
+    (v_q2,v_di_freight,'Fret maritime 20ft',10,1600000,CASE WHEN v_sold THEN 1850000 ELSE 1600000 END,NOT v_sold,CASE WHEN v_sold THEN v_tc_std END,1),
     (v_q2,v_di_handling,'Manutention',10,150000,150000,true,NULL,2),
     (v_q2,v_di_customs,'Droits de douane',1,3500000,3500000,true,NULL,3),
     (v_q2,v_di_transit,'Commission de transit',1,900000,1500000,false,v_tc_std,4),
-    (v_q2,v_di_comm,'Commission sur débours',1,0,1060000,false,v_tc_std,5);
+    (v_q2,v_di_comm,'Commission sur débours',1,0,CASE WHEN v_sold THEN 250000 ELSE 1050000 END,false,v_tc_std,5);
+  -- Their totals are what their lines come to, as the product works them out.
+  UPDATE quotation q SET total_ht = s.ht, total_ttc = s.ht + s.vat
+    FROM (SELECT l.quotation_id, SUM(l.qty * l.unit_price) AS ht,
+                 SUM(ROUND(l.qty * l.unit_price * COALESCE(tc.rate_percent, 0) / 100)) AS vat
+            FROM quotation_line l LEFT JOIN tax_code tc ON tc.tax_code_id = l.tax_code_id
+           WHERE l.quotation_id IN (v_q1, v_q2) GROUP BY l.quotation_id) s
+   WHERE q.quotation_id = s.quotation_id;
 
   INSERT INTO extra_charge_simulation (dossier_id,shipping_line,container_variant,free_days,out_of_port_on,total_amount)
     VALUES (v_do1,'Maersk','40ft',7,CURRENT_DATE-2,450000);
@@ -589,16 +598,14 @@ BEGIN
   -- ==========================================================================
   -- 5. FINANCE (documents in pre-posting states; entry_id NULL — see header)
   -- ==========================================================================
-  -- Freight advanced for the client (#D081, disbursement — no VAT of ours) plus
-  -- our commission on it (#R001, revenue — VAT at 19.25%). This is the shape a
-  -- forwarder's proforma actually takes, and the reason the catalogue keeps
-  -- "Commission on Disbursements" as a separate revenue line: the margin is
-  -- charged explicitly instead of being buried in a marked-up freight figure.
+  -- Customs duties advanced for the client (#D030, disbursement, no VAT of ours)
+  -- plus our commission on them (#R001, revenue, VAT at 19.25%): what we pay for
+  -- the client is billed at cost, and what we earn on it is a line of its own.
   --   service_ht 3 500 000 · VAT 673 750 · disbursements 35 000 000
   INSERT INTO invoice (entity_id,client_id,dossier_id,type,doc_number,service_ht,disbursement_total,vat_total,total_ttc,status,payment_due_on,issued_by)
     VALUES (v_ent1,v_cl1,v_do1,'PROFORMA','SBX-PRO-0001',3500000,35000000,673750,39173750,'ISSUED_LOCKED',CURRENT_DATE+15,NULL) RETURNING invoice_id INTO v_inv1;
   INSERT INTO invoice_line (invoice_id,dictionary_item_id,label,qty,unit_price,is_disbursement,tax_code_id,line_ht,line_no) VALUES
-    (v_inv1,v_di_freight,'Fret maritime (acompte 50%)',1,35000000,true,NULL,35000000,1),
+    (v_inv1,v_di_customs,'Droits de douane (provision)',1,35000000,true,NULL,35000000,1),
     (v_inv1,v_di_comm,'Commission sur débours',1,3500000,false,v_tc_std,3500000,2);
 
   --   service_ht 7 000 000 · VAT 1 347 500 · disbursements 13 500 000

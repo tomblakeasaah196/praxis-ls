@@ -76,6 +76,24 @@ describe("@praxis/shared dictionarySibling", () => {
     expect(sib.mismatch("billed", "EXPENSE", [EXP])).toBeNull(); // nothing to switch to
     expect(sib.mismatch(null, "EXPENSE", [EXP, DEB])).toBeNull();
   });
+
+  it("an own cost the client pays for is billed as our service when nothing of it is paid on behalf (QUO-03)", () => {
+    const SERVICE = { ...DEB, dictionary_item_id: "r021", direction: "REVENUE" };
+    const own = sib.mismatch("billed", "EXPENSE", [EXP, SERVICE]);
+    expect(own).toMatchObject({ to: SERVICE, to_mode: "service" });
+    expect(own.reason.en).toMatch(/bill it as our own service/);
+    expect(sib.mismatch("billed", "EXPENSE", [EXP, DEB, SERVICE]).to).toBe(DEB);
+  });
+
+  it("a retired line is told what is offered today, whichever document it is on (QUO-03)", () => {
+    const SERVICE = { ...DEB, dictionary_item_id: "r021", direction: "REVENUE" };
+    const retired = { retired: true };
+    expect(sib.mismatch("billed", "DISBURSEMENT", [EXP, SERVICE], retired)).toMatchObject({ to: SERVICE, to_mode: "service" });
+    expect(sib.mismatch("billed", "DISBURSEMENT", [EXP, SERVICE], retired).reason.fr).toMatch(/n'est plus proposée/);
+    expect(sib.mismatch("own", "DISBURSEMENT", [EXP, SERVICE], retired)).toMatchObject({ to: EXP, to_mode: "own" });
+    expect(sib.mismatch("billed", "DISBURSEMENT", [], retired)).toBeNull();
+    expect(sib.mismatch(null, "DISBURSEMENT", [EXP, SERVICE], retired)).toBeNull();
+  });
 });
 
 describe("searchItems — a service appears once", () => {
