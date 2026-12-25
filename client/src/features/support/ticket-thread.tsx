@@ -91,7 +91,7 @@ function AttachmentImage({ att }: { att: TicketAttachment }) {
       type="button"
       onClick={() => window.open(url, "_blank", "noopener")}
       className="block rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={tv("{{label}}: {{value}}", { label: tr("Open image"), value: att.file_name })}
+      aria-label={tv("{{label}}: {{value}}", { label: tr("Open Image"), value: att.file_name })}
       title={att.file_name}
     >
       <img
