@@ -310,8 +310,12 @@ list. Every quotation, costing sheet, purchase order, cash request and invoice l
 | The gear | Opens **Dictionary Settings** ([Dictionary Settings](#mds-dict-settings)) |
 | The ⋮ beside the gear | Holds **Import** ([Import Dictionary Lines](#mds-dict-import)) |
 
-A line's code says its direction: `#R` for a revenue, `#E` for an expense, `#D` for a disbursement (a
-débours, paid for the client and passed through) and `#A` for an asset, such as a deposit that comes back.
+A line's code says its direction: `#R` for a revenue, `#E` for an expense, `#D` for a disbursement
+(paid for the client and passed through) and `#A` for an asset, such as a deposit that comes back.
+
+A service you buy and resell, such as ocean, inland or air freight, has two lines under one name. `Ocean
+Freight` (`#R`) is what the client is billed, with your margin and your VAT. `Ocean Freight (Own Cost)`
+(`#E`) is where the carrier's bill is posted. A carrier's rate can be set on either.
 
 The line's page shows its names, its pills (direction, **Active** or **Inactive**), how many costings, cash
 requests, invoices, purchase orders and rates use it (press one to open them, if your role may), and its
@@ -369,7 +373,8 @@ rule, or no invoice can carry it.
 
 Changing a line's **Direction** gives it a new code, and asks first: its old number is given back. Making a
 line an **Overhead / Admin** one takes it off the services that offer it, and asks first too. A deactivated
-line is no longer offered on new documents; documents that already carry it keep it.
+line is no longer offered on new documents; documents that already carry it keep it. If a new line of a
+costing sheet or an invoice still names it, saving is refused and the message says which line to use instead.
 
 #### Messages You May See
 
@@ -482,7 +487,7 @@ whole.
    ![Setting a rate](shot:mds-rate-set)
 3. Enter the **Rate**. Pick another currency with **Other Currency** if it is not your base currency.
 4. Tick **Price includes VAT** if the figure you have includes VAT: the rate kept is the figure before VAT.
-   A disbursement has no such box, because a débours carries no VAT of yours.
+   A disbursement has no such box, because it carries no VAT of yours.
 5. Choose **Effective From**, the day the rate starts. Under it, the dialog says what happens to the
    current rate.
 6. Add a **Note** if it helps, and press **Save Rate**.
@@ -500,7 +505,7 @@ rate stays in force after that day. A rate that has started cannot be withdrawn:
 | A rate from <date> is already set here. Withdraw it first, or start this rate after that day. | A rate set for later is in the way | Withdraw it, or start yours after that day |
 | This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. | You chose the start day of a rate that has already started | Choose a later **Effective From** |
 | This rate has been in force since <date>, so it cannot be withdrawn. Set a new rate instead. | Only a rate set for later can be withdrawn | Set a new rate from the day it should change |
-| A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | The line is a disbursement | Untick **Price includes VAT** |
+| A disbursement is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | The line is a disbursement | Untick **Price includes VAT** |
 | No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead. | The line has no tax code | Enter the figure before VAT, or give the line a tax code |
 | Set the company's base currency first, or name a currency for this rate. | Your company has no base currency yet | Pick a currency with **Other Currency** |
 | The rate cannot be negative. | The rate is below zero | Enter zero or more |

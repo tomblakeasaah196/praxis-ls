@@ -63,7 +63,7 @@ export function TowerCard() {
   return (
     <SettingsCard
       title={tr("Control Tower shortcuts")}
-      desc={tv('The Applications block on your home screen. Pick up to {{max}}; a "More" card in the twelfth slot expands the rest inline.', { max: MAX_TOWER_PINS })}
+      desc={tv('The Applications block on your home screen. Pick up to {{n}}; a "More" card in the twelfth slot expands the rest inline.', { n: MAX_TOWER_PINS })}
     >
       {candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -96,9 +96,10 @@ export function TowerCard() {
 
           <div className="mt-4 flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground">
-              {full
-                ? tv("{{n}} of {{max}} pinned. Unpin one to add another.", { n: pinned.length, max: MAX_TOWER_PINS })
-                : tv("{{n}} of {{max}} pinned.", { n: pinned.length, max: MAX_TOWER_PINS })}
+              {tv(full ? "{{n}} of {{max}} pinned. Unpin one to add another." : "{{n}} of {{max}} pinned.", {
+                n: pinned.length,
+                max: MAX_TOWER_PINS,
+              })}
             </p>
             {/* null, not [] — "never chosen", which restores the starter set
                 rather than clearing the grid. */}

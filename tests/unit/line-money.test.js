@@ -81,9 +81,12 @@ describe("what a quotation earns", () => {
     expect(quotation.figuresOf([passedOn(), service()], { ownCost: 80000 })).toMatchObject({ cost: 3261250, margin: -30000 });
   });
 
-  test("priced at cost it asks for a reason, made only of passed-on charges or not", () => {
-    expect(quotation.needsLossReason(quotation.figuresOf([passedOn()]))).toBe(true);
-    expect(quotation.needsLossReason(quotation.figuresOf([passedOn(), service()]))).toBe(false);
-    expect(quotation.needsLossReason(quotation.figuresOf([passedOn(), service()], { ownCost: 50000 }))).toBe(true);
+  test("priced at cost it asks for a reason, unless every charge is passed on at cost (E2E-94)", () => {
+    const asks = (lines, over) => quotation.needsLossReason(quotation.figuresOf(lines, over));
+    expect(asks([passedOn()])).toBe(false);
+    expect(asks([passedOn(), service()])).toBe(false);
+    expect(asks([passedOn(), service()], { ownCost: 50000 })).toBe(true); // our own cost eats the margin
+    expect(asks([passedOn()], { ownCost: 50000 })).toBe(true); // passed on at cost, and we still lose money
+    expect(asks([])).toBe(true);
   });
 });

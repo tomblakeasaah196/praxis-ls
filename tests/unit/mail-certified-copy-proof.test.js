@@ -176,6 +176,14 @@ describe("the seal Praxis put on it", () => {
 });
 
 describe("the words", () => {
+  it("carry the company's own name only: a client never reads the name of the software", () => {
+    const fs = require("fs");
+    const path = require("path");
+    for (const file of ["modules/mail/certified_copy/wording.js", "services/documents/templates/mail-copy.js"]) {
+      expect(fs.readFileSync(path.join(__dirname, "../../src", file), "utf8")).not.toContain("Praxis LS");
+    }
+  });
+
   const email = (over) => ({ n: 1, place: 1, direction: "IN", seal: { state: "UNCHANGED", at: "2026-11-03T08:13:00Z" }, sender: { state: "SENDER", domain: "kribi-agro.cm", matches: true }, answered: null, warned: false, ...over });
   const said = (e, lang) => wording.checks(e, lang, "Africa/Douala");
 

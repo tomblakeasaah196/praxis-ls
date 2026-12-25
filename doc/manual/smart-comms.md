@@ -57,6 +57,9 @@ opens on the screen itself and the drawer shrinks to its bar, unless it is pinne
 Mail page. On a phone it fills the screen. During a call, the call keeps its own bar and the drawer's bar
 sits above it.
 
+The address of a Praxis page, copied from your browser and sent in a message, reads as the name of the page,
+and opens the same way. Somebody whose role does not open that page reads its name only.
+
 ### Read and Answer a Conversation {#sc-chat-read}
 
 1. Open [Smart Comms · Chat](/comms) and press a conversation. Its messages open beside the list, and
@@ -84,9 +87,12 @@ latest**; press it to go to the bottom.
 
 ### Correct a Message Before It Is Sent {#sc-chat-clean-up needs="MOD-64T create"}
 
-Praxis AI can correct your message and send it in one press, in French or in English. It is made for a
-keyboard with no accents: type *je vous envoi le document demain apres midi*, and your colleague reads
-*Je vous envoie le document demain après-midi.*
+Praxis AI can correct your message and send it in one press, in French or in English. Write in your own
+language or in one you are still learning, and do not mind the accents or the spelling:
+
+- *je vous envoi le document demain apres midi* leaves as *Je vous envoie le document demain après-midi.*
+- *I am agree with you, I have send the facture yesterday* leaves as *I agree with you. I sent the invoice
+  yesterday.*
 
 1. Write your message to the end. A pencil with a tick appears at the end of the box.
 2. Press **Clean Up and Send**. A question asks **Finished writing?**
@@ -94,13 +100,21 @@ keyboard with no accents: type *je vous envoi le document demain apres midi*, an
 3. Press **Clean Up and Send** again. The message is corrected and sent. To go on writing, press
    **Keep Typing**.
 
-It puts back accents, corrects spelling, grammar and punctuation, and replaces a clumsy word, in the
-language you wrote in. Numbers, names, references and links stay as you typed them.
+It puts back accents and capitals, corrects spelling, grammar and punctuation, writes shorthand such as
+*stp* or *pls* in full, and makes a clumsy sentence sound natural, in the language you wrote in. A word
+borrowed from the other language is put in the language of your message; a message half in French and half
+in English keeps both. Numbers, names, references and links stay as you typed them: if Praxis AI changes
+one, Praxis puts yours back before the message leaves.
 
-You do not see the corrected message before it leaves. If it is not what you meant, edit it. When you
-edit a message, the button is **Clean Up and Save**. Each message can be corrected once: the button goes
-away when you use it, and comes back with your next message. If your company does not use Praxis AI,
-there is no button.
+Sometimes Praxis cannot be sure, for example when an amount is missing from the correction. The corrected
+message then waits in the box and is not sent. A note under the box says what to look at, such as
+*Check the number: 15000*. Put it right and press **Send**, or press **Put Back My Words** to have your
+own message back.
+
+Otherwise you do not see the corrected message before it leaves. If it is not what you meant, edit it.
+When you edit a message, the button is **Clean Up and Save**. Each message can be corrected once: the
+button goes away when you use it, and comes back with your next message. If your company does not use
+Praxis AI, there is no button.
 
 ### Mention Someone in a Group {#sc-chat-mention needs="MOD-64T create"}
 
@@ -318,8 +332,9 @@ When the auditor's access ends, the conversation stays in your list, read only.
 | You can read this conversation but not write in it. | Your role lets you read Chat but not send. | Ask your administrator if you need to write. |
 | Couldn't send that message. Your draft is still here. | The message did not reach Praxis. | Check your connection and send again. |
 | Couldn't save your edit. Your words are still here. | Your change did not reach Praxis. | Try again. |
-| The clean-up would have changed what your message says. | Praxis AI returned a different number, name or meaning, so its correction was refused. Nothing was sent. | Send your message as it is, or correct it yourself. |
-| The clean-up did not work. | Praxis AI did not answer. Nothing was sent. | Send your message as it is. |
+| Corrected, but not sent yet. | Your corrected message is in the box. Praxis wants you to look at something in it first, and the note says what. | Put it right and press **Send**, or press **Put Back My Words**. |
+| Your message was corrected but not sent. Go back to the conversation to check it. | You opened another screen while the message was being corrected, and there is something in it to look at. | Open the conversation: the message is in the box, with the note. |
+| The clean-up did not work. | Praxis AI did not answer, or did not give back your message. Nothing was sent. | Send your message as it is, or press **Clean Up and Send** again. |
 | This month's AI budget is used up. | Your company has spent what it set aside for Praxis AI this month. Nothing was sent. | Send your message as it is. |
 | Couldn't delete that message. | The deletion did not go through. | Try again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted or dropped is not a file Chat takes. | Use **Attach File**. |

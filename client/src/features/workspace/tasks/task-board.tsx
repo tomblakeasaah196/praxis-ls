@@ -326,7 +326,7 @@ export function TaskBoard({
 
   if (loading && !board) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {BOARD_COLUMNS.map((c) => (
           <div key={c} className="rounded-lg border p-3">
             <div className="micro mb-3">{tr(COLUMN_LABEL[c])}</div>
@@ -370,7 +370,7 @@ export function TaskBoard({
       {/* An empty board is ONE empty state (below), not four empty columns
           each offering "add a task" above a fifth saying the same thing. */}
       {total > 0 && (
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {BOARD_COLUMNS.map((column) => (
           <Column
             key={column}

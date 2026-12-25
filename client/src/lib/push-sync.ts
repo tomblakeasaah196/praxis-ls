@@ -19,9 +19,9 @@
  * components/pwa/push-sync.tsx.
  */
 import { tenant } from "@/lib/api-client";
+import { tr } from "@/lib/i18n";
 import { reportFailure } from "@/lib/fault-capture";
 import { saveRotationToken } from "@/lib/push-token-store";
-import { tr } from "@/lib/i18n";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);

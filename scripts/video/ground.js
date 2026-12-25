@@ -2380,12 +2380,16 @@ async function praxisAnswers(title, { body, status } = {}) {
 }
 
 
+/** The Ocean Freight offered on this copy: our own sale (15815), or the older line paid on behalf. */
+const OCEAN_FREIGHT = `(SELECT code FROM dictionary_item WHERE lower(label_en) = 'ocean freight' AND is_active
+                          ORDER BY (direction = 'REVENUE') DESC, code LIMIT 1)`;
+
 /**
  * Master Data group 3, Your Services, Costs and Rates (doc/manual/master-data-services.md; services audit
  * G-01). The sandbox seed leaves three Ocean Freight rates, all starting the day it ran, so the rate grid
  * had no history to open, nothing scheduled and only one line priced. This adds, in TEST:
  *
- *   - Ocean Freight (#D081), CMA CGM, 20-foot: a rate from two months ago, superseded on the first of this
+ *   - Ocean Freight, CMA CGM, 20-foot: a rate from two months ago, superseded on the first of this
  *     month, so Rate History shows a closed rate and the one in force.
  *   - Ocean Freight, Maersk, 20-foot: a rate from the first of next month, so the grid shows "From …".
  *   - Terminal Handling Charges (#D114): Maersk 20 and 40-foot and CMA CGM 20-foot, a second line priced.
@@ -2397,10 +2401,11 @@ async function ensureMasterDataServices(log = console.warn) {
   const c = await tenantClient(SLUG, "sandbox");
   const rates = require("../../src/modules/master/expense_rate/expense_rate.service");
   const first = (n) => `${monthBefore(new Date().toISOString().slice(0, 10), n)}-01`;
+  const ocean = (await c.query(`SELECT ${OCEAN_FREIGHT}::text AS code`)).rows[0].code;
   const plan = [
-    ["#D081", "CMA_CGM", "FT20", 1480000, first(2)],
-    ["#D081", "CMA_CGM", "FT20", 1560000, first(0)],
-    ["#D081", "MAERSK", "FT20", 1720000, first(-1)],
+    [ocean, "CMA_CGM", "FT20", 1480000, first(2)],
+    [ocean, "CMA_CGM", "FT20", 1560000, first(0)],
+    [ocean, "MAERSK", "FT20", 1720000, first(-1)],
     ["#D114", "MAERSK", "FT20", 145000, first(2)],
     ["#D114", "MAERSK", "FT40", 230000, first(2)],
     ["#D114", "CMA_CGM", "FT20", 150000, first(2)],
@@ -2891,9 +2896,9 @@ async function resetControlTakes(log = () => {}) {
 }
 
 /**
- * Master Data group 3's video sets a CMA CGM rate for a later day on Ocean Freight (#D081) and withdraws it in the
+ * Master Data group 3's video sets a CMA CGM rate for a later day on Ocean Freight and withdraws it in the
  * same take. A take stopped between the two leaves the scheduled rate, so every shot that writes calls this first:
- * any CMA CGM 20-foot rate on #D081 starting after today is withdrawn through the product's own rule, which reopens
+ * any CMA CGM 20-foot rate on it starting after today is withdrawn through the product's own rule, which reopens
  * the rate before it. TEST only.
  */
 async function resetMasterDataServicesTakes(log = console.warn, { later: setLater = null } = {}) {
@@ -2905,7 +2910,7 @@ async function resetMasterDataServicesTakes(log = console.warn, { later: setLate
          JOIN dictionary_item di ON di.dictionary_item_id = er.dictionary_item_id
          JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
          JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id
-        WHERE di.code::text = '#D081' AND rp.code = 'CMA_CGM' AND ct.code = 'FT20' AND er.effective_from > CURRENT_DATE
+        WHERE di.code = ${OCEAN_FREIGHT} AND rp.code = 'CMA_CGM' AND ct.code = 'FT20' AND er.effective_from > CURRENT_DATE
         ORDER BY er.effective_from DESC`,
     )).rows;
     for (const rate of later) await rates.withdrawCore(c, rate);
@@ -2915,7 +2920,7 @@ async function resetMasterDataServicesTakes(log = console.warn, { later: setLate
       const scope = (await c.query(
         `SELECT di.dictionary_item_id, rp.rate_provider_id, ct.ref_id
            FROM dictionary_item di, rate_provider rp, dictionary_ref ct
-          WHERE di.code::text = '#D081' AND rp.code = 'CMA_CGM' AND ct.kind = 'CONTAINER_TYPE' AND ct.code = 'FT20'`,
+          WHERE di.code = ${OCEAN_FREIGHT} AND rp.code = 'CMA_CGM' AND ct.kind = 'CONTAINER_TYPE' AND ct.code = 'FT20'`,
       )).rows[0];
       await rates.create(c, {
         dictionaryItemId: scope.dictionary_item_id, rateProviderId: scope.rate_provider_id, containerTypeRefId: scope.ref_id,

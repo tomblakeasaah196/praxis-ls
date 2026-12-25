@@ -6,9 +6,12 @@ jest.mock(
     buildAndInsert: jest
       .fn()
       .mockResolvedValue({ entry: { entry_id: "je1" }, lines: [] }),
+    // Which days the books can take is proven in tests/integration/invoice-date.test.js.
+    openPeriodFor: jest.fn().mockResolvedValue({ period_id: "p1" }),
   }),
 );
 jest.mock("../../src/services/accounting/determination", () => ({
+  withoutCharge: () => [],
   resolve: jest.fn().mockResolvedValue({
     lines: [
       { account_code: "41110007", debit: 1192500, credit: 0 },
@@ -124,8 +127,10 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
         return { rows: params[0].some((code) => code.startsWith("70")) ? [{}] : [] };
       if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
       if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
+      // Which of the charges are retired: none (shared/finance/retired-charges).
+      if (/^SELECT .* FROM dictionary_item di WHERE di.dictionary_item_id = ANY.* AND NOT di.is_active/.test(s)) return { rows: [] };
       // The charges the lines name, as the Financial Dictionary has them.
-      if (/^SELECT .* FROM dictionary_item WHERE dictionary_item_id = ANY/.test(s))
+      if (/^SELECT .* FROM dictionary_item d WHERE d\.dictionary_item_id = ANY/.test(s))
         return { rows: params[0].map((id) => ({ dictionary_item_id: id, code: id, label_en: `Charge ${id}`, direction: "REVENUE", is_disbursement: false, is_billable: true })) };
 
       /**

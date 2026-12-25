@@ -22,10 +22,9 @@
  * names what will stop working.
  */
 import { pageShell } from "@/lib/layout";
-import { passwordRules } from "@/lib/password-policy";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 import { dateFmt, fmtRelative } from "@/lib/format";
-import { tn, tr, trc, tv } from "@/lib/i18n";
-import { serverWords } from "@/lib/server-words";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useAuth } from "@/app/auth/auth-context";
 import { ApiError, tenant, tenantWithProgress } from "@/lib/api-client";
@@ -57,9 +56,7 @@ import {
   listPasskeys,
   deletePasskey,
   biometricName,
-  readerHasNoName,
   deviceLabel,
-  passkeyLabel,
   isPasskeyCancel,
   isPasskeySupported,
   platformAuthenticatorAvailable,
@@ -84,14 +81,15 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { MySessions } from "./sessions";
+import { deviceInWords } from "./device-words";
 
 /**
  * How often the authenticator asks, as the owner chooses it (14401).
  *
  * `daily` and `monthly` are remembered PER DEVICE, server side: proving a code
- * on the laptop never stops the phone asking. Module scope so the enrolment
- * step and the enrolled card offer the identical three, and `as const` so the
- * value type stays `MfaFrequency` rather than widening to string.
+ * on the laptop never stops the phone asking. One function, so the enrolment
+ * step and the enrolled card offer the identical three, and called while
+ * drawing, so the words follow the language.
  */
 const mfaEvery = (): SegmentedOption<MfaFrequency>[] => [
   { value: "always", label: tr("Every Sign-In") },
@@ -105,10 +103,15 @@ function errText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === "INVALID_2FA_CODE")
       return tr("That code isn't right. Check your authenticator and retry.");
-    return e.message;
+    // A refusal the server words itself has its French line where a person meets it here.
+    return tr(e.message);
   }
-  return tr("Something went wrong. Please try again.");
+  return tr("Something went wrong. Try again.");
 }
+
+/** "last used 3h ago", under a passkey and under the PIN. */
+const lastUsed = (at?: string | null) =>
+  at ? tv("last used {{when}}", { when: fmtRelative(at) }) : tr("never used");
 
 export function MySecurityPage() {
   const { user, patchUser } = useAuth();
@@ -187,7 +190,28 @@ export function MySecurityPage() {
   const [pwBusy, setPwBusy] = React.useState(false);
   const [pwMsg, setPwMsg] = React.useState<Msg>(null);
 
-  const pwRules = passwordRules(newPw);
+  /* PASSWORD RULES ARE MESSAGES, AND §3.18 SAYS SO BY NAME.
+   *
+   * The object-literal rule's own docblock gives "password rules like 'A
+   * number'" as its canonical false positive: `label:` carries tab labels and
+   * column headers, which are names, AND rule lines like these, which are
+   * things the product is telling the user about what they typed. Title Casing
+   * them would produce "An Uppercase and a Lowercase Letter".
+   *
+   * One marker for the array rather than four, because the decision is about
+   * the array. @prose:keep password rule lines are messages, not names. */
+  const pwRules = [
+    {
+      label: tv("At least {{n}} characters", { n: PASSWORD_MIN_LENGTH }),
+      ok: newPw.length >= PASSWORD_MIN_LENGTH,
+    },
+    {
+      label: tr("An uppercase and a lowercase letter"),
+      ok: /[A-Z]/.test(newPw) && /[a-z]/.test(newPw),
+    },
+    { label: tr("A number"), ok: /[0-9]/.test(newPw) },
+    { label: tr("A symbol"), ok: /[^A-Za-z0-9]/.test(newPw) },
+  ];
   const pwMatches = newPw.length > 0 && newPw === confirmPw;
   const pwReady =
     pwRules.every((r) => r.ok) && pwMatches && currentPw.length > 0;
@@ -207,13 +231,11 @@ export function MySecurityPage() {
       setConfirmPw("");
       setPwMsg({
         kind: "ok",
-        text: signedOut
-          ? tn(
-              signedOut,
-              "Password changed. You're still signed in here; your other session was signed out.",
-              "Password changed. You're still signed in here; your other {{n}} sessions were signed out.",
-            )
-          : tr("Password changed. You're still signed in here."),
+        text: !signedOut
+          ? tr("Password changed. You're still signed in here.")
+          : signedOut === 1
+            ? tr("Password changed. You're still signed in here; your other session was signed out.")
+            : tv("Password changed. You're still signed in here; your other {{n}} sessions were signed out.", { n: signedOut }),
       });
     } catch (err) {
       setPwMsg({ kind: "err", text: errText(err) });
@@ -393,9 +415,11 @@ export function MySecurityPage() {
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const email = user?.email ?? "";
-  const bio = biometricName();
-  /** The same words where they open a sentence. */
-  const bioFirst = bio.charAt(0).toUpperCase() + bio.slice(1);
+  // "your fingerprint" and "your passkey" are words; Face ID, Touch ID and
+  // Windows Hello are names and stay as they are.
+  const method = biometricName();
+  const bio = tr(method);
+  const bioFirst = `${bio.charAt(0).toUpperCase()}${bio.slice(1)}`;
 
   /**
    * Changing a way in on a session that is no longer fresh needs the password
@@ -584,10 +608,10 @@ export function MySecurityPage() {
     setPkBusy(true);
     setPkMsg(null);
     try {
-      // @french:keep stored in English: passkeyLabel() says it in the reader's language
+      // @french:keep stored in English: deviceInWords() says it in the reader's language
       const r = await withReauth((pw) => registerPasskey({ email, label: deviceLabel(), currentPassword: pw }));
       if (!r) return;
-      setPkMsg({ kind: "ok", text: tv("Done. {{bio}} now signs you in on this device.", { bio: bioFirst }) });
+      setPkMsg({ kind: "ok", text: tv("Done. {{method}} now signs you in on this device.", { method: bioFirst }) });
       loadPasskeys();
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
@@ -605,14 +629,15 @@ export function MySecurityPage() {
   }
   async function onDeletePasskey(c: PasskeyCredential) {
     const here = passkeyDeviceStore.holds(email, c.credential_id);
+    const name = c.label ? deviceInWords(c.label) : "";
     const ok = await confirm({
       title: here
         ? tr("Remove this device's passkey?")
-        : c.label
-          ? tv('Remove the passkey for "{{device}}"?', { device: passkeyLabel(c.label) })
+        : name
+          ? tv("Remove the passkey for \"{{device}}\"?", { device: name })
           : tr("Remove this passkey?"),
       body: here
-        ? tv("{{bio}} will stop signing you in here. Your PIN and password still work, and you can set a passkey up again any time.", { bio: bioFirst })
+        ? tv("{{method}} will stop signing you in here. Your PIN and password still work, and you can set a passkey up again any time.", { method: bioFirst })
         : tr("That device will no longer be able to sign you in with it. Do this for a device you've lost or no longer use."),
       confirmLabel: tr("Remove Passkey"),
       destructive: true,
@@ -662,7 +687,7 @@ export function MySecurityPage() {
             {avatarItem?.previewUrl || user?.avatar_url ? (
               <img
                 src={avatarItem?.previewUrl || user?.avatar_url || ""}
-                alt={tr("Your profile picture")}
+                alt={tr("Your avatar")}
                 className="h-16 w-16 rounded-xl object-cover"
               />
             ) : (
@@ -732,7 +757,7 @@ export function MySecurityPage() {
           )}
         >
           <SettingsCard
-            title={readerHasNoName() ? tr("Passkey: One-Touch Sign-In") : tv("Passkey: {{bio}}", { bio })}
+            title={tv("Passkey: {{method}}", { method: method === "your passkey" ? tr("One-Touch Sign-In") : bio })}
             desc={tr("One touch signs you in, unlocks your session and signs documents. A passkey belongs to one device: your laptop uses the laptop's, your phone uses the phone's. It stays until you remove it here, and signing out never removes it.")}
           >
             {!passkeySupported || platformOk === false ? (
@@ -746,7 +771,7 @@ export function MySecurityPage() {
                   <FingerprintIcon width={24} height={24} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">{tv("This device signs you in with {{bio}}.", { bio })}</p>
+                  <p className="text-sm font-semibold">{tv("This device signs you in with {{method}}.", { method: bio })}</p>
                   <p className="text-xs text-muted-foreground">{tr("When your session locks, one touch unlocks it.")}</p>
                 </div>
               </div>
@@ -757,7 +782,7 @@ export function MySecurityPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    {tv("Set up {{bio}} on this device", { bio })}
+                    {tv("Set up {{method}} on this device", { method: bio })}
                     <span className="status st-ok !py-0.5 !text-[9px]">{tr("Recommended")}</span>
                   </p>
                   {/* @prose:keep says what the button beside it buys. */}
@@ -766,7 +791,7 @@ export function MySecurityPage() {
                   </p>
                 </div>
                 <Button onClick={() => void onRegisterPasskey()} loading={pkBusy}>
-                  {readerHasNoName() ? tr("Set Up a Passkey") : tv("Set Up {{bio}}", { bio })}
+                  {method === "your passkey" ? tr("Set Up a Passkey") : tv("Set Up {{method}}", { method: bio })}
                 </Button>
               </div>
             )}
@@ -792,19 +817,17 @@ export function MySecurityPage() {
                           <FingerprintIcon width={18} height={18} className="shrink-0 text-muted-foreground" />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                              <span className="truncate">{passkeyLabel(c.label)}</span>
+                              <span className="truncate">{c.label ? deviceInWords(c.label) : tr("Passkey")}</span>
                               {here && <span className="status st-ok !py-0.5 !text-[9px]">{tr("This Device")}</span>}
-                              {c.backed_up && <span className="status st-mute !py-0.5 !text-[9px]">{trc("Synced", "passkey")}</span>}
+                              {c.backed_up && <span className="status st-mute !py-0.5 !text-[9px]">{tr("Synced")}</span>}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              {c.last_used_at
-                                ? tv("Added {{date}} · last used {{when}}", { date: dateFmt(c.created_at), when: fmtRelative(c.last_used_at) })
-                                : tv("Added {{date}} · never used", { date: dateFmt(c.created_at) })}
+                              {`${tv("Added {{date}}", { date: dateFmt(c.created_at) })} · ${lastUsed(c.last_used_at)}`}
                             </div>
                           </div>
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => void onDeletePasskey(c)}>
-                          {tr("Remove")}
+                          {trc("Remove", "passkey")}
                         </Button>
                       </div>
                     );
@@ -1091,9 +1114,7 @@ export function MySecurityPage() {
                         <span className="status st-ok !py-0.5 !text-[9px]">{tr("On Every Device")}</span>
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {pinStatus.last_used_at
-                          ? tv("Set {{date}} · last used {{when}}", { date: dateFmt(pinStatus.updated_at), when: fmtRelative(pinStatus.last_used_at) })
-                          : tv("Set {{date}} · never used", { date: dateFmt(pinStatus.updated_at) })}
+                        {`${pinStatus.updated_at ? tv("Set {{date}}", { date: dateFmt(pinStatus.updated_at) }) : trc("Set", "pin")} · ${lastUsed(pinStatus.last_used_at)}`}
                       </div>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => void onRemovePin()}>
@@ -1103,7 +1124,7 @@ export function MySecurityPage() {
                 )}
                 <form onSubmit={onSetPin} className="flex flex-col gap-3" noValidate>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label={hasPin ? tv("New PIN ({{n}} digits)", { n: PIN_LENGTH }) : tv("PIN ({{n}} digits)", { n: PIN_LENGTH })}>
+                    <Field label={tv(hasPin ? "New PIN ({{n}} digits)" : "PIN ({{n}} digits)", { n: PIN_LENGTH })}>
                       <Input
                         type="password"
                         inputMode="numeric"
@@ -1126,7 +1147,7 @@ export function MySecurityPage() {
                       />
                     </Field>
                   </div>
-                  {pinWeak && <p className="text-xs text-[rgb(var(--bad))]">{serverWords(pinWeak)}</p>}
+                  {pinWeak && <p className="text-xs text-[rgb(var(--bad))]">{tr(pinWeak)}</p>}
                   {!pinWeak && pinMismatch && <p className="text-xs text-[rgb(var(--bad))]">{tr("The two PINs don't match.")}</p>}
                   <div className="flex flex-wrap items-center gap-3">
                     <Button type="submit" loading={pinBusy} disabled={!pinReady}>

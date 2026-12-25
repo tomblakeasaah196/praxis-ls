@@ -15,6 +15,7 @@ const journalEntry = require("../journal_entry/journal_entry.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { accountFor } = require("../../../shared/config/finance-accounts");
+const { receivingAccount } = require("../../../shared/finance/treasury-account");
 
 const ref = (id) => "debt_engagement:" + id;
 
@@ -34,8 +35,7 @@ async function createEngagement(client, { entityId, dossierId = null, lenderKind
 async function drawdown(client, { id, entityId, entryDate, sourceDocRef, treasuryCoa = null, actor = {}, ip = null }) {
   const eng = await repo.getEngagement(client, id);
   if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
-  // "521" is not postable (9000:77); resolve the real leaf from settings.
-  const treasury = await accountFor(client, "treasury", treasuryCoa);
+  const treasury = await receivingAccount(client, { entityId: entityId || eng.entity_id, code: treasuryCoa, usual: await accountFor(client, "treasury") });
   await client.query("BEGIN");
   try {
     const lines = buildDrawdownLines({ principal: Number(eng.principal), treasuryCoa: treasury, loanCoa: eng.coa_code || "162" });

@@ -5,6 +5,7 @@
  * postable accounts). Kept out of the page files so the forms stay declarative.
  */
 import { tenant, tenantWithProgress } from "@/lib/api-client";
+import type { BooksDay } from "@/lib/books-day";
 
 /* ── option loaders (id + display) ── */
 export type Option = { id: string; label: string; extra?: string };
@@ -696,6 +697,11 @@ export const listJournals = (
 /* treasury accounts — for the cash-position donut (kind → coa_code → balance) */
 export type TreasuryAccount = {
   treasury_account_id: string;
+  /** The company whose account it is. */
+  entity_id: string;
+  is_active?: boolean;
+  /** The company's main account. */
+  is_primary?: boolean;
   kind: string;
   label: string;
   coa_code: string;
@@ -705,12 +711,13 @@ export const listTreasuryAccounts = () =>
 
 /* read-only VAT/total preview for a draft invoice (HT / débours / TVA / TTC, and the advance it will deduct) */
 export type InvoiceTotals = {
+  /** Null until every line names its charge, which says its VAT. */
   totals: {
     subtotal_ht: number;
     disbursement_total: number;
     tax_total: number;
     total: number;
-  };
+  } | null;
   /** What posting will deduct of the client's advances on its file. */
   advance_applied: number;
   /** What is then left to pay. */
@@ -718,6 +725,10 @@ export type InvoiceTotals = {
   line_count: number;
   /** What it still needs before it can be submitted. */
   missing?: ("client_id" | "dossier_id")[];
+  /** Lines typed by hand, whose charge is still to be chosen. */
+  unnamed?: { line_no: number; label: string }[];
+  /** Set when the books have no open month for the date asked: it cannot be submitted on that day. */
+  books?: BooksDay | null;
 };
 export const getInvoiceTotals = (id: string, entryDate?: string) =>
   tenant<InvoiceTotals>(

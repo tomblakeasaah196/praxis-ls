@@ -1,6 +1,6 @@
 /**
  * The file check of a certified copy (mail/certified_copy/file-check.js), on
- * real PDFs in its real thread.
+ * real PDFs in its real process.
  *
  * Two mistakes would each make it worthless: calling a forged copy genuine, and
  * calling a genuine one forged because a phone saved it again. The files here
@@ -99,5 +99,30 @@ describe("something else", () => {
     const three = await Promise.allSettled([ask(file), ask(file), ask(file)]);
     expect(three.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "rejected"]);
     expect(three[2].reason).toMatchObject({ code: "CHECK_BUSY", status: 503 });
+  });
+});
+
+describe("when the reader itself dies", () => {
+  it("answers that the file could not be read, and the next file is still checked", async () => {
+    const processes = require("child_process");
+    const { fork } = processes;
+    let dies = true;
+    jest.isolateModules(() => {
+      processes.fork = (...args) => {
+        const reader = fork(...args);
+        if (dies) reader.kill("SIGKILL"); // what a crash of the drawing library looks like from here
+        return reader;
+      };
+      try {
+        const alone = require("../../src/modules/mail/certified_copy/file-check");
+        ask.alone = (file) => alone.check({ issued, hash: pdf.contentHash(issued), file, marks });
+      } finally {
+        processes.fork = fork;
+      }
+    });
+    const again = await draw({ info: { Producer: "A phone" } });
+    await expect(ask.alone(again)).resolves.toEqual({ verdict: "UNREADABLE" });
+    dies = false;
+    await expect(ask.alone(again)).resolves.toEqual({ verdict: "SAME_WORDS" });
   });
 });

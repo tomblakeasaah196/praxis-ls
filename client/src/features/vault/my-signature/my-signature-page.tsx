@@ -17,7 +17,7 @@ import * as React from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
-import { deviceName } from "@/lib/names";
+import { deviceInWords } from "@/features/security/device-words";
 import { errMsg as message } from "@/lib/use-resource";
 import i18n from "@/lib/i18n";
 import { PageHeader } from "@/components/data-list";
@@ -567,7 +567,7 @@ function History() {
                 <TD className="whitespace-nowrap">{dateTimeFmt(r.signed_at)}</TD>
                 <TD>{r.assurance_words || ""}</TD>
                 <TD className="font-mono text-xs">{r.ip || ""}</TD>
-                <TD className="max-w-[16rem] truncate text-xs" title={r.user_agent || ""}>{deviceName(r.device) || r.user_agent || ""}</TD>
+                <TD className="max-w-[16rem] truncate text-xs" title={r.user_agent || ""}>{deviceInWords(r.device || "") || r.user_agent || ""}</TD>
                 <TD>
                   {r.disowned_at ? tr("Reported Not Mine") : r.revoked_at ? trc("Revoked", "feminine") : tr("Valid")}
                 </TD>

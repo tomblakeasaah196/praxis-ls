@@ -58,7 +58,7 @@ export function RailCard() {
   return (
     <SettingsCard
       title={tr("Rail shortcuts")}
-      desc={tv("The strip of icons down the left of every screen. Up to {{max}}; the Control Tower, search and the quick actions are always there.", { max: MAX_RAIL_PINS })}
+      desc={tv("The strip of icons down the left of every screen. Up to {{n}}; the Control Tower, search and the quick actions are always there.", { n: MAX_RAIL_PINS })}
     >
       {candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -91,9 +91,10 @@ export function RailCard() {
 
           <div className="mt-4 flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground">
-              {full
-                ? tv("{{n}} of {{max}} pinned. Unpin one to add another.", { n: pinned.length, max: MAX_RAIL_PINS })
-                : tv("{{n}} of {{max}} pinned.", { n: pinned.length, max: MAX_RAIL_PINS })}
+              {tv(full ? "{{n}} of {{max}} pinned. Unpin one to add another." : "{{n}} of {{max}} pinned.", {
+                n: pinned.length,
+                max: MAX_RAIL_PINS,
+              })}
             </p>
             {/* null, not [] — "never chosen", which is what restores the
                 starter set rather than clearing the rail. */}

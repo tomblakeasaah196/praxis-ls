@@ -302,6 +302,22 @@ describe("approval before it is sent", () => {
     expect(writes("/submit-for-approval")[0].body).toEqual({ loss_reason: "First job for this client, agreed with the MD." });
   });
 
+  it("made only of costs passed on at cost, it asks for no reason (E2E-94)", async () => {
+    const q = quotation();
+    editorAt({ ...q, lines: q.lines.map((l) => ({ ...l, unit_price: l.unit_cost, is_disbursement: true })) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    // An empty line left at the end is not a charge of ours: it asks for nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Add Line" }));
+    routes.current[`PATCH /quotations/${ID}`] = q;
+    routes.current[`POST /quotations/${ID}/submit-for-approval`] = quotation({ approval_state: "PENDING" });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    const confirm = await screen.findByRole("dialog");
+    expect(within(confirm).queryByRole("textbox")).toBeNull();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(writes("/submit-for-approval")).toHaveLength(1));
+    expect(writes("/submit-for-approval")[0].body ?? {}).not.toHaveProperty("loss_reason");
+  });
+
   it("the approver reads that reason on the quotation", async () => {
     const q = quotation({ approval_state: "PENDING", loss_reason: "First job for this client." });
     editorAt({ ...q, lines: q.lines.map((l) => ({ ...l, unit_price: l.unit_cost })) });

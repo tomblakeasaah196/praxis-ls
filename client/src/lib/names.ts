@@ -9,7 +9,7 @@
  * What a company typed is its own: only a name Praxis ships is translated.
  */
 import { countries, currencies } from "@shared";
-import { currentLocale, tr, tv } from "./i18n";
+import { currentLocale, tr } from "./i18n";
 import { fold } from "./search-match";
 
 type Kind = "region" | "currency";
@@ -67,16 +67,6 @@ export const SHIPPED_ROLES: ReadonlySet<string> = new Set([
   "Procurement",
   "Human Resources",
 ]);
-
-/**
- * "Chrome on Windows", as the server reads a browser (webauthn.service.js
- * labelFromUserAgent), in the reader's language. A name somebody gave their
- * device is left as they gave it.
- */
-export function deviceName(name?: string | null): string {
-  const m = /^(Edge|Opera|Firefox|Chrome|Safari) on (iPhone|iPad|Android|macOS|Windows|ChromeOS|Linux)$/.exec(name || "");
-  return m ? tv("{{browser}} on {{system}}", { browser: m[1], system: m[2] }) : name || "";
-}
 
 /** A role Praxis ships in the reader's language; one the company named, as typed. */
 export const roleName = (name?: string | null): string =>

@@ -63,6 +63,7 @@ import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
 import { useFormDraft } from "@/lib/form-draft";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { chargeRefusal } from "@/lib/charge-refusal";
 import { money, dateFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
@@ -328,7 +329,7 @@ export function CostingSheet360({
       refresh();
       return true;
     } catch (err) {
-      setError(errMsg(err));
+      setError(chargeRefusal(err));
       return false;
     } finally {
       setPending(null);
@@ -857,7 +858,7 @@ export function CostingSheet360({
                       setLines(moveLines(lines || [], selection.selected, heading));
                       setDirty(true);
                       selection.clear();
-                      announce(tv("{{count}} lines moved to their new family.", { count: n }));
+                      announce(n === 1 ? tr("1 line moved to its new family.") : tv("{{count}} lines moved to their new family.", { count: n }));
                     }}
                   />
                 </div>

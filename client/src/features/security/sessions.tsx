@@ -10,7 +10,6 @@
  */
 
 import { tr, trc } from "@/lib/i18n";
-import { deviceName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { type Column } from "@/components/data-list";
@@ -20,6 +19,7 @@ import { tenant } from "@/lib/api-client";
 import { useAction } from "@/lib/use-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { deviceInWords } from "./device-words";
 import { type Session } from "./shared";
 import { SessionHistory } from "./session-history";
 import { useSessionHistory } from "./use-session-history";
@@ -85,7 +85,7 @@ export function MySessions() {
     },
     {
       key: "ip",
-      label: "IP",
+      label: tr("IP"),
       render: (r) => (
         <span className="num text-muted-foreground">{r.ip || "—"}</span>
       ),
@@ -98,7 +98,7 @@ export function MySessions() {
       // stays on hover for whoever needs it.
       render: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground" title={r.user_agent || undefined}>
-          <span>{deviceName(r.device_label || r.device) || (r.user_agent || "—").slice(0, 48)}</span>
+          <span>{deviceInWords(r.device_label || r.device || "") || (r.user_agent || "—").slice(0, 48)}</span>
           {r.current && <Pill tone="blue">{tr("This Device")}</Pill>}
         </span>
       ),

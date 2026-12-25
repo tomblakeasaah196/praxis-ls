@@ -14,7 +14,7 @@ import * as React from "react";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { tenant, ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
-import { errMsg } from "@/lib/use-resource";
+import { errMsg, useList } from "@/lib/use-resource";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -51,7 +51,7 @@ function AdvancePaymentForm({
   const can = useCan("MOD-50");
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const { opts: clients } = useOptions(fin.loadClients, open);
-  const { opts: accounts } = useOptions(fin.loadPostableAccounts, open);
+  const { rows: treasury } = useList<fin.TreasuryAccount>(open ? "/treasury-accounts" : null);
 
   const [entityId, setEntityId] = React.useState("");
   const [clientId, setClientId] = React.useState("");
@@ -60,7 +60,7 @@ function AdvancePaymentForm({
   /** The file, with whose it is: choosing another client or company lets go of it. */
   const [file, setFile] = React.useState(NO_FILE);
   const [amount, setAmount] = React.useState("");
-  const [treasuryCoa, setTreasuryCoa] = React.useState("");
+  const [treasuryId, setTreasuryId] = React.useState("");
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [sourceRef, setSourceRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -73,15 +73,19 @@ function AdvancePaymentForm({
     setFileClient(null);
     setFile(NO_FILE);
     setAmount("");
-    setTreasuryCoa("");
+    setTreasuryId("");
     setEntryDate(fin.today());
     setSourceRef("");
     setError(null);
   }, [open]);
 
+  // The company's own accounts: its main one until another is chosen, and
+  // never one that belongs to another company.
+  const accounts = (treasury || []).filter((a) => a.is_active !== false && a.entity_id === entityId);
+  const treasuryAccount = accounts.find((a) => a.treasury_account_id === treasuryId) ?? accounts.find((a) => a.is_primary);
   const amt = amount.trim() === "" ? 0 : Number(amount);
   const canSubmit =
-    !!entityId && !!clientId && !!file.id && amt > 0 && !!entryDate && !!sourceRef && !busy;
+    !!entityId && !!clientId && !!file.id && amt > 0 && !!treasuryAccount && !!entryDate && !!sourceRef && !busy;
 
   async function submit() {
     setBusy(true);
@@ -92,7 +96,7 @@ function AdvancePaymentForm({
         client_id: clientId,
         dossier_id: file.id,
         amount: amt,
-        treasury_coa: treasuryCoa || undefined,
+        treasury_coa: treasuryAccount?.coa_code,
         entry_date: entryDate,
         source_doc_ref: sourceRef,
       });
@@ -180,15 +184,16 @@ function AdvancePaymentForm({
           <Field
             label={tr("Treasury Account")}
             about={tr("The bank, cash or mobile money account that received the money.")}
+            required
           >
             <Select
-              value={treasuryCoa}
-              onChange={(e) => setTreasuryCoa(e.target.value)}
+              value={treasuryAccount?.treasury_account_id ?? ""}
+              onChange={(e) => setTreasuryId(e.target.value)}
             >
-              <option value="">{tr("Default treasury account")}</option>
-              {accounts.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
+              <option value="">{tr("Select account…")}</option>
+              {accounts.map((a) => (
+                <option key={a.treasury_account_id} value={a.treasury_account_id}>
+                  {a.label} · {a.coa_code}
                 </option>
               ))}
             </Select>

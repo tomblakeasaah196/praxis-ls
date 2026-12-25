@@ -8,6 +8,7 @@
  */
 import * as React from "react";
 import { tenant } from "@/lib/api-client";
+import { tr } from "@/lib/i18n";
 import { clearRotationToken } from "@/lib/push-token-store";
 import {
   countRegisteredDevices,
@@ -15,7 +16,6 @@ import {
   sendPushTest,
   syncPushSubscription,
 } from "@/lib/push-sync";
-import { tr } from "@/lib/i18n";
 
 const pushSupported = () =>
   typeof window !== "undefined" &&

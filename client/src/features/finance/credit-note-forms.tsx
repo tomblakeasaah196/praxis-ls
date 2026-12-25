@@ -24,7 +24,7 @@ import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import * as fin from "@/lib/finance-api";
 import type { CreditNote, CreditNoteLineInput } from "@/lib/finance-api";
-import { expandInvLines, type InvLine, blankInvLine } from "./shared";
+import { expandInvLines, type InvLine, blankInvLine, useOptions } from "./shared";
 import { DictLineCell } from "./line-picker";
 import { useCan } from "@/lib/route-access";
 
@@ -278,6 +278,7 @@ function PartyFields({
   dossierId: string;
   onDossier: (id: string) => void;
 }) {
+  const { opts: companies } = useOptions(fin.loadEntities, !!onEntity);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {entity && onEntity && (
@@ -309,7 +310,10 @@ function PartyFields({
         value={dossierId || null}
         onSelect={(picked, file) => {
           onDossier(picked.dossier_id);
-          if (!client.id && file.client_id) onClient({ id: String(file.client_id), label: text(picked.client_name) });
+          // The file says whose it is: its client, and the company that works on it.
+          if (file.client_id) onClient({ id: String(file.client_id), label: text(picked.client_name) });
+          const company = companies.find((o) => o.id === String(file.entity_id));
+          if (company) onEntity?.({ id: company.id, label: company.label });
         }}
         onClear={() => onDossier("")}
       />

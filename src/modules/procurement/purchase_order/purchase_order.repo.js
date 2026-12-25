@@ -1,6 +1,7 @@
 /** Purchase-order repository (MOD-60). All PO / PO-item SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 const getPO = (client, id) => getById(client, "purchase_order", "po_id", id);
@@ -39,16 +40,10 @@ async function taxRateForItems(client, ids) {
   const uniq = [...new Set((ids || []).filter(Boolean))];
   if (!uniq.length) return {};
   const { rows } = await client.query(
-    `SELECT di.dictionary_item_id,
-            (SELECT tc.rate_percent
-               FROM posting_rule pr
-               LEFT JOIN tax_code tc ON tc.tax_code_id = pr.tax_code_id
-              WHERE pr.dictionary_item_id = di.dictionary_item_id
-                AND pr.applies_context = 'purchase'
-                AND pr.tax_code_id IS NOT NULL
-              ORDER BY pr.posting_rule_id
-              LIMIT 1) AS rate_percent
+    `SELECT di.dictionary_item_id, tc.rate_percent
        FROM dictionary_item di
+       ${purchaseRuleJoin("di.dictionary_item_id")}
+       LEFT JOIN tax_code tc ON tc.tax_code_id = bought.tax_code_id
       WHERE di.dictionary_item_id = ANY($1::uuid[])`,
     [uniq],
   );

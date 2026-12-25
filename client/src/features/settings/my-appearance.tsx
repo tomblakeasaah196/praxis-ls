@@ -16,7 +16,6 @@
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { money } from "@/lib/format";
 import * as React from "react";
 import { useBranding } from "@/app/branding/branding-context";
 import {
@@ -284,16 +283,13 @@ export function MyAppearancePage() {
                 className="text-sm opacity-80"
                 style={{ fontFamily: effective.body || "var(--font-body)" }}
               >
-                {tr(
-                  "Body text as you will read it all day. The quick brown fox clears customs at Douala and continues to Yaoundé with 12 pallets, 4,800 kg, delivered against a signed waybill.",
-                )}
+                {tr("Body text as you will read it all day. The quick brown fox clears customs at Douala and continues to Yaoundé with 12 pallets, 4,800 kg, delivered against a signed waybill.")}
               </p>
               <code
                 className="block text-xs opacity-80"
                 style={{ fontFamily: effective.mono || "var(--font-mono)" }}
               >
-                {/* @french:keep a sample reference and look-alike letters, the same in both languages */}
-                {`INV-2026-0142 · ${money(12_000_000)} · 0O1lI`}
+                {tr("INV-2026-0142 · 12,000,000 XAF · 0O1lI")}
               </code>
             </div>
           </SettingsCard>

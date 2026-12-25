@@ -427,7 +427,7 @@ function LineRow({
         <span className="micro block">
           {cell(line.item_code ?? "")}
           {line.container_type_code ? ` · ${line.container_type_code}` : ""}
-          {line.is_disbursement ? ` · ${tr("débours")}` : ""}
+          {line.is_disbursement ? ` · ${tr("disbursement")}` : ""}
           {line.actual_source === "DERIVED" && line.funded ? ` · ${tr("not confirmed")}` : ""}
         </span>
       </td>
@@ -948,7 +948,7 @@ function FileSheet() {
 
           <Panel
             title={tr("Lines")}
-            subtitle={tr("Every line on the approved costing, débours included. Type what was actually spent; the sheet re-foots as you go.")}
+            subtitle={tr("Every line on the approved costing, disbursements included. Type what was actually spent; the sheet re-foots as you go.")}
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

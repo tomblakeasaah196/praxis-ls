@@ -88,6 +88,12 @@ const MIN_PROVIDER_CHARS = 3;
 /** At or below this many catalogue hits, offer the worldwide search. Above it,
  *  the catalogue is clearly answering and the button would be noise. */
 const THIN_RESULTS = 3;
+/**
+ * The choices under the list repeat what was typed, so they are as tall as their
+ * words: at the button's fixed height a long port name in a narrow field was
+ * drawn over the choice below it (PRT-07).
+ */
+const CHOICE = "h-auto min-h-9 w-full justify-start whitespace-normal py-1.5 text-left [overflow-wrap:anywhere]";
 
 /**
  * Resolved places, keyed by the normalised name — shared across every picker on
@@ -743,7 +749,7 @@ export function PlacePicker({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="mt-1 w-full justify-start"
+                  className={cn(CHOICE, "mt-1")}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     onTyped(trimmed);
@@ -767,7 +773,7 @@ export function PlacePicker({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="w-full justify-start"
+                      className={CHOICE}
                       loading={searchingWorld}
                       onMouseDown={(e) => {
                         e.preventDefault();
@@ -782,7 +788,7 @@ export function PlacePicker({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="w-full justify-start"
+                      className={CHOICE}
                       onMouseDown={(e) => {
                         e.preventDefault();
                         setManualOpen(true);

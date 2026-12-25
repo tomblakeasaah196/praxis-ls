@@ -10,7 +10,9 @@ const schemas = {
   create: z.object({
     entity_id: z.string().guid(), supplier_id: z.string().guid().optional().nullable(), po_id: z.string().guid().optional().nullable(), grn_id: z.string().guid().optional().nullable(),
     dossier_id: z.string().guid().optional().nullable(), supplier_ref: z.string().optional(), currency: z.string().length(3).optional(),
-    vat_total: z.number().nonnegative().optional(), wht_total: z.number().nonnegative().optional(), due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), lines: z.array(line).min(1),
+    vat_total: z.number().nonnegative().optional(), wht_total: z.number().nonnegative().optional(),
+    // The date on the supplier's invoice: the day its approval posts it on (15805).
+    invoice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), lines: z.array(line).min(1),
   }),
   post: z.object({ entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), source_doc_ref: z.string().min(1).optional() }),
   // AI-facing: supplier_invoice_id in the payload → list_supplier_invoices picker.

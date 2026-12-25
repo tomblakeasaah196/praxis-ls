@@ -148,11 +148,11 @@ export function InvoicesPage() {
     {
       key: "date",
       label: tr("Date"),
-      // A draft is dated when it is posted: until then, the day it was saved.
+      // A draft is dated when it is submitted: until then, the day it was saved.
       render: (r) => (
         <>
           {dateFmt(invField(r, ["invoice_date", "created_at"]) as string | null)}
-          {isDraft(r) && (
+          {isDraft(r) && !r.issued_on && (
             <span className="block text-xs font-normal text-muted-foreground">{tr("draft saved")}</span>
           )}
         </>

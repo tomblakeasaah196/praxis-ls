@@ -434,6 +434,8 @@ Example — subcontracted trucking 800,000 HT re-invoiced at 1,000,000 HT:
 - Cost: **Dr 613** 800,000 / **Dr 4453** (VAT recoverable on transport) 154,000 / **Cr 4013** 954,000.
 - Re-invoice: **Dr 411** 1,192,500 / **Cr 706** 1,000,000 / **Cr 4432** 192,500. Margin 200,000 flows to the P&L.
 
+**Freight is refacturation, always** (owner decision, 23/12/2026, QUO-03): ocean, inland and air freight are bought in our own name and resold with a margin. Each is two lines of the Financial Dictionary, one service (`Ocean Freight`, Cr `7061`) and one own cost (`Ocean Freight (Own Cost)`, Dr `6134` sea, `6131` road, `6133` air), and the lines that billed it on behalf of the client are retired (migration 15815). The VAT rate is the tax code on each service's Sale rule, a setting of the charge that the company's accountant confirms (QUO-08), never a rate in the code.
+
 > **System rule:** the **`is_disbursement` flag** on each Financial-Dictionary item (or per invoice line) decides the whole treatment. Débours → route to 4731, no VAT, no class 6/7. Refacturation → class 6 cost + class 7 revenue + VAT both sides. Never let a line be ambiguous.
 
 ### 6.6 Withholding tax (précompte / acompte) variant
@@ -1471,7 +1473,7 @@ _Appendices A–C follow: (A) the complete 4-digit SYSCOHADA chart of accounts f
 
 **61 — TRANSPORTS** ★
 
-- 611 Transports sur achats · 612 Transports sur ventes · **613 Transports pour le compte de tiers** ★ _(subcontracted haulage in own name — refacturation, §6.5)_ · 614 Transports du personnel · 616 Transports de plis · 618 Autres frais de transport
+- 611 Transports sur achats · 612 Transports sur ventes · **613 Transports pour le compte de tiers** ★ _(subcontracted haulage in own name — refacturation, §6.5; 6131 road, 6132 rail, 6133 air, 6134 sea)_ · 614 Transports du personnel · 616 Transports de plis · 618 Autres frais de transport
 
 **62 — SERVICES EXTÉRIEURS A**
 

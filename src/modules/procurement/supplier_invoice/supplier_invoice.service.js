@@ -80,19 +80,22 @@ async function assertFileNamed(client, { dossierId, lines, then }) {
   );
 }
 
-async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = 0, dueOn = null, lines: asked = [], actor = {} }) {
+async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = 0, invoiceDate = null, dueOn = null, lines: asked = [], actor = {} }) {
   await client.query("BEGIN");
   try {
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
     const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
-    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: billVat(lines, vatTotal), wht_total: whtTotal, due_on: dueOn, status: "DRAFT" });
+    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: billVat(lines, vatTotal), wht_total: whtTotal, invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
     await client.query("COMMIT");
     return get(client, si.supplier_invoice_id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
+
+/** The day its entry takes when nobody chooses another: the date on the invoice, else the company's day (DN-06). */
+const entryDay = async (client, si) => si.invoice_date || numbering.companyToday(client, si.entity_id);
 
 async function computeMatch(client, si, lineRows) {
   const invoiceHt = lineRows.reduce((s, l) => s + Number(l.unit_price) * Number(l.qty || 1), 0);
@@ -136,11 +139,14 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
       // Open the tenant's configurable approval chain on a clean match (bound to
       // supplier_invoice.matched). No workflow bound → autoApproved and the
       // explicit Post step stays available (see the note on W8 below).
-      await executor.start(client, {
+      const started = await executor.start(client, {
         eventTypeKey: "supplier_invoice.matched", entityRef: ref(supplierInvoiceId), amountXaf: result.invoice_total === null || result.invoice_total === undefined ? null : Number(result.invoice_total), actorUserId: actor.user_id || null,
         // No chain: Post on the invoice decides it, on the list meanwhile.
         fallback: { moduleKey: events.MODULE, action: POST_ACTION, label: "Supplier invoice approval" },
       });
+      // Its approval will post it on its own date: if the books cannot take that
+      // day, the person who sends it is told, not the one who approves it (E2E-88).
+      if (!started.autoApproved) await journalEntry.openPeriodFor(client, { entityId: si.entity_id, entryDate: await entryDay(client, si) });
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.MATCHED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: result });
     await client.query("COMMIT");
@@ -148,8 +154,8 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-/** Post a MATCHED supplier invoice to the GL and capture the document. */
-async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, actor = {}, ip = null, viaChain = false }) {
+/** Post a MATCHED supplier invoice to the GL and capture the document. `entryDate` left out is the invoice's own date. */
+async function post(client, { supplierInvoiceId, entryDate: chosen = null, sourceDocRef, actor = {}, ip = null, viaChain = false }) {
   const si = await repo.getSI(client, supplierInvoiceId);
   if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
   if (!["MATCHED", "DRAFT"].includes(si.status)) throw new AppError("BAD_STATE", "Supplier invoice must be MATCHED to post", 422);
@@ -158,6 +164,7 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, actor 
   // back a transaction.
   await assertNoPendingChain(client, ref(supplierInvoiceId), { viaChain, what: "supplier invoice" });
   const lineRows = await repo.listLines(client, supplierInvoiceId);
+  const entryDate = chosen || (await entryDay(client, si));
 
   await client.query("BEGIN");
   try {
@@ -264,7 +271,7 @@ async function reverse(client, { supplierInvoiceId, reason = null, entryDate = n
   // approval chain must not be mid-flight (journal_entry.reverse has the same
   // caution, OBS L2).
   await assertNoPendingChain(client, ref(supplierInvoiceId), { viaChain: false, what: "supplier invoice" });
-  const date = entryDate || new Date().toISOString().slice(0, 10);
+  const date = entryDate || (await numbering.companyToday(client, si.entity_id));
 
   await client.query("BEGIN");
   try {
@@ -303,8 +310,8 @@ async function get(client, id) {
 }
 const list = (client, q) => repo.listSI(client, q);
 
-// A cleared approval chain posts the matched supplier invoice (BUILD_CONVENTIONS §2/§5).
+// A cleared approval chain posts the matched supplier invoice, on its own date (BUILD_CONVENTIONS §2/§5).
 onApproved.register("supplier_invoice", (client, { id, actor }) =>
-  post(client, { supplierInvoiceId: id, entryDate: new Date().toISOString().slice(0, 10), sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }));
+  post(client, { supplierInvoiceId: id, sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }));
 
 module.exports = { createDraft, match, post, recordPayment, reverse, get, list, chargeBooking };

@@ -11,6 +11,8 @@ import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { DocButton } from "@/components/doc-button";
+import { BooksDayNotice } from "@/components/books-day";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
@@ -20,24 +22,84 @@ import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { RowActions } from "@/components/ui/row-actions";
+import { ApiError } from "@/lib/api-client";
+import { booksDayOf, type BooksDay } from "@/lib/books-day";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
-import { reportActionError } from "@/lib/action-error";
 import type { Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { map, shell, tone } from "./shared";
 import { SupplierInvoiceForm } from "./supplier-invoice-form";
 import { useCan } from "@/lib/route-access";
+import { statusWords } from "@/lib/status-words";
 
-/** Where a bill stands, in the reader's words. */
-function statusWord(status: string): string {
-  const words: Record<string, string> = {
-    DRAFT: "Draft",
-    MATCHED: "Matched",
-    POSTED_LOCKED: "Posted",
-    PAID: "Paid",
-    REVERSED: "Reversed",
-  };
-  return tr(words[status] || status);
+/**
+ * A bill goes into the books on its own date, unless that month is closed: a
+ * bill that arrives late is entered on the first day of an open one. It used to
+ * be posted on the day somebody pressed the button (E2E-88).
+ */
+function PostForm({
+  invoice,
+  onClose,
+  onSaved,
+}: {
+  invoice: api.SupplierInvoice;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [entryDate, setEntryDate] = React.useState(() => invoice.invoice_date || todayISO());
+  const [books, setBooks] = React.useState<BooksDay | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  function pick(day: string) {
+    setEntryDate(day);
+    setBooks(null);
+    setError(null);
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.postSupplierInvoice(invoice.supplier_invoice_id, { entry_date: entryDate });
+      onSaved();
+      onClose();
+    } catch (err) {
+      const refused = err instanceof ApiError ? booksDayOf(err.fields) : null;
+      setBooks(refused);
+      if (!refused) setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("Post Invoice")}
+      description={tr("It gets its number, goes into the books and is added to what you owe the supplier.")}
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        <Field
+          label={tr("Entry Date")}
+          about={tr("The date of the supplier's invoice, or the first day of an open month when its own month is closed.")}
+          required
+          className="sm:max-w-xs"
+        >
+          <DateField value={entryDate} onChange={pick} />
+        </Field>
+        {books && <BooksDayNotice books={books} onUse={pick} />}
+        {error && <ErrorState message={error} />}
+        <FormButtons
+          busy={busy}
+          disabled={busy || !entryDate || !!books}
+          onCancel={onClose}
+          saveLabel={trc("Post", "ledger")}
+        />
+      </form>
+    </Modal>
+  );
 }
 
 /** Reverse a posted or paid bill: contra entries for the posting and any
@@ -116,26 +178,12 @@ export function SupplierInvoicesPage() {
     useList<api.SupplierInvoice>("/supplier-invoices");
   const { rows: suppliers } = useList<Supplier>("/suppliers");
   const [open, setOpen] = React.useState(false);
+  const [posting, setPosting] = React.useState<api.SupplierInvoice | null>(null);
   const [reversing, setReversing] = React.useState<api.SupplierInvoice | null>(null);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
   const sname = map(suppliers, "supplier_id", "name");
   const list = rows || [];
   // `?focus=<supplier_invoice_id>` from the supplier 360's payables drill-ins.
   const { focusId } = useFocusRow(rows);
-
-  async function post(inv: api.SupplierInvoice) {
-    setBusyId(inv.supplier_invoice_id);
-    try {
-      await api.postSupplierInvoice(inv.supplier_invoice_id, {
-        entry_date: todayISO(),
-      });
-      reload();
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   const columns: Column<api.SupplierInvoice>[] = [
     {
@@ -153,6 +201,7 @@ export function SupplierInvoicesPage() {
       label: tr("Supplier"),
       render: (r) => (r.supplier_id ? sname[r.supplier_id] || "—" : "—"),
     },
+    { key: "invoice_date", label: tr("Date"), render: (r) => dateFmt(r.invoice_date) },
     {
       key: "amount_ttc",
       label: tr("Total TTC"),
@@ -178,7 +227,7 @@ export function SupplierInvoicesPage() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={tone(r.status)}>{statusWord(r.status)}</Pill>,
+      render: (r) => <Pill tone={tone(r.status)}>{statusWords(r.status)}</Pill>,
     },
     {
       key: "_a",
@@ -195,8 +244,7 @@ export function SupplierInvoicesPage() {
             <Button
               size="sm"
               variant="outline"
-              loading={busyId === r.supplier_invoice_id}
-              onClick={() => post(r)}
+              onClick={() => setPosting(r)}
             >
               {trc("Post", "ledger")}
             </Button>
@@ -261,6 +309,9 @@ export function SupplierInvoicesPage() {
       />
       {open && (
         <SupplierInvoiceForm onClose={() => setOpen(false)} onSaved={reload} />
+      )}
+      {posting && (
+        <PostForm invoice={posting} onClose={() => setPosting(null)} onSaved={reload} />
       )}
       {reversing && (
         <ReverseForm

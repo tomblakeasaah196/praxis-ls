@@ -51,7 +51,7 @@ async function replaceLines(client, invoiceId, asked, { reversesInvoiceId = null
 }
 
 const econLinesFrom = (lineRows, dossierId) =>
-  lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
+  lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, label: l.label, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
 
 /**
  * Whose credit note this is, and for which operations file. One raised against

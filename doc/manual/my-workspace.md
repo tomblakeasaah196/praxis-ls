@@ -1982,7 +1982,7 @@ number beside **Inbox** is how many you have not read yet.
 | **All** and **Unread** | Show every notification, or only the ones you have not read |
 | **Search** | Finds words in a notification's title, its message or the event it is about |
 | **Priority** | **All Priorities**, **High** or **Normal** |
-| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance or System |
+| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Files & Deadlines, Tasks, Sales & CRM, Compliance or System |
 | **From** and **To** | Only notifications that arrived between these two days, `01/12/2026` |
 
 The list:

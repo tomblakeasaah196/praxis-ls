@@ -617,7 +617,7 @@ function fieldName(key: string): string {
 /** Predicates that need their subject in front: "Amount must be positive." */
 const PREDICATE = /^(must|should|cannot|can't|is|are|has|have)\b/i;
 /** Validator fragments that name no subject: "Base salary: expected number." */
-const FRAGMENT =
+export const FRAGMENT =
   /^(required|invalid|expected|string must|number must|array must|too (small|big|long|short)|not a valid)\b/i;
 
 /** A field's name in French, or null when the dictionary does not have it. "Date" is the same word in both. */

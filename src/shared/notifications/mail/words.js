@@ -447,10 +447,6 @@ const WORDS = {
     head: [["{client} paid {amount}", "{client} a payé {amount}"], ["A payment came in: {amount}", "Un paiement est arrivé\u00a0: {amount}"], ["A payment came in", "Un paiement est arrivé"]],
     lead: [["Recorded by {actor}.", "Enregistré par {actor}."], ["It is recorded.", "Il est enregistré."]],
   },
-  "invoice.issued": {
-    head: [["An invoice was issued to {client}", "Une facture est émise pour {client}"], ["An invoice was issued", "Une facture est émise"]],
-    lead: [["Issued by {actor}.", "Émise par {actor}."], ["It is final and numbered.", "Elle est définitive et numérotée."]],
-  },
   "invoice.posted": {
     head: [["An invoice for {client} is in the books", "Une facture pour {client} est comptabilisée"], ["An invoice is in the books", "Une facture est comptabilisée"]],
     lead: [["Posted by {actor}.", "Comptabilisée par {actor}."], ["It is posted to the ledger.", "Elle est imputée au grand livre."]],
