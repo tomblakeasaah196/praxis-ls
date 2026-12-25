@@ -698,7 +698,6 @@ const TEMPLATES = {
         CASH: { fr: "Espèces", en: "Cash" }, BANK: { fr: "Virement bancaire", en: "Bank transfer" },
         CHEQUE: { fr: "Chèque", en: "Cheque" }, MOMO: { fr: "Mobile money", en: "Mobile money" },
       };
-      const CATEGORY_LABEL = { OPS: { fr: "Opérations", en: "Operations" }, OVH: { fr: "Frais généraux", en: "Overhead" } };
 
       const meta = [
         [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
