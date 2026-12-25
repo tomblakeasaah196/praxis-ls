@@ -75,13 +75,20 @@ describe("computeTotals — Subtotal / VAT / TOTAL PAYABLE", () => {
     const t = computeTotals([
       { budget_amount: 500000, vat_percent: 19.25 },
       { budget_amount: 100000 }, // no VAT
-    ]);
+    ], 0);
     expect(t.subtotal).toBe(600000);
     expect(t.vat_total).toBe(96250);
     expect(t.total_payable).toBe(696250);
   });
+  test("the VAT of each line is whole francs, so what is paid is what the lines say (E2E-83)", () => {
+    // 19.25% of 475,000 is 91,437.50, twice: 91,438 on each line, 182,876 at the foot.
+    const line = { budget_amount: 475000, vat_percent: 19.25 };
+    expect(computeTotals([line, line], 0)).toEqual({ subtotal: 950000, vat_total: 182876, total_payable: 1132876 });
+    // Euros keep their cents.
+    expect(computeTotals([{ budget_amount: 10.1, vat_percent: 19.25 }], 2).total_payable).toBe(12.04);
+  });
   test("empty sheet totals zero, not NaN", () => {
-    expect(computeTotals([])).toEqual({
+    expect(computeTotals([], 0)).toEqual({
       subtotal: 0,
       vat_total: 0,
       total_payable: 0,

@@ -32,7 +32,7 @@ const debours = (patch: Partial<LineDraft> = {}): LineDraft => ({
 
 describe("E2E-01: rates are numbers by the time they are sent", () => {
   it("a disbursement born from a text rate carries a number, and its code", () => {
-    const l = withVatDefault(debours(), STD);
+    const l = withVatDefault(debours(), STD, 0);
     expect(l.upstream_vat_rate_percent).toBe(19.25);
     expect(l.upstream_vat_tax_code_id).toBe("tc-std");
     expect(l.upstream_vat_amount).toBe(19_250);
@@ -42,7 +42,7 @@ describe("E2E-01: rates are numbers by the time they are sent", () => {
   });
 
   it("a service line born from a text rate carries a number", () => {
-    const l = withVatDefault({ label: "Agency Fee", qty: 1, unit_cost: 50_000, is_disbursement: false }, STD);
+    const l = withVatDefault({ label: "Agency Fee", qty: 1, unit_cost: 50_000, is_disbursement: false }, STD, 0);
     expect(l.tax_rate_percent).toBe(19.25);
   });
 
@@ -89,7 +89,7 @@ describe("E2E-10: a disbursement's VAT box is keyed by code", () => {
   });
 
   it("says the VAT in words, never (PT)", () => {
-    const l = withVatDefault(debours(), STD);
+    const l = withVatDefault(debours(), STD, 0);
     expect(vatWords(l, CODES)).toBe("Supplier VAT 19.25%");
     expect(vatWords(debours({ upstream_vat_rate_percent: 0 }), CODES)).toBe("No VAT");
     expect(vatWords({ label: "x", qty: 1, unit_cost: 1, is_disbursement: false, tax_code_id: "tc-std", tax_rate_percent: 19.25 }, CODES)).toBe("VAT 19.25%");

@@ -34,6 +34,9 @@ import {
 } from "./cash-request-model";
 import type { BudgetLine } from "@/lib/costing-api";
 
+/** The franc's decimals. */
+const XAF = 0;
+
 const draft = (over: Partial<LineDraft> = {}): LineDraft => ({ ...BLANK_LINE, ...over });
 
 const budgetLine = (over: Partial<BudgetLine> = {}): BudgetLine => ({
@@ -58,16 +61,16 @@ describe("lineAmount / lineClaim — the browser's copy of the server rule", () 
     // Claiming the net alone would draw down less than the cash that actually
     // leaves — the defect 10746 fixed on the header, one level up.
     const l = draft({ qty: 2, unit_cost: 99000, vat_percent: 19.25 });
-    expect(lineAmount(l)).toBe(198000);
-    expect(lineClaim(l)).toBe(236115);
+    expect(lineAmount(l, XAF)).toBe(198000);
+    expect(lineClaim(l, XAF)).toBe(236115);
   });
 
   it("no VAT means the net is the claim", () => {
-    expect(lineClaim(draft({ qty: 1, unit_cost: 2500000 }))).toBe(2500000);
+    expect(lineClaim(draft({ qty: 1, unit_cost: 2500000 }), XAF)).toBe(2500000);
   });
 
   it("an empty line is 0, never NaN", () => {
-    expect(lineClaim(draft({ qty: 0, unit_cost: 0 }))).toBe(0);
+    expect(lineClaim(draft({ qty: 0, unit_cost: 0 }), XAF)).toBe(0);
   });
 });
 
@@ -77,7 +80,7 @@ describe("computeTotals — the voucher footer", () => {
       draft({ qty: 1, unit_cost: 150000 }),
       draft({ qty: 1, unit_cost: 2500000 }),
       draft({ qty: 2, unit_cost: 99000, vat_percent: 19.25 }),
-    ]);
+    ], XAF);
     expect(t.subtotal).toBe(2848000);
     expect(t.vat_total).toBe(38115);
     expect(t.total_payable).toBe(2886115);
@@ -90,33 +93,33 @@ describe("computeTotals — the voucher footer", () => {
     const t = computeTotals([
       draft({ qty: 1, unit_cost: 150000 }),
       draft({ qty: 1, unit_cost: 2500000, picked: false }),
-    ]);
+    ], XAF);
     expect(t.total_payable).toBe(150000);
     expect(pickedLines([draft(), draft({ picked: false })])).toHaveLength(1);
   });
 
   it("an empty sheet totals zero", () => {
-    expect(computeTotals([])).toEqual({ subtotal: 0, vat_total: 0, total_payable: 0 });
+    expect(computeTotals([], XAF)).toEqual({ subtotal: 0, vat_total: 0, total_payable: 0 });
   });
 });
 
 describe("the Remaining column", () => {
   it("shows what would be left on the budget line after this claim", () => {
     const l = draft({ qty: 1, unit_cost: 100000, remaining: 150000, budget: 150000 });
-    expect(lineRemainingAfter(l)).toBe(50000);
-    expect(isOverBudget(l)).toBe(false);
+    expect(lineRemainingAfter(l, XAF)).toBe(50000);
+    expect(isOverBudget(l, XAF)).toBe(false);
   });
 
   it("goes negative and flags, rather than clamping at zero", () => {
     const l = draft({ qty: 1, unit_cost: 180000, remaining: 150000, budget: 150000 });
-    expect(lineRemainingAfter(l)).toBe(-30000);
-    expect(isOverBudget(l)).toBe(true);
+    expect(lineRemainingAfter(l, XAF)).toBe(-30000);
+    expect(isOverBudget(l, XAF)).toBe(true);
   });
 
   it("an overhead line has no budget, so it has no Remaining and is never over", () => {
     const l = draft({ qty: 1, unit_cost: 999999 });
-    expect(lineRemainingAfter(l)).toBeNull();
-    expect(isOverBudget(l)).toBe(false);
+    expect(lineRemainingAfter(l, XAF)).toBeNull();
+    expect(isOverBudget(l, XAF)).toBe(false);
   });
 });
 
@@ -135,7 +138,7 @@ describe("fromBudgetLine — the default is what is LEFT, not what was budgeted"
     // And the claim lands EXACTLY on the budget. It used to be reconstructed
     // as net × a rate derived to four places, which could miss by a cent
     // against a balance compared to the cent.
-    expect(lineClaim(l)).toBe(236115);
+    expect(lineClaim(l, XAF)).toBe(236115);
     expect(l.picked).toBe(true);
   });
 
@@ -144,14 +147,14 @@ describe("fromBudgetLine — the default is what is LEFT, not what was budgeted"
     // budget. Overshooting would make an untouched import read as over budget.
     const l = fromBudgetLine(budgetLine({ qty: 3, net: 100, vat: 0, budget: 100, remaining: 100 }));
     expect(l.unit_cost).toBe(33.33);
-    expect(lineClaim(l)).toBeLessThanOrEqual(100);
+    expect(lineClaim(l, XAF)).toBeLessThanOrEqual(100);
   });
 
   it("a partial top-up is one line at the remaining net, not a fraction of a container", () => {
     const l = fromBudgetLine(budgetLine({ remaining: 50000, committed: 100000 }));
     expect(l.qty).toBe(1);
     expect(l.unit_cost).toBe(50000);
-    expect(lineClaim(l)).toBe(50000);
+    expect(lineClaim(l, XAF)).toBe(50000);
   });
 
   it("a reconstructed partial claim never overshoots the balance", () => {
@@ -161,7 +164,7 @@ describe("fromBudgetLine — the default is what is LEFT, not what was budgeted"
     const l = fromBudgetLine(
       budgetLine({ net: 198000, vat: 38115, budget: 236115, remaining: 100000, committed: 136115 }),
     );
-    expect(lineClaim(l)).toBeLessThanOrEqual(100000);
+    expect(lineClaim(l, XAF)).toBeLessThanOrEqual(100000);
   });
 
   it("a fully-claimed line arrives unticked — it is not a claim", () => {
@@ -201,7 +204,7 @@ describe("fromSaved / toPayload — a round trip keeps line identity", () => {
     const l = fromSaved({ label: "Legacy line", budget_amount: 75000 });
     expect(l.qty).toBe(1);
     expect(l.unit_cost).toBe(75000);
-    expect(lineClaim(l)).toBe(75000);
+    expect(lineClaim(l, XAF)).toBe(75000);
   });
 
   it("attaches the budget line's balance when one is supplied", () => {
@@ -212,7 +215,7 @@ describe("fromSaved / toPayload — a round trip keeps line identity", () => {
     // The ledger excludes THIS request, so `remaining` is what is available to
     // it — its own claim is not counted against itself.
     expect(l.remaining).toBe(150000);
-    expect(lineRemainingAfter(l)).toBe(50000);
+    expect(lineRemainingAfter(l, XAF)).toBe(50000);
   });
 });
 

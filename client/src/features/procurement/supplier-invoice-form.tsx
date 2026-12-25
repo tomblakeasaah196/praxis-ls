@@ -3,12 +3,14 @@
  * and what is really paid them once the tax kept back is taken off.
  */
 import * as React from "react";
+import { rounding } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ErrorState } from "@/components/ui/states";
@@ -16,6 +18,7 @@ import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { useList, errMsg } from "@/lib/use-resource";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import { amount as figure, todayISO } from "@/lib/format";
 import { followSupplierVat, NO_SUPPLIER_VAT, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
@@ -50,15 +53,18 @@ const accountName = (r: Record<string, unknown>) =>
   `${r.code} · ${readerName(r.label_en as string, r.label_fr as string)}`;
 
 /** A line once its charge is known: the account it is booked on, and the VAT that charge deducts. */
-const booked = (l: BillLine, at: api.ChargeBooking): BillLine => ({
+const booked = (l: BillLine, at: api.ChargeBooking, decimals: number): BillLine => ({
   ...l,
   account: at.expense_account ?? "",
   accountName: at.expense_account
     ? accountName({ code: at.expense_account, label_en: at.account_label_en, label_fr: at.account_label_fr })
     : "",
   needsFile: at.requires_analytic === true,
-  ...supplierVatOn(netOf(l.amount), rateOf(at.vat_rate_percent) ?? 0),
+  ...supplierVatOn(netOf(l.amount), rateOf(at.vat_rate_percent) ?? 0, decimals),
 });
+
+/** A bill is entered in the currency of the books. */
+const CCY = "XAF";
 
 /** Costs first: a deposit, an asset or money advanced for a client is one click away. */
 const COST_CLASS = 6;
@@ -156,6 +162,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
   const setLine = (i: number, p: Partial<BillLine>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const { codes, degraded } = useSalesTaxCodes();
+  const decimals = useDecimalsOf()(CCY);
 
   /** The charge fills the rest of its line: the account it is booked on and its VAT. */
   async function pickCharge(i: number, charge: string, label: string) {
@@ -165,7 +172,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
     try {
       const at = await api.chargeBooking(charge);
       // Only if the line still holds that charge: another may have been picked meanwhile.
-      setLines((ls) => ls.map((l, j) => (j === i && l.charge === charge ? booked(l, at) : l)));
+      setLines((ls) => ls.map((l, j) => (j === i && l.charge === charge ? booked(l, at, decimals) : l)));
     } catch (e) {
       setError(errMsg(e));
     }
@@ -173,9 +180,9 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
 
   const billed = lines.filter(started);
   const needsFile = billed.some((l) => l.needsFile);
-  const beforeVat = sum(billed.map((l) => Number(l.amount) || 0));
+  const beforeVat = sum(billed.map((l) => rounding.round(l.amount, decimals)));
   const vat = sum(billed.map((l) => supplierVatToSave(l) ?? 0));
-  const withheld = Number(f.withheld) || 0;
+  const withheld = rounding.round(f.withheld, decimals);
   const toPay = beforeVat + vat - withheld;
   const ready =
     !!entityId && !!f.supplier_id && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
@@ -300,13 +307,11 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
                   <AccountCell line={l} onPick={(p) => setLine(i, p)} />
                 </div>
                 <Field label={tr("Before VAT")}>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                  <AmountInput
                     className="num text-right"
+                    decimals={decimals}
                     value={l.amount}
-                    onChange={(e) => setLine(i, { amount: e.target.value, ...followSupplierVat(l, netOf(e.target.value)) })}
+                    onChange={(amount) => setLine(i, { amount, ...followSupplierVat(l, netOf(amount), decimals) })}
                   />
                 </Field>
                 <Button
@@ -326,7 +331,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
                     vat={l}
                     net={netOf(l.amount)}
                     codes={codes}
-                    currency="XAF"
+                    currency={CCY}
                     onChange={(next) => setLine(i, next)}
                     compact
                   />
@@ -344,14 +349,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
             label={tr("Tax Withheld")}
             about={tr("What you keep back from the supplier and pay to the tax office for them.")}
           >
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={f.withheld}
-              onChange={(e) => set("withheld", e.target.value)}
-            />
+            <AmountInput className="num text-right" decimals={decimals} value={f.withheld} onChange={(v) => set("withheld", v)} />
           </Field>
         </div>
 
@@ -364,12 +362,12 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
             ].map((r) => (
               <div key={r.label} className="flex items-baseline justify-between text-muted-foreground">
                 <dt>{r.label}</dt>
-                <dd className="num">{figure(r.value, "XAF")}</dd>
+                <dd className="num">{figure(r.value, CCY)}</dd>
               </div>
             ))}
             <div className="flex items-baseline justify-between border-t border-border pt-1 font-medium">
               <dt className="text-foreground">{tr("To Pay the Supplier")}</dt>
-              <dd className="num text-primary-ink">{figure(toPay, "XAF")}</dd>
+              <dd className="num text-primary-ink">{figure(toPay, CCY)}</dd>
             </div>
           </dl>
         )}

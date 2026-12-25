@@ -1,8 +1,10 @@
 /** Cash request / disbursal document (MOD-49) — pure lifecycle.
  *  DRAFT→SUBMITTED→APPROVED→DISBURSED→JUSTIFIED (REJECTED from SUBMITTED/APPROVED). */
 "use strict";
+const { rounding: { round, percentOf } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
 
 const NEXT = {
@@ -75,14 +77,16 @@ function sumField(lines, field) {
  * carry its own VAT %% (legacy per-line "VAT %"); the request's `amount` is
  * the TOTAL PAYABLE, because that is the cash being asked for — a request
  * whose header ignored line VAT under-funded every taxed spend.
+ *
+ * Each line's VAT is rounded on its own (`lineVat`), so the total is what the
+ * lines claim, added up.
  */
-function computeTotals(lines) {
+function computeTotals(lines, decimals) {
   let subtotal = 0;
   let vat = 0;
   for (const l of lines || []) {
-    const amt = Number(l.budget_amount || 0);
-    subtotal += amt;
-    vat += amt * (Number(l.vat_percent || 0) / 100);
+    subtotal += Number(l.budget_amount || 0);
+    vat += lineVat(l, decimals);
   }
   return {
     subtotal: round2(subtotal),
@@ -143,17 +147,13 @@ function assertMethod(method, details = {}) {
  * draw down a smaller number than the money it actually takes out of the
  * treasury.
  *
- * ROUNDED PER LINE. `computeTotals` below rounds the VAT of the whole sheet
- * once, at the foot, because that is what prints on the voucher; a budget claim
- * has to be a stable per-line number that a per-line balance can be compared
- * against. On a sheet with several fractionally-taxed lines the two can differ
- * by a sub-unit — never more. The SQL twin of this expression lives in
- * `costing.repo.budgetForCosting`; the two must not drift.
+ * ROUNDED PER LINE, to what the currency has, and `computeTotals` adds the same
+ * lines: what the voucher prints at its foot is what the budget is charged. The
+ * SQL twin of this expression lives in `costing.repo.budgetForCosting`; the two
+ * must not drift.
  */
-function lineClaim(l = {}) {
-  const net = Number(l.budget_amount || 0);
-  return round2(net * (1 + Number(l.vat_percent || 0) / 100));
-}
+const lineVat = (l, decimals) => percentOf(l.budget_amount, l.vat_percent, decimals);
+const lineClaim = (l, decimals) => round2(Number(l.budget_amount || 0) + lineVat(l, decimals));
 
 /**
  * Which budget lines this request would overdraw, and by how much (12771).
@@ -171,12 +171,12 @@ function lineClaim(l = {}) {
  * Pure: the caller decides what a breach means. At submission it demands a
  * written reason; at approval it is a refusal (owner decision Q3).
  */
-function budgetBreaches(lines = [], ledger = []) {
+function budgetBreaches(lines, ledger, decimals) {
   const byLine = new Map(ledger.map((r) => [r.costing_line_id, r]));
   const claimed = new Map();
   for (const l of lines) {
     if (!l.costing_line_id) continue;
-    claimed.set(l.costing_line_id, round2((claimed.get(l.costing_line_id) || 0) + lineClaim(l)));
+    claimed.set(l.costing_line_id, round2((claimed.get(l.costing_line_id) || 0) + lineClaim(l, decimals)));
   }
   const breaches = [];
   for (const [costingLineId, claim] of claimed) {
@@ -210,25 +210,48 @@ function budgetBreaches(lines = [], ledger = []) {
  * Distributing rounding evenly would leave the ledger a sub-unit away from the
  * cash actually issued, and a budget that disagrees with the treasury by any
  * amount is a budget people stop trusting.
+ *
+ * `decimals` is the request currency's (`decimalsSettling` for one from before
+ * whole francs): a share, like any amount, has only what its currency has.
  */
-function apportionSettlement(lines = [], paidTotal = 0) {
-  const claims = lines.map(lineClaim);
+function apportionSettlement(lines, paidTotal, decimals) {
+  const claims = lines.map((l) => lineClaim(l, decimals));
   const total = round2(claims.reduce((a, b) => a + b, 0));
   const paid = round2(Number(paidTotal || 0));
   if (!(total > 0)) return lines.map(() => 0);
   if (paid >= total) return claims;
 
-  const shares = claims.map((c) => round2((c * paid) / total));
-  const assigned = round2(shares.reduce((a, b) => a + b, 0));
-  const drift = round2(paid - assigned);
-  if (drift !== 0) {
-    // The last line with a non-zero share, so the remainder never lands on a
-    // line that claimed nothing.
-    for (let i = shares.length - 1; i >= 0; i -= 1) {
-      if (shares[i] > 0) { shares[i] = round2(shares[i] + drift); break; }
-    }
+  return squareUp(claims.map((c) => round((c * paid) / total, decimals)), paid);
+}
+
+/**
+ * Bring rounded shares to exactly `total`. The last line that has something
+ * takes the difference, so it never lands on a line that claimed nothing; what
+ * would push that line below zero goes on to the one before it.
+ */
+function squareUp(shares, total) {
+  const out = shares.map((s) => Math.max(0, s));
+  let drift = round2(total - out.reduce((a, b) => a + b, 0));
+  for (let i = out.length - 1; i >= 0 && drift !== 0; i -= 1) {
+    if (!(out[i] > 0)) continue;
+    const next = Math.max(0, round2(out[i] + drift));
+    drift = round2(drift - (next - out[i]));
+    out[i] = next;
   }
-  return shares;
+  return out;
+}
+
+/**
+ * What ONE payment gives each line: its share of all that is now paid, less its
+ * share of what was paid before (`was`). Shared by itself, each payment rounds
+ * every line again, and a loan repaid in parts ends a franc away from its
+ * principal and is never settled.
+ */
+function paymentShares(lines, { before = 0, pay, decimals }) {
+  const paidBefore = Number(before || 0);
+  const was = apportionSettlement(lines, paidBefore, decimals);
+  const now = apportionSettlement(lines, round2(paidBefore + Number(pay)), decimals);
+  return { was, shares: squareUp(now.map((n, i) => round2(n - was[i])), round2(pay)) };
 }
 
 /**
@@ -240,9 +263,9 @@ function apportionSettlement(lines = [], paidTotal = 0) {
  * screen. Pure, so the same numbers can be rendered on the worksheet, printed
  * on the voucher and asserted in a test.
  */
-function budgetControl({ lines = [], ledger = [], costing = null } = {}) {
-  const breaches = budgetBreaches(lines, ledger);
-  const claimed = round2(lines.reduce((s, l) => s + lineClaim(l), 0));
+function budgetControl({ lines = [], ledger = [], costing = null, decimals }) {
+  const breaches = budgetBreaches(lines, ledger, decimals);
+  const claimed = round2(lines.reduce((s, l) => s + lineClaim(l, decimals), 0));
   const budgetTotal = round2(ledger.reduce((s, r) => s + Number(r.budget || 0), 0));
   const committed = round2(ledger.reduce((s, r) => s + Number(r.committed || 0), 0));
   const remaining = round2(budgetTotal - committed);
@@ -401,11 +424,14 @@ const STAGES = {
  * a supplier paid against a taxed invoice recovers it. A débours line (4731)
  * carries the file and never VAT (KB §23.4, §23.5).
  *
+ * `before` is what earlier instalments paid: line by line and VAT included, the
+ * instalments of a request add up to it.
+ *
  * Pure, so a test can pin every row of §2.2 without a database.
  */
-function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dossierId = null, vatAccounts = [], disbursementAccount = null }) {
+function directPaymentLines({ lines = [], accounts = [], before = 0, pay, creditAccount, dossierId = null, vatAccounts = [], disbursementAccount = null, decimals }) {
   if (!creditAccount) throw new AppError("NO_PAYING_ACCOUNT", "The paying account has no ledger account", 422);
-  const shares = apportionSettlement(lines, pay);
+  const { was, shares } = paymentShares(lines, { before, pay, decimals });
   const out = [];
   lines.forEach((l, i) => {
     const share = round2(shares[i] || 0);
@@ -425,8 +451,9 @@ function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dos
     };
     const vat = Number(l.vat_percent || 0);
     if (!debours && vat > 0 && vatAccounts[i]) {
-      const net = round2(share / (1 + vat / 100));
-      out.push({ ...base, debit: net });
+      const netOf = (gross) => round(gross / (1 + vat / 100), decimals);
+      const net = round2(netOf(round2(was[i] + share)) - netOf(was[i]));
+      if (net > 0) out.push({ ...base, debit: net });
       if (round2(share - net) > 0) out.push({ account_code: vatAccounts[i], debit: round2(share - net), credit: 0 });
     } else {
       out.push({ ...base, debit: share });
@@ -438,7 +465,7 @@ function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dos
 
 module.exports = {
   NEXT, assertTransition, sumField, computeTotals, assertMethod, disbursementState,
-  lineClaim, budgetBreaches, apportionSettlement, budgetControl, statusWords,
+  lineClaim, budgetBreaches, apportionSettlement, paymentShares, budgetControl, statusWords,
   TRANSITION_SEAL, DISBURSE_SEAL, RECEIPT_SEAL,
   SOURCE_KINDS, MANUAL_KINDS, assertSourceKind, sourceKindForCategory, defaultCashAdvance,
   CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, directPaymentLines,

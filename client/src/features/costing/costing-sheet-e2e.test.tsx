@@ -205,7 +205,8 @@ describe("E2E-01: a sheet saves straight after Suggest Charges", () => {
     expect(thc.upstream_vat_rate_percent).toBe(19.25);
     expect(typeof thc.upstream_vat_rate_percent).toBe("number");
     expect(thc.upstream_vat_tax_code_id).toBe("tc-std");
-    expect(thc.upstream_vat_amount).toBe(49061.71);
+    // Whole francs (E2E-83): 49,061.71 is not an amount anybody can pay.
+    expect(thc.upstream_vat_amount).toBe(49_062);
     for (const l of lines) {
       expect(typeof l.qty).toBe("number");
       expect(typeof l.unit_cost).toBe("number");

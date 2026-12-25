@@ -12,6 +12,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./credit_note.repo");
 const events = require("./credit_note.events");
 const journalEntry = require("../journal_entry/journal_entry.service");
@@ -26,6 +27,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf } = require("../../../shared/finance/billed-charges");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
 
 const ref = (id) => "invoice:" + id;
@@ -34,18 +36,20 @@ const ref = (id) => "invoice:" + id;
  * A credit takes back what was billed, so each line has the nature its invoice
  * gave that charge; on a note against no invoice, the Financial Dictionary's.
  */
-async function replaceLines(client, invoiceId, asked, { reversesInvoiceId = null } = {}) {
+async function replaceLines(client, note, asked, { reversesInvoiceId = null } = {}) {
+  const invoiceId = note.invoice_id;
+  const decimals = await decimalsOf(client, note.currency);
   const billed = naturesOf(reversesInvoiceId ? await repo.listLines(client, reversesInvoiceId) : []);
   const lines = withNature(asked, await catalogueItems(client, asked), (l) => billed.get(String(l.dictionary_item_id)));
   await repo.deleteLines(client, invoiceId);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
-     
+    const amount = round(ln.amount, decimals);
     await repo.insertLine(client, {
       invoice_id: invoiceId, dictionary_item_id: ln.dictionary_item_id || null,
-      label: ln.label || "Line", qty: 1, unit_price: ln.amount, is_disbursement: ln.is_disbursement === true,
+      label: ln.label || "Line", qty: 1, unit_price: amount, is_disbursement: ln.is_disbursement === true,
       container_type_ref_id: ln.container_type_ref_id || null,
-      line_ht: ln.amount, line_no: i + 1,
+      line_ht: amount, line_no: i + 1,
     });
   }
 }
@@ -82,7 +86,7 @@ async function createDraft(client, opts) {
       entity_id: entityId, ...parties, type: "CREDIT_NOTE",
       status: "DRAFT", reverses_invoice_id: reversesInvoiceId, issued_by: await resolveActorId(client, actor.user_id),
     });
-    if (lines.length) await replaceLines(client, cn.invoice_id, lines, { reversesInvoiceId });
+    if (lines.length) await replaceLines(client, cn, lines, { reversesInvoiceId });
     await audit(client, { actorUserId: actor.user_id || null, action: events.DRAFTED, moduleKey: events.MODULE, entityRef: ref(cn.invoice_id), after: cn });
     await client.query("COMMIT");
     return get(client, cn.invoice_id);
@@ -108,7 +112,7 @@ async function updateDraft(client, { creditNoteId, patch = {}, lines = null, act
       }));
     }
     if (Object.keys(fields).length) await repo.updateInvoice(client, creditNoteId, fields);
-    if (Array.isArray(lines)) await replaceLines(client, creditNoteId, lines, { reversesInvoiceId: { ...cn, ...fields }.reverses_invoice_id });
+    if (Array.isArray(lines)) await replaceLines(client, cn, lines, { reversesInvoiceId: { ...cn, ...fields }.reverses_invoice_id });
     await audit(client, { actorUserId: actor.user_id || null, action: "credit_note.updated", moduleKey: events.MODULE, entityRef: ref(creditNoteId), after: fields });
     await client.query("COMMIT");
     return get(client, creditNoteId);
@@ -123,7 +127,7 @@ async function updateDraft(client, { creditNoteId, patch = {}, lines = null, act
 async function assertWithinInvoice(client, { invoiceId, total }) {
   const inv = await repo.lockCredited(client, invoiceId);
   if (!inv) return;
-  const open = Math.round((Number(inv.total_ttc) - Number(inv.credited)) * 100) / 100;
+  const open = round(Number(inv.total_ttc) - Number(inv.credited), 2);
   if (total <= open + 0.005) return;
   const say = (n) => moneyText(n, inv.currency);
   const number = inv.doc_number || "this invoice";

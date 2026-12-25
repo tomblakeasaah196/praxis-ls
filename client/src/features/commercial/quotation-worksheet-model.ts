@@ -1,9 +1,10 @@
 /**
  * The worksheet's arithmetic and family helpers, apart from its components so
  * the screen file exports components only (fast refresh). The figures match
- * what the server computes (quotation.service.js).
+ * what the server computes (quotation.service.js): `decimals` are the
+ * quotation's currency's.
  */
-import { quotation as shared, type QuotationFamilyMode } from "@shared";
+import { lineMoney, quotation as shared, rounding, type QuotationFamilyMode } from "@shared";
 import { familyKeysInOrder, resolveHeading, type Heading } from "@/lib/client-headings";
 import { useFamilyRegistry } from "@/lib/client-families-state";
 import type { TaxCode } from "@/lib/masterdata-api";
@@ -25,14 +26,14 @@ export type Figures = ReturnType<typeof shared.figuresOf>;
  *  costed counts at 0 and is counted. `ownCost` is what the costing counted and
  *  nobody is billed: on the whole quotation it comes off the margin. The
  *  server's own function. */
-export const figuresOf = (lines: QLine[], ownCost = 0): Figures => shared.figuresOf(lines, { ownCost });
+export const figuresOf = (lines: QLine[], decimals: number, ownCost = 0): Figures => shared.figuresOf(lines, { ownCost, decimals });
 
-/** VAT as the server computes it: each taxed, non-disbursement line at its tax code's rate. */
-export function vatOf(lines: QLine[], taxCodes: TaxCode[]): number {
+/** VAT as the server computes it: each taxed, non-disbursement line at its tax code's rate, rounded line by line. */
+export function vatOf(lines: QLine[], taxCodes: TaxCode[], decimals: number): number {
   const rate = new Map(taxCodes.map((c) => [c.tax_code_id, num(c.rate_percent)]));
-  return round2(
-    lines.reduce((a, l) => (l.is_disbursement || !l.tax_code_id ? a : a + num(l.qty) * num(l.unit_price) * ((rate.get(l.tax_code_id) ?? 0) / 100)), 0),
-  );
+  const vat = (l: QLine) =>
+    l.is_disbursement || !l.tax_code_id ? 0 : rounding.percentOf(lineMoney.lineAmount(l, decimals), rate.get(l.tax_code_id) ?? 0, decimals);
+  return round2(lines.reduce((sum, l) => sum + vat(l), 0));
 }
 
 export const pct = (p: number | null) => rateText(p, 1);

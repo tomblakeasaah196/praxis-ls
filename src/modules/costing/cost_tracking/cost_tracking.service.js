@@ -11,17 +11,22 @@
  * read from, and nothing else.
  */
 "use strict";
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./cost_tracking.repo");
 const events = require("./cost_tracking.events");
 const { reconcile } = require("../costing/costing.rules");
 const proofObligations = require("../../../services/compliance/proof-obligation.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
+
+/** A cost somebody records, like the ledger it is compared with, is in francs. */
+const inFrancs = async (client, amount) => round(amount, await decimalsOf(client, "XAF"));
 
 async function recordCost(client, opts) {
   await client.query("BEGIN");
   try {
-    const result = await recordCostInner(client, opts);
+    const result = await recordCostInner(client, { ...opts, amount: await inFrancs(client, opts.amount) });
     await client.query("COMMIT");
     return result;
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -44,7 +49,7 @@ async function recordCosts(client, { dossierId, entityId, entryDate, sourceDocRe
       results.push(await recordCostInner(client, {
         dossierId, entityId, entryDate, sourceDocRef,
         dictionaryItemId: ln.dictionary_item_id || null,
-        amount: ln.amount,
+        amount: await inFrancs(client, ln.amount),
         category: ln.category || null,
         proofVaultId: ln.proof_vault_id || null,
         actor, ip,
@@ -102,6 +107,7 @@ async function recordCostInner(client, opts) {
   return { entry: null, cost_entry: costEntry };
 }
 
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 /**
@@ -235,7 +241,7 @@ async function allocateAdvance(client, { advanceId, dictionaryItemId, amount, no
   const adv = await repo.getAdvance(client, advanceId);
   if (!adv) throw new AppError("NOT_FOUND", "Advance not found", 404);
   const already = await repo.allocatedTotal(client, advanceId);
-  const want = round2(amount);
+  const want = round(amount, await decimalsSettling(client, "XAF", adv.amount));
   if (round2(already + want) > round2(Number(adv.amount))) {
     throw new AppError(
       "OVER_ALLOCATED",

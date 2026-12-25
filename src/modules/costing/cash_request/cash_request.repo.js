@@ -246,14 +246,21 @@ async function kpis(client, q = {}) {
  * that is not rejected, at what it will actually pay (a request settled short
  * pays only what it disbursed). Lets "Request payment" ask for the balance
  * and never twice for the same money.
+ *
+ * `principal_pending` is a loan's principal asked for and not yet repaid. What
+ * an instalment did repay is in debt_repayment already: counted here as well, a
+ * loan could not be repaid past half of it.
  */
 async function askedForSource(client, kind, sourceId) {
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(CASE WHEN status = 'CLOSED_SHORT' THEN disbursed_amount ELSE amount END), 0) AS asked,
             COALESCE(SUM(disbursed_amount), 0) AS paid,
-            COALESCE(SUM(CASE WHEN status NOT IN ('CLOSED_SHORT','JUSTIFIED') THEN
+            COALESCE(SUM(CASE WHEN status NOT IN ('DISBURSED','CLOSED_SHORT','JUSTIFIED') THEN
               (SELECT COALESCE(SUM(l.budget_amount), 0) FROM cash_request_line l
-                WHERE l.cash_request_id = cash_request.cash_request_id AND l.label = 'Principal') ELSE 0 END), 0) AS principal_pending,
+                WHERE l.cash_request_id = cash_request.cash_request_id AND l.label = 'Principal')
+              - (SELECT COALESCE(SUM(r.principal_part), 0) FROM debt_repayment r
+                   JOIN cash_request_payment p ON p.entry_id = r.entry_id
+                  WHERE p.cash_request_id = cash_request.cash_request_id) ELSE 0 END), 0) AS principal_pending,
             (ARRAY_AGG(cash_request_id ORDER BY created_at DESC) FILTER (WHERE status = 'DRAFT'))[1] AS draft_id
        FROM cash_request
       WHERE source_kind = $1 AND source_id = $2 AND status <> 'REJECTED'`,

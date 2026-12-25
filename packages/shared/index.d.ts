@@ -1338,6 +1338,7 @@ export declare namespace previewLinks {
 /** What a cargo is packed as, and what it adds up to. See rules/packages.js. */
 export declare const packageSizes: typeof import("./rules/packages");
 /** What a line of a quotation or an invoice bills, and what it costs us. */
+export declare const rounding: typeof import("./rules/rounding");
 export declare const lineMoney: typeof import("./rules/line-money");
 
 export declare namespace dictionarySibling {
@@ -2207,17 +2208,18 @@ export declare namespace quotation {
   const APPROVAL_STATES: ReadonlyArray<QuotationApprovalState>;
   const MAX_NOTES: number;
   const familyBilling: z.ZodType<Record<string, QuotationFamilyMode>, unknown>;
-  /** A family's typed price spread over its service lines; null when it cannot be. */
+  /** A family's typed price spread over its service lines; null when it cannot be. `decimals` is the quotation's currency's. */
   function spreadFamilyPrice(
     lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean }>,
     price: number,
+    decimals: number,
   ): number[] | null;
   /** Price, cost, margin and margin % from two sums. */
-  function marginOf(price: unknown, cost: unknown): QuotationMargin;
+  function marginOf(price: unknown, cost: unknown, decimals: number): QuotationMargin;
   /** What a quotation earns over its lines, before our VAT; `ownCost` is paid and not billed. `uncosted` lines count at a cost of 0; `passed_on`: every charge is one we pay for the client. */
   function figuresOf(
     lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean; label?: unknown }>,
-    opts?: { ownCost?: unknown },
+    opts: { ownCost?: unknown; decimals: number },
   ): QuotationMargin & { uncosted: number; passed_on: boolean };
   /** At or below cost, unless it is only what we pay for the client, at what it costs: Send for Approval then needs a written reason. */
   function needsLossReason(figures: { margin: number; passed_on?: boolean }): boolean;

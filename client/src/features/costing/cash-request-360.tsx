@@ -47,6 +47,7 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
@@ -514,8 +515,11 @@ export function CashRequest360({
   }, [reload, budgetRes, onChanged]);
 
   const ccy = cr?.currency || budgetRes.data?.currency || "XAF";
-  const totals = React.useMemo(() => computeTotals(lines || []), [lines]);
-  const overBudget = (lines || []).some(isOverBudget);
+  const decimals = useDecimalsOf()(ccy);
+  // The totals follow the lines as they are typed. A request nobody is editing
+  // shows the ones it was approved with, cents and all when it holds some.
+  const totals = (!(editable && lines) && cr?.totals) || computeTotals(lines || [], decimals);
+  const overBudget = (lines || []).some((l) => isOverBudget(l, decimals));
 
   /** Run one action, surfacing its refusal rather than swallowing it. */
   const submitted = !!cr?.justification_submitted_at && ["DISBURSED", "CLOSED_SHORT"].includes(cr?.status || "");
@@ -881,7 +885,7 @@ export function CashRequest360({
             )}
           </Panel>
           {(lines || []).length > 0 && (
-            <CashTotalsFooter lines={lines || []} currency={ccy} />
+            <CashTotalsFooter totals={totals} currency={ccy} />
           )}
         </div>
 

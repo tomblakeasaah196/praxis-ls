@@ -26,6 +26,7 @@
 const repo = require("./quotation.repo");
 const { quotation: { marginOf } } = require("@praxis/shared");
 const { monthsBack } = require("../../../shared/date/months-back");
+const { decimalsTable } = require("../../../shared/finance/currency-decimals");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 
 /** The windows the screen offers, in months. */
@@ -37,16 +38,16 @@ const statusOf = (r) => (r.status === "CONVERTED" ? "ACCEPTED" : r.status);
 
 const num = (v) => Number(v) || 0;
 
-function totalsOf(rows) {
+function totalsOf(rows, decimals) {
   return {
     quotations: rows.length,
-    ...marginOf(rows.reduce((a, r) => a + num(r.price), 0), rows.reduce((a, r) => a + num(r.cost), 0)),
+    ...marginOf(rows.reduce((a, r) => a + num(r.price), 0), rows.reduce((a, r) => a + num(r.cost), 0), decimals),
     uncosted: rows.filter((r) => num(r.uncosted) > 0).length,
   };
 }
 
 /** The lowest margin first: this is read to find what to price higher. */
-function groupsOf(rows, keyOf, nameOf) {
+function groupsOf(rows, decimals, keyOf, nameOf) {
   const groups = new Map();
   for (const r of rows) {
     const key = keyOf(r) || null;
@@ -54,19 +55,20 @@ function groupsOf(rows, keyOf, nameOf) {
     groups.get(key).push(r);
   }
   return [...groups]
-    .map(([key, list]) => ({ key, ...nameOf(list[0]), ...totalsOf(list) }))
+    .map(([key, list]) => ({ key, ...nameOf(list[0]), ...totalsOf(list, decimals) }))
     // One with no price has no percentage. It goes last, not first as if at 0 %.
     .sort((a, b) => (a.percent ?? Infinity) - (b.percent ?? Infinity) || b.price - a.price);
 }
 
-/** Pure: the report over rows already read. */
-function reportOf(rows, { window, status = null, currency = null }) {
+/** Pure: the report over rows already read. `decimalsOf` gives a currency's decimals (`decimalsTable`). */
+function reportOf(rows, { window, status = null, currency = null, decimalsOf }) {
   const counts = new Map();
   for (const r of rows) counts.set(r.currency, (counts.get(r.currency) || 0) + 1);
   const currencies = [...counts]
     .map(([code, quotations]) => ({ currency: code, quotations }))
     .sort((a, b) => b.quotations - a.quotations || a.currency.localeCompare(b.currency));
   const chosen = counts.has(currency) ? currency : currencies.length ? currencies[0].currency : "XAF";
+  const decimals = decimalsOf(chosen);
 
   const inCurrency = rows.filter((r) => r.currency === chosen);
   const shown = status ? inCurrency.filter((r) => statusOf(r) === status) : inCurrency;
@@ -75,11 +77,11 @@ function reportOf(rows, { window, status = null, currency = null }) {
     currencies,
     months: window.length,
     status,
-    totals: totalsOf(shown),
-    by_status: STATUSES.map((s) => ({ status: s, ...totalsOf(inCurrency.filter((r) => statusOf(r) === s)) })).filter((s) => s.quotations > 0),
-    by_month: window.map((month) => ({ month, ...totalsOf(shown.filter((r) => r.month === month)) })),
-    by_service: groupsOf(shown, (r) => r.service_type_id, (r) => ({ name_en: r.service_en || null, name_fr: r.service_fr || null })),
-    by_client: groupsOf(shown, (r) => r.party_id, (r) => ({ name_en: r.party_name || null, name_fr: r.party_name || null })),
+    totals: totalsOf(shown, decimals),
+    by_status: STATUSES.map((s) => ({ status: s, ...totalsOf(inCurrency.filter((r) => statusOf(r) === s), decimals) })).filter((s) => s.quotations > 0),
+    by_month: window.map((month) => ({ month, ...totalsOf(shown.filter((r) => r.month === month), decimals) })),
+    by_service: groupsOf(shown, decimals, (r) => r.service_type_id, (r) => ({ name_en: r.service_en || null, name_fr: r.service_fr || null })),
+    by_client: groupsOf(shown, decimals, (r) => r.party_id, (r) => ({ name_en: r.party_name || null, name_fr: r.party_name || null })),
   };
 }
 
@@ -88,7 +90,7 @@ async function margins(client, { months, status = null, currency = null } = {}) 
   const timeZone = await timezoneOf(client);
   const window = monthsBack(span, timeZone);
   const rows = await repo.marginRows(client, { since: `${window[0]}-01`, timeZone });
-  return reportOf(rows, { window, status: STATUSES.includes(status) ? status : null, currency });
+  return reportOf(rows, { window, status: STATUSES.includes(status) ? status : null, currency, decimalsOf: await decimalsTable(client) });
 }
 
 module.exports = { WINDOWS, DEFAULT_WINDOW, STATUSES, margins, reportOf, totalsOf };

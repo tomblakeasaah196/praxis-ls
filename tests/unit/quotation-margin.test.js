@@ -33,9 +33,16 @@ const ai = require("../../src/modules/commercial/quotation/quotation.ai");
 
 const ROOT = path.resolve(__dirname, "../..");
 
+/** Quotations in francs, which have no cents (E2E-83); any other currency has two. */
+const figuresOf = (lines) => shared.figuresOf(lines, { decimals: 0 });
+const decimalsOf = (code) => (code === "XAF" ? 0 : 2);
+const reportOf = (rows, opts) => margins.reportOf(rows, { decimalsOf, ...opts });
+/** A database with no currency of its own: the decimals are the world's (ISO 4217). */
+const db = { query: async () => ({ rows: [] }) };
+
 describe("figuresOf: what one quotation earns", () => {
   test("price less cost over every line, disbursements included, % on the price", () => {
-    const f = shared.figuresOf([
+    const f = figuresOf([
       { label: "Clearance", qty: 2, unit_price: 150, unit_cost: 100 },
       { label: "Duties", qty: 1, unit_price: 500, unit_cost: 500, is_disbursement: true },
     ]);
@@ -43,13 +50,13 @@ describe("figuresOf: what one quotation earns", () => {
   });
 
   test("a line with no cost counts at 0 and is counted", () => {
-    expect(shared.figuresOf([{ label: "Clearance", qty: 1, unit_price: 100, unit_cost: null }])).toMatchObject({ margin: 100, percent: 100, uncosted: 1 });
-    expect(shared.figuresOf([{ label: "Clearance", qty: 1, unit_price: 100, unit_cost: 0 }]).uncosted).toBe(0);
+    expect(figuresOf([{ label: "Clearance", qty: 1, unit_price: 100, unit_cost: null }])).toMatchObject({ margin: 100, percent: 100, uncosted: 1 });
+    expect(figuresOf([{ label: "Clearance", qty: 1, unit_price: 100, unit_cost: 0 }]).uncosted).toBe(0);
   });
 
   test("no price has no percentage, and that is not 0 %", () => {
-    expect(shared.figuresOf([])).toEqual({ price: 0, cost: 0, margin: 0, percent: null, uncosted: 0, passed_on: false });
-    expect(shared.marginOf(0, 50)).toMatchObject({ margin: -50, percent: null });
+    expect(figuresOf([])).toEqual({ price: 0, cost: 0, margin: 0, percent: null, uncosted: 0, passed_on: false });
+    expect(shared.marginOf(0, 50, 0)).toMatchObject({ margin: -50, percent: null });
   });
 
   test("at or below cost needs a reason, above it does not; charges all passed on at cost need none", () => {
@@ -68,7 +75,7 @@ describe("the Margins report", () => {
   const window = ["2026-10", "2026-11", "2026-12"];
 
   test("adds up by status, month, service and client, and every table adds up to the total", () => {
-    const r = margins.reportOf([
+    const r = reportOf([
       row(),
       row({ status: "ACCEPTED", month: "2026-10", party_id: "c2", party_name: "Beta", price: "2000", cost: "2100" }),
       row({ status: "CONVERTED", month: "2026-10", service_type_id: null, service_en: null, service_fr: null, price: "500", cost: "100", uncosted: 2 }),
@@ -87,27 +94,27 @@ describe("the Margins report", () => {
 
   test("never adds two currencies together: the most used first, or the one asked for", () => {
     const rows = [row(), row(), row({ currency: "EUR", price: "10", cost: "5" })];
-    const xaf = margins.reportOf(rows, { window });
+    const xaf = reportOf(rows, { window });
     expect(xaf).toMatchObject({ currency: "XAF", currencies: [{ currency: "XAF", quotations: 2 }, { currency: "EUR", quotations: 1 }] });
     expect(xaf.totals.price).toBe(2000);
-    expect(margins.reportOf(rows, { window, currency: "EUR" }).totals).toMatchObject({ quotations: 1, price: 10 });
-    expect(margins.reportOf(rows, { window, currency: "USD" }).currency).toBe("XAF");
+    expect(reportOf(rows, { window, currency: "EUR" }).totals).toMatchObject({ quotations: 1, price: 10 });
+    expect(reportOf(rows, { window, currency: "USD" }).currency).toBe("XAF");
   });
 
   test("a status narrows every table but the one that lists the statuses", () => {
-    const r = margins.reportOf([row(), row({ status: "ACCEPTED" })], { window, status: "ACCEPTED" });
+    const r = reportOf([row(), row({ status: "ACCEPTED" })], { window, status: "ACCEPTED" });
     expect(r.totals.quotations).toBe(1);
     expect(r.by_status).toHaveLength(2);
   });
 
   test("nothing quoted is an empty report, not an error", () => {
-    expect(margins.reportOf([], { window })).toMatchObject({ currency: "XAF", currencies: [], totals: { quotations: 0, percent: null } });
+    expect(reportOf([], { window })).toMatchObject({ currency: "XAF", currencies: [], totals: { quotations: 0, percent: null } });
   });
 
   test("looks back from the first of the oldest month, on the company's clock", async () => {
     repo.marginRows.mockResolvedValue([]);
-    await margins.margins({}, { months: 3 });
-    expect(repo.marginRows).toHaveBeenCalledWith({}, { since: expect.stringMatching(/^\d{4}-\d{2}-01$/), timeZone: "Africa/Douala" });
+    await margins.margins(db, { months: 3 });
+    expect(repo.marginRows).toHaveBeenCalledWith(db, { since: expect.stringMatching(/^\d{4}-\d{2}-01$/), timeZone: "Africa/Douala" });
   });
 });
 
@@ -117,7 +124,7 @@ describe("who is given them", () => {
     a.use((req, _res, next) => {
       req.user = { user_id: "u1", is_ceo: false };
       req.identityDb = (fn) => fn({});
-      req.tenantDb = (fn) => fn({});
+      req.tenantDb = (fn) => fn(db);
       next();
     });
     a.get("/quotations", controller.list);
@@ -176,7 +183,7 @@ describe("who is given them", () => {
   });
 
   test("the assistant's read is nulled whole for a role that does not see margins", async () => {
-    const out = await ai.reads.find((r) => r.key === "quotation_margins").service({}, {});
+    const out = await ai.reads.find((r) => r.key === "quotation_margins").service(db, {});
     expect(out.margin.totals.quotations).toBe(0);
     expect(maskData(out, ["dossier.margin"])).toEqual({ margin: null });
   });

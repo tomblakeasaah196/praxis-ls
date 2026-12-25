@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { groupedAmount, plainAmount, plainMeasure, trimAmount } from "./amount";
+import { groupedAmount, plainAmount, plainMeasure, roundedAmount, trimAmount } from "./amount";
 import * as i18n from "./i18n";
 
 describe("an amount typed by hand", () => {
@@ -27,6 +27,25 @@ describe("an amount typed by hand", () => {
     expect(groupedAmount("300000").replace(/\D/g, "")).toBe("300000");
     expect(groupedAmount("300000")).not.toBe("300000");
     expect(groupedAmount("")).toBe("");
+  });
+});
+
+/** The franc has no cents; the euro does (owner, 24/12/2026, E2E-83). */
+describe("a typed amount takes the decimals its currency has", () => {
+  test("francs are whole, a half goes up", () => {
+    expect(roundedAmount("1234.6", 0)).toBe("1235");
+    expect(roundedAmount("91437.5", 0)).toBe("91438");
+    expect(roundedAmount("40000", 0)).toBe("40000");
+  });
+
+  test("euros keep their cents", () => {
+    expect(roundedAmount("1234.6", 2)).toBe("1234.6");
+    expect(roundedAmount("0.005", 2)).toBe("0.01");
+  });
+
+  test("a box left empty, or not a number yet, is left alone", () => {
+    expect(roundedAmount("", 0)).toBe("");
+    expect(roundedAmount(".", 0)).toBe(".");
   });
 });
 

@@ -17,6 +17,8 @@ const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const compliance = require("../../master/compliance/compliance.service");
+const { rounding: { round } } = require("@praxis/shared");
+const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
@@ -38,13 +40,17 @@ async function replaceItems(client, poId, items) {
   }
 }
 
-/** Recompute and persist HT/VAT/TTC from the current line rows. */
+/** What the totals are worked out from besides the lines: a change to any of them is a new total. */
+const MONEY_FIELDS = ["currency", "air_rate", "adv_paid"];
+
+/** Recompute and persist HT/VAT/TTC from the current line rows and the header as saved. */
 async function refreshTotals(client, poId, items) {
   const rates = await repo.taxRateForItems(client, items.map((i) => i.dictionary_item_id));
-  const t = computeTotals(items, (id) => rates[id] || 0);
   const po = await repo.getPO(client, poId);
+  const decimals = await decimalsOf(client, po.currency);
+  const t = computeTotals(items, (id) => rates[id] || 0, decimals);
   const fields = { total_ht: t.total_ht, total_vat: t.total_vat, total_ttc: t.total_ttc };
-  if (po && (po.air_rate || po.adv_paid)) fields.net_payable = netPayable({ ...t, air_rate: po.air_rate, adv_paid: po.adv_paid });
+  if (po.air_rate || po.adv_paid) fields.net_payable = netPayable({ ...t, air_rate: po.air_rate, adv_paid: po.adv_paid }, decimals);
   return repo.update(client, poId, fields);
 }
 
@@ -82,21 +88,19 @@ async function updateDraft(client, { poId, items = null, patch = {}, actor: _act
   try {
     const fields = {};
     for (const k of HEADER_FIELDS) if (patch[k] !== undefined) fields[k] = patch[k];
-    if (Array.isArray(items)) {
-      await replaceItems(client, poId, items);
-      await refreshTotals(client, poId, items);
-    } else if (Object.keys(fields).length && po.total_ttc !== null && po.total_ttc !== undefined) {
-      // Header-only edit (air_rate / adv_paid change) must re-derive net payable
-      // from the stored totals; the line table is untouched.
-      const t = { total_ht: Number(po.total_ht || 0), total_vat: Number(po.total_vat || 0), total_ttc: Number(po.total_ttc || 0) };
-      fields.net_payable = netPayable({ ...t, air_rate: fields.air_rate !== undefined ? fields.air_rate : po.air_rate, adv_paid: fields.adv_paid !== undefined ? fields.adv_paid : po.adv_paid });
-    }
     if (fields.delivery_on !== undefined || fields.pay_days !== undefined) {
       const on = fields.delivery_on !== undefined ? fields.delivery_on : po.delivery_on;
       const days = fields.pay_days !== undefined ? fields.pay_days : po.pay_days;
       if (on && Number(days) > 0) fields.due_on = dueOn(on, days); else if (fields.delivery_on !== undefined || fields.pay_days !== undefined) fields.due_on = null;
     }
     if (Object.keys(fields).length) await repo.update(client, poId, fields);
+    if (Array.isArray(items)) {
+      await replaceItems(client, poId, items);
+      await refreshTotals(client, poId, items);
+    } else if (MONEY_FIELDS.some((k) => fields[k] !== undefined)) {
+      const kept = await repo.listItems(client, poId);
+      if (kept.length) await refreshTotals(client, poId, kept);
+    }
     await client.query("COMMIT");
     return get(client, poId);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -137,7 +141,10 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
       // A PO that never got items has no total yet; leave net_payable null rather
       // than printing a zero that looks like a real settlement.
       if (po.total_ttc !== null && po.total_ttc !== undefined) {
-        fields.net_payable = netPayable({ total_ttc: po.total_ttc, total_ht: po.total_ht, air_rate: po.air_rate, adv_paid: po.adv_paid });
+        fields.net_payable = netPayable(
+          { total_ttc: po.total_ttc, total_ht: po.total_ht, air_rate: po.air_rate, adv_paid: po.adv_paid },
+          await decimalsSettling(client, po.currency, po.total_ttc),
+        );
       }
     }
     if (to === "APPROVED_LOCKED") fields.approver_id = actor.user_id || null;
@@ -211,7 +218,7 @@ async function pay(client, { poId, amount = null, paidOn = null, treasuryAccount
   const paidSoFar = await repo.paymentsTotal(client, poId);
   const outstanding = Math.round((requested - paidSoFar) * 100) / 100;
   if (!(outstanding > 0)) throw new AppError("FULLY_PAID", "This purchase order is already paid in full", 422);
-  const payAmt = amount === null || amount === undefined ? outstanding : Math.round(Number(amount) * 100) / 100;
+  const payAmt = amount === null || amount === undefined ? outstanding : round(amount, await decimalsSettling(client, po.currency, outstanding));
   if (!(payAmt > 0)) throw new AppError("BAD_AMOUNT", "payment amount must be > 0", 422);
   const next = poPayState(po.status, requested, paidSoFar + payAmt);
   if (next !== po.status) assertTransition(po.status, next);

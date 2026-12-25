@@ -47,6 +47,7 @@ import { HubCrumb } from "@/components/tabbed-hub";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { chargeRefusal } from "@/lib/charge-refusal";
 import { errMsg } from "@/lib/use-resource";
@@ -99,6 +100,10 @@ function QuotationEditor({ id }: { id: string }) {
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const copy = useCopy();
+  const decimalsOf = useDecimalsOf();
+  // Read when a quotation arrives: the currency table arriving later loads nothing again.
+  const decimalsRef = React.useRef(decimalsOf);
+  decimalsRef.current = decimalsOf;
 
   const [q, setQ] = React.useState<Quotation | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -126,7 +131,8 @@ function QuotationEditor({ id }: { id: string }) {
   /** Take the stored quotation as the truth: lines, families and how each prints. */
   const adopt = React.useCallback((next: Quotation) => {
     setQ(next);
-    setLines((next.lines || []).map(toQLine));
+    const decimals = decimalsRef.current(next.currency);
+    setLines((next.lines || []).map((l) => toQLine(l, decimals)));
     setFamilyOrder(Array.isArray(next.family_order) && next.family_order.length ? next.family_order : null);
     setBilling(billingOf(next));
     setDirty(false);
@@ -220,7 +226,7 @@ function QuotationEditor({ id }: { id: string }) {
     // Asked of the lines the server will hold: an empty one at the end is not a charge.
     const kept = cleanLines(lines);
     if (toSave) await save({ lines: kept, family_order: familyOrder, family_billing: billing });
-    const figures = shared.figuresOf(kept, { ownCost: q.own_cost_total });
+    const figures = shared.figuresOf(kept, { ownCost: q.own_cost_total, decimals: decimalsOf(ccy) });
     if (shared.needsLossReason(figures)) {
       // At or below cost (owner, 23/12/2026): the approver must know it was meant.
       const reason = await prompt({
@@ -645,7 +651,7 @@ function QuotationEditor({ id }: { id: string }) {
         onImport={(p) => {
           setDialog(null);
           void save({
-            lines: cleanLines(p.lines.map(toQLine)),
+            lines: cleanLines(p.lines.map((l) => toQLine(l, decimalsOf(ccy)))),
             costing_id: p.costing.costing_id,
             margin_percent: null,
             family_order: familyOrder,

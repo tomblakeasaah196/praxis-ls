@@ -18,7 +18,11 @@
  *   · each line keeps its cost, which is what its Margin tab reads. No margin
  *     simulation is written behind it any more (retired 23/12/2026).
  */
-const { priceForMargin, priceCostingLines, classifyLine } = require("../../src/modules/commercial/quotation/quotation.pricing");
+const pricing = require("../../src/modules/commercial/quotation/quotation.pricing");
+const { priceForMargin, classifyLine } = pricing;
+
+/** A costing in francs, which have no cents (E2E-83). */
+const priceCostingLines = (lines, opts) => pricing.priceCostingLines(lines, { decimals: 0, ...opts });
 
 jest.mock("../../src/shared/events/emit", () => ({
   audit: jest.fn(async () => {}),

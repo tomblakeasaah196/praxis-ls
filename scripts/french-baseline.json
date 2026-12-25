@@ -336,9 +336,7 @@
   "Post depreciation",
   "Post one month's dotation for ${…}. Debit 6813, credit accum… #5a857c44",
   "Post period",
-  "Posted to the ledger.",
   "Proceeds (${…})",
-  "Recorded (ledger not configured — no GL entry).",
   "Residual value (${…})",
   "Sale proceeds; 0 if scrapped.",
   "Salvage value at end of life. Defaults to 0.",
@@ -3238,7 +3236,6 @@
   "Asset already disposed",
   "Asset is disposed",
   "Depreciation for {{period_code}} could not be posted to the… #e52f07a6",
-  "Depreciation for {{period_code}} returned no journal entry i… #a90f5b9a",
   "No depreciation scheduled for {{period_code}}"
  ],
  "src/modules/finance/credit_note/credit_note.service.js": [
@@ -4492,7 +4489,6 @@
   "Line {{code}} {{label}} has no Sale rule, so it cannot be po… #8c35a800",
   "Line {{code}} {{label}} has no {{ctx}} rule, so it cannot be… #c40622db",
   "a line amount must be > 0",
-  "amount may have at most 2 decimals",
   "at least one line is required",
   "context must be 'sale' or 'purchase'",
   "débours line needs a credit account (e.g. 4731)",
@@ -4506,7 +4502,6 @@
   "{{code}} {{label}} has no {{ctx}} rule, so it cannot be post… #2bcd2443"
  ],
  "src/services/accounting/invoicing.rules.js": [
-  "amount may have at most 2 decimals",
   "at least one line is required"
  ],
  "src/services/documents/lock-document.js": [

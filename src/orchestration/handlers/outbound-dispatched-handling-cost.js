@@ -10,10 +10,11 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const costRepo = require("../../modules/costing/cost_tracking/cost_tracking.repo");
 const { getSetting } = require("../../shared/config/settings");
+const { decimalsOf } = require("../../shared/finance/currency-decimals");
 
-const round2 = (n) => Math.round(Number(n) * 100) / 100;
 function idFromRef(entityRef, prefix) {
   if (!entityRef || typeof entityRef !== "string") return null;
   return entityRef.startsWith(prefix + ":") ? entityRef.slice(prefix.length + 1) : null;
@@ -43,7 +44,7 @@ module.exports = {
       const q = await client.query("SELECT COALESCE(SUM(qty), 0) AS units FROM outbound_line WHERE outbound_order_id = $1", [id]);
       amount += perUnit * Number(q.rows[0].units || 0);
     }
-    amount = round2(amount);
+    amount = round(amount, await decimalsOf(client, "XAF"));
     if (!(amount > 0)) return { skipped: "computed handling cost is zero" };
 
     const sourceRef = "outbound_order:" + id;

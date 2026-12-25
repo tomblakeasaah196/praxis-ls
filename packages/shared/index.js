@@ -41,6 +41,7 @@ const kpiRoles = require("./rules/kpi-roles");
 const dictionarySibling = require("./rules/dictionary-sibling");
 const previewLinks = require("./rules/preview-links");
 const packageSizes = require("./rules/packages");
+const rounding = require("./rules/rounding");
 const lineMoney = require("./rules/line-money");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
@@ -178,6 +179,10 @@ exports.kpiRoles = kpiRoles;
 exports.dictionarySibling = dictionarySibling;
 exports.previewLinks = previewLinks;
 exports.packageSizes = packageSizes;
+// An amount, whole in its currency: francs, or cents (E2E-83). Shared because
+// the screen shows the total the server stores, the paper prints and the ledger
+// posts, and one of them rounding another way is one franc nobody can explain.
+exports.rounding = rounding;
 exports.lineMoney = lineMoney;
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).
