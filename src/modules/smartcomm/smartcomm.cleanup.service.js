@@ -1,12 +1,18 @@
 /**
- * Clean Up and Send, the server half (owner decisions, 24/12/2026).
+ * Clean Up and Send, the server half (owner decisions, 24 and 25/12/2026).
  *
  * The composer hands over a finished message; this returns it with its accents,
  * spelling, grammar and clumsy words corrected, in the language it was written
  * in. It does not send: the composer posts the text it gets back through the
  * ordinary send, so ordering, retry, mentions and notifications are the ones
- * every message has. What the model is asked and what its answer must pass are
- * in smartcomm.cleanup.rules.js.
+ * every message has. What the model is asked, and how its answer is repaired
+ * and checked, are in smartcomm.cleanup.rules.js.
+ *
+ * A CORRECTION IS NEVER PAID FOR AND THROWN AWAY. The answer comes back with
+ * `check`: empty, and it is in `text`, for the composer to send; not empty, and
+ * it is in `draft`, which waits in the box with what to look at. Two names, so
+ * nothing that only sends `text` can send a doubtful one. A second model is
+ * asked only when the first gave back something that is not a correction.
  *
  * WHO. Anyone who may write in the conversation: `create` on Chat, and a member
  * of it. The company's Praxis AI switch and its monthly budget still decide
@@ -32,12 +38,12 @@ const service = require("./smartcomm.service");
 const FEATURE = "chat_cleanup";
 
 /**
- * The same models, in the same order, as the mail assistant (MAIL_VENDOR in
- * assist.service, where the reason is written down): the words go out under a
- * person's name, and Gemini then Claude is the pair the tenant judged good
- * enough for that in French and in English.
+ * The pair the mail assistant uses (MAIL_VENDOR in assist.service, where the
+ * reason is written down), in the order that corrected best when both were tried
+ * on the live server (25/12/2026): Gemini in French, Claude in English, where
+ * Gemini left "call them latter" and "don't arrive yet" as they were.
  */
-const VENDORS = Object.freeze({ vendorName: "gemini", fallbackVendor: "anthropic" });
+const VENDORS = Object.freeze({ fr: ["gemini", "anthropic"], en: ["anthropic", "gemini"], null: ["gemini", "anthropic"] });
 
 /** Somebody is waiting with the message in front of them. */
 const CALL_TIMEOUT_MS = 12_000;
@@ -60,38 +66,46 @@ async function prepare(client, { groupId, actor }) {
   return repo.mentionPeople(client, groupId);
 }
 
-/** One or two calls to the model: `{ text }` ready to send, or `{ problem }`. Every call lands in `calls`. */
+/**
+ * The message corrected: `{ text, check }`, or null when no model gave back a
+ * correction of it. Every call lands in `calls`.
+ */
 async function correct(text, people, calls) {
   const llm = require("../../services/ai/llm.service");
-  const system = rules.systemPrompt(whichLanguage(text));
-  const started = Date.now();
-  let verdict = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (attempt && Date.now() - started > RETRY_WITHIN_MS) break;
-    const res = await llm.chat({
-      messages: [
-        { role: "system", content: verdict ? `${system}\n\n${rules.RETRY[verdict.problem]}` : system },
-        { role: "user", content: rules.userPrompt(text) },
-      ],
-      temperature: 0,
-      timeoutMs: CALL_TIMEOUT_MS,
-      ...VENDORS,
-    });
+  const language = whichLanguage(text);
+  // Too short to be sure of is still enough to choose who is asked first.
+  const [first, second] = VENDORS[language || rules.leaning(text)];
+  const messages = [
+    { role: "system", content: rules.systemPrompt(language) },
+    { role: "user", content: rules.userPrompt(text) },
+  ];
+  const ask = async (vendor) => {
+    const res = await llm.chat({ messages, responseFormat: { type: "json_object" }, temperature: 0, timeoutMs: CALL_TIMEOUT_MS, ...vendor });
     calls.push(res);
-    // No provider answered, or every one declined. A second try would be the
-    // same wait for the same silence.
-    if (!res.provider || res.refusal || res.finishReason === "refusal") return { problem: "unavailable" };
-    verdict = rules.review(text, res.text, people);
-    if (verdict.text) return verdict;
-  }
-  return verdict;
+    return res;
+  };
+  // Half an answer reads like a whole one, and would lose the end of the message.
+  const read = (res) => (res.finishReason === "length" ? null : rules.review(text, res.text, people));
+  const answered = (res) => Boolean(res.provider) && !res.refusal && res.finishReason !== "refusal";
+  const sure = (found) => found && !found.check.some((c) => c.kind === "meaning");
+
+  const started = Date.now();
+  const res = await ask({ vendorName: first, fallbackVendor: second });
+  // No provider answered, or every one declined: there is nobody else to ask.
+  if (!answered(res)) return { unavailable: true };
+  const found = read(res);
+  if (sure(found) || Date.now() - started > RETRY_WITHIN_MS) return found;
+  // The other one, and only that one: asking the same model again is paying for the same answer.
+  const again = await ask({ vendorName: res.provider === first ? second : first, singleVendor: true });
+  const better = answered(again) ? read(again) : null;
+  return sure(better) ? better : found || better;
 }
 
 /**
  * @param {object} o
  * @param {(fn: (client: object) => Promise<any>) => Promise<any>} o.db  a live-schema connection, per call
  * @param {() => void} [o.release]  gives the request's own connection back
- * @returns {Promise<{ text: string, changed: boolean }>}
+ * @returns {Promise<{ text: string|null, draft: string|null, changed: boolean, check: { kind: string, value?: string, added?: true }[] }>}
  */
 async function cleanUp({ groupId, text, actor, db, release = () => {} }) {
   const original = String(text).replace(/\r\n?/g, "\n").trim();
@@ -105,15 +119,20 @@ async function cleanUp({ groupId, text, actor, db, release = () => {} }) {
   } finally {
     await meter(db, actor, calls);
   }
-  if (result.problem === "unavailable") {
+  if (result && result.unavailable) {
     throw new AppError("AI_UNAVAILABLE", "The clean-up is not answering just now. Your message was not sent.", 503);
   }
-  if (result.problem) {
-    // Why, and never what: a private conversation does not go in the log.
-    logger.warn({ problem: result.problem, length: original.length }, "chat clean-up refused: the answer was not a safe correction");
-    throw new AppError("CLEAN_UP_UNSAFE", "The clean-up could not correct this message without changing what it says. Your message was not sent.", 422);
+  // What happened, and never what was said: a private conversation does not go in the log.
+  const facts = { length: original.length, answers: calls.map((c) => ({ provider: c.provider, model: c.model, finish: c.finishReason })) };
+  if (!result) {
+    logger.warn(facts, "chat clean-up: no answer was a correction of the message");
+    throw new AppError("CLEAN_UP_FAILED", "The clean-up did not give back a correction of this message. Your message was not sent.", 422);
   }
-  return { text: result.text, changed: result.text !== original };
+  const { text: corrected, check } = result;
+  const changed = corrected !== original;
+  if (!check.length) return { text: corrected, draft: null, changed, check };
+  logger.info({ ...facts, check: check.map((c) => c.kind) }, "chat clean-up: left in the box to be looked at");
+  return { text: null, draft: corrected, changed, check };
 }
 
 /** Every call is paid for, whether or not its answer was used. */
