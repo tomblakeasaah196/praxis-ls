@@ -349,7 +349,14 @@ export const ProformasPage = () => {
       key: "amount",
       label: tr("Amount"),
       className: "num text-right",
-      render: (r) => moneyFmt(Number(r.amount ?? 0)),
+      render: (r) => (
+        <>
+          {moneyFmt(Number(r.amount ?? 0))}
+          {r.account_amount != null && (
+            <span className="micro block">{moneyFmt(Number(r.account_amount), str(r, "account_currency"))}</span>
+          )}
+        </>
+      ),
     },
     {
       key: "applied",

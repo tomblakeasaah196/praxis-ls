@@ -813,9 +813,8 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
 
     const sheet = await sheetFor(client, { dossierId });
     // What the file carries is in francs, whatever its costing is in (E2E-95).
-    const rate = Number(sheet.costing.exchange_rate_to_xaf) || 1;
     const baseDecimals = await decimalsOf(client, "XAF");
-    const inFrancs = (n) => (rate === 1 ? n : round(n * rate, baseDecimals));
+    const inFrancs = (n) => rules.inFrancs(n, sheet.costing.exchange_rate_to_xaf, baseDecimals);
 
     // ── 2. Post the actuals — DELTA, never gross (Q3, guide §4.4 step 2) ──
     //

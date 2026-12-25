@@ -26,6 +26,12 @@ const { rounding: { round } } = require("@praxis/shared");
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const num = (n) => Number(n) || 0;
 
+/** An amount of the sheet in francs, which the books and the file's costs are in, at its costing's rate. `decimals` are the franc's. */
+const inFrancs = (amount, rateToXaf, decimals) => {
+  const rate = num(rateToXaf) || 1;
+  return rate === 1 ? num(amount) : round(num(amount) * rate, decimals);
+};
+
 /** Tenant defaults for the overspend allowance (Q13). Owner-accepted: 1 000 and
  *  2%, BOTH of which must be exceeded before a reason is demanded. */
 const DEFAULT_ALLOWANCE = { amount: 1000, percent: 2 };
@@ -535,5 +541,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, carriedFor, actualHt, pct, round2, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, carriedFor, actualHt, pct, round2, inFrancs, receiptSplit,
 };

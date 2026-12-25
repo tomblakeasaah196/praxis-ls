@@ -34,7 +34,8 @@ const spreadsheet = require("../../../services/spreadsheet");
 const smartcomm = require("../../smartcomm/smartcomm.service");
 const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
 const { emitEvent, audit } = require("../../../shared/events/emit");
-const fx = require("../../../shared/finance/foreign-currency");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const { inFrancs } = require("./dossier_reconciliation.rules");
 const { AppError } = require("../../../utils/errors");
 const k = require("../../../services/documents/templates/kit");
 
@@ -400,7 +401,7 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
     payload: {
       dossier_ref: dataNumber(dossierHead, sheet),
       doc_id: doc.doc_id, group_id: channel.group_id || channel.comms_group_id,
-      amount_xaf: await fx.francsOrNull(client, sheet.totals.actual_ttc, sheet.currency),
+      amount_xaf: inFrancs(sheet.totals.actual_ttc, sheet.exchange_rate_to_xaf, await decimalsOf(client, "XAF")),
     },
   });
   await audit(client, {

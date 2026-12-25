@@ -371,6 +371,8 @@ d("money in another currency (real Postgres)", () => {
     const { code } = await one("SELECT coa_advance_account AS code FROM client_master WHERE client_id = $1", [file.clientId]);
     expect(await legs(entry.entry_id)).toEqual([[euros.coa_code, 2000, "EUR", 1311914], [code, -1311914, "XAF", -1311914]]);
     expect(advance).toMatchObject({ amount: "1311914.00", account_amount: "2000.00" });
+    const [listed] = await svc.advances.list(c, { client_id: file.clientId });
+    expect(listed).toMatchObject({ amount: "1311914.00", account_amount: "2000.00", account_currency: "EUR" });
   }));
 
   test("money on a statement that nobody has explained is proposed at its day's rate, as a draft", () => isolated(async () => {
