@@ -368,17 +368,27 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * forms' wiring and the portal showing the packages back. Measured 274.7; two
  * tenths over it.
  *
- * ── 274.9 → 276.4, FOR A CERTIFIED COPY OF EMAILS, CHECKED (24/12/2026) ──────
+ * ── 274.9 → 276.9, FOR A CERTIFIED CONVERSATION'S PROOF (25/12/2026) ─────────
+ *
+ * Somebody handed a printed conversation as evidence scans its QR code and
+ * lands on the verify page: who took part, the period, how many messages, and
+ * whether the PDF in their hand is the one that was issued. The file is
+ * compared in their own browser and never sent. All of it is in `verify-page`,
+ * its words in two languages included, and no library came with it. Only a
+ * visitor with a code to check downloads it, and first paint kept to its own limit.
+ * Measured 276.7; two tenths over it.
+ *
+ * ── 276.9 → 278.4, FOR A CERTIFIED COPY OF EMAILS, CHECKED (25/12/2026) ──────
  *
  * The code printed on a certified copy opens the page every printed code opens,
  * and that page now also compares a PDF with the one issued. What a visitor gets
  * for it is the answer a dispute turns on: is this file the one the company
  * issued. It is the list of emails, the upload's progress and nothing else:
  * every word on it comes from the server and the comparison is made there.
- * Loaded only by somebody opening a printed code. Measured 276.2; two tenths
+ * Loaded only by somebody opening a printed code. Measured 278.2; two tenths
  * over it.
  */
-const DEFERRED_BUDGET_KB = 276.4;
+const DEFERRED_BUDGET_KB = 278.4;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

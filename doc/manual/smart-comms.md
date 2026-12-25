@@ -155,8 +155,13 @@ Point at a message and press **Message actions** (on a phone, press and hold it)
 | **Message Info** | Who it was **Delivered To** and **Read By**, and who is still **Waiting** |
 | {needs="MOD-64T edit"} **Edit** | Changes your own message. It then shows **(edited)** |
 | {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, after you confirm with **Delete Message** |
+| {needs="MOD-64T approve"} **Message History** | On an edited or deleted message: what it said before, and when it changed. Each look is written to the audit log |
 
 A file in a message can also be saved to the Vault from its own menu.
+
+Praxis keeps a locked history of every conversation: each message as it was sent, each edit and each
+deletion. Nobody can change it, and it is what makes a printed conversation proof
+([Print and Authenticate a Conversation](#sc-chat-certify)).
 
 [Watch: replying to one message and reacting](video:sc1-chat-and-calls@01:32)
 
@@ -191,6 +196,41 @@ work. The card says what the person wants and who to call, and how many people r
 
 Press **Take It** and the task is yours. Everybody's card then shows your name, and nobody else can take it
 ([Take a Task Sent to Your Team](#ws-task-take)).
+
+### Print and Authenticate a Conversation {#sc-chat-certify}
+
+You can print part of a conversation as a PDF on your company's letterhead, to use as evidence. The
+system certifies it, not a person: it compares every message with its locked history before it prints.
+Only people in the conversation can do this.
+
+1. Open the conversation, press **Conversation Options** at the top, then **Print and Authenticate**.
+   ![Print and Authenticate](shot:sc-chat-certify)
+2. Under **Start Date and Time**, enter when it begins. The messages of that day appear below: press the
+   first one to print.
+3. Under **End Date and Time**, do the same for the last one.
+4. Read **What Will Be Printed**. Every message between the two is in it, and none can be left out.
+5. Choose the **Language of the PDF**, and the **Letterhead** if your company has several.
+6. Press **Print and Authenticate**. The PDF downloads, and a copy is kept in the Document Vault.
+
+| In the PDF | What it holds |
+|---|---|
+| Each message | Its number, who wrote it, when, and when it was delivered and read |
+| An edited or deleted message | A mark with the time. A deleted message keeps its number, without its words |
+| A message Praxis wrote | A mark saying the system wrote it in that person's name ([Tasks That Arrive in Chat](#sc-chat-task)) |
+| Photos | The photos themselves |
+| Voice notes | Their words, written out automatically, and their length |
+| Files | Their names and their fingerprints, not their contents |
+| Calls | Who called whom, when and for how long |
+| The QR code | Opens a public page that says whether the certificate is genuine |
+
+Anyone who receives the PDF can scan its QR code. The page shows who took part, the dates and the number
+of messages, never the messages themselves. They can also add the PDF there to see whether it has changed.
+
+**Your Certificates**, at the bottom, keeps the ones you printed from this conversation, and **Download**
+gives you the same PDF again. Only you can download them. Nobody in the conversation is told.
+
+> **Important:** The locked history began the day Praxis received this feature. An older message is
+> certified as it stood that day, and the PDF says so.
 
 ### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -288,6 +328,10 @@ When the auditor's access ends, the conversation stays in your list, read only.
 | Only the group's admins can change it. | You are a member, not an admin. | Ask the owner or an admin. |
 | That message could not be opened. It may have been deleted. | The message a quote, a photo or a notification points to is no longer there. | Nothing. |
 | This auditor's access has ended. The conversation is kept, read only. | The auditor can no longer sign in. | Nothing. What was said stays on record. |
+| No messages on this day | Nobody wrote on the date you entered to print. | Press the button that goes to the nearest day with messages. |
+| The last message was sent before the first one | The two messages to print are the wrong way round. | Pick a later last message, or an earlier first one. |
+| This period cannot be certified | A message no longer matches its locked history: it was changed outside Praxis. | Tell your administrator, and choose a period without it. |
+| This period is too long | It holds more than one certificate can. The message says the limit. | Choose a shorter period and print the rest after. |
 
 
 [Watch: the group's menu](video:sc1-chat-and-calls@02:12)
@@ -557,6 +601,21 @@ A client stays under **Waiting** until someone answers it: opening the conversat
 
 **Conversation Info** shows the client's **Account manager** and who is told about their messages.
 
+### Print and Authenticate a Client's Conversation {#sc-client-certify}
+
+A conversation with a client can be printed as evidence too, on your company's letterhead and certified by
+the system. Anyone who can open the Client Inbox can do it.
+
+1. Open [Smart Comms · Client Inbox](/comms/clients), press the client, then **General** or the file.
+2. Press **Print and Authenticate** at the top. ![A client's conversation, ready to print](shot:sc-client-certify)
+3. Under **Start Date and Time**, enter when it begins and press the first message to print. Under **End
+   Date and Time**, do the same for the last one.
+4. Read **What Will Be Printed**, then choose the **Language of the PDF**.
+5. Press **Print and Authenticate**. The PDF downloads, and a copy is kept in the Document Vault.
+
+The PDF holds every message between the two, with its photos and its voice notes written out, and a QR code
+that proves it is genuine. The client is not told. **Your Certificates** keeps the ones you printed.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
@@ -771,6 +830,24 @@ marks:
   3: text "Contact" | Work email and phones
 ```
 
+```shot sc-chat-certify
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Kribi Imports"
+  - click: button "Conversation Options"
+  - click: text "Print and Authenticate"
+  - wait: text "What Will Be Printed"
+  - wait: 1500
+crop: modal
+marks:
+  1: label "Start Date and Time" | When it begins
+  2: radiogroup "First message" | The first message to print
+  3: radiogroup "Last message" | The last message to print
+  4: text "What Will Be Printed" | What the PDF will hold
+```
+
 ```shot sc-chat-group-info
 open: /comms
 as: brice
@@ -889,6 +966,22 @@ marks:
   2: tab "General" | General, or one file
   3: button "Add to the Reply" | A file in your answer
   4: textbox "Reply to the client…" | Your answer
+```
+
+```shot sc-client-certify
+open: /comms/clients
+as: brice
+device: desktop
+do:
+  - click: text "Brasseries du Cameroun SA"
+  - click: button "Print and Authenticate"
+  - wait: text "What Will Be Printed"
+  - wait: 1500
+crop: modal
+marks:
+  1: radiogroup "First message" | The first message to print
+  2: radiogroup "Last message" | The last message to print
+  3: text "What Will Be Printed" | What the PDF will hold
 ```
 
 ```shot sc-setup

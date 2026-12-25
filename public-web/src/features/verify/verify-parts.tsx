@@ -1,11 +1,40 @@
-/** The two pieces every answer of the verification page is built from. */
+/**
+ * What the three answers of the verification page are drawn with: the page of a
+ * signed document (verify-page.tsx), the proof of a certified conversation
+ * (conversation-proof.tsx) and a certified copy of emails (mail-copy-view.tsx).
+ */
 import * as React from "react";
+
+/** `site.verify.*`, bound by the page so the key prefix is written once. */
+export type Copy = (key: string) => string;
+export type Lang = "fr" | "en";
 
 const NOTICE_TONE = {
   ok: "st-ok",
   warn: "st-warn",
   bad: "st-bad",
 } as const;
+
+/**
+ * Day-first, always, and never `toLocaleDateString()` with no locale.
+ *
+ * An undefined locale means "whatever this machine is set to", which is
+ * month-first on a US workstation. This page states when a document was signed
+ * and is read by people who will act on that date, so the one reading it must
+ * not depend on where the reader bought their laptop. CLAUDE.md, second rule.
+ *
+ * `timeZone` for a paper that prints its times in one: a certified conversation
+ * must read the same hour on the page as in the PDF beside it.
+ */
+export function formatWhen(iso: string, lang: Lang, timeZone?: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone,
+  }).format(d);
+}
 
 export function Notice({
   tone,

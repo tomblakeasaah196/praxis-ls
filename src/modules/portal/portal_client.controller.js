@@ -19,6 +19,7 @@ const authService = require("../portal_auth/portal_auth.service");
 const authController = require("../portal_auth/portal_auth.controller");
 const admin = require("./portal_admin.service");
 const portal = require("./portal.service");
+const { certificateHandlers } = require("../smartcomm/smartcomm.certificate.controller");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
@@ -608,6 +609,12 @@ module.exports = {
     });
   }),
   // A shipment's client questions per stage, for the operations file (1.7).
+  certificate: certificateHandlers({
+    surface: "CLIENT",
+    run: (req, fn) => req.tenantDb(fn),
+    env: (req) => req.env || "live",
+    sourceFor: (req, c) => chat.certificateSource(c, { clientId: req.query.client_id, thread: req.query.thread }),
+  }),
   staffChatMilestones: asyncHandler(async (req, res) => {
     res.json({
       data: await req.tenantDb((c) =>

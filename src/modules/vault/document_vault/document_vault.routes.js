@@ -44,12 +44,14 @@ router.use(authMiddleware);
 function requireDocumentPermission(action) {
   return async function documentRecordRbac(req, _res, next) {
     if (!req.user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
-    if (req.user.is_ceo) return next();
 
     // C-2: the decision itself now lives in the SERVICE
     // (`service.assertDocumentAccess`), so callers outside this router — mail's
     // attach-from-vault, principally — get the same rule instead of reaching
     // past it to a bare `service.get`. This middleware is the HTTP shape of it.
+    // The CEO goes through it too: they read every document but a private one
+    // (a certified conversation somebody else asked for), and only the service
+    // knows which those are.
     //
     // Not found is still the controller's answer to give, with its own shape:
     // `assertDocumentAccess` returns null rather than throwing, so this

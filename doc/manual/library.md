@@ -19,6 +19,9 @@ You see in the Library what your other access lets you open. A payslip follows P
 follows Clients, an operations file's document follows Operations, and an email's attachment follows the
 mailboxes you read. Everyone sees the documents they uploaded themselves and the ones about them.
 
+A [certified conversation](#sc-chat-certify) is seen only by the person who printed it, not by an
+administrator or the CEO.
+
 These are the roles a new company starts with; your administrator can change them in
 [Control · Roles](/control/roles).
 
@@ -191,6 +194,8 @@ The confirmation says what else happens:
   to keep. You may still remove it.
 - An email that carries the file keeps its attachment.
 
+A certified conversation cannot be removed: it is the copy a printed one is checked against.
+
 A staff paper removed on the employee's own record goes to the Trash in the same way.
 
 [Watch: removing a document](video:lib1-library@02:46)
@@ -212,6 +217,7 @@ A staff paper removed on the employee's own record goes to the Trash in the same
 | 2 moved to the Trash. 1 could not be removed. | Some documents went, some did not | Open the one left to see why |
 | You may not remove this document. | You may not remove that kind of document | Ask whoever may remove it |
 | That document is already in the Trash. | Someone removed it first | Nothing |
+| A certified conversation is kept and cannot be removed. | It is the copy a printed one is checked against | Nothing |
 | This file is not a PDF, an image, or an Office document | The file's type is not accepted | Save it as a PDF or an image and upload again |
 | File is empty | The file has no content | Choose the right file |
 | A newer version of this file exists. Replace that one. | Someone uploaded a version since you opened it | Open the newest version and press **Upload New Version** there |

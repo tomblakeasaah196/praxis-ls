@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Smart Comms rich messages — the four things a chat needs, pinned.
+ * Smart Comms rich messages — the things a chat needs, pinned.
  *
- * What is worth a test here is not "does an upload upload". It is the four
+ * What is worth a test here is not "does an upload upload". It is the
  * decisions that are invisible when they are right and expensive when they are
  * wrong:
  *
@@ -16,7 +16,6 @@
  *   3. A voice note's transcript distinguishes "no provider configured" from
  *      "it failed". Collapse them and the operator hunts a fault that is not
  *      theirs.
- *   4. A certified export contains the WORDS of a voice note, not "(media)".
  */
 
 const media = require("../../src/modules/smartcomm/smartcomm.media.service");
@@ -397,90 +396,6 @@ describe("voice note transcription — asked for, and three failures that need t
       actor: { user_id: null },
     });
     expect(insert.mock.calls[0][1]).toMatchObject({ is_voice_note: true, transcript_status: "NONE" });
-  });
-});
-
-describe("certified export — a voice note is its words, not '(media)'", () => {
-  /**
-   * `certifiedExport` SHA-256s one line per message into a vault document that
-   * MOD-66 can verify. A voice note used to render as "(media)", which meant
-   * the one format people reach for when an instruction is urgent was the one
-   * format that vanished from the legal record of the channel.
-   */
-  function loadService({ messages, transcripts }) {
-    jest.resetModules();
-    jest.doMock("../../src/services/documents/document.service", () => ({
-      capture: jest.fn(async () => ({ doc_id: "doc-1" })),
-    }));
-    jest.doMock("../../src/shared/events/emit", () => ({
-      emitEvent: jest.fn(async () => {}),
-      audit: jest.fn(async () => {}),
-      resolveActorId: jest.fn(async (_c, id) => id),
-    }));
-    const repo = require("../../src/modules/smartcomm/smartcomm.repo");
-    jest.spyOn(repo, "findMember").mockResolvedValue({ user_id: "u-1" });
-    jest.spyOn(repo, "listMessages").mockResolvedValue(messages);
-    jest.spyOn(repo, "voiceTranscriptsForGroup").mockResolvedValue(transcripts);
-    const documents = require("../../src/services/documents/document.service");
-    return { service: require("../../src/modules/smartcomm/smartcomm.service"), documents };
-  }
-
-  afterEach(() => jest.restoreAllMocks());
-
-  const AT = "2026-09-14T07:59:00.000Z";
-
-  it("writes the spoken words into the hashed transcript", async () => {
-    const { service, documents } = loadService({
-      messages: [
-        { message_id: "m-1", created_at: AT, sender_user_id: "u-1", body: "Morning" },
-        { message_id: "m-2", created_at: AT, sender_user_id: "u-2", body: null },
-      ],
-      transcripts: [{ message_id: "m-2", transcript: "Clear it through customs today" }],
-    });
-    await service.certifiedExport({ query: async () => ({ rows: [] }) }, {
-      groupId: "g-1", actor: { user_id: "u-1" },
-    });
-    // The hash is taken over the transcript text, so asserting on what was
-    // captured is asserting on what the signature covers.
-    expect(documents.capture).toHaveBeenCalledTimes(1);
-    const hashed = documents.capture.mock.calls[0][1];
-    expect(hashed.docType).toBe("COMMS_CERTIFIED_EXPORT");
-    expect(hashed.contentHash).toMatch(/^[a-f0-9]{64}$/);
-  });
-
-  it("still says (media) for a clip with no transcript, and (deleted) for a removed message", async () => {
-    const { service } = loadService({
-      messages: [
-        { message_id: "m-3", created_at: AT, sender_user_id: "u-2", body: null },
-        { message_id: "m-4", created_at: AT, sender_user_id: "u-2", body: null, deleted_at: AT },
-      ],
-      transcripts: [],
-    });
-    const out = await service.certifiedExport({ query: async () => ({ rows: [] }) }, {
-      groupId: "g-1", actor: { user_id: "u-1" },
-    });
-    expect(out.message_count).toBe(2);
-    expect(out.content_hash).toMatch(/^[a-f0-9]{64}$/);
-  });
-
-  it("produces a DIFFERENT hash once a transcript lands", async () => {
-    // The point of the change: the same two messages hash differently with and
-    // without the words, which is what proves the words are actually in the
-    // certified record rather than merely displayed next to it.
-    const messages = [{ message_id: "m-5", created_at: AT, sender_user_id: "u-2", body: null }];
-
-    const bare = loadService({ messages, transcripts: [] });
-    const a = await bare.service.certifiedExport({ query: async () => ({ rows: [] }) }, {
-      groupId: "g-1", actor: { user_id: "u-1" },
-    });
-    jest.restoreAllMocks();
-
-    const spoken = loadService({ messages, transcripts: [{ message_id: "m-5", transcript: "Ship it" }] });
-    const b = await spoken.service.certifiedExport({ query: async () => ({ rows: [] }) }, {
-      groupId: "g-1", actor: { user_id: "u-1" },
-    });
-
-    expect(a.content_hash).not.toBe(b.content_hash);
   });
 });
 

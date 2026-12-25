@@ -25,6 +25,7 @@ const carrier = require("./schemas/carrier");
 const access = require("./schemas/access");
 const moduleNames = require("./data/modules");
 const clientPortal = require("./schemas/client-portal");
+const conversationCertificate = require("./schemas/conversation-certificate");
 const compliance = require("./schemas/compliance");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
@@ -130,6 +131,9 @@ exports.carrier = carrier;
 // and "Send by email" on a team message. Shared because the Accept dialog must
 // ask for exactly the fields the API refuses an accept without.
 exports.clientPortal = clientPortal;
+// Print and Authenticate: a conversation certified as evidence. Shared because
+// the dialog and the API must agree on what one certificate can hold.
+exports.conversationCertificate = conversationCertificate;
 // Compliance flags (Vault › Compliance Flags): Waive with a reason, Request by
 // email, Approve and Send back a file that came back. Shared because each
 // dialog must refuse what the API refuses, in the same words.

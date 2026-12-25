@@ -2079,7 +2079,7 @@
       "route": "/comms",
       "area": "comms",
       "module_key": "MOD-64T",
-      "purpose": "Team chat with colleagues: direct messages and named groups, with files, voice notes and records attached to a message, and a call button on a direct conversation. Email is in Mailbox.",
+      "purpose": "Team chat with colleagues: direct messages and named groups, with files, voice notes and records attached to a message, and a call button on a direct conversation. Print and Authenticate, in a conversation's menu, prints a period of it as a PDF the system certifies. Email is in Mailbox.",
       "actions": [
         "list_comms_channels",
         "comms_unread",
@@ -2094,6 +2094,15 @@
         "client_mail_timeline",
         "send_mail",
         "reply_mail"
+      ],
+      "synonyms": [
+        "print a conversation",
+        "certify a conversation",
+        "print and authenticate",
+        "chat evidence",
+        "imprimer une conversation",
+        "certifier une conversation",
+        "preuve"
       ],
       "title_fr": "Comms intelligentes"
     },
@@ -2136,7 +2145,7 @@
       "route": "/comms/clients",
       "area": "comms",
       "module_key": "MOD-64C",
-      "purpose": "Every client's portal conversations in one list, General and one per shipment, with the clients waiting for an answer first: a client is waiting when they wrote last and nobody on the team has replied yet. Filter to what is waiting or to your own clients and files, open a conversation and reply with text or a file.",
+      "purpose": "Every client's portal conversations in one list, General and one per shipment, with the clients waiting for an answer first: a client is waiting when they wrote last and nobody on the team has replied yet. Filter to what is waiting or to your own clients and files, open a conversation and reply with text or a file. Print and Authenticate prints a period of a conversation as a PDF the system certifies.",
       "actions": [
         "list_client_inbox",
         "list_client_conversations",
@@ -2145,6 +2154,15 @@
         "email_client_message",
         "list_client_message_recipients",
         "client_notification_reach"
+      ],
+      "synonyms": [
+        "print a conversation",
+        "certify a conversation",
+        "print and authenticate",
+        "chat evidence",
+        "imprimer une conversation",
+        "certifier une conversation",
+        "preuve"
       ],
       "title_fr": "Boîte de réception clients",
       "synonyms": [

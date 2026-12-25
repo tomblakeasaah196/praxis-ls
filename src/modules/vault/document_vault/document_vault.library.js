@@ -15,8 +15,10 @@
  * question, `readable(reach)`, so they cannot disagree about what a person may
  * see. The rule (owner decision, 4 Dec 2026):
  *
- *   - the CEO reads everything;
+ *   - the CEO reads everything but a private document;
  *   - the uploader reads what they uploaded;
+ *   - a PRIVATE document (a certified conversation, PRIVATE_PREFIXES) is read by
+ *     the person who asked for it and by nobody else, the CEO included;
  *   - a MAIL attachment is read by whoever may read that message (mailbox owner
  *     or member, and the thread's own visibility), a draft's by its author,
  *     and by a holder of Full on the vault (MOD-64 delete: owner decision
@@ -172,7 +174,20 @@ const RECORDS = {
   meeting:           { from: `meeting x ${CLIENT("x.client_id")}`, pk: "x.meeting_id", number: "x.subject", party: "c.name", owners: ["MOD-21"] },
   quote_request:     { from: "quote_request x", pk: "x.quote_request_id", number: "x.public_ref", party: "COALESCE(NULLIF(x.requester_company, ''), x.requester_name)", entity: "x.entity_id", owners: ["MOD-20"] },
   sop_document:      { from: "sop_document x", pk: "x.sop_document_id", number: "x.title", owners: ["MOD-16"] },
+  comms_certificate: { from: "comms_certificate x", pk: "x.certificate_id", number: "x.number", party: "x.conversation_name", entity: "x.entity_id", owners: [] },
 };
+
+/**
+ * Records whose file is read by the person who made it and by NOBODY else: not
+ * a vault administrator, not the CEO. A certified conversation is other
+ * people's private messages, and only somebody in the conversation may ask for
+ * one (owner decision, 24/12/2026: "Only people in it"). Whoever holds the PDF
+ * can hand it on; the vault does not do it for them. Nor is it removed: it is
+ * the copy a reprint and the public check are compared with.
+ */
+const PRIVATE_PREFIXES = ["comms_certificate"];
+/** Whether a vault row is one of those, from its `entity_ref`. */
+const isPrivate = (doc) => PRIVATE_PREFIXES.includes(String((doc && doc.entity_ref) || "").split(":")[0]);
 
 /** Personal documents by type, whatever reference they were filed under. */
 const PERSONAL_TYPES = [
@@ -213,6 +228,7 @@ const AREA_KEYS = [...new Set(AREAS.map((a) => a.key))];
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const arr = (values) => (values.length ? `ARRAY[${values.map(quote).join(", ")}]::text[]` : "ARRAY[]::text[]");
+const PRIVATE_SQL = `r.p = ANY(${arr(PRIVATE_PREFIXES)})`;
 
 /** "Final invoice" → "Final Invoice": a type's name is chrome, Title Case. */
 const capitalised = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
@@ -460,12 +476,12 @@ function columns() {
  * Returns SQL over `dv` and `r`. `reach` comes from `reachFor()`.
  */
 function readable(reach, params, cols = columns()) {
-  if (reach.ceo) return "TRUE";
   const bind = (v, cast) => {
     params.push(v);
     return `$${params.length}::${cast}`;
   };
-  const user = bind(reach.userId, "uuid");
+  const user = bind(reach.userId || null, "uuid");
+  if (reach.ceo) return `(NOT (${PRIVATE_SQL}) OR dv.uploaded_by = ${user})`;
   const employee = bind(reach.employeeId, "uuid");
   const modules = bind(reach.modules, "text[]");
   const admin = bind(Boolean(reach.admin), "boolean");
@@ -515,6 +531,7 @@ function readable(reach, params, cols = columns()) {
     : "TRUE";
   return `(dv.uploaded_by = ${user}
     OR CASE
+         WHEN ${PRIVATE_SQL} THEN FALSE
          WHEN ${cols.category} = 'mail' THEN (${allMail} OR ${mail})
          WHEN ${cols.personal} THEN (${cols.owners}) && ${modules} AND ${payInSight}
                                    OR (${employee} IS NOT NULL AND ${cols.subject_employee} = ${employee})
@@ -624,5 +641,5 @@ module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
-  FORMATS, SIGNED, CURRENT, removableFor, legalRecord,
+  FORMATS, SIGNED, CURRENT, removableFor, legalRecord, isPrivate,
 };

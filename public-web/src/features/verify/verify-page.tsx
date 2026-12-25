@@ -64,6 +64,8 @@ import { useTranslation } from "react-i18next";
    strictly before anything here renders. The copy rides this chunk rather than
    the entry dictionary — see verify-copy.ts for what that costs everyone else. */
 import "./verify-i18n";
+import { ConversationProof, type ConversationAnswer } from "./conversation-proof";
+import { formatWhen, Notice, Row, type Copy, type Lang } from "./verify-parts";
 import { PublicApiError, publicGet } from "@/lib/api";
 import { useRecordMeta } from "@/lib/use-share-meta";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
@@ -73,7 +75,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { Pill } from "@/components/ui/pill";
-import { Notice, Row } from "./verify-parts";
 import { MailCopyView, type MailCopyPayload } from "./mail-copy-view";
 import { Skeleton } from "@/components/ui/skeleton";
 /* A LOCAL copy of the rule, held to the server's by `tests/unit/verify-code-
@@ -86,10 +87,6 @@ import {
   isValidCode,
   normaliseCode,
 } from "@/lib/verify-code";
-/** `site.verify.*`, bound to this page so the key prefix is written once. */
-type Copy = (key: string) => string;
-type Lang = "fr" | "en";
-
 type Verdict = {
   key: string;
   state: "PASS" | "FAIL" | "UNKNOWN";
@@ -98,11 +95,12 @@ type Verdict = {
 };
 
 /** A printed code opens a signature, or a certified copy of emails (`kind`). */
-type Answer = (Payload & { kind?: undefined }) | MailCopyPayload;
+type Answer = (Payload & { kind?: undefined }) | MailCopyPayload | ConversationAnswer;
 
 type SummaryField = { key: string; label: string; value: string };
 
 type Payload = {
+  kind?: undefined;
   status: "VALID" | "AMENDED" | "REVOKED";
   language: Lang;
   /**
@@ -184,23 +182,6 @@ const VERDICT_MARK: Record<string, string> = {
 function pick<T>(map: Record<string, T>, key: unknown, fallback: T): T {
   if (typeof key !== "string") return fallback;
   return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : fallback;
-}
-
-/**
- * Day-first, always, and never `toLocaleDateString()` with no locale.
- *
- * An undefined locale means "whatever this machine is set to", which is
- * month-first on a US workstation. This page states when a document was signed
- * and is read by people who will act on that date, so the one reading it must
- * not depend on where the reader bought their laptop. CLAUDE.md, second rule.
- */
-function formatWhen(iso: string, lang: Lang): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", {
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(d);
 }
 
 /* ── pieces ──────────────────────────────────────────────────────────────── */
@@ -408,7 +389,8 @@ export function VerifyPage() {
   const [code, setCode] = React.useState(routeCode || "");
   const [answer, setAnswer] = React.useState<Answer | null>(null);
   const copy = answer?.kind === "mail_copy" ? answer : null;
-  const data = answer && answer.kind !== "mail_copy" ? answer : null;
+  const conversation = answer?.kind === "CONVERSATION" ? answer : null;
+  const data = answer && !answer.kind ? answer : null;
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
@@ -513,6 +495,7 @@ export function VerifyPage() {
         )}
 
         {copy && <MailCopyView key={code} code={code} copy={copy} lang={lang} />}
+        {conversation && <ConversationProof c={c} lang={lang} answer={conversation} />}
 
         {data && headline && (
           <div className="mt-6 space-y-6">
@@ -667,12 +650,16 @@ export function VerifyPage() {
           </div>
         )}
 
-        <div className="mt-10 space-y-3 border-t border-border pt-4">
-          {/* It explains signatures; a copy of emails says what was checked beside each email. */}
-          {!copy && <HowDisclosure c={c} />}
-          {/* Q13 — one line, always, whether or not a document resolved. */}
-          <p className="text-xs text-muted-foreground">{c("privacy")}</p>
-        </div>
+        {/* About signatures: a certified conversation has none, and its checks
+            are not logged, so neither the explainer nor the line is true of it.
+            A copy of emails has none either, but its checks are logged. */}
+        {!conversation && (
+          <div className="mt-10 space-y-3 border-t border-border pt-4">
+            {!copy && <HowDisclosure c={c} />}
+            {/* Q13 — one line, always, whether or not a document resolved. */}
+            <p className="text-xs text-muted-foreground">{c("privacy")}</p>
+          </div>
+        )}
       </PageContainer>
     </PageShell>
   );

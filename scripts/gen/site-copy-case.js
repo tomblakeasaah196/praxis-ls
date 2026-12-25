@@ -521,9 +521,11 @@ const CASES = {
   "site.verify": {
     LABEL: [
       "title", "enterTitle", "codeLabel", "submit", "signatureH", "signedBy", "onBehalf", "method", "signingWindow", "reason", "signedAt", "network", "device", "asSigned", "changed", "issuer", "code", "contentHash", "howTitle", "close", "identityH", "integrityH", "traceH", "revokedReasonLabel", "langSwitch",
+      "convDetails", "convNumber", "convIssued", "convBy", "convFirst", "convLast", "convCount", "convEdited", "convDeleted", "convCalls", "convZone", "convPeople", "convStaff", "convClient", "convAuditor", "convFileTitle", "convFilePick", "convFileAgain", "convHash", "convFileHash",
     ],
     PROSE: [
       "lead", "testEnvTitle", "testEnvBody", "enterLead", "checking", "notFoundTitle", "notFoundBody", "revokedTitle", "revokedBody", "amendedTitle", "amendedBody", "validTitle", "internal", "external", "asSignedNote", "noSummary", "howLink", "identityB", "integrityB", "traceB", "privacy",
+      "convValidTitle", "convValidBody", "convBrokenTitle", "convBrokenBody", "convBySystem", "convTeam", "convSomeone", "convNoMessages", "convFileLead", "convFileChecking", "convFileSameTitle", "convFileSameBody", "convFileOtherTitle", "convFileOtherBody", "convFileFailedTitle", "convFileFailedBody",
     ],
   },
   "site.footer": {

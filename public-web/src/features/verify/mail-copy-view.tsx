@@ -158,10 +158,10 @@ export function MailCopyView({ code, copy, lang }: { code: string; copy: MailCop
               <h3 className="text-sm font-semibold">{e.title}</h3>
               <Lines lines={e.lines} />
               <p className="mt-3 text-xs font-semibold text-muted-foreground">{w.checked}</p>
-              <ul className="mt-1 space-y-1">
+              <ul className="mt-1 space-y-2">
                 {e.checks.map((c) => (
                   <li key={c.text} className="flex items-start gap-2 text-sm">
-                    <span aria-hidden className={`w-3 shrink-0 text-center font-semibold ${MARK[c.state].ink}`}>
+                    <span aria-hidden className={`w-4 shrink-0 text-center font-semibold ${MARK[c.state].ink}`}>
                       {MARK[c.state].sign}
                     </span>
                     <span>{c.text}</span>

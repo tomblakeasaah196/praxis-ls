@@ -193,8 +193,13 @@ const SPECIALS: Record<string, SpecialText> = {
     };
   },
   "comms.certified_export": {
-    text: "You exported a conversation",
+    text: "You printed and authenticated a conversation",
     kind: "export",
+  },
+  "comms.message_history_read": {
+    text: "You looked up what an edited or deleted message said",
+    kind: "view",
+    sensitive: true,
   },
 
   // ── certified copies of emails ────────────────────────────────────────
