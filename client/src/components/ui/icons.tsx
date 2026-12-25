@@ -131,6 +131,13 @@ export const FlagIcon = (p: P) => (
     <path d="M5 21V4c3-2 6 1.5 9 .5 2-.7 3.5-.9 5-.5v9c-1.5-.4-3-.2-5 .5-3 1-6-2.5-9-.5" />
   </svg>
 );
+export const PrinterIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M7 8V3h10v5" />
+    <path d="M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+    <path d="M7 14h10v7H7z" />
+  </svg>
+);
 export const DownloadIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16" />

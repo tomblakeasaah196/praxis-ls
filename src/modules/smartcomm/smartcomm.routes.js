@@ -17,6 +17,8 @@ const { authMiddleware } = require("../../middleware/auth");
 const { requirePermission } = require("../../middleware/rbac");
 const { readerSteps } = require("../../middleware/reader-steps");
 const { deprecate } = require("../../middleware/api-version");
+const { body, query } = require("../../shared/http/validate");
+const { conversationCertificate } = require("@praxis/shared");
 const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
@@ -128,7 +130,22 @@ router.post("/channels/:id/read", view, c.markRead);
 router.get("/channels/:id/draft", view, c.getDraft);
 router.put("/channels/:id/draft", view, v.draft, c.saveDraft);
 router.delete("/channels/:id/draft", view, c.clearDraft);
-router.post("/channels/:id/certify", requirePermission(M, "approve"), c.certify);
+/*
+ * Print and Authenticate (15800): the messages of a day to pick the two ends
+ * from, what is between them, the certificate, the ones this person has
+ * already made, and its PDF. Anybody who may read a chat may certify it, and
+ * the service asks that they are in it; the PDF is read back by whoever asked
+ * for it and nobody else.
+ *
+ * What a message said before it was edited or deleted needs Approve on Chat as
+ * well as being in the conversation. No role is given it to start with.
+ */
+router.get("/channels/:id/certificate/messages", view, query(conversationCertificate.dayQuery), c.certificate.messages);
+router.get("/channels/:id/certificate/summary", view, query(conversationCertificate.ends), c.certificate.summary);
+router.get("/channels/:id/certificates", view, c.certificate.mine);
+router.post("/channels/:id/certificates", view, body(conversationCertificate.issue), c.certificate.issue);
+router.get("/certificates/:id/file", view, c.certificate.file);
+router.get("/messages/:id/history", requirePermission(M, "approve"), c.messageHistory);
 
 /**
  * Attachments, chat media and ERP references.

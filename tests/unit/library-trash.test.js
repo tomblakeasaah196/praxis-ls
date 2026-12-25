@@ -241,7 +241,7 @@ describe("removeFromLibrary (Remove, several at once)", () => {
 
   test("a file of no client or supplier leaves the Library alone, its status kept for Restore", async () => {
     const c = fakeClient([
-      [/SELECT doc_id, status, trashed_at FROM document_vault/, vaultRow("v-9", "ARCHIVED")],
+      [/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, vaultRow("v-9", "ARCHIVED")],
       [/FROM app_user/, { rows: [{ user_id: "u-1" }] }],
     ]);
     const allowed = jest.fn(async () => true);
@@ -256,7 +256,7 @@ describe("removeFromLibrary (Remove, several at once)", () => {
 
   test("a client's file takes its record with it, as on the 360, and compliance is read again", async () => {
     const c = fakeClient([
-      [/SELECT doc_id, status, trashed_at FROM document_vault/, vaultRow("v-1")],
+      [/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, vaultRow("v-1")],
       [/FROM client_document WHERE vault_id/, { rows: [ROW] }],
       [/UPDATE document_vault/, { rows: [{ doc_id: "v-1" }] }],
     ]);
@@ -270,7 +270,7 @@ describe("removeFromLibrary (Remove, several at once)", () => {
 
   test("each document goes on its own: a refusal or a document already in the Trash does not stop the rest", async () => {
     const c = fakeClient([
-      [/SELECT doc_id, status, trashed_at FROM document_vault/, (sql, [id]) =>
+      [/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, (sql, [id]) =>
         id === "gone" ? { rows: [] } : id === "binned" ? { rows: [{ doc_id: id, status: "VERIFIED", trashed_at: new Date() }] } : vaultRow(id)],
     ]);
     const allowed = async (_kind, id) => id !== "theirs";
@@ -285,8 +285,20 @@ describe("removeFromLibrary (Remove, several at once)", () => {
     expect(c.calls.filter((x) => x.sql === "BEGIN")).toHaveLength(1);
   });
 
+  test("a certified conversation is never removed: it is what a reprint and the public check compare with", async () => {
+    const c = fakeClient([
+      [/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, { rows: [{ doc_id: "v-7", status: "VERIFIED", trashed_at: null, entity_ref: "comms_certificate:k-1" }] }],
+    ]);
+    const allowed = jest.fn(async () => true);
+    const out = await trash.removeFromLibrary(c, { ids: ["v-7"], actor: { user_id: "u-1" }, allowed });
+    expect(out.removed).toEqual([]);
+    expect(out.refused).toEqual([expect.objectContaining({ id: "v-7", code: "KEPT_AS_EVIDENCE" })]);
+    expect(allowed).not.toHaveBeenCalled();
+    expect(c.calls.some((x) => /UPDATE document_vault/.test(x.sql))).toBe(false);
+  });
+
   test("at most 100 documents at once", async () => {
-    const c = fakeClient([[/SELECT doc_id, status, trashed_at FROM document_vault/, (sql, [id]) => vaultRow(id)]]);
+    const c = fakeClient([[/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, (sql, [id]) => vaultRow(id)]]);
     const ids = Array.from({ length: 130 }, (_, i) => `v-${i}`);
     const out = await trash.removeFromLibrary(c, { ids, allowed: async () => true });
     expect(out.removed).toHaveLength(trash.REMOVE_MAX);
@@ -349,7 +361,7 @@ describe("the retired Archive route (DELETE /documents/:id), kept until its suns
   });
 
   test("does what Remove does for that one document: it goes to the Trash", async () => {
-    const c = fakeClient([[/SELECT doc_id, status, trashed_at FROM document_vault/, { rows: [{ doc_id: "v-5", status: "VERIFIED", trashed_at: null }] }]]);
+    const c = fakeClient([[/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, { rows: [{ doc_id: "v-5", status: "VERIFIED", trashed_at: null }] }]]);
     const body = await run(controller.removeOne, reqFor(c, "v-5"));
     expect(body).toEqual({ data: { removed: true, id: "v-5", kind: "library" } });
     expect(c.calls.some((x) => /SET trashed_at = now\(\)/.test(x.sql))).toBe(true);
@@ -357,7 +369,7 @@ describe("the retired Archive route (DELETE /documents/:id), kept until its suns
   });
 
   test("a refusal answers as an error, as Archive did", async () => {
-    const c = fakeClient([[/SELECT doc_id, status, trashed_at FROM document_vault/, { rows: [] }]]);
+    const c = fakeClient([[/SELECT doc_id, status, trashed_at, entity_ref FROM document_vault/, { rows: [] }]]);
     await expect(run(controller.removeOne, reqFor(c, "nope"))).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
   });
 });

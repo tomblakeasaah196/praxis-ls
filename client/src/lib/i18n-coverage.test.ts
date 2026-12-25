@@ -18,6 +18,8 @@ import { en, fr } from "./i18n-dict";
 const SRC = path.resolve(__dirname, "..");
 const SCREENS = [
   "features/dashboard",
+  "features/comms/certificate",
+  "features/comms/chat/message-history.tsx",
   "features/operations",
   "features/workspace",
   "features/masterdata/service-type-dossier.tsx",
