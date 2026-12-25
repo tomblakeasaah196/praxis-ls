@@ -278,6 +278,12 @@ describe("P-05 Add Document after a failed upload", () => {
         (w) => w.method === "POST" && w.path === "/clients/c1/documents",
       ),
     ).toHaveLength(1);
+    // Saved, the dialog shows its tick for 450 ms and closes. Left before that,
+    // it finished after the last test, with no page: "window is not defined"
+    // failed the run on main, now and then, with every test passing.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), {
+      timeout: 5000,
+    });
   });
 });
 
