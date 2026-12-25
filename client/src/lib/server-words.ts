@@ -118,13 +118,13 @@ function moment(text: string): string | null {
 /** The server keeps an amount on one line with no-break spaces ("1,250,000 XAF"), and the dictionary is typed with ordinary ones. */
 const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, " ");
 
-/** "1,234,567.50 XAF" → "1 234 567,50 XAF", "12.5 EUR", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
+/** "1,234,567.50 XAF" → "1 234 567,50 XAF", "0.87" → "0,87", "500 EUR", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
 function figure(text: string): string | null {
   const day = moment(text);
   if (day) return day;
   const [, hidden] = /^ending (\w{1,4})$/.exec(text) ?? [];
   if (hidden) return tv("ending {{digits}}", { digits: hidden });
-  const [, digits, currency = ""] = /^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?(?= [A-Z]{3}$))( [A-Z]{3})?$/.exec(text) ?? [];
+  const [, digits, currency = ""] = /^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+|(?= [A-Z]{3}$)))( [A-Z]{3})?$/.exec(text) ?? [];
   if (!digits) return null;
   const decimals = digits.split(".")[1]?.length ?? 0;
   return Number(digits.replace(/,/g, "")).toLocaleString(currentLocale(), { minimumFractionDigits: decimals }) + currency.replace(" ", "\u00a0");
@@ -136,25 +136,42 @@ const PARTS = " · ";
 /** As inside a sentence: « Rôle modifié » → « rôle modifié », and « IBAN » as it is. */
 const small = (text: string): string => text.replace(/^\p{Lu}(?!\p{Lu})/u, (letter) => letter.toLowerCase());
 
+/**
+ * One of the names in a list, with what a person typed for it: "Pick-up Address (Douala)". A name can hold a bracket of
+ * its own ("Volume (CBM)"), so it is looked for whole first. Null when it has no French.
+ */
+function oneOf(part: string): string | null {
+  const whole = nameInFrench(part);
+  if (whole !== null) return whole;
+  const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
+  const [, more] = /^(\d+) more$/.exec(words) ?? [];
+  const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words);
+  return name === null ? null : name + typed;
+}
+
 const JOINTS: Record<string, string> = { ", ": ", ", " and ": " et ", " or ": " ou " };
 
 /**
- * "Draft, Active or Archived", "Pick-up Address (Douala) and 2 more": the app's own words, one after the other, each
- * with what a person typed for it. A name can hold a bracket of its own ("Volume (CBM)"), so it is looked for whole
- * first. A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
- * Null when one of them has no French, unless it can be a name the company chose (`named`).
+ * "Draft, Active or Archived": the app's own words, one after the other, or null when one of them has no French.
+ * A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
  */
-function listWords(text: string, named = false): string | null {
-  const said = text.split(/(, | and | or )(?![^(]*\))/).map((part, i) => {
-    if (i % 2) return JOINTS[part];
-    const whole = nameInFrench(part);
-    if (whole !== null) return whole;
-    const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
-    const [, more] = /^(\d+) more$/.exec(words) ?? [];
-    const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? (!named && /\p{Ll}/u.test(words) ? null : words);
-    return name === null ? null : name + typed;
-  });
+function listWords(text: string): string | null {
+  const said = text.split(/(, | and | or )(?![^(]*\))/).map((part, i) => (i % 2 ? JOINTS[part] : oneOf(part) ?? (/\p{Ll}/u.test(part.replace(/ \([^]*\)$/, "")) ? null : part)));
   return said.every((s) => s !== null) ? said.join("") : null;
+}
+
+/**
+ * "Commodity, Our Own Field and 2 more": names Praxis ships or the company chose, which stay as it wrote them. One can
+ * hold an "and" of its own ("Crane and Lifting"), so only the last is the server's, and where any could be, none is said.
+ */
+function namesOf(text: string): string {
+  const names = text.split(/, (?![^(]*\))/);
+  const last = names[names.length - 1];
+  const [, before, after] = / and \d+ more$/.test(last) ? /^([^]+) and ([^]+)$/.exec(last) ?? [] : /^((?:(?! and )[^])+) and ((?:(?! and )[^])+)$/.exec(last) ?? [];
+  const say = (name: string) => oneOf(name) ?? name;
+  return after && nameInFrench(last) === null
+    ? `${[...names.slice(0, -1), before].map(say).join(", ")}${JOINTS[" and "]}${say(after)}`
+    : names.map(say).join(", ");
 }
 
 /**
@@ -224,7 +241,7 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
-  if (gap === "fields") return listWords(text, true);
+  if (gap === "fields") return TWO.test(text) ? null : namesOf(text);
   if (gap === "field") return nameInFrench(text);
   // A name Praxis ships or the company chose: a milestone, a type of document. Never two sentences.
   if (gap === "named") return nameInFrench(text) ?? (TWO.test(text) ? null : text);

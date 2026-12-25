@@ -43,6 +43,11 @@ describe("in French", () => {
     expect(said.replace(/\s/g, " ")).toMatch(/^Cet avoir s'élève à 59 625 XAF TVA comprise, et il ne reste que 500 XAF/);
   });
 
+  it("writes a rate with a comma, and leaves an address of numbers alone", () => {
+    expect(said("Number must be greater than 0.87")).toMatch(/0,87/);
+    expect(said("Number must be greater than 10.0.0.1")).not.toMatch(/0,0/);
+  });
+
   it("writes an amount as a French reader does, and leaves a name alone", () => {
     const key = "Number must be greater than {{n}}";
     expect((fr.strings as Record<string, string>)[key]).toContain("{{n}}");
@@ -53,6 +58,14 @@ describe("in French", () => {
     expect(said("An entity cannot go from Draft to Deactivated. From Draft it can move to Pending Review, Active or Archived."))
       .toBe("Le statut d'une entité ne peut pas passer de « Brouillon » à « Désactivé ». Depuis « Brouillon », il peut devenir : À vérifier, Actif ou Archivé.");
     expect(said("An entity cannot go from Suspended to Draft. From Suspended it can move to Active.")).toMatch(/il peut devenir : Actif\.$/);
+  });
+
+  it("leaves a name the company chose as it wrote it, with the \"and\" it holds", () => {
+    const left = (names: string) =>
+      /^Non facturés aux clients : (.*)\. Retirez/.exec(said(`${names} are not billed to clients. Remove them from this quotation. The costing still counts them as our cost.`))?.[1];
+    expect(left("Crane and Lifting, Frais de grue and Péage")).toBe("Crane and Lifting, Frais de grue et Péage");
+    expect(left("Crane and Lifting and Office Supplies and Furniture")).toBe("Crane and Lifting and Office Supplies and Furniture");
+    expect(left("Volume (CBM), Crane and Lifting and 2 more")).toMatch(/^Volume \(m³\), Crane and Lifting et 2 de plus$/);
   });
 
   it("shows a sentence nobody translated as it came, never half of it", () => {
