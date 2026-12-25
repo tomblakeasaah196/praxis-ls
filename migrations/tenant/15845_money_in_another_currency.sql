@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 15830 money moved in another currency keeps both its amounts.
+-- TENANT DB: 15845 money moved in another currency keeps both its amounts.
 --
 -- ── DEPENDENCIES ───────────────────────────────────────────────────────────
 -- 0230   payment_receipt, advance, regie_advance
@@ -51,12 +51,12 @@ ALTER TABLE advance ADD COLUMN IF NOT EXISTS account_amount numeric(18,2);
 ALTER TABLE debt_engagement ADD COLUMN IF NOT EXISTS drawdown_entry_id uuid;
 
 COMMENT ON COLUMN cash_request_payment.account_amount IS
-  'What left the paying account, in that account''s own currency (15830). NULL on a payment recorded before: the amount itself.';
+  'What left the paying account, in that account''s own currency (15845). NULL on a payment recorded before: the amount itself.';
 COMMENT ON COLUMN cash_request_payment.amount_xaf IS
-  'What the payment was worth in francs the day the money left (15830). NULL on a payment recorded before.';
+  'What the payment was worth in francs the day the money left (15845). NULL on a payment recorded before.';
 COMMENT ON COLUMN payment_receipt.account_amount IS
-  'What reached the account, in that account''s own currency; `amount` is what it settles, in francs (15830). NULL when the two are one figure.';
+  'What reached the account, in that account''s own currency; `amount` is what it settles, in francs (15845). NULL when the two are one figure.';
 COMMENT ON COLUMN advance.account_amount IS
-  'What reached the account, in that account''s own currency; `amount` is the client''s advance, in francs (15830). NULL when the two are one figure.';
+  'What reached the account, in that account''s own currency; `amount` is the client''s advance, in francs (15845). NULL when the two are one figure.';
 COMMENT ON COLUMN debt_engagement.drawdown_entry_id IS
-  'The entry that brought the loan into the books (15830). NULL for a loan whose money came in before, or outside the app.';
+  'The entry that brought the loan into the books (15845). NULL for a loan whose money came in before, or outside the app.';

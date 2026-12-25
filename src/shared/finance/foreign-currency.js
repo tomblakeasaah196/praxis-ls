@@ -23,7 +23,7 @@
 const { rounding: { round } } = require("@praxis/shared");
 const currencySvc = require("../../modules/master/currency/currency.service");
 const { decimalsOf, decimalsTable } = require("./currency-decimals");
-const { dayText } = require("../text/figures");
+const { dayFirst } = require("../date/day-first");
 const { AppError } = require("../../utils/errors");
 
 const BASE = "XAF";
@@ -60,7 +60,7 @@ async function rateToBase(client, code, date = today()) {
   const rate = await rateOrNull(client, code, date);
   if (rate !== null) return rate;
   const c = codeOf(code);
-  throw new AppError("FX_RATE_MISSING", `There is no ${c} rate for ${dayText(date)}. Add it in Master Data › Currencies first.`, 422, { currency: c, date });
+  throw new AppError("FX_RATE_MISSING", `There is no ${c} rate for ${dayFirst(date)}. Add it in Master Data › Currencies first.`, 422, { currency: c, date });
 }
 
 /** What an amount is worth in francs on a day: what an approval limit is compared with. */

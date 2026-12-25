@@ -1,5 +1,5 @@
 /**
- * An amount or a day in a sentence: an email, a notice, a reminder, a refusal.
+ * An amount in a sentence: an email, a notice, a reminder.
  *
  * Documents print figures through the kit (`templates/kit.js`), screens through
  * their own formatter. What the server writes in words had a formatter per
@@ -32,10 +32,4 @@ function quantityText(value, lang = "en") {
   return new Intl.NumberFormat(langOf(lang) === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: 3 }).format(n).replace(/\u202f/g, "\u00a0");
 }
 
-/** A day in a sentence, day first: "25/12/2026". Empty when there is none. */
-function dayText(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
-}
-
-module.exports = { moneyText, quantityText, dayText, langOf };
+module.exports = { moneyText, quantityText, langOf };
