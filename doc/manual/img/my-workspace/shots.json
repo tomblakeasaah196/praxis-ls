@@ -87,7 +87,7 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "1895c015764fdc8b",
+    "source": "f8193750b699282d",
     "devices": [
       "desktop"
     ]
@@ -199,7 +199,7 @@
   },
   "ws-notes-window": {
     "spec": "ec757bb650908a71",
-    "source": "28f8fdc2eac189da",
+    "source": "b5ecb623dc3b08c8",
     "devices": [
       "desktop"
     ]
@@ -384,7 +384,7 @@
   },
   "ws-today": {
     "spec": "b359c523b21cb0ab",
-    "source": "03cfc3cd3bdc2ed7",
+    "source": "76d311161d8d5204",
     "devices": [
       "desktop"
     ]
