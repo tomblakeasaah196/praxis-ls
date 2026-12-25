@@ -36,7 +36,7 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
   if (r.subject) return { title: subjectOf(r), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
   if (r.entity_facts) {
-    const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, r.amount_xaf);
+    const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, r.amount_xaf, r.entity_label);
     return { title, sub: [amount, day, raised].filter(Boolean).join(" · ") || undefined };
   }
   if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
@@ -46,7 +46,7 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
 /** The same on one line, for a list with no column of its own for the amount (the Control Tower's window). */
 export function approvalLine(r: ApprovalRecord): string {
   if (r.leave_employee || r.subject || !r.entity_facts) return approvalRecord(r).title;
-  const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts);
+  const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, null, r.entity_label);
   return [title, amount, day].filter(Boolean).join(" · ");
 }
 

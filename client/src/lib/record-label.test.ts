@@ -85,6 +85,18 @@ describe("a money record waiting for approval", () => {
     expect(said(invoice, { ...facts, amount: "900", currency: "EUR" }, "900")).toBe("Invoice · Probe SARL | 900.00 EUR");
   });
 
+  it("keeps the name the server gave a record when that already says for whom, and adds the amount and the day", async () => {
+    const facts = { who: "Probe SARL", amount: "1250000.00", currency: "XAF", on: "2026-12-24" };
+    const titled = (label: string) => recordLine("costing:x", facts, null, label).title;
+    expect(titled("Draft costing for Probe SARL")).toBe("Draft costing for Probe SARL");
+    expect(recordLine("costing:x", facts, null, "Draft costing for Probe SARL").day).toBe("24 Dec 2026");
+    // A bare number says neither: the kind and the client go with it.
+    expect(recordLine("purchase_order:x", { ...facts, number: "PO-3" }, null, "PO-3").title).toBe("Purchase order PO-3 · Probe SARL");
+    await inFrench();
+    expect(titled("Draft costing for Probe SARL")).toBe(recordLabel("Draft costing for Probe SARL"));
+    expect(titled("Draft costing for Probe SARL")).not.toMatch(/Draft/);
+  });
+
   it("tells a credit note and a proforma from an invoice", async () => {
     expect(said(invoice, { kind: "CREDIT_NOTE", who: "Probe SARL" })).toBe("Credit note · Probe SARL");
     await inFrench();

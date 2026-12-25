@@ -71,11 +71,16 @@ const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation
  *
  * `amountShown` is the figure in francs the row already prints beside it: the
  * amount is said again only when that is another figure, or none.
+ *
+ * `label` is the name the server gave the record (workspace.repo REF_NUMBER). One
+ * that says what it is and for whom ("Draft costing for Probe SARL") is the title
+ * as it stands, so a record has one name everywhere; a bare number is not.
  */
 export function recordLine(
   ref: string | null | undefined,
   facts: RecordFacts,
   amountShown?: string | number | null,
+  label?: string | null,
 ): { title: string; amount: string; day: string } {
   const type = String(ref || "").split(":")[0];
   const named = INVOICE_KIND[facts.kind || ""] || FULL_KIND[type];
@@ -85,7 +90,7 @@ export function recordLine(
   const said = beside && (facts.currency || "XAF") === "XAF" && Number(amountShown) === Number(facts.amount);
   const [on, until] = [facts.on, facts.until].map((d) => (d ? dateFmt(d) : ""));
   return {
-    title: [what, who].filter(Boolean).join(" · "),
+    title: label && saysItsKind(label) ? recordLabel(label) : [what, who].filter(Boolean).join(" · "),
     amount: facts.amount === undefined || said ? "" : money(facts.amount, facts.currency),
     day: on && until && on !== until ? tv("{{from}} to {{to}}", { from: on, to: until }) : on || until,
   };

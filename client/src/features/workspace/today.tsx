@@ -114,7 +114,7 @@ function approvalLabel(a: WorkspaceApproval & { entity_facts?: RecordFacts | nul
   // A master-data change names the record and the change (audit A-05).
   if (a.subject) return subjectOf(a);
   if (a.entity_facts) {
-    const { title, amount, day } = recordLine(a.entity_ref, a.entity_facts, a.amount_xaf);
+    const { title, amount, day } = recordLine(a.entity_ref, a.entity_facts, a.amount_xaf, a.entity_label);
     return [title, amount, day].filter(Boolean).join(" · ");
   }
   if (a.entity_label) {
