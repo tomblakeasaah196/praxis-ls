@@ -1,7 +1,7 @@
 {
   "set-appearance": {
     "spec": "7caff68a82b38bd9",
-    "source": "679f1d579c99485d",
+    "source": "98cc718cbd13691f",
     "devices": [
       "desktop",
       "phone"
@@ -9,63 +9,63 @@
   },
   "set-calls": {
     "spec": "a60affa22ef83797",
-    "source": "8de6eaeb7fd8e176",
+    "source": "7b2763dce9514502",
     "devices": [
       "desktop"
     ]
   },
   "set-catalogue": {
     "spec": "5cce575b14d6b72b",
-    "source": "b5a024f8f9a2d672",
+    "source": "216d2359edd9cb8a",
     "devices": [
       "desktop"
     ]
   },
   "set-login": {
     "spec": "ed01e0da52800a94",
-    "source": "163c9fb13f14b8db",
+    "source": "5027d18a9e7087ac",
     "devices": [
       "desktop"
     ]
   },
   "set-numbering": {
     "spec": "3f71814f3bbc6bae",
-    "source": "d945e568c4bdbef7",
+    "source": "62084698424aa8bd",
     "devices": [
       "desktop"
     ]
   },
   "set-pwa": {
     "spec": "acc12ebc03c44c77",
-    "source": "0a6f4fdff911478a",
+    "source": "99e202b349de37c7",
     "devices": [
       "desktop"
     ]
   },
   "set-templates": {
     "spec": "57d86a3c46c177b1",
-    "source": "8635f241b45157be",
+    "source": "c0f08a15770eb0a0",
     "devices": [
       "desktop"
     ]
   },
   "set-website": {
     "spec": "81016df51aedfa67",
-    "source": "e706989c9ac76181",
+    "source": "e8052c00e2e2d828",
     "devices": [
       "desktop"
     ]
   },
   "set-website-page": {
     "spec": "7e60d48524c23c9d",
-    "source": "26d591163a6ea3c3",
+    "source": "4ee42cdcb5667b70",
     "devices": [
       "desktop"
     ]
   },
   "set-website-phone": {
     "spec": "394944c9e61d8343",
-    "source": "e706989c9ac76181",
+    "source": "e8052c00e2e2d828",
     "devices": [
       "phone"
     ]
