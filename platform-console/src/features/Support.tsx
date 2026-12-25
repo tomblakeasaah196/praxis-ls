@@ -418,7 +418,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
  * for a ticket that is perfectly readable without it — breaking the modal
  * because telemetry is unavailable would make the feature a liability.
  */
-function TenantTelemetry({ ticketId }: { ticketId: string }) {
+export function TenantTelemetry({ ticketId }: { ticketId: string }) {
   const { data, loading, error } = useAsync<SupportContext>(
     () => ops.supportContext(ticketId) as Promise<SupportContext>,
     [ticketId],
@@ -465,8 +465,10 @@ function TenantTelemetry({ ticketId }: { ticketId: string }) {
               </dd>
             </>
           )}
-          {h?.error_count_24h != null && (
-            <><dt>Errors (24h)</dt><dd>{h.error_count_24h}</dd></>
+          {/* A sample with no count means the read failed. Leaving the line out
+              would read as "no errors", so it says the count is not known. */}
+          {h?.status && (
+            <><dt>Open errors (24h)</dt><dd>{h.error_count_24h ?? "Not known"}</dd></>
           )}
           {h?.pool_utilisation_pct != null && (
             <>
