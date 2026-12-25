@@ -22,15 +22,18 @@ import { DocumentPreview } from "@/components/document-preview";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
+import { chargeRefusal } from "@/lib/charge-refusal";
 import { fetchDocumentPdf } from "@/lib/document-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import {
   declineQuotation,
   declineReasons,
+  previewUnsavedQuotation,
   quotationViews,
   sendQuotation,
   type Quotation,
   type SendResult,
+  type UnsavedQuotation,
 } from "@/lib/quotation-api";
 import { partyName, useCopy } from "./quotation-model";
 import { serverWords } from "@/lib/server-words";
@@ -323,12 +326,17 @@ export function ViewsDialog({ open, onClose, q }: { open: boolean; onClose: () =
  * The quotation's own pages, exactly as the client's PDF prints them. `stamp`
  * changes whenever the stored quotation does, so a save refreshes it.
  */
-export function QuotationPreview({ id, language, stamp }: { id: string; language: Lang; stamp: string }) {
+/** The quotation as it prints: what is on the worksheet when that is not saved yet, else what is stored. */
+export function QuotationPreview({ id, language, stamp, unsaved }: { id: string; language: Lang; stamp: string; unsaved: UnsavedQuotation | null }) {
   return (
     <DocumentPreview
       title={tr("Quotation Preview")}
-      stamp={`${language}:${stamp}`}
-      load={(signal) => fetchDocumentPdf("QUOTATION", id, language === "FR" ? "fr" : "en", signal)}
+      stamp={`${language}:${stamp}:${unsaved ? JSON.stringify(unsaved) : ""}`}
+      load={(signal) =>
+        unsaved ? previewUnsavedQuotation(id, language, unsaved, signal) : fetchDocumentPdf("QUOTATION", id, language === "FR" ? "fr" : "en", signal)
+      }
+      // Refused as the save would be, in the save's own words.
+      errorText={chargeRefusal}
     />
   );
 }

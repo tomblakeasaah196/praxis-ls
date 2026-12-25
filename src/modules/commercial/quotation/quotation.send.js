@@ -289,6 +289,7 @@ async function revise(client, { id, actor = {} }) {
       // The worksheet travels; the approval does not: a revision is approved again.
       notes: before.notes || null, terms: before.terms || null, payment_terms_days: before.payment_terms_days ?? null,
       family_billing: JSON.stringify(before.family_billing || {}),
+      family_prices: JSON.stringify(before.family_prices || {}),
     });
     await service().writeLines(client, copy.quotation_id, await repo.listLines(client, id), { currency: before.currency });
     await quotationSections.write(client, copy.quotation_id, await quotationSections.read(client, id));

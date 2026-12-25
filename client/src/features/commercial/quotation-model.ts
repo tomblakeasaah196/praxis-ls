@@ -19,6 +19,11 @@ export type QLine = Partial<SupplierVat> & {
   unit_price: string;
   /** What the line costs us; "" when nobody has said. Never printed. */
   unit_cost: string;
+  /** What it comes to in a family sold at one price: its exact share of it
+   *  (QUO-07), which its price for one, with two decimals, may not come to. */
+  line_ht?: number | null;
+  /** Its cost came from the costing: read here, and changed in Details. */
+  cost_from_costing?: boolean;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -74,6 +79,13 @@ export function editLine(l: QLine, patch: Partial<QLine>, { vatRate, decimals }:
 export const linesAtCost = (lines: QLine[]): QLine[] =>
   lines.map((l) => (lineMoney.pricedOffCost(l) ? { ...l, unit_price: l.unit_cost } : l));
 
+/** The amount a service was saved with, when its price and quantity do not say it: its share of a family's price. */
+function shareOf(l: Partial<QuotationLine>, decimals: number): number | null {
+  if (l.is_disbursement === true || l.line_ht === null || l.line_ht === undefined) return null;
+  const saved = lineMoney.lineAmount(l, decimals);
+  return saved === lineMoney.lineAmount({ ...l, line_ht: null }, decimals) ? null : saved;
+}
+
 /** A stored (or costing-priced) line as the editor holds it. */
 export function toQLine(l: Partial<QuotationLine> & { label?: string | null }, decimals: number): QLine {
   const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
@@ -85,6 +97,8 @@ export function toQLine(l: Partial<QuotationLine> & { label?: string | null }, d
     qty: l.qty != null ? plainNumber(l.qty) : "1",
     unit_price: l.unit_price != null ? plainNumber(l.unit_price) : "0",
     unit_cost: l.unit_cost != null && l.unit_cost !== "" ? plainNumber(l.unit_cost) : "",
+    line_ht: shareOf(l, decimals),
+    cost_from_costing: l.cost_from_costing === true,
     is_disbursement: l.is_disbursement === true,
     tax_code_id: str(l.tax_code_id),
     container_type_ref_id: str(l.container_type_ref_id),

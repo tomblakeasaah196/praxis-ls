@@ -5,8 +5,9 @@
  * What is pinned here, because none of it fails anywhere else when it breaks:
  *
  *   WORKSHEET      cost, price and margin on each line, the totals moving as a
- *                  price is typed; One Price spreads a family's price; the
- *                  save carries each line's cost and how each family prints.
+ *                  price is typed; One Price is kept on the family and shared
+ *                  over its services; the save carries each line's cost, how
+ *                  each family prints and the prices typed for them.
  *   APPROVAL       a draft is sent for approval before it can be sent; while
  *                  it waits it is locked and offers Withdraw; a refusal shows
  *                  the approver's reason.
@@ -17,6 +18,7 @@
  *                  row and the editor opens on it.
  *   OLD LINKS      `?focus=<id>` and a proposal's own link open the editor.
  */
+import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,15 +53,32 @@ vi.mock("@/lib/api-client", async () => {
     ...actual,
     tenant,
     api: tenant,
+    // A page made by the server: its bytes do not matter here, what it was asked for does.
+    tenantBlob: async (path: string) => {
+      calls.push({ path, method: "GET", body: undefined });
+      return pdfOf(1);
+    },
+    tenantBlobPost: async (path: string, body: unknown) => {
+      calls.push({ path, method: "POST", body });
+      const out = routes.current[`PAGES ${path}`];
+      if (out instanceof Error) throw out;
+      return pdfOf(1);
+    },
     tenantPaged: async (p: string) => ({ data: await tenant(p), total: null, limit: null, offset: null, hasMore: false, meta: null }),
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(1));
 
 import { QuotationEditorPage } from "./quotation-editor";
 import { QuotationsPage } from "./quotations";
 import { ProposalLinkPage } from "@/features/sales/old-links";
 import { amount } from "@/lib/format";
+import { axe } from "jest-axe";
+import { ApiError } from "@/lib/api-client";
+import { findSheet, pdfOf } from "@/test/pdf-pages";
+import { ShellContext, useShell } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS, type WorksheetView, type ShellPrefs } from "@/lib/preferences";
 import { LeadRecordView } from "@/features/sales/lead-360";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
@@ -117,7 +136,21 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>;
 }
 
-function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}) {
+/** The shell as the app gives it: a person's view of the worksheet, kept as they change it, and what their role may do. */
+const kept: Partial<ShellPrefs>[] = [];
+type Rights = Record<string, string[]>;
+function Shell({ view, rights, children }: { view: WorksheetView | null; rights?: Rights; children: React.ReactNode }) {
+  const outside = useShell();
+  const [prefs, setLocal] = React.useState<ShellPrefs>({ ...EMPTY_SHELL_PREFS, quotationView: view });
+  const setPrefs = (patch: Partial<ShellPrefs>) => {
+    kept.push(patch);
+    setLocal((p) => ({ ...p, ...patch }));
+  };
+  const role = rights ? { access: { ...outside.access, actions: rights }, resolved: true } : {};
+  return <ShellContext.Provider value={{ ...outside, ...role, prefs, setPrefs }}>{children}</ShellContext.Provider>;
+}
+
+function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}, view: WorksheetView | null = null, rights?: Rights) {
   routes.current = {
     ...more,
     [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN" },
@@ -125,18 +158,42 @@ function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}
     "/leads/l1": { lead_id: "l1", email: "buyer@cimencam.cm" },
   };
   return renderScreen(
-    <Routes>
-      <Route path="/sales/quotations/:quotationId" element={<QuotationEditorPage />} />
-      <Route path="*" element={<Where />} />
-    </Routes>,
+    <Shell view={view} rights={rights}>
+      <Routes>
+        <Route path="/sales/quotations/:quotationId" element={<QuotationEditorPage />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+    </Shell>,
     { path: `/sales/quotations/${ID}` },
   );
 }
 
+/** Open what a line keeps behind its Details button. */
+const detailsOf = (line: string) => fireEvent.click(screen.getByRole("button", { name: `Details of ${line}` }));
+const VAT_CODES = {
+  "/tax-jurisdictions": [{ jurisdiction_id: "j-cm", code: "CM", name: "Cameroon" }],
+  "/tax-jurisdictions/j-cm/codes": [
+    { tax_code_id: "tc-std", code: "TVA_STD", rate_percent: "19.2500", kind: "VAT" },
+    { tax_code_id: "tc-exp", code: "TVA_EXPORT", rate_percent: "0.0000", kind: "VAT" },
+  ],
+};
+const priceBox = (family: string) => screen.getByLabelText(`Price of ${family}`) as HTMLInputElement;
+function typePrice(family: string, value: string) {
+  fireEvent.change(priceBox(family), { target: { value } });
+  fireEvent.blur(priceBox(family));
+}
+/** Save the worksheet, and what it sent. */
+async function saved() {
+  routes.current[`PATCH /quotations/${ID}`] = quotation();
+  fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
+  await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
+  return writes(`/quotations/${ID}`)[0] as { body: { lines: { unit_cost: number | null; unit_price: number }[]; family_billing: Record<string, string>; family_prices: Record<string, number> } };
+}
 const writes = (suffix: string) => calls.filter((c) => c.method !== "GET" && c.path.split("?")[0].endsWith(suffix));
 
 beforeEach(() => {
   calls.length = 0;
+  kept.length = 0;
   routes.current = {};
 });
 
@@ -146,7 +203,7 @@ const marginCell = () => screen.getByRole("row", { name: /Transport Total/ });
 
 describe("the worksheet: cost, price and margin as you type", () => {
   it("shows each line's margin and the family's, and the margin moves the moment a price is typed", async () => {
-    editorAt(quotation());
+    editorAt(quotation(), {}, "LINE");
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     // 1,300,000 billed against 1,100,000 of cost: 200,000, 15.4 %.
     expect(within(marginCell()).getByText(/15[.,]4%/)).toBeInTheDocument();
@@ -157,25 +214,101 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
   });
 
-  it("One Price spreads the family's price over its services, disbursements kept at cost, and the save carries costs and the choice", async () => {
-    editorAt(quotation());
+  it("One Price is kept on the family and shared over its services: the lines show none of their own, and the save carries it", async () => {
+    editorAt(quotation(), {}, "LINE");
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     choose(screen.getByLabelText("How Transport prints"), "PRICE");
-    const price = screen.getByLabelText("Price of Transport");
-    fireEvent.change(price, { target: { value: "1650000" } });
-    fireEvent.blur(price);
-    // 1,650,000 less 200,000 of port dues = 1,450,000 over the services by cost (800k : 100k).
-    // The boxes read in the house format (E2E-33), and a franc has no cents (E2E-83).
-    await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe("1,288,889"));
-    // Paid for the client: it stays at its cost, and there is no price to type.
-    expect(screen.queryByLabelText("Unit price of Port dues")).toBeNull();
-    routes.current[`PATCH /quotations/${ID}`] = quotation();
-    fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
-    await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
-    const body = writes(`/quotations/${ID}`)[0].body as { lines: { unit_cost: number | null; unit_price: number }[]; family_billing: Record<string, string> };
+    typePrice("Transport", "1650000");
+    // 1,650,000 against 1,100,000 of cost: 550,000, 33.3 %, on the family's row alone.
+    await waitFor(() => expect(within(marginCell()).getByText(/33[.,]3%/)).toBeInTheDocument());
+    for (const name of ["Road haulage", "Handling", "Port dues"]) expect(screen.queryByLabelText(`Unit price of ${name}`)).toBeNull();
+    // Paid for the client: its price is still read, and an ⓘ says why it is not typed.
+    expect(screen.getByRole("button", { name: "About the price of Port dues" })).toBeInTheDocument();
+    const { body } = await saved();
+    // 1,450,000 over the services by cost (800k : 100k), a franc having no cents (E2E-83).
+    expect(body.lines.map((l) => l.unit_price)).toEqual([1_288_889, 80_555.5, 200_000]);
     expect(body.lines.map((l) => l.unit_cost)).toEqual([800_000, 50_000, 200_000]);
-    expect(body.lines[2].unit_price).toBe(200_000);
     expect(Object.values(body.family_billing)).toEqual(["PRICE"]);
+    expect(Object.values(body.family_prices)).toEqual([1_650_000]);
+  });
+
+  it("a charge added to a family sold at one price does not change it, and shown line by line again the lines keep their share", async () => {
+    editorAt(quotation(), {}, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    choose(screen.getByLabelText("How Transport prints"), "PRICE");
+    typePrice("Transport", "1650000");
+    fireEvent.change(screen.getByLabelText("Unit cost of Handling"), { target: { value: "400000" } });
+    // Handling costs 800,000 now, as much as the haulage: half each, and the family is still at its price.
+    expect(priceBox("Transport").value).toBe("1,650,000");
+    choose(screen.getByLabelText("How Transport prints"), "LINES");
+    expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe("725,000");
+    expect((screen.getByLabelText("Unit price of Handling") as HTMLInputElement).value).toBe("362,500");
+    expect((await saved()).body.family_prices).toEqual({});
+  });
+
+  it("services at two rates of VAT cannot share a price: it says so on the family, and prices are typed on each", async () => {
+    const taxed = quotation();
+    taxed.lines[0] = { ...taxed.lines[0], tax_code_id: "tc-std" } as never;
+    taxed.lines[1] = { ...taxed.lines[1], tax_code_id: "tc-exp" } as never;
+    editorAt(taxed, VAT_CODES);
+    const mode = await screen.findByLabelText("How Transport prints");
+    fireEvent.click(screen.getByRole("button", { name: /^Transport/ }));
+    detailsOf("Handling");
+    await untilOffered(screen.getByLabelText("VAT on Handling"), "VAT 0% (Exports)");
+    typePrice("Transport", "1650000");
+    expect(await screen.findByRole("alert")).toHaveTextContent("These services have different VAT. Type a price on each.");
+    expect(mode).not.toHaveTextContent("One Price");
+    choose(mode, "PRICE");
+    expect(screen.getByRole("alert")).toHaveTextContent("different VAT");
+    expect(mode).not.toHaveTextContent("One Price");
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+  });
+
+  it("a price that does not cover what we pay for the client is refused where it is typed", async () => {
+    editorAt(quotation());
+    await screen.findByLabelText("How Transport prints");
+    typePrice("Transport", "150000");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This price does not cover what we pay for the client in this family.");
+    expect(priceBox("Transport")).toHaveAttribute("aria-invalid", "true");
+    expect(priceBox("Transport").value).toBe("150,000");
+    // Something else is changed: the box goes back to what the family is sold at.
+    fireEvent.click(screen.getByRole("button", { name: /^Transport/ }));
+    fireEvent.change(screen.getByLabelText("Quantity of Handling"), { target: { value: "3" } });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(priceBox("Transport").value).toBe("1,350,000");
+    expect(priceBox("Transport")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("opened again, a family sold at one price shows the price typed, to the franc", async () => {
+    // 7 pieces at 47,619.05 come to 333,333.35: the share kept is 333,334.
+    const q = quotation({ family_billing: { "custom:transport": "PRICE" }, family_prices: { "custom:transport": 533_334 } });
+    q.lines = [{ ...q.lines[1], qty: 7, unit_price: 47_619.05, line_ht: "333334.00", unit_cost: 10_000 } as never, { ...q.lines[2], line_ht: "200000.00" } as never];
+    editorAt(q);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(priceBox("Transport").value).toBe("533,334");
+    expect(screen.getAllByText(/533,334/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/533,333/)).toBeNull();
+  });
+
+  it("a cost from the costing is read, and changed in Details; any other is typed in the row", async () => {
+    const q = quotation();
+    q.lines[0] = { ...q.lines[0], cost_from_costing: true } as never;
+    editorAt(q, {}, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByLabelText("Unit cost of Road haulage")).toBeNull();
+    expect(screen.getByLabelText("Unit cost of Handling")).toBeInTheDocument();
+    detailsOf("Road haulage");
+    expect(screen.getByLabelText("Unit cost of Road haulage")).toBeInTheDocument();
+  });
+
+  it("another currency converts nothing, and says so", async () => {
+    editorAt(quotation({ family_billing: { "custom:transport": "PRICE" }, family_prices: { "custom:transport": 1_300_000 } }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ currency: "EUR" });
+    const box = screen.getByLabelText("Currency");
+    fireEvent.change(box, { target: { value: "eur" } });
+    fireEvent.blur(box);
+    expect(await screen.findByText("Now in EUR. Every figure stays as you typed it, family prices included. Nothing was converted.")).toBeInTheDocument();
   });
 
   it("each line shows its VAT as an amount beside the rate chosen, 0 where there is none", async () => {
@@ -183,15 +316,14 @@ describe("the worksheet: cost, price and margin as you type", () => {
     const [haulage, handling, dues] = q.lines;
     editorAt(
       { ...q, lines: [{ ...haulage, tax_code_id: "tc-std" }, { ...handling, tax_code_id: "tc-exp" }, dues] },
-      {
-        "/tax-jurisdictions": [{ jurisdiction_id: "j-cm", code: "CM", name: "Cameroon" }],
-        "/tax-jurisdictions/j-cm/codes": [
-          { tax_code_id: "tc-std", code: "TVA_STD", rate_percent: "19.2500", kind: "VAT" },
-          { tax_code_id: "tc-exp", code: "TVA_EXPORT", rate_percent: "0.0000", kind: "VAT" },
-        ],
-      },
+      VAT_CODES,
+      "LINE",
     );
-    await untilOffered(await screen.findByLabelText("VAT on Handling"), "VAT 0% (Exports)");
+    await screen.findByLabelText("Unit price of Handling");
+    // Kept behind the line's Details: a first quotation rarely changes them.
+    expect(screen.queryByLabelText("VAT on Handling")).toBeNull();
+    for (const line of ["Road haulage", "Handling", "Port dues"]) detailsOf(line);
+    await untilOffered(screen.getByLabelText("VAT on Handling"), "VAT 0% (Exports)");
     const row = (label: string) => screen.getByLabelText(label).closest("tr")!;
     expect(within(row("VAT on Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
     expect(within(row("VAT on Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();
@@ -202,11 +334,14 @@ describe("the worksheet: cost, price and margin as you type", () => {
 
   it("a charge paid for the client is billed at its cost, supplier VAT included: the cost is the one figure typed", async () => {
     const q = quotation();
-    editorAt({ ...q, lines: q.lines.map((l) => (l.is_disbursement ? { ...l, supplier_vat_amount: "38500.00" } : l)) });
+    editorAt({ ...q, lines: q.lines.map((l) => (l.is_disbursement ? { ...l, supplier_vat_amount: "38500.00" } : l)) }, {}, "LINE");
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    const dues = () => screen.getByLabelText("Unit cost of Port dues").closest("tr")!;
+    const dues = () => screen.getByRole("button", { name: "Details of Port dues" }).closest("tr")!;
     expect(within(dues()).getByText(amount(238_500, "XAF"))).toBeInTheDocument();
-    expect(within(dues()).getByText("At Cost")).toBeInTheDocument();
+    // No margin, and no word for it (owner, 25/12/2026): a plain line, at 0.
+    expect(within(dues()).getByText(amount(0, "XAF"))).toBeInTheDocument();
+    expect(screen.queryByText(/at cost/i)).toBeNull();
+    detailsOf("Port dues");
     fireEvent.change(screen.getByLabelText("Unit cost of Port dues"), { target: { value: "300000" } });
     // The price is the cost, and the VAT follows it at the rate it was charged: 19.25%.
     expect(within(dues()).getByText(amount(357_750, "XAF"))).toBeInTheDocument();
@@ -265,6 +400,137 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(screen.queryByRole("radio", { name: "Full Proposal" })).toBeNull();
     expect(screen.queryByText("Your Needs")).toBeNull();
     expect(screen.queryByLabelText("Template")).toBeNull();
+  });
+});
+
+/* ═══════════════════════════ by family, by line ═════════════════════════ */
+
+describe("the worksheet by family or by line (QUO-01)", () => {
+  const family = () => screen.getByRole("button", { name: /^Transport/ });
+  const two = () => {
+    const q = quotation();
+    return { ...q, lines: q.lines.map((l, i) => (i === 2 ? { ...l, client_heading: "Port Charges" } : l)) };
+  };
+
+  it("opens by family: one row each with its cost, price and margin, and no line until it is opened", async () => {
+    editorAt(two());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    const row = screen.getByRole("row", { name: /^Transport/ });
+    // Two services: 900,000 of cost, 1,100,000 billed.
+    for (const n of [900_000, 200_000]) expect(within(row).getByText(amount(n, "XAF"))).toBeInTheDocument();
+    expect(priceBox("Transport").value).toBe("1,100,000");
+    expect(within(row).getByText(/18[.,]2%/)).toBeInTheDocument();
+    // Only paid for the client: there is no price to type.
+    expect(within(screen.getByRole("row", { name: /^Port Charges/ })).getAllByText(amount(200_000, "XAF"))).toHaveLength(2);
+    expect(screen.queryByLabelText("Price of Port Charges")).toBeNull();
+    expect(screen.queryByLabelText("Unit price of Road haulage")).toBeNull();
+
+    expect(family()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(family());
+    expect(family()).toHaveAttribute("aria-expanded", "true");
+    fireEvent.change(screen.getByLabelText("Unit price of Road haulage"), { target: { value: "1100000" } });
+    // The same line as by line, and the family's row follows it.
+    expect(priceBox("Transport").value).toBe("1,200,000");
+    // Only what was asked for opens.
+    expect(screen.queryByLabelText("Unit cost of Port dues")).toBeNull();
+    fireEvent.click(family());
+    expect(screen.queryByLabelText("Unit price of Road haulage")).toBeNull();
+  });
+
+  it("the choice is kept for the person, and what they chose is what opens", async () => {
+    const first = editorAt(two());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByRole("radio", { name: "By Family" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "By Line" }));
+    expect(kept).toEqual([{ quotationView: "LINE" }]);
+    expect(screen.getByLabelText("Unit price of Road haulage")).toBeInTheDocument();
+    // A view is not a change to the quotation.
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+    first.unmount();
+    editorAt(two(), {}, "LINE");
+    expect(await screen.findByLabelText("Unit price of Road haulage")).toBeInTheDocument();
+  });
+
+  it("a price typed on the family's row sells it at one price, its lines still closed", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    typePrice("Transport", "1650000");
+    expect(screen.getByLabelText("How Transport prints")).toHaveTextContent("One Price");
+    // 1,650,000 against 1,100,000 of cost: 550,000, 33.3 %.
+    await waitFor(() => expect(within(screen.getByRole("row", { name: /^Transport/ })).getByText(/33[.,]3%/)).toBeInTheDocument());
+    expect(screen.queryByLabelText("Unit price of Road haulage")).toBeNull();
+  });
+
+  it("a line added, or moved to another family, is never left in a closed one", async () => {
+    editorAt(two());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    fireEvent.click(screen.getByRole("button", { name: "Add Line" }));
+    expect(screen.getByRole("button", { name: /^Other Charges/ })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(family());
+    detailsOf("Handling");
+    choose(screen.getByLabelText(/^Family of Handling/), "Port Charges");
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Port Charges/ })).toHaveAttribute("aria-expanded", "true"));
+    expect(screen.getByLabelText("Unit price of Handling")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["on a computer", true],
+    ["on a phone", false],
+  ])("reads without a fault to a screen reader, %s", async (_, wide) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: wide, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { container } = editorAt(two());
+      await screen.findByRole("heading", { name: /QT-2026-001/ });
+      fireEvent.click(family());
+      detailsOf("Road haulage");
+      expect(screen.getByLabelText("VAT on Road haulage")).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+/* ═══════════════════════════ preview before saving ══════════════════════ */
+
+describe("Preview shows the quotation as it is on the screen (QUO-06)", () => {
+  const PAGES = `/quotations/${ID}/preview`;
+  const asked = () => calls.filter((c) => c.path === PAGES && c.method === "POST");
+  const toPreview = () => userEvent.click(screen.getByRole("tab", { name: "Preview" }));
+  const typed = async (q = quotation()) => {
+    editorAt(q, {}, "LINE");
+    fireEvent.change(await screen.findByLabelText("Unit price of Road haulage"), { target: { value: "1100000" } });
+  };
+
+  it("before it is saved: the prices typed and how the families print go to the server, and nothing is saved", async () => {
+    await typed();
+    choose(screen.getByLabelText("How Transport prints"), "LINES");
+    await toPreview();
+    await findSheet({ name: /^Quotation Preview, Page 1/ });
+    expect(asked()).toHaveLength(1);
+    const body = asked()[0].body as { language: string; lines: { unit_price: number }[]; family_billing: Record<string, string> };
+    expect(body.language).toBe("EN");
+    expect(body.lines.map((l) => l.unit_price)).toEqual([1_100_000, 50_000, 200_000]);
+    expect(Object.values(body.family_billing)).toEqual(["LINES"]);
+    expect(screen.getByText("Your changes are shown here and not saved yet.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+  });
+
+  it("once saved, or never changed: the stored quotation, as Download prints it", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await toPreview();
+    await findSheet({ name: /^Quotation Preview, Page 1/ });
+    expect(asked()).toHaveLength(0);
+    expect(calls.some((c) => c.path === `/document-templates/QUOTATION/${ID}/pdf?language=en`)).toBe(true);
+    expect(screen.queryByText("Your changes are shown here and not saved yet.")).toBeNull();
+  });
+
+  it("what the save would refuse is said in the preview, naming the charge", async () => {
+    await typed();
+    routes.current[`PAGES ${PAGES}`] = new ApiError("PRICE_NOT_AT_COST", "Not at cost", 422, { lines: [{ label: "Port dues" }] } as never);
+    await toPreview();
+    expect(await screen.findByText(/billed at what it cost us: Port dues/)).toBeInTheDocument();
   });
 });
 
@@ -433,6 +699,38 @@ describe("actions on a quotation", () => {
     expect(screen.queryByRole("button", { name: "Save Worksheet" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Import From Costing" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send Again" })).toBeInTheDocument();
+  });
+});
+
+describe("the language switch in the header", () => {
+  const segment = (name: string) => within(screen.getByRole("radiogroup", { name: "Language" })).getByRole("radio", { name });
+  const why = () => screen.queryByRole("button", { name: "About the language" });
+
+  it("changes a draft's language, and has nothing to explain", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(why()).toBeNull();
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ language: "FR" });
+    fireEvent.click(segment("FR"));
+    await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
+    expect(writes(`/quotations/${ID}`)[0].body).toEqual({ language: "FR" });
+  });
+
+  it.each([
+    ["sent", { status: "SENT", sent_at: "2026-11-10T09:00:00Z" }, undefined, "The language is fixed once the quotation is sent."],
+    ["invoiced", { status: "CONVERTED", sent_at: "2026-11-10T09:00:00Z" }, undefined, "The language is fixed once the quotation is sent."],
+    ["waiting for approval", { approval_state: "PENDING" }, undefined, "The language is fixed while the quotation waits for approval."],
+    ["read by a role that cannot edit", {}, { "MOD-27": ["read"] }, "Your role can read this quotation but not change its language."],
+  ])("%s: the other language is disabled and the reason is beside it", async (_state, over, rights, reason) => {
+    editorAt(quotation(over), {}, null, rights as Rights | undefined);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(segment("EN")).toBeChecked();
+    expect(segment("EN")).toBeEnabled();
+    expect(segment("FR")).toBeDisabled();
+    expect(why()).toHaveAccessibleDescription(reason);
+    fireEvent.click(segment("FR"));
+    fireEvent.keyDown(segment("EN"), { key: "ArrowRight" });
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
   });
 });
 

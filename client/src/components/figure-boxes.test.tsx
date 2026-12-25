@@ -24,7 +24,7 @@ import { LineGrid } from "@/features/costing/costing-lines";
 import { Worksheet } from "@/features/commercial/quotation-worksheet";
 
 type GridLines = React.ComponentProps<typeof LineGrid>["lines"];
-type SheetLines = React.ComponentProps<typeof Worksheet>["lines"];
+type SheetLines = React.ComponentProps<typeof Worksheet>["sheet"]["lines"];
 
 /** What Tab does to a box: the browser selects its text as the caret enters. */
 function enter(box: HTMLInputElement) {
@@ -95,22 +95,19 @@ describe("a figure box keeps its figure selected when the caret enters", () => {
     expect(enter(box)).toBe("184800");
   });
 
-  it("on a quotation line", () => {
+  it("on the price of a quotation's family", () => {
     renderScreen(
       <Worksheet
-        lines={[{ ...line, qty: "1", unit_cost: "184800", unit_price: "184800" }] as unknown as SheetLines}
-        onChange={() => {}}
+        sheet={{ lines: [{ ...line, qty: "1", unit_cost: "184800", unit_price: "184800" }] as unknown as SheetLines, familyOrder: null, billing: {}, prices: {} }}
+        onSheet={() => {}}
+        registry={[]}
         currency="XAF"
         readOnly={false}
-        familyOrder={null}
-        onFamilyOrder={() => {}}
-        billing={{}}
-        onBilling={() => {}}
         taxCodes={[]}
         taxCodesDegraded={false}
       />,
     );
-    const box = screen.getByRole("textbox", { name: /^Unit price of/ }) as HTMLInputElement;
+    const box = screen.getByRole("textbox", { name: /^Price of/ }) as HTMLInputElement;
     expect(box.value).not.toBe("184800");
     expect(enter(box)).toBe("184800");
   });
