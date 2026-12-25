@@ -70,7 +70,7 @@ each month.
    | **Amounts Are** | **Per Month** for RAV, **Per Year** for TDL, as the law states them |
    | **Nothing Due Below** | The pay under which nothing is due (TDL: `62000`). Leave empty if none |
 
-   Press **+ Add band** for another band. Press ✕ to remove one.
+   Press **Add band** for another band. Press ✕ to remove one.
 4. For IRPP, change the bands and percentages under **Progressive scale (barème)**.
 5. Set **Effective From** and **Legal Reference**, then press **Amend Rate**.
 

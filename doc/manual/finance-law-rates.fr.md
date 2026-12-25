@@ -76,7 +76,7 @@ retenue par douzième chaque mois.
    | **Amounts Are** (« Montants ») | **Per Month** (« Par mois ») pour la RAV, **Per Year** (« Par an ») pour la TDL, comme la loi les énonce |
    | **Nothing Due Below** (« Rien n'est dû en dessous de ») | Le salaire en dessous duquel rien n'est dû (TDL : `62000`). Laissez vide s'il n'y en a pas |
 
-   Appuyez sur **+ Add band** (« Ajouter une tranche ») pour une autre tranche. Appuyez sur ✕ pour en retirer une.
+   Appuyez sur **Add band** (« Ajouter une tranche ») pour une autre tranche. Appuyez sur ✕ pour en retirer une.
 4. Pour l'IRPP, modifiez les tranches et les pourcentages sous **Progressive scale (barème)** (« Barème progressif »).
 5. Réglez **Effective From** (« En vigueur à partir du ») et **Legal Reference** (« Référence légale »),
    puis appuyez sur **Amend Rate**.
