@@ -183,7 +183,8 @@ migration 15795): from the words of its email when it has them (`mail/words.js`)
 `notify({ title, body, fr: { title, body } })`. The bell shows what is kept (`alertOf` in the same file). For an
 older alert, or one with no French kept, it looks the English up (`alertWords`). So its title and its line need
 their French like any other sentence, wherever they are written (`notify({ title, body })`, a helper that answers
-`{ title, body }`, `src/shared/notifications/notify-events.js`). The name of a record or the reason somebody gave arrives in the middle of the line, so these gaps have a meaning:
+`{ title, body }`, `src/shared/notifications/notify-events.js`). The name of a record or the reason somebody
+gave arrives in the middle of the line, so these gaps have a meaning:
 
 | Gap | What stands there | Shown as |
 | --- | --- | --- |
