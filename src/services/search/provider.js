@@ -29,11 +29,42 @@
  * four letters or more where pg_trgm is installed, by trigram WORD similarity,
  * which tolerates a one-letter typo ("Ngeuma" finds "Nguema"). The 14382
  * indexes are on exactly these expressions.
+ *
+ * Trigrams only gather the candidates. They also like any word that BEGINS the
+ * same way: "congé" shares half its trigrams with "Container", so a search for
+ * leave listed every container charge and pushed the help below the fold. So
+ * a row found by likeness alone is kept only when a word of it is a real slip
+ * away (`isSlip`), counted in letters by the rule the port search already uses.
  */
 "use strict";
 
+const { placeSearch } = require("@praxis/shared");
+
 /** `%` and `_` typed by a person are letters, not wildcards. */
 const escapeLike = (s) => String(s).replace(/[\\%_]/g, (m) => `\\${m}`);
+
+const wordsOf = (s) => String(s || "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Is this text what was typed, but for a slip? At least half of the typed words
+ * must be a slip or less from a word of it: one letter in a word of four to
+ * six, two in a longer one. A word under four letters is too short to tell. A
+ * plain number is never forgiven: 0009 is not a misspelt 0002, it is another
+ * record.
+ *
+ * @param {string} typed  the term, folded
+ * @param {string} text   the columns the row was matched on, folded
+ */
+function isSlip(typed, text) {
+  const asked = wordsOf(typed).filter((w) => w.length >= 4);
+  if (!asked.length) return false;
+  const held = wordsOf(text);
+  const met = asked.filter((w) => held.includes(w) || (!/^\d+$/.test(w) && placeSearch.nearest(w, held) < Infinity));
+  return met.length * 2 >= asked.length;
+}
+
+/** Rows read for each one shown when typos are allowed: most are then refused. */
+const TYPO_READ_AHEAD = 12;
 
 /**
  * @param {object} spec
@@ -83,12 +114,14 @@ function recordProvider(spec) {
     // then failed on a short term. Naming its type keeps the query valid.
     const where = [fuzzyOn ? null : "$3::text IS NOT NULL", spec.where, spec.restrict ? spec.restrict(context, params) : null].filter(Boolean);
     const sql = `
-      SELECT ${spec.select}, GREATEST(${rank.join(", ")}) AS search_rank
+      SELECT ${spec.select}, GREATEST(${rank.join(", ")}) AS search_rank${fuzzyOn ? `, concat_ws(' ', ${folded.join(", ")}) AS search_words` : ""}
         FROM ${spec.from}
        WHERE (${matches.join(" OR ")})${where.map((w) => ` AND (${w})`).join("")}
        ORDER BY search_rank DESC${spec.order ? `, ${spec.order}` : ""}
-       LIMIT $4`;
-    const { rows } = await c.query(sql, params);
+       LIMIT $4${fuzzyOn ? ` * ${TYPO_READ_AHEAD}` : ""}`;
+    const { rows: read } = await c.query(sql, params);
+    // 2 and 3 are the term as typed; below that, likeness alone.
+    const rows = fuzzyOn ? read.filter((r) => !(Number(r.search_rank) < 2) || isSlip(q, r.search_words)).slice(0, limit) : read;
     // Amounts, dates and statuses travel as data, not as words: the palette
     // formats them in the reader's language (lib/format.ts, day-first).
     return rows.map((r) => ({
@@ -118,4 +151,4 @@ function recordProvider(spec) {
   };
 }
 
-module.exports = { recordProvider, escapeLike };
+module.exports = { recordProvider, escapeLike, isSlip };

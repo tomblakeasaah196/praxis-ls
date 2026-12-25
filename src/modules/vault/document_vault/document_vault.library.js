@@ -315,6 +315,9 @@ function paperTypeSql(table) {
         WHERE pdt.document_type_id = NULLIF(dv.trash_payload->'row'->>'document_type_id', '')::uuid))`;
 }
 
+/** The types Praxis names itself, or a register does. Any other type a file was given is one of the company's Document Type list. */
+const NAMED_HERE = `(dv.doc_type = ANY(${arr([...Object.keys(DOC_TYPES), "EMPLOYEE_DOCUMENT", "CV"])}) OR dv.doc_type LIKE 'EMP\\_%')`;
+
 /** A registered type's name; a dictionary type's; else the code opened out. */
 function typeLabelSql() {
   const byType = Object.entries(DOC_TYPES).map(([code, t]) => {
@@ -451,8 +454,9 @@ function columns() {
   const fileName = "NULLIF(regexp_replace(COALESCE(dv.original_name, ''), '\\.[A-Za-z0-9]{1,8}$', ''), '')";
   return {
     type_label: type,
-    // The French the company gave a type of its own list; Praxis's own types are said by the app.
-    type_label_fr: "(SELECT dr.name_fr FROM dictionary_ref dr WHERE dr.ref_id = dv.doc_type_ref_id AND NULLIF(dv.doc_type, '') IS NULL)",
+    // The French of a type from the company's own list; Praxis's own types are said by the app. The type's code is
+    // stored on the file as well, so having one does not make it Praxis's: "Proof of payment" had no French.
+    type_label_fr: `CASE WHEN ${NAMED_HERE} THEN NULL ELSE (SELECT dr.name_fr FROM dictionary_ref dr WHERE dr.ref_id = dv.doc_type_ref_id) END`,
     number,
     party,
     owners,

@@ -75,6 +75,7 @@ vi.mock("@/app/branding/branding-context", async () => {
 
 import { AppShell } from "./app-shell";
 import i18n from "@/lib/i18n";
+import { searchKeys } from "@/lib/keys";
 
 /** Selectors the `.wco` no-drag rule in index.css covers. Kept in step with it
  *  deliberately: if someone narrows the CSS, this list is where they will see
@@ -564,7 +565,7 @@ describe("search and the environment control", () => {
       "hidden",
       "lg:inline",
     );
-    expect(within(search).getByText("⌘K")).toHaveClass("hidden", "lg:inline");
+    expect(within(search).getByText(searchKeys())).toHaveClass("hidden", "lg:inline");
   });
 
   it("states the current environment on the chip, and what pressing it does", () => {

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { auditAction, auditRecordNoun, auditWho } from "./audit-action";
+import { afterEach, describe, expect, it } from "vitest";
+import i18n from "./i18n";
+import { auditAction, auditRecordName, auditRecordNoun, auditWho } from "./audit-action";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -51,5 +52,28 @@ describe("audit log actions (USR-12)", () => {
     expect(auditWho({ actor_user_id: ID })).toBe("Someone");
     expect(auditWho({ actor_user_id: ID, actor_name: "Ada Mbeki" })).toBe("Ada Mbeki");
     expect(auditWho({ actor_user_id: null, actor_name_snapshot: "Ada Mbeki" })).toBe("Ada Mbeki");
+  });
+});
+
+describe("the record an audit row is about", () => {
+  const change = { entity_ref: `party_change:${ID}`, entity_label: "Client · Société des Brasseries · Credit limit: None to 1,500,000" };
+  const plain = (text: string | null) => (text ?? "").replace(/[\u00a0\u202f]/g, " ");
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("says a change waiting for approval in the reader's language, as Approvals does", async () => {
+    expect(auditRecordName(change, "en")).toBe(change.entity_label);
+    await i18n.changeLanguage("fr");
+    const kept = "Client · Société des Brasseries · Plafond de crédit : 1 500 000 (avant : aucun)";
+    expect(auditRecordName({ ...change, entity_label_fr: kept }, "fr")).toBe(kept);
+    // One asked for before the server kept its French.
+    expect(plain(auditRecordName(change, "fr"))).toBe("Client · Société des Brasseries · Plafond de crédit : Aucun → 1 500 000");
+  });
+
+  it("leaves a name as it was typed, even one the app has a word for", async () => {
+    await i18n.changeLanguage("fr");
+    expect(auditRecordName({ entity_ref: `client:${ID}`, entity_label: "Driver" }, "fr")).toBe("Driver");
+    expect(auditRecordName({ entity_ref: `employee:${ID}`, entity_label: null }, "fr")).toBe("Employé");
   });
 });

@@ -274,7 +274,7 @@ const REGISTER_PAPER = /^((CLIENT|SUPPLIER|ENTITY|EMPLOYEE)_DOCUMENT$|EMP_)/;
  */
 export function typeName(r: Typed): string {
   const label = r.type_label || "";
-  if (r.doc_type_ref_id || r.type_label_fr) return localName(label, r.type_label_fr);
+  if (r.type_label_fr) return localName(label, r.type_label_fr);
   const paper = documentTypeName(label);
   if (paper !== label || REGISTER_PAPER.test(r.doc_type || "")) return paper;
   return label && trc(label, "document");

@@ -131,7 +131,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 | Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances ») |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation ») |
 | Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Search** (« Rechercher »), **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
-| **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
+| **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec Ctrl+K](#gs-search)) |
 | **Clock In** (« Pointer ») | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
 | **EN** ou **FR**, avec son drapeau | La langue où vous êtes en ce moment. Appuyez dessus pour passer à l'autre, ou placez le pointeur dessus pour choisir entre **English** et **Français**. Le changement vous suit sur chaque appareil où vous vous connectez, et vos e-mails sont écrits dans cette langue |
@@ -164,14 +164,14 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 
 [Vidéo : l'espace de travail sur un téléphone](video:p1-first-steps@06:46)
 
-## Rechercher avec ⌘K {#gs-search}
+## Rechercher avec Ctrl+K {#gs-search}
 
 La recherche trouve les pages, les onglets, les fiches (clients, dossiers, factures) et les actions, par
 exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous pouvez ouvrir.
 
 ![Rechercher des factures](shot:gs-search)
 
-1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `⌘K` sur Mac (`Ctrl+K` sous Windows).
+1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `Ctrl+K` (`⌘K` sur Mac).
 2. Tapez quelques mots : le nom d'une page, le nom d'un client, un numéro de dossier. Les résultats sont
    groupés : **Pages**, **Tabs** (« Onglets »), fiches, **Help** (« Aide ») et **Actions**.
 3. Appuyez sur un résultat, ou déplacez-vous avec les touches fléchées et appuyez sur `Enter`. `Esc` ferme la

@@ -67,7 +67,7 @@ The figures under it are the service's files (and how many are still live), its 
 dictionary lines it is sold with and what it has billed, in your company's base currency. Press a figure to open the tab behind it.
 
 A search moves the page to the first service it finds. A link to a service from anywhere else, such as
-⌘K, opens this screen on it. On a phone, the list fills the screen: press a service to open its page, and
+Ctrl+K, opens this screen on it. On a phone, the list fills the screen: press a service to open its page, and
 press back to return to the list.
 
 [Watch: the Service Types list and a service's page](video:mds1-services-costs-rates@00:31)

@@ -55,7 +55,7 @@ liste.
 | Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importer ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
 | La page | La page du client sélectionné ([La page d'un client ou d'un fournisseur](#mdp-party-360)) |
 
-Un lien vers un client depuis un autre endroit, par exemple ⌘K, une notification ou une approbation, ouvre cet
+Un lien vers un client depuis un autre endroit, par exemple Ctrl+K, une notification ou une approbation, ouvre cet
 écran sur ce client, même s'il ne figure pas sur la page de la liste que vous voyez.
 
 Sur un téléphone, la liste occupe tout l'écran. Appuyez sur un client pour ouvrir sa page, puis sur retour
@@ -68,7 +68,7 @@ pour revenir à la liste.
    l'adresse e-mail.
 3. Appuyez sur le client dans la liste. Sa page s'ouvre à côté de la liste.
 
-Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
+Vous pouvez aussi utiliser Ctrl+K depuis n'importe où et taper le nom du client.
 
 [Vidéo : trouver un client](video:mdp1-clients-and-suppliers@01:21)
 

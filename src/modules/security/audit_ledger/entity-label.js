@@ -95,7 +95,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * one per row (USR-11). Reads this file's map first, then the notification
  * label registry (`shared/notifications/record-label.js`), which already names
  * invoices, files, quotations, payroll runs and the rest the way people say
- * them. Returns `Map<entity_ref, { label, noun }>`; anything unresolved is
+ * them. Returns `Map<entity_ref, { label, noun }>`, with `label_fr` for a record
+ * whose name is a sentence the server also keeps in French; anything unresolved is
  * simply absent and the row keeps its type. Never throws: a name is an
  * enrichment, and the log must list whether or not it works.
  */
@@ -120,8 +121,8 @@ async function labelsFor(req, entityRefs) {
     // `table`, `pk`, `column`, `from` and `label` are constants of this file
     // and of record-label.js; only the ids are parameters.
     const sql = meta
-      ? `SELECT ${meta.pk}::text AS id, ${meta.column}::text AS label, NULL::text AS party FROM ${meta.table} WHERE ${meta.pk} = ANY($1::uuid[])`
-      : `SELECT ${entry.pk}::text AS id, (${entry.label})::text AS label, ${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party FROM ${entry.from} WHERE ${entry.pk} = ANY($1::uuid[])`;
+      ? `SELECT ${meta.pk}::text AS id, ${meta.column}::text AS label, NULL::text AS label_fr, NULL::text AS party FROM ${meta.table} WHERE ${meta.pk} = ANY($1::uuid[])`
+      : `SELECT ${entry.pk}::text AS id, (${entry.label})::text AS label, ${entry.label_fr ? `(${entry.label_fr})::text` : "NULL::text"} AS label_fr, ${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party FROM ${entry.from} WHERE ${entry.pk} = ANY($1::uuid[])`;
     // A savepoint, so a type whose table this schema lacks fails alone and
     // does not abort the request's transaction for the next type.
     const rows = await db(async (c) => {
@@ -153,7 +154,7 @@ async function labelsFor(req, entityRefs) {
       const party = row.party && String(row.party).replace(/\s+/g, " ").trim();
       const text = party ? `${label}, ${party}` : label;
       for (const ref of ids.get(String(row.id).toLowerCase()) || []) {
-        out.set(ref, { label: text, noun: entry ? entry.noun : null });
+        out.set(ref, { label: text, noun: entry ? entry.noun : null, ...(row.label_fr ? { label_fr: String(row.label_fr).trim() } : {}) });
       }
     }
   }

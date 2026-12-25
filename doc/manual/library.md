@@ -63,7 +63,7 @@ A document is named from its record: its type, its number and who it belongs to,
 Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA*. A file filed on the Library alone keeps
 the title it was given.
 
-A document from ⌘K, a notification or Praxis AI opens here, even when it is not on the page of the list
+A document from Ctrl+K, a notification or Praxis AI opens here, even when it is not on the page of the list
 you see.
 
 On a phone, the list fills the screen and the tiles are one row you swipe sideways. Press a document to

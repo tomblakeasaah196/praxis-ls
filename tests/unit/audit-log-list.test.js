@@ -90,6 +90,15 @@ describe("audit log names", () => {
     expect(selects).toHaveLength(2);
   });
 
+  test("a change waiting for approval keeps the French the server wrote with it", async () => {
+    const summary = "Client · Acme · Credit limit: None to 1,500,000";
+    const summaryFr = "Client · Acme · Plafond de crédit : 1 500 000 (avant : aucun)";
+    const tenant = fakeClient((sql) => (/^SELECT/.test(sql) ? [{ id: ID_A, label: summary, label_fr: sql.includes("(t.summary_fr)::text AS label_fr") ? summaryFr : null, party: null }] : []));
+    const req = { tenantDb: (fn) => fn(tenant), identityDb: (fn) => fn(tenant) };
+    const out = await labelsFor(req, [`party_change:${ID_A}`]);
+    expect(out.get(`party_change:${ID_A}`)).toEqual({ label: summary, noun: "Change", label_fr: summaryFr });
+  });
+
   test("a type whose table is missing leaves the row unnamed and does not throw", async () => {
     const tenant = fakeClient([]);
     tenant.query = async (sql) => {

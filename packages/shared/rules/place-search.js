@@ -498,6 +498,7 @@ module.exports = {
   countryCodes,
   spellings,
   distance,
+  nearest,
   NOISE,
   VAGUE,
   STEP,

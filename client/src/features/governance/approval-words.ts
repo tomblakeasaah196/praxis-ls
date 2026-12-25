@@ -2,7 +2,7 @@
 import { daysText, leaveKindLabel, periodText } from "@/features/hr/leave-model";
 import { humanizeRef } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { recordKind, recordLabel } from "@/lib/record-label";
+import { recordKind, recordLabel, recordLine, type RecordFacts } from "@/lib/record-label";
 import { subjectOf } from "@/lib/server-words";
 
 export type ApprovalRecord = {
@@ -17,6 +17,9 @@ export type ApprovalRecord = {
   subject_fr?: string | null;
   entity_label?: string | null;
   raised_by_name?: string | null;
+  /** Whose money record it is, how much and of what day (INV-05). */
+  entity_facts?: RecordFacts | null;
+  amount_xaf?: number | string | null;
 };
 
 /** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). */
@@ -32,8 +35,26 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
   // A master-data change names the record and the change (audit A-05).
   if (r.subject) return { title: subjectOf(r), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
+  if (r.entity_facts) {
+    const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, r.amount_xaf, r.entity_label);
+    return { title, sub: [amount, day, raised].filter(Boolean).join(" · ") || undefined };
+  }
   if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };
+}
+
+/**
+ * The same on one line, for a list with no column of its own for the amount (the
+ * Control Tower's window). An invoice has no total of its own until it is posted:
+ * what was sent for approval says it. A record that keeps its amount to itself
+ * (a payroll, a salary advance) names no currency, and nothing is said for it.
+ */
+export function approvalLine(r: ApprovalRecord): string {
+  if (r.leave_employee || r.subject || !r.entity_facts) return approvalRecord(r).title;
+  const own = r.entity_facts;
+  const asked = own.amount === undefined && own.currency === "XAF" && Number(r.amount_xaf) ? { ...own, amount: r.amount_xaf ?? undefined } : own;
+  const { title, amount, day } = recordLine(r.entity_ref, asked, null, r.entity_label);
+  return [title, amount, day].filter(Boolean).join(" · ");
 }
 
 /**

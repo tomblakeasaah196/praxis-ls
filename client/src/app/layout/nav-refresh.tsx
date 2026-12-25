@@ -69,6 +69,7 @@ import {
   useUpdateReady,
 } from "@/lib/pwa-update";
 import { isEditing } from "@/lib/is-editing";
+import { isApple } from "@/lib/keys";
 import { useHoldMenu } from "./use-hold-menu";
 
 /**
@@ -158,9 +159,7 @@ function FreshnessDial({
  *  try. */
 function useChordLabels() {
   return React.useMemo(() => {
-    const mac =
-      typeof navigator !== "undefined" &&
-      /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    const mac = isApple();
     return {
       soft: mac ? "⌥R" : "Alt+R",
       hard: mac ? "⌥⇧R" : "Alt+Shift+R",
