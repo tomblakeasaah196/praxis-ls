@@ -369,7 +369,7 @@ This is the concept that, if wrong, makes every downstream number wrong. A freig
 1. An **explicit mandate** from the client to pay on their behalf.
 2. The third-party document (customs receipt, port invoice) is ideally **in the client's name**.
 3. **Exact reimbursement** — re-invoiced at cost, no margin added.
-4. Shown as a **separate, non-taxable "Débours" line** on the SmartLS invoice.
+4. Shown as a **separate, non-taxable "Débours" line** on the SmartLS invoice. On our papers each family of charges is one line, also when it mixes the two (owner, 23/12/2026, QUO-02); the separate line is the row under the total, "Paid on your behalf, no VAT" / « Débours, sans TVA », which equals the credit to 4731 (`templates/client-totals.js`).
 
 If any condition fails, it is **not** a débours — it becomes **refacturation** (see §6.5): the cost goes to class 6, the re-invoice to class 7, and **VAT applies to the whole thing**. Getting this classification right per Financial-Dictionary item (the `is_disbursement` flag, §4/§22) is a core system responsibility.
 

@@ -13,17 +13,21 @@
  *      cannot name it, on a costing or on an invoice.
  *   4. THE CARRIER'S BILL has an account: 613x and the transport VAT, from the
  *      own-cost line, on every path that pays a supplier.
+ *   5. A TEST SIDE BUILT AGAIN from the seeds follows its LIVE side.
  *
  * Everything happens in a transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
  * `migrations` job sets them; skipped otherwise, per this directory.
  */
 
+const fs = require("fs");
+const path = require("path");
 const { nested } = require("./helpers/nested-transaction");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
 
+const SEED = fs.readFileSync(path.resolve(__dirname, "../../migrations/seeds/90999996_dictionary_freight_own_sale.sql"), "utf8");
 const FREIGHTS = { ocean: "Ocean Freight", inland: "Inland Freight", air: "Air Freight" };
 
 d("freight is our own sale (real Postgres)", () => {
@@ -60,7 +64,10 @@ d("freight is our own sale (real Postgres)", () => {
   async function before() {
     const added = `SELECT dictionary_item_id FROM dictionary_item
                     WHERE direction IN ('REVENUE', 'EXPENSE') AND label_en IN ('Ocean Freight', 'Ocean Freight (Own Cost)', 'Inland Freight', 'Inland Freight (Own Cost)')`;
-    for (const t of ["service_type_dictionary_item", "expense_rate", "posting_rule", "dictionary_item"]) await c.query(`DELETE FROM ${t} WHERE dictionary_item_id IN (${added})`);
+    // Out of the way under another name, not deleted: a paper another suite left behind may name one.
+    for (const t of ["service_type_dictionary_item", "expense_rate"]) await c.query(`DELETE FROM ${t} WHERE dictionary_item_id IN (${added})`);
+    await c.query(`UPDATE dictionary_item SET label_en = 'Set aside ' || code, label_fr = 'Set aside ' || code, is_active = false, sibling_group = NULL WHERE dictionary_item_id IN (${added})`);
+    await c.query("UPDATE posting_rule SET debit_account = '6131' WHERE debit_account = '6134'");
     await c.query("DELETE FROM chart_of_accounts WHERE code = '6134'");
     await c.query("UPDATE dictionary_item SET is_active = true WHERE direction = 'DISBURSEMENT' AND label_en IN ('Ocean Freight', 'Inland Freight', 'Air Freight (Client Account)')");
   }
@@ -233,5 +240,74 @@ d("freight is our own sale (real Postgres)", () => {
     // A service with no cost line of its own still has no account: nothing is guessed.
     const alone = await one("SELECT dictionary_item_id FROM dictionary_item WHERE code = '#R001'");
     expect(await purchaseRuleAccount(c, alone.dictionary_item_id)).toBeNull();
+  });
+
+  /* The seed as a rebuild runs it: in the TEST schema, whose dictionary the
+     older seeds have just filled, beside a LIVE side that is at work. */
+  describe("a TEST side built again from the seeds", () => {
+    const offered = async (schema) =>
+      (await many(`SELECT direction, label_en FROM ${schema}.dictionary_item WHERE is_active AND label_en ~ '^(Ocean|Inland|Air) Freight' ORDER BY 1, 2`)).map((r) => `${r.direction} ${r.label_en}`);
+    const PAID_ON_BEHALF = ["DISBURSEMENT Air Freight (Client Account)", "DISBURSEMENT Inland Freight", "DISBURSEMENT Ocean Freight", "EXPENSE Air Freight (Own Cost)", "REVENUE Air Freight"];
+    const SOLD = Object.values(FREIGHTS).flatMap((name) => [`EXPENSE ${name} (Own Cost)`, `REVENUE ${name}`]).sort();
+
+    const vatOf = async (schema) =>
+      Object.fromEntries((await many(
+        `SELECT di.label_en, tc.code::text AS vat FROM ${schema}.dictionary_item di
+           JOIN ${schema}.posting_rule pr ON pr.dictionary_item_id = di.dictionary_item_id AND pr.applies_context = 'sale'
+           LEFT JOIN ${schema}.tax_code tc ON tc.tax_code_id = pr.tax_code_id
+          WHERE di.direction = 'REVENUE' AND di.is_active AND di.label_en = ANY($1)`, [Object.values(FREIGHTS)])).map((r) => [r.label_en, r.vat]));
+
+    /** `vat`: what LIVE charges on some of its freight, by name. */
+    async function rebuilt({ liveSells, vat = {} }) {
+      await c.query("INSERT INTO live.app_user (email, full_name, password_hash) VALUES ($1, 'Someone At Work', 'x')", [`freight-${Date.now()}@example.test`]);
+      if (!liveSells) await before();
+      for (const [name, code] of Object.entries(vat)) {
+        await c.query(
+          `UPDATE live.posting_rule SET tax_code_id = (SELECT tax_code_id FROM live.tax_code WHERE code = $2 LIMIT 1)
+            WHERE applies_context = 'sale' AND dictionary_item_id = $1`,
+          [(await line(name, "REVENUE")).dictionary_item_id, code],
+        );
+      }
+      await c.query("SET LOCAL search_path = sandbox, public");
+      await before();
+      expect(await offered("sandbox")).toEqual(PAID_ON_BEHALF);
+      const live = await offered("live");
+      await c.query(SEED);
+      // What the database checks when a rebuild is kept: every charge has its rule.
+      await c.query("SET CONSTRAINTS ALL IMMEDIATE");
+      expect(await offered("live")).toEqual(live);
+      return offered("sandbox");
+    }
+
+    test("sells its freight when LIVE does, with every line and account of it", async () => {
+      expect(await rebuilt({ liveSells: true })).toEqual(SOLD);
+      const ocean = await line("Ocean Freight", "REVENUE");
+      expect(await rule(ocean.dictionary_item_id, "sale")).toEqual({ debit_account: "4111", credit_account: "7061", vat: "TVA_STD" });
+      expect(await rule((await line("Ocean Freight (Own Cost)", "EXPENSE")).dictionary_item_id, "purchase")).toMatchObject({ debit_account: "6134" });
+      expect((await linksOf(ocean.dictionary_item_id)).length).toBeGreaterThan(0);
+      // Built again the next night, it is the same.
+      await c.query(SEED);
+      expect(await offered("sandbox")).toEqual(SOLD);
+    });
+
+    test("charges the VAT that LIVE charges; where only LIVE has the code, a freight starts with Air Freight's", async () => {
+      await c.query("UPDATE live.tax_code SET code = 'ONLY_IN_LIVE' WHERE code = 'TVA_STD_SALES'");
+      expect((await one("SELECT count(*)::int AS n FROM live.tax_code WHERE code = 'ONLY_IN_LIVE'")).n).toBeGreaterThan(0);
+      expect(await rebuilt({ liveSells: true, vat: { "Ocean Freight": "TVA_EXPORT", "Inland Freight": "ONLY_IN_LIVE" } })).toEqual(SOLD);
+      expect(await vatOf("live")).toEqual({ "Air Freight": "TVA_STD", "Ocean Freight": "TVA_EXPORT", "Inland Freight": "ONLY_IN_LIVE" });
+      expect(await vatOf("sandbox")).toEqual({ "Air Freight": "TVA_STD", "Ocean Freight": "TVA_EXPORT", "Inland Freight": "TVA_STD" });
+    });
+
+    test("changes Air Freight too, which TEST already has as a service", async () => {
+      expect(await rebuilt({ liveSells: true, vat: { "Air Freight": "TVA_EXPORT" } })).toEqual(SOLD);
+      expect(await vatOf("sandbox")).toEqual({ "Air Freight": "TVA_EXPORT", "Ocean Freight": "TVA_STD", "Inland Freight": "TVA_STD" });
+    });
+
+    test("keeps what LIVE has when LIVE does not sell it yet, and the seed never changes a LIVE side at work", async () => {
+      expect(await rebuilt({ liveSells: false })).toEqual(PAID_ON_BEHALF);
+      await c.query("SET LOCAL search_path = live, public");
+      await c.query(SEED);
+      expect(await offered("live")).toEqual(PAID_ON_BEHALF);
+    });
   });
 });

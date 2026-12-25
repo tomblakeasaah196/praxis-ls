@@ -53,7 +53,7 @@ const { resolveHostSurface } = require("./shared/http/host-surface");
 const { seoRoutes, INDEXNOW_KEY_PATH, SITE_ICON_PATHS } = require("./shared/http/seo-routes");
 const inlineScriptHashes = require("./shared/http/inline-script-hashes");
 const { setSpaCacheHeaders, isBuildFile, sendMissingBuildFile } = require("./shared/http/spa-cache");
-const { archiveBuildAssets, sendArchivedAsset } = require("./shared/http/asset-archive");
+const { archiveBuildAssets, sendArchivedAsset, KEEP_SITE_MS } = require("./shared/http/asset-archive");
 
 const { errorHandler, notFoundHandler } = require("./middleware/error-handler");
 
@@ -244,6 +244,18 @@ function buildPublicCspDirectives(defaults, scriptSrc) {
  */
 function buildScriptSrc(defaults, shellHashes) {
   return [...(defaults["script-src"] || ["'self'"]), "'wasm-unsafe-eval'", TURNSTILE_ORIGIN, ...shellHashes];
+}
+
+/**
+ * Keep this version's built files for the pages that outlive it. In the
+ * background: the app answers at once, and a failure costs only the copies,
+ * never the boot. Logged, not reported: nothing a person did.
+ */
+function keepBuildFiles(options) {
+  const { archiveDir } = options;
+  archiveBuildAssets({ ...options, release: config.BUILD_SHA })
+    .then((r) => logger.info({ archiveDir, ...r }, "earlier versions' files kept"))
+    .catch((err) => logger.warn({ err, archiveDir }, "could not keep this version's files for later"));
 }
 
 function buildApp() {
@@ -694,6 +706,7 @@ function buildApp() {
 
   if (hasPublicWeb) {
     const publicWebStatic = express.static(publicWebDir, { index: false, maxAge: "1h" });
+    const siteArchive = path.resolve(config.PUBLIC_ASSET_ARCHIVE_PATH);
     // A navigation gets a head that describes the page — title, description,
     // canonical and Open Graph — so a forwarded link renders as a card rather
     // than a blank grey rectangle, and a crawler that does not run JavaScript
@@ -710,8 +723,13 @@ function buildApp() {
     const serveApp = (req, res) =>
       publicCsp(req, res, () =>
         publicWebStatic(req, res, () =>
-          isBuildFile(req.path) ? sendMissingBuildFile(res) : sendHtml(req, res, () => sendShell(req, res)),
+          // An earlier version's file, for a page read before a deploy (a robot's
+          // copy, a tab left open): from the archive, a 404 if it is not there.
+          isBuildFile(req.path)
+            ? sendArchivedAsset(siteArchive, req, res, () => sendMissingBuildFile(res))
+            : sendHtml(req, res, () => sendShell(req, res)),
         ));
+    keepBuildFiles({ distAssets: path.join(publicWebDir, "public-assets"), archiveDir: siteArchive, keepMs: KEEP_SITE_MS });
     const isPublicSurface = (req) => req.hostSurface === "public";
 
     // robots.txt and sitemap.xml, per host. Ahead of the mounts, so they
@@ -846,11 +864,7 @@ function buildApp() {
       if (isBuildFile(req.path)) return sendArchivedAsset(archiveDir, req, res, () => sendMissingBuildFile(res));
       res.sendFile(path.join(clientDist, "index.html"));
     });
-    // In the background: the app answers at once, and a failure costs only the
-    // copies, never the boot. Logged, not reported: nothing a person did.
-    archiveBuildAssets({ distAssets: path.join(clientDist, "assets"), archiveDir })
-      .then((r) => logger.info({ archiveDir, ...r }, "earlier versions' screen files kept"))
-      .catch((err) => logger.warn({ err, archiveDir }, "could not keep this version's screen files for later tabs"));
+    keepBuildFiles({ distAssets: path.join(clientDist, "assets"), archiveDir });
     logger.info({ clientDist }, "serving built SPA (single-origin)");
   }
 

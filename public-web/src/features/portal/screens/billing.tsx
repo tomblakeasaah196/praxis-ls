@@ -473,18 +473,16 @@ export function InvoiceSheet({ inv, onClose, onPay }: { inv: InvoiceSummary | nu
               <ul className="pt-rows">
                 {d.lines.map((l, i) => (
                   <li key={i} className="flex items-start justify-between gap-4 py-2.5">
-                    <span className="min-w-0 text-sm text-foreground">
-                      {l.label}
-                      {l.is_disbursement ? <span className="ml-1.5 text-xs text-muted-foreground">{t("portal.bill.atCost")}</span> : null}
-                    </span>
+                    <span className="min-w-0 text-sm text-foreground">{l.label}</span>
                     <span className="pt-num shrink-0 text-sm font-semibold text-foreground">{money(l.amount, cur)}</span>
                   </li>
                 ))}
               </ul>
               <div className="mt-2 grid gap-1.5 rounded-[16px] bg-[var(--pt-soft)] p-4 text-sm">
-                <TotalLine label={t("portal.bill.services")} value={money(d.invoice.service_ht, cur)} />
-                {d.invoice.disbursement_total ? <TotalLine label={t("portal.bill.disbursements")} value={money(d.invoice.disbursement_total, cur)} /> : null}
-                <TotalLine label={t("portal.bill.vat")} value={money(d.invoice.vat_total, cur)} />
+                {/* The rows and the words of the printed invoice. */}
+                {d.made_of.map((r) => (
+                  <TotalLine key={r.label} label={r.label} value={money(r.amount, cur)} />
+                ))}
                 <div className="my-1 border-t border-[var(--pt-line-strong)]" />
                 <TotalLine strong label={t("portal.bill.total")} value={money(d.invoice.total_ttc, cur)} />
               </div>

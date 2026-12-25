@@ -1473,6 +1473,11 @@ async function main() {
   // Faults the previous process could not write before it ended.
   require("../shared/observability/error-store").replaySpill();
   await initRedis();
+  // The Help Center's guide takes seconds to read, all of them on the one thread
+  // every job shares. The help-index job did it with the others already running,
+  // and their database connections timed out meanwhile (fault 0e40f52c). So it is
+  // read before the first job is taken, as server.js does before it listens.
+  require("../modules/help/help.service").warm();
   startWorkers();
   // Monitoring: the Worker check on Status reads this beat.
   require("../shared/observability/process-beat").start("worker");

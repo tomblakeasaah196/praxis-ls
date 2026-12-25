@@ -249,13 +249,14 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
     },
   });
 
-  // A robot that skipped a file of ours is not a fault; a file that is missing
-  // is, whoever noticed (crawler-asset.service.js). Real visitors go straight on.
+  // A robot that skipped a file of ours, or reads a page older than the files we
+  // keep, is not a fault; any other missing file is, whoever noticed
+  // (crawler-asset.service.js). Real visitors go straight on.
   const userAgent = req.headers["user-agent"];
   if (b.kind === "chunk" && isCrawler(userAgent)) {
-    void crawlerSkippedIt({ kind: b.kind, detail, userAgent, host: req.headers.host }).then((skipped) => {
+    void crawlerSkippedIt({ kind: b.kind, detail, userAgent, host: req.headers.host, release: b.release }).then((skipped) => {
       if (!skipped) return send();
-      logger.info({ route: str(b.route, 300), detail, user_agent: str(userAgent, 300) }, "a robot skipped a file this server delivers: not a fault");
+      logger.info({ route: str(b.route, 300), detail, user_agent: str(userAgent, 300) }, "a robot skipped a file this server delivers, or read a page older than the files we keep: not a fault");
       return undefined;
     });
     return;

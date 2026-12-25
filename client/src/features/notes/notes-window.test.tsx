@@ -90,6 +90,8 @@ describe("My Notes", () => {
     show();
     await altN();
     const win = await notes();
+    // The note takes the keyboard a moment after the window opens; the bar can only be given it after that.
+    await waitFor(() => expect(within(win).getByRole("textbox", { name: "Note" })).toHaveFocus());
     const from = parseFloat(win.style.left);
     act(() => within(win).getByRole("heading", { name: "My Notes" }).focus());
     await userEvent.keyboard("{ArrowLeft}");

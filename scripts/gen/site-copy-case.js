@@ -110,12 +110,11 @@ const CASES = {
       "allClear", "noPaid", "noProofs", "invoice", "invoices", "dueWhen", "wasDue",
       "state.DUE", "state.OVERDUE", "state.PART_PAID", "state.PAID",
       "state.IN_REVIEW", "state.CANCELLED", "leftToPay", "total", "paidAmount", "creditedAmount",
-      "inReviewAmount", "issued", "dueOn", "lines", "services", "disbursements",
-      "vat", "docs.title", "docs.count", "docs.all", "docs.show", "docs.hide",
+      "inReviewAmount", "issued", "dueOn", "lines", "docs.title", "docs.count", "docs.all", "docs.show", "docs.hide",
       "docs.about", "proof.SUBMITTED", "proof.CONFIRMED", "proof.REJECTED",
     ],
     PROSE: [
-      "overdueAmount", "howToPayHint", "ofTotal", "atCost", "receiptFile",
+      "overdueAmount", "howToPayHint", "ofTotal", "receiptFile",
       "docs.shared", "docs.downloadOne", "docs.info", "docs.zipName",
     ],
   },
@@ -216,7 +215,7 @@ const CASES = {
       "status.SENT", "status.ACCEPTED", "status.REJECTED", "status.EXPIRED",
       "status.CONVERTED", "switchRequests", "switchQuotations", "back", "details",
       "service", "route", "incoterm", "validUntil", "paymentTerms", "onReceipt",
-      "request", "file", "pricing", "atCost", "ttc", "download", "ask",
+      "request", "file", "pricing", "ttc", "download", "ask",
       "acceptTitle", "declineSend",
     ],
     PROSE: [

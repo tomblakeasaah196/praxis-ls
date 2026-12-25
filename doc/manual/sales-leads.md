@@ -334,8 +334,9 @@ search and the status you pick, and count one currency at a time.
 
 Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
 VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
-billed at cost, the supplier's VAT included, and a sentence under the total says so. The total then shows
-your services, their VAT and what you pay on the client's behalf, each on its own row.
+billed at what you pay, the supplier's VAT included. A family that holds both your fees and amounts you pay
+for the client is still one line. The total then shows your services, their VAT and what you pay on the
+client's behalf, each on its own row. The invoice prints the same way.
 
 Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts

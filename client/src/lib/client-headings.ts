@@ -3,9 +3,10 @@
  * src/services/documents/templates/client-headings.js, which prints them.
  *
  * A quotation and an invoice print one line per family ("Customs
- * Formalities"), split by nature — disbursements and our own fees never share
- * a line (VAT and OHADA posting differ). The costing keeps every detailed line;
- * its "By family" view shows the pricer exactly what the client will read.
+ * Formalities"), also when it mixes disbursements with our own fees (owner,
+ * 23/12/2026, QUO-02): the taxed and untaxed parts stand under the total. The
+ * costing keeps every detailed line; its "By family" view shows the pricer
+ * exactly what the client will read.
  * Change the rule here and in the template together.
  */
 import { dictLabel } from "@/lib/dict-label";
@@ -57,10 +58,8 @@ export const headingLabel = (h: Heading) => dictLabel({ label_fr: h.fr, label_en
 
 export type Family<T> = {
   heading: Heading;
-  /** Disbursements and our fees are separate lines on the client document. */
-  nature: "disbursement" | "service";
-  /** True when the same family also has lines of the other nature. */
-  mixed: boolean;
+  /** What the family is made of: all paid for the client, all our own fees, or some of each. */
+  nature: "disbursement" | "service" | "mixed";
   lines: { line: T; index: number }[];
 };
 
@@ -82,37 +81,27 @@ export function familyRanker(order: readonly string[] | null | undefined, sortOf
  *  family order (G2); absent, the registry's. */
 export function groupByFamily<T extends HeadedLine>(lines: T[], registry: HeadingRef[] = [], order: readonly string[] | null = null): Family<T>[] {
   const out = new Map<string, Family<T>>();
-  const natures = new Map<string, Set<string>>();
   lines.forEach((line, index) => {
     const heading = resolveHeading(line, registry);
     const nature = line.is_disbursement ? "disbursement" : "service";
-    const key = `${heading.key}|${nature}`;
-    if (!out.has(key)) out.set(key, { heading, nature, mixed: false, lines: [] });
-    out.get(key)!.lines.push({ line, index });
-    if (!natures.has(heading.key)) natures.set(heading.key, new Set());
-    natures.get(heading.key)!.add(nature);
+    const f = out.get(heading.key);
+    if (!f) out.set(heading.key, { heading, nature, lines: [{ line, index }] });
+    else {
+      f.lines.push({ line, index });
+      if (f.nature !== nature) f.nature = "mixed";
+    }
   });
   const sortOf = (h: Heading) => {
     const r = registry.find((x) => x.code === h.key);
     return r && r.sort_order != null ? Number(r.sort_order) : h.sort;
   };
   const rank = familyRanker(order, sortOf);
-  return [...out.values()]
-    .map((f) => ({ ...f, mixed: (natures.get(f.heading.key)?.size ?? 0) > 1 }))
-    .sort(
-      (a, b) =>
-        rank(a.heading) - rank(b.heading) ||
-        headingLabel(a.heading).localeCompare(headingLabel(b.heading)) ||
-        (a.nature === b.nature ? 0 : a.nature === "disbursement" ? -1 : 1),
-    );
+  return [...out.values()].sort((a, b) => rank(a.heading) - rank(b.heading) || headingLabel(a.heading).localeCompare(headingLabel(b.heading)));
 }
 
-/** The families of a document, in the order it prints them, one per heading
- *  (the disbursement / fee split is within a family, never between them). */
+/** The families of a document, in the order it prints them. */
 export function familyKeysInOrder<T extends HeadedLine>(lines: T[], registry: HeadingRef[] = [], order: readonly string[] | null = null): Heading[] {
-  const seen = new Map<string, Heading>();
-  for (const f of groupByFamily(lines, registry, order)) if (!seen.has(f.heading.key)) seen.set(f.heading.key, f.heading);
-  return [...seen.values()];
+  return groupByFamily(lines, registry, order).map((f) => f.heading);
 }
 
 /** The value a line's `client_heading` takes to join a family: a registry
