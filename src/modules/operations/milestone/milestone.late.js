@@ -31,6 +31,7 @@ const { emitEvent } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const { atomically } = require("../../../shared/db/tx");
 const { kit } = require("../../../shared/notifications/mail/format");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const notificationRepo = require("../../notification/notification.repo");
 
@@ -39,6 +40,9 @@ const FILES = "MOD-29";
 const LISTED = 12;
 
 const nameOf = (s) => [s.label_en || s.label, s.label || s.label_en];
+/** A milestone in the bell, whose sentences are English here and French in the client: its name comes from the
+ *  company's chain, which has it in both, so it goes in as its reader calls it. */
+const saidTo = (s, lang) => nameOf(s)[lang === "fr" ? 1 : 0];
 const fileOf = (r) => ({
   dossier_id: r.dossier_id, ref: r.ref, client: r.client_name || null, inChargeName: r.in_charge_name || null,
   inCharge: r.in_charge_active ? r.owner_ops_id : null,
@@ -88,14 +92,17 @@ function newsOf(stages, releases, today) {
   return { news, known };
 }
 
-/** One line of a list, in English and in French. */
-function line(item, en, fr) {
+/** One line of a list, in English and in French, then as the bell has it (`saidTo`). */
+function line(item, en, fr, lang = "en") {
   const who = [item.file.ref, item.file.client].filter(Boolean).join(", ");
   const day = (d) => [en.day(d), fr.day(d)];
   const [from, to] = [day(item.from), day(item.to)];
   if (item.kind === "late") {
     const [name, nom] = nameOf(item.stage);
-    return from[0] ? [`${who}: ${name} was due on ${from[0]}`, `${who}\u00a0: ${nom}, prévu le ${from[1]}`] : [`${who}: ${name} is late`, `${who}\u00a0: ${nom} en retard`];
+    const own = saidTo(item.stage, lang);
+    return from[0]
+      ? [`${who}: ${name} was due on ${from[0]}`, `${who}\u00a0: ${nom}, échéance du ${from[1]}`, `${who}: ${own} was due on ${from[0]}`]
+      : [`${who}: ${name} is past its date`, `${who}\u00a0: ${nom}, en retard`, `${who}: ${own} is past its date`];
   }
   if (item.kind === "moved") return [`${who}: the promised date moved from ${from[0]} to ${to[0]}`, `${who}\u00a0: la date promise passe du ${from[1]} au ${to[1]}`];
   return item.to
@@ -110,7 +117,7 @@ const lateToo = (n) =>
   n === 1 ? ["1 milestone is late too", "1 jalon est aussi en retard"] : [`${n} milestones are late too`, `${n} jalons sont aussi en retard`];
 
 /** The bell's two lines and the email's facts, for one person's news. */
-function telling(items, { userId, opens, en, fr }) {
+function telling(items, { userId, opens, en, fr, lang }) {
   if (items.length === 1) {
     const [item] = items;
     const { file, kind } = item;
@@ -118,7 +125,7 @@ function telling(items, { userId, opens, en, fr }) {
     const holder = mine ? "" : file.inChargeName;
     const who = mine ? "" : file.inChargeName ? ` In charge: ${file.inChargeName}.` : " Nobody is in charge of the file.";
     const words = {
-      late: () => ({ title: `${nameOf(item.stage)[0]} is late on file ${file.ref}`, body: `It was due on ${en.day(item.from)}.${who}` }),
+      late: () => ({ title: `${saidTo(item.stage, lang)} is late on file ${file.ref}`, body: `It was due on ${en.day(item.from)}.${who}` }),
       missed: () => ({
         title: `File ${file.ref} will miss the promised date`,
         body: `It was promised for ${en.day(item.from)}${item.to ? ` and is now expected on ${en.day(item.to)}` : ""}.${who}`,
@@ -138,17 +145,17 @@ function telling(items, { userId, opens, en, fr }) {
   }
   const promises = items.filter((i) => i.kind !== "late").length;
   const late = items.length - promises;
-  const lines = items.map((i) => line(i, en, fr));
+  const lines = items.map((i) => line(i, en, fr, lang));
   const more = lines.length - LISTED;
   return {
     title: !promises ? milestones(late) : `${files(promises)} will miss the promised date${late ? `, and ${milestones(late)}` : ""}`,
-    body: `${lines.slice(0, 3).map(([l]) => l).join(". ")}.${lines.length > 3 ? ` And ${lines.length - 3} more.` : ""}`,
+    body: `${lines.slice(0, 3).map(([l, , bell = l]) => bell).join(". ")}.${lines.length > 3 ? ` And ${lines.length - 3} more.` : ""}`,
     entityRef: null,
     url: opens ? "/operations/files?late=1" : null,
     about: {
       variant: "many", count: promises || late,
       ...(promises && late ? { state: lateToo(late) } : {}),
-      items: [...lines.slice(0, LISTED), ...(more > 0 ? [[`And ${more} more`, `Et ${more} de plus`]] : [])],
+      items: [...lines.slice(0, LISTED).map((l) => l.slice(0, 2)), ...(more > 0 ? [[`And ${more} more`, `Et ${more} de plus`]] : [])],
     },
   };
 }
@@ -205,7 +212,7 @@ async function tell(client, { ctx = {}, now = new Date() } = {}) {
         priority: promise ? "HIGH" : "NORMAL",
         confirmCommitted: true,
         ctx,
-        ...telling(items, { userId, opens: readers.has(userId), en, fr }),
+        ...telling(items, { userId, opens: readers.has(userId), en, fr, lang: await personLanguage(client, userId) }),
       });
       items.forEach((i) => heard.add(i));
     }

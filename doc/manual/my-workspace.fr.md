@@ -34,13 +34,14 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
 1. Appuyez sur **Monitor** (« Pilotage ») dans le ruban.
 2. Appuyez sur **My Workspace** (« Mon espace de travail ») dans la ligne en dessous. Il s'ouvre sur
    [Aujourd'hui](#ws-today).
-3. Appuyez sur un onglet pour changer de section : **Today**, **Tasks**, **Calendar**, **Analytics**,
-   **My HR** (« Mes RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
+3. Appuyez sur un onglet pour changer de section : **Today** (« Aujourd'hui »), **Tasks**
+   (« Tâches »), **Calendar** (« Calendrier »), **Analytics** (« Analyses »), **My Requests** (« Mes
+   demandes »), **My HR** (« Mes RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
    (« Mon apparence ») ou **My Security** (« Ma sécurité »). Sur un téléphone, les onglets sont en haut de
    la page : faites-les glisser sur le côté pour les voir tous.
 
-> **Tip:** **My security** se trouve aussi sous votre nom, en haut à droite, et **View all notifications**,
-> en bas de la cloche, ouvre [Notifications](#ws-notifications).
+> **Tip:** **My security** se trouve aussi sous votre nom, en haut à droite, et **View all notifications**
+> (« Voir toutes les notifications »), en bas de la cloche, ouvre [Notifications](#ws-notifications).
 
 [Vidéo : ouvrir My Workspace](video:ws1-your-day@00:38)
 
@@ -63,7 +64,7 @@ s'empile sur une seule colonne et les onglets des sections (**Today**, **Tasks**
 | **New Task** (« Nouvelle tâche ») | Ouvre le formulaire pour ajouter une tâche ([Ajouter une tâche](#ws-task-new)) |
 | **Awaiting Me** (« En attente de moi ») | Ce qui attend votre approbation, jusqu'à huit lignes, chacune avec son montant, par exemple `702 400 XAF`. Toute demande qui vous attend s'y trouve, y compris celles qui se décident sur leur propre écran, par exemple une avance sur salaire, un pointage retenu ou la preuve de paiement d'un client. Affiché si vous pouvez ouvrir [Control · Approvals](/control/approvals), ou quand quelque chose vous attend nommément ou sur son propre écran. **Open Queue** (« Ouvrir la file ») ouvre la file d'attente |
 | **Unread Alerts** (« Alertes non lues ») | Vos notifications non lues, jusqu'à huit, avec **High** (« Haute ») ou **Normal** (« Normale »), le titre et le jour. **All Notifications** (« Toutes les notifications ») ouvre [My Workspace · Notifications](/workspace/notifications) |
-| **The Day** (« La journée ») | Vos tâches, étapes et événements du jour, dans l'ordre des heures. Sous le titre, un décompte, par exemple 3 task deadlines, 1 step deadline, 2 events |
+| **The Day** (« La journée ») | Vos tâches, étapes et événements du jour, dans l'ordre des heures. Sous le titre, un décompte, par exemple 3 task deadlines, 1 step deadline, 2 events (« 3 échéances de tâches · 1 échéance d'étape · 2 événements ») |
 | **Recent Activity** (« Activité récente ») | Ce que vous avez fait vous-même, du plus récent au plus ancien : **Last 24 hours** (« Dernières 24 heures »), ou **Latest actions** (« Dernières actions ») quand rien n'est aussi récent |
 | **Cash to Account For** (« Fonds à justifier ») | L'argent que vous avez reçu et qui attend encore un justificatif, par dossier d'opérations et par ligne de budget, avec le nombre et le total sous le titre. **Open Sheets** (« Ouvrir les feuilles ») ouvre [Costing · Reconciliation](/costing/reconciliation) |
 
@@ -75,15 +76,15 @@ liste.
 | Dans une ligne | Ce que cela signifie |
 |---|---|
 | Le point | Rouge : en retard. En couleur : un événement. Gris : une tâche ou une étape pas encore due |
-| L'heure | L'heure à laquelle elle est due ou commence aujourd'hui, par exemple `11:30`. Un élément en retard reporté indique aussi son jour, par exemple `28 Nov, 17:00`. Un événement sur toute la journée affiche **All day** (« Journée entière ») |
-| **Low** (« Basse »), **Normal**, **High**, **Urgent** (« Urgente ») | La priorité d'une tâche |
+| L'heure | L'heure à laquelle elle est due ou commence aujourd'hui, par exemple `11:30`. Un élément en retard reporté indique aussi son jour, par exemple `28 Nov, 17:00` (« 28 nov., 17:00 »). Un événement sur toute la journée affiche **All day** (« Journée entière ») |
+| **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute »), **Urgent** (« Urgente ») | La priorité d'une tâche |
 | **Step** (« Étape ») | Une étape d'une tâche qui a sa propre échéance. La tâche à laquelle elle appartient suit son titre |
-| Un type d'événement, par exemple *Meeting* ou *Call* | Un événement. Son lieu et le nombre d'invités suivent, par exemple *3 invited* |
+| Un type d'événement, par exemple *Meeting* (« Réunion ») ou *Call* (« Appel ») | Un événement. Son lieu et le nombre d'invités suivent, par exemple *3 invited* (« 3 invités ») |
 | **Overdue** (« En retard ») | Son heure d'échéance est passée et elle n'est pas terminée |
 | **To Do** (« À faire »), **In Progress** (« En cours »), **In Review** (« En revue »), **Done** (« Terminé ») | Le statut de la tâche. Une étape affiche **Open** (« Ouverte ») |
 | Un décompte, par exemple `1/3` | Les étapes cochées sur le total des étapes de la tâche |
 | Un nom | La personne à qui la tâche est attribuée |
-| Un lien Open, par exemple Open Lead | Ouvre la fiche dont parle la tâche ou l'événement. Affiché seulement si vous pouvez l'ouvrir |
+| Un lien Open, par exemple Open Lead (« Ouvrir : Prospect ») | Ouvre la fiche dont parle la tâche ou l'événement. Affiché seulement si vous pouvez l'ouvrir |
 
 Sur un téléphone, une ligne laisse de côté le lieu de l'événement et la personne à qui la tâche est attribuée,
 pour que le titre reste lisible.
@@ -96,7 +97,7 @@ pour que le titre reste lisible.
 2. Appuyez sur une ligne de **The Day** (« La journée »). Une tâche ou une étape ouvre sa tâche dans
    [My Workspace · Tasks](/workspace/tasks), avec le panneau de la tâche ouvert à côté du tableau. Un événement
    s'ouvre dans [My Workspace · Calendar](/workspace/calendar).
-3. Pour aller directement à la fiche dont parle une tâche, appuyez plutôt sur le lien Open au bout de sa ligne.
+3. Pour aller directement à la fiche dont parle une tâche, appuyez plutôt sur le lien Open (« Ouvrir : … ») au bout de sa ligne.
 
 [Vidéo : lire votre journée](video:ws1-your-day@00:47)
 
@@ -111,7 +112,7 @@ pour que le titre reste lisible.
    **Reject** (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une
    demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, ouvre
    cet écran, où se trouvent ses propres boutons.
-3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more, pour
+3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more (« et 4 de plus »), pour
    voir le reste.
 
 Personne n'a besoin de vérifier sans cesse. La personne qui peut décider est prévenue dès qu'une demande
@@ -160,13 +161,13 @@ simple.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing due today | Vous n'avez aucune tâche, étape ou événement aujourd'hui, et rien en retard. | Ajoutez-en une avec **New Task**, ou prévoyez un événement dans le calendrier. |
-| You're all caught up. | Vous n'avez aucune alerte non lue. | Rien. Les alertes plus anciennes sont dans [My Workspace · Notifications](/workspace/notifications). |
-| Nothing awaiting your validation or approval. | Aucune approbation ne vous attend. | Rien. |
-| No receipts owed. | Vous n'avez pas d'argent à justifier. | Rien. |
-| No activity yet | Vous n'avez encore rien fait qui soit enregistré. | Rien. Vos actions apparaissent ici au fil de votre travail. |
-| Open Tasks or Calendar for the complete set. | Votre journée contient plus que cette liste ne peut afficher. | Appuyez sur **Tasks** ou **Calendar** dans cette phrase. |
-| Couldn't load recent activity. | Vos actions récentes n'ont pas pu être lues. | Appuyez sur **Retry** (« Réessayer »). |
+| Nothing due today (« Rien de prévu aujourd'hui ») | Vous n'avez aucune tâche, étape ou événement aujourd'hui, et rien en retard. | Ajoutez-en une avec **New Task**, ou prévoyez un événement dans le calendrier. |
+| You're all caught up. (« Vous êtes à jour. ») | Vous n'avez aucune alerte non lue. | Rien. Les alertes plus anciennes sont dans [My Workspace · Notifications](/workspace/notifications). |
+| Nothing awaiting your validation or approval. (« Rien n'attend votre validation ni votre approbation. ») | Aucune approbation ne vous attend. | Rien. |
+| No receipts owed. (« Aucun justificatif attendu. ») | Vous n'avez pas d'argent à justifier. | Rien. |
+| No activity yet (« Aucune activité pour l'instant ») | Vous n'avez encore rien fait qui soit enregistré. | Rien. Vos actions apparaissent ici au fil de votre travail. |
+| Open Tasks or Calendar for the complete set. (« Ouvrez Tâches ou Calendrier pour tout voir. ») | Votre journée contient plus que cette liste ne peut afficher. | Appuyez sur **Tasks** ou **Calendar** dans cette phrase. |
+| Couldn't load recent activity. (« Impossible de charger l'activité récente. ») | Vos actions récentes n'ont pas pu être lues. | Appuyez sur **Retry** (« Réessayer »). |
 | Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Le panneau se recharge de lui-même quand vous êtes de retour. |
 
 Quand un panneau ne peut pas être lu, il affiche la raison et un bouton **Retry** : appuyez dessus. Les autres
@@ -193,7 +194,7 @@ Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert
 | **New Task** (« Nouvelle tâche ») | Ajoute une tâche ([Ajouter une tâche](#ws-task-new)) |
 | **Board** (« Tableau ») et **List** (« Liste ») | La disposition des tâches. **Board** est la disposition par défaut |
 | **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Les tâches de qui vous voyez ([Voir le travail de qui](#ws-tasks-audience)). Affiché seulement quand vous avez plus d'un choix |
-| Recherche, **Search title, notes, file or client…** (« Rechercher dans le titre, les notes, le dossier ou le client… ») | Trouve des tâches par un mot de leur titre, de leurs notes, de la référence du dossier d'opérations, de son client ou du titre d'une étape. Fonctionne dans les deux dispositions. Appuyez sur la croix, ou sur `Esc`, pour l'effacer |
+| Recherche, **Search title, notes, file or client…** (« Titre, notes, dossier ou client… ») | Trouve des tâches par un mot de leur titre, de leurs notes, de la référence du dossier d'opérations, de son client ou du titre d'une étape. Fonctionne dans les deux dispositions. Appuyez sur la croix, ou sur `Esc`, pour l'effacer |
 | Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** (« Dossier d'opérations ») et sa référence, ou **Assigned To** (« Responsable ») et un nom. Appuyez sur **Clear** (« Effacer ») sur une pastille pour la retirer |
 
 ### Voir le travail de qui {#ws-tasks-audience}
@@ -204,7 +205,8 @@ Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert
 | **My team** (« Mon équipe ») | Votre travail, plus les tâches de la partie de votre entreprise que couvre votre accès. Proposé quand votre accès est limité à une partie de l'organisation |
 | **Everyone** (« Tout le monde ») | Toutes les tâches de votre entreprise. Proposé quand votre accès couvre toute l'entreprise |
 
-À côté du sélecteur, Showing my team ou Showing everyone vous rappelle que vous ne regardez pas votre propre
+À côté du sélecteur, Showing my team (« Affichage : mon équipe ») ou Showing everyone (« Affichage : tout le
+monde ») vous rappelle que vous ne regardez pas votre propre
 liste. Une **Personal Task** (« Tâche personnelle ») n'est jamais montrée à personne d'autre que la personne
 qui l'a écrite et celle à qui elle est attribuée, quel que soit leur choix.
 
@@ -229,11 +231,11 @@ Une carte affiche, de gauche à droite :
 |---|---|
 | Le titre | Ce qui doit être fait |
 | **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute »), **Urgent** (« Urgente ») | La priorité |
-| Une répétition, par exemple *Repeats every week on Monday* | La tâche se répète ([Répéter une tâche](#ws-task-repeat)) |
-| Le jour d'échéance, par exemple `01 Dec 2026` | Le jour où elle est due. En rouge, après **Overdue** (« En retard »), quand elle est en retard |
+| Une répétition, par exemple *Repeats every week on Monday* (« Se répète toutes les semaines, le lundi ») | La tâche se répète ([Répéter une tâche](#ws-task-repeat)) |
+| Le jour d'échéance, par exemple `01 Dec 2026` (« 01 déc. 2026 ») | Le jour où elle est due. En rouge, après **Overdue** (« En retard »), quand elle est en retard |
 | Un décompte, par exemple `1/3` | Les étapes cochées sur le total des étapes de la tâche |
-| Un décompte, par exemple *0 of 1 child task done* | Ses tâches enfants, terminées sur le total ([Découper une tâche en tâches enfants](#ws-task-children)) |
-| **Blocked** (« Bloqué »), ou *Blocked by 1* | Elle ne peut pas encore être terminée : un blocage, ou des tâches qu'elle attend |
+| Un décompte, par exemple *0 of 1 child task done* (« Tâche enfant terminée : 0 sur 1 ») | Ses tâches enfants, terminées sur le total ([Découper une tâche en tâches enfants](#ws-task-children)) |
+| **Blocked** (« Bloquée »), ou *Blocked by 1* (« Bloquée par 1 ») | Elle ne peut pas encore être terminée : un blocage, ou des tâches qu'elle attend |
 | ⛔ et une phrase | La note du blocage |
 | Un nom | La personne à qui elle est attribuée |
 | Une référence, par exemple *SBX-2026-0001* | Le dossier d'opérations sur lequel porte le travail, et le jalon quand il y en a un |
@@ -241,7 +243,7 @@ Une carte affiche, de gauche à droite :
 La carte de la tâche ouverte est marquée d'une barre sur sa gauche.
 
 Le tableau contient jusqu'à 200 tâches. Quand il y en a plus, une note en dessous indique combien y tiennent,
-par exemple 200 of 230 tasks fit on the board, avec un lien **Open the List view** (« Ouvrez la vue Liste »).
+par exemple 200 of 230 tasks fit on the board (« 200 tâches sur 230 tiennent sur le tableau »), avec un lien **Open the List view** (« Ouvrez la vue Liste »).
 
 [Vidéo : le tableau](video:ws1-your-day@01:55)
 
@@ -296,7 +298,7 @@ d'opérations, ainsi que la répétition, la priorité et le statut. Avec la per
 
 Quand vous arrivez depuis [My Workspace · Analytics](/workspace/analytics), la liste est déjà filtrée sur ce
 que le chiffre comptait, et elle l'indique : **Assigned To** (« Responsable »), **Milestone** (« Jalon ») ou
-**Showing** (« Affichage ») (par exemple *Overdue*, ou *Completed* entre deux jours), chacun avec **Clear**
+**Showing** (« Affichage ») (par exemple *Overdue* (« En retard »), ou *Completed* (« Terminées ») entre deux jours), chacun avec **Clear**
 (« Effacer »).
 
 [Vidéo : la vue List](video:ws1-your-day@02:29)
@@ -305,18 +307,18 @@ que le chiffre comptait, et elle l'indique : **Assigned To** (« Responsable »)
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing on the board | Vous n'avez aucune tâche ouverte, et aucune terminée dans les 14 derniers jours. | Appuyez sur **Add the First Task** (« Ajouter la première tâche »), ou sur la vue List pour les tâches plus anciennes. |
-| No tasks match "chase" (avec les mots que vous avez tapés) | Aucune tâche ne contient ces mots. | Essayez un autre mot, ou appuyez sur **Show All Tasks** (« Afficher toutes les tâches »). |
-| Drop here, or add a task | La colonne est vide. | Faites-y glisser une carte, ou appuyez dessus pour ajouter une tâche. Sans la permission de modification, elle affiche **Add a Task** (« Ajouter une tâche ») ; sans aucune des deux permissions, **Nothing here** (« Rien ici »). |
-| Nothing matches those filters | Aucune tâche ne correspond aux filtres choisis. | Retirez un ou deux filtres. |
-| Nothing on your list | Vous n'avez aucune tâche sous **My work**. | Appuyez sur **Add the First Task**. |
-| Nothing on your team's list | Votre équipe n'a aucune tâche. | Appuyez sur **Add the First Task**. |
-| No tasks yet | Votre entreprise n'a aucune tâche. | Appuyez sur **Add the First Task**. |
-| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. | La tâche est retenue par un blocage, elle ne peut donc pas passer dans **Done**. | Ouvrez-la et appuyez sur **Resolve Blockage** (« Lever le blocage ») ([Signaler un blocage](#ws-task-blockage)). |
-| This task is still waiting on another task. Finish it, or override the dependency first. | Une tâche qu'elle attend n'est pas terminée. | Terminez cette tâche, ou appuyez sur **Override** (« Ignorer ») ([Faire attendre une tâche sur une autre](#ws-task-dependency)). |
-| This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
-| Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Actualisez la page. |
-| No permission for MOD-00A.edit | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
+| Nothing on the board (« Rien sur le tableau ») | Vous n'avez aucune tâche ouverte, et aucune terminée dans les 14 derniers jours. | Appuyez sur **Add the First Task** (« Ajouter la première tâche »), ou sur la vue List pour les tâches plus anciennes. |
+| No tasks match "chase" (« Aucune tâche ne correspond à « chase » », avec les mots que vous avez tapés) | Aucune tâche ne contient ces mots. | Essayez un autre mot, ou appuyez sur **Show All Tasks** (« Afficher toutes les tâches »). |
+| Drop here, or add a task (« Déposez ici, ou ajoutez une tâche ») | La colonne est vide. | Faites-y glisser une carte, ou appuyez dessus pour ajouter une tâche. Sans la permission de modification, elle affiche **Add a Task** (« Ajouter une tâche ») ; sans aucune des deux permissions, **Nothing here** (« Rien ici »). |
+| Nothing matches those filters (« Rien ne correspond à ces filtres ») | Aucune tâche ne correspond aux filtres choisis. | Retirez un ou deux filtres. |
+| Nothing on your list (« Rien sur votre liste ») | Vous n'avez aucune tâche sous **My work**. | Appuyez sur **Add the First Task**. |
+| Nothing on your team's list (« Rien sur la liste de votre équipe ») | Votre équipe n'a aucune tâche. | Appuyez sur **Add the First Task**. |
+| No tasks yet (« Pas encore de tâches ») | Votre entreprise n'a aucune tâche. | Appuyez sur **Add the First Task**. |
+| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. (« Cette tâche est retenue par un blocage. Levez-le d'abord. ») | La tâche est retenue par un blocage, elle ne peut donc pas passer dans **Done**. | Ouvrez-la et appuyez sur **Resolve Blockage** (« Lever le blocage ») ([Signaler un blocage](#ws-task-blockage)). |
+| This task is still waiting on another task. Finish it, or override the dependency first. (« Cette tâche en attend encore au moins une autre. Terminez ce qu'elle attend, ou ignorez la dépendance. ») | Une tâche qu'elle attend n'est pas terminée. | Terminez cette tâche, ou appuyez sur **Override** (« Ignorer ») ([Faire attendre une tâche sur une autre](#ws-task-dependency)). |
+| This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. (« Cette tâche en attend encore au moins une autre. Terminez ce qu'elle attend, ou ignorez la dépendance. ») | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
+| Task not found (« Tâche introuvable ») | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Actualisez la page. |
+| No permission for MOD-00A.edit (« Vous n'avez pas l'autorisation de faire cela. ») | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
 | Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again** (« Réessayer »), ou attendez : la page se recharge d'elle-même. |
 
 #### Voir aussi
@@ -335,12 +337,12 @@ changer. Sur un téléphone ou un écran plus petit, elle s'ouvre en feuille par
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| Le titre, et Added 2 hours ago by Nadège Tchouameni | La tâche, quand elle a été écrite et par qui |
+| Le titre, et Added 2 hours ago by Nadège Tchouameni (« Ajoutée : il y a 2 heures, par Nadège Tchouameni ») | La tâche, quand elle a été écrite et par qui |
 | **Edit** (« Modifier ») | Ouvre le formulaire de la tâche ([Modifier une tâche](#ws-task-edit)) |
-| Les pastilles | Sa priorité et son statut, et **Personal** (« Personnelle »), **Overdue** (« En retard ») ou **Blocked** (« Bloqué ») quand c'est le cas |
+| Les pastilles | Sa priorité et son statut, et **Personal** (« Personnelle »), **Overdue** (« En retard ») ou **Blocked** (« Bloquée ») quand c'est le cas |
 | Une note orange | Pourquoi elle est bloquée : un blocage, des tâches qu'elle attend, ou les deux, et ce qui la débloque |
 | **Part of** (« Fait partie de ») | Pour une tâche enfant : la tâche à laquelle elle appartient. Appuyez dessus pour ouvrir cette tâche |
-| Un bouton Open, par exemple Open Lead | Ouvre la fiche dont parle la tâche, si vous pouvez l'ouvrir |
+| Un bouton Open, par exemple Open Lead (« Ouvrir : Prospect ») | Ouvre la fiche dont parle la tâche, si vous pouvez l'ouvrir |
 | **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** (« Ouvrir le dossier ») ouvre l'onglet Tasks du dossier |
 | **Status** (« Statut ») | Le statut, que vous pouvez changer ici ([Changer le statut d'une tâche](#ws-task-status)) |
 | **Due** (« Échéance ») | Le moment où elle est due, avec l'heure, ou **No deadline** (« Sans échéance »). En rouge quand elle est en retard |
@@ -437,7 +439,7 @@ Une étape en retard affiche **Overdue** (« En retard ») sur sa ligne.
 
 ### Programmer des rappels {#ws-task-reminders needs="MOD-00A create or MOD-00A edit"}
 
-Un rappel est une notification, Task reminder, envoyée à la personne à qui la tâche est attribuée, ou à vous
+Un rappel est une notification, Task reminder (« Rappel de tâche »), envoyée à la personne à qui la tâche est attribuée, ou à vous
 quand elle n'est attribuée à personne. Vous programmez les rappels dans le formulaire de la tâche, quand vous
 l'ajoutez ou la modifiez.
 
@@ -478,7 +480,8 @@ Une tâche qui se répète revient d'elle-même, par exemple un rapport chaque l
    vous l'arrêtiez.
 6. Appuyez sur **Add Task** (« Ajouter la tâche ») ou **Save Changes** (« Enregistrer les modifications »).
 
-La carte affiche la règle, par exemple *Repeats every week on Monday*. Quand l'échéance passe, la suivante
+La carte affiche la règle, par exemple *Repeats every week on Monday* (« Se répète
+toutes les semaines, le lundi »). Quand l'échéance passe, la suivante
 apparaît avec les mêmes étapes, que celle-ci soit terminée ou non. Pour arrêter une série, modifiez-la,
 choisissez **Does Not Repeat** (« Ne se répète pas ») et **This and future occurrences** (« Cette fois et les
 suivantes »). Une tâche enfant ne peut pas se répéter.
@@ -498,7 +501,7 @@ recevoir un ping.
 
 ### Envoyer un ping aux personnes d'une tâche {#ws-task-ping needs="MOD-00A edit"}
 
-Un ping est une relance, par exemple Any news on this?, envoyée sous forme de notification à l'auteur de la
+Un ping est une relance, par exemple « Des nouvelles ? », envoyée sous forme de notification à l'auteur de la
 tâche, à la personne à qui elle est attribuée et à ses observateurs. Il ne vous est jamais envoyé, ni à
 personne d'autre.
 
@@ -509,7 +512,7 @@ personne d'autre.
    le monde »). **The ping goes to** (« Le ping est envoyé à ») liste qui le recevra, et pourquoi :
    **Creator** (« Auteur »), **Assignee** (« Responsable ») ou **Watcher** (« Observateur »).
 3. Tapez un message si vous le souhaitez. Il est facultatif.
-4. Appuyez sur **Send the ping** (« Envoyer le ping »). Pinged 1 person, ou le nombre de personnes, s'affiche.
+4. Appuyez sur **Send the ping** (« Envoyer le ping »). Pinged 1 person (« Ping envoyé à 1 personne »), ou le nombre de personnes, s'affiche.
    Appuyez sur **Cancel** (« Annuler ») pour ne rien envoyer.
 
 Quand personne d'autre n'est sur la tâche, le bouton ne peut pas être utilisé : attribuez la tâche ou ajoutez
@@ -533,9 +536,10 @@ retard, et le lever repousse l'échéance du temps pendant lequel vous avez ét�
    (facultatif) »).
 5. Pour prévenir des personnes, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la
    personne, une fois par personne. Elles reçoivent une notification qu'elles ne peuvent pas désactiver, et un
-   message SmartComm. Appuyez sur la croix d'un nom pour le retirer.
-6. Pour le publier aussi dans un canal SmartComm, appuyez sur le canal sous Post to a SmartComm channel.
-7. Appuyez sur **Register Blockage** (« Enregistrer le blocage »). La tâche affiche **Blocked** (« Bloqué »),
+   message dans Smart Comms (« Communications »). Appuyez sur la croix d'un nom pour le retirer.
+6. Pour le publier aussi dans un canal de Smart Comms, appuyez sur le canal sous Post to a SmartComm channel
+   (« Publier dans un canal de Communications »).
+7. Appuyez sur **Register Blockage** (« Enregistrer le blocage »). La tâche affiche **Blocked** (« Bloquée »),
    et la carte du tableau affiche la note.
 
 Une tâche ne peut porter qu'un blocage à la fois. Une tâche terminée ou annulée ne peut pas être bloquée.
@@ -546,7 +550,7 @@ Une tâche ne peut porter qu'un blocage à la fois. Une tâche terminée ou annu
 
 ![Un blocage, ouvert](shot:ws-task-blockage)
 
-1. Ouvrez la tâche. Sous **Blockages** (« Blocages »), le blocage affiche **Blocked** (« Bloqué »), sa note et
+1. Ouvrez la tâche. Sous **Blockages** (« Blocages »), le blocage affiche **Blocked** (« Bloquée »), sa note et
    depuis quand.
 2. Appuyez dessus pour tout voir : qui l'a signalé, quand, et quand il devait se lever. **Collapse**
    (« Replier ») le replie.
@@ -563,7 +567,7 @@ a été signalé et levé, de combien l'échéance a été repoussée et qui l'a
 ### Faire attendre une tâche sur une autre {#ws-task-dependency needs="MOD-00A edit"}
 
 Une tâche qui en attend une autre ne peut pas être marquée **Done** (« Terminé ») tant que l'autre n'est pas
-terminée. Sur le tableau, elle affiche *Blocked by 1*.
+terminée. Sur le tableau, elle affiche *Blocked by 1* (« Bloquée par 1 »).
 
 ![Une tâche qui en attend une autre](shot:ws-task-dependency)
 
@@ -580,9 +584,9 @@ terminée. Sur le tableau, elle affiche *Blocked by 1*.
 |---|---|
 | **Done** | L'autre tâche est terminée : elle ne retient plus celle-ci |
 | Son statut, par exemple **In Progress** (« En cours »), ou **Not finished** (« Non terminée ») | Elle retient toujours celle-ci |
-| **Cancelled, still blocking** (« Annulée, toujours bloquante ») | Elle a été annulée, ce qui ne veut pas dire terminée : passez outre pour avancer |
+| **Cancelled, still blocking** (« Annulée, toujours bloquante ») | Elle a été annulée, ce qui ne veut pas dire terminée : ignorez-la pour avancer |
 | **Overridden** (« Ignorée ») | Quelqu'un a laissé le travail avancer. Son nom suit |
-| A task you cannot view | Elle attend une tâche que vous n'avez pas le droit d'ouvrir. Vous voyez quand même si elle est terminée |
+| A task you cannot view (« Une tâche que vous ne pouvez pas voir ») | Elle attend une tâche que vous n'avez pas le droit d'ouvrir. Vous voyez quand même si elle est terminée |
 
 [Vidéo : faire attendre une tâche sur une autre](video:ws1-your-day@04:32)
 
@@ -634,28 +638,28 @@ l'utiliser.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| A task needs a title. | **Title** est vide. | Tapez ce qui doit être fait. |
-| A repeating task needs a due date to repeat from. | **Repeats** est réglé mais **Due** est vide. | Réglez **Due**, ou choisissez **Does Not Repeat**. |
-| Reminder 1 has no time chosen. | Une ligne de rappel n'a pas d'heure. | Choisissez-en une, ou appuyez sur **Remove** sur la ligne. |
-| Reminder 1 needs a date and a time. | **At a Time I Pick…** n'a ni jour ni heure. | Réglez-les. |
-| A reminder before the due date needs the task to have one. Set the date, or make this reminder an exact time. | La tâche n'a pas d'échéance à partir de laquelle compter. | Réglez **Due**, ou choisissez **At a Time I Pick…**. |
-| That operations file no longer exists. | Le dossier a été retiré. | Choisissez un autre dossier, ou aucun. |
-| That milestone no longer exists on this file. | Le jalon a été retiré du dossier. | Cochez un autre jalon, ou aucun. |
-| That task is already a child task. Work breaks down one level: add this step to its parent, or add a checklist step instead. | Vous avez essayé de donner un enfant à une tâche enfant. | Ajoutez-le comme étape, ou comme enfant de la tâche parente. |
-| A task cannot wait for itself. | Vous avez choisi la même tâche. | Choisissez une autre tâche. |
-| That would make the two tasks wait for each other, so neither could ever start. | L'autre tâche attend déjà celle-ci. | Retirez l'une des deux attentes. |
-| That dependency is already recorded. | Cette tâche attend déjà celle-là. | Rien. |
-| No task matches that. | Aucune tâche que vous pouvez voir ne contient ces mots. | Essayez un autre mot. |
-| There is nobody to ping. Assign the task or add a watcher first. | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
-| Say what is blocking the work. A blockage with no note is a badge with nothing behind it. | Le champ du blocage est vide. | Dites ce qui bloque le travail. |
-| Blockage registered. The task now carries the hold. | Le blocage est enregistré. Quand vous avez ajouté des personnes, il indique aussi combien ont été prévenues. | Rien. |
-| A finished task cannot be blocked. Reopen it first if the hold is real. | La tâche est **Done** ou annulée. | Changez d'abord son statut. |
-| This task already has an active blockage. Resolve it before raising another. | Une tâche ne porte qu'un blocage à la fois. | Levez le premier. |
-| Blockage resolved. The task is unblocked. | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
-| Blockage not found on this task, or already resolved | Quelqu'un l'a déjà levé. | Actualisez la page. |
-| No permission for MOD-00A.delete | La tâche n'est pas la vôtre, et votre rôle ne peut pas supprimer les tâches des autres. | Adressez-vous à la personne qui l'a écrite, ou à quelqu'un qui peut supprimer des tâches. |
-| This task could not be loaded. | La tâche n'a pas pu être lue. | Appuyez sur **Try again** (« Réessayer »). |
-| Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Fermez le panneau et actualisez la page. |
+| A task needs a title. (« Donnez un titre à la tâche. ») | **Title** est vide. | Tapez ce qui doit être fait. |
+| A repeating task needs a due date to repeat from. (« Une tâche qui se répète a besoin d'une échéance de départ. ») | **Repeats** est réglé mais **Due** est vide. | Réglez **Due**, ou choisissez **Does Not Repeat**. |
+| Reminder 1 has no time chosen. (« Le rappel 1 n'a pas d'heure. ») | Une ligne de rappel n'a pas d'heure. | Choisissez-en une, ou appuyez sur **Remove** sur la ligne. |
+| Reminder 1 needs a date and a time. (« Le rappel 1 a besoin d'une date et d'une heure. ») | **At a Time I Pick…** n'a ni jour ni heure. | Réglez-les. |
+| A reminder before the due date needs the task to have one. Set the date, or make this reminder an exact time. (« Un rappel avant l'échéance suppose que la tâche en ait une. Fixez la date, ou donnez une heure exacte à ce rappel. ») | La tâche n'a pas d'échéance à partir de laquelle compter. | Réglez **Due**, ou choisissez **At a Time I Pick…**. |
+| That operations file no longer exists. (« Ce dossier d'opérations n'existe plus. ») | Le dossier a été retiré. | Choisissez un autre dossier, ou aucun. |
+| That milestone no longer exists on this file. (« Ce jalon n'existe plus sur ce dossier. ») | Le jalon a été retiré du dossier. | Cochez un autre jalon, ou aucun. |
+| That task is already a child task. Work breaks down one level: add this step to its parent, or add a checklist step instead. (« Une tâche enfant ne peut pas avoir ses propres enfants. Ajoutez plutôt une étape. ») | Vous avez essayé de donner un enfant à une tâche enfant. | Ajoutez-le comme étape, ou comme enfant de la tâche parente. |
+| A task cannot wait for itself. (« Une tâche ne peut pas s'attendre elle-même. ») | Vous avez choisi la même tâche. | Choisissez une autre tâche. |
+| That would make the two tasks wait for each other, so neither could ever start. (« Les deux tâches s'attendraient l'une l'autre, et aucune ne pourrait commencer. ») | L'autre tâche attend déjà celle-ci. | Retirez l'une des deux attentes. |
+| That dependency is already recorded. (« Cette dépendance est déjà enregistrée. ») | Cette tâche attend déjà celle-là. | Rien. |
+| No task matches that. (« Aucune tâche ne correspond. ») | Aucune tâche que vous pouvez voir ne contient ces mots. | Essayez un autre mot. |
+| There is nobody to ping. Assign the task or add a watcher first. (« Il n'y a personne à qui envoyer un ping. Attribuez la tâche ou ajoutez un observateur. ») | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
+| Say what is blocking the work. A blockage with no note is a badge with nothing behind it. (« Dites ce qui bloque le travail. Un blocage sans note n'explique rien à personne. ») | Le champ du blocage est vide. | Dites ce qui bloque le travail. |
+| Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand vous avez ajouté des personnes, il indique aussi combien ont été prévenues. | Rien. |
+| A finished task cannot be blocked. Reopen it first if the hold is real. (« Une tâche terminée ne peut pas être bloquée. Rouvrez-la d'abord si le blocage est réel. ») | La tâche est **Done** ou annulée. | Changez d'abord son statut. |
+| This task already has an active blockage. Resolve it before raising another. (« Cette tâche porte déjà un blocage. Levez-le avant d'en ajouter un autre. ») | Une tâche ne porte qu'un blocage à la fois. | Levez le premier. |
+| Blockage resolved. The task is unblocked. (« Blocage levé. La tâche est débloquée. ») | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
+| Blockage not found on this task, or already resolved (« Blocage introuvable sur cette tâche, ou déjà levé ») | Quelqu'un l'a déjà levé. | Actualisez la page. |
+| No permission for MOD-00A.delete (« Vous n'avez pas l'autorisation de faire cela. ») | La tâche n'est pas la vôtre, et votre rôle ne peut pas supprimer les tâches des autres. | Adressez-vous à la personne qui l'a écrite, ou à quelqu'un qui peut supprimer des tâches. |
+| This task could not be loaded. (« Cette tâche n'a pas pu être chargée. ») | La tâche n'a pas pu être lue. | Appuyez sur **Try again** (« Réessayer »). |
+| Task not found (« Tâche introuvable ») | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Fermez le panneau et actualisez la page. |
 
 #### Voir aussi
 
@@ -704,7 +708,7 @@ commencent le lundi.
 | La grille | Une case par jour, toujours six semaines, en commençant par le lundi. Le numéro d'aujourd'hui est rempli. Les jours du mois suivant et du mois précédent sont plus pâles |
 | Un événement | Son type (**Meeting** (« Réunion »), **Call** (« Appel »), **Delivery** (« Livraison »)...) et son titre. Appuyez dessus pour ouvrir l'événement |
 | **Due** (« Échéance ») | Une échéance : une tâche, ou une étape d'une tâche, due ce jour-là. En rouge quand elle est en retard, barrée quand elle est faite. Appuyez dessus pour ouvrir la tâche dans [Tasks](/workspace/tasks) |
-| `+2 more` (« +2 de plus »), `+2 due` (« +2 à échéance ») | Plus d'événements ou d'échéances que la case ne peut en contenir. Appuyez sur le numéro du jour pour tout voir |
+| `+2 more` (« +2 autres »), `+2 due` (« +2 à échéance ») | Plus d'événements ou d'échéances que la case ne peut en contenir. Appuyez sur le numéro du jour pour tout voir |
 | December Agenda (« Agenda : décembre ») | Sous la grille : tous les événements du mois dans l'ordre des heures, avec leur jour et leur heure, leur type, leur titre, leur lieu et le nombre d'invités. Appuyez sur une ligne pour ouvrir l'événement |
 
 Les types sont **Meeting**, **Call**, **Appointment** (« Rendez-vous »), **Delivery**, **Pickup**
@@ -815,7 +819,7 @@ si vous le demandez.
 4. Quand l'événement se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every
    occurrence** (« Chaque fois ») pour le rappel.
 5. Pour en ajouter un autre, appuyez sur **Add another reminder** (« Ajouter un autre rappel »). Pour en
-   retirer un, appuyez sur **Remove** (« Supprimer ») sur sa ligne.
+   retirer un, appuyez sur **Remove** (« Retirer ») sur sa ligne.
 6. Enregistrez l'événement.
 
 Un rappel déjà arrivé affiche **Already sent for this date** (« Déjà envoyé pour cette date »). Quand
@@ -847,7 +851,7 @@ en **Edit Event** (« Modifier l'événement ») ; pour les autres, il s'ouvre e
 réponse si vous êtes invité.
 
 1. Ouvrez [My Workspace · Calendar](/workspace/calendar).
-2. Appuyez sur l'événement. **Edit Event** s'ouvre avec ses détails, ses invités sous Who's Coming (« Qui vient ») et
+2. Appuyez sur l'événement. **Edit Event** s'ouvre avec ses détails, ses invités sous Who's Coming (« Participants ») et
    ses rappels. ![La vue de l'organisateur d'une réunion](shot:ws-calendar-edit)
 3. Changez ce qu'il faut.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Event updated** (« Événement modifié »)
@@ -861,9 +865,10 @@ réponse si vous êtes invité.
 ### Inviter des personnes {#ws-calendar-invite needs="MOD-00A edit"}
 
 1. Ouvrez l'événement, comme dans [Modifier un événement](#ws-calendar-edit).
-2. Sous Who's Coming (« Qui vient »), tapez le nom d'un collègue dans **Invite** (« Inviter »), et
+2. Sous Who's Coming (« Participants »), tapez le nom d'un collègue dans **Invite** (« Inviter »), et
    choisissez-le dans la liste. Seules les personnes qui ont un identifiant de connexion sont proposées. **Guest invited**
-   (« Invitation envoyée ») s'affiche, avec son nom, et il reçoit une notification, You're invited.
+   (« Invitation envoyée ») s'affiche, avec son nom, et il reçoit une notification, You're invited (« Vous avez une
+   invitation »).
 3. Pour une personne extérieure à votre entreprise, tapez son nom dans le champ sous **Invite** et appuyez sur
    **Add** (« Ajouter »). Elle figure sur la liste avec *(outside the company)* (« (hors de l'entreprise) »).
    Elle n'est pas prévenue : prévenez-la vous-même.
@@ -876,8 +881,8 @@ La ligne de chaque invité affiche sa réponse : **Invited** (« Invité ») tan
 
 ### Répondre à une invitation {#ws-calendar-answer needs="MOD-00A edit"}
 
-1. Ouvrez la notification You're invited, ou appuyez sur l'événement dans le calendrier.
-2. Sous Who's Coming (« Qui vient »), sur votre propre ligne, appuyez sur **Accept** (« Accepter »),
+1. Ouvrez la notification You're invited (« Vous avez une invitation »), ou appuyez sur l'événement dans le calendrier.
+2. Sous Who's Coming (« Participants »), sur votre propre ligne, appuyez sur **Accept** (« Accepter »),
    **Decline** (« Refuser ») ou **Maybe** (« Peut-être »).
    ![Répondre à une invitation](shot:ws-calendar-answer)
 3. **You're in** (« Votre présence est confirmée »), **Marked declined** (« Réponse enregistrée : non ») ou
@@ -912,23 +917,23 @@ pour les personnes qui peuvent l'utiliser.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing booked this month | Vous n'avez aucun événement ce mois-ci. | Appuyez sur un jour pour voir ses échéances, ou appuyez sur **New Event**. |
-| No events match the filter | Rien ce mois-ci ne correspond aux mots de **Filter this view…**. | Changez les mots, ou appuyez sur **Clear Filter** (« Effacer le filtre »). |
-| Your events could not be loaded, so this list may be missing some. | L'agenda n'a pas pu être lu. | Appuyez sur **Retry** (« Réessayer »). |
-| Your calendar couldn't load | Votre appareil a perdu sa connexion. | Vérifiez votre connexion. Le calendrier revient de lui-même quand elle revient. |
-| Nothing on this day yet | Le jour que vous avez ouvert n'a ni événement ni échéance. | Appuyez sur **New Event on This Day** pour en prévoir un. |
-| An event needs a title. | **Title** est vide. | Tapez un titre. |
-| Choose when it starts. | **Starts** est vide. | Remplissez le jour et l'heure. |
-| Choose when it ends. | **Ends** est vide. | Remplissez le jour et l'heure. |
-| The event has to end after it starts. | **Ends** est avant **Starts**. | Corrigez l'un des deux. |
-| Reminder 1 has no time chosen. | Une ligne de rappel n'a pas d'heure choisie. | Choisissez une heure, ou appuyez sur **Remove** sur la ligne. |
-| Reminder 1 needs a date and a time. | **At a Time I Pick…** est choisi, mais le jour et l'heure sont vides. | Tapez-les, ou choisissez une autre heure. |
-| <n> events are already booked at <place> during this time. Choose “Book it anyway” to keep both. | Quelqu'un a prévu cet endroit à cette heure-là. | Voir [Prévoir malgré un chevauchement](#ws-calendar-clash). |
-| Only the organiser or an authorised manager can change this event | Vous pouvez lire cet événement mais pas le modifier. | Demandez à son organisateur. |
-| Only the organiser or a manager allowed to delete events can delete this event | Vous ne pouvez pas supprimer cet événement. | Demandez à son organisateur. |
-| That person is already on this event | La personne que vous avez invitée est déjà sur la liste. | Rien à faire. |
-| You can respond only to your own invitation | La réponse a été donnée sur la ligne de quelqu'un d'autre. | Répondez sur votre propre ligne. |
-| Event not found | L'événement a été supprimé, ou vous n'y êtes plus. | Fermez-le et actualisez le calendrier. |
+| Nothing booked this month (« Rien de prévu ce mois-ci ») | Vous n'avez aucun événement ce mois-ci. | Appuyez sur un jour pour voir ses échéances, ou appuyez sur **New Event**. |
+| No events match the filter (« Aucun événement ne correspond au filtre ») | Rien ce mois-ci ne correspond aux mots de **Filter this view…**. | Changez les mots, ou appuyez sur **Clear Filter** (« Effacer le filtre »). |
+| Your events could not be loaded, so this list may be missing some. (« Vos événements n'ont pas pu être chargés : il peut en manquer dans cette liste. ») | L'agenda n'a pas pu être lu. | Appuyez sur **Retry** (« Réessayer »). |
+| Your calendar couldn't load (« Chargement impossible : votre calendrier ») | Votre appareil a perdu sa connexion. | Vérifiez votre connexion. Le calendrier revient de lui-même quand elle revient. |
+| Nothing on this day yet (« Rien ce jour-là pour l'instant ») | Le jour que vous avez ouvert n'a ni événement ni échéance. | Appuyez sur **New Event on This Day** pour en prévoir un. |
+| An event needs a title. (« Donnez un titre à l'événement. ») | **Title** est vide. | Tapez un titre. |
+| Choose when it starts. (« Choisissez quand il commence. ») | **Starts** est vide. | Remplissez le jour et l'heure. |
+| Choose when it ends. (« Choisissez quand il se termine. ») | **Ends** est vide. | Remplissez le jour et l'heure. |
+| The event has to end after it starts. (« L'événement doit se terminer après son début. ») | **Ends** est avant **Starts**. | Corrigez l'un des deux. |
+| Reminder 1 has no time chosen. (« Le rappel 1 n'a pas d'heure. ») | Une ligne de rappel n'a pas d'heure choisie. | Choisissez une heure, ou appuyez sur **Remove** sur la ligne. |
+| Reminder 1 needs a date and a time. (« Le rappel 1 a besoin d'une date et d'une heure. ») | **At a Time I Pick…** est choisi, mais le jour et l'heure sont vides. | Tapez-les, ou choisissez une autre heure. |
+| <n> events are already booked at <place> during this time. Choose “Book it anyway” to keep both. (« <n> événements sont déjà prévus à cet endroit (<place>) à cette heure. Choisissez « Prévoir malgré tout » pour les garder tous. ») | Quelqu'un a prévu cet endroit à cette heure-là. | Voir [Prévoir malgré un chevauchement](#ws-calendar-clash). |
+| Only the organiser or an authorised manager can change this event (« Seul l'organisateur, ou un responsable autorisé, peut modifier cet événement ») | Vous pouvez lire cet événement mais pas le modifier. | Demandez à son organisateur. |
+| Only the organiser or a manager allowed to delete events can delete this event (« Seul l'organisateur, ou un responsable autorisé à supprimer des événements, peut supprimer cet événement ») | Vous ne pouvez pas supprimer cet événement. | Demandez à son organisateur. |
+| That person is already on this event (« Cette personne est déjà sur cet événement ») | La personne que vous avez invitée est déjà sur la liste. | Rien à faire. |
+| You can respond only to your own invitation (« Vous ne pouvez répondre qu'à votre propre invitation ») | La réponse a été donnée sur la ligne de quelqu'un d'autre. | Répondez sur votre propre ligne. |
+| Event not found (« Événement introuvable ») | L'événement a été supprimé, ou vous n'y êtes plus. | Fermez-le et actualisez le calendrier. |
 
 #### Voir aussi
 

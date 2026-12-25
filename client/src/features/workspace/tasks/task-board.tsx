@@ -155,7 +155,7 @@ import {
 } from "@dnd-kit/core";
 import { cn } from "@/lib/cn";
 import { Pill } from "@/components/ui/pill";
-import { tn, tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { stageNames, stageSummary } from "../file-link";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
@@ -789,7 +789,13 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
 
       <span className="mt-2 flex flex-wrap items-center gap-1.5">
         <Pill tone={PRIORITY_TONE[task.priority]}>{tr(PRIORITY_LABEL[task.priority])}</Pill>
-        {task.recurrence_rule && <Pill tone="blue">{describeRule(task.recurrence_rule)}</Pill>}
+        {task.recurrence_rule && (
+          <Pill tone="blue" className="max-w-full">
+            <span className="min-w-0 truncate" title={describeRule(task.recurrence_rule) ?? undefined}>
+              {describeRule(task.recurrence_rule)}
+            </span>
+          </Pill>
+        )}
         {task.due_at && (
           <span className={cn("num text-xs", overdue ? "text-destructive" : "text-muted-foreground")}>
             {overdue ? `${tr("Overdue")} · ` : ""}
@@ -819,7 +825,7 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
             that said nothing. */}
         {task.is_blocked && (
           <Pill tone="warn">
-            {task.blocking_count ? tv("Blocked by {{n}}", { n: task.blocking_count }) : tr("Blocked")}
+            {task.blocking_count ? trc("Blocked by {{n}}", "task", { n: task.blocking_count }) : trc("Blocked", "task")}
           </Pill>
         )}
         {/* 13975: the hold's own sentence on the card, truncated — the one line

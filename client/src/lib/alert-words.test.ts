@@ -102,7 +102,7 @@ const PEOPLE: Line[] = [
   ["Self-assessment is open", "Rate yourself on your KPIs for this round. Your manager rates you afterwards.", "Votre auto-évaluation est ouverte", "Évaluez-vous sur vos indicateurs pour cette campagne. Votre responsable vous évalue ensuite."],
   ["Rate your team", "3 people in your team are waiting for your ratings for Second half 2026.", "Notez votre équipe", "3 personnes de votre équipe attendent vos notes pour Second half 2026."],
   ["Review disputed", "Serge Mbida disputed their review for 2026. They said: The on-time KPI is wrong. The port was closed.", "Un employé conteste son évaluation", "Serge Mbida conteste son évaluation pour 2026. Son commentaire : The on-time KPI is wrong. The port was closed."],
-  ["Your disagreement was answered", "Your disagreement about your review for 2026 was answered. Your ratings were changed. The answer: You were right", "Une réponse est donnée à votre désaccord", "Votre désaccord sur votre évaluation pour 2026 a reçu une réponse. Vos notes ont été modifiées. La réponse : You were right."],
+  ["Your disagreement was answered", "Your disagreement about your review for 2026 was answered. Your ratings were changed. The answer: You were right", "Votre contestation a reçu une réponse", "Votre contestation de l'évaluation pour 2026 a reçu une réponse. Vos notes ont été modifiées. La réponse : You were right."],
   ["Your shift was closed automatically", "You were still clocked in, so it was closed at 18:00, the end of your working day. Tell your manager if that is wrong.", "Votre journée est clôturée automatiquement", "Votre départ n'était pas pointé : la journée est clôturée à 18:00, la fin de vos horaires. Si l'heure est fausse, prévenez votre responsable."],
   ["A reprimand was recorded on your file", "Three days late with the customs papers.", "Ajouté à votre dossier : blâme", "Three days late with the customs papers."],
   ["A suspension for Serge Mbida needs your approval", "Left the yard open.", "Votre approbation est attendue pour Serge Mbida : suspension", "Left the yard open."],
@@ -120,7 +120,7 @@ const WORK: Line[] = [
   ["Coming up", "“Stock count” is on Mon 28 Dec.", "À venir", "« Stock count » : lun. 28 déc."],
   ["Paul Ndongo registered a blockage on a task", "Blockage on \"Clear the container\": the scanner is broken (expected to clear by 28/12/2026)", "Paul Ndongo signale un blocage sur une tâche", "Blocage sur « Clear the container » : the scanner is broken (levée prévue le 28/12/2026)"],
   ["A blockage on a task was resolved", "Paul Ndongo cleared \"the scanner is broken\" after 2d 3h. The due date moved to 28/12/2026.", "Le blocage d'une tâche est levé", "Paul Ndongo a levé « the scanner is broken » après 2 j 3 h. L'échéance passe au 28/12/2026."],
-  ["A task you follow moved", "Clear the container: To Do → In Progress", "Une tâche que vous suivez avance", "Clear the container : À faire → En cours"],
+  ["A task you follow moved", "Clear the container: To Do → In Progress", "Une tâche que vous suivez a changé de statut", "Clear the container : À faire → En cours"],
   ["Costing SLS-CST-0001 is waiting for your approval", "1 250 000 XAF. A cash request for this file cannot be funded until it is approved.", "Le chiffrage SLS-CST-0001 attend votre approbation", "1 250 000 XAF. Aucune demande de fonds de ce dossier ne peut être financée avant son approbation."],
   ["File SM-1 will miss the promised date", "It was promised for 28 December and is now expected on 4 January 2027. In charge: Ama Koffi.", "Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre. Il est maintenant attendu le 4 janvier 2027. Responsable : Ama Koffi."],
   ["Customs clearance is late on file SM-1", "It was due on 1 December. Nobody is in charge of the file.", "En retard sur le dossier SM-1 : Dédouanement", "C'était prévu pour le 1er décembre. Personne n'est responsable du dossier."],
@@ -128,7 +128,7 @@ const WORK: Line[] = [
     "1 file will miss the promised date, and 2 milestones are late",
     "SM-2, Kribi Wood Exports: promised for 28 December, now expected on 4 January 2027. SM-1, Acme: Customs clearance was due on 1 December. SM-3: the promised date moved from 3 December to 5 December. And 3 more.",
     "1 dossier ne tiendra pas la date promise, et 2 jalons sont en retard",
-    "SM-2, Kribi Wood Exports : promis pour le 28 décembre, attendu le 4 janvier 2027. SM-1, Acme : Dédouanement, prévu le 1er décembre. SM-3 : la date promise passe du 3 décembre au 5 décembre. Et 3 de plus.",
+    "SM-2, Kribi Wood Exports : promis pour le 28 décembre, attendu le 4 janvier 2027. SM-1, Acme : Dédouanement, échéance du 1er décembre. SM-3 : la date promise passe du 3 décembre au 5 décembre. Et 3 de plus.",
   ],
   ["File SM-1 was cancelled", "Tasks closed with it: 2. Events closed with it: 1.", "Le dossier SM-1 est annulé", "Tâches closes avec lui : 2. Événements clos avec lui : 1."],
   ["Supporting document needed: #D001", "#D001 Port handling always requires a receipt, but the cash request SLS-CR-0001 (125000) has no supporting document attached. Expected source: PAD.", "Justificatif à fournir : #D001", "#D001 Port handling exige toujours un reçu, mais aucun justificatif n'est joint : demande de fonds SLS-CR-0001 (125000). Source attendue : PAD."],
@@ -142,6 +142,72 @@ const MAIL: Line[] = [
   ["Your ticket is resolved", "Open it to see the fix, and rate it. Ticket: The invoice does not print. It stays blank", "Votre ticket est résolu", "Ouvrez-le pour voir la correction et la noter. Ticket : The invoice does not print. It stays blank."],
 ];
 
+/** The ones a reviewer found in English on the 25/12/2026, as the server sends them, with who sent it when the words are theirs. */
+const REVIEWED: [...Line, event?: string][] = [
+  ["Costing requested: SQ-2026-0012 · Acme SARL", "Needed by 24/12/2026 17:00\nNote: Use the 40HC rate", "Chiffrage demandé : SQ-2026-0012 · Acme SARL", "À rendre avant le 24/12/2026 17:00\nNote : Use the 40HC rate"],
+  ["Costing to price: SQ-2026-0012 · Acme SARL", "Needed by 24/12/2026 17:00", "Chiffrage à établir : SQ-2026-0012 · Acme SARL", "À rendre avant le 24/12/2026 17:00"],
+  ["Reminder: costing to price: SQ-2026-0012 · Acme SARL", "Needed by 24/12/2026 17:00", "Rappel : chiffrage à établir : SQ-2026-0012 · Acme SARL", "À rendre avant le 24/12/2026 17:00"],
+  ["Costing ready: SQ-2026-0012 · Acme SARL", "Was needed by 24/12/2026 17:00\nCreate the quotation from the request.", "Chiffrage prêt : SQ-2026-0012 · Acme SARL", "C'était à rendre avant le 24/12/2026 17:00\nCréez le devis depuis la demande."],
+  ["Costing request withdrawn: SQ-2026-0012 · Acme SARL", "", "Demande de chiffrage retirée : SQ-2026-0012 · Acme SARL", ""],
+  ["Paul Atiock mentioned you in Finance", "Can you look at this?", "Paul Atiock vous mentionne dans Finance", "Can you look at this?", "comms.mentioned"],
+  ["Paul Atiock mentioned you", "Can you look at this?", "Paul Atiock vous mentionne", "Can you look at this?", "comms.mentioned"],
+  ["Someone mentioned you", "Can you look at this?", "Quelqu'un vous mentionne", "Can you look at this?", "comms.mentioned"],
+  ["Paul Atiock mentioned everyone in Finance", "Can you look at this?", "Paul Atiock mentionne tout le monde dans Finance", "Can you look at this?", "comms.mentioned"],
+  ["Document expiring", "Bank RIB 0012 · Acme SARL expires in 29 days, on 08/12/2026.", "Un document va expirer", "RIB (relevé d'identité bancaire) 0012 · Acme SARL expire dans 29 jours, le 08/12/2026."],
+  ["Document expiring", "Bank RIB · Acme SARL expires tomorrow, 08/12/2026.", "Un document va expirer", "RIB (relevé d'identité bancaire) · Acme SARL expire demain, le 08/12/2026."],
+  ["Document expires today", "Passport Copy · Ama Nkeng expires today, 08/12/2026.", "Un document expire aujourd'hui", "Passport Copy · Ama Nkeng expire aujourd'hui, le 08/12/2026."],
+  ["Document expired", "Bank RIB 0012 · Acme SARL expired on 08/12/2026.", "Un document a expiré", "RIB (relevé d'identité bancaire) 0012 · Acme SARL a expiré le 08/12/2026."],
+  ["Acme SARL: request won", "The client was created as a draft. Awa Ngono was asked to complete NIU before the first invoice.", "Demande gagnée : Acme SARL", "La fiche client est créée en brouillon. À compléter par Awa Ngono avant la première facture : NIU."],
+  ["Acme SARL: request won", "The client was created as a draft. Awa Ngono, Paul Atiock and 2 others were asked to complete NIU and Legal Name before the first invoice. Operations file SLS-2027-0012 is open.", "Demande gagnée : Acme SARL", "La fiche client est créée en brouillon. À compléter par Awa Ngono, Paul Atiock et 2 autres avant la première facture : NIU et Raison sociale. Le dossier d'opérations SLS-2027-0012 est ouvert."],
+  ["Acme SARL: request won", "Operations file SLS-2027-0012 is open. The client was created as a draft. Nobody in Finance could be asked, so please have NIU, Tax and Legal Registrations completed before the first invoice.", "Demande gagnée : Acme SARL", "Le dossier d'opérations SLS-2027-0012 est ouvert. La fiche client est créée en brouillon. Personne aux Finances n'a pu être prévenu. À faire compléter avant la première facture : NIU, Immatriculations fiscales et juridiques."],
+  ["Acme SARL: request won", "The operations file is not open yet: Pick a corporate entity for the file. Press Open File on the request when this is settled.", "Demande gagnée : Acme SARL", "Le dossier d'opérations n'est pas encore ouvert : Pick a corporate entity for the file. Une fois ce point réglé, appuyez sur « Ouvrir le dossier » dans la demande."],
+  ["Acme SARL: request won", "Create the client by hand: A client with this name already exists.", "Demande gagnée : Acme SARL", "Créez la fiche client à la main : A client with this name already exists."],
+  ["Port to Port SARL: request won", "It is on operations file SLS-2027-0012, which was already open.", "Demande gagnée : Port to Port SARL", "Elle est rattachée au dossier d'opérations SLS-2027-0012, déjà ouvert."],
+  ["Acme SARL has not answered for 48 hours", "Your email «Quote for Kribi. Second try» has no answer yet. Open it to send a follow-up.", "Acme SARL n'a pas répondu depuis 48 heures", "Votre e-mail « Quote for Kribi. Second try » est encore sans réponse. Ouvrez-le pour relancer."],
+  ["The client is waiting for an answer", "Nobody has answered «Quote» for 48 hours.", "Le client attend une réponse", "Personne n'a répondu à « Quote » depuis 48 heures."],
+  ["Acme SARL is waiting for an answer", "Nobody has answered their email for 48 hours.", "Acme SARL attend une réponse", "Personne n'a répondu à son e-mail depuis 48 heures."],
+  ["3 client conversations are waiting", "2 of your emails have no answer. 1 client email waits for your answer. Clients: Acme SARL, Port to Port and 3 more.", "3 conversations avec des clients attendent une réponse", "2 de vos e-mails sont sans réponse. 1 e-mail de client attend votre réponse. Clients: Acme SARL, Port to Port et 3 de plus."],
+  ["3 client conversations are waiting", "1 of your emails has no answer. 2 client emails wait for your answer. Clients: Acme SARL.", "3 conversations avec des clients attendent une réponse", "1 de vos e-mails est sans réponse. 2 e-mails de clients attendent votre réponse. Clients : Acme SARL."],
+  ["A Quick PIN was set up on your account", "A Quick PIN now signs you in on any device. If this wasn't you, turn it off in My security and change your password.", "Un code PIN rapide a été créé sur votre compte", "Un code PIN rapide ouvre désormais votre compte sur tous les appareils. Si ce n'était pas vous, désactivez-le dans « Ma sécurité » et changez votre mot de passe."],
+  ["Your Quick PIN was changed", "Your Quick PIN was changed. The old one no longer works on any device. If this wasn't you, change your password now.", "Votre code PIN rapide a été changé", "Votre code PIN rapide a été changé. L'ancien ne fonctionne plus sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe maintenant."],
+  ["Your Quick PIN was turned off", "Your Quick PIN no longer signs you in on any device. If this wasn't you, change your password.", "Votre code PIN rapide a été désactivé", "Votre code PIN rapide n'ouvre plus votre compte sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe."],
+  ["Your Quick PIN was switched off after too many wrong attempts", "Someone entered a wrong Quick PIN 5 times in a row, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.", "Votre code PIN rapide est désactivé après trop de codes erronés", "Quelqu'un a saisi un mauvais code PIN rapide 5 fois de suite : il est désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau code PIN."],
+  ["Your Quick PIN was switched off after too many wrong attempts", "Your Quick PIN was entered wrongly 15 times in 30 days, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.", "Votre code PIN rapide est désactivé après trop de codes erronés", "Un mauvais code PIN rapide a été saisi 15 fois en 30 jours : il est désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau code PIN."],
+  ["A passkey was added to your account", "A passkey was added for \"Paul's phone\". If this wasn't you, remove it in My security and change your password.", "Une clé d'accès a été ajoutée à votre compte", "Une clé d'accès a été ajoutée pour « Paul's phone ». Si ce n'était pas vous, retirez-la dans « Ma sécurité » et changez votre mot de passe."],
+  ["A passkey was removed from your account", "The passkey for \"Paul's phone\" can no longer sign you in. If this wasn't you, change your password.", "Une clé d'accès a été retirée de votre compte", "La clé d'accès de « Paul's phone » n'ouvre plus votre compte. Si ce n'était pas vous, changez votre mot de passe."],
+  ["A passkey was removed from your account", "The passkey can no longer sign you in. If this wasn't you, change your password.", "Une clé d'accès a été retirée de votre compte", "Cette clé d'accès n'ouvre plus votre compte. Si ce n'était pas vous, changez votre mot de passe."],
+  ["Document sent back", "HR sent back your Passport Copy: Too dark. Please try again", "Document renvoyé", "Les RH vous renvoient ce document : Passport Copy. Motif : Too dark. Please try again"],
+  ["Document sent back", "HR sent back your document: Too dark", "Document renvoyé", "Les RH vous renvoient votre document. Motif : Too dark"],
+  ["Document received", "Ama Nkeng sent Bank RIB. It is waiting for your check.", "Document reçu", "Ama Nkeng a envoyé : RIB (relevé d'identité bancaire). À vérifier."],
+  ["Document waiting for your check", "Ama Nkeng sent Bank RIB. Accept or reject it.", "Document à vérifier", "Ama Nkeng a envoyé : RIB (relevé d'identité bancaire). Acceptez-le ou renvoyez-le."],
+  ["Document waiting for your check", "An employee sent Bank RIB. Accept or reject it.", "Document à vérifier", "Un employé a envoyé : RIB (relevé d'identité bancaire). Acceptez-le ou renvoyez-le."],
+  ["Paul Atiock mentioned you on candidate Didier Mvogo", "Strong profile", "Paul Atiock vous mentionne sur une candidature : Didier Mvogo", "Strong profile", "candidate.mentioned"],
+  ["A colleague mentioned you on candidate Didier Mvogo", "Strong profile", "Un collègue vous mentionne sur une candidature : Didier Mvogo", "Strong profile", "candidate.mentioned"],
+  ["Your salary advance was approved", "250 000 XAF. It will be taken back from your pay as you agreed, from January 2027, once it has been paid to you.", "Votre avance sur salaire est approuvée", "250 000 XAF. Elle sera reprise sur votre paie comme convenu, à partir de janvier 2027, une fois qu'elle vous aura été versée."],
+  ["Port to Port SARL accepted quotation QTN-0012", "Signed in the client portal. It can be turned into an invoice draft · From Paul Atiock (paul@goum.cm)", "Port to Port SARL a accepté le devis QTN-0012", "Signé dans le portail client. Il peut devenir un brouillon de facture · De Paul Atiock (paul@goum.cm)"],
+  ["Door to Door Logistics declined quotation QTN-0012", "Reason: Not now · From Paul Atiock (paul@goum.cm)", "Door to Door Logistics a refusé le devis QTN-0012", "Motif : Not now · De Paul Atiock (paul@goum.cm)"],
+  ["Acme SARL declined quotation QTN-0012", "From Paul Atiock (paul@goum.cm)", "Acme SARL a refusé le devis QTN-0012", "De Paul Atiock (paul@goum.cm)"],
+  ["Port to Port SARL sent a document", "A file to review · From Paul Atiock (paul@goum.cm)", "Port to Port SARL a envoyé un document", "Un fichier à vérifier · De Paul Atiock (paul@goum.cm)"],
+  ["Port to Port SARL reported a payment", "1,250,000 XAF · From Paul Atiock (paul@goum.cm)", "Port to Port SARL a déclaré un paiement", "1 250 000 XAF · De Paul Atiock (paul@goum.cm)"],
+  ["Pré-alerte et ordre de travail is late on file SLS-2027-0012", "It was due on 08/12/2026. In charge: Paul Atiock.", "En retard sur le dossier SLS-2027-0012 : Pré-alerte et ordre de travail", "C'était prévu pour le 08/12/2026. Responsable : Paul Atiock."],
+  ["2 milestones are late", "SLS-2027-0012, Acme: Livraison was due on 08/12/2026. SLS-2027-0013: Inspection is past its date.", "2 jalons sont en retard", "SLS-2027-0012, Acme : Livraison, échéance du 08/12/2026. SLS-2027-0013 : Inspection, en retard."],
+  ["File to complete: SLS-2027-0012, Acme SARL", "Opened from a won request. Still to fill in: Commodity, Final Destination.", "Dossier à compléter : SLS-2027-0012, Acme SARL", "Ouvert à partir d'une demande gagnée. Reste à renseigner : Marchandise, Destination finale."],
+  ["File to complete: SLS-2027-0012, Acme SARL", "Opened from a won request. Pin on the map: Pick-up Address (Douala). Still to fill in: Commodity, Nom du gérant and 2 more.", "Dossier à compléter : SLS-2027-0012, Acme SARL", "Ouvert à partir d'une demande gagnée. À placer sur la carte : Pick-up Address (Douala). Reste à renseigner : Marchandise, Nom du gérant et 2 de plus."],
+  ["Acme SARL: complete before the first invoice", "Still required: Legal Name, Tax and Legal Registrations.", "Acme SARL : à compléter avant la première facture", "Il manque encore : Raison sociale, Immatriculations fiscales et juridiques."],
+  ["Acme SARL: complete before the first invoice", "Still required: Nom du gérant, NIU. Operations file SLS-2027-0012 is open.", "Acme SARL : à compléter avant la première facture", "Il manque encore : Nom du gérant, NIU. Le dossier d'opérations SLS-2027-0012 est ouvert."],
+  ["Security-critical change: Role changed", "Role changed on iam role 1a2b3c4d by Paul Atiock", "Alerte de sécurité : rôle modifié", "Rôle modifié : rôle 1a2b3c4d, par Paul Atiock"],
+  ["An interview was rescheduled", "Interview: Awa Ndiaye for Accountant, Tue 8 Dec, 09:00, Douala office.", "Un entretien est déplacé", "Entretien : Awa Ndiaye pour Accountant, mar. 8 déc., 09:00, Douala office."],
+  ["An interview's details changed", "Interview: Awa Ndiaye for Accountant, Tue 8 Dec, 09:00.", "Un entretien a changé", "Entretien : Awa Ndiaye pour Accountant, mar. 8 déc., 09:00."],
+  ["A task you follow moved", "Price SQ-2026-0012 for Acme SARL: To Do → In Progress", "Une tâche que vous suivez a changé de statut", "Chiffrer SQ-2026-0012 pour Acme SARL : À faire → En cours"],
+  ["A task you follow moved", "Call the port: To Do → Done", "Une tâche que vous suivez a changé de statut", "Call the port : À faire → Terminé"],
+  ["Mission request: Nadège Tchouameni", "Mission, approved.", "Demande de mission : Nadège Tchouameni", "Mission, approuvée."],
+  ["Leave request: Nadège Tchouameni", "Annual leave, approved.", "Demande de congé : Nadège Tchouameni", "Congé annuel, approuvé."],
+  ["Approval needed", "Leave request Nadège Tchouameni, Mission, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de mission Nadège Tchouameni, demandée."],
+  ["You're invited", "“Interview: Awa Ndiaye for Accountant” takes place on Tue 8 Dec, 09:00, Douala.", "Vous avez une invitation", "« Entretien : Awa Ndiaye pour Accountant » aura lieu le mar. 8 déc., 09:00, Douala."],
+  ["Supporting document needed: #D263", "#D263 Port charges always requires a receipt, but the cash request CR-1 (85,000) has no supporting document attached. Expected source: PORT_TERMINAL.", "Justificatif à fournir : #D263", "#D263 Port charges exige toujours un reçu, mais aucun justificatif n'est joint : demande de fonds CR-1 (85 000). Source attendue : PORT_TERMINAL."],
+  ["File to complete: SLS-1", "Opened from a won request. Pin on the map: Pickup Address (Douala), Port of Entry and 3 more. Still to fill in: Commodity.", "Dossier à compléter : SLS-1", "Ouvert à partir d'une demande gagnée. À placer sur la carte : Pickup Address (Douala), Port d'entrée et 3 de plus. Reste à renseigner : Marchandise."],
+];
+
 describe("an alert, in French", () => {
   beforeAll(async () => { await i18n.changeLanguage("fr"); });
   afterAll(async () => { await i18n.changeLanguage("en"); });
@@ -151,6 +217,10 @@ describe("an alert, in French", () => {
   });
 
   /** A message, a task's name, a colleague's comment: nobody but its writer chose those words. */
+  it.each(REVIEWED)("%s | %s", (title, body, title_fr, body_fr, event) => {
+    expect(seen(title, body || null, event).map((t) => t ?? "")).toEqual([title_fr, body_fr]);
+  });
+
   it.each([
     ["Paul Ndongo", "Approved"],
     ["Paul Ndongo", "I will check the invoice before noon."],

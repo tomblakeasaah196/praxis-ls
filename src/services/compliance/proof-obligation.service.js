@@ -132,18 +132,19 @@ async function clearFor(client, ruleKey, entityRef) {
  * That is not a downgrade: the notifications service's own premise is that "the
  * row is the notification" and the other channels are the courtesy.
  */
-async function notifyOwner(client, { userId, item, message, entityRef }) {
+async function notifyOwner(client, { userId, item, words, entityRef }) {
   if (!userId) return 0;
   try {
     const repo = require("../../modules/notification/notification.repo");
     const { categoryFor } = require("../../shared/notifications/categories");
+    const { personLanguage } = require("../../shared/notifications/mail/language");
     const category = categoryFor("compliance_flag.raised");
     if (!(await repo.isChannelEnabled(client, userId, "IN_APP", category))) return 0;
     await repo.insertForUser(client, {
       userId,
       eventTypeKey: "compliance_flag.raised",
       title: item.code ? `Supporting document needed: ${item.code}` : "Supporting document needed",
-      body: message,
+      body: rules.proofMessage(item, { ...words, lang: await personLanguage(client, userId) }),
       entityRef,
       priority: "NORMAL",
       category,
@@ -192,17 +193,17 @@ async function check(client, input = {}) {
       return out;
     }
 
-    const message = rules.proofMessage(item, { docLabel: docLabel || kind.replace(/_/g, " "), amount });
+    const words = { docLabel: docLabel || kind.replace(/_/g, " "), amount };
     const flag = await raiseOnce(client, {
       rule_key: ruleKey,
       entity_ref: entityRef,
-      message,
+      message: rules.proofMessage(item, words),
       dictionary_item_id: item.dictionary_item_id,
       subject_user_id: requesterUserId,
     });
     if (flag) {
       out.raised = true;
-      out.notified = await notifyOwner(client, { userId: requesterUserId, item, message, entityRef });
+      out.notified = await notifyOwner(client, { userId: requesterUserId, item, words, entityRef });
     }
     return out;
   } catch (err) {

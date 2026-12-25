@@ -53,11 +53,11 @@ export const dayLabels = () => [tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("
  *  month-first `toDateString()`): "Tuesday 15 September 2026", "mardi 15 septembre 2026". */
 export const dayVoice = (d: Date) => inWords(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-/** A date in words. French counts the first of a month: "1er janvier". */
-export function inWords(d: Date, parts: Intl.DateTimeFormatOptions): string {
-  const s = d.toLocaleDateString(dateLocale(), parts);
-  return dateLocale() === "fr-FR" ? s.replace(/(^|\s)1(?=\s\p{L})/u, "$11er") : s;
-}
+/** French counts the first of a month: "1er janvier". */
+export const firstDay = (words: string) => (dateLocale() === "fr-FR" ? words.replace(/(^|\s)1(?=\s\p{L})/u, "$11er") : words);
+
+/** A date in words. */
+export const inWords = (d: Date, parts: Intl.DateTimeFormatOptions) => firstDay(d.toLocaleDateString(dateLocale(), parts));
 
 /** "3 events", "1 deadline". Zero is singular in French, where English makes it plural. */
 export const eventCount = (n: number) =>

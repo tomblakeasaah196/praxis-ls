@@ -32,8 +32,8 @@ bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)
 
 1. Press **Monitor** in the ribbon.
 2. Press **My Workspace** in the row below it. It opens on [Today](#ws-today).
-3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **Analytics**, **My HR**, **My
-   Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
+3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **Analytics**, **My Requests**, **My
+   HR**, **My Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
    swipe them sideways to see them all.
 
 > **Tip:** **My security** is also under your name at the top right, and **View all notifications**

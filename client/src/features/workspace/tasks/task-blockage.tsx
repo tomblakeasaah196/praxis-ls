@@ -235,7 +235,7 @@ export function BlockageSection({
             className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-left"
           >
             <Pill tone="warn" className="shrink-0">
-              {tr("Blocked")}
+              {trc("Blocked", "task")}
             </Pill>
             {!expanded && <span className="min-w-0 grow basis-40 truncate text-sm">{active.note}</span>}
             <span className={cn("micro shrink-0 text-muted-foreground", expanded && "ml-auto")}>
@@ -374,7 +374,7 @@ export function BlockageSection({
               ))}
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={submitRaise} disabled={raise.isPending}>
               {tr("Register Blockage")}
             </Button>

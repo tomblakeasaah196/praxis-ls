@@ -265,17 +265,17 @@ function missingProof(item, line = {}) {
   return !line.proof_vault_id;
 }
 
-/** One sentence for the flag + the notification. Same text in both, on purpose. */
-function proofMessage(item = {}, { docLabel = "document", amount = null } = {}) {
+/** One sentence for the flag + the notification. Same text in both, on purpose; `lang` is whose name of the line goes in it. */
+function proofMessage(item = {}, { docLabel = "document", amount = null, lang = "en" } = {}) {
   const why = item.receipt_requirement === "ALWAYS_REQUIRED"
     ? "always requires a receipt"
     : "requires a written justification";
   const amt = amount === null || amount === undefined || !Number.isFinite(Number(amount))
     ? ""
-    : ` (${Number(amount)})`;
+    : ` (${Number(amount).toLocaleString("en-GB")})`;
   const src = item.proof_source ? ` Expected source: ${item.proof_source}.` : "";
   // No dashes: this is read in a notification (CLAUDE.md rule six).
-  const name = [item.code, item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";
+  const name = [item.code, lang === "fr" ? item.label_fr || item.label_en : item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";
   return `${name} ${why}, ` +
     `but the ${docLabel}${amt} has no supporting document attached.${src}`;
 }

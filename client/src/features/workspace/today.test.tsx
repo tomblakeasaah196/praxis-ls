@@ -360,7 +360,8 @@ describe("Today — a long line truncates rather than widening the boxes", () =>
     view();
     const ref = await screen.findByText("Purchase request PR-1042");
 
-    expect(ref.className).toContain("truncate");
+    // Two lines at most: what is approved comes last, and one line cut it off.
+    expect(ref.className).toContain("line-clamp-2");
     expect(ref.className).toContain("min-w-0");
   });
 

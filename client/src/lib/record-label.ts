@@ -34,6 +34,10 @@ export function recordKind(ref?: string | null): string {
   return said === words && screenLang() === "fr" ? capital(trc(words, "record")) : said;
 }
 
+/** The approval a record is waiting in, for one with no name of its own: "Sanction approval" is a name Praxis gives,
+ *  in small letters in the bell's sentences, and one a company typed stays as it is. */
+export const approvalName = (name?: string | null): string => (name ? capital(trc(name, "record")) : "");
+
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 

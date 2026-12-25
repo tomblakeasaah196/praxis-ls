@@ -321,7 +321,7 @@ async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], ac
     if (typeof notify === "function") {
       await notify({
         userId: m.user_id,
-        title: `${nameOf(actor) || "A colleague"} mentioned you on ${applicant.full_name}`,
+        title: `${nameOf(actor) || "A colleague"} mentioned you on candidate ${applicant.full_name}`,
         body: excerpt(text, 200),
         about: { actor: nameOf(actor), person: applicant.full_name, text: excerpt(text, 700) },
         url: `/hr/candidates/${id}`,

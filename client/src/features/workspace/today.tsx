@@ -70,7 +70,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tn, tr, trc, tv } from "@/lib/i18n";
-import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
+import { approvalName, recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
 import { alertWords, subjectWords } from "@/lib/server-words";
 import { entityRoute } from "@praxis/shared";
 
@@ -116,7 +116,7 @@ function approvalLabel(a: WorkspaceApproval): string {
     const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
     return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
   }
-  if (a.workflow_name) return a.workflow_name;
+  if (a.workflow_name) return approvalName(a.workflow_name);
   return humanizeRef(a.entity_ref) || tr("Approval");
 }
 
@@ -356,7 +356,8 @@ export function TodayPage() {
                       const id = a.approval_task_id || a.id || "";
                       const row = (
                         <>
-                          <span className="min-w-0 flex-1 truncate">
+                          {/* Two lines: the new limit or the new account number, which is what is approved, comes last. */}
+                          <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
                             {approvalLabel(a)}
                           </span>
                           <span className="num shrink-0 text-muted-foreground">
@@ -718,7 +719,8 @@ function TimelineRow({
           {time}
         </span>
 
-        <span className="min-w-0 flex-1 truncate text-sm">
+        {/* On a phone the title has a line of its own, under the time and the state: beside them nothing of it was left. */}
+        <span className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">
           {item.kind === "event" ? (
             <>
               <Pill tone={eventTypeTone(item.event_type)}>
@@ -747,7 +749,7 @@ function TimelineRow({
         </span>
 
         {item.kind === "task" ? (
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {item.is_overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
             <Pill tone={item.status === "DONE" ? "ok" : "mute"}>
               {tr(STATUS_LABEL[item.status])}
@@ -764,12 +766,12 @@ function TimelineRow({
             )}
           </span>
         ) : item.kind === "subtask" ? (
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {item.is_overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
             <Pill tone="mute">{trc("Open", "step")}</Pill>
           </span>
         ) : (
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {item.location && (
               <span className="hidden truncate text-xs text-muted-foreground sm:inline">
                 {item.location}

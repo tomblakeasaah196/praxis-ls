@@ -106,7 +106,7 @@ function narrowingLabel(
 ): string {
   const day = (at: Date) => dateDmy(timeZone ? tenantDay(at, timeZone) : at);
   const parts: string[] = [];
-  if (f.state) parts.push(trc(STATE_LABEL[f.state], "state"));
+  if (f.state) parts.push(trc(STATE_LABEL[f.state], "tasks"));
   if (f.completedFrom || f.completedTo) {
     const from = f.completedFrom ? day(new Date(f.completedFrom)) : null;
     const to = f.completedTo ? day(new Date(new Date(f.completedTo).getTime() - 1)) : null;

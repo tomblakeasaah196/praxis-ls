@@ -183,7 +183,7 @@ describe("together", () => {
       "SM-1, Acme: Vessel arrived was due on 22 December",
       "SM-3, Acme: Vessel arrived was due on 18 December",
     ]);
-    expect(told().ama.about.items[1][1]).toBe("SM-1, Acme\u00a0: Navire arrivé, prévu le 22 décembre");
+    expect(told().ama.about.items[1][1]).toBe("SM-1, Acme\u00a0: Navire arrivé, échéance du 22 décembre");
     // The CEO's list holds the promise and nothing else.
     expect(told().boss.title).toBe("File SM-2 will miss the promised date");
   });
@@ -235,7 +235,7 @@ describe("the email", () => {
     await run();
     const m = mail(told().ama, "fr");
     expect(m.heading).toBe("2 jalons en retard");
-    expect(m.list).toEqual({ title: "À regarder maintenant", items: ["SM-1, Acme\u00a0: Navire arrivé, prévu le 22 décembre", "SM-2, Acme\u00a0: Navire arrivé, prévu le 22 décembre"] });
+    expect(m.list).toEqual({ title: "À regarder maintenant", items: ["SM-1, Acme\u00a0: Navire arrivé, échéance du 22 décembre", "SM-2, Acme\u00a0: Navire arrivé, échéance du 22 décembre"] });
   });
 
   test("a list of both says so: the heading counts the promises, the next line the rest", async () => {

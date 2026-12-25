@@ -702,7 +702,7 @@ const WORDS = {
     variants: {
       moved: { head: [["The interview with {person} has moved", "L'entretien avec {person} est déplacé"], ["An interview has moved", "Un entretien est déplacé"]] },
       cancelled: { head: [["The interview with {person} is cancelled", "L'entretien avec {person} est annulé"], ["An interview is cancelled", "Un entretien est annulé"]], lead: [["It is no longer in your calendar.", "Il n'est plus dans votre agenda."]] },
-      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} est maintenu"], ["An interview is back on", "Un entretien est maintenu"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
+      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} aura bien lieu"], ["An interview is back on", "Un entretien aura bien lieu"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
     },
   },
   "training.attendee_added": {
@@ -752,7 +752,7 @@ const WORDS = {
     go: ["Open the Task", "Ouvrir la tâche"],
   },
   "task.status_changed": {
-    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez avance"]],
+    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez a changé de statut"]],
     lead: [["{actor} moved it from {was} to {state}.", "{actor} l'a fait passer de «\u00a0{was}\u00a0» à «\u00a0{state}\u00a0»."], ["You get this because you follow the task.", "Vous suivez cette tâche."]],
     go: ["Open the Task", "Ouvrir la tâche"],
   },
@@ -915,12 +915,12 @@ const WORDS = {
     go: ["Turn Them Back On", "Les réactiver"],
   },
   "ai.budget.warned": {
-    head: [["Praxis AI has used 80% of this month's budget", "L'IA de Praxis a utilisé 80\u00a0% du budget du mois"]],
+    head: [["Praxis AI has used 80% of this month's budget", "L'IA Praxis a utilisé 80\u00a0% du budget du mois"]],
     lead: [["At 100% it stops until {on}, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au {on}, ou jusqu'à ce que le budget soit augmenté."], ["At 100% it stops until next month, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au mois prochain, ou jusqu'à ce que le budget soit augmenté."]],
     go: ["Open AI Control", "Ouvrir le contrôle de l'IA"],
   },
   "ai.budget.reached": {
-    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA de Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
+    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
     lead: [["It starts again on {on}. Raise the budget to start it now.", "Elle redémarre le {on}. Augmentez le budget pour la relancer maintenant."], ["Raise the budget to start it now.", "Augmentez le budget pour la relancer maintenant."]],
     go: ["Raise the Budget", "Augmenter le budget"],
   },

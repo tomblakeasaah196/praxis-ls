@@ -463,8 +463,11 @@ function readerOf(french) {
   };
   /** What a gap of the dictionary's sentence takes (filling): a gap of the server's own, or words that have French. */
   const takes = (gap, text) => {
-    if (gap === "record") return isRecord(text);
-    if (gap === "list") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
+    // What it cost comes after its name: "cash request {{ref}} ({{amount}})".
+    if (gap === "record") return isRecord(text.replace(/ \(\{\{\w+\}\}\)$/, ""));
+    if (/^(list|labels|people)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ (more|others)$/, "")) || isWord(part));
+    // What a program calls a right: "MOD-00A.edit", "{{module}}.{{action}}".
+    if (gap === "key") return /^(\{\{\w+\}\}|[\w-]+)(\.(\{\{\w+\}\}|\w+))*$/.test(text);
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
     // "{{days}}d {{hours}}h": how long something lasted.
     if (gap === "elapsed") return /^\{\{\w+\}\}[dhm]?( \{\{\w+\}\}[hm])*$/.test(text);

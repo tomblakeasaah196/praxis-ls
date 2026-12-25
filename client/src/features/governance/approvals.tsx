@@ -8,7 +8,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
-import { recordKind, recordLabel } from "@/lib/record-label";
+import { approvalName, recordKind, recordLabel } from "@/lib/record-label";
 import { subjectWords } from "@/lib/server-words";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -168,7 +168,7 @@ export function ApprovalsPage() {
       key: "workflow",
       label: tr("Approval Chain"),
       render: (r) => (
-        <span className="text-muted-foreground">{r.workflow_name || ""}</span>
+        <span className="text-muted-foreground">{approvalName(r.workflow_name)}</span>
       ),
     },
     {
