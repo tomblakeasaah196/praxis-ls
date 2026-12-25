@@ -12,7 +12,7 @@
  * what they were.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { kpiName } from "./kpi-names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -496,7 +496,7 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
               <div key={t.kpi_template_id} className="lux-card flex flex-wrap items-center justify-between gap-2 p-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{t.name}</span>
+                    <span className="text-sm font-semibold text-foreground">{t.name === "Company Default" ? trc("Company Default", "template") : t.name}</span>
                     {t.is_default ? <Pill tone="blue">{tr("Default")}</Pill> : <Pill tone="mute">{t.job_title}</Pill>}
                     {t.origin && ORIGIN_LABEL[t.origin] && <Pill tone="mute">{tr(ORIGIN_LABEL[t.origin])}</Pill>}
                   </div>

@@ -24,7 +24,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -116,7 +116,7 @@ export function BatchTab() {
     try {
       await api.downloadSignatureBatch({ user_ids: ids, language: lang, scale: 2 });
       toast.success(
-        tr("Exported {n} signatures").replace("{n}", String(ids.length)),
+        tn(ids.length, "Exported 1 signature", "Exported {{n}} signatures"),
       );
     } catch (err) {
       toast.error(errMsg(err));
@@ -158,7 +158,7 @@ export function BatchTab() {
             disabled={rows.length === 0}
           />
           <span className="text-sm text-muted-foreground">
-            {tr("{n} selected").replace("{n}", String(selected.size))}
+            {tn(selected.size, "1 selected", "{{n}} selected", "person")}
           </span>
           {selected.size > 0 && (
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>

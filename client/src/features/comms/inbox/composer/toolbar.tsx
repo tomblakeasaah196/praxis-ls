@@ -24,7 +24,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { type Editor } from "./use-editor";
 import { usePrompt } from "@/components/ui/use-prompt";
 
@@ -116,7 +116,7 @@ export function ComposerToolbar({
       <Divider />
 
       <Tool
-        label={tr("Link")}
+        label={trc("Link", "noun")}
         active={editor.isActive("link")}
         onClick={() => {
           if (editor.isActive("link")) { chain().unsetLink().run(); return; }

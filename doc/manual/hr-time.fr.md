@@ -437,7 +437,7 @@ Pour un collègue qui a demandé par téléphone, ou qui part en mission.
    certificat médical.
 5. Donnez **From** (« De ») et **To** (« À »). Cochez **First day is a half day** (« Le premier jour est une
    demi-journée ») ou **Last day is a half day** (« Le dernier jour est une demi-journée ») si c'est le cas.
-6. Appuyez sur **Submit Request** (« Envoyer la demande »).
+6. Appuyez sur **Submit Request** (« Soumettre la demande »).
 
 Elle est approuvée comme toutes les autres, par les mêmes personnes.
 

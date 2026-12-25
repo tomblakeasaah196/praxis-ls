@@ -14,11 +14,11 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 
-const label = (n: number) => (n === 0 ? tr("Off") : `${n}s`);
+const label = (n: number) => (n === 0 ? tr("Off") : tv("{{n}}s", { n }));
 
 export function UndoWindowSection() {
   const toast = useToast();

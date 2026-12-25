@@ -21,7 +21,8 @@
  * says when it is not the signed-in account. The API side is `resolveMail`;
  * the rules both sides share are `@praxis/shared` systemEmail.
  */
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import * as React from "react";
 import { systemEmail } from "@shared";
 import { Callout } from "@/components/ui/callout";
@@ -45,10 +46,10 @@ function TestLine({ result }: { result: scapi.TestResult | null }) {
   // A message the API wrote for a person (it carries a code) is shown whole:
   // MAIL_FROM_MISSING names its fix in its last words. A raw server reply is
   // cut, because it can run to a paragraph of protocol.
-  const error = String(result.error || tr("Failed"));
+  const error = serverWords(String(result.error || "")) || tr("Failed");
   return result.ok ? (
     <span className="micro text-[rgb(var(--ok))]">
-      ✓ {tr("Connected")}
+      ✓ {trc("Connected", "account")}
       {typeof result.smtp_host === "string" ? ` · ${result.smtp_host}` : ""}
     </span>
   ) : (
@@ -261,7 +262,7 @@ export function SystemEmailSection() {
                     : {}),
                 }));
               }}
-              placeholder="apikey / user"
+              placeholder={trc("apikey / user", "example")}
             />
           </Field>
           <Field
@@ -290,7 +291,7 @@ export function SystemEmailSection() {
                 setEmF((s) => ({ ...s, from: e.target.value }));
               }}
               onBlur={() => setTouched((t) => ({ ...t, from: true }))}
-              placeholder="name@company.com"
+              placeholder={trc("name@company.com", "example")}
             />
           </Field>
           <Field
@@ -317,7 +318,7 @@ export function SystemEmailSection() {
                 setEmF((s) => ({ ...s, reply_to: e.target.value }))
               }
               onBlur={() => setTouched((t) => ({ ...t, reply_to: true }))}
-              placeholder="name@company.com"
+              placeholder={trc("name@company.com", "example")}
             />
           </Field>
         </div>

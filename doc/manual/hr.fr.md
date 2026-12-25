@@ -35,7 +35,7 @@ Une section que vous ne pouvez pas ouvrir n'est pas dans la rangée. Sur un tél
 | [Discipline](/hr/discipline) | Les demandes d'explication, les sanctions, et ce qui suit des retards répétés | [Discipline](#time-discipline) |
 | [Présences](/hr/attendance) | Qui est au travail, qui est en retard, et les corrections | [Présences](#time-attendance), [Historique des présences](#time-history) |
 | [Congés](/hr/leave) | Les demandes, les soldes et les types de congé | [Congés](#time-leave), [Paramètres des congés](#time-leave-settings) |
-| [Formations et procédures](/hr/training) | Les sessions de formation, les procédures écrites, les tâches d'un nouveau collègue et le règlement intérieur | [Formations](#hiring-trainings), [Procédures](#hiring-procedures), [Intégration](#hiring-onboarding), [Règlement intérieur](#time-rules) |
+| [Formations et procédures](/hr/training) | Les séances de formation, les procédures écrites, les tâches d'un nouveau collègue et le règlement intérieur | [Formations](#hiring-trainings), [Procédures](#hiring-procedures), [Intégration](#hiring-onboarding), [Règlement intérieur](#time-rules) |
 
 ### Comment les sections travaillent ensemble {#hr-together}
 

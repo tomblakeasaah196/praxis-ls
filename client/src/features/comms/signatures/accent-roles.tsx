@@ -38,7 +38,7 @@ import { RadioGroup } from "@/components/ui/checkbox";
 import { ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { InfoHint } from "@/components/ui/info-hint";
 import * as api from "@/lib/mail-api";
@@ -116,7 +116,7 @@ function CustomColour({
         type="color"
         value={resolved || "#000000"}
         disabled={disabled}
-        aria-label={`${label}: ${tr("picker")}`}
+        aria-label={tv("{{label}}: {{value}}", { label, value: tr("picker") })}
         onChange={(e) => onChange(e.target.value)}
         className="h-9 w-9 flex-none cursor-pointer rounded border bg-transparent p-0.5"
       />
@@ -291,7 +291,7 @@ export function AccentRoles({
               {chosen === "custom" && (
                 <CustomColour
                   value={hexOf(r)}
-                  label={`${tr(copy ? copy.title : r.role)}: ${tr("Custom")}`}
+                  label={tv("{{label}}: {{value}}", { label: tr(copy ? copy.title : r.role), value: tr("Custom") })}
                   disabled={busy}
                   onChange={(v) => setHexDraft((d) => ({ ...d, [r.role]: v }))}
                 />

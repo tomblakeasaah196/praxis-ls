@@ -195,6 +195,13 @@ The name of a record or the reason somebody gave arrives in the middle of the li
 | `{{charges}}` | the same, with the server's "and" before the last one: "Handling, Crane Hire and Storage" | each like `{{named}}` |
 | `{{paper}}` | a paper and whose it is: "Driving licence 1234 · Paul Ndongo" | its type like `{{named}}`, the rest as it is |
 | `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
+| `{{people}}` | names, with how many more and what is said of each: "Awa Ngono (90%), Paul Atiock and 2 others" | the names as they are, the rest in French |
+| `{{kpis}}` | the measures of a review, with how many more | each as the review names it (`"Attendance_kpi"`), or as the company wrote it |
+| `{{task}}` | the name of a task or an event | in French when Praxis wrote it ("Follow up: invoice FA-2026-0012"), as typed when a person did |
+| `{{onday}}` | a day, with its hour: "Tue 1 Dec, 14:00" | the French way: « mar. 1 déc., 14:00 » |
+| `{{elapsed}}` | how long something lasted: "2d 4h" | « 2 j 4 h » |
+| `{{why}}` | a refusal of the server, inside a sentence of its own | in French when the refusal has some |
+| `{{reason}}`, `{{note}}`, `{{text}}` in an alert | what somebody wrote | as it is |
 
 ```json
 { "Your {{record}} was rejected. Reason: {{typed}}": "Votre demande est rejetée : {{record}}. Motif : {{typed}}" }

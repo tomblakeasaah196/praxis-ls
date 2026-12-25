@@ -251,7 +251,7 @@ function PaymentsPanel({
   }, [payments, requested, request.doc_number, unnumbered]);
 
   return (
-    <Panel title={tr("Disbursement")}>
+    <Panel title={trc("Disbursement", "payment")}>
       {/* One scale, so "paid" and "outstanding" are read against the request
           rather than against each other. */}
       <MeterGroup
@@ -933,7 +933,7 @@ export function CashRequest360({
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <span className="micro">{tr("Method")}</span>
+                <span className="micro">{trc("Method", "payment")}</span>
                 <span className="text-sm text-foreground">
                   {methodLabel(cr.disbursement_method)}
                 </span>

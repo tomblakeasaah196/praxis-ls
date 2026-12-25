@@ -130,7 +130,7 @@ const needId = (id, lang, ask) => {
 /** The phrases. Kept together so a reviewer can check the French in one place. */
 const ASK = {
   invoice: { en: "Which invoice?", fr: "Quelle facture ?" },
-  proforma: { en: "Which proforma?", fr: "Quel proforma ?" },
+  proforma: { en: "Which proforma?", fr: "Quelle facture proforma ?" },
   quotation: { en: "Which quotation?", fr: "Quel devis ?" },
   costing: { en: "Which costing?", fr: "Quel chiffrage ?" },
   po: { en: "Which purchase order?", fr: "Quel bon de commande ?" },
@@ -171,7 +171,7 @@ module.exports = [
     params: ["proforma_no?"],
     label_en: "Proforma", label_fr: "Proforma",
     describe_en: "Insert a proforma's reference, validity and amount.",
-    describe_fr: "Insérer la référence, la validité et le montant d'un proforma.",
+    describe_fr: "Insérer la référence, la validité et le montant d'une facture proforma.",
     resolve: (client, params, ctx) => require("../../finance/proforma/proforma.service")
       .get(client, needId(idFrom(params, ctx, "proforma"), ctx.lang, "proforma")),
     render: (d, lang) => ({

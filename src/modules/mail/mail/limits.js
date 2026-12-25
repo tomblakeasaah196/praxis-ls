@@ -100,7 +100,7 @@ function health(connection = {}, { now = new Date(), staleAfterHours = 6 } = {})
   const status = String(connection.status || "").toUpperCase();
   if (status === "ARCHIVED") return { level: "ARCHIVED", reason: "This mailbox was retired." };
   if (status === "DISABLED") return { level: "OFF", reason: "Syncing is switched off for this mailbox." };
-  if (status === "PENDING") return { level: "PENDING", reason: "Not verified yet — run a test to finish setting it up." };
+  if (status === "PENDING") return { level: "PENDING", reason: "Not verified yet. Run a test to finish setting it up." };
 
   const failures = Number(connection.consecutive_failures || 0);
   if (status === "ERROR" || failures >= 3) {

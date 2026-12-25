@@ -42,8 +42,9 @@ import {
 } from "@/components/ui/icons";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
-import { dateTimeFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { dateTimeFmt, fileSizeFmt } from "@/lib/format";
+import { tn, tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { recordKind } from "./arrange";
 import { canWriteFrom } from "./composer/can-write-from";
 import { useCan } from "@/lib/route-access";
@@ -99,7 +100,9 @@ function senderLabel(m: Pick<Message, "from_address" | "from_name" | "from_party
 
 const Composer = React.lazy(withChunkReload(() => import("./composer")));
 
-const MOVE_TO: MailFolder[] = ["INBOX", "ARCHIVE", "SPAM", "TRASH"];
+const MOVE_TO: Exclude<MailFolder, "ARCHIVE" | "SENT" | "DRAFTS">[] = ["INBOX", "SPAM", "TRASH"];
+/** Whole sentences: « Déplacer vers la corbeille » is not « Déplacer vers » and « Corbeille ». */
+const MOVE_LABEL = { INBOX: "Move to Inbox", SPAM: "Move to Spam", TRASH: "Move to Trash" };
 
 /** PR-0 origin tag → what to actually show a person. */
 function originNote(m: Message): string | null {
@@ -113,10 +116,7 @@ function originNote(m: Message): string | null {
  *  this pane a person compares at a glance ("is that the 12 MB scan?"). */
 function sizeLabel(bytes?: number | null): string {
   const n = Number(bytes || 0);
-  if (!n) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return n ? fileSizeFmt(n) : "";
 }
 
 /**
@@ -459,7 +459,7 @@ function MessageBody({
   const scheme = palette.scheme;
   const who = message.direction === "OUT"
     ? tr("Your message")
-    : `${tr("Message from")} ${senderLabel(message)}`;
+    : tv("Message from {{name}}", { name: senderLabel(message) });
   // Offered for a stranger only. Mail we sent needs no trust, and a sender who
   // failed verification must not be one click from permanent trust. Nor one
   // the sync could not read: there is nobody to trust.
@@ -646,7 +646,7 @@ function PeopleLine({ label, people, names }: { label: string; people: string[];
   const rest = people.length - shown.length;
   return (
     <p className="break-words text-xs text-muted-foreground">
-      <span className="font-medium">{`${label}: `}</span>
+      <span className="font-medium">{`${tv("{{label}}:", { label })} `}</span>
       {shown.map((address, i) => (
         <span key={address} title={address} className="text-foreground">
           {`${names[address.toLowerCase()] || address}${i < shown.length - 1 ? ", " : ""}`}
@@ -658,7 +658,7 @@ function PeopleLine({ label, people, names }: { label: string; people: string[];
           onClick={() => setAll(true)}
           className="ml-1 rounded font-medium text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {tv("+{{n}} more", { n: rest })}
+          {tn(rest, "+1 more", "+{{n}} more")}
         </button>
       )}
     </p>
@@ -704,11 +704,11 @@ function MessageBlock({
   const bcc = Array.isArray(message.bcc_address) ? message.bcc_address : [];
   // Who sent it, on both sides: which colleague wrote from the shared mailbox is
   // the question the tenant asked of the sent ones. Who received it is under it.
-  const who = `${tr("From")} ${
-    message.direction === "OUT" && message.origin_user_name
+  const who = tv("From {{name}}", {
+    name: message.direction === "OUT" && message.origin_user_name
       ? `${message.origin_user_name} <${message.from_address}>`
-      : senderLabel(message)
-  }`;
+      : senderLabel(message),
+  });
 
   // Wanted for the strip AND for inline images, which can exist on a message
   // whose only "attachments" are the pictures in its signature. Read off the
@@ -788,7 +788,7 @@ function MessageBlock({
             verdict={message.auth_verdict}
             detail={
               typeof message.auth_detail?.reason === "string"
-                ? message.auth_detail.reason
+                ? serverWords(message.auth_detail.reason)
                 : null
             }
           />
@@ -1154,9 +1154,9 @@ export function ThreadView({
               <DropdownItem onSelect={() => setReplying("REPLY_ALL")}>
                 <ReplyAllGlyph />
                 <span className="min-w-0">
-                  <span className="block">{`${tr("Reply All")} (${replyAllCc.length + replyTo.length})`}</span>
+                  <span className="block">{tv("Reply All ({{n}})", { n: replyAllCc.length + replyTo.length })}</span>
                   <span className="num block truncate text-xs text-muted-foreground">
-                    {`${tr("Also copies")} ${replyAllCc.join(", ")}`}
+                    {tv("Also copies {{addresses}}", { addresses: replyAllCc.join(", ") })}
                   </span>
                 </span>
               </DropdownItem>
@@ -1213,9 +1213,9 @@ export function ThreadView({
               <>
                 {/* Archive has its own button on the strip, so it is not offered
                     a second time here. */}
-                {MOVE_TO.filter((f) => f !== folder && f !== "ARCHIVE").map((f) => (
+                {MOVE_TO.filter((f) => f !== folder).map((f) => (
                   <DropdownItem key={f} onSelect={() => onMove(f)}>
-                    {`${tr("Move to")} ${tr(f.charAt(0) + f.slice(1).toLowerCase())}`}
+                    {tr(MOVE_LABEL[f])}
                   </DropdownItem>
                 ))}
                 <DropdownSeparator />
@@ -1261,7 +1261,7 @@ export function ThreadView({
             overrides it is one item down the `⋯` menu. */}
         {thread.stream === "SYSTEM" && thread.stream_reason && (
           <p className="mt-2 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
-            {tr("Filed as a notice:")} {thread.stream_reason}
+            {tv("Filed as a notice: {{reason}}", { reason: serverWords(thread.stream_reason) })}
           </p>
         )}
       </header>

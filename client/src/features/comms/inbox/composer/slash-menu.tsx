@@ -33,7 +33,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { LoadingRow } from "@/components/ui/states";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import type { CommandDescriptor } from "@/lib/mail-api";
 
 const LISTBOX_ID = "slash-menu";
@@ -110,7 +110,7 @@ export function SlashMenu({
       {loading && <LoadingRow label={tr("Loading commands…")} />}
       {!loading && matches.length === 0 && (
         <p className="px-3 py-2 text-sm text-muted-foreground">
-          {`${tr("No command matches")} “${query}”.`}
+          {tv("No command matches “{{typed}}”.", { typed: query })}
         </p>
       )}
       {matches.map((c, i) => (

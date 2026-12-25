@@ -16,7 +16,8 @@
  * fix list the rest of the mail surfaces show.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trx, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Modal, Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -115,10 +116,10 @@ function DnsRow({
         {check.ok === true && check.record && <CopyRow value={check.record} />}
         {check.ok === true && check.selector && (
           <div>
-            {tr("Selector:")} <span className="num">{check.selector}</span>
+            {trx("Selector: {{selector}}", { selector: <span className="num">{check.selector}</span> })}
           </div>
         )}
-        {check.ok === true && check.note && <div>{check.note}</div>}
+        {check.ok === true && check.note && <div>{serverWords(check.note)}</div>}
         {check.ok === false && check.suggest && check.suggest.length > 0 && (
           <div className="space-y-1">
             <div className="text-foreground">
@@ -129,7 +130,7 @@ function DnsRow({
             ))}
           </div>
         )}
-        {check.hint && <div>{check.hint}</div>}
+        {check.hint && <div>{serverWords(check.hint)}</div>}
         {check.ok === null && (
           <div className="pt-1 text-foreground">
             <Checkbox

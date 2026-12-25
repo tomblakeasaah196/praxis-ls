@@ -26,7 +26,7 @@
  * Employees see and answer their own cases in My HR (/workspace/my-hr?tab=discipline).
  */
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { hrDiscipline } from "@praxis/shared";
@@ -508,7 +508,7 @@ function SanctionDialog({
           <Textarea value={f.reason} onChange={(e) => set("reason", e.target.value)} rows={from?.preparedId ? 10 : 3} maxLength={5000} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("From")}>
+          <Field label={trc("From", "date")}>
             <DateField value={f.effective_date} onChange={(iso) => set("effective_date", iso)} />
           </Field>
           {f.type === "SUSPENSION" && (

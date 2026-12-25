@@ -51,7 +51,7 @@ export function SessionHistory({
           onChange={history.setState}
           options={[
             { value: "all", label: trc("All", "feminine") },
-            { value: "active", label: trc("Active", "feminine") },
+            { value: "active", label: trc("Active", "sessions") },
             { value: "ended", label: labels.ended },
             { value: "revoked", label: labels.revoked },
           ]}

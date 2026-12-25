@@ -23,7 +23,7 @@ Voici les rôles d'une entreprise qui démarre. La vôtre peut les changer dans
 | Super administrateur | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ce rôle consulte |
 | Direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
 | Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mes RH ») | Leurs propres notes et réponses |
-| Le responsable direct d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
+| Le responsable hiérarchique d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
 
 Personne ne décide de sa propre paie. Vous ne pouvez pas enregistrer une avance pour vous-même, corriger
 votre propre bulletin, vous noter à la place de votre responsable ni vous donner une prime : un collègue qui
@@ -106,10 +106,10 @@ points, puis sur **Discard Payroll** (« Supprimer la paie »). Le mois peut êt
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | A payroll run for *month* already exists | Il y a une seule paie par société et par mois | Ouvrez-la depuis **Run History** |
-| Something changed since this payroll was computed | Un salaire, une présence ou une retenue a changé après le calcul. Les noms sont donnés | Appuyez sur **Recompute**, puis soumettez |
+| Something changed since this payroll was computed (« Quelque chose a changé depuis le calcul de cette paie ») | Un salaire, une présence ou une retenue a changé après le calcul. Les noms sont donnés | Appuyez sur **Recompute**, puis soumettez |
 | Payroll is paid in XAF, and these salaries are in another currency: *names* | Praxis ne convertit jamais un salaire de lui-même | Passez le salaire en XAF sur la fiche de l'employé, puis recalculez |
 | Praxis prepares payroll only for companies in Cameroon. | La société est dans un autre pays, avec d'autres cotisations et d'autres impôts | Préparez la paie de cette société avec votre comptable sur place |
-| No payroll runs yet | Aucun mois n'a été lancé | Appuyez sur **New Run** |
+| No payroll runs yet (« Aucune paie pour l'instant ») | Aucun mois n'a été lancé | Appuyez sur **New Run** |
 
 ## Une paie {#pay-run-page screen=/hr/payroll}
 
@@ -243,10 +243,10 @@ En mode TEST, personne ne reçoit rien.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | A deduction in this payroll was paused or cancelled after it was computed: *names*. | Les montants ont été approuvés avec cette retenue | Reprenez la retenue, ou rejetez la paie et relancez-la |
-| The payroll was not posted | La comptabilité l'a refusée, pour la raison donnée. Rien n'a changé | Donnez la raison à votre comptable, puis validez de nouveau |
-| Validated. The payslips are not sealed: you have not been given this company's seal. | La paie est valable. Les bulletins ne portent pas de cachet | Demandez à la personne qui gère les signatures de vous donner le cachet ([Cachets des sociétés](#ws-company-seals)) |
+| The payroll was not posted (« La paie n'a pas été comptabilisée ») | La comptabilité l'a refusée, pour la raison donnée. Rien n'a changé | Donnez la raison à votre comptable, puis validez de nouveau |
+| Validated. The payslips are not sealed: you have not been given this company's seal. (« Validé. Les bulletins ne sont pas scellés : le cachet de cette société ne vous a pas été confié. ») | La paie est valable. Les bulletins ne portent pas de cachet | Demandez à la personne qui gère les signatures de vous donner le cachet ([Cachets des sociétés](#ws-company-seals)) |
 | The Pay List is ready once the payroll is validated. | Les montants peuvent encore changer | Validez d'abord |
-| Not posted to the ledger | Le mois est validé et n'est pas encore comptabilisé | Appuyez sur **Post to the Ledger** (« Comptabiliser ») |
+| Not posted to the ledger (« Non comptabilisée ») | Le mois est validé et n'est pas encore comptabilisé | Appuyez sur **Post to the Ledger** (« Comptabiliser ») |
 
 ## Quand une paie est fausse {#pay-wrong screen=/hr/payroll}
 
@@ -295,9 +295,9 @@ montant dû peut être retiré avec **Take Back** (« Retirer ») sur le même b
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| This payroll is already paid. Correct it on the employee's next payslip instead. | L'argent est parti | [Corrigez le bulletin suivant](#pay-correct) |
-| This payroll is not paid yet. Cancel it and run it again instead. | Personne n'a été payé | [Annulez-la](#pay-cancel) |
-| You cannot correct your own pay. Ask somebody else who approves payroll. | C'est votre bulletin | Demandez à un collègue |
+| This payroll is already paid. Correct it on the employee's next payslip instead. (« Cette paie est déjà payée. Corrigez-la plutôt sur le prochain bulletin de l'employé. ») | L'argent est parti | [Corrigez le bulletin suivant](#pay-correct) |
+| This payroll is not paid yet. Cancel it and run it again instead. (« Cette paie n'est pas encore payée. Annulez-la et relancez-la plutôt. ») | Personne n'a été payé | [Annulez-la](#pay-cancel) |
+| You cannot correct your own pay. Ask somebody else who approves payroll. (« Vous ne pouvez pas corriger votre propre paie. Demandez à une autre personne qui approuve la paie. ») | C'est votre bulletin | Demandez à un collègue |
 | *Name* left before *month*, so no payroll will pay this. | La personne n'aura pas de prochain bulletin | Payez-la avec une demande de décaissement |
 
 ## Retenues {#pay-deductions screen=/hr/payroll?tab=deductions}
@@ -406,12 +406,12 @@ Un changement après le calcul de la paie demande un **Recompute** (« Recalcule
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No signed instrument on file | La retenue n'a ni accord ni décision de justice | Utilisez **Attach the Paper**, ou continuez en sachant qu'elle peut être contestée |
-| These instalments never clear the deduction. | Le montant mensuel est trop petit pour le nombre de mois | Augmentez l'un des deux |
-| The employee has not signed this request yet | Il manque sa signature, donc elle ne peut pas être approuvée | Demandez-lui de signer dans Mes RH |
+| No signed instrument on file (« Aucun acte signé au dossier ») | La retenue n'a ni accord ni décision de justice | Utilisez **Attach the Paper**, ou continuez en sachant qu'elle peut être contestée |
+| These instalments never clear the deduction. (« Ces échéances ne soldent jamais la retenue. ») | Le montant mensuel est trop petit pour le nombre de mois | Augmentez l'un des deux |
+| The employee has not signed this request yet (« L'employé n'a pas encore signé cette demande ») | Il manque sa signature, donc elle ne peut pas être approuvée | Demandez-lui de signer dans Mes RH |
 | A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | Les Finances ont été sollicitées | Laissez les Finances payer |
-| You cannot record an advance for yourself. Ask somebody else who approves payroll. | C'est la vôtre | Demandez à un collègue |
-| Deductions waiting for a schedule | Des retenues sont en pause | Ouvrez chacune, vérifiez ses mois, puis appuyez sur **Save and Activate** (« Enregistrer et activer ») |
+| You cannot record an advance for yourself. Ask somebody else who approves payroll. (« Vous ne pouvez pas enregistrer une avance pour vous-même. Adressez-vous à une autre personne qui approuve la paie. ») | C'est la vôtre | Demandez à un collègue |
+| Deductions waiting for a schedule (« Retenues en attente d'un échéancier ») | Des retenues sont en pause | Ouvrez chacune, vérifiez ses mois, puis appuyez sur **Save and Activate** (« Enregistrer et activer ») |
 
 ## Évaluations {#hr-appraisals screen=/hr/appraisals}
 
@@ -425,7 +425,7 @@ saisies, et le résultat lui est communiqué. Une prime peut suivre, versée ave
 |---|---|
 | **Templates** (« Modèles ») | Les modèles d'indicateurs, un par intitulé de poste ([Modèles d'indicateurs](#hr-appraisal-templates)) |
 | **New Round** (« Nouvelle campagne ») | Lance une campagne ([Lancer une campagne](#hr-appraisal-new-round)) |
-| **Appraisals**, **Succession Plans** (« Plans de succession ») | Les deux vues de la page. La seconde est expliquée dans [Plans de succession](#hiring-succession) |
+| **Appraisals** (« Évaluations »), **Succession Plans** (« Plans de succession ») | Les deux vues de la page. La seconde est expliquée dans [Plans de succession](#hiring-succession) |
 | **Rounds** (« Campagnes ») | Les six dernières campagnes : l'étape, la période, et combien de personnes se sont notées ou ont été réglées. Un bouton affiche les plus anciennes |
 | **Ratings** (« Notes ») | Chaque indicateur noté : la personne, la note sur 5, son score pondéré et une éventuelle prime |
 
@@ -433,18 +433,18 @@ Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 
 | Étape | Ce qui se passe |
 |---|---|
-| **Open** | Chaque personne de la campagne se note. Les RH peuvent encore modifier les indicateurs de chacun |
-| **Scoring** (« Notation ») | Les autoévaluations sont verrouillées. Les notes sont saisies et chaque évaluation est soumise |
-| **Released** (« Publié ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
-| **Closed** (« Clôturé ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
+| **Open** (« Ouverte ») | Chaque personne de la campagne se note. Les RH peuvent encore modifier les indicateurs de chacun |
+| **Scoring** (« Notation ») | Les auto-évaluations sont verrouillées. Les notes sont saisies et chaque évaluation est soumise |
+| **Released** (« Publiée ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
+| **Closed** (« Clôturée ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
 
-Chaque responsable direct note les personnes qui lui sont rattachées, depuis son propre **My HR**
+Chaque responsable hiérarchique note les personnes qui lui sont rattachées, depuis son propre **My HR**
 (« Mes RH »), et personne d'autre ([Noter votre équipe](#ws-rate-team)). Il est informé quand la notation
 commence. Les Ressources humaines peuvent noter tout le monde, et elles seules changent les indicateurs,
 font avancer la campagne et publient les résultats.
 
 > **Tip:** Avant **Start Scoring**, vérifiez que chacun a le bon responsable sous **Reports To**
-> (« Rend compte à ») sur sa fiche. Une personne sans responsable direct est notée par les RH.
+> (« Rend compte à ») sur sa fiche. Une personne sans responsable hiérarchique est notée par les RH.
 
 ### Lancer une campagne {#hr-appraisal-new-round needs="MOD-13 approve"}
 
@@ -480,14 +480,14 @@ Seulement tant que la campagne est **Open**.
 
 1. Sur la campagne, appuyez sur **Reviews** (« Évaluations »), puis sur le nom de la personne.
 2. Appuyez sur **Add KPI** (« Ajouter un indicateur ») pour lui en donner un de plus, sur la croix à côté d'un indicateur
-   pour le retirer, ou saisissez une autre pondération.
-3. Ramenez les pondérations à 100 %. La notation ne commence pas tant que celles de tous n'y sont pas.
+   pour le retirer, ou saisissez un autre poids.
+3. Ramenez les poids à 100 %. La notation ne commence pas tant que ceux de tous n'y sont pas.
 
 ### Faire passer une campagne à l'étape suivante {#hr-appraisal-stage needs="MOD-13 approve"}
 
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals).
 2. Sur la campagne, appuyez sur le bouton de l'étape suivante :
-   - **Start Scoring** (« Commencer la notation ») sur une campagne ouverte. Les pondérations de chacun
+   - **Start Scoring** (« Commencer la notation ») sur une campagne ouverte. Les poids de chacun
      doivent totaliser 100 %.
    - **Release** (« Publier ») sur une campagne en cours de notation. Chaque évaluation doit d'abord être
      soumise.
@@ -529,7 +529,7 @@ donc appuyer de nouveau sans risque.
 6. Sous **Manager's Comments** (« Commentaires du responsable »), écrivez ce qui s'est bien passé, ce qui
    demande de l'attention et la suite. Le texte est enregistré quand vous quittez le champ. **Draft with
    AI** (« Rédiger avec l'IA ») vous donne un premier texte à modifier.
-7. Appuyez sur **Submit Review** (« Envoyer l'évaluation »). Chaque indicateur doit avoir une note.
+7. Appuyez sur **Submit Review** (« Soumettre l'évaluation »). Chaque indicateur doit avoir une note.
 
 Quand des indicateurs ont une note basse, l'évaluation les nomme, avec les [formations](#hiring-trainings) à venir.
 
@@ -580,16 +580,16 @@ elle affiche **Locked** (« Verrouillé »).
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No active employee matches who you chose | Les départements ou les personnes choisis ne comptent personne d'actif. | Choisissez d'autres départements ou d'autres personnes. |
-| This round would leave out *names*: they have no KPI template and the company default has no KPIs. | Certaines personnes n'auraient aucun indicateur. | Ajoutez des indicateurs au modèle par défaut dans [Modèles d'indicateurs](#hr-appraisal-templates), puis relancez la campagne. |
-| The weights must add up to 100% before scoring starts. Correct them for *names*. | Les indicateurs de quelqu'un pèsent plus ou moins que 100 %, ou l'un d'eux n'a pas de pondération. | [Modifiez ses indicateurs](#pay-round-kpis), puis commencez la notation. |
-| *n* reviews are still drafts. Submit them, then release the round. | Des évaluations ne sont pas encore soumises. | Ouvrez chacune et appuyez sur **Submit Review**, puis publiez la campagne. |
-| Rate every KPI before submitting. Still without a rating: *KPIs* | Ni vous ni les données n'avez donné de note. | Saisissez une note pour chacun. |
-| Say why you differ from the evidence | Votre note n'est pas celle calculée d'après les données, et vous n'avez pas donné de raison. | Écrivez une courte raison. |
-| No attendance recorded | Les données ne contiennent rien pour cet indicateur sur la période : il n'a pas de note calculée. | Notez-le vous-même. |
-| Praxis AI could not write a draft just now. Write your comment, or try again later. | L'IA n'était pas disponible. | Écrivez le commentaire vous-même. |
-| This reward was already paid in a validated payroll run and can't be changed | La prime a été versée. | Rien. Une nouvelle prime peut être recommandée sur une autre note. |
-| No appraisal rounds yet | Aucune campagne n'a été lancée. | Appuyez sur **New Round**. |
+| No active employee matches who you chose (« Aucun employé actif ne correspond à votre choix ») | Les départements ou les personnes choisis ne comptent personne d'actif. | Choisissez d'autres départements ou d'autres personnes. |
+| This round would leave out *names*: they have no KPI template and the company default has no KPIs. (« Cette campagne laisserait de côté *noms* : aucun modèle d'indicateurs ne s'applique, et le modèle par défaut de l'entreprise n'a pas d'indicateur. ») | Certaines personnes n'auraient aucun indicateur. | Ajoutez des indicateurs au modèle par défaut dans [Modèles d'indicateurs](#hr-appraisal-templates), puis relancez la campagne. |
+| The weights must add up to 100% before scoring starts. Correct them for *names*. (« Les poids doivent totaliser 100 % avant de commencer la notation. Corrigez-les pour *noms*. ») | Les indicateurs de quelqu'un pèsent plus ou moins que 100 %, ou l'un d'eux n'a pas de poids. | [Modifiez ses indicateurs](#pay-round-kpis), puis commencez la notation. |
+| *n* reviews are still drafts. Submit them, then release the round. (« *n* évaluations sont encore en brouillon. Soumettez-les, puis publiez la campagne. ») | Des évaluations ne sont pas encore soumises. | Ouvrez chacune et appuyez sur **Submit Review**, puis publiez la campagne. |
+| Rate every KPI before submitting. Still without a rating: *KPIs* (« Notez chaque indicateur avant de soumettre. Encore sans note : *indicateurs* ») | Ni vous ni les données n'avez donné de note. | Saisissez une note pour chacun. |
+| Say why you differ from the evidence (« Dites pourquoi vous vous écartez des données ») | Votre note n'est pas celle calculée d'après les données, et vous n'avez pas donné de raison. | Écrivez une courte raison. |
+| No attendance recorded (« Aucun pointage enregistré ») | Les données ne contiennent rien pour cet indicateur sur la période : il n'a pas de note calculée. | Notez-le vous-même. |
+| Praxis AI could not write a draft just now. Write your comment, or try again later. (« L'IA Praxis n'a pas pu rédiger de brouillon pour le moment. Écrivez votre commentaire, ou réessayez plus tard. ») | L'IA n'était pas disponible. | Écrivez le commentaire vous-même. |
+| This reward was already paid in a validated payroll run and can't be changed (« Cette prime a déjà été payée dans une paie validée et ne peut plus être modifiée ») | La prime a été versée. | Rien. Une nouvelle prime peut être recommandée sur une autre note. |
+| No appraisal rounds yet (« Aucune campagne d'évaluation pour le moment ») | Aucune campagne n'a été lancée. | Appuyez sur **New Round**. |
 
 ## Modèles d'indicateurs {#hr-appraisal-templates screen=/hr/appraisals}
 
@@ -600,8 +600,8 @@ modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des �
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Le nom d'un modèle | Par exemple *Accountant* |
-| **Default** (« Par défaut ») | Le modèle par défaut de l'entreprise : les indicateurs de toute personne dont le poste n'a pas de modèle, ou qui n'a pas d'intitulé de poste. Chaque entreprise en a un, nommé *Company Default* tant que vous ne le renommez pas |
+| Le nom d'un modèle | Par exemple *Accountant* (« Comptable ») |
+| **Default** (« Par défaut ») | Le modèle par défaut de l'entreprise : les indicateurs de toute personne dont le poste n'a pas de modèle, ou qui n'a pas d'intitulé de poste. Chaque entreprise en a un, nommé *Company Default* (« Modèle de l'entreprise ») tant que vous ne le renommez pas |
 | L'intitulé de poste | Le poste auquel le modèle s'applique |
 | **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Built In** (« Fourni ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
 | Les indicateurs | Chaque indicateur, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
@@ -611,13 +611,13 @@ modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des �
 
 ### Ce qu'est un indicateur {#hr-appraisal-kpi}
 
-Chaque indicateur a une pondération, et les pondérations d'un modèle totalisent 100. Un indicateur est de l'un de ces
+Chaque indicateur a un poids, et les poids d'un modèle totalisent 100. Un indicateur est de l'un de ces
 deux types :
 
 | Type | Ce qu'il contient | Comment il est noté |
 |---|---|---|
 | **Number** (« Nombre ») | Un **Target** (« Objectif ») et son **Unit** (« Unité ») : **%**, **Minutes**, **Hours** (« Heures »), **Days** (« Jours »), **Count** (« Nombre de fois »), **XAF** ou **EUR**. Il se lit *Target 1 hour* ou *Target 80 %* | À la main, ou d'après les données quand **Scored From** en désigne une |
-| **Words** (« Texte ») | **What Good Looks Like** (« Ce qui est attendu »), par exemple *Keeps clients informed of every delay* | À la main, sur la même échelle |
+| **Words** (« Texte ») | **What Good Looks Like** (« Ce qui est attendu »), par exemple *Keeps clients informed of every delay* (« Informe les clients de chaque retard ») | À la main, sur la même échelle |
 
 **Scored From** (« Noté d'après ») dit qui donne le premier chiffre :
 
@@ -627,7 +627,7 @@ deux types :
 | **Punctuality** (« Ponctualité ») | Les jours où la personne est arrivée en retard |
 | **Absence** | Les jours où elle était absente sans raison |
 | **Rule Breaches** (« Infractions au règlement ») | Les règles enfreintes et les sanctions reçues |
-| **Training Completion** (« Formations suivies ») | Les sessions de formation où elle était inscrite, et où elle est venue |
+| **Training Completion** (« Formations suivies ») | Les séances de formation où elle était inscrite, et où elle est venue |
 | **Target Attainment** (« Objectifs atteints ») | Le chiffre atteint, que vous saisissez dans l'évaluation, comparé à l'objectif |
 | **Prospects Gained** (« Prospects gagnés ») | Les prospects dont elle est responsable, arrivés pendant la période |
 | **Prospects Turned into Clients** (« Prospects devenus clients ») | Les prospects dont elle est responsable, devenus clients pendant la période |
@@ -655,9 +655,9 @@ même façon.
    des postes ou, pour un poste qu'elle n'a pas, par Praxis AI. Une note indique lequel :
    **From the Role Library** ou **Drafted by AI**.
    ![Un modèle proposé par la bibliothèque des postes](shot:hr-appraisal-template-new)
-5. Vérifiez chaque indicateur : changez son texte, son objectif, son unité ou sa pondération. Appuyez sur
+5. Vérifiez chaque indicateur : changez son texte, son objectif, son unité ou son poids. Appuyez sur
    **Add KPI** (« Ajouter un indicateur ») pour en ajouter un, ou sur la croix à côté d'un indicateur pour le retirer.
-6. Quand les pondérations indiquent **Weights total 100%** (« Les pondérations totalisent 100 % »),
+6. Quand les poids indiquent **Weights total 100%** (« Les poids totalisent 100 % »),
    appuyez sur **Save Template** (« Enregistrer le modèle »). Rien n'est enregistré avant.
 
 Pour écrire un modèle vous-même, passez **Draft with AI** et saisissez chaque indicateur. Si vous en avez déjà
@@ -679,17 +679,17 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Weights total 90%, not 100% | Les pondérations ne totalisent pas 100. **Save Template** attend qu'elles le fassent. | Modifiez les pondérations. |
-| There is already a template for that job title | Chaque poste a un seul modèle. | Appuyez plutôt sur **Edit** sur le modèle existant. |
-| Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later. | L'IA n'était pas disponible. | Saisissez les indicateurs, ou réessayez plus tard. |
+| Weights total 90%, not 100% (« Les poids totalisent 90 %, pas 100 % ») | Les poids ne totalisent pas 100. **Save Template** attend qu'ils le fassent. | Modifiez les poids. |
+| There is already a template for that job title (« Il y a déjà un modèle pour ce poste ») | Chaque poste a un seul modèle. | Appuyez plutôt sur **Edit** sur le modèle existant. |
+| Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later. (« L'IA Praxis n'a pas pu rédiger ce poste pour le moment. Ajoutez les indicateurs à la main, ou réessayez plus tard. ») | L'IA n'était pas disponible. | Saisissez les indicateurs, ou réessayez plus tard. |
 | No template was added: the role library has none for *roles* and Praxis AI could not draft them. | Ces postes ne sont pas dans la bibliothèque, et l'IA n'était pas disponible. | Ajoutez-les avec **New Template**. |
-| The company default cannot be deleted | Chaque entreprise garde un modèle par défaut. | Modifiez plutôt ses indicateurs. |
+| The company default cannot be deleted (« Le modèle par défaut de la société ne peut pas être supprimé ») | Chaque entreprise garde un modèle par défaut. | Modifiez plutôt ses indicateurs. |
 
 #### Voir aussi
 
 - [Rémunération](#ws-my-hr-pay) : ce qu'un employé voit de ses bulletins
 - [Évaluations](#ws-my-hr-reviews) : ce qu'un employé voit de son évaluation, et comment il y répond
-- [Se noter](#ws-rate-yourself) : la part de l'employé dans une campagne ouverte
+- [Vous noter vous-même](#ws-rate-yourself) : la part de l'employé dans une campagne ouverte
 - [Mettre à jour les taux pour une nouvelle loi de finances](#rates-where) : changer un taux de la CNPS ou
   d'un impôt
 

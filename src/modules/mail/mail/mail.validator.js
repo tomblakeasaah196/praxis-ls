@@ -583,7 +583,7 @@ const schemas = {
     email_connection_id: z.string().guid().nullable().optional(),
   }).refine(
     (v) => Boolean(v.email_identity_id) !== Boolean(v.email_connection_id),
-    { message: "Choose either a sender identity or a mailbox to send from — one, not both." },
+    { message: "Choose either a sender identity or a mailbox to send from: one, not both." },
   ),
 };
 

@@ -23,7 +23,8 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 
 export type UndoState = "held" | "cancelling" | "cancelled" | "gone" | "sent" | "failed";
 
@@ -72,7 +73,7 @@ export function UndoSendToast({
       {state === "held" && (
         <>
           <span className="text-sm">
-            {left > 0 ? `${tr("Sending in")} ${left}s` : tr("Sending…")}
+            {left > 0 ? tv("Sending in {{n}}s", { n: left }) : tr("Sending…")}
           </span>
           <Button size="sm" variant="outline" onClick={onUndo}>{tr("Undo")}</Button>
         </>
@@ -93,13 +94,13 @@ export function UndoSendToast({
       {state === "failed" && (
         <>
           <Pill tone="bad">{tr("Not sent")}</Pill>
-          <span className="text-sm">{error || tr("The mail server refused it. Open the Outbox to retry.")}</span>
+          <span className="text-sm">{serverWords(error) || tr("The mail server refused it. Open the Outbox to retry.")}</span>
         </>
       )}
       {state === "gone" && (
         <>
           <Pill tone="ok">{tr("Sent")}</Pill>
-          <span className="text-sm">{error || tr("Too late to undo: it has already left.")}</span>
+          <span className="text-sm">{serverWords(error) || tr("Too late to undo: it has already left.")}</span>
         </>
       )}
       <button

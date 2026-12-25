@@ -108,7 +108,7 @@ function classify({ relayIps, recipientIps, mxIps, hasMx = true } = {}) {
     ok: false,
     reason:
       "The relay hosts this domain but its mail is delivered elsewhere. Mail relayed through this "
-      + "server is being delivered to a local mailbox instead of the domain's real mail server — "
+      + "server is being delivered to a local mailbox instead of the domain's real mail server: "
       + "accepted, never delivered, and never bounced. Set this domain's mail routing on the relay "
       + "to a REMOTE mail exchanger.",
   };

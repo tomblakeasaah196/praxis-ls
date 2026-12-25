@@ -42,8 +42,8 @@ import { Panel } from "@/components/ui/panel";
 import { ChevronIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { localLabel } from "./use-mailbox-ops";
-import { tr, tv } from "@/lib/i18n";
+import { catalogueName, localLabel } from "./use-mailbox-ops";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -193,7 +193,7 @@ function BindModal({
               <optgroup label={tr("Shared Mailboxes")}>
                 {sendable.map((m) => (
                   <option key={m.email_connection_id} value={`mailbox:${m.email_connection_id}`}>
-                    {m.catalogue_label ? `${m.email_address} (${m.catalogue_label})` : m.email_address}
+                    {m.catalogue_label ? `${m.email_address} (${catalogueName(m)})` : m.email_address}
                   </option>
                 ))}
               </optgroup>
@@ -241,7 +241,7 @@ export function SendPointsSection() {
           // What a person can see being sent. A section with no line in use
           // yet still gets its row, so it can be set ahead of time.
           const lines = all.filter((r) => r.is_wired);
-          const label = GROUP_LABEL[g] ? tr(GROUP_LABEL[g]) : g;
+          const label = GROUP_LABEL[g] ? trc(GROUP_LABEL[g], "section") : g;
           const summary = sectionAddress(lines.length ? lines : all);
           const isOpen = open === g;
           const panelId = `send-points-${g}`;

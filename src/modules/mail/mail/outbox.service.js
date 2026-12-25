@@ -47,6 +47,7 @@ const events = require("./mail.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent } = require("../../../shared/events/emit");
 const { getSetting, putSetting } = require("../../../shared/config/settings");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 const { logger } = require("../../../config/logger");
 const { captureIfOurs } = require("../../../shared/observability/capture");
 
@@ -694,6 +695,18 @@ function retryPlan(err, attempts) {
   return { retryAt: new Date(Date.now() + backoff), code };
 }
 
+/** What the copy kept in Sent says when a message was written in TEST and went nowhere. */
+const NOT_DELIVERED = {
+  en: {
+    tag: "[TEST: NOT DELIVERED]", mode: "TEST MODE:", noSubject: "(no subject)",
+    body: "No message was delivered to these recipients. This is a sandbox sink record.",
+  },
+  fr: {
+    tag: "[TEST : NON ENVOYÉ]", mode: "MODE TEST :", noSubject: "(sans objet)",
+    body: "Aucun message n'a été envoyé à ces destinataires. Cette copie en garde seulement la trace.",
+  },
+};
+
 /**
  * Send one claimed row. Called only by the flusher, which already owns it.
  *
@@ -714,7 +727,7 @@ async function flushOne(client, row, deps = {}) {
       if (!allowance.allowed) {
         const retryAt = allowance.retryAt ? new Date(allowance.retryAt) : new Date(Date.now() + 300000);
         await repo.markAttemptFailed(client, row.email_send_queue_id, {
-          message: `Held by the mailbox's send limit; will try again at ${retryAt.toISOString()}.`,
+          message: `Held by the mailbox's send limit; will try again at ${retryAt.toISOString().slice(11, 16)} UTC.`,
           code: "SEND_RATE_LIMIT",
           retryAt,
         });
@@ -750,15 +763,17 @@ async function flushOne(client, row, deps = {}) {
       }).catch(() => { /* @silent:storage the audit row is secondary to the send */ });
     }
 
+    // The copy kept in Sent says it went nowhere, in the language its sender reads.
+    const kept = p.testMode ? NOT_DELIVERED[await appLanguage(client, row.user_id)] || NOT_DELIVERED.en : null;
     const message = await recordOutbound(client, conn, {
       ...res,
       to: p.to, cc: p.cc || [],
-      subject: p.testMode ? `[TEST: NOT DELIVERED] ${p.subject || "(no subject)"}` : p.subject,
+      subject: p.testMode ? `${kept.tag} ${p.subject || kept.noSubject}` : p.subject,
       html: p.testMode
-        ? `<p><strong>TEST MODE:</strong> No message was delivered to these recipients. This is a sandbox sink record.</p>${p.html || ""}`
+        ? `<p><strong>${kept.mode}</strong> ${kept.body}</p>${p.html || ""}`
         : p.html,
       text: p.testMode
-        ? `TEST MODE: No message was delivered to these recipients. This is a sandbox sink record.\n\n${p.text || ""}`
+        ? `${kept.mode} ${kept.body}\n\n${p.text || ""}`
         : p.text,
       references: p.references, inReplyTo: p.inReplyTo, threadIndex: p.threadIndex || null,
       // The conversation it was written in, for a reply (see recordOutbound),

@@ -1093,7 +1093,7 @@ export function RegieDetail({
           )}
           {canQuery && (
             <Button variant="outline" onClick={() => setDialog("query")}>
-              {tr("Query")}
+              {trc("Query", "button")}
             </Button>
           )}
           {canWriteOff && (

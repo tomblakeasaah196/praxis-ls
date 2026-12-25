@@ -39,7 +39,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { LoadingRow } from "@/components/ui/states";
 import { VoiceInput } from "@/components/voice-input";
 import { reportActionError } from "@/lib/action-error";
-import i18n, { tr } from "@/lib/i18n";
+import { screenLang, tn, tr, trx, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/mail-api";
 
 const TONES: { value: api.AssistTone; label: string }[] = [
@@ -62,7 +63,7 @@ const ACTIONS: { value: api.AssistAction; label: string }[] = [
 ];
 
 /** A summary is for the person reading, so it is in the language of their screen. */
-const readerLanguage = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : "en");
+const readerLanguage = (): "en" | "fr" => screenLang();
 
 /** Sources, withheld, fence — the three things that make a draft checkable. */
 export function DraftProvenance({ draft }: { draft: api.AssistDraft }) {
@@ -81,7 +82,7 @@ export function DraftProvenance({ draft }: { draft: api.AssistDraft }) {
           {sources.map((s, i) => (
             <span key={s.key}>
               <span>{i > 0 ? " · " : ""}</span>
-              <span className="font-medium text-foreground">{s.label}</span>
+              <span className="font-medium text-foreground">{serverWords(s.label)}</span>
               <span>{` (${s.count})`}</span>
             </span>
           ))}
@@ -94,15 +95,16 @@ export function DraftProvenance({ draft }: { draft: api.AssistDraft }) {
         <p className="text-xs text-muted-foreground">
           {tr("Not used:")}{" "}
           {withheld.map((w, i) => (
-            <span key={w.key}>{`${i > 0 ? " · " : ""}${w.label} (${w.reason})`}</span>
+            <span key={w.key}>{`${i > 0 ? " · " : ""}${serverWords(w.label)} (${serverWords(w.reason)})`}</span>
           ))}
         </p>
       )}
 
       {fence && !fence.ok && (
         <Callout tone="warn" title={tr("Check these before you send.")}>
-          {tr("Nothing in the record supports")}{" "}
-          <span className="num font-medium">{fence.violations.join(", ")}</span>. {tr("The assistant wrote them anyway: either correct them or delete them.")}
+          {trx("Nothing in the record supports {{figures}}. The assistant wrote them anyway: either correct them or delete them.", {
+            figures: <span className="num font-medium">{fence.violations.join(", ")}</span>,
+          })}
         </Callout>
       )}
 
@@ -419,14 +421,14 @@ export function AssistToolbar({
           speaker can see what the tidy-up changed rather than trusting it. */}
       {result?.transcript && (
         <p className="text-xs text-muted-foreground">
-          {`${tr("Heard:")} “${result.transcript}”`}
+          {tv("Heard: “{{typed}}”", { typed: result.transcript })}
         </p>
       )}
 
       {result?.note && (
         // The honest branch: a thread bound to nothing, or every source
         // withheld. Both are fixable, and they are fixed differently.
-        <p className="text-xs text-muted-foreground">{result.note}</p>
+        <p className="text-xs text-muted-foreground">{serverWords(result.note)}</p>
       )}
       {result && <DraftProvenance draft={result} />}
     </div>
@@ -508,7 +510,7 @@ export function ThreadSummary({
             than something we do, and bill for, on every open. */}
         {!data.not_needed && data.stale_by ? (
           <Pill tone="warn">
-            {`${data.stale_by} ${data.stale_by === 1 ? tr("newer message") : tr("newer messages")}`}
+            {tn(data.stale_by, "{{n}} newer message", "{{n}} newer messages")}
           </Pill>
         ) : null}
         <span className="ml-auto flex items-center gap-1">
@@ -523,13 +525,13 @@ export function ThreadSummary({
         </span>
       </div>
       {data.not_needed ? (
-        <p className="text-xs text-muted-foreground">{data.note}</p>
+        <p className="text-xs text-muted-foreground">{serverWords(data.note)}</p>
       ) : (
         <p className="whitespace-pre-wrap text-sm">{data.summary}</p>
       )}
       {!data.not_needed && data.next_action && (
         <p className="border-l-2 border-primary pl-2 text-sm">
-          <span className="font-semibold">{`${tr("Next Step")}: `}</span>
+          <span className="font-semibold">{`${tv("{{label}}:", { label: tr("Next Step") })} `}</span>
           <span>{data.next_action}</span>
         </p>
       )}

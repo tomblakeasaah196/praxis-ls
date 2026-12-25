@@ -3,7 +3,7 @@
  * that shows one: Discipline, the employee's page and My HR. A sanction read
  * "In Effect" on one, "Active" on another and "In Force" on the third (TIM-46).
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, todayISO } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
 import type { hrDiscipline } from "@praxis/shared";
@@ -33,7 +33,7 @@ export const sanctionTypeLabel = (type?: string | null) => (type ? tr(SANCTION_T
 const upcoming = (status?: string | null, from?: string | null) => status === "ACTIVE" && Boolean(from) && String(from).slice(0, 10) > todayISO();
 /** `from` is the sanction's first day, so one that has not begun says so. */
 export const sanctionStatusLabel = (status?: string | null, from?: string | null) =>
-  !status ? "" : upcoming(status, from) ? tr("Upcoming") : tr(SANCTION_STATUS[status]?.label || status);
+  !status ? "" : upcoming(status, from) ? tr("Upcoming") : trc(SANCTION_STATUS[status]?.label || status, "sanction");
 export const sanctionStatusTone = (status?: string | null, from?: string | null): Tone =>
   upcoming(status, from) ? "warn" : (SANCTION_STATUS[status || ""]?.tone ?? "mute");
 

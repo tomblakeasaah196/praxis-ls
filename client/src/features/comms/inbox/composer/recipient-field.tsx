@@ -63,7 +63,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { Pill } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc, trWords, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { addressTokens, bareAddress, isAddress, splitAddressList } from "./addresses";
 
@@ -203,7 +203,7 @@ export function RecipientField({
       .map((e) => ({ key: `extra:${e.email}`, name: e.name || e.email, email: e.email, note: e.note || tr("On this document") })),
     ...results
       .filter((r) => !chosen.has(String(r.email).toLowerCase()))
-      .map((r) => ({ key: `${r.type}:${r.id}`, name: r.name, email: r.email, note: r.type })),
+      .map((r) => ({ key: `${r.type}:${r.id}`, name: r.name, email: r.email, note: trWords(r.type) })),
   ];
 
   // A highlight that survives the list changing points at a different person
@@ -253,7 +253,7 @@ export function RecipientField({
                 type="button"
                 disabled={disabled}
                 onClick={() => remove(i)}
-                aria-label={`${tr("Remove")} ${a}`}
+                aria-label={tv("Remove {{name}}", { name: a })}
                 className="rounded px-0.5 text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
                 ×
@@ -335,7 +335,7 @@ export function RecipientField({
               else if (term.trim()) commit(term);
             }
           }}
-          placeholder={chips.length ? tr("Add another…") : (placeholder || "name@company.cm")}
+          placeholder={chips.length ? tr("Add another…") : (placeholder || trc("name@company.cm", "example"))}
           className={cn(
             "h-6 min-w-40 flex-1 bg-transparent px-1 text-[13px] outline-none",
             "placeholder:text-muted-foreground disabled:cursor-not-allowed",
@@ -356,7 +356,7 @@ export function RecipientField({
           which of four it means. */}
       {bad.length > 0 && (
         <p id={`${id}-invalid`} className="mt-1 text-[0.6875rem] text-[rgb(var(--bad))]">
-          {`${bad.map((a) => `"${a}"`).join(", ")} ${bad.length > 1 ? tr("are not email addresses") : tr("is not an email address")}`}
+          {tn(bad.length, "{{addresses}} is not an email address", "{{addresses}} are not email addresses", { addresses: bad.map((a) => tv("\"{{typed}}\"", { typed: a })).join(", ") })}
         </p>
       )}
 

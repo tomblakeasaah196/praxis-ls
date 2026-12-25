@@ -825,7 +825,7 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
             that said nothing. */}
         {task.is_blocked && (
           <Pill tone="warn">
-            {task.blocking_count ? trc("Blocked by {{n}}", "task", { n: task.blocking_count }) : trc("Blocked", "task")}
+            {task.blocking_count ? tn(task.blocking_count, "Blocked by 1", "Blocked by {{n}}", "task") : trc("Blocked", "task")}
           </Pill>
         )}
         {/* 13975: the hold's own sentence on the card, truncated — the one line

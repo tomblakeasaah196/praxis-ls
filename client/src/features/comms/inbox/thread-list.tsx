@@ -37,7 +37,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { fmtRelative } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
 import type { MailArrange } from "@/lib/preferences";
@@ -64,6 +65,7 @@ function Flag({
   subject: string;
 }) {
   return (
+    // @access:open drawn only where the list was given onStar, which it is for a reader who may edit
     <button
       type="button"
       aria-pressed={on}
@@ -71,7 +73,7 @@ function Flag({
       // is what reaches this from the keyboard.
       tabIndex={-1}
       aria-label={
-        on ? `${tr("Remove Flag")} ${subject}` : `${tr("Flag")} ${subject}`
+        on ? tv("Remove Flag {{subject}}", { subject }) : tv("Flag {{subject}}", { subject })
       }
       onClick={(e) => {
         e.stopPropagation();
@@ -170,7 +172,7 @@ function RowMarks({ thread }: { thread: Thread }) {
           unlike the other two it is a CLAIM the product made about the
           conversation rather than a fact about it. */}
       {thread.stream === "SYSTEM" && (
-        <span className="shrink-0" title={thread.stream_reason || undefined}>
+        <span className="shrink-0" title={serverWords(thread.stream_reason) || undefined}>
           <Pill tone="mute">{tr("Notice")}</Pill>
         </span>
       )}
@@ -589,7 +591,7 @@ export function ThreadList({
                 span, and a page the browser has translated crashes when React
                 takes away one of several texts in it (FRONTEND_GUIDE §3.5). */}
             <span className="num text-xs text-muted-foreground">
-              {`${selected.size} ${tr("selected")}`}
+              {tn(selected.size, "1 selected", "{{n}} selected", "conversation")}
             </span>
             {can("edit") && BULK
               // "Move to Trash" while reading Trash is a no-op dressed as an
@@ -621,7 +623,9 @@ export function ThreadList({
         ) : (
           <>
             <span className="num text-xs text-muted-foreground">
-              {`${threads.length}${hasMore ? "+" : ""} ${threads.length === 1 ? tr("conversation") : tr("conversations")}`}
+              {hasMore
+                ? tv("{{n}}+ conversations", { n: threads.length })
+                : tn(threads.length, "{{n}} conversation", "{{n}} conversations")}
             </span>
             {/* The "Empty Trash" the product did not have — `thread.service`'s
                 own words for the endpoint it shipped without a screen. */}
@@ -655,7 +659,7 @@ export function ThreadList({
             bulkFailures.length === 1
               ? tr("1 conversation could not be updated:")
               : tv("{{n}} conversations could not be updated:", { n: bulkFailures.length }),
-            ...new Set(bulkFailures.map((f) => f.error)),
+            ...new Set(bulkFailures.map((f) => serverWords(f.error))),
           ].join(" ")}
         </div>
       )}

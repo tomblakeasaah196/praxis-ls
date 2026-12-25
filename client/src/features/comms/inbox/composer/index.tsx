@@ -41,7 +41,8 @@ import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { ClockIcon, MicIcon, SendIcon, SparklesIcon, XIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
-import { tr } from "@/lib/i18n";
+import { screenLang, tr, trc, trx, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/mail-api";
@@ -288,7 +289,7 @@ export function Composer({
   const [pasteMessage, setPasteMessage] = React.useState<string | null>(null);
 
   const [slash, setSlash] = React.useState<{ open: boolean; query: string }>({ open: false, query: "" });
-  const commands = useResource(() => api.listCommands(), []);
+  const commands = useResource(() => api.listCommands(screenLang()), []);
 
   const docRef = React.useRef<JSONContent | null>(null);
   const dirtyRef = React.useRef<Record<string, unknown>>({});
@@ -663,7 +664,7 @@ export function Composer({
     if (!editor) return;
     try {
       const res = await api.runCommand(c.key, {
-        entity_ref: writtenFrom, email_thread_id: threadId,
+        entity_ref: writtenFrom, email_thread_id: threadId, lang: screenLang(),
       });
       // Replace the "/word" the user typed, then insert the block.
       const { state } = editor;
@@ -718,7 +719,7 @@ export function Composer({
           // `target="_blank"`: the link opens a fresh browser tab, never
           // inside whatever embedded view the recipient reads mail in.
           `<p>${a.filename || tr("Document")}: <a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a> ` +
-          `<em>(${tr("expires")} ${dateDmy(link.expires_at)})</em></p>`,
+          `<em>(${tv("expires {{date}}", { date: dateDmy(link.expires_at) })})</em></p>`,
         )
         .run();
       await detach(a.email_attachment_id);
@@ -894,7 +895,7 @@ export function Composer({
         )}
         {answeredIn && (
           <p className="text-xs text-muted-foreground">
-            {`${tr("This conversation keeps a copy, for everyone who reads")} ${answeredIn}.`}
+            {tv("This conversation keeps a copy, for everyone who reads {{address}}.", { address: answeredIn })}
           </p>
         )}
         {fromShared && (
@@ -1173,7 +1174,7 @@ export function Composer({
       {heldByOther && (
         <div role="status" className="border-t border-border bg-warning/10 px-3 py-2 text-xs">
           <p>
-            {`${heldByOther.locked_by_name || tr("A colleague")} ${tr("started replying to this conversation")}${heldByOther.seconds_remaining ? ` ${tr("a moment ago")}` : ""}. ${tr("You can carry on: this is a heads-up, not a lock on the reply.")}`}
+            {`${tv(heldByOther.seconds_remaining ? "{{name}} started replying to this conversation a moment ago." : "{{name}} started replying to this conversation.", { name: heldByOther.locked_by_name || tr("A colleague") })} ${tr("You can carry on: this is a heads-up, not a lock on the reply.")}`}
           </p>
         </div>
       )}
@@ -1186,12 +1187,12 @@ export function Composer({
         <div role="status" className="border-t border-border bg-warning/10 px-3 py-2 text-xs">
           {recipients.hard.map((r) => (
             <p key={r.email}>
-              <strong>{r.email}</strong> {tr("has hard-bounced: the mailbox does not exist. Sending again will not reach anyone.")}
+              {trx("{{address}} has hard-bounced: the mailbox does not exist. Sending again will not reach anyone.", { address: <strong>{r.email}</strong> })}
             </p>
           ))}
           {recipients.soft.map((r) => (
             <p key={r.email}>
-              <strong>{r.email}</strong> {tr("has been failing: mail to it may not arrive.")}
+              {trx("{{address}} has been failing: mail to it may not arrive.", { address: <strong>{r.email}</strong> })}
             </p>
           ))}
         </div>
@@ -1201,7 +1202,7 @@ export function Composer({
           the message — so they are about what will actually be sent. */}
       {warnings.length > 0 && (
         <div role="status" className="border-t border-border bg-warning/10 px-3 py-2 text-xs">
-          {warnings.map((w) => <p key={w}>{w}</p>)}
+          {warnings.map((w) => <p key={w}>{serverWords(w)}</p>)}
         </div>
       )}
       {/* §8.8. Warnings ride along and refuse nothing; the one hard block asks
@@ -1274,7 +1275,7 @@ export function Composer({
               away. */}
           {draftId && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>
-              {tr("Discard")}
+              {trc("Discard", "draft")}
             </Button>
           )}
         </span>
@@ -1308,7 +1309,7 @@ export function Composer({
 
       {queued && queued.undo_seconds === 0 && (
         <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground" role="status">
-          {`${tr("Scheduled for")} ${dateTimeFmt(queued.release_at)}. ${tr("You can cancel it from the outbox until then.")}`}
+          {tv("Scheduled for {{when}}. You can cancel it from the outbox until then.", { when: dateTimeFmt(queued.release_at) })}
         </div>
       )}
     </section>

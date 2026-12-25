@@ -425,7 +425,6 @@
   "<meta name=\"color-scheme\" content=\"${…}\">"
  ],
  "client/src/features/comms/inbox/pending.tsx": [
-  "The mail server refused it and the queue has stopped trying.… #048f3a92",
   "s.why"
  ],
  "client/src/features/comms/inbox/thread-arrange.tsx": [
@@ -435,55 +434,18 @@
   "Fwd: ${…}",
   "Re: ${…}"
  ],
- "client/src/features/comms/inbox/work/binding.tsx": [
-  "client:… or dossier:…"
- ],
  "client/src/features/comms/mail-setup-wizard.tsx": [
   "YourCo Billing"
- ],
- "client/src/features/comms/setup.tsx": [
-  "apikey / user"
- ],
- "client/src/features/comms/setup/mailboxes.tsx": [
-  "Company Info"
  ],
  "client/src/features/comms/setup/my-mailbox.tsx": [
   "Ada Lovelace"
  ],
- "client/src/features/comms/signatures/accent-roles.tsx": [
-  "Accent Marks",
-  "Accent deep",
-  "Accent glow",
-  "Edges and Background",
-  "Name and Headline",
-  "The card's border, its background tint and the middle of the top bar.",
-  "The dash beside the job title, and the phone and website icons.",
-  "The person's name, the website, the motto and the divider rule."
- ],
- "client/src/features/comms/signatures/card-preview.tsx": [
-  "Email signature preview",
-  "No signature to preview yet."
- ],
- "client/src/features/comms/signatures/delivery-tab.tsx": [
-  "Signatures are switched on",
-  "The card image renders",
-  "The card layout is the active one",
-  "The card's fonts are loaded",
-  "The image address is publicly servable",
-  "The image renderer is installed",
-  "The image uploads and can be fetched"
- ],
- "client/src/features/comms/signatures/designer-tab.tsx": [
-  "Shown only if the template asks for it"
- ],
  "client/src/features/comms/signatures/templates-tab.tsx": [
   "Bureau européen",
-  "CONFIDENTIALITY NOTICE: This email is confidential.",
   "European Office",
   "Faire bouger le fret. Faire bouger l'Afrique.",
   "Head Office",
   "Moving cargo. Moving Africa.",
-  "New domain: we have moved to example.com.",
   "Siège social"
  ],
  "client/src/features/control/hub.tsx": [
@@ -2937,7 +2899,6 @@
   "0x4AAAAAAA…",
   "Cloudflare Turnstile, on the message button, the contact for… #891a6204",
   "Cloudflare accepted the secret key.",
-  "Company name",
   "Every message from the message button and the contact form i… #7dfab5b1",
   "Inbox Address",
   "No Password Yet",
@@ -4176,7 +4137,6 @@
   "That is not an answer table."
  ],
  "src/modules/ai/assistant/assistant.service.js": [
-  "Conversation not found",
   "That answer is not one of yours.",
   "That table is not part of one of your answers."
  ],
@@ -4857,7 +4817,6 @@
  "src/modules/hr/training/training.service.js": [
   "An attendee needs an employee",
   "Couldn't transcribe that clip. Try again.",
-  "Expected a base64 audio data URL",
   "No notes or recording have been captured for this session yet.",
   "Not on this session's roster",
   "Nothing was recorded. Hold the mic a little longer",
@@ -4883,7 +4842,6 @@
   "Candidate not found",
   "Choose the company that is hiring.",
   "Couldn't transcribe that recording. Try again, or type your answer.",
-  "Expected a base64 audio data URL",
   "Nothing was recorded. Try holding the button a little longer",
   "Open the vacancy before publishing it to the careers page",
   "The AI didn't return a usable assessment. The previous score… #9939e410",
@@ -4905,357 +4863,24 @@
  "src/modules/hr/vacancy/vacancy.validator.js": [
   "The top of the salary band must not be below the bottom"
  ],
- "src/modules/mail/assist/assist.guardrails.js": [
-  "A financial document to a domain that is not verified. Type… #a4838709",
-  "Drafting in {{draftLanguage}} to a party whose preferred lan… #9d8925e6",
-  "More than 10 recipients on this send.",
-  "The body says something is attached, but nothing is.",
-  "This looks like a bank-detail change from an unverified sender.",
-  "Unresolved placeholder in the draft."
- ],
- "src/modules/mail/assist/assist.service.js": [
-  "Expected a base64 audio data URL.",
-  "Expected audio, got an unlabelled file.",
-  "Expected audio, got {{mimeType}}.",
-  "Mail AI is off for this tenant.",
-  "Mail AI is unavailable: not enabled.",
-  "Mail AI is unavailable: {{reason}}.",
-  "No such assist action: {{action}}",
-  "Nothing was dictated.",
-  "Nothing was recorded. Hold the button while you speak.",
-  "That recording could not be transcribed. Try again, or type… #b006961c",
-  "There is nothing to rewrite.",
-  "There is nothing to translate.",
-  "Thread not found",
-  "Translate to 'en' or 'fr'.",
-  "Voice input is not set up on this workspace. Type your messa… #b145f8b3"
- ],
- "src/modules/mail/assist/ocr.service.js": [
-  "Attachment extraction is off for this tenant.",
-  "Attachment not found",
-  "OCR is unavailable: not enabled.",
-  "OCR is unavailable: {{reason}}.",
-  "That extraction is not awaiting review.",
-  "That extraction is not open.",
-  "This attachment has no stored bytes to read.",
-  "extraction not found"
- ],
- "src/modules/mail/binding/binding.service.js": [
-  "suggestion not found"
- ],
- "src/modules/mail/binding/intake.service.js": [
-  "\"{{code}}\" is not a document type in this tenant.",
-  "This attachment has already been dealt with.",
-  "a document type is required to file this",
-  "suggestion not found"
- ],
- "src/modules/mail/binding/mail-context.service.js": [
-  "client not found",
-  "context not found",
-  "supplier not found"
- ],
- "src/modules/mail/binding/mention.service.js": [
-  "That employee has no user account, so they cannot be mentioned."
- ],
- "src/modules/mail/binding/notes.service.js": [
-  "a note needs an author"
- ],
- "src/modules/mail/deliverability/deliverability.service.js": [
-  "DMARC check could not complete right now.",
-  "No DMARC record at _dmarc.{{domain}}. Add a TXT record start… #0f636ff6",
-  "No DMARC record at _dmarc.{{domain}}. Add a TXT record start… #93f45588"
- ],
- "src/modules/mail/deliverability/ptr.js": [
-  "No PTR record for {{ip}}. Ask the host to publish reverse DN… #a055731c"
- ],
- "src/modules/mail/deliverability/rbl.js": [
-  "RBL checks need an IPv4 sending address.",
-  "This IP is listed on {{l}}. Mail from it will be refused or… #2cc152e0"
- ],
- "src/modules/mail/deliverability/route-check.js": [
-  "The recipient domain could not be resolved to an IP.",
-  "The recipient domain publishes no MX record.",
-  "The recipient's MX hosts could not be resolved to IPs.",
-  "The relay does not host this domain, so it will route by MX.",
-  "The relay host could not be resolved to an IP.",
-  "The relay hosts this domain but its mail is delivered elsewh… #3516784f",
-  "The relay is this domain's own mail server."
- ],
- "src/modules/mail/mail/access.js": [
-  "A personal mailbox cannot be shared. Hand it over to a team… #015acd26",
-  "That is a company mailbox. Only a company mail administrator… #c6ff66f9",
-  "That is somebody else's personal mailbox. Only the person it… #6c6907f4",
-  "You do not have permission to {{what}} on this mailbox.",
-  "mailbox not found",
-  "manage members or settings",
-  "read mail",
-  "role must be one of {{ROLES}}",
-  "send mail"
- ],
- "src/modules/mail/mail/attachment.service.js": [
-  "Choose a file to attach",
-  "The attachment filename must be between 1 and 255 characters",
-  "attachment not found on that draft",
-  "draft not found"
- ],
- "src/modules/mail/mail/autodiscover.js": [
-  "A full email address is needed to check whether its mail is on Zoho.",
-  "A full email address is needed to work out the cPanel settings.",
-  "a full email address is required"
- ],
  "src/modules/mail/mail/commands.service.js": [
   "Introuvable.",
-  "That command is not enabled yet.",
-  "There is no /{{key}} command.",
-  "Vous n'avez pas accès aux données de /{{key}}.",
-  "You do not have access to the data behind /{{key}}."
- ],
- "src/modules/mail/mail/dns-check.js": [
-  "Add a TXT record on {{domain}} with one of the suggested val… #0034e3f3",
-  "DKIM check couldn't complete right now — tick the box below… #768439fd",
-  "MX check couldn't complete right now — tick the box below on… #b680eb14",
-  "No DKIM key found under {{n}} known selectors ({{value}} and… #13bbc8b8",
-  "No MX records on {{domain}}. Sending via a relay can work wi… #c31f589a",
-  "SPF check couldn't complete right now — tick the box below o… #e5a2f6c2",
-  "SPF on {{parent}} could not be read right now. Verify again in a moment.",
-  "The domain has no MX records. Add MX records at your DNS hos… #5417c155"
- ],
- "src/modules/mail/mail/image-trust.service.js": [
-  "sender must be an email address",
-  "trusted sender not found"
+  "Vous n'avez pas accès aux données de /{{key}}."
  ],
  "src/modules/mail/mail/limits.js": [
-  "Connected. The first sync is on its way.",
-  "Failed to connect {{failures}} times in a row.",
-  "Failed to connect {{failures}} times in a row. Trying again… #202c96c6",
-  "Failed to connect {{failures}} times in a row. Trying again… #29edff24",
-  "Failed to connect {{failures}} times in a row. Trying again… #7292e875",
-  "Failed to connect {{failures}} times in a row. Trying again… #9052e7ad",
   "Failed to connect {{failures}} times in a row.. Trying again… #12da886e",
   "Failed to connect {{failures}} times in a row.. Trying again… #40264bd0",
   "Failed to connect {{failures}} times in a row.. Trying again… #bed387fe",
-  "Failed to connect {{failures}} times in a row.. Trying again… #ffbd99ed",
-  "Failing to connect: {{last_error}}",
-  "Failing to connect: {{last_error}} Trying again in about {{hours}} hour.",
-  "Failing to connect: {{last_error}} Trying again in about {{h… #466aea05",
-  "Failing to connect: {{last_error}} Trying again in about {{m… #606ea9df",
-  "Failing to connect: {{last_error}} Trying again in about {{m… #f48b31e1",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #08688cf5",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #2f45501e",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #3418b5bf",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #dde9e904",
-  "Last attempt failed; still retrying.",
-  "Last {{failures}} attempts failed; still retrying.",
-  "No successful sync for {{hours}} hours.",
-  "Not verified yet — run a test to finish setting it up.",
-  "Paused: the mail server refused this mailbox's password, so… #2ab10854",
-  "Syncing is switched off for this mailbox.",
-  "This mailbox was retired."
- ],
- "src/modules/mail/mail/mail.commands.js": [
-  "Signatures are not enabled yet."
- ],
- "src/modules/mail/mail/mail.controller.js": [
-  "draft not found",
-  "image not available"
+  "Failed to connect {{failures}} times in a row.. Trying again… #ffbd99ed"
  ],
  "src/modules/mail/mail/mail.service.js": [
   "/oauth/microsoft/admin-consent/callback",
-  "Login to {{addr}} was rejected by its mail server ({{raw}}).… #269d3e1b",
-  "Login to {{addr}} was rejected by its mail server. Edit this… #ccfc43f8",
-  "Microsoft 365 and Google mailboxes are not switched on for t… #bd3e5fbb",
-  "OAuth state is for a different tenant",
-  "Only IMAP/SMTP mailboxes can be edited; Microsoft/Google mai… #b8e656c6",
-  "Provider '{{provider}}' not available yet",
-  "Reconnect this mailbox before testing it",
-  "Required when sending uses different credentials",
-  "The sign-in return address configured for {{provider}} is \"{… #c33d1c5c",
-  "This address is hosted on Google Workspace / Gmail, which ca… #19209881",
   "This address is hosted on Google Workspace / Gmail, which ca… #200ada8c",
   "This address is hosted on Google Workspace / Gmail, which ca… #2451dfda",
   "This address is hosted on Google Workspace / Gmail, which ca… #637d337e",
-  "This address is hosted on Microsoft 365, which cannot be con… #0a45f347",
   "This address is hosted on Microsoft 365, which cannot be con… #1b9d7be7",
   "This address is hosted on Microsoft 365, which cannot be con… #301d3cca",
-  "This address is hosted on Microsoft 365, which cannot be con… #bd1f54ce",
-  "Unknown OAuth provider '{{provider}}'",
-  "You can only edit your own mailboxes",
-  "Your mailbox {{addr}} isn't an authorised sender on its own… #1471234c",
-  "Your mailbox {{addr}} isn't an authorised sender on its own… #fa0af555",
-  "connection not found",
-  "corrupt token bundle",
-  "could not read mailbox",
-  "invalid or expired OAuth state",
-  "no OAuth token bundle for this mailbox",
-  "this mailbox's mail server rejected the message. This came f… #fa81dead",
-  "this mailbox's mail server rejected the message: {{raw}}. Th… #0fd5f013",
-  "wrong state purpose/provider",
-  "{{addr}}'s mail server could not take the message just now.… #bb895859",
-  "{{addr}}'s mail server could not take the message just now:… #4b26473e",
-  "{{addr}}'s mail server refused a recipient ({{raw}}). Check… #75b7c866",
-  "{{addr}}'s mail server refused a recipient. Check the To/Cc addresses.",
-  "{{addr}}'s mail server rejected the message outright. It wil… #545e0912",
-  "{{addr}}'s mail server rejected the message outright: {{raw}… #3696df14",
-  "{{addr}}'s mail server rejected the message. This came from… #ea8638a7",
-  "{{addr}}'s mail server rejected the message: {{raw}}. This c… #0d6ee139",
-  "{{email_address}} has reached its daily send limit of {{limi… #e518f9fa",
-  "{{email_address}} has reached its hourly send limit of {{lim… #2180537c",
-  "{{email_address}} is already connected to this company. Open… #9be50747",
-  "{{provider}} OAuth is not configured"
- ],
- "src/modules/mail/mail/mail.validator.js": [
-  "Choose a file to attach",
-  "Choose either a sender identity or a mailbox to send from —… #0b068fe1",
-  "Choose either an exact time or the recipient's morning, not both.",
-  "No more than {{max}} recipients at a time.",
-  "required when sending uses different credentials",
-  "seconds must be 0, 5, 10, 20 or 30",
-  "the Zoho password is required"
- ],
- "src/modules/mail/mail/mailbox.service.js": [
-  "A shared mailbox type '{{key}}' already exists.",
-  "Only a personal mailbox can be handed over.",
-  "mailbox not found",
-  "shared mailbox type not found",
-  "{{label_en}} is already fulfilled by {{email_address}}."
- ],
- "src/modules/mail/mail/outbox.service.js": [
-  "Held by the mailbox's send limit; will try again at {{toISOString}}.",
-  "That message is already on its way. Only a message that did… #b3287862",
-  "That message was already cancelled.",
-  "That would make {{total}} MB of attachments. The limit is 25… #e347c149",
-  "The undo window must be one of {{UNDO_CHOICES}} seconds",
-  "the mailbox this was queued from no longer exists",
-  "{{email_address}} has been retired and cannot send.",
-  "{{email_address}} has reached its daily send limit of {{limi… #9b74e19a",
-  "{{email_address}} has reached its hourly send limit of {{lim… #1f513f71"
- ],
- "src/modules/mail/mail/presend.js": [
-  "The override reason is written to the permanent ledger. Plea… #7bf3d081"
- ],
- "src/modules/mail/mail/providers/googleOAuth.js": [
-  "Google no longer accepts this sign-in. Sign in again to reco… #342a12c4",
-  "Google no longer accepts this sign-in. Sign in again to reco… #7f29fb87",
-  "Google refused the sign-in",
-  "Google refused the sign-in ({{e}})",
-  "Google refused the sign-in ({{e}}): {{short}}",
-  "Google refused the sign-in: {{short}}",
-  "Google rejected the platform's OAuth client credentials (HTT… #c1f3f421",
-  "Google rejected the platform's OAuth client credentials: {{s… #6da99adc",
-  "Google rejected the redirect URI",
-  "Google rejected the redirect URI: {{short}}",
-  "The connection was cancelled at Google's sign-in screen."
- ],
- "src/modules/mail/mail/providers/microsoftOAuth.js": [
-  "Microsoft refused the sign-in",
-  "Microsoft refused the sign-in ({{e}})",
-  "Microsoft refused the sign-in ({{e}}): {{short}}",
-  "Microsoft refused the sign-in: {{short}}",
-  "Microsoft rejected the platform's app credentials (HTTP {{httpStatus}})",
-  "Microsoft rejected the platform's app credentials: {{short}}… #51d3b1f0",
-  "Microsoft rejected the redirect URI",
-  "Microsoft rejected the redirect URI: {{short}}",
-  "Microsoft requires an administrator's consent for this organisation",
-  "Microsoft requires an administrator's consent for this organ… #19aa3752",
-  "The connection was cancelled at Microsoft's sign-in screen."
- ],
- "src/modules/mail/mail/schedule.js": [
-  "A message can be scheduled up to {{MAX_DAYS}} days ahead. Be… #56a9fec0",
-  "We do not know this recipient's timezone, so we cannot sched… #d6f11080"
- ],
- "src/modules/mail/mail/sendpoint.service.js": [
-  "A send point sends from one place: choose either a sender id… #80bf4a32",
-  "Choose a sender identity or a connected mailbox to send from.",
-  "mailbox not found",
-  "send point not found",
-  "{{email_address}} has been retired and cannot send."
- ],
- "src/modules/mail/mail/smtp-error.map.js": [
-  "Could not reach {{host}} on port {{port}} from this server (… #985cf760",
-  "Could not send the message through the mail server.",
-  "Receiving (IMAP) was refused: the mail server rejected this… #18df8323",
-  "Sending (SMTP) was refused: the mail server rejected the SEP… #dbca7a7d",
-  "Sending (SMTP) was refused: the mail server rejected this ma… #82fb3986",
-  "The mail server deferred the message. This is usually tempor… #c8c0e577",
-  "The mail server refused one or more recipients. Check the To… #b034bb97",
-  "The mail server rejected the message ({{code}}).",
-  "The mail server rejected the message.",
-  "The mail server rejected the sender address. The \"From\" addr… #e95d9359",
-  "The mail server wants this password changed before any mail… #efd951fa",
-  "Zoho has IMAP switched off for this address: switch it on in… #beee1c36"
- ],
- "src/modules/mail/mail/stream.js": [
-  "From {{name}}: a {{kind}} on record, so it stays in the Inbox."
- ],
- "src/modules/mail/mail/thread.service.js": [
-  "Every message on this conversation is sealed into the compli… #e0314dd7",
-  "Only Trash and Spam can be emptied.",
-  "The messages on this conversation are sealed into the compli… #7a6bdf5d",
-  "Up to 500 conversations at a time.",
-  "unknown bulk op '{{op}}'"
- ],
- "src/modules/mail/mail/visible.js": [
-  "conversation not found",
-  "extraction not found",
-  "suggestion not found"
- ],
- "src/modules/mail/public_secure/public_secure.routes.js": [
-  "This link has expired or been revoked."
- ],
- "src/modules/mail/signature/signature.gaps.js": [
-  "Authored on the signature template, per language.",
-  "Opens the entity's details with the name focused.",
-  "Opens the entity's details with the website focused.",
-  "Opens the registered address with the P.O. Box focused.",
-  "Opens the registered address with the street line focused.",
-  "Opens your staff record with the job title focused.",
-  "Opens your staff record with the name field focused.",
-  "Taken from the mailbox you send from, or your staff record.",
-  "The card is using the oldest company on file. Link your reco… #b5d32a99",
-  "You can set this yourself, right here.",
-  "Your brand logo, used across the product."
- ],
- "src/modules/mail/signature/signature.service.js": [
-  "A seeded template can be edited but not deactivated or deleted.",
-  "Batch is limited to 200 people at a time",
-  "Connect your own mailbox under My Mailbox to send from it",
-  "No company entity to take addresses from",
-  "No signature could be rendered for the selected staff",
-  "No signature template to colour",
-  "No signature to preview",
-  "No signature to render",
-  "None of those addresses belong to this entity",
-  "Select at least one member of staff",
-  "There is no signature for this person yet",
-  "This person has no email address to send to"
- ],
- "src/modules/mail/signature/signature.validator.js": [
-  "A colour is #rrggbb",
-  "Name at least one role to change",
-  "Provide a motto for at least one language",
-  "Provide a notice or a confidentiality text",
-  "scale must be 1, 2 or 3"
- ],
- "src/modules/mail/triage/secure-link.service.js": [
-  "This link has expired or been revoked.",
-  "link not found"
- ],
- "src/modules/mail/triage/triage.routes.js": [
-  "Conversation not found",
-  "Mail in a shared mailbox is seen by everyone who has access… #38f80c33",
-  "Someone else already claimed this thread.",
-  "That colleague has no active app account and cannot receive… #104150c9",
-  "conversation not found",
-  "link not found, or already revoked"
- ],
- "src/modules/mail/triage/workflow.service.js": [
-  "a lock needs a holder",
-  "conversation not found",
-  "domain not found",
-  "follow-up not found, or not yours",
-  "holidays must be a list",
-  "hours must be a list",
-  "policy not found"
+  "This address is hosted on Microsoft 365, which cannot be con… #bd1f54ce"
  ],
  "src/modules/master/_shared/actions.js": [
   "Bank account not found",
@@ -6175,7 +5800,6 @@
  ],
  "src/modules/portal/portal_chat.service.js": [
   "A stage belongs to a shipment's conversation",
-  "Attachment not found",
   "No such file for this client",
   "No such shipment",
   "Send a photo, a PDF or a voice note",
@@ -6384,8 +6008,6 @@
   "15 MB in all",
   "A file on this reply is no longer available. Remove it and a… #249337b3",
   "At most {{REPLY_FILES_MAX}} files on one reply",
-  "Attachment not found",
-  "Choose a file to attach",
   "Enquiry not found",
   "Only PDF, images, Word and Excel files can be attached",
   "PDF, JPG, PNG, WEBP, HEIC, DOCX or XLSX only",
@@ -6443,7 +6065,6 @@
   "Unknown discovery section \"{{value}}\": expected one of {{SECTION_KEYS}}"
  ],
  "src/modules/sales/meeting/meeting.service.js": [
-  "Expected a base64 audio data URL",
   "Meeting not found",
   "Only {{AUDIO_MIME}} are accepted",
   "Prompt not found",
@@ -6506,7 +6127,6 @@
   "A voice note cannot be filed as a document",
   "A {{stage}} request cannot be edited",
   "A {{stage}} request keeps the client it had",
-  "Attachment not found",
   "Cannot add attachments to a {{stage}} request",
   "Cannot remove attachments from a {{stage}} request",
   "Choose a file to send",
@@ -6806,7 +6426,6 @@
  ],
  "src/modules/smartcomm/smartcomm.media.service.js": [
   "A voice note is capped at two minutes",
-  "Attachment not found",
   "Media exceeds {{MAX_MEDIA_BYTES}} MB",
   "That attachment is not a voice note",
   "That file is larger than {{MAX_MEDIA_BYTES}} MB. Send it as… #058fd96a",
