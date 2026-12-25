@@ -553,10 +553,10 @@ export function NumberingPage() {
             onChange={(e) => setSelected(e.target.value)}
           >
             {DOC_NUMBER_MODULES.map((g) => (
-              <optgroup key={g.group} label={tr(g.group)}>
+              <optgroup key={g.group} label={trc(g.group, "numbering")}>
                 {g.items.map((it) => (
                   <option key={it.key} value={it.key}>
-                    {tr(it.label)}
+                    {trc(it.label, "numbering")}
                   </option>
                 ))}
               </optgroup>
@@ -566,8 +566,8 @@ export function NumberingPage() {
         <NumberingEditor
           key={selected}
           moduleKey={selected}
-          label={tr(DOC_MODULE_LABEL[selected] || selected)}
-          labelOf={(k) => tr(DOC_MODULE_LABEL[k] || k)}
+          label={trc(DOC_MODULE_LABEL[selected] || selected, "numbering")}
+          labelOf={(k) => trc(DOC_MODULE_LABEL[k] || k, "numbering")}
         />
       </div>
     </section>
