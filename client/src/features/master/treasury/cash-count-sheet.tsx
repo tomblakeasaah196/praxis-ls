@@ -24,7 +24,7 @@
  * and the explanations sit behind the ⓘ.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
 import { SearchSelect } from "@/components/ui/search-select";
 import { cell } from "@/lib/format";
@@ -139,7 +139,9 @@ export function CashCountSheet({
       setNotice(
         diff === 0
           ? tr("Count recorded and it agrees with the ledger.")
-          : `${tr("Count recorded.")} ${diff > 0 ? tr("Over") : tr("Short")} ${money(Math.abs(diff), currency)}. ${tr("The custodian explains the difference before attesting.")}`,
+          : diff > 0
+            ? tv("Count recorded. Over by {{amount}}. The custodian explains the difference before attesting.", { amount: money(diff, currency) })
+            : tv("Count recorded. Short by {{amount}}. The custodian explains the difference before attesting.", { amount: money(-diff, currency) }),
       );
       setCounts({});
       setReason("");
@@ -179,7 +181,7 @@ export function CashCountSheet({
 
         {latest && (
           <p className="micro text-muted-foreground">
-            {tr("Last counted")} {dateFmt(latest.counted_on)} · {tr("ledger balance then")} {money(num(latest.ledger_balance), currency)}
+            {tv("Last counted {{date}} · ledger balance then {{amount}}", { date: dateFmt(latest.counted_on), amount: money(num(latest.ledger_balance), currency) })}
           </p>
         )}
 
@@ -204,7 +206,7 @@ export function CashCountSheet({
                         min={0}
                         step={1}
                         inputMode="numeric"
-                        aria-label={`${tr("Quantity of")} ${note}`}
+                        aria-label={tv("Quantity of {{note}}", { note: money(note, currency) })}
                         value={counts[note] ?? ""}
                         onChange={(e) => setCounts({ ...counts, [note]: e.target.value })}
                         className="w-24 rounded-md border bg-background px-2 py-1 text-right text-sm text-foreground"
@@ -315,8 +317,8 @@ export function CashCountSheet({
               <thead className="bg-muted/50">
                 <tr>
                   <th className="px-3 py-2 text-left font-medium">{tr("Date")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Counted")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Ledger")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{trc("Counted", "amount")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{trc("Ledger", "balance")}</th>
                   <th className="px-3 py-2 text-right font-medium">{tr("Difference")}</th>
                   <th className="px-3 py-2 text-left font-medium">{tr("Status")}</th>
                   {history.some(hasRowActions) && (

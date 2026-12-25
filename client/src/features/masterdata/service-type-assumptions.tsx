@@ -81,7 +81,7 @@ export function ServiceTypeAssumptions({
   }, [loaded.data]);
 
   if (loaded.error) return <ErrorState message={loaded.error} />;
-  if (!rows) return <p className="micro">Loading the register…</p>;
+  if (!rows) return <p className="micro">{tr("Loading the register…")}</p>;
 
   const set = (i: number, patch: Partial<Assumption>) =>
     setRows((s) =>
@@ -187,7 +187,7 @@ export function ServiceTypeAssumptions({
                     onChange={(e) => set(i, { text_fr: e.target.value })}
                     disabled={!mayEdit}
                     rows={2}
-                    placeholder="La douane traite du lundi au vendredi, de 07h30 à 15h30."
+                    placeholder="La douane traite du lundi au vendredi, de 07h30 à 15h30." // @french:keep the sample for the French wording
                   />
                 </Field>
                 <Field label={tr("English")}>
@@ -196,7 +196,7 @@ export function ServiceTypeAssumptions({
                     onChange={(e) => set(i, { text_en: e.target.value })}
                     disabled={!mayEdit}
                     rows={2}
-                    placeholder="Customs processes Mon to Fri, 07:30 to 15:30."
+                    placeholder="Customs processes Mon to Fri, 07:30 to 15:30." // @french:keep the sample for the English wording
                   />
                 </Field>
               </div>

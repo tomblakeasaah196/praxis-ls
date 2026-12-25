@@ -21,7 +21,8 @@
  */
 import * as React from "react";
 import { clientPortal } from "@shared";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
 import { tenant, tenantDownload } from "@/lib/api-client";
 import { errMsg, isFeatureDisabled, useList, useResource } from "@/lib/use-resource";
 import { dateFmt, todayISO } from "@/lib/format";
@@ -48,7 +49,7 @@ export { AcceptDocumentDialog, type AcceptDocument } from "./accept-document-dia
 const SENT_TONE: Record<string, Tone> = { SUBMITTED: "blue", REJECTED: "bad" };
 const SENT_LABEL: Record<string, string> = { SUBMITTED: "To review", REJECTED: "Sent back" };
 
-const sentName = (r: StaffRequest) => r.title || r.doc_type_en || r.doc_type_fr || r.files_as?.name || tr("Document");
+const sentName = (r: StaffRequest) => r.title || localName(r.doc_type_en, r.doc_type_fr) || documentTypeName(r.files_as?.name) || tr("Document");
 
 /**
  * Every file the client sent that is waiting for review or was sent back.
@@ -98,7 +99,7 @@ export function ClientSentFiles({ clientId, onChanged }: { clientId: string; onC
                   r.answered_by_name || r.answered_by_email
                     ? tv("by {{who}}", { who: r.answered_by_name || r.answered_by_email || "" })
                     : null,
-                  r.files_as?.name && !r.dossier_id ? tv("Files as {{type}}", { type: r.files_as.name }) : null,
+                  r.files_as?.name && !r.dossier_id ? tv("Files as {{type}}", { type: documentTypeName(r.files_as.name) }) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -188,7 +189,7 @@ export function RequestFromClientDialog({
 
   if (!open) return null;
   const active = (Array.isArray(types) ? types : []).filter((t) => t.is_active !== false && t.code !== "OTHER");
-  const shown = active.filter((t) => !q.trim() || `${t.name} ${t.code}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = active.filter((t) => !q.trim() || `${documentTypeName(t.name)} ${t.name} ${t.code}`.toLowerCase().includes(q.trim().toLowerCase()));
   const items = [
     ...[...picked].map((document_type_id) => ({ document_type_id })),
     ...(other ? [{ other: otherText.trim() }] : []),
@@ -217,7 +218,7 @@ export function RequestFromClientDialog({
         body: parsed.data,
       });
       const n = Array.isArray(made) ? made.length : items.length;
-      toast.success(n === 1 ? tr("Requested — the client sees it in their portal.") : tv("{{n}} documents requested — the client sees them in their portal.", { n }));
+      toast.success(n === 1 ? tr("Requested: the client sees it in their portal.") : tv("{{n}} documents requested: the client sees them in their portal.", { n }));
       onSent?.();
       onClose();
     } catch (e) {
@@ -260,8 +261,8 @@ export function RequestFromClientDialog({
                   checked={picked.has(t.document_type_id)}
                   onCheckedChange={(on) => toggle(t.document_type_id, on)}
                   disabled={blocked}
-                  label={t.name}
-                  hint={blocked ? tr("Already requested — the client has it on their list.") : undefined}
+                  label={documentTypeName(t.name)}
+                  hint={blocked ? tr("Already requested: the client has it on their list.") : undefined}
                 />
                 {status.loading ? null : <StandingPill standing={standing} />}
               </li>
@@ -270,7 +271,7 @@ export function RequestFromClientDialog({
           {!shown.length ? <li className="px-3 py-4 text-sm text-muted-foreground">{tr("No document type matches.")}</li> : null}
         </ul>
         <div className="grid gap-2">
-          <Checkbox checked={other} onCheckedChange={setOther} label={tr("Other — describe it")} hint={tr("A document with no type yet. It is filed under Other when you accept it.")} />
+          <Checkbox checked={other} onCheckedChange={setOther} label={tr("Other: describe it")} hint={tr("A document with no type yet. It is filed under Other when you accept it.")} />
           {other ? (
             <Field label={tr("What You Need")} htmlFor="kyc-req-other" required>
               <Input id="kyc-req-other" value={otherText} maxLength={200} onChange={(e) => setOtherText(e.target.value)} placeholder={tr("Lease of the warehouse")} />

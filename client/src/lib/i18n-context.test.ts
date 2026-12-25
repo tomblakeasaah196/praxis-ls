@@ -136,14 +136,14 @@ describe("tr and tv, a name that only the menu has in French", () => {
   });
 
   it("say it as the menu does, so a page's title is never left in English", () => {
-    expect(fr.nav["Expense Rates"]).toBe("Taux de frais");
-    expect(fr.strings).not.toHaveProperty(["Expense Rates"]);
+    expect(fr.nav["Extra-charge Simulation"]).toBe("Simulation de frais supplémentaires");
+    expect(fr.strings).not.toHaveProperty(["Extra-charge Simulation"]);
     setLang("fr");
-    expect(tr("Expense Rates")).toBe("Taux de frais");
-    expect(tv("Expense Rates", {})).toBe("Taux de frais");
+    expect(tr("Extra-charge Simulation")).toBe("Simulation de frais supplémentaires");
+    expect(tv("Extra-charge Simulation", {})).toBe("Simulation de frais supplémentaires");
     setLang("en");
-    expect(tr("Expense Rates")).toBe("Expense Rates");
-    expect(trIn("fr", "Expense Rates")).toBe("Taux de frais");
+    expect(tr("Extra-charge Simulation")).toBe("Extra-charge Simulation");
+    expect(trIn("fr", "Extra-charge Simulation")).toBe("Simulation de frais supplémentaires");
   });
 
   it("take the screens' own words first: the menu's « Fiscalité » is not the tax on a line", () => {

@@ -53,7 +53,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { periodLabel } from "@/features/hr/payroll-shared";
@@ -84,7 +84,7 @@ import { KpiDetailsModal } from "@/components/kpi-details-modal";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
-import { num, dateFmt, todayISO } from "@/lib/format";
+import { num, percentFmt, dateFmt, todayISO } from "@/lib/format";
 import {
   BracketsEditor,
   buildBrackets,
@@ -266,7 +266,7 @@ function AccountField({
         value={value}
         placeholder={value || tr("Search account…")}
         getKey={(r) => String(r.code)}
-        getLabel={(r) => `${r.code} · ${r.label_fr ?? r.label_en ?? ""}`.trim()}
+        getLabel={(r) => `${r.code} · ${localName(r.label_en as string | null, r.label_fr as string | null)}`.trim()}
         filter={canPostTaxTo}
         onSelect={(r) => onChange(String(r.code))}
       />
@@ -352,6 +352,7 @@ function NewJurisdictionForm({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
+              // @french:keep the name of a jurisdiction, as an example
               placeholder="Cameroun (CEMAC)"
             />
           </Field>
@@ -706,6 +707,7 @@ export function CodeFormModal({
             <Input
               value={legalRef}
               onChange={(e) => setLegalRef(e.target.value)}
+              // @french:keep a reference to the law, written in French
               placeholder="CGI TVA / LF 2026"
             />
           </Field>
@@ -1265,7 +1267,7 @@ function JurisdictionDossier({ id }: { id: string }) {
               </h3>
               {/* One vocabulary with the list's pill (TX-09). */}
               <Pill tone={(active ? "ok" : "mute") as Tone}>
-                {active ? tr("Active") : tr("Inactive")}
+                {active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
               </Pill>
               <Pill tone="mute">{String(j.country_code ?? "")}</Pill>
               <Pill tone="blue">{currency}</Pill>
@@ -1360,18 +1362,14 @@ function JurisdictionDossier({ id }: { id: string }) {
         <KpiTile
           label={tr(KPI_LABEL.vat)}
           value={
-            vatStd?.rate_percent != null
-              ? `${num(vatStd.rate_percent as number)}%`
-              : "—"
+            percentFmt(vatStd?.rate_percent as number | null | undefined)
           }
           tone="info"
         />
         <KpiTile
           label={tr(KPI_LABEL.income)}
           value={
-            isStd?.rate_percent != null
-              ? `${num(isStd.rate_percent as number)}%`
-              : "—"
+            percentFmt(isStd?.rate_percent as number | null | undefined)
           }
           tone="info"
         />
@@ -1631,7 +1629,7 @@ export function TaxJurisdictionsPage() {
                         </span>
                       </span>
                       <Pill tone={active ? "ok" : "mute"}>
-                        {active ? tr("Active") : tr("Inactive")}
+                        {active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
                       </Pill>
                     </IndexRow>
                   );

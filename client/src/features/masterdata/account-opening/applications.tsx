@@ -8,7 +8,7 @@
  * company to correct something, with the reason it is emailed.
  */
 import * as React from "react";
-import { tr, tv, currentLocale } from "@/lib/i18n";
+import { tr, tv, currentLocale, trc } from "@/lib/i18n";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -198,7 +198,7 @@ function ApplicationBody({
       await run(
         "approve",
         () => api.approveApplication(app.client_application_id),
-        tr("Approved"),
+        trc("Approved", "application"),
       );
   }
 
@@ -219,7 +219,7 @@ function ApplicationBody({
       await run(
         "decline",
         () => api.declineApplication(app.client_application_id, note),
-        tr("Declined"),
+        trc("Declined", "application"),
       );
   }
 
@@ -239,7 +239,7 @@ function ApplicationBody({
       await run(
         "return",
         () => api.returnApplication(app.client_application_id, reason),
-        tr("Sent back"),
+        trc("Sent back", "application"),
       );
   }
 
@@ -355,12 +355,12 @@ function ApplicationBody({
         ) : null}
 
         {app.status === "RETURNED" && app.returned_reason ? (
-          <Callout tone="info" title={tr("Sent back")}>
+          <Callout tone="info" title={trc("Sent back", "application")}>
             {app.returned_reason}
           </Callout>
         ) : null}
         {app.status === "REJECTED" && app.decided_note ? (
-          <Callout tone="info" title={tr("Declined")}>
+          <Callout tone="info" title={trc("Declined", "application")}>
             {app.decided_note}
           </Callout>
         ) : null}
@@ -410,7 +410,7 @@ function ApplicationBody({
 
         {method || pay.terms_days != null || pay.iban || pay.bic || pay.bank_name ? (
           <Section title={tr("Payment")}>
-            <Row label={called("payment.method", tr("Method"))}>{method}</Row>
+            <Row label={called("payment.method", trc("Method", "payment"))}>{method}</Row>
             <Row label={called("payment.terms_days", tr("Terms asked for"))}>
               {pay.terms_days != null
                 ? tv("{{n}} days, a request, not agreed", { n: pay.terms_days })

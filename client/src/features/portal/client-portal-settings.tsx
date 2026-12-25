@@ -24,7 +24,7 @@
  */
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { tr, tv, currentLocale } from "@/lib/i18n";
+import { tr, trIn, tv, currentLocale } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { errMsg, isFeatureDisabled, useResource } from "@/lib/use-resource";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -489,10 +489,10 @@ function StepForm({
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={tr("In English")} required>
-          <Input value={en} onChange={(e) => setEn(e.target.value)} maxLength={160} placeholder="Customs mandate signed" />
+          <Input value={en} onChange={(e) => setEn(e.target.value)} maxLength={160} placeholder={trIn("en", "Customs mandate signed")} />
         </Field>
         <Field label={tr("In French")} hint={tr("Optional — the English is shown when empty.")}>
-          <Input value={frLabel} onChange={(e) => setFr(e.target.value)} maxLength={160} placeholder="Mandat de dédouanement signé" />
+          <Input value={frLabel} onChange={(e) => setFr(e.target.value)} maxLength={160} placeholder={trIn("fr", "Customs mandate signed")} />
         </Field>
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -127,12 +127,12 @@ Un service **System** (« Système ») ne peut pas être archivé : il est livr�
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Service type '<key>' already exists | Un autre service a déjà cette clé | Choisissez une autre clé |
-| A system service type cannot be archived | Le service est livré avec le produit | Renommez-le si le nom ne vous convient pas, ou cessez de le proposer dans vos devis |
-| Two characters, letters or digits, like SM | Le code de référence n'est pas composé de deux lettres ou chiffres | Saisissez-en deux, par exemple `SM` |
-| 365 at most. | La durée habituelle est trop longue | Saisissez un nombre de 1 à 365 |
-| Service type not found | Le service a été supprimé pendant que la page était ouverte | Actualisez la page et sélectionnez-le de nouveau |
-| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où les types de service se lisent seulement | Passez en LIVE et faites-y la modification : TEST suit tout seul |
+| Service type '<key>' already exists (« Le type de service “<key>” existe déjà ») | Un autre service a déjà cette clé | Choisissez une autre clé |
+| A system service type cannot be archived (« Un type de service du système ne peut pas être archivé ») | Le service est livré avec le produit | Renommez-le si le nom ne vous convient pas, ou cessez de le proposer dans vos devis |
+| Two characters, letters or digits, like SM (« Deux caractères, lettres ou chiffres, par exemple SM ») | Le code de référence n'est pas composé de deux lettres ou chiffres | Saisissez-en deux, par exemple `SM` |
+| 365 at most. (« 365 au maximum. ») | La durée habituelle est trop longue | Saisissez un nombre de 1 à 365 |
+| Service type not found (« Type de service introuvable ») | Le service a été supprimé pendant que la page était ouverte | Actualisez la page et sélectionnez-le de nouveau |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. (« Les types de service sont les mêmes en Live et en Test, et se modifient en Live. Passez en Live pour faire des modifications. ») | Vous êtes en TEST, où les types de service se lisent seulement | Passez en LIVE et faites-y la modification : TEST suit tout seul |
 
 ## L'onglet Milestones {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
@@ -239,12 +239,12 @@ dossier qui a déjà une chaîne n'est pas modifié.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| A chain needs at least 3 stages. | La chaîne est trop courte | Ajoutez une étape |
-| A chain cannot have more than 15 stages. | La chaîne est trop longue | Retirez une étape |
-| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL | Le segment d'une étape n'est pas dans la liste | Choisissez un segment dans la liste |
-| Every stage needs a French name. | Une étape n'a pas de nom en français | Saisissez son nom en français |
-| This service type has no published milestone chain yet | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
-| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où une chaîne se lit seulement | Passez en LIVE et publiez-la là : TEST suit tout seul |
+| A chain needs at least 3 stages. (« Une chaîne doit compter au moins 3 étapes. ») | La chaîne est trop courte | Ajoutez une étape |
+| A chain cannot have more than 15 stages. (« Une chaîne ne peut pas compter plus de 15 étapes. ») | La chaîne est trop longue | Retirez une étape |
+| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL (« Le segment doit être l'un de ceux-ci : MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL ») | Le segment d'une étape n'est pas dans la liste | Choisissez un segment dans la liste |
+| Every stage needs a French name. (« Chaque étape a besoin d'un nom français. ») | Une étape n'a pas de nom en français | Saisissez son nom en français |
+| This service type has no published milestone chain yet (« Ce type de service n'a pas encore de chaîne de jalons publiée ») | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. (« Les types de service sont les mêmes en Live et en Test, et se modifient en Live. Passez en Live pour faire des modifications. ») | Vous êtes en TEST, où une chaîne se lit seulement | Passez en LIVE et publiez-la là : TEST suit tout seul |
 
 [Vidéo : la chaîne de jalons d'un service](video:mds1-services-costs-rates@01:18)
 [Vidéo : l'éditeur de chaîne de jalons](video:mds1-services-costs-rates@01:31)
@@ -366,10 +366,10 @@ pour revenir à la liste.
 
 ### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
 
-1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics**, **Details**
+1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics** (« Général »), **Details**
    (« Détails ») et **Review** (« Vérification »).
    ![Le formulaire de nouvelle ligne](shot:mds-dict-new)
-2. Choisissez sa **Direction** : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
+2. Choisissez sa **Direction** (« Nature ») : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
    **Disbursement** (« Débours ») ou **Asset** (« Immobilisation »). Le code en découle.
 3. Remplissez les informations de base :
 
@@ -387,7 +387,7 @@ pour revenir à la liste.
    ([Les règles de comptabilisation](#mds-dict-posting)).
 5. Appuyez sur **Next** (« Suivant ») et remplissez les détails : son unité, si elle est **Billable**
    (« Facturable »), si **Justification Required** (« Justification exigée »), son **Receipt Requirement**
-   (« Exigence de reçu »), et son **Standard Rate** (« Tarif standard ») si votre rôle peut définir des
+   (« Reçu à fournir »), et son **Standard Rate** (« Tarif standard ») si votre rôle peut définir des
    tarifs.
 6. Appuyez sur **Next**, vérifiez la **Review** et appuyez sur **Create Item** (« Créer la ligne »).
 
@@ -404,8 +404,8 @@ ligne facturable a besoin d'une règle Sale, sinon aucune facture ne peut la por
 3. {needs="MOD-05 delete"} Pour cesser d'utiliser une ligne, appuyez sur **Deactivate** (« Désactiver »),
    lisez ce qui l'utilise encore et appuyez sur **Deactivate Line** (« Désactiver la ligne »).
 
-Changer la **Direction** d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
-numéro est libéré. Passer une ligne en **Overhead / Admin** la retire des services qui la proposent, après
+Changer la **Direction** (« Nature ») d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
+numéro est libéré. Passer une ligne en **Overhead / Admin** (« Frais généraux / administration ») la retire des services qui la proposent, après
 confirmation aussi. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
 portent déjà la conservent. Si une nouvelle ligne d'une fiche de coût ou d'une facture la nomme encore,
 l'enregistrement est refusé et le message indique la ligne à utiliser à la place.
@@ -414,14 +414,14 @@ l'enregistrement est refusé et le message indique la ligne à utiliser à la pl
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| A billable line needs a Sale rule, or no invoice can carry it. Add a Sale rule, or untick Billable. | La ligne est facturable et n'a pas de règle Sale | Appuyez sur **+ Rule** (« + Règle ») et ajoutez une règle Sale, ou décochez **Billable** (« Facturable ») |
-| Every posting rule needs a debit and a credit account. | Il manque un compte à une règle | Choisissez les deux comptes |
-| Add at least one posting rule. | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
-| Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | Le compte est un compte de regroupement | Choisissez un compte en dessous |
-| Account <code> belongs to one client or supplier, and this line is used for all of them. | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
-| That client heading is no longer in use. Pick another heading, or leave it empty. | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
-| That provider kind is not in your list. Add it in Dictionary Settings first. | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
-| The line could not be given a code just now. Please save again. | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** |
+| A billable line needs a Sale rule, or no invoice can carry it. Add a Sale rule, or untick Billable. (« Une ligne facturable demande une règle Vente, sinon aucune facture ne peut la porter. Ajoutez une règle Vente, ou décochez “Facturable”. ») | La ligne est facturable et n'a pas de règle Sale | Appuyez sur **+ Rule** (« + Règle ») et ajoutez une règle Sale, ou décochez **Billable** (« Facturable ») |
+| Every posting rule needs a debit and a credit account. (« Chaque règle de comptabilisation demande un compte au débit et un compte au crédit. ») | Il manque un compte à une règle | Choisissez les deux comptes |
+| Add at least one posting rule. (« Ajoutez au moins une règle de comptabilisation. ») | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
+| Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. (« Rien ne peut être imputé au compte <code> : c'est un compte de regroupement, ou il n'est pas dans votre plan comptable. Choisissez un de ses sous-comptes. ») | Le compte est un compte de regroupement | Choisissez un compte en dessous |
+| Account <code> belongs to one client or supplier, and this line is used for all of them. Choose the general account: 4111 for clients, 4011 for suppliers. (« Le compte <code> est celui d'un seul client ou fournisseur, alors que cette ligne sert pour tous. Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs. ») | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
+| That client heading is no longer in use. Pick another heading, or leave it empty. (« Cette rubrique client n'est plus utilisée. Choisissez-en une autre, ou laissez le champ vide. ») | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
+| That provider kind is not in your list. Add it in Dictionary Settings first. (« Ce type de prestataire n'est pas dans votre liste. Ajoutez-le d'abord dans “Paramètres du dictionnaire”. ») | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
+| The line could not be given a code just now. Please save again. (« La ligne n'a pas pu recevoir de code. Enregistrez à nouveau. ») | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** (« Enregistrer les modifications ») |
 
 ### Les règles de comptabilisation {#mds-dict-posting needs="MOD-05 edit"}
 
@@ -445,7 +445,7 @@ a au plus une règle par contexte.
 Le formulaire propose des règles pour une nouvelle ligne à partir de son sens et de sa catégorie, et pour
 une ligne facturable il propose aussi la règle Sale. Vérifiez-les avant d'enregistrer. Une personne qui
 tient le dictionnaire sans le plan comptable choisit quand même ses comptes dans la liste ; **Create
-Account** n'est proposé qu'à la personne qui peut en ajouter un.
+Account** (« Créer le compte ») n'est proposé qu'à la personne qui peut en ajouter un.
 
 > **Tip:** Une facture qui refuse une ligne la nomme : *Line #E002 Bank Charges has no Sale rule, so it
 > cannot be posted on this document.* Ouvrez cette ligne ici et ajoutez la règle.
@@ -459,7 +459,7 @@ est **Estimated** (« Estimé ») sur les chiffrages, ce qui est **Committed** (
 de commande et les demandes de fonds pas encore comptabilisés, et ce qui est **Actual** (« Réel ») dans le
 grand livre.
 
-1. Choisissez la période : **This month** (« Ce mois-ci »), **Quarter** (« Trimestre »), **12 months** ou
+1. Choisissez la période : **This month** (« Ce mois-ci »), **Quarter** (« Trimestre »), **12 months** (« 12 mois ») ou
    **Custom** (« Personnalisé »).
 2. Pour la restreindre à un dossier, cherchez-le dans **Operations file** (« Dossier d'opérations »).
 3. Appuyez sur un chiffre pour lister ses documents sous **Underlying Documents** (« Documents
@@ -478,7 +478,7 @@ une devise sans taux de change à sa date est exclu des totaux et compté à par
 3. Appuyez sur **2 · Upload Filled Sheet** (« 2 · Importer la feuille remplie ») et choisissez le fichier.
 4. Vérifiez l'aperçu : chaque rangée est valide ou refusée, avec la raison. Un nom déjà présent dans le
    dictionnaire est signalé, pour que la même feuille ne soit pas importée deux fois.
-5. Appuyez sur **3 · Commit** (« 3 · Valider »), qui compte les rangées valides. **Export Rejected Rows (.xlsx)** (« Exporter les lignes refusées (.xlsx) ») télécharge les rangées refusées pour que vous les corrigiez.
+5. Appuyez sur **3 · Commit** (« 3 · Valider »), qui compte les rangées valides. **Export Rejected Rows (.xlsx)** (« Exporter les lignes rejetées (.xlsx) ») télécharge les rangées refusées pour que vous les corrigiez.
 
 Seules les 2 000 premières rangées d'une feuille sont lues. La rangée d'exemple du modèle est ignorée. Un
 prix figurant dans la feuille n'est importé que si votre rôle peut définir des tarifs ; sinon les lignes
@@ -511,7 +511,7 @@ le tarif le plus récent en vigueur à sa date, et à défaut le tarif standard 
 | Le champ de recherche et les sens | Trouvent une ligne, comme dans le dictionnaire. La pagination de la liste se trouve en bas |
 | **Rate History** (« Historique des tarifs ») | Ouvre la ligne sur l'onglet **Cost & Evolution** (« Coût et évolution ») du dictionnaire |
 | **Standard Rate** (« Tarif standard ») | Le tarif appliqué quand aucun tarif de transporteur ne s'applique |
-| **Sea Carriers** (« Transporteurs maritimes »), **Air Carriers** (« Transporteurs aériens »), **Land** (« Route »), **Authorities** (« Autorités »), **Other** (« Autre ») | Une grille par type de transporteur : une rangée par transporteur, une colonne par type de conteneur pour une ligne qui varie selon le type de conteneur |
+| **Sea Carriers** (« Transporteurs maritimes »), **Air Carriers** (« Transporteurs aériens »), **Land** (« Transporteurs terrestres »), **Authorities** (« Autorités »), **Other** (« Autre ») | Une grille par type de transporteur : une rangée par transporteur, une colonne par type de conteneur pour une ligne qui varie selon le type de conteneur |
 | Une cellule | Le tarif en vigueur, ou **Set** (« Définir ») quand il n'y en a pas. Un tarif prévu pour plus tard s'affiche en dessous, par exemple *From 01 Jan 2027: 1,720,000* |
 | **Apply One Rate to All** (« Appliquer un tarif à tous ») | Définit un même tarif pour plusieurs transporteurs à la fois ([Appliquer un tarif à plusieurs transporteurs](#mds-rate-apply)) |
 | La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Les transporteurs et les autorités que listent les grilles ([Les transporteurs et les autorités](#mds-carriers)) |
@@ -552,13 +552,13 @@ peut pas être retiré : définissez-en un nouveau.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| A rate from <date> is already set here. Withdraw it first, or start this rate after that day. | Un tarif prévu pour plus tard bloque le vôtre | Retirez-le, ou faites commencer le vôtre après ce jour |
-| This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. | Vous avez choisi le jour de début d'un tarif déjà en vigueur | Choisissez une date **Effective From** ultérieure |
-| This rate has been in force since <date>, so it cannot be withdrawn. Set a new rate instead. | Seul un tarif prévu pour plus tard peut être retiré | Définissez un nouveau tarif à partir du jour où il doit changer |
-| A disbursement is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | La ligne est un débours | Décochez **Price includes VAT** |
-| No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead. | La ligne n'a pas de code de taxe | Saisissez le montant hors TVA, ou donnez un code de taxe à la ligne |
-| Set the company's base currency first, or name a currency for this rate. | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** |
-| The rate cannot be negative. | Le tarif est inférieur à zéro | Saisissez zéro ou plus |
+| A rate from <date> is already set here. Withdraw it first, or start this rate after that day. (« Un tarif en vigueur à partir du <date> est déjà défini ici. Retirez-le d'abord, ou faites commencer celui-ci après cette date. ») | Un tarif prévu pour plus tard bloque le vôtre | Retirez-le, ou faites commencer le vôtre après ce jour |
+| This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. (« Ce tarif est en vigueur depuis le <date> et ne peut pas être modifié. Définissez un nouveau tarif à partir d'une date ultérieure. ») | Vous avez choisi le jour de début d'un tarif déjà en vigueur | Choisissez une date **Effective From** (« En vigueur à partir du ») ultérieure |
+| This rate has been in force since <date>, so it cannot be withdrawn. Set a new rate instead. (« Ce tarif est en vigueur depuis le <date> : il ne peut pas être retiré. Définissez plutôt un nouveau tarif. ») | Seul un tarif prévu pour plus tard peut être retiré | Définissez un nouveau tarif à partir du jour où il doit changer |
+| A disbursement is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. (« Un débours est toujours saisi hors taxe : il ne porte pas notre TVA, donc “Prix TTC (TVA incluse)” ne s'y applique pas. ») | La ligne est un débours | Décochez **Price includes VAT** (« Prix TTC (TVA incluse) ») |
+| No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead. (« Aucun taux de TVA n'est défini pour cette ligne : un prix TTC ne peut pas être converti. Saisissez plutôt le montant hors taxe. ») | La ligne n'a pas de code de taxe | Saisissez le montant hors TVA, ou donnez un code de taxe à la ligne |
+| Set the company's base currency first, or name a currency for this rate. (« Définissez d'abord la devise de base de l'entreprise, ou indiquez une devise pour ce tarif. ») | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** (« Autre devise ») |
+| The rate cannot be negative. (« Le tarif ne peut pas être négatif. ») | Le tarif est inférieur à zéro | Saisissez zéro ou plus |
 
 [Vidéo : définir un tarif pour plus tard](video:mds1-services-costs-rates@04:00)
 [Vidéo : retirer un tarif prévu pour plus tard](video:mds1-services-costs-rates@04:35)
@@ -576,7 +576,7 @@ Le tarif actuel de chaque transporteur coché est clos la veille.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Tick at least one carrier. | Aucun transporteur n'est coché | Cochez-en un ou plusieurs |
+| Tick at least one carrier. (« Cochez au moins un transporteur. ») | Aucun transporteur n'est coché | Cochez-en un ou plusieurs |
 
 ### Les transporteurs et les autorités {#mds-carriers needs="MOD-10 view"}
 
@@ -598,8 +598,8 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| The code <code> is already used by another carrier or authority of this kind. | Deux transporteurs d'un même type ne peuvent pas partager un code | Choisissez un autre code |
-| A seeded provider's code cannot be changed. Deactivate it and add a new one instead. | Le transporteur est livré avec le produit | Désactivez-le et ajoutez le vôtre |
+| The code <code> is already used by another carrier or authority of this kind. (« Le code <code> est déjà utilisé par un autre transporteur ou une autre autorité de ce type. ») | Deux transporteurs d'un même type ne peuvent pas partager un code | Choisissez un autre code |
+| The code of a carrier or authority Praxis ships cannot be changed. Deactivate it and add a new one instead. (« Le code d'un transporteur ou d'une autorité fournis par Praxis ne peut pas être modifié. Désactivez cette ligne et ajoutez-en une nouvelle. ») | Le transporteur est livré avec le produit | Désactivez-le et ajoutez le vôtre |
 
 [Vidéo : les transporteurs et les autorités](video:mds1-services-costs-rates@05:04)
 
@@ -608,8 +608,8 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 1. Appuyez sur le ⋮, puis sur **Import** (« Importer »).
 2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
    avec le code de la ligne, le transporteur, le type de conteneur, le tarif, sa devise et sa date
-   **Effective from** au format `dd/mm/yyyy`.
-3. Appuyez sur **Upload Filled Sheet** (« Charger le fichier rempli ») et choisissez le fichier.
+   **Effective from** (« En vigueur à partir du ») au format `dd/mm/yyyy`.
+3. Appuyez sur **Upload Filled Sheet** (« Importer la feuille remplie ») et choisissez le fichier.
 4. Vérifiez l'aperçu : rangées **All** (« Tous »), **Valid** (« Valide ») ou **Rejected** (« Rejeté »),
    chaque rangée refusée avec sa raison.
 5. Appuyez sur le bouton qui se termine par **Valid Rows** (« lignes valides »), qui les compte.

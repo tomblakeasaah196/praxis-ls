@@ -34,13 +34,15 @@ const {
   pickLang,
   serialDate,
   formatInstant,
+  GUIDE_SHEETS,
+  REFERENCE_SHEETS,
 } = require("./helpers");
 
-const REFERENCE_SHEET = "Reference";
+const REFERENCE_SHEET = REFERENCE_SHEETS.en;
 // The instructions sheet an import template may lead with. Reserved, like
 // Reference: parseWorkbook skips it, so a template can put its rules FIRST
 // (where a person opens the file) without the parser reading them as data.
-const GUIDE_SHEET = "Rules";
+const GUIDE_SHEET = GUIDE_SHEETS.en;
 const POWERED_BY_URL = "https://praxisls.com";
 // Sandbox stamp colour. Deliberately NOT the tenant brand: a Test file must be
 // recognisable as Test even for a tenant whose primary is also orange (the
@@ -381,15 +383,15 @@ function addCoverSheet(wb, taken, context, colors) {
  * Block shapes: `{ title, values }` with values either strings (one column)
  * or `[code, label]` pairs (two columns, header on the first).
  */
-function addReferenceSheet(wb, context, colors, blocks, lang) {
-  const ws = wb.addWorksheet(REFERENCE_SHEET, {
+function addReferenceSheet(wb, context, colors, blocks, { lang, name }) {
+  const ws = wb.addWorksheet(name, {
     views: [{ state: "frozen", ySplit: 2 }],
     properties: { tabColor: { argb: colors.accent } },
   });
   ws.state = "visible";
   ws.getCell("A1").value = pickLang(
-    "Référence : les valeurs acceptées par ce tenant. Copiez-les dans la feuille de données.",
-    "Reference: the values this tenant accepts. Copy them into the data sheet.",
+    "Référence : les valeurs que votre entreprise accepte. Copiez-les dans la feuille de données.",
+    "Reference: the values your company accepts. Copy them into the data sheet.",
     lang,
   );
   ws.getCell("A1").font = { bold: true, size: 12, color: { argb: colors.primary } };
@@ -429,8 +431,8 @@ function addReferenceSheet(wb, context, colors, blocks, lang) {
  * which callers GENERATE from their column list so the two cannot disagree).
  * Plain text cells only: a person reads this, nothing parses it.
  */
-function addGuideSheet(wb, taken, context, colors, guide) {
-  const ws = wb.addWorksheet(sheetName(GUIDE_SHEET, { taken }), {
+function addGuideSheet(wb, taken, context, colors, guide, name) {
+  const ws = wb.addWorksheet(sheetName(name, { taken }), {
     properties: { tabColor: { argb: colors.primary } },
     views: [{ showGridLines: false }],
   });
@@ -515,10 +517,17 @@ function addGuideSheet(wb, taken, context, colors, guide) {
  *        Emit a Rules sheet FIRST: the instructions an import template opens
  *        on. Safe for templates, unlike the cover, because the parser skips it
  *        by name.
+ * @param {"en"|"fr"} [opts.language] The language this file's own texts are
+ *        written in, when it exists in both: it names the Rules and Reference
+ *        sheets and words what the builder adds. Left out, the two sheets keep
+ *        their English names and the builder follows the company's language.
  * @returns {Promise<Buffer>}
  */
-async function buildWorkbook({ sheets, reference = [], context, cover = false, guide = null } = {}) {
-  const ctx = context || neutralContext();
+async function buildWorkbook({ sheets, reference = [], context, cover = false, guide = null, language = null } = {}) {
+  const base = context || neutralContext();
+  const ctx = language ? { ...base, language } : base;
+  const guideSheet = GUIDE_SHEETS[language] || GUIDE_SHEET;
+  const referenceSheet = REFERENCE_SHEETS[language] || REFERENCE_SHEET;
   const colors = palette(ctx);
   const lang = ctx.language;
   const wb = new ExcelJS.Workbook();
@@ -533,9 +542,9 @@ async function buildWorkbook({ sheets, reference = [], context, cover = false, g
   // stealing it would be silently skipped by parseUpload (which treats
   // "Reference" as non-data) and would collide at addWorksheet anyway.
   const taken = new Set();
-  if (reference.length) taken.add(REFERENCE_SHEET.toLowerCase());
+  if (reference.length) taken.add(referenceSheet.toLowerCase());
   if (cover) addCoverSheet(wb, taken, ctx, colors);
-  if (guide) addGuideSheet(wb, taken, ctx, colors, guide);
+  if (guide) addGuideSheet(wb, taken, ctx, colors, guide, guideSheet);
 
   // Data sheets FIRST, reference last: parseUpload reads the first sheet, so
   // a template whose Reference sheet led would parse guidance as data rows.
@@ -611,15 +620,17 @@ async function buildWorkbook({ sheets, reference = [], context, cover = false, g
   // refColumn dropdowns last: they need the Reference sheet's letters. Kept
   // separate from the inline-list pass so a column can never get both.
   if (reference.length) {
-    const refLetters = addReferenceSheet(wb, ctx, colors, reference, lang);
+    const refLetters = addReferenceSheet(wb, ctx, colors, reference, { lang, name: referenceSheet });
+    // A sheet name with an accent goes between quotes in a formula.
+    const from = /^[A-Za-z]+$/.test(referenceSheet) ? referenceSheet : `'${referenceSheet}'`;
     sheets.forEach((sheet, s) => {
       const ws = created[s];
       sheet.columns.forEach((c, idx) => {
         if (!c.refColumn || !refLetters[c.refColumn]) return;
         const { letter, count } = refLetters[c.refColumn];
         const last = Math.max(count + 2, 3); // values start at row 3
-        applyDropdown(ws, idx + 1, [`${REFERENCE_SHEET}!$${letter}$3:$${letter}$${last}`],
-          pickLang("Choisissez une valeur de la feuille Reference.", "Pick a value from the Reference sheet.", lang),
+        applyDropdown(ws, idx + 1, [`${from}!$${letter}$3:$${letter}$${last}`],
+          pickLang(`Choisissez une valeur de la feuille ${referenceSheet}.`, `Pick a value from the ${referenceSheet} sheet.`, lang),
           sheet.validateRows);
       });
     });

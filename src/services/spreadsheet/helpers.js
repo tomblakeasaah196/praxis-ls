@@ -149,6 +149,45 @@ function pickLang(fr, en, language) {
   return language === "fr" ? fr : en;
 }
 
+/* ── Import templates in two languages ────────────────────────────────────── */
+
+/**
+ * The sheets a template carries beside its data: the instructions it opens on
+ * and the values the company accepts. A template is worded for whoever downloads
+ * it and may come back through a screen in the other language, so the parser
+ * skips every one of these.
+ */
+const GUIDE_SHEETS = { en: "Rules", fr: "Règles" };
+const REFERENCE_SHEETS = { en: "Reference", fr: "Référence" };
+const GUIDANCE_SHEETS = new Set([...Object.values(GUIDE_SHEETS), ...Object.values(REFERENCE_SHEETS)]);
+
+/**
+ * A template's column as `lang` words it. The English is the column's own; its
+ * `fr` holds what differs in French (header, note, example, dropdown).
+ */
+const wordedColumn = (column, lang) => (lang === "fr" && column.fr ? { ...column, ...column.fr } : column);
+
+/** Fold a header for matching: lowercase, no accents, no trailing "*", single spaces. */
+function foldHeader(h) {
+  return String(h || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\*+\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/** Folded header → column key, in either language, with the bare key and any old spelling (`aliases`). */
+function headerKeys(columns) {
+  const keys = new Map();
+  for (const c of columns) {
+    for (const said of [c.key, c.header, c.fr && c.fr.header, ...(c.aliases || [])]) {
+      if (said) keys.set(foldHeader(said), c.key);
+    }
+  }
+  return keys;
+}
+
 /* ── Dates ───────────────────────────────────────────────────────────────── */
 
 /**
@@ -293,6 +332,12 @@ module.exports = {
   moneyNumFmt,
   boolLabels,
   pickLang,
+  GUIDE_SHEETS,
+  REFERENCE_SHEETS,
+  GUIDANCE_SHEETS,
+  wordedColumn,
+  foldHeader,
+  headerKeys,
   safeTimezone,
   serialDate,
   formatInstant,

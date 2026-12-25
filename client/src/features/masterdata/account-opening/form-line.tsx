@@ -54,7 +54,7 @@ export function WordsGrid({
       {hideLabel ? null : (
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <span>{label}</span>
-          {about ? <InfoHint label={tv("About {{name}}", { name: label })}>{about}</InfoHint> : null}
+          {about ? <InfoHint label={tv("About {{title}}", { title: label })}>{about}</InfoHint> : null}
         </p>
       )}
       <div className="grid gap-2 sm:grid-cols-3">

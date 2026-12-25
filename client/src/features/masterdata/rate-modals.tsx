@@ -30,7 +30,7 @@
  * rather than a free box that invites "CFA".
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,6 +44,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { CurrencySelect } from "@/components/currency-select";
 import { useBaseCurrency } from "@/lib/use-base-currency";
+import { typeLabel } from "@/lib/container-types";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { expenseRate } from "@shared";
@@ -280,7 +281,7 @@ export function SetRateModal({
       onClose={onClose}
       title={
         title ||
-        `${tr("Set Rate")}: ${providerLabel}${containerTypeLabel ? " · " + containerTypeLabel : ""}`
+        tv("{{label}}: {{value}}", { label: tr("Set Rate"), value: [providerLabel, containerTypeLabel].filter(Boolean).join(" · ") })
       }
       description={tr(
         "A rate is never edited once it has started: a new one closes it the day before, so the history stays whole.",
@@ -289,7 +290,7 @@ export function SetRateModal({
       {confirmDialog}
       <form className="space-y-4" onSubmit={submit}>
         {current && (
-          <Callout tone="info" title={tr("Current Rate")}>
+          <Callout tone="info" title={trc("Current Rate", "price")}>
             {money(current.rate, current.currency || base)} {tr("since")}{" "}
             {dateFmt(current.effective_from)}
             {wasTtc && (
@@ -327,7 +328,7 @@ export function SetRateModal({
           </Callout>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Rate")} required>
+          <Field label={trc("Rate", "price")} required>
             <Input
               type="number"
               min="0"
@@ -449,7 +450,7 @@ export function ApplyToCarriersModal({
     <Modal
       open
       onClose={onClose}
-      title={`${tr("Apply One Rate to")} ${kindLabel}`}
+      title={tv("Apply One Rate to {{carriers}}", { carriers: kindLabel })}
       description={tr("Every carrier below is ticked. Untick the ones that charge differently.")}
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -459,13 +460,13 @@ export function ApplyToCarriersModal({
               <Select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
                 {containerTypes.map((ct) => (
                   <option key={ct.ref_id} value={ct.ref_id}>
-                    {(ct.name_en || ct.name_fr) + " · " + ct.code}
+                    {typeLabel(ct) + " · " + ct.code}
                   </option>
                 ))}
               </Select>
             </Field>
           )}
-          <Field label={tr("Rate")} required>
+          <Field label={trc("Rate", "price")} required>
             <Input
               type="number"
               min="0"
@@ -515,7 +516,7 @@ export function ApplyToCarriersModal({
               label={<span className="text-sm font-semibold">{tr("All")}</span>}
             />
             <span className="micro">
-              {picked.size}/{providers.length} {tr("selected")}
+              {tv("{{n}}/{{total}} selected", { n: picked.size, total: providers.length })}
             </span>
           </div>
           <div className="max-h-[40vh] space-y-1 overflow-auto pr-1">

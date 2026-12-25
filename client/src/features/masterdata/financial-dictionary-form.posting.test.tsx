@@ -116,7 +116,7 @@ describe("the wizard pre-fills a suggested OHADA posting", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0].body).toMatchObject({ label_fr: "Frais de ticket", label_en: "Gate-Pass Fee", category: "service", direction: null, is_billable: true });
     expect(screen.getByText(/Suggested from a web search · gemini-3\.1-pro/)).toBeInTheDocument();
-    expect(screen.getByText("Low confidence")).toBeInTheDocument();
+    expect(screen.getByText("Low Confidence")).toBeInTheDocument();
     expect(screen.getByText("Check this one")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Plan SYSCOHADA révisé" })).toHaveAttribute("href", "https://example.org/ohada");
     expect(screen.getByTitle("Google Search suggestions")).toBeInTheDocument();

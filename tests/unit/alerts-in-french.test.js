@@ -198,7 +198,7 @@ describe("an approval's own line", () => {
     ["CREDIT_LIMIT", { credit_limit: 75000000 }, { credit_limit: null }, "Plafond de crédit\u00a0: 75\u00a0000\u00a0000\u00a0XAF (avant\u00a0: aucun)"],
     ["BANK_CREATE", { bank_name: "Afriland", account_number: "10005000123456" }, {}, null],
     ["TAX_REGISTRATION", { kind: "niu", number: "M01" }, {}, "NIU\u00a0: M01 (avant\u00a0: aucun)"],
-    ["MERGE", {}, {}, "Fusion d'un doublon avec cette fiche"],
+    ["MERGE", {}, {}, "Fusion d'un doublon dans cette fiche"],
     ["BLOCK", { reason: "impayés" }, {}, "Blocage\u00a0: impayés"],
     ["UNBLOCK", {}, {}, "Déblocage"],
     ["VERIFY", {}, {}, "Vérification"],

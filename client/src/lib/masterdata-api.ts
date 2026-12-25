@@ -10,6 +10,8 @@ import {
   uploadFile,
   downloadPost,
 } from "./api-client";
+import { langParam, localName } from "./i18n";
+import { serverWords } from "./server-words";
 import { carrier, type dictionaryPosting, type expenseRate } from "@shared";
 
 /* ── Clients(/clients) ──────────────────────────────────────────── */
@@ -1257,6 +1259,7 @@ export type ExpenseRate = {
   provider_kind_resolved?: RateProviderKind | null;
   container_type_code?: string | null;
   container_type_name?: string | null;
+  container_type_name_fr?: string | null;
 };
 /** The shape lives in @praxis/shared (expenseRate.create) — one definition. */
 export type ExpenseRateInput = expenseRate.Create;
@@ -1354,8 +1357,12 @@ export type RateImportCommitResult = {
   rejected: RateImportRow[];
   summary: { attempted: number; created: number; rejected: number };
 };
-export const downloadRateImportTemplate = () =>
-  tenantDownload("/expense-rates/import/template", "expense-rates-template.xlsx");
+/** The template in the reader's language; a filled file is read back in either. */
+export const downloadRateImportTemplate = (lang = langParam()) =>
+  tenantDownload(
+    `/expense-rates/import/template${lang ? `?lang=${lang}` : ""}`,
+    localName("expense-rates-template.xlsx", "modele-taux-de-frais.xlsx"),
+  );
 export const validateRateImport = (
   file: string,
   filename?: string,
@@ -1730,6 +1737,7 @@ export type DictUsageRate = {
   provider_kind?: string | null;
   container_type_code?: string | null;
   container_type_name?: string | null;
+  container_type_name_fr?: string | null;
   in_force: boolean;
   superseded: boolean;
 };
@@ -1859,6 +1867,7 @@ export type RateSeries = {
   container_type_ref_id?: string | null;
   container_type_code?: string | null;
   container_type_name?: string | null;
+  container_type_name_fr?: string | null;
   currency: string;
   points: RatePoint[];
   current: RatePoint | null;
@@ -1976,10 +1985,10 @@ export type ImportCommitResult = {
    *  without Expense Rates (FD-07). */
   summary: { attempted: number; created: number; rejected: number; prices_dropped?: number };
 };
-export const downloadDictImportTemplate = () =>
+export const downloadDictImportTemplate = (lang = langParam()) =>
   tenantDownload(
-    "/financial-dictionary/import/template",
-    "financial-dictionary-template.xlsx",
+    `/financial-dictionary/import/template${lang ? `?lang=${lang}` : ""}`,
+    localName("financial-dictionary-template.xlsx", "modele-dictionnaire-financier.xlsx"),
   );
 /** `file` is a base64 data URL (FileReader.readAsDataURL) — the same upload
  *  shape the document vault uses, so there is one convention in the product. */
@@ -2005,11 +2014,12 @@ export const commitDictImport = (rows: ImportStagingRow[]) =>
     method: "POST",
     body: { rows },
   });
-export const downloadDictImportErrors = (rows: ImportRejectedRow[]) =>
+/** The rejected rows to correct, with the reasons in the words the screen showed. */
+export const downloadDictImportErrors = (rows: ImportRejectedRow[], lang = langParam()) =>
   downloadPost(
-    "/tenant/financial-dictionary/import/errors",
-    { rows },
-    "financial-dictionary-rejected.xlsx",
+    `/tenant/financial-dictionary/import/errors${lang ? `?lang=${lang}` : ""}`,
+    { rows: rows.map((r) => ({ ...r, reasons: (r.reasons || []).map((why) => serverWords(why)) })) },
+    localName("financial-dictionary-rejected.xlsx", "dictionnaire-financier-lignes-rejetees.xlsx"),
   );
 
 /* dictionary_ref — the seeded-but-editable values behind the dropdowns (gear modal).
@@ -2484,6 +2494,8 @@ export type PendingChange = {
   summary?: string | null;
   /** The change in words, from and to: "Status: Draft to Active". */
   change?: string | null;
+  /** The same in French: « Statut : Actif (avant : Brouillon) ». */
+  change_fr?: string | null;
   label?: string | null;
   approval_task_id?: string | null;
   /** Decided by the register's approval chain (D1); false: by the approve grant. */
@@ -2538,6 +2550,7 @@ export type Client360 = {
     status?: string | null;
     created_at?: string;
     service_name?: string | null;
+    service_name_fr?: string | null;
     value?: number | string | null;
     milestone_total?: number | null;
     milestone_done?: number | null;

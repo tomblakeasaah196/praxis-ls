@@ -56,7 +56,8 @@ const executor = () => require("../../../services/workflow/executor");
  */
 function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, ready, amount = () => null }) {
   const ref = (id) => `${prefix}:${id}`;
-  const notFound = () => new AppError("NOT_FOUND", `${name.charAt(0).toUpperCase()}${name.slice(1)} not found`, 404);
+  const noun = name.charAt(0).toUpperCase() + name.slice(1);
+  const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
   const record = (client, { id, actor, action, after }) =>
     audit(client, { actorUserId: actor.user_id || null, action: `${prefix}.${action}`, moduleKey, entityRef: ref(id), after });
 

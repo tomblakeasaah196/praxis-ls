@@ -32,7 +32,8 @@
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import * as React from "react";
-import { localName, tr, tv } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
+import { dictLabel } from "@/lib/dict-label";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
@@ -61,7 +62,7 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { useRowAction } from "@/lib/use-action";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import { Checkbox } from "@/components/ui/checkbox";
-import { money, num, dateFmt } from "@/lib/format";
+import { money, num, percentFmt, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
 import { Select } from "@/components/ui/modal";
@@ -674,7 +675,7 @@ function MilestonesTab({
                       meta={[
                         [tr("Label (FR)"), s.label_fr],
                         [tr("Label (EN)"), s.label_en || "—"],
-                        [tr("Weight"), `${s.weight ?? 0}%`],
+                        [tr("Weight"), percentFmt(s.weight ?? 0)],
                         [tr("Owner"), owners.label(s.owner_tier)],
                         [
                           tr("Offset (Days)"),
@@ -771,7 +772,7 @@ function MilestonesTab({
                           )}
                         </Td>
                         <Td r>
-                          {s.weight ?? 0}%
+                          {percentFmt(s.weight ?? 0)}
                           {stageShare(svc, t.stages, s) && (
                             <span className="micro text-muted-foreground">
                               {" "}
@@ -947,14 +948,14 @@ function DictionaryTab({
         <Td>
           <DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>
         </Td>
-        <Td>{d.label_en || d.label_fr}</Td>
+        <Td>{dictLabel(d)}</Td>
         {showTier && (
           <Td>
             {mayEdit ? (
               <CoreToggle
                 value={(d.tier || "BASIC") as api.Tier}
                 busy={act.busyId === d.dictionary_item_id}
-                label={d.label_en || d.label_fr || d.code}
+                label={dictLabel(d)}
                 onChange={(t) => setTier(d, t)}
               />
             ) : (d.tier || "BASIC") === "BASIC" ? (
@@ -986,7 +987,7 @@ function DictionaryTab({
     (showTier: boolean) => (d: api.ServiceTypeDictionaryItem) => (
       <RecordCard
         title={<DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>}
-        subtitle={d.label_en || d.label_fr}
+        subtitle={dictLabel(d)}
         pills={
           <>
             <Pill tone={CATEGORY_TONE[d.category] || "mute"}>
@@ -1012,7 +1013,7 @@ function DictionaryTab({
               <CoreToggle
                 value={(d.tier || "BASIC") as api.Tier}
                 busy={act.busyId === d.dictionary_item_id}
-                label={d.label_en || d.label_fr || d.code}
+                label={dictLabel(d)}
                 onChange={(t) => setTier(d, t)}
               />
             ) : (d.tier || "BASIC") === "BASIC" ? (
@@ -1192,7 +1193,7 @@ function DossiersTab({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label={tr("Open")} value={num(stats.dossiers_open)} />
+        <Stat label={trc("Open", "count")} value={num(stats.dossiers_open)} />
         <Stat
           label={tr("In Progress")}
           value={num(stats.dossiers_in_progress)}

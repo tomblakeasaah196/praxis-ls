@@ -2840,7 +2840,8 @@ export type ServiceTypeWebTab = {
   /** 14640 — absent on a payload from before the website service layer. */
   members?: ServiceTypeWebMember[];
   routing?: ServiceTypeWebRouting;
-  engine_warnings?: { code: string; message: string }[];
+  /** `member` and `members` are the service types a warning is about: its message has their one name. */
+  engine_warnings?: { code: string; message: string; member?: string; members?: string[] }[];
 };
 
 export const replaceServiceTypeWebMembers = (serviceTypeId: string, memberIds: string[]) =>

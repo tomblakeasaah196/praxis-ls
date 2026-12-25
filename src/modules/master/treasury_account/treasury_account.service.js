@@ -206,7 +206,7 @@ async function categoryFields(client, { before, patch, intended = patch }) {
   if (before.kind && category.legacy_kind && before.kind !== category.legacy_kind) {
     throw new AppError(
       "CATEGORY_KIND_MISMATCH",
-      "Pick a category of the same kind as this account (" + KIND_WORD[before.kind] + ").",
+      `Pick a category of the same kind as this account (${KIND_WORD[before.kind]}).`,
       422,
     );
   }

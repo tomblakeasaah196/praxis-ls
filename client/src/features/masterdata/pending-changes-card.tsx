@@ -15,13 +15,14 @@
  * A rejection always says why, as on the Approvals list.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { dateFmt } from "@/lib/format";
+import { roleName } from "@/lib/names";
 import type { PendingChange, ChangeDecision } from "@/lib/masterdata-api";
 import { mayDecide } from "./pending-changes";
 
@@ -34,7 +35,7 @@ export type DecideChange = (
 /** Who decides it, in words. */
 function deciderOf(c: PendingChange): string | null {
   if (c.decider_name) return c.decider_name;
-  if (c.decider_role) return c.decider_role;
+  if (c.decider_role) return roleName(c.decider_role);
   return c.via_chain ? null : tr("Anyone with the approve grant");
 }
 
@@ -128,11 +129,11 @@ export function PendingChangesCard({
               className="flex flex-wrap items-start justify-between gap-2 text-sm"
             >
               <div className="min-w-0">
-                <p className="font-medium text-foreground">{c.change || c.label}</p>
+                <p className="font-medium text-foreground">{localName(c.change || c.label || "", c.change_fr)}</p>
                 <p className="text-muted-foreground">
                   {c.requested_by_name
                     ? tv("Raised by {{name}}", { name: c.requested_by_name })
-                    : tr("Raised")}
+                    : trc("Raised", "change")}
                   {c.requested_at ? ` · ${dateFmt(c.requested_at)}` : ""}
                   {decider ? ` · ${tv("Decided by {{who}}", { who: decider })}` : ""}
                 </p>

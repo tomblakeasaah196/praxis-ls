@@ -120,7 +120,7 @@ export function ClientsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title={tr("Clients")}
-        description="Customer master with a live 360: compliance, KYC, banks, terms and receivables."
+        description={tr("Customer master with a live 360: compliance, KYC, banks, terms and receivables.")}
         action={
           <div className="flex items-center gap-2">
             {can("create") && (
@@ -159,7 +159,7 @@ export function ClientsPage() {
       ) : (
         <SplitPane
           storageKey="master.clients"
-          label="Client list width"
+          label={tr("Client list width")}
           defaultSize={260}
           min={200}
           max={480}
@@ -180,7 +180,7 @@ export function ClientsPage() {
             />
             <IndexList>
               {clients.loading ? (
-                <LoadingRow label="Loading clients…" />
+                <LoadingRow label={tr("Loading clients…")} />
               ) : rows.length === 0 ? (
                 search ? (
                   <div className="px-3 py-4 micro">

@@ -7,21 +7,20 @@
  * column key. Every judgement about a row lives in party.import.rules.js,
  * which is unit-tested without a spreadsheet.
  *
- * The header reading is the employees' own (foldHeader): a header is matched
- * with or without its trailing " *", in any case and with or without accents.
+ * The template is worded in the language of whoever downloads it (`lang`). A
+ * filled one is read whatever its language: a header is matched in English or
+ * in French, with or without its trailing " *", in any case and with or without
+ * accents.
  */
 "use strict";
 
-const { buildWorkbook, parseWorkbook, parseUpload, looksLikeXlsx } = require("../../../services/spreadsheet");
-const { foldHeader } = require("../employees/employees.import");
-const { KIND, MAX_ROWS, TEMPLATE_VERSION, columnsFor, rulesFor, sectionTitle } = require("./party.import.columns");
+const { buildWorkbook, parseWorkbook, parseUpload, looksLikeXlsx, foldHeader, headerKeys, pickLang } = require("../../../services/spreadsheet");
+const { KIND, MAX_ROWS, TEMPLATE_VERSION, kindIn, columnsFor, templateColumnsFor, rulesFor, sectionTitle } = require("./party.import.columns");
 
 /** The Reference sheet's block titles, one per kind of reference. */
 const REF_TITLES = {
-  entity: "Corporate entity",
-  category: "Category",
-  country: "Country",
-  doctype: "Document type",
+  en: { entity: "Corporate entity", category: "Category", country: "Country", doctype: "Document type" },
+  fr: { entity: "Entité juridique", category: "Catégorie", country: "Pays", doctype: "Type de document" },
 };
 
 const headerOf = (c) => (c.required ? `${c.header} *` : c.header);
@@ -33,14 +32,15 @@ function dmyToIso(v) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : v;
 }
 
-function sheetColumns(kind, withLists) {
-  return columnsFor(kind).map((c) => {
-    const refColumn = c.type === "ref" ? REF_TITLES[c.ref] : undefined;
+function sheetColumns(kind, withLists, lang) {
+  const example = pickLang("Exemple :", "Example:", lang);
+  return templateColumnsFor(kind, lang).map((c) => {
+    const refColumn = c.type === "ref" ? REF_TITLES[lang][c.ref] : undefined;
     return {
       header: headerOf(c),
       key: c.key,
       width: c.width || 18,
-      note: [c.help, c.example ? `Example: ${c.example}` : ""].filter(Boolean).join("\n") || undefined,
+      note: [c.help, c.example ? `${example} ${c.example}` : ""].filter(Boolean).join("\n") || undefined,
       format: c.type === "date" ? "date" : NUM_TYPES.has(c.type) ? "num" : "text",
       asText: TEXT_TYPES.has(c.type),
       list: c.type === "enum" || c.type === "bool" ? c.list : undefined,
@@ -49,9 +49,9 @@ function sheetColumns(kind, withLists) {
   });
 }
 
-function sampleRow(kind) {
+function sampleRow(kind, lang = "en") {
   const out = {};
-  for (const c of columnsFor(kind)) {
+  for (const c of templateColumnsFor(kind, lang)) {
     if (!c.example) continue;
     if (c.type === "date") out[c.key] = dmyToIso(c.example);
     else if (NUM_TYPES.has(c.type)) out[c.key] = Number(c.example);
@@ -60,22 +60,27 @@ function sampleRow(kind) {
   return out;
 }
 
-function guide(kind, { tenantName = null } = {}) {
-  const k = KIND[kind];
+function guide(kind, { tenantName = null, lang }) {
+  const k = kindIn(kind, lang);
+  const say = (fr, en) => pickLang(fr, en, lang);
+  const company = tenantName ? `${tenantName}. ` : "";
   return {
-    title: `${k.Title} Import Template`,
-    subtitle: `${tenantName ? tenantName + ". " : ""}Template version ${TEMPLATE_VERSION}. Fill the ${k.sheet} sheet, then upload this file in Praxis under Master Data, ${k.Titles}, Import.`,
-    sections: rulesFor(kind),
+    title: say(`Modèle d'importation des ${k.plural}`, `${k.Title} Import Template`),
+    subtitle: company + say(
+      `Version du modèle : ${TEMPLATE_VERSION}. Remplissez la feuille ${k.sheet}, puis envoyez ce fichier dans Praxis, sous Données de base, ${k.Titles}, Importer.`,
+      `Template version ${TEMPLATE_VERSION}. Fill the ${k.sheet} sheet, then upload this file in Praxis under Master Data, ${k.Titles}, Import.`,
+    ),
+    sections: rulesFor(kind, lang),
     table: {
-      title: "The columns",
+      title: say("Les colonnes", "The columns"),
       columns: [
-        { header: "Section", width: 18 },
-        { header: "Column", width: 30 },
-        { header: "Needed to create", width: 12 },
-        { header: "What to enter", width: 70 },
-        { header: "Example", width: 26 },
+        { header: say("Rubrique", "Section"), width: 18 },
+        { header: say("Colonne", "Column"), width: 30 },
+        { header: say("Nécessaire pour créer", "Needed to create"), width: 12 },
+        { header: say("À saisir", "What to enter"), width: 70 },
+        { header: say("Exemple", "Example"), width: 26 },
       ],
-      rows: columnsFor(kind).map((c) => [sectionTitle(c.section), c.header, c.required ? "Yes" : "", c.help || "", c.example || ""]),
+      rows: templateColumnsFor(kind, lang).map((c) => [sectionTitle(c.section, lang), c.header, c.required ? say("Oui", "Yes") : "", c.help || "", c.example || ""]),
     },
   };
 }
@@ -85,26 +90,30 @@ function guide(kind, { tenantName = null } = {}) {
  * company's own corporate entities, categories, countries and document types,
  * so the person filling it picks a value that resolves instead of guessing one.
  * An empty list is left out rather than drawn: a dropdown over an empty range
- * warns on every value typed.
+ * warns on every value typed. `name_fr` is the French of a name Praxis ships
+ * (party.import.service.js `loadLookups`); a name the company typed has none.
  */
-async function buildTemplate(kind, { context = null, entities = [], categories = [], countries = [], docTypes = [] } = {}) {
-  const k = KIND[kind];
-  if (!k) throw new Error(`unknown party kind "${kind}"`);
+async function buildTemplate(kind, { context = null, entities = [], categories = [], countries = [], docTypes = [], lang = "en" } = {}) {
+  if (!KIND[kind]) throw new Error(`unknown party kind "${kind}"`);
+  const k = kindIn(kind, lang);
+  const titles = REF_TITLES[lang];
+  const named = (x) => [x.code || "", (lang === "fr" && x.name_fr) || x.name || ""];
   const reference = [
-    { title: REF_TITLES.entity, values: entities.map((e) => [e.code || "", e.legal_name || e.name || ""]) },
-    { title: REF_TITLES.category, values: categories.map((t) => [t.code || "", t.name || ""]) },
-    { title: REF_TITLES.country, values: countries.map((c) => [c.code || "", c.name || ""]) },
-    { title: REF_TITLES.doctype, values: docTypes.map((d) => [d.code || "", d.name || ""]) },
+    { title: titles.entity, values: entities.map((e) => [e.code || "", e.legal_name || e.name || ""]) },
+    { title: titles.category, values: categories.map(named) },
+    { title: titles.country, values: countries.map(named) },
+    { title: titles.doctype, values: docTypes.map(named) },
   ].filter((b) => b.values.length);
   const withLists = new Set(reference.map((b) => b.title));
   return buildWorkbook({
-    guide: guide(kind, { tenantName: context && context.tenant ? context.tenant.name : null }),
+    language: lang,
+    guide: guide(kind, { tenantName: context && context.tenant ? context.tenant.name : null, lang }),
     sheets: [
       {
         name: k.sheet,
         title: k.Titles,
-        columns: sheetColumns(kind, withLists),
-        sample: sampleRow(kind),
+        columns: sheetColumns(kind, withLists, lang),
+        sample: sampleRow(kind, lang),
         validateRows: MAX_ROWS,
         freeze: { x: 1, y: 1 },
       },
@@ -118,27 +127,18 @@ async function buildTemplate(kind, { context = null, entities = [], categories =
 
 const headerMaps = new Map();
 function headerToKey(kind) {
-  if (!headerMaps.has(kind)) {
-    const m = new Map();
-    for (const c of columnsFor(kind)) {
-      m.set(foldHeader(c.header), c.key);
-      m.set(foldHeader(c.key), c.key);
-      for (const a of c.aliases || []) m.set(foldHeader(a), c.key);
-    }
-    headerMaps.set(kind, m);
-  }
+  if (!headerMaps.has(kind)) headerMaps.set(kind, headerKeys(columnsFor(kind)));
   return headerMaps.get(kind);
 }
 
-/** The data rows: the register's sheet by name, else the first data sheet. */
+/** The data rows: the register's sheet by its name in either language, else the first data sheet. */
 async function readSheetRows(kind, buffer) {
   if (!looksLikeXlsx(buffer)) return parseUpload({ buffer });
   const sheets = await parseWorkbook(buffer);
-  const want = KIND[kind].sheet.toLowerCase();
-  const byName = Object.keys(sheets).find((n) => n.trim().toLowerCase() === want);
-  if (byName) return sheets[byName];
-  const first = Object.keys(sheets).find((n) => !["rules", "reference"].includes(n.trim().toLowerCase()));
-  return first ? sheets[first] : [];
+  const names = Object.keys(sheets);
+  const own = [KIND[kind].sheet, KIND[kind].fr.sheet].map((n) => n.toLowerCase());
+  const found = names.find((n) => own.includes(n.trim().toLowerCase())) || names[0];
+  return found ? sheets[found] : [];
 }
 
 /**

@@ -18,7 +18,7 @@
  * spreadsheet, which has nothing to compress or preview.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -28,6 +28,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
+import { serverWords } from "@/lib/server-words";
 import { dateFmt, num } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { FilePicker } from "@/components/ui/image-upload";
@@ -248,9 +249,9 @@ export function ExpenseRateImportModal({
                 value={filter}
                 onChange={(v) => setFilter(v as Filter)}
                 options={[
-                  { value: "all", label: tr("All") },
+                  { value: "all", label: trc("All", "row") },
                   { value: "valid", label: tr("Valid") },
-                  { value: "rejected", label: tr("Rejected") },
+                  { value: "rejected", label: trc("Rejected", "row") },
                 ]}
               />
             </div>
@@ -274,7 +275,7 @@ export function ExpenseRateImportModal({
                     <th scope="col" className="px-3 py-2">{tr("Dictionary Item")}</th>
                     <th scope="col" className="px-3 py-2">{tr("Carrier or Authority")}</th>
                     <th scope="col" className="px-3 py-2">{tr("Container Type")}</th>
-                    <th scope="col" className="px-3 py-2 text-right">{tr("Rate")}</th>
+                    <th scope="col" className="px-3 py-2 text-right">{trc("Rate", "price")}</th>
                     <th scope="col" className="px-3 py-2">{tr("Effective From")}</th>
                     <th scope="col" className="px-3 py-2">{tr("State")}</th>
                   </tr>
@@ -302,12 +303,12 @@ export function ExpenseRateImportModal({
                             <Pill tone="ok">{tr("Valid")}</Pill>
                           ) : (
                             <>
-                              <Pill tone="bad">{tr("Rejected")}</Pill>
+                              <Pill tone="bad">{trc("Rejected", "row")}</Pill>
                               {/* The reason sits on the row: fixing 40 rows
                                   means reading 40 reasons. */}
                               <ul className="mt-1 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
                                 {r.reasons.map((why, j) => (
-                                  <li key={j}>{why}</li>
+                                  <li key={j}>{serverWords(why)}</li>
                                 ))}
                               </ul>
                             </>

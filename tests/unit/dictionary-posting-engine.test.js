@@ -127,6 +127,37 @@ describe("a billable line is suggested a Sale rule", () => {
   });
 });
 
+describe("the explanation is in the language of whoever asked", () => {
+  const spaces = (s) => s.replace(/\u00a0/g, " ");
+  const ask = (q, opts) => engine.suggest(client(), { label_fr: "Débours douane", category: "disbursement", direction: "DISBURSEMENT", ...q }, opts);
+
+  it("our own words, in French and in English", async () => {
+    const said = spaces((await ask({ language: "fr", is_billable: true }, { callBudget: { left: 0 } })).rationale);
+    expect(said).toMatch(/^Imputation SYSCOHADA habituelle/);
+    expect(said).toMatch(/Achat : débit 4731, crédit 4011 ; vente : débit 4111, crédit 4731\. Débours : refacturé au coût, sans TVA de notre part\./);
+    expect(said).not.toMatch(/debit|credit|SYSCOHADA default/);
+    expect((await ask({}, { callBudget: { left: 0 } })).rationale).toMatch(/Purchase: debit 4731, credit 4011/);
+  });
+
+  it("a billable line with no Sale rule says in French that one is added", async () => {
+    const out = await engine.suggest(client(), { label_fr: "Frais bancaires", category: "overhead", direction: "EXPENSE", is_billable: true, language: "fr" }, { callBudget: { left: 0 } });
+    expect(spaces(out.rationale)).toMatch(/La ligne est facturable : une règle Vente est donc ajoutée/);
+  });
+
+  it("the web search is asked to explain itself in it too, for the same question and the same key", async () => {
+    const cache = require("../../src/services/ai/dictionary-posting/cache.repo");
+    cache.upsert.mockClear();
+    axios.post.mockResolvedValue(reply);
+    await ask({ language: "fr" });
+    await ask({ language: "en" });
+    const [french, english] = axios.post.mock.calls.map(([, body]) => body.contents[0].parts[0].text);
+    expect(french).toContain('"rationale":"<two sentences in French>"');
+    expect(french.replace(" in French>", ">")).toBe(english);
+    const [a, b] = cache.upsert.mock.calls.map(([e]) => e.key);
+    expect(a).toBe(b);
+  });
+});
+
 describe("the review changes nothing", () => {
   it("lists the differences between a line's posting and the suggestion", () => {
     const reasons = service.postingDifferences(

@@ -49,7 +49,7 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
 import { Pill } from "@/components/ui/pill";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -61,7 +61,7 @@ import { MiniTable, Th, Td } from "./mini-table";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { useListPaged, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
-import { money, num, dateFmt, enumLabel } from "@/lib/format";
+import { money, num, percentFmt, dateFmt, enumLabel } from "@/lib/format";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import * as api from "@/lib/operations-api";
 
@@ -124,10 +124,7 @@ function DocCell({ href, number }: { href: string; number?: string | null; id: s
 /** A document's status in words, not `ISSUED_LOCKED` (ST-13). */
 const docStatus = (v?: string | null) => (v ? enumLabel(v) : "—");
 
-const pct = (v: unknown) =>
-  v === null || v === undefined || v === "" || !Number.isFinite(Number(v))
-    ? "—"
-    : `${Number(v).toFixed(1)}%`;
+const pct = (v: unknown) => percentFmt(v as number | string | null | undefined, { decimals: 1 });
 
 /**
  * The per-currency subtotal under a block's heading.
@@ -152,8 +149,8 @@ function Subtotal({
           {columns
             .map((c) =>
               c.money === false
-                ? `${tr(c.label)} ${num(Number(t[c.key] ?? 0))}`
-                : `${tr(c.label)} ${money(t[c.key], t.currency)}`,
+                ? `${trc(c.label, "amount")} ${num(Number(t[c.key] ?? 0))}`
+                : `${trc(c.label, "amount")} ${money(t[c.key], t.currency)}`,
             )
             .join(" · ")}
         </span>
@@ -527,7 +524,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         <Th>{tr("Invoice")}</Th>
         <Th>{tr("File")}</Th>
         <Th>{tr("Client")}</Th>
-        <Th>{tr("Method")}</Th>
+        <Th>{trc("Method", "payment")}</Th>
         <Th>{tr("Received")}</Th>
         <Th r>{tr("Amount")}</Th>
       </>
@@ -539,7 +536,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td>{r.method}</Td>
+        <Td>{enumLabel(r.method)}</Td>
         <Td>{dateFmt(r.received_on)}</Td>
         <Td r>{money(r.amount, r.currency)}</Td>
       </>
@@ -550,7 +547,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         subtitle={r.client_name}
         meta={[
           [tr("File"), r.dossier_ref],
-          [tr("Method"), r.method],
+          [trc("Method", "payment"), enumLabel(r.method)],
           [tr("Received"), dateFmt(r.received_on)],
           [tr("Amount"), money(r.amount, r.currency)],
         ]}
@@ -746,7 +743,7 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
                 <thead className="text-muted-foreground">
                   <tr>
                     <Th>{tr("Currency")}</Th>
-                    <Th r>{tr("Quoted")}</Th>
+                    <Th r>{trc("Quoted", "amount")}</Th>
                     <Th r>{tr("Planned")}</Th>
                     <Th r>{tr("Billed Net")}</Th>
                   </tr>
@@ -776,7 +773,7 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
               ? tr("Restricted")
               : k.win_rate.percent === null
                 ? "—"
-                : `${k.win_rate.percent.toFixed(0)}%`
+                : percentFmt(k.win_rate.percent, { decimals: 0 })
           }
           tone={
             k.win_rate.percent !== null && k.win_rate.percent >= 50 ? "ok" : "accent"
@@ -792,7 +789,7 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
               ? tr("Restricted")
               : k.margin.percent === null
                 ? "—"
-                : `${k.margin.percent.toFixed(1)}%`
+                : percentFmt(k.margin.percent, { decimals: 1 })
           }
           tone={k.margin.percent !== null && k.margin.percent < 0 ? "bad" : "accent"}
         />

@@ -118,7 +118,7 @@ describe("Request from client (D2)", () => {
     );
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("checkbox", { name: "Attestation de Conformité Fiscale" }));
-    await user.click(within(dialog).getByRole("checkbox", { name: "Other — describe it" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Other: describe it" }));
     await user.type(within(dialog).getByLabelText(/What You Need/), "Lease of the warehouse");
     await user.click(within(dialog).getByRole("button", { name: "Request 2 documents" }));
     expect(posts()).toEqual([

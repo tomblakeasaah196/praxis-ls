@@ -39,10 +39,13 @@ const numbering = require("../../../services/documents/numbering.service");
 const { lockDocument } = require("../../../services/documents/lock-document");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { dayFirst } = require("../../../shared/date/day-first");
 
 const stRef = (id) => "bank_statement:" + id;
 const reconRef = (id) => "reconciliation:" + id;
 const countRef = (id) => "cash_count:" + id;
+/** "1,500.00 XAF", in a sentence a person reads. */
+const amountText = (n, currency) => `${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 const decisions = require("../../../services/workflow/decisions");
 
 /** Uploads ride the same base64 data-URL convention as the rest of the product. */
@@ -281,7 +284,7 @@ async function importStatement(client, { treasuryAccountId, file, filename, prof
   if (existingStatement) {
     throw new AppError(
       "DUPLICATE_STATEMENT",
-      `This exact file was already imported on ${new Date(existingStatement.imported_at).toISOString().slice(0, 10)}.`,
+      `This exact file was already imported on ${dayFirst(existingStatement.imported_at)}.`,
       409,
       { statement_id: existingStatement.statement_id },
     );
@@ -697,7 +700,10 @@ async function manualMatch(client, { statementLineId, journalLineId, actor }) {
   if (Math.sign(stmtAmt) !== 0 && Math.sign(jlAmt) !== 0 && Math.sign(stmtAmt) !== Math.sign(jlAmt)) {
     throw new AppError(
       "DIRECTION_MISMATCH",
-      `Statement line direction (${stmtAmt >= 0 ? "credit" : "debit"}) does not match journal line direction (${jlAmt >= 0 ? "debit" : "credit"})`,
+      // The two books are kept from opposite sides: a credit is money in on the bank's statement, and money out in ours.
+      stmtAmt >= 0
+        ? "The statement line is money in (credit) and the journal line is money out (credit), so they cannot be matched"
+        : "The statement line is money out (debit) and the journal line is money in (debit), so they cannot be matched",
       422,
     );
   }
@@ -874,7 +880,7 @@ async function buildReconciliation(client, { treasuryAccountId, statementId, per
     if (open && open.status !== "DRAFT") {
       throw new AppError(
         "RECONCILIATION_LOCKED",
-        `The reconciliation for the period ending ${to} is already ${open.status} and cannot be rebuilt.`,
+        `The reconciliation for the period ending ${dayFirst(to)} is no longer a draft, so it cannot be rebuilt.`,
         409,
         { reconciliation_id: open.reconciliation_id },
       );
@@ -942,7 +948,7 @@ async function approveReconciliation(client, { reconciliationId, actor }) {
   if (unexplained !== 0) {
     throw new AppError(
       "RECONCILIATION_DOES_NOT_BALANCE",
-      `This reconciliation still has an unexplained difference of ${unexplained.toFixed(2)} ${row.currency}. Every difference must be matched, explained as an outstanding item, or posted before it can be approved.`,
+      `This reconciliation still has an unexplained difference of ${amountText(unexplained, row.currency)}. Every difference must be matched, explained as an outstanding item, or posted before it can be approved.`,
       409,
       { unexplained_difference: unexplained },
     );
@@ -1026,7 +1032,7 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
     if (anyJ.length) journalId = anyJ[0].journal_id;
   }
   if (!journalId) {
-    throw new AppError("NO_JOURNAL", "No journal configured for entity " + account.entity_id, 422);
+    throw new AppError("NO_JOURNAL", "This entity has no journal to post in.", 422);
   }
 
   const entryDate = line.booking_date ? new Date(line.booking_date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -1035,7 +1041,7 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
     [account.entity_id, entryDate],
   );
   if (!periods.length || periods[0].status !== "OPEN") {
-    throw new AppError("NO_OPEN_PERIOD", "No open accounting period for " + entryDate, 422);
+    throw new AppError("NO_OPEN_PERIOD", `No accounting period is open on ${dayFirst(entryDate)}.`, 422);
   }
   const periodId = periods[0].period_id;
 
@@ -1123,7 +1129,7 @@ async function recordCashCount(client, { treasuryAccountId, countedOn, denominat
   if (!isCashCapable) {
     throw new AppError(
       "ACCOUNT_NOT_CASH_CAPABLE",
-      `Cash counts only apply to cash and petty-cash accounts (account category is ${account.category_code || "uncategorized"})`,
+      "Cash counts only apply to cash and petty-cash accounts.",
       422,
     );
   }
@@ -1202,7 +1208,7 @@ async function attestCashCount(client, { cashCountId, varianceReason, actor }) {
   if (difference !== 0 && !reason) {
     throw new AppError(
       "VARIANCE_UNEXPLAINED",
-      `The count is ${difference > 0 ? "over" : "short"} by ${Math.abs(difference).toFixed(2)} ${row.currency}. A variance must carry an explanation before it is attested.`,
+      `The count is ${difference > 0 ? "over" : "short"} by ${amountText(Math.abs(difference), row.currency)}. A variance must carry an explanation before it is attested.`,
       422,
       { difference },
     );

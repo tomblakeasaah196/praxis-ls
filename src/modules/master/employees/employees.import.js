@@ -12,7 +12,7 @@
  */
 "use strict";
 
-const { buildWorkbook, parseWorkbook, parseUpload, looksLikeXlsx } = require("../../../services/spreadsheet");
+const { buildWorkbook, parseWorkbook, parseUpload, looksLikeXlsx, foldHeader, headerKeys } = require("../../../services/spreadsheet");
 const {
   IMPORT_COLUMNS, RULES, SHEET_DATA, MAX_ROWS, TEMPLATE_VERSION, sectionTitle,
 } = require("./employees.import.columns");
@@ -118,23 +118,8 @@ async function buildTemplate({ context = null, entities = [], departments = [] }
 
 /* ── Reading a filled file back ─────────────────────────────────────────── */
 
-/** Fold a header for matching: lowercase, no accents, no trailing "*", single spaces. */
-function foldHeader(h) {
-  return String(h || "")
-    .normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/\*+\s*$/, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
 /** header (as typed, starred or not, any case) → column key. The bare key also works. */
-const HEADER_TO_KEY = new Map();
-for (const c of IMPORT_COLUMNS) {
-  HEADER_TO_KEY.set(foldHeader(c.header), c.key);
-  HEADER_TO_KEY.set(foldHeader(c.key), c.key);
-  for (const a of c.aliases || []) HEADER_TO_KEY.set(foldHeader(a), c.key);
-}
+const HEADER_TO_KEY = headerKeys(IMPORT_COLUMNS);
 
 /** Pick the data rows: the "Employees" sheet by name, else the first data sheet. */
 async function readSheetRows(buffer) {
@@ -169,4 +154,4 @@ async function parseUploaded(buffer) {
   return { rows, unknownHeaders: [...unknown] };
 }
 
-module.exports = { buildTemplate, parseUploaded, foldHeader, headerOf, REF_TITLES };
+module.exports = { buildTemplate, parseUploaded, headerOf, REF_TITLES };

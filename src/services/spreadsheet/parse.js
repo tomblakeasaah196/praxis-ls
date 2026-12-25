@@ -11,14 +11,8 @@
 "use strict";
 
 const ExcelJS = require("exceljs");
-const { cellValue } = require("./helpers");
+const { cellValue, GUIDANCE_SHEETS } = require("./helpers");
 const { parseCsv } = require("./csv");
-
-const REFERENCE_SHEET = "Reference";
-// An import template's instructions sheet (build.js GUIDE_SHEET). Guidance,
-// never data, and it comes FIRST, so parseUpload must not take it as the
-// data sheet.
-const GUIDE_SHEET = "Rules";
 
 /* ── Upload ceilings ────────────────────────────────────────────────────────
  * An .xlsx is a ZIP: a small buffer can expand into an enormous document.
@@ -43,7 +37,9 @@ function tooLarge(limitMb) {
  * Parse an uploaded workbook into { sheetName: rows[] }, where each row is an
  * object keyed by the (trimmed) header cells. Blank rows are skipped; cell
  * values are coerced to primitives (rich text / formula results unwrapped).
- * The Reference and Rules sheets are skipped — they are guidance, never data.
+ * The Reference and Rules sheets are skipped, in either language: they are
+ * guidance, never data, and Rules comes FIRST, so it must not be taken for the
+ * data sheet.
  * @param {Buffer} buffer
  * @returns {Promise<Record<string, Object[]>>}
  */
@@ -59,7 +55,7 @@ async function parseWorkbook(buffer) {
   const out = {};
   let total = 0;
   wb.eachSheet((ws) => {
-    if (ws.name === REFERENCE_SHEET || ws.name === GUIDE_SHEET) return; // guidance, never data
+    if (GUIDANCE_SHEETS.has(ws.name)) return;
     const headers = [];
     ws.getRow(1).eachCell((cell, col) => {
       if (col > MAX_COLS) return;

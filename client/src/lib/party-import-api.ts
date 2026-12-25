@@ -5,6 +5,7 @@
  * what the API validates.
  */
 import { tenant, tenantDownload, tenantWithProgress } from "./api-client";
+import { langParam, localName } from "./i18n";
 
 export type PartyKind = "client" | "supplier";
 
@@ -19,6 +20,7 @@ export type PartyImportChange = {
 
 /** A value the record on file holds that the file disagrees with. Never written. */
 export type PartyImportKept = {
+  key: string;
   column: string;
   recorded: string | number | boolean | null;
   file: string | number | boolean | null;
@@ -80,8 +82,12 @@ export type PartyImportResult = {
 
 const base = (kind: PartyKind) => (kind === "client" ? "/clients" : "/suppliers");
 
-export const downloadPartyImportTemplate = (kind: PartyKind) =>
-  tenantDownload(`${base(kind)}/import/template`, `${kind}-import-template.xlsx`);
+/** The template in the reader's language; a filled file is read back in either. */
+export const downloadPartyImportTemplate = (kind: PartyKind, lang = langParam()) =>
+  tenantDownload(
+    `${base(kind)}/import/template${lang ? `?lang=${lang}` : ""}`,
+    localName(`${kind}-import-template.xlsx`, `modele-import-${kind === "client" ? "clients" : "fournisseurs"}.xlsx`),
+  );
 
 export const previewPartyImport = (
   kind: PartyKind,

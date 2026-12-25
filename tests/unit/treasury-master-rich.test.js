@@ -170,7 +170,7 @@ describe("category safety — freezing capability & coa_parent once accounts exi
 
     await expect(
       catService.update({}, { id: "cat-1", patch: { coa_parent_code: "571" } })
-    ).rejects.toThrow(/Cannot change the parent ledger account/);
+    ).rejects.toThrow(/3 accounts use this category, so its parent ledger account cannot change/);
 
     catRepo.get.mockRestore();
     catRepo.countUsage.mockRestore();
@@ -190,7 +190,7 @@ describe("category safety — freezing capability & coa_parent once accounts exi
 
     await expect(
       catService.update({}, { id: "cat-1", patch: { requires_custodian: true } })
-    ).rejects.toThrow(/Cannot change the field groups/);
+    ).rejects.toThrow(/2 accounts use this category, so its field groups cannot change/);
 
     catRepo.get.mockRestore();
     catRepo.countUsage.mockRestore();

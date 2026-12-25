@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { readerName } from "@/lib/dict-label";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -226,7 +226,7 @@ function NewAccountPanel({
           <Input
             value={labelFr}
             onChange={(e) => setLabelFr(e.target.value)}
-            placeholder="Frais de transit"
+            placeholder="Frais de transit" // @french:keep the sample for the French label
           />
         </Field>
       </div>
@@ -579,6 +579,7 @@ export function DictForm({
         // A billable line is suggested its Sale rule too (decision D4).
         is_billable: f.is_billable,
         fresh: fresh || undefined,
+        language: screenLang(),
       });
       if (!question.success) return;
       setSuggesting(true);
@@ -893,11 +894,11 @@ export function DictForm({
         {step === 1 && (
           <>
             <Field
-              label={tr("Direction")}
+              label={trc("Direction", "line")}
               about={tr("Sets the code letter and prefilters the account picker.")}
             >
               <Segmented
-                label={tr("Direction")}
+                label={trc("Direction", "line")}
                 value={f.direction}
                 onChange={(v) => {
                   setDirectionChosen(true);
@@ -914,14 +915,14 @@ export function DictForm({
                 <Input
                   value={f.label_fr}
                   onChange={(e) => set({ label_fr: e.target.value })}
-                  placeholder="Frais portuaires (THC)"
+                  placeholder="Frais portuaires (THC)" // @french:keep the sample for the French name
                 />
               </Field>
               <Field label={tr("Name (EN)")}>
                 <Input
                   value={f.label_en}
                   onChange={(e) => set({ label_en: e.target.value })}
-                  placeholder="Port charges (THC)"
+                  placeholder="Port charges (THC)" // @french:keep the sample for the English name
                 />
               </Field>
               <Field label={tr("Category")} required>

@@ -23,7 +23,7 @@ const PREVIEW: PartyImportPreview = {
     {
       row: 2, action: "fill", party_id: "c-1", name: "ACME SHIPPING SARL", ref: "SLAS-CL-0001",
       changes: [{ key: "phone", column: "Phone", before: null, after: "+237 677 00 00 00" }],
-      kept: [{ column: "Email", recorded: "accounts@acme.example", file: "new@acme.example" }],
+      kept: [{ key: "email", column: "Email", recorded: "accounts@acme.example", file: "new@acme.example" }],
       errors: [], warnings: [], candidates: [],
     },
     {
@@ -67,7 +67,7 @@ describe("Import Clients", () => {
     await uploadFile();
     // A likeness exists, so the page opens filtered to it; widen to All.
     fireEvent.click(screen.getByRole("radio", { name: "All" }));
-    expect(await screen.findByText("Phone:")).toBeInTheDocument();
+    expect(await screen.findByText("Phone")).toBeInTheDocument();
     expect(screen.getByText("+237 677 00 00 00")).toBeInTheDocument();
     expect(screen.getByText("1 kept as recorded")).toBeInTheDocument();
     expect(screen.getByText("accounts@acme.example")).toBeInTheDocument();

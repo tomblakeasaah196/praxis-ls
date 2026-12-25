@@ -9,6 +9,8 @@
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import * as api from "@/lib/masterdata-api";
+import { tr, tn, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 
 export function DedupeHint({
   kind,
@@ -64,11 +66,11 @@ export function DedupeHint({
     <div className="sm:col-span-2 rounded-lg border border-warn/40 bg-warn-fill/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
-          <Pill tone="orange">Possible duplicates</Pill>
+          <Pill tone="orange">{tr("Possible duplicates")}</Pill>
           <span className="micro">
-            {candidates.length} similar {kind}
-            {candidates.length === 1 ? "" : "s"} already exist. Check before
-            creating.
+            {kind === "client"
+              ? tn(candidates.length, "{{n}} similar client already exists. Check before creating.", "{{n}} similar clients already exist. Check before creating.")
+              : tn(candidates.length, "{{n}} similar supplier already exists. Check before creating.", "{{n}} similar suppliers already exist. Check before creating.")}
           </span>
         </span>
         <button
@@ -76,7 +78,7 @@ export function DedupeHint({
           className="micro underline"
           onClick={() => setDismissed(true)}
         >
-          Continue anyway
+          {tr("Continue anyway")}
         </button>
       </div>
       <ul className="mt-2 space-y-1">
@@ -96,7 +98,7 @@ export function DedupeHint({
               </span>
             )}
             <span className="ml-2 micro">
-              {[c.ref, c.reasons.join(", "), `score ${c.score}`]
+              {[c.ref, c.reasons.map(serverWords).join(", "), tv("score {{score}}", { score: c.score })]
                 .filter(Boolean)
                 .join(" · ")}
             </span>

@@ -17,7 +17,8 @@ const get = (client, id) => getById(client, "expense_rate", "expense_rate_id", i
 const SELECT = `
   SELECT er.*, rp.kind AS provider_kind_resolved, rp.name AS provider_name,
          rp.is_active AS provider_is_active,
-         ct.code AS container_type_code, COALESCE(ct.name_en, ct.name_fr) AS container_type_name
+         ct.code AS container_type_code, COALESCE(ct.name_en, ct.name_fr) AS container_type_name,
+         ct.name_fr AS container_type_name_fr
     FROM expense_rate er
     LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
     LEFT JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id`;
