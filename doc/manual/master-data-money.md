@@ -93,6 +93,8 @@ Tick **Make it the primary account of its category** to make it the account its 
 Things to know:
 
 - **Category** is marked **Permanent**. An account created without a category can be given one once, here.
+- **Currency** can change until money moves on the account. After that it stays: open another account in
+  the other currency.
 - Changing the **Opening Balance** of an account that already has entries asks for a
   **Reason for the Change**, which is kept with the change.
 - Changing the bank, the account number, the IBAN, the SWIFT code or the Mobile Money number of a verified
@@ -123,6 +125,7 @@ beside it: **Edit Category** or **Deactivate Category**. The built-in categories
 | Fill in MoMo Network first. (for example) | Something the form needs is empty | Fill in what it names |
 | The category of this account is fixed once it is set. | The account already has a category | Add a new account in the right category instead |
 | Pick a category of the same kind as this account (Bank). | A bank account cannot become a cash box | Choose a category of its kind |
+| Money has already moved on this account in XAF, so its currency can no longer change. Open another account in EUR. (for example) | The account already has entries, in the currency it was opened with | [Add an Account](#mdm-account-new) in the other currency |
 
 #### Related
 
@@ -328,6 +331,10 @@ the top of the screen.
 **Rate in Force** is the rate a document dated today uses, and the table below it is every rate since,
 with where it came from. A document always uses the latest rate on or before its own date.
 
+A payment, a receipt or an advance in another currency is written in the books in your base currency, at the
+rate of its day. With no rate on or before that day it can be drafted, but not approved, paid or posted:
+the message names the currency and the day, and you add the rate here.
+
 To use a rate of your own, for example the rate your bank gave you:
 
 1. Open the currency and press **Set Rate**.
@@ -357,6 +364,7 @@ asks first, because every amount is then read in the new base.
 | The exchange-rate provider refused the key. Check it under Settings. | The key saved for the provider is wrong or expired | Ask your administrator to enter it again in **Settings** |
 | No exchange-rate key is set. Add one under Settings to sync rates automatically. | No key was ever saved | Ask your administrator to add one |
 | The exchange-rate provider could not be reached. Try again in a few minutes. | The provider did not answer | Press **Sync Now** later |
+| There is no USD rate for 15/12/2026. Add it in Master Data › Currencies first. (for example) | An amount in this currency has no rate on or before that day | Open the currency and **Set Rate**, or press **Sync Now**, then try again |
 | The base currency cannot change once journal entries are posted. | Entries already exist in the base | Nothing: the base stays |
 | The decimals cannot change once the currency is used: every stored amount is read with them. | **Decimals** is permanent | Nothing |
 | The base currency cannot be deactivated. Set another base first. | It is the base | Nothing, unless your company is still starting |
