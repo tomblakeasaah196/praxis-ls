@@ -50,10 +50,11 @@ import {
 } from "@/lib/lead-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
 import { useCan } from "@/lib/route-access";
+import { serverWords } from "@/lib/server-words";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 
 type Kind = (typeof ACTIVITY_KINDS)[number];
-const KIND_OPTIONS = ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
+const kindOptions = () => ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
 
 const firstError = (errors: Record<string, string[] | undefined>) =>
   Object.values(errors).find((v) => v && v.length)?.[0] || null;
@@ -152,7 +153,7 @@ export function DoneDialog({
     };
     const parsed = leadShape.done.safeParse(payload);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     setBusy(true);
@@ -179,7 +180,7 @@ export function DoneDialog({
       <div className="space-y-4">
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{tr("What Happened?")}</legend>
-          <Segmented label={tr("What Happened?")} value={kind} options={KIND_OPTIONS} onChange={setKind} />
+          <Segmented label={tr("What Happened?")} value={kind} options={kindOptions()} onChange={setKind} />
           <Input aria-label={tr("What happened, in one line")} value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
         </fieldset>
         <fieldset className="space-y-2">
@@ -264,7 +265,7 @@ export function LogActivityDialog({
       footer={<Footer onClose={onClose} onSave={() => void save()} busy={busy} disabled={!body.trim()} label={tr("Log Activity")} />}
     >
       <div className="space-y-4">
-        <Segmented label={tr("Kind")} value={kind} options={KIND_OPTIONS} onChange={setKind} />
+        <Segmented label={tr("Kind")} value={kind} options={kindOptions()} onChange={setKind} />
         <Field label={tr("What Happened")} required>
           <Input value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
         </Field>
@@ -321,7 +322,7 @@ export function NextStepDialog({
   async function save() {
     const parsed = leadShape.nextStep.safeParse({ action: action.trim(), due_at: dueAt });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     setBusy(true);
@@ -381,7 +382,7 @@ export function ArchiveDialog({
   async function save() {
     const parsed = leadShape.archive.safeParse({ reason: reason.trim() || lostReasonLabel(code), reason_code: code });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     const ok = await confirm({
@@ -451,7 +452,7 @@ export function ReopenDialog({ open, lead, onClose, onSaved }: { open: boolean; 
   async function save() {
     const parsed = leadShape.reopen.safeParse({ next_step: { action: action.trim(), due_at: dueAt } });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || tr("Check the form"));
+      setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
       return;
     }
     setBusy(true);

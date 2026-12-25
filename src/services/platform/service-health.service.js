@@ -616,6 +616,7 @@ async function alerts() {
       kind: "service.paused",
       active,
       holdMs: RETEST_MIN * 60_000,
+      // @french:keep the platform console, in English, is who reads it
       title: `${s.label} is paused`,
       detail: active
         ? [

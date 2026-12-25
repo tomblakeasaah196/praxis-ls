@@ -161,6 +161,10 @@ const GATES = [
   // rule 9: a branch that changes a covered screen changes its chapter too.
   // Locally it compares with origin/main; files and git only.
   { group: "backend", name: "The guide follows the screens", cmd: node("scripts/check-guide.js"), areas: "any" },
+  // doc/TRANSLATION_GUIDE.md: a new or changed text brings its French with it,
+  // in the client, in what the API says and in the dictionary itself. The gaps
+  // from before the gate are listed in scripts/french-baseline.json.
+  { group: "backend", name: "Every text has its French", cmd: node("scripts/check-french.js"), areas: "any" },
 
   // ── Frontend job ────────────────────────────────────────────────────────
   { group: "frontend", name: "Lint (client)", cmd: npm("run", "lint", "--prefix", "client"), areas: CLIENT },

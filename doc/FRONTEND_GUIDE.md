@@ -1413,7 +1413,8 @@ the real headings for the eye.
 ### 3.18 Copy rules — Title Case for chrome, and no dashes
 
 **Chrome is Title Case. Messages are sentence case. French is always sentence
-case.**
+case**, and it is written with the English, in the same change: §10.8, and
+[TRANSLATION_GUIDE.md](TRANSLATION_GUIDE.md) for how.
 
 Chrome is what NAMES something: page and hub titles, nav and tab labels, section
 and card titles, dialog titles that open a form ("New Service Type", "Edit
@@ -1921,6 +1922,7 @@ in English (`"The record": "Le dossier"`), not a dossier.
 - [ ] `error` from `useList`/`useResource` is rendered directly — **not** re-wrapped in `errMsg()`.
 - [ ] `403` renders a permission message, not a blank screen.
 - [ ] No raw UUIDs, ISO dates, dotted event keys or SCREAMING_ENUMs on screen (§5).
+- [ ] Every new or changed text has its French, and the screen was opened in French at phone width ([TRANSLATION_GUIDE.md](TRANSLATION_GUIDE.md), §10.8).
 - [ ] No raw `<table>` / `<input>` / `<select>` / `<textarea>` / `role="menu"` — use the primitives (§3.5).
 - [ ] No `window.confirm` / `alert` / `prompt` — `useConfirm()`, `usePrompt()`, `<Callout>` or `useToast()` (§3.10).
 - [ ] An on/off control is `<Switch>` (or `<Toggle>` for a labelled row), never a hand-drawn `role="switch"` or a restyled checkbox (§3.5).
@@ -1929,7 +1931,7 @@ in English (`"The record": "Le dossier"`), not a dossier.
 - [ ] New shared component? Add a story, a usage example, a best-practices note and a test.
 - [ ] Row actions go in `<RowActions>` — that is what keeps the row at its density height (§7.1).
 - [ ] A list with a 360 (`<SplitPane>`) passes `onClose`, so a phone opens the record in a sheet, and never opens its first row by itself on a phone — gate that effect on `isDesktopNow()` (§3.14).
-- [ ] `npm run lint`, `npm test`, `npm run check:contrast`, `npm run check:motion`, `npm run check:palette`, `npm run check:docs`, `npm run check:schemas`, `npm run build`, `npm run check:bundle`, `npm run check:shared` and `npm run test:e2e` all pass in `client/`, and `npm run check:dates` at the repo root.
+- [ ] `npm run lint`, `npm test`, `npm run check:contrast`, `npm run check:motion`, `npm run check:palette`, `npm run check:docs`, `npm run check:schemas`, `npm run build`, `npm run check:bundle`, `npm run check:shared` and `npm run test:e2e` all pass in `client/`, and `npm run check:dates` and `npm run check:french` at the repo root.
 - [ ] Screen registered in `app.tsx` via `lazyNamed(...)`; **no** new `manualChunks` bucket (§3.7).
 - [ ] RBAC action is **`edit`**, not `update` (matches the backend).
 - [ ] Route added in `app.tsx`; **`screen-registry.json` updated in the same commit** — the ribbon
@@ -2061,6 +2063,10 @@ per-screen checklist as comments, then prints the route and the axe-register ent
 It deliberately does not edit `app.tsx` or `screens.axe.test.tsx` — the paste is where you
 notice a fixture path is wrong, which `PHASE4_CHECKLIST.md` §5 records as the mistake that was
 made seven times, three of them silently.
+
+Its words come out wrapped in `tr()`, so what is left is their French
+([TRANSLATION_GUIDE](TRANSLATION_GUIDE.md)): `npm run check:french -- --list client/src/features/<area>`
+names them.
 
 The scaffold is itself tested (`src/test/new-screen.test.ts`): it is generated, typechecked and
 linted on every run, so a renamed prop breaks it in the same commit rather than in a new
@@ -2516,7 +2522,30 @@ everything is offered: a link that vanishes and returns is worse than one frame
 of over-offering. A deliberate exception takes `// @access:open <reason>`.
 Full detail, and what the gate cannot see, in **`doc/FRONTEND_GUIDE.md` §3.19**.
 
-### 10.8 Before you write frontend code
+### 10.8 The eighth frontend rule: French is written with the English
+
+**Whoever adds a text adds its French, in the same change.** Wrap it where you
+write it (`tr()`, `tv()` with a value in it, `tn()` for a count), then add the
+pair to the dictionary with `npm run check:french -- --add pairs.json`.
+
+`tr()` looks a sentence up by its exact English and draws the English when it
+finds nothing, so a missing line fails nowhere and looks finished to whoever
+reads English. In December 2026 the Configure screens alone had 2,400 of them,
+and a French-speaking tenant said so.
+
+Enforced by `scripts/check-french.js` (`npm run check:french` from the ROOT), in
+`npm run ci`, the push hook and CI. It reads every screen, every sentence the
+API can say and the dictionary itself. Texts that had no French when it arrived
+are in `scripts/french-baseline.json`: they block nobody, and the list only gets
+shorter.
+
+What it cannot see is whether the French is right. Somebody who did not write it
+reads it on the screen before the pull request.
+
+**How to write it, with examples: [TRANSLATION_GUIDE.md](TRANSLATION_GUIDE.md).
+Which words: [BRAND_GLOSSARY_FR_EN.md](BRAND_GLOSSARY_FR_EN.md).**
+
+### 10.9 Before you write frontend code
 
 `doc/FRONTEND_GUIDE.md` is **the** frontend document — CI fails if it names a
 component that does not exist, so it can be trusted. §3.5 lists the primitives
@@ -2542,13 +2571,14 @@ npm run check:bundle    # chunk graph is acyclic — needs `npm run build` first
 npm test
 ```
 
-Three more run from the repo ROOT rather than `client/`, because they cover the
+Four more run from the repo ROOT rather than `client/`, because they cover the
 backend and the frontends at once:
 
 ```
 npm run check:dates     # no month-first dates anywhere — see the rule above
 npm run check:search    # every route, hub section, tab and record module is findable
 npm run check:dashes    # no em dashes in copy a tenant reads, templates included
+npm run check:french    # every text has its French (--list <path> shows what is left)
 ```
 
 `platform-console/` and `public-web/` each have their own `npm run lint`. All

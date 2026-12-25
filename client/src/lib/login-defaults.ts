@@ -6,6 +6,7 @@
  */
 import { branding as brandingRules } from "@shared";
 import { labelOn } from "@/lib/theme";
+import { tr, tv } from "@/lib/i18n";
 
 export type LoginLayout = "centered" | "split";
 
@@ -13,10 +14,10 @@ export type LoginLayout = "centered" | "split";
 export const LOGIN_LAYOUT_DEFAULT = brandingRules.LOGIN_LAYOUT_DEFAULT as LoginLayout;
 
 export const defaultLoginHeadline = (brandName: string) =>
-  `Everything ${brandName} runs, in one workspace.`;
+  tv("Everything {{brandName}} runs, in one workspace.", { brandName });
 
-export const DEFAULT_LOGIN_SUBTEXT =
-  "Sign in to manage operations end to end, from the floor to global dispatch.";
+export const defaultLoginSubtext = () =>
+  tr("Sign in to manage operations end to end, from the floor to global dispatch.");
 
 /**
  * The CSS for an Accent Override (audit LS-03): the fill, its ring, and a label

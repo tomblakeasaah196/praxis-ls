@@ -54,6 +54,7 @@ import {
   standardDocument,
   type Draft,
 } from "./form-layout";
+import { serverWords } from "@/lib/server-words";
 
 /** The pages, as this screen names them. The papers have a list of their own. */
 const PAGES: { step: AccountOpeningStep; title: string }[] = [
@@ -171,7 +172,7 @@ function Editor({
       const line = lineOf(issue.path, layout);
       setView("edit");
       setOpenLine(line);
-      setProblem({ line, message: tr(issue.message) });
+      setProblem({ line, message: serverWords(issue.message) });
       return;
     }
     setBusy(true);

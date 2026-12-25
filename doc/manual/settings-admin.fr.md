@@ -10,10 +10,10 @@ imprimés, et que vous voyez les modules dont dispose votre entreprise. Chacun o
 ici pour ses propres préférences d'appel ; les autres onglets sont destinés aux personnes qui tiennent la
 configuration de l'entreprise.
 
-Ouvrez-le depuis le ruban : **Configure** (« Configurer »), puis **Settings & Admin** (« Paramètres &
+Ouvrez-le depuis le ruban : **Configure** (« Configuration »), puis **Settings & Admin** (« Paramètres &
 admin »). Ses onglets se suivent dans cet ordre : **Appearance** (« Apparence »), **Login Screen** (« Écran
 de connexion »), **App & PWA** (« Application et PWA »), **Website Pages** (« Pages du site »), **Document
-Numbering** (« Numérotation des documents »), **Document Templates**, **Calls** et **Module Catalogue**
+Numbering** (« Numérotation des documents »), **Document Templates** (« Modèles de documents »), **Calls** et **Module Catalogue**
 (« Catalogue des modules »).
 
 ## Qui peut faire quoi {#set-access}
@@ -65,11 +65,11 @@ que Praxis imprime et aux e-mails qu'il envoie.
 2. Modifiez **Display Name** (« Nom affiché ») si le nom de votre entreprise a changé.
 3. Sous **Colours** (« Couleurs »), saisissez une couleur en code hexadécimal avec son `#`, par exemple
    `#F5821F`, ou appuyez sur la pastille à côté pour en choisir une.
-4. Sous **Logos & Favicon** (« Logos et favicon »), appuyez sur **Replace** pour charger une nouvelle image,
+4. Sous **Logos & Favicon** (« Logos et favicon »), appuyez sur **Replace** (« Remplacer ») pour charger une nouvelle image,
    ou sur **Clear** (« Effacer ») pour la retirer. Un emplacement vide affiche **Drop an image or click to
-   upload**.
+   upload** (« Déposez une image ou cliquez pour l'importer »).
 5. Sous **Typography & Shape** (« Typographie et forme »), choisissez une police dans chaque liste, ou cochez
-   **Use a custom font stack** pour saisir la vôtre.
+   **Use a custom font stack** (« Utiliser une police personnalisée ») pour saisir la vôtre.
 6. Vérifiez l'**Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les
    modifications »).
 
@@ -98,7 +98,7 @@ couleurs définis dans Appearance ; ici, vous choisissez ses textes et son image
 |---|---|
 | **Words** (« Textes ») | **Headline** (« Titre ») et **Subtext** (« Sous-titre ») : les textes de la page de connexion. Laissés vides, la page affiche une phrase standard avec le nom de votre entreprise |
 | **Layout** (« Mise en page ») | **Centered** (« Centré »), le formulaire seul au milieu, ou **Split** (« Divisé »), le formulaire à côté de votre image |
-| **Background Image** (« Image d'arrière-plan ») | L'image derrière ou à côté du formulaire. **Replace** en charge une autre ; **Clear** (« Effacer ») la retire |
+| **Background Image** (« Image d'arrière-plan ») | L'image derrière ou à côté du formulaire. **Replace** (« Remplacer ») en charge une autre ; **Clear** (« Effacer ») la retire |
 | **Show Logo** (« Afficher le logo ») | Si votre logo apparaît au-dessus du formulaire |
 | **Accent Override** (« Accent spécifique ») | Une couleur propre à la page de connexion, quand elle doit différer de votre **Primary** (« Principal ») |
 
@@ -123,7 +123,7 @@ onglets.
 
 | Onglet | Ce qu'il contient |
 |---|---|
-| **Icon** (« Icône ») | **App Icon** (« Icône de l'application »), l'image dont l'icône est tirée ; **Framing** (« Cadrage » : **Zoom**, **Safe-Zone Padding**, **Nudge Left or Right**, **Nudge Up or Down**, **Padding (Plain Icon)**, **Corner Rounding (Plain Icon)**) et **Backgrounds** (« Arrière-plans » : **Plain Icon Background**, **Maskable Background**). Les aperçus montrent l'icône telle que chaque téléphone la découpe ; **Show the Maskable Safe Zone** (« Afficher la zone de sécurité masquable ») dessine la partie que tous les téléphones conservent |
+| **Icon** (« Icône ») | **App Icon** (« Icône de l'application »), l'image dont l'icône est tirée ; **Framing** (« Cadrage » : **Zoom**, **Safe-Zone Padding** (« Marge de sécurité »), **Nudge Left or Right** (« Décaler à gauche ou à droite »), **Nudge Up or Down** (« Décaler en haut ou en bas »), **Padding (Plain Icon)** (« Marge (icône simple) »), **Corner Rounding (Plain Icon)** (« Arrondi des angles (icône simple) »)) et **Backgrounds** (« Arrière-plans » : **Plain Icon Background** (« Fond de l'icône simple »), **Maskable Background** (« Fond masquable »)). Les aperçus montrent l'icône telle que chaque téléphone la découpe ; **Show the Maskable Safe Zone** (« Afficher la zone de sécurité masquable ») dessine la partie que tous les téléphones conservent |
 | **Identity** (« Identité ») | **App Name** (« Nom de l'application »), **Short Name** (« Nom court », sous l'icône sur un écran d'accueil) et **Description** ; **Display Mode** (« Mode d'affichage ») et **Orientation** ; **Theme Colour** (« Couleur du thème ») et **Launch Background** (« Fond de lancement ») |
 | **Title Bar** (« Barre de titre ») | La couleur de la barre de titre de l'application installée, pour le **Dark Theme** (« Thème sombre ») et le **Light Theme** (« Thème clair ») |
 | **Splash** (« Démarrage ») | **Show a Branded Launch Screen** (« Afficher un écran de démarrage à vos couleurs »), son **Animation**, son **Tagline** (« Accroche »), son **Background** (« Arrière-plan »), son **Minimum Hold** (« Durée minimale ») et **Show the Progress Bar** (« Afficher la barre de progression ») |
@@ -164,7 +164,7 @@ dans les résultats de recherche.
 |---|---|
 | **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique **Draft** (« Brouillon ») ou **Published** (« Publié ») |
 | **Whole Site** (« Tout le site ») | **Site Options** (« Options du site » : les langues, l'en-tête, la page affichée pour une adresse qui n'existe pas) et **SEO and AI** (« SEO et IA » : le résumé que lisent les moteurs de recherche et les assistants IA) |
-| Les sections à côté de la liste | **About** (« À propos de »), **Proof** (« Preuves »), **Insights**, **Documents**, **Social**, **Theme** et **Wording** (« Texte ») : ce que plusieurs pages partagent |
+| Les sections à côté de la liste | **About** (« À propos de »), **Proof** (« Preuves »), **Insights**, **Documents**, **Social**, **Theme** et **Wording** (« Textes ») : ce que plusieurs pages partagent |
 
 Sur un téléphone, les sections forment une seule liste **Section** en haut, et la fiche d'une page s'ouvre
 en plein écran.
@@ -185,7 +185,7 @@ votre entreprise.
    dans la zone, pour charger la photographie de la page. Indiquez **Where This Photograph Came From**, et
    décrivez-la dans **Description (English)** et **Description (French)** pour les personnes qui ne
    peuvent pas la voir.
-4. Modifiez les textes : le **Hero** (**Eyebrow**, **Headline** « Titre », **Opening Line** « Phrase
+4. Modifiez les textes : le **Hero** (« Bandeau ») (**Eyebrow**, **Headline** « Titre », **Opening Line** « Phrase
    d'introduction », **Button** « Bouton » et **Button Goes To**) et les parties propres à la page, par
    exemple **Figures** (« Chiffres ») et **How It Works** (« Comment ça marche ») sur Home.
 5. Sous **Search and Sharing** (« Recherche et partage »), saisissez le **Search Title** (« Titre de
@@ -220,7 +220,7 @@ Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine 
 | **Documents** | **Trust Documents** : vos politiques et votre politique de confidentialité, chacune avec un brouillon que vous modifiez et une copie publiée que lisent les visiteurs |
 | **Social** | **Footer Links** (« Liens du pied de page ») : un lien par plateforme. Un lien vide n'est pas affiché |
 | **Theme** | **Website Theme** : **Brand Colours** (« Couleurs de la marque »), **Type**, **Shape and First Impression** (« Forme et première impression ») et **Labels** (« Étiquettes »), avec un aperçu clair et un aperçu sombre. Praxis fonce une couleur difficile à lire et indique ce qu'il a changé |
-| **Wording** (« Texte ») | **Website Wording** : chaque titre et chaque phrase autour de votre contenu qu'aucune fiche de page ne modifie, par exemple le menu, le pied de page et les formulaires |
+| **Wording** (« Textes ») | **Website Wording** : chaque titre et chaque phrase autour de votre contenu qu'aucune fiche de page ne modifie, par exemple le menu, le pied de page et les formulaires |
 
 Chaque information se modifie à un seul endroit. Les références, par exemple, sont tenues uniquement dans
 **Proof**, et les pages qui les affichent les y prennent.
@@ -313,7 +313,7 @@ codes de cette forme.
 4. Appuyez sur **Renumber** (« Renuméroter ») suivi du nombre de clients, ou sur **Keep As Is** (« Ne rien
    changer »).
 
-Un client dont le code est imprimé sur une fiche de coût émise le garde, et la liste indique laquelle.
+Un client dont le code est imprimé sur un chiffrage émis le garde, et la liste indique laquelle.
 L'ancien code permet toujours de retrouver le client dans la recherche et dans la liste des clients. Chaque
 changement est inscrit au journal d'audit.
 
@@ -383,7 +383,7 @@ Sur chaque document, les dates s'impriment jour en premier, par exemple `27/07/2
 **Generate PDF** (« Générer le PDF ») télécharge l'aperçu en PDF pour que vous le vérifiiez sur papier. Il
 ne conserve rien.
 
-Pour une société qui a ses propres réglages, **Use the Default** (« Utiliser le défaut ») les retire, et
+Pour une société qui a ses propres réglages, **Use the Default** (« Utiliser le modèle par défaut ») les retire, et
 elle s'imprime de nouveau avec le défaut.
 
 #### Messages que vous pouvez voir
@@ -447,7 +447,7 @@ active ou désactive un module.
 | Élément | Ce que c'est |
 |---|---|
 | Les compteurs | **Modules**, **On** (« Activé ») et **Off** (« Désactivé ») |
-| Les groupes | **All Groups** (« Tous les groupes »), ou un groupe du ruban : **Configure** (« Configurer »), **Empower**, **Engage**, **Fulfil**, **Monitor** (« Pilotage ») ou **Transact** |
+| Les groupes | **All Groups** (« Tous les groupes »), ou un groupe du ruban : **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation »), **Monitor** (« Pilotage ») ou **Transact** (« Finances ») |
 | Le champ de recherche | Trouve un module par son code, son nom ou son groupe |
 | Le tableau | **Module** (son code, par exemple `MOD-27`), **Name** (« Nom »), **Group** (« Groupe ») et **Status** (« Statut »), **On** ou **Off** |
 | **Roles** (« Rôles ») | Ouvre [Control · Roles](/control/roles), où les modules sont attribués aux rôles |

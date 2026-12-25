@@ -23,12 +23,12 @@ export function PasswordRules({ value }: { value: string }) {
           <span aria-hidden className="grid h-3.5 w-3.5 place-items-center">
             {r.ok ? <CheckIcon className="h-3 w-3" /> : "·"}
           </span>
-          {tr(r.label)}
+          {tr(r.label)}{" "}
           {/* The state is carried by the icon, which a screen reader does not
               read out — so it is in words as well. A checklist that announces
               as five plain labels says nothing about which have been met. */}
           <span className="sr-only">
-            {r.ok ? tr(" — met") : tr(" — not yet")}
+            {r.ok ? tr("(met)") : tr("(not yet)")}
           </span>
         </li>
       ))}

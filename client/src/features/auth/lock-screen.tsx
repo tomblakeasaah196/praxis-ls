@@ -164,7 +164,7 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
     const kinds = ["pointerdown", "mousedown", "touchstart", "focusin", "keydown", "keyup"];
     kinds.forEach((k) => el.addEventListener(k, stop));
     const title = document.title;
-    document.title = `Locked · ${brandRef.current}`;
+    document.title = tv("Locked · {{current}}", { current: brandRef.current });
     return () => {
       kinds.forEach((k) => el.removeEventListener(k, stop));
       unseal();
@@ -193,7 +193,7 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
 
       <div className="login-card login-lock-card">
         <span className="login-lock-badge">
-          <LockIcon width={13} height={13} /> Session locked
+          <LockIcon width={13} height={13} /> {tr("Session locked")}
         </span>
         <SignInPanel
           mode="unlock"
@@ -222,7 +222,7 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
 
       <p className="login-lock-foot">
         <ShieldIcon width={13} height={13} />
-        Your work is safe behind the lock. Nothing on this screen can be seen or used until you sign in.
+        {tr("Your work is safe behind the lock. Nothing on this screen can be seen or used until you sign in.")}
       </p>
     </div>,
     host,

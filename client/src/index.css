@@ -934,7 +934,11 @@
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 6px 12px;
+    /* Six families share a 360px bar, and the French names are longer: a cell takes
+       the width of its word, never less than a thumb, and gives way before it overflows. */
+    flex: 0 1 auto;
+    min-width: 44px;
+    padding: 6px 2px;
     border-radius: 12px;
     font-size: 10px;
     font-weight: 600;
@@ -1055,6 +1059,13 @@
 .landing-ghost-btn:hover {
   background: rgb(255 255 255 / 0.1);
   color: #fff;
+}
+/* The language in use: a flag and two letters, so wider than an icon. */
+.landing-lang {
+  width: auto;
+  padding: 0 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 .landing-content {
   position: relative;
@@ -1270,6 +1281,9 @@
   animation: landing-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .login-card-kicker {
+  /* Clear of EN / FR and the close button, whatever the company's name. */
+  padding-right: 5.5rem;
+  overflow-wrap: anywhere;
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.28em;
@@ -1296,6 +1310,26 @@
 }
 .login-close:hover {
   color: #fff;
+}
+/* The language in use and its flag, beside the close button and as quiet as it is. */
+.login-lang {
+  position: absolute;
+  top: 0.8rem;
+  right: 3rem;
+  height: 1.9rem;
+  padding: 0 0.5rem;
+  border-radius: 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgb(232 220 224 / 0.75);
+  border: 1px solid rgb(255 255 255 / 0.14);
+}
+.login-lang:hover {
+  color: #fff;
+}
+/* On a card that has no close button. */
+.login-lang-alone {
+  right: 1rem;
 }
 .seg {
   display: grid;
@@ -1917,7 +1951,10 @@
   font-size: 0.85rem;
   font-weight: 500;
   color: rgb(232 220 224 / 0.7);
-  text-transform: capitalize;
+}
+/* « Jeudi 24 décembre »: French writes the month small. */
+.login-lock-date::first-letter {
+  text-transform: uppercase;
 }
 .login-lock-card {
   animation: landing-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;

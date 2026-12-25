@@ -85,7 +85,7 @@ function RailButton({
   children: React.ReactNode;
 }) {
   const cls = cn("rail-btn", active && "active", className);
-  const name = badge > 0 ? tv("{{label}}, {{n}} unread", { label, n: badge }) : label;
+  const name = badge > 0 ? tv("{{label}}, {{badge}} unread", { label, badge }) : label;
   const content = (
     <>
       {children}

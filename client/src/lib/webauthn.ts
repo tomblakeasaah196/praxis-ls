@@ -13,6 +13,7 @@
 import { tenant } from "./api-client";
 import { passkeyDeviceStore } from "./passkey-devices";
 import { keepDeviceStorage } from "./device-memory";
+import { tr, tv } from "@/lib/i18n";
 
 function b64urlToBuf(b64url: string): ArrayBuffer {
   const pad = "=".repeat((4 - (b64url.length % 4)) % 4);
@@ -164,7 +165,8 @@ export function platformAuthenticatorAvailable(): Promise<boolean> {
   return platformProbe;
 }
 
-/** A readable name for this device: "Chrome on macOS", "Safari on iPhone". */
+/** A readable name for this device: "Chrome on macOS", "Safari on iPhone". It is stored with the
+ *  passkey and read by whoever opens the list later, so it is kept in English: see `passkeyLabel`. */
 export function deviceLabel(ua = typeof navigator !== "undefined" ? navigator.userAgent : ""): string {
   const os = /iPhone/.test(ua) ? "iPhone"
     : /iPad/.test(ua) ? "iPad"
@@ -184,15 +186,28 @@ export function deviceLabel(ua = typeof navigator !== "undefined" ? navigator.us
   return os || browser || "This device";
 }
 
+/** The name a passkey was stored under, in the reader's language. One a person typed is left as it is. */
+export function passkeyLabel(stored?: string | null): string {
+  if (!stored) return tr("Passkey");
+  const made = /^(Chrome|Edge|Opera|Firefox|Safari) (?:on|sur) (iPhone|iPad|Android|macOS|Windows|ChromeOS|Linux)$/.exec(stored);
+  if (made) return tv("{{browser}} on {{os}}", { browser: made[1], os: made[2] });
+  return stored === "Phone" || stored === "This device" ? tr(stored) : stored;
+}
+
 /** What the OS will actually ask for, in the words the person knows it by. */
 export function biometricName(ua = typeof navigator !== "undefined" ? navigator.userAgent : ""): string {
+  // @french:keep Apple's and Microsoft's own names, the same in French
   if (/iPhone/.test(ua)) return "Face ID";
-  if (/iPad/.test(ua)) return "Touch ID or Face ID";
-  if (/Macintosh|Mac OS X/.test(ua)) return "Touch ID";
-  if (/Windows/.test(ua)) return "Windows Hello";
-  if (/Android/.test(ua)) return "your fingerprint";
-  return "your passkey";
+  if (/iPad/.test(ua)) return tr("Touch ID or Face ID");
+  if (/Macintosh|Mac OS X/.test(ua)) return "Touch ID"; // @french:keep a name
+  if (/Windows/.test(ua)) return "Windows Hello"; // @french:keep a name
+  if (/Android/.test(ua)) return tr("your fingerprint");
+  return tr("your passkey");
 }
+
+/** Whether this device's reader has no name a person knows, so a screen says "a passkey" instead. */
+export const readerHasNoName = (ua = typeof navigator !== "undefined" ? navigator.userAgent : "") =>
+  !/iPhone|iPad|Macintosh|Mac OS X|Windows|Android/.test(ua);
 
 /**
  * The passkey ceremony up to — not including — the server's verification.

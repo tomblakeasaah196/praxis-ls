@@ -80,12 +80,12 @@ describe("PdfPreview", () => {
     const user = userEvent.setup();
     render(<PdfPreview file={file} />);
 
-    expect(await screen.findByText("Page 1 / 3")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
     expect(getPage).toHaveBeenCalledWith(1);
 
     await user.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(getPage).toHaveBeenCalledWith(2));
-    expect(await screen.findByText("Page 2 / 3")).toBeInTheDocument();
+    expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
   });
 
   it("falls back to opening a blob URL when the file cannot be painted", async () => {

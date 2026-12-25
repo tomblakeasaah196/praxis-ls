@@ -200,7 +200,7 @@ describe("Financial dictionary · usage drill-ins", () => {
 
     // The pager states the tile's number, not the page's length.
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText(/showing 1–20 of 57/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/showing 1 to 20 of 57/i)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: /^next$/i }));
     expect(await screen.findByText("CST-2026-0021")).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe("Financial dictionary · usage drill-ins", () => {
       "/financial-dictionary/di1/usage/costings?limit=20&offset=20",
     );
     expect(
-      within(dialog).getByText(/showing 21–40 of 57/i),
+      within(dialog).getByText(/showing 21 to 40 of 57/i),
     ).toBeInTheDocument();
   });
 

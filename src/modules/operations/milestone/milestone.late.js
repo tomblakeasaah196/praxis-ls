@@ -31,6 +31,7 @@ const { emitEvent } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const { atomically } = require("../../../shared/db/tx");
 const { kit } = require("../../../shared/notifications/mail/format");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const notificationRepo = require("../../notification/notification.repo");
 
@@ -103,30 +104,67 @@ function line(item, en, fr) {
     : [`${who}: promised for ${from[0]}`, `${who}\u00a0: promis pour le ${from[1]}`];
 }
 
-const files = (n) => (n === 1 ? "1 file" : `${n} files`);
-const milestones = (n) => (n === 1 ? "1 milestone is late" : `${n} milestones are late`);
+/** The same news as a sentence, for the bell and the phone. */
+function sentence(item, en, fr) {
+  const file = [item.file.ref, item.file.client].filter(Boolean).join(", ");
+  const [from, to] = [item.from, item.to].map((d) => [en.day(d), fr.day(d)]);
+  if (item.kind === "late") {
+    const [name, nom] = nameOf(item.stage);
+    return [
+      `${name} is late on file ${file}${from[0] ? `, due on ${from[0]}` : ""}.`,
+      `Jalon en retard\u00a0: ${nom}, dossier ${file}${from[1] ? `, prévu le ${from[1]}` : ""}.`,
+    ];
+  }
+  if (item.kind === "moved") {
+    return [`The promised date of file ${file} moved from ${from[0]} to ${to[0]}.`, `La date promise du dossier ${file} passe du ${from[1]} au ${to[1]}.`];
+  }
+  return [
+    `File ${file} was promised for ${from[0]}${item.to ? ` and is now expected on ${to[0]}` : ""}.`,
+    `Le dossier ${file} était promis pour le ${from[1]}${item.to ? ` et est maintenant attendu le ${to[1]}` : ""}.`,
+  ];
+}
+
+const missing = (n) =>
+  n === 1 ? ["1 file will miss the promised date", "1 dossier ne tiendra pas la date promise"]
+    : [`${n} files will miss the promised date`, `${n} dossiers ne tiendront pas la date promise`];
+const milestones = (n) =>
+  n === 1 ? ["1 milestone is late", "1 jalon est en retard"] : [`${n} milestones are late`, `${n} jalons sont en retard`];
 /** Beside promises, in the email: its heading counts those. */
 const lateToo = (n) =>
   n === 1 ? ["1 milestone is late too", "1 jalon est aussi en retard"] : [`${n} milestones are late too`, `${n} jalons sont aussi en retard`];
 
-/** The bell's two lines and the email's facts, for one person's news. */
-function telling(items, { userId, opens, en, fr }) {
+/**
+ * The two lines of the bell and the phone, and the email's facts, for one person's news. `lang` is the language they
+ * have the app in: the lines are written whole in it, because a phone shows them as they come.
+ */
+function telling(items, { userId, opens, en, fr, lang = "en" }) {
+  const pick = (pair) => pair[lang === "fr" ? 1 : 0];
   if (items.length === 1) {
     const [item] = items;
     const { file, kind } = item;
     const mine = file.inCharge === userId;
     const holder = mine ? "" : file.inChargeName;
-    const who = mine ? "" : file.inChargeName ? ` In charge: ${file.inChargeName}.` : " Nobody is in charge of the file.";
-    const words = {
-      late: () => ({ title: `${nameOf(item.stage)[0]} is late on file ${file.ref}`, body: `It was due on ${en.day(item.from)}.${who}` }),
-      missed: () => ({
-        title: `File ${file.ref} will miss the promised date`,
-        body: `It was promised for ${en.day(item.from)}${item.to ? ` and is now expected on ${en.day(item.to)}` : ""}.${who}`,
-      }),
-      moved: () => ({ title: `The promised date moved on file ${file.ref}`, body: `It was ${en.day(item.from)} and is now ${en.day(item.to)}.${who}` }),
+    const who = mine ? "" : pick(holder ? [` In charge: ${holder}.`, ` Responsable du dossier\u00a0: ${holder}.`] : [" Nobody is in charge of the file.", " Personne n'est responsable du dossier."]);
+    const [name, nom] = kind === "late" ? nameOf(item.stage) : [];
+    const [from, to] = [item.from, item.to].map((d) => pick([en.day(d), fr.day(d)]));
+    const [title, body] = {
+      late: () => [
+        pick([`${name} is late on file ${file.ref}`, `Jalon en retard\u00a0: ${nom}, dossier ${file.ref}`]),
+        pick([`It was due on ${from}.`, `Il était prévu le ${from}.`]),
+      ],
+      missed: () => [
+        pick([`File ${file.ref} will miss the promised date`, `Le dossier ${file.ref} ne tiendra pas la date promise`]),
+        item.to
+          ? pick([`It was promised for ${from} and is now expected on ${to}.`, `Il était promis pour le ${from} et est maintenant attendu le ${to}.`])
+          : pick([`It was promised for ${from}.`, `Il était promis pour le ${from}.`]),
+      ],
+      moved: () => [
+        pick([`The promised date moved on file ${file.ref}`, `La date promise a changé sur le dossier ${file.ref}`]),
+        pick([`It was ${from} and is now ${to}.`, `Elle passe du ${from} au ${to}.`]),
+      ],
     }[kind]();
     return {
-      ...words,
+      title, body: `${body}${who}`,
       entityRef: opens ? `dossier:${file.dossier_id}` : null,
       url: opens ? `/operations/files/${file.dossier_id}?tab=milestones` : null,
       about: {
@@ -140,9 +178,11 @@ function telling(items, { userId, opens, en, fr }) {
   const late = items.length - promises;
   const lines = items.map((i) => line(i, en, fr));
   const more = lines.length - LISTED;
+  const heads = [promises && pick(missing(promises)), late && pick(milestones(late))].filter(Boolean);
+  const rest = lines.length - 3;
   return {
-    title: !promises ? milestones(late) : `${files(promises)} will miss the promised date${late ? `, and ${milestones(late)}` : ""}`,
-    body: `${lines.slice(0, 3).map(([l]) => l).join(". ")}.${lines.length > 3 ? ` And ${lines.length - 3} more.` : ""}`,
+    title: heads.join(pick([", and ", ", et "])),
+    body: [...items.slice(0, 3).map((i) => pick(sentence(i, en, fr))), rest > 0 && pick([`And ${rest} more.`, `Et ${rest} de plus.`])].filter(Boolean).join(" "),
     entityRef: null,
     url: opens ? "/operations/files?late=1" : null,
     about: {
@@ -205,7 +245,7 @@ async function tell(client, { ctx = {}, now = new Date() } = {}) {
         priority: promise ? "HIGH" : "NORMAL",
         confirmCommitted: true,
         ctx,
-        ...telling(items, { userId, opens: readers.has(userId), en, fr }),
+        ...telling(items, { userId, opens: readers.has(userId), en, fr, lang: await appLanguage(client, userId) }),
       });
       items.forEach((i) => heard.add(i));
     }

@@ -2176,7 +2176,7 @@ press **Reconnect**.
 | Permission wasn't granted. | You closed the browser's question without allowing it. | Press **Enable** and allow notifications. |
 | Couldn't register this device. Try again in a moment. | This device could not be set up for push alerts. | Wait a moment and press **Enable** again. |
 | Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | This browser cannot receive push alerts. | Add Praxis to your home screen, or use another browser. |
-| This device was registered against an older signing key and has been reconnected. Send the test again. | The test repaired this device. | Press **Send a test** again. |
+| This device was registered with an older key and has been reconnected. Send the test again. | The test repaired this device. | Press **Send a test** again. |
 | Nothing was sent. Turn notifications off and on again on this device. | The test did not reach this device. | Press **Turn off**, then **Enable**. |
 
 #### Related
@@ -2430,7 +2430,7 @@ and a **Retry** button instead. It does not mean the feature is off.
 
 | Message | What it means | What to do |
 |---|---|---|
-| That file is 7.4 MB. The limit here is 5.0 MB. | The picture is too big. | Choose a smaller picture. |
+| That file is 7.4 MB. The limit here is 5 MB. | The picture is too big. | Choose a smaller picture. |
 | Upload failed | The picture did not reach Praxis. | Press **Change Picture** and choose it again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted is not a picture. | Copy a picture, or press **Change Picture**. |
 | No passkeys yet. | Your account has no passkey. | [Set Up a Passkey](#ws-security-passkey). |
@@ -3029,7 +3029,7 @@ sources: client/src/features/hr/advance-request.tsx
 marks:
   1: [role="dialog"] input[step="1"] | The amount you ask for
   2: [role="dialog"] input[max="60"] | Over how many months
-  3: [role="dialog"] button[role="combobox"] | The first month it is taken
+  3: combobox "First Deduction" | The first month it is taken
   4: text "3 × 50,000 XAF" | Taken from each month's pay
   5: button "Continue" | On to the agreement
 ```

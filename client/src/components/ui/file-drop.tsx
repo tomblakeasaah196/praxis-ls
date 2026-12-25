@@ -22,7 +22,7 @@ import * as React from "react";
 import { withChunkReload } from "@/lib/chunk-reload";
 import { cn } from "@/lib/cn";
 import { fileSizeFmt } from "@/lib/format";
-import { tr, useLang } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import type { UploadItem } from "@/lib/use-upload";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
@@ -82,20 +82,15 @@ export function FileDrop({
   const isImage = !!file && isImageFile(file);
   const isPdf = !!file && isPdfFile(file);
   const imageOnly = acceptsOnlyImages(accept);
-  const lang = useLang();
-  const pasteCopy = React.useMemo(
-    () => ({
-      button: tr(imageOnly ? "Paste an image" : "Paste a file"),
-      idle: tr(imageOnly ? "or paste an image" : "or paste a file"),
-      empty: tr(
-        imageOnly
-          ? "No image on the clipboard. Copy one with Ctrl+C first, or choose a file."
-          : "No file on the clipboard. Copy one with Ctrl+C first, or choose a file.",
-      ),
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the copy is words
-    [imageOnly, lang],
-  );
+  const pasteCopy = {
+    button: tr(imageOnly ? "Paste an image" : "Paste a file"),
+    idle: tr(imageOnly ? "or paste an image" : "or paste a file"),
+    empty: tr(
+      imageOnly
+        ? "No image on the clipboard. Copy one with Ctrl+C first, or choose a file."
+        : "No file on the clipboard. Copy one with Ctrl+C first, or choose a file.",
+    ),
+  };
 
   React.useEffect(() => {
     setPreviewOpen(false);

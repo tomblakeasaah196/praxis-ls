@@ -285,7 +285,7 @@ export function EnvChip({
         // Not `aria-label="LIVE"`. A lone value on a button says what the
         // button reads, not what pressing it does — so the name carries the
         // current environment AND the affordance.
-        aria-label={tv("Data environment: {{name}}. Change environment.", { name: ENV_LABEL[current] })}
+        aria-label={tv("Data environment: {{current}}. Change environment.", { current: ENV_LABEL[current] })}
         className={cn(
           // `wco-touch` (index.css) is the strip's touch height: 40px, or the
           // strip's own height where that is shorter, so a compact-density bar
@@ -327,7 +327,7 @@ export function SwitchToLiveButton({
         type="button"
         onClick={() => setConfirming(true)}
         aria-haspopup="dialog"
-        className="ml-1 underline underline-offset-2 hover:no-underline"
+        className="ml-1 shrink-0 whitespace-nowrap underline underline-offset-2 hover:no-underline"
       >
         {tr("Switch to live")}
       </button>

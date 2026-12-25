@@ -7,7 +7,6 @@
  */
 import * as React from "react";
 import {
-  countries,
   legalForms,
   type LegalForm,
   type LegalFormReference,
@@ -15,6 +14,8 @@ import {
 import { Popover } from "@/components/ui/popover";
 import { flagOf } from "@/components/smart-country-picker";
 import { cn } from "@/lib/cn";
+import { tr, tv, tn } from "@/lib/i18n";
+import { countryName, countryTerms } from "@/lib/names";
 
 const normalize = (value: string) =>
   value
@@ -34,6 +35,11 @@ const KIND_NOTE: Partial<Record<LegalForm["kind"], string>> = {
   ESTABLISHMENT: "Establishment of another legal person",
 };
 
+const isCountry = (code: string) => /^[A-Z]{2}$/.test(code);
+/** Where a form is used: a country in the reader's language, a state or a province as the register names it. */
+const placeName = (form: LegalForm): string =>
+  isCountry(form.jurisdiction_code) ? countryName(form.jurisdiction_code) : form.jurisdiction_name;
+
 function searchIndex(form: LegalForm): string {
   return normalize(
     [
@@ -43,6 +49,7 @@ function searchIndex(form: LegalForm): string {
       form.country_name,
       form.jurisdiction_code,
       form.jurisdiction_name,
+      isCountry(form.jurisdiction_code) ? countryTerms(form.jurisdiction_code) : "",
       ...form.aliases,
     ].join(" "),
   );
@@ -58,7 +65,7 @@ export function LegalFormPicker({
   value,
   reference,
   onChange,
-  label = "Legal form",
+  label = tr("Legal form"),
   allowEmpty = true,
   disabled = false,
 }: {
@@ -74,7 +81,6 @@ export function LegalFormPicker({
   const reactId = React.useId();
   const listId = `${reactId}-legal-form-list`;
   const country = String(countryCode || "").toUpperCase();
-  const countryRow = countries.byCode(country);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
@@ -182,8 +188,8 @@ export function LegalFormPicker({
 
   const unavailable = disabled || !country;
   const resultText = query.trim()
-    ? `${filtered.length} match${filtered.length === 1 ? "" : "es"}`
-    : `${forms.length} verified form${forms.length === 1 ? "" : "s"}`;
+    ? tn(filtered.length, "{{n}} match", "{{n}} matches")
+    : tn(forms.length, "{{n}} verified form", "{{n}} verified forms");
   let previousJurisdiction = "";
 
   return (
@@ -221,12 +227,12 @@ export function LegalFormPicker({
             <span className="flex min-w-0 flex-1 items-center gap-2">
               <span className="truncate">{value}</span>
               <span className="shrink-0 rounded-full bg-warn/10 px-1.5 py-0.5 text-[0.625rem] font-medium text-warn">
-                Review selection
+                {tr("Review selection")}
               </span>
             </span>
           ) : (
-            <span className="text-muted-foreground">
-              {country ? "Select a legal form…" : "Select a country first…"}
+            <span className="truncate text-muted-foreground">
+              {country ? tr("Select a legal form…") : tr("Select a country first…")}
             </span>
           )}
           <span aria-hidden className="shrink-0 text-muted-foreground">
@@ -235,12 +241,12 @@ export function LegalFormPicker({
         </button>
       }
     >
-      <section aria-label={`${label} picker`}>
+      <section aria-label={tv("{{label}} picker", { label })}>
         <div className="border-b p-2">
           <div className="mb-2 flex items-center gap-2 px-1 text-xs text-muted-foreground">
             <span aria-hidden>{flagOf(country)}</span>
             <span className="font-medium text-foreground">
-              {countryRow?.name || country}
+              {countryName(country)}
             </span>
             <span>·</span>
             <span>{resultText}</span>
@@ -255,7 +261,7 @@ export function LegalFormPicker({
             <input
               ref={searchRef}
               role="combobox"
-              aria-label={`Search ${label.toLowerCase()}`}
+              aria-label={tv("Search {{label}}", { label: label.toLowerCase() })}
               aria-expanded="true"
               aria-autocomplete="list"
               aria-controls={listId}
@@ -265,7 +271,7 @@ export function LegalFormPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Search abbreviation, name, code or jurisdiction…"
+              placeholder={tr("Search abbreviation, name, code or jurisdiction…")}
               className="h-9 w-full rounded-md border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
@@ -277,7 +283,7 @@ export function LegalFormPicker({
         <ul
           id={listId}
           role="listbox"
-          aria-label={`${label} results`}
+          aria-label={tv("{{label}} results", { label })}
           className="m-0 max-h-80 list-none overflow-y-auto p-1"
         >
           {choices.map((form, index) => {
@@ -287,7 +293,7 @@ export function LegalFormPicker({
             const isSelected = form
               ? form.key === selected?.key
               : !value && !reference?.code;
-            const kindNote = form ? KIND_NOTE[form.kind] : undefined;
+            const kindNote = form && tr(KIND_NOTE[form.kind] ?? "");
 
             return (
               <React.Fragment key={form?.key || "empty"}>
@@ -296,7 +302,7 @@ export function LegalFormPicker({
                     role="presentation"
                     className="sticky top-0 z-10 flex items-center justify-between bg-popover px-2 pb-1 pt-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground"
                   >
-                    <span>{form.jurisdiction_name}</span>
+                    <span>{placeName(form)}</span>
                     <span className="normal-case tracking-normal">
                       {form.jurisdiction_code}
                     </span>
@@ -313,8 +319,8 @@ export function LegalFormPicker({
                     aria-selected={isSelected}
                     aria-label={
                       form
-                        ? `${form.abbreviation}, ${form.name}, ${form.jurisdiction_name}, ${form.code}`
-                        : "No legal form"
+                        ? `${form.abbreviation}, ${form.name}, ${placeName(form)}, ${form.code}`
+                        : tr("No legal form")
                     }
                     onMouseEnter={() => setActive(index)}
                     onClick={() => pick(form)}
@@ -354,7 +360,7 @@ export function LegalFormPicker({
                           —
                         </span>
                         <span className="flex-1 py-1 text-muted-foreground">
-                          No legal form
+                          {tr("No legal form")}
                         </span>
                         {isSelected && (
                           <span aria-hidden className="text-primary-ink">
@@ -372,27 +378,26 @@ export function LegalFormPicker({
 
         {filtered.length > visible.length && (
           <div className="border-t border-dashed px-4 py-2 text-center text-xs text-muted-foreground">
-            Showing the first {visible.length} of {filtered.length}. Type a
-            name, abbreviation, state, or province to narrow the list.
+            {tv("Showing the first {{n}} of {{total}}. Type a name, abbreviation, state, or province to narrow the list.", { n: visible.length, total: filtered.length })}
           </div>
         )}
 
         {forms.length === 0 ? (
           <div className="px-5 py-8 text-center">
             <p className="text-sm font-medium text-foreground">
-              No Phase 1 forms verified for {countryRow?.name || country}
+              {tv("No legal forms on file for {{name}} yet", { name: countryName(country) })}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              This country is queued for the country-by-country Phase 2 review.
+              {tr("Praxis has not checked this country's legal forms yet, so there is nothing to choose here.")}
             </p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-5 py-8 text-center">
             <p className="text-sm font-medium text-foreground">
-              No legal form found
+              {tr("No legal form found")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Try an abbreviation, local name, ELF code, state, or province.
+              {tr("Try an abbreviation, local name, ELF code, state, or province.")}
             </p>
           </div>
         ) : null}

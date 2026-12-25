@@ -11,7 +11,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 module.exports = recordProvider({
   type: "corporate_entity",
   module: "MOD-01",
-  label: { en: "Corporate entities", fr: "Entités" },
+  label: { en: "Corporate entities", fr: "Entités juridiques" },
   route: "/master/corporate-entities",
   from: "corporate_entity e",
   columns: ["e.legal_name", "e.trading_name", "e.code"],

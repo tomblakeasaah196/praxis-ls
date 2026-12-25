@@ -20,7 +20,8 @@
 
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -155,7 +156,7 @@ function RoleForm({
                 .filter((r) => !isCeoRole(r))
                 .map((r) => (
                   <option key={r.role_id} value={r.role_id}>
-                    {r.name}
+                    {roleName(r.name)}
                   </option>
                 ))}
             </Select>
@@ -216,7 +217,7 @@ function RolePage({
     if (!from) return;
     const ok = await confirm({
       title: tr("Replace this role's access with a copy?"),
-      body: `${tr("Everything this role can do and every hidden field becomes the same as")} ${from.name}.`,
+      body: tv("Everything this role can do and every hidden field becomes the same as {{name}}.", { name: roleName(from.name) }),
       confirmLabel: tr("Copy Access"),
       destructive: true,
     });
@@ -241,7 +242,7 @@ function RolePage({
       {confirmDialog}
       <PageHeader
         eyebrow={CRUMB}
-        title={role.name}
+        title={roleName(role.name)}
         description={role.description || undefined}
         action={
           <div className="flex gap-2">
@@ -281,7 +282,7 @@ function RolePage({
                     .filter((r) => r.role_id !== role.role_id && !isCeoRole(r))
                     .map((r) => (
                       <option key={r.role_id} value={r.role_id}>
-                        {r.name}
+                        {roleName(r.name)}
                       </option>
                     ))}
                 </Select>
@@ -305,7 +306,7 @@ function RolePage({
             <PageSkeleton rows={6} cols={2} />
           ) : (
             <AccessEditor
-              subject={role.name}
+              subject={roleName(role.name)}
               rows={ceo ? ceoRows : rows}
               readOnly={ceo || !can("approve")}
               onSet={async (target, level) => {
@@ -364,7 +365,7 @@ export function RolesPage() {
     {
       key: "name",
       label: "Role",
-      render: (r) => <span className="font-medium text-foreground">{r.name}</span>,
+      render: (r) => <span className="font-medium text-foreground">{roleName(r.name)}</span>,
     },
     {
       key: "description",

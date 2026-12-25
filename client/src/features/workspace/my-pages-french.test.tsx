@@ -132,7 +132,7 @@ const SCREENS: Record<string, TwoLanguageScreen> = {
 };
 // Drawn off, so its own sentence is not the eight codes.
 SCREENS["setting the authenticator up"].ready = async () => {
-  await screen.findByText(/Your Quick PIN|Votre Quick PIN/);
+  await screen.findByText(/Your Quick PIN|Votre code PIN rapide/);
   await press(/^(Set Up|Configurer)$/);
   await screen.findByRole("img", { name: /Scan this|Scannez ceci/ });
 };

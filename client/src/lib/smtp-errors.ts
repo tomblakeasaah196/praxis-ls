@@ -11,14 +11,14 @@ export type SmtpGuide = { title: string; intro: string; steps: string[] };
 
 export const SMTP_GUIDES: Record<string, SmtpGuide> = {
   SMTP_SENDER_REJECTED: {
-    title: "550 Sender verify failed — the From address isn't accepted",
+    title: "550 Sender verify failed: the From address isn't accepted",
     intro:
-      "The mail server checked the From address against the domain and found no real mailbox behind it. This is a DNS/mailbox setup problem, not a Praxis bug — fix it where the mail is hosted, then press Test again.",
+      "The mail server checked the From address against the domain and found no real mailbox behind it. This is a DNS or mailbox setup problem, not a Praxis fault. Fix it where the mail is hosted, then press Test again.",
     steps: [
-      "Make the From address a REAL mailbox. The address you send from must exist on its domain (create the mailbox or alias — e.g. billing@yourco.cm — if it doesn't).",
+      "Make the From address a REAL mailbox. The address you send from must exist on its domain. If it doesn't, create the mailbox or alias, for example billing@yourco.cm.",
       "Check the domain's DNS records. It needs a valid MX record; add an SPF record that allows your mail server, and DKIM so verification and spam filters pass. (Checkers: mxtoolbox.com, dmarcian.com, mail-tester.com.)",
       "Match From to the SMTP login. Send from the same address you authenticate with. If you must use another address (no-reply@, notifications@), create it as a real mailbox or alias first.",
-      "On cPanel/Exim hosts this is caller-verification. In the hosting panel, allow authenticated senders to use any From address (Email → Mailserver configuration) — or simply send from the account's own address.",
+      "On cPanel/Exim hosts this is caller-verification. In the hosting panel, allow authenticated senders to use any From address (Email, Mailserver configuration), or simply send from the account's own address.",
       "On a relay (SendGrid, SES, Postmark), add the From domain as a verified sender identity in the relay's dashboard.",
       "Fixed it? Come back here and press Test to confirm.",
     ],
@@ -27,7 +27,7 @@ export const SMTP_GUIDES: Record<string, SmtpGuide> = {
     title: "SMTP login rejected",
     intro: "The server refused the credentials for this mailbox.",
     steps: [
-      "Re-enter the password — the field is write-only, so a blank save keeps the old (wrong) one.",
+      "Type the password again. The box never shows the saved one, and saving it blank keeps the old, wrong one.",
       "Accounts with 2-factor authentication (Google, Microsoft 365) need an APP PASSWORD, not the normal login password.",
       "Check the SMTP user matches the mailbox account you're authenticating as.",
       "Check the port/security: 587 with STARTTLS, or 465 with SSL.",
@@ -57,11 +57,11 @@ export const SMTP_GUIDES: Record<string, SmtpGuide> = {
   SENDER_NOT_AUTHORIZED: {
     title: "Your mailbox isn't authorised to send as the From address",
     intro:
-      "The mailbox's own mail server refused the message — this is the mailbox's SMTP setup, not Praxis.",
+      "The mailbox's own mail server refused the message. This comes from the mailbox's SMTP setup, not from Praxis.",
     steps: [
-      "Make the From address a REAL mailbox on that server — create the mailbox or alias if it doesn't exist.",
+      "Make the From address a REAL mailbox on that server. Create the mailbox or alias if it doesn't exist.",
       "Match From to the login: the address you send as must be the account you connected with (or an alias of it).",
-      "Fix the connection: Comms → Mailbox → Edit on this mailbox, then Test.",
+      "Fix the connection under Email Setup, My Mailbox: edit this mailbox, then press Test.",
       "On a relay (SendGrid/SES/Postmark), verify the From domain as a sender identity.",
       "cPanel/Exim hosts: allow authenticated senders to use any From address, or send from the account's own address.",
     ],
@@ -70,9 +70,9 @@ export const SMTP_GUIDES: Record<string, SmtpGuide> = {
     title: "Login to the mailbox was rejected",
     intro: "The mailbox's mail server refused the username or password.",
     steps: [
-      "Edit the mailbox (Comms → Mailbox → Edit) and re-enter the password — leave it blank to keep the current one.",
+      "Edit the mailbox under Email Setup, My Mailbox, and type the password again.",
       "2FA accounts (Google, Microsoft 365) need an APP PASSWORD, not the normal login password.",
-      "Check the username matches the mailbox account, then Test.",
+      "Check the username matches the mailbox account, then press Test.",
     ],
   },
   RECIPIENT_REJECTED: {
@@ -80,7 +80,7 @@ export const SMTP_GUIDES: Record<string, SmtpGuide> = {
     intro:
       "The mail server accepted the connection but would not deliver to one of the addresses.",
     steps: [
-      "Check every To/Cc address for typos — 550 5.1.1 usually means the mailbox does not exist.",
+      "Check every To and Cc address for typing mistakes: 550 5.1.1 usually means the mailbox does not exist.",
       "If you are sending to a list, remove the bad address and send again.",
       "If every address is real, the receiving server may be blocking you; try later or contact the recipient another way.",
     ],
@@ -91,7 +91,7 @@ export const SMTP_GUIDES: Record<string, SmtpGuide> = {
     steps: [
       "Check sending quotas/limits on the mailbox or relay (daily caps are the usual cause).",
       "Confirm the From domain is verified/allowed on your relay (SES/SendGrid/Postmark).",
-      "Check the message content — some servers refuse suspicious attachments or links.",
+      "Check the message itself: some servers refuse suspicious attachments or links.",
     ],
   },
 };

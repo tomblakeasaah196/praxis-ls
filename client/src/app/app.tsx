@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import type { ComponentType } from "react";
-import { useLang } from "@/lib/i18n";
+import { useLang, tr } from "@/lib/i18n";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { KeepQueryRedirect } from "./keep-query-redirect";
 import { movedTarget } from "./moved-target";
@@ -16,7 +16,6 @@ import { BootGate } from "@/app/boot-gate";
 import { PwaLayer } from "@/components/pwa/pwa-layer";
 import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { UserAppearanceSync } from "@/app/branding/user-appearance-sync";
-import { UserLanguageSync } from "@/app/user-language-sync";
 import { Spinner } from "@/components/ui/states";
 import { ConnectionLost } from "@/components/connection/connection-lost";
 import { useConnection } from "@/lib/connection";
@@ -490,10 +489,10 @@ function RouteFallback() {
     <div
       className="flex min-h-screen items-center justify-center"
       role="status"
-      aria-label="Loading page"
+      aria-label={tr("Loading page")}
     >
       <Spinner />
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{tr("Loading…")}</span>
     </div>
   );
 }
@@ -532,7 +531,7 @@ function OfflineBootGate({ children }: { children: React.ReactNode }) {
   if (conn === "unreachable" && !signedIn) {
     return (
       <div className="grid min-h-screen place-items-center p-4">
-        <ConnectionLost what="Your workspace" className="w-full max-w-lg" />
+        <ConnectionLost what={tr("Your workspace")} className="w-full max-w-lg" />
       </div>
     );
   }
@@ -547,10 +546,10 @@ function OfflineBootGate({ children }: { children: React.ReactNode }) {
       <div
         className="grid min-h-screen place-items-center"
         role="status"
-        aria-label="Reconnecting"
+        aria-label={tr("Reconnecting")}
       >
         <Spinner />
-        <span className="sr-only">Reconnecting…</span>
+        <span className="sr-only">{tr("Reconnecting…")}</span>
       </div>
     );
   }
@@ -573,8 +572,6 @@ export function App() {
           and branding (to paint) — BrandingProvider is above AuthProvider in
           main.tsx, so this is the highest point where both are readable. */}
       <UserAppearanceSync />
-      {/* The same, for the language: the account's choice, on every device. */}
-      <UserLanguageSync />
       {/* The lock screen. Here, above the routes, because it covers whatever
           route is showing and must outlive it: the app underneath stays
           mounted, blurred and inert, until the right person signs back in. */}

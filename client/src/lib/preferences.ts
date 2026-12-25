@@ -4,6 +4,7 @@
  * path, so this cannot read or write anyone else's.
  */
 import { tenant } from "./api-client";
+import type { Lang } from "./i18n";
 
 /**
  * A user's personal typography. Only the three type tokens are overridable —
@@ -188,15 +189,8 @@ export const saveCallPrefs = async (patch: Partial<CallPrefs>): Promise<CallPref
 
 /**
  * The language this person picked in the app, kept on the server because the
- * emails Praxis writes to them are in it too. `null` means they never picked
- * one: the app is in English and their mail in the company's default language.
+ * emails Praxis writes to them are in it too. It comes back with the sign-in
+ * and with /auth/me (lib/language-sync.ts).
  */
-export type LanguagePref = { language: "en" | "fr" | null };
-
-export const fetchLanguagePref = async (): Promise<"en" | "fr" | null> => {
-  const p = ((await tenant<unknown>("/me/preferences/language")) ?? {}) as Partial<LanguagePref>;
-  return p.language === "en" || p.language === "fr" ? p.language : null;
-};
-
-export const saveLanguagePref = (language: "en" | "fr") =>
-  tenant<LanguagePref>("/me/preferences/language", { method: "PUT", body: { language } });
+export const saveLanguagePref = (language: Lang) =>
+  tenant<unknown>("/me/preferences/language", { method: "PUT", body: { language } });

@@ -14,6 +14,7 @@
 import * as React from "react";
 import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 
 /** The one PIN length the product accepts. Backend: /^\d{4}$/. */
 export const PIN_LENGTH = 4;
@@ -93,7 +94,7 @@ export function PinInput({
       <div
         className="flex items-center justify-center gap-1.5 sm:gap-2"
         role="group"
-        aria-label="Quick PIN"
+        aria-label={tr("Quick PIN")}
       >
         {Array.from({ length }).map((_, i) => {
           const hasValue = digits[i].trim() !== "";
@@ -119,7 +120,7 @@ export function PinInput({
               onKeyDown={(e) => onKey(i, e)}
               onPaste={onPaste}
               // When masked, still show "•" but keep input type text so • renders large.
-              aria-label={`PIN digit ${i + 1}`}
+              aria-label={tv("PIN digit {{n}}", { n: i + 1 })}
               className={cn(
                 "h-[46px] w-[36px] sm:h-[52px] sm:w-[42px] rounded-xl border text-center text-[18px] font-semibold transition-all",
                 "bg-white/[0.06] backdrop-blur",
@@ -141,17 +142,17 @@ export function PinInput({
       <div className="flex items-center justify-between px-1">
         <span className="text-[11px] tracking-wide text-white/45">
           {value.length === 0
-            ? `${length} digits`
+            ? tv("{{n}} digits", { n: length })
             : `${value.length} / ${length}`}
         </span>
         <button
           type="button"
           onClick={() => setShow((s) => !s)}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors"
-          aria-label={show ? "Hide PIN" : "Show PIN"}
+          aria-label={show ? tr("Hide PIN") : tr("Show PIN")}
         >
           {show ? <EyeOffIcon width={14} height={14} /> : <EyeIcon width={14} height={14} />}
-          {show ? "Hide" : "Show"}
+          {show ? tr("Hide") : tr("Show")}
         </button>
       </div>
     </div>

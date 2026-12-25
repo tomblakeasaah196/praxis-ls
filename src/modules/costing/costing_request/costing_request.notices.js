@@ -42,7 +42,8 @@ const { logger } = require("../../../config/logger");
 /**
  * How each telling reads. `side` is whose screen the link prefers when a
  * reader can open both; `salesNext` is a last line for a reader sent to the
- * lead, who is the one with something to do next.
+ * lead, who is the one with something to do next. The bell knows it by its words
+ * (UNDER_A_NOTE, client/src/lib/server-words.ts): change it in both.
  */
 const KINDS = {
   REQUESTED: { event: events.REQUESTED, key: "costing-request-new", title: "Costing requested", side: "COSTING" },

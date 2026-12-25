@@ -23,7 +23,7 @@
  */
 import * as React from "react";
 import { dictionarySibling } from "@shared";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { dictLabel } from "@/lib/dict-label";
@@ -159,7 +159,7 @@ export function SiblingGuard({
         variant="outline"
         onClick={() => onSwitch(m.to as DictSearchHit)}
       >
-        {tr("Switch to")}: {answerLabel(m.to_mode)}
+        {tv("Switch to: {{answer}}", { answer: answerLabel(m.to_mode) })}
       </Button>
     </div>
   );

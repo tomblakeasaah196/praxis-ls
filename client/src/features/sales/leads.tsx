@@ -55,7 +55,7 @@ import { useRequestCompany, type RequestCompany } from "./request-company";
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
 /** The chips: every view but Archived, which is under ⋯ beside the search. */
-const VIEW_OPTIONS = VIEWS.filter((v) => v !== "archived").map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }));
+const viewOptions = () => VIEWS.filter((v) => v !== "archived").map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }));
 type Mode = "list" | "board";
 
 /** Search as you type, sent once the typing pauses. */
@@ -214,7 +214,7 @@ export function LeadsPage() {
 
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <Chips label={tr("Filter Companies")} value={view} options={VIEW_OPTIONS} onChange={(v) => setView(v as LeadView)} />
+          <Chips label={tr("Filter Companies")} value={view} options={viewOptions()} onChange={(v) => setView(v as LeadView)} />
           {view === "archived" ? (
             <Button variant="outline" size="sm" onClick={() => setView(DEFAULT_LEAD_VIEW)}>
               {tr("Archived")} ✕

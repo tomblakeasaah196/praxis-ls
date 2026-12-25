@@ -256,7 +256,7 @@ export function FloatingActions({
                 key={a.key}
                 type="button"
                 onClick={a.onSelect}
-                aria-label={showBadge ? tv("{{label}}, {{n}} unread", { label: a.label, n: messageBadge }) : a.label}
+                aria-label={showBadge ? tv("{{label}}, {{badge}} unread", { label: a.label, badge: messageBadge }) : a.label}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:bg-accent"
               >
                 <span aria-hidden className={a.accent ? "text-primary-mark" : "text-muted-foreground"}>

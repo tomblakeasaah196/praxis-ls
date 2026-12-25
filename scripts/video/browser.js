@@ -1,4 +1,5 @@
 "use strict";
+/* global window */
 /**
  * Where a training video finds its browser (doc/TRAINING_VIDEOS.md §1).
  *
@@ -44,6 +45,8 @@ function launch(options = {}) {
  */
 function localArgs(origin, port, env = process.env) {
   const host = new URL(origin);
+  // Without a port the first rule is not one, and Chromium then finds the name on the network: the deployed site.
+  if (!Number(port)) throw new Error("localArgs needs the port the app listens on, on this machine");
   // A machine whose outbound traffic goes through a proxy (a cloud session's HTTPS_PROXY) sends wss:// to
   // the proxy, which resolves the name itself, past the rule above: the tenant's host bypasses it.
   const proxy = env.HTTPS_PROXY || env.https_proxy;
@@ -54,4 +57,24 @@ function localArgs(origin, port, env = process.env) {
   ];
 }
 
-module.exports = { playwright, launch, chromiumPath, localArgs };
+/**
+ * The videos and the Help pictures show Praxis in English. Since 24/12/2026 the sign-in page opens in the
+ * company's Default Language, and so does Praxis for somebody who never picked one, so a filming browser
+ * comes with EN pressed on it, as a person would press it (`pickSignInLang` in client/src/lib/i18n.ts).
+ * The account keeps a language it already has: the cast's are put to English by `ensureCast` (ground.js).
+ * Call it before the context's first page.
+ */
+const SIGN_IN_LANGUAGE_KEY = "praxis.lang.signin";
+
+const inEnglish = (context) =>
+  context.addInitScript((key) => {
+    try {
+      window.sessionStorage.setItem(key, "en");
+      // A press is this person's only when it is recent, so it comes with its time.
+      window.sessionStorage.setItem(`${key}.at`, String(Date.now()));
+    } catch {
+      /* storage unavailable: the page is then in the company's language, and the picture shows it */
+    }
+  }, SIGN_IN_LANGUAGE_KEY);
+
+module.exports = { playwright, launch, chromiumPath, localArgs, inEnglish, SIGN_IN_LANGUAGE_KEY };

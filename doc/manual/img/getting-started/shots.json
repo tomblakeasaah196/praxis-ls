@@ -1,7 +1,7 @@
 {
   "gs-account-menu": {
     "spec": "8c3bee5d8912f612",
-    "source": "b73757f27ed6763e",
+    "source": "15e4816bd20997c1",
     "devices": [
       "desktop",
       "phone"
@@ -9,21 +9,21 @@
   },
   "gs-find-your-way": {
     "spec": "5ed181dca0bb6bf0",
-    "source": "140d015812e054d3",
+    "source": "c5aa98e7e6908462",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "a525370a96c13451",
+    "source": "2e1ae7a3dbe83698",
     "devices": [
       "phone"
     ]
   },
   "gs-forgotten-password": {
     "spec": "9407f724f43cba70",
-    "source": "9a0b01d37a8ba3a1",
+    "source": "e468d68e01d2bc41",
     "devices": [
       "desktop",
       "phone"
@@ -31,7 +31,7 @@
   },
   "gs-help": {
     "spec": "ee880e36814e00b7",
-    "source": "55ac5f994e31eef6",
+    "source": "b24b8c8011a94ada",
     "devices": [
       "desktop",
       "phone"
@@ -39,7 +39,7 @@
   },
   "gs-help-center": {
     "spec": "18c2d5f7952f6bfb",
-    "source": "3ebefe263e3bfb53",
+    "source": "0fbac75e4fc659b1",
     "devices": [
       "desktop",
       "phone"
@@ -47,7 +47,7 @@
   },
   "gs-invitation": {
     "spec": "eb8fbe0849495b45",
-    "source": "cf6d9e685b8d792e",
+    "source": "2666b23764ed990d",
     "devices": [
       "desktop",
       "phone"
@@ -55,7 +55,7 @@
   },
   "gs-live-test": {
     "spec": "4bd0598ea08ea749",
-    "source": "8689a762ac59c2da",
+    "source": "10efc36dbf0a41d4",
     "devices": [
       "desktop",
       "phone"
@@ -63,7 +63,7 @@
   },
   "gs-lock-screen": {
     "spec": "2ab6d8a2ed7b4368",
-    "source": "e90125de91f4ecc6",
+    "source": "2a1d24a78e4bfe13",
     "devices": [
       "desktop",
       "phone"
@@ -71,7 +71,7 @@
   },
   "gs-notifications": {
     "spec": "1c60ac89d78ba30f",
-    "source": "e4e1858ac8ed9f08",
+    "source": "b0345ea84b371a62",
     "devices": [
       "desktop",
       "phone"
@@ -79,7 +79,7 @@
   },
   "gs-search": {
     "spec": "6e0181e732c986f4",
-    "source": "ee729e795873c3b1",
+    "source": "9a30c71b250bc8bb",
     "devices": [
       "desktop",
       "phone"
@@ -87,7 +87,7 @@
   },
   "gs-sign-in": {
     "spec": "516cfb0c5bd9ea69",
-    "source": "9a0b01d37a8ba3a1",
+    "source": "e468d68e01d2bc41",
     "devices": [
       "desktop",
       "phone"
@@ -95,7 +95,7 @@
   },
   "gs-two-step": {
     "spec": "adc9915de1964621",
-    "source": "9a0b01d37a8ba3a1",
+    "source": "e468d68e01d2bc41",
     "devices": [
       "desktop",
       "phone"

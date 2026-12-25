@@ -107,7 +107,7 @@ export function ErpCardView({
           <span className={cn("ml-auto rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none", statusTone(card.status))}>
             {/* The status in words, translated (audit K10): it read
                 "partially paid", lowercase and English only. */}
-            {tr(enumLabel(card.status))}
+            {enumLabel(card.status)}
           </span>
         )}
       </div>

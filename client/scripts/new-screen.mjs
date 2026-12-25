@@ -79,7 +79,8 @@ const pascal = kebab
   .map((w) => w[0].toUpperCase() + w.slice(1))
   .join("");
 const apiPath = opt("path") ?? `/${kebab}`;
-const singular = name.trim().toLowerCase().replace(/s$/, "");
+// A button's label is Title Case (FRONTEND_GUIDE §10.6): "New Bank Charge".
+const titled = name.trim().replace(/s$/, "").replace(/(^|\s)\p{Ll}/gu, (c) => c.toUpperCase());
 
 const areaDir = join(clientRoot, "src", "features", area);
 const file = join(areaDir, `${kebab}.tsx`);
@@ -122,6 +123,7 @@ import { HubCrumb } from "@/components/tabbed-hub";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { dateFmt, enumLabel } from "@/lib/format";
+import { tr } from "@/lib/i18n";
 
 /** TODO: replace with the real row type, from the API types — not from memory. */
 type Row = {
@@ -149,10 +151,12 @@ export function ${pascal}Page() {
   // Checklist 5 + 6: semantic tokens only, primitives instead of raw elements.
   // <Pill> for status, never a hand-written coloured span — check:palette fails
   // the build on a raw Tailwind colour.
+  // Every text is wrapped in tr() where it is written, and gets its French in the
+  // same change: check:french (doc/TRANSLATION_GUIDE.md).
   const columns: Column<Row>[] = [
-    { key: "reference", label: "Reference", render: (r) => <span className="font-medium text-foreground">{r.reference}</span> },
-    { key: "status", label: "Status", render: (r) => <Pill tone="mute">{enumLabel(r.status)}</Pill> },
-    { key: "created_at", label: "Created", render: (r) => dateFmt(r.created_at) },
+    { key: "reference", label: tr("Reference"), render: (r) => <span className="font-medium text-foreground">{r.reference}</span> },
+    { key: "status", label: tr("Status"), render: (r) => <Pill tone="mute">{enumLabel(r.status)}</Pill> },
+    { key: "created_at", label: tr("Created"), render: (r) => dateFmt(r.created_at) },
     {
       // The trailing actions cell. \`label: ""\` is the convention; DataList gives
       // it a screen-reader name so it is not an empty <th>.
@@ -160,7 +164,7 @@ export function ${pascal}Page() {
       label: "",
       render: () => (
         <RowActions>
-          <Button size="sm" variant="ghost" onClick={() => { /* TODO */ }}>Edit</Button>
+          <Button size="sm" variant="ghost" onClick={() => { /* TODO */ }}>{tr("Edit")}</Button>
         </RowActions>
       ),
     },
@@ -168,20 +172,20 @@ export function ${pascal}Page() {
 
   return (
     <ListPage<Row>
-      title="${name}"
+      title={tr("${name}")}
       // Write this as what the screen is FOR. "Every party you invoice" beats
       // "List of clients".
-      description="TODO: what this screen is for."
+      description={tr("TODO: what this screen is for.")}
       eyebrow={<HubCrumb area="${area[0].toUpperCase()}${area.slice(1)}" to="/${area}" />}
       // Checklist 1: a deliberate width. wide = dense data, reading = forms.
       width="${width}"
-      action={<Button onClick={() => setCreating(true)}>New ${singular}</Button>}
+      action={<Button onClick={() => setCreating(true)}>{tr("New ${titled}")}</Button>}
       toolbar={
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search ${name.toLowerCase()}…"
-          aria-label="Search ${name.toLowerCase()}"
+          placeholder={tr("Search ${name.toLowerCase()}…")}
+          aria-label={tr("Search ${name.toLowerCase()}")}
           className="max-w-xs"
         />
       }
@@ -193,18 +197,18 @@ export function ${pascal}Page() {
       loading={loading}
       rowKey={(r) => r.${kebab.replace(/-/g, "_")}_id}
       empty={{
-        title: "No ${name.toLowerCase()} yet",
-        hint: "TODO: say what creating the first one gets them.",
-        action: <Button onClick={() => setCreating(true)}>New ${singular}</Button>,
+        title: tr("No ${name.toLowerCase()} yet"),
+        hint: tr("TODO: say what creating the first one gets them."),
+        action: <Button onClick={() => setCreating(true)}>{tr("New ${titled}")}</Button>,
       }}
       // A brand-new list and a filtered-to-nothing list are different situations
-      // and want different actions. Offering "New ${singular}" to someone who
+      // and want different actions. Offering "New ${titled}" to someone who
       // mistyped a search is the single most common thing screens get wrong.
       filtered={!!search}
       emptyFiltered={{
-        title: "No ${name.toLowerCase()} match",
-        hint: "Try a different search term.",
-        action: <Button variant="outline" onClick={() => setQ("")}>Clear search</Button>,
+        title: tr("No ${name.toLowerCase()} match"),
+        hint: tr("Try a different search term."),
+        action: <Button variant="outline" onClick={() => setQ("")}>{tr("Clear Search")}</Button>,
       }}
     >
       {creating && <${pascal}Form onClose={() => setCreating(false)} onSaved={reload} />}
@@ -224,7 +228,7 @@ export function ${pascal}Page() {
  *
  * @example  // once the schema exists
  * const form = useZodForm(schemas.${kebab.replace(/-/g, "_")}.create);
- * <Field label="Reference" required error={form.formState.errors.reference?.message}>
+ * <Field label={tr("Reference")} required error={form.formState.errors.reference?.message}>
  *   <Input {...form.register("reference")} />
  * </Field>
  */
@@ -252,13 +256,13 @@ function ${pascal}Form({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   }
 
   return (
-    <Modal open onClose={onClose} title="New ${singular}" description="TODO: what saving this does.">
+    <Modal open onClose={onClose} title={tr("New ${titled}")} description={tr("TODO: what saving this does.")}>
       <form className="space-y-4" onSubmit={submit}>
-        <Field label="Reference" required>
+        <Field label={tr("Reference")} required>
           <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="REF-2026-0001" />
         </Field>
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} disabled={busy || !reference.trim()} onCancel={onClose} saveLabel="Create ${singular}" />
+        <FormButtons busy={busy} disabled={busy || !reference.trim()} onCancel={onClose} saveLabel={tr("Create ${titled}")} />
       </form>
     </Modal>
   );
@@ -347,4 +351,5 @@ Then, before you commit:
    npm run lint && npx tsc -b && npm test
    npm run check:palette && npm run check:contrast && npm run check:motion
    npm run check:search --prefix ..     # every page, tab and record findable
+   npm run check:french --prefix ..     # every text has its French (doc/TRANSLATION_GUIDE.md)
 `);

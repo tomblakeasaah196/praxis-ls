@@ -20,7 +20,7 @@ import * as React from "react";
 import { taxRegimes } from "@shared";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { localName, tn, tr, tv } from "@/lib/i18n";
 
 type Regime = (typeof taxRegimes.TAX_REGIMES)[number];
 
@@ -41,17 +41,15 @@ const CODE_RE = /^[A-Z0-9_]{2,30}$/;
 export function RegimePicker({
   value,
   onChange,
-  label = "Regime",
+  label = tr("Regime"),
   allowEmpty = true,
   disabled = false,
-  lang = "fr",
 }: {
   value?: string | null;
   onChange: (next: string | null) => void;
   label?: string;
   allowEmpty?: boolean;
   disabled?: boolean;
-  lang?: "fr" | "en";
 }) {
   const reactId = React.useId();
   const listId = `${reactId}-regime-list`;
@@ -172,7 +170,7 @@ export function RegimePicker({
                 {selected.code}
               </span>
               <span className="truncate text-sm">
-                {lang === "fr" ? selected.label_fr : selected.label_en}
+                {localName(selected.label_en, selected.label_fr)}
               </span>
             </span>
           ) : isCustomSelected ? (
@@ -180,12 +178,12 @@ export function RegimePicker({
               <span className="shrink-0 rounded-md bg-warn/15 px-2 py-0.5 text-xs font-semibold">
                 {selectedCode}
               </span>
-              <span className="truncate text-xs text-muted-foreground">Custom</span>
+              <span className="truncate text-xs text-muted-foreground">{tr("Custom")}</span>
             </span>
           ) : value ? (
             <span className="truncate">{value}</span>
           ) : (
-            <span className="text-muted-foreground">Select regime…</span>
+            <span className="truncate text-muted-foreground">{tr("Select a regime…")}</span>
           )}
           <span aria-hidden className="shrink-0 text-muted-foreground">
             ▾
@@ -193,7 +191,7 @@ export function RegimePicker({
         </button>
       }
     >
-      <section aria-label={`${label} picker`}>
+      <section aria-label={tv("{{label}} picker", { label })}>
         <div className="border-b p-2">
           <div className="relative">
             <span aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -202,7 +200,7 @@ export function RegimePicker({
             <input
               ref={searchRef}
               role="combobox"
-              aria-label={`Search ${label.toLowerCase()}`}
+              aria-label={tv("Search {{label}}", { label: label.toLowerCase() })}
               aria-expanded="true"
               aria-autocomplete="list"
               aria-controls={listId}
@@ -210,17 +208,16 @@ export function RegimePicker({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={lang === "fr" ? "Rechercher REEL, simplifié, libératoire…" : "Search REEL, simplified, flat-rate…"}
+              placeholder={tr("Search REEL, simplified, flat-rate…")}
               className="h-9 w-full rounded-md border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
           <p className="mt-1.5 px-1 text-[0.6875rem] text-muted-foreground">
-            {tr("Cameroon standard")}: REEL · SIMPLIFIE · LIBERATOIRE · FRANCHISE · NORMAL · FORFAIT —{" "}
-            {lang === "fr" ? "tapez un nouveau code en majuscules pour l'ajouter" : "type a new uppercase code to add it"}
+            {tr("Cameroon standard: REEL, SIMPLIFIE, LIBERATOIRE, FRANCHISE, NORMAL, FORFAIT. Type a new code in capitals to add it.")}
           </p>
         </div>
 
-        <ul id={listId} role="listbox" aria-label={`${label} results`} className="m-0 max-h-80 list-none overflow-y-auto p-1">
+        <ul id={listId} role="listbox" aria-label={tv("{{label}} results", { label })} className="m-0 max-h-80 list-none overflow-y-auto p-1">
           {choices.map((item, index) => {
             const isSelected =
               item === null
@@ -250,7 +247,7 @@ export function RegimePicker({
                   >
                     <span className="rounded-md bg-warn/15 px-2 py-1 text-xs font-semibold">+ {item}</span>
                     <span className="text-xs text-muted-foreground">
-                      {lang === "fr" ? "Ajouter ce régime" : "Add this regime"}
+                      {tr("Add this regime")}
                     </span>
                   </button>
                 </li>
@@ -294,7 +291,7 @@ export function RegimePicker({
                   id={`${reactId}-regime-${index}`}
                   role="option"
                   aria-selected={isSelected}
-                  aria-label={`${r.code}, ${r.label_fr}, ${r.label_en}`}
+                  aria-label={`${r.code}, ${localName(r.label_en, r.label_fr)}`}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => pick(r)}
                   className={cn(
@@ -307,13 +304,13 @@ export function RegimePicker({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium text-foreground">
-                      {lang === "fr" ? r.label_fr : r.label_en}
+                      {localName(r.label_en, r.label_fr)}
                       <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        / {lang === "fr" ? r.label_en : r.label_fr}
+                        / {localName(r.label_fr, r.label_en)}
                       </span>
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {lang === "fr" ? r.hint_fr : r.hint_en}
+                      {localName(r.hint_en, r.hint_fr)}
                     </span>
                   </span>
                   {isSelected && <span aria-hidden className="shrink-0 text-primary-ink">✓</span>}
@@ -333,7 +330,7 @@ export function RegimePicker({
         )}
 
         <div className="flex items-center justify-between gap-1 border-t px-3 py-2 text-[0.6875rem] text-muted-foreground">
-          <span>{filtered.length} regimes</span>
+          <span>{tn(filtered.length, "{{n}} regime", "{{n}} regimes")}</span>
           <span>CM · OHADA</span>
         </div>
       </section>

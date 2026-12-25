@@ -187,7 +187,7 @@ function ActivityRow({
           </span>
           <span className="mt-0.5 flex items-center gap-2 truncate text-micro text-muted-foreground">
             <span className="truncate">
-              {tr(friendlyModule(row.module_key, row.action))}
+              {friendlyModule(row.module_key, row.action)}
             </span>
             {rowIsSensitive && <Pill tone="warn">{tr("Sensitive")}</Pill>}
           </span>

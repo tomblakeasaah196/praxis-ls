@@ -41,6 +41,7 @@ import {
   type AiFieldMeta,
   type AiOption,
 } from "@/lib/ai-api";
+import { tr, tn } from "@/lib/i18n";
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === "";
 // Compact: these sit in a chat card, not on a form.
@@ -104,7 +105,7 @@ function RepeatSelect({
     >
       {rules.map((r) => (
         <option key={r.value} value={r.value}>
-          {r.label}
+          {tr(r.label)}
         </option>
       ))}
       {selected === "custom" && (
@@ -181,7 +182,7 @@ function Field({
           className={cn(inputCls, "h-auto")}
           {...aria}
         >
-          <option value="">Select…</option>
+          <option value="">{tr("Select…")}</option>
           {m.options.map((o) => (
             <option key={String(o.value)} value={String(o.value)}>
               {o.label}
@@ -199,7 +200,7 @@ function Field({
       if (loading[ref])
         return (
           <div className="micro px-1 py-1.5 text-muted-foreground">
-            Loading options…
+            {tr("Loading options…")}
           </div>
         );
       const known = (options[ref] || []).find((o) => String(o.value) === str);
@@ -209,7 +210,7 @@ function Field({
           path={`/ai/options?ref=${encodeURIComponent(ref)}`}
           label={m.label}
           value={refLabel ?? (known ? known.label : str)}
-          placeholder="Search…"
+          placeholder={tr("Search…")}
           getKey={(r) => String(r.value)}
           getLabel={(r) => String(r.label)}
           onSelect={(r) => {
@@ -265,9 +266,9 @@ function Field({
           className={cn(inputCls, "h-auto")}
           {...aria}
         >
-          <option value="">Select…</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
+          <option value="">{tr("Select…")}</option>
+          <option value="true">{tr("Yes")}</option>
+          <option value="false">{tr("No")}</option>
         </Select>
       );
     }
@@ -303,7 +304,6 @@ function ArrayField({
 }) {
   const itemFields = m.item_fields || {};
   const keys = Object.keys(itemFields);
-  const singular = m.label.replace(/s$/, "");
   const setCell = (i: number, f: string, v: unknown) =>
     setRows(rows.map((r, idx) => (idx === i ? { ...r, [f]: v } : r)));
 
@@ -332,7 +332,7 @@ function ArrayField({
               onClick={() => setRows(rows.filter((_, idx) => idx !== i))}
               className="micro text-bad hover:underline"
             >
-              Remove
+              {tr("Remove")}
             </button>
           </div>
         ))}
@@ -342,7 +342,7 @@ function ArrayField({
         onClick={() => setRows([...rows, {}])}
         className="mt-1.5 micro text-primary-ink hover:underline"
       >
-        + Add {singular.toLowerCase()}
+        {tr("+ Add a Line")}
       </button>
     </div>
   );
@@ -521,7 +521,7 @@ export function ActionForm({
       {refusal && refusal.code === "CLASH_DETECTED" && (
         <Callout
           tone="warn"
-          title="Already Booked"
+          title={tr("Already Booked")}
           action={
             <Button
               size="sm"
@@ -529,7 +529,7 @@ export function ActionForm({
               loading={busy}
               onClick={() => submit({ force: true })}
             >
-              Book it anyway
+              {tr("Book it anyway")}
             </Button>
           }
         >
@@ -539,10 +539,10 @@ export function ActionForm({
       <div className="flex items-center justify-between gap-2 pt-1">
         <span className="micro text-muted-foreground" aria-live="polite">
           {missing.length
-            ? `${missing.length} required field${missing.length > 1 ? "s" : ""} left`
+            ? tn(missing.length, "{{n}} required field left", "{{n}} required fields left")
             : marked || problems.length
-              ? "Fix the marked fields"
-              : "Ready"}
+              ? tr("Fix the marked fields")
+              : tr("Ready")}
         </span>
         <Button
           size="sm"
@@ -550,7 +550,7 @@ export function ActionForm({
           disabled={missing.length > 0 || problems.length > 0}
           onClick={() => submit()}
         >
-          Confirm
+          {tr("Confirm")}
         </Button>
       </div>
     </div>

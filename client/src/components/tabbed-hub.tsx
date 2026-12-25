@@ -168,7 +168,7 @@ export function TabbedHub({
   const tabsNode = (
     <div className={cn(carried && "md:hidden")}>
       <TabList
-        label={tv("{{name}} sections", { name: navT(t, eyebrow) })}
+        label={tv("{{eyebrow}} sections", { eyebrow: navT(t, eyebrow) })}
         tabs={tabs.map((x) => ({ value: x.key, label: navT(t, x.label) }))}
       />
     </div>

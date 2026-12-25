@@ -12,6 +12,7 @@
  */
 import type { Role } from "./shared";
 import { useShell } from "@/app/layout/shell-context";
+import { roleName } from "@/lib/names";
 
 export function RoleChips({
   roles,
@@ -49,7 +50,7 @@ export function RoleChips({
             onClick={() => toggle(r.role_id)}
             className={`chip ${on ? "on" : ""}`}
           >
-            {r.name}
+            {roleName(r.name)}
           </button>
         );
       })}

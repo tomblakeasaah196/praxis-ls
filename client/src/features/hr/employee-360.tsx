@@ -53,8 +53,9 @@ import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { money, dateFmt, enumLabel } from "@/lib/format";
-import { countryText, periodLabel } from "./payroll-shared";
+import { money, dateFmt, enumLabel, labelOf } from "@/lib/format";
+import { countryName, documentTypeName } from "@/lib/names";
+import { periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
 import { DepartureNote, EmployeeLifecycleActions } from "./employee-lifecycle";
@@ -308,24 +309,24 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
   );
   // Where the pay goes (I-05). Null when the salary mask withheld the block.
   const payout = payoutDetails(e);
-  const operator = (v: string) => (v ? tr(enumLabel(v)) : v);
+  const operator = (v: string) => (v ? enumLabel(v) : v);
   return (
     <div className="space-y-4">
       {group(
         "Identity",
         <>
           <Fact label={tr("Matricule")} value={e.staff_no} />
-          <Fact label={tr("Civility")} value={e.civility && tr(CIVILITIES.find((c) => c.value === e.civility)?.label || enumLabel(e.civility))} />
-          <Fact label={tr("Gender")} value={e.gender && tr(enumLabel(e.gender))} />
+          <Fact label={tr("Civility")} value={e.civility && labelOf(CIVILITIES, e.civility)} />
+          <Fact label={tr("Gender")} value={e.gender && enumLabel(e.gender)} />
           <Fact label={tr("Maiden name")} value={e.maiden_name} />
           <Fact label={tr("Date of birth")} value={day(e.date_of_birth)} />
           <Fact label={tr("Place of birth")} value={e.place_of_birth} />
           <Fact label={tr("Father's name")} value={e.father_name} />
           <Fact label={tr("Mother's name")} value={e.mother_name} />
-          <Fact label={tr("Nationality")} value={e.nationality && countryText(e.nationality)} />
+          <Fact label={tr("Nationality")} value={e.nationality && countryName(e.nationality)} />
           <Fact
             label={tr("Marital status")}
-            value={e.marital_status && tr(enumLabel(e.marital_status))}
+            value={e.marital_status && enumLabel(e.marital_status)}
           />
           <Fact label={tr("Dependent children")} value={e.dependent_children} />
         </>,
@@ -335,7 +336,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
         <>
           <Fact
             label={tr("Type")}
-            value={e.id_document_type && tr(ID_DOCUMENT_TYPES.find((t) => t.value === e.id_document_type)?.label || enumLabel(e.id_document_type))}
+            value={e.id_document_type && labelOf(ID_DOCUMENT_TYPES, e.id_document_type)}
           />
           <Fact label={tr("Number")} value={e.id_document_number} />
           <Fact label={tr("Issued on")} value={day(e.id_document_issued_on)} />
@@ -412,7 +413,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
         <>
           <Fact
             label={tr("Paid By")}
-            value={e.payment_method && tr(enumLabel(e.payment_method))}
+            value={e.payment_method && enumLabel(e.payment_method)}
           />
           {/* The method's own details first: a wallet for mobile money, the
               account otherwise. */}
@@ -578,7 +579,7 @@ function DocumentsPanel(props: {
           <tr key={d.document_id}>
             <Td>
               <span className="flex items-center gap-2">
-                {d.document_type_name || d.title || tr("Document")}
+                {documentTypeName(d.document_type_name) || d.title || tr("Document")}
                 {d.has_file ? (
                   <Pill tone="ok">{tr("Scanned")}</Pill>
                 ) : (
@@ -607,7 +608,7 @@ function DocumentsPanel(props: {
                     onClick={() =>
                       setPreview({
                         doc_id: d.vault_id!,
-                        title: d.document_type_name || d.title || tr("Document"),
+                        title: documentTypeName(d.document_type_name) || d.title || tr("Document"),
                         filename: d.original_name,
                       })
                     }
@@ -629,7 +630,7 @@ function DocumentsPanel(props: {
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={tv("Edit {{name}}", { name: d.document_type_name || d.title || tr("Document") })}
+                    aria-label={tv("Edit {{name}}", { name: documentTypeName(d.document_type_name) || d.title || tr("Document") })}
                     onClick={() => setEditingDoc(d)}
                   >
                     {tr("Edit")}
@@ -775,7 +776,7 @@ function PayPanel({
                 {!a.is_taxable && <Pill tone="mute">{tr("Untaxed")}</Pill>}
               </span>
             </Td>
-            <Td>{tr(ALLOWANCE_KINDS.find((k) => k.value === a.kind)?.label || enumLabel(a.kind))}</Td>
+            <Td>{labelOf(ALLOWANCE_KINDS, a.kind)}</Td>
             <Td r>{cash(a.amount)}</Td>
             {canEdit && (
               <Td r>
@@ -2118,7 +2119,7 @@ export function EmployeeDetail({
             <tr key={p.payroll_run_item_id}>
               <Td>{periodLabel(p.period_code)}</Td>
               <Td>
-                <Pill tone="mute">{tr(enumLabel(p.status))}</Pill>
+                <Pill tone="mute">{enumLabel(p.status)}</Pill>
               </Td>
               <Td r>{cash(p.gross)}</Td>
               <Td r>{cash(p.net_pay)}</Td>
@@ -2181,7 +2182,7 @@ export function EmployeeDetail({
                           : "warn"
                   }
                 >
-                  {tr(enumLabel(a.status))}
+                  {enumLabel(a.status)}
                 </Pill>
               </Td>
             </tr>
@@ -2203,12 +2204,12 @@ export function EmployeeDetail({
         >
           {lRows.map((l) => (
             <tr key={l.leave_request_id}>
-              <Td>{l.leave_type_name ? tr(l.leave_type_name) : tr(REQUEST_KIND[l.kind || "leave"] || enumLabel(l.kind))}</Td>
+              <Td>{l.leave_type_name ? tr(l.leave_type_name) : labelOf(REQUEST_KIND, l.kind || "leave")}</Td>
               <Td>{day(l.starts_on)}</Td>
               <Td>{day(l.ends_on)}</Td>
               <Td>
                 <Pill tone={LEAVE_TONE[l.status] || "mute"}>
-                  {tr(enumLabel(l.status))}
+                  {enumLabel(l.status)}
                 </Pill>
               </Td>
             </tr>

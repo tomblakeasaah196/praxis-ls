@@ -67,6 +67,8 @@ d("late milestones are told, and a file has somebody in charge (15764)", () => {
         "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', $3) RETURNING user_id, email, full_name AS display_name",
         [`${who}.${tag}@example.test`, `${who} ${tag}`, who === "gone" ? "SUSPENDED" : "ACTIVE"],
       );
+      // Sales reads French, everybody else English.
+      await c.query("INSERT INTO user_preference (user_id, section, key, value) VALUES ($1,'language','code',$2::jsonb)", [person[who].user_id, JSON.stringify(who === "sales" ? "fr" : "en")]);
     }
     // The company's own role beside the ones every company starts with.
     await c.query("INSERT INTO role (code, name) VALUES ($1, 'Transit Agent')", [`AGENT_${tag}`]);
@@ -137,7 +139,7 @@ d("late milestones are told, and a file has somebody in charge (15764)", () => {
     const first = await heard();
     expect(first.news).toBe(1);
     expect(first.by.agent).toMatchObject({ category: "files", title: `Vessel Arrived is late on file ${file.ref}` });
-    expect(first.by.sales.about).toMatchObject({ variant: "watching", holder: person.agent.display_name });
+    expect(first.by.sales).toMatchObject({ title: `Jalon en retard\u00a0: Navire arrivé, dossier ${file.ref}`, about: { variant: "watching", holder: person.agent.display_name } });
     expect(first.by.ops).toBeTruthy();
     expect(first.by.boss).toBeUndefined();
     expect(first.by.gone).toBeUndefined();

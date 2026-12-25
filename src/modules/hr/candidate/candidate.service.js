@@ -321,7 +321,7 @@ async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], ac
     if (typeof notify === "function") {
       await notify({
         userId: m.user_id,
-        title: `${nameOf(actor) || "A colleague"} mentioned you on ${applicant.full_name}`,
+        title: `${nameOf(actor) || "A colleague"} mentioned you in a note on ${applicant.full_name}`,
         body: excerpt(text, 200),
         about: { actor: nameOf(actor), person: applicant.full_name, text: excerpt(text, 700) },
         url: `/hr/candidates/${id}`,
@@ -625,7 +625,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
       applicant, interview: row, actor, dedupe: `interview-moved:${interviewId}:${new Date(row.starts_at).getTime()}:${row.format}:${where || ""}`,
       variant: changedTime ? "moved" : null, where,
       title: changedTime ? "An interview was rescheduled" : "An interview's details changed",
-      body: `${row.title}: ${[await linked.whenOf(client, row.starts_at), where].filter(Boolean).join(", ")}.`,
+      body: `“${row.title}” is on ${await linked.whenOf(client, row.starts_at)}${where ? ` · ${where}` : ""}.`,
     });
   }
   if (patch.status && patch.status !== before.status) {
@@ -642,7 +642,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
           applicant, interview: row, actor, dedupe: `interview-cancelled:${interviewId}:${new Date(row.updated_at || Date.now()).getTime()}`,
           variant: "cancelled",
           title: "An interview was cancelled",
-          body: `${row.title}, ${await linked.whenOf(client, row.starts_at)}. It is no longer in your calendar.`,
+          body: `“${row.title}”, ${await linked.whenOf(client, row.starts_at)}. It is no longer in your calendar.`,
         });
       }
     }
@@ -652,7 +652,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
         applicant, interview: row, actor, dedupe: `interview-back:${interviewId}:${new Date(row.updated_at || Date.now()).getTime()}`,
         variant: "restored",
         title: "An interview is back on",
-        body: `${row.title}, ${await linked.whenOf(client, row.starts_at)}. It is back in your calendar.`,
+        body: `“${row.title}”, ${await linked.whenOf(client, row.starts_at)}. It is back in your calendar.`,
       });
     }
     if (row.status === "DONE") await reachInterviewed(client, applicant, { actor, reason: "interview held" });

@@ -76,7 +76,7 @@ const CATALOGUE = [
     id: "logo",
     zone: "header",
     label: { fr: "Logo", en: "Logo" },
-    hint: { fr: "L'image de marque de l'entité.", en: "The entity's own mark." },
+    hint: { fr: "Le logo de l'entité.", en: "The entity's own mark." },
     source: { tab: "Letterhead", field: "logo" },
     // The mark is the one block whose height is SET rather than measured — see
     // `kit.headFixedMm`: an <img> constrained only by max-height contributes no
@@ -114,7 +114,7 @@ const CATALOGUE = [
     id: "address",
     zone: "header",
     label: { fr: "Adresse du siège", en: "Registered address" },
-    hint: { fr: "Le siège statutaire, pas le lieu d'exploitation.", en: "The statutory office, not the trading one." },
+    hint: { fr: "Le siège social, pas l'adresse commerciale.", en: "The statutory office, not the trading one." },
     source: { tab: "Contacts & addresses", field: "address_registered" },
     toggle: ["show_registered_address"],
     // The BLOCK shape (street, then PO box + postcode + city + country), not the
@@ -146,7 +146,7 @@ const CATALOGUE = [
     id: "postal_address",
     zone: "header",
     label: { fr: "Adresse postale complète", en: "Postal address" },
-    hint: { fr: "Adresse + BP sur deux lignes : le bloc enveloppe.", en: "Address + PO Box on two lines: the envelope block." },
+    hint: { fr: "Adresse et BP sur deux lignes : le bloc pour l'enveloppe.", en: "Address + PO Box on two lines: the envelope block." },
     source: { tab: "Contacts & addresses", field: "address_registered" },
     toggle: ["show_postal_address", "show_registered_address"],
     derive: (b) => lines(b.entity.address_lines),
@@ -166,7 +166,7 @@ const CATALOGUE = [
     id: "header_note",
     zone: "header",
     label: { fr: "Note d'en-tête", en: "Header note" },
-    hint: { fr: "Une accroche. Ce qui ne se déduit pas.", en: "A strapline. What cannot be derived." },
+    hint: { fr: "Un slogan. Ce qui ne se déduit pas de la fiche.", en: "A strapline. What cannot be derived." },
     source: { tab: "Letterhead", field: "header_note" },
     authored: true,
     derive: (b) => text(b.pick(b.config.header_note_fr, b.config.header_note_en)),
@@ -213,7 +213,7 @@ const CATALOGUE = [
     zone: "footer",
     label: { fr: "Identifiants fiscaux et commerciaux", en: "Tax & trade identifiers" },
     hint: {
-      fr: "NIU, RCCM, EORI : dérivés des immatriculations. La TVA vit sur l'enregistrement fiscal, pas ici.",
+      fr: "NIU, RCCM, EORI : repris des immatriculations. Le numéro de TVA vient de l'immatriculation fiscale, pas d'ici.",
       en: "NIU, RCCM, EORI: derived from the registrations. VAT lives on the tax registration, not here.",
     },
     source: { tab: "Identity & registrations", field: "registrations" },
@@ -262,9 +262,9 @@ const CATALOGUE = [
   {
     id: "payment",
     zone: "footer",
-    label: { fr: "Coordonnées bancaires", en: "Payment block" },
+    label: { fr: "Bloc de paiement", en: "Payment block" },
     hint: {
-      fr: "Sur un document que l'on doit payer. Pas sur un ordre de transit.",
+      fr: "Sur un document à payer, pas sur un ordre de transit.",
       en: "On a document somebody must pay. Not on a transit order.",
     },
     source: { tab: "Banking & treasury", field: "treasury_accounts" },
@@ -289,7 +289,7 @@ const CATALOGUE = [
     derive: (b) => (b.payment.accounts || []).map((a) => ({
       type: "text",
       text: join([a.bank_name, a.branch, a.account_number,
-        a.holder_name ? `Holder ${a.holder_name}` : null,
+        a.holder_name ? `${b.language === "fr" ? "Titulaire" : "Holder"} ${a.holder_name}` : null,
         a.iban ? `IBAN ${a.iban}` : null,
         a.swift_bic ? `SWIFT ${a.swift_bic}` : null, a.currency]),
     })).filter((l) => l.text),
@@ -297,7 +297,7 @@ const CATALOGUE = [
   {
     id: "footer_note",
     zone: "footer",
-    label: { fr: "Note de pied", en: "Footer note" },
+    label: { fr: "Note de pied de page", en: "Footer note" },
     hint: { fr: "", en: "" },
     source: { tab: "Letterhead", field: "footer_note" },
     authored: true,
@@ -334,10 +334,7 @@ const lines = (arr) => (Array.isArray(arr) ? arr.map(clean).filter(Boolean).map(
 function companyQualifier(b) {
   const e = b.entity;
   const c = b.config;
-  // German groups thousands with a point ("Stammkapital 1.000 EUR").
-  const capital = b.language === "de" && Number.isFinite(Number(e.share_capital)) && e.share_capital !== null && e.share_capital !== ""
-    ? Number(e.share_capital).toLocaleString("de-DE", { maximumFractionDigits: 2 })
-    : lh.formatAmount(e.share_capital);
+  const capital = lh.formatAmount(e.share_capital, b.language);
   return join([
     c.show_legal_form === false ? null : e.legal_form,
     c.show_share_capital === false || !capital
@@ -367,7 +364,7 @@ const TOKENS = {
   "entity.legal_name": { label: { fr: "Raison sociale", en: "Legal name" }, get: (b) => b.entity.legal_name },
   "entity.trading_name": { label: { fr: "Nom commercial", en: "Trading name" }, get: (b) => b.entity.trading_name },
   "entity.legal_form": { label: { fr: "Forme juridique", en: "Legal form" }, get: (b) => b.entity.legal_form },
-  "entity.share_capital": { label: { fr: "Capital social", en: "Share capital" }, get: (b) => lh.formatAmount(b.entity.share_capital) },
+  "entity.share_capital": { label: { fr: "Capital social", en: "Share capital" }, get: (b) => lh.formatAmount(b.entity.share_capital, b.language) },
   "entity.share_capital_currency": { label: { fr: "Devise du capital", en: "Capital currency" }, get: (b) => b.entity.share_capital_currency },
   "entity.phone": { label: { fr: "Téléphone", en: "Phone" }, get: (b) => phoneDisplay(b.entity.phone) },
   "entity.email": { label: { fr: "E-mail", en: "Email" }, get: (b) => b.entity.email },
@@ -692,7 +689,7 @@ function compose(input = {}, lang) {
     language,
     logo_url: input.logo_url || entity.logo_light_ref || null,
     address_line: lh.registeredAddress(entity, addresses, config),
-    po_box_line: poBoxRaw ? `PO Box ${poBoxRaw}` : null,
+    po_box_line: lh.poBoxLine(poBoxRaw, language),
     establishment_line: lh.establishmentLine(lh.issuingEstablishment(input.establishments || [])),
     payment: lh.paymentBlock(entity, input.treasuryAccounts || []),
     doc: input.doc || {},
@@ -814,10 +811,9 @@ function catalogue(lang = "en") {
   }));
 }
 
-/** The token picker's list. */
-function tokens(lang = "en") {
-  const pick = (pair) => (lang === "fr" ? pair.fr || pair.en : pair.en || pair.fr) || "";
-  return Object.entries(TOKENS).map(([name, t]) => ({ token: `{{${name}}}`, label: pick(t.label) }));
+/** The token picker's list, each fact named in both languages: the screen shows its reader's own. */
+function tokens() {
+  return Object.entries(TOKENS).map(([name, t]) => ({ token: `{{${name}}}`, label_en: t.label.en, label_fr: t.label.fr }));
 }
 
 module.exports = {

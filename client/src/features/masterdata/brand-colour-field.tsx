@@ -17,7 +17,7 @@
  *     be too light on white paper — the note says so, and shows it.
  */
 import { entityCommon } from "@shared";
-import { tr } from "@/lib/i18n";
+import { tr, trx, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseHex, toAccessibleInk, type Rgb } from "@/lib/theme";
@@ -63,7 +63,7 @@ export function BrandColourField({
           type="color"
           value={shown}
           disabled={readOnly}
-          aria-label={`${ariaLabel}: ${tr("picker")}`}
+          aria-label={tv("{{label}}: {{value}}", { label: ariaLabel, value: tr("picker") })}
           onChange={(e) => onChange(e.target.value)}
           className="h-9 w-9 flex-none cursor-pointer rounded border bg-transparent p-0.5 disabled:cursor-default"
         />
@@ -98,8 +98,7 @@ export function BrandColourField({
             className="inline-block h-3 w-3 rounded-sm border"
             style={{ background: ink }}
           />
-          {tr("Rules print in your colour; text in it prints as")} {ink}{" "}
-          {tr("so it stays readable on white paper.")}
+          <span>{trx("Rules print in your colour; text in it prints as {{ink}} so it stays readable on white paper.", { ink })}</span>
         </p>
       )}
     </div>

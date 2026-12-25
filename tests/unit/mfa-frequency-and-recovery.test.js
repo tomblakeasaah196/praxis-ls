@@ -322,6 +322,8 @@ describe("the device, between asks", () => {
     });
     expect(out.pending_2fa).toBeUndefined();
     expect(out.access_token).toEqual(expect.any(String));
+    // The language of the first page comes with it (client/src/lib/language-sync.ts).
+    expect(out.user).toMatchObject({ language: null, language_start: "fr" });
   });
 
   test("a trusted device is NOT a way past the password", async () => {

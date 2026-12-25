@@ -25,6 +25,7 @@ import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperLanguage, PaperMail, PaperSendDefaults } from "@/lib/operations-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { paperWord } from "./paper-words";
+import { serverWords } from "@/lib/server-words";
 
 type Sent = { ref?: string | null; mail: PaperMail };
 
@@ -123,7 +124,7 @@ function SendForm({
     });
     if (!parsed.success) {
       const found: Record<string, string> = {};
-      for (const i of parsed.error.issues) found[String(i.path[0] ?? "form")] ||= tr(i.message);
+      for (const i of parsed.error.issues) found[String(i.path[0] ?? "form")] ||= serverWords(i.message);
       setErrors(found);
       return;
     }
@@ -236,7 +237,7 @@ function SentDialog({ kind, sent, onClose }: { kind: PaperKind; sent: Sent; onCl
         </Callout>
       ) : (
         <Callout tone="warn" title={tr("The email was not delivered.")}>
-          {tr(mail.reason || "TEST does not send emails or client links.")}
+          {serverWords(mail.reason) || tr("TEST does not send emails or client links.")}
         </Callout>
       )}
     </Dialog>

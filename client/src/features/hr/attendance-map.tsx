@@ -21,7 +21,7 @@
  * of the screen, and fetching the Control Tower for it cost a second request.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { screenLang, trIn, tr, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -54,7 +54,8 @@ const STATUS_WORD: Record<string, string> = {
 function toPins(
   punches: api.MapPunch[],
   worksites: api.MapWorkSite[],
-  timeZone?: string | null,
+  timeZone: string | null | undefined,
+  lang: ReturnType<typeof screenLang>,
 ): GeoPin[] {
   const siteName = new Map(worksites.map((w) => [w.work_site_id, w.name]));
   return punches.map((p) => {
@@ -62,13 +63,13 @@ function toPins(
     if (p.clock_in_at) {
       const day = isoDayIn(new Date(p.clock_in_at), timeZone);
       const inAt = timeFmt(p.clock_in_at, timeZone);
-      const outAt = p.clock_out_at ? timeFmt(p.clock_out_at, timeZone, day) : tr("still open");
-      lines.push(`${dateDmy(day)} · ${tr("In")} ${inAt} · ${tr("Out")} ${outAt}`);
+      const outAt = p.clock_out_at ? timeFmt(p.clock_out_at, timeZone, day) : trIn(lang, "still open");
+      lines.push(`${dateDmy(day)} · ${trIn(lang, "In")} ${inAt} · ${trIn(lang, "Out")} ${outAt}`);
     }
-    const status = p.location_status ? tr(STATUS_WORD[p.location_status] || p.location_status) : "";
+    const status = p.location_status ? trIn(lang, STATUS_WORD[p.location_status] || p.location_status) : "";
     if (p.distance_m != null) {
-      const site = (p.work_site_id && siteName.get(p.work_site_id)) || tr("the worksite");
-      lines.push(`${status ? `${status} · ` : ""}${distanceFmt(p.distance_m)} ${tr("from")} ${site}`);
+      const site = (p.work_site_id && siteName.get(p.work_site_id)) || trIn(lang, "the worksite");
+      lines.push(`${status ? `${status} · ` : ""}${distanceFmt(p.distance_m)} ${trIn(lang, "from")} ${site}`);
     } else if (status) {
       lines.push(status);
     }
@@ -78,7 +79,7 @@ function toPins(
       lat: p.latitude,
       lng: p.longitude,
       tone: (p.location_status && TONE[p.location_status]) || "mute",
-      title: p.employee_name || tr("Clock-in"),
+      title: p.employee_name || trIn(lang, "Clock-in"),
       lines,
     };
   });
@@ -146,6 +147,7 @@ export function MyAttendanceMap({
   timeZone?: string | null;
   tileUrl?: string | null;
 }) {
+  const lang = screenLang();
   const punches = useResource(() => api.myPunches({ from, to }), [from, to]);
 
   const { pins, noGps } = React.useMemo(() => {
@@ -176,8 +178,8 @@ export function MyAttendanceMap({
         location_status: r.location_status,
       });
     }
-    return { pins: toPins(out, [], timeZone), noGps: missing };
-  }, [punches.data, timeZone]);
+    return { pins: toPins(out, [], timeZone, lang), noGps: missing };
+  }, [punches.data, timeZone, lang]);
 
   if (punches.error) return <ErrorState message={errMsg(punches.error)} />;
   if (punches.loading && !punches.data) {
@@ -214,11 +216,12 @@ export function AttendanceMapTab({
   to: string;
   className?: string;
 }) {
+  const lang = screenLang();
   const map = useResource(() => api.attendanceMap({ from, to }), [from, to]);
   const data = map.data;
   const pins = React.useMemo(
-    () => (data ? toPins(data.punches, data.worksites, data.timezone) : []),
-    [data],
+    () => (data ? toPins(data.punches, data.worksites, data.timezone, lang) : []),
+    [data, lang],
   );
   const fences = React.useMemo(() => (data ? toFences(data.worksites) : []), [data]);
 

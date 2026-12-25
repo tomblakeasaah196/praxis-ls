@@ -42,7 +42,7 @@ import { Chips } from "@/components/ui/chips";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
-import { dateFmt, enumLabel } from "@/lib/format";
+import { dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { useFocusOpen } from "@/lib/use-focus-row";
 import { ManageEnquiryModal } from "./enquiry-forms";
@@ -209,7 +209,7 @@ export function EnquiriesPage() {
                     </p>
                     <StatusPill status={status} />
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      {tr(TYPE_LABEL[String(r.enquiry_type)] || enumLabel(String(r.enquiry_type || "")))}
+                      {labelOf(TYPE_LABEL, String(r.enquiry_type || ""))}
                     </span>
                     {routed && (
                       <span className="rounded-full bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary-ink">
@@ -221,7 +221,7 @@ export function EnquiriesPage() {
                     {[r.name, r.company_name, r.email].filter(Boolean).join(" · ") ||
                       tr("Anonymous")}
                     {" · "}
-                    {tr(enumLabel(String(r.source || "WEBSITE")))} · {dateFmt(r.created_at)}
+                    {enumLabel(String(r.source || "WEBSITE"))} · {dateFmt(r.created_at)}
                     {r.responded_at ? ` · ${tv("answered {{date}}", { date: dateFmt(r.responded_at) })}` : ""}
                   </p>
                 </div>

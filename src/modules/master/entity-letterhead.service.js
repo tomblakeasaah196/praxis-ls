@@ -29,12 +29,16 @@ const join = (parts, sep = " · ") =>
 
 const pick = (lang, fr, en) => (lang === "fr" ? fr || en : en || fr) || null;
 
-/** A number as a plain grouped string. Currency formatting belongs to the client. */
-function formatAmount(v) {
+/** How each letterhead language groups thousands: 10,000,000, 10 000 000, 10.000.000. */
+const GROUPING = { en: "en-US", fr: "fr-FR", de: "de-DE" };
+
+/** A number as a plain grouped string, as the letterhead's language writes it. Currency formatting belongs to the client. */
+function formatAmount(v, language = "en") {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
-  return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  // The no-break space every font has, as on the payslip; not the narrow one Node writes.
+  return n.toLocaleString(GROUPING[language] || GROUPING.en, { maximumFractionDigits: 2 }).replace(/\u202f/g, "\u00a0");
 }
 
 /**
@@ -366,6 +370,18 @@ function poBox(entity, addresses = [], config = null) {
 }
 
 /**
+ * The box as an address line, in the document's language: "PO Box 5120",
+ * « BP 5120 ». One typed with its own letters ("BP 5120", "PMB 23") is printed as
+ * typed: "PO Box BP 5120" is no address.
+ */
+const PO_BOX = { en: "PO Box", fr: "BP", de: "Postfach" };
+function poBoxLine(box, language = "en") {
+  const typed = String(box || "").trim();
+  if (!typed) return null;
+  return /^\p{L}/u.test(typed) ? typed : `${PO_BOX[language] || PO_BOX.en} ${typed}`;
+}
+
+/**
  * The identifiers as printed lines: ONE line, "RCCM: RC/DLA/2020/B/1234 · NIU:
  * M012345678901A", when `inline` (the meeting-5 default), else one
  * "RCCM RC/DLA/…" line per identifier.
@@ -402,7 +418,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
 
   const ids = identifiers(e, registrations);
   const address = registeredAddress(e, addresses, c);
-  const capital = formatAmount(e.share_capital);
+  const capital = formatAmount(e.share_capital, language);
   const payment = paymentBlock(e, treasuryAccounts);
   const establishment = c.show_establishment ? establishmentLine(issuingEstablishment(establishments)) : null;
 
@@ -474,6 +490,6 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
 
 module.exports = {
   render, registeredAddress, registeredAddressRow, postalAddressRow, pickNewest, identifierText, identifiers, paymentBlock,
-  resolvePrimaryAccount, addressLine, addressLines, formatAmount, poBox,
+  resolvePrimaryAccount, addressLine, addressLines, formatAmount, poBox, poBoxLine,
   issuingEstablishment, establishmentLine, DEFAULT_CONFIG,
 };
