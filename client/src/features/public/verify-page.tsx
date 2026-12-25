@@ -46,7 +46,6 @@ import { Pill } from "@/components/ui/pill";
 import { Spinner } from "@/components/ui/states";
 import { SignatureCard } from "@/features/vault/signature-cards";
 import { MailCopyView, type MailCopyPayload } from "./mail-copy-view";
-import { ConversationProof, type ConversationAnswer } from "./conversation-proof";
 /* The code rule, from `packages/shared` — the SAME module the server folds a
    typed code with (src/services/signatures/tokens.js). One definition: see the
    header of verify-code.js for what a second one costs. */
@@ -121,8 +120,8 @@ type Payload = {
   } | null;
 };
 
-/** A printed code opens a signature, a certified copy of emails or a certified conversation (`kind`). */
-type Answer = (Payload & { kind?: undefined }) | MailCopyPayload | ConversationAnswer;
+/** A printed code opens a signature, or a certified copy of emails (`kind`). */
+type Answer = (Payload & { kind?: undefined }) | MailCopyPayload;
 
 /**
  * Every word this page says on its own behalf, in both languages.
@@ -439,8 +438,7 @@ export function VerifyPage() {
   const [code, setCode] = React.useState(routeCode || "");
   const [answer, setAnswer] = React.useState<Answer | null>(null);
   const copy = answer?.kind === "mail_copy" ? answer : null;
-  const conversation = answer?.kind === "CONVERSATION" ? answer : null;
-  const data = answer && !answer.kind ? answer : null;
+  const data = answer && answer.kind !== "mail_copy" ? answer : null;
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [how, setHow] = React.useState(false);
@@ -541,7 +539,6 @@ export function VerifyPage() {
       )}
 
       {copy && <MailCopyView key={code} code={code} copy={copy} lang={lang} />}
-      {conversation && <ConversationProof key={code} lang={lang} answer={conversation} labels={c} />}
 
       {data && headline && (
         <div className="mt-6 space-y-6">
@@ -713,8 +710,8 @@ export function VerifyPage() {
       )}
 
       <footer className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">
-        {/* It explains signatures: neither a copy of emails nor a conversation has one. */}
-        {!copy && !conversation && (
+        {/* It explains signatures; a copy of emails says what was checked beside each email. */}
+        {!copy && (
           <button
             type="button"
             className="underline underline-offset-2"
@@ -724,8 +721,7 @@ export function VerifyPage() {
           </button>
         )}
         {/* Q13 — one line, always, whether or not a document resolved. */}
-        {/* A conversation's checks are not logged, so the line is not true of it. */}
-        {!conversation && <p className="mt-2">{c.privacy}</p>}
+        <p className="mt-2">{c.privacy}</p>
       </footer>
 
       <HowDialog open={how} onClose={() => setHow(false)} c={c} />
