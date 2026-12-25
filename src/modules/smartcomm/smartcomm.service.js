@@ -407,7 +407,7 @@ function attachmentSummary(attachments) {
 function attachmentWords(attachments) {
   const list = attachments || [];
   const n = list.length;
-  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Un message vocal"];
+  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Une note vocale"];
   if (list.some((a) => a && a.attachment_kind === "ERP")) return ["A record", "Une fiche"];
   if (list.some((a) => a && a.attachment_kind === "CALL")) return ["A call summary", "Un résumé d'appel"];
   if (list.some((a) => a && a.attachment_kind === "TASK")) return ["A task", "Une tâche"];
@@ -724,7 +724,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
         // replaced for a caller that passes neither — a system-posted card,
         // say, which has no human sender to name.
         title: (actor && (actor.display_name || actor.email)) || body || "New message in Smart Comms",
-        titleFr: (actor && (actor.display_name || actor.email)) || body || "Nouveau message dans Smart Comms",
+        titleFr: (actor && (actor.display_name || actor.email)) || body || "Nouveau message dans Communications",
         pushTag: `comms:${groupId}`,
       }));
     }

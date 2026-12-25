@@ -116,7 +116,7 @@ export function MeetingMode({
             {filterSummary}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-micro font-semibold normal-case text-muted-foreground">
             {tv("Refreshed {{time}}", { time: refreshed })}
           </span>

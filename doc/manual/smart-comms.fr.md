@@ -1,31 +1,31 @@
 ---
-title: Smart Comms
-summary: Discutez et appelez vos collègues, lisez vos e-mails professionnels et répondez-y, répondez à vos clients, et configurez votre boîte mail et votre signature.
+title: Communications
+summary: Discutez et appelez vos collègues, lisez vos e-mails professionnels et répondez-y, répondez à vos clients, et configurez votre boîte aux lettres et votre signature.
 ---
 
-Smart Comms est l'endroit où votre entreprise communique : entre collègues dans **Chat** (« Discussions ») et
+Smart Comms (« Communications ») est l'endroit où votre entreprise communique : entre collègues dans **Chat** (« Discussions ») et
 **Calls** (« Appels »), avec l'extérieur dans **Mail** (« Messagerie »), et avec vos clients dans le **Client
-Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration e-mail ») connecte votre boîte mail
+Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration e-mail ») connecte votre boîte aux lettres
 et compose votre signature e-mail. Chacun voit les onglets que son rôle autorise : vous n'avez donc peut-être
 pas les cinq.
 
-Chat, Calls et Mail sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
-**TEST** : un collègue est le même collègue dans les deux. Le Client Inbox et Email Setup suivent le
-sélecteur : dans **TEST**, ils montrent les clients d'exemple et les paramètres de test.
+Les discussions, les appels et la messagerie sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
+**TEST** : un collègue est le même collègue dans les deux. La boîte de réception clients et la configuration e-mail suivent le
+sélecteur : dans **TEST**, elles montrent les clients d'exemple et les paramètres de test.
 
-## Chat {#sc-chat screen=/comms}
+## Discussions {#sc-chat screen=/comms}
 
-Chat est la messagerie interne de votre entreprise : une conversation directe avec un collègue, ou un groupe
-avec plusieurs. Vous pouvez envoyer du texte, des fichiers, des fiches de Praxis et des messages vocaux, et
+C'est là que vous discutez entre collègues : une conversation directe avec un collègue, ou un groupe
+avec plusieurs. Vous pouvez envoyer du texte, des fichiers, des fiches de Praxis et des notes vocales, et
 appeler un collègue depuis votre conversation directe avec lui.
 
-![Chat, avec vos conversations à gauche](shot:sc-chat)
+![Discussions, avec vos conversations à gauche](shot:sc-chat)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Les onglets | **Chat** (« Discussions »), **Mail** (« Messagerie »), **Client Inbox** (« Boîte de réception clients »), **Calls** (« Appels ») et **Email Setup** (« Configuration e-mail ») : ceux que votre rôle peut ouvrir |
 | **Chats** (« Discussions ») | Vos conversations, les plus récentes d'abord. Le nombre à côté du titre compte celles qui ont des messages que vous n'avez pas lus |
-| **New** (« Nouveau ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
+| **New** (« Nouvelle ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
 | **Search conversations** (« Rechercher des conversations ») | Trouve une conversation par le nom d'une personne, le nom du groupe ou un mot de ses messages |
 | Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
 | **Missed voice call** (« Appel vocal manqué ») | Le dernier élément de cette conversation est un appel resté sans réponse. Un appel que vous avez passé affiche **Outgoing voice call** (« Appel vocal sortant ») avec sa durée, par exemple 4 min |
@@ -33,15 +33,15 @@ appeler un collègue depuis votre conversation directe avec lui.
 Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation l'ouvre, et **Back to chats**
 (« Retour aux discussions ») ramène à la liste.
 
-[Vidéo : un tour de Chat](video:sc1-chat-and-calls@00:29)
+[Vidéo : un tour des discussions](video:sc1-chat-and-calls@00:29)
 
-### Garder Chat et Mail ouverts pendant que vous travaillez {#sc-drawer}
+### Garder vos discussions et votre messagerie ouvertes pendant que vous travaillez {#sc-drawer}
 
 Vous pouvez garder vos conversations et votre courrier à côté de n'importe quel écran, sans quitter ce que
 vous faites.
 
-1. Appuyez sur **Messages** dans les raccourcis à gauche. **Chat and Mail** (« Chat et Mail ») s'ouvre à
-   droite, par-dessus l'écran où vous êtes. ![Chat et Mail à côté d'un autre écran](shot:sc-drawer)
+1. Appuyez sur **Messages** dans les raccourcis à gauche. **Chat and Mail** (« Discussions et messagerie ») s'ouvre à
+   droite, par-dessus l'écran où vous êtes. ![Discussions et messagerie à côté d'un autre écran](shot:sc-drawer)
 2. Appuyez sur **Chat** ou **Mail** en haut pour passer de l'un à l'autre. Chacun fonctionne comme sur sa
    propre page, un volet à la fois : appuyez sur une conversation pour l'ouvrir, et sur la flèche de retour
    pour revenir à la liste.
@@ -54,12 +54,12 @@ vous faites.
    nouveau sur l'épingle.
 5. Appuyez sur **Close** (« Fermer ») pour le ranger. Appuyez de nouveau sur **Messages** pour l'ouvrir.
 
-Ce que vous étiez en train d'écrire est gardé. Pendant que vous enregistrez un message vocal, qu'un fichier
+Ce que vous étiez en train d'écrire est gardé. Pendant que vous enregistrez une note vocale, qu'un fichier
 attend d'être envoyé ou que vous écrivez un e-mail, un clic ailleurs le laisse ouvert.
 
 Il reste tel que vous l'avez laissé quand vous passez à un autre écran. Un lien dans un message, par exemple
 une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit à sa barre, sauf s'il est épinglé. **Open Full Page**
-(« Ouvrir en pleine page ») ouvre la page complète de Chat ou de Mail. Sur un téléphone, il occupe tout
+(« Ouvrir en pleine page ») ouvre la page complète des discussions ou de la messagerie. Sur un téléphone, il occupe tout
 l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se place au-dessus.
 
 L'adresse d'une page de Praxis, copiée depuis votre navigateur et envoyée dans un message, s'affiche sous le
@@ -69,7 +69,7 @@ nom de la page et s'ouvre de la même façon. Une personne dont le rôle n'ouvre
 
 1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur une conversation. Ses messages s'ouvrent à côté de la
    liste, et ils sont marqués comme lus pour vous. ![Une conversation de groupe](shot:sc-chat-thread)
-2. Saisissez votre message dans **Write a message** et envoyez-le.
+2. Saisissez votre message dans **Write a message** (« Écrire un message ») et envoyez-le.
 3. Pour répondre à un message précis, pointez-le et appuyez sur **Reply to this message** (« Répondre à ce
    message »). Votre réponse affiche au-dessus d'elle le message auquel elle répond, comme sur l'image.
    Appuyez sur cette citation pour aller au message auquel elle répond : la conversation défile jusqu'à lui
@@ -79,10 +79,10 @@ nom de la page et s'ouvre de la même façon. Une personne dont le rôle n'ouvre
 
 | Dans un message | Ce que cela signifie |
 |---|---|
-| L'heure, par exemple `09:41` | Le moment de l'envoi. Les jours sont séparés par **Today** (« Aujourd'hui »), **Yesterday** (« Hier ») ou la date, par exemple `29 Nov 2026` |
+| L'heure, par exemple `09:41` | Le moment de l'envoi. Les jours sont séparés par **Today** (« Aujourd'hui »), **Yesterday** (« Hier ») ou la date, par exemple `29 Nov 2026` (« 29 nov. 2026 ») |
 | Une coche | Envoyé |
 | Deux coches | Distribué à tous les participants de la conversation |
-| Deux coches colorées, **Read** | Tout le monde l'a lu |
+| Deux coches colorées, **Read** (« Lu ») | Tout le monde l'a lu |
 | **(edited)** (« (modifié) ») | Il a été modifié après l'envoi |
 | **This message was deleted** (« Ce message a été supprimé ») | Son auteur l'a supprimé pour tout le monde |
 | **Not sent** (« Non envoyé ») avec **Retry** (« Réessayer ») | Il n'a pas quitté votre appareil. Appuyez sur **Retry** |
@@ -95,7 +95,7 @@ descendre en bas de la conversation.
 
 ### Corriger un message avant son envoi {#sc-chat-clean-up needs="MOD-64T create"}
 
-Praxis AI peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. Écrivez dans
+L'IA Praxis peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. Écrivez dans
 votre langue ou dans une langue que vous apprenez encore, sans vous soucier des accents ni de l'orthographe :
 
 - *je vous envoi le document demain apres midi* part sous la forme *Je vous envoie le document demain
@@ -109,10 +109,10 @@ votre langue ou dans une langue que vous apprenez encore, sans vous soucier des 
 3. Appuyez de nouveau sur **Clean Up and Send**. Le message est corrigé et envoyé. Pour continuer à écrire,
    appuyez sur **Keep Typing** (« Continuer à écrire »).
 
-Praxis AI remet les accents et les majuscules, corrige l'orthographe, la grammaire et la ponctuation, écrit en
+L'IA Praxis remet les accents et les majuscules, corrige l'orthographe, la grammaire et la ponctuation, écrit en
 entier les abréviations comme *stp* ou *pls*, et rend naturelle une phrase maladroite, dans la langue où vous
 avez écrit. Un mot emprunté à l'autre langue est mis dans la langue de votre message ; un message à moitié en
-français et à moitié en anglais garde les deux. Les nombres, les noms, les références et les liens restent tels que vous les avez saisis : si Praxis AI en
+français et à moitié en anglais garde les deux. Les nombres, les noms, les références et les liens restent tels que vous les avez saisis : si l'IA Praxis en
 change un, Praxis remet le vôtre avant le départ du message.
 
 Parfois, Praxis ne peut pas être sûr, par exemple quand un montant manque dans la correction. Le message
@@ -123,7 +123,7 @@ exemple *Check the number: 15000* (« Vérifiez le nombre : 15000 »). Corrigez-
 Sinon, vous ne voyez pas le message corrigé avant son départ. S'il ne dit pas ce que vous vouliez, modifiez-le. Quand
 vous modifiez un message, le bouton est **Clean Up and Save** (« Corriger et enregistrer »). Chaque message
 peut être corrigé une fois : le bouton disparaît quand vous l'utilisez, et revient avec votre message suivant.
-Si votre entreprise n'utilise pas Praxis AI, il n'y a pas de bouton.
+Si votre entreprise n'utilise pas l'IA Praxis, il n'y a pas de bouton.
 
 ### Mentionner quelqu'un dans un groupe {#sc-chat-mention needs="MOD-64T create"}
 
@@ -136,8 +136,8 @@ animée.
 2. Continuez à taper le début d'un nom pour réduire la liste, ou parcourez-la avec les flèches.
 3. Appuyez sur **Enter** (Entrée) ou **Tab** (Tabulation), ou appuyez sur la personne, pour écrire son nom.
    Il s'affiche dans la couleur d'accent.
-4. Choisissez **@all**, **Everyone in this conversation** (« Tout le monde dans cette conversation »), pour
-   nommer tous les membres à la fois. Puis envoyez.
+4. Choisissez **@all** (« @tous »), **Everyone in this conversation** (« Tout le monde dans cette
+   conversation »), pour nommer tous les membres à la fois. Puis envoyez.
 
 | Ce qui se passe | Pour qui |
 |---|---|
@@ -145,12 +145,12 @@ animée.
 | La même notification pour **@all** | Chaque membre du groupe |
 | **@** à côté de la conversation, lu **You were mentioned** (« Nouvelle mention ») | Toute personne nommée dans un message qu'elle n'a pas encore lu |
 | Une bulle au bord coloré, et votre propre nom sur fond de la couleur d'accent | Toute personne nommée, quand elle lit la conversation |
-| **1 mention of you, jump to it** (« 1 mention de vous, y aller ») | Toute personne nommée dont la mention se trouve plus haut que ce qui est affiché. Appuyez dessus pour aller au message |
+| **1 mention of you, jump to it** (« 1 message vous mentionne : l'afficher ») | Toute personne nommée dont la mention se trouve plus haut que ce qui est affiché. Appuyez dessus pour aller au message |
 
 Seuls les membres de la conversation peuvent être nommés. Appuyer sur un nom dans un message ouvre la fiche
 de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la personne ajoutée est prévenue.
 
-### Envoyer un fichier, une fiche ou un message vocal {#sc-chat-attach needs="MOD-64T create"}
+### Envoyer un fichier, une fiche ou une note vocale {#sc-chat-attach needs="MOD-64T create"}
 
 1. Dans une conversation, appuyez sur **Add to Message** (« Ajouter au message »).
 2. Choisissez ce que vous ajoutez :
@@ -162,13 +162,13 @@ de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la per
    | **Insert Emoji** (« Insérer un émoji ») | Un émoji dans votre texte |
 
 3. Ajoutez du texte si vous le souhaitez, et envoyez.
-4. Pour un message vocal, appuyez sur **Record a voice note** (« Enregistrer un message vocal »), parlez, puis
-   envoyez-le. Un message vocal peut être transcrit pour pouvoir être lu.
+4. Pour une note vocale, appuyez sur **Record a voice note** (« Enregistrer une note vocale »), parlez, puis
+   envoyez-la. Une note vocale peut être transcrite pour pouvoir être lue.
 
 Tous les participants de la conversation peuvent ouvrir et télécharger ses fichiers. Une personne qui quitte
 la conversation ne peut plus les ouvrir.
 
-[Vidéo : un fichier, une fiche ou un message vocal](video:sc1-chat-and-calls@01:59)
+[Vidéo : un fichier, une fiche ou une note vocale](video:sc1-chat-and-calls@01:59)
 
 ### Agir sur un message {#sc-chat-message}
 
@@ -179,13 +179,13 @@ appuyez longuement sur le message :
 |---|---|
 | **Reply** (« Répondre ») | Répond à ce message ([Lire une conversation et y répondre](#sc-chat-read)) |
 | **Forward** (« Transférer ») | L'envoie dans une autre conversation. Choisissez la conversation et appuyez sur **Forward** |
-| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde dans vos messages favoris, pour vous seul |
+| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde parmi vos messages marqués d'une étoile, pour vous seul |
 | **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
 | {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, et son texte dans les alertes déjà envoyées, après confirmation avec **Delete Message** (« Supprimer le message ») |
 | {needs="MOD-64T approve"} **Message History** (« Historique du message ») | Sur un message modifié ou supprimé : ce qu'il disait avant, et quand il a changé. Chaque consultation est inscrite au journal d'audit |
 
-Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.
+Un fichier joint à un message peut aussi être enregistré dans le Coffre depuis son propre menu.
 
 Praxis garde un historique verrouillé de chaque conversation : chaque message tel qu'il a été envoyé,
 chaque modification et chaque suppression. Personne ne peut le changer, et c'est lui qui fait d'une
@@ -193,13 +193,13 @@ conversation imprimée une preuve ([Imprimer et authentifier une conversation](#
 
 [Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
 
-### Les tâches qui arrivent dans Chat {#sc-chat-task}
+### Les tâches qui arrivent dans vos discussions {#sc-chat-task}
 
 Quand quelqu'un vous confie une tâche, elle vous parvient aussitôt comme un message direct de cette personne,
 avec la tâche en dessous. Le message porte la mention **Automatic message** (« Message automatique »), car
 Praxis l'écrit au nom de cette personne.
 
-![Une tâche confiée dans Chat](shot:sc-chat-task)
+![Une tâche confiée dans une discussion](shot:sc-chat-task)
 
 La carte est vivante : elle montre toujours la tâche telle qu'elle est maintenant, avec sa priorité, son
 statut, son échéance quand elle en a une, et la personne qui s'en occupe. Appuyez sur **Open Task** (« Ouvrir
@@ -212,7 +212,7 @@ la tâche ») pour l'ouvrir dans [My Workspace · Tasks](/workspace/tasks).
 | Votre tâche est confiée à quelqu'un d'autre. Le message dit à qui | La personne qui l'a transférée |
 | Votre tâche dépasse son échéance, une seule fois | La personne qui l'a confiée |
 | Une tâche que vous avez confiée est terminée, avec ce qui a été fait | La personne qui l'a terminée |
-| Une tâche ajoutée par Praxis est envoyée à votre équipe, puis une seconde fois si personne ne l'a prise à l'heure prévue | La tête de votre entreprise, ou la personne choisie dans **Task Settings** (« Réglages des tâches ») |
+| Une tâche ajoutée par Praxis est envoyée à votre équipe, puis une seconde fois si personne ne l'a prise à l'heure prévue | Le dirigeant de votre entreprise, ou la personne choisie dans **Task Settings** (« Réglages des tâches ») |
 
 Chacun lit ces messages dans la langue où il utilise Praxis. Répondez-y comme à tout autre message : votre
 réponse va à la personne.
@@ -223,7 +223,7 @@ Une nouvelle demande venue de votre site, un message, un paiement à vérifier :
 personnes habilitées à ce travail. La carte dit ce que la personne souhaite, qui appeler, et combien de
 personnes l'ont reçue.
 
-![Une tâche envoyée à votre équipe dans Chat](shot:sc-chat-team-task)
+![Une tâche envoyée à votre équipe dans une discussion](shot:sc-chat-team-task)
 
 Appuyez sur **Take It** (« Je m'en occupe ») et la tâche est à vous. La carte de chacun affiche alors votre
 nom, et personne d'autre ne peut la prendre
@@ -246,13 +246,13 @@ historique verrouillé avant d'imprimer. Seules les personnes de la conversation
 5. Choisissez la **Language of the PDF** (« Langue du PDF »), et le **Letterhead** (« En-tête ») si votre
    entreprise en a plusieurs.
 6. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
-   Document Vault.
+   Coffre.
 
 | Dans le PDF | Ce qu'il contient |
 |---|---|
 | Chaque message | Son numéro, son auteur, son heure, et quand il a été distribué et lu |
 | Un message modifié ou supprimé | Une mention avec l'heure. Un message supprimé garde son numéro, sans ses mots |
-| Un message écrit par Praxis | Une mention qui dit que le système l'a écrit au nom de cette personne ([Les tâches qui arrivent dans Chat](#sc-chat-task)) |
+| Un message écrit par Praxis | Une mention qui dit que le système l'a écrit au nom de cette personne ([Les tâches qui arrivent dans vos discussions](#sc-chat-task)) |
 | Les photos | Les photos elles-mêmes |
 | Les notes vocales | Leurs mots, transcrits automatiquement, et leur durée |
 | Les fichiers | Leur nom et leur empreinte, pas leur contenu |
@@ -271,12 +271,12 @@ Personne dans la conversation n'est prévenu.
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
-1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouveau »).
+1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouvelle »).
 2. Cherchez un collègue par son nom ou son poste, et appuyez sur son nom.
 3. Pour une conversation directe, appuyez sur **Start Chat** (« Démarrer la discussion »). Si vous en avez
    déjà une avec cette personne, elle s'ouvre.
 4. Pour un groupe, ajoutez d'autres personnes, saisissez un **Group Name** (« Nom du groupe »), par exemple
-   Ops: Douala corridor, et appuyez sur **Start Group** (« Créer le groupe »). Vous en êtes le créateur.
+   Ops : corridor de Douala, et appuyez sur **Start Group** (« Créer le groupe »). Vous en êtes le créateur.
 
 [Vidéo : démarrer une conversation](video:sc1-chat-and-calls@02:28)
 
@@ -291,16 +291,16 @@ Personne dans la conversation n'est prévenu.
 
 | Sur la carte | Ce qu'elle montre |
 |---|---|
-| On leave until 20/12/2026 | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
-| **Work** (« Travail ») | Son service, son site, son **Manager**, son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Heures ouvrées ») et sa date d'arrivée, **Joined** (« Arrivée ») |
+| On leave until 20/12/2026 (« En congé jusqu'au 20/12/2026 ») | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
+| **Work** (« Travail ») | Son département, son agence, son responsable, **Line Manager** (« Responsable hiérarchique »), son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Horaires de travail ») et sa date d'arrivée, **Joined** (« Arrivée ») |
 | **Contact** | Son e-mail professionnel et ses téléphones. Appuyez sur l'un d'eux pour écrire ou appeler |
-| **Shared With You** (« Partagé avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
+| **Shared With You** (« En commun avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
 
 Appuyez sur le nom du responsable pour voir sa carte ; **Back** (« Retour ») ramène à la première. Tout le
 monde voit la même carte : seules des informations professionnelles y figurent.
 
-Appuyez sur une photo sous **Shared With You** (« Partagé avec vous ») pour la voir en grand, puis sur
-**Show in Chat** (« Afficher dans le chat ») pour aller au message qui l'a apportée : la conversation
+Appuyez sur une photo sous **Shared With You** (« En commun avec vous ») pour la voir en grand, puis sur
+**Show in Chat** (« Afficher dans la conversation ») pour aller au message qui l'a apportée : la conversation
 s'ouvre, défile jusqu'à lui et l'entoure un instant. Le compte à côté des photos, par exemple 18 photos,
 3 fichiers, ouvre toutes les photos et tous les fichiers que vous avez partagés ; appuyez sur **Files**
 (« Fichiers ») pour les fichiers, et sur **Show in Chat** à côté de l'un d'eux pour aller à son message.
@@ -314,27 +314,27 @@ Une notification indiquant qu'un collègue vous a nommé s'ouvre de la même fa�
 2. **Group Info** montre la photo du groupe, son nom, son nombre de membres, sa description, qui l'a créé
    et quand, ainsi que les photos et fichiers qui y ont été partagés.
 3. Appuyez sur un membre pour lui envoyer un **Message** ou l'appeler avec **Call** (« Appeler »), ou sur
-   **View Profile** (« Voir le profil ») pour voir sa carte. Au delà de six membres, **Search Members**
+   **View Profile** (« Voir le profil ») pour voir sa carte. Au-delà de six membres, **Search Members**
    (« Rechercher des membres ») en trouve un par son nom.
 4. Appuyez sur **Leave Group** (« Quitter le groupe ») en bas pour quitter le groupe, après confirmation.
    Le groupe n'apparaît plus dans vos discussions.
 
-Le créateur du groupe en est le propriétaire, **Owner** (« Propriétaire »), et peut nommer des membres
-admins. Le propriétaire et les admins gèrent le groupe ; les autres membres y lisent et y écrivent.
+Le créateur du groupe en est le propriétaire, **Owner** (« Propriétaire »), et peut donner à
+d'autres membres le rôle d'administrateur. Le propriétaire et les administrateurs gèrent le groupe ; les autres membres y lisent et y écrivent.
 
 | Choix | Qui l'a | Ce qu'il fait |
 |---|---|---|
-| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Retirer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
-| Le nom du groupe | Le propriétaire et les admins | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
-| **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les admins | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
-| **Add People** (« Ajouter des personnes ») | Le propriétaire et les admins | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
-| **Remove from Group** (« Retirer du groupe ») | Le propriétaire et les admins | Retire quelqu'un, après confirmation. Il ne voit plus la conversation ni ses fichiers. Seul le propriétaire peut retirer un admin |
-| **Make Group Admin** (« Nommer admin du groupe ») / **Dismiss as Admin** (« Retirer le rôle d'admin ») | Le propriétaire | Permet à un membre de gérer le groupe, ou le lui retire |
+| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Retirer la photo ») | Le propriétaire et les administrateurs | Définit l'image que tout le monde voit à côté du groupe |
+| Le nom du groupe | Le propriétaire et les administrateurs | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
+| **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les administrateurs | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
+| **Add People** (« Ajouter des personnes ») | Le propriétaire et les administrateurs | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
+| **Remove from Group** (« Retirer du groupe ») | Le propriétaire et les administrateurs | Retire quelqu'un, après confirmation. Il ne voit plus la conversation ni ses fichiers. Seul le propriétaire peut retirer un administrateur |
+| **Make Group Admin** (« Donner le rôle d'administrateur ») / **Dismiss as Admin** (« Retirer le rôle d'administrateur ») | Le propriétaire | Permet à un membre de gérer le groupe, ou le lui retire |
 
 Chaque modification s'affiche dans la conversation sous forme d'une ligne grise que tout le monde voit,
 par exemple « Brice a ajouté Nadège » ou « Nadège a changé la photo du groupe ». Quand le propriétaire
-quitte le groupe, l'admin le plus ancien devient propriétaire, ou le membre le plus ancien s'il n'y a pas
-d'admin.
+quitte le groupe, l'administrateur le plus ancien devient propriétaire, ou le membre le plus ancien s'il n'y
+a pas d'administrateur.
 
 **Conversation Options** propose aussi **Pin** (« Épingler ») et **Unpin** (« Désépingler »), qui gardent la
 conversation en haut de votre liste, pour vous seul. Un groupe ne peut pas être mis en sourdine : chacun
@@ -345,10 +345,10 @@ On ne peut pas quitter une conversation directe.
 #### Une question d'un auditeur
 
 Un auditeur invité par votre entreprise peut vous poser une question en vous désignant par votre nom. Elle
-arrive sous la forme d'une conversation appelée (Auditor) suivie de son nom, et vous seul la voyez.
-Répondez-y comme à toute conversation : vous pouvez écrire, envoyer un fichier et enregistrer un message
-vocal. Les fiches, les appels et les positions ne peuvent pas être envoyés à un auditeur, et la
-conversation ne peut pas être quittée. Votre CEO et les personnes qui gèrent **Portal Access**
+arrive sous la forme d'une conversation appelée (Auditor) (« (Auditeur) »), suivie de son nom, et vous seul la voyez.
+Répondez-y comme à toute conversation : vous pouvez écrire, envoyer un fichier et enregistrer une note
+vocale. Les fiches, les appels et les positions ne peuvent pas être envoyés à un auditeur, et la
+conversation ne peut pas être quittée. Votre directeur général et les personnes qui gèrent **Portal Access**
 (« Accès portail ») peuvent lire toutes les conversations d'un auditeur depuis la ligne de cet auditeur,
 avec **Read Conversations** (« Lire les conversations »). Quand l'accès de l'auditeur prend fin, la
 conversation reste dans votre liste, en lecture seule.
@@ -357,27 +357,27 @@ conversation reste dans votre liste, en lecture seule.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No conversations yet | Vous n'avez encore discuté avec personne. | Appuyez sur **New** (« Nouveau »). |
-| No conversations match. | Rien ne correspond à votre recherche. | Modifiez ou effacez la recherche. |
-| No messages yet: say hello. | La conversation est nouvelle. | Écrivez le premier message. |
-| You can read this conversation but not write in it. | Votre rôle vous permet de lire Chat, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
-| Couldn't send that message. Your draft is still here. | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
-| Couldn't save your edit. Your words are still here. | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
-| Corrected, but not sent yet. | Votre message corrigé est dans la zone de saisie. Praxis veut que vous y regardiez d'abord quelque chose, et la note dit quoi. | Corrigez-le et appuyez sur **Send** (« Envoyer »), ou appuyez sur **Put Back My Words** (« Remettre mon texte »). |
-| Your message was corrected but not sent. Go back to the conversation to check it. | Vous avez ouvert un autre écran pendant la correction du message, et quelque chose y est à regarder. | Ouvrez la conversation : le message est dans la zone de saisie, avec la note. |
-| The clean-up did not work. | Praxis AI n'a pas répondu, ou n'a pas rendu votre message. Rien n'a été envoyé. | Envoyez votre message tel quel, ou appuyez de nouveau sur **Clean Up and Send** (« Corriger et envoyer »). |
-| This month's AI budget is used up. | Votre entreprise a dépensé ce qu'elle avait prévu pour Praxis AI ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
-| Couldn't delete that message. | La suppression n'a pas abouti. | Réessayez. |
-| That file type isn't accepted here: choose a file instead. | Ce que vous avez collé ou déposé n'est pas un fichier que Chat accepte. | Utilisez **Attach File** (« Joindre un fichier »). |
-| You left the group. | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un admin de vous ajouter à nouveau si besoin. |
-| You are not in this conversation. | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au propriétaire du groupe ou à un admin de vous ajouter. |
-| Only the group's admins can change it. | Vous êtes membre, pas admin. | Adressez-vous au propriétaire ou à un admin. |
-| That message could not be opened. It may have been deleted. | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
-| This auditor's access has ended. The conversation is kept, read only. | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
-| No messages on this day | Personne n'a écrit à la date saisie pour l'impression. | Appuyez sur le bouton qui mène au jour le plus proche avec des messages. |
-| The last message was sent before the first one | Les deux messages à imprimer sont dans le mauvais ordre. | Choisissez un dernier message plus tardif, ou un premier message plus ancien. |
-| This period cannot be certified | Un message ne correspond plus à son historique verrouillé : il a été changé hors de Praxis. | Prévenez votre administrateur, et choisissez une période sans lui. |
-| This period is too long | Elle contient plus qu'un certificat ne peut en contenir. Le message donne la limite. | Choisissez une période plus courte et imprimez le reste ensuite. |
+| No conversations yet (« Aucune conversation pour l'instant ») | Vous n'avez encore discuté avec personne. | Appuyez sur **New** (« Nouvelle »). |
+| No conversations match. (« Aucune conversation ne correspond. ») | Rien ne correspond à votre recherche. | Modifiez ou effacez la recherche. |
+| No messages yet: say hello. (« Pas encore de messages : dites bonjour. ») | La conversation est nouvelle. | Écrivez le premier message. |
+| You can read this conversation but not write in it. (« Vous pouvez lire cette conversation, mais pas y écrire. ») | Votre rôle vous permet de lire les discussions, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
+| Couldn't send that message. Your draft is still here. (« Impossible d'envoyer ce message. Votre brouillon est toujours là. ») | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
+| Couldn't save your edit. Your words are still here. (« Impossible d'enregistrer votre modification. Votre texte est toujours là. ») | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
+| Corrected, but not sent yet. (« Corrigé, mais pas encore envoyé. ») | Votre message corrigé est dans la zone de saisie. Praxis veut que vous y regardiez d'abord quelque chose, et la note dit quoi. | Corrigez-le et appuyez sur **Send** (« Envoyer »), ou appuyez sur **Put Back My Words** (« Remettre mon texte »). |
+| Your message was corrected but not sent. Go back to the conversation to check it. (« Votre message a été corrigé, mais pas envoyé. Revenez à la conversation pour le vérifier. ») | Vous avez ouvert un autre écran pendant la correction du message, et quelque chose y est à regarder. | Ouvrez la conversation : le message est dans la zone de saisie, avec la note. |
+| The clean-up did not work. (« La correction n'a pas fonctionné. ») | L'IA Praxis n'a pas répondu, ou n'a pas rendu votre message. Rien n'a été envoyé. | Envoyez votre message tel quel, ou appuyez de nouveau sur **Clean Up and Send** (« Corriger et envoyer »). |
+| This month's AI budget is used up. (« Le budget IA de ce mois est épuisé. ») | Votre entreprise a dépensé ce qu'elle avait prévu pour l'IA Praxis ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
+| Couldn't delete that message. (« Impossible de supprimer ce message. ») | La suppression n'a pas abouti. | Réessayez. |
+| That file type isn't accepted here: choose a file instead. (« Ce type de fichier n'est pas accepté ici : choisissez plutôt un fichier accepté. ») | Ce que vous avez collé ou déposé n'est pas un fichier que les discussions acceptent. | Utilisez **Attach File** (« Joindre un fichier »). |
+| You left the group. (« Vous avez quitté le groupe. ») | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un administrateur de vous ajouter à nouveau si besoin. |
+| You are not in this conversation. (« Vous ne faites pas partie de cette conversation. ») | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au propriétaire du groupe ou à un administrateur de vous ajouter. |
+| Only the group's admins can change it. (« Seuls les administrateurs du groupe peuvent le modifier. ») | Vous êtes membre, pas administrateur. | Adressez-vous au propriétaire ou à un administrateur. |
+| That message could not be opened. It may have been deleted. (« Ce message n'a pas pu être ouvert. Il a peut-être été supprimé. ») | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
+| This auditor's access has ended. The conversation is kept, read only. (« L'accès de cet auditeur a pris fin. La conversation est conservée, en lecture seule. ») | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
+| No messages on this day (« Aucun message ce jour-là ») | Personne n'a écrit à la date saisie pour l'impression. | Appuyez sur le bouton qui mène au jour le plus proche avec des messages. |
+| The last message was sent before the first one (« Le dernier message a été envoyé avant le premier ») | Les deux messages à imprimer sont dans le mauvais ordre. | Choisissez un dernier message plus tardif, ou un premier message plus ancien. |
+| This period cannot be certified (« Cette période ne peut pas être certifiée ») | Un message ne correspond plus à son historique verrouillé : il a été changé hors de Praxis. | Prévenez votre administrateur, et choisissez une période sans lui. |
+| This period is too long (« Cette période est trop longue ») | Elle contient plus qu'un certificat ne peut en contenir. Le message donne la limite. | Choisissez une période plus courte et imprimez le reste ensuite. |
 
 
 [Vidéo : le menu du groupe](video:sc1-chat-and-calls@02:12)
@@ -392,13 +392,13 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
 
 1. Ouvrez votre conversation directe avec lui dans [Smart Comms · Chat](/comms).
 2. Appuyez sur **Start a voice call** (« Démarrer un appel vocal ») en haut. Son appareil sonne ; le vôtre
-   affiche **Calling…** (« Appel en cours… ») et vous entendez une sonnerie douce jusqu'à ce qu'il réponde,
+   affiche **Calling…** (« Appel… ») et vous entendez une sonnerie douce jusqu'à ce qu'il réponde,
    refuse ou ne réponde pas.
    ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
-3. Pendant l'appel : **Mute** (« Muet ») ou **Unmute** (« Réactiver le son ») pour couper ou rétablir votre
-   micro, **Yard noise filter** (« Filtre de bruit de la cour ») pour atténuer un environnement bruyant,
-   **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Terminer
-   l'appel ») pour raccrocher. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
+3. Pendant l'appel : **Mute** (« Couper le micro ») ou **Unmute** (« Réactiver le micro ») pour couper ou rétablir votre
+   micro, **Yard noise filter** (« Filtre anti-bruit ») pour atténuer un environnement bruyant,
+   **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Raccrocher »)
+   pour y mettre fin. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
    (« 1 minute restante ») s'affiche avant.
 4. À la fin, l'appel apparaît dans la conversation, par exemple **Outgoing voice call** (« Appel vocal
    sortant ») avec sa durée.
@@ -421,7 +421,7 @@ actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a 
 2. Lisez et corrigez le **Summary** (« Résumé »).
 3. Pour l'avoir dans l'autre langue, appuyez sur **English** (« Anglais ») ou **French** (« Français ») à côté
    de **Rewrite in:** (« Réécrire en : »). Vos propres modifications sont remplacées, après confirmation avec
-   **Rewrite It** (« Le réécrire »).
+   **Rewrite It** (« Réécrire »).
 4. Vérifiez les **Key Points** (« Points clés ») : de courtes phrases sur ce qui a été décidé ou soulevé,
    écrites dans la langue du résumé même quand l'appel mélangeait les langues. Les mots exacts sont dans la
    transcription. Retirez ceux que vous ne voulez pas garder.
@@ -430,7 +430,7 @@ actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a 
    `dd/mm/yyyy`.
 6. Appuyez sur **Send to Conversation** (« Envoyer dans la conversation »). Le résumé est publié dans la
    conversation, pour vous deux, avec l'heure du début de l'appel et sa durée, par exemple
-   `16/12/2026, 23:11 · 17 min 33 s`. **Discard** (« Écarter ») l'abandonne à la place, après confirmation avec
+   `16/12/2026, 23:11 · 17 min 33 s`. **Discard** (« Abandonner ») l'abandonne à la place, après confirmation avec
    **Discard Summary** (« Abandonner le résumé »).
 
 **Show Transcript** (« Afficher la transcription ») affiche chaque mot de l'appel, côte à côte. Quand la
@@ -445,10 +445,10 @@ jour ») en envoie un nouveau.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **With** (« Avec ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
-| **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
+| **With** (« Interlocuteur ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
+| **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` (« 01 déc. 2026, 09:12 ») |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
-| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
+| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
 
 **Call Settings** (« Paramètres des appels ») ouvre les réglages de sonnerie de cet appareil.
@@ -457,27 +457,27 @@ jour ») en envoie un nouveau.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No calls yet | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
-| No answer | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
-| Call declined | Votre collègue a refusé l'appel. | Écrivez-lui. |
-| That person is already on a call | Sa ligne est occupée. | Réessayez plus tard. |
-| Could not connect the call | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
-| The call was lost: the connection ended | La connexion internet a été coupée. | Rappelez. |
-| Answered on another device | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
-| Their device looks offline: it may not ring until they open the app | Son téléphone ou son ordinateur n'a pas été vu récemment. | Patientez, ou écrivez-lui. |
-| This call was not recorded, so there is no summary. | Quelqu'un a répondu sans enregistrer. | Rien. |
-| The transcript could not be produced, so there is no summary. | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
-| Summary sent to the conversation | Votre résumé est publié. | Rien. |
-| Could not send the summary. Try again. | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
+| No calls yet (« Aucun appel pour l'instant ») | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
+| No answer (« Sans réponse ») | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
+| Call declined (« Appel refusé ») | Votre collègue a refusé l'appel. | Écrivez-lui. |
+| That person is already on a call (« Cette personne est déjà en appel ») | Sa ligne est occupée. | Réessayez plus tard. |
+| Could not connect the call (« Impossible d'établir l'appel ») | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
+| The call was lost: the connection ended (« La communication a été perdue : la connexion s'est interrompue ») | La connexion internet a été coupée. | Rappelez. |
+| Answered on another device (« Appel pris sur un autre appareil ») | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
+| Their device looks offline: it may not ring until they open the app (« Son appareil semble hors ligne : il risque de ne pas sonner tant que l'application n'est pas ouverte ») | Son téléphone ou son ordinateur n'a pas été vu récemment. | Patientez, ou écrivez-lui. |
+| This call was not recorded, so there is no summary. (« Cet appel n'a pas été enregistré, il n'y a donc pas de résumé. ») | Quelqu'un a répondu sans enregistrer. | Rien. |
+| The transcript could not be produced, so there is no summary. (« La transcription n'a pas pu être produite, il n'y a donc pas de résumé. ») | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
+| Summary sent to the conversation (« Résumé envoyé dans la conversation ») | Votre résumé est publié. | Rien. |
+| Could not send the summary. Try again. (« Impossible d'envoyer le résumé. Réessayez. ») | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
 
 
 [Vidéo : la liste des appels et la fiche d'un appel](video:sc1-chat-and-calls@03:56)
 
 ## Messagerie {#sc-mail screen=/comms/mail}
 
-Mail est votre messagerie professionnelle dans Praxis : votre propre boîte mail et les boîtes d'équipe qui
+Mail est votre messagerie professionnelle dans Praxis : votre propre boîte aux lettres et les boîtes d'équipe qui
 vous ont été confiées, chaque message étant rattaché au client ou au dossier d'opérations qu'il concerne.
-Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
+Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 
 ![La messagerie](shot:sc-mail)
 
@@ -485,15 +485,15 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 |---|---|
 | **Compose** (« Rédiger ») | Rédige un nouvel e-mail ([Écrire un e-mail](#sc-mail-compose)) |
 | **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage`. Le nom d'un client, un numéro de demande, de devis ou de dossier, ou un numéro de conteneur trouvent aussi le courrier qui les concerne |
-| **Mailbox** (« Boîte aux lettres ») | La boîte mail que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
-| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyé »), **Archive** (« Archiver »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
+| **Mailbox** (« Boîte aux lettres ») | La boîte aux lettres que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
+| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
-| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Flagged** (« Signalé »), **Mentioned** (« Je suis mentionné » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
-| **Arrange By** (« Organiser par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
+| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
+| **Arrange By** (« Trier par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
 | Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
-[Vidéo : choisir une boîte mail et ses dossiers](video:sc2-mail-and-setup@00:27)
+[Vidéo : choisir une boîte aux lettres et ses dossiers](video:sc2-mail-and-setup@00:27)
 
 ### Lire une conversation {#sc-mail-read}
 
@@ -514,17 +514,17 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | Bouton | Ce qu'il fait |
 |---|---|
 | **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
-| **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans **Archive** |
+| **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans les archives |
 | **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
-| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
+| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer la fiche liée »), **Turn Into a Record** (« Transformer en fiche »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
 | **Message actions** (« Actions sur le message ») | Sur un seul message : **Make a Certified Copy** (« Créer une copie certifiée »), **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
 
 Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
 (« Résumé ») et sa **Next Step** (« Prochaine étape »), dans la langue que vous utilisez dans Praxis.
 **Summarise** (« Résumer ») en fait un pour une conversation plus courte.
 
-Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à cet
-enregistrement quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande lequel.
+Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à la bonne
+fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande laquelle.
 
 #### Quand personne ne répond
 
@@ -541,7 +541,7 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
 
 1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **Compose** (« Rédiger »), ou sur **Reply**
    (« Répondre ») dans une conversation.
-2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes mail, dans un nouvel
+2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes aux lettres, dans un nouvel
    e-mail ou dans une réponse. Vous pouvez répondre depuis une autre adresse que celle qui a reçu
    l'e-mail : la conversation garde une copie de votre réponse, et les collègues qui la lisent savent
    qu'elle a reçu une réponse. Depuis une boîte d'équipe, la signature montre l'équipe et vous ;
@@ -583,7 +583,7 @@ des e-mails.
 |---|---|
 | Chaque e-mail | Qui l'a écrit, qui l'a reçu, quand, son objet et tout son texte tel qu'il a été envoyé. Les images gardées sur un autre site ne sont pas chargées : la copie marque leur place |
 | Ses fichiers | Leur nom, leur taille et leur empreinte. Les fichiers eux-mêmes ne sont pas dans la copie |
-| L'enregistrement dans Praxis | Si l'e-mail est toujours celui que Praxis a reçu ou envoyé |
+| L'e-mail gardé dans Praxis | Si l'e-mail est toujours celui que Praxis a reçu ou envoyé |
 | La signature propre à l'expéditeur | Si le serveur de messagerie de l'expéditeur l'a signé, et si cette signature correspond toujours. Beaucoup d'entreprises ne signent pas leurs e-mails, et la copie le dit alors |
 | Les copies cachées | **Bcc** (« Cci ») n'est jamais sur la copie |
 
@@ -616,15 +616,15 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
-| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
-| This copy could not be prepared. Try again in a few minutes. | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
-| These emails are too long to print as one copy. Choose fewer of them and try again. | Le PDF serait trop lourd. | Faites deux copies. |
+| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. (« La page où chacun peut vérifier un document est désactivée pour votre entreprise : personne ne pourrait vérifier cette copie. Demandez au support Praxis de l'activer. ») | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
+| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. (« L'un de ces e-mails est un brouillon, ou n'est plus dans cette conversation. Rechargez la conversation et choisissez à nouveau. ») | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
+| This copy could not be prepared. Try again in a few minutes. (« Cette copie n'a pas pu être préparée. Réessayez dans quelques minutes. ») | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
+| These emails are too long to print as one copy. Choose fewer of them and try again. (« Ces e-mails sont trop longs pour tenir dans une seule copie. Choisissez-en moins et réessayez. ») | Le PDF serait trop lourd. | Faites deux copies. |
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
 1. Cochez les conversations, ou **Select all conversations** (« Tout sélectionner »).
-2. Choisissez quoi en faire, par exemple **Archive** (« Archiver »), **Mark Read** (« Marquer comme lu ») ou
+2. Choisissez quoi en faire, par exemple **Archive** (« Archiver »), **Mark Read** (« Marquer lu ») ou
    un dossier.
 3. Dans **Spam** ou **Trash** (« Corbeille »), **Empty Spam** (« Vider les spams ») et **Empty Trash**
    (« Vider la corbeille ») suppriment définitivement tout le contenu de ce dossier. La confirmation indique ce
@@ -634,13 +634,13 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Choose a conversation to read it. | Aucune conversation n'est ouverte. | Appuyez sur une conversation de la liste. |
-| Nothing here | Le dossier ou le filtre est vide. | Choisissez un autre dossier, ou effacez le filtre. |
-| No folders yet. They appear after the mailbox's first sync. | La boîte mail vient d'être connectée. | Patientez une minute. |
-| Some folders did not sync | Praxis n'a pas pu lire certains dossiers de votre serveur de messagerie. | Ouvrez [Email Setup](#sc-setup-mine) et appuyez sur **Sync Now** (« Synchroniser maintenant »). |
-| Images are held back: this sender could not be verified. | L'adresse n'a pas pu être vérifiée. | N'appuyez sur **Show Images** (« Afficher les images ») que si vous faites confiance à l'expéditeur. |
-| 1 conversation could not be updated: | L'une des conversations cochées n'a pas changé. | Réessayez pour celle-ci. |
-| The mail server no longer has the original of this message. | Il a été supprimé sur le serveur. | Rien : la copie dans Praxis reste lisible. |
+| Choose a conversation to read it. (« Choisissez une conversation pour la lire. ») | Aucune conversation n'est ouverte. | Appuyez sur une conversation de la liste. |
+| Nothing here (« Rien ici ») | Le dossier ou le filtre est vide. | Choisissez un autre dossier, ou effacez le filtre. |
+| No folders yet. They appear after the mailbox's first sync. (« Aucun dossier pour l'instant. Ils apparaissent après la première synchronisation de la boîte. ») | La boîte aux lettres vient d'être connectée. | Patientez une minute. |
+| Some folders did not sync (« Certains dossiers ne se sont pas synchronisés ») | Praxis n'a pas pu lire certains dossiers de votre serveur de messagerie. | Ouvrez [Email Setup](#sc-setup-mine) et appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| Images are held back: this sender could not be verified. (« Images bloquées : cet expéditeur n'a pas pu être vérifié. ») | L'adresse n'a pas pu être vérifiée. | N'appuyez sur **Show Images** (« Afficher les images ») que si vous faites confiance à l'expéditeur. |
+| 1 conversation could not be updated: (« 1 conversation n'a pas pu être mise à jour : ») | L'une des conversations cochées n'a pas changé. | Réessayez pour celle-ci. |
+| The mail server no longer has the original of this message. (« Le serveur de messagerie n'a plus l'original de ce message. ») | Il a été supprimé sur le serveur. | Rien : la copie dans Praxis reste lisible. |
 
 
 [Vidéo : archiver et déplacer une conversation](video:sc2-mail-and-setup@01:11)
@@ -668,13 +668,13 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
    ![La conversation d'un client](shot:sc-client-conversation)
 2. Choisissez la conversation : **General** (« Général »), ou le dossier dont il a parlé, par exemple
    `SBX-2026-0001`.
-3. Saisissez votre réponse dans **Reply to the client…** et envoyez-la. **Add to the Reply** (« Ajouter à la
-   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer un message vocal ») enregistre un
-   message vocal.
+3. Saisissez votre réponse dans **Reply to the client…** (« Répondre au client… ») et envoyez-la. **Add to the Reply** (« Ajouter à la
+   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer une note vocale ») enregistre une
+   note vocale.
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
-**Conversation Info** (« Infos de la conversation ») montre le chargé de compte du client, **Account
-manager**, et les personnes prévenues de ses messages.
+**Conversation Info** (« Infos de la conversation ») montre qui est l'**Account
+manager** du client (« Gestionnaire de compte ») et les personnes prévenues de ses messages.
 
 ### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
 
@@ -689,7 +689,7 @@ certifiée par le système. Toute personne qui peut ouvrir le Client Inbox peut 
 4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »), puis choisissez la **Language of the PDF**
    (« Langue du PDF »).
 5. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
-   Document Vault.
+   Coffre.
 
 Le PDF contient tous les messages entre les deux, avec leurs photos et leurs notes vocales transcrites, et
 un code QR qui prouve qu'il est authentique. Le client n'est pas prévenu. **Your Certificates** (« Vos
@@ -699,37 +699,37 @@ certificats ») garde ceux que vous avez imprimés.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing waiting: every client has an answer | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
-| No conversations | Aucun client n'a encore écrit. | Rien. |
-| No account manager | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
-| Showing the most recent conversations. Older ones are on each client's Messages tab. | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
+| Nothing waiting: every client has an answer (« Rien en attente : chaque client a reçu une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
+| No conversations (« Aucune conversation ») | Aucun client n'a encore écrit. | Rien. |
+| No account manager (« Aucun chargé de compte ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
+| Showing the most recent conversations. Older ones are on each client's Messages tab. (« Les conversations les plus récentes. Les plus anciennes sont dans l'onglet Messages de chaque client. ») | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
 
 
 [Vidéo : répondre à un client](video:sc2-mail-and-setup@02:04)
 
 ## Configuration e-mail {#sc-setup screen=/comms/setup}
 
-Email Setup connecte votre boîte mail, montre les boîtes d'équipe que vous pouvez traiter et compose votre
-signature e-mail. Un administrateur y gère aussi les boîtes mail de l'entreprise. Si votre rôle n'a pas
+Email Setup connecte votre boîte aux lettres, montre les boîtes d'équipe auxquelles vous avez accès et compose votre
+signature e-mail. Un administrateur y gère aussi les boîtes aux lettres de l'entreprise. Si votre rôle n'a pas
 Mail, Email Setup n'affiche que **My Signature** (« Ma signature »).
 
-[Vidéo : connecter votre boîte mail](video:sc2-mail-and-setup@02:46)
+[Vidéo : connecter votre boîte aux lettres](video:sc2-mail-and-setup@02:46)
 
-### Connecter votre boîte mail {#sc-setup-mine needs="MOD-72 create"}
+### Connecter votre boîte aux lettres {#sc-setup-mine needs="MOD-72 create"}
 
-![Votre boîte mail](shot:sc-setup)
+![Votre boîte aux lettres](shot:sc-setup)
 
 1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Connect My Mailbox** (« Connecter ma
-   boîte mail »).
+   boîte aux lettres »).
 2. Choisissez où se trouve la messagerie de votre entreprise : **Sign In with Microsoft** (« Se connecter
    avec Microsoft ») pour Microsoft 365 ou Outlook, **Sign In with Zoho** (« Se connecter avec Zoho ») pour
-   Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre propre serveur de messagerie ») pour cPanel,
+   Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre serveur ») pour cPanel,
    un hébergeur ou un relais SMTP. Une option que votre entreprise n'a pas activée l'indique et ne peut pas
    être choisie.
 3. Avec Microsoft ou Zoho, vous vous connectez chez eux : aucun mot de passe n'est saisi dans Praxis.
 4. Avec votre propre serveur de messagerie, saisissez **Your Work Email Address** (« Votre adresse e-mail
    professionnelle »), puis indiquez comment elle est hébergée : **My company uses cPanel** (« Mon entreprise
-   utilise cPanel »), **Work it out for me** (« Trouvez-le pour moi ») ou **I will type the settings** (« Je
+   utilise cPanel »), **Work it out for me** (« Détecter les paramètres ») ou **I will type the settings** (« Je
    vais saisir les paramètres »).
 5. Vérifiez **Incoming Server (IMAP)** (« Serveur entrant (IMAP) ») et **Outgoing Server (SMTP)** (« Serveur
    sortant (SMTP) »), saisissez votre **Password** (« Mot de passe ») et appuyez sur **Connect and Test**
@@ -740,43 +740,43 @@ l'endroit où la corriger. Zoho refuse tant qu'IMAP n'est pas activé pour votre
 nouveau ou réinitialisé tant que vous ne vous êtes pas connecté une fois à Zoho Mail dans un navigateur pour
 définir votre propre **Password**.
 
-Chaque boîte mail que vous avez connectée a **Mailbox actions** (« Actions sur la boîte mail ») : **Test**,
+Chaque boîte aux lettres que vous avez connectée a **Mailbox actions** (« Actions sur la boîte ») : **Test**,
 **Sync Now** (« Synchroniser maintenant »), **Edit Settings** (« Modifier les paramètres »), **Make Default**
 (« Définir par défaut »), qui en fait la boîte depuis laquelle les e-mails partent, et **Disconnect**
-(« Déconnecter »). **Shared Mailboxes You Can Work** (« Boîtes partagées que vous pouvez traiter ») liste les
+(« Déconnecter »). **Shared Mailboxes You Can Work** (« Boîtes partagées auxquelles vous avez accès ») liste les
 boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire dans chacune : **Read only**
-(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager**. Un responsable voit **People**
+(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager** (« Gestionnaire »). Un gestionnaire voit **People**
 (« Personnes »), pour ajouter ou retirer les personnes qui traitent la boîte.
 
-**Sync Now** (« Synchroniser maintenant ») récupère une boîte mail à la fois, pour toutes les organisations :
+**Sync Now** (« Synchroniser maintenant ») récupère une boîte aux lettres à la fois, pour toutes les organisations :
 une boîte peut donc attendre son tour. Pendant l'attente, le bouton affiche **Waiting…** (« En attente… »),
 puis **Syncing…** (« Synchronisation… ») pendant la lecture ; vous ne pouvez pas appuyer à nouveau avant la
-fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arrivés, par exemple « Synchronisé :
-12 nouveaux ». Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
+fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arrivés, par exemple `Synced: 12 new`
+(« Synchronisation terminée. Nouveaux messages : 12 »). Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
 
-[Vidéo : les boîtes partagées que vous traitez](video:sc2-mail-and-setup@03:20)
+[Vidéo : les boîtes partagées auxquelles vous avez accès](video:sc2-mail-and-setup@03:20)
 
-### Gérer les boîtes mail de l'entreprise {#sc-setup-company needs="MOD-72 approve"}
+### Gérer les boîtes aux lettres de l'entreprise {#sc-setup-company needs="MOD-72 approve"}
 
-1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Company Mail** (« Courrier de
+1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Company Mail** (« Messagerie de
    l'entreprise »).
-   ![Les boîtes mail de l'entreprise](shot:sc-setup-company)
+   ![Les boîtes aux lettres de l'entreprise](shot:sc-setup-company)
 2. **Not Set Up Yet** (« Pas encore configurées ») propose les adresses d'équipe qu'une entreprise de
    logistique utilise d'habitude, par exemple operations@ et billing@. Appuyez sur l'une d'elles, ou sur
    **New Shared Mailbox** (« Nouvelle boîte aux lettres partagée »), pour la configurer avec son **Display
    Name** (« Nom affiché »), son **Department** (« Département ») et ses paramètres de serveur, puis appuyez
    sur **Create and Test** (« Créer et tester »).
-3. **Mailboxes** (« Boîtes aux lettres ») liste chaque boîte mail avec son **Status** (« Statut ») :
+3. **Mailboxes** (« Boîtes aux lettres ») liste chaque boîte aux lettres avec son **Status** (« Statut ») :
    **Healthy** (« En bon état »), **Needs a Look** (« À vérifier ») ou **Not Working** (« Hors service »),
    avec la raison, et le nombre de personnes qui la traitent, **People** (« Personnes »). **Mailbox actions**
-   (« Actions sur la boîte mail ») propose **Test**, **Sync Now** (« Synchroniser maintenant »), **Edit
-   Settings** (« Modifier les paramètres »), **Limits** (« Limites »), **Hand Over** (« Transférer ») et
+   (« Actions sur la boîte ») propose **Test**, **Sync Now** (« Synchroniser maintenant »), **Edit
+   Settings** (« Modifier les paramètres »), **Limits** (« Limites »), **Hand Over** (« Transmettre ») et
    **Retire** (« Retirer »).
 4. **Sending Addresses** (« Adresses d'envoi ») indique depuis quelle adresse chaque partie de Praxis envoie
    ses e-mails, par exemple **Documents** ou **Operations** (« Opérations »). Appuyez sur **Change**
    (« Modifier ») pour en choisir une autre.
 
-[Vidéo : les boîtes mail de l'entreprise](video:sc2-mail-and-setup@03:32)
+[Vidéo : les boîtes aux lettres de l'entreprise](video:sc2-mail-and-setup@03:32)
 
 ### Configurer votre signature {#sc-setup-signature}
 
@@ -784,10 +784,10 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et allez dans **My Signature** (« Ma signature »).
 2. **Your Details** (« Vos informations ») viennent des RH : votre nom et votre poste. Le nom est votre
-   **Signatory Name** si les RH l'ont renseigné, et sinon votre nom complet. Une modification faite par les
+   **Signatory Name** (« Nom de signature ») si les RH l'ont renseigné, et sinon votre nom complet. Une modification faite par les
    RH apparaît d'elle-même dans votre prochain e-mail.
 3. Sous **What You Can Set** (« Ce que vous pouvez régler »), saisissez votre **Desk Phone** (« Téléphone
-   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Ils sont enregistrés dans votre fiche du
+   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Ils sont enregistrés dans votre dossier du
    personnel.
 4. **Some details are missing** (« Certaines informations manquent ») liste ce qui manque à votre signature,
    chaque élément avec un lien vers l'endroit où le renseigner.
@@ -801,24 +801,24 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| You have not connected your mailbox yet | Aucune de vos boîtes mail n'est dans Praxis. | [Connecter votre boîte mail](#sc-setup-mine). |
-| Not synced yet. | La boîte mail vient d'être connectée. | Patientez une minute, ou appuyez sur **Sync Now** (« Synchroniser maintenant »). |
-| Failing to connect: | Praxis n'arrive pas à joindre votre serveur de messagerie. La raison suit, par exemple un nom d'hôte ou un port incorrect. | Appuyez sur **Edit Settings** (« Modifier les paramètres ») et vérifiez-les, ou adressez-vous à votre administrateur. |
-| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. |
-| Saved, but the test failed: | Les paramètres sont conservés, mais le test a échoué. | Lisez la raison, modifiez les paramètres et relancez **Test**. |
-| Nobody has been added yet. Only the owner can see this mailbox. | Personne ne traite encore cette boîte d'équipe. | Ajoutez des personnes avec **Add Someone** (« Ajouter une personne »). |
+| You have not connected your mailbox yet (« Vous n'avez pas encore connecté votre boîte aux lettres ») | Aucune de vos boîtes aux lettres n'est dans Praxis. | [Connecter votre boîte aux lettres](#sc-setup-mine). |
+| Not synced yet. (« Pas encore synchronisée. ») | La boîte aux lettres vient d'être connectée. | Patientez une minute, ou appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| Failing to connect: (« Échec de connexion : ») | Praxis n'arrive pas à joindre votre serveur de messagerie. La raison suit, par exemple un nom d'hôte ou un port incorrect. | Appuyez sur **Edit Settings** (« Modifier les paramètres ») et vérifiez-les, ou adressez-vous à votre administrateur. |
+| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. (« En pause : le serveur de messagerie a refusé le mot de passe de cette boîte, et la synchronisation automatique s'est arrêtée. Saisissez de nouveau le mot de passe pour la reprendre. ») | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. |
+| Saved, but the test failed: (« Enregistré, mais le test a échoué : ») | Les paramètres sont conservés, mais le test a échoué. | Lisez la raison, modifiez les paramètres et relancez **Test**. |
+| Nobody has been added yet. Only the owner can see this mailbox. (« Personne n'a encore été ajouté. Seul le propriétaire voit cette boîte aux lettres. ») | Personne ne traite encore cette boîte d'équipe. | Ajoutez des personnes avec **Add Someone** (« Ajouter une personne »). |
 
 
 #### Voir aussi
 
-- [Nouvelle tâche à partir d'un e-mail](#ws-task-from-mail) : une tâche créée à partir d'une conversation de Mail.
+- [Nouvelle tâche depuis un e-mail](#ws-task-from-mail) : une tâche créée à partir d'une conversation de Mail.
 - [Notifications](#ws-notifications) : là où un appel manqué ou un nouveau message est annoncé.
 - [Tâches](#ws-tasks) : là où cette tâche est traitée.
 
 [Vidéo : configurer votre signature](video:sc2-mail-and-setup@03:59)
 
 ```legend sc-chat
-1: Les onglets de Smart Comms
+1: Les onglets de Communications
 2: Démarre une conversation
 3: Trouve une conversation
 4: Un groupe épinglé avec des messages non lus
@@ -826,7 +826,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 ```
 
 ```legend sc-drawer
-1: Chat et Mail, à une pression l'un de l'autre
+1: Les discussions et la messagerie, à une pression l'une de l'autre
 2: Le garde ouvert quand vous cliquez ailleurs
 3: Le réduit à une barre
 4: La page complète
@@ -838,7 +838,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 2: Une réponse cite le message auquel elle répond
 3: Fichiers, fiches et émojis
 4: Votre message
-5: Un message vocal
+5: Une note vocale
 ```
 
 ```legend sc-chat-clean-up
@@ -865,7 +865,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-chat-person
 1: Écrire à ce collègue
-2: Service, responsable, heure locale
+2: Département, responsable, heure locale
 3: E-mail professionnel et téléphones
 ```
 
@@ -878,7 +878,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-chat-group-info
 1: L'objet du groupe
-2: Le propriétaire et les admins
+2: Le propriétaire et les administrateurs
 3: Tout membre du groupe
 ```
 
@@ -905,9 +905,9 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-mail
 1: Un nouvel e-mail
-2: La boîte mail que vous lisez
+2: La boîte aux lettres que vous lisez
 3: Les e-mails automatiques, tenus à part
-4: Non lus, favoris, VIP ou avec un fichier
+4: Non lus, avec drapeau, mentions ou pièces jointes
 5: Une conversation non lue
 ```
 
@@ -945,14 +945,14 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-setup
 1: La vôtre, ou celles de l'entreprise
-2: Connecte votre boîte mail
+2: Connecte votre boîte aux lettres
 3: Les boîtes d'équipe qui vous sont confiées
 ```
 
 ```legend sc-setup-company
 1: Une adresse d'équipe
 2: Des adresses qui peuvent vous servir
-3: L'état de chaque boîte mail
+3: L'état de chaque boîte aux lettres
 4: Qui envoie depuis quelle adresse
 ```
 

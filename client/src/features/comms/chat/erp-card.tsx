@@ -23,6 +23,7 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { cardTitle } from "./card-title";
 import { money, dateDmy, enumLabel } from "@/lib/format";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
@@ -113,7 +114,7 @@ export function ErpCardView({
       </div>
 
       <div className="mt-2 truncate text-sm font-semibold text-foreground">
-        {card.title || card.ref || tr("Record")}
+        {cardTitle(card.title) || card.ref || tr("Record")}
       </div>
 
       {card.redacted ? (

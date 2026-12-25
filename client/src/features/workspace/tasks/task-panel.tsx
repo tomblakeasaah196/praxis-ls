@@ -253,7 +253,7 @@ export function TaskPanel({
   if (q.error || !task) {
     // `message` is required and a hook's `error` is null while loading, so the
     // fallback is the thing that is actually true: the task could not be read.
-    return <ScreenError message={q.error?.message ?? "This task could not be loaded."} what={tr("This task")} onRetry={() => void q.refetch()} />;
+    return <ScreenError message={q.error?.message ?? tr("This task could not be loaded.")} what={tr("This task")} onRetry={() => void q.refetch()} />;
   }
 
   const overdue =
@@ -302,7 +302,7 @@ export function TaskPanel({
             <Pill tone={STATUS_TONE[task.status]}>{tr(STATUS_LABEL[task.status])}</Pill>
             {task.is_personal && <Pill tone="mute">{tr("Personal")}</Pill>}
             {overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
-            {task.is_blocked && <Pill tone="warn">{tr("Blocked")}</Pill>}
+            {task.is_blocked && <Pill tone="warn">{trc("Blocked", "task")}</Pill>}
           </div>
 
           {/* Asked of a team: the one thing to do with it is to say "I have it". */}
@@ -783,7 +783,7 @@ function ChildTasksSection({
             <div className="min-w-[12rem] flex-1">
               <AssigneePicker
                 id="child-task-assignee"
-                label={tr("Assigned To")}
+                label={trc("Assigned To", "task")}
                 placeholder={tr("Search staff…")}
                 onPick={(a) => {
                   setAssignedTo(a.user_id);
@@ -1018,10 +1018,11 @@ function DependencyRow({
   const blocking = !dependency.is_resolved && !dependency.is_overridden;
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {/* On a line of its own: beside its state and its two actions, three letters of it were left. */}
       {dependency.is_visible && dependency.depends_on_task_id ? (
         <button
           type="button"
-          className="min-w-0 flex-1 truncate text-left text-primary-ink underline"
+          className="w-full min-w-0 truncate text-left text-primary-ink underline"
           onClick={() => onOpen(dependency.depends_on_task_id as string)}
         >
           {prerequisite(dependency)}
@@ -1029,7 +1030,7 @@ function DependencyRow({
       ) : (
         // No link, no id, no owner — and said as a sentence rather than left
         // as a blank row that reads as a loading failure.
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+        <span className="w-full min-w-0 truncate text-muted-foreground">
           {prerequisite(dependency)}
         </span>
       )}

@@ -36,6 +36,7 @@ const { titleCase } = require("@praxis/shared/text/title-case");
 const { WORDS, OPEN, CATEGORY_WORDS, REASONS } = require("./words");
 const records = require("./records");
 const { kit, text, has, capital } = require("./format");
+const { sayAny } = require("../../../modules/dashboard/workspace/own-titles");
 
 /** What a private alert may carry: who, when, and which of its tellings it is. */
 const KEPT = ["person", "due", "on", "title", "count", "variant", "actor", "label"];
@@ -152,7 +153,7 @@ function valuesOf({ about, card, record, noun, unit, k }) {
     by: text(by) || text(card.by),
     client: text(about.client) || text(card.client),
     person: text(about.person) || text(card.who),
-    title: clamp(text(about.title) || text(card.title), 110),
+    title: clamp(sayAny(text(about.title) || text(card.title), k.lang), 110),
     reference: text(card.reference) || text(about.reference),
     file: text(about.file) || text(row.file) || (record && record.type === "dossier" ? text(row.ref) : ""),
     reason: text(about.note) || text(card.reason),

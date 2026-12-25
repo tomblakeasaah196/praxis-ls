@@ -640,7 +640,7 @@ module.exports = {
       if (before.status !== "REQUESTED") {
         // Idempotent: if an approval chain already moved it, don't error.
         if (before.status === status) return before;
-        throw new AppError("INVALID_TRANSITION", `Request already ${before.status}`, 422);
+        throw new AppError("INVALID_TRANSITION", `Request already ${before.status.toLowerCase()}`, 422);
       }
       // Maker-checker on HR's direct decision (tracker APR-04). A chain applies
       // the rule in the engine; deciding directly used to skip it, so HR could

@@ -66,7 +66,7 @@ module.exports = {
   file: "Praxis-LS-05-Smart-Comms-1-FR-EN",
   meta: { title: "Praxis LS · Smart Comms, partie 1 : discuter et appeler vos collègues / Smart Comms, Part 1: Chat and Calls", artist: "JBS Praxis" },
   /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2). No audience: the screens it films decide. */
-  help: { title: { fr: "Smart Comms, partie 1 : discuter et appeler vos collègues", en: "Smart Comms, Part 1: Chat and Calls" }, series: "Smart Comms", part: 1, parts: 2 },
+  help: { title: { fr: "Communications, partie 1 : discuter et appeler vos collègues", en: "Smart Comms, Part 1: Chat and Calls" }, series: "Smart Comms", part: 1, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Smart Comms · Partie 1",
     title: "Discuter et appeler vos collègues",

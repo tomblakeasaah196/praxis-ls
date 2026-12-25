@@ -108,12 +108,12 @@ export function MySessions() {
       label: tr("State"),
       render: (r) =>
         r.killed_at ? (
-          <Pill tone="bad">{tr("Revoked")}</Pill>
+          <Pill tone="bad">{trc("Revoked", "feminine")}</Pill>
         ) : r.expired ? (
           // Timed out (two-hour ceiling or idle) — over, but never "revoked".
-          <Pill tone="mute">{tr("Ended")}</Pill>
+          <Pill tone="mute">{trc("Ended", "feminine")}</Pill>
         ) : (
-          <Pill tone="ok">{tr("Active")}</Pill>
+          <Pill tone="ok">{trc("Active", "feminine")}</Pill>
         ),
     },
   ];
@@ -176,7 +176,7 @@ export function MySessions() {
         history={mine}
         columns={withKill}
         emptyTitle={tr("Signed in on this device only")}
-        labels={{ ended: tr("Ended"), revoked: tr("Revoked") }}
+        labels={{ ended: trc("Ended", "sessions"), revoked: trc("Revoked", "sessions") }}
       />
     </section>
   );

@@ -30,6 +30,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const platformDb = require("../../../services/platform/db");
 const storage = require("../../../services/storage.service");
+const { AppError } = require("../../../utils/errors");
 // The one platform-side call this module makes: tell Praxis's people a ticket
 // or a reply arrived (bell, phone, and email for a new ticket). It never throws.
 const supportAlerts = require("../../../services/platform/support-alerts.service");
@@ -50,19 +51,12 @@ const MAX_ATTACHMENTS = 5;
 // enough that the orphan pile stays near zero.
 const ORPHAN_MAX_AGE_HOURS = 6;
 
-function err(status, code, message) {
-  const e = new Error(message);
-  e.status = status;
-  e.code = code;
-  return e;
-}
-
 async function ticketOnly(tenantId, ticketId) {
   const { rows } = await platformDb.query(
     "SELECT * FROM platform.support_ticket WHERE tenant_id=$1 AND ticket_id=$2",
     [tenantId, ticketId],
   );
-  if (!rows[0]) throw err(404, "NOT_FOUND", "ticket not found");
+  if (!rows[0]) throw new AppError("NOT_FOUND", "That ticket could not be found.", 404);
   return rows[0];
 }
 
@@ -75,7 +69,7 @@ async function linkAttachments({ tenantId, ticketId, replyId = null, ids }) {
       "RETURNING attachment_id",
     [ticketId, replyId, ids, tenantId],
   );
-  if (rows.length !== ids.length) throw err(422, "BAD_ATTACHMENT", "one of those attachments is not available");
+  if (rows.length !== ids.length) throw new AppError("BAD_ATTACHMENT", "One of the screenshots is no longer available. Remove it and add it again.", 422);
 }
 
 async function attachmentsFor(tenantId, ticketId) {
@@ -88,7 +82,7 @@ async function attachmentsFor(tenantId, ticketId) {
 }
 
 async function create(tenantId, email, { kind, title, body, context, attachmentIds }) {
-  if (!KINDS.includes(kind)) throw err(422, "BAD_KIND", "unknown ticket kind");
+  if (!KINDS.includes(kind)) throw new AppError("BAD_KIND", "That is not a type of ticket.", 422);
   const { rows } = await platformDb.query(
     "INSERT INTO platform.support_ticket (tenant_id, raised_by_email, kind, title, body, context) " +
       "VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
@@ -156,7 +150,7 @@ async function submitCsat(tenantId, ticketId, csat) {
       "AND status IN ('SHIPPED','DECLINED') RETURNING *",
     [tenantId, ticketId, csat],
   );
-  if (!rows[0]) throw err(422, "CSAT_RESOLVED_ONLY", "CSAT can only be submitted on a resolved ticket");
+  if (!rows[0]) throw new AppError("CSAT_RESOLVED_ONLY", "A ticket can be rated once it is resolved or declined.", 422);
   return rows[0];
 }
 
@@ -189,10 +183,10 @@ async function reply(tenantId, email, ticketId, { body, attachmentIds }) {
  * the create/reply call that follows links it (or the orphan sweep collects it).
  */
 async function upload(tenantId, email, file) {
-  if (!file || !Buffer.isBuffer(file.buffer)) throw err(400, "BAD_FILE", "no file in this upload");
+  if (!file || !Buffer.isBuffer(file.buffer)) throw new AppError("BAD_FILE", "No file arrived. Choose it again.", 400);
   const ext = IMAGE_TYPES[file.mimetype];
-  if (!ext) throw err(415, "BAD_FILE_TYPE", "Only image attachments (JPEG, PNG, WebP or GIF)");
-  if (file.buffer.length > MAX_IMAGE_BYTES) throw err(413, "FILE_TOO_LARGE", "That image is larger than 10 MB");
+  if (!ext) throw new AppError("BAD_FILE_TYPE", "Only images can be attached: JPEG, PNG, WebP or GIF.", 415);
+  if (file.buffer.length > MAX_IMAGE_BYTES) throw new AppError("FILE_TOO_LARGE", "That image is larger than 10 MB.", 413);
 
   // Reap this tenant's abandoned uploads first — cheap, scoped, and never the
   // reason an upload fails.
@@ -234,13 +228,13 @@ async function attachmentBytes(tenantId, email, attachmentId) {
     [attachmentId],
   );
   const row = rows[0];
-  if (!row) throw err(404, "NOT_FOUND", "attachment not found");
+  if (!row) throw new AppError("NOT_FOUND", "That attachment could not be found.", 404);
   const ownedByCaller =
     row.tenant_id === tenantId &&
     (row.ticket_id
       ? row.ticket_tenant === tenantId
       : !row.created_by_email || String(row.created_by_email).toLowerCase() === String(email || "").toLowerCase());
-  if (!ownedByCaller) throw err(404, "NOT_FOUND", "attachment not found");
+  if (!ownedByCaller) throw new AppError("NOT_FOUND", "That attachment could not be found.", 404);
   const buffer = await storage.get(row.storage_key);
   return { buffer, mime: row.mime_type, name: row.file_name };
 }

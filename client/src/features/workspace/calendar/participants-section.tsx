@@ -134,9 +134,9 @@ export function ParticipantsSection({
               return (
                 <li
                   key={p.calendar_participant_id}
-                  className="flex items-center gap-2 px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-sm"
                 >
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-[9rem] flex-1 break-words">
                     {name}
                     {p.external_name && (
                       <span className="text-muted-foreground"> {tr("(outside the company)")}</span>
@@ -145,7 +145,7 @@ export function ParticipantsSection({
                   {p.is_organiser && <Pill tone="mute">{tr("Organiser")}</Pill>}
                   <span className="micro">{tr(RESPONSE_LABEL[p.response_status])}</span>
                   {isMe && (
-                    <span className="flex gap-1">
+                    <span className="flex flex-wrap gap-1">
                       {(["ACCEPTED", "DECLINED", "TENTATIVE"] as const).map((s) =>
                         p.response_status === s ? null : (
                           <Button

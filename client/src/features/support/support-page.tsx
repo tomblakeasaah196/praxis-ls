@@ -13,7 +13,7 @@
  * and is then stripped, the same shape the mail inbox uses for `?thread=`.
  */
 import { pageShell } from "@/lib/layout";
-import { tr, trc } from "@/lib/i18n";
+import { tn, tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -31,10 +31,11 @@ import {
   postCsat,
   KIND_LABEL,
   KIND_TONE,
-  STATUS_LABEL,
   STATUS_TONE,
   isResolved,
+  kindWords,
   raiserOf,
+  statusWords,
   type Ticket,
 } from "./support-api";
 import { TicketThreadModal } from "./ticket-thread";
@@ -79,7 +80,7 @@ function CsatModal({
       description={ticket.title}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label="How Satisfied Are You?" required>
+        <Field label={tr("How Satisfied Are You?")} required>
           <div className="flex gap-2">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
@@ -87,7 +88,7 @@ function CsatModal({
                 type="button"
                 onClick={() => setScore(n)}
                 className={`h-10 w-10 rounded-md border text-lg transition ${n <= score ? "border-primary bg-primary/10 text-primary-ink" : "border-input text-muted-foreground"}`}
-                aria-label={`${n} star${n > 1 ? "s" : ""}`}
+                aria-label={tn(n, "1 star", "{{n}} stars")}
               >
                 ★
               </button>
@@ -102,7 +103,7 @@ function CsatModal({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy}>
             {tr("Submit Rating")}
@@ -125,10 +126,11 @@ const inFilter = (t: Ticket, f: StatusFilter) =>
   (f === "OPEN" ? !isResolved(t.status) : t.status === f);
 
 /** Title, details, type and who raised it, folded so "facture" finds
- *  "Facturé" and "brice" finds Brice's tickets. */
+ *  "Facturé" and "brice" finds Brice's tickets. The type is found by its name
+ *  in either language. */
 const matches = (t: Ticket, q: string) =>
   !q ||
-  fold([t.title, t.body, KIND_LABEL[t.kind] || t.kind, raiserOf(t)].join(" ")).includes(q);
+  fold([t.title, t.body, KIND_LABEL[t.kind], kindWords(t.kind), raiserOf(t)].join(" ")).includes(q);
 
 export function SupportPage() {
   const { rows, error, loading, reload } = useList<Ticket>("/support/tickets");
@@ -192,7 +194,7 @@ export function SupportPage() {
   const columns: Column<Ticket>[] = [
     {
       key: "title",
-      label: "Ticket",
+      label: tr("Ticket"),
       // Plain content: the list's own row activator wraps this cell in the
       // button that opens the thread (`onRowClick`), and a second button inside
       // it was a nested control that screen readers announce twice.
@@ -209,35 +211,35 @@ export function SupportPage() {
     },
     {
       key: "kind",
-      label: "Type",
+      label: tr("Type"),
       render: (r) => (
         <Pill tone={KIND_TONE[r.kind] || "mute"}>
-          {KIND_LABEL[r.kind] || r.kind}
+          {kindWords(r.kind)}
         </Pill>
       ),
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => (
         <Pill tone={STATUS_TONE[r.status] || "mute"}>
-          {STATUS_LABEL[r.status] || r.status}
+          {statusWords(r.status)}
         </Pill>
       ),
     },
     {
       key: "raised_by",
-      label: "Raised By",
+      label: tr("Raised By"),
       render: (r) => raiserOf(r) || "—",
     },
     {
       key: "created_at",
-      label: "Raised",
+      label: trc("Raised", "ticket"),
       render: (r) => dateFmt(r.created_at),
     },
     {
       key: "csat",
-      label: "Rating",
+      label: trc("Rating", "stars"),
       render: (r) => {
         if (r.csat)
           return (
@@ -265,7 +267,7 @@ export function SupportPage() {
     <section className={pageShell.wide}>
       <PageHeader
         title={tr("Support & Feedback")}
-        description="Report a problem to the Praxis team with a screenshot, follow their answer, and rate the fix. Every ticket of your company is listed here."
+        description={tr("Report a problem to the Praxis team with a screenshot, follow their answer, and rate the fix. Every ticket of your company is listed here.")}
         action={
           // @access:open a ticket to Praxis needs a session and no grant: every signed-in person may raise one.
           <Button onClick={() => openRaiseTicket()}>{tr("Report a Problem")}</Button>
@@ -287,7 +289,7 @@ export function SupportPage() {
           ariaLabel={tr("Show all tickets")}
         />
         <KpiTile
-          label={trc("Open", "state")}
+          label={trc("Open", "count")}
           value={num(count("OPEN"))}
           tone={status === "OPEN" ? "warn" : "accent"}
           active={status === "OPEN"}
@@ -295,7 +297,7 @@ export function SupportPage() {
           ariaLabel={tr("Show open tickets")}
         />
         <KpiTile
-          label={tr("Resolved")}
+          label={trc("Resolved", "count")}
           value={num(count("SHIPPED"))}
           tone={status === "SHIPPED" ? "ok" : "accent"}
           active={status === "SHIPPED"}
@@ -303,7 +305,7 @@ export function SupportPage() {
           ariaLabel={tr("Show resolved tickets")}
         />
         <KpiTile
-          label={tr("Declined")}
+          label={trc("Declined", "count")}
           value={num(count("DECLINED"))}
           tone={status === "DECLINED" ? "bad" : "accent"}
           active={status === "DECLINED"}
@@ -331,7 +333,7 @@ export function SupportPage() {
         empty={
           filtering
             ? {
-                title: "No ticket matches that",
+                title: tr("No ticket matches that"),
                 action: (
                   <Button
                     variant="outline"
@@ -345,8 +347,8 @@ export function SupportPage() {
                 ),
               }
             : {
-                title: "No tickets yet",
-                hint: "Press Report a Problem to reach the Praxis team.",
+                title: tr("No tickets yet"),
+                hint: tr("Press Report a Problem to reach the Praxis team."),
               }
         }
       />

@@ -12,7 +12,7 @@ const NEXT = {
 
 function assertTransition(from, to) {
   if (!NEXT[from] || !NEXT[from].includes(to)) {
-    throw new AppError("BAD_STATE", `Cannot move purchase request ${from} -> ${to}`, 422);
+    throw new AppError("BAD_STATE", "This purchase request cannot take that step from where it stands now. Open it again to see its status.", 422, { from, to });
   }
   return true;
 }

@@ -143,8 +143,8 @@ function QuickActions() {
 }
 SCREENS["the quick actions"] = { ui: <QuickActions />, ready: () => screen.findByText(/^(Help|Aide)$/) };
 
-/** Names, words both languages spell the same way, and the sample font value. */
-const SAME = new Set(["Notifications", "Notification", "Total", "Quick", "PIN", "Finance", "IP", "Hub", "XAF", "Inter", "CSS", "Windows", "Hello", "PNG", "JPG", "WEBP", "Service", "Message", "Messages", "Actions", "Date", "Type", "Session", "Praxis", "AI", "Acme", "Grotesk", "system", "ui", "sans", "serif"]);
+/** Names, words both languages spell the same way ("Active": a session), and the sample font value. */
+const SAME = new Set(["Active", "Notifications", "Notification", "Total", "Quick", "PIN", "Finance", "IP", "Hub", "XAF", "Inter", "CSS", "Windows", "Hello", "PNG", "JPG", "WEBP", "Service", "Message", "Messages", "Actions", "Date", "Type", "Session", "Praxis", "AI", "Acme", "Grotesk", "system", "ui", "sans", "serif"]);
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));

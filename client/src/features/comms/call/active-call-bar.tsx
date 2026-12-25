@@ -8,7 +8,7 @@
  * Solid, token-coloured, and small enough to leave the page usable: bottom
  * centre on a phone, bottom right on a desktop.
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import type { Phase } from "./call-session";
@@ -46,8 +46,8 @@ export function ActiveCallBar({
     >
       <div className="flex items-center gap-2">
         {recordingEnabled && (
-          <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={tr("Recorded")}>
-            <span className="sr-only">{tr("Recorded")}</span>
+          <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={trc("Recorded", "call")}>
+            <span className="sr-only">{trc("Recorded", "call")}</span>
           </span>
         )}
         <button

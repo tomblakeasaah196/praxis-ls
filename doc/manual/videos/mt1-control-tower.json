@@ -2,7 +2,7 @@
   "schema": 1,
   "slug": "mt1-control-tower",
   "title": {
-    "fr": "Monitor, partie 1 : la Tour de contrôle",
+    "fr": "Pilotage, partie 1 : la Tour de contrôle",
     "en": "Monitor, Part 1: the Control Tower"
   },
   "series": "Monitor",
@@ -77,7 +77,7 @@
     {
       "n": 7,
       "title": {
-        "fr": "Briefing et activité",
+        "fr": "Synthèse et activité",
         "en": "Briefing and activity"
       },
       "start": 192.87,

@@ -67,7 +67,7 @@ export const SEARCH_PAUSE_MS = 700;
 
 /** What an empty list means depends on why it is empty. Say the right thing. */
 function emptyHintFor(sel: RailSelection, query: string): string {
-  if (query.trim()) return `${tr("Nothing matches")} “${query.trim()}”. ${tr("Try fewer words, or drop an operator like from: or has:.")}`;
+  if (query.trim()) return `${tv("Nothing matches “{{typed}}”.", { typed: query.trim() })} ${tr("Try fewer words, or drop an operator like from: or has:.")}`;
   if (sel.view === "STARRED") return tr("Nothing in this folder is flagged.");
   if (sel.view === "MENTIONED") return tr("No email in this folder writes @ and your name.");
   if (sel.view === "UNREAD") return tr("Everything in this folder is read.");

@@ -63,7 +63,7 @@ function disbursementState(requested, paid) {
 }
 
 function assertTransition(from, to) {
-  if (!NEXT[from] || !NEXT[from].includes(to)) throw new AppError("BAD_STATE", `Cannot move cash request ${from} -> ${to}`, 422);
+  if (!NEXT[from] || !NEXT[from].includes(to)) throw new AppError("BAD_STATE", "This cash request cannot take that step from where it stands now. Open it again to see its status.", 422, { from, to });
   return true;
 }
 
@@ -102,6 +102,14 @@ function computeTotals(lines, decimals) {
  * (MTN/ORANGE), CHEQUE needs the cheque number, CASH needs nothing. Enforced
  * as a rule so every caller — route, AI, import — hits the same wall.
  */
+const FIELD_NAME = {
+  bank_name: "Bank Name",
+  account_number: "Account Number",
+  account_name: "Account Name",
+  cheque_number: "Cheque Number",
+  momo_number: "MoMo Number",
+  network: "Network",
+};
 const METHOD_FIELDS = {
   CASH: [],
   BANK: ["bank_name", "account_number", "account_name"],
@@ -116,7 +124,8 @@ function assertMethod(method, details = {}) {
   const d = details || {};
   const missing = wanted.filter((k) => !String(d[k] || "").trim());
   if (missing.length) {
-    throw new AppError("METHOD_FIELDS_REQUIRED", `${m} disbursement needs: ${missing.join(", ")}`, 422);
+    const list = missing.map((k) => FIELD_NAME[k] || k).join(", ");
+    throw new AppError("METHOD_FIELDS_REQUIRED", `Fill in what this disbursement method needs: ${list}.`, 422, { method: m, missing });
   }
   if (m === "MOMO") {
     const net = String(d.network || "").toUpperCase();

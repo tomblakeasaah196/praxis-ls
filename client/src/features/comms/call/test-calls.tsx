@@ -18,6 +18,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { checkLabel, diagWords } from "./test-call-words";
 import { dateTimeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { Panel } from "@/components/ui/panel";
@@ -85,16 +86,16 @@ function StepRow({ step }: { step: DiagStep }) {
         )}
         <Pill tone={STATUS_TONE[step.status]}>{tr(STATUS_LABEL[step.status])}</Pill>
       </div>
-      {step.cause && <p className="pl-8 text-sm">{step.cause}</p>}
-      {step.fix && step.status !== "pass" && <p className="pl-8 text-xs text-muted-foreground">{step.fix}</p>}
+      {step.cause && <p className="pl-8 text-sm">{diagWords(step.cause)}</p>}
+      {step.fix && step.status !== "pass" && <p className="pl-8 text-xs text-muted-foreground">{diagWords(step.fix)}</p>}
       {checks.length > 0 && (
         <ul className="pl-8 text-xs text-muted-foreground">
           {checks.map((c, i) => (
             <li key={i}>
-              {c.ok ? "✓" : "✗"} {c.label}
+              {c.ok ? "✓" : "✗"} {checkLabel(c.label)}
               {Number.isFinite(c.ms) ? ` · ${Math.round(Number(c.ms))} ms` : ""}
               {Number.isFinite(c.match) ? ` · ${tv("{{pct}}% words matched", { pct: Math.round(Number(c.match) * 100) })}` : ""}
-              {c.error ? ` · ${c.error}` : ""}
+              {c.error ? ` · ${diagWords(c.error)}` : ""}
             </li>
           ))}
         </ul>
@@ -230,7 +231,7 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
           <div className="mt-3">
             <Callout tone="info">
               <p className="font-medium">{tr("Read this aloud, at your normal voice:")}</p>
-              <p className="mt-1">“{tr(SENTENCE)}”</p>
+              <p className="mt-1">{tv("“{{sentence}}”", { sentence: tr(SENTENCE) })}</p>
             </Callout>
           </div>
         )}

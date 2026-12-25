@@ -39,4 +39,16 @@ async function listAdvances(client, q = {}) {
   return splitTotal(rows);
 }
 
-module.exports = { insertAdvance, getAdvance, fileFor, listAdvances };
+/** One page of the proforma invoices themselves, newest first: what the Control Tower's tile counts. */
+async function listProformas(client, q = {}) {
+  const { limit, offset } = page(q);
+  const { rows } = await client.query(
+    "SELECT i.invoice_id, i.doc_number, i.status, i.currency, i.total_ttc, i.created_at, c.name AS client_name, " +
+      `${TOTAL_COL} FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id ` +
+      "WHERE i.type = 'PROFORMA' ORDER BY i.created_at DESC LIMIT $1 OFFSET $2",
+    [limit, offset],
+  );
+  return splitTotal(rows);
+}
+
+module.exports = { insertAdvance, getAdvance, fileFor, listAdvances, listProformas };

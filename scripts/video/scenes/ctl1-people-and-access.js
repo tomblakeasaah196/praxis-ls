@@ -36,7 +36,7 @@ module.exports = {
   id: "ctl1-people-and-access",
   file: "Praxis-LS-11-Personnes-Acces-FR-EN",
   meta: { title: "Praxis LS · Control, partie 1 : les personnes et leurs accès / Control, Part 1: People and Access", artist: "JBS Praxis" },
-  help: { title: { fr: "Control, partie 1 : les personnes et leurs accès", en: "Control, Part 1: People and Access" }, series: "Control", part: 1, parts: 2 },
+  help: { title: { fr: "Contrôle, partie 1 : les personnes et leurs accès", en: "Control, Part 1: People and Access" }, series: "Control", part: 1, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Control · Partie 1",
     title: "Les personnes et leurs accès",

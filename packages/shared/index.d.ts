@@ -1045,6 +1045,8 @@ export type DetectedMention = {
 
 export declare namespace mentionDetect {
   const ALL: string;
+  /** `@all`, and « @tous » for a reader of French. */
+  const ALL_WORDS: readonly string[];
   const MAX_QUERY: number;
   function findMentions(
     text: string | null | undefined,
@@ -1069,6 +1071,14 @@ export declare namespace quickPin {
   const PIN_LENGTH: number;
   /** The reason a PIN is refused, in plain words — or null when it is fine. */
   function weakPinReason(pin: string | null | undefined): string | null;
+}
+
+/** The KPIs Praxis ships: the company default and one set for each common role. See rules/kpi-roles.js. */
+export declare namespace kpiRoles {
+  /** Every KPI name and target sentence Praxis wrote. */
+  const WORDS: string[];
+  /** Did Praxis write this name or sentence? One a company typed is not translated. */
+  function isShipped(text: string | null | undefined): boolean;
 }
 
 /**

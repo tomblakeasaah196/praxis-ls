@@ -2,7 +2,7 @@
   "schema": 1,
   "slug": "mdp1-clients-and-suppliers",
   "title": {
-    "fr": "Master Data, partie 1 : vos clients et vos fournisseurs",
+    "fr": "Données de base, partie 1 : vos clients et vos fournisseurs",
     "en": "Master Data, Part 1: Clients and Suppliers"
   },
   "series": "Master Data",
@@ -37,7 +37,7 @@
     {
       "n": 2,
       "title": {
-        "fr": "Configure et Master Data",
+        "fr": "Configuration et Données de base",
         "en": "Configure and Master Data"
       },
       "start": 36.28,

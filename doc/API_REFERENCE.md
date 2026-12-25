@@ -2130,6 +2130,7 @@ Every mounted route, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
+| GET | `/api/tenant/proformas/` | — |
 | GET | `/api/tenant/proformas/advances` | — |
 | GET | `/api/tenant/proformas/advances/:id` | — |
 | POST | `/api/tenant/proformas/pay` | — |

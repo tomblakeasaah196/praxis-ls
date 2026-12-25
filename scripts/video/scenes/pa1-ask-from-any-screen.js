@@ -48,7 +48,7 @@ module.exports = {
   file: "Praxis-LS-07-Praxis-AI-1-FR-EN",
   meta: { title: "Praxis LS · Praxis AI, partie 1 : demander depuis n'importe quel écran / Praxis AI, Part 1: Ask From Any Screen", artist: "JBS Praxis" },
   /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2). No audience: the screens it films decide. */
-  help: { title: { fr: "Praxis AI, partie 1 : demander depuis n'importe quel écran", en: "Praxis AI, Part 1: Ask From Any Screen" }, series: "Praxis AI", part: 1, parts: 2 },
+  help: { title: { fr: "IA Praxis, partie 1 : demander depuis n'importe quel écran", en: "Praxis AI, Part 1: Ask From Any Screen" }, series: "Praxis AI", part: 1, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Praxis AI · Partie 1",
     title: "Demander à Praxis AI",
@@ -97,7 +97,7 @@ module.exports = {
     },
 
     {
-      name: "Le panneau Praxis AI",
+      name: "Le panneau de l'IA Praxis",
       en: "The Praxis AI panel",
       shots: [{
         kind: "desktop", as: "serge", env: "sandbox", start: "/billing", ground: fresh,

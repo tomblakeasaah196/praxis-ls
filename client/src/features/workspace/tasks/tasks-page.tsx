@@ -50,7 +50,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { ScreenError } from "@/components/connection/screen-error";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { useTaskBoard } from "../hooks";
 import { SearchField } from "../search-field";
@@ -343,7 +343,7 @@ export function TasksPage() {
           )}
           {assignedTo && (
             <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
-              <span className="micro">{tr("Assigned To")}</span>
+              <span className="micro">{trc("Assigned To", "task")}</span>
               <span>{assignedTo === "me" ? tr("Me") : assigneeName || tr("Selected employee")}</span>
               <Button type="button" variant="ghost" size="sm" onClick={clearAssignee}>
                 {tr("Clear")}

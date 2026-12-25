@@ -71,14 +71,14 @@ const WORDS = {
     test: "TEST",
   },
   fr: {
-    report: "Rapport Praxis AI",
+    report: "Rapport de l'IA Praxis",
     reference: "Référence",
     date: "Date",
     period: "Période",
     asAt: "Au",
     preparedFor: "Préparé pour",
     preparedBy: "Préparé par",
-    withAi: "avec Praxis AI",
+    withAi: "avec l'IA Praxis",
     confidential: "Confidentiel. Usage interne",
     page: "Page",
     of: "sur",
@@ -97,7 +97,7 @@ const SCALE = Object.freeze({ title: 20, period: 10.5, h1: 14, h2: 12, h3: 10.5,
 
 /* ── Language ───────────────────────────────────────────────────────────── */
 
-const FR_WORDS = /\b(le|la|les|des|du|et|est|sont|une|pour|dans|sur|avec|pas|aux|au|cette|qui|que|dossiers?|jalons?|à)\b/giu;
+const FR_WORDS = /\b(le|la|les|de|des|du|et|est|sont|une|pour|dans|sur|avec|pas|aux|au|cette|qui|que|nous|vous|votre|vos|bonjour|merci|montant|dossiers?|jalons?|à)\b/giu;
 const EN_WORDS = /\b(the|and|is|are|of|to|for|with|on|this|that|which|not|by|from|files?|milestones?)\b/gi;
 
 /** "fr" when the text is French, "en" otherwise: the report speaks the AI's language. */
@@ -105,6 +105,8 @@ function languageOf(text) {
   const s = String(text || "");
   const fr = (s.match(FR_WORDS) || []).length;
   const en = (s.match(EN_WORDS) || []).length;
+  // A few words only ("Échéance dépassée"): the accents say it.
+  if (fr === en) return /[éèêëàâùûçôîïœ]/i.test(s) ? "fr" : "en";
   return fr > en ? "fr" : "en";
 }
 
@@ -163,9 +165,10 @@ function dayFirstDates(s) {
     .replace(new RegExp(`\\b(${MONTHS_EN.join("|")}) (\\d{1,2}), (\\d{4})\\b`, "g"), (_, m, d, y) => `${d} ${m} ${y}`);
 }
 
-/** Typographic quotes: “…” and ’ in English, « … » and ’ in French. */
+/** Typographic quotes: “…” and ’ in English, « … » and ’ in French. The letters
+ *  on each side of an apostrophe may carry an accent: « l'échéance », « s'élève ». */
 function quotes(s, lang) {
-  let out = s.replace(/(\w)'(\w)/g, "$1’$2");
+  let out = s.replace(/([\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, "$1’");
   out = lang === "fr"
     ? out.replace(/"([^"\n]+)"/g, "«\u00a0$1\u00a0»").replace(/'([^'\n]+)'/g, "«\u00a0$1\u00a0»")
     : out.replace(/"([^"\n]+)"/g, "“$1”").replace(/'([^'\n]+)'/g, "‘$1’");
@@ -177,7 +180,9 @@ function tidy(text, lang) {
   let s = decodeEntities(text);
   // An id the records did not resolve (reconcile() names the ones they do) is
   // removed: it is not a draft, it is just not a word a person can use.
-  s = s.replace(UUID, "").replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ ([,.;:])/g, "$1");
+  s = s.replace(UUID, "").replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ");
+  // French keeps a space before : ; ! and ?, one that never starts a line.
+  s = lang === "fr" ? s.replace(/ ([,.])/g, "$1").replace(/ ([;:!?])/g, "\u00a0$1") : s.replace(/ ([,.;:])/g, "$1");
   s = s.replace(STORED_REF, humanRef);
   s = dayFirstDates(s);
   s = regroup(s, lang);
@@ -1019,6 +1024,7 @@ async function toDocx(layout, cfg = {}, entity = {}) {
 
 module.exports = {
   reportLayout,
+  languageOf,
   toHtml,
   toDocx,
   WORDS,

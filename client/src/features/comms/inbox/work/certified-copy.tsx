@@ -26,7 +26,7 @@ import { Spinner } from "@/components/ui/states";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { reportActionError } from "@/lib/action-error";
 import { dateTimeFmt } from "@/lib/format";
-import { screenLang, tr, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/mail-api";
@@ -143,7 +143,7 @@ export function CertifiedCopyDialog({
                 variant="ghost"
                 onClick={() => setChosen(chosen.size === messages.length ? new Set() : new Set(messages.map((m) => m.email_message_id)))}
               >
-                {chosen.size === messages.length ? tr("Clear All") : tr("Choose All")}
+                {chosen.size === messages.length ? trc("Clear All", "selection") : tr("Choose All")}
               </Button>
             )}
           </div>

@@ -444,7 +444,7 @@ module.exports = {
     if (!before) return null;
     const allowed = TRANSITIONS[before.status] || [];
     if (!allowed.includes(status)) {
-      throw new AppError("INVALID_TRANSITION", `Cannot move contract ${before.status} → ${status}`, 422);
+      throw new AppError("INVALID_TRANSITION", `Cannot move contract ${before.status.toLowerCase()} → ${status.toLowerCase()}`, 422);
     }
     // Signing is the point at which the terms become binding.
     const patch = { status };

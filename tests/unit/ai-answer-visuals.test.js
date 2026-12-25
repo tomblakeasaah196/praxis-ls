@@ -12,6 +12,7 @@ jest.mock("../../src/services/ai/action-authz", () => ({ assertAllowed: jest.fn(
 const D = require("../../src/services/ai/datasets");
 const V = require("../../src/services/ai/answer-visuals");
 const { replayTable } = require("../../src/services/ai/answer-replay");
+const { inWords } = require("../../src/modules/ai/assistant/answer-in-words");
 const actionAuthz = require("../../src/services/ai/action-authz");
 
 const DEPTS = ["Operations", "Finance", "Sales", "Warehouse", "Human Resources", "Legal", "IT", "Procurement"];
@@ -185,6 +186,29 @@ describe("the download reads the table again, with today's rights", () => {
     expect(out.rows).toHaveLength(612);
     expect(out.rows[0].base_salary).toBe(811000);
     expect(actionAuthz.assertAllowed).toHaveBeenCalledWith(client, user, expect.objectContaining({ action_key: "list_employees" }));
+  });
+
+  test("the file says what the page said: its headings, its statuses, its filters", async () => {
+    const rows = ALL.slice(0, 40).map((r, i) => ({ ...r, status: i % 5 ? "ACTIVE" : "ON_LEAVE" }));
+    const listed = { list_employees: async ({ payload }) => ({ data: rows.slice(Number(payload.offset) || 0) }) };
+    const { visuals } = turn(rows);
+    await visuals.run(call("show_table", {
+      title: "Personnel", dataset: "d1", columns: ["full_name", "status"],
+      filters: [{ column: "status", op: "eq", value: "ACTIVE" }], sort_by: null, descending: null,
+    }), { canOpen: open });
+    const read = await replayTable(client, { user, registry: listed, table: visuals.toJSON().tables[0], onLive });
+    expect(read.total).toBe(32);
+    // In English a code is written out, as the page writes it, and "eq" is not a word.
+    const en = inWords(read, {});
+    expect(en.rows[0].status).toBe("Active");
+    expect(en.source.filters).toEqual([{ label: "Status", value: "Active" }]);
+    const fr = inWords(read, { language: "fr", columns: { full_name: "Nom complet", status: "Statut" }, values: { Active: "Actif" } });
+    expect(fr.columns.map((c) => c.label)).toEqual(["Nom complet", "Statut"]);
+    expect(fr.rows.every((r) => r.status === "Actif")).toBe(true);
+    expect(fr.source).toEqual({ label: "Dossiers du personnel", filters: [{ label: "Statut", value: "Actif" }] });
+    // A name is not a status, whatever it spells.
+    expect(inWords({ ...read, rows: [{ full_name: "Active", status: "Active" }] }, { language: "fr", values: { Active: "Actif" } }).rows)
+      .toEqual([{ full_name: "Active", status: "Actif" }]);
   });
 
   test("an aggregate table is rebuilt from the read, then grouped again", async () => {

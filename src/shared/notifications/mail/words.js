@@ -115,7 +115,7 @@ const WORDS = {
   "client_message.received": {
     head: [["{by} wrote to you", "{by} vous a écrit"], ["{client} wrote to you", "{client} vous a écrit"], ["A client wrote to you", "Un client vous a écrit"]],
     lead: [["{client}, in the client portal.", "{client}, dans le portail client."], ["In the client portal.", "Dans le portail client."]],
-    go: ["Answer in the Chat", "Répondre dans la messagerie"],
+    go: ["Answer in the Chat", "Répondre dans la discussion"],
   },
   "q_ticket.raised": {
     head: [["{client} has a question: {title}", "{client} pose une question\u00a0: {title}"], ["A client has a question", "Un client pose une question"]],
@@ -791,7 +791,7 @@ const WORDS = {
     go: ["Open the Task", "Ouvrir la tâche"],
   },
   "task.status_changed": {
-    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez avance"]],
+    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez a changé de statut"]],
     lead: [["{actor} moved it from {was} to {state}.", "{actor} l'a fait passer de «\u00a0{was}\u00a0» à «\u00a0{state}\u00a0»."], ["You get this because you follow the task.", "Vous suivez cette tâche."]],
     go: ["Open the Task", "Ouvrir la tâche"],
     variants: {
@@ -929,12 +929,12 @@ const WORDS = {
   },
   "comms.message_posted": {
     head: [["{actor} wrote to you", "{actor} vous a écrit"], ["You have a new message", "Vous avez un nouveau message"]],
-    lead: [["In Smart Comms, in {group}.", "Dans Smart Comms, dans {group}."], ["In Smart Comms.", "Dans Smart Comms."]],
+    lead: [["In Smart Comms, in {group}.", "Dans Communications, dans {group}."], ["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
   "comms.mentioned": {
     head: [["{actor} mentioned you in {group}", "{actor} vous mentionne dans {group}"], ["{actor} mentioned you", "{actor} vous mentionne"], ["You were mentioned", "On vous mentionne"]],
-    lead: [["In Smart Comms.", "Dans Smart Comms."]],
+    lead: [["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
   "comms.call_summary_ready": {
@@ -1000,12 +1000,12 @@ const WORDS = {
     go: ["Turn Them Back On", "Les réactiver"],
   },
   "ai.budget.warned": {
-    head: [["Praxis AI has used 80% of this month's budget", "L'IA de Praxis a utilisé 80\u00a0% du budget du mois"]],
+    head: [["Praxis AI has used 80% of this month's budget", "L'IA Praxis a utilisé 80\u00a0% du budget du mois"]],
     lead: [["At 100% it stops until {on}, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au {on}, ou jusqu'à ce que le budget soit augmenté."], ["At 100% it stops until next month, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au mois prochain, ou jusqu'à ce que le budget soit augmenté."]],
     go: ["Open AI Control", "Ouvrir le contrôle de l'IA"],
   },
   "ai.budget.reached": {
-    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA de Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
+    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
     lead: [["It starts again on {on}. Raise the budget to start it now.", "Elle redémarre le {on}. Augmentez le budget pour la relancer maintenant."], ["Raise the budget to start it now.", "Augmentez le budget pour la relancer maintenant."]],
     go: ["Raise the Budget", "Augmenter le budget"],
   },

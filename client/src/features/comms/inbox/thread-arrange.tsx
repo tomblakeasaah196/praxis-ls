@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ChevronIcon } from "@/components/ui/icons";
 import { Select } from "@/components/ui/modal";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import type { MailArrange } from "@/lib/preferences";
 import { hasLetters } from "./arrange";
 
@@ -34,6 +34,10 @@ const SORTS: { key: MailArrange["sort"]; label: string; first: MailArrange["dir"
   { key: "subject", label: "Subject", first: "asc" },
   { key: "attachment", label: "Attachments", first: "desc" },
 ];
+
+/** Sorting by "From" is sorting by who sent it: the word before an address is another one in French. */
+const sortName = (s: (typeof SORTS)[number]) =>
+  s.key === "from" ? trc("From", "sort") : s.key === "to" ? trc("To", "sort") : tr(s.label);
 
 /** What each direction is called: a date is not "A to Z". */
 const DIRECTIONS: Record<MailArrange["sort"], { asc: string; desc: string }> = {
@@ -90,7 +94,7 @@ export function ThreadArrange({
             )}
             title={tr(ways[value.dir])}
           >
-            <span>{tv("By {{what}}", { what: tr(current.label) })}</span>
+            <span>{tv("By {{what}}", { what: sortName(current) })}</span>
             <ChevronIcon width={12} height={12} />
           </button>
         }
@@ -104,7 +108,7 @@ export function ThreadArrange({
           }}
         >
           {SORTS.map((s) => (
-            <DropdownRadioItem key={s.key} value={s.key}>{tr(s.label)}</DropdownRadioItem>
+            <DropdownRadioItem key={s.key} value={s.key}>{sortName(s)}</DropdownRadioItem>
           ))}
         </DropdownRadioGroup>
         <DropdownSeparator />

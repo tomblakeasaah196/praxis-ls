@@ -64,7 +64,7 @@ async function assertStrongPassword(password, ctx = {}) {
   if (!/[0-9]/.test(pw)) missing.push("a number");
   if (!/[^A-Za-z0-9]/.test(pw)) missing.push("a symbol");
   if (missing.length) {
-    throw new AppError("WEAK_PASSWORD", "Password must contain " + missing.join(", ") + ".", 422);
+    throw new AppError("WEAK_PASSWORD", `Password must contain ${missing.join(", ")}.`, 422);
   }
 
   const local = String(ctx.email || "").toLowerCase().split("@")[0];

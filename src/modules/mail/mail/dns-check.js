@@ -65,10 +65,10 @@ const RELAYS = [
   { match: /sendgrid/i, include: "sendgrid.net", dkimHint: "Enable DKIM in SendGrid → Settings → Sender Authentication, then verify again." },
   { match: /amazonses|amazonaws/i, include: "amazonses.com", dkimHint: "Verify the domain in SES and enable Easy DKIM, then verify again." },
   { match: /mailgun/i, include: "mailgun.org", dkimHint: "Publish the DKIM record Mailgun shows under Sending → Domains." },
-  { match: /mailjet/i, include: "spf.mailjet.com", dkimHint: "Validate the domain in Mailjet — SPF & DKIM values are under Domain authentication." },
+  { match: /mailjet/i, include: "spf.mailjet.com", dkimHint: "Validate the domain in Mailjet: SPF & DKIM values are under Domain authentication." },
   { match: /mandrill|mailchimp/i, include: "spf.mandrillapp.com", dkimHint: "Verify the sending domain in Mandrill and enable DKIM." },
   { match: /postmark/i, include: "spf.mtasv.net", dkimHint: "Add a Sender Signature in Postmark and copy its DKIM record to DNS." },
-  { match: /zoho|zillum/i, include: "zoho.com", dkimHint: "Zoho Mail publishes DKIM automatically for its domains — check the admin console, then verify again." },
+  { match: /zoho|zillum/i, include: "zoho.com", dkimHint: "Zoho Mail publishes DKIM automatically for its domains. Check the admin console, then verify again." },
   { match: /outlook|office365|protection\.outlook/i, include: "spf.protection.outlook.com", dkimHint: "Enable DKIM for the domain in Microsoft 365 (Defender → Email authentication), then verify again." },
   { match: /google|gmail/i, include: "_spf.google.com", dkimHint: "Generate DKIM in Google Workspace (Apps → Gmail → Authenticate email); its selector is 'google'." },
 ];
@@ -105,9 +105,9 @@ async function checkMx(domain) {
     return { ok: true, records: recs.map((r) => ({ host: r.exchange, priority: r.priority })) };
   } catch (err) {
     if (NO_RECORD.has(err.code)) {
-      return { ok: false, records: [], hint: `No MX records on ${domain}. Sending via a relay can work without MX, but the domain won't receive mail — add MX records to make it a full mailbox domain.` };
+      return { ok: false, records: [], hint: `No MX records on ${domain}. Sending via a relay can work without MX, but the domain won't receive mail. Add MX records to make it a full mailbox domain.` };
     }
-    return { ok: null, records: [], error: err.code || err.message, hint: "MX check couldn't complete right now — tick the box below once you've added MX records." };
+    return { ok: null, records: [], error: err.code || err.message, hint: "MX check couldn't complete right now. Tick the box below once you've added MX records." };
   }
 }
 
@@ -124,7 +124,7 @@ async function checkSpf(domain, smtpHost) {
   try {
     result = await readTxt(domain);
   } catch (err) {
-    return { ok: null, error: err.code || err.message, hint: "SPF check couldn't complete right now — tick the box below once you've published the record." };
+    return { ok: null, error: err.code || err.message, hint: "SPF check couldn't complete right now. Tick the box below once you've published the record." };
   }
 
   let where = domain;
@@ -179,7 +179,7 @@ async function checkDkim(domain, smtpHost, hosts = []) {
   const failures = results.filter((r) => r.status === "rejected");
   if (failures.length === selectors.length) {
     const first = failures[0].reason;
-    return { ok: null, error: (first && (first.code || first.message)) || "lookup failed", hint: "DKIM check couldn't complete right now — tick the box below once your provider has published the key." };
+    return { ok: null, error: (first && (first.code || first.message)) || "lookup failed", hint: "DKIM check couldn't complete right now. Tick the box below once your provider has published the key." };
   }
   const hint = relay && relay.dkimHint
     ? relay.dkimHint

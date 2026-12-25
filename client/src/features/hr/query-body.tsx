@@ -1,27 +1,29 @@
 /**
  * What a query asks, in the reader's own language.
  *
- * A query somebody wrote is shown as they wrote it. A weekly lateness query is
+ * A query somebody wrote is shown as they wrote it. One Praxis raised for a
+ * single day is said again sentence by sentence (written-by-praxis.ts). A weekly lateness query is
  * written by Praxis and stored in English with its facts beside it, so here it
  * is said again from the facts: each day, when the person was due, when they
  * clocked in and how late that was (TIM-39).
  */
-import { tr, tv } from "@/lib/i18n";
-import { dateFmt, num } from "@/lib/format";
+import { tn, tr } from "@/lib/i18n";
+import { dateFmt } from "@/lib/format";
 import type { LateWeek } from "./discipline-model";
+import { writtenByPraxis } from "./written-by-praxis";
 
-const minutesText = (n: number) => tv(n === 1 ? "{{n}} minute" : "{{n}} minutes", { n: num(n) });
+const minutesText = (n: number) => tn(n, "{{n}} minute", "{{n}} minutes");
 
 export function LateDays({ week }: { week: LateWeek }) {
   const { days } = week;
   return (
     <div className="space-y-2 text-sm">
       <p>
-        {tv(
-          days.length === 1
-            ? "Late on 1 working day from {{from}} to {{to}}, {{minutes}} in all."
-            : "Late on {{n}} working days from {{from}} to {{to}}, {{minutes}} in all.",
-          { n: num(days.length), from: dateFmt(week.week_start), to: dateFmt(week.week_end), minutes: minutesText(week.total_minutes) },
+        {tn(
+          days.length,
+          "Late on 1 working day from {{from}} to {{to}}, {{minutes}} in all.",
+          "Late on {{n}} working days from {{from}} to {{to}}, {{minutes}} in all.",
+          { from: dateFmt(week.week_start), to: dateFmt(week.week_end), minutes: minutesText(week.total_minutes) },
         )}
       </p>
       <table className="w-full text-left text-sm">
@@ -46,11 +48,10 @@ export function LateDays({ week }: { week: LateWeek }) {
       </table>
       {!!week.waived && (
         <p className="text-muted-foreground">
-          {tv(
-            week.waived === 1
-              ? "1 more late day that week was excused and is not counted."
-              : "{{n}} more late days that week were excused and are not counted.",
-            { n: num(week.waived) },
+          {tn(
+            week.waived,
+            "1 more late day that week was excused and is not counted.",
+            "{{n}} more late days that week were excused and are not counted.",
           )}
         </p>
       )}
@@ -59,7 +60,7 @@ export function LateDays({ week }: { week: LateWeek }) {
 }
 
 export function QueryBody({ body, details }: { body: string; details?: LateWeek | null }) {
-  if (!details?.days?.length) return <p className="whitespace-pre-line text-sm">{body}</p>;
+  if (!details?.days?.length) return <p className="whitespace-pre-line text-sm">{writtenByPraxis(body)}</p>;
   return (
     <div className="space-y-2">
       <LateDays week={details} />

@@ -101,7 +101,7 @@ const EVENTS = {
   "quotation.declined_by_client": {
     conversation: "quotations",
     title: (company, p) => `${company} declined quotation ${p.doc_number || ""}`.trim(),
-    body: (p) => [p.reason || null, who(p.by) && `From ${who(p.by)}`].filter(Boolean).join(" · "),
+    body: (p) => [p.reason && `Reason: ${p.reason}`, who(p.by) && `From ${who(p.by)}`].filter(Boolean).join(" · "),
     url: (_clientId, entityRef) => `/sales/quotations?focus=${idOf(entityRef) || ""}`,
   },
   "payment_proof.submitted": {

@@ -343,10 +343,10 @@ describe("where the call's sound plays", () => {
       expect(screen.getByRole("radiogroup", { name: "Son de l'appel" })).toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Haut-parleur" })).toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Écouteur" })).toBeInTheDocument();
-      expect(screen.getByText("Le son n'a pas pu être changé. Il est toujours diffusé au même endroit.")).toBeInTheDocument();
+      expect(screen.getByText("La sortie audio n'a pas pu être changée. Le son sort toujours au même endroit.")).toBeInTheDocument();
       view.rerender(overlay({ audio: OUTPUT }));
       expect(optionsOf(screen.getByRole("combobox", { name: "Sortie audio" }))).toEqual([
-        "Par défaut du système", "Speakers (Realtek)", "Sortie 2",
+        "Sortie par défaut du système", "Speakers (Realtek)", "Sortie 2",
       ]);
     } finally {
       await i18n.changeLanguage("en");

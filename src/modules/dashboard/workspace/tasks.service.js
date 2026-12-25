@@ -30,6 +30,7 @@ const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { entityRoute } = require("@praxis/shared");
 const { atomically } = require("../../../shared/db/tx");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
 const repo = require("./tasks.repo");
 const notices = require("./task-notice.service");
 const noticeRepo = require("./task-notice.repo");
@@ -1932,6 +1933,12 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   // TEST task tells people through its TEST notification only, and posts no
   // DM or channel message into the real chat (smartcomm/smartcomm.env.js).
   const chatInTest = isSandboxClient(client);
+  // The chat message is stored once and reads as the raiser saying it, so it is
+  // in the language the raiser uses the app in.
+  const inFrench = (await personLanguage(client, ctx.user.user_id)) === "fr";
+  const chatMessage = inFrench
+    ? `Blocage sur « ${task.title} » : ${body.note}${etaDay ? ` (levée prévue le ${etaDay})` : ""}`
+    : message;
 
   if (targets.length) {
     await notifyEach(client, targets, (userId) => ({
@@ -1960,7 +1967,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
         });
         await comms.postMessage(client, {
           groupId: dm.group_id,
-          body: `${message}\n${entityRouteFor(taskId)}`,
+          body: `${chatMessage}\n${entityRouteFor(taskId)}`,
           actor: ctx.user,
           notifyMembers: false,
         });
@@ -1977,7 +1984,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   const postedChannels = [];
   for (const groupId of chatInTest ? [] : body.channel_ids || []) {
     try {
-      await commsForGroups.postMessage(client, { groupId, body: message, actor: ctx.user, notifyMembers: true });
+      await commsForGroups.postMessage(client, { groupId, body: chatMessage, actor: ctx.user, notifyMembers: true });
       postedChannels.push(groupId);
     } catch (err) {
       logger.error({ err, groupId, taskId }, "blockage SmartComm channel post failed");

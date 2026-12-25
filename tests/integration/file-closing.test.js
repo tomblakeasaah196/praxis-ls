@@ -306,7 +306,7 @@ d("closing a file follows its milestones (15758)", () => {
       const calls = told.mock.calls.map(([, args]) => args).filter((a) => a.eventTypeKey === "dossier.closed");
       expect(calls.map((a) => a.userId).sort()).toEqual([person.ops.user_id, person.helper.user_id].sort());
       expect(calls[0]).toMatchObject({ entityRef: `dossier:${again.dossier_id}`, about: { variant: "cancelled", note: WHY } });
-      expect(calls[0].body).toBe("2 tasks closed with it.");
+      expect(calls[0].body).toBe("Tasks closed with it: 2.");
     });
 
     test("the milestone that says the file is closed is completed by it", async () => {

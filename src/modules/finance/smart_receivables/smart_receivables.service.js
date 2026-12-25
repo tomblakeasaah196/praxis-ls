@@ -210,7 +210,7 @@ async function get(client, id) {
 
 /** One page of receipts plus the filter total, for `X-Total-Count`. */
 const listPaged = (client, q) =>
-  repo.listReceipts(client, { clientId: q.client_id, limit: q.limit, offset: q.offset, q: q.q });
+  repo.listReceipts(client, { clientId: q.client_id, limit: q.limit, offset: q.offset, q: q.q, month: q.month });
 
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, q) => (await listPaged(client, q)).rows;

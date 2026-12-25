@@ -348,11 +348,11 @@ describe("Today — the approvals and alerts roll-up", () => {
  * viewport, which is what the class assertions below stand in for until then.
  */
 describe("Today — a long line truncates rather than widening the boxes", () => {
-  it("gives the alert title both `truncate` and `min-w-0`", async () => {
+  it("gives the alert title two lines at most and `min-w-0`", async () => {
     view();
     const title = await screen.findByText("Container left the yard");
 
-    expect(title.className).toContain("truncate");
+    expect(title.className).toContain("line-clamp-2");
     expect(title.className).toContain("min-w-0");
   });
 
@@ -360,7 +360,8 @@ describe("Today — a long line truncates rather than widening the boxes", () =>
     view();
     const ref = await screen.findByText("Purchase request PR-1042");
 
-    expect(ref.className).toContain("truncate");
+    // Two lines at most: what is approved comes last, and one line cut it off.
+    expect(ref.className).toContain("line-clamp-2");
     expect(ref.className).toContain("min-w-0");
   });
 

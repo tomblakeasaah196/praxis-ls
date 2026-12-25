@@ -15,6 +15,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
+import { errMsg } from "@/lib/use-resource";
 import * as React from "react";
 import { useBranding } from "@/app/branding/branding-context";
 import {
@@ -89,7 +90,7 @@ export function MyAppearancePage() {
       applyTextSize(userAppearance.textSize);
       setMsg({
         kind: "err",
-        text: err instanceof ApiError ? err.message : tr("Couldn't save the text size. Try again."),
+        text: err instanceof ApiError ? errMsg(err) : tr("Couldn't save the text size. Try again."),
       });
     } finally {
       setSizeBusy(false);
@@ -112,7 +113,7 @@ export function MyAppearancePage() {
       setMsg({
         kind: "err",
         text:
-          err instanceof ApiError ? err.message : tr("Couldn't save. Try again."),
+          err instanceof ApiError ? errMsg(err) : tr("Couldn't save. Try again."),
       });
     } finally {
       setBusy(false);
@@ -135,7 +136,7 @@ export function MyAppearancePage() {
       setMsg({
         kind: "err",
         text:
-          err instanceof ApiError ? err.message : tr("Couldn't reset. Try again."),
+          err instanceof ApiError ? errMsg(err) : tr("Couldn't reset. Try again."),
       });
     } finally {
       setBusy(false);

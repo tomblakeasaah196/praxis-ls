@@ -29,6 +29,7 @@ const { AnswerVisuals, visualTools, onlyPresentation, PRESENTATION, LOOKUP } = r
 const identityCache = require("../../shared/cache/identity-cache");
 const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
 const { captureIfOurs } = require("../../shared/observability/capture");
+const { appLanguage } = require("../../shared/notifications/mail/language");
 
 /**
  * How many past turns are replayed to the model. Stored history is unbounded —
@@ -344,7 +345,7 @@ const history_ = {
   async save(client, { conversationId, question, answer, sources, trace, visuals }) {
     if (!conversationId) return null;
     try {
-      await convo.addMessage(client, { conversationId, role: "user", content: question });
+      if (question) await convo.addMessage(client, { conversationId, role: "user", content: question });
       if (answer) {
         const row = await convo.addMessage(client, {
           conversationId,
@@ -809,8 +810,9 @@ const SYSTEM_RULES =
   "  figure is not available to them; never estimate or infer it. " +
   "• Name columns as a person would: 'job title', not job_title. " +
   "REPLY LANGUAGE — answer in the language the user wrote in: a question in French gets an answer in French, " +
-  "a question in English an answer in English. Name screens, tabs, buttons and menus in English, exactly as the " +
-  "application shows them. " +
+  "a question in English an answer in English. The titles and labels you give show_figures, show_chart and " +
+  "show_table are in that language too, and so is every status you mention. Name screens, tabs, buttons and " +
+  "menus exactly as the application shows them to this person: APPLICATION LANGUAGE below says in which language. " +
   // ── WRITING QUALITY (audit B6) ────────────────────────────────────────────
   //
   // "Response quality/grammar currently rides entirely on the model." Every
@@ -869,6 +871,8 @@ const SYSTEM_RULES =
   "• Concise business English, correct grammar, complete sentences. British spelling " +
   "  (organise, analyse, colour). No filler openers (\"Certainly!\", \"Great question\"), " +
   "  no restating the question back, no closing offers of further help. " +
+  "• In French, the same in professional French: \"vous\", accents on capitals, and none of the " +
+  "  English words the application has its own French for. " +
   "• Lead with the answer. Put the figure or the finding in the first sentence, then the " +
   "  detail behind it. Never make the reader scroll past a preamble to reach it. " +
   "• Records you read belong on the Table page (show_table), never in a Markdown table or a list " +
@@ -935,12 +939,26 @@ async function offerTools(mine, contextText, { vector, message }) {
   return selectTools(mine, contextText, undefined, { question: message, near });
 }
 
-function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", accessBlock = "", mode, screen = null, hits = [], now = new Date(), timezone = "UTC" }) {
+/**
+ * The language this person's screens are in. A name the assistant gives has to
+ * be the one on the button: until 24/12/2026 every answer named them in English,
+ * and somebody reading Praxis in French looked for « Payment Requests » in a
+ * menu that says « Demandes de décaissement ».
+ */
+const applicationLanguage = (lang) =>
+  lang === "fr"
+    ? "\n\nAPPLICATION LANGUAGE: French. This person sees every screen, tab, button, menu and status in French. " +
+      "Name each by its French name: the one search_help gives in « », or find_screen's title_fr. Never put the English " +
+      "name beside it. When a message does not show its own language, answer in French."
+    : "\n\nAPPLICATION LANGUAGE: English.";
+
+function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", accessBlock = "", mode, screen = null, hits = [], now = new Date(), timezone = "UTC", lang = "en" }) {
   const dynamic =
     // In the per-turn tail, never in SYSTEM_RULES: a date in the static prefix
     // would change the cached bytes every day.
     `\n\nToday is ${todayWords(now, timezone)}.` +
     whoIsAsking(user) +
+    applicationLanguage(lang) +
     // What this person's role does not reach (tool-access.js). Empty for
     // someone who reaches everything.
     accessBlock +
@@ -961,12 +979,22 @@ function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsB
   return { staticPrefix: SYSTEM_RULES, dynamic, full: SYSTEM_RULES + dynamic };
 }
 
-async function ask({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, screen = null, skipRetrieval = false, maskedKeys, allowWrites = true }) {
+/** What the governance gate answers with, on a question and on a Confirm. */
+const unavailable = ({ reason: why }) => `Praxis AI is unavailable: ${why}.`;
+const switchedOff = ({ reason: why }) =>
+  new AppError("AI_ACTION_FORBIDDEN", `Praxis AI could not make this change: ${why}.`, 403);
+
+/**
+ * `asked: false` is a turn Praxis gave itself (the step after a Confirm). Its
+ * words are not the person's, so they are never kept as something they said:
+ * a reopened conversation used to show them, in English, on their side.
+ */
+async function ask({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, screen = null, skipRetrieval = false, maskedKeys, allowWrites = true, asked = true }) {
   // Governance gate (AI_ARCHITECTURE §6): feature enabled + user granted + budget
   // not hard-capped. Nothing hits a model when the gate is closed.
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: feature });
   if (!gate.allowed) {
-    return { answer: `Praxis AI is unavailable: ${gate.reason}.`, actions: [], blocked: true, gate };
+    return { answer: unavailable(gate), actions: [], blocked: true, gate };
   }
   // Tenant-facing grounding (audit A3/A4): a wider block than the old six chunks,
   // with the knowledge base holding its own reserved slots, and NO codebase chunks
@@ -1013,7 +1041,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // The CONTEXT inside it is redacted REASONING-class (audit A1) — see the note
   // on buildSystemPrompt.
   const timezone = await companyTimezone(client);
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone });
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone, lang: await appLanguage(client, user.user_id) });
 
   // ── Conversation memory ──────────────────────────────────────────────────
   // Until 2026-08-01 this array was just [system, user] on every call, so the
@@ -1226,7 +1254,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // of a turn that only made tool calls. Best-effort; never blocks the response.
   const messageId = await history_.save(client, {
     conversationId: history.conversationId,
-    question: message,
+    question: asked ? message : null,
     answer: answer || null,
     sources,
     trace,
@@ -1322,7 +1350,7 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
   // Re-check the governance gate at execution time (feature may have been turned
   // off or the budget hard-capped between propose and confirm).
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: "assistant" });
-  if (!gate.allowed) throw new Error(`Praxis AI could not make this change: ${gate.reason}.`);
+  if (!gate.allowed) throw switchedOff(gate);
 
   const fn = registry && registry[run.action_key];
   if (!fn) throw new Error(`no executor registered for ${run.action_key}`);
@@ -1352,7 +1380,7 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
     if (problems.length) {
       const fields = {};
       for (const pr of problems) if (!fields[pr.field]) fields[pr.field] = [pr.note];
-      throw new AppError("VALIDATION_ERROR", `invalid payload: ${problems.map((pr) => pr.message).join("; ")}`, 422, fields);
+      throw new AppError("VALIDATION_ERROR", "Some details are missing or not valid. Each is marked under its field.", 422, fields);
     }
     payload = edited;
     await client.query(
@@ -1446,6 +1474,7 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
       // Smaller history window for narration (audit 3.8) — 5 turns instead
       // of 20. The narration only needs recent context to recap progress.
       const hist = await convo.recentMessages(client, run.conversation_id, NARRATION_TURNS);
+      const lang = await appLanguage(client, user.user_id);
       // Brief factual narration — no tools, just text. Confirms what was done
       // and recaps progress. The NEXT step is auto-proposed below.
       const sys =
@@ -1453,7 +1482,8 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
         "successfully. Reply in 1-2 short sentences of plain business language (never show UUIDs or " +
         "snake_case field names): confirm what was done, naming the record; then briefly recap what has " +
         "been completed so far. Do NOT ask the user if they want to continue — they do. Do NOT propose " +
-        "next steps in this message — those come separately.";
+        "next steps in this message — those come separately. Write in the language of the user's messages" +
+        (lang === "fr" ? "; when they do not show one, in French. Professional French, with \"vous\"." : ".");
       const nar = await llm.chat({
         client,
         temperature: 0.3,
@@ -1470,21 +1500,26 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
       // Instead of waiting for the user to say "yes, continue", we run a
       // follow-up ask with a synthetic message that tells the model to propose
       // whatever comes next. This eliminates the snooze loop entirely.
-      const autoMsg = "The previous action was just executed successfully. If there is a clear next step in this task, propose it now as an action. If the task is complete, just say so briefly.";
+      // It is in English like every instruction, so it says which language to answer in.
+      const autoMsg =
+        "The previous action was just executed successfully. If there is a clear next step in this task, " +
+        "propose it now as an action. If the task is complete, just say so briefly. Answer in the language " +
+        `of the user's own messages${lang === "fr" ? ", and in French when they do not show one" : ""}.`;
       // Pass the caller's confidentiality tags through (audit E2 — this used to
       // send `allowed: undefined`, silently dropping them), and skip retrieval +
       // condense on this follow-up so auto-continue costs a model call, not a
       // second full recall pass.
-      const followUp = await ask({ client, user, conversationId: run.conversation_id, message: autoMsg, allowed, registry, feature: "assistant", skipRetrieval: true });
+      // @french:keep an instruction to the model, never shown: asked: false keeps it out of the conversation
+      const followUp = await ask({ client, user, conversationId: run.conversation_id, message: autoMsg, allowed, registry, feature: "assistant", skipRetrieval: true, asked: false });
       if (followUp.actions && followUp.actions.length) {
         nextActions = followUp.actions;
         // The follow-up's answer text rides with the narration.
         if (followUp.answer && message) message = message + "\n\n" + followUp.answer;
         else if (followUp.answer) message = followUp.answer;
       } else if (followUp.answer) {
-        // No next action — the task is complete or the model chose to just narrate.
+        // No next action: the task is complete or the model chose to just narrate.
+        // ask() has already kept that answer in the conversation.
         message = message ? message + "\n\n" + followUp.answer : followUp.answer;
-        if (followUp.answer) await convo.addMessage(client, { conversationId: run.conversation_id, role: "assistant", content: followUp.answer });
       }
     }
   } catch (err) {
@@ -1503,7 +1538,7 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
  */
 async function confirmBatch({ client, user, batchId, registry, allowed }) {
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: "assistant" });
-  if (!gate.allowed) throw new Error(`Praxis AI could not make this change: ${gate.reason}.`);
+  if (!gate.allowed) throw switchedOff(gate);
 
   const { rows } = await client.query(
     "SELECT action_run_id FROM ai_action_run WHERE batch_id=$1 AND user_id=$2 AND status='AWAITING_CONFIRM' ORDER BY created_at",
@@ -1913,7 +1948,7 @@ async function recordUsage(client, { user, conversationId, res, feature, callTyp
 async function* askStream({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, screen = null, maskedKeys, allowWrites = true }) {
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: feature });
   if (!gate.allowed) {
-    yield { type: "error", message: `Praxis AI is unavailable: ${gate.reason}.` };
+    yield { type: "error", message: unavailable(gate) };
     yield { type: "done" };
     return;
   }
@@ -1953,7 +1988,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // drift, the static prefix is cacheable via `cachePrefix` below, and the
   // CONTEXT is redacted REASONING-class (audit A1) inside buildSystemPrompt.
   const timezone = await companyTimezone(client);
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone });
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone, lang: await appLanguage(client, user.user_id) });
 
   // ── Conversation memory (same as non-streaming) ──
   const resolvedId = await history_.resolveId(client, { user, conversationId });

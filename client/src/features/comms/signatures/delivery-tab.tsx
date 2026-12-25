@@ -29,6 +29,7 @@ import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/mail-api";
 import { errMsg } from "@/lib/use-resource";
 
@@ -57,6 +58,18 @@ const DETAIL_KEYS = [
   "driver",
 ];
 
+/** The same names as the rows of a file's details, not the check's own keys. */
+const DETAIL_LABEL: Record<string, string> = {
+  path: "Path",
+  kind: "Kind",
+  dimensions: "Dimensions",
+  bytes: "Bytes",
+  loaded: "Loaded",
+  state: "State",
+  url: "Address",
+  driver: "Storage",
+};
+
 function Detail({ step }: { step: api.SignatureDiagnosticStep }) {
   const shown = DETAIL_KEYS.filter(
     (k) => step[k] !== undefined && step[k] !== null && step[k] !== "",
@@ -66,7 +79,7 @@ function Detail({ step }: { step: api.SignatureDiagnosticStep }) {
     <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
       {shown.map((k) => (
         <div key={k} className="flex gap-1.5 text-xs">
-          <dt className="text-muted-foreground">{k.replace(/_/g, " ")}</dt>
+          <dt className="text-muted-foreground">{tr(DETAIL_LABEL[k] || k)}</dt>
           <dd className="break-all font-mono">{String(step[k])}</dd>
         </div>
       ))}
@@ -153,7 +166,7 @@ export function DeliveryTab() {
                     </p>
                     {/* The server's own words. A rephrasing here is a second
                         place for the explanation to go stale. */}
-                    {s.why && <p className="mt-1 text-sm text-muted-foreground">{s.why}</p>}
+                    {s.why && <p className="mt-1 text-sm text-muted-foreground">{serverWords(s.why)}</p>}
                     <Detail step={s} />
                   </div>
                 </div>

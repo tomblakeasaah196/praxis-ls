@@ -33,7 +33,7 @@ bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)
 1. Press **Monitor** in the ribbon.
 2. Press **My Workspace** in the row below it. It opens on [Today](#ws-today).
 3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **My Notes**, **Analytics**,
-   **My HR**, **My Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
+   **My Requests**, **My HR**, **My Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
    swipe them sideways to see them all.
 
 > **Tip:** **My security** is also under your name at the top right, and **View all notifications**
@@ -1301,7 +1301,7 @@ The table's columns:
 | Column | What it shows |
 |---|---|
 | **Date** | The day |
-| **Status** | Present, Late, Absent, On leave, Holiday, Weekend or Off, with the type of leave on a leave day. **Waived** when HR waived a deduction, **Changed by HR** when HR corrected the day |
+| **Status** | Present, Late, Absent, On Leave, On Mission, Suspended, Holiday or Day Off, with the type of leave on a leave day. **Waived** when HR waived a deduction, **Changed by HR** when HR corrected the day |
 | **Clock In** and **Clock Out** | Your first clock-in and last clock-out that day |
 | **Late** | The minutes late |
 | **On Site** | Where you clocked in: **On-site**, **Off-site**, **No worksite** (no worksite is set for you), **Delayed GPS** (the location came after the tap) or **Location Not Verified** (the clock-in carried no location) |
@@ -1341,7 +1341,7 @@ Your clock-in shows in this table the moment you make it.
 
 ## Leave {#ws-my-hr-leave screen=/workspace/my-hr?tab=leave}
 
-Leave has two views: **Leave Balance**, the days you have left of each type of leave, and **My
+Leave has two views: **Leave Balance**, the days you have left of each type of leave, and **My Leave
 Requests**, every leave you have asked for.
 
 ![Your leave balance](shot:ws-my-hr-leave)
@@ -1380,7 +1380,7 @@ How you get your days:
 
    Under the dates, Praxis says what the leave uses, such as *This uses 4 days of 2026, 18.5 left.*, and
    where your days come from.
-4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Requests**
+4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Leave Requests**
    as **Requested**. HR is told.
 
 Weekends and public holidays inside the dates are not counted. When a type of leave needs a document,
@@ -1404,9 +1404,9 @@ needs no document.
 | A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
-## My Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
+## My Leave Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
 
-**My Requests** lists every leave you asked for, newest first, 25 at a time.
+**My Leave Requests** lists every leave you asked for, newest first, 25 at a time.
 
 ![Your leave requests](shot:ws-my-hr-leave-requests)
 
@@ -1426,7 +1426,7 @@ needs no document.
 
 ### Withdraw or Cancel Leave {#ws-cancel-leave}
 
-1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Requests**.
+1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Leave Requests**.
 2. On the request, press **Withdraw Request** (not answered yet) or **Cancel Leave** (approved).
 3. **Withdraw this request?** or **Cancel this leave?** opens and says how many days go back to your
    balance. Type why in **Reason for Cancelling**, in a few words.
@@ -1947,7 +1947,8 @@ offered to you here.
 2. Choose your **Department**, and say why in **Justification**.
 3. For each thing to buy, choose the item, then enter the quantity and the unit price. Press **Add item**
    for another.
-4. Press **Create request**. The request is a draft, and it opens.
+4. Press **Create request**. A request without a reason, or a line without an item, is not created: the form
+   says what is missing. The request is a draft, and it opens.
 5. Press **Submit**, and confirm. Procurement approves it and raises the order.
 
 #### Messages You May See
@@ -1961,7 +1962,7 @@ offered to you here.
 | You can raise an operations request only on a file you work on. Ask Finance to raise it for you. | The file is not one you own or have an open task on. | Choose one of your files, or ask Finance. |
 | Choose the operations file this money is for | An operations request needs its file. | Choose the file. |
 | Finance validates, approves and pays a request. You can submit it or reopen it. | You tried a step that is Finance's. | Nothing. Finance decides. |
-| Only Finance can write off an advance. Record a receipt, or return the cash. | A write-off is Finance's decision. | Record a receipt, or return the cash. |
+| Only Finance can write off an advance. Declare a receipt, or the cash you returned. | A write-off is Finance's decision. | Declare a receipt, or the cash you returned. |
 
 #### Related
 
@@ -3111,7 +3112,7 @@ as: brice
 crop: viewport
 sources: client/src/features/hr/my-hr-paged.tsx
 marks:
-  1: navigation "Leave views" | Leave Balance and My Requests
+  1: navigation "Leave views" | Leave Balance and My Leave Requests
   2: text "2026: 27.5 earned, 5 taken" | Where the days come from
   3: button "Request Leave" | Ask HR for leave
 ```

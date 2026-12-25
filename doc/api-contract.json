@@ -5196,6 +5196,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/proformas/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/proformas/advances": {
       "auth": true,
       "rbac": true,

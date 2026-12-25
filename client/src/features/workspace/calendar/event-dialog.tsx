@@ -73,6 +73,7 @@ import {
   tenantTimeFmt,
   tenantWallInput,
 } from "../time";
+import { firstDay } from "./dates";
 import { describeRule } from "../repeat";
 import { EVENT_TYPE_OPTIONS, humanizeType } from "../labels";
 import { RepeatField } from "../repeat-field";
@@ -323,7 +324,7 @@ export function EventDialog({
           else rest.push(text);
         }
         setFieldErrors(next);
-        setError(rest.length ? rest.join(" ") : asSentence(err.message || "Check the fields below."));
+        setError(rest.length ? rest.join(" ") : asSentence(err.message || tr("Check the fields below.")));
         return;
       }
       const message = errMsg(err);
@@ -678,13 +679,15 @@ function EventSummary({ event, timeZone }: { event: CalendarEvent; timeZone: str
 
 /** "Tue 15 Sep 2026" on the tenant's clock, day first. */
 function dayFmt(value: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(dateLocale(), {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
+  return firstDay(
+    new Intl.DateTimeFormat(dateLocale(), {
+      timeZone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(value)),
+  );
 }
 
 /** A tenant-local day cell's `YYYY-MM-DD` plus a time of day. */

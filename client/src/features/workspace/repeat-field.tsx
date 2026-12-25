@@ -78,7 +78,7 @@ export function RepeatField({
           >
             {REPEAT_KINDS.map((k) => (
               <option key={k.value} value={k.value}>
-                {tr(k.label)}
+                {trc(k.label, "repeat")}
               </option>
             ))}
           </Select>

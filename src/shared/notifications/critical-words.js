@@ -10,7 +10,7 @@
 "use strict";
 
 const CRITICAL_FR = {
-  "document_signature.disowned": "signature de document contestée",
+  "document_signature.disowned": "signature de document désavouée",
   "field_visibility.changed": "visibilité d'un champ modifiée",
   "mailbox.access.granted": "accès à une boîte aux lettres accordé",
   "mailbox.access.revoked": "accès à une boîte aux lettres retiré",

@@ -238,7 +238,11 @@ function reportReference(now, timeZone) {
  * downloads, as its text alone.
  */
 async function exportReport(client, { user, body }) {
-  const { reportLayout } = require("../../../services/documents/templates/ai-report");
+  const { reportLayout, languageOf } = require("../../../services/documents/templates/ai-report");
+  const { inWords } = require("./answer-in-words");
+  // The report is in the language of its text. The page's words are used when
+  // that is the page's language too, so one report is never in two.
+  const words = body.language === languageOf(body.markdown) ? { language: body.language, columns: body.columns, values: body.values } : {};
   const { resolveContext } = require("../../../services/spreadsheet");
   const templates = require("../../documents/template/template.service");
   const tables = [];
@@ -252,7 +256,7 @@ async function exportReport(client, { user, body }) {
     const governance = require("../governance/governance.service");
     for (const table of Array.isArray(visuals.tables) ? visuals.tables : []) {
       try {
-        tables.push(await replayTable(client, { user, registry, table, onLive: governance.onLedger, ceiling: REPORT_ROWS }));
+        tables.push(inWords(await replayTable(client, { user, registry, table, onLive: governance.onLedger, ceiling: REPORT_ROWS }), words));
       } catch (err) {
         // A table that cannot be read again (no record of how it was read, or
         // a read this person may no longer run) is left out of the report: the

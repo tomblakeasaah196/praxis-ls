@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, Spinner } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
-import { dateDmy } from "@/lib/format";
+import { dateDmy, fileSizeFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/smartcomm-api";
 import { useObjectUrl } from "./use-object-url";
@@ -146,11 +146,7 @@ export function PhotoViewer({
   );
 }
 
-function fileSize(bytes?: number | null): string {
-  if (!bytes) return "";
-  if (bytes < 1024 * 1024) return tv("{{n}} KB", { n: Math.max(1, Math.round(bytes / 1024)) });
-  return tv("{{n}} MB", { n: (bytes / (1024 * 1024)).toFixed(1) });
-}
+const fileSize = (bytes?: number | null): string => (bytes ? fileSizeFmt(bytes) : "");
 
 /** One kind of a conversation's attachments, a page at a time. */
 function useSharedPages(groupId: string, kind: "PHOTOS" | "FILES", enabled: boolean) {

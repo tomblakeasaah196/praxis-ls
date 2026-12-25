@@ -30,6 +30,7 @@ import { Callout } from "@/components/ui/callout";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/mail-api";
 import type { ExtraRecipient } from "./recipient-field";
@@ -58,14 +59,14 @@ export function SyncWarning({ mailbox, onRetried }: { mailbox: api.Mailbox; onRe
   // Retrying is POST /mail/connections/:id/sync, MOD-72 `edit` (audit M12).
   const can = useCan("MOD-72");
   if (mailbox.status !== "ERROR") return null;
-  const reason = mailbox.last_error || mailbox.last_failure_reason || tr("No reason was given.");
+  const reason = serverWords(mailbox.last_error || mailbox.last_failure_reason) || tr("No reason was given.");
   const at = whenFailed(mailbox.last_failure_at || mailbox.last_sync_at);
   const retry = async () => {
     setBusy(true);
     setFailed(null);
     try {
       const r = await api.syncConnection(mailbox.email_connection_id);
-      if (r && r.error) setFailed(r.error);
+      if (r && r.error) setFailed(serverWords(r.error));
       else onRetried?.();
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));

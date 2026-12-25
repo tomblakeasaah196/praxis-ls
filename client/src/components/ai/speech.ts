@@ -19,7 +19,7 @@
  */
 import * as React from "react";
 import { whichLanguage } from "@praxis/shared/text/which-language";
-import i18n from "@/lib/i18n";
+import i18n, { tr, tv } from "@/lib/i18n";
 
 /**
  * The language a voice or a recogniser is told to use. Always told: left to
@@ -100,28 +100,28 @@ export function speechFailure(code: string | undefined): string | null {
       return null; // stopped on purpose, by the person or by a newer request
     case "not-allowed":
     case "service-not-allowed":
-      return "The microphone is blocked for this site. Allow it in the browser's site settings, then try again.";
+      return tr("The microphone is blocked for this site. Allow it in the browser's site settings, then try again.");
     case "no-speech":
-      return "No speech was heard. Tap the microphone and speak again.";
+      return tr("No speech was heard. Tap the microphone and speak again.");
     case "audio-capture":
-      return "No microphone was found on this device.";
+      return tr("No microphone was found on this device.");
     case "network":
-      return "Dictation could not reach the browser's speech service. Check the connection and try again.";
+      return tr("Dictation could not reach the browser's speech service. Check the connection and try again.");
     case "language-not-supported":
     case "language-unavailable":
-      return "This browser cannot dictate or read aloud in that language.";
+      return tr("This browser cannot dictate or read aloud in that language.");
     case "no-french-voice":
-      return "No French voice was found on this device, so this may not sound right. You can add one in the device's language settings.";
+      return tr("No French voice was found on this device, so this may not sound right. You can add one in the device's language settings.");
     case "no-english-voice":
-      return "No English voice was found on this device, so this may not sound right. You can add one in the device's language settings.";
+      return tr("No English voice was found on this device, so this may not sound right. You can add one in the device's language settings.");
     case "synthesis-unavailable":
     case "synthesis-failed":
     case "audio-busy":
-      return "This device could not read the answer aloud. Try again in a moment.";
+      return tr("This device could not read the answer aloud. Try again in a moment.");
     case "start-failed":
-      return "Dictation could not start. Try again in a moment.";
+      return tr("Dictation could not start. Try again in a moment.");
     default:
-      return `The browser stopped the speech feature (${code}).`;
+      return tv("The browser stopped the speech feature ({{code}}).", { code });
   }
 }
 
@@ -304,7 +304,7 @@ export function useDictation(
       const blocked = (e as { name?: string }).name === "NotAllowedError";
       fail.current?.(
         speechFailure(blocked ? "not-allowed" : "start-failed") ??
-          "Dictation could not start.",
+          tr("Dictation could not start."),
       );
     }
   }, []);

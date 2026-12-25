@@ -14,13 +14,12 @@ import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { FilePicker } from "@/components/ui/image-upload";
 import { compressImage } from "@/lib/image-compress";
+import { fileSizeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 import { PaperclipIcon } from "@/components/ui/icons";
 import type { AttachmentTray as Tray } from "@/lib/mail-api";
-
-const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(1)} MB`;
 
 export const MAIL_ATTACHMENT_ACCEPT =
   "application/pdf,image/*,.doc,.docx,.xls,.xlsx,text/plain,text/csv";
@@ -60,12 +59,12 @@ export function AttachmentTray({
             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs"
           >
             <span className="max-w-52 truncate">{a.filename || tr("file")}</span>
-            <span className="num text-muted-foreground">{mb(Number(a.size_bytes || 0))}</span>
+            <span className="num text-muted-foreground">{fileSizeFmt(Number(a.size_bytes || 0))}</span>
             <button
               type="button"
               disabled={busy}
               onClick={() => onRemove(a.email_attachment_id)}
-              aria-label={`${tr("Remove")} ${a.filename || tr("attachment")}`}
+              aria-label={tv("Remove {{name}}", { name: a.filename || tr("attachment") })}
               className="rounded px-0.5 text-muted-foreground hover:text-foreground disabled:opacity-40"
             >
               ×
@@ -89,7 +88,7 @@ export function AttachmentTray({
           />
         </div>
         <span className="num text-[0.6875rem] text-muted-foreground">
-          {`${mb(tray.total_bytes)} ${tr("of")} ${mb(tray.limit_bytes)}`}
+          {tv("{{used}} of {{limit}}", { used: fileSizeFmt(tray.total_bytes), limit: fileSizeFmt(tray.limit_bytes) })}
         </span>
         {tray.offer_secure_link && (
           <Pill tone="warn">{tr("Large: a secure link would be better")}</Pill>

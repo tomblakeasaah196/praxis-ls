@@ -143,7 +143,7 @@ function ProcessorList({ title, rows }: { title: string; rows: CallProcessor[] }
           <li key={`${p.vendor}-${p.role}`}>
             <span className="font-medium">{p.name}</span>{" "}
             <span className="text-muted-foreground">
-              · {tr(ROLE_LABEL[p.role] ?? p.role)} · {p.country}
+              · {tr(ROLE_LABEL[p.role] ?? p.role)} · {tr(p.country)}
             </span>
           </li>
         ))}

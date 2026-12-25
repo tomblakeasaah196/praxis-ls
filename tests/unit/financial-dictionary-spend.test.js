@@ -293,7 +293,7 @@ describe("proof obligations", () => {
     expect(msg).toContain("#D263");
     expect(msg).toContain("always requires a receipt");
     expect(msg).toContain("cash request CR-1");
-    expect(msg).toContain("85000");
+    expect(msg).toContain("85,000");
     expect(msg).toContain("PORT_TERMINAL");
   });
 });

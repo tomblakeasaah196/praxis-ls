@@ -194,8 +194,8 @@ function draftPair(stillRequired, asked) {
   if (!said) return null;
   const missing = stillRequired.map((f) => labelPair(f)[1]).join(", ");
   return [said, asked.finance && asked.names.length
-    ? `La fiche client est un brouillon. La finance doit la compléter avant la première facture\u00a0: ${missing}.`
-    : `La fiche client est un brouillon. Personne à la finance n'a pu être prévenu. À faire compléter avant la première facture\u00a0: ${missing}.`];
+    ? `La fiche client est un brouillon. Les Finances doivent la compléter avant la première facture\u00a0: ${missing}.`
+    : `La fiche client est un brouillon. Personne aux Finances n'a pu être prévenu. À faire compléter avant la première facture\u00a0: ${missing}.`];
 }
 
 /** Tell the owner what the win did and what is left for them. */

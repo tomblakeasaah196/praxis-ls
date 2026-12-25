@@ -21,7 +21,7 @@ import * as React from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./geo-map.css";
-import { tr } from "@/lib/i18n";
+import { screenLang, tr } from "@/lib/i18n";
 import type { GeoMapProps, GeoPin, GeoTone } from "./geo-map";
 
 /** Pins nearer than this many pixels are grouped. */
@@ -167,6 +167,16 @@ export default function GeoMapView({ pins, fences = [], tileUrl, label }: GeoMap
       tileLayer.current = null;
     };
   }, [drawPins]);
+
+  /* Leaflet writes its two buttons in English, once: they are named again when the reader's language is. */
+  const lang = screenLang();
+  React.useEffect(() => {
+    for (const [cls, name] of [["in", tr("Zoom in")], ["out", tr("Zoom out")]]) {
+      const button = host.current?.querySelector(`.leaflet-control-zoom-${cls}`);
+      button?.setAttribute("title", name);
+      button?.setAttribute("aria-label", name);
+    }
+  }, [lang, drawPins]);
 
   /* The street tiles. */
   React.useEffect(() => {

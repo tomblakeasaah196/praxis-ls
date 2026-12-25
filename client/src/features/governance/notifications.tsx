@@ -301,7 +301,7 @@ function PreferencesPanel() {
             }}
             disabled={busy}
           >
-            {tr("Discard")}
+            {trc("Discard", "changes")}
           </Button>
         )}
         <Button onClick={save} loading={busy} disabled={!dirty || busy}>
@@ -537,7 +537,7 @@ export function NotificationsPage() {
       render: (r) => (
         <RowActions>
           {r.read_at ? (
-            <Pill tone="mute">{tr("Read")}</Pill>
+            <Pill tone="mute">{trc("Read", "notification")}</Pill>
           ) : (
             <Button
               size="sm"
@@ -546,7 +546,7 @@ export function NotificationsPage() {
               disabled={busy === r.notification_id}
               onClick={() => markRead(r.notification_id)}
             >
-              {tr("Mark Read")}
+              {trc("Mark Read", "notification")}
             </Button>
           )}
         </RowActions>
@@ -627,7 +627,7 @@ export function NotificationsPage() {
           </KpiRow>
           <div className="mb-3 flex flex-wrap gap-1.5">
             {[
-              { k: false, label: trc("All", "notifications") },
+              { k: false, label: trc("All", "feminine") },
               { k: true, label: trc("Unread", "notifications") },
             ].map((o) => (
               <button
@@ -676,14 +676,14 @@ export function NotificationsPage() {
                 ))}
               </Select>
             </Field>
-            <Field label={tr("From")}>
+            <Field label={trc("From", "date")}>
               <DateField
                 value={filters.from}
                 max={filters.to || undefined}
                 onChange={(v) => set("from", v)}
               />
             </Field>
-            <Field label={tr("To")}>
+            <Field label={trc("To", "date")}>
               <DateField
                 value={filters.to}
                 min={filters.from || undefined}

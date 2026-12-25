@@ -18,8 +18,14 @@
  */
 import { Link } from "react-router-dom";
 import { Callout } from "@/components/ui/callout";
-import { tr } from "@/lib/i18n";
+import { tr, trx } from "@/lib/i18n";
 import type { SignatureGap } from "@/lib/mail-api";
+
+/** Who to ask, as a whole sentence: « Demandez aux RH », « Demandez à un administrateur ». */
+const ASK: Record<string, string> = {
+  HR: "Ask HR.",
+  "an administrator": "Ask an administrator.",
+};
 
 export function GapsPanel({ gaps }: { gaps: SignatureGap[] }) {
   if (!gaps.length) return null;
@@ -39,19 +45,20 @@ export function GapsPanel({ gaps }: { gaps: SignatureGap[] }) {
         {/* The caller's own first: it is the half they can finish now. */}
         {[...mine, ...others].map((g) => (
           <li key={g.key} className="text-sm">
-            {g.href ? (
-              <Link className="font-medium underline" to={g.href}>
-                {tr(g.label)}
-              </Link>
-            ) : (
-              <span className="font-medium">{tr(g.label)}</span>
-            )}
-            <span className="text-muted-foreground">
-              {": "}
-              {g.actionable
-                ? tr(g.hint)
-                : tr("Ask {owner}.").replace("{owner}", tr(g.owner))}
-            </span>
+            {trx("{{label}}: {{value}}", {
+              label: g.href ? (
+                <Link className="font-medium underline" to={g.href}>
+                  {tr(g.label)}
+                </Link>
+              ) : (
+                <span className="font-medium">{tr(g.label)}</span>
+              ),
+              value: (
+                <span className="text-muted-foreground">
+                  {tr(g.actionable ? g.hint : ASK[g.owner] || "Ask an administrator.")}
+                </span>
+              ),
+            })}
             {/*
               NO LINK, SO SAY WHERE IT LIVES.
               A gap without an href is one of two things: not the reader's to
@@ -62,7 +69,7 @@ export function GapsPanel({ gaps }: { gaps: SignatureGap[] }) {
               is not offered.
             */}
             {!g.href && g.where && (
-              <span className="micro block text-muted-foreground">{g.where}</span>
+              <span className="micro block text-muted-foreground">{tr(g.where)}</span>
             )}
           </li>
         ))}

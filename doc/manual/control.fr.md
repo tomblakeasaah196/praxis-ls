@@ -270,7 +270,7 @@ L'alerte passe dans **Waived**, avec votre motif et votre nom, et l'Audit Log l'
 | Nothing open | Tous les contrôles exécutés sont revenus sans problème | Rien |
 | Checks finished. | Les contrôles ont été relancés | Lisez les cartes |
 | Request recorded. TEST mode holds the email: nothing is delivered. | Vous êtes dans TEST | Passez dans LIVE pour l'envoyer |
-| No mailbox to send from. | Votre entreprise n'a pas de boîte mail connectée | Connectez-en une d'abord dans Smart Comms |
+| No mailbox to send from. (« Aucune boîte aux lettres pour envoyer. ») | Votre entreprise n'a pas de boîte aux lettres connectée | Connectez-en une d'abord dans Smart Comms (« Communications ») |
 
 ## Utilisateurs {#ctl-users screen=/control/users}
 
@@ -512,7 +512,7 @@ activé. Les auditeurs ne sont pas concernés.
 3. Appuyez sur **Send Invitation** (« Envoyer l'invitation »).
 
 Jusqu'à ce jour, il lit tout votre Audit Log et peut poser une question à n'importe quel membre du personnel
-dans Smart Comms. **Read Conversations** (« Lire les conversations ») montre ce qu'il a demandé.
+dans Smart Comms (« Communications »). **Read Conversations** (« Lire les conversations ») montre ce qu'il a demandé.
 
 [Vidéo : ajouter un auditeur](video:ctl1-people-and-access@06:44)
 

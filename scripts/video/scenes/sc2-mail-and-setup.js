@@ -52,7 +52,7 @@ module.exports = {
   id: "sc2-mail-and-setup",
   file: "Praxis-LS-06-Smart-Comms-2-FR-EN",
   meta: { title: "Praxis LS · Smart Comms, partie 2 : votre courrier, vos clients et votre messagerie / Smart Comms, Part 2: Mail, Client Inbox and Email Setup", artist: "JBS Praxis" },
-  help: { title: { fr: "Smart Comms, partie 2 : votre courrier, vos clients et votre messagerie", en: "Smart Comms, Part 2: Mail, Client Inbox and Email Setup" }, series: "Smart Comms", part: 2, parts: 2 },
+  help: { title: { fr: "Communications, partie 2 : votre messagerie, vos clients et votre configuration e-mail", en: "Smart Comms, Part 2: Mail, Client Inbox and Email Setup" }, series: "Smart Comms", part: 2, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Smart Comms · Partie 2",
     title: "Votre courrier, vos clients et votre messagerie",
@@ -98,7 +98,7 @@ module.exports = {
     },
 
     {
-      name: "Le courrier",
+      name: "La messagerie",
       en: "Mail",
       shots: [{
         kind: "desktop", as: "nadege", start: "/comms/mail", ground: fresh, setup: quiet,
@@ -215,7 +215,7 @@ module.exports = {
     },
 
     {
-      name: "Relier une boîte mail",
+      name: "Connecter une boîte aux lettres",
       en: "Connecting a mailbox",
       shots: [{
         kind: "desktop", as: "josiane", start: "/comms/setup", env: "sandbox", ground: fresh, setup: quiet,

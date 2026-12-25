@@ -51,7 +51,8 @@ function applyBadge(count) {
 
 /*
  * The call ring's own words (calls audit A14, PR-4). The server sends English
- * and `data.kind`; the words are the device's, keyed by `navigator.language`,
+ * and `data.kind`; the words are in the language the person uses the app in
+ * (`lang` in the payload), else in the device's (`navigator.language`),
  * and the caller's NAME (the title) needs no translation.
  *
  *   kind "call_ring"    a call is ringing for this person ("call" = older server)
@@ -63,13 +64,13 @@ const CALL_STRINGS = {
     body: "Incoming call", accept: "Answer", decline: "Decline",
     answered: "Answered on another device", answeredHere: "Call answered",
     missed: "Missed call", ended: "Call ended",
-    test: "Test ring", testBody: "This device can ring for calls.",
+    colon: ": ", test: "Test ring", testBody: "This device can ring for calls.",
   },
   fr: {
     body: "Appel entrant", accept: "Répondre", decline: "Refuser",
-    answered: "Répondu sur un autre appareil", answeredHere: "Appel répondu",
+    answered: "Appel pris sur un autre appareil", answeredHere: "Appel pris",
     missed: "Appel manqué", ended: "Appel terminé",
-    test: "Sonnerie de test", testBody: "Cet appareil peut sonner pour les appels.",
+    colon: "\u00a0: ", test: "Sonnerie de test", testBody: "Cet appareil peut sonner pour les appels.",
   },
 };
 
@@ -141,7 +142,7 @@ async function closeExpiredRings() {
 }
 
 function missedTitle(d, words) {
-  return d && d.caller_name ? `${words.missed}: ${d.caller_name}` : words.missed;
+  return d && d.caller_name ? `${words.missed}${words.colon}${d.caller_name}` : words.missed;
 }
 
 /** A quiet line in place of the ring (same tag, so it replaces it). */
@@ -234,7 +235,7 @@ async function handleCallTest(data, words) {
 /*
  * The call-summary push (calls audit A11). The server sends English plus
  * `data.kind = "call_summary"` and the facts; the sentence is rebuilt here in
- * the device's language, with a day-first date in the device's own timezone.
+ * the reader's language, with a day-first date in the device's own timezone.
  */
 const CALL_SUMMARY_STRINGS = {
   en: { title: "Call summary ready", with: "Your call with {name}", plain: "Your call", when: " on {date} at {time}", tail: ". Review and send the summary." },
@@ -264,7 +265,7 @@ self.addEventListener("push", (event) => {
   } catch (_e) {
     data = { title: "Notification", body: event.data ? event.data.text() : "" };
   }
-  const lang = String((self.navigator && self.navigator.language) || "en").slice(0, 2);
+  const lang = String(data.lang || (self.navigator && self.navigator.language) || "en").slice(0, 2);
   const kind = data.data && data.data.kind;
   const callWords = CALL_STRINGS[lang] || CALL_STRINGS.en;
 

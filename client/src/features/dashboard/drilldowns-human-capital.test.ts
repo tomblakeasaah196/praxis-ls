@@ -145,9 +145,9 @@ describe("buildPayrollDrill", () => {
   it("puts the in-flight runs first — that is what the tile was opened for", () => {
     const d = buildPayrollDrill(runs, null, "XAF");
     expect(d.badge.text).toBe("2 in flight");
-    expect(d.rows[0].cells[0]).toBe("2026-09");
-    expect(d.rows[1].cells[0]).toBe("2026-05");
-    expect(d.rows[2].cells[0]).toBe("2026-08"); // settled last
+    expect(d.rows[0].cells[0]).toBe("September 2026");
+    expect(d.rows[1].cells[0]).toBe("May 2026");
+    expect(d.rows[2].cells[0]).toBe("August 2026"); // settled last
   });
 
   it("renders the payslip figures when the reader may see them", () => {

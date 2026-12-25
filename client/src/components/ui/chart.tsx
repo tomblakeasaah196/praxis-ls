@@ -313,6 +313,7 @@ export function SeriesBars({
   series,
   height,
   formatValue,
+  counts,
   onPointClick,
   selectedLabel,
 }: {
@@ -320,6 +321,8 @@ export function SeriesBars({
   series: BarsSeries[];
   height?: number;
   formatValue?: (v: number) => string;
+  /** The values are whole things (tasks, files): the axis never marks half of one. */
+  counts?: boolean;
   /** Optional direct manipulation for charts whose bars reveal detail. Always
    *  pair it with labelled controls outside the SVG for keyboard access. */
   onPointClick?: (point: BarsPoint, index: number) => void;
@@ -333,6 +336,7 @@ export function SeriesBars({
         series={series}
         height={height}
         formatValue={formatValue}
+        counts={counts}
         onPointClick={onPointClick}
         selectedLabel={selectedLabel}
       />
@@ -376,12 +380,15 @@ export function Trend({
   data,
   height,
   formatValue,
+  counts,
   valueLabel,
   benchmarkLabel,
 }: {
   data: TrendPoint[];
   height?: number;
   formatValue?: (v: number) => string;
+  /** The values are whole things (tasks, files): the axis never marks half of one. */
+  counts?: boolean;
   valueLabel?: string;
   benchmarkLabel?: string;
 }) {
@@ -391,6 +398,7 @@ export function Trend({
         data={data}
         height={height}
         formatValue={formatValue}
+        counts={counts}
         valueLabel={valueLabel}
         benchmarkLabel={benchmarkLabel}
       />

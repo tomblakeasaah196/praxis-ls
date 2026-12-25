@@ -8,7 +8,7 @@
  * Shown only to somebody with a team in a round being scored or released.
  */
 import * as React from "react";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -40,7 +40,7 @@ export function TeamReviews({ team, onSaved }: { team: ReturnType<typeof useReso
               <Button
                 size="sm"
                 variant={r.to_do ? "default" : "outline"}
-                aria-label={`${action(r)}: ${r.employee_name || ""}`}
+                aria-label={tv("{{label}}: {{value}}", { label: action(r), value: r.employee_name || "" })}
                 onClick={() => setOpen(r.appraisal_review_id)}
               >
                 {action(r)}

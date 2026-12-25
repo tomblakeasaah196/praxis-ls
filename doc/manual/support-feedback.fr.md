@@ -24,12 +24,12 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
 | Le rail, à gauche | Appuyez sur **Report a Problem** |
 | Le menu de votre compte | Appuyez sur votre nom en haut à droite, puis sur **Report a Problem** |
 | L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help) |
-| Sur un téléphone | Appuyez sur votre photo en haut à droite, puis sur **Report a Problem**. L'aide, sous **Quick actions**, se termine aussi par ce bouton |
+| Sur un téléphone | Appuyez sur votre photo en haut à droite, puis sur **Report a Problem**. L'aide, sous **Quick actions** (« Actions rapides »), se termine aussi par ce bouton |
 | [Support & Feedback](/support) | Appuyez sur **Report a Problem** en haut de la page |
 
-[Vidéo : Report a Problem depuis le menu de votre compte et depuis l'aide](video:mt2-support@03:16)
+[Vidéo : signaler un problème depuis le menu de votre compte et depuis l'aide](video:mt2-support@03:16)
 
-[Vidéo : Report a Problem sur un téléphone](video:mt2-support@03:31)
+[Vidéo : signaler un problème sur un téléphone](video:mt2-support@03:31)
 
 ### Envoyer un ticket {#sf-send}
 
@@ -54,7 +54,7 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
    proforma imprime une mauvaise date d'échéance`. Il faut au moins trois caractères.
 4. Dans **Details** (« Détails »), dites ce qui s'est passé, ce que vous attendiez, et la fiche concernée,
    par exemple un numéro de dossier.
-5. Ajoutez des **Screenshots** (« Captures d'écran ») : faites glisser des images sur le cadre, appuyez sur **Choose a file** (« Choisir un fichier »), ou
+5. Ajoutez des **Screenshots** (« Captures d'écran ») : faites glisser des images sur le cadre, appuyez sur **Choose a file** (« Choisissez un fichier »), ou
    copiez une image de votre écran et appuyez sur le bouton presse-papiers sous le cadre, **Paste an image**
    (« Coller une image »), puis sur `Ctrl+V` quand il affiche **Press Ctrl+V now** (« Appuyez sur Ctrl+V
    maintenant »). Jusqu'à 5 images, de 10 Mo chacune. Chacune affiche son pourcentage, puis **Upload
@@ -73,11 +73,11 @@ n'avez pas besoin d'expliquer où vous étiez.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Ticket sent. Praxis answers in the ticket and in your notifications. | Votre ticket est parvenu à l'équipe Praxis. | Rien. Appuyez sur **Open** pour le voir. |
-| That file is 12.4 MB. The limit here is 10 MB. | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
-| That file type isn't accepted here: choose a file instead. | Seules les images peuvent être envoyées : PNG, JPEG, WebP ou GIF. | Envoyez plutôt une capture d'écran du document. |
-| No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | Il n'y avait aucune image à coller. | Copiez d'abord une image de l'écran, puis appuyez à nouveau sur **Paste an image**. |
-| **Send to Praxis** cannot be pressed | Le résumé fait moins de trois caractères, ou une capture est encore en cours d'envoi. | Complétez le résumé, ou attendez **Upload complete**. |
+| Ticket sent. Praxis answers in the ticket and in your notifications. (« Ticket envoyé. Praxis répond dans le ticket et dans vos notifications. ») | Votre ticket est parvenu à l'équipe Praxis. | Rien. Appuyez sur **Open** pour le voir. |
+| That file is 12.4 MB. The limit here is 10 MB. (« Ce fichier fait 12,4 Mo. La limite ici est de 10 Mo. ») | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
+| That file type isn't accepted here: choose a file instead. (« Ce type de fichier n'est pas accepté ici : choisissez plutôt un fichier accepté. ») | Seules les images peuvent être envoyées : PNG, JPEG, WebP ou GIF. | Envoyez plutôt une capture d'écran du document. |
+| No image on the clipboard. Copy one with Ctrl+C first, or choose a file. (« Aucune image dans le presse-papiers. Copiez-en une avec Ctrl+C d'abord, ou choisissez un fichier. ») | Il n'y avait aucune image à coller. | Copiez d'abord une image de l'écran, puis appuyez à nouveau sur **Paste an image**. |
+| **Send to Praxis** (« Envoyer à Praxis ») reste grisé | Le résumé fait moins de trois caractères, ou une capture est encore en cours d'envoi. | Complétez le résumé, ou attendez **Upload complete**. |
 
 [Vidéo : envoyer un ticket avec une capture d'écran](video:mt2-support@00:30)
 
@@ -92,15 +92,15 @@ Feedback** (« Support & retours »).
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **Ticket** | Son résumé, avec les premiers mots de ses détails en dessous |
-| **Type** | Le type de ticket, par exemple **Bug** ou **Feature** |
-| **Status** | Où il en est ([Statuts](#sf-statuses)) |
-| **Raised By** | Qui l'a envoyé |
-| **Raised** | Le jour de l'envoi |
-| **Rating** | La note que votre entreprise a donnée à la résolution, en étoiles, ou **Rate the Fix** (« Noter la résolution ») une fois le ticket résolu |
+| **Type** | Le type de ticket, par exemple **Bug** (« Anomalie ») ou **Feature** (« Amélioration ») |
+| **Status** (« Statut ») | Où il en est ([Statuts](#sf-statuses)) |
+| **Raised By** (« Soumis par ») | Qui l'a envoyé |
+| **Raised** (« Soumis le ») | Le jour de l'envoi |
+| **Rating** (« Note ») | La note que votre entreprise a donnée à la résolution, en étoiles, ou **Rate the Fix** (« Noter la résolution ») une fois le ticket résolu |
 
 Les quatre chiffres au-dessus de la liste comptent les tickets : **Total Tickets** (« Total des tickets »),
-**Open** (« Ouvert », tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolu ») et **Declined**
-(« Refusé »). Appuyez sur un chiffre pour n'afficher que ces tickets, et appuyez à nouveau dessus pour les
+**Open** (« Ouverts », tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolus ») et **Declined**
+(« Refusés »). Appuyez sur un chiffre pour n'afficher que ces tickets, et appuyez à nouveau dessus pour les
 afficher tous. **Search tickets** (« Rechercher un ticket ») trouve un ticket par son résumé, ses détails,
 son type ou la personne qui l'a ouvert.
 
@@ -110,17 +110,17 @@ Les tickets sont les vrais tickets de votre entreprise, dans LIVE comme dans TES
 
 ### Statuts {#sf-statuses}
 
-| Statut | Ce qu'il signifie | Êtes-vous prévenu ? |
+| Statut | Ce qu'il signifie | Une notification ? |
 |---|---|---|
-| **New** | Envoyé. L'équipe Praxis ne l'a pas encore ouvert | |
-| **Received** | L'équipe Praxis l'a lu et il est dans sa file d'attente | |
-| **In Progress** | L'équipe Praxis y travaille | Oui : "Praxis is working on your ticket" |
-| **Resolved** | Corrigé, ou une réponse a été donnée | Oui : "Your ticket is resolved" |
-| **Declined** | L'équipe Praxis ne le fera pas. La raison est dans le ticket | Oui : "Your ticket was declined" |
+| **New** (« Nouveau ») | Envoyé. L'équipe Praxis ne l'a pas encore ouvert | |
+| **Received** (« Reçu ») | L'équipe Praxis l'a lu et il est dans sa file d'attente | |
+| **In Progress** (« En cours ») | L'équipe Praxis y travaille | Oui : « Praxis traite votre ticket » |
+| **Resolved** (« Résolu ») | Corrigé, ou une réponse a été donnée | Oui : « Votre ticket est résolu » |
+| **Declined** (« Refusé ») | L'équipe Praxis ne le fera pas. La raison est dans le ticket | Oui : « Votre ticket n'est pas retenu » |
 
 La personne qui a ouvert le ticket est prévenue dans ses notifications ([Notifications](#gs-notifications)),
 et par e-mail ou sur son téléphone si elle l'a choisi. Chaque réponse de Praxis est annoncée de la même
-façon : "Praxis replied to your ticket". Appuyez sur la notification pour ouvrir le ticket.
+façon : « Praxis a répondu à votre ticket ». Appuyez sur la notification pour ouvrir le ticket.
 
 [Vidéo : Praxis vous répond](video:mt2-support@02:24)
 
@@ -132,25 +132,26 @@ façon : "Praxis replied to your ticket". Appuyez sur la notification pour ouvri
    plus récente. Chaque message indique son auteur : **Praxis Team** (« Équipe Praxis »), **You** (« Vous »)
    ou le nom du collègue, avec le jour et l'heure.
 3. Appuyez sur une capture d'écran pour la voir en taille réelle.
-4. Pour répondre, saisissez votre texte dans **Reply** (« Répondre »). Ajoutez des **Screenshots
-   (optional)** comme pour un nouveau ticket.
+4. Pour répondre, saisissez votre texte dans **Reply** (« Votre réponse »). Ajoutez des images sous **Screenshots
+   (optional)** (« Captures d'écran (facultatif) ») comme pour un nouveau ticket.
 5. Appuyez sur **Send Reply** (« Envoyer la réponse »). Votre réponse est ajoutée au ticket et l'équipe Praxis
    la voit.
 
-**No replies yet. When the Praxis team answers, it appears here, and in your notifications.** s'affiche
-jusqu'à la première réponse.
+**No replies yet. When the Praxis team answers, it appears here, and in your notifications.** (« Aucune
+réponse pour le moment. Quand l'équipe Praxis répondra, sa réponse s'affichera ici et dans vos
+notifications. ») s'affiche jusqu'à la première réponse.
 
 [Vidéo : lire un ticket et y répondre](video:mt2-support@01:58)
 
 ### Noter la résolution {#sf-rate}
 
-Quand un ticket est **Resolved** ou **Declined**, dites à l'équipe Praxis comment il a été traité. Cela prend
+Quand un ticket est **Resolved** (« Résolu ») ou **Declined** (« Refusé »), dites à l'équipe Praxis comment il a été traité. Cela prend
 deux secondes et lui indique ce qu'elle doit améliorer.
 
 1. Appuyez sur **Rate the Fix** (« Noter la résolution »), sur la ligne du ticket ou en bas du ticket.
 2. **Rate This Resolution** (« Noter la résolution ») s'ouvre. Appuyez sur les étoiles, de une à cinq.
    ![Noter la résolution](shot:sf-rate)
-3. Appuyez sur **Submit Rating** (« Envoyer la note »). Les étoiles s'affichent dans **Rating**.
+3. Appuyez sur **Submit Rating** (« Envoyer la note »). Les étoiles s'affichent dans **Rating** (« Note »).
 
 [Vidéo : noter la résolution](video:mt2-support@02:58)
 
@@ -158,13 +159,13 @@ deux secondes et lui indique ce qu'elle doit améliorer.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No tickets yet | Personne dans votre entreprise n'a encore envoyé de ticket. | Appuyez sur **Report a Problem** (« Signaler un problème ») pour envoyer le premier. |
-| No ticket matches that | Aucun ticket ne correspond au chiffre ou aux mots choisis. | Appuyez sur **Clear Filters** (« Effacer les filtres »). |
-| No replies yet. When the Praxis team answers, it appears here, and in your notifications. | L'équipe Praxis n'a pas encore répondu. | Rien. Vous serez prévenu quand elle répondra. |
-| Praxis replied to your ticket | Une notification : l'équipe Praxis a répondu. | Appuyez dessus pour lire la réponse. |
-| Praxis is working on your ticket | Une notification : le ticket est **In Progress**. | Rien. |
-| Your ticket is resolved | Une notification : il est corrigé ou une réponse a été donnée. | Vérifiez, puis appuyez sur **Rate the Fix**. |
-| Your ticket was declined | Une notification : Praxis ne le fera pas, et en donne la raison dans le ticket. | Lisez la raison. Répondez s'il manque quelque chose. |
+| No tickets yet (« Aucun ticket pour le moment ») | Personne dans votre entreprise n'a encore envoyé de ticket. | Appuyez sur **Report a Problem** (« Signaler un problème ») pour envoyer le premier. |
+| No ticket matches that (« Aucun ticket ne correspond à votre recherche ») | Aucun ticket ne correspond au chiffre ou aux mots choisis. | Appuyez sur **Clear Filters** (« Effacer les filtres »). |
+| No replies yet. When the Praxis team answers, it appears here, and in your notifications. (« Aucune réponse pour le moment. Quand l'équipe Praxis répondra, sa réponse s'affichera ici et dans vos notifications. ») | L'équipe Praxis n'a pas encore répondu. | Rien. Vous recevrez une notification quand elle répondra. |
+| Praxis replied to your ticket (« Praxis a répondu à votre ticket ») | Une notification : l'équipe Praxis a répondu. | Appuyez dessus pour lire la réponse. |
+| Praxis is working on your ticket (« Praxis traite votre ticket ») | Une notification : le ticket est **In Progress** (« En cours »). | Rien. |
+| Your ticket is resolved (« Votre ticket est résolu ») | Une notification : il est corrigé ou une réponse a été donnée. | Vérifiez, puis appuyez sur **Rate the Fix** (« Noter la résolution »). |
+| Your ticket was declined (« Votre ticket n'est pas retenu ») | Une notification : Praxis ne le fera pas, et en donne la raison dans le ticket. | Lisez la raison. Répondez s'il manque quelque chose. |
 
 ## Questionnaires de Praxis {#sf-questionnaires screen=/support}
 
@@ -172,14 +173,14 @@ De temps en temps, l'équipe Praxis pose aux personnes qui utilisent une fonctio
 à son sujet : cinq au plus. Cela prend une ou deux minutes, et vos réponses vont directement à l'équipe pour
 améliorer cette fonction.
 
-Celui qui vous sollicite choisit votre langue, français ou anglais, et tout vous parvient dans cette langue :
+La personne qui vous sollicite choisit votre langue, français ou anglais, et tout vous parvient dans cette langue :
 la notification, l'e-mail et le questionnaire lui-même.
 
 Un questionnaire vous parvient de l'une de ces trois façons :
 
 | Comment | Ce que vous voyez |
 |---|---|
-| L'équipe Praxis vous désigne | Une notification comme "Votre avis sur Messagerie, s'il vous plaît", aussi sur votre téléphone si vous avez choisi d'y être prévenu, et un e-mail quand l'équipe en envoie un |
+| L'équipe Praxis vous désigne | Une notification comme "Votre avis sur Messagerie, s'il vous plaît", aussi sur votre téléphone si vous avez choisi de les y recevoir, et un e-mail quand l'équipe en envoie un |
 | Un lien | L'équipe Praxis ou un collègue partage le lien du questionnaire dans un chat ou un e-mail. Il ouvre [Support & Feedback](/support) sur le questionnaire, dans la langue du lien quand il en indique une |
 | Un administrateur de votre entreprise vous le transfère | Une notification avec son nom, comme "Ama Mensah vous transmet un questionnaire sur Messagerie", et un e-mail |
 
@@ -198,17 +199,17 @@ les tickets.
 | Sur un questionnaire | Ce que cela signifie |
 |---|---|
 | **Answer** (« Répondre ») | Il attend vos réponses |
-| **Answered** (« Répondu ») | Vous y avez répondu. Appuyez sur **View** (« Voir ») pour relire vos réponses |
+| **Answered** (« Réponses envoyées ») | Vous y avez répondu. Appuyez sur **View** (« Voir ») pour relire vos réponses |
 | **Closed** (« Clôturé ») | Il n'accepte plus de réponses. Vous pouvez encore relire les vôtres |
 
 ### Répondre à un questionnaire {#sf-answer}
 
 1. Sur [Support & Feedback](/support), appuyez sur **Answer** (« Répondre ») sur le questionnaire, ou appuyez
    sur sa notification, sur le bouton de son e-mail ou sur son lien. Il s'ouvre par-dessus la page, dans la
-   langue dans laquelle on vous a sollicité. Si personne n'en a choisi une pour vous, il s'ouvre dans la
+   langue de l'invitation. Si personne n'en a choisi une pour vous, il s'ouvre dans la
    langue du lien, ou dans celle dans laquelle vous utilisez Praxis.
    ![Répondre à un questionnaire](shot:sf-answer)
-2. Répondez à chaque question. Une question marquée **optional** (« optionnel ») peut rester vide :
+2. Répondez à chaque question. Une question marquée **optional** (« facultatif ») peut rester vide :
 
    | Type de question | Comment répondre |
    |---|---|
@@ -245,11 +246,11 @@ administrateur.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Answer this question. | Une question qui demande une réponse n'en a pas. | Répondez-y, puis appuyez à nouveau sur **Send My Answers**. |
-| Thank you. Your answers went to the Praxis team. | Vos réponses sont parvenues à l'équipe Praxis. | Rien. |
-| This questionnaire is closed | L'équipe Praxis l'a clôturé, ou son dernier jour est passé. | Rien. Les réponses que vous avez envoyées sont conservées. |
-| This questionnaire was not sent to your organisation. | Le lien mène à un questionnaire que votre entreprise n'a pas reçu. | Demandez à la personne qui a partagé le lien. |
-| Everyone found here has already been asked. | Chaque collègue trouvé par la recherche a déjà été sollicité. | Cherchez quelqu'un d'autre. |
+| Answer this question. (« Répondez à cette question. ») | Une question qui demande une réponse n'en a pas. | Répondez-y, puis appuyez à nouveau sur **Send My Answers**. |
+| Thank you. Your answers went to the Praxis team. (« Merci. Vos réponses ont été transmises à l'équipe Praxis. ») | Vos réponses sont parvenues à l'équipe Praxis. | Rien. |
+| This questionnaire is closed (« Ce questionnaire est clos ») | L'équipe Praxis l'a clôturé, ou son dernier jour est passé. | Rien. Les réponses que vous avez envoyées sont conservées. |
+| This questionnaire was not sent to your organisation. (« Ce questionnaire n'a pas été envoyé à votre organisation. ») | Le lien mène à un questionnaire que votre entreprise n'a pas reçu. | Demandez à la personne qui a partagé le lien. |
+| Everyone found here has already been asked. (« Toutes les personnes trouvées ici ont déjà été sollicitées. ») | Chaque collègue trouvé par la recherche a déjà été sollicité. | Cherchez quelqu'un d'autre. |
 | Votre avis sur Messagerie, s'il vous plaît | Une notification : l'équipe Praxis attend vos réponses sur une fonction, ici Messagerie. | Appuyez dessus pour ouvrir le questionnaire. |
 | Rappel : votre avis sur Messagerie | Une notification : le questionnaire attend encore vos réponses. | Appuyez dessus et répondez. |
 

@@ -238,7 +238,7 @@ describe("My HR", () => {
 
   it("says why a leave was cancelled, under Requests", async () => {
     const user = open("/workspace/my-hr?tab=leave");
-    await user.click(await screen.findByRole("button", { name: /My Requests/ }));
+    await user.click(await screen.findByRole("button", { name: /My Leave Requests/ }));
     expect(await screen.findByText("Plans changed")).toBeInTheDocument();
   });
 
@@ -313,7 +313,7 @@ describe("an account with no employee record (audit item 51)", () => {
     const user = open("/workspace/my-hr?tab=leave", UNLINKED);
     await screen.findByText(NOT_LINKED);
     expect(screen.queryByRole("button", { name: "Request Leave" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /My Requests/ }));
+    await user.click(screen.getByRole("button", { name: /My Leave Requests/ }));
     await screen.findByText("Sick leave");
     expect(screen.queryByRole("button", { name: "Request Leave" })).not.toBeInTheDocument();
   });
@@ -550,7 +550,7 @@ describe("the people who report to you (PAY-61)", () => {
       path: "/workspace/my-hr",
       routes: { ...ROUTES, "/appraisals/reviews/team": [person({}), person({ appraisal_review_id: "t2" })] } as Record<string, RouteFixture>,
     });
-    expect(await screen.findByText("Your team: 2 to rate or answer")).toBeInTheDocument();
+    expect(await screen.findByText("Your team: 2 reviews to rate or answer")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Rate Your Team" }));
     expect(await screen.findByRole("region", { name: "Your Team's Reviews" })).toBeInTheDocument();
   });

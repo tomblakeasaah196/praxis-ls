@@ -33,7 +33,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { LoadingRow } from "@/components/ui/states";
-import { tr } from "@/lib/i18n";
+import { screenLang, tr, tv } from "@/lib/i18n";
 import type { CommandDescriptor } from "@/lib/mail-api";
 
 const LISTBOX_ID = "slash-menu";
@@ -110,7 +110,7 @@ export function SlashMenu({
       {loading && <LoadingRow label={tr("Loading commands…")} />}
       {!loading && matches.length === 0 && (
         <p className="px-3 py-2 text-sm text-muted-foreground">
-          {`${tr("No command matches")} “${query}”.`}
+          {tv("No command matches “{{typed}}”.", { typed: query })}
         </p>
       )}
       {matches.map((c, i) => (
@@ -130,8 +130,11 @@ export function SlashMenu({
           )}
         >
           <p className="text-sm font-medium">
-            <span className="num">/{c.key}</span>
-            <span className="ml-2 font-normal text-muted-foreground">{c.label}</span>
+            {/* The command is typed in English; a French reader looks for its name. */}
+            {screenLang() === "fr" ? c.label : <span className="num">/{c.key}</span>}
+            <span className={cn("ml-2 font-normal text-muted-foreground", screenLang() === "fr" && "num")}>
+              {screenLang() === "fr" ? `/${c.key}` : c.label}
+            </span>
           </p>
           <p className="text-xs text-muted-foreground">
             {c.available ? c.description : c.unavailable_reason || c.description}

@@ -171,7 +171,7 @@ module.exports = {
     },
 
     {
-      name: "Le Quick PIN",
+      name: "Le code PIN rapide",
       en: "The Quick PIN",
       shots: [{
         kind: "desktop", as: "nadege", start: "/workspace/my-security",
@@ -201,7 +201,7 @@ module.exports = {
     },
 
     {
-      name: "Se connecter avec le PIN",
+      name: "Se connecter avec le code PIN",
       en: "Signing in with the PIN",
       shots: [{
         kind: "desktop", start: "/login", still: true,

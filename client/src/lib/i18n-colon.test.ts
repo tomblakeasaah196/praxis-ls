@@ -19,7 +19,7 @@ afterEach(() => {
 describe("a sentence with a colon in it", () => {
   it("is French in French", () => {
     setLang("fr");
-    expect(tr("Nothing waiting: every client has an answer")).toBe("Rien en attente\u202f: chaque client a une réponse");
+    expect(tr("Nothing waiting: every client has an answer")).toBe("Rien en attente\u202f: chaque client a reçu une réponse");
   });
 
   it("is itself in English", () => {

@@ -7,6 +7,7 @@
  * player never offers a link the shell would refuse.
  */
 import { tenant } from "@/lib/api-client";
+import { trIn } from "@/lib/i18n";
 import { formatMoment, parseMoment } from "@praxis/shared/guide/manifest";
 
 export type Lang = "en" | "fr";
@@ -159,11 +160,12 @@ export function momentLink(origin: string, slug: string, seconds: number): strin
   return `${origin}/help/videos/${encodeURIComponent(slug)}?t=${Math.floor(Math.max(0, seconds))}`;
 }
 
-/** "Introduction, Part 1 of 2" in English; the French reads the same shape. */
+/** "Monitor, Part 1 of 2", or « Pilotage, partie 1 sur 2 »: a series is named like its place in the menu. */
 export function seriesLine(v: { series: string | null; part: number | null; parts: number | null }, lang: Lang): string {
   if (!v.series) return "";
-  if (!v.part) return v.series;
-  return lang === "fr" ? `${v.series}, partie ${v.part} sur ${v.parts}` : `${v.series}, Part ${v.part} of ${v.parts}`;
+  const series = trIn(lang, v.series);
+  if (!v.part) return series;
+  return lang === "fr" ? `${series}, partie ${v.part} sur ${v.parts}` : `${series}, Part ${v.part} of ${v.parts}`;
 }
 
 /**

@@ -17,7 +17,7 @@ describe("assertMethod — CASH / BANK / CHEQUE / MOMO with their own fields", (
 
   test("BANK needs bank name, account number, account name (legacy :505-514)", () => {
     expect(() => assertMethod("BANK", { bank_name: "SGC" })).toThrow(
-      /account_number/,
+      /needs: Account Number, Account Name\./,
     );
     const ok = assertMethod("BANK", {
       bank_name: "SGC",
@@ -33,7 +33,7 @@ describe("assertMethod — CASH / BANK / CHEQUE / MOMO with their own fields", (
 
   test("MOMO needs number + network, and the network must be MTN or ORANGE", () => {
     expect(() => assertMethod("MOMO", { momo_number: "670000000" })).toThrow(
-      /network/,
+      /needs: Network\./,
     );
     expect(() =>
       assertMethod("MOMO", { momo_number: "670000000", network: "AIRTEL" }),
@@ -45,7 +45,7 @@ describe("assertMethod — CASH / BANK / CHEQUE / MOMO with their own fields", (
   });
 
   test("CHEQUE needs the cheque number", () => {
-    expect(() => assertMethod("CHEQUE", {})).toThrow(/cheque_number/);
+    expect(() => assertMethod("CHEQUE", {})).toThrow(/needs: Cheque Number\./);
     expect(
       assertMethod("CHEQUE", { cheque_number: "CH-0091" }).details,
     ).toEqual({

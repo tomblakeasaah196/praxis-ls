@@ -25,7 +25,7 @@ import {
   DropdownRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { FilterIcon } from "@/components/ui/icons";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import type { ThreadView } from "./folder-rail";
 
 export type ThreadFilterValue = { view?: ThreadView };
@@ -74,7 +74,7 @@ export function ThreadFilter({
           )}
         >
           <FilterIcon width={14} height={14} />
-          <span>{active ? `${tr("Filter")}: ${active}` : tr("Filter")}</span>
+          <span>{active ? tv("Filter: {{view}}", { view: active }) : tr("Filter")}</span>
         </button>
       }
     >

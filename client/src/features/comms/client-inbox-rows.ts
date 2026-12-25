@@ -7,7 +7,7 @@
  * name; the list is now one row per client, like a row of the Chat list, and
  * the conversations are tabs once the client is open.
  */
-import { tr, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 
 /** One conversation, as the server lists it: a client and one of its threads. */
 export type InboxItem = {
@@ -104,12 +104,12 @@ const KIND: Record<string, string> = {
 
 /** "Paul Atiock: can you quote…" / "Team: done". Who wrote it, then the line. */
 export function lastLine(row: ClientRow): string {
-  const what = row.last.preview || tr(KIND[row.last.kind] || KIND.TEXT);
+  const what = row.last.preview || (row.last.kind === "LOCATION" ? trc("Location", "message") : tr(KIND[row.last.kind] || KIND.TEXT));
   const who =
     row.last.direction === "CLIENT"
       ? (row.last.author && (row.last.author.name || row.last.author.email)) || tr("Client")
       : tr("Team");
-  return `${who}: ${what}`;
+  return tv("{{label}}: {{value}}", { label: who, value: what });
 }
 
 /**
@@ -123,11 +123,11 @@ export function shortAgo(iso?: string | null): string {
   if (!Number.isFinite(at)) return "";
   const mins = Math.floor((Date.now() - at) / 60000);
   if (mins < 1) return tr("now");
-  if (mins < 60) return tv("{{n}}m", { n: mins });
+  if (mins < 60) return trc("{{n}}m", "ago", { n: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return tv("{{n}}h", { n: hours });
+  if (hours < 24) return trc("{{n}}h", "ago", { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return tv("{{n}}d", { n: days });
-  // en-GB, never the workstation's locale: "11 Sep", not "Sep 11".
-  return new Date(iso).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
+  if (days < 7) return trc("{{n}}d", "ago", { n: days });
+  // The reader's language, never the workstation's: "11 Sep", « 11 sept. ».
+  return new Date(iso).toLocaleDateString(screenLang() === "fr" ? "fr-FR" : "en-GB", { month: "short", day: "numeric" });
 }

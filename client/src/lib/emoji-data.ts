@@ -37,6 +37,9 @@
  * emoji looking like two different emoji in the same bubble.
  */
 
+import { screenLang } from "@/lib/i18n";
+import { EMOJI_FR } from "@/lib/emoji-fr";
+
 export type EmojiCategory =
   | "recent"
   | "people"
@@ -795,8 +798,45 @@ export const CATEGORY_ORDER: Exclude<EmojiCategory, "recent">[] = [
   "people", "nature", "food", "activity", "travel", "objects", "symbols", "flags",
 ];
 
+/** « Cœur brisé » → "coeur brise": what somebody types without looking for the accent, and what they meant. */
+const fold = (text: string): string =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").replace(/œ/gi, "oe").replace(/’/g, "'").toLowerCase();
+
+/** The name and the search words of one emoji, in each language. */
+function wordsOf(item: Emoji): Record<"en" | "fr", string[]> {
+  const french = EMOJI_FR[item.e];
+  return { en: [item.n, ...item.k], fr: french ? french.split("|") : [] };
+}
+
+/** What the tooltip says and a screen reader reads out, in the reader's language. */
+export function emojiName(item: Emoji): string {
+  return (screenLang() === "fr" && wordsOf(item).fr[0]) || item.n;
+}
+
+/** The same for a glyph alone, as the recent row keeps it, whatever its skin tone. */
+export function glyphName(glyph: string): string {
+  const bare = SKIN_TONES.slice(1).reduce((text, tone) => text.replace(tone, ""), glyph);
+  for (const category of CATEGORY_ORDER) {
+    const item = EMOJI[category].find((x) => x.e === glyph || x.e === bare);
+    if (item) return emojiName(item);
+  }
+  return glyph;
+}
+
+/** How well some words answer what was typed: 0 the name itself, then a name that starts with it, a word, the start of a word, a part of one. */
+function rank([name = "", ...others]: string[], q: string): number {
+  const said = fold(name);
+  if (said === q) return 0;
+  if (said.startsWith(q)) return 1;
+  const words = [...said.split(/[^\p{L}\p{N}]+/u), ...others.map(fold)];
+  if (words.includes(q)) return 2;
+  if (words.some((word) => word.startsWith(q))) return 3;
+  return said.includes(q) || words.some((word) => word.includes(q)) ? 4 : -1;
+}
+
 /**
- * Search across every category.
+ * Search across every category, in the reader's language and then in the
+ * other: « camion » finds 🚚 on a French screen, and so does "truck".
  *
  * Prefix matches on the NAME rank above keyword matches, which is what makes
  * typing "th" reach 👍 (thumbs up) before 🌡️ (thermometer) — people type the
@@ -804,20 +844,19 @@ export const CATEGORY_ORDER: Exclude<EmojiCategory, "recent">[] = [
  * match anywhere puts the answer on the third row.
  */
 export function searchEmoji(term: string, limit = 60): Emoji[] {
-  const q = term.trim().toLowerCase();
+  const q = fold(term.trim());
   if (!q) return [];
-  const exact: Emoji[] = [];
-  const prefix: Emoji[] = [];
-  const loose: Emoji[] = [];
+  const mine = screenLang() === "fr" ? "fr" : "en";
+  const found: { item: Emoji; at: number }[] = [];
   for (const category of CATEGORY_ORDER) {
     for (const item of EMOJI[category]) {
-      const name = item.n.toLowerCase();
-      if (name === q) exact.push(item);
-      else if (name.startsWith(q)) prefix.push(item);
-      else if (name.includes(q) || item.k.some((k) => k.toLowerCase().includes(q))) loose.push(item);
+      const words = wordsOf(item);
+      const own = rank(words[mine], q);
+      const other = own < 0 ? rank(words[mine === "fr" ? "en" : "fr"], q) : -1;
+      if (own >= 0 || other >= 0) found.push({ item, at: own >= 0 ? own : other + 5 });
     }
   }
-  return [...exact, ...prefix, ...loose].slice(0, limit);
+  return found.sort((a, b) => a.at - b.at).slice(0, limit).map((x) => x.item);
 }
 
 /** Total count — used by the test that guards against a category being emptied

@@ -49,19 +49,21 @@ import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, dateFmt, todayISO } from "@/lib/format";
-import { tr, trc } from "@/lib/i18n";
+import { money, num, dateFmt, todayISO } from "@/lib/format";
+import { tr, trc, trx, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
 import { JustifyForm } from "./cash-request-actions";
-import { COSTING_BASE } from "./costing-model";
+import { COSTING_BASE, statusLabel as costingStatusLabel } from "./costing-model";
 import {
   CASH_REQUEST_BASE,
   computeTotals,
   fromSaved,
   isEditable,
   isOverBudget,
+  methodLabel,
   pickedLines,
+  categoryLabel,
   statusLabel,
   statusTone,
   toPayload,
@@ -99,10 +101,10 @@ function BudgetBanner({ control }: { control: api.BudgetControl }) {
   if (control.can_fund === false) {
     return (
       <Callout tone="bad" title={tr("This file's budget is not approved")}>
-        {link} {tr("is")} {statusLabel(control.costing_status)}.{" "}
-        {tr(
-          "No cash can be raised against this file until its budget is approved.",
-        )}
+        {trx("{{costing}} is {{status}}. No cash can be raised against this file until its budget is approved.", {
+          costing: link,
+          status: costingStatusLabel(control.costing_status),
+        })}
       </Callout>
     );
   }
@@ -112,11 +114,10 @@ function BudgetBanner({ control }: { control: api.BudgetControl }) {
         tone="warn"
         title={tr("This request claims more than the budget has left")}
       >
-        {control.breaches.length} {tr("line(s) exceed what")} {link}{" "}
-        {tr("has available.")}{" "}
-        {tr(
-          "Say why below — it can be submitted, but it cannot be approved until the costing is unlocked and amended.",
-        )}
+        {trx("Lines over what {{costing}} has available: {{n}}. Say why below: the request can be submitted, but it cannot be approved until the costing is unlocked and amended.", {
+          costing: link,
+          n: num(control.breaches.length),
+        })}
       </Callout>
     );
   }
@@ -126,17 +127,18 @@ function BudgetBanner({ control }: { control: api.BudgetControl }) {
         tone="warn"
         title={tr("Some lines are not drawn from the budget")}
       >
-        {tr(
-          "Every spend on an operations file goes through its costing. Import the line from",
-        )}{" "}
-        {link}, {tr("or request an unlock and add it to the sheet first.")}
+        {trx("Every spend on an operations file goes through its costing. Import the line from {{costing}}, or request an unlock and add it to the sheet first.", {
+          costing: link,
+        })}
       </Callout>
     );
   }
   return (
     <Callout tone="ok" title={tr("Budget approved")}>
-      {link} — {money(control.remaining_before, control.currency)}{" "}
-      {tr("available on this file.")}
+      {trx("{{costing}}: {{amount}} available on this file.", {
+        costing: link,
+        amount: money(control.remaining_before, control.currency),
+      })}
     </Callout>
   );
 }
@@ -232,7 +234,7 @@ function PaymentsPanel({
    * Two payments released on one day would otherwise order arbitrarily here and
    * deterministically there, and the two would disagree.
    */
-  const unnumbered = tr("Cash request");
+  const unnumbered = tr("Payment Request");
   const rows = React.useMemo(() => {
     const ordered = [...(payments || [])].sort(
       (a, b) =>
@@ -271,7 +273,7 @@ function PaymentsPanel({
             tone: "accent",
           },
           {
-            label: tr("Outstanding"),
+            label: trc("Outstanding", "payout"),
             value: outstanding,
             display: money(outstanding, currency),
             tone: outstanding > 0 ? "warn" : "ok",
@@ -289,7 +291,7 @@ function PaymentsPanel({
                 <TH>{tr("Paid on")}</TH>
                 <TH className="text-right">{tr("Amount")}</TH>
                 <TH className="text-right">{tr("Balance")}</TH>
-                <TH>{tr("Received")}</TH>
+                <TH>{trc("Received", "date")}</TH>
                 <TH />
               </TR>
             </THead>
@@ -297,15 +299,17 @@ function PaymentsPanel({
               {rows.map((p) => (
                 <TR key={p.cash_request_payment_id}>
                   <TD className="num">{dateFmt(p.paid_on)}</TD>
-                  <TD className="num text-right tabular-nums">
-                    {money(p.amount, currency)}
+                  {/* The currency is in the three figures above: repeated in
+                      each cell, it pushed the date received out of the panel. */}
+                  <TD className="num whitespace-nowrap text-right tabular-nums">
+                    {num(p.amount)}
                   </TD>
                   {/* Running, not final: a request paid in tranches is read to
                       answer "how much is left", and nobody should have to
                       subtract down a column to find out. Same figure the
                       printed receipt for this instalment carries. */}
-                  <TD className="num text-right tabular-nums">
-                    {money(p.balance, currency)}
+                  <TD className="num whitespace-nowrap text-right tabular-nums">
+                    {num(p.balance)}
                   </TD>
                   <TD>
                     {p.received_at ? (
@@ -610,7 +614,7 @@ export function CashRequest360({
     return (
       <ScreenError
         message={res.error}
-        what={tr("Cash request")}
+        what={tr("Payment Request")}
         onRetry={res.reload}
       />
     );
@@ -618,7 +622,7 @@ export function CashRequest360({
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="This cash request could not be loaded."
+        hint={tr("This cash request could not be loaded.")}
       />
     );
 
@@ -628,7 +632,7 @@ export function CashRequest360({
         <DocButton
           docType="CASH_REQUEST"
           id={cr.cash_request_id}
-          title={cr.doc_number || tr("Cash request")}
+          title={cr.doc_number || tr("Payment Request")}
           label={tr("Print / Preview")}
         />
       )}
@@ -713,7 +717,7 @@ export function CashRequest360({
               if (!proof) return;
               await act(
                 () => port.transition(id, "APPROVED", { proof }),
-                tr("Approved"),
+                trc("Approved", "request"),
               );
             }}
           >
@@ -736,7 +740,7 @@ export function CashRequest360({
           variant="outline"
           loading={busy}
           onClick={() =>
-            act(() => port.transition(id, "DRAFT"), tr("Reopened"))
+            act(() => port.transition(id, "DRAFT"), trc("Reopened", "request"))
           }
         >
           {tr("Reopen and correct")}
@@ -773,7 +777,7 @@ export function CashRequest360({
         </Callout>
       )}
       {cr.status === "REJECTED" && cr.rejection_reason && (
-        <Callout tone="bad" title={tr("Rejected")}>
+        <Callout tone="bad" title={trc("Rejected", "request")}>
           {cr.rejection_reason}
           {cr.rejected_at ? ` · ${dateFmt(cr.rejected_at)}` : ""}
         </Callout>
@@ -847,7 +851,7 @@ export function CashRequest360({
       )}
       {control && <BudgetBanner control={control} />}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           <Panel title={tr("What the Money Is For")}>
             {(lines || []).length === 0 ? (
@@ -855,10 +859,10 @@ export function CashRequest360({
                 title={tr("No lines yet")}
                 hint={
                   cr.costing_id
-                    ? "Press Load from budget to bring in this file's approved costing, already defaulted to what each line has left."
+                    ? tr("Press Load from budget to bring in this file's approved costing, already defaulted to what each line has left.")
                     : editable
                       ? tr("Press Add Line and say what the money is for.")
-                      : "This request has no linked costing."
+                      : tr("This request has no linked costing.")
                 }
                 action={
                   editable && cr.costing_id ? (
@@ -936,9 +940,9 @@ export function CashRequest360({
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <span className="micro">{tr("Method")}</span>
+                <span className="micro">{trc("Method", "payment")}</span>
                 <span className="text-sm text-foreground">
-                  {cr.disbursement_method || "—"}
+                  {methodLabel(cr.disbursement_method)}
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-3">
@@ -947,7 +951,7 @@ export function CashRequest360({
               </div>
               {cr.approved_at && (
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="micro">{tr("Approved")}</span>
+                  <span className="micro">{trc("Approved", "date")}</span>
                   <span className="num text-sm text-foreground">
                     {dateFmt(cr.approved_at)}
                   </span>
@@ -962,7 +966,7 @@ export function CashRequest360({
         open={reasonFor === "REJECT"}
         title={tr("Reject this request")}
         description={tr(
-          "The requester needs to know what to fix — a rejection with no reason is a status they cannot act on.",
+          "The requester needs to know what to fix. A rejection with no reason is a status they cannot act on.",
         )}
         confirmLabel={tr("Reject")}
         destructive
@@ -972,7 +976,7 @@ export function CashRequest360({
           setReasonFor(null);
           await act(
             () => port.transition(id, "REJECTED", { reason }),
-            tr("Rejected"),
+            trc("Rejected", "request"),
           );
         }}
       />
@@ -1043,13 +1047,13 @@ export function CashRequest360({
   return (
     <Record360Page
       basePath={CASH_REQUEST_BASE}
-      backLabel={tr("Cash requests")}
+      backLabel={tr("Payment Requests")}
       id={id}
     >
       <Record360Header
         title={
           cr.doc_number ||
-          `${tr("Cash request")} ${cr.cash_request_id.slice(0, 8)}`
+          tr("Payment Request")
         }
         titleClassName="num"
         pills={
@@ -1057,8 +1061,8 @@ export function CashRequest360({
         }
         meta={[
           cr.beneficiary,
-          cr.category === "OVH" ? tr("Overhead") : tr("Operations"),
-          `${money(totals.total_payable, ccy)} ${tr("requested")}`,
+          categoryLabel(cr.category || "OPS"),
+          tv("{{amount}} requested", { amount: money(totals.total_payable, ccy) }),
         ]}
         actions={actions}
       />
@@ -1086,8 +1090,8 @@ export function CashRequest360Modal({
       open
       onClose={onClose}
       ownsHistory={false}
-      eyebrow={tr("Cash Request")}
-      title={reference || tr("Cash request")}
+      eyebrow={tr("Payment Request")}
+      title={reference || tr("Payment Request")}
     >
       <CashRequest360 id={id} variant="modal" onChanged={onChanged} port={port} />
     </RecordSheet>
@@ -1101,7 +1105,7 @@ export function CashRequest360Page() {
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="No cash request id in the URL."
+        hint={tr("No cash request id in the URL.")}
       />
     );
   return <CashRequest360 id={cashRequestId} />;

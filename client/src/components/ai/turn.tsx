@@ -34,9 +34,11 @@ import { Markdown } from "@/components/markdown";
 import { ActionForm } from "@/components/action-form";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CheckIcon } from "@/components/ui/icons";
-import { submitAiFeedback } from "@/lib/ai-api";
+import { submitAiFeedback, type AiVisualTable } from "@/lib/ai-api";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
+import { tn, tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import {
   artifactTitle,
   documentBody,
@@ -63,6 +65,7 @@ import { useSpeech } from "./speech";
 import { AnswerPages } from "./answer-pages";
 import { AI_MODES } from "./context";
 import { AREAS } from "@/app/layout/areas";
+import { actionDone, actionWords, scopeWords, sourceWords, statusWords, stepWords } from "./words";
 import type { AiTurn } from "./thread";
 import type { AiActionRun } from "@/lib/ai-api";
 
@@ -90,6 +93,8 @@ export type TurnOutput = {
     text: string;
     /** The stored answer it came from, so the report reads its records again. */
     messageId?: string | null;
+    /** That answer's own tables, for the words the report prints them in. */
+    records?: AiVisualTable[];
   } | null;
 };
 
@@ -106,6 +111,7 @@ export function outputFor(turn: AiTurn): TurnOutput {
           title: artifactTitle(turn.text),
           text: documentBody(turn.text),
           messageId: turn.messageId ?? null,
+          records: turn.visuals?.tables,
         }
       : null,
   };
@@ -184,8 +190,8 @@ function UserTurn({ turn }: { turn: AiTurn }) {
         <div className="micro text-muted-foreground">
           {[
             // The area's name, never its key: "wms" was printed here (audit A9).
-            scoped ? (AREAS.find((a) => a.key === turn.scope)?.label ?? turn.scope) : null,
-            mode && mode.value !== "ask" ? mode.label : null,
+            scoped ? scopeWords(AREAS.find((a) => a.key === turn.scope) ?? { key: turn.scope!, label: turn.scope! }) : null,
+            mode && mode.value !== "ask" ? trc(mode.label, "mode") : null,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -251,7 +257,7 @@ function AssistantTurn({
           <TraceDisclosure steps={turn.trace} />
         )}
 
-        {turn.status && <StatusLine text={turn.status} />}
+        {turn.status && <StatusLine text={statusWords(turn.status)} />}
 
         {/* An empty body is normal while the assistant is still reading: the
             status line above is carrying the turn until the reply starts. */}
@@ -263,7 +269,7 @@ function AssistantTurn({
                 "rounded-lg border border-bad/30 bg-bad-fill/8 px-3 py-2 text-bad",
             )}
           >
-            {turn.failed ? turn.text : <Markdown text={turn.text} />}
+            {turn.failed ? serverWords(turn.text) : <Markdown text={turn.text} />}
           </div>
         )}
 
@@ -302,7 +308,7 @@ function AssistantTurn({
                 className="flex items-center gap-1.5 text-micro text-ok"
               >
                 <CheckIcon width={12} height={12} />
-                <span>{a.action_key.replace(/_/g, " ")}: done</span>
+                <span>{actionDone(a.action_key)}</span>
               </div>
             ))}
           </div>
@@ -328,7 +334,7 @@ function AssistantTurn({
               disabled={busy}
               className="inline-flex items-center gap-1.5 text-micro font-medium text-primary-ink hover:underline disabled:opacity-50"
             >
-              <RetryIcon width={12} height={12} /> Try again
+              <RetryIcon width={12} height={12} /> {tr("Try again")}
             </button>
             {/* A misconfigured vendor chain and a dropped connection look the
                 same from here, and retrying fixes only one of them (audit G4).
@@ -355,7 +361,7 @@ function TraceDisclosure({ steps }: { steps: string[] }) {
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-0.5 text-micro text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
         <TraceIcon />
         <span>
-          Trace · {steps.length} step{steps.length === 1 ? "" : "s"}
+          {tn(steps.length, "Trace · {{n}} step", "Trace · {{n}} steps")}
         </span>
         <svg
           viewBox="0 0 24 24"
@@ -379,7 +385,7 @@ function TraceDisclosure({ steps }: { steps: string[] }) {
               aria-hidden
               className="absolute -left-[15px] top-[5px] h-1.5 w-1.5 rounded-full bg-border"
             />
-            {s}
+            {stepWords(s)}
           </li>
         ))}
       </ol>
@@ -428,11 +434,10 @@ function ActionCard({
         </span>
         <div className="min-w-0">
           <div className="text-label font-semibold text-foreground">
-            Praxis wants to {action.action_key.replace(/_/g, " ")}
+            {tv("Praxis wants to {{do}}", { do: actionWords(action.action_key) })}
           </div>
           <p className="micro mt-0.5 text-muted-foreground">
-            Check the values, then confirm. It runs with your permissions, as
-            you.
+            {tr("Check the values, then confirm. It runs with your permissions, as you.")}
           </p>
         </div>
       </div>
@@ -455,7 +460,7 @@ function GroundingFooter({ sources }: { sources: AiSource[] }) {
   return (
     <div className="mt-2.5 border-t border-border/70 pt-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="micro shrink-0 text-muted-foreground">Based on</span>
+        <span className="micro shrink-0 text-muted-foreground">{tr("Based on")}</span>
         {sources.map((s) =>
           s.kind === "external" ? (
             <a
@@ -466,7 +471,7 @@ function GroundingFooter({ sources }: { sources: AiSource[] }) {
               className="inline-flex max-w-[15rem] items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-micro text-muted-foreground transition-colors hover:border-primary hover:text-primary-ink"
             >
               <SourceIcon width={11} height={11} className="shrink-0" />
-              <span className="truncate">{s.label}</span>
+              <span className="truncate">{sourceWords(s)}</span>
             </a>
           ) : (
             <AccessLink
@@ -483,7 +488,7 @@ function GroundingFooter({ sources }: { sources: AiSource[] }) {
               )}
             >
               <SourceIcon width={11} height={11} className="shrink-0" />
-              <span className="truncate">{s.label}</span>
+              <span className="truncate">{sourceWords(s)}</span>
             </AccessLink>
           ),
         )}
@@ -563,7 +568,7 @@ function TurnToolbar({
       action_keys: turn.actions?.map((a) => a.action_key),
     }).catch((e) => {
       setVote(null);
-      toast.error(`Could not record your feedback. ${errMsg(e)}`);
+      toast.error(tv("Could not record your feedback. {{reason}}", { reason: errMsg(e) }));
     });
   }
   const speech = useSpeech((why) => toast.error(why));
@@ -592,7 +597,7 @@ function TurnToolbar({
       )}
     >
       <ToolButton
-        label={copied ? "Copied" : "Copy"}
+        label={copied ? tr("Copied") : tr("Copy")}
         onClick={copy}
         active={copied}
       >
@@ -601,7 +606,7 @@ function TurnToolbar({
 
       {speech.supported && (
         <ToolButton
-          label={speaking ? "Stop" : "Listen"}
+          label={speaking ? trc("Stop", "speech") : tr("Listen")}
           onClick={() => speech.toggle(turn.id, turn.text)}
           active={speaking}
         >
@@ -611,7 +616,7 @@ function TurnToolbar({
 
       {onRetry && (
         <ToolButton
-          label="Ask again"
+          label={tr("Ask again")}
           onClick={() => onRetry(turn)}
           disabled={busy || !isLast}
         >
@@ -621,7 +626,7 @@ function TurnToolbar({
 
       {hasOutput(output) && onOpenCanvas && (
         <ToolButton
-          label={output.tables.length ? "Open the tables" : "Open in canvas"}
+          label={output.tables.length ? tr("Open the tables") : tr("Open in canvas")}
           onClick={() => onOpenCanvas(turn, output)}
         >
           <CanvasIcon />
@@ -631,7 +636,7 @@ function TurnToolbar({
       <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
 
       <ToolButton
-        label="Good answer"
+        label={tr("Good answer")}
         active={vote === "up"}
         onClick={() => {
           const next = vote === "up" ? null : "up";
@@ -642,7 +647,7 @@ function TurnToolbar({
         <ThumbUpIcon />
       </ToolButton>
       <ToolButton
-        label="Bad answer"
+        label={tr("Bad answer")}
         active={vote === "down"}
         onClick={() => {
           const next = vote === "down" ? null : "down";
@@ -716,7 +721,7 @@ export function AiThinking({ compact }: { compact?: boolean }) {
           <PraxisMark width={13} height={13} />
         </span>
       )}
-      <span className="micro text-muted-foreground">Praxis is working…</span>
+      <span className="micro text-muted-foreground">{tr("Praxis is working…")}</span>
       <span aria-hidden className="flex gap-1">
         {[0, 1, 2].map((i) => (
           <span

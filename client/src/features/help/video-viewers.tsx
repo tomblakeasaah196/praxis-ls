@@ -12,8 +12,8 @@
  * A right-edge slide-over, so the video stays where it was behind it.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
-import { dateTimeFmt } from "@/lib/format";
+import { tr, trc, tv } from "@/lib/i18n";
+import { dateTimeFmt, percentFmt } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 import { Modal } from "@/components/ui/modal";
 import { Avatar } from "@/components/ui/avatar";
@@ -57,17 +57,17 @@ function Viewers({ data, lang, tab, setTab }: { data: VideoViewers; lang: Lang; 
     <div className="space-y-4">
       <div className="font-medium">{data.title[lang]}</div>
       <div className="grid grid-cols-3 gap-2">
-        <Stat label={tr("Watched")} value={data.viewers.length} />
-        <Stat label={tr("Finished")} value={finished} />
-        <Stat label={tr("Not Watched Yet")} value={data.not_watched.length} />
+        <Stat label={trc("Watched", "people")} value={data.viewers.length} />
+        <Stat label={trc("Finished", "people")} value={finished} />
+        <Stat label={trc("Not Watched Yet", "people")} value={data.not_watched.length} />
       </div>
       <Segmented<Tab>
         label={tr("Viewers")}
         value={tab}
         onChange={setTab}
         options={[
-          { value: "watched", label: `${tr("Watched")} (${data.viewers.length})` },
-          { value: "not", label: `${tr("Not Watched Yet")} (${data.not_watched.length})` },
+          { value: "watched", label: `${trc("Watched", "people")} (${data.viewers.length})` },
+          { value: "not", label: `${trc("Not Watched Yet", "people")} (${data.not_watched.length})` },
         ]}
       />
       {tab === "watched" ? (
@@ -128,7 +128,7 @@ function ViewerRow({ v, duration }: { v: VideoViewer; duration: number }) {
           >
             <div className="h-full rounded-full bg-primary" style={{ width: `${reached}%` }} />
           </div>
-          <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{reached}%</span>
+          <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{percentFmt(reached)}</span>
         </div>
       </div>
     </li>

@@ -11,14 +11,17 @@
  */
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
-import { currentLocale, tr, trWords, tv } from "./i18n";
+import { currentLocale, tn, tr, trc, trWords, tv } from "./i18n";
 import { accountCategoryName, documentTypeName, permissionName, roleName } from "./names";
 
 const inFrench = () => currentLocale().startsWith("fr");
 const french = fr.strings as Record<string, string>;
 
-/** `names` are its gaps in order; one the French does not repeat ("Expected number, received {{what}}") is not looked at. */
-type Pattern = { key: string; names: string[]; words: number; text: RegExp };
+/**
+ * `names` are its gaps in order; one the French does not repeat ("Expected number, received {{what}}") is not looked at.
+ * `piece` is its longest words between two gaps: a text without them is not this sentence, which is quicker to see than to match.
+ */
+type Pattern = { key: string; names: string[]; words: number; piece: string; text: RegExp };
 
 /**
  * The dictionary's sentences with a gap in them, those that say most first. The
@@ -29,18 +32,21 @@ type Pattern = { key: string; names: string[]; words: number; text: RegExp };
 let patterns: Pattern[] | null = null;
 const MIN_LETTERS = 7;
 /** The short ones that are looked for all the same: who sent it, one that starts with its label or with a name in quotes, and one whose gap takes only what the dictionary has. */
-const SHORT = /^From \{\{who\}\}$|^[^{:]+: |^“\{\{typed\}\}” |\{\{(record|event)\}\}/;
+const SHORT = /^From \{\{who\}\}$|^[^{:]+: |^“\{\{(typed|task)\}\}” |\{\{(record|event|field2)\}\}/;
 /** Below this, only a name written with a capital goes in the gap: "Missing Taxpayer Card", and never "Missing attestation". */
 const SURE = 8;
 
 function allPatterns(): Pattern[] {
   if (patterns) return patterns;
   patterns = Object.keys(french)
-    .filter((key) => key.includes("{{"))
+    // The names of Praxis's own tasks are read by titleWords, which knows where a name ends.
+    .filter((key) => key.includes("{{") && !OWN_TITLES.some(([title]) => title === key))
     .map((key) => ({
       key,
       names: [...key.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]),
       words: key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length,
+      // Without its first letter, which may be a capital or not, and its full stop, which may not be there.
+      piece: key.slice(key.startsWith("{{") ? 0 : 1).replace(/\.$/, "").split(/\{\{\w+\}\}/).reduce((a, b) => (b.length > a.length ? b : a)),
       // Its full stop is there or not, as for any text ("Client {{code}} is on hold", inDictionary), and is no part of
       // a name that ends it: "Missing {{name}}" is found in "Missing Taxpayer Card. Legal name not set."
       // Words between brackets are the last ones, whole: "Cimencam (Cameroun) SA (similar name (62%), same phone)".
@@ -85,6 +91,8 @@ const NEXT = new RegExp(`(?<=[.!?])(?<!${SHORTENED}\\.) (?=[\\p{Lu}\\d"“])`, "
  *  The same list as in scripts/french/server.js, which looks for the French of what the server says. */
 const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
 const NUMBER = /^[+-]?\d[\d\s.,]*%?$/;
+/** An amount has a figure in it: "{{amount}} requested" is money, and never "Passport requested". Also in scripts/french/server.js. */
+const AMOUNT = /^amount\d*$/;
 
 /**
  * Whether `text` is a name, a number or something a person typed. Otherwise it is
@@ -93,6 +101,7 @@ const NUMBER = /^[+-]?\d[\d\s.,]*%?$/;
  */
 function isValue(text: string, gap: string, first: boolean): boolean {
   if (COUNTED.test(gap)) return NUMBER.test(text);
+  if (AMOUNT.test(gap) && /\p{L}/u.test(text) && !/\d/.test(text)) return false;
   if (TWO.test(text)) return false;
   if (trWords(text) !== text) return true;
   if (/^(An?|The|Your|This|Its|Their) \p{Ll}/u.test(text)) return false;
@@ -110,7 +119,10 @@ function isValue(text: string, gap: string, first: boolean): boolean {
 const DAYS = "Mon Tue Wed Thu Fri Sat Sun".split(" ");
 // @french:keep the server's own abbreviations, looked for and never shown
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-const MOMENT = new RegExp(`^(?:(${DAYS.join("|")})[a-z]*,? )?(\\d{1,2}) (${MONTHS.join("|")})([a-z]*)(?: (\\d{4}))?(,? \\d{2}:\\d{2})?$`);
+const WHEN = `(?:(${DAYS.join("|")})[a-z]*,? )?(\\d{1,2}) (${MONTHS.join("|")})([a-z]*)(?: (\\d{4}))?(,? \\d{2}:\\d{2})?`;
+const MOMENT = new RegExp(`^${WHEN}$`);
+/** A day that stands by itself in a line of facts: "Fire safety, Tue 5 Jan, 09:00, Meeting room." */
+const A_MOMENT = new RegExp(`(?<=, )${WHEN}(?=, |\\.?$)`, "g");
 
 /** "Tue 1 Dec, 14:00" → « mar. 1 déc., 14:00 », as the server writes a day in a sentence, or null. */
 function moment(text: string): string | null {
@@ -120,7 +132,60 @@ function moment(text: string): string | null {
   const said = (at: Date, how: Intl.DateTimeFormatOptions) => at.toLocaleDateString(currentLocale(), { ...how, timeZone: "UTC" });
   const name = weekday ? `${said(new Date(Date.UTC(2024, 0, 1 + DAYS.indexOf(weekday))), { weekday: "short" })} ` : "";
   const date = new Date(Date.UTC(Number(year ?? 2024), MONTHS.indexOf(month), Number(day)));
-  return name + said(date, { day: "numeric", month: rest.length > 1 ? "long" : "short", ...(year ? { year: "numeric" } : {}) }) + time;
+  // « 1er décembre », and never « 1 décembre ».
+  const first = (words: string) => (day === "1" && currentLocale().startsWith("fr") ? words.replace(/^1 /, "1er ") : words);
+  return name + first(said(date, { day: "numeric", month: rest.length > 1 ? "long" : "short", ...(year ? { year: "numeric" } : {}) })) + time;
+}
+
+/** "2.5 days" → « 2,5 jours ». */
+function wholeDays(text: string): string | null {
+  const [, days] = /^(\d+(?:\.\d+)?) days?$/.exec(text) ?? [];
+  return days ? `${Number(days).toLocaleString(currentLocale())} ${Number(days) < 2 ? "jour" : "jours"}` : null;
+}
+
+const DATE = "\\d{2}/\\d{2}/\\d{4}";
+/** "08/12/2026 to 10/12/2026" → « du 08/12/2026 au 10/12/2026 », "on 08/12/2026" → « le 08/12/2026 ». */
+function dates(text: string): string | null {
+  const [, on, from, to] = new RegExp(`^(?:on (${DATE})|(${DATE}) to (${DATE}))$`).exec(text) ?? [];
+  if (on) return tv("on {{day}}", { day: on });
+  return from ? tv("{{from}} to {{to}}", { from, to }) : null;
+}
+
+/** "3 days", "2d 3h", "45m": how long something lasted → « 3 jours », « 2 j 3 h ». */
+const elapsed = (text: string): string | null =>
+  wholeDays(text) ?? (/^\d+[dhm]( \d+[hm])*$/.test(text) ? text.replace(/(\d+)([dhm])/g, (_, n, unit) => `${n} ${{ d: "j", h: "h", m: "min" }[unit as "d" | "h" | "m"]}`) : null);
+
+/** The names Praxis gives a task or an event by itself (src/modules/dashboard/workspace/own-titles.js). */
+const OWN_TITLES: [string, RegExp][] = [
+  ["Answer the message from {{party}}", /^Answer the message from (?<party>.+)$/su],
+  ["Complete the new file {{file}} for {{party}}", /^Complete the new file (?<file>\S*\d\S*) for (?<party>.+)$/su],
+  ["Confirm the payment from {{party}}", /^Confirm the payment from (?<party>.+)$/su],
+  ["Check the answer from {{party}}", /^Check the answer from (?<party>.+)$/su],
+  ["Check the document from {{party}}", /^Check the document from (?<party>.+)$/su],
+  ["Price {{request}} for {{company}}", /^Price (?<request>\S*\d\S*|a request) for (?<company>\p{Lu}.*)$/su],
+  ["Price {{request}}", /^Price (?<request>\S*\d\S*|a request)$/u],
+  ["Follow up with {{person}}", /^Follow up with (?<person>\p{Lu}\S*(?: (?:\p{Lu}\S*|d[aeu]|van|von|la|le|el))*)$/u],
+  ["Interview: {{person}} for {{post}}", /^Interview: (?<person>\p{Lu}.*?) for (?<post>.+)$/su],
+  ["Interview: {{person}}", /^Interview: (?<person>\p{Lu}.*)$/su],
+];
+
+/** What a task or an event is called: a name of ours is said in French, one somebody typed stays as it is. */
+function titleWords(text: string): string {
+  for (const [key, title] of OWN_TITLES) {
+    const { groups } = title.exec(text) ?? {};
+    // What stands there when the record has no name: "a request", "a client".
+    if (groups) return tv(key, Object.fromEntries(Object.entries(groups).map(([gap, said]) => [gap, /^a (request|client)$/.test(said) ? tr(said) : said])));
+  }
+  return text;
+}
+
+/** "January 2027", or a payroll's "2027-01" → « janvier 2027 ». */
+function monthWords(text: string): string | null {
+  const [, y, m] = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(text) ?? [];
+  if (m) return monthWords(`${MONTHS[Number(m) - 1]} ${y}`);
+  const [, name, year] = /^(\p{Lu}\p{Ll}{2})\p{Ll}* (\d{4})$/u.exec(text) ?? [];
+  if (!name || !MONTHS.includes(name)) return null;
+  return new Date(Date.UTC(Number(year), MONTHS.indexOf(name), 1)).toLocaleDateString(currentLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 /** The server keeps an amount on one line with no-break spaces ("1,250,000 XAF"), and the dictionary is typed with ordinary ones. */
@@ -128,7 +193,7 @@ const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, " ");
 
 /** "1,234,567.50 XAF" → "1 234 567,50 XAF", "0.87" → "0,87", "500 EUR", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
 function figure(text: string): string | null {
-  const day = moment(text);
+  const day = moment(text) ?? monthWords(text) ?? wholeDays(text) ?? dates(text);
   if (day) return day;
   const [, hidden] = /^ending (\w{1,4})$/.exec(text) ?? [];
   if (hidden) return tv("ending {{digits}}", { digits: hidden });
@@ -152,8 +217,10 @@ function oneOf(part: string): string | null {
   const whole = asWritten(part);
   if (whole !== null) return whole;
   const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
-  const [, more] = /^(\d+) more$/.exec(words) ?? [];
-  const name = more ? tv("{{n}} more", { n: more }) : asWritten(words);
+  const [, count, rest] = /^(\d+) (more|others?)$/.exec(words) ?? [];
+  const more = rest === "more" ? tv("{{n}} more", { n: count }) : tn(Number(count), "{{n}} other", "{{n}} others");
+  // "at least 8 characters" is a sentence with a gap, and no name.
+  const name = count ? more : asWritten(words) ?? (/\d/.test(words) ? inDictionary(words) : null);
   return name === null ? null : name + typed;
 }
 
@@ -190,20 +257,38 @@ function faultWords(text: string): string | null {
 const cellWords = (text: string): string => text.split(", ").map((code) => french[`${code}_cell`] ?? code).join(", ");
 
 /** The "and" the server writes in a list of names: the one before the count of the rest, or before the last name. */
-const BEFORE_REST = / and (?=\d+ more$)/;
+const BEFORE_REST = / and (?=\d+ (?:more|others?)$)/;
 const BEFORE_LAST = / and (?![^(]*\))/;
 
 /**
  * "Commodity, Our Own Field and 2 more": names Praxis ships or the company chose, which stay as it wrote them. One can
  * hold an "and" of its own ("Crane and Lifting"): where two could be the server's, those names are left as they came.
  */
-function namesOf(text: string, joint: RegExp): string {
+function namesOf(text: string, joint: RegExp, french: (name: string) => string | null = oneOf): string {
   const names = text.split(/, (?![^(]*\))/);
   const last = names.pop() ?? "";
-  const ends = last.split(joint);
-  const say = (name: string) => oneOf(name) ?? name;
+  // "Tax and Legal Registrations" is one name, and not two.
+  const ends = oneOf(last) === null ? last.split(joint) : [last];
+  const say = (name: string) => french(name) ?? oneOf(name) ?? name;
   return [...names.map(say), ends.length === 2 ? ends.map(say).join(JOINTS[" and "]) : say(last)].join(", ");
 }
+
+/** "Awa Ngono, Paul Atiock (a KPI has no weight) and 2 others": who, what is said of them, and how many more. */
+const people = (text: string): string | null =>
+  TWO.test(text)
+    ? null
+    : text
+        .replace(/ and (\d+) (?:others?|more)$/, (_, n: string) => ` ${tn(Number(n), "and {{n}} other", "and {{n}} others")}`)
+        .replace(/ and /g, JOINTS[" and "])
+        .replace(/\((\p{Ll}[^)]*)\)/gu, (_, said: string) => `(${small(inDictionary(said) ?? said)})`);
+
+/** What a refusal of the server says inside a sentence of its own, in French when it has some. */
+const why = (text: string): string | null => {
+  const said = inDictionary(text) ?? sentenceBySentence(text, false);
+  if (said) return small(said);
+  // Its next sentence may be one of ours: "Pick an entity. Press Open File when this is settled."
+  return text.split(NEXT).slice(1).some((s) => inDictionary(s) !== null) ? null : text;
+};
 
 /**
  * What a record goes by, after its kind: "FA-2026-0012, Acme". A draft has no number yet and goes by who it is
@@ -221,6 +306,22 @@ function named(text: string): string {
  */
 const leave = (text: string): string => text.replace(/(^|, )([^,]+)(?=, [a-z_]+$)/, (_, before: string, kind: string) => before + tr(kind));
 
+/** « de Nadège », « d'Estelle », « d'Yves » and « de Yann ». */
+const ofWhom = (name: string): string => (/^([aeiouh]|y(?![aeiou]))/i.test(name.normalize("NFD")) ? "d'" : "de ") + name;
+
+/**
+ * The same request inside a sentence, after « demande de congé »: "Estelle Manga, Annual leave, requested" →
+ * « d'Estelle Manga, congé annuel ». It says neither "Leave", which is what it is a request for, nor "requested".
+ */
+function whoseLeave(text: string): string | null {
+  const [, who, kind, state] = /^([^,]+)(?:, ([^,]+))?, ([a-z_]+)$/.exec(text) ?? [];
+  if (!who || who === "Mission") return null;
+  const type = !kind || kind === "Leave" || kind === "Mission" ? "" : tr(kind);
+  const parts = [ofWhom(who), type === kind ? type : small(type)];
+  if (state !== "requested") parts.push(small(enumLabel(state.toUpperCase(), "request")));
+  return parts.filter(Boolean).join(", ");
+}
+
 /** "Driving licence 1234 · Paul Ndongo": the type of document is one Praxis ships, or one the company named. Its number and whose it is stay as they are. */
 function paperWords(text: string): string {
   const [what, ...whose] = text.split(PARTS);
@@ -229,6 +330,12 @@ function paperWords(text: string): string {
   const types = words.map((_, i) => words.slice(0, words.length - i).join(" "));
   const type = types.find((name) => documentTypeName(name) !== name);
   return type ? [documentTypeName(type) + what.slice(type.length), ...whose].join(PARTS) : text;
+}
+
+/** A mission, « demande de mission » and never « de congé »: "Estelle Manga, Mission, requested" → « Estelle Manga, demandée ». */
+function mission(text: string): string | null {
+  const [, who = "Mission", state] = /^(?:([^]+), )?Mission, ([a-z]+)$/.exec(text) ?? [];
+  return state ? `${who}, ${small(trc(state.charAt(0).toUpperCase() + state.slice(1), "request"))}` : null;
 }
 
 /** "Bank Name: Ecobank to UBA; IBAN: None to ending 0142": each part of what a change asks for, or null when one has no French. */
@@ -256,18 +363,32 @@ function recordWords(text: string): string | null {
   const [, decision, about] = /^([^:]+): ([^]+)$/.exec(text) ?? [];
   const [label, record] = about ? [recordWords(decision), recordWords(about)] : [null, null];
   if (label && record) return record.startsWith(label) ? record : `${label} (${record})`;
+  const [, spent, amount] = /^([^]+) \((-?[\d,.]+)\)$/.exec(text) ?? [];
+  const costly = amount ? recordWords(spent) : null;
+  if (costly) return `${costly} (${figure(amount) ?? amount})`;
   const words = text.split(" ");
   for (let n = Math.min(words.length, 5); n > 0; n -= 1) {
     const kind = words.slice(0, n).join(" ");
     const said = french[`${kind.charAt(0).toUpperCase()}${kind.slice(1)}_record`];
     const name = words.slice(n).join(" ");
-    if (said) return name ? `${said} ${named(kind === "Leave request" ? leave(name) : name)}` : said;
+    const away = kind === "Leave request" ? mission(name) : null;
+    const whose = kind === "Leave request" ? whoseLeave(name) : null;
+    if (away) return `${french["Mission request_record"]} ${whose ?? away}`;
+    if (whose) return `${said} ${whose}`;
+    const month = kind === "Payroll run" ? monthWords(name) : null;
+    if (month) return `${said} ${ofWhom(month)}`;
+    if (said) return name ? `${said} ${named(name)}` : said;
   }
   return null;
 }
 
 /** In an alert, whoever did it and whoever it is about. "Sunday answered a query" is a colleague, not a day. */
 const PEOPLE = /^(name|who|company|client|party|person|moved)\d*$/;
+
+/** What stands there when the server has no name to give. */
+const NOBODY = /^(an? (employee|client|colleague|invitee)|someone)$/i;
+/** What a person wrote, in the words they wrote it: "Reason: Not now" is never the « Plus tard » of a button. */
+const WRITTEN = /^(reason|note|text)\d*$/;
 
 /** A reason, a name: the words of whoever typed them, in the language they typed them in, on as many lines as they took. */
 const TYPED_IN = /^typed\d*$/;
@@ -283,16 +404,28 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   // What went wrong, in a sentence of its own: "The contact could not be added: Email is already used."
   if (gap === "problem") return problemWords(text);
   if (gap === "problems") return faultWords(text);
-  if (gap === "fields") return TWO.test(text) ? null : namesOf(text, BEFORE_REST);
-  if (gap === "charges") return TWO.test(text) ? null : namesOf(text, BEFORE_LAST);
-  if (gap === "field") return nameInFrench(text);
+  if (gap === "fields") return NEXT.test(text) ? null : namesOf(text, BEFORE_REST);
+  if (gap === "kpis") return NEXT.test(text) ? null : namesOf(text, BEFORE_REST, (name) => french[`${name}_kpi`] ?? null);
+  if (gap === "charges") return NEXT.test(text) ? null : namesOf(text, BEFORE_LAST);
+  if (gap === "people") return people(text);
+  if (gap === "why") return why(text);
+  if (/^field\d*$/.test(gap)) return nameInFrench(text);
   // A name Praxis ships or the company chose: a type of document, a charge. Never two sentences.
-  if (gap === "named") return nameInFrench(text) ?? (TWO.test(text) ? null : text);
+  if (gap === "named") {
+    // In a sentence the server writes it small: "annual leave".
+    const known = /^\p{Ll}/u.test(text) ? nameInFrench(text.charAt(0).toUpperCase() + text.slice(1)) : null;
+    return known ? small(known) : nameInFrench(text) ?? (TWO.test(text) ? null : text);
+  }
   if (gap === "paper") return paperWords(text);
   // "Petty Cash", and never the « Espèces » a payment is made in.
   if (gap === "category") return accountCategoryName(text);
   if (gap === "module") return permissionName(text);
-  if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
+  if (gap === "task") return titleWords(text);
+  if (gap === "elapsed") return elapsed(text);
+  // A day and nothing else: "Tue 1 Dec, 14:00", never "Tue 1 Dec, 14:00 · Douala office".
+  if (gap === "onday") return moment(text);
+  if (alert && WRITTEN.test(gap)) return text.includes(PARTS) ? null : text;
+  if (alert && PEOPLE.test(gap) && !NOBODY.test(text)) return isValue(text, gap, first) ? text : null;
   // Who has it now: a person, or whoever holds a role ("the CEO / Executive").
   if (gap === "holder") return text.startsWith("the ") ? roleName(text.slice(4)) : text;
   // What happened to a record: "Role changed".
@@ -333,9 +466,12 @@ function withGaps(text: string, alert: boolean): string | null {
   if (text.length > LONGEST) return null;
   const capital = text.charAt(0).toUpperCase() + text.slice(1);
   for (const pattern of allPatterns()) {
-    const { key, names, words } = pattern;
+    const { key, names, words, piece } = pattern;
+    if (!text.includes(piece)) continue;
     const found = pattern.text.exec(text) ?? pattern.text.exec(capital);
     if (!found || (words < SURE && !SHORT.test(key) && !found.slice(1).every((v) => /^[\p{Lu}\d]/u.test(v)))) continue;
+    // "From Douala to Yaounde" is a journey, and nobody's name.
+    if (key === "From {{who}}" && / to |·/.test(found[1])) continue;
     if (names.some((gap, i) => goesOn(key, gap, found[i + 1], alert))) continue;
     const said = names.map((gap, i) => (french[key].includes(`{{${gap}}}`) ? filling(found[i + 1], gap, i === 0 && key.startsWith("{{"), alert) : ""));
     if (said.some((v) => v === null)) continue;
@@ -346,12 +482,29 @@ function withGaps(text: string, alert: boolean): string | null {
   return null;
 }
 
-/** Several sentences, each found by itself. One that is not leaves them all in English. */
+/**
+ * Several sentences, each found by itself. One that is not leaves them all in English. What somebody typed may
+ * be several sentences too, so a piece takes in as many as it needs: "Note: Plans changed. See you Monday."
+ */
 function sentenceBySentence(text: string, alert: boolean): string | null {
   const parts = text.split(NEXT);
-  if (parts.length < 2) return null;
-  const said = parts.map((part) => inDictionary(part, alert));
-  return said.every((s) => s !== null) ? said.map(stopped).join(" ") : null;
+  const found = new Map<string, string | null>();
+  const pieceOf = (i: number, end: number): string | null => {
+    const at = `${i}-${end}`;
+    if (!found.has(at)) found.set(at, inDictionary(parts.slice(i, end).join(" "), alert));
+    return found.get(at) ?? null;
+  };
+  const from = (i: number): string | null => {
+    if (i === parts.length) return "";
+    for (let end = i + 1; end <= parts.length; end += 1) {
+      const said = pieceOf(i, end);
+      const rest = said === null ? null : from(end);
+      if (rest !== null) return `${stopped(said)} ${rest}`.trim();
+    }
+    return null;
+  };
+  // A line this long is a message somebody wrote.
+  return parts.length < 2 || parts.length > 20 ? null : from(0);
 }
 const stopped = (text: string | null): string => (/[.!?…]$/.test(text ?? "") ? text ?? "" : `${text}.`);
 
@@ -399,22 +552,33 @@ function standardLine(title: string, heading: string, body: string): string | nu
   const [, record, amount] = found;
   // One nobody could read goes by its kind and the start of its id: "Contact enquiry 87817c1a".
   const unread = record && /^[^,:]+ [\da-f]{8}$/.test(record) ? recordWords(record) : null;
-  const what = record ? tv("{{label}}: {{value}}", { label: heading, value: unread ?? named(record) }) : heading;
+  const what = record ? tv("{{label}}: {{value}}", { label: heading, value: unread ?? monthWords(record) ?? named(record) }) : heading;
   const all = stopped(amount ? `${what} (${figure(amount) ?? amount})` : what);
   return who ? `${all} ${stopped(tv("From {{who}}", { who }))}` : all;
 }
 
 /** Their line is the kind of leave or the contract's number, then its state: "Annual leave, approved." */
-const STATED = /^(Leave request|Contract): /;
+const STATED = /^(Leave request|Mission request|Contract): /;
+
+/** A line of names and days, with no sentence in it: "“Weekly meeting”, Tue 1 Dec, 14:00, Douala office." */
+function factsLine(line: string): string {
+  const [, name] = new RegExp(`^([^]+?), ${WHEN}(?=, |\\.?$)`).exec(line) ?? [];
+  if (!name) return line;
+  const [, quoted] = /^“([^”]+)”$/.exec(name) ?? [];
+  const said = quoted ? `« ${titleWords(quoted)} »` : titleWords(name);
+  return said + line.slice(name.length).replace(A_MOMENT, (day) => moment(day) ?? day).replace(/(?<=, )online(?=\.?$)/, small(tr("Online")));
+}
 
 /** A message: its title is whoever wrote it, and its line what they wrote. */
 const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;
 /** Its line is only what somebody typed: the name of a task, a reason, a comment. */
-const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|offered|waiting|status_changed)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|offered|waiting)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+/** A task that moved: its name as somebody typed it, then two columns of the board. */
+const MOVED = /^([^]+): (To Do|In Progress|In Review|Done|Cancelled) → (To Do|In Progress|In Review|Done|Cancelled)$/;
 /** It starts with the reason somebody gave, in their own language, and goes on with who it is from. */
 const REASONED = /^quotation\.declined_by_client$/;
 /** What such an alert says by itself, when there was nothing to read or too much to list. */
-const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the /;
+const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the |^(We have started on it|Open it to (see the fix|read why))\b/;
 
 /** A word or two with no full stop is somebody's name, or what they typed: "Kribi Foods", and never « Aucun » for a company called "None". */
 const isSomebodys = (text: string): boolean => !/[.!?]$|^From \S/.test(text) && text.split(/\s+/).length < 3;
@@ -471,17 +635,20 @@ export function alertWords(title: string, body?: string | null, event?: string |
   const heading = message && !BY_ITSELF.test(title) ? title : inWords(title, true);
   if (!body?.trim() || !inFrench()) return { title: heading, body: body?.trim() };
   const line = plain(body.trim());
-  if ((message || TYPED.test(event ?? "")) && !BY_ITSELF.test(line)) return { title: heading, body: line };
+  if ((message || TYPED.test(event ?? "")) && !BY_ITSELF.test(line)) return { title: heading, body: message ? line : titleWords(line) };
+  const [, task, from, to] = event === "task.status_changed" ? (MOVED.exec(line) ?? []) : [];
+  if (task && from && to) return { title: heading, body: tv("{{label}}: {{value}}", { label: titleWords(task), value: `${tr(from)} → ${tr(to)}` }) };
   if (REASONED.test(event ?? "")) return { title: heading, body: reasonLine(line) };
   const [, stated] = STATED.exec(title) ?? [];
   if (stated) {
     const record = line.replace(/\.$/, "");
-    return { title: heading, body: stopped(named(stated === "Leave request" ? leave(record) : record)) };
+    return { title: heading, body: stopped(mission(record) ?? named(stated === "Leave request" ? leave(record) : record)) };
   }
   if (!line.includes(PARTS) && isSomebodys(line)) return { title: heading, body: line };
   const said = inWords(line, true);
   if (said !== line) return { title: heading, body: said };
-  return { title: heading, body: standardLine(title, heading, line) ?? partByPart(line) };
+  const parts = partByPart(line);
+  return { title: heading, body: standardLine(title, heading, line) ?? (parts === line ? factsLine(line) : parts) };
 }
 
 /** An alert as the API sends it. */
@@ -500,6 +667,11 @@ export function alertOf(n: SentAlert): { title: string; body: string } {
   const said = alertWords(n.title ?? "", n.body, n.event_type_key);
   return { title: said.title, body: linesApart(said.body) };
 }
+
+/** What an approval is about, as the server puts it: "Client · Kribi Imports · Credit limit: 50,000,000 to 75,000,000".
+ *  Its French is kept beside it too, but for one asked for before 15795. */
+export const subjectOf = (r: { subject?: string | null; subject_fr?: string | null }): string =>
+  (inFrench() && r.subject_fr) || alertWords("", r.subject).body || r.subject || "";
 
 /** "must be positive" → "Must be positive." */
 function asSentence(message: string): string {
