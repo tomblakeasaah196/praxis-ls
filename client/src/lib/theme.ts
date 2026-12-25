@@ -33,6 +33,8 @@ const MANAGED_VARS = [
   "--primary-foreground",
   "--primary-ink-light",
   "--primary-ink-dark",
+  "--primary-mark-light",
+  "--primary-mark-dark",
   "--ring",
   "--brand-orange",
   "--secondary",
@@ -94,6 +96,8 @@ const DARK_CARD: Rgb = [18, 22, 30]; // --card, dark
 /** `.st-orange`'s ground alpha, from index.css. */
 const PILL_TINT = 0.14;
 const AA_NORMAL = 4.5;
+/** WCAG 1.4.11: a glyph or a mark, where text needs 4.5. */
+const AA_GRAPHIC = 3;
 
 /** Exported for the PWA design editor, which measures a tenant's chosen splash
  *  and icon colours against each other with the SAME WCAG maths this module
@@ -268,9 +272,12 @@ export function applyBrand(brand: Brand) {
       "--primary-ink-dark",
       rgbCss(toAccessibleInk(accent, surfaces(DARK_SURFACE, DARK_CARD))),
     );
+    // The accent as a glyph: as close to the tenant's own colour as 3:1 allows,
+    // and that colour itself when it already clears it.
+    r.style.setProperty("--primary-mark-light", rgbCss(toAccessibleInk(accent, [LIGHT_SURFACE, LIGHT_CARD], AA_GRAPHIC)));
+    r.style.setProperty("--primary-mark-dark", rgbCss(toAccessibleInk(accent, [DARK_SURFACE, DARK_CARD], AA_GRAPHIC)));
   } else {
-    r.style.removeProperty("--primary-ink-light");
-    r.style.removeProperty("--primary-ink-dark");
+    for (const v of ["--primary-ink-light", "--primary-ink-dark", "--primary-mark-light", "--primary-mark-dark"]) r.style.removeProperty(v);
   }
 
   // Brand-mark gradient stops (raw triplets in index.css).

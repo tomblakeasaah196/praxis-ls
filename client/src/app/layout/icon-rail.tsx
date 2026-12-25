@@ -225,10 +225,11 @@ export function IconRail({ messageBadge = 0 }: { messageBadge?: number }) {
       {quickActions.map((a) => (
         <RailButton
           key={a.key}
-          label={a.label}
+          label={navT(t, a.label)}
           onSelect={a.onSelect}
           badge={a.key === "msg" ? messageBadge : 0}
           drawerToggle={a.key === "msg"}
+          className={a.accent ? "rail-accent" : undefined}
         >
           <a.Icon width={18} height={18} />
         </RailButton>

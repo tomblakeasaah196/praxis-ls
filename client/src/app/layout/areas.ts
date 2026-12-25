@@ -118,6 +118,9 @@ export const AREAS: Area[] = [
       { key: "today", label: "Today" },
       { key: "tasks", label: "Tasks" },
       { key: "calendar", label: "Calendar" },
+      // The private notebook (25/12/2026), beside what it is written about.
+      // The same notes as the window the rail opens. Ungated: everybody has one.
+      { key: "notes", label: "My Notes" },
       { key: "analytics", label: "Analytics" },
       // The person's own HR (3 Dec 2026): attendance, leave, pay, reviews,
       // contracts and discipline, as tabs of one page. It sits here because

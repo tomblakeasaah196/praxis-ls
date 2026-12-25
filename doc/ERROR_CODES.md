@@ -529,6 +529,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEXT_STEP_REQUIRED` | — | — |
 | `NOBODY_CAN_PRICE` | 422 | — |
 | `NOBODY_TO_REMIND` | — | — |
+| `NOTE_BLANK` | 422 | — |
+| `NOTE_CHANGED` | 409 | — |
+| `NOTE_LIMIT` | 409 | — |
+| `NOTE_NOT_FOUND` | 404 | — |
 | `NOTHING_DUE` | 422 | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |

@@ -1,7 +1,7 @@
 /**
  * Floating action cluster — a primary FAB, bottom-right, that opens ONE plain
- * list card: the clock first, then Praxis AI (opens the copilot), Messages
- * (Smart Comms) and Help. The primary button carries the unread-messages badge.
+ * list card: the clock first, then My Notes, Praxis AI (opens the copilot),
+ * Messages (Smart Comms) and Help. The primary button carries the unread-messages badge.
  * The AI action only appears when the tenant's AI is enabled.
  *
  * WHAT IT IS NOT ANY MORE (owner's review, 28 Nov 2026: "too populated"). It
@@ -52,7 +52,9 @@
  * menu. Anchored by the FAB's bottom edge so the actions still expand upward.
  */
 import * as React from "react";
+import { useLocation } from "react-router-dom";
 import { useCommsDrawer } from "@/features/comms/drawer/drawer-store";
+import { isNotesPage, useNotes } from "@/features/notes/notes-store";
 import { createPortal } from "react-dom";
 import { ClockPunch } from "@/components/clock-punch";
 import { useQuickActions } from "@/components/quick-actions";
@@ -91,7 +93,11 @@ export function FloatingActions({
   const ref = React.useRef<HTMLDivElement>(null);
   // The Chat and Mail drawer fills a phone's screen (COMMS-02): this cluster
   // would sit on its Send button, so it steps aside while the drawer is open.
+  // My Notes fills it too.
   const drawerOpen = useCommsDrawer().mode === "open";
+  const notes = useNotes();
+  const { pathname } = useLocation();
+  const notesOpen = notes.open || (notes.pane === "note" && isNotesPage(pathname));
 
   // Draggable position (FAB top-left, viewport px). null → default bottom-right
   // anchor. Persisted so it stays where the user drops it.
@@ -204,7 +210,7 @@ export function FloatingActions({
   // 2026); the shared list still offers it to the desktop rail.
   const actions = useQuickActions(close).filter((a) => a.key !== "feedback");
 
-  if (drawerOpen) return null;
+  if (drawerOpen || notesOpen) return null;
 
   // Portal to <body> so position:fixed is viewport-relative. A transformed page
   // ancestor would otherwise become the containing block, so the drag math (which
@@ -253,7 +259,7 @@ export function FloatingActions({
                 aria-label={showBadge ? tv("{{label}}, {{badge}} unread", { label: a.label, badge: messageBadge }) : a.label}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:bg-accent"
               >
-                <span aria-hidden className="text-muted-foreground">
+                <span aria-hidden className={a.accent ? "text-primary-mark" : "text-muted-foreground"}>
                   <a.Icon />
                 </span>
                 <span className="flex-1">{a.label}</span>

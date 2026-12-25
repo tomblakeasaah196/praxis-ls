@@ -62,6 +62,7 @@ const lead = require("./schemas/lead");
 const costingRequest = require("./schemas/costing-request");
 const mailCopy = require("./schemas/mail-copy");
 const workspaceTask = require("./schemas/workspace-task");
+const myNote = require("./schemas/my-note");
 const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
@@ -284,6 +285,10 @@ exports.costingRequest = costingRequest;
 // Certified copies of emails: what the window sends and the API accepts.
 exports.mailCopy = mailCopy;
 exports.workspaceTask = workspaceTask;
+// My Notes: what a note may hold and how its lines are read. Shared because the
+// window shows a note's first line, its stars and its ticked boxes before the
+// save has landed, and the API stores those same answers.
+exports.myNote = myNote;
 // The Account Opening Form B2B (owner, 18/12/2026): the answers a company signs
 // to become a client, the register and tax rules by country, and the staff
 // settings. The API parses with it and serves the rules to the website, which

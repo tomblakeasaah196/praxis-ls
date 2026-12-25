@@ -50,8 +50,9 @@ const QUIET = /^\/api\/health(\/|$)/;
  * I…" (doc/HELP_CENTER.md §8.5: nothing a person types into Help is kept). The
  * line keeps the path, so traffic, status and timing stay readable, and loses
  * the words. The Help panel's own search is a POST, whose body is never logged.
+ * A search in My Notes loses its words too: they are words of a private note.
  */
-const WORDS_IN_QUERY = /^\/api\/tenant\/search\/?$/;
+const WORDS_IN_QUERY = /^\/api\/tenant\/(search|my-notes)\/?$/;
 
 /** The URL as a log line may hold it: a typed search loses its query string. */
 function loggableUrl(url) {
