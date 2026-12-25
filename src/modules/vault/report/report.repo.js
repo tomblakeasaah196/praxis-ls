@@ -8,7 +8,7 @@ const { insertOne, getById, page } = require("../../../shared/db/query-helpers")
 // Actual cost is NET of what was taken back: see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { netBilledSql, netBilledBeforeVatSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
-const fx = require("../../../shared/finance/foreign-currency");
+const { ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 
 // ── Cross-module read rollups ──
 /** Cash position: balance per class-5 treasury account (debit-positive), in francs: a euro account's too. */
@@ -28,30 +28,21 @@ async function cashPosition(client, { entityId = null } = {}) {
 
 /**
  * Procurement spend: PO + posted supplier-invoice totals, optionally by period,
- * in francs. A bill has the rate it was booked at. An order has none, so the rate
- * of its day says; one whose currency has no rate is counted apart (`no_rate`).
+ * in francs: a bill at the rate it was booked at, an order at its day's. Orders
+ * whose currency has no rate are counted apart (`no_rate`).
  */
 async function procurementSpend(client, { from = null, to = null } = {}) {
   const p1 = []; const w1 = ["status NOT IN ('DRAFT','CANCELLED')"];
   if (from) { p1.push(from); w1.push("created_at >= $" + p1.length); }
   if (to) { p1.push(to); w1.push("created_at <= $" + p1.length); }
-  const orders = (await client.query(
-    "SELECT currency, CASE WHEN currency = 'XAF' THEN NULL ELSE created_at::date::text END AS day, COUNT(*)::int AS n, COALESCE(SUM(total_ttc),0) AS total " +
-      "FROM purchase_order WHERE " + w1.join(" AND ") + " GROUP BY 1, 2", p1)).rows;
-  const po = { n: 0, total: 0, noRate: 0 };
-  for (const o of orders) {
-    const worth = await fx.francsOrNull(client, Number(o.total), o.currency, o.day || undefined);
-    po.n += o.n;
-    if (worth === null) po.noRate += o.n;
-    else po.total += worth;
-  }
+  const po = await ordersInFrancs(client, w1.join(" AND "), p1);
   const p2 = []; const w2 = ["status = 'POSTED_LOCKED'"];
   if (from) { p2.push(from); w2.push("created_at >= $" + p2.length); }
   if (to) { p2.push(to); w2.push("created_at <= $" + p2.length); }
   const si = (await client.query("SELECT COUNT(*)::int AS n, " +
     `COALESCE(SUM(${billFrancsSql("si.amount_ttc")}),0) AS total, COALESCE(SUM(${billFrancsSql("si.wht_total")}),0) AS wht FROM supplier_invoice si WHERE ` + w2.join(" AND "), p2)).rows[0];
   return {
-    purchase_orders: { count: po.n, total_ttc: Math.round(po.total * 100) / 100, ...(po.noRate ? { no_rate: po.noRate } : {}) },
+    purchase_orders: { count: po.count, total_ttc: po.total, ...(po.unconverted.count ? { no_rate: po.unconverted.count } : {}) },
     supplier_invoices: { count: si.n, total_ttc: Number(si.total), wht_withheld: Number(si.wht) },
   };
 }

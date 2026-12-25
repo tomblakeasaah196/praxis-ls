@@ -2051,7 +2051,8 @@ export type DossierOverview = {
     } | null;
   } | null;
   milestones: Record<string, number>;
-  procurement: { po_count: number; po_total?: number | null };
+  /** The orders' total is in francs; those whose currency has no rate are left out of it. */
+  procurement: { po_count: number; po_total?: number | null; unconverted?: { count: number; currencies: string[] } };
   documents: {
     transit_orders: number;
     delivery_notes: number;

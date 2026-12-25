@@ -476,6 +476,15 @@ d("money in another currency (real Postgres)", () => {
     expect(spent.total).toBe(620000 + 655957);
   }));
 
+  test("a file's purchase orders add up in francs, each at the rate of its day", () => isolated(async () => {
+    const { dossier_id: file } = await one("INSERT INTO dossier (ref, entity_id, status) VALUES ($1, $2, 'OPEN') RETURNING dossier_id", [`FX-${tag}`, ENTITY]);
+    for (const [currency, total, day] of [["XAF", 100000, FEB], ["USD", 1000, JAN], ["USD", 10, MAR], ["NGN", 5000, MAR]]) {
+      await c.query("INSERT INTO purchase_order (dossier_id, currency, total_ttc, created_at) VALUES ($1, $2, $3, $4::date)", [file, currency, total, day]);
+    }
+    const { procurement } = await require("../../src/modules/operations/operations_file/operations_file.repo").overview(c, file);
+    expect(procurement).toEqual({ count: 4, total: 100000 + 600000 + 6100, unconverted: { count: 1, currencies: ["NGN"] } });
+  }));
+
   test("a month without another currency reads as it always did in the general ledger", () => isolated(async () => {
     await pay(await approve(await asked({ amount: 1000 })), { from: euros, on: FEB });
     await pay(await approve(await asked({ amount: 500, currency: "XAF" })), { from: francs, on: FEB });
