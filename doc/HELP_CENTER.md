@@ -421,7 +421,10 @@ way to accept a stale picture. A picture file with no spec is an orphan and fail
   but does not count them, as before. A picture that shows the shell or a shared control names it in
   `sources:`.
 - **The frame.** What the app draws around every screen (the shell, the lock screen, the call
-  overlays) counts for a screen of the same feature, as before, and not for others.
+  overlays) counts for a screen of the same feature, as before, and not for others. A window the frame opens
+  only when something in it is pressed is marked where it is imported,
+  `import(/* @guide:pressed */ "…")`, and left out: the task form that My Notes opens is in no other
+  screen's picture.
 - **The spec's `sources:`**, as written.
 
 **When the gate is not sure, it counts more, never less.** If the walk meets an import whose file

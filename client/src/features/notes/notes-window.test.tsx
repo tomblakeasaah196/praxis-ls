@@ -11,7 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { queryClient } from "@/lib/query-client";
 
 const row = (id: string, label: string, more = {}) => ({ note_id: id, label, snippet: "", is_starred: false, starred_count: 0, todo_total: 0, todo_done: 0, rev: 1, created_at: "", updated_at: "2026-12-24T08:00:00Z", deleted_at: null, ...more });
-const api = vi.hoisted(() => ({ listMyNotes: vi.fn(), starredLines: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn(), restoreNote: vi.fn(), eraseNote: vi.fn() }));
+const api = vi.hoisted(() => ({ listMyNotes: vi.fn(), starredLines: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn(), restoreNote: vi.fn(), eraseNote: vi.fn(), around: vi.fn(async () => ({ record: null, meeting: null })) }));
 vi.mock("@/lib/notes-api", () => api);
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { user_id: "me" } }) }));
 

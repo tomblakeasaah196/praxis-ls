@@ -11,6 +11,7 @@
  * sessionStorage, so it survives a reload of the tab and not the next sign-in.
  */
 import * as React from "react";
+import type { Around } from "@/lib/notes-api";
 import { isBlankNote, leave, openSession, sessionOf, startNote } from "./note-sessions";
 
 export const NOTES_ROUTE = "/workspace/notes";
@@ -143,19 +144,28 @@ export function restoreNotes(): void {
 export function resetNotes(): void {
   set({ open: false });
   state = CLOSED;
+  nearby = null;
   subs.forEach((fn) => fn());
 }
 
 export const getNotesState = (): NotesState => state;
+const subscribe = (fn: () => void) => {
+  subs.add(fn);
+  return () => {
+    subs.delete(fn);
+  };
+};
 export function useNotes(): NotesState {
-  return React.useSyncExternalStore(
-    (fn) => {
-      subs.add(fn);
-      return () => {
-        subs.delete(fn);
-      };
-    },
-    getNotesState,
-    getNotesState,
-  );
+  return React.useSyncExternalStore(subscribe, getNotesState, getNotesState);
 }
+
+/* What is around the person (on-screen.ts). The shell asks once, and the rail,
+   the floating button and the window read the one answer. */
+let nearby: Around | null = null;
+export function setNearby(a: Around | null): void {
+  if (a === nearby) return;
+  nearby = a;
+  subs.forEach((fn) => fn());
+}
+const getNearby = () => nearby;
+export const useNearby = (): Around | null => React.useSyncExternalStore(subscribe, getNearby, getNearby);

@@ -14,7 +14,8 @@ import { withChunkReload } from "@/lib/chunk-reload";
 import { tr } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { onNoteEvent, startNotes } from "./note-sessions";
-import { isNotesPage, openNotes, resetNotes, restoreNotes, toggleNotes, useNotes } from "./notes-store";
+import { isNotesPage, openNotes, resetNotes, restoreNotes, setNearby, toggleNotes, useNotes } from "./notes-store";
+import { useAround } from "./on-screen";
 
 const NotesWindow = React.lazy(withChunkReload(() => import("./notes-window")));
 
@@ -24,6 +25,8 @@ export function NotesHost() {
   const { open } = useNotes();
   const { pathname } = useLocation();
   const id = user?.user_id;
+  const around = useAround(open || isNotesPage(pathname));
+  React.useEffect(() => setNearby(around), [around]);
   // Moves when the window has to be laid over a form opened after it.
   const [layer, setLayer] = React.useState(0);
 
@@ -38,7 +41,13 @@ export function NotesHost() {
   }, [id]);
 
   React.useEffect(
-    () => onNoteEvent(() => toast.info(tr("This note was changed on another device. What you wrote here is kept as a second note."), { duration: 10_000 })),
+    () =>
+      onNoteEvent((e) => {
+        if (e.type === "split") toast.info(tr("This note was changed on another device. What you wrote here is kept as a second note."), { duration: 10_000 });
+        else if (e.type === "notice") toast.info(e.words, { duration: 8_000 });
+        else if (e.again) toast.info(e.words, { duration: 20_000, open: { label: tr("Try Again"), onOpen: e.again } });
+        else toast.error(e.words);
+      }),
     [toast],
   );
 

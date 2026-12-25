@@ -48,3 +48,9 @@ export const HighlightIcon = (p: P) => (
     <path d="M8.5 13.5L6.8 17l4.2-1.2M4 20.5h16" />
   </svg>
 );
+export const LinkIcon = (p: P) => (
+  <svg {...s(p)}>
+    <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+  </svg>
+);

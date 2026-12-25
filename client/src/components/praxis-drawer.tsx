@@ -84,6 +84,8 @@ export function PraxisDrawer() {
 
   // A prompt handed in by an AI-action card, sent as soon as the body mounts.
   const [pending, setPending] = React.useState<string | null>(null);
+  // A question begun elsewhere, waiting in the box for the person to finish it.
+  const [draft, setDraft] = React.useState("");
 
   // Width lives here rather than in the body, because the element it sizes is
   // `Dialog.Content`, which now lives here too. It survives the `key` remount
@@ -93,9 +95,10 @@ export function PraxisDrawer() {
 
   React.useEffect(() => {
     const onOpen = (e: Event) => {
-      const prompt = (e as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      const detail = (e as CustomEvent<{ prompt?: string; draft?: string }>).detail;
       setSession((s) => s + 1);
-      setPending(prompt ?? null);
+      setPending(detail?.prompt ?? null);
+      setDraft(detail?.draft ?? "");
       setOpen(true);
       announceDrawer("ai");
     };
@@ -269,6 +272,7 @@ export function PraxisDrawer() {
             key={session}
             onClose={() => setOpen(false)}
             initialPrompt={pending}
+            draft={draft}
           />
         </RadixDialog.Content>
       </RadixDialog.Portal>
@@ -279,9 +283,11 @@ export function PraxisDrawer() {
 function DrawerBody({
   onClose,
   initialPrompt,
+  draft,
 }: {
   onClose: () => void;
   initialPrompt: string | null;
+  draft: string;
 }) {
   const navigate = useNavigate();
   const screen = useScreenContext();
@@ -387,6 +393,7 @@ function DrawerBody({
           size="compact"
           busy={thread.busy}
           focusOnMount
+          startWith={draft}
           screen={screen}
           value={composer}
           onValueChange={(v) => {

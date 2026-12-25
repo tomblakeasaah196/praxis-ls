@@ -138,6 +138,16 @@ describe("what else a picture counts", () => {
     expect(src.screenCode("/workspace/tasks").files).not.toContain("client/src/features/comms/comms-live.tsx");
   });
 
+  test("a window opened only by a press is counted by its own screen, and is not in the frame", () => {
+    const text = 'const A = lazy(() => import(/* @guide:pressed */ "./a"));\nconst B = lazy(() => import("./b"));';
+    expect(src.importsOf(text).imports).toEqual([{ spec: "./a", names: ["A"], pressed: true }, { spec: "./b", names: ["B"] }]);
+    // The task form a line of My Notes is made into a task with.
+    const form = `${WS}/tasks/task-dialog.tsx`;
+    expect(src.frameCode()).toContain("client/src/features/notes/note-tools.tsx");
+    expect(src.frameCode()).not.toContain(form);
+    expect(src.screenCode("/workspace/notes").files).toContain(form);
+  });
+
   test("a screen no route draws has no code, and a shell picture keeps its own sources", () => {
     expect(src.screenCode("/no/such/screen").files).toEqual([]);
     expect(src.pictureSources({ open: "/", sources: ["client/src/app/layout/ribbon.tsx"] })).toContain("client/src/app/layout/ribbon.tsx");

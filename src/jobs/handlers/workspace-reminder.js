@@ -228,9 +228,11 @@ module.exports = async function workspaceReminderSweep(job) {
     // it was written goes now (task-notice.service.js).
     const overdue = await notices.sweepOverdue(c, { limit });
     const messages = await notices.flush(c, { limit });
-    return { ...reminders, spawnedTasks: spawned.tasks, spawnedEvents: spawned.events, answered, waiting, overdue, messages };
+    // And the reminders people put on their own notes. A notebook is in LIVE only.
+    const notes = env === "live" ? await require("../../modules/dashboard/notes/notes.service").ringDue(c, { notify, limit }) : 0;
+    return { ...reminders, notes, spawnedTasks: spawned.tasks, spawnedEvents: spawned.events, answered, waiting, overdue, messages };
   });
-  if (out.tasks || out.events || out.failures || out.spawnedTasks || out.spawnedEvents || out.answered || out.waiting || out.overdue || out.messages) {
+  if (out.tasks || out.events || out.notes || out.failures || out.spawnedTasks || out.spawnedEvents || out.answered || out.waiting || out.overdue || out.messages) {
     logger.info({ tenant: tenantMeta.slug, env, ...out }, "[workspace] reminders swept, occurrences spawned");
   }
   return out;

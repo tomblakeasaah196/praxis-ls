@@ -21,7 +21,7 @@
  */
 import * as React from "react";
 import type { InfiniteData } from "@tanstack/react-query";
-import { myNote, type NoteDoc } from "@shared";
+import { myNote, type NoteDoc, type NoteLink } from "@shared";
 import { ApiError } from "@/lib/api-client";
 import { onReconnect } from "@/lib/connection";
 import { reportFailure } from "@/lib/fault-capture";
@@ -29,11 +29,12 @@ import { tr } from "@/lib/i18n";
 import { TENANT_KEY, queryClient } from "@/lib/query-client";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/notes-api";
-import type { NoteRow, NotesPage } from "@/lib/notes-api";
+import type { Note, NoteRow, NotesPage } from "@/lib/notes-api";
 
 export const NOTES_KEY = [TENANT_KEY, "my-notes"] as const;
 export const LIST_KEY = [...NOTES_KEY, "list"] as const;
 export const LINES_KEY = [...NOTES_KEY, "starred-lines"] as const;
+export const AROUND_KEY = [...NOTES_KEY, "around"] as const;
 
 export type SaveState =
   /** Nothing written since it was opened. */
@@ -52,7 +53,13 @@ export type NoteSession = {
   rev: number;
   title: string;
   doc: NoteDoc;
+  /** What it is about: records, and the meeting it was taken in. */
+  links: NoteLink[];
   starred: boolean;
+  remindAt: string | null;
+  tidy: Note["tidy"];
+  /** Praxis AI has it: nothing can be typed until it answers. */
+  tidying: boolean;
   load: "loading" | "ready" | "missing" | "failed";
   save: SaveState;
   problem?: string;
@@ -68,6 +75,8 @@ type Work = {
   /** The first unsaved change: somebody who never pauses is saved all the same. */
   since: number;
   running: Promise<void> | null;
+  /** What it is about changed: what the app says around a record is out of date. */
+  relinked?: boolean;
   /** Save again at once when the one in flight lands, without the pause. */
   hurry: boolean;
   failures: number;
@@ -86,7 +95,12 @@ const subs = new Set<() => void>();
 const listeners = new Set<(e: NoteEvent) => void>();
 
 /** What the person is told about, whatever is on screen. */
-export type NoteEvent = { type: "split" };
+export type NoteEvent =
+  | { type: "split" }
+  /** Something begun in a note that may be closed by now. `again` tries it once more. */
+  | { type: "problem"; words: string; again?: () => void }
+  | { type: "notice"; words: string };
+export const tell = (e: NoteEvent) => listeners.forEach((fn) => fn(e));
 
 const emit = () => subs.forEach((fn) => fn());
 function patch(key: string, change: Partial<NoteSession>): void {
@@ -116,7 +130,7 @@ export function newId(): string {
 
 /* ── the copy kept on this device ──────────────────────────────────────── */
 
-type Kept = { title: string; doc: NoteDoc; base_rev: number };
+type Kept = { title: string; doc: NoteDoc; links?: NoteLink[]; base_rev: number };
 const KEPT = "praxis.notes.unsaved.";
 
 function readKept(): Record<string, Kept> {
@@ -144,7 +158,7 @@ function writeKept(change: (all: Record<string, Kept>) => void): void {
 function keep(key: string): void {
   const s = sessions.get(key);
   if (s && workOf(key).dirty && !myNote.isBlank(s)) {
-    writeKept((all) => { all[s.id] = { title: s.title, doc: s.doc, base_rev: s.rev }; });
+    writeKept((all) => { all[s.id] = { title: s.title, doc: s.doc, links: s.links, base_rev: s.rev }; });
   }
 }
 const unkeep = (id: string) => writeKept((all) => { delete all[id]; });
@@ -201,10 +215,15 @@ async function run(key: string, w: Work): Promise<void> {
     w.hurry = false;
     patch(key, { save: "saving", problem: undefined });
     try {
-      const row = await api.saveNote(s.id, { title: s.title, doc: s.doc, base_rev: s.rev });
+      const { relinked } = w;
+      const row = await api.saveNote(s.id, { title: s.title, doc: s.doc, links: s.links, base_rev: s.rev });
       w.failures = 0;
       patch(key, { rev: row.rev, save: w.dirty ? "saving" : "saved" });
       showRow(row, true);
+      if (relinked) {
+        w.relinked = false;
+        void queryClient.invalidateQueries({ queryKey: AROUND_KEY });
+      }
       if (!w.dirty) {
         unkeep(s.id);
         return;
@@ -216,10 +235,10 @@ async function run(key: string, w: Work): Promise<void> {
       if (e instanceof ApiError && e.code === "NOTE_CHANGED") {
         // Carry on as a second note, from its first version.
         unkeep(s.id);
-        patch(key, { id: newId(), rev: 0, starred: false });
+        patch(key, { id: newId(), rev: 0, starred: false, remindAt: null, tidy: null });
         keep(key);
         void refreshLists();
-        listeners.forEach((fn) => fn({ type: "split" }));
+        tell({ type: "split" });
         continue;
       }
       if (isFinal(e)) return patch(key, { save: "refused", problem: errMsg(e) });
@@ -244,7 +263,7 @@ export async function saveEverything(ms = 4_000): Promise<number> {
 /* ── opening, writing, leaving ─────────────────────────────────────────── */
 
 function add(s: Partial<NoteSession>): NoteSession {
-  const full: NoteSession = { key: newId(), id: newId(), rev: 0, title: "", doc: EMPTY_DOC, starred: false, load: "ready", save: "idle", epoch: 0, ...s };
+  const full: NoteSession = { key: newId(), id: newId(), rev: 0, title: "", doc: EMPTY_DOC, links: [], starred: false, remindAt: null, tidy: null, tidying: false, load: "ready", save: "idle", epoch: 0, ...s };
   sessions = new Map(sessions).set(full.key, full);
   emit();
   return full;
@@ -277,7 +296,7 @@ export function openSession(id: string, { orNew = false } = {}): string {
   }
   const kept = readKept()[id];
   if (kept) {
-    const s = add({ id, title: kept.title, doc: kept.doc, rev: kept.base_rev });
+    const s = add({ id, title: kept.title, doc: kept.doc, links: kept.links || [], rev: kept.base_rev });
     workOf(s.key).dirty = true;
     void save(s.key);
     return s.key;
@@ -285,6 +304,17 @@ export function openSession(id: string, { orNew = false } = {}): string {
   const s = add({ id, load: "loading" });
   void fetchInto(s.key, orNew);
   return s.key;
+}
+
+/** The note as the server has it, words and all. The editor reloads them. */
+function take(key: string, n: Note, save_: SaveState): void {
+  const now = sessions.get(key);
+  if (now) {
+    patch(key, {
+      title: n.title, doc: n.doc, links: n.links ?? [], rev: n.rev, starred: n.is_starred, remindAt: n.remind_at ?? null, tidy: n.tidy ?? null,
+      load: "ready", save: save_, epoch: now.epoch + 1,
+    });
+  }
 }
 
 async function fetchInto(key: string, orNew = false): Promise<void> {
@@ -299,10 +329,10 @@ async function fetchInto(key: string, orNew = false): Promise<void> {
     if (!now || now.id !== s.id) return;
     // Nothing newer than what is here, which may have been saved meanwhile.
     if (now.load === "ready" && n.rev <= now.rev) {
-      if (n.rev === now.rev && now.starred !== n.is_starred) patch(key, { starred: n.is_starred });
+      if (n.rev === now.rev) patch(key, { starred: n.is_starred, remindAt: n.remind_at ?? null, tidy: n.tidy ?? null });
       return;
     }
-    patch(key, { title: n.title, doc: n.doc, rev: n.rev, starred: n.is_starred, load: "ready", save: "idle", epoch: now.epoch + 1 });
+    take(key, n, "idle");
   } catch (e) {
     const gone = e instanceof ApiError && e.status === 404;
     if (gone && orNew) patch(key, { id: newId(), rev: 0, title: "", doc: EMPTY_DOC, load: "ready", epoch: s.epoch + 1 });
@@ -320,10 +350,12 @@ export async function refresh(key: string): Promise<void> {
 }
 
 /** The person changed the note. */
-export function write(key: string, words: Partial<Pick<NoteSession, "title" | "doc">>): void {
+export function write(key: string, words: Partial<Pick<NoteSession, "title" | "doc" | "links">>): void {
   const s = sessions.get(key);
-  if (!s) return;
+  // Held while Tidy Up works: its answer takes the place of the whole note.
+  if (!s || s.tidying) return;
   const w = workOf(key);
+  if (words.links) w.relinked = true;
   if (!w.dirty) w.since = Date.now();
   w.dirty = true;
   patch(key, words);
@@ -335,6 +367,32 @@ export function write(key: string, words: Partial<Pick<NoteSession, "title" | "d
   }
   if (!w.running) schedule(key, Math.min(PAUSE_MS, Math.max(0, w.since + MAX_WAIT_MS - Date.now())));
 }
+
+/** Words put in from outside the editor, which reloads them. */
+export function put(key: string, words: Partial<Pick<NoteSession, "title" | "doc" | "links">>): void {
+  const s = sessions.get(key);
+  if (!s) return;
+  write(key, words);
+  patch(key, { epoch: s.epoch + 1 });
+}
+
+/** Under everything else, for words that arrive when the note is no longer on screen. */
+export function addLines(key: string, lines: string[]): void {
+  const s = sessions.get(key);
+  if (!s || s.load !== "ready") return;
+  const before = myNote.linesOf(s.doc).length ? (s.doc.content ?? []) : [];
+  put(key, { doc: { type: "doc", content: [...before, ...lines.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }))] } });
+}
+
+/** About one more thing, or one less. */
+export const link = (key: string, to: NoteLink): void => {
+  const s = sessions.get(key);
+  if (s && !s.links.some((l) => l.ref === to.ref)) write(key, { links: [...s.links, to].slice(-myNote.MAX_LINKS) });
+};
+export const unlink = (key: string, ref: string): void => {
+  const s = sessions.get(key);
+  if (s) write(key, { links: s.links.filter((l) => l.ref !== ref) });
+};
 
 /**
  * The person moved to another note, or closed the window. A note emptied of
@@ -353,18 +411,85 @@ export function leave(key: string | null): void {
   else drop(s.key);
 }
 
+/** The note, once the server has every word of it: what is asked of it next is asked of those. */
+export async function settled(key: string): Promise<NoteSession> {
+  await save(key);
+  const s = sessions.get(key);
+  if (!s || s.rev === 0 || workOf(key).dirty) throw new ApiError("NOTE_NOT_SAVED", tr("This note is not saved yet. Try again in a moment."), 0);
+  return s;
+}
+
 export async function star(key: string, starred: boolean): Promise<void> {
   patch(key, { starred });
   try {
-    // A note that is not saved yet has no star to set.
-    await save(key);
-    const s = sessions.get(key);
-    if (!s || s.rev === 0) throw new ApiError("NOTE_NOT_SAVED", tr("This note is not saved yet. Try again in a moment."), 0);
+    const s = await settled(key);
     showRow(await api.starNote(s.id, starred), false);
   } catch (e) {
     patch(key, { starred: !starred });
     throw e;
   }
+}
+
+export async function remind(key: string, when: string | null): Promise<string | null> {
+  const s = await settled(key);
+  const row = await api.remindMe(s.id, when);
+  patch(key, { remindAt: row.remind_at });
+  showRow(row, false);
+  return row.remind_at;
+}
+
+/* ── Tidy Up ───────────────────────────────────────────────────────────── */
+
+/**
+ * Corrected and put in order by Praxis AI, in place. False when there was
+ * nothing to put right. The note cannot be typed in meanwhile: words written
+ * under a rewrite would have nowhere to go.
+ */
+export async function tidyUp(key: string): Promise<boolean> {
+  const s = await settled(key);
+  patch(key, { tidying: true });
+  try {
+    const { changed, note } = await api.tidyNote(s.id, s.rev);
+    if (changed) {
+      take(key, note, "saved");
+      void refreshLists();
+    }
+    return changed;
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "NOTE_CHANGED")) throw e;
+    // Written in on another device meanwhile: show that, and nothing is lost.
+    await fetchInto(key);
+    throw new ApiError("NOTE_CHANGED", tr("This note was changed on another device meanwhile. Here is the latest version."), 409);
+  } finally {
+    patch(key, { tidying: false });
+  }
+}
+
+export async function keepTidied(key: string): Promise<void> {
+  const s = sessions.get(key);
+  if (!s?.tidy) return;
+  const was = s.tidy;
+  patch(key, { tidy: { ...was, kept: true } });
+  try {
+    await api.keepTidied(s.id);
+  } catch (e) {
+    patch(key, { tidy: was });
+    throw e;
+  }
+}
+
+/** What was typed comes back. True when what was written since is kept as a second note. */
+export async function putMineBack(key: string): Promise<boolean> {
+  const s = await settled(key);
+  const { copy_id: copy, note } = await api.undoTidy(s.id);
+  take(key, note, "saved");
+  void refreshLists();
+  return !!copy;
+}
+
+/** What was typed before Tidy Up, back in place. Says where what was written since has gone. */
+export async function putBack(key: string, say: (words: string) => void): Promise<void> {
+  if (await putMineBack(key)) say(tr("Your words are back. What you wrote since is kept as a second note."));
 }
 
 /** Into Recently Deleted. Answers the note's id, or null for one the server never had. */

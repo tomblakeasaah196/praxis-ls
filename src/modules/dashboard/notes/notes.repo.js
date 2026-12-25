@@ -1,23 +1,33 @@
 /**
- * Data access for My Notes (`user_note`, migration 15820).
+ * Data access for My Notes (`user_note`, migrations 15820 and 15830).
  *
  * EVERY STATEMENT A PERSON REACHES BINDS `user_id`. It is the first argument of
  * every function here and it comes from the session, so a note's id on its own
  * finds nothing: somebody else's note reads as one that does not exist.
  * tests/unit/notes-private.test.js fails on a statement without it.
  *
- * The two functions at the end are the nightly job's and take nobody's id;
- * they delete and count, and never return a word of a note.
+ * The functions at the end are the jobs' and take nobody's id. The nightly ones
+ * delete and count, and never return a word of a note; the reminder sweep
+ * returns each note's name beside the one person it may be said to.
  */
 "use strict";
 
-/** How long a deleted note can be brought back, and how long a leaver's are kept. */
+/**
+ * How long a deleted note can be brought back, how long a leaver's are kept,
+ * and how long the words from before a Tidy Up are.
+ */
 const TRASH_DAYS = 30;
 const CLOSED_DAYS = 90;
+const ORIGINAL_DAYS = 30;
 
+/** Only a reminder still to come: one that has rung is over. */
+const REMINDER = "CASE WHEN reminded_at IS NULL THEN remind_at END AS remind_at";
 const SUMMARY =
-  "note_id, label, snippet, is_starred, todo_total, todo_done, jsonb_array_length(starred_lines) AS starred_count, rev, created_at, updated_at, deleted_at";
-const FULL = "note_id, title, doc, is_starred, rev, created_at, updated_at, deleted_at";
+  `note_id, label, snippet, is_starred, todo_total, todo_done, jsonb_array_length(starred_lines) AS starred_count, ${REMINDER}, rev, created_at, updated_at, deleted_at`;
+const FULL =
+  `note_id, title, doc, is_starred, links, ${REMINDER}, tidied_at, tidy_kept, (tidy_original IS NOT NULL) AS has_original, rev, created_at, updated_at, deleted_at`;
+/** What a search looks through: the title, the words, and the names of what the note is about. */
+const WORDS = "search_fold(title || ' ' || body_text || ' ' || jsonb_path_query_array(links, '$[*].label')::text)";
 
 const escapeLike = (s) => String(s).replace(/[\\%_]/g, (m) => `\\${m}`);
 
@@ -34,7 +44,7 @@ async function list(client, userId, { q = null, trash = false, before = null, li
   const where = ["user_id = $1", trash ? `deleted_at > now() - interval '${TRASH_DAYS} days'` : "deleted_at IS NULL"];
   if (q) {
     params.push(`%${escapeLike(q)}%`);
-    where.push(`search_fold(title || ' ' || body_text) LIKE search_fold($${params.length})`);
+    where.push(`${WORDS} LIKE search_fold($${params.length})`);
   }
   if (before) {
     const [at, id] = before.split("_");
@@ -79,16 +89,47 @@ async function get(client, userId, noteId) {
   return rows[0] || null;
 }
 
+/** The notes about one record or one meeting, last written first. */
+async function linkedTo(client, userId, ref, limit) {
+  const { rows } = await client.query(
+    `SELECT ${SUMMARY} FROM user_note
+      WHERE user_id = $1 AND deleted_at IS NULL AND links @> $2::jsonb
+      ORDER BY updated_at DESC, note_id DESC LIMIT $3`,
+    [userId, JSON.stringify([{ ref }]), limit],
+  );
+  return rows;
+}
+
+/**
+ * The notes that say the most of `words`, for Praxis AI: a question is not the
+ * sentence that was written down, so each word counts on its own. With no word,
+ * the last ones written.
+ */
+async function findByWords(client, userId, { words = [], limit, table = "user_note" }) {
+  const params = [userId, limit, ...words.map((w) => `%${escapeLike(w)}%`)];
+  const said = words.map((_, i) => `CASE WHEN ${WORDS} LIKE search_fold($${i + 3}) THEN 1 ELSE 0 END`).join(" + ") || "1";
+  const { rows } = await client.query(
+    `SELECT * FROM (
+       SELECT note_id, label, body_text, starred_lines, links, is_starred, created_at, updated_at, (${said}) AS hits
+         FROM ${table} WHERE user_id = $1 AND deleted_at IS NULL) n
+      WHERE hits > 0 ORDER BY hits DESC, updated_at DESC, note_id DESC LIMIT $2`,
+    params,
+  );
+  return rows;
+}
+
 const values = (n) => [n.title, JSON.stringify(n.doc), n.label, n.snippet, n.text, JSON.stringify(n.starred_lines), n.todo_total, n.todo_done];
+/** Not given: they stay as they are. */
+const linksOf = (n) => (n.links ? JSON.stringify(n.links) : null);
 
 /** A new note. Null when the id is already used, by this person or by anybody. */
 async function insert(client, userId, noteId, note) {
   const { rows } = await client.query(
-    `INSERT INTO user_note (user_id, note_id, title, doc, label, snippet, body_text, starred_lines, todo_total, todo_done)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8::jsonb, $9, $10)
+    `INSERT INTO user_note (user_id, note_id, title, doc, label, snippet, body_text, starred_lines, todo_total, todo_done, links)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8::jsonb, $9, $10, COALESCE($11::jsonb, '[]'::jsonb))
      ON CONFLICT (note_id) DO NOTHING
      RETURNING ${SUMMARY}`,
-    [userId, noteId, ...values(note)],
+    [userId, noteId, ...values(note), linksOf(note)],
   );
   return rows[0] || null;
 }
@@ -98,10 +139,53 @@ async function update(client, userId, noteId, note, baseRev) {
   const { rows } = await client.query(
     `UPDATE user_note
         SET title = $3, doc = $4::jsonb, label = $5, snippet = $6, body_text = $7, starred_lines = $8::jsonb,
-            todo_total = $9, todo_done = $10, rev = rev + 1, updated_at = now()
+            todo_total = $9, todo_done = $10, links = COALESCE($12::jsonb, links), rev = rev + 1, updated_at = now()
       WHERE user_id = $1 AND note_id = $2 AND rev = $11 AND deleted_at IS NULL
       RETURNING ${SUMMARY}`,
+    [userId, noteId, ...values(note), baseRev, linksOf(note)],
+  );
+  return rows[0] || null;
+}
+
+/** The next version, written by Tidy Up, with the one it replaces kept beside it. */
+async function tidy(client, userId, noteId, note, baseRev) {
+  const { rows } = await client.query(
+    `UPDATE user_note
+        SET tidy_original = jsonb_build_object('title', title, 'doc', doc), tidied_at = now(), tidy_kept = false, tidy_rev = rev + 1,
+            title = $3, doc = $4::jsonb, label = $5, snippet = $6, body_text = $7, starred_lines = $8::jsonb,
+            todo_total = $9, todo_done = $10, rev = rev + 1, updated_at = now()
+      WHERE user_id = $1 AND note_id = $2 AND rev = $11 AND deleted_at IS NULL
+      RETURNING note_id`,
     [userId, noteId, ...values(note), baseRev],
+  );
+  return rows.length > 0;
+}
+
+/** What was typed before Tidy Up, held while it is put back. */
+async function originalOf(client, userId, noteId) {
+  const { rows } = await client.query(
+    `SELECT title, doc, links, rev, tidy_rev, tidy_original FROM user_note
+      WHERE user_id = $1 AND note_id = $2 AND deleted_at IS NULL AND tidy_original IS NOT NULL FOR UPDATE`,
+    [userId, noteId],
+  );
+  return rows[0] || null;
+}
+
+/** "Keep" (the question goes, the original stays its 30 days) or, once it is put back, nothing left to put back. */
+async function settleTidy(client, userId, noteId, { putBack }) {
+  const { rowCount } = await client.query(
+    `UPDATE user_note SET ${putBack ? "tidy_original = NULL, tidied_at = NULL, tidy_rev = NULL, tidy_kept = false" : "tidy_kept = true"}
+      WHERE user_id = $1 AND note_id = $2 AND deleted_at IS NULL`,
+    [userId, noteId],
+  );
+  return rowCount > 0;
+}
+
+async function setReminder(client, userId, noteId, at) {
+  const { rows } = await client.query(
+    `UPDATE user_note SET remind_at = $3::timestamptz, reminded_at = NULL
+      WHERE user_id = $1 AND note_id = $2 AND deleted_at IS NULL RETURNING ${SUMMARY}`,
+    [userId, noteId, at],
   );
   return rows[0] || null;
 }
@@ -110,8 +194,8 @@ async function update(client, userId, noteId, note, baseRev) {
 async function same(client, userId, noteId, note) {
   const { rows } = await client.query(
     `SELECT ${SUMMARY} FROM user_note
-      WHERE user_id = $1 AND note_id = $2 AND title = $3 AND doc = $4::jsonb AND deleted_at IS NULL`,
-    [userId, noteId, note.title, JSON.stringify(note.doc)],
+      WHERE user_id = $1 AND note_id = $2 AND title = $3 AND doc = $4::jsonb AND links = COALESCE($5::jsonb, links) AND deleted_at IS NULL`,
+    [userId, noteId, note.title, JSON.stringify(note.doc), linksOf(note)],
   );
   return rows[0] || null;
 }
@@ -174,11 +258,37 @@ async function purge(client) {
       WHERE c.user_id = n.user_id AND c.closed_at < now() - interval '${CLOSED_DAYS} days'`,
   );
   const trash = await client.query(`DELETE FROM user_note WHERE deleted_at < now() - interval '${TRASH_DAYS} days'`);
-  return { left: left.rowCount, trash: trash.rowCount };
+  const originals = await client.query(
+    `UPDATE user_note SET tidy_original = NULL, tidied_at = NULL, tidy_rev = NULL
+      WHERE tidy_original IS NOT NULL AND tidied_at < now() - interval '${ORIGINAL_DAYS} days'`,
+  );
+  return { left: left.rowCount, trash: trash.rowCount, originals: originals.rowCount };
+}
+
+/* ── the minute sweep ────────────────────────────────────────────────────── */
+
+/**
+ * The reminders whose time has come, stamped as they are taken: two workers
+ * never take the same one, and one that cannot be delivered is not tried again
+ * every minute (workspace-reminder.js says why). A closed account has none.
+ */
+async function takeDueReminders(client, limit) {
+  const { rows } = await client.query(
+    `UPDATE user_note n SET reminded_at = now()
+       FROM app_user u
+      WHERE u.user_id = n.user_id AND n.note_id IN (
+        SELECT note_id FROM user_note
+         WHERE remind_at <= now() AND reminded_at IS NULL AND deleted_at IS NULL
+         ORDER BY remind_at LIMIT $1 FOR UPDATE SKIP LOCKED)
+      RETURNING n.user_id, n.note_id, n.label, n.remind_at, (u.status <> 'SUSPENDED') AS is_open`,
+    [limit],
+  );
+  return rows.filter((r) => r.is_open);
 }
 
 module.exports = {
-  TRASH_DAYS, CLOSED_DAYS,
-  list, starredNotes, starredLines, get, insert, update, same, setStarred, setDeleted, erase, count,
-  syncClosures, purge,
+  TRASH_DAYS, CLOSED_DAYS, ORIGINAL_DAYS,
+  list, starredNotes, starredLines, linkedTo, findByWords, get, insert, update, same,
+  tidy, originalOf, settleTidy, setReminder, setStarred, setDeleted, erase, count,
+  syncClosures, purge, takeDueReminders,
 };

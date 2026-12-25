@@ -47,6 +47,7 @@ const FEATURE_LABEL: Record<string, string> = {
   assistant: "Praxis AI",
   mail_ai: "Mail AI",
   chat_cleanup: "Chat Clean-Up",
+  my_notes: "My Notes",
   voice: "Voice Note",
   calls: "Call Summary",
   proposal_generation: "Quotation Draft",

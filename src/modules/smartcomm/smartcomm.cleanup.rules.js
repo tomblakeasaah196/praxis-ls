@@ -533,9 +533,13 @@ function polish(text, people) {
  * something in it they should look at first. Null: not a correction of this
  * message, ask the other model.
  *
+ * `finish: false` leaves the capital, the full stop and the shorthand as the
+ * model wrote them, for a line of a private note (dashboard/notes Tidy Up),
+ * which is not a sentence somebody receives.
+ *
  * @returns {{ text: string, check: { kind: "link"|"name"|"reference"|"number"|"meaning", value?: string, added?: true }[] } | null}
  */
-function review(original, reply, people = []) {
+function review(original, reply, people = [], { finish = true } = {}) {
   const read = readAnswer(reply, original);
   if (!read) return null;
   const off = stray(original, read);
@@ -545,7 +549,7 @@ function review(original, reply, people = []) {
   const kept = [...linksOf(original), ...linksOf(named.out), ...codesOf(original), ...codesOf(named.out)];
   const counted = keepNumbers(original, named.out, [...new Set(kept)].sort((a, b) => b.length - a.length));
   return {
-    text: polish(counted.out, people),
+    text: finish ? polish(counted.out, people) : counted.out,
     check: [...exact.check, ...named.check, ...counted.check, ...(off ? [{ kind: "meaning" }] : [])].slice(0, MOST_REPAIRED),
   };
 }

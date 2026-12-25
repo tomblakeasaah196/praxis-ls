@@ -70,6 +70,7 @@ function RailButton({
   to,
   onSelect,
   badge = 0,
+  waiting,
   drawerToggle,
   className,
   children,
@@ -79,13 +80,15 @@ function RailButton({
   to?: string;
   onSelect?: () => void;
   badge?: number;
+  /** Something is behind it: a dot, and what it is in words. */
+  waiting?: string;
   /** Opens and shrinks the Chat and Mail drawer, so its press is not one on the page. */
   drawerToggle?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const cls = cn("rail-btn", active && "active", className);
-  const name = badge > 0 ? tv("{{label}}, {{badge}} unread", { label, badge }) : label;
+  const name = badge > 0 ? tv("{{label}}, {{badge}} unread", { label, badge }) : [label, waiting].filter(Boolean).join(". ");
   const content = (
     <>
       {children}
@@ -94,10 +97,11 @@ function RailButton({
           {badge > 99 ? "99+" : badge}
         </span>
       )}
+      {waiting && <span aria-hidden className="rail-dot" />}
     </>
   );
   return (
-    <Tooltip content={label} side="right">
+    <Tooltip content={waiting ?? label} side="right">
       {to ? (
         <Link to={to} className={cls} aria-label={name}>
           {content}
@@ -228,6 +232,7 @@ export function IconRail({ messageBadge = 0 }: { messageBadge?: number }) {
           label={navT(t, a.label)}
           onSelect={a.onSelect}
           badge={a.key === "msg" ? messageBadge : 0}
+          waiting={a.waiting}
           drawerToggle={a.key === "msg"}
           className={a.accent ? "rail-accent" : undefined}
         >

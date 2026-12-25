@@ -31,7 +31,7 @@ vi.mock("@/components/ai/context", () => ({
 }));
 vi.mock("@/components/ai/thread", () => ({ useAiThread: () => stable.thread }));
 vi.mock("@/components/ai/composer", () => ({
-  AiComposer: () => <textarea aria-label="Ask Praxis" />,
+  AiComposer: ({ startWith }: { startWith?: string }) => <textarea aria-label="Ask Praxis" defaultValue={startWith} />,
   askScreen: () => null,
 }));
 
@@ -51,4 +51,22 @@ describe("PraxisDrawer focus on a phone", () => {
     expect(document.activeElement).toBe(panel);
     expect(screen.getByRole("button", { name: "Start a new conversation" })).not.toHaveFocus();
   });
+});
+
+it("opens with a question begun elsewhere in the box, and sends nothing", async () => {
+  const send = vi.spyOn(stable.thread, "send");
+  render(
+    <MemoryRouter>
+      <TooltipProvider>
+        <PraxisDrawer />
+      </TooltipProvider>
+    </MemoryRouter>,
+  );
+  const open = (detail: object) => act(async () => { window.dispatchEvent(new CustomEvent("praxis:open-copilot", { detail })); });
+  await open({ draft: "In my notes: Kribi" });
+  expect(await screen.findByLabelText("Ask Praxis")).toHaveValue("In my notes: Kribi");
+  expect(send).not.toHaveBeenCalled();
+  // The next one to open it starts clean.
+  await open({});
+  expect(screen.getByLabelText("Ask Praxis")).toHaveValue("");
 });

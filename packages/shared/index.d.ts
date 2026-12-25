@@ -1880,7 +1880,11 @@ export type NoteLine = {
   depth: number;
   /** A ticked box. Always false for a line that is not one. */
   done: boolean;
+  /** The task the line became. */
+  task: string | null;
 };
+/** What a note is about: "dossier:<id>", and the name it had when it was linked. */
+export type NoteLink = { ref: string; label: string };
 export type NoteStarredLine = { n: number; text: string; done: boolean };
 export type NoteDigest = {
   /** The title, or the first line when there is none. */
@@ -1899,9 +1903,18 @@ export declare namespace myNote {
   function linesOf(doc: unknown): NoteLine[];
   function digest(note: { title?: string | null; doc: unknown }): NoteDigest;
   function isBlank(note: { title?: string | null; doc: unknown }): boolean;
+  /** The record types a note can be linked to, as entity-route names them. */
+  const LINK_TYPES: readonly string[];
+  const MAX_LINKS: number;
   const save: z.ZodTypeAny;
   const star: z.ZodTypeAny;
   const list: z.ZodTypeAny;
+  const links: z.ZodTypeAny;
+  const around: z.ZodTypeAny;
+  const remind: z.ZodTypeAny;
+  const tidy: z.ZodTypeAny;
+  const speech: z.ZodTypeAny;
+  const pdf: z.ZodTypeAny;
 }
 
 export declare namespace workspaceTask {

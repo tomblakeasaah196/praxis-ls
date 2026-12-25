@@ -1038,7 +1038,9 @@ n'apparaît jamais dans le journal d'audit.
 | La liste | Elle se classe toute seule : vos notes étoilées d'abord, puis **Today** (« Aujourd'hui »), **This Week** (« Cette semaine »), et un groupe par mois. Une note avec des cases à cocher indique combien sont faites, par exemple *1 of 3 done* |
 | **Recently Deleted** (« Supprimées récemment ») | Ce que vous avez supprimé ces 30 derniers jours |
 | La note | Son titre et son texte |
-| La ligne sous la note | **Star This Line** (« Marquer cette ligne d'une étoile »), **Tick Box** (« Case à cocher »), **Bullets** (« Puces »), **Heading** (« Intertitre »), **Bold** (« Gras ») et **Highlight** (« Surligner ») |
+| La ligne sous la note | **Star This Line** (« Marquer cette ligne d'une étoile »), **Tick Box** (« Case à cocher »), **Bullets** (« Puces »), **Heading** (« Intertitre »), **Bold** (« Gras ») et **Highlight** (« Surligner »), puis ce que Praxis peut faire de votre texte : **Make a Task** (« Créer une tâche »), **Speak** (« Dicter ») et **Tidy Up** (« Mettre au propre ») |
+| **Note Actions** (« Actions sur la note ») | **Remind Me…** (« Me le rappeler… »), **Send Note…** (« Envoyer la note… »), **Download as PDF** (« Télécharger en PDF ») et **Delete Note** (« Supprimer la note ») |
+| **Ask Praxis AI About My Notes** (« Interroger l'IA Praxis sur mes notes ») | Trouve une réponse dans ce que vous avez écrit |
 | **Saved** (« Enregistré ») | Votre note est en sécurité. Il n'y a pas de bouton pour enregistrer : elle s'enregistre toute seule pendant que vous écrivez |
 
 Vos notes sont les mêmes sur votre ordinateur et votre téléphone, et les mêmes en LIVE et en TEST.
@@ -1078,6 +1080,98 @@ Appuyez de nouveau sur l'étoile pour la retirer.
    pour arrêter.
 3. Appuyez sur une case pour la cocher. La ligne est barrée.
 
+### Prendre des notes sur une réunion ou un dossier {#ws-notes-link}
+
+Pendant une réunion qui figure dans votre [Calendar](/workspace/calendar), ou jusqu'à dix minutes avant, une note
+vierge propose **Notes for** (« Notes pour ») et son nom. Appuyez dessus : la note prend le titre de la réunion, son
+heure, son lieu et ses participants, et vous écrivez en dessous.
+
+Avec un dossier d'opérations, un client, une facture, un bon de commande ou une facture fournisseur à l'écran, une
+note vierge propose **Link to** (« Lier à ») et son nom. Appuyez dessus, et la note porte sur cet élément. Pour une
+note déjà commencée, les deux se trouvent dans **Note Actions**.
+
+Sur un téléphone, l'élément ouvert recouvre le bouton flottant. Fermez-le, puis ouvrez My Notes : le lien vers cet
+élément est encore proposé pendant cinq minutes.
+
+Quand vous rouvrez cet élément, un point sur **My Notes** dans le rail indique que vous avez une note à son sujet, et
+cette note est en haut de votre liste. Appuyez sur le nom sous le titre pour ouvrir l'élément, ou sur la croix à côté
+pour retirer le lien.
+
+Un lien ne partage pas la note. Les liens ne sont proposés qu'en LIVE, car les dossiers de TEST ne sont pas réels.
+
+![Une note sur un appel et un dossier d'opérations](shot:ws-notes-link)
+
+### Transformer une ligne en tâche {#ws-notes-task needs="MOD-00A create"}
+
+1. Placez le curseur sur la ligne, puis appuyez sur **Make a Task** (« Créer une tâche »).
+2. Le formulaire de tâche s'ouvre avec la ligne comme **Title** (« Titre »), et avec le dossier d'opérations quand la
+   note est liée à un dossier. Remplissez le reste comme dans [Ajouter une tâche](#ws-task-new), puis appuyez sur
+   **Add Task** (« Ajouter la tâche »).
+
+La ligne indique alors où en est la tâche, par exemple *To Do* (« À faire »), et elle change en même temps qu'elle.
+Appuyez dessus pour ouvrir la tâche. La personne qui fait la tâche voit la tâche, jamais votre note.
+
+### Recevoir un rappel {#ws-notes-remind}
+
+1. Appuyez sur **Note Actions**, puis sur **Remind Me…** (« Me le rappeler… »).
+2. Appuyez sur **In 1 Hour** (« Dans 1 heure »), **Tomorrow at 8:00** (« Demain à 8:00 ») ou **Monday at 8:00**
+   (« Lundi à 8:00 »). Pour un autre moment, remplissez **Another Time** (« À un autre moment ») et appuyez sur **Set
+   Reminder**.
+
+À l'heure dite, la cloche et votre téléphone affichent le nom de la note ; appuyez dessus pour l'ouvrir. L'e-mail
+envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, rouvrez **Remind Me…** et appuyez sur
+**Remove Reminder** (« Supprimer le rappel »).
+
+### Envoyer une note ou la télécharger {#ws-notes-send}
+
+1. Appuyez sur **Note Actions**, puis sur **Send Note…** (« Envoyer la note… »).
+2. Choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
+   texte qui sera envoyé et modifiez-le à votre guise : votre note ne change pas.
+3. Appuyez sur **Send in Chat** (« Envoyer par messagerie »), puis sur **Send** (« Envoyer ») à côté de la
+   conversation. Ou appuyez sur **Write an Email**, qui ouvre un nouveau message avec votre texte.
+
+Le destinataire reçoit une copie du texte. Il ne peut pas ouvrir la note, et ce que vous y changez ensuite ne lui
+parvient pas.
+
+**Download as PDF** (« Télécharger en PDF ») produit une page à l'en-tête de votre entreprise, à classer ou à
+imprimer.
+
+### Dicter au lieu d'écrire {#ws-notes-speak}
+
+1. Placez le curseur là où le texte doit aller, et appuyez sur **Speak** (« Dicter »). La première fois, autorisez le
+   microphone.
+2. Parlez, en français ou en anglais, cinq minutes au maximum. La durée s'affiche à côté de la note.
+3. Appuyez sur **Stop and Write It Down** (« Arrêter et écrire le texte »). Le texte s'écrit à l'endroit du curseur.
+
+L'enregistrement est transformé en texte et n'est pas conservé. **Speak** et **Tidy Up** ne s'affichent que si votre
+entreprise a activé l'IA Praxis.
+
+### Laisser l'IA Praxis mettre une note au propre {#ws-notes-tidy}
+
+Après une réunion notée à la hâte, appuyez sur **Tidy Up** (« Mettre au propre »). L'IA Praxis corrige l'orthographe,
+complète les mots abrégés, regroupe les lignes sous de courts intertitres et met une case à cocher devant ce qu'il
+reste à faire. Elle n'ajoute rien, n'oublie aucune ligne et garde vos étoiles.
+
+La note mise au propre prend la place de la vôtre, avec deux boutons dessous :
+
+- **Keep** : elle vous convient.
+- **Put Mine Back** (« Remettre la mienne ») : votre texte revient tel qu'il était. Si vous avez écrit quelque chose
+  depuis, c'est gardé dans une seconde note.
+
+Après **Keep**, votre texte reste disponible 30 jours : appuyez sur **Note Actions**, puis sur **Undo Tidy Up**
+(« Annuler la mise au propre »).
+
+![Une note mise au propre par l'IA Praxis](shot:ws-notes-tidy)
+
+### Interroger l'IA Praxis sur vos notes {#ws-notes-ask}
+
+Appuyez sur **Ask Praxis AI About My Notes** (« Interroger l'IA Praxis sur mes notes ») sous la liste, terminez la
+question et envoyez-la : *Dans mes notes : qu'a dit le client sur la date de livraison ?* L'IA Praxis lit vos notes,
+celles de personne d'autre, et dit de quelle note vient la réponse.
+
+> **Important:** Vos notes et les réponses restent à vous. La question elle-même peut être lue par les
+> administrateurs qui suivent l'utilisation de l'IA Praxis, comme toute question que vous lui posez.
+
 ### Sur un téléphone {#ws-notes-phone}
 
 My Notes prend tout l'écran. Appuyez sur la flèche en haut à gauche pour voir la liste de vos notes, et sur la croix
@@ -1112,6 +1206,15 @@ Personne ne les lit entre-temps.
 | This note could not be opened. | Praxis n'a pas pu être joint. | Appuyez sur **Try Again** (« Réessayer »). |
 | This note is too long. Start a second one. | Une note contient environ 100 000 caractères, soit une quarantaine de pages. | Appuyez sur **New Note** et continuez là. |
 | Your notebook is full. Delete some notes you no longer need. | Vous avez 5 000 notes. | Supprimez-en quelques-unes. |
+| Put the cursor on the line to make into a task. | Le curseur est sur une ligne vide, ou n'est pas dans la note. | Appuyez sur la ligne, puis sur **Make a Task**. |
+| Choose a time that is still to come. | L'heure du rappel est passée. | Choisissez-en une plus tard. |
+| The microphone could not be used. Allow it in your browser settings, or type instead. | Votre navigateur bloque le microphone pour Praxis. | Autorisez-le dans le navigateur, ou écrivez au clavier. |
+| No words were heard. Try again, closer to the microphone. | L'enregistrement ne contenait pas de paroles. | Recommencez, plus près du microphone. |
+| Speaking is not set up for your company yet. Type instead, or ask an administrator to set it up. | Votre entreprise n'a pas choisi le service qui transforme la parole en texte. | Écrivez au clavier, ou demandez à un administrateur. |
+| There was nothing to put right. Your note is as you wrote it. | L'IA Praxis n'a rien trouvé à corriger. | Rien. |
+| Praxis AI could not put this note in order. Your note is as you wrote it. | Sa proposition oubliait une ligne ou en ajoutait une : elle a été refusée. | Réessayez, ou laissez la note telle quelle. |
+| This note is too long to tidy in one go. Split it in two, then tidy each one. | La mise au propre traite quelques pages à la fois. | Déplacez-en la moitié dans une nouvelle note. |
+| This month's AI budget is used up. Your note is as you wrote it. | Le budget de votre entreprise pour l'IA Praxis est épuisé. | Demandez à un administrateur, ou attendez le mois prochain. |
 | A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost. | Vous vous déconnectez alors que vous êtes hors ligne. | Appuyez sur **Cancel** (« Annuler »), et déconnectez-vous quand la connexion est revenue. |
 
 #### Voir aussi
@@ -2901,6 +3004,21 @@ fonction est désactivée.
 1: Toutes les lignes que vous avez étoilées
 2: Appuyez sur une ligne pour ouvrir sa note
 3: Garde la note entière en haut de la liste
+```
+
+```legend ws-notes-link
+1: Ce dont parle la note : appuyez sur le nom pour l'ouvrir
+2: Sonne au moment que vous choisissez
+3: Par chat ou par e-mail, relue avant l'envoi
+4: Avec l'en-tête de votre société
+```
+
+```legend ws-notes-tidy
+1: Le résultat vous convient
+2: Vos propres mots reviennent
+3: Votre voix, écrite à l'endroit du curseur
+4: Corrige et met en ordre
+5: Trouve une réponse dans vos propres notes
 ```
 
 ```legend ws-notes-phone

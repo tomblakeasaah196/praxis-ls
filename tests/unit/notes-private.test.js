@@ -1,6 +1,6 @@
 "use strict";
 /**
- * My Notes is private (15820): nobody can ask for anybody else's, and nothing a
+ * My Notes is private (15820, 15830): nobody can ask for anybody else's, and nothing a
  * note says is written where somebody else reads.
  *
  * These are properties of the code as a whole and not of one call, so they are
@@ -30,8 +30,16 @@ const REACHED = {
   setDeleted: [NOTE, true],
   erase: [NOTE],
   count: [],
+  linkedTo: [`dossier:${NOTE}`, 5],
+  findByWords: [{ words: ["kribi", "bl"], limit: 5 }],
+  tidy: [NOTE, WORDS, 1],
+  originalOf: [NOTE],
+  settleTidy: [NOTE, { putBack: true }],
+  setReminder: [NOTE, "2026-12-25T10:00:00.000Z"],
 };
 const NIGHTLY = ["syncClosures", "purge"];
+/** The minute sweep: the one statement that reads a note's name for no asker. */
+const SWEEP = ["takeDueReminders"];
 
 const code = (file) => fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
@@ -43,7 +51,7 @@ function recorder() {
 describe("every statement is about the person asking", () => {
   test("no function of the repo is missing from this list", () => {
     const functions = Object.keys(repo).filter((k) => typeof repo[k] === "function").sort();
-    expect(functions).toEqual([...Object.keys(REACHED), ...NIGHTLY].sort());
+    expect(functions).toEqual([...Object.keys(REACHED), ...NIGHTLY, ...SWEEP].sort());
   });
 
   test.each(Object.entries(REACHED))("%s binds user_id to the person", async (name, args) => {
@@ -62,6 +70,14 @@ describe("every statement is about the person asking", () => {
     const c = recorder();
     for (const name of NIGHTLY) await repo[name](c);
     for (const { sql } of c.calls) expect(sql).not.toMatch(/RETURNING|title|doc|label|snippet|body_text/);
+  });
+
+  test("the reminder sweep takes a note's name, beside whose it is, and none of its words", async () => {
+    const c = recorder();
+    await repo.takeDueReminders(c, 10);
+    const returning = c.calls[0].sql.split("RETURNING")[1];
+    expect(returning).toMatch(/n\.user_id/);
+    expect(returning).not.toMatch(/title|doc|snippet|body_text|starred|\*/);
   });
 });
 

@@ -128,7 +128,10 @@ let frameCache = null;
 /**
  * The feature files the app draws AROUND every routed screen: what main.tsx and app.tsx mount
  * outside a `<Route path>` (the shell, the lock screen, the call overlays in comms-live.tsx).
- * A routed page's own component is left out, so this is the frame, not every screen.
+ * A routed page's own component is left out, so this is the frame, not every screen. So is a
+ * window the frame opens only when something is pressed, `import(/* @guide:pressed *\/ "…")`:
+ * the task form My Notes opens is in no picture of another screen, and would otherwise stale
+ * all of them.
  */
 function frameCode() {
   if (frameCache) return frameCache;
@@ -141,7 +144,7 @@ function frameCode() {
     if (at.length && at.every(inRoute)) routed.add(name);
   }
   const main = path.join(CLIENT_SRC, "main.tsx");
-  const g = importGraph([isFile(main) ? main : APP_FILE], new Map([[APP_FILE, routed]]));
+  const g = importGraph([isFile(main) ? main : APP_FILE], new Map([[APP_FILE, routed]]), { pressed: false });
   frameCache = g.files.map(rel).filter((f) => f.startsWith(FEATURES) && COUNTED(f));
   return frameCache;
 }
@@ -237,7 +240,8 @@ function bindings(clause, typeKeyword) {
 
 /**
  * Every module a source file imports: { spec, names } (names null when unknown: a side-effect
- * import, a re-export, a dynamic import with nothing to call it), and `unsure` for an import whose
+ * import, a re-export, a dynamic import with nothing to call it; `pressed` when it is marked
+ * `@guide:pressed`), and `unsure` for an import whose
  * target cannot be read off the text (a template string, a variable, `import.meta.glob`).
  *
  * Read twice and kept both ways: from the RAW text, and with comments stripped. A comment inside
@@ -260,19 +264,20 @@ function importsOf(text) {
     const reexport = /(?<![\w$.])export\s+(type\s+)?(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*["']([^"'\n]+)["']/g;
     while ((m = reexport.exec(t))) if (!m[1]) out.push({ spec: m[2], names: null });
   }
-  const dyn = /(?<![\w$.])(import|require)\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:(["'])([^"'\n]+)\2\s*[,)]|(\S))/g;
+  const dyn = /(?<![\w$.])(import|require)\s*\(\s*((?:\/\*[\s\S]*?\*\/\s*)*)(?:(["'])([^"'\n]+)\3\s*[,)]|(\S))/g;
   while ((m = dyn.exec(text))) {
-    if (m[3] === undefined) {
+    const [, how, comments, , spec, other] = m;
+    if (spec === undefined) {
       // `import()` and `import(...)` are prose in a comment (neither is valid code). Anything
       // else that is not a plain string is a template or a variable: no file can be named.
-      if (/^[).…]$/.test(m[4])) continue;
-      if (m[1] === "import" || /^[`\w$]/.test(m[4])) unsure.push(`${m[1]}(${m[4]}…)`);
+      if (/^[).…]$/.test(other)) continue;
+      if (how === "import" || /^[`\w$]/.test(other)) unsure.push(`${how}(${other}…)`);
       continue;
     }
     const before = text.slice(Math.max(0, m.index - 200), m.index);
     // `const X = lazy(() => import("…"))`: the name the module is drawn by.
     const named = before.match(/(?:const|let|var)\s+([\w$]+)\s*=(?!>)(?:[^;=]|=>)*$/);
-    out.push({ spec: m[3], names: named ? [named[1]] : null });
+    out.push({ spec, names: named ? [named[1]] : null, ...(comments.includes("@guide:pressed") ? { pressed: true } : {}) });
   }
   if (/import\.meta\.glob/.test(text)) unsure.push("import.meta.glob");
   return { imports: out, unsure };
@@ -322,11 +327,12 @@ const readFile = (file) => {
 /**
  * Every file of this app reachable by import from `starts`, and where an import could not be
  * followed. `skip` maps a file to the local names whose imports are not followed from it (a hub's
- * other sections); an import that binds anything else is followed. The walk goes through shared
+ * other sections); an import that binds anything else is followed. `pressed: false` leaves out
+ * what opens only when something is pressed. The walk goes through shared
  * code too (a component can render a feature's file), but stays in client/src: a package or
  * `@shared` is not this app's screen code.
  */
-function importGraph(starts, skip = new Map()) {
+function importGraph(starts, skip = new Map(), { pressed = true } = {}) {
   const seen = new Set();
   const unsure = [];
   const queue = [...starts];
@@ -338,8 +344,8 @@ function importGraph(starts, skip = new Map()) {
     const { imports, unsure: why } = importsOf(readFile(file));
     for (const w of why) unsure.push({ file: rel(file), why: w });
     const skipped = skip.get(file);
-    for (const { spec, names } of imports) {
-      if (!isLocal(spec)) continue;
+    for (const { spec, names, pressed: onPress } of imports) {
+      if (!isLocal(spec) || (onPress && !pressed)) continue;
       if (skipped && names && names.length && names.every((n) => skipped.has(n))) continue;
       const target = resolveImport(spec, file);
       if (!target) { unsure.push({ file: rel(file), why: `${spec} does not resolve` }); continue; }
