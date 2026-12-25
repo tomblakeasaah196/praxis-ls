@@ -2391,7 +2391,7 @@ vous n'avez pas encore lues.
 | **All** (« Toutes ») et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Sales & CRM (« Ventes et CRM »), Compliance (« Conformité ») ou System (« Système ») |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Sales & CRM (« Ventes & CRM »), Compliance (« Conformité ») ou System (« Système ») |
 | **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :

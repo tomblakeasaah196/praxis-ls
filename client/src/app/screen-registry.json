@@ -1104,7 +1104,7 @@
         "create_debt",
         "drawdown_debt"
       ],
-      "title_fr": "Financements"
+      "title_fr": "Financement"
     },
     {
       "id": "treasury_transfers",

@@ -27284,7 +27284,7 @@ export const fr: Dict = {
     "High Priority": "Haute priorité",
     "All_notifications": "Toutes",
     "Unread_notifications": "Non lues",
-    "Sales & CRM": "Ventes et CRM",
+    "Sales & CRM": "Ventes & CRM",
     "Couldn't re-register this device. Try turning notifications off and on again.": "Cet appareil n'a pas pu être reconnecté. Désactivez les notifications, puis réactivez-les.",
     "The test couldn't be sent.": "Le test n'a pas pu être envoyé.",
     "Notifications are blocked in your browser settings.": "Les notifications sont bloquées dans les réglages de votre navigateur.",
