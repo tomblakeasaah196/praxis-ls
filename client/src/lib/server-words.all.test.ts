@@ -36,6 +36,7 @@ const OURS: Record<string, string> = {
   field: "Legal name",
   list: "Legal Name, NIU and 2 more",
   fields: "Commodity, Our own field and 2 more",
+  charges: "Commodity, Our own charge and Handling",
   paper: "Driving licence 1234 · Paul Ndongo",
   holder: "the CEO / Executive",
   typed: "The price is wrong. Ask Paul.",

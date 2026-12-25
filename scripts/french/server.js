@@ -466,7 +466,7 @@ function readerOf(french) {
   /** What a gap of the dictionary's sentence takes (filling): a gap of the server's own, or words that have French. */
   const takes = (gap, text) => {
     if (gap === "record") return isRecord(text);
-    if (gap === "list" || gap === "fields") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
+    if (/^(list|fields|charges)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];

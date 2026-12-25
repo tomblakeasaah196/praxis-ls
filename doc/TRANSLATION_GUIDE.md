@@ -190,8 +190,9 @@ The name of a record or the reason somebody gave arrives in the middle of the li
 | `{{name}}`, `{{who}}`, `{{person}}`, `{{company}}`, `{{client}}`, `{{party}}` | a name | as it is: "Sunday" is a colleague here, not a day |
 | `{{list}}` | the app's words one after the other: "Legal Name, NIU and 2 more" | each in French |
 | `{{field}}`, `{{event}}` | one of the app's words: "Legal name", "Role changed" | in French |
-| `{{named}}` | a name Praxis ships or the company chose: a milestone, a type of document | in French when the app has it, otherwise as the company wrote it |
-| `{{fields}}` | several of those: "Commodity, Our Own Field and 2 more" | each like `{{named}}` |
+| `{{named}}` | a name Praxis ships or the company chose: a type of document, a charge | in French when the app has it, otherwise as the company wrote it |
+| `{{fields}}` | several of those: "Commodity, Our Own Field and 2 more". Any other "and" is part of a name | each like `{{named}}` |
+| `{{charges}}` | the same, with the server's "and" before the last one: "Handling, Crane Hire and Storage" | each like `{{named}}` |
 | `{{paper}}` | a paper and whose it is: "Driving licence 1234 · Paul Ndongo" | its type like `{{named}}`, the rest as it is |
 | `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
 

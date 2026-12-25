@@ -65,7 +65,16 @@ describe("in French", () => {
       /^Non facturés aux clients : (.*)\. Retirez/.exec(said(`${names} are not billed to clients. Remove them from this quotation. The costing still counts them as our cost.`))?.[1];
     expect(left("Crane and Lifting, Frais de grue and Péage")).toBe("Crane and Lifting, Frais de grue et Péage");
     expect(left("Crane and Lifting and Office Supplies and Furniture")).toBe("Crane and Lifting and Office Supplies and Furniture");
-    expect(left("Volume (CBM), Crane and Lifting and 2 more")).toMatch(/^Volume \(m³\), Crane and Lifting et 2 de plus$/);
+  });
+
+  it("takes only the server's own \"and\" for the end of a list, and never one in a name or in what was typed for it", () => {
+    const toFill = (names: string) => /^Reste à renseigner : (.*)\.$/.exec(said(`Still to fill in: ${names}.`))?.[1];
+    expect(toFill("Volume (CBM), Crane and Lifting and 2 more")).toBe("Volume (m³), Crane and Lifting et 2 de plus");
+    expect(toFill("Commodity, Length and Width")).toBe("Marchandise, Length and Width");
+    const toPin = (places: string) => /^À placer sur la carte : (.*)\.$/.exec(said(`Pin on the map: ${places}.`))?.[1];
+    expect(toPin("Delivery Address (Akwa and Bonanjo)")).toBe("Adresse de livraison (Akwa and Bonanjo)");
+    expect(toPin("Place of Delivery (Bonapriso), Delivery Address (Akwa, Bali and Bonanjo) and 2 more"))
+      .toBe("Lieu de livraison (Bonapriso), Adresse de livraison (Akwa, Bali and Bonanjo) et 2 de plus");
   });
 
   it("shows a sentence nobody translated as it came, never half of it", () => {

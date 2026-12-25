@@ -66,8 +66,8 @@ function englishWords(): Set<string> {
 const VERBS = new Set("a an this that these those is are was were be been has have had can cannot could must should will would may not no if than then when your you it its only still already".split(" "));
 const LINKS = new Set("and or of the for to in on at by with from".split(" "));
 
-/** They end with a full stop and no sentence does: "Ets. Kamga", "Mrs. Ngo". */
-const SHORTENED = "(?<![\\p{L}\\d])(?:Ets|Éts|Sté|Ste|St|Cie|Mr|Mrs|Ms|Dr|Prof|Capt|No)";
+/** They end with a full stop and no sentence does: "Ets. Kamga", "Mrs. Ngo", "Paul N. Atangana", "Kamga S.A. Douala". */
+const SHORTENED = "(?<![\\p{L}\\d])(?:\\p{Lu}|Ets|Éts|Sté|Ste|St|Soc|Cie|Co|Inc|Ltd|Mr|Mrs|Ms|Mme|Mlle|Dr|Pr|Prof|Capt|No)";
 /** Two sentences where one name or one date is looked for: "Paul Ndi. Open it", "4 January 2027. In charge", and never "J. Mbarga". */
 const TWO = new RegExp(`(?:\\p{Ll}{2}|\\d{2})(?<!${SHORTENED})[.!?] \\p{Lu}`, "u");
 /** Between two sentences. */
@@ -160,18 +160,20 @@ function listWords(text: string): string | null {
   return said.every((s) => s !== null) ? said.join("") : null;
 }
 
+/** The "and" the server writes in a list of names: the one before the count of the rest, or before the last name. */
+const BEFORE_REST = / and (?=\d+ more$)/;
+const BEFORE_LAST = / and (?![^(]*\))/;
+
 /**
  * "Commodity, Our Own Field and 2 more": names Praxis ships or the company chose, which stay as it wrote them. One can
- * hold an "and" of its own ("Crane and Lifting"), so only the last is the server's, and where any could be, none is said.
+ * hold an "and" of its own ("Crane and Lifting"): where two could be the server's, those names are left as they came.
  */
-function namesOf(text: string): string {
+function namesOf(text: string, joint: RegExp): string {
   const names = text.split(/, (?![^(]*\))/);
-  const last = names[names.length - 1];
-  const [, before, after] = / and \d+ more$/.test(last) ? /^([^]+) and ([^]+)$/.exec(last) ?? [] : /^((?:(?! and )[^])+) and ((?:(?! and )[^])+)$/.exec(last) ?? [];
+  const last = names.pop() ?? "";
+  const ends = last.split(joint);
   const say = (name: string) => oneOf(name) ?? name;
-  return after && nameInFrench(last) === null
-    ? `${[...names.slice(0, -1), before].map(say).join(", ")}${JOINTS[" and "]}${say(after)}`
-    : names.map(say).join(", ");
+  return [...names.map(say), ends.length === 2 ? ends.map(say).join(JOINTS[" and "]) : say(last)].join(", ");
 }
 
 /**
@@ -241,9 +243,10 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
-  if (gap === "fields") return TWO.test(text) ? null : namesOf(text);
+  if (gap === "fields") return TWO.test(text) ? null : namesOf(text, BEFORE_REST);
+  if (gap === "charges") return TWO.test(text) ? null : namesOf(text, BEFORE_LAST);
   if (gap === "field") return nameInFrench(text);
-  // A name Praxis ships or the company chose: a milestone, a type of document. Never two sentences.
+  // A name Praxis ships or the company chose: a type of document, a charge. Never two sentences.
   if (gap === "named") return nameInFrench(text) ?? (TWO.test(text) ? null : text);
   if (gap === "paper") return paperWords(text);
   if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
@@ -260,10 +263,12 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
 /**
  * Whether what was taken for typed runs into the server's next sentence: "SM-1, Acme. Vessel arrived is late on file
  * SM-2". Only one with a gap in it counts: a person types "Please try again" too. A sentence that ends with what they
- * typed takes it whole ("Note: {{typed}}").
+ * typed takes it whole ("Note: {{typed}}"), and so does one that puts it between quotation marks.
  */
-const goesOn = (key: string, gap: string, text: string, alert: boolean): boolean =>
-  TYPED_IN.test(gap) && !key.endsWith(`{{${gap}}}`) && text.split(NEXT).slice(1).some((next) => withGaps(next, alert) !== null);
+const goesOn = (key: string, gap: string, text: string, alert: boolean): boolean => {
+  const [before, after] = key.split(`{{${gap}}}`);
+  return TYPED_IN.test(gap) && !!after && !/["“«]$/.test(before) && text.split(NEXT).slice(1).some((next) => withGaps(next, alert) !== null);
+};
 
 /** Few sentences are ever shown, and each is asked for again on every render. */
 const known = new Map<string, string>();
@@ -348,7 +353,7 @@ const REASONED = /^quotation\.declined_by_client$/;
 const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the /;
 
 /** A word or two with no full stop is somebody's name, or what they typed: "Kribi Foods", and never « Aucun » for a company called "None". */
-const isSomebodys = (text: string): boolean => !/[.!?]$|^From \S/.test(text) && text.split(/\s+/).length < 3;
+const isSomebodys = (text: string): boolean => !/[.!?]$|^(From|Note:) \S/.test(text) && text.split(/\s+/).length < 3;
 
 /** The reasons to decline a quotation that Praxis ships (migrations/tenant/10784). One the company added is said as it wrote it. */
 const DECLINED = new Set([
@@ -365,26 +370,30 @@ function reasonWords(text: string): string {
   return typed ? tv("{{label}}: {{value}}", { label: tr(picked), value: typed }) : tr(picked);
 }
 
-/** The lines of an alert. A note takes as many as somebody typed, up to a last line of the server's own. */
+/** The reason somebody gave, on as many lines as it took, then who it is from: "Another reason: 30 days · From Paul Ndongo". */
+function reasonLine(line: string): string {
+  const [, reason, who] = /^(?:([^]*) · )?(From [^]+)$/.exec(line) ?? [null, line];
+  return [reason && reasonWords(reason), who && inWords(who, true)].filter(Boolean).join(PARTS);
+}
+
+/** The one line the server writes under a note (salesNext, costing_request.notices.js). A note can end with any other text of the app. */
+const UNDER_A_NOTE = "Create the quotation from the request.";
+
+/** The lines of an alert. A note takes as many as somebody typed. */
 function linesOf(text: string): string[] {
   const lines = text.split("\n");
   const from = lines.findIndex((line) => line.startsWith("Note: "));
   if (from < 0) return lines;
-  const last = lines.length - 1;
-  const to = last > from && Object.prototype.hasOwnProperty.call(french, lines[last]) ? last : last + 1;
+  const to = lines[lines.length - 1] === UNDER_A_NOTE ? lines.length - 1 : lines.length;
   return [...lines.slice(0, from), lines.slice(from, to).join("\n"), ...lines.slice(to)];
 }
 
 /** The parts of a line, each said by itself. One that is a sentence nobody translated leaves them all in English, unless a person wrote it. */
-function partByPart(line: string, reasoned: boolean): string {
+function partByPart(line: string): string {
   const by = line.includes("\n") ? "\n" : PARTS;
   const parts = by === PARTS ? line.split(by) : linesOf(line);
-  const said = parts.map((part, i) => {
-    if (reasoned && i === 0) return reasonWords(part);
-    return figure(part) ?? (isSomebodys(part) ? part : inWords(part, true));
-  });
-  const untold = said.some((s, i) => s === parts[i] && !(reasoned && i === 0) && !isSomebodys(s) && !isValue(s, "part", true));
-  return untold ? line : said.join(by);
+  const said = parts.map((part) => figure(part) ?? (isSomebodys(part) ? part : inWords(part, true)));
+  return said.some((s, i) => s === parts[i] && !isSomebodys(s) && !isValue(s, "part", true)) ? line : said.join(by);
 }
 
 /**
@@ -399,6 +408,7 @@ export function alertWords(title: string, body?: string | null, event?: string |
   if (!body?.trim() || !inFrench()) return { title: heading, body: body?.trim() };
   const line = plain(body.trim());
   if ((message || TYPED.test(event ?? "")) && !BY_ITSELF.test(line)) return { title: heading, body: line };
+  if (REASONED.test(event ?? "")) return { title: heading, body: reasonLine(line) };
   const [, stated] = STATED.exec(title) ?? [];
   if (stated) {
     const record = line.replace(/\.$/, "");
@@ -407,7 +417,7 @@ export function alertWords(title: string, body?: string | null, event?: string |
   if (!line.includes(PARTS) && isSomebodys(line)) return { title: heading, body: line };
   const said = inWords(line, true);
   if (said !== line) return { title: heading, body: said };
-  return { title: heading, body: standardLine(title, heading, line) ?? partByPart(line, REASONED.test(event ?? "")) };
+  return { title: heading, body: standardLine(title, heading, line) ?? partByPart(line) };
 }
 
 /** "must be positive" → "Must be positive." */

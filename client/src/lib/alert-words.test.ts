@@ -120,7 +120,7 @@ const LATE: Line[] = [
   ["File SM-1 will miss the promised date", "It was promised for 28 December and is now expected on 4 January 2027. In charge: Paul Ndi.", "Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027. Responsable du dossier : Paul Ndi."],
   ["The promised date moved on file SM-1", "It was 28 December and is now 5 January 2027. In charge: Ama Koffi.", "La date promise a changé sur le dossier SM-1", "Elle passe du 28 décembre au 5 janvier 2027. Responsable du dossier : Ama Koffi."],
   // The name of a field can hold a bracket of its own.
-  ["File to complete: IMP-2026-0007, Sahel Traders", "Opened from a won request. Still to fill in: Master Air Waybill (MAWB), Heaviest Piece (kg) and Volume (CBM).", "Dossier à compléter : IMP-2026-0007, Sahel Traders", "Ouvert à partir d'une demande gagnée. Reste à renseigner : LTA mère (MAWB), Colis le plus lourd (kg) et Volume (m³)."],
+  ["File to complete: IMP-2026-0007, Sahel Traders", "Opened from a won request. Still to fill in: Master Air Waybill (MAWB), Heaviest Piece (kg), Volume (CBM).", "Dossier à compléter : IMP-2026-0007, Sahel Traders", "Ouvert à partir d'une demande gagnée. Reste à renseigner : LTA mère (MAWB), Colis le plus lourd (kg), Volume (m³)."],
   // The company's own field is said as the company named it.
   ["File to complete: IMP-2026-0007, Sahel Traders", "Opened from a won request. Still to fill in: Commodity, Our own field and 2 more.", "Dossier à compléter : IMP-2026-0007, Sahel Traders", "Ouvert à partir d'une demande gagnée. Reste à renseigner : Marchandise, Our own field et 2 de plus."],
 ];
@@ -190,6 +190,13 @@ describe("an alert, in French", () => {
     expect(reason("The figures are not what we agreed")).toBe("Les montants ne correspondent pas à ce qui a été convenu · De Paul Ndongo");
     expect(reason("Another reason: Please try again")).toBe("Autre motif : Please try again · De Paul Ndongo");
     expect(reason("Please try again")).toBe("Please try again · De Paul Ndongo");
+    // On two lines, or with a dot in it: what follows the last one is still who it is from.
+    expect(reason("Another reason: 30 days\nand not 15 · as agreed")).toBe("Autre motif : 30 days\nand not 15 · as agreed · De Paul Ndongo");
+    expect(reason("Autre motif: 30 jours\net pas 15")).toBe("Autre motif: 30 jours\net pas 15 · De Paul Ndongo");
+    // Recorded by a colleague, it comes from nobody. A client can also give no reason at all.
+    const alone = (line: string) => seen("Acme declined quotation SLS-QT-0003", line, "quotation.declined_by_client")[1];
+    expect(alone("Another reason")).toBe("Autre motif");
+    expect(alone("From Paul Ndongo (paul@acme.cm)")).toBe("De Paul Ndongo (paul@acme.cm)");
     expect(seen("New quote request from the website", "SLS-RQ-0012 · None")[1]).toBe("SLS-RQ-0012 · None");
     expect(seen("New quote request from the website", "SLS-RQ-0012 · A website visitor")[1]).toBe("SLS-RQ-0012 · Un visiteur du site web");
   });
@@ -202,6 +209,28 @@ describe("an alert, in French", () => {
   it("puts the reason after its colon, in whatever language it is", () => {
     const back = (note: string) => seen("Approval needed", `Account opening SLS-OA-0003 is back with Paul Ndongo: ${note}`)[1];
     for (const note of ["Cachet manquant", "The stamp is missing"]) expect(back(note)).toMatch(new RegExp(` : ${note}$`));
+  });
+
+  it("knows an initial and a short form from the end of a sentence", () => {
+    for (const name of ["J. Mbarga", "Paul N. Atangana", "Mme. Ngo"])
+      expect(seen("File SM-1 will miss the promised date", `It was promised for 28 December. In charge: ${name}.`)[1]).toBe(`Il était promis pour le 28 décembre. Responsable du dossier : ${name}.`);
+    for (const client of ["Kamga S.A. Douala", "C.H. Douala", "Acme Co. Ltd"])
+      expect(seen("3 client conversations are waiting", `2 emails of yours have no answer. Clients: ${client}, Kribi Foods.`)[1]).toBe(`2 de vos e-mails sont sans réponse. Clients : ${client}, Kribi Foods.`);
+  });
+
+  it("takes whatever stands between quotation marks for what was typed", () => {
+    for (const task of ["Call the port. Note: bring the BL", "Review. Paul Ndi is waiting for an answer"])
+      expect(seen("Coming up", `“${task}” starts Thu 24 Dec, 14:00.`)[1]).toBe(`« ${task} » commence le jeu. 24 déc., 14:00.`);
+  });
+
+  it("leaves a note as it is, whatever it ends with", () => {
+    const note = (text: string) => seen("Costing to price: SQ-2026-0012 · Acme", `Needed by 24/12/2026 17:00\nNote: ${text}`)[1];
+    expect(note("Urgent")).toBe("Attendu pour le 24/12/2026 17:00\nNote : Urgent");
+    expect(note("2 x 40' HC\nPlease try again.")).toBe("Attendu pour le 24/12/2026 17:00\nNote : 2 x 40' HC\nPlease try again.");
+  });
+
+  it("leaves a milestone the name the server gave it, in the reader's language", () => {
+    expect(seen("Location is late on file SM-1", "It was due on 22 December. In charge: Paul Ndi.")[0]).toBe("Jalon en retard : Location, dossier SM-1");
   });
 
   it("still says what the app put there itself", () => {
