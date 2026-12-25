@@ -192,15 +192,17 @@ async function forgetTakes(c, who) {
  *   "meeting"  the same, with the meeting going on
  *   "met"      the meeting's note as he typed it
  *   "spoken"   and with what he dictated in it
- *   "task"     and its first thing to do given to Carine (`status`: how far she is)
+ *   "task"     and its first thing to do given to Carine (`status`: how far she is). Every stage after it keeps that
+ *              task, in progress: it is the same note
  *   "file"     the note about the client's file
  *   "rung"     the meeting's note has just rung
  *   "own"      a list for himself
  */
-async function lay(stage, { status = "TO_DO" } = {}) {
+async function lay(stage, { status = stage === "task" ? "TO_DO" : "IN_PROGRESS" } = {}) {
   return with_(async (c) => {
     const who = await people(c);
     const me = who.brice.user_id;
+    await clockIn(c, who);
     await forgetTakes(c, who);
     await c.query("DELETE FROM user_note WHERE user_id = $1", [me]);
     await c.query("UPDATE calendar_event SET is_deleted = true WHERE calendar_event_id = $1", [ID.meeting]);
@@ -210,7 +212,7 @@ async function lay(stage, { status = "TO_DO" } = {}) {
 
     const when = await layMeeting(c, who);
     if (stage === "meeting") return;
-    const upTo = stage === "met" ? "met" : stage === "task" ? "task" : "spoken";
+    const upTo = ["met", "spoken"].includes(stage) ? stage : "task";
     const task = upTo === "task" ? await layTask(c, who, status) : null;
     await writeNote(c, me, {
       id: ID.meetingNote, title: MEETING.title, at: ago(0, 2), content: meetingContent(when, who, upTo, task),
@@ -236,7 +238,7 @@ async function lay(stage, { status = "TO_DO" } = {}) {
 /** Carine's task, made from the note's line as Make a Task makes it. Returns its id, for the line to carry. */
 async function layTask(c, who, status) {
   const row = await require("../../src/modules/dashboard/workspace/tasks.service").createTask(c, ctxOf(who.brice), {
-    title: TASK_TITLE, status, priority: "NORMAL", due_at: new Date(Date.now() + 86400_000).toISOString().slice(0, 10), assigned_to: who.carine.user_id,
+    title: TASK_TITLE, status, priority: "NORMAL", assigned_to: who.carine.user_id,
   });
   return row.task_id;
 }
@@ -299,6 +301,21 @@ async function ensureMailFor(c, person) {
      ON CONFLICT (role_id, module_key) DO UPDATE SET can_read = true, can_create = true`,
     [rows[0].role_id],
   );
+}
+
+/**
+ * The people of the story are at work: clocked in some three hours before each shot, so the bar at the top reads the
+ * hours of one day. The sample's own shifts of 1 December are still open, and would read weeks; they end that evening.
+ */
+const ON_SHIFT = Object.freeze({ nadege: 212, brice: 199, carine: 187 });
+async function clockIn(c, who) {
+  await c.query("UPDATE attendance_log SET clock_out_at = date_trunc('day', clock_in_at) + interval '16 hours' WHERE clock_out_at IS NULL AND clock_in_at < now() - interval '16 hours'");
+  for (const [key, minutes] of Object.entries(ON_SHIFT)) {
+    const { rows: [me] } = await c.query("SELECT employee_id FROM app_user WHERE user_id = $1", [who[key].user_id]);
+    const since = new Date(Date.now() - minutes * 60_000).toISOString();
+    const { rowCount } = await c.query("UPDATE attendance_log SET clock_in_at = $2 WHERE employee_id = $1 AND clock_out_at IS NULL", [me.employee_id, since]);
+    if (!rowCount) await c.query("INSERT INTO attendance_log (employee_id, clock_in_at, within_geofence, geo_label, location_source, received_at) VALUES ($1, $2, true, 'Head Office', 'gps', $2)", [me.employee_id, since]);
+  }
 }
 
 async function ensureNotesVideoData(log = console.warn) {

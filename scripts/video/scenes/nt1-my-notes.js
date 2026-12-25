@@ -21,7 +21,7 @@ const { SPOKEN, HURRIED, QUESTION, willHear } = require("../notes-ai");
 const { button, dialog, text, soft, tour } = require("../helpers");
 
 const { WRITTEN, MEETING, TASK_TITLE } = notes;
-const BRICE = Object.freeze({ lang: "en", name: "bf_emma", speed: 0.92 }); // bm_george, a man, once its voice file may be fetched
+const BRICE = Object.freeze({ lang: "en", name: "bm_george", speed: 0.92 }); // a man's voice: doc/TRAINING_VIDEOS.md, "A second voice"
 
 /* ── the window, the way a person finds things in it ─────────────────────────────────────────── */
 
@@ -59,6 +59,8 @@ const saved = (s) => win(s).getByText("Saved", { exact: true }).first().waitFor(
 
 /** The story at `stage`, laid before the sign-in. */
 const at = (stage, more) => () => notes.lay(stage, more);
+/** From chapter 7 on: Carine has the task, and the note's line says so wherever the note is seen. */
+const GIVEN = { status: "IN_PROGRESS" };
 const VISIT = "Client warehouse visit";
 const TYPED_THERE = "Call Carine's driver about the gate pass";
 
@@ -175,8 +177,7 @@ module.exports = {
             } },
           { fr: "Pour plus de place, «Open Full Page». Vous y revenez aussi par «My Workspace», sous l'onglet «My Notes».",
             en: "For more room, “Open Full Page”. You also get back there from “My Workspace”, under the “My Notes” tab.",
-            before: async (s) => { await s.key("Alt+n"); await s.click("Cancel"); await open(s); },
-            do: async (s) => { await s.click(inNote(s, "Open Full Page")); await s.wait(1.4); await soft(s, s.page.getByRole("link", { name: /^My Notes$/ }).first()); } },
+            do: async (s) => { await s.key("Alt+n"); await s.click("Cancel"); await open(s); await s.click(inNote(s, "Open Full Page")); await s.wait(1.4); await soft(s, s.page.getByRole("link", { name: /^My Notes$/ }).first()); } },
         ],
       }],
     },
@@ -299,7 +300,7 @@ module.exports = {
         lines: [
           { fr: "Un client appelle. Brice note au vol, vite et mal, comme tout le monde.",
             en: "A client calls. Brice takes it down in a hurry, fast and untidy, as everyone does.",
-            do: async (s) => { for (const [i, l] of HURRIED.entries()) { if (i) await s.page.keyboard.press("Enter"); await write(s, l, 24); } } },
+            do: async (s) => { for (const [i, l] of HURRIED.entries()) { if (i) await s.page.keyboard.press("Enter"); await write(s, l, 8); } } },
           { fr: "Des fautes, des moitiés de mots, aucun ordre. Demain, il ne s'y retrouvera plus.",
             en: "Mistakes, half words, no order. Tomorrow he will not make sense of it.",
             do: async (s) => { await saved(s); await soft(s, line(s, HURRIED[1])); } },
@@ -377,7 +378,7 @@ module.exports = {
           ],
         },
         {
-          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("task", { status: "IN_PROGRESS" }),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("task", GIVEN),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await words(s).locator(".note-task").first().waitFor({ state: "visible" }); },
           lines: [
             { fr: "Et la note de Brice le sait déjà : «In Progress». Il suit le travail sans déranger personne.",
@@ -396,7 +397,7 @@ module.exports = {
       en: "Sending the note",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("spoken"),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("task", GIVEN),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, WRITTEN.starred).waitFor({ state: "visible" }); },
           lines: [
             { fr: "Votre note est privée, jusqu'à ce que vous l'envoyiez vous-même. Dans «Note Actions», les trois points, choisissez «Send Note», “Envoyer la note”.",
@@ -422,8 +423,10 @@ module.exports = {
               do: async (s) => { await s.click("Send in Chat"); await s.wait(1); await s.click("Send to Kribi Imports"); } },
             { fr: "Et si vous écrivez vos e-mails dans Praxis, «Write an Email» ouvre un message où tout est déjà écrit.",
               en: "And if you write your emails in Praxis, “Write an Email” opens a message with everything already written.",
-              before: (s) => s.wait(0.8),
-              do: async (s) => { await menu(s, "Send Note…"); await s.wait(0.4); await s.click("Write an Email"); } },
+              before: (s) => menu(s, "Send Note…"),
+              // The message stays on screen after the words: it is what the line promises.
+              do: async (s) => { await s.wait(2.2); await s.click("Write an Email"); },
+              hold: 1.6 },
             { fr: "Et «Download as PDF» en fait une page à l'en-tête de la société, à classer ou à imprimer.",
               en: "And “Download as PDF” turns it into a page with the company's letterhead, to file or to print.",
               before: async (s) => { await s.key("Escape"); await s.wait(0.6); },
@@ -435,7 +438,7 @@ module.exports = {
         },
         {
           kind: "desktop", as: "nadege", start: "/comms",
-          async ground() { await notes.lay("spoken"); await notes.laySent(); },
+          async ground() { await notes.lay("task", GIVEN); await notes.laySent(); },
           async setup(s) { await s.page.getByText("Kribi Imports", { exact: true }).first().click(); await s.settle(); },
           lines: [
             { fr: "Au même moment, Nadège lit le compte rendu dans le groupe. Elle reçoit une copie des mots, pas la note.",
@@ -451,7 +454,7 @@ module.exports = {
       en: "A note about a file",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/operations/files", ground: at("spoken"),
+          kind: "desktop", as: "brice", start: "/operations/files", ground: at("task", GIVEN),
           async setup(s) { await s.go(await notes.filePath()); await s.settle(900); },
           lines: [
             { fr: "Brice lit un dossier quand le client appelle. Il ouvre son carnet, par-dessus le dossier.",
@@ -498,7 +501,7 @@ module.exports = {
       en: "Being reminded",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("spoken"),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("task", GIVEN),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, WRITTEN.starred).waitFor({ state: "visible" }); },
           lines: [
             { fr: "Cette note, Brice veut la relire au bon moment. «Note Actions», puis «Remind Me», “Me le rappeler” en français.",
@@ -533,7 +536,7 @@ module.exports = {
       name: "Retrouver ce qu'on a écrit",
       en: "Finding what you wrote",
       shots: [{
-        kind: "desktop", as: "brice", start: "/workspace/notes", ground: at("spoken"),
+        kind: "desktop", as: "brice", start: "/workspace/notes", ground: at("task", GIVEN),
         lines: [
           { fr: "Quelques semaines plus tard, tout est là. La liste se range seule : aujourd'hui, cette semaine, puis mois par mois.",
             en: "A few weeks later, everything is there. The list sorts itself: today, this week, then month by month.",
@@ -555,8 +558,7 @@ module.exports = {
             do: async (s) => { await s.wait(0.6); await write(s, QUESTION, 40); await s.key("Enter"); } },
           { fr: "Praxis lit ses notes à lui, et celles de personne d'autre. La réponse donne la note d'où elle vient.",
             en: "Praxis reads his own notes, and nobody else's. The answer gives the note it comes from.",
-            before: (s) => text(s, /The client wants delivery before Friday noon/i).waitFor({ state: "visible", timeout: 20000 }),
-            do: (s) => soft(s, s.page.getByRole("link", { name: MEETING.title }).last()) },
+            do: async (s) => { await text(s, /The client wants delivery before Friday noon/i).waitFor({ state: "visible", timeout: 20000 }); await s.wait(0.6); await soft(s, s.page.getByRole("link", { name: MEETING.title }).last()); } },
           { fr: "Et depuis n'importe quel écran, «Control» et «K», puis le mot «notes», ouvrent aussi votre carnet.",
             en: "And from any screen, “Control” and “K”, then the word “notes”, open your notebook too.",
             do: async (s) => { await s.wait(1.4); await s.key("Control+K"); await s.wait(0.6); await write(s, "notes", 90); } },
@@ -568,7 +570,7 @@ module.exports = {
       name: "Chez le client, au téléphone",
       en: "At the client's, on a phone",
       shots: [{
-        kind: "phone", as: "brice", start: "/", microphone: true, ground: at("spoken"),
+        kind: "phone", as: "brice", start: "/", microphone: true, ground: at("task", GIVEN),
         label: { eyebrow: "Sur téléphone", title: "Brice", subtitle: "Le même carnet, dans la poche" },
         setup: () => willHear("visit"),
         lines: [
@@ -611,7 +613,7 @@ module.exports = {
       en: "A list for yourself, and deleting",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/workspace", ground: at("spoken"), setup: open,
+          kind: "desktop", as: "brice", start: "/workspace", ground: at("task", GIVEN), setup: open,
           lines: [
             { fr: "Un carnet sert aussi aux petites choses de la vie. Tapez deux crochets, puis un espace : une case apparaît.",
               en: "A notebook is also for the small things in life. Type two square brackets, then a space: a box appears.",
@@ -650,8 +652,7 @@ module.exports = {
               do: async (s) => { await s.click("Undo"); await line(s, "Book the dentist").waitFor({ state: "visible" }); } },
             { fr: "Supprimée pour de bon, elle attend encore trente jours dans «Recently Deleted», en bas de la liste.",
               en: "Deleted for real, it still waits thirty days in “Recently Deleted”, at the bottom of the list.",
-              before: async (s) => { await s.wait(0.5); await menu(s, "Delete Note"); },
-              do: async (s) => { await s.wait(0.8); await s.click("Recently Deleted"); } },
+              do: async (s) => { await menu(s, "Delete Note"); await s.wait(1); await s.click("Recently Deleted"); } },
             { fr: "«Delete for Good» l'efface tout de suite, et cette fois sans retour. Praxis demande donc d'abord.",
               en: "“Delete for Good” erases it now, and this time there is no way back. So Praxis asks first.",
               do: async (s) => { await s.click("Delete for Good"); await s.wait(0.8); await soft(s, text(s, "Delete this note for good?")); },

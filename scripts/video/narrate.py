@@ -71,11 +71,16 @@ def speak(lines_path, out_dir):
     voices = spec["voices"]
     pipelines = {}
 
+    def voice_of(name):
+        """A voice kept as a file beside the project (VIDEO_VOICES), or by its name from Kokoro's own copy."""
+        own = os.path.join(os.environ.get("VIDEO_VOICES", ""), name + ".pt")
+        return own if os.environ.get("VIDEO_VOICES") and os.path.exists(own) else name
+
     def say(lang, text, voice=None, speed=None):
         if lang not in pipelines:
             pipelines[lang] = KPipeline(lang_code="f" if lang == "fr" else "b", repo_id="hexgrad/Kokoro-82M")
         chunks = [a.numpy() if hasattr(a, "numpy") else np.asarray(a)
-                  for _, _, a in pipelines[lang](text, voice=voice or voices[lang], speed=speed or spec["speed"])]
+                  for _, _, a in pipelines[lang](text, voice=voice_of(voice or voices[lang]), speed=speed or spec["speed"])]
         return trim(np.concatenate(chunks).astype(np.float32))
 
     for line in spec["lines"]:

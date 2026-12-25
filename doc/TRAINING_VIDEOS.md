@@ -110,7 +110,8 @@ voice reads it. Only the few buttons the video is about: naming every one twice 
 that the screens are in English and that everything is in the same place in French.
 
 **A second voice.** A line with `voice: { lang, name }` is said by a person in the scene, whole, in that voice:
-somebody dictating. A shot with `microphone: true` has a microphone that hears that line, and `microphone: "ask"`
+somebody dictating. Brice's is Kokoro's `bm_george`; a voice file kept outside the project is found through
+`VIDEO_VOICES=<its folder>` (`narrate.py`), and no voice file is ever committed. A shot with `microphone: true` has a microphone that hears that line, and `microphone: "ask"`
 shows the browser's question first, drawn by `film.js`, because a headless browser has none.
 
 **The script.** Present tense, plain words, one fact a sentence, about 20 words at most, "vous". It
