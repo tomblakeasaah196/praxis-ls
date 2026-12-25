@@ -133,12 +133,12 @@ aussitôt.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Client created | Le client est enregistré en brouillon | Ajoutez ses documents, puis activez-le |
-| Sent for approval | La modification attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
-| Not an email address. | Un champ d'e-mail ne contient pas une adresse | Corrigez-le |
-| Enter a whole number of days. | **Payment Terms (Days)** (« Délai de paiement (jours) ») n'est pas un nombre entier | Saisissez un nombre, par exemple `30` |
-| Cannot be negative. | Un montant est inférieur à zéro | Saisissez `0` ou plus |
-| Use a 3-letter currency code. | La devise n'est pas un code, par exemple `XAF` | Choisissez-en une dans la liste |
+| Client created (« Client créé ») | Le client est enregistré en brouillon | Ajoutez ses documents, puis activez-le |
+| Sent for approval (« Envoyé pour approbation ») | La modification attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
+| Not an email address. (« Ce n'est pas une adresse e-mail. ») | Un champ d'e-mail ne contient pas une adresse | Corrigez-le |
+| Enter a whole number of days. (« Saisissez un nombre entier de jours. ») | **Payment Terms (Days)** (« Délai de paiement (jours) ») n'est pas un nombre entier | Saisissez un nombre, par exemple `30` |
+| Cannot be negative. (« Ne peut pas être négatif. ») | Un montant est inférieur à zéro | Saisissez `0` ou plus |
+| Use a 3-letter currency code. (« Utilisez un code devise à 3 lettres. ») | La devise n'est pas un code, par exemple `XAF` | Choisissez-en une dans la liste |
 
 #### Voir aussi
 
@@ -259,9 +259,9 @@ demandée, et son fichier part dans [Library · Trash](/library/trash) pour 30 j
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Attach a scan before verifying this document. | Le document n'a pas encore de scan | Joignez le scan, puis appuyez sur **Verify** (« Vérifier ») |
-| The attached scan is not ready yet. | Le scan est encore en cours d'enregistrement | Attendez un instant et appuyez de nouveau sur **Verify** |
-| Scan attached: the document is now marked scanned. | Le scan est enregistré | Appuyez sur **Verify** une fois que vous l'avez contrôlé |
+| Attach a scan before verifying this document. (« Joignez un scan avant de vérifier ce document. ») | Le document n'a pas encore de scan | Joignez le scan, puis appuyez sur **Verify** (« Vérifier ») |
+| The attached scan is not ready yet. (« Le scan joint n'est pas encore prêt. ») | Le scan est encore en cours d'enregistrement | Attendez un instant et appuyez de nouveau sur **Verify** |
+| Scan attached: the document is now marked scanned. (« Scan joint : le document est maintenant marqué comme scanné. ») | Le scan est enregistré | Appuyez sur **Verify** une fois que vous l'avez contrôlé |
 
 [Vidéo : ajouter un document et son scan](video:mdp1-clients-and-suppliers@05:29)
 [Vidéo : vérifier les documents](video:mdp1-clients-and-suppliers@06:13)
@@ -385,18 +385,18 @@ archivé, jamais supprimé.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Client activated, Supplier activated | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
-| Sent for approval | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
-| Missing Business Licence / RCCM. Legal name not set. (for example) | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** (« Activer ») |
-| Cannot verify yet: every required document needs a verified scan on file. | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
-| This client is blocked. Unblock it before verifying it. | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** (« Débloquer ») |
-| A block reason is required. | **Block** (« Bloquer ») exige une raison | Écrivez pourquoi |
-| Only a draft client can be discarded. Deactivate instead. | La fiche n'est plus un brouillon | Appuyez sur **Deactivate** (« Désactiver ») |
-| This client already has 2 operations files. Deactivate instead. (for example) | Elle a un historique, elle ne peut donc pas être supprimée | Appuyez sur **Deactivate Instead** (« Désactiver plutôt ») |
-| A record cannot be merged into itself. | La fiche conservée et le doublon sont la même fiche | Choisissez l'autre fiche |
-| That record has already been merged. | Le doublon a déjà été fusionné | Rien à faire |
-| Merge submitted for approval | La fusion attend votre approbateur (LIVE seulement) | Rien |
-| Records merged | Le doublon est fusionné et archivé | Rien |
+| Client activated (« Client activé »), Supplier activated (« Fournisseur activé ») | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
+| Sent for approval (« Envoyé pour approbation ») | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
+| Missing Business Licence / RCCM. Legal name not set. (« Manquant : Registre du commerce (RCCM). Raison sociale non renseignée. »), par exemple | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** (« Activer ») |
+| Cannot verify yet: every required document needs a verified scan on file. (« Vérification impossible pour l'instant : chaque document obligatoire doit avoir un scan vérifié. ») | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
+| This client is blocked. Unblock it before verifying it. (« Ce client est bloqué. Débloquez-le avant de le vérifier. ») | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** (« Débloquer ») |
+| A block reason is required. (« Indiquez le motif du blocage. ») | **Block** (« Bloquer ») exige une raison | Écrivez pourquoi |
+| Only a draft client can be discarded. Deactivate instead. (« Seul un client à l'état de brouillon peut être supprimé. Désactivez-le plutôt. ») | La fiche n'est plus un brouillon | Appuyez sur **Deactivate** (« Désactiver ») |
+| This client already has operations files (2). Deactivate instead. (« Ce client a déjà : dossiers d'opérations (2). Désactivez-le plutôt. »), par exemple | Elle a un historique, elle ne peut donc pas être supprimée | Appuyez sur **Deactivate Instead** (« Désactiver plutôt ») |
+| A record cannot be merged into itself. (« Une fiche ne peut pas être fusionnée avec elle-même. ») | La fiche conservée et le doublon sont la même fiche | Choisissez l'autre fiche |
+| That record has already been merged. (« Cette fiche a déjà été fusionnée. ») | Le doublon a déjà été fusionné | Rien à faire |
+| Merge submitted for approval (« Fusion soumise pour approbation ») | La fusion attend votre approbateur (LIVE seulement) | Rien |
+| Records merged (« Fiches fusionnées ») | Le doublon est fusionné et archivé | Rien |
 
 ## Les modifications soumises à approbation {#mdp-approvals screen=/master/clients}
 
@@ -448,10 +448,10 @@ c'est enregistré comme tel dans le journal d'audit.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Change approved | Elle est appliquée | Rien |
-| Change rejected | Elle n'est pas appliquée ; la personne qui l'a demandée lit votre raison | Rien |
-| You raised this change, so someone else must approve it. | Vous avez essayé d'approuver votre propre modification | Laissez-la à votre approbateur |
-| This change was already approved. (or rejected) | Quelqu'un l'a tranchée avant vous | Rien |
+| Change approved (« Modification approuvée ») | Elle est appliquée | Rien |
+| Change rejected (« Modification rejetée ») | Elle n'est pas appliquée ; la personne qui l'a demandée lit votre raison | Rien |
+| You raised this change, so someone else must approve it. (« Vous avez demandé cette modification : une autre personne doit l'approuver. ») | Vous avez essayé d'approuver votre propre modification | Laissez-la à votre approbateur |
+| This change was already approved. (« Cette modification a déjà été approuvée. »), ou rejected (« rejetée ») | Quelqu'un l'a tranchée avant vous | Rien |
 
 #### Voir aussi
 
@@ -499,10 +499,10 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Rating is 1 to 5. | L'évaluation est hors limites | Choisissez entre 1 et 5 |
-| Enter a percentage between 0 and 100. | **Withholding Rate (%)** (« Taux de retenue à la source (%) ») est hors limites | Corrigez-le |
-| Type the full number: a hidden value cannot be saved. | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
-| Bank account added | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
+| Rating is 1 to 5. (« La note va de 1 à 5. ») | L'évaluation est hors limites | Choisissez entre 1 et 5 |
+| Enter a percentage between 0 and 100. (« Saisissez un pourcentage entre 0 et 100. ») | **Withholding Rate (%)** (« Taux de retenue à la source (%) ») est hors limites | Corrigez-le |
+| Type the full number: a hidden value cannot be saved. (« Saisissez le numéro complet : une valeur masquée ne peut pas être enregistrée. ») | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
+| Bank account added (« Compte bancaire ajouté ») | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
 
 ## La fiche d'ouverture de compte {#mdp-account-opening screen=/master/clients needs="MOD-03 create or MOD-03 edit"}
 
@@ -567,8 +567,8 @@ l'écran, jusqu'à sa publication.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| This form was published by someone else | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger la version publiée »), puis refaites vos modifications |
-| Leave without publishing? | Vos modifications ne sont pas encore sur la fiche | **Keep Editing** (« Continuer à modifier ») et publiez, ou **Discard Changes** (« Abandonner les modifications ») |
+| This form was published by someone else (« Ce formulaire vient d'être publié par quelqu'un d'autre ») | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger la version publiée »), puis refaites vos modifications |
+| Leave without publishing? (« Quitter sans publier ? ») | Vos modifications ne sont pas encore sur la fiche | **Keep Editing** (« Continuer à modifier ») et publiez, ou **Discard Changes** (« Abandonner les modifications ») |
 
 ### Imprimer la fiche vierge {#mdp-account-opening-print}
 
@@ -636,9 +636,9 @@ sur la demande, et reste signalée sur le client jusqu'à son classement.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing on this application is waiting for a decision. | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** (« À vérifier ») |
-| You raised this item. Confirm that you are deciding it as CEO. | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
-| This workspace has no public website address yet, so the form has no link to send | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
+| Nothing on this application is waiting for a decision. (« Rien n'attend de décision sur cette demande. ») | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** (« À vérifier ») |
+| You raised this item. Confirm that you are deciding it as CEO. (« Vous avez soumis cet élément. Confirmez que vous en décidez en tant que DG. ») | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
+| This workspace has no public website address yet, so the form has no link to send (« Cet espace de travail n'a pas encore d'adresse de site web : le formulaire n'a pas de lien à envoyer ») | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
 
 ## Importer des clients ou des fournisseurs {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
 
@@ -686,11 +686,11 @@ aussi des fiches existantes.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Upload the filled .xlsx template | Le fichier n'est pas le modèle, ou il est vide | Téléchargez le modèle et remplissez-le |
-| No clients found. Fill the Clients sheet from row 2 and upload it again | La feuille ne contient aucune ligne | Remplissez-la à partir de la ligne 2 |
-| This file has 2500 rows. Split it into files of 2000 or fewer (for example) | Trop de lignes dans un seul fichier | Divisez le fichier |
-| Some columns were not recognised | Un en-tête ne fait pas partie de ceux du modèle | Utilisez les en-têtes du modèle ; ces cellules ont été ignorées |
-| Ask an administrator to add both to your role. | L'import exige à la fois le droit d'ajouter et celui de modifier dans le registre | Adressez-vous à votre administrateur |
+| Upload the filled .xlsx template (« Importez le modèle .xlsx rempli ») | Le fichier n'est pas le modèle, ou il est vide | Téléchargez le modèle et remplissez-le |
+| No clients found. Fill the Clients sheet from row 2 and upload it again (« Pas de clients dans ce fichier. Remplissez la feuille “Clients” à partir de la ligne 2, puis importez-le à nouveau ») | La feuille ne contient aucune ligne | Remplissez-la à partir de la ligne 2 |
+| This file has 2500 rows. Split it into files of 2000 or fewer (« Ce fichier contient 2500 lignes. Divisez-le en fichiers de 2000 lignes au maximum »), par exemple | Trop de lignes dans un seul fichier | Divisez le fichier |
+| Some columns were not recognised (« Certaines colonnes n'ont pas été reconnues ») | Un en-tête ne fait pas partie de ceux du modèle | Utilisez les en-têtes du modèle ; ces cellules ont été ignorées |
+| Ask an administrator to add both to your role. (« Demandez à un administrateur d'ajouter les deux à votre rôle. ») | L'import exige à la fois le droit d'ajouter et celui de modifier dans le registre | Adressez-vous à votre administrateur |
 
 ## Paramètres de Master Data {#mdp-settings screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
@@ -804,8 +804,8 @@ indiqué par son immatriculation.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Sent for approval | Le changement de statut attend votre approbateur (LIVE seulement) | Rien |
-| Removed. | Une ligne a été retirée après votre confirmation | Rien |
+| Sent for approval (« Envoyé pour approbation ») | Le changement de statut attend votre approbateur (LIVE seulement) | Rien |
+| Removed. (« Retiré. ») | Une ligne a été retirée après votre confirmation | Rien |
 
 #### Voir aussi
 

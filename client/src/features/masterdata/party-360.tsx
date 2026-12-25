@@ -3555,7 +3555,7 @@ function PartyDocumentCard({
           </Pill>
         </>
       }
-      meta={[["Expires", dateFmt(doc.expires_on)]]}
+      meta={[[tr("Expires"), dateFmt(doc.expires_on)]]}
       actions={
         canAttach ? (
           <ScanCardActions

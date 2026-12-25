@@ -41,8 +41,9 @@ function allPatterns(): Pattern[] {
       key,
       names: [...key.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]),
       words: key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length,
-      // Its full stop is there or not, as for any text ("Client {{code}} is on hold", inDictionary).
-      text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}$`),
+      // Its full stop is there or not, as for any text ("Client {{code}} is on hold", inDictionary), and is no part of
+      // a name that ends it: "Missing {{name}}" is found in "Missing Taxpayer Card. Legal name not set."
+      text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}${key.endsWith("}}") ? "(?:(?<!\\.)\\.)?" : ""}$`),
     }))
     .filter((p) => p.words >= MIN_LETTERS || SHORT.test(p.key))
     // Of two that say as much, the one that cuts the sentence finer: "back with {{person}}: {{typed}}" before "back with {{person}}".
@@ -316,8 +317,10 @@ function withGaps(text: string, alert: boolean): string | null {
     if (!found || (words < SURE && !SHORT.test(key) && !found.slice(1).every((v) => /^[\p{Lu}\d]/u.test(v)))) continue;
     if (names.some((gap, i) => goesOn(key, gap, found[i + 1], alert))) continue;
     const said = names.map((gap, i) => (french[key].includes(`{{${gap}}}`) ? filling(found[i + 1], gap, i === 0 && key.startsWith("{{"), alert) : ""));
+    if (said.some((v) => v === null)) continue;
     // « 24 déc. » ends with a full stop of its own.
-    if (said.every((v) => v !== null)) return tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""]))).replace(/(?<!\.)\.\.(?!\.)/g, ".");
+    const sentence = tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""]))).replace(/(?<!\.)\.\.(?!\.)/g, ".");
+    return key.endsWith("}}") && text.endsWith(".") && !found[names.length].endsWith(".") ? stopped(sentence) : sentence;
   }
   return null;
 }

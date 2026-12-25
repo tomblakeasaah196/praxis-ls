@@ -369,7 +369,7 @@ never deleted.
 | This client is blocked. Unblock it before verifying it. | A blocked record cannot be verified | Press **Unblock** first |
 | A block reason is required. | **Block** needs a reason | Write why |
 | Only a draft client can be discarded. Deactivate instead. | It is no longer a draft | Press **Deactivate** |
-| This client already has 2 operations files. Deactivate instead. (for example) | It has history, so it cannot be deleted | Press **Deactivate Instead** |
+| This client already has operations files (2). Deactivate instead. (for example) | It has history, so it cannot be deleted | Press **Deactivate Instead** |
 | A record cannot be merged into itself. | Survivor and duplicate are the same record | Pick the other record |
 | That record has already been merged. | The duplicate was merged before | Nothing to do |
 | Merge submitted for approval | The merge waits for your approver (LIVE only) | Nothing |

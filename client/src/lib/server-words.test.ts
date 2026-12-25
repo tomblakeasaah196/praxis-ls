@@ -34,6 +34,12 @@ describe("in French", () => {
     expect(said("still offline")).toBe("Toujours hors ligne.");
   });
 
+  it("does not take the full stop of a sentence for the end of the name before it", () => {
+    expect(said("Missing Business Licence / RCCM. Legal name not set.")).toBe("Manquant : Registre du commerce (RCCM). Raison sociale non renseignée.");
+    expect(said("Missing Business Licence / RCCM")).toBe("Manquant : Registre du commerce (RCCM)");
+    expect(said("Service type not found: Kamga S.A.")).toMatch(/Kamga S\.A\.$/);
+  });
+
   it("finds one whose value was filled in before it was sent", () => {
     expect(said("String must contain at least 8 character(s)")).toMatch(/8 caractères/);
   });

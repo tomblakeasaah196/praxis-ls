@@ -1409,9 +1409,6 @@
  "client/src/features/library/hub.tsx": [
   "Library"
  ],
- "client/src/features/master/treasury/account-modal.tsx": [
-  "Moov"
- ],
  "client/src/features/master/treasury/reconciliation-tab.tsx": [
   "Set aside"
  ],
@@ -1458,9 +1455,6 @@
  ],
  "client/src/features/operations/shipment-details.tsx": [
   "filled in"
- ],
- "client/src/features/portal/accept-document-dialog.tsx": [
-  "Greffe du Tribunal de Commerce de Douala"
  ],
  "client/src/features/procurement/goods-received.tsx": [
   "+ Add line",
@@ -6352,11 +6346,6 @@
  ],
  "src/modules/vault/document_vault/document_vault.service.js": [
   "Expected a file upload or a base64 data URL",
-  "This file says it is {{contentType}} but its contents are ap… #3abab562",
-  "This file says it is {{contentType}} but its contents are ap… #52382169",
-  "This file says it is {{contentType}} but its contents are image/jpeg",
-  "This file says it is {{contentType}} but its contents are image/png",
-  "This file says it is {{contentType}} but its contents are image/webp",
   "an uploaded document starts VERIFIED or PENDING",
   "document status must be one of {{VALID_STATUS}}"
  ],
@@ -6647,10 +6636,6 @@
   "No signature method is available for '{{docType}}'.",
   "Signature method '{{presetCode}}' is not available for this… #9ebcc181",
   "Signature method '{{presetCode}}' is not available for this… #a0a2b2c3"
- ],
- "src/services/statements/index.js": [
-  "Unsupported statement format \"CAMT053\"",
-  "Unsupported statement format \"MT940\""
  ],
  "src/services/storage.service.js": [
   "A piece exceeds the {{MAX_BYTES}} byte storage limit",

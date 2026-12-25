@@ -777,7 +777,7 @@ function EntityForm({
             >
               {FRAMEWORKS.map((f) => (
                 <option key={f.value} value={f.value}>
-                  {f.label}
+                  {tr(f.label)}
                 </option>
               ))}
             </Select>

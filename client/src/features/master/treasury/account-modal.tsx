@@ -632,8 +632,8 @@ export function AccountModal({
                   <option value="">{tr("Select network…")}</option>
                   <option value="MTN">MTN</option>
                   <option value="ORANGE">Orange</option>
-                  {/* @french:keep the networks' own names */}
                   <option value="AIRTEL">Airtel</option>
+                  {/* @french:keep the network's own name */}
                   <option value="MOOV">Moov</option>
                   <option value="OTHER">{tr("Other")}</option>
                 </Select>

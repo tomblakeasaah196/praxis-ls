@@ -384,7 +384,7 @@ costing sheet or an invoice still names it, saving is refused and the message sa
 | Every posting rule needs a debit and a credit account. | A rule is missing an account | Pick both accounts |
 | Add at least one posting rule. | The line has no rule at all | Press **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | The account is a heading | Pick an account under it |
-| Account <code> belongs to one client or supplier, and this line is used for all of them. | A rule names one party's own account | Pick the general account: 4111 for clients, 4011 for suppliers |
+| Account <code> belongs to one client or supplier, and this line is used for all of them. Choose the general account: 4111 for clients, 4011 for suppliers. | A rule names one party's own account | Pick the general account: 4111 for clients, 4011 for suppliers |
 | That client heading is no longer in use. Pick another heading, or leave it empty. | The heading was retired in Dictionary Settings | Pick another heading |
 | That provider kind is not in your list. Add it in Dictionary Settings first. | The provider kind is not one of yours | Add it in **Dictionary Settings** › **Provider Kinds** |
 | The line could not be given a code just now. Please save again. | Two lines were saved at the same moment | Press **Save Changes** again |
@@ -543,7 +543,7 @@ The gear at the top of Expense Rates opens **Carriers & Authorities**, who a rat
 | Message | What it means | What to do |
 |---|---|---|
 | The code <code> is already used by another carrier or authority of this kind. | Two carriers of a kind cannot share a code | Choose another code |
-| A seeded provider's code cannot be changed. Deactivate it and add a new one instead. | The carrier shipped with the product | Deactivate it and add your own |
+| The code of a carrier or authority Praxis ships cannot be changed. Deactivate it and add a new one instead. | The carrier shipped with the product | Deactivate it and add your own |
 
 [Watch: carriers and authorities](video:mds1-services-costs-rates@05:04)
 

@@ -129,11 +129,11 @@ catégorie ») ou **Deactivate Category** (« Désactiver la catégorie »). Les
 
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
-| Treasury account created, Treasury account updated | C'est enregistré | Rien |
-| Saved. The bank details were sent for approval. | Le reste est enregistré ; les informations bancaires attendent votre approbateur (LIVE seulement) | Rien : vous êtes prévenu de la décision |
-| Fill in MoMo Network first. (par exemple) | Une information obligatoire est vide | Remplissez ce qu'il cite |
-| The category of this account is fixed once it is set. | Le compte a déjà une catégorie | Ajoutez plutôt un nouveau compte dans la bonne catégorie |
-| Pick a category of the same kind as this account (Bank). | Un compte bancaire ne peut pas devenir une caisse | Choisissez une catégorie de son type |
+| Treasury account created (« Compte de trésorerie créé »), Treasury account updated (« Compte de trésorerie mis à jour ») | C'est enregistré | Rien |
+| Saved. The bank details were sent for approval. (« Enregistré. Les coordonnées bancaires ont été envoyées pour approbation. ») | Le reste est enregistré ; les informations bancaires attendent votre approbateur (LIVE seulement) | Rien : vous êtes prévenu de la décision |
+| Fill in MoMo Network first. (« Renseignez d'abord : Réseau MoMo. »), par exemple | Une information obligatoire est vide | Remplissez ce qu'il cite |
+| The category of this account is fixed once it is set. (« La catégorie de ce compte ne change plus une fois choisie. ») | Le compte a déjà une catégorie | Ajoutez plutôt un nouveau compte dans la bonne catégorie |
+| Pick a category of the same kind as this account (Bank). (« Choisissez une catégorie du même type que ce compte (banque). ») | Un compte bancaire ne peut pas devenir une caisse | Choisissez une catégorie de son type |
 
 #### Voir aussi
 
@@ -278,11 +278,11 @@ Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify** (« Vérifier »), *
 
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
-| Sent for approval | L'action attend votre approbateur (LIVE seulement) | Rien : vous êtes prévenu de la décision |
-| Fill in IBAN or SWIFT / BIC first, using Edit. (par exemple) | **Verify** (« Vérifier ») a besoin de ces informations | Appuyez sur **Edit** (« Modifier ») et ajoutez-les |
-| An inactive account cannot be the primary account. Activate it first. | Le compte est inactif | Appuyez sur **Activate** (« Activer »), puis sur **Set as Primary** (« Définir comme principal ») |
-| The new primary account must be another active account in the same category. | Le successeur choisi ne peut pas prendre le relais | Choisissez-en un autre, ou aucun |
-| Add at least one active signatory before generating the authorisation letter. | **Authorisation Letter** (« Lettre d'habilitation ») a besoin d'un signataire | Appuyez d'abord sur **Add Signatory** (« Ajouter un signataire ») |
+| Sent for approval (« Envoyé pour approbation ») | L'action attend votre approbateur (LIVE seulement) | Rien : vous êtes prévenu de la décision |
+| Fill in IBAN or SWIFT / BIC first, using Edit. (« Renseignez d'abord IBAN ou SWIFT / BIC avec le bouton “Modifier”. »), par exemple | **Verify** (« Vérifier ») a besoin de ces informations | Appuyez sur **Edit** (« Modifier ») et ajoutez-les |
+| An inactive account cannot be the primary account. Activate it first. (« Un compte inactif ne peut pas être le compte principal. Activez-le d'abord. ») | Le compte est inactif | Appuyez sur **Activate** (« Activer »), puis sur **Set as Primary** (« Définir comme principal ») |
+| The new primary account must be another active account in the same category. (« Le nouveau compte principal doit être un autre compte actif de la même catégorie. ») | Le successeur choisi ne peut pas prendre le relais | Choisissez-en un autre, ou aucun |
+| Add at least one active signatory before generating the authorisation letter. (« Ajoutez au moins un signataire actif avant de créer la lettre d'habilitation. ») | **Authorisation Letter** (« Lettre d'habilitation ») a besoin d'un signataire | Appuyez d'abord sur **Add Signatory** (« Ajouter un signataire ») |
 
 ## Les modifications de trésorerie soumises à approbation {#mdm-approvals screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
 
@@ -387,12 +387,12 @@ demande d'abord confirmation.
 
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
-| The exchange-rate provider refused the key. Check it under Settings. | La clé enregistrée pour le fournisseur est fausse ou expirée | Demandez à votre administrateur de la saisir de nouveau dans **Settings** (« Paramètres ») |
-| No exchange-rate key is set. Add one under Settings to sync rates automatically. | Aucune clé n'a jamais été enregistrée | Demandez à votre administrateur d'en ajouter une |
-| The exchange-rate provider could not be reached. Try again in a few minutes. | Le fournisseur n'a pas répondu | Appuyez plus tard sur **Sync Now** (« Synchroniser maintenant ») |
-| The base currency cannot change once journal entries are posted. | Des écritures existent déjà dans la devise de base | Rien : la base reste |
-| The decimals cannot change once the currency is used: every stored amount is read with them. | **Decimals** (« Décimales ») est permanent | Rien |
-| The base currency cannot be deactivated. Set another base first. | C'est la devise de base | Rien, sauf si votre entreprise est encore en démarrage |
+| The exchange-rate provider refused the key. Check it under Settings. (« Le fournisseur de taux de change a refusé la clé. Vérifiez-la dans “Paramètres”. ») | La clé enregistrée pour le fournisseur est fausse ou expirée | Demandez à votre administrateur de la saisir de nouveau dans **Settings** (« Paramètres ») |
+| No exchange-rate key is set. Add one under Settings to sync rates automatically. (« Aucune clé de taux de change n'est définie. Ajoutez-en une dans “Paramètres” pour synchroniser les taux automatiquement. ») | Aucune clé n'a jamais été enregistrée | Demandez à votre administrateur d'en ajouter une |
+| The exchange-rate provider could not be reached. Try again in a few minutes. (« Le fournisseur de taux de change n'a pas pu être joint. Réessayez dans quelques minutes. ») | Le fournisseur n'a pas répondu | Appuyez plus tard sur **Sync Now** (« Synchroniser maintenant ») |
+| The base currency cannot change once journal entries are posted. (« La devise de base ne peut plus changer une fois que des écritures sont comptabilisées. ») | Des écritures existent déjà dans la devise de base | Rien : la base reste |
+| The decimals cannot change once the currency is used: every stored amount is read with them. (« Le nombre de décimales ne peut plus changer une fois la devise utilisée : il sert à lire tous les montants enregistrés. ») | **Decimals** (« Décimales ») est permanent | Rien |
+| The base currency cannot be deactivated. Set another base first. (« La devise de base ne peut pas être désactivée. Définissez d'abord une autre devise de base. ») | C'est la devise de base | Rien, sauf si votre entreprise est encore en démarrage |
 
 ## Fiscalité {#mdm-tax screen=/master/tax-jurisdictions needs="MOD-07 view"}
 
@@ -455,11 +455,11 @@ Une juridiction qui a des codes de taxe reste active : sa page le dit à la plac
 
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
-| Choose both the account the tax code debits and the account it credits. A code mapped on one side only posts nowhere. | L'un des deux comptes est vide | Choisissez les deux |
-| Both accounts must be postable accounts of the chart of accounts. A heading such as 44 or 52 cannot be posted to. | Un compte choisi est un compte de regroupement | Choisissez un compte en dessous |
-| Choose what the tax code applies to from the list. | **Applies To** (« S'applique à ») est vide ou inconnu | Choisissez dans la liste |
-| The rate must be between 0 and 100. | **Rate %** (« Taux % ») est hors limites | Corrigez-le |
-| This tax code needs a rate or a scale. | Ni l'un ni l'autre n'est rempli | Saisissez le taux, ou ouvrez le barème |
+| Choose both the account the tax code debits and the account it credits. A code mapped on one side only posts nowhere. (« Choisissez le compte débité et le compte crédité par le code de taxe. Un code qui n'a que l'un des deux n'est imputé nulle part. ») | L'un des deux comptes est vide | Choisissez les deux |
+| Both accounts must be postable accounts of the chart of accounts. A heading such as 44 or 52 cannot be posted to. (« Les deux comptes doivent être des comptes imputables du plan comptable. Rien ne peut être imputé à un compte de regroupement comme 44 ou 52. ») | Un compte choisi est un compte de regroupement | Choisissez un compte en dessous |
+| Choose what the tax code applies to from the list. (« Choisissez dans la liste ce à quoi le code de taxe s'applique. ») | **Applies To** (« S'applique à ») est vide ou inconnu | Choisissez dans la liste |
+| The rate must be between 0 and 100. (« Le taux doit être compris entre 0 et 100. ») | **Rate %** (« Taux % ») est hors limites | Corrigez-le |
+| This tax code needs a rate or a scale. (« Ce code de taxe doit avoir un taux ou un barème. ») | Ni l'un ni l'autre n'est rempli | Saisissez le taux, ou ouvrez le barème |
 
 #### Voir aussi
 
