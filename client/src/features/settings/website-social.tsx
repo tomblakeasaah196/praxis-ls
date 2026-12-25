@@ -258,7 +258,7 @@ export function WebsiteSocialPage() {
                       }}
                       value={links[p.id] ?? ""}
                       readOnly={!editable}
-                      placeholder={p.placeholder}
+                      placeholder={tr(p.placeholder)}
                       aria-invalid={message ? true : undefined}
                       aria-describedby={message ? `social-error-${p.id}` : undefined}
                       onChange={(e) => {

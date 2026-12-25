@@ -43,7 +43,7 @@ import { Select } from "@/components/ui/select";
 import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
-import { languageName, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
+import { languageAside, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
 import { AssetSlotField } from "./website-assets";
 import { AboutSectionsEditor } from "./website-about-sections";
@@ -79,7 +79,7 @@ function Bilingual({
   return (
     <div className={halves.length > 1 ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
       {halves.map((half) => (
-        <Field key={half} label={halves.length > 1 ? `${label} (${languageName(half)})` : label}>
+        <Field key={half} label={halves.length > 1 ? `${label} (${languageAside(half)})` : label}>
           {rows > 1 ? (
             <Textarea
               rows={rows}
@@ -575,7 +575,7 @@ function LeaderList({ leaders, entityId, busy, editable, run, onRemove, onPortra
         </div>
       )}
       {!leaders.length ? (
-        <p className="text-sm text-muted-foreground">{tr("None yet.")}</p>
+        <p className="text-sm text-muted-foreground">{trc("None yet.", "feminine")}</p>
       ) : (
         <ul className="space-y-4">
           {leaders.map((l) => (
@@ -602,7 +602,7 @@ function LeaderList({ leaders, entityId, busy, editable, run, onRemove, onPortra
                   />
                 </Field>
                 {bioHalves.map((half) => (
-                  <Field key={`role-${half}`} label={bioHalves.length > 1 ? `${trc("Role", "job")} (${languageName(half)})` : trc("Role", "job")}>
+                  <Field key={`role-${half}`} label={bioHalves.length > 1 ? `${trc("Role", "job")} (${languageAside(half)})` : trc("Role", "job")}>
                     <Input
                       defaultValue={(half === "fr" ? l.role_fr : l.role_en) ?? ""}
                       readOnly={!editable}
@@ -618,7 +618,7 @@ function LeaderList({ leaders, entityId, busy, editable, run, onRemove, onPortra
                 {bioHalves.map((half) => (
                   <Field
                     key={`bio-${half}`}
-                    label={bioHalves.length > 1 ? `${tr("Biography")} (${languageName(half)})` : tr("Biography")}
+                    label={bioHalves.length > 1 ? `${tr("Biography")} (${languageAside(half)})` : tr("Biography")}
                   >
                     <Textarea
                       rows={4}

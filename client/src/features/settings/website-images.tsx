@@ -28,7 +28,7 @@ import { errMsg } from "@/lib/use-resource";
 import { fileToDataUrl } from "@/lib/image-compress";
 import * as api from "@/lib/site-brand-api";
 import { useCan } from "@/lib/route-access";
-import { useRequiredSiteLanguage, languageName } from "@/lib/site-languages";
+import { useRequiredSiteLanguage, languageAside } from "@/lib/site-languages";
 import type { AltDraft, AltDrafts } from "./website-images-model";
 
 
@@ -167,7 +167,7 @@ export function PhotoSlot({
           {halves.map((half, i) => (
             <Field
               key={half}
-              label={`${tr("Description")} (${languageName(half)})`}
+              label={`${tr("Description")} (${languageAside(half)})`}
               about={
                 i === 0
                   ? tr("What a screen reader says for the picture, and what a search engine reads. Describe the scene in a few words: a container quay at dusk, a truck on a laterite road.")

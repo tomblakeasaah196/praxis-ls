@@ -23,7 +23,7 @@
  * render another's icon.
  */
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -167,6 +167,9 @@ function Warnings({ items }: { items: PwaWarning[] }) {
     </div>
   );
 }
+
+/** "20%", and "20 %" in French, which sets the sign apart. */
+const percentSign = () => (screenLang() === "fr" ? "\u202f%" : "%");
 
 export function PwaPage() {
   const { branding, ready, pwaConfig, setPwaConfig, pwaFailed, reload } =
@@ -338,35 +341,35 @@ export function PwaPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Slider
             label={tr("Zoom")}
-            unit="%"
+            unit={percentSign()}
             step={1}
             {...num("iconZoom", cfg.iconZoom)}
           />
           <Slider
             label={tr("Safe-Zone Padding")}
-            unit="%"
+            unit={percentSign()}
             {...num("maskablePadding", cfg.maskablePadding)}
             about={tr("20% is the platform recommendation.")}
           />
           <Slider
             label={tr("Nudge Left or Right")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconOffsetX", cfg.iconOffsetX)}
           />
           <Slider
             label={tr("Nudge Up or Down")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconOffsetY", cfg.iconOffsetY)}
           />
           <Slider
             label={tr("Padding (Plain Icon)")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconPadding", cfg.iconPadding)}
             about={tr("Used where the icon isn't cropped: iOS, desktop, the install dialog.")}
           />
           <Slider
             label={tr("Corner Rounding (Plain Icon)")}
-            unit="%"
+            unit={percentSign()}
             {...num("iconRadius", cfg.iconRadius)}
             about={tr("Ignored on the maskable variant: the launcher supplies the shape.")}
           />
@@ -640,7 +643,7 @@ export function PwaPage() {
               <FormField label={tr("Tagline")}>
                 <Input
                   {...text("splashTagline")}
-                  placeholder={cfg.splashTagline}
+                  placeholder={tr(cfg.splashTagline)}
                   maxLength={60}
                 />
               </FormField>
@@ -668,7 +671,7 @@ export function PwaPage() {
               </Field>
               <Slider
                 label={tr("Minimum Hold")}
-                unit="ms"
+                unit={"\u00a0ms"}
                 step={50}
                 {...num("splashDuration", cfg.splashDuration)}
                 about={tr("It stays up this long even when the app is ready sooner, so keep it short.")}
@@ -941,13 +944,13 @@ export function PwaPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Slider
                 label={tr("Opacity")}
-                unit="%"
+                unit={percentSign()}
                 {...num("titlebarImageOpacity", cfg.titlebarImageOpacity)}
                 about={tr("Capped at 60%: above that, text on the bar starts to lose contrast.")}
               />
               <Slider
                 label={tr("Blur")}
-                unit="px"
+                unit={"\u00a0px"}
                 {...num("titlebarBlur", cfg.titlebarBlur)}
                 about={tr("Softens detail into texture. A little goes a long way.")}
               />

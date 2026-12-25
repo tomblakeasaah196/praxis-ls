@@ -17,7 +17,7 @@
  * paste to support — timings and causes, never audio or a secret.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { dateTimeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { Panel } from "@/components/ui/panel";
@@ -222,7 +222,7 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
                   limit: cap.limit,
                   when: cap.next_available_at ? dateTimeFmt(cap.next_available_at) : tr("tomorrow"),
                 })
-                : tv("{{n}} of {{limit}} runs left today for your company.", { n: cap.remaining, limit: cap.limit })}
+                : tn(cap.remaining, "1 of {{limit}} runs left today for your company.", "{{n}} of {{limit}} runs left today for your company.", { limit: cap.limit })}
             </span>
           )}
         </div>

@@ -25,7 +25,7 @@ import { Pill } from "@/components/ui/pill";
 import { tr, trc } from "@/lib/i18n";
 import * as api from "@/lib/site-content-api";
 import { useCan } from "@/lib/route-access";
-import { languageName, requiredMessage, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
+import { languageAside, requiredMessage, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
 import { HERO_FIGURE_COUNT, liveFigureLabel } from "./website-registry";
 
 /* ── shapes ───────────────────────────────────────────────────────────────── */
@@ -66,7 +66,7 @@ export function BiRow({
       {halves.map((half) => {
         const isRequired = half === lang;
         const text = value[half] ?? "";
-        const name = halves.length > 1 ? `${label} (${languageName(half)}${isRequired ? "" : `, ${trc("Optional", "aside")}`})` : label;
+        const name = halves.length > 1 ? `${label} (${languageAside(half)}${isRequired ? "" : `, ${trc("Optional", "aside")}`})` : label;
         return (
           <Field
             key={half}

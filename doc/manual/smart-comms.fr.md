@@ -396,7 +396,7 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
    refuse ou ne réponde pas.
    ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
 3. Pendant l'appel : **Mute** (« Muet ») ou **Unmute** (« Réactiver le son ») pour couper ou rétablir votre
-   micro, **Yard noise filter** (« Filtre de bruit de la cour ») pour atténuer un environnement bruyant,
+   micro, **Yard noise filter** (« Filtre anti-bruit ») pour atténuer un environnement bruyant,
    **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Terminer
    l'appel ») pour raccrocher. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
    (« 1 minute restante ») s'affiche avant.

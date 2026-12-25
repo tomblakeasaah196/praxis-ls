@@ -14,7 +14,7 @@
  *   · the preview names the company whose letterhead it shows (DT-04).
  */
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,7 +61,7 @@ type PreviewRead = {
 };
 
 const shell = pageShell.wide;
-const label = (t: Tpl["title"]) => t.en || t.fr || "";
+const label = (t: Tpl["title"]) => (screenLang() === "fr" ? t.fr || t.en : t.en || t.fr) || "";
 const MARGIN_MIN = 5;
 const MARGIN_MAX = 40;
 

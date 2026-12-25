@@ -335,7 +335,7 @@ export function WebsitePartnersPage() {
             </div>
           )}
           {!creds?.length ? (
-            <p className="text-sm text-muted-foreground">{tr("None yet.")}</p>
+            <p className="text-sm text-muted-foreground">{trc("None yet.", "feminine")}</p>
           ) : (
             <ul className="space-y-4">
               {creds.map((c) => (
@@ -350,7 +350,7 @@ export function WebsitePartnersPage() {
                         }
                       />
                     </Field>
-                    <Field label={tr("Issued By")}>
+                    <Field label={trc("Issued By", "certification")}>
                       <Input
                         defaultValue={c.issuer ?? ""}
                         readOnly={!editable}

@@ -10,8 +10,8 @@ imprimés, et que vous voyez les modules dont dispose votre entreprise. Chacun o
 ici pour ses propres préférences d'appel ; les autres onglets sont destinés aux personnes qui tiennent la
 configuration de l'entreprise.
 
-Ouvrez-le depuis le ruban : **Configure** (« Configuration »), puis **Settings & Admin** (« Paramètres &
-admin »). Ses onglets se suivent dans cet ordre : **Appearance** (« Apparence »), **Login Screen** (« Écran
+Ouvrez-le depuis le ruban : **Configure** (« Configuration »), puis **Settings & Admin** (« Paramètres
+et administration »). Ses onglets se suivent dans cet ordre : **Appearance** (« Apparence »), **Login Screen** (« Écran
 de connexion »), **App & PWA** (« Application et PWA »), **Website Pages** (« Pages du site »), **Document
 Numbering** (« Numérotation des documents »), **Document Templates** (« Modèles de documents »), **Calls** et **Module Catalogue**
 (« Catalogue des modules »).
@@ -52,7 +52,7 @@ que Praxis imprime et aux e-mails qu'il envoie.
 
 | Élément | Ce que c'est |
 |---|---|
-| **Identity** (« Identité ») | **Display Name** (« Nom affiché »), le nom affiché dans toute l'application et sur la page de connexion, et **Theme Mode** (« Mode de thème ») |
+| **Identity** (« Identité ») | **Display Name** (« Nom affiché »), le nom affiché dans toute l'application et sur la page de connexion, et **Theme Mode** (« Thème clair ou sombre ») |
 | **Theme Mode** | **Dark** (« Sombre ») ou **Light** (« Clair ») : l'apparence de toute personne qui n'a pas choisi la sienne dans [My Appearance](/workspace/my-appearance). Les personnes qui ont choisi gardent leur choix |
 | **Colours** (« Couleurs ») | Les couleurs de la marque : **Primary** (« Principal »), **Text on Primary** (« Texte sur la couleur principale »), **Secondary** (« Secondaire »), **Accent**, **Accent Deep** (« Accent foncé »), **Accent Glow** (« Accent lumineux »), **Info**, **Success** (« Succès »), **Warning** (« Avertissement ») et **Danger** |
 | **Logos & Favicon** (« Logos et favicon ») | **Logo**, **Alt Logo** (« Logo alternatif », affiché à la place du logo dans le thème sombre : la barre latérale, la page de connexion, le pied de page du site et le portail client) et **Favicon**, la petite image de l'onglet du navigateur |
@@ -97,16 +97,16 @@ couleurs définis dans Appearance ; ici, vous choisissez ses textes et son image
 | Élément | Ce que c'est |
 |---|---|
 | **Words** (« Textes ») | **Headline** (« Titre ») et **Subtext** (« Sous-titre ») : les textes de la page de connexion. Laissés vides, la page affiche une phrase standard avec le nom de votre entreprise |
-| **Layout** (« Mise en page ») | **Centered** (« Centré »), le formulaire seul au milieu, ou **Split** (« Divisé »), le formulaire à côté de votre image |
+| **Layout** (« Mise en page ») | **Centered** (« Centrée »), le formulaire seul au milieu, ou **Split** (« En deux volets »), le formulaire à côté de votre image |
 | **Background Image** (« Image d'arrière-plan ») | L'image derrière ou à côté du formulaire. **Replace** (« Remplacer ») en charge une autre ; **Clear** (« Effacer ») la retire |
 | **Show Logo** (« Afficher le logo ») | Si votre logo apparaît au-dessus du formulaire |
-| **Accent Override** (« Accent spécifique ») | Une couleur propre à la page de connexion, quand elle doit différer de votre **Primary** (« Principal ») |
+| **Accent Override** (« Couleur d'accent spécifique ») | Une couleur propre à la page de connexion, quand elle doit différer de votre **Primary** (« Principal ») |
 
 ### Modifier la page de connexion {#set-login-change needs="MOD-70 edit"}
 
 1. Ouvrez [Settings & Admin · Login Screen](/settings/login).
 2. Saisissez le **Headline** (« Titre ») et le **Subtext** (« Sous-titre »).
-3. Choisissez **Centered** (« Centré ») ou **Split** (« Divisé »), et chargez une **Background Image**
+3. Choisissez **Centered** (« Centrée ») ou **Split** (« En deux volets »), et chargez une **Background Image**
    (« Image d'arrière-plan ») si vous le souhaitez.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »). Ouvrez la page de connexion dans une
    fenêtre privée pour la voir.
@@ -123,12 +123,12 @@ onglets.
 
 | Onglet | Ce qu'il contient |
 |---|---|
-| **Icon** (« Icône ») | **App Icon** (« Icône de l'application »), l'image dont l'icône est tirée ; **Framing** (« Cadrage » : **Zoom**, **Safe-Zone Padding** (« Marge de sécurité »), **Nudge Left or Right** (« Décaler à gauche ou à droite »), **Nudge Up or Down** (« Décaler en haut ou en bas »), **Padding (Plain Icon)** (« Marge (icône simple) »), **Corner Rounding (Plain Icon)** (« Arrondi des angles (icône simple) »)) et **Backgrounds** (« Arrière-plans » : **Plain Icon Background** (« Fond de l'icône simple »), **Maskable Background** (« Fond masquable »)). Les aperçus montrent l'icône telle que chaque téléphone la découpe ; **Show the Maskable Safe Zone** (« Afficher la zone de sécurité masquable ») dessine la partie que tous les téléphones conservent |
+| **Icon** (« Icône ») | **App Icon** (« Icône de l'application »), l'image dont l'icône est tirée ; **Framing** (« Cadrage » : **Zoom**, **Safe-Zone Padding** (« Marge de sécurité »), **Nudge Left or Right** (« Décaler vers la gauche ou la droite »), **Nudge Up or Down** (« Décaler vers le haut ou le bas »), **Padding (Plain Icon)** (« Marge (icône simple) »), **Corner Rounding (Plain Icon)** (« Arrondi des angles (icône simple) »)) et **Backgrounds** (« Arrière-plans » : **Plain Icon Background** (« Fond de l'icône simple »), **Maskable Background** (« Fond de l'icône adaptative »)). Les aperçus montrent l'icône telle que chaque téléphone la découpe ; **Show the Maskable Safe Zone** (« Afficher la zone de sécurité de l'icône adaptative ») dessine la partie que tous les téléphones conservent |
 | **Identity** (« Identité ») | **App Name** (« Nom de l'application »), **Short Name** (« Nom court », sous l'icône sur un écran d'accueil) et **Description** ; **Display Mode** (« Mode d'affichage ») et **Orientation** ; **Theme Colour** (« Couleur du thème ») et **Launch Background** (« Fond de lancement ») |
 | **Title Bar** (« Barre de titre ») | La couleur de la barre de titre de l'application installée, pour le **Dark Theme** (« Thème sombre ») et le **Light Theme** (« Thème clair ») |
 | **Splash** (« Démarrage ») | **Show a Branded Launch Screen** (« Afficher un écran de démarrage à vos couleurs »), son **Animation**, son **Tagline** (« Accroche »), son **Background** (« Arrière-plan »), son **Minimum Hold** (« Durée minimale ») et **Show the Progress Bar** (« Afficher la barre de progression ») |
 | **Install** (« Installation ») | **Show the Install Prompt** (« Afficher l'invitation à installer »), avec son **Title** (« Titre »), son **Body** (« Corps »), son **Body (iOS)** (« Texte (iOS) ») et son **Button** (« Bouton ») |
-| **Offline** (« Hors ligne ») | **Offline Notice** (« Avis hors ligne »), **Ready Offline Confirmation** (« Confirmation prêt hors ligne »), et le message de mise à jour : **Update Title** (« Titre de la mise à jour »), **Update Body** (« Texte de la mise à jour ») et **Update Button** (« Bouton de mise à jour ») |
+| **Offline** (« Hors ligne ») | **Offline Notice** (« Avis hors ligne »), **Ready Offline Confirmation** (« Message de disponibilité hors ligne »), et le message de mise à jour : **Update Title** (« Titre de la mise à jour »), **Update Body** (« Texte de la mise à jour ») et **Update Button** (« Bouton de mise à jour ») |
 
 ### Modifier l'application installée {#set-pwa-change needs="MOD-70 edit"}
 
@@ -164,7 +164,7 @@ dans les résultats de recherche.
 |---|---|
 | **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique **Draft** (« Brouillon ») ou **Published** (« Publié ») |
 | **Whole Site** (« Tout le site ») | **Site Options** (« Options du site » : les langues, l'en-tête, la page affichée pour une adresse qui n'existe pas) et **SEO and AI** (« SEO et IA » : le résumé que lisent les moteurs de recherche et les assistants IA) |
-| Les sections à côté de la liste | **About** (« À propos de »), **Proof** (« Preuves »), **Insights**, **Documents**, **Social**, **Theme** et **Wording** (« Textes ») : ce que plusieurs pages partagent |
+| Les sections à côté de la liste | **About** (« À propos »), **Proof** (« Références »), **Insights** (« Analyses »), **Documents**, **Social** (« Réseaux sociaux »), **Theme** (« Thème ») et **Wording** (« Textes ») : ce que plusieurs pages partagent |
 
 Sur un téléphone, les sections forment une seule liste **Section** en haut, et la fiche d'une page s'ouvre
 en plein écran.
@@ -188,8 +188,8 @@ votre entreprise.
 4. Modifiez les textes : le **Hero** (« Bandeau ») (**Eyebrow**, **Headline** « Titre », **Opening Line** « Phrase
    d'introduction », **Button** « Bouton » et **Button Goes To**) et les parties propres à la page, par
    exemple **Figures** (« Chiffres ») et **How It Works** (« Comment ça marche ») sur Home.
-5. Sous **Search and Sharing** (« Recherche et partage »), saisissez le **Search Title** (« Titre de
-   recherche ») et la **Search Description** (« Description de recherche ») qu'affichent les moteurs de
+5. Sous **Search and Sharing** (« Recherche et partage »), saisissez le **Search Title** (« Titre dans les
+résultats de recherche ») et la **Search Description** (« Description dans les résultats de recherche ») qu'affichent les moteurs de
    recherche et les liens partagés.
 6. Appuyez sur **Save** (« Enregistrer »). **Discard Changes** (« Abandonner les modifications ») remet la
    fiche telle qu'elle était enregistrée.
@@ -214,12 +214,12 @@ Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine 
 
 | Section | Ce qu'elle contient |
 |---|---|
-| **About** (« À propos de ») | L'histoire de la page About : **Positioning** (« Positionnement »), **Our Story** (« Notre histoire »), **How We Work**, **The Leader's Message**, **Offices** (« Bureaux »), **Who We Move For**, **Standards and Closing**, **Mission and Vision** (« Mission et vision »), **Timeline** (« Chronologie »), **ESG**, **About Photographs** (« Photographies de la page À propos »), **Group Leadership** (« Direction du groupe ») et **Company Leadership** (« Direction des sociétés ») |
-| **Proof** (« Preuves ») | **Partners and Clients**, et **Certifications and Licences** : les références qu'affichent la page About, la page d'accueil, la page Trust, le pied de page et la fiche SEO and AI. Une certification expirée quitte le site d'elle-même |
-| **Insights** | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier |
+| **About** (« À propos ») | L'histoire de la page About : **Positioning** (« Positionnement »), **Our Story** (« Notre histoire »), **How We Work**, **The Leader's Message**, **Offices** (« Bureaux »), **Who We Move For**, **Standards and Closing**, **Mission and Vision** (« Mission et vision »), **Timeline** (« Chronologie »), **ESG**, **About Photographs** (« Photographies de la page À propos »), **Group Leadership** (« Direction du groupe ») et **Company Leadership** (« Direction des sociétés ») |
+| **Proof** (« Références ») | **Partners and Clients**, et **Certifications and Licences** : les références qu'affichent la page About, la page d'accueil, la page Trust, le pied de page et la fiche SEO and AI. Une certification expirée quitte le site d'elle-même |
+| **Insights** (« Analyses ») | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier |
 | **Documents** | **Trust Documents** : vos politiques et votre politique de confidentialité, chacune avec un brouillon que vous modifiez et une copie publiée que lisent les visiteurs |
 | **Social** | **Footer Links** (« Liens du pied de page ») : un lien par plateforme. Un lien vide n'est pas affiché |
-| **Theme** | **Website Theme** : **Brand Colours** (« Couleurs de la marque »), **Type**, **Shape and First Impression** (« Forme et première impression ») et **Labels** (« Étiquettes »), avec un aperçu clair et un aperçu sombre. Praxis fonce une couleur difficile à lire et indique ce qu'il a changé |
+| **Theme** | **Website Theme** : **Brand Colours** (« Couleurs de la marque »), **Type**, **Shape and First Impression** (« Forme et première impression ») et **Labels** (« Libellés »), avec un aperçu clair et un aperçu sombre. Praxis fonce une couleur difficile à lire et indique ce qu'il a changé |
 | **Wording** (« Textes ») | **Website Wording** : chaque titre et chaque phrase autour de votre contenu qu'aucune fiche de page ne modifie, par exemple le menu, le pied de page et les formulaires |
 
 Chaque information se modifie à un seul endroit. Les références, par exemple, sont tenues uniquement dans
@@ -285,7 +285,7 @@ change ensuite. TEST et LIVE ont chacun leurs propres compteurs : vous pouvez vo
 3. Modifiez le **Code**, le **Year** (« Année »), le **Padding** (« Nombre de chiffres »), le **Reset**
    (« Réinitialiser ») ou le **Separator** (« Séparateur »). Le tableau des sociétés montre le prochain
    numéro tel qu'il se lira.
-4. Appuyez sur **Save Scheme** (« Enregistrer le schéma »). Si des numéros ont déjà été émis, Praxis liste
+4. Appuyez sur **Save Scheme** (« Enregistrer la numérotation »). Si des numéros ont déjà été émis, Praxis liste
    le prochain numéro de chaque société avant et après. Appuyez sur **Change Numbering** (« Modifier la
    numérotation »), ou sur **Keep As Is** (« Ne rien changer »).
 
@@ -304,7 +304,7 @@ Une nouvelle forme ne vaut que pour les prochains clients. Vous pouvez aussi don
 codes de cette forme.
 
 1. Ouvrez [Settings & Admin · Document Numbering](/settings/numbering) et choisissez **Client Code**
-   (« Code client »). Appuyez d'abord sur **Save Scheme** (« Enregistrer le schéma ») si vous venez de le
+   (« Code client »). Appuyez d'abord sur **Save Scheme** (« Enregistrer la numérotation ») si vous venez de le
    modifier.
 2. Appuyez sur **More Options** (« Plus d'options »), puis sur **Renumber Past Codes** (« Renuméroter les
    anciens codes »).
@@ -358,7 +358,7 @@ société quand elle diffère.
 | Élément | Ce que c'est |
 |---|---|
 | **Document** | Le document que vous mettez en forme |
-| **Entity** (« Entité ») | **All entities (default)** (« Toutes les entités (défaut) »), ou l'une de vos sociétés. Son papier à en-tête, son préfixe de document et ses coordonnées bancaires s'impriment sur l'aperçu |
+| **Entity** (« Entité ») | **All entities (default)** (« Toutes les entités (par défaut) »), ou l'une de vos sociétés. Son papier à en-tête, son préfixe de document et ses coordonnées bancaires s'impriment sur l'aperçu |
 | **Preview** (« Aperçu ») | **Sample data** (« Données d'exemple »), ou l'un de vos propres documents de ce type, pour le voir avec de vrais chiffres |
 | **Brand** (« Marque ») | **Accent Colour** (« Couleur d'accent ») |
 | **Language** (« Langue ») | **Français** ou **English** (« Anglais »), ou **Entity default** (« Langue de l'entité ») pour utiliser la langue de la société. Un document s'imprime dans une seule langue |
@@ -374,7 +374,7 @@ Sur chaque document, les dates s'impriment jour en premier, par exemple `27/07/2
 
 1. Ouvrez [Settings & Admin · Document Templates](/settings/document-templates).
 2. Choisissez le **Document**.
-3. Laissez **Entity** (« Entité ») sur **All entities (default)** (« Toutes les entités (défaut) ») pour le
+3. Laissez **Entity** (« Entité ») sur **All entities (default)** (« Toutes les entités (par défaut) ») pour le
    modifier pour toutes les sociétés, ou choisissez une société.
 4. Modifiez ce dont vous avez besoin. L'aperçu montre les pages telles qu'elles s'impriment et suit chaque
    modification.
@@ -408,7 +408,7 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
 
 | Élément | Ce que c'est |
 |---|---|
-| **Yard Noise Filter** (« Filtre de bruit de la cour ») | Un filtre de bruit plus fort pour les appels passés depuis une cour bruyante. **Company Setting** (« Réglage de l'entreprise », **Filter calls by default** « Filtrer les appels par défaut ») s'applique à toute personne qui n'a pas choisi ; **My Preference** est votre choix : **Follow the Company** (« Suivre l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé ») |
+| **Yard Noise Filter** (« Filtre anti-bruit ») | Un filtre de bruit plus fort pour les appels passés depuis une cour bruyante. **Company Setting** (« Paramètre de l'entreprise », **Filter calls by default** « Activer le filtre anti-bruit par défaut ») s'applique à toute personne qui n'a pas choisi ; **My Preference** est votre choix : **Follow the Company** (« Comme l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé ») |
 | **Call Privacy** (« Confidentialité des appels ») | **Relay-Only Calls** (« Appels par relais uniquement ») : faire passer chaque appel par le relais de votre entreprise, pour qu'aucune adresse réseau ne soit partagée |
 | **Call Recording** (« Enregistrement des appels ») | **Record and summarise calls** (« Enregistrer et résumer les appels »), **Keep Recordings for (Days)** et **Keep Transcripts for (Days)** |
 | **How Calls Are Processed** (« Comment les appels sont traités ») | Les sociétés extérieures qui reçoivent des données d'appel quand l'enregistrement est activé, et pour quoi faire |
@@ -418,7 +418,7 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
 ### Régler vos propres préférences d'appel {#set-calls-mine needs="MOD-64V view"}
 
 1. Ouvrez [Settings & Admin · Calls](/settings/calls).
-2. Sous **Yard Noise Filter** (« Filtre de bruit de la cour »), choisissez **Follow the Company** (« Suivre
+2. Sous **Yard Noise Filter** (« Filtre anti-bruit »), choisissez **Follow the Company** (« Comme
    l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé »).
 3. Sous **My Call Preferences** (« Mes préférences d'appel »), cochez **Do not disturb** (« Ne pas
    déranger »), **Quiet hours** (« Heures calmes ») ou **Hide my last seen** (« Masquer ma dernière
