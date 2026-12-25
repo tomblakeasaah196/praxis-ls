@@ -220,7 +220,7 @@ const NOTIFIABLE = {
   "leave_allowance.decided": {
     action: "view", title: "Leave request decided",
     compose: ({ resolved }) =>
-      resolved && resolved.who ? { title: `Leave request: ${resolved.who}`, body: sentence(resolved.party) } : null,
+      resolved && resolved.who ? { title: `${/^Mission, /.test(resolved.party) ? "Mission" : "Leave"} request: ${resolved.who}`, body: sentence(resolved.party) } : null,
   },
   "hr_contract.status_changed": {
     action: "view", title: "Contract status changed",

@@ -214,7 +214,7 @@ describe("telling the people concerned", () => {
   test("each once: those whose work closed, and the two the file belongs to", async () => {
     await tell();
     const said = mockTell.mock.calls.map(([, m]) => [m.userIds[0], m.body]);
-    expect(said).toEqual([["u-ops", "2 tasks closed with it."], ["u-sales", "Nothing more can be changed on it."], ["u-other", "1 task and 1 event closed with it."]]);
+    expect(said).toEqual([["u-ops", "Tasks closed with it: 2."], ["u-sales", "Nothing more can be changed on it."], ["u-other", "Tasks closed with it: 1. Events closed with it: 1."]]);
     expect(mockTell.mock.calls.every(([, m]) => m.actorId === "u-1")).toBe(true);
   });
 

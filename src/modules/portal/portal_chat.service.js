@@ -599,11 +599,11 @@ const KIND_WORDS = {
   TEXT: ["A message", "Un message"],
   IMAGE: ["A photo", "Une photo"],
   FILE: ["A file", "Un fichier"],
-  VOICE: ["A voice note", "Un message vocal"],
+  VOICE: ["A voice note", "Une note vocale"],
   LOCATION: ["A location", "Une position"],
 };
 const KIND_LINE = {
-  TEXT: "New message",
+  TEXT: "Sent a message",
   IMAGE: "Sent a photo",
   FILE: "Sent a file",
   VOICE: "Sent a voice note",

@@ -35,8 +35,9 @@ import { Callout } from "@/components/ui/callout";
 import { Select } from "@/components/ui/modal";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { reportActionError } from "@/lib/action-error";
-import { fieldLabel, smartCell } from "@/lib/format";
+import { fieldLabel, percentFmt, smartCell } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
 import { moduleName } from "@/lib/access-api";
 import * as api from "@/lib/mail-api";
@@ -168,7 +169,7 @@ export function ConvertDialog({
                 control — see the header. */}
             {attachFirst && dups.length > 0 && (
               <Callout tone="warn" title={tr("This may already exist.")}>
-                {preview.hint || tr("Attach this email to the existing record instead of making another.")}
+                {serverWords(preview.hint) || tr("Attach this email to the existing record instead of making another.")}
               </Callout>
             )}
 
@@ -182,7 +183,7 @@ export function ConvertDialog({
                     <span className="flex items-center gap-2 text-sm">
                       {d.name || (typeof d.ref === "string" && d.ref) || d.id}
                       {typeof d.score === "number" && (
-                        <Pill tone={d.score >= 85 ? "ok" : "warn"}>{`${Math.round(d.score)}% ${tr("match")}`}</Pill>
+                        <Pill tone={d.score >= 85 ? "ok" : "warn"}>{tv("{{percent}} match", { percent: percentFmt(Math.round(d.score)) })}</Pill>
                       )}
                     </span>
                     {can("edit") && (
@@ -209,7 +210,7 @@ export function ConvertDialog({
                   .map(([k, v]) => (
                     <React.Fragment key={k}>
                       <dt className="text-muted-foreground">{fieldLabel(k)}</dt>
-                      <dd className="num text-right">{smartCell(v)}</dd>
+                      <dd className="num text-right">{k === "source" ? tr("Email") : smartCell(v)}</dd>
                     </React.Fragment>
                   ))}
               </dl>

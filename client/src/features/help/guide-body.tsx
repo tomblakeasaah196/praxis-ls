@@ -192,7 +192,7 @@ function Steps({ items }: { items: Extract<HelpBlock, { kind: "steps" }>["items"
             </span>
             <div className="min-w-0 flex-1 space-y-2">
               <p className="text-sm leading-relaxed">
-                <span className="sr-only">{tv("Step {{n}}", { n: it.n })}: </span>
+                <span className="sr-only">{tv("Step {{n}}:", { n: it.n })} </span>
                 <StepCtx.Provider value={it.n}>
                   <Inlines nodes={it.inlines} />
                 </StepCtx.Provider>
@@ -370,7 +370,7 @@ function Legend({ marks, id, className }: { marks: { n: number; legend: string }
             {m.n}
           </span>
           <span className="pt-0.5">
-            <span className="sr-only">{tv("Marker {{n}}", { n: m.n })}: </span>
+            <span className="sr-only">{tv("Marker {{n}}:", { n: m.n })} </span>
             {m.legend}
           </span>
         </li>

@@ -53,6 +53,8 @@ const shell = z.object({
   towerPins: z.array(z.string().min(1).max(64)).max(16).nullable().optional(),
   kpiPins: z.array(z.string().regex(/^[a-z0-9][a-z0-9_]{1,39}$/)).max(4).nullable().optional(),
   railHintSeen: z.boolean().nullable().optional(),
+  // The quotation worksheet, one row a family or every line (QUO-01).
+  quotationView: z.enum(["FAMILY", "LINE"]).nullable().optional(),
 });
 
 /** Parse, reject, and strip absent keys — the shape the services rely on. */

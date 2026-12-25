@@ -41,7 +41,9 @@
 // moved to its own category, and it keeps the interrupt it had — a client
 // writing is somebody trying to reach you.
 // `cash` (15742): the same story. Its events interrupted under "approvals".
-const INTERRUPT_CATEGORIES = new Set(["approvals", "cash", "comms", "clients"]);
+// `mentions` (25/12/2026): somebody typed the reader's name in a note, which is
+// the same thing as a message to them. A note that names nobody stays quiet.
+const INTERRUPT_CATEGORIES = new Set(["approvals", "cash", "comms", "clients", "mentions"]);
 
 /**
  * Should this notification interrupt, absent any preference from the user?

@@ -768,7 +768,7 @@ export function QuoteWizard({
                   />
                   <span className="min-w-0">
                     <span className="block font-medium">{t("site.quote.projectCargo")}</span>
-                    <span className="block text-muted-foreground">{t("site.quote.projectCargoHint")}</span>
+                    <span className="block text-muted-foreground">{t(byAir ? "site.quoteSteps.projectCargoHintAIR" : "site.quote.projectCargoHint")}</span>
                   </span>
                 </label>
               </div>

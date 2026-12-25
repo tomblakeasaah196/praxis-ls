@@ -408,7 +408,7 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
 
 | Élément | Ce que c'est |
 |---|---|
-| **Yard Noise Filter** (« Filtre de bruit de la cour ») | Un filtre de bruit plus fort pour les appels passés depuis une cour bruyante. **Company Setting** (« Réglage de l'entreprise », **Filter calls by default** « Filtrer les appels par défaut ») s'applique à toute personne qui n'a pas choisi ; **My Preference** est votre choix : **Follow the Company** (« Suivre l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé ») |
+| **Yard Noise Filter** (« Filtre anti-bruit ») | Un filtre de bruit plus fort pour les appels passés depuis une cour bruyante. **Company Setting** (« Réglage de l'entreprise », **Filter calls by default** « Filtrer les appels par défaut ») s'applique à toute personne qui n'a pas choisi ; **My Preference** est votre choix : **Follow the Company** (« Suivre l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé ») |
 | **Call Privacy** (« Confidentialité des appels ») | **Relay-Only Calls** (« Appels par relais uniquement ») : faire passer chaque appel par le relais de votre entreprise, pour qu'aucune adresse réseau ne soit partagée |
 | **Call Recording** (« Enregistrement des appels ») | **Record and summarise calls** (« Enregistrer et résumer les appels »), **Keep Recordings for (Days)** et **Keep Transcripts for (Days)** |
 | **How Calls Are Processed** (« Comment les appels sont traités ») | Les sociétés extérieures qui reçoivent des données d'appel quand l'enregistrement est activé, et pour quoi faire |
@@ -418,7 +418,7 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
 ### Régler vos propres préférences d'appel {#set-calls-mine needs="MOD-64V view"}
 
 1. Ouvrez [Settings & Admin · Calls](/settings/calls).
-2. Sous **Yard Noise Filter** (« Filtre de bruit de la cour »), choisissez **Follow the Company** (« Suivre
+2. Sous **Yard Noise Filter** (« Filtre anti-bruit »), choisissez **Follow the Company** (« Suivre
    l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé »).
 3. Sous **My Call Preferences** (« Mes préférences d'appel »), cochez **Do not disturb** (« Ne pas
    déranger »), **Quiet hours** (« Heures calmes ») ou **Hide my last seen** (« Masquer ma dernière

@@ -46,7 +46,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
 import { useCan } from "@/lib/route-access";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { siteSettings } from "@praxis/shared";
 import * as api from "@/lib/site-settings-api";
@@ -93,7 +93,7 @@ const LABEL: Record<Key, () => string> = {
   sectors: () => tr("Sectors"),
   areas_served: () => tr("Areas Served"),
   credentials: () => tr("Memberships and Credentials"),
-  leadership: () => tr("Leadership"),
+  leadership: () => trc("Leadership", "website"),
   not_offered: () => tr("What the Company Does Not Do"),
   contact: () => tr("Contact"),
   reviewed_on: () => tr("Last Reviewed"),

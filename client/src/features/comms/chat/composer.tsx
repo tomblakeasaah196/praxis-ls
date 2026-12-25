@@ -32,6 +32,7 @@ import { useToast } from "@/components/ui/toast";
 import { useUpload } from "@/lib/use-upload";
 import { useFabFloor } from "@/lib/fab-floor";
 import { tr } from "@/lib/i18n";
+import { messageWords } from "./message-words";
 import { errMsg } from "@/lib/use-resource";
 import { chatCleanUp, linkDetect } from "@praxis/shared";
 import * as api from "@/lib/smartcomm-api";
@@ -688,7 +689,7 @@ export function Composer({
               {!editingMessage && replyTo?.sender}
             </span>
             <span className="block truncate text-muted-foreground">
-              {editingMessage?.body || replyTo?.body || tr("Attachment")}
+              {editingMessage?.body || (replyTo?.body && messageWords(replyTo.body)) || tr("Attachment")}
             </span>
           </span>
           <Button
@@ -769,7 +770,7 @@ export function Composer({
         />
       )}
 
-      <div className="flex items-end gap-2 px-2 py-2">
+      <div className="group flex items-end gap-2 px-2 py-2">
         <ComposerActions
           disabled={busy || !!editingMessage}
           onEmoji={(glyph) => insertText(glyph)}
@@ -802,7 +803,7 @@ export function Composer({
         <div
           // Room for the clean-up button at the end of the box, kept from the
           // first letter so the words never move when it appears.
-          className={`relative min-w-0 flex-1 ${cleanUp ? "[&_.ProseMirror]:pr-12" : ""}`}
+          className={`relative min-w-0 flex-1 max-sm:group-has-[[data-recording]]:hidden ${cleanUp ? "[&_.ProseMirror]:pr-12" : ""}`}
           onPaste={(e) => {
             if (busy || editingMessage) return;
             const result = pasteFileFromEvent(e, ACCEPT);

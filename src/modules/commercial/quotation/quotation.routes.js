@@ -42,6 +42,9 @@ router.get("/margins", requirePermission(MODULE, "view"), validator.marginsQuery
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 // The one render: preview (HTML) and the PDF, as Full or Extract, EN or FR.
 router.get("/:id/preview", requirePermission(MODULE, "view"), validator.renderQuery, controller.preview);
+// The worksheet before it is saved, as it would print. It keeps nothing, but it
+// shows what only someone who may change the draft can be typing: `edit`.
+router.post("/:id/preview", requirePermission(MODULE, "edit"), validator.unsavedPreview, controller.unsavedPreview);
 router.get("/:id/pdf", requirePermission(MODULE, "view"), validator.renderQuery, controller.pdf);
 router.get("/:id/views", requirePermission(MODULE, "view"), controller.views);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);

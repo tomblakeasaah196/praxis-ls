@@ -8,7 +8,7 @@
  * not a push, is how a draft made by the daily sweep is found (audit A4).
  */
 import { AccessLink } from "@/components/ui/access-link";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { dateTimeFmt } from "@/lib/format";
 import { ListPage } from "@/components/list-page";
 import type { Column } from "@/components/data-list";
@@ -31,7 +31,7 @@ export function CallsListPage() {
   const columns: Column<Row>[] = [
     {
       key: "peer",
-      label: tr("With"),
+      label: trc("With", "call"),
       className: "font-medium",
       render: (r) => peerOf(r, me) || tr("Unknown"),
     },

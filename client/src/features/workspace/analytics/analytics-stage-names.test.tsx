@@ -105,7 +105,7 @@ const show = () =>
 async function milestoneBars(): Promise<HTMLElement> {
   const all = await screen.findAllByTestId("bars");
   const mine = all.filter((b) =>
-    /milestones of this file|jalons de ce dossier/.test(b.closest("[aria-label]")?.getAttribute("aria-label") ?? ""),
+    /milestones of this file|jalon de ce dossier/.test(b.closest("[aria-label]")?.getAttribute("aria-label") ?? ""),
   );
   expect(mine).toHaveLength(1);
   return mine[0];

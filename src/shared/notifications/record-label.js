@@ -256,7 +256,7 @@ const REGISTRY = {
       "LEFT JOIN leave_type lt ON lt.leave_type_id = t.leave_type_id",
     pk: "t.leave_request_id",
     label: "e.full_name",
-    party: "COALESCE(lt.name, 'Leave') || ', ' || lower(t.status)",
+    party: "COALESCE(lt.name, CASE lower(t.kind) WHEN 'mission' THEN 'Mission' ELSE 'Leave' END) || ', ' || lower(t.status)",
     who: "e.full_name",
   },
   hr_contract: {
@@ -288,7 +288,7 @@ const REGISTRY = {
     from: "hr_sanction t LEFT JOIN employee e ON e.employee_id = t.employee_id",
     pk: "t.hr_sanction_id",
     label: "e.full_name",
-    party: "t.type",
+    party: "lower(t.type)",
     who: "e.full_name",
   },
 

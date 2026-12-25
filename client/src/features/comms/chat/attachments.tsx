@@ -20,6 +20,7 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { fileSizeFmt } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { Dialog } from "@/components/ui/dialog";
 import * as api from "@/lib/smartcomm-api";
@@ -31,22 +32,7 @@ import { ErpCardView } from "./erp-card";
 import { TaskCardView } from "./task-card";
 import { CallSummaryCardView } from "../call/call-summary-card";
 
-/**
- * Bytes, in the units a person reads.
- *
- * Module-private: nothing outside this file needs it, and exporting a plain
- * function beside a component breaks Fast Refresh. `use-upload.ts` keeps its
- * own private copy for the size-limit message — one shared formatter would be
- * tidier, but that one is load-bearing in a user-facing sentence and moving it
- * is not this change's business.
- */
-function humanSize(bytes?: number | null): string {
-  const n = Number(bytes) || 0;
-  if (!n) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
+const humanSize = (bytes?: number | null): string => (Number(bytes) ? fileSizeFmt(Number(bytes)) : "");
 
 function FileGlyph({ contentType }: { contentType?: string | null }) {
   const t = String(contentType || "");

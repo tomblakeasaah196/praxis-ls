@@ -15,6 +15,7 @@ import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/states";
 import { tr } from "@/lib/i18n";
+import { messageWords } from "./message-words";
 import { dateTimeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
@@ -85,7 +86,7 @@ export function MessageInfoDialog({
     <Dialog open={!!message} onClose={onClose} title={tr("Message Info")}>
       <div className="space-y-4" data-message-info>
         {message?.body && (
-          <p className="line-clamp-3 rounded-lg bg-accent/40 px-3 py-2 text-sm">{message.body}</p>
+          <p className="line-clamp-3 rounded-lg bg-accent/40 px-3 py-2 text-sm">{messageWords(message.body)}</p>
         )}
         {error ? (
           <ErrorState message={error} />

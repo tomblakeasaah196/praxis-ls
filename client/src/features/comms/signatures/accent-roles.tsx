@@ -38,7 +38,7 @@ import { RadioGroup } from "@/components/ui/checkbox";
 import { ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { InfoHint } from "@/components/ui/info-hint";
 import * as api from "@/lib/mail-api";
@@ -116,7 +116,7 @@ function CustomColour({
         type="color"
         value={resolved || "#000000"}
         disabled={disabled}
-        aria-label={`${label}: ${tr("picker")}`}
+        aria-label={tv("{{label}}: {{value}}", { label, value: tr("picker") })}
         onChange={(e) => onChange(e.target.value)}
         className="h-9 w-9 flex-none cursor-pointer rounded border bg-transparent p-0.5"
       />
@@ -249,7 +249,7 @@ export function AccentRoles({
         <Callout tone="info" title={tr("This template is not the card")}>
           {tr(
             "“{name}” renders a plain table, which uses none of these. Switch to the signature card to see them.",
-          ).replace("{name}", template.name)}
+          ).replace("{name}", tr(template.name))}
         </Callout>
       )}
 
@@ -291,7 +291,7 @@ export function AccentRoles({
               {chosen === "custom" && (
                 <CustomColour
                   value={hexOf(r)}
-                  label={`${tr(copy ? copy.title : r.role)}: ${tr("Custom")}`}
+                  label={tv("{{label}}: {{value}}", { label: tr(copy ? copy.title : r.role), value: tr("Custom") })}
                   disabled={busy}
                   onChange={(v) => setHexDraft((d) => ({ ...d, [r.role]: v }))}
                 />
@@ -318,7 +318,7 @@ export function AccentRoles({
         <p className="min-w-[200px] flex-1 text-xs text-muted-foreground">
           {tr(
             "Applies to everyone whose signature uses “{name}”.",
-          ).replace("{name}", template.name)}
+          ).replace("{name}", tr(template.name))}
         </p>
         {mayEdit && repointed.length > 0 && (
           <Button size="sm" variant="outline" disabled={busy} onClick={resetAll}>

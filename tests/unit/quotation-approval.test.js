@@ -14,6 +14,8 @@
  *     approval asks for approval again.
  *   · Priced at or below its cost, it needs a written reason first (owner,
  *     23/12/2026), which is kept for the approver and dropped with the prices.
+ *   · What is approved is in whole francs (E2E-83): a draft from before is
+ *     worked out again as it goes, and left alone when it is refused.
  */
 let mockRow = null;
 let mockLines = [];
@@ -57,12 +59,14 @@ const onApproved = require("../../src/services/workflow/on-approved");
 const ID = "00000000-0000-4000-8000-000000000042";
 const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
 const draft = (over = {}) => ({ quotation_id: ID, status: "DRAFT", client_id: "c1", lead_id: null, currency: "XAF", total_ttc: "1193000", approval_state: null, ...over });
-const db = (rows = []) => ({ query: jest.fn(async () => ({ rows })) });
+/** Answers with the charges given, all of them still offered. */
+const db = (rows = []) => ({ query: jest.fn(async (sql) => ({ rows: String(sql).includes("NOT di.is_active") ? [] : rows })) });
 
 beforeEach(() => {
   mockRow = draft();
-  mockLines = [{ quotation_line_id: "l1", label: "Clearance", qty: 1, unit_price: 100000 }];
+  mockLines = [{ quotation_line_id: "l1", label: "Clearance", qty: 1, unit_price: 1000000, line_ht: "1000000.00", tax_code_id: "vat" }];
   mockUpdates.length = 0;
+  mockInserted.length = 0;
   mockStart = { autoApproved: false };
   jest.clearAllMocks();
 });
@@ -76,6 +80,16 @@ describe("Send for Approval", () => {
     expect(out.approval_state).toBe("PENDING");
     expect(audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "quotation.submitted" }));
     expect(() => rules.assertEditable(mockRow)).toThrow(/Withdraw it from approval/);
+  });
+
+  test("a draft that still holds cents is worked out again, and the approver is asked about the whole total", async () => {
+    // 19.25% of 475,000 is 91,437.50: 91,438 francs, on the page and in the books.
+    mockRow = draft({ total_ht: "475000.00", total_ttc: "566437.50" });
+    mockLines = [{ quotation_line_id: "l1", label: "Clearance", qty: 1, unit_price: "475000.00", line_ht: null, tax_code_id: "vat", tax_rate_percent: "19.25" }];
+    await quotation.submitForApproval(db(), { id: ID, actor: ACTOR });
+    expect(mockInserted).toEqual([expect.objectContaining({ label: "Clearance", line_ht: 475000 })]);
+    expect(mockUpdates[0]).toEqual({ total_ht: 475000, total_ttc: 566438 });
+    expect(executor.start.mock.calls[0][1].amountXaf).toBe(566438);
   });
 
   test("a quotation in another currency goes to the chain without an amount", async () => {
@@ -120,6 +134,7 @@ describe("a price at or below its cost", () => {
     });
     expect(executor.start).not.toHaveBeenCalled();
     expect(mockUpdates).toHaveLength(0);
+    expect(mockInserted).toHaveLength(0);
   });
 
   test("a token reason is not a reason", async () => {

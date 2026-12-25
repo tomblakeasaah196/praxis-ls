@@ -7,7 +7,8 @@
  * inventory and this badge can never disagree about what OK means.
  */
 import { Pill, type Tone } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { trc } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import type { MailboxHealth } from "@/lib/mail-api";
 
 const TONE: Record<string, Tone> = {
@@ -50,16 +51,16 @@ export function HealthPill({
   if (!health) return null;
   const pill = (
     <Pill tone={TONE[health.level] || "mute"}>
-      {LABEL[health.level] ? tr(LABEL[health.level]) : health.level}
+      {LABEL[health.level] ? trc(LABEL[health.level], "mailbox") : health.level}
     </Pill>
   );
   if (!showReason || !health.reason || health.level === "OK") {
-    return <span title={health.reason}>{pill}</span>;
+    return <span title={serverWords(health.reason)}>{pill}</span>;
   }
   return (
     <span className="inline-flex flex-wrap items-baseline gap-1.5">
       {pill}
-      <span className="micro text-muted-foreground">{health.reason}</span>
+      <span className="micro text-muted-foreground">{serverWords(health.reason)}</span>
     </span>
   );
 }
@@ -87,5 +88,5 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function StatusPill({ status }: { status?: string | null }) {
   const key = String(status || "").toUpperCase();
-  return <Pill tone={STATUS_TONE[key] || "bad"}>{tr(STATUS_LABEL[key] || "Not Working")}</Pill>;
+  return <Pill tone={STATUS_TONE[key] || "bad"}>{trc(STATUS_LABEL[key] || "Not Working", "mailbox")}</Pill>;
 }

@@ -28,7 +28,7 @@ import { StatusPill, type Tone } from "@/components/ui/pill";
 import { useList, useListPaged, useResource } from "@/lib/use-resource";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { useAiEnabled } from "@/components/ai-actions";
-import { libraryTiles, rowName, typeName, type LibraryRow } from "@/lib/document-library-api";
+import { libraryTiles, rowName, statusWord, typeName, type LibraryRow } from "@/lib/document-library-api";
 import * as aiApi from "@/lib/ai-governance-api";
 import {
   VaultPreviewDialog,
@@ -169,7 +169,7 @@ export function ControlOverview() {
                         setPreview({ doc_id: d.doc_id, title: name, filename: d.download_name })
                       }
                     >
-                      <StatusPill status={d.status || "PENDING"} tone={docTone(d.status)} />
+                      <StatusPill status={statusWord(d.status || "PENDING")} tone={docTone(d.status)} />
                       <span className="min-w-0 truncate text-foreground">{name}</span>
                     </button>
                     <span className="num shrink-0 text-muted-foreground">

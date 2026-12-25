@@ -9,6 +9,7 @@ const validator = require("./proforma.validator");
 const MODULE = "MOD-50";
 const router = express.Router();
 router.use(authMiddleware);
+router.get("/", requirePermission(MODULE, "view"), controller.proformas);
 router.get("/advances", requirePermission(MODULE, "view"), controller.list);
 router.get("/advances/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/pay", requirePermission(MODULE, "create"), validator.pay, controller.pay);

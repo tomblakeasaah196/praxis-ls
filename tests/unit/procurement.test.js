@@ -13,17 +13,10 @@ describe("PR lifecycle", () => {
 });
 
 describe("PO totals + lifecycle", () => {
-  test("computeTotal sums qty*price", () => {
-    expect(
-      poRules.computeTotal([
-        { qty: 2, unit_price: 100 },
-        { qty: 1, unit_price: 50.5 },
-      ]),
-    ).toBe(250.5);
-  });
-  test("rejects empty / bad qty", () => {
-    expect(() => poRules.computeTotal([])).toThrow();
-    expect(() => poRules.computeTotal([{ qty: 0, unit_price: 1 }])).toThrow();
+  test("rejects empty / bad qty, and says which", () => {
+    const total = (items) => poRules.computeTotals(items, () => 0, 0);
+    expect(() => total([])).toThrow(expect.objectContaining({ code: "NO_ITEMS" }));
+    expect(() => total([{ qty: 0, unit_price: 1 }])).toThrow(expect.objectContaining({ code: "INVALID_QTY" }));
   });
   test("transition guard", () => {
     expect(poRules.assertTransition("DRAFT", "ISSUED_LOCKED")).toBe(true);
@@ -39,19 +32,24 @@ describe("PO totals with VAT (10720)", () => {
         { dictionary_item_id: "b", qty: 1, unit_price: 200 },
       ],
       (id) => (id === "a" ? 19.25 : 0),
+      0,
     );
     expect(t.total_ht).toBe(400);
-    expect(t.total_vat).toBe(38.5); // 2 × 100 × 19.25%
-    expect(t.total_ttc).toBe(438.5);
+    expect(t.total_vat).toBe(39); // 2 × 100 × 19.25% is 38.50, in whole francs (E2E-83)
+    expect(t.total_ttc).toBe(439);
+  });
+  test("an order in euros keeps its cents", () => {
+    const t = poRules.computeTotals([{ qty: 2, unit_price: 100 }, { qty: 1, unit_price: 50.5 }], () => 19.25, 2);
+    expect(t).toEqual({ total_ht: 250.5, total_vat: 48.22, total_ttc: 298.72 });
   });
   test("a line without a tax code is HT-only, never assumed 19.25%", () => {
-    const t = poRules.computeTotals([{ qty: 1, unit_price: 1000 }], () => 0);
+    const t = poRules.computeTotals([{ qty: 1, unit_price: 1000 }], () => 0, 0);
     expect(t).toEqual({ total_ht: 1000, total_vat: 0, total_ttc: 1000 });
   });
   test("netPayable = TTC − withholding (air % of HT) − advance", () => {
     expect(
-      poRules.netPayable({ total_ttc: 1192.5, total_ht: 1000, air_rate: 5, adv_paid: 100 }),
-    ).toBe(1042.5); // 1192.5 − 50 − 100
+      poRules.netPayable({ total_ttc: 119250, total_ht: 100000, air_rate: 5.5, adv_paid: 10000 }, 0),
+    ).toBe(103750); // 119,250 − 5,500 − 10,000
   });
   test("dueOn = delivery + pay days", () => {
     expect(poRules.dueOn("2026-08-05", 14)).toBe("2026-08-19");
@@ -143,25 +141,29 @@ describe("three-way match — PR ↔ PO ↔ GRN ↔ invoice (10720)", () => {
 describe("supplier invoice posting lines balance", () => {
   test("Dr expense + VAT, Cr supplier net of WHT + WHT", () => {
     const built = si.buildPostingLines({
-      lines: [{ expense_account: "601", qty: 1, unit_price: 1000 }],
-      vatTotal: 192.5,
-      whtTotal: 50,
-      supplierAccount: "40110007", vatAccounts: ["4452"], whtAccount: "4474",
+      lines: [{ expense_account: "601", qty: 1, unit_price: 100000 }],
+      vatTotal: 19250,
+      whtTotal: 5500,
+      supplierAccount: "40110007", vatAccounts: ["4452"], whtAccount: "4474", decimals: 0,
     });
     const debit = built.lines.reduce((s, l) => s + l.debit, 0);
     const credit = built.lines.reduce((s, l) => s + l.credit, 0);
-    expect(debit).toBeCloseTo(1192.5, 2); // 1000 expense + 192.5 VAT
-    expect(credit).toBeCloseTo(1192.5, 2); // 1142.5 supplier + 50 WHT
-    expect(debit).toBeCloseTo(credit, 2);
-    expect(built.amount_ht).toBe(1000);
-    expect(built.amount_ttc).toBe(1192.5);
-    const supplier = built.lines.find((l) => l.account_code === "40110007");
-    expect(supplier.credit).toBeCloseTo(1142.5, 2);
-    expect(built.lines.find((l) => l.account_code === "4474").credit).toBe(50);
+    expect(debit).toBe(119250); // 100,000 expense + 19,250 VAT
+    expect(credit).toBe(119250); // 113,750 supplier + 5,500 withheld
+    expect(built.totals).toEqual({ amount_ht: 100000, vat_total: 19250, wht_total: 5500, amount_ttc: 119250 });
+    expect(built.lines.find((l) => l.account_code === "40110007").credit).toBe(113750);
+    expect(built.lines.find((l) => l.account_code === "4474").credit).toBe(5500);
   });
 
   const legsOf = (built) => built.lines.map((l) => [l.account_code, l.debit, l.credit]);
-  const post = (over) => si.buildPostingLines({ supplierAccount: "40110007", whtAccount: "4474", disbursementAccount: "4731", ...over });
+  const post = (over) => si.buildPostingLines({ supplierAccount: "40110007", whtAccount: "4474", disbursementAccount: "4731", decimals: 0, ...over });
+
+  test("every amount is whole francs, and the totals are what was posted (E2E-83)", () => {
+    // 3 × 333.33 is 999.99, its VAT 192.50, and 5.5% withheld is 55.
+    const built = post({ lines: [{ expense_account: "6051", qty: 3, unit_price: 333.33, vat_amount: 192.5 }], vatTotal: 192.5, whtTotal: 55, vatAccounts: ["4452"] });
+    expect(legsOf(built)).toEqual([["6051", 1000, 0], ["4452", 193, 0], ["40110007", 0, 1138], ["4474", 0, 55]]);
+    expect(built.totals).toEqual({ amount_ht: 1000, vat_total: 193, wht_total: 55, amount_ttc: 1193 });
+  });
 
   test("each line's VAT is deducted on the account its charge names", () => {
     const built = post({
@@ -176,7 +178,7 @@ describe("supplier invoice posting lines balance", () => {
       ["6131", 300000, 0], ["6051", 100000, 0], ["6321", 40000, 0],
       ["4453", 57750, 0], ["4452", 19250, 0], ["40110007", 0, 517000],
     ]);
-    expect(built).toMatchObject({ amount_ht: 440000, amount_ttc: 517000 });
+    expect(built.totals).toMatchObject({ amount_ht: 440000, amount_ttc: 517000 });
   });
 
   test("the VAT on a charge paid for the client is not ours to deduct: it stays with the charge", () => {
@@ -189,33 +191,35 @@ describe("supplier invoice posting lines balance", () => {
     });
     expect(legsOf(built)).toEqual([["4731", 238500, 0], ["6051", 100000, 0], ["4452", 19250, 0], ["40110007", 0, 357750]]);
     expect(built.lines[0]).toMatchObject({ is_disbursement: true, dossier_id: "d1" });
-    expect(built).toMatchObject({ amount_ht: 300000, amount_ttc: 357750 });
+    expect(built.totals).toMatchObject({ amount_ht: 300000, amount_ttc: 357750 });
   });
 
   test("a bill that gives one VAT for all of it has it shared by line, to the franc", () => {
     const lines = [{ unit_price: 100, qty: 1 }, { unit_price: 100, qty: 1 }, { unit_price: 100, qty: 1 }];
-    expect(si.vatByLine(lines, 100)).toEqual([3333, 3334, 3333]);
-    expect(si.vatByLine(lines, 0)).toEqual([0, 0, 0]);
+    expect(si.vatByLine(lines, 100, 0)).toEqual([33, 34, 33]);
+    expect(si.vatByLine(lines, 100, 2)).toEqual([33.33, 33.34, 33.33]);
+    expect(si.vatByLine(lines, 0, 0)).toEqual([0, 0, 0]);
     const built = post({ lines: lines.map((l, i) => ({ ...l, expense_account: "605" + i })), vatTotal: 100, vatAccounts: ["4452", "4452", "4453"] });
-    expect(built.amount_ttc).toBe(400);
+    expect(built.totals.amount_ttc).toBe(400);
     expect(built.lines.reduce((s, l) => s + l.debit - l.credit, 0)).toBeCloseTo(0, 5);
   });
 
   test("the bill's VAT is the sum of its lines', and one that contradicts them is refused", () => {
     const lines = [{ vat_amount: 57750 }, { vat_amount: "19250.00" }, { vat_amount: null }];
-    expect(si.billVat(lines, null)).toBe(77000);
-    expect(si.billVat(lines, 77000)).toBe(77000);
-    expect(() => si.billVat(lines, 80000)).toThrow(expect.objectContaining({ code: "VAT_TOTAL_MISMATCH", message: expect.stringContaining("77000") }));
-    expect(si.billVat([{ unit_price: 1000 }], 192.5)).toBe(192.5);
-    expect(si.billVat([{ unit_price: 1000 }], null)).toBe(0);
+    expect(si.billVat(lines, null, 0)).toBe(77000);
+    expect(si.billVat(lines, 77000, 0)).toBe(77000);
+    expect(() => si.billVat(lines, 80000, 0)).toThrow(expect.objectContaining({ code: "VAT_TOTAL_MISMATCH", message: expect.stringContaining("77000") }));
+    expect(si.billVat([{ unit_price: 1000 }], 192.5, 0)).toBe(193);
+    expect(si.billVat([{ unit_price: 1000 }], 192.5, 2)).toBe(192.5);
+    expect(si.billVat([{ unit_price: 1000 }], null, 0)).toBe(0);
+    // Two lines typed in cents: a caller that adds the cents up says the same thing.
+    expect(si.billVat([{ vat_amount: 0.5 }, { vat_amount: 0.5 }], 1, 0)).toBe(2);
   });
   test("never falls back to the general supplier account (E2E-77)", () => {
-    expect(() => si.buildPostingLines({ lines: [{ expense_account: "601", qty: 1, unit_price: 1000 }] })).toThrow(/own account is required/);
+    expect(() => si.buildPostingLines({ lines: [{ expense_account: "601", qty: 1, unit_price: 1000 }], decimals: 0 })).toThrow(/own account is required/);
   });
   test("rejects line without expense account", () => {
-    expect(() =>
-      si.buildPostingLines({ lines: [{ qty: 1, unit_price: 100 }] }),
-    ).toThrow();
+    expect(() => post({ lines: [{ qty: 1, unit_price: 100 }] })).toThrow(expect.objectContaining({ code: "NO_EXPENSE_ACCOUNT" }));
   });
 });
 

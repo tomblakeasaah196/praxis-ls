@@ -4295,6 +4295,24 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/my-notes/:id/pdf": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/my-notes/:id/tasks": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/my-notes/around": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/my-notes/starred-lines": {
       "auth": true,
       "rbac": false,
@@ -4332,6 +4350,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/notifications/categories": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/notifications/note-people": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -5167,6 +5191,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/portals/client/invoice/:invoiceId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/proformas/": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11009,6 +11039,30 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "POST /api/tenant/my-notes/:id/tidy": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/my-notes/:id/tidy/keep": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/my-notes/:id/tidy/undo": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/my-notes/transcribe": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/my-signature/history/:id/disown": {
       "auth": true,
       "rbac": false,
@@ -13974,6 +14028,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/my-notes/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "PUT /api/tenant/my-notes/:id/reminder": {
       "auth": true,
       "rbac": false,
       "validated": false,

@@ -21,7 +21,7 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
@@ -120,7 +120,7 @@ export function LeaveSettingsPage() {
         </span>
       ),
     },
-    { key: "days", label: tr("Company Default"), render: (t) => <span className="num">{typeAllowance(t)}</span> },
+    { key: "days", label: trc("Company Default", "days"), render: (t) => <span className="num">{typeAllowance(t)}</span> },
     {
       key: "carry",
       label: tr("Carry-over"),

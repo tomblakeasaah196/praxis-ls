@@ -14,6 +14,7 @@ import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -23,6 +24,7 @@ import { invoiceStatus } from "./shared";
 import { DocButton } from "@/components/doc-button";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { money, dateFmt, todayISO, labelOf } from "@/lib/format";
@@ -102,6 +104,7 @@ function ReceiptForm({
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const decimals = useDecimalsOf()("XAF");
   const wantsAccount = f.method !== "CASH";
   const accounts = (treasury || []).filter(
     (t) => t.kind === KIND_FOR_METHOD[f.method],
@@ -199,14 +202,7 @@ function ReceiptForm({
             </Field>
           )}
           <Field label={tr("Amount")} required>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
-            />
+            <AmountInput className="num text-right" decimals={decimals} value={f.amount} onChange={(v) => set("amount", v)} />
           </Field>
           <Field label={tr("Received On")}>
             <DateField

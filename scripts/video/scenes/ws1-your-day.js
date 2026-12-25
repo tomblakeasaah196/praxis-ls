@@ -67,7 +67,7 @@ module.exports = {
   file: "Praxis-LS-03-Mon-Espace-1-FR-EN",
   meta: { title: "Praxis LS · Mon espace, partie 1 : votre journée et votre travail / My Workspace, Part 1: Your Day and Your Work", artist: "JBS Praxis" },
   /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2). No audience: the screens it films decide. */
-  help: { title: { fr: "Mon espace, partie 1 : votre journée et votre travail", en: "My Workspace, Part 1: Your Day and Your Work" }, series: "My Workspace", part: 1, parts: 2 },
+  help: { title: { fr: "Mon espace de travail, partie 1 : votre journée et votre travail", en: "My Workspace, Part 1: Your Day and Your Work" }, series: "My Workspace", part: 1, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Mon espace · Partie 1",
     title: "Votre journée et votre travail",

@@ -203,7 +203,7 @@ describe("the attachment tray", () => {
     // The cap is on the whole message, so someone adding a fourth file has no
     // way to know they are about to be refused unless the total is on screen.
     render(<AttachmentTray tray={tray()} onRemove={vi.fn()} />);
-    expect(screen.getByText(/4\.0 MB of 25\.0 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/4 MB of 25 MB/)).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: /attachment size/i })).toHaveAttribute("aria-valuenow", "16");
   });
 

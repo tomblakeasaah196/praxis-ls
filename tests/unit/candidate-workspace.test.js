@@ -29,6 +29,9 @@ jest.mock("../../src/shared/events/emit", () => ({
 }));
 // A marker, not the real thing: the real one is exercised in a child process
 // at the bottom of this file.
+// Who hears of a note, and how, is notify-note's: proved on a real database in
+// tests/integration/notes-tell-people.test.js. Here: what it is asked.
+jest.mock("../../src/shared/notifications/notify-note", () => ({ tellNote: jest.fn(async () => ({ named: [], told: [] })) }));
 jest.mock("sanitize-html", () => {
   const fn = (html, opts) => {
     if (opts && Array.isArray(opts.allowedTags) && opts.allowedTags.length === 0) {
@@ -46,6 +49,7 @@ const vacancyRepo = require("../../src/modules/hr/vacancy/vacancy.repo");
 const vacancyService = require("../../src/modules/hr/vacancy/vacancy.service");
 const siteMedia = require("../../src/modules/site/site_settings/site_settings.media");
 const repo = require("../../src/modules/hr/candidate/candidate.repo");
+const notes = require("../../src/shared/notifications/notify-note");
 const service = require("../../src/modules/hr/candidate/candidate.service");
 const templates = require("../../src/modules/hr/candidate/candidate.templates");
 const { requireCandidate } = require("../../src/modules/hr/candidate/candidate.access");
@@ -125,15 +129,18 @@ describe("candidate.addNote", () => {
   beforeEach(() => {
     jest.spyOn(repo, "get").mockResolvedValue(applicant);
     jest.spyOn(repo, "insertNote").mockImplementation(async (_c, row) => ({ candidate_note_id: "n1", ...row }));
+    notes.tellNote.mockReset().mockResolvedValue({ named: [], told: [] });
   });
 
-  it("opens the candidate to a mentioned colleague with no access, for fourteen days, and notifies both", async () => {
+  it("opens the candidate to a mentioned colleague with no access, for fourteen days, and tells the whole recruitment team", async () => {
     jest.spyOn(repo, "liveGrant").mockResolvedValue(null);
     const insert = jest.spyOn(repo, "insertGrant").mockImplementation(async (_c, row) => ({ candidate_view_grant_id: "g", ...row }));
-    const notify = jest.fn(async () => null);
+    jest.spyOn(repo, "peopleOn").mockResolvedValue(["panel-1"]);
+    jest.spyOn(repo, "admitted").mockResolvedValue([outsider.user_id]);
+    notes.tellNote.mockResolvedValue({ named: [insider.user_id, outsider.user_id], told: [insider.user_id, outsider.user_id, "recruiter-2"] });
     const before = Date.now();
     const out = await service.addNote(client, {
-      id: A, bodyHtml: "<p>Please look <strong>@Ops Manager</strong></p>", mentions: [insider, outsider], actor, notify,
+      id: A, bodyHtml: "<p>Please look <strong>@Ops Manager</strong></p>", mentions: [insider, outsider], actor,
     });
     expect(insert).toHaveBeenCalledTimes(1);
     const grant = insert.mock.calls[0][1];
@@ -141,8 +148,13 @@ describe("candidate.addNote", () => {
     const days = (new Date(grant.expires_at).getTime() - before) / 86400000;
     expect(days).toBeGreaterThan(13.9);
     expect(days).toBeLessThan(14.1);
-    expect(notify).toHaveBeenCalledTimes(2);
-    expect(notify.mock.calls.map((c) => c[0].url)).toEqual([`/hr/candidates/${A}`, `/hr/candidates/${A}`]);
+    expect(notes.tellNote).toHaveBeenCalledTimes(1);
+    expect(notes.tellNote).toHaveBeenCalledWith(client, expect.objectContaining({
+      moduleKey: "MOD-11", entityRef: `applicant:${A}`, url: `/hr/candidates/${A}`, title: "Marie Nguema",
+      text: "Please look @Ops Manager", actorId: actor.user_id,
+      everyone: true, named: [insider.user_id, outsider.user_id], on: ["panel-1"], admitted: [outsider.user_id],
+    }));
+    expect(out.told).toBe(3);
     expect(out.reached.find((r) => r.user_id === insider.user_id).granted_until).toBeNull();
     expect(out.reached.find((r) => r.user_id === outsider.user_id).granted_until).toBeTruthy();
   });
@@ -151,18 +163,17 @@ describe("candidate.addNote", () => {
     jest.spyOn(repo, "liveGrant").mockResolvedValue({ candidate_view_grant_id: "live" });
     const extend = jest.spyOn(repo, "extendGrant").mockResolvedValue({ candidate_view_grant_id: "live", expires_at: new Date() });
     const insert = jest.spyOn(repo, "insertGrant");
-    await service.addNote(client, { id: A, bodyHtml: "<p>again</p>", mentions: [outsider], actor, notify: jest.fn() });
+    await service.addNote(client, { id: A, bodyHtml: "<p>again</p>", mentions: [outsider], actor });
     expect(extend).toHaveBeenCalledWith(client, "live", expect.any(Date));
     expect(insert).not.toHaveBeenCalled();
   });
 
   it("does not notify or grant the author for mentioning themselves", async () => {
-    const notify = jest.fn();
     const insert = jest.spyOn(repo, "insertGrant");
     await service.addNote(client, {
-      id: A, bodyHtml: "<p>note to self</p>", mentions: [{ user_id: actor.user_id, full_name: "Ada", has_access: false }], actor, notify,
+      id: A, bodyHtml: "<p>note to self</p>", mentions: [{ user_id: actor.user_id, full_name: "Ada", has_access: false }], actor,
     });
-    expect(notify).not.toHaveBeenCalled();
+    expect(notes.tellNote.mock.calls[0][1].named).toEqual([]);
     expect(insert).not.toHaveBeenCalled();
   });
 

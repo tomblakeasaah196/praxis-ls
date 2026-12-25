@@ -94,7 +94,10 @@ export type Note = {
   author_name?: string | null;
   created_at: string;
   updated_at: string;
+  /** The colleagues it names. */
   reached?: { user_id: string; full_name: string | null; granted_until: string | null }[];
+  /** How many people were told of it: them, and everybody with recruitment access. */
+  told?: number;
 };
 
 export type ViewGrant = {

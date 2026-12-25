@@ -74,7 +74,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/smartcomm-api";
@@ -545,8 +545,8 @@ export function VoiceNote({
         // test can match whole.
         <p className={cn("text-micro font-mono", meta)}>
           {describeClip(clip) +
-            (policyDirective ? ` · blocked by ${policyDirective}` : "") +
-            (mediaError ? ` · media error ${mediaError}` : "")}
+            (policyDirective ? ` · ${tv("blocked by {{rule}}", { rule: policyDirective })}` : "") +
+            (mediaError ? ` · ${tv("media error {{code}}", { code: mediaError })}` : "")}
         </p>
       )}
 

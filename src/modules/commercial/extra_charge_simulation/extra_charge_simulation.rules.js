@@ -6,8 +6,10 @@
  */
 "use strict";
 
+const { currencies, rounding: { round } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
+/** A price for one day keeps two decimals in every currency; so does a sum of rounded amounts, whose dust this drops. */
 const round2 = (n) => Math.round(n * 100) / 100;
 const MS_DAY = 24 * 60 * 60 * 1000;
 
@@ -22,7 +24,8 @@ function daysBetween(fromIso, toIso) {
 /**
  * computeDemurrage({ freeDays, occupiedDays, tiers }) where tiers is an ordered
  * list of { from_day, to_day|null, rate } (day numbers are 1-based, counted
- * AFTER the free period). Returns { chargeable_days, breakdown[], total_amount }.
+ * AFTER the free period). Returns { chargeable_days, breakdown[], total_amount },
+ * the total in whole francs.
  */
 function computeDemurrage({ freeDays = 0, occupiedDays, tiers = [] }) {
   const free = Math.max(0, Math.floor(Number(freeDays) || 0));
@@ -40,7 +43,7 @@ function computeDemurrage({ freeDays = 0, occupiedDays, tiers = [] }) {
     total += rate;
     breakdown.push({ day: d, rate, tier_from: Number(tier.from_day), tier_to: tier.to_day === null || tier.to_day === undefined ? null : Number(tier.to_day) });
   }
-  return { free_days: free, occupied_days: occ, chargeable_days: chargeable, breakdown, total_amount: round2(total) };
+  return { free_days: free, occupied_days: occ, chargeable_days: chargeable, breakdown, total_amount: round(total, currencies.decimalsFor("XAF")) };
 }
 
 // ── G16: the full five-family simulator, ported from the legacy ─────────────
@@ -200,7 +203,9 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
   const dRet = emptyReturn ? Date.parse(emptyReturn) : dGate;
 
   const ccy = FX[currency] || 1;
-  const conv = (xaf) => Math.round((xaf / ccy) * 100) / 100;
+  const decimals = currencies.decimalsFor(currency);
+  const conv = (xaf) => round(xaf / ccy, decimals);
+  const price = (xaf) => round2(xaf / ccy);
 
   const rows = [];
   const families = {};
@@ -228,7 +233,7 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
     if (d1 > 0) {
       const rate = tier1[0] || 0;
       const amt = conv(d1 * rate * c.q);
-      rows.push({ cat: "Demurrage", desc: `${c.s}' ${c.t} Tier 1 (${d1}d)`, qty: d1, unit: conv(rate), total: amt });
+      rows.push({ cat: "Demurrage", desc: `${c.s}' ${c.t} Tier 1 (${d1}d)`, qty: d1, unit: price(rate), total: amt });
       families.Demurrage = (families.Demurrage || 0) + amt;
     }
     const startBill2 = Math.max(22, free + 1);
@@ -236,7 +241,7 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
     if (d2 > 0) {
       const rate = tier1[1] || 0;
       const amt = conv(d2 * rate * c.q);
-      rows.push({ cat: "Demurrage", desc: `${c.s}' ${c.t} Tier 2 (${d2}d)`, qty: d2, unit: conv(rate), total: amt });
+      rows.push({ cat: "Demurrage", desc: `${c.s}' ${c.t} Tier 2 (${d2}d)`, qty: d2, unit: price(rate), total: amt });
       families.Demurrage = (families.Demurrage || 0) + amt;
     }
 
@@ -247,7 +252,7 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
       if (sDays > 0) {
         const rate = (R.storage[sk] || [0, 0, 0, 0])[idx] || 0;
         const amt = conv(sDays * rate * c.q);
-        rows.push({ cat: "Storage", desc: `${lo}-${hi}d`, qty: sDays, unit: conv(rate), total: amt });
+        rows.push({ cat: "Storage", desc: `${lo}-${hi}d`, qty: sDays, unit: price(rate), total: amt });
         families.Storage = (families.Storage || 0) + amt;
       }
     }
@@ -256,7 +261,7 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
     if (portStay >= trigger) {
       const rate = R.yard[sk] || 0;
       const amt = conv(rate * c.q);
-      rows.push({ cat: "Yard Occupancy", desc: `${c.s}' One-off`, qty: 1, unit: conv(rate), total: amt });
+      rows.push({ cat: "Yard Occupancy", desc: `${c.s}' One-off`, qty: 1, unit: price(rate), total: amt });
       families["Yard Occupancy"] = (families["Yard Occupancy"] || 0) + amt;
     }
 
@@ -268,7 +273,7 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
       if (pDays > 0) {
         const pRate = R.plug[sk] || 13000;
         const amt = conv(pDays * pRate * c.q);
-        rows.push({ cat: "Plugging", desc: `${c.s}' RF (${pDays}d)`, qty: pDays, unit: conv(pRate), total: amt });
+        rows.push({ cat: "Plugging", desc: `${c.s}' RF (${pDays}d)`, qty: pDays, unit: price(pRate), total: amt });
         families.Plugging = (families.Plugging || 0) + amt;
       }
     }
@@ -281,14 +286,14 @@ function simulateCharges({ containers = [], ata = null, gateOut = null, emptyRet
         const detKey = typeCode(c.t) === "RF" ? "rf" : "dry";
         const rate = (R.detention[detKey] || {})[sk] || 0;
         const amt = conv(detD * rate * c.q);
-        rows.push({ cat: "Detention", desc: `${c.s}' Return`, qty: detD, unit: conv(rate), total: amt });
+        rows.push({ cat: "Detention", desc: `${c.s}' Return`, qty: detD, unit: price(rate), total: amt });
         families.Detention = (families.Detention || 0) + amt;
       }
     }
   }
 
   const total_ht = round2(rows.reduce((a, r) => a + r.total, 0));
-  const vat = round2(total_ht * VAT);
+  const vat = round(total_ht * VAT, decimals);
 
   // The legacy KPI strip: free days, port stay, and whether the free period was
   // blown. Due date is ATA + (free - 1) days, and the status compares gate-out

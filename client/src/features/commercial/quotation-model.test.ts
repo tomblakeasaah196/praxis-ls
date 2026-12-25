@@ -20,7 +20,7 @@ describe("numbers read as typed, never with four decimals", () => {
   });
 
   it("a worksheet line opens with its numbers as typed", () => {
-    const l = toQLine({ quotation_line_id: "l1", label: "Fret", qty: "10.0000", unit_price: "1900000.0000", unit_cost: "1600000.5000" } as never);
+    const l = toQLine({ quotation_line_id: "l1", label: "Fret", qty: "10.0000", unit_price: "1900000.0000", unit_cost: "1600000.5000" } as never, 0);
     expect([l.qty, l.unit_price, l.unit_cost]).toEqual(["10", "1900000", "1600000.5"]);
   });
 
@@ -34,6 +34,8 @@ describe("numbers read as typed, never with four decimals", () => {
  * A charge paid for the client is billed at what it cost us, supplier VAT
  * included (QUO-04, QUO-05): its cost is the one figure a person types.
  */
+const FRANCS = { vatRate: 19.25, decimals: 0 };
+
 describe("a line that changes", () => {
   const passedOn = (over: Partial<QLine> = {}): QLine => ({
     ...blankLine(), dictionary_item_id: "d1", label: "Port Charges", qty: "2", unit_cost: "1000", unit_price: "1000", is_disbursement: true,
@@ -41,24 +43,25 @@ describe("a line that changes", () => {
   });
 
   it("paid for the client: the price is the cost, and the VAT follows", () => {
-    expect(editLine(passedOn(), { unit_cost: "3000" }, 19.25)).toMatchObject({ unit_cost: "3000", unit_price: "3000", supplier_vat_amount: "1155" });
-    expect(editLine(passedOn(), { qty: "1" }, 19.25)).toMatchObject({ unit_price: "1000", supplier_vat_amount: "192.5" });
+    expect(editLine(passedOn(), { unit_cost: "3000" }, FRANCS)).toMatchObject({ unit_cost: "3000", unit_price: "3000", supplier_vat_amount: "1155" });
+    expect(editLine(passedOn(), { qty: "1" }, FRANCS)).toMatchObject({ unit_price: "1000", supplier_vat_amount: "193" });
+    expect(editLine(passedOn(), { qty: "1" }, { ...FRANCS, decimals: 2 })).toMatchObject({ supplier_vat_amount: "192.5" });
     // A price sent from anywhere else does not stand.
-    expect(editLine(passedOn(), { unit_price: "9999" }, 19.25).unit_price).toBe("1000");
+    expect(editLine(passedOn(), { unit_price: "9999" }, FRANCS).unit_price).toBe("1000");
   });
 
   it("becoming one, it takes its price as its cost when that is all there is, and the standard VAT", () => {
     const typed = { ...blankLine("tc-std"), label: "Port Charges", unit_price: "5000" };
-    expect(editLine(typed, { is_disbursement: true }, 19.25)).toMatchObject({ unit_cost: "5000", unit_price: "5000", supplier_vat_amount: "962.5", supplier_vat_rate: 19.25 });
-    expect(editLine({ ...typed, unit_cost: "4000" }, { is_disbursement: true }, 19.25)).toMatchObject({ unit_cost: "4000", unit_price: "4000" });
+    expect(editLine(typed, { is_disbursement: true }, FRANCS)).toMatchObject({ unit_cost: "5000", unit_price: "5000", supplier_vat_amount: "963", supplier_vat_rate: 19.25 });
+    expect(editLine({ ...typed, unit_cost: "4000" }, { is_disbursement: true }, FRANCS)).toMatchObject({ unit_cost: "4000", unit_price: "4000" });
   });
 
   it("becoming a service, it keeps its price and loses the supplier's VAT", () => {
-    expect(editLine(passedOn(), { is_disbursement: false }, 19.25)).toMatchObject({ unit_cost: "1000", unit_price: "1000", supplier_vat_amount: "", supplier_vat_rate: 0 });
+    expect(editLine(passedOn(), { is_disbursement: false }, FRANCS)).toMatchObject({ unit_cost: "1000", unit_price: "1000", supplier_vat_amount: "", supplier_vat_rate: 0 });
   });
 
   it("a service keeps the price typed", () => {
-    expect(editLine({ ...blankLine(), label: "Fee", unit_cost: "50" }, { unit_price: "80" }, 19.25)).toMatchObject({ unit_cost: "50", unit_price: "80" });
+    expect(editLine({ ...blankLine(), label: "Fee", unit_cost: "50" }, { unit_price: "80" }, FRANCS)).toMatchObject({ unit_cost: "50", unit_price: "80" });
   });
 
   it("a draft that priced such a charge otherwise is put back at its cost; the rest is left alone", () => {
@@ -73,6 +76,6 @@ describe("a line that changes", () => {
   it("is saved with the supplier's VAT, and never with ours", () => {
     expect(cleanLines([passedOn({ tax_code_id: "tc-std" })])[0]).toMatchObject({ unit_price: 1000, unit_cost: 1000, supplier_vat_amount: 385, tax_code_id: null });
     expect(cleanLines([{ ...blankLine("tc-std"), label: "Fee", supplier_vat_amount: "385" }])[0]).toMatchObject({ supplier_vat_amount: null, tax_code_id: "tc-std" });
-    expect(toQLine({ label: "Port Charges", qty: "2.0000", unit_cost: "1000.00", unit_price: "1000.00", is_disbursement: true, supplier_vat_amount: "385.00" } as never)).toMatchObject({ supplier_vat_amount: "385", supplier_vat_rate: 19.25 });
+    expect(toQLine({ label: "Port Charges", qty: "2.0000", unit_cost: "1000.00", unit_price: "1000.00", is_disbursement: true, supplier_vat_amount: "385.00" } as never, 0)).toMatchObject({ supplier_vat_amount: "385", supplier_vat_rate: 19.25 });
   });
 });

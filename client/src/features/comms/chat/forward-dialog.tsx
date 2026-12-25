@@ -30,7 +30,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
+import { forwardedText } from "./message-words";
 import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
@@ -117,9 +118,9 @@ export function ForwardDialog({
     .map((a) => a.task_card?.title || a.erp_label)
     .filter(Boolean);
   const body = message.body
-    ? [`${tr("Forwarded")}: ${message.body}`, ...tasks].join("\n")
+    ? [forwardedText(message.body), ...tasks].join("\n")
     : attachments.length
-      ? tr("Forwarded")
+      ? forwardedText()
       : "";
 
   async function forward() {
@@ -167,7 +168,7 @@ export function ForwardDialog({
         <>
           <Button variant="ghost" icon={null} onClick={onClose}>{tr("Cancel")}</Button>
           <Button onClick={forward} loading={busy} disabled={!selected.length} icon={null}>
-            {selected.length > 1 ? tv("Forward to {{n}}", { n: selected.length }) : tr("Forward")}
+            {selected.length > 1 ? tn(selected.length, "Forward to 1 conversation", "Forward to {{n}} conversations") : tr("Forward")}
           </Button>
         </>
       }

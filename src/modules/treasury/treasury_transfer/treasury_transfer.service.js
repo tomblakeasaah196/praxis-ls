@@ -42,11 +42,12 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { financeAccounts } = require("../../../shared/config/finance-accounts");
 const currencySvc = require("../../master/currency/currency.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
+const { rounding: { round } } = require("@praxis/shared");
+const { decimalsOf, decimalsTable, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "treasury_transfer:" + id;
 const today = () => new Date().toISOString().slice(0, 10);
-const { round2 } = rules;
 
 /** The treasury journal: the one a payment and a cash advance post in. */
 async function treasuryJournal(client) {
@@ -93,9 +94,10 @@ async function shape(client, data) {
   if (source.entity_id !== target.entity_id) {
     throw new AppError("TWO_COMPANIES", "Both accounts must belong to the same company. Money between two companies is a loan or a payment, not a transfer.", 422);
   }
+  const decimals = await decimalsTable(client);
   const amounts = rules.resolveAmounts({
     amount: data.amount, currency: source.currency, targetCurrency: target.currency,
-    targetAmount: data.target_amount, exchangeRate: data.exchange_rate,
+    targetAmount: data.target_amount, exchangeRate: data.exchange_rate, decimals,
   });
   return {
     source, target,
@@ -106,7 +108,7 @@ async function shape(client, data) {
       currency: source.currency || "XAF",
       target_currency: target.currency || "XAF",
       ...amounts,
-      fee_amount: round2(data.fee_amount || 0),
+      fee_amount: round(data.fee_amount, decimals(source.currency)),
       purpose: data.purpose === undefined ? null : data.purpose,
       planned_on: data.planned_on || null,
     },
@@ -188,7 +190,7 @@ async function submit(client, { id, actor = {} }) {
     const updated = await repo.update(client, id, fields);
     await executor.start(client, {
       eventTypeKey: events.SUBMITTED, entityRef: ref(id),
-      amountXaf: round2(Number(t.amount) * (await rateToBase(client, t.currency, today()))),
+      amountXaf: round(Number(t.amount) * (await rateToBase(client, t.currency, today())), await decimalsOf(client)),
       actorUserId: actor.user_id || null,
       fallback: { moduleKey: events.MODULE, action: "approve", label: "Treasury transfer" },
     });
@@ -303,7 +305,7 @@ async function sendWithin(client, t, { sentOn, actor }) {
     journalCode: await treasuryJournal(client), entityId: t.entity_id, entryDate: sentOn,
     description: `Transfer ${t.doc_number || ""} sent from ${source.label}`.replace("  ", " "),
     sourceDocRef: ref(t.treasury_transfer_id), source: "SYSTEM_RULE",
-    lines: rules.sendLegs({ amount: t.amount, sourceCoa: source.coa_code, currency: t.currency, rateToBase: rate, transitCoa: accts.in_transit }),
+    lines: rules.sendLegs({ amount: t.amount, sourceCoa: source.coa_code, currency: t.currency, rateToBase: rate, transitCoa: accts.in_transit, decimals: await decimalsOf(client) }),
     validate: true, actor,
   });
   let feeRequestId = t.fee_request_id;
@@ -340,14 +342,17 @@ async function receiveWithin(client, t, { receivedOn, countedAmount = null, coun
     if (target.custodian_user_id && actor.user_id && String(target.custodian_user_id) !== String(actor.user_id)) {
       throw new AppError("CUSTODIAN_REQUIRED", `Only the custodian of ${target.label} can confirm what arrived in it`, 403);
     }
-    count = rules.countOutcome({ targetAmount: t.target_amount, counted: countedAmount, note: countNote });
+    count = rules.countOutcome({
+      targetAmount: t.target_amount, counted: countedAmount, note: countNote,
+      decimals: await decimalsSettling(client, t.target_currency, t.target_amount),
+    });
   }
   const accts = await financeAccounts(client);
   const rate = await rateToBase(client, t.target_currency, receivedOn);
   const transit = await repo.transitValue(client, t.send_entry_id, accts.in_transit);
   const { legs } = rules.receiveLegs({
     targetAmount: t.target_amount, targetCoa: target.coa_code, targetCurrency: t.target_currency,
-    rateToBase: rate, transitValue: transit, transitCoa: accts.in_transit,
+    rateToBase: rate, transitValue: transit, transitCoa: accts.in_transit, decimals: await decimalsOf(client),
     fxLoss: accts.fx_loss, fxGain: accts.fx_gain,
   });
   const { entry } = await journalEntry.buildAndInsert(client, {

@@ -146,7 +146,7 @@ export function ItineraryPanel({
           <h2 className="num truncate text-title font-semibold leading-tight tracking-tight">
             {shipment.ref}
           </h2>
-          <p className="mt-0.5 truncate text-label text-muted-foreground">
+          <p className="mt-0.5 line-clamp-2 text-label text-muted-foreground">
             {[shipment.stage, shipment.eta && trc("due {{date}}", "arrival", { date: shipment.eta })]
               .filter(Boolean)
               .join(" · ") || tr("No milestone yet")}

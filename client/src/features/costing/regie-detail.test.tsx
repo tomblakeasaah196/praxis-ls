@@ -110,7 +110,7 @@ describe("the retirement proof box (guide §8.3)", () => {
     const fileInputs = Array.from(form.querySelectorAll("input[type=file]"));
     expect(fileInputs).toHaveLength(1);
     // The hint keeps the tenant-setting semantics the server enforces.
-    expect(screen.getByText(/required unless the tenant has relaxed require_proof_for_receipt/i)).toBeInTheDocument();
+    expect(screen.getByText(/your company's finance settings say whether it is required/i)).toBeInTheDocument();
   });
 
   it("picks a file, uploads it on Save, and the vault id lands on the retirement", async () => {

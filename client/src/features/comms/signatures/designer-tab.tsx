@@ -23,7 +23,7 @@ import { ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { screenLang, tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useFieldHighlight } from "@/lib/use-url-tab";
@@ -122,7 +122,7 @@ export function DesignerTab() {
   useFieldHighlight();
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
-  const [lang, setLang] = React.useState<Lang>("en");
+  const [lang, setLang] = React.useState<Lang>(screenLang);
   // Bumped after a save, so the server-rendered card is asked for again.
   const [cardVersion, setCardVersion] = React.useState(0);
   const reloadCard = () => setCardVersion((v) => v + 1);

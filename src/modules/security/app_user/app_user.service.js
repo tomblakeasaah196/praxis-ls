@@ -2017,10 +2017,10 @@ async function setQuickPin(client, { userId, pin, sessionId = null, currentPassw
     body: changed
       ? "Your Quick PIN was changed. The old one no longer works on any device. If this wasn't you, change your password now."
       : "A Quick PIN now signs you in on any device. If this wasn't you, turn it off in My security and change your password.",
-    titleFr: changed ? "Votre Quick PIN a été changé" : "Un Quick PIN a été créé sur votre compte",
+    titleFr: changed ? "Votre code PIN rapide a été changé" : "Un code PIN rapide a été créé sur votre compte",
     bodyFr: changed
-      ? "Votre Quick PIN a été changé. L'ancien ne fonctionne plus sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe maintenant."
-      : "Un Quick PIN permet désormais de vous connecter sur n'importe quel appareil. Si ce n'était pas vous, désactivez-le dans Ma sécurité et changez votre mot de passe.",
+      ? "Votre code PIN rapide a été changé. L'ancien ne fonctionne plus sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe maintenant."
+      : "Un code PIN rapide permet désormais de vous connecter sur n'importe quel appareil. Si ce n'était pas vous, désactivez-le dans Ma sécurité et changez votre mot de passe.",
     entityRef: "app_user:" + userId,
   });
   return { enabled: true, created_at: row.created_at, updated_at: row.updated_at, last_used_at: row.last_used_at };
@@ -2039,8 +2039,8 @@ async function removeQuickPin(client, { userId }) {
     userId,
     title: "Your Quick PIN was turned off",
     body: "Your Quick PIN no longer signs you in on any device. If this wasn't you, change your password.",
-    titleFr: "Votre Quick PIN a été désactivé",
-    bodyFr: "Votre Quick PIN ne permet plus de vous connecter, sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe.",
+    titleFr: "Votre code PIN rapide a été désactivé",
+    bodyFr: "Votre code PIN rapide ne permet plus de vous connecter, sur aucun appareil. Si ce n'était pas vous, changez votre mot de passe.",
     entityRef: "app_user:" + userId,
   });
   return { enabled: false };
@@ -2087,11 +2087,11 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
           inRow >= PIN_MAX_FAILS
             ? `Someone entered a wrong Quick PIN ${PIN_MAX_FAILS} times in a row, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.`
             : `Your Quick PIN was entered wrongly ${PIN_WINDOW_MAX} times in ${PIN_WINDOW_DAYS} days, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.`,
-        titleFr: "Votre Quick PIN a été désactivé après trop d'essais incorrects",
+        titleFr: "Votre code PIN rapide a été désactivé après trop d'essais incorrects",
         bodyFr:
           inRow >= PIN_MAX_FAILS
-            ? `Quelqu'un a saisi un mauvais Quick PIN ${PIN_MAX_FAILS} fois de suite\u00a0: il a été désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau PIN.`
-            : `Votre Quick PIN a été mal saisi ${PIN_WINDOW_MAX} fois en ${PIN_WINDOW_DAYS} jours\u00a0: il a été désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau PIN.`,
+            ? `Quelqu'un a saisi un mauvais code PIN rapide ${PIN_MAX_FAILS} fois de suite\u00a0: il a été désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau code.`
+            : `Votre code PIN rapide a été mal saisi ${PIN_WINDOW_MAX} fois en ${PIN_WINDOW_DAYS} jours\u00a0: il a été désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis créez un nouveau code.`,
         entityRef: "app_user:" + user.user_id,
       });
     }

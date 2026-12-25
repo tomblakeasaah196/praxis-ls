@@ -8,7 +8,8 @@
  */
 import * as React from "react";
 import { reportActionError } from "@/lib/action-error";
-import i18n, { tr, tv } from "@/lib/i18n";
+import { screenLang, tn, tr } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/mail-api";
 
 /**
@@ -36,7 +37,7 @@ export function useMailboxOps(onChanged: () => void) {
     setFailure(null);
     try {
       const r = await api.testConnection(id);
-      setNote({ id, ok: r.ok, text: r.ok ? tr("Connection OK") : r.error || tr("The test failed.") });
+      setNote({ id, ok: r.ok, text: r.ok ? tr("Connection OK") : serverWords(r.error) || tr("The test failed.") });
       if (!r.ok) setFailure({ code: r.code, message: r.error });
       onChanged();
     } catch (e) {
@@ -69,7 +70,7 @@ export function useMailboxOps(onChanged: () => void) {
       setNote({
         id,
         ok: !r.error,
-        text: r.error ? r.error : tv("Synced: {{n}} new", { n: r.inserted ?? 0 }),
+        text: r.error ? serverWords(r.error) : tn(r.inserted ?? 0, "Synced: {{n}} new", "Synced: {{n}} new", "messages"),
       });
       onChanged();
     } catch (e) {
@@ -90,11 +91,21 @@ export function useMailboxOps(onChanged: () => void) {
   return { busyId, note, failure, test, sync, syncLabel };
 }
 
+/** The team address a mailbox stands for, in the reader's language. */
+export function catalogueName(m: api.Mailbox): string {
+  return m.catalogue_label ? localLabel({ label_en: m.catalogue_label, label_fr: m.catalogue_label_fr }) : "";
+}
+
+/** What a catalogue slot is for, in the reader's language. */
+export function localDescription(entry?: { description_en?: string | null; description_fr?: string | null } | null): string {
+  return (screenLang() === "fr" && entry?.description_fr) || entry?.description_en || "";
+}
+
 /**
  * A catalogue slot's or a section's name in the reader's language. The
  * catalogue carries both (`label_en`, `label_fr`) and the screens printed the
  * English one in the French build too (audit S14).
  */
 export function localLabel(entry: { label_en: string; label_fr?: string | null }): string {
-  return (i18n.language?.startsWith("fr") && entry.label_fr) || entry.label_en;
+  return (screenLang() === "fr" && entry.label_fr) || entry.label_en;
 }

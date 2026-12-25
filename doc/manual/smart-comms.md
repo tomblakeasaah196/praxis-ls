@@ -168,7 +168,7 @@ Point at a message and press **Message actions** (on a phone, press and hold it)
 | **Star** / **Remove Star** | Keeps it in your starred messages, for you only |
 | **Message Info** | Who it was **Delivered To** and **Read By**, and who is still **Waiting** |
 | {needs="MOD-64T edit"} **Edit** | Changes your own message. It then shows **(edited)** |
-| {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, after you confirm with **Delete Message** |
+| {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, and its words in the alerts it sent, after you confirm with **Delete Message** |
 | {needs="MOD-64T approve"} **Message History** | On an edited or deleted message: what it said before, and when it changed. Each look is written to the audit log |
 
 A file in a message can also be saved to the Vault from its own menu.
@@ -268,7 +268,7 @@ gives you the same PDF again. Only you can download them. Nobody in the conversa
 | On the card | What it shows |
 |---|---|
 | On leave until 20/12/2026 | They are away on approved leave or a mission, and when they are back. The kind of leave is never shown |
-| **Work** | Their department, branch, **Manager**, workplace, **Local Time**, **Working Hours** and when they **Joined** |
+| **Work** | Their department, branch, **Line Manager**, workplace, **Local Time**, **Working Hours** and when they **Joined** |
 | **Contact** | Their work email and phones. Press one to write or call |
 | **Shared With You** | The groups you are both in, and the photos and files you have sent each other. Press one to open it |
 
@@ -924,7 +924,7 @@ marks:
   1: button "Compose" | A new email
   2: combobox "Mailbox" | Which mailbox you read
   3: [aria-label="Mail folders"] button:has-text("Notices") | Automatic mail, kept apart
-  4: button "Filter" | Unread, starred, VIP or with a file
+  4: button "Filter" | Unread, flagged, mentioned or with a file
   5: text "Estelle Ngo Bikai" | An unread conversation
 ```
 

@@ -18,6 +18,7 @@
 "use strict";
 
 const { TurnData, aggregate, select, labelOf, dayOf } = require("./datasets");
+const { humanCode } = require("./answer-visuals");
 const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
 const actionAuthz = require("./action-authz");
 const { AppError } = require("../../utils/errors");
@@ -86,11 +87,21 @@ async function replayTable(client, { user, registry, table, onLive, ceiling = EX
   return {
     title: table.title,
     columns: visible.map((k) => ({ key: k, label: labelOf(k), type: typeOf(k) === "id" ? "text" : typeOf(k) || "text" })),
-    rows: picked.rows.slice(0, ceiling).map((r) => Object.fromEntries(visible.map((k) => [k, cellOf(r[k], typeOf(k))]))),
+    rows: picked.rows.slice(0, ceiling).map((r) => Object.fromEntries(visible.map((k) => [k, humanCode(k, cellOf(r[k], typeOf(k)))]))),
     total: picked.rows.length,
     truncated: !got.complete || picked.rows.length > ceiling,
-    hidden: keys.filter((k) => hidden.has(k)).map(labelOf),
-    source: { label: spec.label || labelOf(spec.action_key), filters: (view.filters || []).map((f) => ({ label: labelOf(f.column), value: `${f.op} ${f.value === null || f.value === undefined ? "" : f.value}`.trim() })) },
+    hidden: keys.filter((k) => hidden.has(k)).map((k) => ({ key: k, label: labelOf(k) })),
+    // A filter as it was asked, its codes written out like the rows': the file
+    // says "Status: In progress", where it used to say "Status: eq IN_PROGRESS".
+    source: {
+      label: spec.label || labelOf(spec.action_key),
+      filters: (view.filters || []).map((f) => ({
+        column: f.column,
+        label: labelOf(f.column),
+        op: f.op,
+        value: Array.isArray(f.value) ? f.value.map((v) => humanCode(f.column, v)) : humanCode(f.column, f.value),
+      })),
+    },
   };
 }
 

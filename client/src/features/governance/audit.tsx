@@ -568,7 +568,7 @@ export function AuditPage() {
     },
     {
       key: "created_at",
-      label: trc("Opened", "date"),
+      label: trc("Opened", "review"),
       render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
     },
     {

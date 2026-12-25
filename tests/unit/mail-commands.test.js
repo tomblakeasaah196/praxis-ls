@@ -174,10 +174,10 @@ describe("permission edges", () => {
 
   test("a declared-but-unbuilt command refuses honestly", async () => {
     // Better than being absent: a command that silently does not exist is a
-    // support ticket, and /signature is coming in the next release.
+    // support ticket. The composer adds the signature itself, so /signature says so.
     grant(true);
     await expect(commands.run({}, USER, "signature", {}, {}))
-      .rejects.toMatchObject({ code: "NOT_ENABLED", message: expect.stringMatching(/next release/i) });
+      .rejects.toMatchObject({ code: "NOT_ENABLED", message: expect.stringMatching(/added for you/i) });
   });
 });
 

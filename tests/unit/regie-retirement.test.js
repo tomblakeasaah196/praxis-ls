@@ -208,7 +208,7 @@ describe("NEXT — the transition table, including the edges the KB leaves impli
     expect(rules.NEXT.JUSTIFIED).toEqual([]);
     expect(() =>
       rules.assertTransition("JUSTIFIED", "PARTIALLY_JUSTIFIED"),
-    ).toThrow(/Cannot move/);
+    ).toThrow(/cannot take that step/);
   });
 
   test("AGED_UNJUSTIFIED is NOT terminal — aging must not be a one-way door", () => {

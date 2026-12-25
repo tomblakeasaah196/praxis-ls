@@ -53,7 +53,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
@@ -161,7 +162,7 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
       {confirmDialog}
       <div className="border-b border-border px-3 py-2">
         <span className="num text-xs text-muted-foreground">
-          {`${rows.length} ${rows.length === 1 ? tr("draft") : tr("drafts")}`}
+          {tn(rows.length, "{{n}} draft", "{{n}} drafts")}
         </span>
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -179,8 +180,8 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
             key={d.email_draft_id}
             title={d.subject || tr("(no subject)")}
             who={(d.to_address || []).join(", ") || tr("No recipient yet")}
-            when={d.updated_at ? `${tr("Edited")} ${fmtRelative(d.updated_at)}` : ""}
-            tone={d.kind !== "NEW" ? <Pill tone="mute">{tr(d.kind === "FORWARD" ? "Forward" : "Reply")}</Pill> : null}
+            when={d.updated_at ? tv("Edited {{when}}", { when: fmtRelative(d.updated_at) }) : ""}
+            tone={d.kind !== "NEW" ? <Pill tone="mute">{d.kind === "FORWARD" ? trc("Forward", "draft") : trc("Reply", "draft")}</Pill> : null}
             onOpen={() => onOpen(d)}
             actions={
               <>
@@ -194,7 +195,7 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
                     disabled={busy === d.email_draft_id}
                     onClick={() => discard(d)}
                   >
-                    {tr("Discard")}
+                    {trc("Discard", "email")}
                   </Button>
                 )}
               </>
@@ -328,13 +329,13 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <span className="num text-xs text-muted-foreground">
-          {`${rows.length} ${rows.length === 1 ? tr("message waiting") : tr("messages waiting")}`}
+          {tn(rows.length, "{{n}} message waiting", "{{n}} messages waiting")}
         </span>
         {/* Counted in the header as well as flagged per row: this is the number
             somebody needs to see without reading the list. */}
         {failed > 0 && (
           <Pill tone="bad">
-            {`${failed} ${failed === 1 ? tr("did not send") : tr("did not send")}`}
+            {tn(failed, "1 did not send", "{{n}} did not send")}
           </Pill>
         )}
       </div>
@@ -380,7 +381,7 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
                       is where "550 sender not authorised" has to reach the
                       person who can change the From address. */}
                   {e.last_error && (
-                    <p className="mt-1 text-xs text-[rgb(var(--danger))]">{e.last_error}</p>
+                    <p className="mt-1 text-xs text-[rgb(var(--danger))]">{serverWords(e.last_error)}</p>
                   )}
                   {/* …and the steps that fix it, keyed on the code.
                       `error_code` only became worth reading here once the send
@@ -393,7 +394,7 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
                   )}
                   {e.attempts > 1 && (
                     <p className="num mt-0.5 text-xs text-muted-foreground">
-                      {`${e.attempts} ${tr("attempts")}`}
+                      {tn(e.attempts, "{{n}} attempt", "{{n}} attempts")}
                     </p>
                   )}
                 </>

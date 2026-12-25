@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1271 keys in 39 sections.
+ * 1272 keys in 39 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1064,6 +1064,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quoteSteps.incotermNotSure","quoteSteps","Incoterm Not Sure","Not sure","Je ne sais pas"],
   ["site.quoteSteps.otherServices","quoteSteps","Other Services","Other Services","Autres services"],
   ["site.quoteSteps.otherServicesHint","quoteSteps","Other Services Hint","Services the cards above do not describe.","Les services que les cartes ci-dessus ne décrivent pas."],
+  ["site.quoteSteps.projectCargoHintAIR","quoteSteps","Project Cargo Hint AIR","Oversized, heavy-lift, or anything that will not fit a standard aircraft hold.","Surdimensionné, très lourd, ou tout ce qui n’entre pas dans une soute d’avion standard."],
   ["site.quoteSteps.questionDirection","quoteSteps","Question Direction","Are you importing or exporting?","Importez-vous ou exportez-vous ?"],
   ["site.quoteSteps.questionEnd","quoteSteps","Question End","Where should it end?","Où doit-il s’arrêter ?"],
   ["site.quoteSteps.questionIncoterm","quoteSteps","Question Incoterm","Which Incoterm?","Quel Incoterm ?"],

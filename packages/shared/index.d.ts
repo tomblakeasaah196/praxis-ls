@@ -1045,6 +1045,8 @@ export type DetectedMention = {
 
 export declare namespace mentionDetect {
   const ALL: string;
+  /** `@all`, and « @tous » for a reader of French. */
+  const ALL_WORDS: readonly string[];
   const MAX_QUERY: number;
   function findMentions(
     text: string | null | undefined,
@@ -1069,6 +1071,14 @@ export declare namespace quickPin {
   const PIN_LENGTH: number;
   /** The reason a PIN is refused, in plain words — or null when it is fine. */
   function weakPinReason(pin: string | null | undefined): string | null;
+}
+
+/** The KPIs Praxis ships: the company default and one set for each common role. See rules/kpi-roles.js. */
+export declare namespace kpiRoles {
+  /** Every KPI name and target sentence Praxis wrote. */
+  const WORDS: string[];
+  /** Did Praxis write this name or sentence? One a company typed is not translated. */
+  function isShipped(text: string | null | undefined): boolean;
 }
 
 /**
@@ -1328,6 +1338,7 @@ export declare namespace previewLinks {
 /** What a cargo is packed as, and what it adds up to. See rules/packages.js. */
 export declare const packageSizes: typeof import("./rules/packages");
 /** What a line of a quotation or an invoice bills, and what it costs us. */
+export declare const rounding: typeof import("./rules/rounding");
 export declare const lineMoney: typeof import("./rules/line-money");
 
 export declare namespace dictionarySibling {
@@ -2197,17 +2208,28 @@ export declare namespace quotation {
   const APPROVAL_STATES: ReadonlyArray<QuotationApprovalState>;
   const MAX_NOTES: number;
   const familyBilling: z.ZodType<Record<string, QuotationFamilyMode>, unknown>;
-  /** A family's typed price spread over its service lines; null when it cannot be. */
-  function spreadFamilyPrice(
-    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean }>,
+  /** The prices typed for the families that print as One Price. */
+  const familyPrices: z.ZodType<Record<string, number>, unknown>;
+  /** Why a family cannot be sold at one price, in English. */
+  const FAMILY_PRICE_REFUSALS: Readonly<Record<QuotationFamilyPriceRefusal, string>>;
+  /** A family's typed price shared over its services, to the franc; `shares` has null for a line that keeps its amount. `vatOf` tells two rates apart. */
+  function shareFamilyPrice<T extends QuotationPricedLine>(
+    lines: ReadonlyArray<T>,
     price: number,
-  ): number[] | null;
+    opts: { decimals: number; vatOf: (line: T) => unknown },
+  ): { shares: ({ unit_price: number; line_ht: number } | null)[]; refused?: undefined } | { refused: QuotationFamilyPriceRefusal; shares?: undefined };
+  /** Every family price shared over its lines; `refused` names the families that cannot be sold at theirs. */
+  function holdFamilyPrices<T extends QuotationPricedLine>(
+    lines: ReadonlyArray<T>,
+    prices: Record<string, number> | null | undefined,
+    opts: { keyOf: (line: T) => string; vatOf: (line: T) => unknown; decimals: number },
+  ): { lines: T[]; refused: Record<string, QuotationFamilyPriceRefusal> };
   /** Price, cost, margin and margin % from two sums. */
-  function marginOf(price: unknown, cost: unknown): QuotationMargin;
+  function marginOf(price: unknown, cost: unknown, decimals: number): QuotationMargin;
   /** What a quotation earns over its lines, before our VAT; `ownCost` is paid and not billed. `uncosted` lines count at a cost of 0; `passed_on`: every charge is one we pay for the client. */
   function figuresOf(
-    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; is_disbursement?: boolean; label?: unknown }>,
-    opts?: { ownCost?: unknown },
+    lines: ReadonlyArray<QuotationPricedLine & { label?: unknown }>,
+    opts: { ownCost?: unknown; decimals: number },
   ): QuotationMargin & { uncosted: number; passed_on: boolean };
   /** At or below cost, unless it is only what we pay for the client, at what it costs: Send for Approval then needs a written reason. */
   function needsLossReason(figures: { margin: number; passed_on?: boolean }): boolean;
@@ -2221,6 +2243,8 @@ export declare namespace quotation {
 export type QuotationMargin = { price: number; cost: number; margin: number; percent: number | null };
 
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
+export type QuotationFamilyPriceRefusal = "DIFFERENT_VAT" | "ONLY_PASSED_ON" | "BELOW_PASSED_ON";
+export type QuotationPricedLine = { qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; line_ht?: unknown; is_disbursement?: boolean };
 export type QuotationApprovalState = "PENDING" | "APPROVED" | "REJECTED";
 
 export type QuotationSectionKey =

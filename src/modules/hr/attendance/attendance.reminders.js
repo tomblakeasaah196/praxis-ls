@@ -417,6 +417,8 @@ async function sweep(client, { now = new Date(), push = pushTo } = {}) {
         const reached = await push(client, users, {
           title: "Time to Clock In",
           body: "Tap to clock in and start your day.",
+          // @french:keep both languages are written here
+          fr: { title: "Pointez votre arrivée", body: "Touchez pour pointer et commencer votre journée." },
           url: TAP_IN,
           tag: "clock-reminder",
           renotify: true,
@@ -454,6 +456,8 @@ async function sweep(client, { now = new Date(), push = pushTo } = {}) {
         const reached = await push(client, users, {
           title: "Time to Clock Out",
           body: "Your day is over. Tap to clock out, or tell us you are still working.",
+          // @french:keep both languages are written here
+          fr: { title: "Pointez votre départ", body: "Votre journée est finie. Touchez pour pointer votre départ, ou indiquez que vous travaillez encore." },
           url: TAP_OUT,
           tag: "clock-reminder",
           renotify: true,

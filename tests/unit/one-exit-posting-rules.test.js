@@ -9,6 +9,10 @@ const cr = require("../../src/modules/costing/cash_request/cash_request.rules");
 const regie = require("../../src/modules/costing/regie/regie.rules");
 const recon = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.rules");
 
+// Payments in francs, which have no cents (E2E-83).
+const directPaymentLines = (input) => cr.directPaymentLines({ decimals: 0, ...input });
+const receiptSplit = (input) => recon.receiptSplit({ decimals: 0, ...input });
+
 const sum = (lines, side) => Math.round(lines.reduce((a, l) => a + Number(l[side] || 0), 0) * 100) / 100;
 
 describe("cash_request source kinds", () => {
@@ -39,7 +43,7 @@ describe("cash_request source kinds", () => {
 
 describe("directPaymentLines: money straight to the settled account (§2.2)", () => {
   test("supplier invoice: Dr 4011 / Cr the paying bank's own account", () => {
-    const lines = cr.directPaymentLines({
+    const lines = directPaymentLines({
       lines: [{ label: "Invoice F-12", budget_amount: 590000 }],
       accounts: ["4011"], pay: 590000, creditAccount: "521001",
     });
@@ -50,7 +54,7 @@ describe("directPaymentLines: money straight to the settled account (§2.2)", ()
   });
 
   test("loan repayment: Dr 162 principal and Dr 671 interest / Cr bank", () => {
-    const lines = cr.directPaymentLines({
+    const lines = directPaymentLines({
       lines: [{ label: "Principal", budget_amount: 400000 }, { label: "Interest", budget_amount: 25000 }],
       accounts: ["162", "671"], pay: 425000, creditAccount: "521001",
     });
@@ -60,7 +64,7 @@ describe("directPaymentLines: money straight to the settled account (§2.2)", ()
   });
 
   test("a line with VAT splits the deductible VAT to its own account", () => {
-    const lines = cr.directPaymentLines({
+    const lines = directPaymentLines({
       lines: [{ label: "Stationery", budget_amount: 100000, vat_percent: 19.25 }],
       accounts: ["6051"], pay: 119250, creditAccount: "571101", vatAccounts: ["4452"],
     });
@@ -69,7 +73,7 @@ describe("directPaymentLines: money straight to the settled account (§2.2)", ()
   });
 
   test("two taxed lines each put their VAT where their own charge says", () => {
-    const lines = cr.directPaymentLines({
+    const lines = directPaymentLines({
       lines: [{ label: "Haulage", budget_amount: 100000, vat_percent: 19.25 }, { label: "Stationery", budget_amount: 100000, vat_percent: 19.25 }],
       accounts: ["6131", "6051"], pay: 238500, creditAccount: "521001", vatAccounts: ["4453", "4452"],
     });
@@ -78,7 +82,7 @@ describe("directPaymentLines: money straight to the settled account (§2.2)", ()
 
   test("a débours line carries no VAT split and keeps the file tag", () => {
     const dossier = "00000000-0000-4000-8000-000000000001";
-    const lines = cr.directPaymentLines({
+    const lines = directPaymentLines({
       lines: [{ label: "Port dues", budget_amount: 50000, vat_percent: 19.25, is_disbursement: true }],
       accounts: ["4731"], pay: 59625, creditAccount: "521001", vatAccounts: ["4452"], dossierId: dossier,
     });
@@ -86,19 +90,32 @@ describe("directPaymentLines: money straight to the settled account (§2.2)", ()
     expect(lines).toHaveLength(2);
   });
 
-  test("a partial payment is shared pro rata and still balances to the cent", () => {
-    const lines = cr.directPaymentLines({
+  test("a partial payment is shared pro rata in whole francs and still balances", () => {
+    const lines = directPaymentLines({
       lines: [{ budget_amount: 100000 }, { budget_amount: 200000 }, { budget_amount: 33333 }],
       accounts: ["6221", "624", "625"], pay: 100001, creditAccount: "521001",
     });
     expect(sum(lines, "debit")).toBe(100001);
     expect(sum(lines, "credit")).toBe(100001);
+    expect(lines.every((l) => Number.isInteger(l.debit) && Number.isInteger(l.credit))).toBe(true);
+  });
+
+  test("the instalments of a taxed purchase add up to its price and its VAT, to the franc", () => {
+    const got = {};
+    let before = 0;
+    for (const pay of [333, 335, 525]) {
+      const legs = directPaymentLines({ lines: [{ budget_amount: 1000, vat_percent: 19.25 }], accounts: ["6051"], before, pay, creditAccount: "521001", vatAccounts: ["4452"] });
+      expect(sum(legs, "debit")).toBe(pay);
+      for (const l of legs) got[l.account_code] = (got[l.account_code] || 0) + l.debit;
+      before += pay;
+    }
+    expect([got["6051"], got["4452"]]).toEqual([1000, 193]);
   });
 
   test("a line without an account is refused, and so is a paying account with no ledger account", () => {
-    expect(() => cr.directPaymentLines({ lines: [{ budget_amount: 10 }], accounts: [null], pay: 10, creditAccount: "521001" }))
+    expect(() => directPaymentLines({ lines: [{ budget_amount: 10 }], accounts: [null], pay: 10, creditAccount: "521001" }))
       .toThrow(expect.objectContaining({ code: "LINE_ACCOUNT_REQUIRED" }));
-    expect(() => cr.directPaymentLines({ lines: [{ budget_amount: 10 }], accounts: ["631"], pay: 10, creditAccount: null }))
+    expect(() => directPaymentLines({ lines: [{ budget_amount: 10 }], accounts: ["631"], pay: 10, creditAccount: null }))
       .toThrow(expect.objectContaining({ code: "NO_PAYING_ACCOUNT" }));
   });
 });
@@ -152,7 +169,7 @@ describe("regie advanceKpis", () => {
 
 describe("dossier reconciliation receiptSplit", () => {
   test("shares the retirement over the spent lines, VAT split off non-débours lines", () => {
-    const lines = recon.receiptSplit({
+    const lines = receiptSplit({
       amount: 119250 + 50000,
       lines: [
         { actual_ttc: 119250, budget_ttc: 119250, net: 100000, dictionary_item_id: "a" },
@@ -167,7 +184,7 @@ describe("dossier reconciliation receiptSplit", () => {
   });
 
   test("each line's VAT goes to the account its own charge names", () => {
-    const lines = recon.receiptSplit({
+    const lines = receiptSplit({
       amount: 238500,
       lines: [
         { actual_ttc: 119250, budget_ttc: 119250, net: 100000, dictionary_item_id: "haulage" },
@@ -180,6 +197,6 @@ describe("dossier reconciliation receiptSplit", () => {
   });
 
   test("nothing spent, nothing split", () => {
-    expect(recon.receiptSplit({ amount: 0, lines: [{ actual_ttc: 5 }], accountOf: () => "6221" })).toEqual([]);
+    expect(receiptSplit({ amount: 0, lines: [{ actual_ttc: 5 }], accountOf: () => "6221" })).toEqual([]);
   });
 });

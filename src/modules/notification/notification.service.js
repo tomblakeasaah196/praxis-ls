@@ -24,11 +24,11 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** A bare `YYYY-MM-DD` as midnight at the start of that day in the workplace zone. */
 function dayStart(value, tz, field) {
   const m = DAY.exec(String(value));
-  if (!m) throw new AppError("VALIDATION_ERROR", `${field} must be a date (YYYY-MM-DD)`, 422, { [field]: ["Use YYYY-MM-DD"] });
+  if (!m) throw new AppError("VALIDATION_ERROR", "Choose a valid date.", 422, { [field]: ["Use YYYY-MM-DD"] });
   const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const check = new Date(Date.UTC(year, month - 1, day));
   if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-    throw new AppError("VALIDATION_ERROR", `${field} is not a real date`, 422, { [field]: ["Not a real date"] });
+    throw new AppError("VALIDATION_ERROR", "That date does not exist.", 422, { [field]: ["Not a real date"] });
   }
   return { year, month, day, tz };
 }
@@ -180,11 +180,11 @@ async function deliverEmail(client, { userId, person, notification, why = "prefe
  * from "three devices, all failed" — the email fallback turns on that
  * distinction.
  */
-async function deliverPush(client, { userId, title, body, url = "/notifications", tag, renotify, requireInteraction, urgency, badgeCount, data, actions, vibrate = null }) {
+async function deliverPush(client, { userId, title, body, fr = null, url = "/notifications", tag, renotify, requireInteraction, urgency, badgeCount, data, actions, vibrate = null }) {
   try {
     return await pushService.sendToUser(client, {
       user_id: userId,
-      title, body, url, vibrate,
+      title, body, fr, url, vibrate,
       // The old code sent `tag: userId` here, which told the OS that every
       // notification for a user REPLACED the previous one — five urgent mails
       // arrived and the phone showed one. Undefined unless a caller asks for
@@ -1152,9 +1152,13 @@ async function unsubscribePush(client, actor, { endpoint }) {
   return { unsubscribed: true };
 }
 
+/** A chat message was edited or deleted: its alerts say so too. On the caller's
+ *  transaction, so a delete never leaves the text readable under the bell. */
+const rewordMessageAlerts = (client, words) => repo.rewordMessageAlerts(client, words);
+
 module.exports = {
   DEDUPE_MS, DEDUPE_TTL_S, shouldDedupe, claimDedupe, recentDedupe, claimEmailWindow, emailWindows,
   notifyMany, deliverOutbound, resolveTenantMeta,
-  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, getPreferences, setPreferences,
+  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, rewordMessageAlerts, getPreferences, setPreferences,
   pushPublicKey, subscribePush, unsubscribePush, rotatePush, pushDevices, sendPushTest, envOf,
 };

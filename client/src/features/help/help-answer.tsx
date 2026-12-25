@@ -19,7 +19,7 @@ import type { HelpAnswer } from "./help-api";
 export function AskButton({ onAsk, busy, disabled }: { onAsk: () => void; busy: boolean; disabled: boolean }) {
   return (
     <Button type="button" variant="outline" onClick={onAsk} loading={busy} disabled={disabled || busy} icon={null}>
-      {tr("Ask")}
+      {trc("Ask", "help")}
     </Button>
   );
 }

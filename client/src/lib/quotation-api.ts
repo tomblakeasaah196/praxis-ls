@@ -7,7 +7,7 @@
  * lines and no prices, only which request it answers and when it lapses
  * (`@praxis/shared` quotation.fromCosting).
  */
-import { download, tenant, tenantPaged } from "./api-client";
+import { download, tenant, tenantBlobPost, tenantPaged } from "./api-client";
 import type { CompanyVat } from "./vat";
 import type {
   QuotationFromCosting,
@@ -222,6 +222,10 @@ export type QuotationLine = {
   unit_cost?: number | string | null;
   /** The supplier's VAT on a charge paid for the client, for the whole line. */
   supplier_vat_amount?: number | string | null;
+  /** What the line comes to, before our VAT: in a family sold at one price, its share of it. */
+  line_ht?: number | string | null;
+  /** Its cost is the one the costing says, not one somebody typed. */
+  cost_from_costing?: boolean;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -273,6 +277,8 @@ export type Quotation = QuotationListRow & {
   terms: string | null;
   payment_terms_days: number | null;
   family_billing: Record<string, QuotationFamilyMode> | null;
+  /** The price typed for each family that prints as One Price, before VAT. */
+  family_prices?: Record<string, number> | null;
   /** Where the draft stands with the Quotation approval chain. */
   approval_state: QuotationApprovalState | null;
   /** What its costing counted and nobody is billed, by name. Null when there is
@@ -324,9 +330,15 @@ export type QuotationPatch = {
   terms?: string | null;
   payment_terms_days?: number | null;
   family_billing?: Record<string, QuotationFamilyMode>;
+  family_prices?: Record<string, number>;
   sections?: QuotationSectionInput[];
   lines?: Omit<QuotationLine, "quotation_line_id" | "client_heading_code" | "client_heading_fr" | "client_heading_en">[];
 };
+/** The draft as it would print were it saved now; the server keeps nothing. */
+export type UnsavedQuotation = Required<Pick<QuotationPatch, "lines" | "family_order" | "family_billing" | "family_prices">>;
+export const previewUnsavedQuotation = (id: string, language: QuotationLanguage, body: UnsavedQuotation, signal?: AbortSignal) =>
+  tenantBlobPost(`${at(id)}/preview`, { ...body, language }, signal);
+
 export const updateQuotation = (id: string, patch: QuotationPatch) => post<Quotation>(at(id), patch, "PATCH");
 
 export const downloadQuotationPdf = (id: string, language: "EN" | "FR", name: string) =>

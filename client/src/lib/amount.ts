@@ -3,6 +3,7 @@
  * back into the edit form as "300000.00": two decimals the franc does not have
  * and no spaces to count the zeros by.
  */
+import { rounding } from "@shared";
 import { currentLocale } from "@/lib/i18n";
 
 /**
@@ -43,6 +44,14 @@ export function trimAmount(value: unknown): string {
   if (value === null || value === undefined || value === "") return "";
   const n = Number(value);
   return Number.isFinite(n) ? String(n) : String(value);
+}
+
+/**
+ * A typed amount with the decimals its currency has (E2E-83): "1234.6" is
+ * "1235" in francs and stays as typed in euros. Not a number yet: as typed.
+ */
+export function roundedAmount(value: string, decimals: number): string {
+  return value.trim() === "" || !Number.isFinite(Number(value)) ? value : String(rounding.round(value, decimals));
 }
 
 /** The same amount as it is read: grouped, decimals only when there are some.

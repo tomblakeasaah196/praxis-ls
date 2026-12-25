@@ -14,7 +14,7 @@ import * as React from "react";
 // The same shared schema the send endpoint parses, so the button can say what
 // is wrong before the caller meets a 422.
 import { callSummary } from "@shared";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Button } from "@/components/ui/button";
@@ -171,7 +171,7 @@ export function CallSummaryEditor({
       dispatch({ type: "discarded" });
       onChanged?.();
     } catch (e) {
-      dispatch({ type: "error", message: reasonOf(e, tr("Could not discard the draft. Try again.")) });
+      dispatch({ type: "error", message: reasonOf(e, trc("Could not discard the draft. Try again.", "summary")) });
     }
   };
 
@@ -266,8 +266,9 @@ export function CallSummaryEditor({
               </InfoHint>
               <div className="clear-left space-y-2 pt-2">
                 {state.points.map((p, i) => (
-                  <div key={i} className="flex items-center gap-2">
+                  <div key={i} className="flex flex-wrap items-center gap-x-2 sm:flex-nowrap">
                     <Input
+                      className="min-w-0 flex-1"
                       aria-label={tv("Key point {{n}}", { n: i + 1 })}
                       value={p.text}
                       maxLength={callSummary.LIMITS.textMax}
@@ -276,7 +277,7 @@ export function CallSummaryEditor({
                         points: state.points.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)),
                       })}
                     />
-                    <span className="shrink-0 text-micro text-muted-foreground">
+                    <span className="order-first w-full shrink-0 text-micro text-muted-foreground sm:order-none sm:w-auto">
                       {p.raised_by === "caller" ? tr("you") : tr("them")}
                     </span>
                     <Button
@@ -353,7 +354,7 @@ export function CallSummaryEditor({
               disabled={state.status === "sending"}
               icon={null}
             >
-              {tr("Discard")}
+              {trc("Discard", "summary")}
             </Button>
             <Button
               onClick={() => void send()}

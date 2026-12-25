@@ -57,7 +57,7 @@ async function diagnose(client, { userId, write = false } = {}) {
     const state = rows[0] && rows[0].state;
     steps.push(state === "on"
       ? ok("feature_flag", { state })
-      : bad("feature_flag", "mail.signatures is not on — no signature is attached to any mail", { state: state || "unset" }));
+      : bad("feature_flag", "mail.signatures is not on: no signature is attached to any mail", { state: state || "unset" }));
   } catch (err) {
     steps.push(bad("feature_flag", err.message));
   }
@@ -69,9 +69,9 @@ async function diagnose(client, { userId, write = false } = {}) {
     const r = await service.resolveFor(client, { userId, format: "PREVIEW" });
     model = r.model;
     if (!model) {
-      steps.push(bad("template", "no signature resolves for this user — check the profile is enabled and a template is default"));
+      steps.push(bad("template", "no signature resolves for this user: check the profile is enabled and a template is default"));
     } else if (model.kind !== "card") {
-      steps.push(bad("template", `the active template renders "${model.kind}", not the card — migration 12758 may not have run on this tenant`, { kind: model.kind }));
+      steps.push(bad("template", `the active template renders "${model.kind}", not the card: migration 12758 may not have run on this tenant`, { kind: model.kind }));
     } else {
       steps.push(ok("template", { kind: model.kind, language: r.language }));
     }
@@ -84,14 +84,14 @@ async function diagnose(client, { userId, write = false } = {}) {
   const chromium = chromiumReport();
   steps.push(chromium.resolved
     ? ok("chromium_found", { path: chromium.resolved })
-    : bad("chromium_found", "no Chromium executable found — the renderer (playwright-core) will look for a Playwright-installed browser, which the image does not ship", chromium));
+    : bad("chromium_found", "no Chromium executable found: the renderer (playwright-core) will look for a Playwright-installed browser, which the image does not ship", chromium));
 
   // 4. Fonts. A missing face degrades rather than fails, so this is a warning
   //    the report carries rather than a step that can stop the chain.
   const families = fontsMod.loadedFamilies();
   steps.push(families.length === 2
     ? ok("fonts", { loaded: families })
-    : bad("fonts", "a card face did not load — the render will substitute", { loaded: families }));
+    : bad("fonts", "a card face did not load: the render will substitute", { loaded: families }));
 
   // 5. The actual render. Everything above can pass and this still throw.
   let png = null;
@@ -107,7 +107,7 @@ async function diagnose(client, { userId, write = false } = {}) {
       steps.push(bad("render", err.message));
     }
   } else {
-    steps.push(bad("render", "skipped — an earlier step failed"));
+    steps.push(bad("render", "skipped: an earlier step failed"));
   }
 
   // 6. The storage key, and whether /media would serve it. This is the leg that
@@ -125,7 +125,7 @@ async function diagnose(client, { userId, write = false } = {}) {
     const detail = { key, servable, driver: config.STORAGE_DRIVER, url: `${origin}/media/${key}` };
 
     if (!servable) {
-      steps.push(bad("storage_key", "this key is NOT in the public allow-list — /media will 404 it and every recipient sees a broken image", detail));
+      steps.push(bad("storage_key", "this key is NOT in the public allow-list: /media will 404 it and every recipient sees a broken image", detail));
     } else if (write && png) {
       const stored = await storage.put(png.buffer, { key, contentType: "image/png" });
       steps.push(ok("storage_write", { ...detail, stored: stored.key }));

@@ -48,7 +48,7 @@ module.exports = {
   file: "Praxis-LS-08-Praxis-AI-2-FR-EN",
   meta: { title: "Praxis LS · Praxis AI, partie 2 : la page Praxis AI, les brouillons et les modifications / Praxis AI, Part 2: The Praxis AI Page", artist: "JBS Praxis" },
   /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2). No audience: the screens it films decide. */
-  help: { title: { fr: "Praxis AI, partie 2 : la page Praxis AI, les brouillons et les modifications", en: "Praxis AI, Part 2: The Praxis AI Page" }, series: "Praxis AI", part: 2, parts: 2 },
+  help: { title: { fr: "IA Praxis, partie 2 : la page de l'IA Praxis, les brouillons et les modifications", en: "Praxis AI, Part 2: The Praxis AI Page" }, series: "Praxis AI", part: 2, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Praxis AI · Partie 2",
     title: "La page Praxis AI",
@@ -97,7 +97,7 @@ module.exports = {
     },
 
     {
-      name: "La page Praxis AI",
+      name: "La page de l'IA Praxis",
       en: "The Praxis AI page",
       shots: [{
         kind: "desktop", as: "serge", env: "sandbox", start: "/ai", ground: fresh,

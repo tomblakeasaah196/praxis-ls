@@ -4,6 +4,8 @@
 const service = require("./assistant.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
+const { WORDS } = require("./answer-workbook.words");
+const { inWords } = require("./answer-in-words");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
 const { readPermissions } = require("../../../middleware/rbac");
 const { logger } = require("../../../config/logger");
@@ -33,9 +35,10 @@ const allowWrites = async (req) =>
  * only, never user data, so the no-widening property is unchanged.
  */
 const exportTables = asyncHandler(async (req, res) => {
+  const lang = req.body.language || "en";
   const buf = await req.tenantDb(async (client) => {
     const context = await resolveContext(client, {
-      title: req.body.title || "Praxis AI Answer",
+      title: req.body.title || WORDS[lang].answer,
       actor: user(req),
     });
     return buildTablesWorkbook(req.body.tables, context, {
@@ -43,6 +46,7 @@ const exportTables = asyncHandler(async (req, res) => {
       question: req.body.question,
       askedBy: req.user && (req.user.full_name || req.user.username),
       env: req.env,
+      lang,
     });
   });
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -73,6 +77,10 @@ const exportDocument = asyncHandler(async (req, res) => {
  * The workbook is drawn by `buildAnswerWorkbook` when the designed builder is
  * present, and by the plain table builder otherwise, so the download works in
  * either order of deployment.
+ *
+ * The rows are read again here, but their WORDS are the screen's: in French the
+ * page sends its own headings and the French of its statuses, so the file says
+ * what the person was reading. A word it did not send stays as the list has it.
  */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const exportAnswerTable = asyncHandler(async (req, res) => {
@@ -81,7 +89,7 @@ const exportAnswerTable = asyncHandler(async (req, res) => {
     throw new AppError("VALIDATION_ERROR", "That is not an answer table.", 422);
   }
   const buf = await req.tenantDb(async (client) => {
-    const table = await service.answerTable(client, { user: user(req), messageId: req.params.id, n });
+    const table = inWords(await service.answerTable(client, { user: user(req), messageId: req.params.id, n }), req.body);
     const context = await resolveContext(client, {
       title: table.title || "Praxis AI",
       actor: user(req),
@@ -89,6 +97,7 @@ const exportAnswerTable = asyncHandler(async (req, res) => {
     const exporter = require("./assistant.export");
     if (typeof exporter.buildAnswerWorkbook === "function") {
       return exporter.buildAnswerWorkbook({
+        lang: req.body.language,
         title: table.title,
         question: table.question,
         askedBy: (req.user && (req.user.display_name || req.user.full_name)) || null,

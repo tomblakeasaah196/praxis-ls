@@ -23,6 +23,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
+import { NoteBox, NoteText } from "@/components/note-box";
 import { Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
@@ -172,7 +173,7 @@ function TicketThread({
                 {r.is_internal && <Pill tone="mute">{tr("Not shown to the client")}</Pill>}
                 <span className="ml-auto">{dateTimeFmt(r.created_at)}</span>
               </p>
-              <p className="whitespace-pre-line text-sm text-foreground">{r.body}</p>
+              <p className="whitespace-pre-line text-sm text-foreground">{r.is_internal ? <NoteText on="q_ticket" text={r.body} /> : r.body}</p>
             </div>
           ))}
 
@@ -182,12 +183,15 @@ function TicketThread({
                 label={internal ? tr("Internal Note") : tr("Reply")}
                 error={tried && !body.trim() ? tr("Write your answer first.") : undefined}
               >
-                <Textarea
+                {/* A reply goes to the client, who has no use for a colleague's name. */}
+                <NoteBox
+                  on={internal ? "q_ticket" : null}
+                  multiline
+                  rows={3}
                   value={body}
                   maxLength={4000}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={3}
-                  placeholder={tr("Chasing the inspector now: expect release tomorrow.")}
+                  onValueChange={setBody}
+                  placeholder={internal ? undefined : tr("Chasing the inspector now: expect release tomorrow.")}
                 />
               </Field>
               <Checkbox

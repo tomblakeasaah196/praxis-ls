@@ -187,10 +187,14 @@ function buildPayload({
   data = null,
   timestamp = null,
   vibrate = null,
+  lang = null,
 }) {
   return JSON.stringify({
     title,
     body,
+    // The language the reader picked in the app. The service worker writes a
+    // call's own words in it; with none it falls back on the device's.
+    ...(lang ? { lang } : {}),
     url,
     tag,
     renotify: Boolean(renotify),
@@ -227,13 +231,18 @@ function buildPayload({
  * Android phone is measured in tens of minutes. "high" is what makes a mail
  * alert arrive when the mail does. It costs battery, so it belongs to the
  * categories that earn it — comms and security — not to every posted invoice.
+ *
+ * `title` and `body` are the English words. `fr` holds the French ones, as
+ * `{ title, body }` or a function that answers them: a member of staff whose app
+ * is in French gets those (their EN/FR switch, else the company's language). It is
+ * asked only once there is a device to send to.
  */
 async function sendToUser(a, b) {
   const hasClient = b !== undefined;
   const opts = hasClient ? b : a;
   const {
     user_id, title, body, url, tag,
-    renotify, requireInteraction, badgeCount, actions, data, timestamp, vibrate,
+    renotify, requireInteraction, badgeCount, actions, data, timestamp, vibrate, fr = null,
     urgency = "normal", ttl = DEFAULT_TTL_S,
     // One device only (a call's Test ring): that subscription of this user.
     endpoint = null,
@@ -341,8 +350,11 @@ async function sendToUser(a, b) {
     return { sent: 0, failed: 0, total: stale, pruned: stale, stale, reason: "devices registered under a superseded key" };
   }
 
+  const { appLanguage } = require("../notifications/mail/language");
+  const lang = client && devices === "staff" ? await appLanguage(client, user_id) : null;
+  const said = lang === "fr" && fr ? (typeof fr === "function" ? await fr() : fr) : { title, body };
   const payload = buildPayload({
-    title, body, url, tag, renotify, requireInteraction, badgeCount, actions, data, timestamp, vibrate,
+    title: said.title, body: said.body, lang, url, tag, renotify, requireInteraction, badgeCount, actions, data, timestamp, vibrate,
   });
   const sendOptions = {
     TTL: Number.isFinite(ttl) ? ttl : DEFAULT_TTL_S,

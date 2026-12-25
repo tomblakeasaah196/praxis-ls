@@ -575,6 +575,7 @@ export type Mailbox = {
   status: string;
   catalogue_key?: string | null;
   catalogue_label?: string | null;
+  catalogue_label_fr?: string | null;
   department?: string | null;
   entity_id?: string | null;
   owner_user_id?: string | null;

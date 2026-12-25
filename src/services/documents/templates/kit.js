@@ -1530,7 +1530,7 @@ function standardHead(entity = {}, cfg = {}, opts = {}) {
   if (!opts.title) return head;
   const meta = (opts.meta || []).filter((m) => m && m[1]).map((m) => `<span class="mi">${
     t(typeof m[0] === "string" ? { fr: m[0], en: m[0] } : m[0], cfg.language)
-  }: ${esc(m[1])}</span>`).join("");
+  }${cfg.language === "fr" ? "\u00a0" : ""}: ${esc(m[1])}</span>`).join("");
   return head + docName(opts.title, opts.number || "", cfg, { ref: Boolean(opts.number) })
     + (meta ? `<div class="dmeta">${meta}</div>` : "");
 }

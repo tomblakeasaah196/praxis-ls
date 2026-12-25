@@ -47,16 +47,19 @@ describe("turnover (débours excluded)", () => {
 
 describe("corporate tax (§15)", () => {
   it("minimum tax (2.2% of turnover) is due even at a loss", () => {
-    const r = corporateTax({ result: -500000, turnover: 2000000 });
+    const r = corporateTax({ result: -500000, turnover: 2000000, decimals: 0 });
     expect(r.minimum_tax).toBe(44000);
     expect(r.tax_due).toBe(44000);
     expect(r.basis).toBe("MINIMUM_TAX");
   });
   it("IS (33%) applies when it exceeds the minimum", () => {
-    const r = corporateTax({ result: 800000, turnover: 2000000 });
+    const r = corporateTax({ result: 800000, turnover: 2000000, decimals: 0 });
     expect(r.is_on_profit).toBe(264000);
     expect(r.tax_due).toBe(264000);
     expect(r.basis).toBe("IS");
+  });
+  it("is due in whole francs (E2E-83)", () => {
+    expect(corporateTax({ result: 0, turnover: 1234567, decimals: 0 }).tax_due).toBe(27160); // 27,160.47
   });
 });
 

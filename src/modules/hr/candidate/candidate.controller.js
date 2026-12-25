@@ -14,11 +14,9 @@ const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./candidate.service");
 const activity = require("./candidate.activity");
 const vaultController = require("../../vault/document_vault/document_vault.controller");
-const notifications = require("../../notification/notification.service");
 const workspace = require("../../dashboard/workspace/tasks.service");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const ownTitles = require("../../dashboard/workspace/own-titles");
-const { logger } = require("../../../config/logger");
 
 const actor = (req) => req.user || { user_id: null };
 const scope = (req) => ({ scopeIds: req.candidateViaGrant ? null : req.scope_ids || null, viaGrant: Boolean(req.candidateViaGrant) });
@@ -55,25 +53,6 @@ async function people(req, ids = null) {
     return rows;
   });
 }
-
-/** Send one in-app notification (and push, and email where the person asked
- *  for it) on the request's tenant connection, which is where the bell reads. */
-const notifierFor = (c) => async ({ userId, title, body, url, dedupeKey, about = null }) => {
-  try {
-    await notifications.notify(c, {
-      userId, title, body, url, dedupeKey, about,
-      entityRef: url && url.startsWith("/hr/candidates/") ? `applicant:${url.split("/")[3].split("?")[0]}` : null,
-      eventTypeKey: "candidate.mentioned",
-      category: "comms",
-      urgency: "high",
-      // A colleague typed this person's name on purpose; the owner asked for
-      // an email as well as the bell.
-      forceEmail: true,
-    });
-  } catch (err) {
-    logger.warn({ err, userId }, "[candidate] notification not delivered");
-  }
-};
 
 /** Stream stored bytes back with the vault's own type and filename. */
 function sendBytes(res, found, { inline = true } = {}) {
@@ -143,7 +122,7 @@ module.exports = {
     }
     const row = await req.tenantDb((c) => service.addNote(c, {
       id: req.params.id, bodyHtml: req.body.body_html, pinned: req.body.pinned, mentions,
-      actor: actor(req), scopeIds: req.scope_ids || null, notify: notifierFor(c),
+      actor: actor(req), scopeIds: req.scope_ids || null,
     }));
     res.status(201).json({ data: row });
   }),

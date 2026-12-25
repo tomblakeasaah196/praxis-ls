@@ -60,6 +60,23 @@ async function replies(client, ticketId) {
   return rows;
 }
 
+/** Our people on a query: whoever is in charge of its file, whoever it is given to, and whoever answered on it. */
+async function peopleOn(client, ticketId) {
+  const { rows } = await client.query(
+    `SELECT d.owner_ops_id AS user_id FROM q_ticket t JOIN dossier_visible d ON d.dossier_id = t.dossier_id WHERE t.q_ticket_id = $1
+      UNION SELECT t.assigned_to FROM q_ticket t WHERE t.q_ticket_id = $1
+      UNION SELECT r.author_user_id FROM q_ticket_reply r WHERE r.q_ticket_id = $1`,
+    [ticketId],
+  );
+  return rows.map((r) => r.user_id).filter(Boolean);
+}
+
+/** Whose file it is. */
+async function clientOf(client, dossierId) {
+  const { rows } = await client.query("SELECT client_id FROM dossier_visible WHERE dossier_id = $1", [dossierId]);
+  return rows[0] ? rows[0].client_id : null;
+}
+
 const insertReply = (client, data) => insertOne(client, "q_ticket_reply", data);
 
 async function setStatus(client, id, status) {
@@ -91,4 +108,4 @@ async function dossierBelongsTo(client, { dossierId, clientId }) {
   return rows.length > 0;
 }
 
-module.exports = { insert, get, getNamed, list, replies, insertReply, setStatus, listForClient, dossierBelongsTo };
+module.exports = { insert, get, getNamed, list, replies, peopleOn, clientOf, insertReply, setStatus, listForClient, dossierBelongsTo };

@@ -2,7 +2,7 @@
  * How a call reads in the Calls list and on its page. Pure, so the list, the
  * record and their tests share one vocabulary.
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { dateDmy, timeFmt } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
 import type { Call, CallListRow, CallTranscriptGap, CallTranscriptState } from "@/lib/smartcomm-api";
@@ -48,7 +48,7 @@ export function callOutcome(call: Pick<Call, "status" | "end_reason">, isCaller:
     case "NO_ANSWER": return isCaller ? tr("No answer") : tr("Missed");
     case "CANCELLED": return isCaller ? tr("Cancelled") : tr("Missed");
     case "DECLINED": return tr("Declined");
-    case "BUSY": return tr("Busy");
+    case "BUSY": return trc("Busy", "call");
     case "FAILED": return call.end_reason === "ice_failed" ? tr("Connection failed") : tr("Could not connect");
     default:
       if (call.end_reason === "disconnected") return tr("Connection lost");

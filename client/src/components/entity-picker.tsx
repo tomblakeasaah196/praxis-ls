@@ -414,8 +414,9 @@ export function EntityPicker({
         ) : choices.length === 0 ? (
           <div className="border-t px-4 py-5 text-center">
             <p className="text-sm font-medium text-foreground">
-              {tr("No active entity matches")}
-              {settledTerm ? ` “${settledTerm}”` : ""}
+              {settledTerm
+                ? tv("No active entity matches “{{typed}}”", { typed: settledTerm })
+                : tr("No active entity matches")}
             </p>
             <p className="micro mt-1 text-muted-foreground">
               {tr(

@@ -96,6 +96,10 @@ export type ActivityRow = {
   /** What the document's name is made of (rowName). */
   doc?: Pick<LibraryRow, "name" | "category" | "type_label" | "type_label_fr" | "doc_type" | "doc_type_ref_id" | "number" | "party"> | null;
 };
+/** A document's status, in the word its filter uses: one waiting is "to check" in French, not "waiting". */
+export const statusWord = (status: string): string =>
+  status.toUpperCase() === "PENDING" ? trc("Pending", "document") : status;
+
 export const ACTIVITY_LABEL: Record<ActivityAction, string> = {
   OPENED: "Opened",
   DOWNLOADED: "Downloaded",

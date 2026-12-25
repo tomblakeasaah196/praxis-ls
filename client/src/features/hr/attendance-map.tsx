@@ -21,7 +21,7 @@
  * of the screen, and fetching the Control Tower for it cost a second request.
  */
 import * as React from "react";
-import { screenLang, trIn, tr, tv } from "@/lib/i18n";
+import { screenLang, tn, trIn, tr, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -108,8 +108,8 @@ function MapFooter({
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       <span className="micro normal-case text-muted-foreground">
-        {pins} {tr("pin(s)")}
-        {fences ? ` · ${fences} ${tr("worksite(s)")}` : ""}
+        {tn(pins, "1 pin", "{{n}} pins")}
+        {fences ? ` · ${tn(fences, "1 worksite", "{{n}} worksites")}` : ""}
         {city ? ` · ${tv("Times in {{city}} time", { city })}` : ""}
       </span>
       {noGps > 0 && (

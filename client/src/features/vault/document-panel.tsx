@@ -17,6 +17,7 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import {
   ACTIVITY_LABEL,
+  statusWord,
   documentVersions,
   expiryState,
   rowName,
@@ -26,7 +27,7 @@ import {
 } from "@/lib/document-library-api";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
-import { StatusPill, Pill } from "@/components/ui/pill";
+import { StatusPill, statusTone, Pill } from "@/components/ui/pill";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { VaultPreviewBody } from "@/components/vault-preview-dialog";
 
@@ -152,7 +153,7 @@ export function DocumentSignatures({ row }: { row: LibraryRow }) {
               ) : null}
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
-              {s.status ? <StatusPill status={s.status} /> : null}
+              {s.status ? <StatusPill status={statusWord(s.status)} tone={statusTone(s.status)} /> : null}
               <span className="num">{dateTimeFmt(s.signed_at)}</span>
               {s.verify_code ? <span className="num">{s.verify_code}</span> : null}
               {can("approve") && !s.revoked_at ? (
@@ -208,7 +209,7 @@ export function DocumentPanel({
       <div className="space-y-1">
         <h2 className="text-base font-semibold leading-snug">{name}</h2>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {row.status ? <StatusPill status={row.status} /> : null}
+          {row.status ? <StatusPill status={statusWord(row.status)} tone={statusTone(row.status)} /> : null}
           {row.signed ? <Pill tone="ok">{tr("Signed")}</Pill> : null}
           <ExpiryPill expires={row.expires} />
           {row.type_label ? <span>{typeName(row)}</span> : null}

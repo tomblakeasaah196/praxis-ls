@@ -19,6 +19,11 @@ export type QLine = Partial<SupplierVat> & {
   unit_price: string;
   /** What the line costs us; "" when nobody has said. Never printed. */
   unit_cost: string;
+  /** What it comes to in a family sold at one price: its exact share of it
+   *  (QUO-07), which its price for one, with two decimals, may not come to. */
+  line_ht?: number | null;
+  /** Its cost came from the costing: read here, and changed in Details. */
+  cost_from_costing?: boolean;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -58,33 +63,42 @@ const blank = (v: string) => v.trim() === "";
  * A line once something on it has changed. A charge paid for the client is
  * priced at its cost (QUO-04), so its cost is the one figure typed, and the
  * supplier's VAT follows it. `vatRate` is what that VAT starts at, in percent,
- * when a line becomes such a charge.
+ * when a line becomes such a charge; `decimals` are the currency's.
  */
-export function editLine(l: QLine, patch: Partial<QLine>, vatRate: number): QLine {
+export function editLine(l: QLine, patch: Partial<QLine>, { vatRate, decimals }: { vatRate: number; decimals: number }): QLine {
   const next = { ...l, ...patch };
   if (!next.is_disbursement) return { ...next, ...NO_SUPPLIER_VAT };
   if (!l.is_disbursement) {
     if (blank(next.unit_cost) && Number(next.unit_price) > 0) next.unit_cost = next.unit_price;
-    return { ...next, unit_price: next.unit_cost, ...supplierVatOn(next, vatRate) };
+    return { ...next, unit_price: next.unit_cost, ...supplierVatOn(next, vatRate, decimals) };
   }
-  return { ...next, unit_price: next.unit_cost, ...followSupplierVat(next, next) };
+  return { ...next, unit_price: next.unit_cost, ...followSupplierVat(next, next, decimals) };
 }
 
 /** The charges paid for the client whose price a draft states other than at cost, back at their cost. */
 export const linesAtCost = (lines: QLine[]): QLine[] =>
   lines.map((l) => (lineMoney.pricedOffCost(l) ? { ...l, unit_price: l.unit_cost } : l));
 
+/** The amount a service was saved with, when its price and quantity do not say it: its share of a family's price. */
+function shareOf(l: Partial<QuotationLine>, decimals: number): number | null {
+  if (l.is_disbursement === true || l.line_ht === null || l.line_ht === undefined) return null;
+  const saved = lineMoney.lineAmount(l, decimals);
+  return saved === lineMoney.lineAmount({ ...l, line_ht: null }, decimals) ? null : saved;
+}
+
 /** A stored (or costing-priced) line as the editor holds it. */
-export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): QLine {
+export function toQLine(l: Partial<QuotationLine> & { label?: string | null }, decimals: number): QLine {
   const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
   return {
-    ...(l.is_disbursement === true ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty, unit_cost: l.unit_cost ?? l.unit_price }) : NO_SUPPLIER_VAT),
+    ...(l.is_disbursement === true ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty, unit_cost: l.unit_cost ?? l.unit_price }, decimals) : NO_SUPPLIER_VAT),
     dictionary_item_id: str(l.dictionary_item_id),
     // In the reader's language, as the costing sheet shows it.
     label: lineName(l),
     qty: l.qty != null ? plainNumber(l.qty) : "1",
     unit_price: l.unit_price != null ? plainNumber(l.unit_price) : "0",
     unit_cost: l.unit_cost != null && l.unit_cost !== "" ? plainNumber(l.unit_cost) : "",
+    line_ht: shareOf(l, decimals),
+    cost_from_costing: l.cost_from_costing === true,
     is_disbursement: l.is_disbursement === true,
     tax_code_id: str(l.tax_code_id),
     container_type_ref_id: str(l.container_type_ref_id),

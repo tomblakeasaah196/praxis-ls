@@ -51,7 +51,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { useDeepLinkEdit, useFieldHighlight } from "@/lib/use-url-tab";
 import { useToast } from "@/components/ui/toast";
-import { tr, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -175,7 +175,7 @@ function NoticesModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const [lang, setLang] = React.useState<Lang>("en");
+  const [lang, setLang] = React.useState<Lang>(screenLang);
   const [form, setForm] = React.useState<api.SignatureNotices | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -234,14 +234,14 @@ function NoticesModal({
             { value: "fr", label: tr("French") },
           ]}
         />
-        <Field label={tr("Notice")}>
+        <Field label={trc("Notice", "signature")}>
           <Textarea
             rows={3}
             maxLength={400}
             disabled={!form}
             value={form ? form.notice[lang] : ""}
             onChange={(e) => set("notice", e.target.value)}
-            placeholder="New domain: we have moved to example.com."
+            placeholder={tr("New domain: we have moved to example.com.")}
           />
         </Field>
         <Field label={tr("Confidentiality Notice")}>
@@ -251,7 +251,7 @@ function NoticesModal({
             disabled={!form}
             value={form ? form.confidentiality[lang] : ""}
             onChange={(e) => set("confidentiality", e.target.value)}
-            placeholder="CONFIDENTIALITY NOTICE: This email is confidential."
+            placeholder={tr("CONFIDENTIALITY NOTICE: This email is confidential.")}
           />
         </Field>
         <div className="flex justify-end gap-2">
@@ -456,7 +456,7 @@ export function TemplatesTab() {
           {!current && <option value="">{tr("Choose a layout")}</option>}
           {layouts.map((t) => (
             <option key={t.signature_template_id} value={t.signature_template_id}>
-              {t.name}
+              {t.is_system ? trc(t.name, "signature") : t.name}
             </option>
           ))}
         </Select>
@@ -480,7 +480,7 @@ export function TemplatesTab() {
         </div>
       </Field>
 
-      <Field label={tr("Notices")}>
+      <Field label={trc("Notices", "signature")}>
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-sm" title={noticeText || undefined}>
             {noticeText || <span className="text-muted-foreground">{tr("No notice")}</span>}
@@ -500,7 +500,7 @@ export function TemplatesTab() {
 
       <Field label={tr("Addresses")}>
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground">
             {tr("From the company record")}
           </span>
           {mayEdit && (

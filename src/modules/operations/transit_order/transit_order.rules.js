@@ -14,6 +14,7 @@
  */
 "use strict";
 
+const { currencies, rounding } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -257,7 +258,7 @@ function computeValues(head = {}, lines = []) {
   return {
     lines_total: linesTotal,
     declared_value: declared,
-    declared_value_xaf: declared === null || !hasRate(head) ? null : round2(declared * fx),
+    declared_value_xaf: declared === null || !hasRate(head) ? null : rounding.round(declared * fx, currencies.decimalsFor("XAF")),
     // Tolerance of one minor unit absorbs rounding on a per-line FX split; a
     // real mismatch is a data-entry error worth surfacing.
     reconciles: declared === null || linesTotal === 0 || Math.abs(linesTotal - declared) <= 0.01,

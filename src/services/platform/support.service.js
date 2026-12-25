@@ -134,7 +134,7 @@ async function setStatus(id, status, actorId) {
   await audit(actorId, rows[0].tenant_id, "support.status_changed", id, { status });
   const notice = STATUS_NOTICE[status];
   if (notice && before[0] && before[0].status !== status) {
-    await notifyRaiser(rows[0], `${rows[0].title}. ${notice.body}`, { title: notice.title, about: { variant: status } });
+    await notifyRaiser(rows[0], `${notice.body} Ticket: ${rows[0].title}`, { title: notice.title, about: { variant: status } });
   }
   return rows[0];
 }

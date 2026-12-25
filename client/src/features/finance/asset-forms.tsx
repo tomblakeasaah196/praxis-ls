@@ -256,9 +256,9 @@ export function AssetDepreciateForm({
     try {
       const r = await fin.depreciateAsset(String(asset.asset_id), period);
       setNote(
-        r?.posted_to_gl
-          ? "Posted to the ledger."
-          : "Recorded (ledger not configured — no GL entry).",
+        r?.already_posted
+          ? tr("This month was already posted.")
+          : tr("Posted to the ledger."),
       );
       onDone();
     } catch (e) {

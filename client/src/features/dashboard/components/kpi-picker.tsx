@@ -224,10 +224,10 @@ export function KpiPicker({
                   key={id}
                   className="flex min-h-[74px] flex-col justify-between rounded-md border bg-card p-2"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="flex items-center gap-1.5 truncate text-label">
-                      <Icon width={14} height={14} />
-                      <span className="truncate">{t(tile.labelKey)}</span>
+                  <div className="flex items-start justify-between gap-1">
+                    <span className="flex min-w-0 items-start gap-1.5 text-label">
+                      <Icon width={14} height={14} className="mt-0.5 shrink-0" />
+                      <span className="line-clamp-2 break-words">{t(tile.labelKey)}</span>
                     </span>
                     <Pill tone={tile.tone}>{String(i + 1)}</Pill>
                   </div>
@@ -291,7 +291,7 @@ export function KpiPicker({
                         })()}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-label">{t(tile.labelKey)}</span>
-                          <span className="block truncate text-micro text-muted-foreground">{t(tile.hintKey)}</span>
+                          <span className="line-clamp-2 text-micro text-muted-foreground">{t(tile.hintKey)}</span>
                         </span>
                         {isLocked && (
                           <span title={t("dash.kpiLocked")} className="text-micro uppercase text-muted-foreground">

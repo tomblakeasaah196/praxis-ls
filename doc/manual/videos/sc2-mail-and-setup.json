@@ -2,7 +2,7 @@
   "schema": 1,
   "slug": "sc2-mail-and-setup",
   "title": {
-    "fr": "Smart Comms, partie 2 : votre courrier, vos clients et votre messagerie",
+    "fr": "Communications, partie 2 : votre messagerie, vos clients et votre configuration e-mail",
     "en": "Smart Comms, Part 2: Mail, Client Inbox and Email Setup"
   },
   "series": "Smart Comms",
@@ -34,7 +34,7 @@
     {
       "n": 2,
       "title": {
-        "fr": "Le courrier",
+        "fr": "La messagerie",
         "en": "Mail"
       },
       "start": 22.17,
@@ -52,7 +52,7 @@
     {
       "n": 4,
       "title": {
-        "fr": "Relier une boîte mail",
+        "fr": "Connecter une boîte aux lettres",
         "en": "Connecting a mailbox"
       },
       "start": 159.12,

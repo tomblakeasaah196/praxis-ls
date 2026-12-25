@@ -8,7 +8,7 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => ({
@@ -24,7 +24,7 @@ import { LineGrid } from "@/features/costing/costing-lines";
 import { Worksheet } from "@/features/commercial/quotation-worksheet";
 
 type GridLines = React.ComponentProps<typeof LineGrid>["lines"];
-type SheetLines = React.ComponentProps<typeof Worksheet>["lines"];
+type SheetLines = React.ComponentProps<typeof Worksheet>["sheet"]["lines"];
 
 /** What Tab does to a box: the browser selects its text as the caret enters. */
 function enter(box: HTMLInputElement) {
@@ -45,6 +45,41 @@ const line = {
   tax_code_id: null,
 };
 
+/** The box with a form around it, holding what was typed. */
+function Amount({ decimals, onHeld }: { decimals?: number; onHeld: (v: string) => void }) {
+  const [value, setValue] = React.useState("");
+  const keep = (v: string) => {
+    setValue(v);
+    onHeld(v);
+  };
+  return <AmountInput aria-label="Amount" decimals={decimals} value={value} onChange={keep} />;
+}
+
+describe("an amount of money is rounded to its currency once the box is left (E2E-83)", () => {
+  const typeAndLeave = (decimals: number | undefined, typed: string) => {
+    const held = vi.fn();
+    renderScreen(<Amount decimals={decimals} onHeld={held} />);
+    const box = screen.getByRole("textbox", { name: "Amount" }) as HTMLInputElement;
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: typed } });
+    const whileTyping = box.value;
+    fireEvent.blur(box);
+    return { whileTyping, shown: box.value, held: held.mock.lastCall?.[0] };
+  };
+
+  it("a franc has no cents, on screen and in what is sent", () => {
+    expect(typeAndLeave(0, "91437.5")).toEqual({ whileTyping: "91437.5", shown: "91,438", held: "91438" });
+  });
+
+  it("a euro keeps them", () => {
+    expect(typeAndLeave(2, "91437.5")).toEqual({ whileTyping: "91437.5", shown: "91,437.5", held: "91437.5" });
+  });
+
+  it("the price of one keeps them in any currency", () => {
+    expect(typeAndLeave(undefined, "1288.89")).toEqual({ whileTyping: "1288.89", shown: "1,288.89", held: "1288.89" });
+  });
+});
+
 describe("a figure box keeps its figure selected when the caret enters", () => {
   it("on an amount, such as a salary", () => {
     renderScreen(<AmountInput aria-label="Gross salary" value="184800" onChange={() => {}} />);
@@ -60,22 +95,19 @@ describe("a figure box keeps its figure selected when the caret enters", () => {
     expect(enter(box)).toBe("184800");
   });
 
-  it("on a quotation line", () => {
+  it("on the price of a quotation's family", () => {
     renderScreen(
       <Worksheet
-        lines={[{ ...line, qty: "1", unit_cost: "184800", unit_price: "184800" }] as unknown as SheetLines}
-        onChange={() => {}}
+        sheet={{ lines: [{ ...line, qty: "1", unit_cost: "184800", unit_price: "184800" }] as unknown as SheetLines, familyOrder: null, billing: {}, prices: {} }}
+        onSheet={() => {}}
+        registry={[]}
         currency="XAF"
         readOnly={false}
-        familyOrder={null}
-        onFamilyOrder={() => {}}
-        billing={{}}
-        onBilling={() => {}}
         taxCodes={[]}
         taxCodesDegraded={false}
       />,
     );
-    const box = screen.getByRole("textbox", { name: /^Unit price of/ }) as HTMLInputElement;
+    const box = screen.getByRole("textbox", { name: /^Price of/ }) as HTMLInputElement;
     expect(box.value).not.toBe("184800");
     expect(enter(box)).toBe("184800");
   });

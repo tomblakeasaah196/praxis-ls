@@ -16,6 +16,8 @@ const header = { client_id: z.string().guid().optional().nullable(), dossier_id:
 const schemas = {
   create: z.object({ entity_id: z.string().guid().optional().nullable(), ...header }),
   update: z.object({ entity_id: z.string().guid().optional().nullable(), ...header }),
+  // What the worksheet saves, before it is saved: its lines and how its families print.
+  unsavedPreview: z.object({ lines: z.array(line), family_order: linkage.family_order, family_billing: shared.documentFields.family_billing, family_prices: shared.documentFields.family_prices, language: z.enum(shared.LANGUAGES).default("EN") }).strict(),
   transition: z.object({ to: z.enum(["SENT", "REJECTED", "EXPIRED"]), entity_id: z.string().guid().optional().nullable() }),
   // Record Acceptance (lean revamp §3.4): optionally who at the client said yes.
   accept: shared.recordAcceptance,
@@ -79,7 +81,7 @@ const renderQuery = (req, _res, next) => {
   return next();
 };
 module.exports = {
-  create: mw("create"), update: mw("update"), transition: mw("transition"), accept: mw("accept"), convert: mw("convert"), fromCosting: mw("fromCosting"),
+  create: mw("create"), update: mw("update"), unsavedPreview: mw("unsavedPreview"), transition: mw("transition"), accept: mw("accept"), convert: mw("convert"), fromCosting: mw("fromCosting"),
   send: mw("send"), decline: mw("decline"), share: mw("share"), revise: mw("revise"), revoke: mw("revoke"), draftSections: mw("draftSections"),
   template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), submitForApproval: mw("submitForApproval"), costingParam, renderQuery, marginsQuery, schemas,
 };

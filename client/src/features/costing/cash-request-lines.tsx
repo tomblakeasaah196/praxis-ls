@@ -23,7 +23,6 @@
  * and so does its justification tick, which may be raised above the catalogue's
  * requirement but never lowered below it.
  */
-import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
@@ -31,14 +30,16 @@ import { Panel } from "@/components/ui/panel";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { money, num } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import {
-  computeTotals,
+  lineField,
   isOverBudget,
   lineAmount,
   lineClaim,
   lineRemainingAfter,
   type LineDraft,
+  type RequestTotals,
 } from "./cash-request-model";
 
 /* ── The grid ──────────────────────────────────────────────────────────────── */
@@ -54,6 +55,7 @@ export function CashLineGrid({
   readOnly: boolean;
   onChange: (next: LineDraft[]) => void;
 }) {
+  const decimals = useDecimalsOf()(currency);
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
@@ -62,12 +64,14 @@ export function CashLineGrid({
   const budgeted = lines.some((l) => l.remaining !== undefined);
 
   return (
+    // Never narrower than its boxes: on a phone the table scrolls, where the
+    // description used to shrink to two letters and the quantity to nothing.
     <div className="overflow-x-auto">
-      <Table>
+      <Table className="min-w-[46rem]">
         <THead>
           <TR>
             {!readOnly && <TH className="w-10" />}
-            <TH>{tr("Charge")}</TH>
+            <TH className="min-w-[12rem]">{tr("Charge")}</TH>
             <TH className="w-20 text-right">{tr("Qty")}</TH>
             <TH className="w-32 text-right">{tr("Unit cost (TTC)")}</TH>
             {budgeted && <TH className="w-32 text-right">{tr("Budget")}</TH>}
@@ -83,9 +87,9 @@ export function CashLineGrid({
         </THead>
         <TBody>
           {lines.map((l, i) => {
-            const claim = lineClaim(l);
-            const after = lineRemainingAfter(l);
-            const over = isOverBudget(l);
+            const claim = lineClaim(l, decimals);
+            const after = lineRemainingAfter(l, decimals);
+            const over = isOverBudget(l, decimals);
             const dim = !l.picked ? "opacity-45" : "";
             return (
               <TR key={l.cash_request_line_id || l.costing_line_id || `new-${i}`} className={dim}>
@@ -101,7 +105,7 @@ export function CashLineGrid({
                       onCheckedChange={(v) => setLine(i, { picked: v === true })}
                       label={
                         <span className="sr-only">
-                          {tr("Include this line in the request")} — {l.label || `${tr("line")} ${i + 1}`}
+                          {lineField("Include this line in the request", l.label, i)}
                         </span>
                       }
                     />
@@ -117,7 +121,7 @@ export function CashLineGrid({
                       value={l.label}
                       onChange={(e) => setLine(i, { label: e.target.value })}
                       placeholder={tr("What the money is for")}
-                      aria-label={`${tr("Description")} — ${tr("line")} ${i + 1}`}
+                      aria-label={lineField("Description", "", i)}
                     />
                   )}
                   <p className="micro mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -137,7 +141,7 @@ export function CashLineGrid({
                       className="num text-right"
                       value={String(l.qty)}
                       onChange={(e) => setLine(i, { qty: Number(e.target.value) })}
-                      aria-label={`${tr("Quantity")} — ${l.label || i + 1}`}
+                      aria-label={lineField("Quantity", l.label, i)}
                     />
                   )}
                 </TD>
@@ -152,7 +156,7 @@ export function CashLineGrid({
                       className="num text-right"
                       value={String(l.unit_cost)}
                       onChange={(e) => setLine(i, { unit_cost: Number(e.target.value) })}
-                      aria-label={`${tr("Unit cost (TTC)")} — ${l.label || i + 1}`}
+                      aria-label={lineField("Unit cost (TTC)", l.label, i)}
                     />
                   )}
                 </TD>
@@ -169,7 +173,7 @@ export function CashLineGrid({
                 <TD className="num text-right font-medium tabular-nums">
                   {money(claim, currency)}
                   {l.vat_percent ? (
-                    <span className="micro block">{tr("net")} {money(lineAmount(l), currency)}</span>
+                      <span className="micro block">{tv("net {{amount}}", { amount: money(lineAmount(l, decimals), currency) })}</span>
                   ) : null}
                 </TD>
                 {budgeted && (
@@ -218,13 +222,12 @@ export function CashLineGrid({
  * was approved.
  */
 export function CashTotalsFooter({
-  lines,
+  totals: t,
   currency,
 }: {
-  lines: LineDraft[];
+  totals: RequestTotals;
   currency: string;
 }) {
-  const t = React.useMemo(() => computeTotals(lines), [lines]);
   const row = (label: string, value: number, grand = false) => (
     <div className={`flex items-baseline justify-between ${grand ? "border-t border-border pt-2" : ""}`}>
       <span className={grand ? "text-sm font-medium text-foreground" : "micro"}>{label}</span>

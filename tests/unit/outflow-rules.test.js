@@ -55,7 +55,7 @@ describe("deriveFamily (§6.2)", () => {
 describe("rowsFromPayments", () => {
   const payment = (amount) => ({
     cash_request_payment_id: "p1", cash_request_id: "r1", amount, paid_on: "2026-12-10",
-    entry_id: "e1", source_kind: "MANUAL_OPS", dossier_id: "d1", beneficiary: "Port handling", doc_number: "DEC-1",
+    entry_id: "e1", source_kind: "MANUAL_OPS", dossier_id: "d1", beneficiary: "Port handling", doc_number: "DEC-1", decimals: 0,
   });
   const lines = [
     { cash_request_line_id: "l1", label: "Port dues", budget_amount: 100000, vat_percent: 19.25, is_disbursement: true, disbursement_vat_transparent: true, account_code: "4731" },
@@ -74,6 +74,15 @@ describe("rowsFromPayments", () => {
   test("a part payment splits pro rata and the parts add up to it", () => {
     const rows = rules.rowsFromPayments([payment(100000)], new Map([["r1", lines]]));
     expect(rows.reduce((a, r) => a + r.amount, 0)).toBe(100000);
+    expect(rows.flatMap((r) => [r.amount, r.passed_through_vat]).every(Number.isInteger)).toBe(true);
+  });
+
+  test("a second instalment takes what the first left, as disbursing did", () => {
+    const loan = [{ cash_request_line_id: "p", label: "Principal", budget_amount: 333333 }, { cash_request_line_id: "i", label: "Interest", budget_amount: 6250 }];
+    const parts = [[0, 100001], [100001, 100001], [200002, 139581]];
+    const rows = rules.rowsFromPayments(parts.map(([before, amount]) => ({ ...payment(amount), paid_before: before })), new Map([["r1", loan]]));
+    const of = (id) => rows.filter((r) => r.line_key === "line:" + id).reduce((n, r) => n + r.amount, 0);
+    expect([of("p"), of("i")]).toEqual([333333, 6250]);
   });
 
   test("a débours whose item does not pass VAT through discloses none", () => {

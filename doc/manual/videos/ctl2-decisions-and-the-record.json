@@ -2,7 +2,7 @@
   "schema": 1,
   "slug": "ctl2-decisions-and-the-record",
   "title": {
-    "fr": "Control, partie 2 : les décisions et le registre",
+    "fr": "Contrôle, partie 2 : les décisions et le registre",
     "en": "Control, Part 2: Decisions and the Record"
   },
   "series": "Control",
@@ -100,7 +100,7 @@
     {
       "n": 9,
       "title": {
-        "fr": "Le coût de Praxis AI",
+        "fr": "Le coût de l'IA Praxis",
         "en": "What Praxis AI costs"
       },
       "start": 392.36,

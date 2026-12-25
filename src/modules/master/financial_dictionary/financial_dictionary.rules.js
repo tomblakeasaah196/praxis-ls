@@ -273,7 +273,7 @@ function proofMessage(item = {}, { docLabel = "document", amount = null } = {}) 
     : "requires a written justification";
   const amt = amount === null || amount === undefined || !Number.isFinite(Number(amount))
     ? ""
-    : ` (${Number(amount)})`;
+    : ` (${Number(amount).toLocaleString("en-GB")})`;
   const src = item.proof_source ? ` Expected source: ${item.proof_source}.` : "";
   // No dashes: this is read in a notification (CLAUDE.md rule six).
   const name = [item.code, item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";

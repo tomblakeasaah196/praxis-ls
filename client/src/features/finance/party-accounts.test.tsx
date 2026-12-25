@@ -106,7 +106,7 @@ describe("a credit note", () => {
     await user.click(await screen.findByRole("option", { name: /DEMO-INV-2026-0012 · Example Trading · DEMO-SFI-2026-0007/ }));
 
     expect(await screen.findByLabelText("Description, line 2")).toHaveValue("Port Charges");
-    expect(screen.getByLabelText("Amount, line 2")).toHaveValue(40000);
+    expect(screen.getByLabelText("Amount, line 2")).toHaveValue("40,000");
     expect(screen.getByText("Still to Pay").closest("div")).toHaveTextContent(/100[,\s]000/);
     // The invoice says who it is for: nobody is asked again.
     expect(screen.queryByRole("combobox", { name: "Client" })).toBeNull();
@@ -283,7 +283,7 @@ describe("money received", () => {
     const form = within(await screen.findByRole("dialog"));
     await untilOffered(form.getByRole("combobox", { name: /entity/i }), ENTITY);
     choose(form.getByRole("combobox", { name: /entity/i }), ENTITY);
-    await user.type(form.getByRole("spinbutton", { name: /amount/i }), "60000");
+    await user.type(form.getByRole("textbox", { name: /amount/i }), "60000");
     await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
     const save = form.getByRole("button", { name: "Record Advance" });
     expect(save).toBeDisabled();
@@ -324,7 +324,7 @@ describe("money received", () => {
     await waitFor(() => expect(received).toHaveTextContent("Main bank · 5211"));
     expect(optionsOf(received).filter((words) => /·/.test(words))).toEqual(["Cash box · 57111", "Main bank · 5211"]);
     choose(received, id("1"));
-    await user.type(form.getByRole("spinbutton", { name: /amount/i }), "60000");
+    await user.type(form.getByRole("textbox", { name: /amount/i }), "60000");
     await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
     await user.click(form.getByRole("button", { name: "Record Advance" }));
     await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ entity_id: ENTITY, client_id: CLIENT, treasury_coa: "57111" })));
@@ -361,7 +361,7 @@ describe("money received", () => {
 
     await user.click(await screen.findByRole("button", { name: "New Receipt" }));
     const create = await screen.findByRole("dialog");
-    await user.type(within(create).getByRole("spinbutton", { name: /amount/i }), "50000");
+    await user.type(within(create).getByRole("textbox", { name: /amount/i }), "50000");
     await untilOffered(within(create).getByRole("combobox", { name: /receiving account/i }), BANK);
     choose(within(create).getByRole("combobox", { name: /receiving account/i }), BANK);
     expect(within(create).getByRole("button", { name: "Create Receipt" })).toBeDisabled();

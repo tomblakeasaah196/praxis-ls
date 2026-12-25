@@ -56,7 +56,7 @@ const DEBIT_ACCOUNT_FOR = {
 function assertTransition(from, to) {
   if (from === to) return true; // a recompute that lands where it started is a no-op, not an error
   if (!NEXT[from] || !NEXT[from].includes(to)) {
-    throw new AppError("BAD_STATE", `Cannot move régie advance ${from} -> ${to}`, 422);
+    throw new AppError("BAD_STATE", "This cash advance cannot take that step from where it stands now. Open it again to see its status.", 422, { from, to });
   }
   return true;
 }

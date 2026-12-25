@@ -398,7 +398,7 @@ export function useKpiDrilldown(
   });
   const approvals = useList<Row>(is("approvals_awaiting") ? "/approvals" : null);
   const flags = useList<Row>(is("compliance_open") ? "/compliance" : null);
-  const proformas = useList<Row>(is("proformas_open") ? "/proformas" : null);
+  const proformas = useListPaged<Row>(is("proformas_open") ? "/proformas" : null, { pageSize: REVENUE_SCAN });
   const journals = useList<Row>(is("journals_unposted") ? "/journal-entries" : null);
   // PR-2 — Operations, Fleet & Warehouse. Each through the module's own list
   // (or its one aggregate read), each disabled unless its card is open. NOT
@@ -417,7 +417,7 @@ export function useKpiDrilldown(
   // PR-3 — Money, Sales & Procurement. One module list each, disabled unless
   // its card is open, and NOT `tolerant`: a 403 must reach the reader as the
   // permission message rather than an empty table that reads as "all clear".
-  const receipts = useListPaged<Row>(is("cash_collected") ? "/payments" : null, { pageSize: REVENUE_SCAN });
+  const receipts = useListPaged<Row>(is("cash_collected") ? "/receivables" : null, { pageSize: REVENUE_SCAN, month: "current" });
   const payables = useListPaged<Row>(is("payables_overdue") ? "/supplier-invoices" : null, { pageSize: REVENUE_SCAN });
   const cashRequests = useListPaged<Row>(is("cash_requests_awaiting") ? "/cash-requests" : null, { pageSize: REVENUE_SCAN });
   const closedMargins = useListPaged<Row>(is("margin_closed") ? "/quotations" : null, { pageSize: REVENUE_SCAN, closed_file: "1", figures: "1" });
@@ -483,8 +483,10 @@ export function useKpiDrilldown(
     return m;
   }, [clients.rows]);
 
+  // The window is all words: written again when the reader changes language.
+  const lang = screenLang();
   return React.useMemo(() => {
-    if (!id) return { drill: null, loading: false, error: null };
+    if (!id || !lang) return { drill: null, loading: false, error: null };
     const currency = kpis?.currency || "XAF";
 
     switch (id) {
@@ -587,11 +589,7 @@ export function useKpiDrilldown(
         if (proformas.loading)
           return { drill: null, loading: true, error: null };
         return {
-          // No authoritative-count plumbing: the band payload does not carry
-          // `proformas` on ControlTowerKpis, and inventing a field for a
-          // badge-string fallback would be the worse trade. The builder's
-          // badge degrades to the page count and the note stays silent.
-          drill: buildProformasDrill(proformas.rows, currency, null),
+          drill: buildProformasDrill(proformas.rows, currency, proformas.total),
           loading: false,
           error: null,
         };
@@ -795,6 +793,7 @@ export function useKpiDrilldown(
     flags.error,
     flags.loading,
     proformas.rows,
+    proformas.total,
     proformas.error,
     proformas.loading,
     journals.rows,
@@ -850,5 +849,6 @@ export function useKpiDrilldown(
     payrollRuns.error,
     payrollRuns.loading,
     payrollDetail.data,
+    lang,
   ]);
 }

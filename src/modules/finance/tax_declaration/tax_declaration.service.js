@@ -14,6 +14,7 @@ const events = require("./tax_declaration.events");
 const decisions = require("../../../services/workflow/decisions");
 const payrollRepo = require("../../hr/payroll/payroll.repo");
 const { getSetting } = require("../../../shared/config/settings");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
@@ -30,7 +31,7 @@ async function corporateTax(client, filters) {
   const cfg = (await getSetting(client, "finance", "tax", null)) || {};
   const isRate = typeof cfg.is_rate === "number" ? cfg.is_rate : 0.33;
   const minRate = typeof cfg.min_rate === "number" ? cfg.min_rate : 0.022;
-  return { period: filters, ...rules.corporateTax({ result: cr.result, turnover, isRate, minRate }) };
+  return { period: filters, ...rules.corporateTax({ result: cr.result, turnover, isRate, minRate, decimals: await decimalsOf(client) }) };
 }
 
 /** Withholding-tax return (KB §17): 447 payable to remit + 449 précompte suffered. */
@@ -68,7 +69,7 @@ async function dsfDataset(client, filters) {
   const cfg = (await getSetting(client, "finance", "tax", null)) || {};
   const isRate = typeof cfg.is_rate === "number" ? cfg.is_rate : 0.33;
   const minRate = typeof cfg.min_rate === "number" ? cfg.min_rate : 0.022;
-  const ct = rules.corporateTax({ result: cr.result, turnover, isRate, minRate });
+  const ct = rules.corporateTax({ result: cr.result, turnover, isRate, minRate, decimals: await decimalsOf(client) });
   return {
     period: filters,
     ...rules.dsfDataset(rows, { incomeStatement: cr, balanceSheet: bs, corporateTax: ct }),

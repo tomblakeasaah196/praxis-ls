@@ -407,7 +407,7 @@ function attachmentSummary(attachments) {
 function attachmentWords(attachments) {
   const list = attachments || [];
   const n = list.length;
-  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Un message vocal"];
+  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Une note vocale"];
   if (list.some((a) => a && a.attachment_kind === "ERP")) return ["A record", "Une fiche"];
   if (list.some((a) => a && a.attachment_kind === "CALL")) return ["A call summary", "Un résumé d'appel"];
   if (list.some((a) => a && a.attachment_kind === "TASK")) return ["A task", "Une tâche"];
@@ -539,6 +539,11 @@ async function recordMentions(client, { messageId, groupId, body, senderId, repl
   return rows;
 }
 
+/** As much of a message as its alert shows. */
+const alertText = (body) => String(body).slice(0, 500);
+/** The alerts a message already raised, reworded with it (edited or deleted). */
+const rewordAlerts = (client, words) => require("../notification/notification.service").rewordMessageAlerts(client, words);
+
 /**
  * The notification a chat message raises, in the shape both kinds share: the
  * plain "new message" one and the "mentioned you" one differ in headline, key,
@@ -550,12 +555,12 @@ function messageNotification({ groupId, m, body, attachments, title, titleFr, ev
     priority,
     title: String(title).slice(0, 90),
     // The message is whoever wrote it's, in whatever language they wrote it.
-    fr: { title: String(titleFr || title).slice(0, 90), body: body ? String(body).slice(0, 500) : attachmentWords(attachments)[1] },
+    fr: { title: String(titleFr || title).slice(0, 90), body: body ? alertText(body) : attachmentWords(attachments)[1] },
     // A lock screen that says "Sent an attachment" for a voice note tells
     // the reader nothing about whether to pick up the phone. Naming the
     // format costs nothing and is the difference between acting now and
     // opening the app to find out.
-    body: body ? String(body).slice(0, 500) : attachmentSummary(attachments),
+    body: body ? alertText(body) : attachmentSummary(attachments),
     about: {
       ...about, text: body ? String(body).slice(0, 900) : null,
       facts: body || !attachments || !attachments.length ? [] : [[["Sent", "Envoi"], { say: attachmentWords(attachments) }]],
@@ -719,7 +724,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
         // replaced for a caller that passes neither — a system-posted card,
         // say, which has no human sender to name.
         title: (actor && (actor.display_name || actor.email)) || body || "New message in Smart Comms",
-        titleFr: (actor && (actor.display_name || actor.email)) || body || "Nouveau message dans Smart Comms",
+        titleFr: (actor && (actor.display_name || actor.email)) || body || "Nouveau message dans Communications",
         pushTag: `comms:${groupId}`,
       }));
     }
@@ -760,6 +765,7 @@ async function editMessage(client, { messageId, body, actor }) {
     updated = await repo.editMessage(client, messageId, body);
     if (!updated) throw new AppError("NOT_FOUND", "Message was deleted", 404);
     rows = await recordMentions(client, { messageId, groupId: m.group_id, body, senderId: actor.user_id, replace: true });
+    await rewordAlerts(client, { messageId, body: alertText(body), bodyFr: alertText(body) });
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");
@@ -785,7 +791,16 @@ async function deleteMessage(client, { messageId, actor }) {
   if (!m) throw new AppError("NOT_FOUND", "Message not found", 404);
   if (m.sender_user_id !== actor.user_id) throw new AppError("NOT_YOURS", "You can only delete your own message", 403);
   await auditorRules(client, m.group_id, []);
-  const deleted = Boolean(await repo.softDeleteMessage(client, messageId));
+  let deleted;
+  await client.query("BEGIN");
+  try {
+    deleted = Boolean(await repo.softDeleteMessage(client, messageId));
+    if (deleted) await rewordAlerts(client, { messageId, body: "This message was deleted", bodyFr: "Ce message a été supprimé" });
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  }
   if (deleted) rtPublish(m.group_id, "comms:message_deleted", { group_id: m.group_id, message_id: messageId });
   return { deleted };
 }

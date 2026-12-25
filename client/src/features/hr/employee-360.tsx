@@ -55,6 +55,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { countryName, documentTypeName } from "@/lib/names";
+import { kpiName } from "./kpi-names";
+import { writtenByPraxis } from "./written-by-praxis";
 import { periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
@@ -2244,7 +2246,7 @@ export function EmployeeDetail({
               <Td>{sanctionTypeLabel(s.type)}</Td>
               <Td>
                 <span className="block max-w-md truncate text-muted-foreground">
-                  {s.reason}
+                  {writtenByPraxis(s.reason)}
                 </span>
               </Td>
               <Td r>{cash(s.amount_xaf)}</Td>
@@ -2271,7 +2273,7 @@ export function EmployeeDetail({
           {apRows.map((a) => (
             <tr key={a.appraisal_id}>
               <Td>{a.cycle_name || a.period_code}</Td>
-              <Td>{a.metric || ""}</Td>
+              <Td>{kpiName(a.metric)}</Td>
               <Td r>{a.rating ?? ""}</Td>
               <Td r>{cash(a.reward_amount)}</Td>
             </tr>

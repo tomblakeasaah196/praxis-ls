@@ -8,7 +8,7 @@
  * only, and says when it arrives.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
@@ -106,7 +106,7 @@ export function DeviceRingCard({
     {
       label: tr("Installed App"),
       ok: status.installed || !status.ios,
-      state: status.installed ? tr("Installed") : status.ios ? tr("Required on iPhone and iPad") : tr("Optional"),
+      state: status.installed ? tr("Installed") : status.ios ? tr("Required on iPhone and iPad") : trc("Optional", "app"),
       fix: install ? (
         <span>{tr("In Safari, tap Share, then Add to Home Screen, and open Praxis from the new icon. Come back here from the installed app.")}</span>
       ) : !status.installed ? (
@@ -116,7 +116,7 @@ export function DeviceRingCard({
     {
       label: tr("Ring Sound in an Open Tab"),
       ok: !status.soundBlocked,
-      state: status.soundBlocked ? tr("Silent until you tap the page") : tr("Ready"),
+      state: status.soundBlocked ? tr("Silent until you tap the page") : trc("Ready", "sound"),
       fix: status.soundBlocked ? (
         <Button size="sm" variant="outline" icon={null} onClick={() => { unlockAudio(); void refresh(); }}>
           {tr("Tap to Enable Ring Sound")}

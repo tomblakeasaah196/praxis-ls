@@ -67,7 +67,8 @@ import type { Audience, AnalyticsResponse, TaskPriority, TaskStatus } from "../a
 import { useWorkspaceAnalytics, useWorkspaceContext } from "../hooks";
 import { AUDIENCE_LABEL, PRIORITY_LABEL, STATUS_LABEL, stageName } from "../labels";
 import { tenantDateTimeFmt, tenantToday, tenantDay, addTenantDays } from "../time";
-import { dateDmy, zoneCity } from "@/lib/format";
+import { dateDmy, num, zoneCity } from "@/lib/format";
+import { errMsg } from "@/lib/use-resource";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
 import { useIsDesktop, useMediaQuery } from "@/lib/use-media-query";
@@ -714,7 +715,7 @@ export function AnalyticsPage() {
                 "The analytics read could not be answered. It is one authorised query, and it feeds every panel on this screen: open, overdue, blocked, throughput, cycle time and workload.",
               ) +
               " " +
-              q.error.message
+              errMsg(q.error)
             }
             what={tr("Your analytics")}
             onRetry={() => void q.refetch()}
@@ -798,7 +799,7 @@ function SummaryStrip({
 }) {
   const cards: { key: string; label: string; value: number; drill: Record<string, string> }[] = [
     // `trc`, not `tr`: `strings."Open"` is "Ouvrir", the verb every button
-    // rendering it means. These four are states. See trc() in lib/i18n.ts.
+    // rendering it means. These four count tasks. See trc() in lib/i18n.ts.
     //
     // Each drill names the rows its figure counted, so the list it opens
     // totals the number on the tile (see `drillDown`).
@@ -834,8 +835,8 @@ function SummaryStrip({
               onClick={() => onDrill(c.drill)}
               className="w-full rounded-lg border bg-card/40 px-4 py-3 text-left transition-colors hover:border-primary"
             >
-              <span className="micro block">{trc(c.label, "state")}</span>
-              <span className="num block text-2xl font-medium">{c.value}</span>
+              <span className="micro block">{trc(c.label, "tasks")}</span>
+              <span className="num block text-2xl font-medium">{num(c.value)}</span>
             </button>
           </li>
         ))}
@@ -852,7 +853,7 @@ function ThroughputPanel({ data, mode }: { data: AnalyticsResponse; mode: Figure
   // Every day of the period is a row now, quiet ones as zeros, so "nothing
   // completed" is every row at zero rather than no rows at all.
   const total = rows.reduce((n, r) => n + r.completed, 0);
-  const series: BarsSeries[] = [{ key: "completed", tone: "accent", label: tr("Completed") }];
+  const series: BarsSeries[] = [{ key: "completed", tone: "accent", label: trc("Completed", "tasks") }];
   return (
     <Panel
       title={tr("Throughput")}
@@ -866,8 +867,8 @@ function ThroughputPanel({ data, mode }: { data: AnalyticsResponse; mode: Figure
         empty={total === 0}
         emptyTitle={tr("Nothing completed yet")}
         emptyHint={tr("Finish a task in this period and it appears here the same day.")}
-        chart={<SeriesBars data={points} series={series} height={200} />}
-        columns={[tr("Day"), tr("Completed")]}
+        chart={<SeriesBars counts data={points} series={series} height={200} />}
+        columns={[tr("Day"), trc("Completed", "tasks")]}
         rows={rows.map((r) => [dateDmy(r.day), String(r.completed)])}
         caption={tr("Tasks Completed per Day")}
       />
@@ -886,7 +887,7 @@ function OverdueAgingPanel({
 }) {
   const rows = data.overdue_aging;
   const points: BarsPoint[] = rows.map((r) => ({
-    label: bucketLabel(r.bucket),
+    label: trc(BUCKET_LABEL[r.bucket] ?? r.bucket, "axis"),
     values: { tasks: r.tasks },
     // The oldest band wears the bad tone because that is a genuine state, and
     // it sits beside its own label and number — never colour alone.
@@ -914,7 +915,7 @@ function OverdueAgingPanel({
         empty={total === 0}
         emptyTitle={tr("Nothing is late")}
         emptyHint={tr("Every open task with a deadline is still inside it.")}
-        chart={<SeriesBars data={points} series={[{ key: "tasks", tone: "warn", label: tr("Overdue Tasks") }]} height={200} />}
+        chart={<SeriesBars counts data={points} series={[{ key: "tasks", tone: "warn", label: tr("Overdue Tasks") }]} height={200} />}
         columns={[tr("Days Late"), tr("Tasks")]}
         rows={rows.map((r) => [bucketLabel(r.bucket), String(r.tasks)])}
         caption={tr("Overdue Tasks by Age Band")}
@@ -932,15 +933,21 @@ function WorkloadPanel({
   mode: FigureMode;
   onDrill: (extra?: Record<string, string>) => void;
 }) {
-  const rows = data.workload;
+  const rows = data.workload.map((r) => ({
+    ...r,
+    // The server's own words for a pile nobody owns, and for a person with no name.
+    assignee_name: r.user_id
+      ? r.assignee_name === "Unnamed user" ? tr("Unnamed user") : r.assignee_name
+      : trc("Unassigned", "people"),
+  }));
   const points: BarsPoint[] = rows.map((r) => ({
     label: r.assignee_name,
     values: { open: r.open_tasks, overdue: r.overdue_tasks, blocked: r.blocked_tasks },
   }));
   const series: BarsSeries[] = [
-    { key: "open", tone: "accent", label: trc("Open", "state") },
+    { key: "open", tone: "accent", label: trc("Open", "tasks") },
     { key: "overdue", tone: "bad", label: tr("Overdue") },
-    { key: "blocked", tone: "warn", label: tr("Blocked") },
+    { key: "blocked", tone: "warn", label: trc("Blocked", "tasks") },
   ];
   return (
     <Panel
@@ -955,8 +962,8 @@ function WorkloadPanel({
         empty={rows.length === 0}
         emptyTitle={tr("No open work")}
         emptyHint={tr("No assigned task matching these filters is still open.")}
-        chart={<SeriesBars data={points} series={series} height={240} />}
-        columns={[tr("Assignee"), trc("Open", "state"), tr("Overdue"), tr("Blocked"), ""]}
+        chart={<SeriesBars counts data={points} series={series} height={240} />}
+        columns={[tr("Assignee"), trc("Open", "tasks"), tr("Overdue"), trc("Blocked", "tasks"), ""]}
         rows={rows.map((r) => [
           r.assignee_name,
           String(r.open_tasks),
@@ -1034,15 +1041,15 @@ function WorkByFilePanel({
    * sends it; the fallback is for the copy of yesterday's answer sitting in a
    * service worker, which no type can reach.
    */
-  const rows = data.by_file ?? [];
+  const rows = (data.by_file ?? []).map((r) => ({ ...r, label: r.dossier_ref || tr("A file you cannot view") }));
   const points: BarsPoint[] = rows.map((r) => ({
     label: r.label,
     values: { open: r.open_tasks, overdue: r.overdue_tasks, blocked: r.blocked_tasks },
   }));
   const series: BarsSeries[] = [
-    { key: "open", tone: "accent", label: trc("Open", "state") },
+    { key: "open", tone: "accent", label: trc("Open", "tasks") },
     { key: "overdue", tone: "bad", label: tr("Overdue") },
-    { key: "blocked", tone: "warn", label: tr("Blocked") },
+    { key: "blocked", tone: "warn", label: trc("Blocked", "tasks") },
   ];
   return (
     <Panel
@@ -1057,8 +1064,8 @@ function WorkByFilePanel({
         empty={rows.length === 0}
         emptyTitle={tr("No work linked to a file")}
         emptyHint={tr("Link a task to an operations file and it will be counted here.")}
-        chart={<SeriesBars data={points} series={series} height={240} />}
-        columns={[tr("File"), tr("Client"), trc("Open", "state"), tr("Overdue"), tr("Done"), ""]}
+        chart={<SeriesBars counts data={points} series={series} height={240} />}
+        columns={[tr("File"), tr("Client"), trc("Open", "tasks"), tr("Overdue"), trc("Done", "tasks"), ""]}
         rows={rows.map((r) => [
           r.label,
           r.client_name ?? "—",
@@ -1110,13 +1117,16 @@ function ByMilestonePanel({
   // Each stage in the reader's language (QA-3): `label` is the chain's French
   // name, and the English app printed it while the New Task dialog said the
   // English one. The "No milestone" row has no English name and keeps its own.
-  const rows = (data.by_milestone ?? []).map((r) => ({ ...r, name: stageName(r.label, r.label_en) }));
+  const rows = (data.by_milestone ?? []).map((r) => ({
+    ...r,
+    name: r.milestone_instance_id ? stageName(r.label, r.label_en) : tr("No milestone"),
+  }));
   const points: BarsPoint[] = rows.map((r) => ({
     label: r.name,
     values: { open: r.open_tasks, overdue: r.overdue_tasks },
   }));
   const series: BarsSeries[] = [
-    { key: "open", tone: "accent", label: trc("Open", "state") },
+    { key: "open", tone: "accent", label: trc("Open", "tasks") },
     { key: "overdue", tone: "bad", label: tr("Overdue") },
   ];
   return (
@@ -1132,8 +1142,8 @@ function ByMilestonePanel({
         empty={rows.length === 0}
         emptyTitle={tr("No work on this file")}
         emptyHint={tr("No task matching these filters is linked to the file you picked.")}
-        chart={<SeriesBars data={points} series={series} height={200} />}
-        columns={[tr("Milestone"), trc("Open", "state"), tr("Overdue"), tr("Total"), ""]}
+        chart={<SeriesBars counts data={points} series={series} height={200} />}
+        columns={[tr("Milestone"), trc("Open", "tasks"), tr("Overdue"), tr("Total"), ""]}
         rows={rows.map((r) => [
           r.name,
           String(r.open_tasks),
@@ -1171,7 +1181,7 @@ function CycleTimePanel({ data, mode }: { data: AnalyticsResponse; mode: FigureM
   const rows = data.cycle_time.buckets;
   const total = rows.reduce((n, r) => n + r.tasks, 0);
   const points: BarsPoint[] = rows.map((r) => ({
-    label: bucketLabel(r.bucket),
+    label: trc(BUCKET_LABEL[r.bucket] ?? r.bucket, "axis"),
     values: { tasks: r.tasks },
   }));
   return (
@@ -1183,7 +1193,7 @@ function CycleTimePanel({ data, mode }: { data: AnalyticsResponse; mode: FigureM
       subtitle={
         data.cycle_time.median_days === null
           ? undefined
-          : tv("Median {{days}} days", { days: data.cycle_time.median_days })
+          : tv("Median {{days}} days", { days: num(data.cycle_time.median_days) })
       }
       action={<ChartActions help={CHART_HELP.cycle} />}
       className="min-w-0 overflow-hidden"
@@ -1195,12 +1205,12 @@ function CycleTimePanel({ data, mode }: { data: AnalyticsResponse; mode: FigureM
         empty={total === 0}
         emptyTitle={tr("Nothing finished yet")}
         emptyHint={tr("Complete a task in this period to see how long work is taking.")}
-        chart={<SeriesBars data={points} series={[{ key: "tasks", tone: "accent", label: tr("Tasks") }]} height={200} />}
+        chart={<SeriesBars counts data={points} series={[{ key: "tasks", tone: "accent", label: tr("Tasks") }]} height={200} />}
         columns={[tr("Days to Complete"), tr("Tasks"), tr("Average Days")]}
         rows={rows.map((r) => [
           bucketLabel(r.bucket),
           String(r.tasks),
-          r.avg_days === undefined ? "—" : String(r.avg_days),
+          num(r.avg_days),
         ])}
         caption={tr("Completed Tasks by Cycle Time")}
       />
@@ -1227,8 +1237,8 @@ function BurndownPanel({ data, mode }: { data: AnalyticsResponse; mode: FigureMo
         empty={!moved}
         emptyTitle={tr("No movement in this period")}
         emptyHint={tr("Nothing was created or completed, so the backlog did not move.")}
-        chart={<Trend data={points} height={200} valueLabel={tr("Open work")} />}
-        columns={[tr("Day"), tr("Created"), tr("Completed"), tr("Still Open")]}
+        chart={<Trend counts data={points} height={200} valueLabel={tr("Open work")} />}
+        columns={[tr("Day"), trc("Created", "tasks"), trc("Completed", "tasks"), tr("Still Open")]}
         rows={rows.map((d) => [dateDmy(d.day), String(d.created), String(d.completed), String(d.open)])}
         caption={tv("Backlog Movement, Opening at {{start}}", { start: data.burndown.open_at_start })}
       />
@@ -1274,7 +1284,7 @@ function BlockedPanel({
    * all. In the memo's deps for the same reason: a language switch with a chip
    * already selected has to re-key the groups.
    */
-  const unassigned = tr("Unassigned");
+  const unassigned = trc("Unassigned", "people");
 
   const byAssignee = React.useMemo(() => {
     const grouped = new Map<string, { count: number; noted: number }>();
@@ -1319,8 +1329,9 @@ function BlockedPanel({
 
   const chart = (
     <SeriesBars
+      counts
       data={points}
-      series={[{ key: "blocked", tone: "warn", label: tr("Blocked") }]}
+      series={[{ key: "blocked", tone: "warn", label: trc("Blocked", "tasks") }]}
       height={200}
       selectedLabel={filter}
       onPointClick={(point) => selectAssignee(point.label)}

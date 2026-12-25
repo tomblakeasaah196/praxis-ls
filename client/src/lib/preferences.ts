@@ -62,6 +62,9 @@ export const saveUserAppearance = (patch: Partial<UserAppearance>) =>
 export const resetUserAppearance = () =>
   tenant<UserAppearance>("/me/preferences/appearance", { method: "DELETE" });
 
+/** A quotation's worksheet: one row a family, or every line. */
+export type WorksheetView = "FAMILY" | "LINE";
+
 /**
  * How this user has arranged the application chrome.
  *
@@ -94,6 +97,8 @@ export type ShellPrefs = {
   kpiPins: string[] | null;
   /** Has this user already been shown the "you can customise this" nudge? */
   railHintSeen: boolean | null;
+  /** How this user reads a quotation's worksheet: one row a family, or every line. */
+  quotationView: WorksheetView | null;
 };
 
 export const EMPTY_SHELL_PREFS: ShellPrefs = {
@@ -102,6 +107,7 @@ export const EMPTY_SHELL_PREFS: ShellPrefs = {
   towerPins: null,
   kpiPins: null,
   railHintSeen: null,
+  quotationView: null,
 };
 
 /** Coerced at the boundary for the same reason `nav-access` is: the rail maps
@@ -123,6 +129,7 @@ export const fetchShellPrefs = async (): Promise<ShellPrefs> => {
       ? p.kpiPins.filter((k): k is string => typeof k === "string").slice(0, 4)
       : null,
     railHintSeen: typeof p.railHintSeen === "boolean" ? p.railHintSeen : null,
+    quotationView: p.quotationView === "FAMILY" || p.quotationView === "LINE" ? p.quotationView : null,
   };
 };
 

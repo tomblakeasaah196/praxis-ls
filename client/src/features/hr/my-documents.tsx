@@ -126,7 +126,7 @@ export function MyDocumentsTab({ res, canWrite }: { res: PapersRes; canWrite: bo
             </div>
             {canWrite && (
               <Button size="sm" onClick={() => setSending({ request: r })}>
-                {r.status === "REJECTED" ? tr("Send Again") : tr("Send")}
+                {r.status === "REJECTED" ? trc("Send Again", "document") : tr("Send")}
               </Button>
             )}
           </li>
@@ -152,7 +152,7 @@ export function MyDocumentsTab({ res, canWrite }: { res: PapersRes; canWrite: bo
             <div className="flex items-center gap-2">
               {d.status === "SENT_BACK" && canWrite && (
                 <Button size="sm" onClick={() => setSending({ typeId: typeIdFor(types, d.name) })}>
-                  {tr("Send Again")}
+                  {trc("Send Again", "document")}
                 </Button>
               )}
               {d.has_file && (

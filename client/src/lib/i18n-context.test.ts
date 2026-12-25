@@ -71,6 +71,13 @@ describe("French labels the Help Center quotes", () => {
     expect(trc("File", "upload")).toBe("Fichier");
   });
 
+  it("says « d'octobre », and never « de octobre »", () => {
+    setLang("fr");
+    const run = (month: string) => tv("Start {{month}} Run", { month });
+    expect(run("octobre 2026")).toBe("Lancer la paie d'octobre 2026");
+    expect(run("mars 2026")).toBe("Lancer la paie de mars 2026");
+  });
+
   it("uses the words a French reader expects", () => {
     setLang("fr");
     expect(tr("To")).toBe("À");
@@ -78,7 +85,7 @@ describe("French labels the Help Center quotes", () => {
     expect(tr("My HR")).toBe("Mes RH");
     expect(tr("Effective From")).toBe("En vigueur à partir du");
     expect(tr("Query")).toBe("Demande d'explication");
-    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel\u202f: relire et envoyer");
+    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel à relire");
   });
 
   it("never says courriel", () => {
@@ -109,7 +116,9 @@ describe("tn, a sentence that counts", () => {
 
   it("never says 1 for none, when the text writes the 1 itself", () => {
     setLang("fr");
-    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 fichiers", "1 fichier"]);
+    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 fichier", "1 fichier"]);
+    setLang("en");
+    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 files", "1 file"]);
   });
 
   it("takes a meaning of its own", () => {
@@ -125,7 +134,7 @@ describe("trx, a sentence with an element in it", () => {
     setLang("en");
     expect(sentence()).toBe("<p>Ask about <b>Clients</b>, or anything else on your desk.</p>");
     setLang("fr");
-    expect(sentence()).toBe("<p>Posez une question sur <b>Clients</b>, ou sur tout autre sujet de votre travail.</p>");
+    expect(sentence()).toBe("<p>Posez une question sur l&#x27;écran «\u202f<b>Clients</b>\u202f», ou sur tout autre sujet de votre travail.</p>");
     void i18n.changeLanguage("en");
   });
 });

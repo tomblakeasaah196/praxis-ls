@@ -97,7 +97,7 @@ export function VerdictBanner({
   return (
     <Callout tone={verdict === "SUSPICIOUS" ? "warn" : "bad"} title={tr(v.label)}>
       {tr(v.why)}
-      {detail ? <> {detail}</> : null}
+      {detail ? ` ${detail}` : null}
     </Callout>
   );
 }

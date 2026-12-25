@@ -692,7 +692,10 @@ function vendorErrorText(err) {
  * assistant that was never connected read the same ("not connected yet"),
  * which sends whoever reads it to fix the wrong thing.
  */
-const saidBy = (f) => `${VENDOR_LABEL[f.vendor] || f.vendor} returned an error${f.status ? ` (${f.status})` : ""}: ${f.message}`;
+const saidBy = ({ vendor, status, message: words }) => {
+  const label = VENDOR_LABEL[vendor] || vendor;
+  return status ? `${label} returned an error (${status}): ${words}` : `${label} returned an error: ${words}`;
+};
 
 /**
  * Every vendor's words, not only the last one's: with Claude first and Gemini
@@ -700,9 +703,9 @@ const saidBy = (f) => `${VENDOR_LABEL[f.vendor] || f.vendor} returned an error${
  */
 function failedText(failures) {
   const list = (Array.isArray(failures) ? failures : [failures]).filter(Boolean);
-  const said = list.map((f) => saidBy(f).replace(/[.\s]+$/, "")).join(". ");
+  const why = list.map((f) => saidBy(f).replace(/[.\s]+$/, "")).join(". ");
   return (
-    `Praxis AI could not answer this question: ${said}. Please try again. If it happens again, a Praxis administrator should check the AI providers in the admin console, under Integrations.`
+    `Praxis AI could not answer this question: ${why}. Please try again. If it happens again, a Praxis administrator should check the AI providers in the admin console, under Integrations.`
   );
 }
 
@@ -877,6 +880,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
         events.push({ kind: KINDS.REFUSAL, provider: vendor.vendor, model: out.model, detail: { category: (out.refusal && out.refusal.category) || null } });
         spent.push(spentOf(out));
         refused = out;
+        // @french:keep read by a Praxis administrator in the admin console, never by a tenant
         vendorStatus.noteFailure(name, { message: `declined the request (refusal${out.refusal && out.refusal.category ? ": " + out.refusal.category : ""})` });
         logger.warn({ vendor: name, category: out.refusal && out.refusal.category }, "LLM vendor declined the request, trying the fallback");
         continue;
@@ -982,6 +986,7 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
           spent.push(spentOf(chunk));
           refused = chunk;
           declined = true;
+          // @french:keep read by a Praxis administrator in the admin console, never by a tenant
           vendorStatus.noteFailure(name, { message: `declined the request (refusal${chunk.refusal && chunk.refusal.category ? ": " + chunk.refusal.category : ""})`, streaming: true });
           if (streamed) yield { reset: true, delta: "", done: false };
           break;

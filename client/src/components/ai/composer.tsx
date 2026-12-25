@@ -55,7 +55,8 @@ import {
 import { MicIcon, PraxisMark, ScopeIcon } from "./icons";
 import { useDictation, type SpeechLang } from "./speech";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { localName, tr, trc, trx, tv } from "@/lib/i18n";
+import { scopeWords } from "./words";
 import type { AskScreen } from "@/lib/ai-api";
 
 /** Send — an upward arrow in a filled disc, matching the reference ERP. */
@@ -96,7 +97,7 @@ export function AiComposer({
   screen,
   focusOnMount,
   startWith = "",
-  placeholder = "Ask Praxis anything…",
+  placeholder = tr("Ask Praxis anything…"),
   className,
 }: {
   onSend: (text: string, opts: ComposerSend) => void;
@@ -173,6 +174,7 @@ export function AiComposer({
   }
 
   const canSend = !!text.trim() && !busy;
+  const screenLabel = screen ? localName(screen.label, screen.title_fr) : "";
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -182,12 +184,14 @@ export function AiComposer({
           <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-brand-blue/30 bg-brand-blue/10 py-1 pl-2.5 pr-1.5 text-micro text-brand-blue-ink">
             <PraxisMark width={11} height={11} className="shrink-0" />
             <span className="truncate">
-              Viewing: <span className="font-semibold">{screen.label}</span>
+              {trx("Viewing: {{screen}}", {
+                screen: <span className="font-semibold">{screenLabel}</span>,
+              })}
             </span>
             <button
               type="button"
               onClick={() => setContextOn(false)}
-              aria-label={`Stop using ${screen.label} as context`}
+              aria-label={tv("Stop using {{screen}} as context", { screen: screenLabel })}
               className="tap-24 grid h-4 w-4 shrink-0 place-items-center rounded-full text-brand-blue-ink/70 transition-colors hover:bg-brand-blue/20 hover:text-brand-blue-ink"
             >
               <XIcon width={10} height={10} />
@@ -224,8 +228,8 @@ export function AiComposer({
               submit();
             }
           }}
-          placeholder={dictation.listening ? "Listening…" : placeholder}
-          aria-label="Ask Praxis"
+          placeholder={dictation.listening ? tr("Listening…") : placeholder}
+          aria-label={tr("Ask Praxis")}
           className={cn(
             "block w-full resize-none bg-transparent px-3.5 text-foreground outline-none placeholder:text-muted-foreground",
             hero ? "pt-3.5 text-base" : "pt-2.5 text-sm",
@@ -237,6 +241,10 @@ export function AiComposer({
         <div
           className={cn(
             "flex items-center gap-1.5 px-2",
+            // The scope, the four modes and Send do not fit one line of a phone
+            // or of the side panel in French, and Send went off the box: what
+            // does not fit takes a line of its own, under the others.
+            "flex-wrap",
             hero ? "pb-2 pt-1.5" : "pb-1.5 pt-1",
           )}
         >
@@ -259,32 +267,32 @@ export function AiComposer({
             />
           )}
 
-          <span className="flex-1" />
-
-          {dictation.supported && (
-            <DictateButton
-              listening={dictation.listening}
-              onStart={dictate}
-              onStop={dictation.stop}
-            />
-          )}
-
-          <button
-            type="submit"
-            disabled={!canSend}
-            aria-label="Send"
-            className={cn(
-              "grid h-8 w-8 shrink-0 place-items-center rounded-md transition-all",
-              canSend
-                ? "bg-primary text-primary-foreground hover:opacity-90"
-                // contrast-exempt: a DISABLED control, which WCAG 2.1 §1.4.3
-                // exempts outright — holding its label to 4.5:1 would make the
-                // disabled state look enabled, which is worse for the same user.
-                : "bg-muted text-muted-foreground/60",
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            {dictation.supported && (
+              <DictateButton
+                listening={dictation.listening}
+                onStart={dictate}
+                onStop={dictation.stop}
+              />
             )}
-          >
-            <SendArrow />
-          </button>
+
+            <button
+              type="submit"
+              disabled={!canSend}
+              aria-label={tr("Send")}
+              className={cn(
+                "grid h-8 w-8 shrink-0 place-items-center rounded-md transition-all",
+                canSend
+                  ? "bg-primary text-primary-foreground hover:opacity-90"
+                  // contrast-exempt: a DISABLED control, which WCAG 2.1 §1.4.3
+                  // exempts outright — holding its label to 4.5:1 would make the
+                  // disabled state look enabled, which is worse for the same user.
+                  : "bg-muted text-muted-foreground/60",
+              )}
+            >
+              <SendArrow />
+            </button>
+          </span>
         </div>
       </form>
     </div>
@@ -326,8 +334,8 @@ function DictateButton({
       trigger={
         <button
           type="button"
-          title={listening ? "Stop dictating" : "Dictate"}
-          aria-label={listening ? "Stop dictating" : "Dictate a question"}
+          title={listening ? tr("Stop dictating") : tr("Dictate")}
+          aria-label={listening ? tr("Stop dictating") : tr("Dictate a question")}
           // While it listens the button opens nothing, so it must not say it does.
           {...(listening && { "aria-haspopup": undefined, "aria-expanded": undefined })}
           className={cn(
@@ -384,7 +392,7 @@ function ScopePicker({
       trigger={
         <button
           type="button"
-          aria-label={`Scope: ${value.label}`}
+          aria-label={tv("Scope: {{scope}}", { scope: scopeWords(value) })}
           className={cn(
             "tap-24 inline-flex h-7 max-w-[13rem] items-center gap-1.5 rounded-md px-2 text-micro font-medium transition-colors",
             scoped
@@ -397,19 +405,19 @@ function ScopePicker({
           ) : (
             <ScopeIcon width={12} height={12} />
           )}
-          <span className="truncate">{value.label}</span>
+          <span className="truncate">{scopeWords(value)}</span>
         </button>
       }
     >
-      <DropdownLabel>Scope this question to</DropdownLabel>
+      <DropdownLabel>{tr("Scope this question to")}</DropdownLabel>
       <DropdownRadioGroup value={value.key} onValueChange={onChange}>
         {scopes.map((s) => (
           <DropdownRadioItem
             key={s.key}
             value={s.key}
-            hint={s.key === "all" ? "Every area you have access to" : undefined}
+            hint={s.key === "all" ? tr("Every area you have access to") : undefined}
           >
-            {s.label}
+            {scopeWords(s)}
           </DropdownRadioItem>
         ))}
       </DropdownRadioGroup>
@@ -444,13 +452,13 @@ function ModeChips({
   return (
     <div
       role="radiogroup"
-      aria-label="Answer mode"
-      className={cn("flex items-center gap-0.5", compact && "max-sm:hidden")}
+      aria-label={tr("Answer mode")}
+      className={cn("flex items-center gap-0.5", compact ? "max-sm:hidden" : "max-sm:order-last")}
     >
       {AI_MODES.map((m) => {
         const on = m.value === value;
         return (
-          <Tooltip key={m.value} content={m.hint}>
+          <Tooltip key={m.value} content={tr(m.hint)}>
             <button
               type="button"
               role="radio"
@@ -472,7 +480,7 @@ function ModeChips({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {m.label}
+              {trc(m.label, "mode")}
             </button>
           </Tooltip>
         );
@@ -495,10 +503,10 @@ export function ModeChipCompact({
     <button
       type="button"
       onClick={() => onChange(AI_MODES[(idx + 1) % AI_MODES.length].value)}
-      aria-label={`Answer mode: ${mode.label}. Tap to change.`}
+      aria-label={tv("Answer mode: {{mode}}. Tap to change.", { mode: trc(mode.label, "mode") })}
       className="tap-24 h-7 rounded-md px-2 text-micro font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:hidden"
     >
-      {mode.label}
+      {trc(mode.label, "mode")}
     </button>
   );
 }

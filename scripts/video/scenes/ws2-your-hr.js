@@ -109,7 +109,7 @@ module.exports = {
   file: "Praxis-LS-04-Mon-Espace-2-FR-EN",
   meta: { title: "Praxis LS · Mon espace, partie 2 : vos RH, votre signature et vos notifications / My Workspace, Part 2: Your HR, Your Signature and Your Notifications", artist: "JBS Praxis" },
   /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2). No audience: the screens it films decide. */
-  help: { title: { fr: "Mon espace, partie 2 : vos RH, votre signature et vos notifications", en: "My Workspace, Part 2: Your HR, Your Signature and Your Notifications" }, series: "My Workspace", part: 2, parts: 2 },
+  help: { title: { fr: "Mon espace de travail, partie 2 : vos RH, votre signature et vos notifications", en: "My Workspace, Part 2: Your HR, Your Signature and Your Notifications" }, series: "My Workspace", part: 2, parts: 2 },
   opening: {
     eyebrow: "Formation Praxis LS · Mon espace · Partie 2",
     title: "Vos RH, votre signature et vos notifications",

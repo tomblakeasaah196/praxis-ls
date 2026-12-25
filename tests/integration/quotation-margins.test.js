@@ -70,7 +70,7 @@ d("what quotations earn", () => {
 
   test("the row, the totals, the report and the Margin tab's rule agree", async () => {
     const id = await quote(HAULAGE);
-    const expected = shared.figuresOf(HAULAGE);
+    const expected = shared.figuresOf(HAULAGE, { decimals: 0 });
     delete expected.passed_on; // what a reason depends on, asked on one quotation alone
     expect(expected).toMatchObject({ price: 350000, cost: 250000, margin: 100000, percent: 28.6 });
     const page = await list();

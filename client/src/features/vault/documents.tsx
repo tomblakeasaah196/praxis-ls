@@ -25,6 +25,7 @@ import { useCan } from "@/lib/route-access";
 import { isDesktopNow } from "@/lib/use-media-query";
 import {
   ACTIVITY_LABEL,
+  statusWord,
   AREAS,
   removeDocuments,
   removableRow,
@@ -52,7 +53,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
-import { StatusPill } from "@/components/ui/pill";
+import { StatusPill, statusTone } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -167,7 +168,7 @@ function DocumentIndexRow({
         <span className="truncate text-xs text-muted-foreground">{sub.filter(Boolean).join(" · ")}</span>
       </span>
       <ExpiryPill expires={r.expires} />
-      {r.status && r.status.toUpperCase() !== "VERIFIED" ? <StatusPill status={r.status} /> : null}
+      {r.status && r.status.toUpperCase() !== "VERIFIED" ? <StatusPill status={statusWord(r.status)} tone={statusTone(r.status)} /> : null}
     </IndexRow>
   );
   if (!onTick) return row;

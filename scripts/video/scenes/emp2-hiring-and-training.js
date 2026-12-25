@@ -32,7 +32,7 @@ module.exports = {
   file: "Praxis-LS-14-Recruter-Former-FR-EN",
   clock: CLOCK,
   meta: { title: "Praxis LS · Empower, partie 2 : recruter et former / Empower, Part 2: Hiring and Training", artist: "JBS Praxis" },
-  help: { title: { fr: "Empower, partie 2 : recruter et former", en: "Empower, Part 2: Hiring and Training" }, series: "Empower", part: 2, parts: 4 },
+  help: { title: { fr: "Équipes, partie 2 : recruter et former", en: "Empower, Part 2: Hiring and Training" }, series: "Empower", part: 2, parts: 4 },
   opening: {
     eyebrow: "Formation Praxis LS · Empower · Partie 2",
     title: "Recruter et former",

@@ -10,7 +10,7 @@
  * and the request then carries the id the server returned. The file is filed
  * on the employee, so it is theirs whatever becomes of the request.
  */
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Field } from "@/components/ui/modal";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import type { useLeaveEvidence } from "./use-leave-evidence";
@@ -36,7 +36,7 @@ export function LeaveEvidenceField({
       <div className="space-y-2">
         <FilePicker
           accept={LEAVE_EVIDENCE_ACCEPT}
-          label={`${tr("Attach the document")}: ${typeName}`}
+          label={tv("Attach the document: {{type}}", { type: typeName })}
           onPick={(files) => void upload.pick(files)}
         />
         <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />

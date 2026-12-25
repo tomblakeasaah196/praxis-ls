@@ -8,7 +8,7 @@
  * reads as "failed" to somebody skimming twenty rows.
  */
 import { tr } from "@/lib/i18n";
-import { num as figure } from "@/lib/format";
+import { num as figure, percentFmt } from "@/lib/format";
 import type { ReviewLine } from "@/lib/hr-api";
 
 const number = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -58,7 +58,7 @@ export function workingOf(evidence: Record<string, unknown> | null | undefined):
   const parts = FIGURES.flatMap(([key, name]) => {
     const n = number(evidence[key]);
     if (n === null || !Number.isFinite(n)) return [];
-    return [`${tr(name)} ${figure(n)}${key === "attainment_pct" ? "%" : ""}`];
+    return [`${tr(name)} ${key === "attainment_pct" ? percentFmt(n) : figure(n)}`];
   });
   return parts.length ? parts.join(" · ") : null;
 }
