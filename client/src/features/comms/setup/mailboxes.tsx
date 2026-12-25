@@ -248,6 +248,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
       onClose={onClose}
       size="lg"
       title={tv("People: {{address}}", { address: mailbox.email_address })}
+      wrapTitle
       description={tr("Reading a team's mail and sending as it are different rights.")}
     >
       {confirmDialog}
@@ -346,6 +347,7 @@ function LimitsModal({ mailbox, onClose, onDone }: { mailbox: api.Mailbox; onClo
       open
       onClose={onClose}
       title={tv("Limits: {{address}}", { address: mailbox.email_address })}
+      wrapTitle
       description={tr("Leave a field empty to use the company default.")}
     >
       <form className="space-y-3" onSubmit={submit}>
@@ -402,6 +404,7 @@ function HandoverModal({
 
   return (
     <Modal open onClose={onClose} title={tv("Hand Over {{address}}", { address: mailbox.email_address })}
+      wrapTitle
       description={tr("Turns one person's mailbox into a team one.")}>
       <form className="space-y-3" onSubmit={submit}>
         <div className="rounded-lg border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn))]/5 px-3 py-2 text-sm">

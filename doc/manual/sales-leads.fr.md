@@ -99,7 +99,7 @@ Les cinq onglets :
 | Onglet | Ce qu'il contient |
 |---|---|
 | **Activity** (« Activité ») | Chaque appel, note, réunion, e-mail, chiffrage et devis, du plus récent au plus ancien. |
-| **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes mail. |
+| **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes aux lettres. |
 | **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Chiffrage »). |
 | **Quotations** (« Devis ») | Les devis envoyés à la société, si votre rôle peut les voir. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
@@ -117,8 +117,8 @@ Les cinq onglets :
 
 1. Ouvrez la fiche de la société, puis son onglet **Emails** (« E-mails »).
 2. Appuyez sur une conversation : qui a écrit, à qui, le texte et les fichiers, du plus récent au plus
-   ancien. Vous pouvez la lire même si elle est dans une boîte mail que vous n'avez pas.
-3. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte mail,
+   ancien. Vous pouvez la lire même si elle est dans une boîte aux lettres que vous n'avez pas.
+3. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte,
    l'onglet indique laquelle c'est, pour savoir à qui demander une réponse.
 4. Pour ajouter un fichier à une demande, appuyez sur **File on** (« Classer sur ») à côté de lui. S'il y a plusieurs demandes, choisissez la bonne.
 
@@ -210,7 +210,7 @@ d'opérations n'est ouvert pour la chiffrer.
    (« Chiffrage demandé »).
 
 Ceux qui doivent la chiffrer et tous les collègues sous **Also Tell** reçoivent une notification et un
-message de votre part dans Smart Comms, avec la demande, la société, la date attendue, votre note et un
+message de votre part dans Smart Comms (« Communications »), avec la demande, la société, la date attendue, votre note et un
 lien. En TEST, seule la notification part : les messages sont toujours réels.
 
 La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les

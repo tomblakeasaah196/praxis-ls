@@ -500,7 +500,7 @@ export function TemplatesTab() {
 
       <Field label={tr("Addresses")}>
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground">
             {tr("From the company record")}
           </span>
           {mayEdit && (

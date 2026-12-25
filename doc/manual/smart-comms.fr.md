@@ -1,11 +1,11 @@
 ---
-title: Smart Comms
-summary: Discutez et appelez vos collègues, lisez vos e-mails professionnels et répondez-y, répondez à vos clients, et configurez votre boîte mail et votre signature.
+title: Communications
+summary: Discutez et appelez vos collègues, lisez vos e-mails professionnels et répondez-y, répondez à vos clients, et configurez votre boîte aux lettres et votre signature.
 ---
 
-Smart Comms est l'endroit où votre entreprise communique : entre collègues dans **Chat** (« Discussions ») et
+Smart Comms (« Communications ») est l'endroit où votre entreprise communique : entre collègues dans **Chat** (« Discussions ») et
 **Calls** (« Appels »), avec l'extérieur dans **Mail** (« Messagerie »), et avec vos clients dans le **Client
-Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration e-mail ») connecte votre boîte mail
+Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration e-mail ») connecte votre boîte aux lettres
 et compose votre signature e-mail. Chacun voit les onglets que son rôle autorise : vous n'avez donc peut-être
 pas les cinq.
 
@@ -460,9 +460,9 @@ jour ») en envoie un nouveau.
 
 ## Messagerie {#sc-mail screen=/comms/mail}
 
-Mail est votre messagerie professionnelle dans Praxis : votre propre boîte mail et les boîtes d'équipe qui
+Mail est votre messagerie professionnelle dans Praxis : votre propre boîte aux lettres et les boîtes d'équipe qui
 vous ont été confiées, chaque message étant rattaché au client ou au dossier d'opérations qu'il concerne.
-Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
+Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 
 ![La messagerie](shot:sc-mail)
 
@@ -470,15 +470,15 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 |---|---|
 | **Compose** (« Rédiger ») | Rédige un nouvel e-mail ([Écrire un e-mail](#sc-mail-compose)) |
 | **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage`. Le nom d'un client, un numéro de demande, de devis ou de dossier, ou un numéro de conteneur trouvent aussi le courrier qui les concerne |
-| **Mailbox** (« Boîte aux lettres ») | La boîte mail que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
-| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyé »), **Archive** (« Archiver »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
+| **Mailbox** (« Boîte aux lettres ») | La boîte aux lettres que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
+| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
-| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Flagged** (« Signalé »), **Mentioned** (« Je suis mentionné » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
+| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
 | **Arrange By** (« Organiser par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
 | Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
-[Vidéo : choisir une boîte mail et ses dossiers](video:sc2-mail-and-setup@00:27)
+[Vidéo : choisir une boîte aux lettres et ses dossiers](video:sc2-mail-and-setup@00:27)
 
 ### Lire une conversation {#sc-mail-read}
 
@@ -499,17 +499,17 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | Bouton | Ce qu'il fait |
 |---|---|
 | **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
-| **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans **Archive** |
+| **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans les archives |
 | **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
-| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
+| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer la fiche liée »), **Turn Into a Record** (« Transformer en fiche »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
 | **Message actions** (« Actions sur le message ») | Sur un seul message : **Make a Certified Copy** (« Créer une copie certifiée »), **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
 
 Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
 (« Résumé ») et sa **Next Step** (« Prochaine étape »), dans la langue que vous utilisez dans Praxis.
 **Summarise** (« Résumer ») en fait un pour une conversation plus courte.
 
-Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à cet
-enregistrement quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande lequel.
+Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à la bonne
+fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande lequel.
 
 #### Quand personne ne répond
 
@@ -526,7 +526,7 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
 
 1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **Compose** (« Rédiger »), ou sur **Reply**
    (« Répondre ») dans une conversation.
-2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes mail, dans un nouvel
+2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes aux lettres, dans un nouvel
    e-mail ou dans une réponse. Vous pouvez répondre depuis une autre adresse que celle qui a reçu
    l'e-mail : la conversation garde une copie de votre réponse, et les collègues qui la lisent savent
    qu'elle a reçu une réponse. Depuis une boîte d'équipe, la signature montre l'équipe et vous ;
@@ -568,7 +568,7 @@ des e-mails.
 |---|---|
 | Chaque e-mail | Qui l'a écrit, qui l'a reçu, quand, son objet et tout son texte tel qu'il a été envoyé. Les images gardées sur un autre site ne sont pas chargées : la copie marque leur place |
 | Ses fichiers | Leur nom, leur taille et leur empreinte. Les fichiers eux-mêmes ne sont pas dans la copie |
-| L'enregistrement dans Praxis | Si l'e-mail est toujours celui que Praxis a reçu ou envoyé |
+| L'e-mail gardé dans Praxis | Si l'e-mail est toujours celui que Praxis a reçu ou envoyé |
 | La signature propre à l'expéditeur | Si le serveur de messagerie de l'expéditeur l'a signé, et si cette signature correspond toujours. Beaucoup d'entreprises ne signent pas leurs e-mails, et la copie le dit alors |
 | Les copies cachées | **Bcc** (« Cci ») n'est jamais sur la copie |
 
@@ -601,10 +601,10 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
-| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
-| This copy could not be prepared. Try again in a few minutes. | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
-| These emails are too long to print as one copy. Choose fewer of them and try again. | Le PDF serait trop lourd. | Faites deux copies. |
+| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. (« La page où chacun peut vérifier un document est désactivée pour votre entreprise : personne ne pourrait vérifier cette copie. Demandez au support Praxis de l'activer. ») | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
+| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. (« L'un de ces e-mails est un brouillon, ou n'est plus dans cette conversation. Rechargez la conversation et choisissez à nouveau. ») | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
+| This copy could not be prepared. Try again in a few minutes. (« Cette copie n'a pas pu être préparée. Réessayez dans quelques minutes. ») | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
+| These emails are too long to print as one copy. Choose fewer of them and try again. (« Ces e-mails sont trop longs pour tenir dans une seule copie. Choisissez-en moins et réessayez. ») | Le PDF serait trop lourd. | Faites deux copies. |
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
@@ -619,13 +619,13 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Choose a conversation to read it. | Aucune conversation n'est ouverte. | Appuyez sur une conversation de la liste. |
-| Nothing here | Le dossier ou le filtre est vide. | Choisissez un autre dossier, ou effacez le filtre. |
-| No folders yet. They appear after the mailbox's first sync. | La boîte mail vient d'être connectée. | Patientez une minute. |
-| Some folders did not sync | Praxis n'a pas pu lire certains dossiers de votre serveur de messagerie. | Ouvrez [Email Setup](#sc-setup-mine) et appuyez sur **Sync Now** (« Synchroniser maintenant »). |
-| Images are held back: this sender could not be verified. | L'adresse n'a pas pu être vérifiée. | N'appuyez sur **Show Images** (« Afficher les images ») que si vous faites confiance à l'expéditeur. |
-| 1 conversation could not be updated: | L'une des conversations cochées n'a pas changé. | Réessayez pour celle-ci. |
-| The mail server no longer has the original of this message. | Il a été supprimé sur le serveur. | Rien : la copie dans Praxis reste lisible. |
+| Choose a conversation to read it. (« Choisissez une conversation pour la lire. ») | Aucune conversation n'est ouverte. | Appuyez sur une conversation de la liste. |
+| Nothing here (« Rien ici ») | Le dossier ou le filtre est vide. | Choisissez un autre dossier, ou effacez le filtre. |
+| No folders yet. They appear after the mailbox's first sync. (« Aucun dossier pour l'instant. Ils apparaissent après la première synchronisation de la boîte. ») | La boîte aux lettres vient d'être connectée. | Patientez une minute. |
+| Some folders did not sync (« Certains dossiers ne se sont pas synchronisés ») | Praxis n'a pas pu lire certains dossiers de votre serveur de messagerie. | Ouvrez [Email Setup](#sc-setup-mine) et appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| Images are held back: this sender could not be verified. (« Images bloquées : cet expéditeur n'a pas pu être vérifié. ») | L'adresse n'a pas pu être vérifiée. | N'appuyez sur **Show Images** (« Afficher les images ») que si vous faites confiance à l'expéditeur. |
+| 1 conversation could not be updated: (« 1 conversation n'a pas pu être mise à jour : ») | L'une des conversations cochées n'a pas changé. | Réessayez pour celle-ci. |
+| The mail server no longer has the original of this message. (« Le serveur de messagerie n'a plus l'original de ce message. ») | Il a été supprimé sur le serveur. | Rien : la copie dans Praxis reste lisible. |
 
 
 [Vidéo : archiver et déplacer une conversation](video:sc2-mail-and-setup@01:11)
@@ -684,28 +684,28 @@ certificats ») garde ceux que vous avez imprimés.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing waiting: every client has an answer | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
-| No conversations | Aucun client n'a encore écrit. | Rien. |
-| No account manager | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
-| Showing the most recent conversations. Older ones are on each client's Messages tab. | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
+| Nothing waiting: every client has an answer (« Rien en attente : chaque client a une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
+| No conversations (« Aucune conversation ») | Aucun client n'a encore écrit. | Rien. |
+| No account manager (« Aucun gestionnaire de compte ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
+| Showing the most recent conversations. Older ones are on each client's Messages tab. (« Les conversations les plus récentes. Les plus anciennes sont dans l'onglet Messages de chaque client. ») | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
 
 
 [Vidéo : répondre à un client](video:sc2-mail-and-setup@02:04)
 
 ## Configuration e-mail {#sc-setup screen=/comms/setup}
 
-Email Setup connecte votre boîte mail, montre les boîtes d'équipe que vous pouvez traiter et compose votre
-signature e-mail. Un administrateur y gère aussi les boîtes mail de l'entreprise. Si votre rôle n'a pas
+Email Setup connecte votre boîte aux lettres, montre les boîtes d'équipe auxquelles vous avez accès et compose votre
+signature e-mail. Un administrateur y gère aussi les boîtes aux lettres de l'entreprise. Si votre rôle n'a pas
 Mail, Email Setup n'affiche que **My Signature** (« Ma signature »).
 
-[Vidéo : connecter votre boîte mail](video:sc2-mail-and-setup@02:46)
+[Vidéo : connecter votre boîte aux lettres](video:sc2-mail-and-setup@02:46)
 
-### Connecter votre boîte mail {#sc-setup-mine needs="MOD-72 create"}
+### Connecter votre boîte aux lettres {#sc-setup-mine needs="MOD-72 create"}
 
-![Votre boîte mail](shot:sc-setup)
+![Votre boîte aux lettres](shot:sc-setup)
 
 1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Connect My Mailbox** (« Connecter ma
-   boîte mail »).
+   boîte aux lettres »).
 2. Choisissez où se trouve la messagerie de votre entreprise : **Sign In with Microsoft** (« Se connecter
    avec Microsoft ») pour Microsoft 365 ou Outlook, **Sign In with Zoho** (« Se connecter avec Zoho ») pour
    Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre propre serveur de messagerie ») pour cPanel,
@@ -714,7 +714,7 @@ Mail, Email Setup n'affiche que **My Signature** (« Ma signature »).
 3. Avec Microsoft ou Zoho, vous vous connectez chez eux : aucun mot de passe n'est saisi dans Praxis.
 4. Avec votre propre serveur de messagerie, saisissez **Your Work Email Address** (« Votre adresse e-mail
    professionnelle »), puis indiquez comment elle est hébergée : **My company uses cPanel** (« Mon entreprise
-   utilise cPanel »), **Work it out for me** (« Trouvez-le pour moi ») ou **I will type the settings** (« Je
+   utilise cPanel »), **Work it out for me** (« Détecter les paramètres ») ou **I will type the settings** (« Je
    vais saisir les paramètres »).
 5. Vérifiez **Incoming Server (IMAP)** (« Serveur entrant (IMAP) ») et **Outgoing Server (SMTP)** (« Serveur
    sortant (SMTP) »), saisissez votre **Password** (« Mot de passe ») et appuyez sur **Connect and Test**
@@ -725,43 +725,43 @@ l'endroit où la corriger. Zoho refuse tant qu'IMAP n'est pas activé pour votre
 nouveau ou réinitialisé tant que vous ne vous êtes pas connecté une fois à Zoho Mail dans un navigateur pour
 définir votre propre **Password**.
 
-Chaque boîte mail que vous avez connectée a **Mailbox actions** (« Actions sur la boîte mail ») : **Test**,
+Chaque boîte aux lettres que vous avez connectée a **Mailbox actions** (« Actions sur la boîte ») : **Test**,
 **Sync Now** (« Synchroniser maintenant »), **Edit Settings** (« Modifier les paramètres »), **Make Default**
 (« Définir par défaut »), qui en fait la boîte depuis laquelle les e-mails partent, et **Disconnect**
-(« Déconnecter »). **Shared Mailboxes You Can Work** (« Boîtes partagées que vous pouvez traiter ») liste les
+(« Déconnecter »). **Shared Mailboxes You Can Work** (« Boîtes partagées auxquelles vous avez accès ») liste les
 boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire dans chacune : **Read only**
-(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager**. Un responsable voit **People**
+(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager** (« Gestionnaire »). Un gestionnaire voit **People**
 (« Personnes »), pour ajouter ou retirer les personnes qui traitent la boîte.
 
-**Sync Now** (« Synchroniser maintenant ») récupère une boîte mail à la fois, pour toutes les organisations :
+**Sync Now** (« Synchroniser maintenant ») récupère une boîte aux lettres à la fois, pour toutes les organisations :
 une boîte peut donc attendre son tour. Pendant l'attente, le bouton affiche **Waiting…** (« En attente… »),
 puis **Syncing…** (« Synchronisation… ») pendant la lecture ; vous ne pouvez pas appuyer à nouveau avant la
-fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arrivés, par exemple « Synchronisé :
-12 nouveaux ». Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
+fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arrivés, par exemple `Synced: 12 new`
+(« Synchronisation terminée : 12 nouveaux messages »). Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
 
-[Vidéo : les boîtes partagées que vous traitez](video:sc2-mail-and-setup@03:20)
+[Vidéo : les boîtes partagées auxquelles vous avez accès](video:sc2-mail-and-setup@03:20)
 
-### Gérer les boîtes mail de l'entreprise {#sc-setup-company needs="MOD-72 approve"}
+### Gérer les boîtes aux lettres de l'entreprise {#sc-setup-company needs="MOD-72 approve"}
 
-1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Company Mail** (« Courrier de
+1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Company Mail** (« Messagerie de
    l'entreprise »).
-   ![Les boîtes mail de l'entreprise](shot:sc-setup-company)
+   ![Les boîtes aux lettres de l'entreprise](shot:sc-setup-company)
 2. **Not Set Up Yet** (« Pas encore configurées ») propose les adresses d'équipe qu'une entreprise de
    logistique utilise d'habitude, par exemple operations@ et billing@. Appuyez sur l'une d'elles, ou sur
    **New Shared Mailbox** (« Nouvelle boîte aux lettres partagée »), pour la configurer avec son **Display
    Name** (« Nom affiché »), son **Department** (« Département ») et ses paramètres de serveur, puis appuyez
    sur **Create and Test** (« Créer et tester »).
-3. **Mailboxes** (« Boîtes aux lettres ») liste chaque boîte mail avec son **Status** (« Statut ») :
+3. **Mailboxes** (« Boîtes aux lettres ») liste chaque boîte aux lettres avec son **Status** (« Statut ») :
    **Healthy** (« En bon état »), **Needs a Look** (« À vérifier ») ou **Not Working** (« Hors service »),
    avec la raison, et le nombre de personnes qui la traitent, **People** (« Personnes »). **Mailbox actions**
-   (« Actions sur la boîte mail ») propose **Test**, **Sync Now** (« Synchroniser maintenant »), **Edit
-   Settings** (« Modifier les paramètres »), **Limits** (« Limites »), **Hand Over** (« Transférer ») et
+   (« Actions sur la boîte ») propose **Test**, **Sync Now** (« Synchroniser maintenant »), **Edit
+   Settings** (« Modifier les paramètres »), **Limits** (« Limites »), **Hand Over** (« Transmettre ») et
    **Retire** (« Retirer »).
 4. **Sending Addresses** (« Adresses d'envoi ») indique depuis quelle adresse chaque partie de Praxis envoie
    ses e-mails, par exemple **Documents** ou **Operations** (« Opérations »). Appuyez sur **Change**
    (« Modifier ») pour en choisir une autre.
 
-[Vidéo : les boîtes mail de l'entreprise](video:sc2-mail-and-setup@03:32)
+[Vidéo : les boîtes aux lettres de l'entreprise](video:sc2-mail-and-setup@03:32)
 
 ### Configurer votre signature {#sc-setup-signature}
 
@@ -769,10 +769,10 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et allez dans **My Signature** (« Ma signature »).
 2. **Your Details** (« Vos informations ») viennent des RH : votre nom et votre poste. Le nom est votre
-   **Signatory Name** si les RH l'ont renseigné, et sinon votre nom complet. Une modification faite par les
+   **Signatory Name** (« Nom de signature ») si les RH l'ont renseigné, et sinon votre nom complet. Une modification faite par les
    RH apparaît d'elle-même dans votre prochain e-mail.
 3. Sous **What You Can Set** (« Ce que vous pouvez régler »), saisissez votre **Desk Phone** (« Téléphone
-   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Ils sont enregistrés dans votre fiche du
+   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Ils sont enregistrés dans votre dossier du
    personnel.
 4. **Some details are missing** (« Certaines informations manquent ») liste ce qui manque à votre signature,
    chaque élément avec un lien vers l'endroit où le renseigner.
@@ -786,12 +786,12 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| You have not connected your mailbox yet | Aucune de vos boîtes mail n'est dans Praxis. | [Connecter votre boîte mail](#sc-setup-mine). |
-| Not synced yet. | La boîte mail vient d'être connectée. | Patientez une minute, ou appuyez sur **Sync Now** (« Synchroniser maintenant »). |
-| Failing to connect: | Praxis n'arrive pas à joindre votre serveur de messagerie. La raison suit, par exemple un nom d'hôte ou un port incorrect. | Appuyez sur **Edit Settings** (« Modifier les paramètres ») et vérifiez-les, ou adressez-vous à votre administrateur. |
-| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. |
-| Saved, but the test failed: | Les paramètres sont conservés, mais le test a échoué. | Lisez la raison, modifiez les paramètres et relancez **Test**. |
-| Nobody has been added yet. Only the owner can see this mailbox. | Personne ne traite encore cette boîte d'équipe. | Ajoutez des personnes avec **Add Someone** (« Ajouter une personne »). |
+| You have not connected your mailbox yet (« Vous n'avez pas encore connecté votre boîte aux lettres ») | Aucune de vos boîtes aux lettres n'est dans Praxis. | [Connecter votre boîte aux lettres](#sc-setup-mine). |
+| Not synced yet. (« Pas encore synchronisée. ») | La boîte aux lettres vient d'être connectée. | Patientez une minute, ou appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| Failing to connect: (« Échec de connexion : ») | Praxis n'arrive pas à joindre votre serveur de messagerie. La raison suit, par exemple un nom d'hôte ou un port incorrect. | Appuyez sur **Edit Settings** (« Modifier les paramètres ») et vérifiez-les, ou adressez-vous à votre administrateur. |
+| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. (« En pause : le serveur de messagerie a refusé le mot de passe de cette boîte, et la synchronisation automatique s'est arrêtée. Saisissez de nouveau le mot de passe pour la reprendre. ») | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. |
+| Saved, but the test failed: (« Enregistré, mais le test a échoué : ») | Les paramètres sont conservés, mais le test a échoué. | Lisez la raison, modifiez les paramètres et relancez **Test**. |
+| Nobody has been added yet. Only the owner can see this mailbox. (« Personne n'a encore été ajouté. Seul le propriétaire voit cette boîte aux lettres. ») | Personne ne traite encore cette boîte d'équipe. | Ajoutez des personnes avec **Add Someone** (« Ajouter une personne »). |
 
 
 #### Voir aussi
@@ -890,7 +890,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-mail
 1: Un nouvel e-mail
-2: La boîte mail que vous lisez
+2: La boîte aux lettres que vous lisez
 3: Les e-mails automatiques, tenus à part
 4: Non lus, favoris, VIP ou avec un fichier
 5: Une conversation non lue
@@ -930,14 +930,14 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-setup
 1: La vôtre, ou celles de l'entreprise
-2: Connecte votre boîte mail
+2: Connecte votre boîte aux lettres
 3: Les boîtes d'équipe qui vous sont confiées
 ```
 
 ```legend sc-setup-company
 1: Une adresse d'équipe
 2: Des adresses qui peuvent vous servir
-3: L'état de chaque boîte mail
+3: L'état de chaque boîte aux lettres
 4: Qui envoie depuis quelle adresse
 ```
 

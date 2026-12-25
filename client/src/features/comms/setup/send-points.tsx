@@ -72,7 +72,9 @@ function sectionAddress(lines: api.SendPoint[]): { address: string | null; mixed
 /** The address a row sends from, or what stands in for it. */
 function Address({ address, mixed, fallback }: { address: string | null; mixed?: boolean; fallback: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    // On a phone, on its own line under the name: beside it, a French name and
+    // « Adresse par défaut » were drawn over each other.
+    <span className="order-last flex w-full min-w-0 items-center gap-2 pl-[1.375rem] sm:order-none sm:w-auto sm:pl-0">
       <span className="num truncate text-sm text-muted-foreground">
         {mixed ? tr("Several addresses") : address || tr("Default address")}
       </span>
@@ -247,7 +249,7 @@ export function SendPointsSection() {
           const panelId = `send-points-${g}`;
           return (
             <li key={g}>
-              <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setOpen(isOpen ? null : g)}
@@ -281,8 +283,8 @@ export function SendPointsSection() {
               {isOpen && (
                 <ul id={panelId} className="border-t border-border bg-card/40">
                   {lines.map((r) => (
-                    <li key={r.send_point_key} className="flex flex-wrap items-center gap-3 py-2 pl-9 pr-3">
-                      <span className="min-w-0 flex-1 truncate text-sm">{localLabel(r)}</span>
+                    <li key={r.send_point_key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-9 pr-3 sm:gap-3">
+                      <span className="min-w-0 flex-1 text-sm sm:truncate">{localLabel(r)}</span>
                       <Address address={r.resolved.from_address || null} fallback={isDefault(r)} />
                       <Button
                         type="button"

@@ -1668,7 +1668,7 @@ Vous lisez chacun ici, et vous signez celui que les RH vous ont envoyé.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| La nature | Par exemple *Employment* ou *Amendment* |
+| La nature | Par exemple *Employment* (« Contrat de travail ») ou *Amendment* (« Avenant au contrat ») |
 | Le statut | **Draft** (« Brouillon »), **Issued** (« Émis ») (en attente de votre signature), **Signed** (« Signé »), **Ended** (« Terminé ») ou **Terminated** (« Résilié ») |
 | Les dates | Sa date de début et, s'il en a une, sa date de fin |
 | **Read and Sign** (« Lire et signer ») | Sur un contrat émis : l'ouvre pour le signer |
