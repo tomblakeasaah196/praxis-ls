@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { alertWords } from "@/lib/server-words";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
@@ -272,7 +272,7 @@ function PreferencesPanel() {
                           checked={locked ? true : !!value[key(c, ch)]}
                           disabled={locked}
                           onCheckedChange={() => !locked && toggle(c, ch)}
-                          label={<span className="sr-only">{`${tr(COLUMN_LABEL[ch] || ch)}: ${tr(labelOf(c))}`}</span>}
+                          label={<span className="sr-only">{tv("{{label}}: {{value}}", { label: tr(COLUMN_LABEL[ch] || ch), value: tr(labelOf(c)) })}</span>}
                         />
                       </span>
                     </td>
@@ -295,7 +295,7 @@ function PreferencesPanel() {
             }}
             disabled={busy}
           >
-            {tr("Discard")}
+            {trc("Discard", "changes")}
           </Button>
         )}
         <Button onClick={save} loading={busy} disabled={!dirty || busy}>
@@ -401,7 +401,7 @@ export function NotificationsPage() {
   // readable; it is a link only when the screen would let them in, as in the
   // bell.
   const canOpen = useCanOpenRoute();
-  const categoryLabel = (k: string) => categoryOptions.find((c) => c.key === k)?.label || k;
+  const categoryLabel = (k: string) => tr(categoryOptions.find((c) => c.key === k)?.label || k);
 
   async function markRead(id: string) {
     setBusy(id);
@@ -446,7 +446,7 @@ export function NotificationsPage() {
        * ⌘-click for a new tab, the target in the status bar, and Tab reaching
        * exactly the rows that lead somewhere.
        */
-      label: "Notification",
+      label: tr("Notification"),
       render: (r) => {
         const said = alertWords(r.title, r.body, r.event_type_key);
         const linked = notificationLink(r);
@@ -488,7 +488,7 @@ export function NotificationsPage() {
                 stronger one — see the same note in notification-bell.tsx. */}
             {target?.precision === "section" && (
               <div className="text-micro text-muted-foreground">
-                Opens the list
+                {tr("Opens the list")}
               </div>
             )}
           </div>
@@ -497,7 +497,7 @@ export function NotificationsPage() {
     },
     {
       key: "priority",
-      label: "Priority",
+      label: tr("Priority"),
       render: (r) => (
         <Pill
           tone={String(r.priority).toUpperCase() === "HIGH" ? "bad" : "mute"}
@@ -508,7 +508,7 @@ export function NotificationsPage() {
     },
     {
       key: "category",
-      label: "Category",
+      label: tr("Category"),
       render: (r) =>
         r.category ? (
           <Pill tone={r.category === "security" ? "bad" : "blue"}>
@@ -520,7 +520,7 @@ export function NotificationsPage() {
     },
     {
       key: "created_at",
-      label: "When",
+      label: tr("When"),
       render: (r) => <span className="num">{dateTimeFmt(r.created_at)}</span>,
     },
     {
@@ -529,7 +529,7 @@ export function NotificationsPage() {
       render: (r) => (
         <RowActions>
           {r.read_at ? (
-            <Pill tone="mute">{tr("Read")}</Pill>
+            <Pill tone="mute">{trc("Read", "notification")}</Pill>
           ) : (
             <Button
               size="sm"
@@ -537,7 +537,7 @@ export function NotificationsPage() {
               disabled={busy === r.notification_id}
               onClick={() => markRead(r.notification_id)}
             >
-              Mark Read
+              {tr("Mark Read")}
             </Button>
           )}
         </RowActions>
@@ -553,7 +553,7 @@ export function NotificationsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Notifications")}
-        description="What the system has told you. A security change to your account always arrives here as a high-priority alert."
+        description={tr("What the system has told you. A security change to your account always arrives here as a high-priority alert.")}
         action={
           tab === "inbox" && unreadCount > 0 ? (
             <Button
@@ -561,14 +561,14 @@ export function NotificationsPage() {
               onClick={markAll}
               loading={busy === "__all"}
             >
-              Mark All Read
+              {tr("Mark All Read")}
             </Button>
           ) : undefined
         }
       />
       <HubTabs />
       <Segmented
-        label="Notifications section"
+        label={tr("Notifications section")}
         variant="solid"
         className="mb-4"
         value={tab}
@@ -593,7 +593,7 @@ export function NotificationsPage() {
               Total is "everything", so it clears whatever is set. */}
           <KpiRow>
             <KpiTile
-              label={tr("Unread")}
+              label={trc("Unread", "notifications")}
               value={figure(summary.data?.unread)}
               active={filters.unread}
               ariaLabel={tr("Show unread notifications")}
@@ -607,7 +607,7 @@ export function NotificationsPage() {
               onClick={clear}
             />
             <KpiTile
-              label="High Priority"
+              label={tr("High Priority")}
               value={figure(summary.data?.high)}
               active={filters.priority === "HIGH"}
               ariaLabel={tr("Show high priority notifications")}
@@ -618,8 +618,8 @@ export function NotificationsPage() {
           </KpiRow>
           <div className="mb-3 flex flex-wrap gap-1.5">
             {[
-              { k: false, label: "All" },
-              { k: true, label: "Unread" },
+              { k: false, label: trc("All", "feminine") },
+              { k: true, label: trc("Unread", "notifications") },
             ].map((o) => (
               <button
                 key={String(o.k)}
@@ -662,19 +662,19 @@ export function NotificationsPage() {
                 <option value="">{tr("All Categories")}</option>
                 {categoryOptions.map((c) => (
                   <option key={c.key} value={c.key}>
-                    {c.label}
+                    {tr(c.label)}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label={tr("From")}>
+            <Field label={trc("From", "date")}>
               <DateField
                 value={filters.from}
                 max={filters.to || undefined}
                 onChange={(v) => set("from", v)}
               />
             </Field>
-            <Field label={tr("To")}>
+            <Field label={trc("To", "date")}>
               <DateField
                 value={filters.to}
                 min={filters.from || undefined}

@@ -31,7 +31,7 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { ApiError, tenant, tenantDownload } from "@/lib/api-client";
 import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -50,6 +50,7 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { money, num, dateFmt, dateTimeFmt } from "@/lib/format";
+import { documentTypeName } from "@/lib/names";
 import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
 import { TeamReviews } from "./team-reviews";
@@ -82,6 +83,7 @@ import {
 import { useLeaveEvidence } from "./use-leave-evidence";
 import { querySubject, sanctionStatusLabel, sanctionStatusTone, sanctionTypeLabel, type LateWeek } from "./discipline-model";
 import { QueryBody } from "./query-body";
+import { writtenByPraxis } from "./written-by-praxis";
 import { PAGE_SIZE, useRefreshPaths, useView } from "./my-hr-paged-state";
 import { MyDocumentsTab } from "./my-documents";
 import { waitingOnMe } from "./my-documents-model";
@@ -249,6 +251,9 @@ const humanize = (code?: string | null) => {
 const contractName = (c: Contract) => c.title || tr(KIND_LABEL[c.kind || ""] || "Contract");
 const labelFor = (map: Record<string, string>, code?: string | null) =>
   code ? tr(map[code] || humanize(code)) : "";
+/** The same words mean something else elsewhere: "Validated" is a payroll run, "Closed" a vacancy, "Information" a section. */
+const inContext = (map: Record<string, string>, context: string, code?: string | null) =>
+  code ? trc(map[code] || humanize(code), context) : "";
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 
 /** The first and last day of the current month, as the attendance reads want them. */
@@ -473,10 +478,10 @@ export function RequestLeaveForm({
               </Select>
             </Field>
           )}
-          <Field label={tr("From")} required error={dateError.starts_on}>
+          <Field label={trc("From", "date")} required error={dateError.starts_on}>
             <DateField required value={f.starts_on} onChange={(v) => setDate("starts_on", v)} />
           </Field>
-          <Field label={tr("To")} required error={backwards ? tr("The leave ends before it starts.") : dateError.ends_on}>
+          <Field label={trc("To", "date")} required error={backwards ? tr("The leave ends before it starts.") : dateError.ends_on}>
             <DateField required min={f.starts_on || undefined} value={f.ends_on} onChange={(v) => setDate("ends_on", v)} />
           </Field>
           <div className="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
@@ -623,7 +628,7 @@ function Overview({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <Pill tone="warn">{tr("Query")}</Pill>
-                    <span className="truncate text-sm font-medium text-foreground">{q.subject}</span>
+                    <span className="truncate text-sm font-medium text-foreground">{querySubject(q.subject, q.details)}</span>
                   </div>
                   {q.due_at && (
                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -654,7 +659,7 @@ function Overview({
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Pill tone="blue">{tr("Review")}</Pill>
                   <span className="truncate text-sm font-medium text-foreground">
-                    {tv("Your team: {{count}} to rate or answer", { count: toRate })}
+                    {tn(toRate, "Your team: {{n}} review to rate or answer", "Your team: {{n}} reviews to rate or answer")}
                   </span>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => onTab("reviews")}>
@@ -679,7 +684,7 @@ function Overview({
               <li key={r.request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Pill tone={r.status === "REJECTED" ? "bad" : "warn"}>{tr("Document")}</Pill>
-                  <span className="truncate text-sm font-medium text-foreground">{r.name}</span>
+                  <span className="truncate text-sm font-medium text-foreground">{documentTypeName(r.name)}</span>
                 </div>
                 {/* @access:open opens the person's own Documents tab; sending their own papers takes no grant (employees.papers.self). */}
                 <Button size="sm" variant="outline" onClick={() => onTab("documents")}>
@@ -861,7 +866,7 @@ function LeaveBalances({ balances: res }: { balances: MyHrData["balances"] }) {
                     Days given back, an opening balance brought in by an import and
                     corrections are all named, or the sum does not add up. */}
                 <p className="text-xs text-muted-foreground">
-                  {b.period_year}: {sourceText({ ...b, earned: b.accrued + b.carried })}
+                  {tv("{{label}}: {{value}}", { label: b.period_year, value: sourceText({ ...b, earned: b.accrued + b.carried }) })}
                 </p>
               </div>
               <span className={`num text-lg font-semibold ${b.balance <= 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}>
@@ -1001,7 +1006,7 @@ function PayTab({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-foreground">{periodLabel(p.period_code)}</span>
                   {p.status && (
-                    <Pill tone={p.status === "DISBURSED" ? "ok" : "blue"}>{labelFor(RUN_STATUS_LABEL, p.status)}</Pill>
+                    <Pill tone={p.status === "DISBURSED" ? "ok" : "blue"}>{inContext(RUN_STATUS_LABEL, "payslip", p.status)}</Pill>
                   )}
                 </div>
                 <div className="flex items-center gap-5 text-right">
@@ -1088,7 +1093,7 @@ function PayTab({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">{tr(DEDUCTION_KIND_LABEL[kind])}</span>
-                      <Pill tone={advanceTone(a.status)}>{labelFor(ADVANCE_STATUS_LABEL, a.status)}</Pill>
+                      <Pill tone={advanceTone(a.status)}>{inContext(ADVANCE_STATUS_LABEL, "advance", a.status)}</Pill>
                     </div>
                     <p className="num mt-0.5 text-xs text-muted-foreground">
                       {tv("{{n}} × {{each}} from {{month}}", {
@@ -1216,8 +1221,8 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">{querySubject(q.subject, q.details)}</span>
-                      <Pill tone={severityTone(q.severity)}>{labelFor(SEVERITY_LABEL, q.severity)}</Pill>
-                      <Pill tone={queryTone(q.status)}>{labelFor(QUERY_STATUS_LABEL, q.status)}</Pill>
+                      <Pill tone={severityTone(q.severity)}>{inContext(SEVERITY_LABEL, "severity", q.severity)}</Pill>
+                      <Pill tone={queryTone(q.status)}>{inContext(QUERY_STATUS_LABEL, "query", q.status)}</Pill>
                     </div>
                     <div className="mt-1">
                       <QueryBody body={q.body} details={q.details} />
@@ -1260,7 +1265,7 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                     <Pill tone={sanctionStatusTone(s.status, s.effective_date)}>{sanctionStatusLabel(s.status, s.effective_date)}</Pill>
                     {s.amount_xaf ? <span className="num text-sm font-semibold">{money(s.amount_xaf)}</span> : null}
                   </div>
-                  <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{s.reason}</p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{writtenByPraxis(s.reason)}</p>
                 </div>
                 <div className="num text-right text-xs text-muted-foreground">
                   {periodText(s.effective_date, s.end_date)}

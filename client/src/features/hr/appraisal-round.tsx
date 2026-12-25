@@ -13,6 +13,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { kpiName } from "./kpi-names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -503,7 +504,7 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
                     {t.lines
                       .map((l) => {
                         const target = l.kind === "text" ? null : targetOf(l);
-                        return target ? `${l.metric} (${target})` : l.metric;
+                        return target ? `${kpiName(l.metric)} (${target})` : kpiName(l.metric);
                       })
                       .join(", ")}
                   </p>

@@ -1027,7 +1027,7 @@ export function MySecurityPage() {
                     <div className="flex items-center gap-2 text-sm font-medium">
                       {tr("Authenticator")}
                       <Pill tone="ok" className="!py-0.5 !text-[9px]">
-                        {tr("On")}
+                        {trc("On", "feminine")}
                       </Pill>
                     </div>
                     <div className="text-xs text-muted-foreground">

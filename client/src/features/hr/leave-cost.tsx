@@ -39,11 +39,14 @@ export function LeaveCost({ ask, ready = true }: { ask: api.LeaveQuoteAsk; ready
       ) : null}
       {d.limited && d.available !== null && (
         <p>
-          {d.projected && d.by
-            ? tv("{{days}} will be available by {{date}}", { days: daysText(d.available), date: dateFmt(d.by) })
-            : tv("{{days}} available for {{year}}", { days: daysText(d.available), year: d.year })}
-          {": "}
-          {sourceText(d)}.
+          {tv("{{label}}: {{value}}", {
+            label:
+              d.projected && d.by
+                ? tv("{{days}} will be available by {{date}}", { days: daysText(d.available), date: dateFmt(d.by) })
+                : tv("{{days}} available for {{year}}", { days: daysText(d.available), year: d.year }),
+            value: sourceText(d),
+          })}
+          .
         </p>
       )}
       {!d.is_paid && <p>{tr("Unpaid: it needs approving like any leave, and payroll takes these days off the pay.")}</p>}

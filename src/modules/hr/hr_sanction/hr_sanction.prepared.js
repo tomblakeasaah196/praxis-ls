@@ -35,7 +35,11 @@ const LONGEST_ANSWER = 600;
 const ref = (id) => `hr_sanction:${id}`;
 const shortened = (s, n) => (s.length > n ? `${s.slice(0, n - 3).trimEnd()}...` : s);
 
-/** The warning, from the queries behind it. Pure. */
+/**
+ * The warning, from the queries behind it. Pure. Stored in English; My HR says
+ * each sentence HR left as it is in the reader's language (client/src/features/
+ * hr/written-by-praxis.ts), so a change here is a change there.
+ */
 function composeWarning(queries) {
   const weeks = queries.map((q) => {
     const d = q.details || {};

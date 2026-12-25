@@ -65,6 +65,7 @@ import {
   type LateWeek,
 } from "./discipline-model";
 import { LateDays, QueryBody } from "./query-body";
+import { writtenByPraxis } from "./written-by-praxis";
 import { serverWords } from "@/lib/server-words";
 
 const shell = pageShell.wide;
@@ -555,7 +556,7 @@ function SanctionCard({ s }: { s: SanctionLite }) {
           </span>
         )}
       </div>
-      <p className="mt-2 whitespace-pre-line break-words">{s.reason}</p>
+      <p className="mt-2 whitespace-pre-line break-words">{writtenByPraxis(s.reason)}</p>
       {s.query_unanswered && !undecided && <p className="hint mt-1">{tr("No answer had come when this was decided.")}</p>}
       {s.early_reason && (
         <p className="hint mt-1">{tv("Decided before the answer deadline: {{reason}}", { reason: s.early_reason })}</p>

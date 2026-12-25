@@ -550,7 +550,7 @@ describe("the people who report to you (PAY-61)", () => {
       path: "/workspace/my-hr",
       routes: { ...ROUTES, "/appraisals/reviews/team": [person({}), person({ appraisal_review_id: "t2" })] } as Record<string, RouteFixture>,
     });
-    expect(await screen.findByText("Your team: 2 to rate or answer")).toBeInTheDocument();
+    expect(await screen.findByText("Your team: 2 reviews to rate or answer")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Rate Your Team" }));
     expect(await screen.findByRole("region", { name: "Your Team's Reviews" })).toBeInTheDocument();
   });

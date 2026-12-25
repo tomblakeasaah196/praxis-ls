@@ -16,6 +16,8 @@
  * on its own (`resolveRailPins`).
  */
 import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { navT, tr, tv } from "@/lib/i18n";
 import { SettingsCard } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,6 +30,7 @@ import {
 } from "@/app/layout/rail-model";
 
 export function RailCard() {
+  const { t } = useTranslation();
   const { access, prefs, setPrefs } = useShell();
   const families = React.useMemo(() => buildRibbon(access), [access]);
   const candidates = React.useMemo(() => pinnableAreas(families), [families]);
@@ -54,13 +57,12 @@ export function RailCard() {
 
   return (
     <SettingsCard
-      title="Rail shortcuts"
-      desc={`The strip of icons down the left of every screen. Up to ${MAX_RAIL_PINS}; the Control Tower, search and the quick actions are always there.`}
+      title={tr("Rail shortcuts")}
+      desc={tv("The strip of icons down the left of every screen. Up to {{max}}; the Control Tower, search and the quick actions are always there.", { max: MAX_RAIL_PINS })}
     >
       {candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nothing to pin yet. This list fills in with the areas your role can
-          open.
+          {tr("Nothing to pin yet. This list fills in with the areas your role can open.")}
         </p>
       ) : (
         <>
@@ -79,7 +81,7 @@ export function RailCard() {
                   label={
                     <span className="flex min-w-0 items-center gap-2">
                       <Icon />
-                      <span className="truncate">{area.label}</span>
+                      <span className="truncate">{navT(t, area.label)}</span>
                     </span>
                   }
                 />
@@ -89,8 +91,9 @@ export function RailCard() {
 
           <div className="mt-4 flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground">
-              {pinned.length} of {MAX_RAIL_PINS} pinned
-              {full ? ". Unpin one to add another." : "."}
+              {full
+                ? tv("{{n}} of {{max}} pinned. Unpin one to add another.", { n: pinned.length, max: MAX_RAIL_PINS })
+                : tv("{{n}} of {{max}} pinned.", { n: pinned.length, max: MAX_RAIL_PINS })}
             </p>
             {/* null, not [] — "never chosen", which is what restores the
                 starter set rather than clearing the rail. */}
@@ -99,7 +102,7 @@ export function RailCard() {
               size="sm"
               onClick={() => setPrefs({ railPins: null })}
             >
-              Reset to defaults
+              {tr("Reset to defaults")}
             </Button>
           </div>
         </>

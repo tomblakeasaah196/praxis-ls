@@ -31,7 +31,7 @@
  * to My Signature. The request waits in "Waiting on You" until they are back.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -399,7 +399,7 @@ export function MyAdvanceRequests({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="num text-sm font-semibold text-foreground">{money(r.amount)}</span>
-              <Pill tone={requestTone(r.status)}>{tr(MY_REQUEST_STATUS_LABEL[r.status])}</Pill>
+              <Pill tone={requestTone(r.status)}>{trc(MY_REQUEST_STATUS_LABEL[r.status], "request")}</Pill>
             </div>
             <p className="num mt-0.5 text-xs text-muted-foreground">
               {tv("{{repay}} from {{month}}", { repay: repayment(r), month: periodLabel(r.first_period_code) })}
@@ -516,7 +516,7 @@ export function AdvanceRequestQueue({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-foreground">{r.employee_name}</span>
-              <Pill tone={requestTone(r.status)}>{tr(HR_REQUEST_STATUS_LABEL[r.status])}</Pill>
+              <Pill tone={requestTone(r.status)}>{trc(HR_REQUEST_STATUS_LABEL[r.status], "request")}</Pill>
             </div>
             <p className="num mt-0.5 text-xs text-muted-foreground">
               {tv("{{amount}}: {{repay}} from {{month}}, asked {{date}}", {

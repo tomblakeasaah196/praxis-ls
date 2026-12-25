@@ -7,6 +7,7 @@ import { tr, tv } from "@/lib/i18n";
 import { dateFmt, todayISO } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
 import type { hrDiscipline } from "@praxis/shared";
+import { dayQuerySubject } from "./written-by-praxis";
 
 const SANCTION_TYPE: Record<string, string> = {
   WARNING: "Warning",
@@ -53,11 +54,11 @@ export type LateWeek = {
   days: hrDiscipline.LateDay[];
 };
 
-/** What a query is called: the weekly ones are named again in the reader's language. */
+/** What a query is called: the ones Praxis raises are named again in the reader's language. */
 export const querySubject = (subject: string, details?: LateWeek | null): string =>
   details?.days?.length
     ? tv("Weekly lateness, {{from}} to {{to}}", { from: dateFmt(details.week_start), to: dateFmt(details.week_end) })
-    : subject;
+    : dayQuerySubject(subject);
 
 /** The employee page's End Employment step, opened with the reason chosen. */
 export const endEmploymentPath = (employeeId: string) => `/hr/employees?focus=${encodeURIComponent(employeeId)}&end=employment&reason=DISMISSAL`;

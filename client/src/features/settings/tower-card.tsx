@@ -17,6 +17,8 @@
  * rail.
  */
 import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { navT, tr, tv } from "@/lib/i18n";
 import { SettingsCard } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,6 +31,7 @@ import {
 } from "@/features/dashboard/tower-model";
 
 export function TowerCard() {
+  const { t } = useTranslation();
   const { access, prefs, setPrefs } = useShell();
   const families = React.useMemo(() => buildRibbon(access), [access]);
   const candidates = React.useMemo(
@@ -59,13 +62,12 @@ export function TowerCard() {
 
   return (
     <SettingsCard
-      title="Control Tower shortcuts"
-      desc={`The Applications block on your home screen. Pick up to ${MAX_TOWER_PINS}; a "More" card in the twelfth slot expands the rest inline.`}
+      title={tr("Control Tower shortcuts")}
+      desc={tv('The Applications block on your home screen. Pick up to {{max}}; a "More" card in the twelfth slot expands the rest inline.', { max: MAX_TOWER_PINS })}
     >
       {candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nothing to pin yet. This list fills in with the areas your role can
-          open.
+          {tr("Nothing to pin yet. This list fills in with the areas your role can open.")}
         </p>
       ) : (
         <>
@@ -84,7 +86,7 @@ export function TowerCard() {
                   label={
                     <span className="flex min-w-0 items-center gap-2">
                       <Icon />
-                      <span className="truncate">{area.label}</span>
+                      <span className="truncate">{navT(t, area.label)}</span>
                     </span>
                   }
                 />
@@ -94,8 +96,9 @@ export function TowerCard() {
 
           <div className="mt-4 flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground">
-              {pinned.length} of {MAX_TOWER_PINS} pinned
-              {full ? ". Unpin one to add another." : "."}
+              {full
+                ? tv("{{n}} of {{max}} pinned. Unpin one to add another.", { n: pinned.length, max: MAX_TOWER_PINS })
+                : tv("{{n}} of {{max}} pinned.", { n: pinned.length, max: MAX_TOWER_PINS })}
             </p>
             {/* null, not [] — "never chosen", which restores the starter set
                 rather than clearing the grid. */}
@@ -104,7 +107,7 @@ export function TowerCard() {
               size="sm"
               onClick={() => setPrefs({ towerPins: null })}
             >
-              Reset to defaults
+              {tr("Reset to defaults")}
             </Button>
           </div>
         </>

@@ -35,7 +35,9 @@ import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt, num as figure } from "@/lib/format";
+import { num as figure, percentFmt } from "@/lib/format";
+import { kpiName } from "./kpi-names";
+import { periodText } from "./leave-model";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
@@ -162,7 +164,7 @@ export function AppraisalReviewModal({
       const why = await prompt({
         title: tr("Why differ from the evidence?"),
         description: tv("{{metric}}: the evidence says {{suggested}}, you are giving {{given}}.", {
-          metric: l.metric || tr("This KPI"),
+          metric: kpiName(l.metric) || tr("This KPI"),
           suggested,
           given: clamped,
         }),
@@ -378,7 +380,7 @@ export function AppraisalReviewModal({
   async function submit() {
     const missing = (r?.lines || []).filter((l) => num(l.rating) === null && num(l.ai_rating) === null);
     if (missing.length) {
-      setError(tv("Rate every KPI before submitting. Still without a rating: {{names}}", { names: missing.map((l) => l.metric).join(", ") }));
+      setError(tv("Rate every KPI before submitting. Still without a rating: {{names}}", { names: missing.map((l) => kpiName(l.metric)).join(", ") }));
       return;
     }
     const ok = await confirm({
@@ -406,7 +408,7 @@ export function AppraisalReviewModal({
       size="wide"
       onClose={() => void close()}
       title={r ? r.employee_name || tr("Review") : tr("Review")}
-      description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} ${tr("to")} ${dateFmt(r.ends_on)}` : ""}
+      description={r ? `${r.cycle_name || r.cycle_code} · ${periodText(r.starts_on, r.ends_on)}` : ""}
     >
       {promptDialog}
       {confirmDialog}
@@ -421,8 +423,8 @@ export function AppraisalReviewModal({
             {isOpen && <Pill tone="warn">{tr("Round open")}</Pill>}
             {r.overall_score != null && (
               <span className="text-sm text-muted-foreground">
-                {tr("Overall")} <span className="num font-semibold text-foreground">{figure(r.overall_score)}</span>
-                {r.band ? `, ${tr(r.band)}` : ""}
+                {trc("Overall", "rating")} <span className="num font-semibold text-foreground">{figure(r.overall_score)}</span>
+                {r.band ? `, ${trc(r.band, "band")}` : ""}
               </span>
             )}
             {r.weights && !r.weights.balanced && (
@@ -458,10 +460,10 @@ export function AppraisalReviewModal({
 
           {r.training && r.training.metrics.length > 0 && (
             <Callout tone="warn" title={tr("Low scores: suggest training")}>
-              {tr("Needs work")}: {r.training.metrics.join(", ")}.
+              {tv("Needs work: {{names}}.", { names: r.training.metrics.map(kpiName).join(", ") })}{" "}
               {r.training.sessions.length > 0
-                ? ` ${tr("Coming up")}: ${r.training.sessions.map((s) => s.title).join(", ")}.`
-                : ` ${tr("No training session is scheduled yet.")}`}
+                ? tv("Sessions coming up: {{names}}.", { names: r.training.sessions.map((s) => s.title).join(", ") })
+                : tr("No training session is scheduled yet.")}
             </Callout>
           )}
 
@@ -497,7 +499,7 @@ export function AppraisalReviewModal({
                       <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Metric")}</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Self")}</th>
-                      <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Evidence")}</th>
+                      <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Evidence", "review")}</th>
                       {/* The human's number. Editable while DRAFT — the
                           evidence column beside it is the suggestion, this is
                           the decision, and the two are never merged. */}
@@ -511,12 +513,12 @@ export function AppraisalReviewModal({
                     {(r.lines || []).map((l) => (
                       <tr key={l.appraisal_id} className="border-b last:border-0 align-top">
                         <td className="px-3 py-1.5">
-                          <span className="font-medium text-foreground">{l.metric || ""}</span>
+                          <span className="font-medium text-foreground">{kpiName(l.metric)}</span>
                           {isOpen && canEdit && l.kpi_target_id && (
                             <button
                               type="button"
                               className="ml-2 text-xs text-muted-foreground hover:text-foreground"
-                              aria-label={tv("Remove {{metric}}", { metric: l.metric || tr("this KPI") })}
+                              aria-label={tv("Remove {{metric}}", { metric: kpiName(l.metric) || tr("this KPI") })}
                               disabled={!!lineBusy}
                               onClick={() => void dropKpi(l)}
                             >
@@ -538,7 +540,7 @@ export function AppraisalReviewModal({
                                 type="number"
                                 inputMode="decimal"
                                 min={0}
-                                aria-label={tv("Figure reached for {{metric}}", { metric: l.metric || tr("this KPI") })}
+                                aria-label={tv("Figure reached for {{metric}}", { metric: kpiName(l.metric) || tr("this KPI") })}
                                 disabled={!!lineBusy}
                                 className="h-7 w-24 rounded-md border bg-background px-1.5 text-right text-sm text-foreground"
                                 defaultValue={num(l.actual_value) === null ? "" : String(num(l.actual_value))}
@@ -553,14 +555,14 @@ export function AppraisalReviewModal({
                               type="number"
                               min={0}
                               max={100}
-                              aria-label={`${tr("Weight")} ${l.metric || ""}`}
+                              aria-label={`${tr("Weight")} ${kpiName(l.metric)}`}
                               disabled={!!lineBusy}
                               className="h-7 w-14 rounded-md border bg-background px-1.5 text-right text-sm"
                               defaultValue={l.weight != null ? String(l.weight) : ""}
                               onBlur={(e) => void setWeight(l, e.target.value)}
                             />
                           ) : l.weight != null ? (
-                            `${figure(l.weight)}%`
+                            percentFmt(l.weight)
                           ) : null}
                         </td>
                         <td className="num px-3 py-1.5 text-right">
@@ -611,7 +613,7 @@ export function AppraisalReviewModal({
                                 min={0}
                                 max={Number(l.scale_max) || 5}
                                 disabled={!!lineBusy || !!busy || isOpen}
-                                aria-label={tv("Your rating for {{metric}}", { metric: l.metric || tr("this KPI") })}
+                                aria-label={tv("Your rating for {{metric}}", { metric: kpiName(l.metric) || tr("this KPI") })}
                                 placeholder={num(l.ai_rating) !== null ? figure(l.ai_rating) : ""}
                                 className={cn(
                                   "h-7 w-16 rounded-md border bg-background px-1.5 text-right text-sm",
@@ -642,7 +644,7 @@ export function AppraisalReviewModal({
                                 <button
                                   type="button"
                                   title={tr("Clear your rating and follow the evidence suggestion again")}
-                                  aria-label={tv("Clear your rating for {{metric}}", { metric: l.metric || tr("this KPI") })}
+                                  aria-label={tv("Clear your rating for {{metric}}", { metric: kpiName(l.metric) || tr("this KPI") })}
                                   className="text-xs text-muted-foreground hover:text-foreground"
                                   onClick={() => void rate(l, null)}
                                 >
@@ -764,7 +766,7 @@ function SelfRow({ line, onSaved }: { line: api.MyReviewLine; onSaved: () => voi
           step={0.5}
           min={0}
           max={scale}
-          aria-label={tv("Your rating for {{metric}}", { metric: line.metric || tr("this KPI") })}
+          aria-label={tv("Your rating for {{metric}}", { metric: kpiName(line.metric) || tr("this KPI") })}
           className="h-7 w-16 rounded-md border bg-background px-1.5 text-right text-sm focus:border-ring focus:outline-none"
           value={rating}
           onChange={(e) => setRating(e.target.value)}
@@ -781,7 +783,7 @@ function SelfRow({ line, onSaved }: { line: api.MyReviewLine; onSaved: () => voi
         </span>
       </div>
       <Input
-        aria-label={tv("Note for {{metric}}", { metric: line.metric || tr("this KPI") })}
+        aria-label={tv("Note for {{metric}}", { metric: kpiName(line.metric) || tr("this KPI") })}
         className="h-7 text-xs"
         value={note}
         maxLength={200}
@@ -841,13 +843,13 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
           ) : shown ? (
             <Pill tone="warn">{tr("Needs Your Answer")}</Pill>
           ) : (
-            <Pill tone={open ? "warn" : "mute"}>{trc(MY_STAGE[review.cycle_status], "state")}</Pill>
+            <Pill tone={open ? "warn" : "mute"}>{trc(MY_STAGE[review.cycle_status], "round")}</Pill>
           )}
         </div>
         {shown && review.overall_score != null && (
           <span className="text-sm">
             <span className="num font-semibold text-foreground">{figure(review.overall_score)}</span>
-            {review.band ? <span className="text-muted-foreground">, {tr(review.band)}</span> : null}
+            {review.band ? <span className="text-muted-foreground">, {trc(review.band, "band")}</span> : null}
           </span>
         )}
       </div>
@@ -867,11 +869,11 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
               <tr className="border-b text-left">
                 <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Metric")}</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
-                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Yours")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Yours", "rating")}</th>
                 {shown && (
                   <>
                     <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Manager")}</th>
-                    <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Evidence")}</th>
+                    <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Evidence", "review")}</th>
                   </>
                 )}
               </tr>
@@ -880,7 +882,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
               {review.lines.map((l) => (
                 <tr key={l.appraisal_id} className="border-b align-top last:border-0">
                   <td className="px-3 py-1.5">
-                    <span className="font-medium text-foreground">{l.metric || ""}</span>
+                    <span className="font-medium text-foreground">{kpiName(l.metric)}</span>
                     {targetOf(l) && (
                       <span className="block text-[11px] text-muted-foreground">
                         {l.kind === "text" ? targetOf(l) : `${tr("Target")} ${targetOf(l)}`}
@@ -888,7 +890,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                     )}
                     {shown && l.comments && <span className="block text-[11px] text-muted-foreground">{l.comments}</span>}
                   </td>
-                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? `${figure(l.weight)}%` : ""}</td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? percentFmt(l.weight) : ""}</td>
                   <td className="px-3 py-1.5 text-right">
                     {open ? (
                       <SelfRow line={l} onSaved={onSaved} />
@@ -923,9 +925,9 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
 
       {shown && review.training && review.training.metrics.length > 0 && (
         <Callout tone="info" title={tr("Training worth considering")}>
-          {tr("Needs work")}: {review.training.metrics.join(", ")}.
+          {tv("Needs work: {{names}}.", { names: review.training.metrics.map(kpiName).join(", ") })}{" "}
           {review.training.sessions.length > 0
-            ? ` ${tr("Coming up")}: ${review.training.sessions.map((t) => t.title).join(", ")}.`
+            ? tv("Sessions coming up: {{names}}.", { names: review.training.sessions.map((t) => t.title).join(", ") })
             : ""}
         </Callout>
       )}

@@ -1048,6 +1048,14 @@ export declare namespace quickPin {
   function weakPinReason(pin: string | null | undefined): string | null;
 }
 
+/** The KPIs Praxis ships: the company default and one set for each common role. See rules/kpi-roles.js. */
+export declare namespace kpiRoles {
+  /** Every KPI name and target sentence Praxis wrote. */
+  const WORDS: string[];
+  /** Did Praxis write this name or sentence? One a company typed is not translated. */
+  function isShipped(text: string | null | undefined): boolean;
+}
+
 /**
  * The working week, per day: worked or not, from when to when, on site or
  * remote. `employee.work_schedule` stores it and `employee.working_hours` — the

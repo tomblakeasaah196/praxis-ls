@@ -7,7 +7,7 @@
  * review is Finalised, with both sides on the record.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field } from "@/components/ui/modal";
@@ -69,7 +69,7 @@ export function DisputeAnswer({
 export function DisputeRecord({ said, answer, own }: { said?: string | null; answer?: string | null; own?: boolean }) {
   if (!answer) return null;
   return (
-    <Callout tone="info" title={own ? tr("The answer to your disagreement") : tr("Answered")}>
+    <Callout tone="info" title={own ? tr("The answer to your disagreement") : trc("Answered", "dispute")}>
       {!own && said ? <span className="block">{tv("The employee said: {{said}}", { said })}</span> : null}
       <span className="block whitespace-pre-line">{answer}</span>
     </Callout>

@@ -16,7 +16,9 @@
 import * as React from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { deviceName } from "@/lib/names";
+import { errMsg as message } from "@/lib/use-resource";
 import i18n from "@/lib/i18n";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -43,7 +45,6 @@ import { SignaturePad, type SignaturePadHandle } from "./signature-pad";
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 const lang = (): "fr" | "en" => (String(i18n.language || "").startsWith("en") ? "en" : "fr");
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Signing-history rows per page. One more is asked for, to know if there is a next. */
 const HISTORY_PAGE = 25;
@@ -466,7 +467,7 @@ function SealRules() {
             const row = (rules.data || {})[t] || {};
             return (
               <fieldset key={t} className="grid gap-2 py-2 sm:grid-cols-[12rem_repeat(3,minmax(0,1fr))] sm:items-center">
-                <legend className="text-sm font-medium sm:float-left sm:w-48">{docTypeLabel(t)}</legend>
+                <legend className="text-sm font-medium sm:float-left sm:w-48">{trc(docTypeLabel(t), "document")}</legend>
                 <Checkbox
                   label={tr("Requires Company Seal")}
                   checked={row.require_seal === true}
@@ -546,7 +547,7 @@ function History() {
           <THead>
             <TR>
               <TH>{tr("Document")}</TH>
-              <TH>{tr("Signed")}</TH>
+              <TH>{trc("Signed", "date")}</TH>
               <TH>{tr("Method")}</TH>
               <TH>{tr("IP Address")}</TH>
               <TH>{tr("Device")}</TH>
@@ -561,14 +562,14 @@ function History() {
               <TR key={r.signature_id}>
                 <TD>
                   <div className="font-medium">{r.document_number || r.entity_ref}</div>
-                  <div className="micro">{docTypeLabel(r.doc_type)}</div>
+                  <div className="micro">{trc(docTypeLabel(r.doc_type), "document")}</div>
                 </TD>
                 <TD className="whitespace-nowrap">{dateTimeFmt(r.signed_at)}</TD>
                 <TD>{r.assurance_words || ""}</TD>
                 <TD className="font-mono text-xs">{r.ip || ""}</TD>
-                <TD className="max-w-[16rem] truncate text-xs" title={r.user_agent || ""}>{r.device || r.user_agent || ""}</TD>
+                <TD className="max-w-[16rem] truncate text-xs" title={r.user_agent || ""}>{deviceName(r.device) || r.user_agent || ""}</TD>
                 <TD>
-                  {r.disowned_at ? tr("Reported Not Mine") : r.revoked_at ? tr("Revoked") : tr("Valid")}
+                  {r.disowned_at ? tr("Reported Not Mine") : r.revoked_at ? trc("Revoked", "feminine") : tr("Valid")}
                 </TD>
                 <TD>
                   {!r.disowned_at && (

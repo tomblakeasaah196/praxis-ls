@@ -1078,21 +1078,6 @@
   "restoreCols.label in <DataList>",
   "reviewCols.label in <DataList>"
  ],
- "client/src/features/governance/notifications.tsx": [
-  "All",
-  "Category",
-  "High Priority",
-  "Mark All Read",
-  "Mark Read",
-  "Notification",
-  "Notifications section",
-  "Opens the list",
-  "Priority",
-  "Unread",
-  "What the system has told you. A security change to your acco… #2a94c0a5",
-  "When",
-  "columns.label in <DataList>"
- ],
  "client/src/features/help/guide-body.tsx": [
   "${…}:"
  ],
@@ -2440,23 +2425,6 @@
   "What this role is responsible for",
   "columns.label in <DataList>"
  ],
- "client/src/features/security/sessions.tsx": [
-  "All other sessions revoked",
-  "Device",
-  "Every other sign-in on your account stops working at once, o… #007e8656",
-  "Last Seen",
-  "No other sessions to revoke.",
-  "Revoke",
-  "Revoke All Others",
-  "Revoke Session",
-  "Revoke all other sessions?",
-  "Revoke this session?",
-  "Session revoked",
-  "Started",
-  "State",
-  "That session was already revoked.",
-  "That sign-in stops working at once, and the next attempt to… #74a10cea"
- ],
  "client/src/features/security/shared.tsx": [
   "Cancel",
   "Delete",
@@ -2578,23 +2546,6 @@
   "per 1",
   "· manual"
  ],
- "client/src/features/settings/my-appearance.tsx": [
-  "Body text as you will read it all day. The quick brown fox c… #79dc8841",
-  "Cleared. You're back on the workspace fonts.",
-  "Consignment SLAS-2026-0142 cleared",
-  "Couldn't reset. Try again.",
-  "Couldn't save the text size. Try again.",
-  "Fifteen self-hosted families. Leave a field on the workspace… #5479bb88",
-  "INV-2026-0142 · 12,000,000 XAF · 0O1lI",
-  "Largest",
-  "Makes everything larger or smaller for you: text, rows and b… #7164a0e3",
-  "Reset to workspace fonts",
-  "Typography",
-  "Workspace default:",
-  "Your own typography. Applies to you across every device you… #99b64623",
-  "inheritedLabel(…)",
-  "the app default (Inter)"
- ],
  "client/src/features/settings/numbering.tsx": [
   "How each document type is numbered: the company's Document P… #2beb0ee1"
  ],
@@ -2692,15 +2643,6 @@
   "Your brand colour barely shows on the splash background",
   "full screen"
  ],
- "client/src/features/settings/rail-card.tsx": [
-  ". Unpin one to add another.",
-  "Nothing to pin yet. This list fills in with the areas your r… #1fbcd1ca",
-  "Rail shortcuts",
-  "Reset to defaults",
-  "The strip of icons down the left of every screen. Up to ${…}… #4ba801b2",
-  "of",
-  "pinned"
- ],
  "client/src/features/settings/settings-hub.tsx": [
   "Settings & Admin"
  ],
@@ -2737,15 +2679,6 @@
  "client/src/features/settings/tax-jurisdictions.tsx": [
   "CGI TVA / LF 2026",
   "Cameroun (CEMAC)"
- ],
- "client/src/features/settings/tower-card.tsx": [
-  ". Unpin one to add another.",
-  "Control Tower shortcuts",
-  "Nothing to pin yet. This list fills in with the areas your r… #1fbcd1ca",
-  "Reset to defaults",
-  "The Applications block on your home screen. Pick up to ${…};… #39ecdae7",
-  "of",
-  "pinned"
  ],
  "client/src/features/settings/website-about-sections.tsx": [
   "Add Office",
@@ -2800,7 +2733,6 @@
   "Contact and Review",
   "Founded",
   "Last Reviewed",
-  "Leadership",
   "Memberships and Credentials",
   "Other Names",
   "Save Profile",
@@ -7294,7 +7226,6 @@
   "Invalid request body"
  ],
  "src/modules/security/session/session.service.js": [
-  "No other sessions to revoke.",
   "No permission to kill another user's session",
   "Session not found",
   "Session was already revoked",

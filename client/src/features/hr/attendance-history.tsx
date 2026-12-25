@@ -28,7 +28,7 @@
  * a question the screen answers rather than raises.
  */
 import * as React from "react";
-import { tr, trc } from "@/lib/i18n";
+import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Modal, Select } from "@/components/ui/modal";
@@ -46,7 +46,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { money, dateFmt, dateDmy, timeFmt } from "@/lib/format";
+import { money, dateFmt, dateDmy, percentFmt, timeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { useLiveOnly } from "./attendance-live";
 import { cn } from "@/lib/cn";
@@ -81,7 +81,7 @@ const STATUS_TONE: Record<string, Tone> = {
  *  0% (which reads as "never") or 100% ("flawless"). A table cell leaves it
  *  blank; a KPI tile, where a blank reads as broken, says "No data". */
 function Pct({ value, empty = "" }: { value: number | null; empty?: string }) {
-  return <>{value === null ? empty : `${value}%`}</>;
+  return <>{value === null ? empty : percentFmt(value)}</>;
 }
 
 /* ── Period chips + custom range ─────────────────────────────────────────── */
@@ -118,7 +118,7 @@ export function PeriodChips({
       {period === "custom" && (
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
-            <span className="micro">{tr("From")}</span>
+            <span className="micro">{trc("From", "date")}</span>
             <DateField
               value={win.from}
               max={win.to}
@@ -127,7 +127,7 @@ export function PeriodChips({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="micro">{tr("To")}</span>
+            <span className="micro">{trc("To", "date")}</span>
             <DateField
               value={win.to}
               min={win.from}
@@ -143,11 +143,11 @@ export function PeriodChips({
 
 /* ── KPI strip ───────────────────────────────────────────────────────────── */
 
-/** Minutes as "1h 05m", so a late total of 4411 reads as the time it is. */
+/** Minutes as "1h 05m" ("1 h 05" in French), so a late total of 4411 reads as the time it is. */
 function hoursMinutes(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
   if (m < 60) return `${m} ${tr("min")}`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+  return tv("{{h}}h {{m}}m", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
 }
 
 /**
@@ -181,7 +181,7 @@ function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
       />
       <KpiTile label={tr("Absences")} value={k.absent_days} tone={k.absent_days ? "bad" : "ok"} />
       <KpiTile
-        label={tr("Late")}
+        label={trc("Late", "count")}
         value={k.late_days}
         hint={k.minutes_late ? hoursMinutes(k.minutes_late) : undefined}
         tone={k.late_days ? "warn" : "ok"}
@@ -197,8 +197,11 @@ function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
  * calendar's `mondayOffset` does): the heatmap used to start them on Sunday, so
  * the same week split differently here and on the calendar beside it.
  */
-const HEATMAP_WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
-/** M, W and F labelled; the rows between are left blank. */
+const HEATMAP_ROWS = [0, 1, 2, 3, 4, 5, 6];
+/** "M" for Monday, "L" for lundi: 1 January 2024 was a Monday. */
+const weekdayLetter = (row: number) =>
+  new Date(Date.UTC(2024, 0, 1 + row)).toLocaleDateString(currentLocale(), { weekday: "narrow", timeZone: "UTC" });
+/** Monday, Wednesday and Friday labelled; the rows between are left blank. */
 const LABELLED = new Set([0, 2, 4]);
 
 /** Days since Monday for the server's getUTCDay() weekday: Monday 0, Sunday 6. */
@@ -263,9 +266,9 @@ function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
     <div className="lux-card overflow-x-auto p-3">
       <div className="flex gap-2">
         <div className="flex flex-col gap-[3px] pr-1">
-          {HEATMAP_WEEKDAYS.map((d, i) => (
+          {HEATMAP_ROWS.map((i) => (
             <span key={i} data-testid="heatmap-weekday" className="micro h-3 leading-3 text-muted-foreground">
-              {LABELLED.has(i) ? d : ""}
+              {LABELLED.has(i) ? weekdayLetter(i) : ""}
             </span>
           ))}
         </div>
@@ -341,7 +344,7 @@ function DayTable({
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Status")}</th>
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{trc("Clock In", "column")}</th>
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{trc("Clock Out", "column")}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Late")}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Late", "column")}</th>
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("On Site")}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Deduction")}</th>
               {canDecide && (
@@ -466,7 +469,7 @@ function CompareDialog({
                 <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Employee")}</th>
                 <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Department")}</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Absences")}</th>
-                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Late")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Late", "column")}</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Attendance Rate")}</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Punctuality")}</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Hours worked")}</th>
