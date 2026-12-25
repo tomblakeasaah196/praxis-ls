@@ -315,7 +315,7 @@ async function supplierDossier(c, { partyId, canSeeFinancials = false, viewer = 
     await compliance.sync(c, { kind: "supplier", partyId }),
     await compliance.glParity(c, { kind: "supplier", partyId }),
   ];
-  const purchase_orders = (await c.query("SELECT po_id, doc_number, total_ttc, status, created_at FROM purchase_order WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
+  const purchase_orders = (await c.query("SELECT po_id, doc_number, total_ttc, currency, status, created_at FROM purchase_order WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
   const supplier_invoices = (await c.query("SELECT supplier_invoice_id, doc_number, amount_ttc, wht_total, currency, fx_rate, status, due_on, created_at FROM supplier_invoice WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
 
   // 360 richness (§3): AVL scorecard (computed on load), aliases, likely

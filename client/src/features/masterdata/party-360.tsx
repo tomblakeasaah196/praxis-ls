@@ -1783,7 +1783,7 @@ function KpiDetails({
             p.doc_number || p.po_id.slice(0, 8),
             p.status ? enumLabel(p.status) : "—",
             dateFmt(p.created_at),
-            money(p.total_ttc),
+            money(p.total_ttc, p.currency || undefined),
           ],
         }));
       empty = tr("No open POs on the recent list.");

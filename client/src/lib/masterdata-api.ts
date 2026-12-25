@@ -2602,6 +2602,7 @@ export type Supplier360 = {
     po_id: string;
     doc_number?: string | null;
     total_ttc?: number | null;
+    currency?: string | null;
     status?: string;
     created_at?: string;
   }[];

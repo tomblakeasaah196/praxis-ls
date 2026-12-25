@@ -18,7 +18,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -383,6 +383,18 @@ describe("Service type dossier · Dictionary", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(button(/Remove THC/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Add a line to this service/i)).not.toBeInTheDocument();
+  });
+
+  it("says a default price in its own currency, once", async () => {
+    const [thc] = DOSSIER_360.dictionary_items;
+    const euros = { ...DOSSIER_360, dictionary_items: [thc, { ...thc, dictionary_item_id: "di-2", code: "AIR", default_price: 86.2, currency: "EUR" }] };
+    renderScreen(
+      shell(READER, <ServiceTypeDossier serviceTypeId={ST_ID} onEdit={() => {}} onPublishTemplate={() => {}} onEditPolicy={() => {}} />),
+      { routes: { ...ROUTES, [`/service-types/${ST_ID}/360`]: euros }, path: "/?tab=Dictionary" },
+    );
+    const cells = async (code: string) => within((await screen.findByText(code)).closest("tr") as HTMLElement).getAllByRole("cell").map((c) => c.textContent);
+    expect((await cells("THC")).slice(-3, -1)).toEqual(["1,000", "XAF"]);
+    expect((await cells("AIR")).slice(-3, -1)).toEqual(["86.20", "EUR"]);
   });
 
   it("keeps all three for an editor", async () => {
