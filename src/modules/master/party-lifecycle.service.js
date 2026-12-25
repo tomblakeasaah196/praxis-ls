@@ -89,12 +89,12 @@ async function unblock(c, { kind, partyId, actor = {} }) {
 
 /** Refuse when a field the company marked "required to activate" is empty,
  *  naming each by its label (never its key). */
-function assertNoMissingFields(kind, missingFields, verb) {
+function assertNoMissingFields(kind, missingFields) {
   if (!missingFields.length) return;
   const names = missingFields.map((f) => f.label).join(", ");
   throw new AppError(
     "ACTIVATION_REQUIREMENTS_MISSING",
-    `Cannot ${verb} this ${kind} yet. Still required: ${names}.`,
+    `Cannot verify this ${kind} yet. Still required: ${names}.`,
     422,
     missingFields.reduce((acc, f) => ({ ...acc, [f.field_key]: ["Required before activation"] }), {}),
   );
@@ -115,7 +115,7 @@ async function assertActivatable(c, { kind, partyId }) {
   const items = onboarding.map((f) => f.message || f.rule_key);
   throw new AppError(
     "ACTIVATION_REQUIREMENTS_MISSING",
-    `Cannot activate this ${kind} yet. Still required: ${items.join(", ")}.`,
+    `Cannot activate this ${kind} yet. Still to put right: ${items.join(", ")}.`,
     422,
     { registration_status: items },
   );
@@ -146,7 +146,7 @@ async function assertVerifiable(c, { kind, partyId }) {
       422,
     );
   }
-  assertNoMissingFields(kind, evalr.missing_activation_fields || [], "verify");
+  assertNoMissingFields(kind, evalr.missing_activation_fields || []);
   return evalr;
 }
 

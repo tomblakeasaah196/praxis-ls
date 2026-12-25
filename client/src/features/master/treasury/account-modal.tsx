@@ -58,6 +58,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { errMsg, useList, type Row } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
 import { cell } from "@/lib/format";
+import { accountCategoryName } from "@/lib/names";
 import * as api from "@/lib/treasury-api";
 import { missingFields } from "./treasury-helpers";
 import { useCan } from "@/lib/route-access";
@@ -413,7 +414,7 @@ export function AccountModal({
         <optgroup label={tr("Built-in")}>
           {builtIn.map((c) => (
             <option key={c.treasury_category_id} value={c.treasury_category_id}>
-              {c.label}
+              {accountCategoryName(c.label)}
             </option>
           ))}
         </optgroup>
@@ -422,7 +423,7 @@ export function AccountModal({
         <optgroup label={tr("Added by Your Company")}>
           {ours.map((c) => (
             <option key={c.treasury_category_id} value={c.treasury_category_id}>
-              {c.label}
+              {accountCategoryName(c.label)}
             </option>
           ))}
         </optgroup>
@@ -478,8 +479,8 @@ export function AccountModal({
                 <Input
                   id="treasury-category-fixed"
                   value={
-                    category?.label ||
-                    editing?.category_label ||
+                    accountCategoryName(category?.label) ||
+                    accountCategoryName(editing?.category_label) ||
                     editing?.category_code ||
                     ""
                   }
@@ -544,7 +545,7 @@ export function AccountModal({
               <Input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Afriland Main XAF"
+                placeholder={tr("Afriland Main XAF")}
               />
             </Field>
           </div>
@@ -564,6 +565,7 @@ export function AccountModal({
                 <Input
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
+                  // @french:keep a bank's name
                   placeholder="Afriland First Bank"
                 />
               </Field>
@@ -571,6 +573,7 @@ export function AccountModal({
                 <Input
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
+                  // @french:keep a place
                   placeholder="Douala, Bonanjo"
                 />
               </Field>
@@ -604,6 +607,7 @@ export function AccountModal({
                 <Input
                   value={holder}
                   onChange={(e) => setHolder(e.target.value)}
+                  // @french:keep a company's name
                   placeholder="Praxis Sarl"
                 />
               </Field>
@@ -628,7 +632,9 @@ export function AccountModal({
                   <option value="">{tr("Select network…")}</option>
                   <option value="MTN">MTN</option>
                   <option value="ORANGE">Orange</option>
+                  {/* @french:keep the network's own name */}
                   <option value="AIRTEL">Airtel</option>
+                  {/* @french:keep the network's own name */}
                   <option value="MOOV">Moov</option>
                   <option value="OTHER">{tr("Other")}</option>
                 </Select>
@@ -693,7 +699,7 @@ export function AccountModal({
                 <Input
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Yaoundé office"
+                  placeholder={tr("Yaoundé office")}
                 />
               </Field>
               <Field label={tr("Float Limit")} about={tr("The most cash this account should hold at any time.")}>

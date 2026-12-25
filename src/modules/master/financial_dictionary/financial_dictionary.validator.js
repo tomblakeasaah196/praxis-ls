@@ -85,7 +85,7 @@ const requireContainerExtra = (v, ctx) => {
   }
   if (!v.extra?.size) {
     ctx.addIssue({ code: "custom", path: ["extra", "size"],
-      message: "size is required for a container type (the rate-lookup key)" });
+      message: "The size is required for a container type: its rates are looked up by it" });
   }
 };
 

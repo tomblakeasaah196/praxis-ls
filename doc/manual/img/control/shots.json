@@ -1,7 +1,7 @@
 {
   "ctl-ai": {
     "spec": "8e6d42d74ae5e6a7",
-    "source": "2056bd29aae24736",
+    "source": "4d8d688ce834fad0",
     "devices": [
       "desktop"
     ]
@@ -50,7 +50,7 @@
   },
   "ctl-flags": {
     "spec": "1037dbf73eff1f09",
-    "source": "a63aebb682545301",
+    "source": "b5fddc072855c3d9",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "ctl-portal": {
     "spec": "f29c9dd6cffdd0b9",
-    "source": "8f722aae583c3d21",
+    "source": "6ae62d7dbe074db5",
     "devices": [
       "desktop"
     ]

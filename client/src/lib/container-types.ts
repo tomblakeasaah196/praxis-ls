@@ -23,6 +23,9 @@ const FAMILY: Record<string, string> = {
   OTHER: "Other Types",
 };
 
+/** A family as a person reads it: "Flat Rack", not FLATRACK. */
+export const familyName = (code: string): string => (FAMILY[code] ? tr(FAMILY[code]) : code);
+
 /** Group by family, preserving the server's sort order within each group, each
  *  group named as the reader's language has it.
  *  A type with no `family` lands in OTHER rather than vanishing — a tenant
@@ -34,7 +37,7 @@ export function groupTypes(types: DictRef[]): [string, DictRef[]][] {
     if (!out.has(fam)) out.set(fam, []);
     out.get(fam)!.push(t);
   }
-  return [...out].map(([family, list]) => [FAMILY[family] ? tr(FAMILY[family]) : family, list]);
+  return [...out].map(([family, list]) => [familyName(family), list]);
 }
 
 /** The name to show, in the reader's language, then the code. The code is never

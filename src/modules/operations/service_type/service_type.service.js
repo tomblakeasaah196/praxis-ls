@@ -119,14 +119,14 @@ async function codeConflictAsField(fn, code) {
 }
 
 /** Rows shipped by provisioning are protected: renaming is fine, removing isn't. */
-async function assertNotSystem(client, id, verb) {
+async function assertNotSystem(client, id) {
   // Same `repo.get` → `repo.findById` fix as service_type_360.service.js — this
   // repo inherits only the factory's `findById`. Not yet seen in production
   // because it is on the delete/archive path rather than a page load, but it
   // would have thrown the moment anyone tried to remove a service type.
   const row = await repo.findById(client, id);
   if (!row) throw new AppError("NOT_FOUND", "Service type not found", 404);
-  if (row.is_system) throw new AppError("SYSTEM_RECORD", `A system service type cannot be ${verb}`, 422);
+  if (row.is_system) throw new AppError("SYSTEM_RECORD", "A system service type cannot be archived", 422);
   return row;
 }
 
@@ -279,7 +279,7 @@ module.exports = {
    */
   async archive(client, { id, actor = {} }) {
     await assertServiceTypesOnLive(client);
-    await assertNotSystem(client, id, "archived");
+    await assertNotSystem(client, id);
     const webHook = require("../service_type_web/service_type_web.service");
     return atomically(client, async () => {
       const row = await repo.update(client, id, { is_active: false });

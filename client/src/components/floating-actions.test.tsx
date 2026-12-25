@@ -18,6 +18,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { FloatingActions } from "@/components/floating-actions";
 import { useFabFloor } from "@/lib/fab-floor";
+import { setNearby } from "@/features/notes/notes-store";
+import type { NoteRow } from "@/lib/notes-api";
 
 vi.mock("@/components/ai-actions", () => ({ useAiEnabled: () => true }));
 vi.mock("@/components/clock-punch", () => ({ ClockPunch: () => null }));
@@ -99,6 +101,15 @@ describe("the quick-actions menu", () => {
     await userEvent.click(trigger());
     const all = [container, document.body].flatMap((root) => Array.from(root.querySelectorAll("[class]")));
     expect(all.some((el) => /backdrop-blur/.test(String(el.getAttribute("class"))))).toBe(false);
+  });
+
+  it("says that there is already a note about the record on screen", async () => {
+    setNearby({ meeting: null, record: { ref: "dossier:1", label: "SL-2026-0014", notes: [{ note_id: "n1" }] as NoteRow[] } });
+    wrap(<FloatingActions />);
+    await userEvent.click(trigger());
+    expect(screen.getByRole("button", { name: "My Notes. You have a note about SL-2026-0014" })).toBeInTheDocument();
+    act(() => setNearby({ meeting: null, record: { ref: "dossier:2", label: "SL-2026-0015", notes: [] } }));
+    expect(screen.getByRole("button", { name: "My Notes" })).toBeInTheDocument();
   });
 
   it("counts unread messages on the Messages row", async () => {

@@ -696,6 +696,7 @@ export declare namespace countries {
   function sortOrder(code: string): number;
   function requirementsFor(code: string): RegistrationRequirement[];
   function byCode(code: string): Country | undefined;
+  function nameIn(code: string | null | undefined, lang: string): string;
   function phoneCodeFor(code: string): string;
 }
 
@@ -829,6 +830,14 @@ export declare namespace taxRegimes {
   function byCode(code: string): TaxRegime | null;
   function labelFor(code: string, lang?: string): string;
   function hintFor(code: string, lang?: string): string;
+}
+
+/** Names Praxis ships in a company's own lists, English to French. See data/shipped-names.js. */
+export declare namespace shippedNames {
+  const DOCUMENT_TYPES: Readonly<Record<string, string>>;
+  const CLIENT_CATEGORIES: Readonly<Record<string, string>>;
+  const SUPPLIER_CATEGORIES: Readonly<Record<string, string>>;
+  function sayName(list: Readonly<Record<string, string>>, name: string | null | undefined, lang: string): string;
 }
 
 /**
@@ -1511,6 +1520,7 @@ export declare namespace dictionaryPosting {
     direction?: Direction | null;
     fresh?: boolean;
     is_billable?: boolean;
+    language?: "en" | "fr";
   };
   type RuleInput = {
     applies_context: Context;
@@ -1880,7 +1890,11 @@ export type NoteLine = {
   depth: number;
   /** A ticked box. Always false for a line that is not one. */
   done: boolean;
+  /** The task the line became. */
+  task: string | null;
 };
+/** What a note is about: "dossier:<id>", and the name it had when it was linked. */
+export type NoteLink = { ref: string; label: string };
 export type NoteStarredLine = { n: number; text: string; done: boolean };
 export type NoteDigest = {
   /** The title, or the first line when there is none. */
@@ -1899,9 +1913,18 @@ export declare namespace myNote {
   function linesOf(doc: unknown): NoteLine[];
   function digest(note: { title?: string | null; doc: unknown }): NoteDigest;
   function isBlank(note: { title?: string | null; doc: unknown }): boolean;
+  /** The record types a note can be linked to, as entity-route names them. */
+  const LINK_TYPES: readonly string[];
+  const MAX_LINKS: number;
   const save: z.ZodTypeAny;
   const star: z.ZodTypeAny;
   const list: z.ZodTypeAny;
+  const links: z.ZodTypeAny;
+  const around: z.ZodTypeAny;
+  const remind: z.ZodTypeAny;
+  const tidy: z.ZodTypeAny;
+  const speech: z.ZodTypeAny;
+  const pdf: z.ZodTypeAny;
 }
 
 export declare namespace workspaceTask {

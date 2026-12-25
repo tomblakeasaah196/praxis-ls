@@ -9,7 +9,7 @@ import type { NoteDoc } from "@shared";
 import { ApiError } from "@/lib/api-client";
 import { queryClient } from "@/lib/query-client";
 
-const api = vi.hoisted(() => ({ saveNote: vi.fn(), getNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn() }));
+const api = vi.hoisted(() => ({ saveNote: vi.fn(), getNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn(), remindMe: vi.fn(), tidyNote: vi.fn(), keepTidied: vi.fn(), undoTidy: vi.fn() }));
 vi.mock("@/lib/notes-api", () => api);
 vi.mock("@/lib/fault-capture", () => ({ reportFailure: vi.fn() }));
 
@@ -243,4 +243,104 @@ describe("stars, leaving and deleting", () => {
     expect(S.sessionOf(asked)!.load).toBe("missing");
     expect(S.isBlankNote(chosen)).toBe(true);
   });
+});
+
+describe("what a note is about", () => {
+  it("is saved with the note, and with the words kept when there is no connection", async () => {
+    const k = S.startNote();
+    S.link(k, { ref: "dossier:1", label: "SL-2026-0014" });
+    await pass(1000);
+    // A blank note is not kept for having been linked.
+    expect(api.saveNote).not.toHaveBeenCalled();
+    api.saveNote.mockRejectedValueOnce(offline());
+    S.write(k, { title: "Customs hold" });
+    await pass(1000);
+    expect(kept()[0]).toMatchObject({ links: [{ ref: "dossier:1", label: "SL-2026-0014" }] });
+    await pass(4000);
+    expect(api.saveNote.mock.lastCall![1]).toMatchObject({ links: [{ ref: "dossier:1", label: "SL-2026-0014" }] });
+    S.link(k, { ref: "dossier:1", label: "SL-2026-0014" });
+    S.unlink(k, "dossier:1");
+    await pass(1000);
+    expect(api.saveNote.mock.lastCall![1]).toMatchObject({ links: [] });
+  });
+
+  it("adds words that arrive once the note is no longer on screen, under the rest", async () => {
+    const k = S.startNote();
+    S.write(k, { doc: doc("Before") });
+    const { epoch } = S.sessionOf(k)!;
+    S.addLines(k, ["Said while leaving"]);
+    expect(S.sessionOf(k)!.epoch).toBe(epoch + 1);
+    await pass(1000);
+    expect(JSON.stringify(api.saveNote.mock.lastCall![1].doc)).toMatch(/Before.*Said while leaving/);
+  });
+});
+
+describe("Tidy Up", () => {
+  const tidied = (id: string, rev: number, more = {}) => ({ ...row(id), rev, title: "Port visit", doc: doc("Call the transporter"), links: [], remind_at: null, tidy: { at: "2026-12-25T08:00:00Z", kept: false }, ...more });
+  const written = () => {
+    const k = S.startNote();
+    S.write(k, { doc: doc("cal transportr") });
+    return k;
+  };
+
+  it("sends every word typed first, holds the note meanwhile, and puts the answer in its place", async () => {
+    const k = written();
+    let answer: (v: unknown) => void = () => undefined;
+    api.tidyNote.mockReturnValue(new Promise((r) => { answer = r; }));
+    const done = S.tidyUp(k);
+    await pass(0);
+    const s = S.sessionOf(k)!;
+    expect(api.tidyNote).toHaveBeenCalledWith(s.id, 1);
+    expect(s.tidying).toBe(true);
+    S.write(k, { title: "typed meanwhile" });
+    answer({ changed: true, note: tidied(s.id, 2) });
+    expect(await done).toBe(true);
+    expect(S.sessionOf(k)).toMatchObject({ tidying: false, rev: 2, title: "Port visit", tidy: { kept: false }, epoch: s.epoch + 1 });
+    // It came from the server: there is nothing to save.
+    await pass(2000);
+    expect(api.saveNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the note as it was when there is nothing to put right, and when it fails", async () => {
+    const k = written();
+    api.tidyNote.mockResolvedValueOnce({ changed: false, note: {} });
+    expect(await S.tidyUp(k)).toBe(false);
+    api.tidyNote.mockRejectedValueOnce(new ApiError("AI_UNAVAILABLE", "Not now", 503));
+    await expect(S.tidyUp(k)).rejects.toThrow("Not now");
+    expect(S.sessionOf(k)).toMatchObject({ tidying: false, tidy: null });
+    expect(textOf(S.sessionOf(k)!.doc)).toBe("cal transportr");
+  });
+
+  it("does not ask for words the server does not have", async () => {
+    const k = written();
+    api.saveNote.mockRejectedValueOnce(offline());
+    await expect(S.tidyUp(k)).rejects.toMatchObject({ code: "NOTE_NOT_SAVED" });
+    expect(api.tidyNote).not.toHaveBeenCalled();
+  });
+
+  it("keeps the tidied words, or puts back what was typed and says what became of the rest", async () => {
+    const k = written();
+    await S.save(k);
+    const { id } = S.sessionOf(k)!;
+    api.tidyNote.mockResolvedValue({ changed: true, note: tidied(id, 2) });
+    await S.tidyUp(k);
+    api.keepTidied.mockRejectedValueOnce(offline());
+    await expect(S.keepTidied(k)).rejects.toThrow();
+    expect(S.sessionOf(k)!.tidy).toMatchObject({ kept: false });
+    await S.keepTidied(k);
+    expect(S.sessionOf(k)!.tidy).toMatchObject({ kept: true });
+    api.undoTidy.mockResolvedValue({ copy_id: "n2", note: tidied(id, 3, { doc: doc("cal transportr"), tidy: null }) });
+    expect(await S.putMineBack(k)).toBe(true);
+    expect(S.sessionOf(k)).toMatchObject({ rev: 3, tidy: null });
+    expect(textOf(S.sessionOf(k)!.doc)).toBe("cal transportr");
+  });
+});
+
+it("sets a reminder on the note the server has, and shows it", async () => {
+  const k = S.startNote();
+  S.write(k, { title: "Call the bank" });
+  api.remindMe.mockImplementation(async (id: string, at: string | null) => ({ ...row(id), remind_at: at }));
+  expect(await S.remind(k, "2026-12-28T08:00")).toBe("2026-12-28T08:00");
+  expect(api.saveNote).toHaveBeenCalledTimes(1);
+  expect(S.sessionOf(k)!.remindAt).toBe("2026-12-28T08:00");
 });

@@ -195,7 +195,7 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
                     disabled={busy === d.email_draft_id}
                     onClick={() => discard(d)}
                   >
-                    {trc("Discard", "draft")}
+                    {trc("Discard", "email")}
                   </Button>
                 )}
               </>

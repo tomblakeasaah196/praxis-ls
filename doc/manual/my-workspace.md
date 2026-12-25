@@ -925,7 +925,9 @@ the audit log.
 | The list | It sorts itself: your starred notes first, then **Today**, **This Week**, and one group for each month. A note with tick boxes shows how many are done, such as *1 of 3 done* |
 | **Recently Deleted** | What you deleted in the last 30 days |
 | The note | Its title and its words |
-| The row under the note | **Star This Line**, **Tick Box**, **Bullets**, **Heading**, **Bold** and **Highlight** |
+| The row under the note | **Star This Line**, **Tick Box**, **Bullets**, **Heading**, **Bold** and **Highlight**, then what Praxis can do with your words: **Make a Task**, **Speak** and **Tidy Up** |
+| **Note Actions** | **Remind Me…**, **Send Note…**, **Download as PDF** and **Delete Note** |
+| **Ask Praxis AI About My Notes** | Finds an answer in what you wrote |
 | **Saved** | Your note is safe. There is no save button: it saves by itself as you write |
 
 Your notes are the same on your computer and your phone, and the same in LIVE and in TEST.
@@ -960,6 +962,91 @@ Press the star again to take it off.
 2. Write what is to be done, and press `Enter` for the next one. Press `Enter` on an empty box to stop.
 3. Press a box to tick it. The line is struck through.
 
+### Take Notes of a Meeting or About a File {#ws-notes-link}
+
+In a meeting that is in your [Calendar](/workspace/calendar), or up to ten minutes before it, a blank note
+offers **Notes for** and its name. Press it: the note takes the meeting's title, its time and place, and who is in
+it, and you write under that.
+
+With an operations file, a client, an invoice, a purchase order or a supplier invoice on screen, a blank note
+offers **Link to** and its name. Press it, and the note is about that record. For a note you have already
+begun, both are in **Note Actions**.
+
+On a phone, the record covers the floating button. Close the record, then open My Notes: the link to it is still
+offered for five minutes.
+
+When you open the record again, a dot on **My Notes** in the rail says that you have a note about it, and that
+note is at the top of your list. Press the name under the title to open the record, or the cross beside it to
+remove the link.
+
+A link does not share the note. Links are offered in LIVE only, because the files in TEST are not real ones.
+
+![A note about a call and an operations file](shot:ws-notes-link)
+
+### Make a Line into a Task {#ws-notes-task needs="MOD-00A create"}
+
+1. Put the cursor on the line, then press **Make a Task**.
+2. The task form opens with the line as its **Title**, and with the operations file when the note is linked to
+   one. Fill in the rest as in [Add a Task](#ws-task-new), then press **Add Task**.
+
+The line now shows how the task is getting on, such as *To Do*, and it changes as the task does. Press it to open
+the task. The person who does the task sees the task, never your note.
+
+### Be Reminded {#ws-notes-remind}
+
+1. Press **Note Actions**, then **Remind Me…**.
+2. Press **In 1 Hour**, **Tomorrow at 8:00** or **Monday at 8:00**. For any other moment, fill in **Another Time**
+   and press **Set Reminder**.
+
+At that time the bell and your phone show the note's name; press it to open the note. An email about it says only
+that you have a reminder. To take it off, open **Remind Me…** again and press **Remove Reminder**.
+
+### Send a Note or Download It {#ws-notes-send}
+
+1. Press **Note Actions**, then **Send Note…**.
+2. Choose **Whole Note** or **Only Starred Lines**. Read what they will read, and change it as you like: your
+   note stays as it is.
+3. Press **Send in Chat**, then **Send** beside the conversation. Or press **Write an Email**, which opens a new
+   message with the words in it.
+
+They receive a copy of the words. They cannot open the note, and what you change in it later does not reach them.
+
+**Download as PDF** makes a page with your company's letterhead, for a file or a printer.
+
+### Speak Instead of Typing {#ws-notes-speak}
+
+1. Put the cursor where the words should go, and press **Speak**. The first time, allow the microphone.
+2. Speak, in French or in English, for up to five minutes. The time shows beside the note.
+3. Press **Stop and Write It Down**. The words are written at the cursor.
+
+The recording is turned into text and not kept. **Speak** and **Tidy Up** show only when your company has switched
+Praxis AI on.
+
+### Let Praxis AI Tidy a Note {#ws-notes-tidy}
+
+After a meeting taken down in a hurry, press **Tidy Up**. Praxis AI corrects the spelling, finishes half words,
+groups the lines under short headings and gives a tick box to what has to be done. It adds nothing, leaves no
+line out and keeps your stars.
+
+The tidied note takes the place of yours, with two buttons under it:
+
+- **Keep**: you are happy with it.
+- **Put Mine Back**: your own words return as they were. If you wrote something since, it is kept as a second
+  note.
+
+After **Keep**, your own words are still there for 30 days: press **Note Actions**, then **Undo Tidy Up**.
+
+![A note Praxis AI has tidied](shot:ws-notes-tidy)
+
+### Ask Praxis AI About Your Notes {#ws-notes-ask}
+
+Press **Ask Praxis AI About My Notes** under the list, finish the question, and send it: *In my notes: what did the
+client say about the delivery date?* Praxis AI reads your own notes, nobody else's, and says which note the answer
+came from.
+
+> **Important:** Your notes and the answers stay yours. The question itself can be read by the administrators who
+> watch over the use of Praxis AI, as with any question you ask it.
+
 ### On a Phone {#ws-notes-phone}
 
 My Notes takes the whole screen. Press the arrow at the top left for your list of notes, and the cross at the
@@ -992,6 +1079,15 @@ reads them in between.
 | This note could not be opened. | Praxis could not be reached. | Press **Try Again**. |
 | This note is too long. Start a second one. | A note holds about 100,000 characters, some 40 pages. | Press **New Note** and go on there. |
 | Your notebook is full. Delete some notes you no longer need. | You have 5,000 notes. | Delete some. |
+| Put the cursor on the line to make into a task. | The cursor is on an empty line, or not in the note. | Press the line, then **Make a Task**. |
+| Choose a time that is still to come. | The reminder's time has passed. | Choose a later one. |
+| The microphone could not be used. Allow it in your browser settings, or type instead. | Your browser blocks the microphone for Praxis. | Allow it in the browser, or type. |
+| No words were heard. Try again, closer to the microphone. | The recording had no speech in it. | Record it again, closer. |
+| Speaking is not set up for your company yet. Type instead, or ask an administrator to set it up. | Your company has not chosen the service that turns speech into text. | Type, or ask an administrator. |
+| There was nothing to put right. Your note is as you wrote it. | Praxis AI found nothing to correct. | Nothing. |
+| Praxis AI could not put this note in order. Your note is as you wrote it. | What it proposed left a line out or added one, so it was refused. | Try again, or leave the note as it is. |
+| This note is too long to tidy in one go. Split it in two, then tidy each one. | Tidy Up takes a few pages at a time. | Move half of it to a new note. |
+| This month's AI budget is used up. Your note is as you wrote it. | Your company's budget for Praxis AI is spent. | Ask an administrator, or wait for next month. |
 | A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost. | You are signing out while offline. | Press **Cancel**, and sign out when you are connected again. |
 
 #### Related
@@ -2827,13 +2923,46 @@ as: brice
 device: desktop
 do:
   - click: radio "Starred Lines"
-  - wait: button "Class 3 and class 8 never share a container"
+  - wait: button "They hold the container free of charge until 5 December"
 crop: viewport
 sources: client/src/features/notes
 marks:
   1: radio "Starred Lines" | Every line you starred
-  2: button "Class 3 and class 8 never share a container" | Press a line to open its note
+  2: button "They hold the container free of charge until 5 December" | Press a line to open its note
   3: button "Star Note" | Keeps the whole note at the top of the list
+```
+
+```shot ws-notes-link
+open: /workspace/notes?note=5a3c1f00-0000-4000-8000-000000000006
+as: brice
+device: desktop
+do:
+  - wait: textbox "Title"
+  - click: button "Note Actions"
+  - wait: menuitem "Remind Me…"
+crop: viewport
+sources: client/src/features/notes
+marks:
+  1: span:has(> button[aria-label="Remove the link to SBX-2026-0001"]) | What the note is about: press the name to open it
+  2: menuitem "Remind Me…" | Rings at the time you choose
+  3: menuitem "Send Note…" | By chat or by email, read before it goes
+  4: menuitem "Download as PDF" | With your company's letterhead
+```
+
+```shot ws-notes-tidy
+open: /workspace/notes?note=5a3c1f00-0000-4000-8000-000000000005
+as: brice
+device: desktop
+do:
+  - wait: button "Put Mine Back"
+crop: viewport
+sources: client/src/features/notes
+marks:
+  1: button "Keep" | You are happy with it
+  2: button "Put Mine Back" | Your own words return
+  3: button "Speak" | Your voice, written at the cursor
+  4: button "Tidy Up" | Corrects and puts in order
+  5: button "Ask Praxis AI About My Notes" | Finds an answer in your own notes
 ```
 
 ```shot ws-notes-phone

@@ -180,6 +180,11 @@ function buildSources(reads) {
       help.push(...helpSources(r.result));
       continue;
     }
+    // The person's own notes: each its own chip, opening that note.
+    if (r.actionKey === "search_my_notes" && r.result && Array.isArray(r.result.notes) && r.result.notes.length) {
+      help.push(...r.result.notes.slice(0, 3).map((n) => ({ label: String(n.title).slice(0, 60), href: n.link, kind: "record" })));
+      continue;
+    }
     const screen = screenFor(r.actionKey);
     if (!screen) continue;
 
@@ -209,9 +214,10 @@ function buildSources(reads) {
       kind: rows === null ? "report" : "record",
     });
   }
-  // The Help Center's sections and moments: each its own chip, opening the guide
-  // at its step or the player at its second. Already cut to this person by the
-  // read itself (help.ai.js), so nothing here can cite what they may not open.
+  // The Help Center's sections and moments, and the person's own notes: each its
+  // own chip, opening the guide at its step, the player at its second or that
+  // note. Already cut to this person by the read itself (help.ai.js,
+  // notes.ai.js), so nothing here can cite what they may not open.
   const seen = new Set(out.map((x) => x.href));
   for (const h of help) {
     if (seen.has(h.href)) continue;

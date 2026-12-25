@@ -17,7 +17,7 @@
  * Clients list's "To review" queue (every upload waiting for operations).
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { tenant, tenantDownload } from "@/lib/api-client";
 import { errMsg, useList } from "@/lib/use-resource";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
@@ -398,7 +398,7 @@ export function AskModal({
               <option value="">{tr("Choose…")}</option>
               {(types || []).map((d) => (
                 <option key={d.code} value={d.code}>
-                  {d.name_en || d.name_fr || d.code}
+                  {localName(d.name_en, d.name_fr) || d.code}
                 </option>
               ))}
             </Select>

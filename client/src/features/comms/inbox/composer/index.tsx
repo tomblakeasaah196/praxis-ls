@@ -1279,7 +1279,7 @@ export function Composer({
               away. */}
           {draftId && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>
-              {trc("Discard", "draft")}
+              {trc("Discard", "email")}
             </Button>
           )}
         </span>

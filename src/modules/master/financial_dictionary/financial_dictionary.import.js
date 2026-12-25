@@ -30,28 +30,88 @@
 "use strict";
 
 const ExcelJS = require("exceljs");
-const { buildWorkbook } = require("../../../services/spreadsheet");
-const { IMPORT_COLUMNS, CATEGORIES, DIRECTIONS, APPLICABILITIES, RECEIPTS } = require("./financial_dictionary.rules");
+const { buildWorkbook, wordedColumn, foldHeader, headerKeys } = require("../../../services/spreadsheet");
+const { IMPORT_COLUMNS } = require("./financial_dictionary.rules");
 const { AppError } = require("../../../utils/errors");
 
 const SHEET_ITEMS = "Items";
-const SHEET_REF = "Reference";
 const SHEET_REJECTED = "Rejected";
 const MAX_ROWS = 2000;
 /** The sample row's description: a row carrying it is the sample, never data. */
 const SAMPLE_DESCRIPTION = "Example row: delete before importing.";
 
+/** What the two files say around their columns, in each language. */
+const WORDS = {
+  en: {
+    items: SHEET_ITEMS, rejected: SHEET_REJECTED, title: "Financial Dictionary Import Template", rejectedTitle: "Financial Dictionary Rejected Rows",
+    row: "Sheet row", why: "Why rejected", yesNo: ["Y", "N"], sample: SAMPLE_DESCRIPTION, letter: (l) => `code letter ${l}`,
+    category: "Category", direction: "Direction", applicability: "Applicability", receipt: "Receipt requirement", service: "Service type key",
+    account: "Postable account", tax: "Tax code", subcategory: "Sub-category", unit: "Unit", proof: "Proof source", provider: "Provider kind",
+  },
+  fr: {
+    items: "Lignes", rejected: "Lignes rejetées", title: "Modèle d'importation du dictionnaire financier", rejectedTitle: "Lignes rejetées du dictionnaire financier",
+    row: "Ligne de la feuille", why: "Motif du rejet", yesNo: ["O", "N"], sample: "Ligne d'exemple : à supprimer avant l'importation.", letter: (l) => `lettre du code : ${l}`,
+    category: "Catégorie", direction: "Nature", applicability: "Applicabilité", receipt: "Reçu à fournir", service: "Clé de service",
+    account: "Compte imputable", tax: "Code de taxe", subcategory: "Sous-catégorie", unit: "Unité", proof: "Source du justificatif", provider: "Type de prestataire",
+  },
+};
+const SAMPLES = new Set(Object.values(WORDS).map((w) => w.sample));
+
+/** A fixed list's code as `lang` writes it in a cell: the code itself in English, the screen's word in French. */
+const wordFor = (column, code, lang) => (lang === "fr" && column.fr.words && column.fr.words[code]) || code;
+
+/** A cell of a fixed list back to its code; anything that is not one of its words stays as it was typed. */
+function codeFor(column, typed) {
+  if (!column.fr.words) return typed;
+  const said = foldHeader(typed);
+  const hit = Object.entries(column.fr.words).find(([, word]) => foldHeader(word) === said);
+  return hit ? hit[0] : typed;
+}
+
 /** The template's column list: the IMPORT_COLUMNS contract, plus the enum
  *  dropdowns the rules define (a `bool` column is a Y/N list). Column keys,
  *  header text and the sheet names are frozen — parsers and docs key on them. */
-function templateColumns() {
-  return IMPORT_COLUMNS.map((c) => ({
-    header: c.header,
-    key: c.key,
-    width: c.width || 18,
-    ...(c.enum ? { list: c.enum } : {}),
-    ...(c.bool ? { list: ["Y", "N"] } : {}),
-  }));
+function templateColumns(lang) {
+  return IMPORT_COLUMNS.map((c) => {
+    const { header, width } = wordedColumn(c, lang);
+    return {
+      header,
+      key: c.key,
+      width: width || 18,
+      ...(c.enum ? { list: c.enum.map((code) => wordFor(c, code, lang)) } : {}),
+      ...(c.bool ? { list: WORDS[lang].yesNo } : {}),
+    };
+  });
+}
+
+/** The worked example, in the words `lang` writes its lists with. */
+function sampleRow(lang) {
+  const w = WORDS[lang];
+  const [yes, no] = w.yesNo;
+  const row = {
+    label_fr: "Frais portuaires (THC)",
+    label_en: "Port charges (THC)",
+    category: "disbursement",
+    direction: "DISBURSEMENT",
+    subcategory: "THC",
+    applicability_mode: "ANY_OPERATIONS",
+    unit_of_measure: "CONTAINER_20",
+    default_price: 85000,
+    currency: "XAF",
+    is_billable: yes,
+    provider_kind: "PORT_TERMINAL",
+    proof_source: "PORT_TERMINAL",
+    receipt_requirement: "ALWAYS_REQUIRED",
+    requires_justification: no,
+    disbursement_vat_transparent: yes,
+    description: w.sample,
+    purchase_debit: "4731",
+    purchase_credit: "4011",
+    sale_debit: "4111",
+    sale_credit: "4731",
+  };
+  for (const c of IMPORT_COLUMNS) if (c.enum && row[c.key]) row[c.key] = wordFor(c, row[c.key], lang);
+  return row;
 }
 
 /**
@@ -62,68 +122,53 @@ function templateColumns() {
  * a dropdown that does nothing.
  *
  * No cover sheet: row 1 of the Items sheet IS the header contract, and the
- * parser (here) plus the error file key on it staying put.
+ * parser (here) plus the error file key on it staying put. `lang` is the
+ * language of the person who downloads it.
  */
-async function buildTemplate({ context = null, accounts = [], taxCodes = [], serviceTypes = [], refs = {} } = {}) {
+async function buildTemplate({ context = null, accounts = [], taxCodes = [], serviceTypes = [], refs = {}, lang = "en" } = {}) {
+  const w = WORDS[lang];
+  const said = (r) => (lang === "fr" ? r.name_fr || r.name_en : r.name_en || r.name_fr) || "";
+  const codes = (list) => (list || []).map((r) => [r.code, said(r)]);
+  const column = (key) => IMPORT_COLUMNS.find((c) => c.key === key);
+  const words = (key, about = () => "") => column(key).enum.map((code) => [wordFor(column(key), code, lang), about(code)]);
   return buildWorkbook({
+    language: lang,
     sheets: [
       {
-        name: SHEET_ITEMS,
-        title: "Financial Dictionary Import Template",
-        columns: templateColumns(),
+        name: w.items,
+        title: w.title,
+        columns: templateColumns(lang),
         validateRows: MAX_ROWS,
         // One worked example, in the muted fill so it reads as a sample and not
         // data. Deleting it is a one-row delete; guessing the shape of 27
         // columns is not. It must be a row the import ACCEPTS (services audit
         // FD-01): a billable débours with its purchase and its Sale rule. One
-        // left in by mistake is skipped by its description (SAMPLE_DESCRIPTION).
-        sample: {
-          label_fr: "Frais portuaires (THC)",
-          label_en: "Port charges (THC)",
-          category: "disbursement",
-          direction: "DISBURSEMENT",
-          subcategory: "THC",
-          applicability_mode: "ANY_OPERATIONS",
-          unit_of_measure: "CONTAINER_20",
-          default_price: 85000,
-          currency: "XAF",
-          is_billable: "Y",
-          provider_kind: "PORT_TERMINAL",
-          proof_source: "PORT_TERMINAL",
-          receipt_requirement: "ALWAYS_REQUIRED",
-          requires_justification: "N",
-          disbursement_vat_transparent: "Y",
-          description: SAMPLE_DESCRIPTION,
-          purchase_debit: "4731",
-          purchase_credit: "4011",
-          sale_debit: "4111",
-          sale_credit: "4731",
-        },
+        // left in by mistake is skipped by its description (SAMPLES).
+        sample: sampleRow(lang),
       },
     ],
     reference: [
-      { title: "Category", values: CATEGORIES.map((c) => [c, ""]) },
-      { title: "Direction", values: DIRECTIONS.map((d) => [d, `code letter ${d[0]}`]) },
-      { title: "Applicability", values: APPLICABILITIES.map((a) => [a, ""]) },
-      { title: "Receipt requirement", values: RECEIPTS.map((r) => [r, ""]) },
-      { title: "Service type key", values: serviceTypes.map((s) => [s.key, s.name_en || s.name_fr || ""]) },
-      { title: "Postable account", values: accounts.map((a) => [a.code, a.label_fr || ""]) },
-      { title: "Tax code", values: taxCodes.map((t) => [t.code, t.rate_percent === null || t.rate_percent === undefined ? "" : `${t.rate_percent}%`]) },
-      { title: "Sub-category", values: (refs.SUBCATEGORY || []).map((r) => [r.code, r.name_en || r.name_fr]) },
-      { title: "Unit", values: (refs.UNIT || []).map((r) => [r.code, r.name_en || r.name_fr]) },
-      { title: "Proof source", values: (refs.PROOF_SOURCE || []).map((r) => [r.code, r.name_en || r.name_fr]) },
-      { title: "Provider kind", values: (refs.PROVIDER_KIND || []).map((r) => [r.code, r.name_en || r.name_fr]) },
+      { title: w.category, values: words("category") },
+      { title: w.direction, values: words("direction", (code) => w.letter(code[0])) },
+      { title: w.applicability, values: words("applicability_mode") },
+      { title: w.receipt, values: words("receipt_requirement") },
+      { title: w.service, values: serviceTypes.map((s) => [s.key, said(s)]) },
+      { title: w.account, values: accounts.map((a) => [a.code, a.label_fr || ""]) },
+      { title: w.tax, values: taxCodes.map((t) => [t.code, t.rate_percent === null || t.rate_percent === undefined ? "" : `${t.rate_percent}%`]) },
+      { title: w.subcategory, values: codes(refs.SUBCATEGORY) },
+      { title: w.unit, values: codes(refs.UNIT) },
+      { title: w.proof, values: codes(refs.PROOF_SOURCE) },
+      { title: w.provider, values: codes(refs.PROVIDER_KIND) },
     ],
     context,
   });
 }
 
-const HEADER_TO_KEY = new Map(IMPORT_COLUMNS.map((c) => [c.header.toLowerCase().trim(), c.key]));
-// Also accept the bare key as a header, so a sheet exported from the error file
-// (or built by hand from the docs) still parses.
-for (const c of IMPORT_COLUMNS) HEADER_TO_KEY.set(c.key.toLowerCase(), c.key);
-// …and the header without its "*" required marker.
-for (const c of IMPORT_COLUMNS) HEADER_TO_KEY.set(c.header.toLowerCase().replace(/\s*\*\s*$/, "").trim(), c.key);
+// Either language's header, with or without its "*" required marker, and the
+// bare key, so a sheet exported from the error file (or built by hand from the
+// docs) still parses.
+const HEADER_TO_KEY = headerKeys(IMPORT_COLUMNS);
+const COLUMN = new Map(IMPORT_COLUMNS.map((c) => [c.key, c]));
 
 /** ExcelJS hands back rich text / formula objects for some cells; flatten them. */
 function cellText(v) {
@@ -142,10 +187,11 @@ function cellText(v) {
 /**
  * Parse an uploaded workbook into header-keyed rows.
  *
- * Reads the sheet named "Items" if present, else the first sheet — a user who
- * copies the rows into a new workbook should not be told their file is
- * unreadable. Rows keep `__row`, the real spreadsheet row number, so every
- * rejection points at the line they can see on screen.
+ * Reads the sheet named "Items" (« Lignes ») if present, else the first sheet —
+ * a user who copies the rows into a new workbook should not be told their file
+ * is unreadable. Rows keep `__row`, the real spreadsheet row number, so every
+ * rejection points at the line they can see on screen. A French word of a fixed
+ * list is read as its code here, so nothing after this knows two languages.
  *
  * UNCHANGED BY THE TEMPLATE FOLD: header aliases (the "*" required marker, the
  * bare key) and every rule about what a row is stay exactly here.
@@ -157,13 +203,13 @@ async function parseUpload(buffer) {
   } catch {
     throw new AppError("BAD_FILE", "That file could not be read as an .xlsx workbook", 422);
   }
-  const ws = wb.getWorksheet(SHEET_ITEMS) || wb.worksheets[0];
+  const ws = wb.getWorksheet(WORDS.en.items) || wb.getWorksheet(WORDS.fr.items) || wb.worksheets[0];
   if (!ws) throw new AppError("BAD_FILE", "The workbook has no sheets", 422);
 
   const headerRow = ws.getRow(1);
   const colKey = new Map();
   headerRow.eachCell((cell, col) => {
-    const key = HEADER_TO_KEY.get(String(cellText(cell.value)).toLowerCase().trim());
+    const key = HEADER_TO_KEY.get(foldHeader(cellText(cell.value)));
     if (key) colKey.set(col, key);
   });
   if (colKey.size === 0) {
@@ -180,12 +226,12 @@ async function parseUpload(buffer) {
     const obj = { __row: rowNumber };
     let any = false;
     for (const [col, key] of colKey) {
-      const v = cellText(row.getCell(col).value);
+      const v = codeFor(COLUMN.get(key), cellText(row.getCell(col).value));
       obj[key] = v;
       if (String(v).trim() !== "") any = true;
     }
     if (!any) return;
-    if (String(obj.description || "").trim() === SAMPLE_DESCRIPTION) { sampleSkipped += 1; return; }
+    if (SAMPLES.has(String(obj.description || "").trim())) { sampleSkipped += 1; return; }
     if (rows.length >= MAX_ROWS) { truncated += 1; return; }
     rows.push(obj);
   });
@@ -201,22 +247,26 @@ async function parseUpload(buffer) {
  * destroy the very thing they need to correct. Rendered by the shared builder
  * (brand header, injection lock on the raw text) with the reason column
  * emphasised and wrapped; no cover, because this file exists to be re-uploaded.
+ * The reasons arrive in the words the reader saw on the screen.
  */
-async function buildErrorFile(rejected = [], context = null) {
+async function buildErrorFile(rejected = [], context = null, { lang = "en" } = {}) {
+  const w = WORDS[lang];
+  const columns = IMPORT_COLUMNS.map((c) => ({ ...wordedColumn(c, lang), key: c.key }));
   return buildWorkbook({
+    language: lang,
     sheets: [
       {
-        name: SHEET_REJECTED,
-        title: "Financial Dictionary Rejected Rows",
+        name: w.rejected,
+        title: w.rejectedTitle,
         columns: [
-          { header: "Sheet row", key: "__row", width: 10 },
-          { header: "Why rejected", key: "__why", width: 60, wrap: true, emphasis: true },
-          ...IMPORT_COLUMNS.map((c) => ({ header: c.header, key: c.key, width: c.width || 18 })),
+          { header: w.row, key: "__row", width: lang === "fr" ? 18 : 10 },
+          { header: w.why, key: "__why", width: 60, wrap: true, emphasis: true },
+          ...columns.map((c) => ({ header: c.header, key: c.key, width: c.width || 18 })),
         ],
         freeze: { x: 2, y: 1 },
         rows: rejected.map((r) => {
           const values = { __row: r.row, __why: (r.reasons || []).join(" · ") };
-          for (const c of IMPORT_COLUMNS) values[c.key] = (r.raw && r.raw[c.key]) !== undefined ? r.raw[c.key] : "";
+          for (const c of IMPORT_COLUMNS) values[c.key] = (r.raw && r.raw[c.key]) !== undefined ? wordFor(c, r.raw[c.key], lang) : "";
           return values;
         }),
       },
@@ -225,4 +275,4 @@ async function buildErrorFile(rejected = [], context = null) {
   });
 }
 
-module.exports = { buildTemplate, parseUpload, buildErrorFile, SHEET_ITEMS, SHEET_REF, SHEET_REJECTED, MAX_ROWS, SAMPLE_DESCRIPTION };
+module.exports = { buildTemplate, parseUpload, buildErrorFile, MAX_ROWS, WORDS };

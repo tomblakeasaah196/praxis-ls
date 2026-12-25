@@ -38,11 +38,11 @@ import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { openHelp } from "@/features/help/help-bus";
-import { toggleNotes } from "@/features/notes/notes-store";
+import { toggleNotes, useNearby } from "@/features/notes/notes-store";
 import {
   getDrawerState, minimiseCommsDrawer, openCommsDrawer, tabOfEntry,
 } from "@/features/comms/drawer/drawer-store";
-import { screenLang, trIn } from "@/lib/i18n";
+import { screenLang, trIn, tv } from "@/lib/i18n";
 
 type IP = React.SVGProps<SVGSVGElement>;
 const s = (p: IP) => ({
@@ -97,6 +97,8 @@ export type QuickAction = {
   onSelect: () => void;
   /** Drawn in the brand's accent. My Notes alone (owner, 25/12/2026): one accent stands out, three do not. */
   accent?: boolean;
+  /** Something is waiting behind it: a dot, and what it is in words. */
+  waiting?: string;
 };
 
 /**
@@ -117,6 +119,8 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
   const canOpen = useCanOpenRoute();
   const navigate = useNavigate();
   const lang = screenLang();
+  const noted = useNearby()?.record;
+  const waiting = noted?.notes.length ? tv("You have a note about {{name}}", { name: noted.label }) : undefined;
 
   return React.useMemo(() => {
     const done = () => onDone?.();
@@ -128,6 +132,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
       label: trIn(lang, "My Notes"),
       Icon: NotesIcon,
       accent: true,
+      waiting,
       onSelect: () => {
         toggleNotes();
         done();
@@ -199,5 +204,5 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
       },
     });
     return list;
-  }, [aiEnabled, canOpen, navigate, onDone, lang]);
+  }, [aiEnabled, canOpen, navigate, onDone, lang, waiting]);
 }

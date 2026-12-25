@@ -169,23 +169,37 @@
       "phone"
     ]
   },
+  "ws-notes-link": {
+    "spec": "ed4c291cb4a009b3",
+    "source": "19d7c9f423000ea7",
+    "devices": [
+      "desktop"
+    ]
+  },
   "ws-notes-phone": {
     "spec": "c266b2c0e1eb13ab",
-    "source": "021192378a83d775",
+    "source": "99ce3cf7f3bdfadc",
     "devices": [
       "phone"
     ]
   },
   "ws-notes-starred": {
-    "spec": "d4c7f94735130bc4",
-    "source": "264f8973da521fe4",
+    "spec": "a7e0044ceb10d35e",
+    "source": "19d7c9f423000ea7",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-notes-tidy": {
+    "spec": "7fe35c51050d082e",
+    "source": "19d7c9f423000ea7",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-window": {
     "spec": "ec757bb650908a71",
-    "source": "337723924e89df3f",
+    "source": "7f1ed30cad03f841",
     "devices": [
       "desktop"
     ]

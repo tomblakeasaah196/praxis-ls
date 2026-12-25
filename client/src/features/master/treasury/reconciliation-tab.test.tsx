@@ -172,7 +172,7 @@ describe("Treasury · reconciliation tab", () => {
     await screen.findByText(/new statement layout/i);
 
     // The map is editable per field...
-    expect(await screen.findByLabelText("booking_date")).toHaveValue("Date d'operation");
+    expect(await screen.findByLabelText("Booking Date")).toHaveValue("Date d'operation");
     // ...and the parsed RESULT is shown beside it, which is the only way a
     // treasurer can tell a wrong map from a right one.
     expect(screen.getByText(/VIR RECU DUPONT SARL/)).toBeInTheDocument();

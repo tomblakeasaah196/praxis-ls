@@ -3545,7 +3545,7 @@ export function EntityDossier({
                 card={(a) => (
                   <RecordCard
                     title={a.label}
-                    subtitle={[labelOf(ACCOUNT_KIND, a.kind), a.momo_network].filter(Boolean).join(" · ")}
+                    subtitle={[labelOf(ACCOUNT_KIND, a.kind, "account"), a.momo_network].filter(Boolean).join(" · ")}
                     pills={
                       <>
                         <Pill tone="blue">{tr("Primary")}</Pill>
@@ -3582,7 +3582,7 @@ export function EntityDossier({
                     <Pill tone="blue">{tr("Primary")}</Pill>
                   </Td>
                   <Td>
-                    {labelOf(ACCOUNT_KIND, primary.kind)}
+                    {labelOf(ACCOUNT_KIND, primary.kind, "account")}
                     {primary.momo_network ? ` · ${primary.momo_network}` : ""}
                   </Td>
                   <Td>

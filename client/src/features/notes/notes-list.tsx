@@ -11,8 +11,11 @@ import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/notes-api";
 import type { NoteRow } from "@/lib/notes-api";
 import { errMsg } from "@/lib/use-resource";
+import { useCanOpenRoute } from "@/lib/route-access";
+import { useIsCompact } from "@/lib/use-media-query";
+import { useAiEnabled } from "@/components/ai-actions";
 import { Button } from "@/components/ui/button";
-import { ArrowLeftIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ClockIcon, PlusIcon, SearchIcon, SparklesIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,10 +23,11 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useDebounced } from "@/lib/use-debounced";
+import { ringsAt } from "./remind-times";
 import { groupNotes, whenOf } from "./note-groups";
 import { StarIcon } from "./note-icons";
 import { LINES_KEY, LIST_KEY, refreshLists } from "./note-sessions";
-import { newNote, openNote, showView, type NotesView } from "./notes-store";
+import { closeNotes, newNote, openNote, showView, useNearby, type NotesView } from "./notes-store";
 
 function Row({ note, current, onOpen }: { note: NoteRow; current: boolean; onOpen: () => void }) {
   return (
@@ -39,6 +43,7 @@ function Row({ note, current, onOpen }: { note: NoteRow; current: boolean; onOpe
       >
         <span className="flex items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{note.label}</span>
+          {ringsAt(note.remind_at) && <ClockIcon width={13} height={13} aria-label={tr("Has a reminder")} className="shrink-0 text-muted-foreground" />}
           {note.is_starred && <StarIcon filled width={13} height={13} className="shrink-0 text-primary-mark" />}
         </span>
         <span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -72,6 +77,7 @@ function Loading() {
 function Notes({ q, trash, currentId }: { q: string; trash: boolean; currentId: string | null }) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  const record = useNearby()?.record;
   const list = useInfiniteQuery({
     queryKey: [...LIST_KEY, trash ? "trash" : "notes", q],
     queryFn: ({ pageParam }) => api.listMyNotes({ q, view: trash ? "trash" : "notes", before: pageParam }),
@@ -113,14 +119,18 @@ function Notes({ q, trash, currentId }: { q: string; trash: boolean; currentId: 
   if (list.isPending) return <Loading />;
   if (list.isError && !list.data) return <ErrorState message={errMsg(list.error)} />;
   const pages = list.data.pages;
-  const starred = pages[0].starred;
+  // What was written about the record on the screen behind comes first: it is
+  // most likely what the window was opened for.
+  const about = !q && !trash && record?.notes.length ? record : null;
+  const above = new Set(about?.notes.map((n) => n.note_id));
+  const starred = pages[0].starred.filter((n) => !above.has(n.note_id));
   // A starred note is on top, and not a second time under its date.
-  const rest = pages.flatMap((p) => p.notes).filter((n) => q || trash || !n.is_starred);
+  const rest = pages.flatMap((p) => p.notes).filter((n) => q || trash || (!n.is_starred && !above.has(n.note_id)));
 
   return (
     <div ref={box} onScroll={more} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-2">
       {confirmDialog}
-      {!starred.length && !rest.length && (
+      {!about && !starred.length && !rest.length && (
         <Nothing>{q ? tr("No note holds these words.") : trash ? tr("Nothing here.") : tr("Your notes will show here as you write them.")}</Nothing>
       )}
       {trash ? (
@@ -143,6 +153,13 @@ function Notes({ q, trash, currentId }: { q: string; trash: boolean; currentId: 
         </ul>
       ) : (
         <>
+          {about && (
+            <Group label={tv("About {{name}}", { name: about.label })}>
+              {about.notes.map((n) => (
+                <Row key={n.note_id} note={n} current={n.note_id === currentId} onOpen={() => openNote(n.note_id)} />
+              ))}
+            </Group>
+          )}
           {starred.length > 0 && (
             <Group label={trc("Starred", "note")}>
               {starred.map((n) => (
@@ -213,6 +230,30 @@ function SearchBox({ q, onQ }: { q: string; onQ: (q: string) => void }) {
   );
 }
 
+const FOOT =
+  "flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/**
+ * Opens Praxis AI with the question begun, for the person to finish: it finds
+ * the note by what it says, in their own notes only (notes.ai.js).
+ */
+function AskAi({ q }: { q: string }) {
+  const ai = useAiEnabled();
+  const canOpen = useCanOpenRoute();
+  const compact = useIsCompact();
+  if (!ai || !canOpen("/ai")) return null;
+  const ask = () => {
+    if (compact) closeNotes();
+    window.dispatchEvent(new CustomEvent("praxis:open-copilot", { detail: { draft: `${tr("In my notes:")} ${q}` } }));
+  };
+  return (
+    <button type="button" onClick={ask} className={FOOT}>
+      <SparklesIcon width={14} height={14} />
+      {tr("Ask Praxis AI About My Notes")}
+    </button>
+  );
+}
+
 export function NotesList({ view, q, onQ, currentId }: { view: NotesView; q: string; onQ: (q: string) => void; currentId: string | null }) {
   if (view === "trash") {
     return (
@@ -247,14 +288,13 @@ export function NotesList({ view, q, onQ, currentId }: { view: NotesView; q: str
         {view === "notes" && <SearchBox q={q} onQ={onQ} />}
       </div>
       {view === "starred" ? <StarredLines /> : <Notes q={q} trash={false} currentId={currentId} />}
-      <button
-        type="button"
-        onClick={() => showView("trash")}
-        className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <TrashIcon width={14} height={14} />
-        {tr("Recently Deleted")}
-      </button>
+      <div className="shrink-0 border-t border-border py-0.5">
+        <AskAi q={q} />
+        <button type="button" onClick={() => showView("trash")} className={FOOT}>
+          <TrashIcon width={14} height={14} />
+          {tr("Recently Deleted")}
+        </button>
+      </div>
     </>
   );
 }

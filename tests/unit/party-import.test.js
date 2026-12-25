@@ -227,8 +227,8 @@ describe("a record on file is filled only where it is empty", () => {
     expect(r.changes.map((c) => c.key)).toEqual(["phone"]);
     expect(r.fill.master).toEqual({ phone: "+237 677 00 00 00" });
     expect(r.kept).toEqual(expect.arrayContaining([
-      { column: "Email", recorded: "accounts@acme.example", file: "new@acme.example" },
-      { column: "Payment terms (days)", recorded: 30, file: 60 },
+      { key: "email", column: "Email", recorded: "accounts@acme.example", file: "new@acme.example" },
+      { key: "payment_terms_days", column: "Payment terms (days)", recorded: 30, file: 60 },
     ]));
   });
 
@@ -312,6 +312,12 @@ describe("a new record", () => {
     ]));
     const bad = only([{ legal_name: "X SA", country: "CM", niu: "12" }]);
     expect(bad.errors[0]).toMatch(/NIU "12" is not in the format CM uses/);
+  });
+
+  it("names the file's own column when the register refuses the contact's address", () => {
+    const r = only([{ legal_name: "Kamga Logistics", country: "CM", contact_name: "Awa Kamga", contact_email: "nom.@kamga.example" }]);
+    expect(r.action).toBe("blocked");
+    expect(r.errors).toEqual(["Contact email: Enter a valid email address."]);
   });
 
   it("warns when a tax number the country expects is missing, unless No NIU says there is none", () => {

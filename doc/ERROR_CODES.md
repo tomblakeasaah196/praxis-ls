@@ -115,7 +115,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_CATEGORY` | 422 | — |
 | `BAD_CHANGE` | 422 | — |
 | `BAD_CLOSE_REASON` | 500 | — |
-| `BAD_CODE` | 422 | — |
+| `BAD_CODE` | — | — |
 | `BAD_CONTEXT` | 422 | — |
 | `BAD_CREDENTIALS` | 401 | — |
 | `BAD_DATE` | 422 | — |
@@ -204,7 +204,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_FIXED` | 422 | — |
 | `CATEGORY_INACTIVE` | 422 | — |
 | `CATEGORY_KIND_MISMATCH` | 422 | — |
-| `CATEGORY_LOCKED` | 422 | — |
+| `CATEGORY_LOCKED` | — | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | — |
 | `CEO_ROLE_FIXED` | 409 | — |
 | `CERTIFICATE_CHANGED` | 409 | — |
@@ -293,7 +293,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | — |
 | `DIAGNOSTICS_DAILY_CAP` | 429 | — |
 | `DIAGNOSTICS_RUN_CLOSED` | 409 | — |
-| `DIRECTION_MISMATCH` | 422 | — |
+| `DIRECTION_MISMATCH` | — | — |
 | `DIRECT_CONVERSATION` | 422 | — |
 | `DOCUMENTS_MISSING` | 422 | — |
 | `DOCUMENT_AMENDED` | 409 | — |
@@ -310,7 +310,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUPLICATE_DOSSIER` | 422 | — |
 | `DUPLICATE_KEY` | 422 | — |
 | `DUPLICATE_ORDER` | — | — |
-| `DUPLICATE_STATEMENT` | — | — |
+| `DUPLICATE_STATEMENT` | 409 | — |
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
 | `EMAIL_FAILED` | 502 | — |
@@ -534,6 +534,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTE_CHANGED` | 409 | — |
 | `NOTE_LIMIT` | 409 | — |
 | `NOTE_NOT_FOUND` | 404 | — |
+| `NOTE_ORIGINAL_GONE` | 404 | — |
+| `NOTE_TOO_LONG` | — | — |
 | `NOTHING_DUE` | 422 | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
@@ -880,7 +882,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECIPIENT_NOT_ALLOWED` | — | — |
 | `RECIPIENT_REJECTED` | 422 | — |
 | `RECONCILIATION_DOES_NOT_BALANCE` | — | — |
-| `RECONCILIATION_LOCKED` | 409 | — |
+| `RECONCILIATION_LOCKED` | — | — |
 | `RECONCILIATION_UNSETTLED` | — | — |
 | `RECORDING_CLOSED` | 409 | — |
 | `RECORDING_DECLINED` | 409 | — |
@@ -901,6 +903,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REJECTION_REASON_REQUIRED` | 422 | — |
 | `RELATED_IS_SELF` | 422 | — |
 | `REMINDED_RECENTLY` | — | — |
+| `REMINDER_IN_THE_PAST` | 422 | — |
 | `RENUMBER_CHANGED` | — | — |
 | `REPORTING_CYCLE` | 422 | — |
 | `REQUEST_CLOSED` | 409 | — |
@@ -974,7 +977,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | — |
 | `SHIFT_DONE_TODAY` | 409 | — |
 | `SHORTFALL_UNEXPLAINED` | 422 | — |
-| `SIBLING_MODE_TAKEN` | — | — |
+| `SIBLING_MODE_TAKEN` | 409 | — |
 | `SIDE_ALREADY_COMPLETE` | 409 | — |
 | `SIGNATURE_REQUIRED` | 409 | — |
 | `SIGNER_IDENTITY_NOT_ACCEPTED` | — | — |
@@ -1036,6 +1039,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TENANT_NOT_READY` | 423 | — |
 | `TENANT_REQUIRED` | 500 | — |
 | `TENANT_SUSPENDED` | 403 | — |
+| `TIDY_UP_FAILED` | 422 | — |
 | `TOKEN_EXPIRED` | 401 | — |
 | `TOO_FEW_STAGES` | 422 | — |
 | `TOO_MANY` | 422 | — |
@@ -1094,7 +1098,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VACANCY_HAS_APPLICANTS` | — | — |
 | `VALIDATION_ERROR` | 400, 422 | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | — |
-| `VARIANCE_UNEXPLAINED` | 422 | — |
+| `VARIANCE_UNEXPLAINED` | — | — |
 | `VAT_TOTAL_MISMATCH` | — | — |
 | `VAULT_DOC_FOREIGN` | 422 | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | — |

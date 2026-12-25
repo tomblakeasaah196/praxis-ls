@@ -27,6 +27,7 @@ const fileEvents = require("../operations_file/operations_file.events");
 const { isTerminal, closedFile } = require("../operations_file/operations_file.rules");
 const { fileClosing } = require("@praxis/shared");
 const { computeDue, stageDays, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
+const { codeWords } = require("../../../utils/code-words");
 const cal = require("./milestone.calendar");
 const scheduler = require("./milestone.schedule");
 const { getSetting } = require("../../../shared/config/settings");
@@ -150,7 +151,7 @@ async function assertOwnersExist(client, stages = []) {
   if (unknown.length) {
     throw new AppError(
       "UNKNOWN_MILESTONE_OWNER",
-      `not an active milestone owner: ${unknown.join(", ")}. Add it under Milestone owners, or pick one that exists.`,
+      `Not an active milestone owner: ${unknown.join(", ")}. Add it under Milestone Owners, or pick one that exists.`,
       422,
       { owner_tier: unknown },
     );
@@ -288,9 +289,9 @@ async function dropUnstartedChain(client, { dossierId }) {
  * silently change weight or ownership underneath the file it is scheduling.
  */
 async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor = {} }) {
-  if ((await repo.existingInstances(client, dossierId)) > 0) throw new AppError("ALREADY_INSTANTIATED", "this operations file already has milestones", 409);
+  if ((await repo.existingInstances(client, dossierId)) > 0) throw new AppError("ALREADY_INSTANTIATED", "This operations file already has milestones", 409);
   const tpl = await repo.activeTemplate(client, serviceTypeId);
-  if (!tpl) throw new AppError("NO_TEMPLATE", "no active milestone template for this service type", 422);
+  if (!tpl) throw new AppError("NO_TEMPLATE", "No active milestone template for this service type", 422);
   const stageRows = await repo.stages(client, tpl.milestone_template_id);
 
   const ctx = await repo.scheduleContext(client, dossierId);
@@ -594,7 +595,7 @@ async function startNext(client, { dossierId, instanceId, actor }) {
 async function advance(client, { instanceId, to, evidenceVaultId = null, missingReason = null, causeReasonCode = null, causeNote = null, startNextId = null, fromEvent = false, actor = {} }) {
   return atomically(client, async () => {
     const inst = await openStage(client, instanceId);
-    if (!canAdvance(inst.status, to)) throw new AppError("BAD_TRANSITION", "Cannot move milestone from " + inst.status + " to " + to, 422);
+    if (!canAdvance(inst.status, to)) throw new AppError("BAD_TRANSITION", `This milestone cannot go from "${codeWords(inst.status)}" to "${codeWords(to)}"`, 422);
     // "File closed" is only true once the file is.
     if (to === "DONE" && !fromEvent && inst.auto_advance_on_event === CLOSES_WITH_FILE) {
       throw new AppError("CLOSES_WITH_FILE", "This milestone completes itself when the file is completed.", 422);

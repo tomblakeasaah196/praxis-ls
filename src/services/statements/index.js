@@ -117,7 +117,7 @@ async function parse(buffer, { filename = "", sourceKind = null, client = null, 
     if (!allowOcr) {
       throw new AppError(
         "SCANNED_PDF",
-        "This PDF has no text layer - it looks like a scan or a photograph.",
+        "This PDF has no text layer: it looks like a scan or a photograph.",
         422,
       );
     }

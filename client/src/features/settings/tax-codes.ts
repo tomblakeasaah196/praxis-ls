@@ -3,7 +3,7 @@
  * force, and a short summary of a rate. Shared by the Tax screen and the
  * Payroll page's Rates window (PAY-06), which shows the same codes.
  */
-import { num, todayISO } from "@/lib/format";
+import { num, percentFmt, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 
 export const TAX_KINDS = ["VAT", "WHT", "INCOME", "PAYROLL", "OTHER"] as const;
@@ -61,7 +61,7 @@ export function groupByCode(codes: Code[]): Map<string, Code[]> {
 export function rateLabel(c: Code | null): string {
   if (!c) return "—";
   const parts: string[] = [];
-  if (c.rate_percent != null) parts.push(`${num(c.rate_percent as number)}%`);
+  if (c.rate_percent != null) parts.push(percentFmt(c.rate_percent as number));
   const b = c.brackets as Record<string, unknown> | null;
   if (b && typeof b === "object") {
     // In the reader's language: "barème" printed in the English build and "cap" in the French one.

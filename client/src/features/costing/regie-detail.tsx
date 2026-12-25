@@ -1049,7 +1049,7 @@ export function RegieDetail({
         action={<Pill tone={regieTone(a.state)}>{regieStateLabel(a.state)}</Pill>}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Figure label={trc("Issued", "amount")} value={money(a.amount, a.currency)} />
+          <Figure label={trc("Issued", "given")} value={money(a.amount, a.currency)} />
           <Figure
             label={trc("Justified", "amount")}
             value={money(a.justified_amount, a.currency)}

@@ -29,7 +29,7 @@ export function useReviewRequest(onDone: () => void) {
       toast.success(
         decision === "ACCEPT"
           ? r.files_as
-            ? tr("Accepted — filed on the Client 360.")
+            ? tr("Accepted: filed on the Client 360.")
             : tr("Accepted — filed on the shipment.")
           : tr("Sent back to the client."),
       );

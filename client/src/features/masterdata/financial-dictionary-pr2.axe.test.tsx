@@ -197,10 +197,10 @@ describe("Financial dictionary — Spend tab", () => {
     // The chart is role="img" — without a label it is an unlabelled graphic, and
     // a screen-reader user gets nothing from the whole panel.
     const chart = await screen.findByRole("img", { name: /Spend by month/ });
-    expect(chart.getAttribute("aria-label")).toMatch(/2026-06: actual 90000/);
+    expect(chart.getAttribute("aria-label")).toMatch(/Jun 26: actual 90,000/);
     // The table is the accessible version of the chart, not decoration: every
     // month in the window is a row, including the empty one.
-    expect(screen.getByText("2026-07")).toBeTruthy();
+    expect(screen.getAllByText("Jul 26").length).toBeGreaterThan(0);
   });
 
   it("loading state is axe clean", async () => {

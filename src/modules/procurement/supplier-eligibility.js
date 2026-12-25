@@ -44,7 +44,7 @@ async function assertSupplierUsable(client, supplierId, { required = false, lock
       "SUPPLIER_NOT_VERIFIED",
       `${row.name || "This supplier"} is not active, verified and AVL-approved. Complete supplier verification before using it for procurement.`,
       422,
-      { supplier_id: ["supplier must be ACTIVE, VERIFIED and AVL APPROVED"] },
+      { supplier_id: ["The supplier must be active, verified and AVL-approved"] },
     );
   }
   return row;

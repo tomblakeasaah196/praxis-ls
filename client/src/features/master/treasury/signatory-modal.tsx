@@ -111,7 +111,7 @@ export function SignatoryModal({
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Full Name")} required>
-            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Jane Doe" />
+            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={tr("Jane Doe")} />
           </Field>
           <Field label={tr("Role or Title")}>
             <Input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder={tr("Managing Director")} />

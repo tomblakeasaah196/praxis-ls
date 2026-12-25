@@ -7,7 +7,7 @@
  * actions. The detail view is shared (party-360.tsx); the edit form stays here.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -39,8 +39,9 @@ import { sentForApproval } from "./pending-changes";
 import { FormSection } from "./form-section";
 import { Pill } from "@/components/ui/pill";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { enumLabel } from "@/lib/format";
+import { enumLabel, labelOf } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
+import { supplierCategoryName } from "@/lib/names";
 import { shell } from "./shared";
 
 const STATUS_TONE: Record<string, "ok" | "mute" | "blue" | "orange" | "warn"> = {
@@ -57,6 +58,7 @@ import { useImportPartiesItem } from "./import-parties-action";
 import { PageActionsMenu } from "@/components/page-actions-menu";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { useCan } from "@/lib/route-access";
+import { PAYMENT_METHOD_LABEL } from "./party-labels";
 import { usePartyRegister, REGISTER_PAGE_SIZE } from "./party-register";
 import { Pagination } from "@/components/ui/pagination";
 
@@ -310,7 +312,7 @@ export function SupplierForm({
       open
       onClose={onClose}
       title={isNew ? tr("New Supplier") : tr("Edit Supplier")}
-      description="Vendor master: country, registrations, payment method and withholding."
+      description={tr("Vendor master: country, registrations, payment method and withholding.")}
     >
       <form className="space-y-4" onSubmit={submit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -326,14 +328,14 @@ export function SupplierForm({
             <Input
               value={v.legal_name}
               onChange={(e) => set("legal_name", e.target.value)}
-              placeholder="Bolloré Transport SA"
+              placeholder="Bolloré Transport SA" // @french:keep a sample name
             />
           </Field>
           <Field label={tr("Trading Name")} required={req("trading_name")} error={local.trading_name}>
             <Input
               value={v.trading_name}
               onChange={(e) => set("trading_name", e.target.value)}
-              placeholder="Bolloré"
+              placeholder="Bolloré" // @french:keep a sample name
             />
           </Field>
 
@@ -378,10 +380,10 @@ export function SupplierForm({
                 onChange={(e) => set("supplier_type_id", e.target.value)}
                 aria-label={tr("Category")}
               >
-                <option value="">{tr("None")}</option>
+                <option value="">{trc("None", "feminine")}</option>
                 {supplierTypes.map((t) => (
                   <option key={t.supplier_type_id} value={t.supplier_type_id}>
-                    {t.name}
+                    {supplierCategoryName(t.name)}
                   </option>
                 ))}
               </Select>
@@ -400,14 +402,14 @@ export function SupplierForm({
           </Field>
           <Field
             label={tr("Corporate Entity")}
-            about="Which of our entities buys from this supplier. Only active entities are offered for a new link."
+            about={tr("Which of our entities buys from this supplier. Only active entities are offered for a new link.")}
           >
             {/* F-12: a supplier can now be linked to an entity from its form. */}
             <EntityPicker
               label={tr("Corporate Entity")}
               value={v.entity_id || null}
               onChange={(id) => set("entity_id", id ?? "")}
-              placeholder={tr("None")}
+              placeholder={trc("None", "feminine")}
             />
           </Field>
           <Field label={tr("Industry")} required={req("industry")} error={local.industry}>
@@ -422,7 +424,7 @@ export function SupplierForm({
               type="url"
               value={v.website}
               onChange={(e) => set("website", e.target.value)}
-              placeholder="https://supplier.cm"
+              placeholder={tr("https://supplier.cm")}
             />
           </Field>
 
@@ -443,7 +445,7 @@ export function SupplierForm({
                     setContact({ ...contact, name: e.target.value });
                     setLocal(({ "contacts.operations": _c, ...rest }) => rest);
                   }}
-                  placeholder="Jean Fotso"
+                  placeholder="Jean Fotso" // @french:keep a sample name
                 />
               </Field>
               <Field label={tr("Contact Email")}>
@@ -451,7 +453,7 @@ export function SupplierForm({
                   type="email"
                   value={contact.email}
                   onChange={(e) => setContact({ ...contact, email: e.target.value })}
-                  placeholder="ap@supplier.cm"
+                  placeholder={tr("ap@supplier.cm")}
                 />
               </Field>
               <Field label={tr("Contact Phone")}>
@@ -473,7 +475,7 @@ export function SupplierForm({
                     setAddress({ ...address, line1: e.target.value });
                     setLocal(({ "addresses.registered": _a, ...rest }) => rest);
                   }}
-                  placeholder="Zone industrielle, Bonabéri"
+                  placeholder="Zone industrielle, Bonabéri" // @french:keep a sample place
                 />
               </Field>
               <Field label={tr("City")}>
@@ -486,7 +488,7 @@ export function SupplierForm({
             </>
           )}
 
-          <FormSection>{tr("Payment Terms")}</FormSection>
+          <FormSection>{trc("Payment Terms", "heading")}</FormSection>
           {/* #29: every method the vendor accepts, not one. */}
           <Field
             label={tr("Payment Methods")}
@@ -507,7 +509,7 @@ export function SupplierForm({
                       setLocal(({ payment_method: _p, ...rest }) => rest);
                     }}
                   />
-                  {tr(METHOD_LABEL[m])}
+                  {labelOf(PAYMENT_METHOD_LABEL, m)}
                 </label>
               ))}
             </div>
@@ -543,12 +545,12 @@ export function SupplierForm({
             label={tr("Currency")}
             required={req("default_currency")}
             error={local.default_currency}
-            about="The currency this supplier bills in when a document does not say."
+            about={tr("The currency this supplier bills in when a document does not say.")}
           >
             <CurrencySelect
               value={v.default_currency}
               onChange={(c) => set("default_currency", c)}
-              placeholder={tr("None")}
+              placeholder={trc("None", "feminine")}
               aria-label={tr("Currency")}
             />
           </Field>
@@ -556,7 +558,7 @@ export function SupplierForm({
             label={tr("Withholding Rate (%)")}
             required={req("withholding_rate")}
             error={local.withholding_rate}
-            about="The tax withheld on this supplier's invoices, when it differs from the rule for its residency."
+            about={tr("The tax withheld on this supplier's invoices, when it differs from the rule for its residency.")}
           >
             <Input
               type="number"
@@ -568,12 +570,12 @@ export function SupplierForm({
               onChange={(e) => set("withholding_rate", e.target.value)}
             />
           </Field>
-          <Field label={tr("Email")} about="Where purchase orders are sent.">
+          <Field label={tr("Email")} about={tr("Where purchase orders are sent.")}>
             <Input
               type="email"
               value={v.email}
               onChange={(e) => set("email", e.target.value)}
-              placeholder="ap@supplier.cm"
+              placeholder={tr("ap@supplier.cm")}
             />
           </Field>
           <Field label={tr("Rating")}>
@@ -584,7 +586,7 @@ export function SupplierForm({
               className="num"
               value={v.rating}
               onChange={(e) => set("rating", e.target.value)}
-              placeholder="1 to 5"
+              placeholder={tr("1 to 5")}
             />
           </Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -607,13 +609,6 @@ export function SupplierForm({
     </Modal>
   );
 }
-
-const METHOD_LABEL: Record<string, string> = {
-  BANK: "Bank Transfer",
-  CHEQUE: "Cheque",
-  CASH: "Cash",
-  MOBILE_MONEY: "Mobile Money",
-};
 
 export function SuppliersPage() {
   const can = useCan("MOD-04");
@@ -649,7 +644,7 @@ export function SuppliersPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title={tr("Suppliers")}
-        description="Vendor master with a live 360: AVL, KYC, banks, WHT and payables."
+        description={tr("Vendor master with a live 360: AVL, KYC, banks, WHT and payables.")}
         action={
           <div className="flex items-center gap-2">
             {can("create") && <Button onClick={() => setEditing("new")}>{tr("New Supplier")}</Button>}
@@ -664,7 +659,7 @@ export function SuppliersPage() {
       ) : (
         <SplitPane
           storageKey="master.suppliers"
-          label="Supplier list width"
+          label={tr("Supplier list width")}
           defaultSize={260}
           min={200}
           max={480}
@@ -685,7 +680,7 @@ export function SuppliersPage() {
             />
             <IndexList>
               {suppliers.loading ? (
-                <LoadingRow label="Loading suppliers…" />
+                <LoadingRow label={tr("Loading suppliers…")} />
               ) : rows.length === 0 ? (
                 search ? (
                   <div className="px-3 py-4 micro">

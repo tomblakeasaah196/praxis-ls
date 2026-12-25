@@ -4,16 +4,18 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import i18n from "./i18n";
+import { shippedNames } from "@shared";
 import { fr } from "./i18n-dict";
 import {
-  SHIPPED_DOCUMENT_TYPES,
   SHIPPED_ROLES,
+  clientCategoryName,
   countryName,
   countryTerms,
   currencyName,
   currencyTerms,
   documentTypeName,
   roleName,
+  supplierCategoryName,
 } from "./names";
 
 afterEach(() => void i18n.changeLanguage("en"));
@@ -23,6 +25,7 @@ describe("in English", () => {
     expect(countryName("CI")).toBe("Côte d'Ivoire");
     expect(countryName("cm")).toBe("Cameroon");
     expect(currencyName("XAF", null)).toMatch(/CFA/);
+    expect(currencyName("XAF", "CFA Franc BEAC")).toBe("CFA Franc BEAC");
     expect(roleName("Finance / Treasury")).toBe("Finance / Treasury");
   });
 });
@@ -34,6 +37,9 @@ describe("in French", () => {
     expect(countryName("CM")).toBe("Cameroun");
     expect(countryName("DE")).toBe("Allemagne");
     expect(currencyName("CAD", "Canadian Dollar")).toBe("Dollar canadien");
+    // The base currency of a new company, whose name on its list is not the catalogue's.
+    expect(currencyName("XAF", "CFA Franc BEAC")).toBe("Franc CFA BEAC");
+    expect(currencyName("XOF")).toBe("Franc CFA BCEAO");
   });
 
   it("keeps a currency's name when somebody at the company typed it", () => {
@@ -55,11 +61,18 @@ describe("in French", () => {
   });
 });
 
-describe("a document type in French", () => {
+describe("a document type or a category in French", () => {
   beforeEach(() => void i18n.changeLanguage("fr"));
 
-  it("translates every type Praxis ships, and none a company added", () => {
-    for (const type of SHIPPED_DOCUMENT_TYPES) expect(type in fr.strings, `"${type}" has no French`).toBe(true);
+  // The dictionary has the types as well: the server names them inside its sentences ("Missing Taxpayer Card (NIU)").
+  it("says a type the same way alone and in a sentence", () => {
+    for (const [type, french] of Object.entries(shippedNames.DOCUMENT_TYPES)) expect((fr.strings as Record<string, string>)[type], type).toBe(french);
+  });
+
+  it("translates what Praxis ships, and nothing a company added", () => {
+    expect(clientCategoryName("Consignee")).toBe("Destinataire");
+    expect(clientCategoryName("Embassy")).toBe("Embassy");
+    expect(supplierCategoryName("Shipping Line")).toBe("Compagnie maritime");
     expect(documentTypeName("Trade Register Extract (RCCM / K-bis)")).toBe("Extrait du registre du commerce (RCCM / Kbis)");
     expect(documentTypeName("Port gate pass")).toBe("Port gate pass");
     expect(documentTypeName(null)).toBe("");

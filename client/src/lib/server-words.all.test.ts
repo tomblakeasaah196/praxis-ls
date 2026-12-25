@@ -44,6 +44,10 @@ const OURS: Record<string, string> = {
   elapsed: "2d 3h",
   onday: "Tue 1 Dec, 14:00",
   amount: "250,000 XAF",
+  problem: "Unverified bank account",
+  problems: "Missing Taxpayer Card, Unverified bank account",
+  cells: "BANK, MOBILE_MONEY",
+  module: "Billing: Invoices",
 };
 const filled = (text: string, values: string[], ours: Record<string, string> = {}) => {
   let at = 0;

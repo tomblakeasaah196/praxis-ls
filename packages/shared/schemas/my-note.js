@@ -34,6 +34,12 @@ const TEXT_BLOCKS = new Set(["paragraph", "heading"]);
 const LISTS = { bulletList: "listItem", orderedList: "listItem", taskList: "taskItem" };
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike", "highlight"]);
 const SAFE_LINK = /^(https?:\/\/|mailto:|tel:)/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** What a note can be linked to: the meeting it was taken in, or a record. */
+const LINK_TYPES = ["calendar_event", "dossier", "client", "invoice", "purchase_order", "supplier_invoice"];
+const MAX_LINKS = 10;
+/** A recording of about five minutes at the rate the window records at. */
+const MAX_AUDIO = 1_900_000;
 
 /**
  * What PostgreSQL refuses to store in text or jsonb: the NUL character, and half
@@ -82,6 +88,9 @@ function cleanTextBlock(node) {
   const attrs = {};
   if (heading) attrs.level = 2;
   if (isObject(node.attrs) && node.attrs.starred === true) attrs.starred = true;
+  // The task this line became. An id and nothing else: what it says today is
+  // read from the task, for whoever is reading.
+  if (isObject(node.attrs) && UUID.test(String(node.attrs.task || ""))) attrs.task = String(node.attrs.task).toLowerCase();
   const content = cleanInline(kids(node));
   return {
     type: heading ? "heading" : "paragraph",
@@ -141,8 +150,8 @@ const inlineText = (node) =>
     .join("");
 
 /**
- * Every line, in reading order: its words, its star, and what it is
- * ("todo" carries `done`). `depth` is how far it is indented.
+ * Every line, in reading order: its words, its star, the task it became, and
+ * what it is ("todo" carries `done`). `depth` is how far it is indented.
  */
 function linesOf(doc) {
   const out = [];
@@ -152,6 +161,7 @@ function linesOf(doc) {
         out.push({
           text: inlineText(n).trim(),
           starred: isObject(n.attrs) && n.attrs.starred === true,
+          task: (isObject(n.attrs) && n.attrs.task) || null,
           // Only an item's first paragraph is the item; what follows it is text.
           kind: n.type === "heading" ? "heading" : i === 0 ? kind : "text",
           depth,
@@ -215,8 +225,27 @@ const doc = z
  * note however many times the save is retried. `base_rev` is the version the
  * words were written on: 0 for a new note.
  */
-const save = z.object({ title, doc, base_rev: z.number().int().min(0) }).strict();
+const base_rev = z.number().int().min(0);
+/** "dossier:<id>", as the app names a record everywhere (rules/entity-route.js). */
+const ref = z.string().refine((s) => {
+  const [type, id, more] = s.split(":");
+  return !more && LINK_TYPES.includes(type) && UUID.test(id || "");
+}, "A note cannot be linked to this.");
+const links = z
+  .array(z.object({ ref, label: z.string().transform((s) => storable(s).trim().slice(0, 160)).refine(Boolean, "A link needs a name.") }).strict())
+  .max(MAX_LINKS, `A note can be linked to ${MAX_LINKS} records at most.`)
+  .transform((list) => list.filter((l, i) => list.findIndex((x) => x.ref === l.ref) === i));
+
+/** `links` is left out by a window that does not know them: they then stay as they are. */
+const save = z.object({ title, doc, base_rev, links: links.optional() }).strict();
 const star = z.object({ starred: z.boolean() }).strict();
+/** What is on screen, to find what the reader already noted about it. */
+const around = z.object({ ref: ref.optional() }).strict();
+/** A moment, or null to take the reminder off. Without an offset it is read on the company's clock. */
+const remind = z.object({ remind_at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, "Choose a date and a time.").max(40).nullable() }).strict();
+const tidy = z.object({ base_rev }).strict();
+const speech = z.object({ audio_data_url: z.string().min(32).max(MAX_AUDIO, "This recording is too long. Record at most five minutes at a time.") }).strict();
+const pdf = z.object({ lang: z.enum(["en", "fr"]).default("en") }).strict();
 
 const PAGE = 60;
 /** The list. `before` is the last row of the page above: its date and its id. */
@@ -233,6 +262,8 @@ module.exports = {
   MAX_TITLE,
   MAX_TEXT,
   PAGE,
+  LINK_TYPES,
+  MAX_LINKS,
   cleanDoc,
   linesOf,
   digest,
@@ -240,4 +271,10 @@ module.exports = {
   save,
   star,
   list,
+  links,
+  around,
+  remind,
+  tidy,
+  speech,
+  pdf,
 };

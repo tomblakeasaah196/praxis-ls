@@ -21,9 +21,13 @@ import Underline from "@tiptap/extension-underline";
 import type { NoteDoc } from "@shared";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
-import { Tooltip } from "@/components/ui/tooltip";
 import { BoldIcon, BulletsIcon, HeadingIcon, HighlightIcon, StarIcon, TickBoxIcon } from "./note-icons";
+import { takeWords } from "./note-speech";
+import { NoteTools, TidyBar } from "./note-tools";
+import { useTaskLines } from "./task-lines";
 import { StarLine, isStarred } from "./star-line";
+import { TaskLine } from "./task-line";
+import { ToolButton } from "./tool-button";
 import type { NoteSession } from "./note-sessions";
 import "./notes.css";
 
@@ -39,6 +43,7 @@ const extensions = () => [
   }),
   Placeholder.configure({ placeholder: () => tr("Start writing") }),
   StarLine,
+  TaskLine,
 ];
 
 const MARKS: { key: string; label: () => string; Icon: (p: { filled?: boolean }) => React.JSX.Element; on: (e: Editor) => boolean; run: (e: Editor) => void }[] = [
@@ -51,35 +56,46 @@ const MARKS: { key: string; label: () => string; Icon: (p: { filled?: boolean })
 ];
 const KEYS: Record<string, string> = { star: "Alt+S", bold: "Ctrl+B" };
 
-function Marks({ editor }: { editor: Editor }) {
+function Marks({ editor, locked }: { editor: Editor; locked: boolean }) {
   return (
-    <div role="toolbar" aria-label={tr("Format")} className="flex items-center gap-0.5">
+    <div role="toolbar" aria-label={tr("Format")} className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
       {MARKS.map(({ key, label, Icon, on, run }) => {
         const active = on(editor);
         const star = Icon === StarIcon;
         return (
-          <Tooltip key={key} content={KEYS[key] ? `${label()} (${KEYS[key]})` : label()}>
-            <button
-              type="button"
-              aria-label={label()}
-              aria-pressed={active}
-              // The press must not take the cursor out of the note, or a phone
-              // puts its keyboard away and the selection is lost.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => run(editor)}
-              className={cn(
-                "grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11",
-                active && "bg-accent text-foreground",
-                star && "text-primary-mark hover:text-primary-mark",
-              )}
-            >
-              <Icon {...(star ? { filled: active } : {})} />
-            </button>
-          </Tooltip>
+          <ToolButton
+            key={key}
+            label={label()}
+            hint={KEYS[key] ? `${label()} (${KEYS[key]})` : undefined}
+            pressed={active}
+            disabled={locked}
+            onPress={() => run(editor)}
+            className={star ? "text-primary-mark hover:text-primary-mark" : undefined}
+          >
+            <Icon {...(star ? { filled: active } : {})} />
+          </ToolButton>
         );
       })}
     </div>
   );
+}
+
+/**
+ * Spoken words go where the cursor is, with a space where one is missing. The
+ * note is not focused for it: on a phone that would bring the keyboard up over
+ * what was just said.
+ */
+function writeAtCursor(editor: Editor, lines: string[]): void {
+  const { $to } = editor.state.selection;
+  const left = $to.parent.textBetween(0, $to.parentOffset);
+  const right = $to.parent.textBetween(Math.min($to.parentOffset, $to.parent.content.size), $to.parent.content.size);
+  const words = lines.map((text) => ({ type: "text", text }));
+  words[0].text = `${left && !/\s$/.test(left) ? " " : ""}${words[0].text}`;
+  words[words.length - 1].text += right && !/^\s/.test(right) ? " " : "";
+  // From the end of what is selected: speaking adds, and never replaces.
+  let chain = editor.chain().setTextSelection($to.pos).insertContent(words[0]);
+  for (const w of words.slice(1)) chain = chain.splitBlock().insertContent(w);
+  chain.scrollIntoView().run();
 }
 
 export default function NoteEditor({
@@ -95,8 +111,8 @@ export default function NoteEditor({
   onChange: (doc: NoteDoc) => void;
   /** Above the words, and scrolling with them: the title. */
   before: React.ReactNode;
-  /** Beside the marks: whether it is saved. */
-  status: React.ReactNode;
+  /** Beside the marks: whether it is saved. None where the bar above says it. */
+  status?: React.ReactNode;
 }) {
   const change = React.useRef(onChange);
   change.current = onChange;
@@ -121,6 +137,13 @@ export default function NoteEditor({
     if (editor && focus > 0) editor.commands.focus("end");
   }, [editor, focus]);
 
+  const { key, tidying } = session;
+  React.useEffect(() => {
+    editor?.setEditable(!tidying, false);
+  }, [editor, tidying]);
+  React.useEffect(() => (editor ? takeWords(key, (lines) => writeAtCursor(editor, lines)) : undefined), [editor, key]);
+  useTaskLines(editor, session);
+
   if (!editor) return null;
   return (
     <>
@@ -135,11 +158,13 @@ export default function NoteEditor({
         }}
       >
         {before}
-        <EditorContent editor={editor} />
+        <EditorContent editor={editor} aria-busy={tidying} className={cn("transition-opacity", tidying && "opacity-50")} />
       </div>
-      <div className="flex shrink-0 items-center gap-2 border-t border-border px-2 py-1">
-        <Marks editor={editor} />
-        <span className="ml-auto min-w-0 pr-2 text-right text-xs text-muted-foreground">{status}</span>
+      <TidyBar session={session} />
+      <div className="flex shrink-0 items-center gap-1 border-t border-border px-2 py-1">
+        <Marks editor={editor} locked={tidying} />
+        <NoteTools editor={editor} session={session} />
+        {status && <span className="ml-auto min-w-0 pl-1 pr-2 text-right text-xs leading-tight text-muted-foreground">{status}</span>}
       </div>
     </>
   );

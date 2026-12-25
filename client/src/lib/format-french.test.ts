@@ -30,9 +30,9 @@ describe("a file's size", () => {
 
 describe("a share", () => {
   it("has its sign set apart in French", async () => {
-    expect([60, "33.5", 0, null].map(percentFmt)).toEqual(["60%", "33.5%", "0%", "—"]);
+    expect([60, "33.5", 0, null].map((share) => percentFmt(share))).toEqual(["60%", "33.5%", "0%", "—"]);
     await i18n.changeLanguage("fr");
-    expect([60, "33.5", 0, null].map(percentFmt)).toEqual(["60\u202f%", "33,5\u202f%", "0\u202f%", "—"]);
+    expect([60, "33.5", 0, null].map((share) => percentFmt(share))).toEqual(["60\u202f%", "33,5\u202f%", "0\u202f%", "—"]);
   });
 });
 

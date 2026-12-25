@@ -63,7 +63,7 @@ const SYSTEM = [
  * The user turn. The label, category and direction are the WHOLE question —
  * no amounts, no client or supplier, no file, no tenant account label.
  */
-function buildPrompt({ label_en, label_fr, category, direction }) {
+function buildPrompt({ label_en, label_fr, category, direction, language }) {
   const label = questionLabel({ label_en, label_fr });
   const fr = label_en && label_fr && String(label_fr).trim() !== label ? ` (French: "${String(label_fr).trim()}")` : "";
   return [
@@ -75,7 +75,7 @@ function buildPrompt({ label_en, label_fr, category, direction }) {
     '{"direction":"REVENUE|EXPENSE|DISBURSEMENT|ASSET","is_disbursement":true|false,',
     '"vat_treatment":"STANDARD|EXEMPT|DISBURSEMENT",',
     '"postings":[{"context":"sale|purchase|disbursement","debit":"<SYSCOHADA account number>","credit":"<SYSCOHADA account number>"}],',
-    '"confidence":"high|medium|low","sources_agree":true|false,"rationale":"<two sentences>"}',
+    '"confidence":"high|medium|low","sources_agree":true|false,"rationale":"<two sentences' + (language === "fr" ? " in French" : "") + '>"}',
     "Use the most specific standard SYSCOHADA account numbers (4 digits where the plan has them).",
     "A REVENUE line posts in context sale (debit 4111, credit 706x). An EXPENSE or ASSET line posts in context purchase (credit 4011).",
     "A DISBURSEMENT line posts twice: purchase (debit 4731, credit 4011) and sale (debit 4111, credit 4731).",
@@ -261,7 +261,8 @@ function mapToTenant(answer, { accounts, taxCodes }) {
 /**
  * doc/OHADA_KB.md defaults by direction — §6 (débours through 4731), §8.2/8.3
  * (the two débours entries), §8.5 (an ordinary supplier invoice), the class 7
- * revenue mapping (706x) and class 27 deposits.
+ * revenue mapping (706x) and class 27 deposits. `ref` is the source a person
+ * reads under the suggestion, in the two languages.
  */
 const KB_DEFAULTS = {
   DISBURSEMENT: {
@@ -271,11 +272,11 @@ const KB_DEFAULTS = {
       { context: "purchase", debit: "4731", credit: "4011" },
       { context: "sale", debit: "4111", credit: "4731" },
     ],
-    ref: "doc/OHADA_KB.md §6, §8.2, §8.3",
+    ref: { en: "SYSCOHADA chart of accounts, class 4 (disbursements)", fr: "Plan comptable SYSCOHADA, classe 4 (débours)" },
   },
-  REVENUE: { is_disbursement: false, vat_treatment: "STANDARD", postings: [{ context: "sale", debit: "4111", credit: "706" }], ref: "doc/OHADA_KB.md §5 class 7, §8.3" },
-  EXPENSE: { is_disbursement: false, vat_treatment: "STANDARD", postings: [{ context: "purchase", debit: "638", credit: "4011" }], ref: "doc/OHADA_KB.md §5 class 6, §8.5" },
-  ASSET: { is_disbursement: false, vat_treatment: "EXEMPT", postings: [{ context: "purchase", debit: "275", credit: "4011" }], ref: "doc/OHADA_KB.md §5 class 2" },
+  REVENUE: { is_disbursement: false, vat_treatment: "STANDARD", postings: [{ context: "sale", debit: "4111", credit: "706" }], ref: { en: "SYSCOHADA chart of accounts, class 7", fr: "Plan comptable SYSCOHADA, classe 7" } },
+  EXPENSE: { is_disbursement: false, vat_treatment: "STANDARD", postings: [{ context: "purchase", debit: "638", credit: "4011" }], ref: { en: "SYSCOHADA chart of accounts, class 6", fr: "Plan comptable SYSCOHADA, classe 6" } },
+  ASSET: { is_disbursement: false, vat_treatment: "EXEMPT", postings: [{ context: "purchase", debit: "275", credit: "4011" }], ref: { en: "SYSCOHADA chart of accounts, class 2", fr: "Plan comptable SYSCOHADA, classe 2" } },
 };
 
 const CATEGORY_DIRECTION = { disbursement: "DISBURSEMENT", service: "REVENUE", overhead: "EXPENSE", asset: "ASSET", other: "EXPENSE" };

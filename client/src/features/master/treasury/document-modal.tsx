@@ -207,7 +207,7 @@ export function DocumentModal({
             {!item && (
               <FilePicker
                 accept={SCAN_ACCEPT}
-                label={tr("Choose the scan")}
+                label={tr("Choose the Scan")}
                 disabled={busy}
                 onPick={pick}
               />
@@ -230,7 +230,7 @@ export function DocumentModal({
             loading={busy}
             disabled={!title.trim() || busy || upload.busy}
           >
-            {item ? tr("Attach and upload") : tr("Attach")}
+            {item ? tr("Attach and Upload") : tr("Attach")}
           </Button>
         </div>
       </div>

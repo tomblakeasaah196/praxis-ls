@@ -28,6 +28,7 @@ import { TaxJurisdictionsPage } from "@/features/settings/tax-jurisdictions";
 // a master-detail with 360, category chips ("+ New category" for e.g. Airtel
 // SmartCash), and auto-minted CoA leaves. See 0520_treasury_master_rich.sql.
 import { TreasuryMasterPage } from "@/features/master/treasury";
+import { tr } from "@/lib/i18n";
 
 const TABS = hubTabs("/master", {
   clients: ClientsPage,
@@ -47,5 +48,5 @@ const TABS = hubTabs("/master", {
 export function MasterDataPage() {
   // Costing pattern: each tab page renders its own PageHeader then the HubTabs
   // bar, so the tab strip sits under the page header (not above the breadcrumb).
-  return <TabbedHub eyebrow="Master Data" basePath="/master" tabs={TABS} />;
+  return <TabbedHub eyebrow={tr("Master Data")} basePath="/master" tabs={TABS} />;
 }

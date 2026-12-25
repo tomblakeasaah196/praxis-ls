@@ -19,7 +19,7 @@
  * invoice cites a field that no longer exists. Cloning costs one click.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { facetRoleLabel, fieldTypeLabel } from "./service-type-labels";
@@ -364,7 +364,7 @@ function fieldCells({ field, editable, onPatch, onRemove, onEditOptions, busy }:
         />
       </div>
     ) : (
-      <span className="text-sm">{field.label_en || field.label_fr}</span>
+      <span className="text-sm">{localName(field.label_en, field.label_fr)}</span>
     ),
     type: (
       <span className="text-sm">
@@ -442,7 +442,7 @@ function fieldCells({ field, editable, onPatch, onRemove, onEditOptions, busy }:
     origin: field.is_system ? (
       <Pill tone="mute">{tr("Shipped")}</Pill>
     ) : (
-      <Pill tone="blue">{tr("Yours")}</Pill>
+      <Pill tone="blue">{trc("Yours", "field")}</Pill>
     ),
     action:
       editable && field.is_active ? (
@@ -478,7 +478,7 @@ function FieldCard(props: FieldRowProps) {
     <RecordCard
       className={field.is_active ? undefined : "opacity-50"}
       title={<span className="num">{field.key}</span>}
-      subtitle={props.editable ? undefined : field.label_en || field.label_fr}
+      subtitle={props.editable ? undefined : localName(field.label_en, field.label_fr)}
       pills={c.origin}
       actions={props.showActions ? c.action : undefined}
     >
@@ -578,7 +578,7 @@ export function ServiceTypeFieldsTab({
    * from the draft. Neither touches the live version or a file already open.
    */
   async function removeField(f: api.ServiceTypeField, fieldSet: api.ServiceTypeFieldSet) {
-    const name = f.label_en || f.label_fr || f.key;
+    const name = localName(f.label_en, f.label_fr) || f.key;
     const ok = await confirm(
       f.is_system
         ? {
@@ -778,7 +778,7 @@ export function ServiceTypeFieldsTab({
               editable={editable}
               busy={busy}
               fieldKey={optionsField.key}
-              fieldLabel={optionsField.label_en || optionsField.label_fr}
+              fieldLabel={localName(optionsField.label_en, optionsField.label_fr)}
               options={optionsField.options_json || []}
               onClose={() => setOptionsFor(null)}
               onSave={(options_json) => {
@@ -863,14 +863,14 @@ function NewFieldForm({
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Booking reference"
+            placeholder="Booking reference" // @french:keep the sample for the English label
           />
         </Field>
         <Field label={tr("Label (FR)")} required className="sm:col-span-3">
           <Input
             value={labelFr}
             onChange={(e) => setLabelFr(e.target.value)}
-            placeholder="Référence de réservation"
+            placeholder="Référence de réservation" // @french:keep the sample for the French label
           />
         </Field>
         <Field label={tr("Type")} className="sm:col-span-3">

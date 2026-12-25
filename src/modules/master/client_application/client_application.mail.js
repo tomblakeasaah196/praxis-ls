@@ -256,6 +256,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
       });
     }
     if (app.signed_at && !app.team_notified_at) {
+      // @french:keep the name of a step, in the log
       await attempt("team copy", async () => {
         const form = await repo.form(client, app.entity_id);
         // A colleague named on the form is told by their own alert: the same
@@ -288,6 +289,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "APPROVED") {
     if (invite && !app.portal_invited_at && client[Symbol.for("praxis.conn.env")] !== "sandbox") {
+      // @french:keep the name of a step, in the log
       await attempt("portal invitation", async () => {
         const registry = require("../../../services/tenant/registry.service");
         const tenantId = registry.tenantIdOf(client);

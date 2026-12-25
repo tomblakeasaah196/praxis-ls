@@ -259,7 +259,7 @@ export function FinancialDictionaryPage() {
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {r.is_active === false && (
-                        <Pill tone="mute">{tr("Inactive")}</Pill>
+                        <Pill tone="mute">{trc("Inactive", "feminine")}</Pill>
                       )}
                       <Pill tone={DIR_TONE[r.direction] || "mute"}>
                         {dirLabel(r.direction)}
@@ -344,7 +344,8 @@ const USAGE_MODULES: Record<api.DictUsageKind, string[]> = {
   rates: [],
 };
 
-/** The tab VALUES stay as they were; the words shown are Title Case (FD-17). */
+// The tab VALUES stay as they were; the words shown are Title Case (FD-17).
+// @french:keep the tabs' values: TAB_LABEL names them
 const TABS = [
   "Overview",
   "Spend",
@@ -475,7 +476,7 @@ function DictDossier({
                 {dirLabel(it.direction)}
               </Pill>
               <Pill tone={it.is_active ? "ok" : "mute"}>
-                {it.is_active ? tr("Active") : tr("Inactive")}
+                {it.is_active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
               </Pill>
               {/* A débours flag on a line that is not already a #D line: the
                   direction pill says it for those, and a phone showed the
@@ -572,7 +573,7 @@ function DictDossier({
             <KV k={tr("Code")} v={<span className="num">{it.code}</span>} />
             <KV k={tr("Name (FR)")} v={it.label_fr || "—"} />
             <KV k={tr("Name (EN)")} v={it.label_en || "—"} />
-            <KV k={tr("Direction")} v={dirLabel(it.direction)} />
+            <KV k={trc("Direction", "line")} v={dirLabel(it.direction)} />
             <KV
               k={tr("Category")}
               v={categoryLabel(it.category) + (sub ? ` · ${sub}` : "")}
@@ -589,7 +590,7 @@ function DictDossier({
                 only to someone who may edit rates: dictionary access alone
                 must not change what a line costs (meeting 5, 01:17:37). */}
             <KV
-              k={tr("Standard rate")}
+              k={tr("Standard Rate")}
               v={
                 <span className="inline-flex items-center gap-1.5">
                   <span>
@@ -662,8 +663,8 @@ function DictDossier({
       {pricing && (
         <SetRateModal
           itemId={id}
-          title={`${tr("Standard rate")}: ${name}`}
-          providerLabel={tr("Standard rate")}
+          title={tv("{{label}}: {{value}}", { label: tr("Standard Rate"), value: name })}
+          providerLabel={tr("Standard Rate")}
           providerId={null}
           containerTypeId={null}
           containerTypeLabel={null}
@@ -736,7 +737,7 @@ function DictDossier({
                     </td>
                     <td className="px-3 py-2 text-xs">
                       {r.tax_code_id ? (
-                        taxCodeLabel({ code: r.tax_code, rate_percent: r.tax_rate_percent }) || tr("Set")
+                        taxCodeLabel({ code: r.tax_code, rate_percent: r.tax_rate_percent }) || trc("Set", "state")
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

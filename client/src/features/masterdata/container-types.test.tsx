@@ -91,7 +91,7 @@ describe("Dictionary settings · Container types", () => {
     await openAddForm(user);
 
     await user.type(screen.getByLabelText("Code"), "FT50HC");
-    await user.type(screen.getByLabelText("Nom (FR)"), "50' HC");
+    await user.type(screen.getByLabelText("Name (FR)"), "50' HC");
     await user.type(screen.getByLabelText(/^Size Key/), "50HC");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
@@ -105,7 +105,7 @@ describe("Dictionary settings · Container types", () => {
     await openAddForm(user);
 
     await user.type(screen.getByLabelText("Code"), "FT50HC");
-    await user.type(screen.getByLabelText("Nom (FR)"), "50' HC");
+    await user.type(screen.getByLabelText("Name (FR)"), "50' HC");
     await user.type(screen.getByLabelText(/^TEU/), "2.5");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
@@ -119,7 +119,7 @@ describe("Dictionary settings · Container types", () => {
     await openAddForm(user);
 
     await user.type(screen.getByLabelText("Code"), "FT50HC");
-    await user.type(screen.getByLabelText("Nom (FR)"), "50' HC");
+    await user.type(screen.getByLabelText("Name (FR)"), "50' HC");
     await user.type(screen.getByLabelText("Name (EN)"), "50' High Cube");
     await user.type(screen.getByLabelText(/^TEU/), "2.5");
     await user.type(screen.getByLabelText(/^Size Key/), "50HC");
@@ -151,7 +151,7 @@ describe("Dictionary settings · Container types", () => {
     await openAddForm(user);
 
     await user.type(screen.getByLabelText("Code"), "FT50HC");
-    await user.type(screen.getByLabelText("Nom (FR)"), "50' HC");
+    await user.type(screen.getByLabelText("Name (FR)"), "50' HC");
     await user.type(screen.getByLabelText(/^TEU/), "2.5");
     await user.type(screen.getByLabelText(/^Size Key/), "50HC");
     await user.type(screen.getByLabelText(/Marks Token/), "50'HQ");
@@ -172,7 +172,7 @@ describe("Dictionary settings · Container types", () => {
     expect(screen.queryByLabelText(/^TEU/)).toBeNull();
 
     await user.type(screen.getByLabelText("Code"), "TON");
-    await user.type(screen.getByLabelText("Nom (FR)"), "Tonne");
+    await user.type(screen.getByLabelText("Name (FR)"), "Tonne");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(createDictRef).toHaveBeenCalledTimes(1));
@@ -202,7 +202,7 @@ describe("Dictionary settings · Container types", () => {
       await screen.findByRole("button", { name: "Container Types" }),
     );
 
-    expect(await screen.findByText(/2 TEU · 40HC · DRY/)).toBeTruthy();
+    expect(await screen.findByText(/2 TEU · 40HC · Dry/)).toBeTruthy();
     // A row seeded before the fields were captured is called out rather than
     // rendering as a blank cell nobody reads.
     expect(screen.getByText("no TEU")).toBeTruthy();

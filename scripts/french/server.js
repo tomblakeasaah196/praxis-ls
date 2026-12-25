@@ -43,7 +43,7 @@ const MESSAGE_PROPS = new Set(["message", "error", "required_error", "invalid_ty
 const WHY_PROPS = new Set(["reason", "hint"]);
 const isSentence = (text) => /^\p{Lu}/u.test(text) && /\s\S+\s/.test(text);
 /** `warnings.push("Row 4 has no name")`: a list a screen shows line by line. */
-const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.push$/;
+const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.(push|unshift)$/;
 /**
  * `{ eventTypeKey, title, body }`, however the producer calls the event; what is handed to a function that sends it
  * (`notify({ userId, title, body })`, `{ title, body, about, url }`); the two words a helper answers with (`{ title, body }`);
@@ -285,7 +285,9 @@ function serverSentences({ root, sources = null }) {
       if (!/\.join$/.test(nameOf(call.callee))) return null;
       const from = unwrap(call.callee.object);
       const array = /CallExpression$/.test(from?.type) && /\.filter$/.test(nameOf(from.callee)) ? unwrap(from.callee.object) : from;
-      return array?.type === "ArrayExpression" ? array.elements.filter(Boolean) : null;
+      // `CATEGORIES.join(", ")`: a list of the file's own, written once at its top.
+      const own = array?.type === "Identifier" ? unwrap(at.values.get(array.name)?.[0]) : array;
+      return own?.type === "ArrayExpression" ? own.elements.filter(Boolean) : null;
     };
     /** Every way a joined list can read: a part that is only there sometimes is left out in some of them. */
     const joinedList = (parts, by) => {
@@ -434,7 +436,8 @@ function serverSentences({ root, sources = null }) {
           const key = p.type === "ObjectProperty" && (p.key.name || p.key.value);
           const why = WHY_PROPS.has(key);
           if (!key || !(why || MESSAGE_PROPS.has(key)) || keys.has(`${key}_fr`) || keys.has("message_fr")) continue;
-          if (key === "error" && !shared) continue;
+          // `{ error: "…" }`: what a rule answers for one cell of a file a person uploads. Elsewhere it is a log's word.
+          if (key === "error" && !shared && !/\.rules\.js$/.test(at.file)) continue;
           grew = say(p.value, at, around, inside, { like: why ? isSentence : reads }) || grew;
         }
       }
@@ -467,8 +470,8 @@ const GAP = /^\{\{(\w+)\}\}$/;
  */
 function readerOf(french) {
   const withCapital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-  /** A name or a word of the app, whichever way a screen writes it (nameInFrench). With a gap in it, it is neither. */
-  const isWord = (text) => !text.includes("{{") && (french.hasWords(text) || french.hasWords(withCapital(text)));
+  /** A name or a word of the app, as it stands or in Title Case (nameInFrench). With a gap in it, it is neither. */
+  const isWord = (text) => !text.includes("{{") && [text, text.replace(/(?<= )\p{Ll}/gu, (letter) => letter.toUpperCase())].some((form) => french.hasWords(form));
   /** "Invoice {{label}}", "{{label}}: {{noun}} {{number}}" (recordWords). */
   const isRecord = (text) => {
     const [, kind, rest] = /^([^{}]*?) ?((?:\{\{\w+\}\}[ :,]*)*)$/.exec(text) ?? [];
@@ -478,12 +481,16 @@ function readerOf(french) {
   const takes = (gap, text) => {
     // What it cost comes after its name: "cash request {{ref}} ({{amount}})".
     if (gap === "record") return isRecord(text.replace(/ \(\{\{\w+\}\}\)$/, ""));
-    if (/^(list|fields|charges|kpis|people)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ (more|others?)$/, "")) || isWord(part));
+    // The words of a template's cells, each under its code: "BANK_cell".
+    if (gap === "cells") return text.split(", ").every((part) => GAP.test(part) || french.has(`${part}_cell`));
+    if (/^(list|fields|charges|kpis|people)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ (more|others?)$/, "")) || isWord(part) || isWord(withCapital(part)) || !/\p{Ll}/u.test(part));
     // What a program calls a right: "MOD-00A.edit", "{{module}}.{{action}}".
     if (gap === "key") return /^(\{\{\w+\}\}|[\w-]+)(\.(\{\{\w+\}\}|\w+))*$/.test(text);
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
     // "{{days}}d {{hours}}h": how long something lasted.
     if (gap === "elapsed") return /^\{\{\w+\}\}[dhm]?( \{\{\w+\}\}[hm])*$/.test(text);
+    // A permission, by its name in both languages (packages/shared/data/modules.js) or its key.
+    if (gap === "module") return true;
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];
     if (!mine && COUNTED.test(gap)) return /^[+-]?\d[\d\s.,]*%?$/.test(bare);
@@ -507,7 +514,7 @@ function readerOf(french) {
     if (entry) return [entry];
     // A gap before a sentence of its own was said by another one: "{{described}} It is awaiting your approval."
     const parts = text.split(/(?<=[.!?]|^\{\{\w+\}\}) (?=[\p{Lu}\d"“«{])/u);
-    if (parts.length < 2) return null;
+    if (parts.length < 2) return boxAndProblem(text);
     const from = (i) => {
       if (i === parts.length) return [];
       for (let end = i + 1; end <= parts.length; end += 1) {
@@ -518,7 +525,12 @@ function readerOf(french) {
       }
       return null;
     };
-    return from(0);
+    return from(0) ?? boxAndProblem(text);
+  };
+  /** "Logo: use a PNG, JPEG, WebP, SVG or GIF image": a box of the form, then what is wrong with it (boxAndProblem). */
+  const boxAndProblem = (text) => {
+    const [, box, problem] = /^([^:.{]{2,40}): ([^]+)$/.exec(text) ?? [];
+    return box && isWord(box) ? find(problem) : null;
   };
   return find;
 }

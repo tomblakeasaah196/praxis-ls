@@ -383,7 +383,9 @@ describe("named cases", () => {
   test("validateService names what a tenant must fix", () => {
     expect(engine.validateService(SERVICES.empty).map((w) => w.code)).toContain("NO_MEMBERS");
     expect(engine.validateService(SERVICES.railE2E).map((w) => w.code)).toContain("UNREACHABLE");
-    expect(engine.validateService(SERVICES.seaTwoImports).map((w) => w.code)).toContain("SAME_FLOW");
+    // By id, so a screen names them in the reader's language.
+    const sameFlow = engine.validateService(SERVICES.seaTwoImports).find((w) => w.code === "SAME_FLOW");
+    expect(sameFlow.members).toHaveLength(2);
     expect(engine.validateService(SERVICES.sea)).toEqual([]);
   });
 });

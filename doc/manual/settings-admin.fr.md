@@ -69,7 +69,7 @@ que Praxis imprime et aux e-mails qu'il envoie.
    ou sur **Clear** (« Effacer ») pour la retirer. Un emplacement vide affiche **Drop an image or click to
    upload** (« Déposez une image ou cliquez pour l'importer »).
 5. Sous **Typography & Shape** (« Typographie et forme »), choisissez une police dans chaque liste, ou cochez
-   **Use a custom font stack** (« Utiliser une police personnalisée ») pour saisir la vôtre.
+   **Use a custom font stack** (« Utiliser une autre police ») pour saisir la vôtre.
 6. Vérifiez l'**Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les
    modifications »).
 

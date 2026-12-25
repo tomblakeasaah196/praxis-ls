@@ -23,7 +23,7 @@ const HISTORY_LABELS = {
   signatures: "signatures",
   change_requests: "change requests",
   other_documents: "documents filed against it",
-  related_parties: "linked clients, merged suppliers or people",
+  related_parties: "linked clients / merged suppliers / people",
 };
 
 async function history(c, supplierId) {

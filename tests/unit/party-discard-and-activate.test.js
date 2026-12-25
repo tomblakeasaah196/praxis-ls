@@ -56,7 +56,7 @@ describe("A-06 discard a draft supplier", () => {
     const c = fakeClient({ supplier_id: "s1", registration_status: "DRAFT" });
     await expect(supplierService.discard(c, { id: "s1" })).rejects.toMatchObject({
       code: "SUPPLIER_HAS_HISTORY",
-      message: expect.stringContaining("2 purchase orders"),
+      message: "This supplier already has purchase orders (2). Deactivate instead.",
     });
     expect(c.calls.some((q) => /DELETE FROM supplier_master/.test(q))).toBe(false);
   });

@@ -104,6 +104,8 @@ const DOMAIN_TO_CATEGORY = {
   // itself under "system", next to cache invalidations — so the people a ping
   // had to reach could neither find the switch nor tell what it governed.
   task: "tasks",
+  // My Notes: a reminder somebody put on their own note.
+  note: "tasks",
 
   // sales & CRM
   client: "sales", lead: "sales", contact_enquiry: "sales",

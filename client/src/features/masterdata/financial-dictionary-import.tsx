@@ -23,7 +23,9 @@
  * fetch-everything" pattern the audit's F8 is about, just moved client-side.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv, tn } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
+import { CONFIDENCE } from "./posting-confidence";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 import {
@@ -60,7 +62,6 @@ type StagedRow = {
   ai?: api.ImportAiPosting;
 };
 
-const CONF_TONE = { high: "ok", medium: "warn", low: "bad" } as const;
 const SOURCE_LABEL: Record<string, string> = {
   search: "web search",
   cache: "shared answer",
@@ -405,9 +406,9 @@ export function DictImportModal({
                 value={filter}
                 onChange={(v) => setFilter(v as Filter)}
                 options={[
-                  { value: "all", label: tr("All") },
+                  { value: "all", label: trc("All", "row") },
                   { value: "valid", label: tr("Valid") },
-                  { value: "rejected", label: tr("Rejected") },
+                  { value: "rejected", label: trc("Rejected", "row") },
                 ]}
               />
             </div>
@@ -433,9 +434,10 @@ export function DictImportModal({
                   ) : undefined
                 }
               >
-                {num(result.summary.ai_suggested ?? 0)}{" "}
-                {tr(
-                  "row(s) had no posting, so one was suggested. A suggested row is imported only once you accept its posting: all at once, or row by row.",
+                {tn(
+                  result.summary.ai_suggested ?? 0,
+                  "{{n}} row had no posting, so one was suggested. A suggested row is imported only once you accept its posting: all at once, or row by row.",
+                  "{{n}} rows had no posting, so one was suggested. A suggested row is imported only once you accept its posting: all at once, or row by row.",
                 )}
               </Callout>
             )}
@@ -471,28 +473,27 @@ export function DictImportModal({
             <div className="max-h-[46vh] overflow-auto rounded-lg border">
               <table className="w-full text-sm">
                 <caption className="sr-only">
-                  Rows staged for import, with the reason each rejected row
-                  cannot be created
+                  {tr("Rows staged for import, with the reason each rejected row cannot be created")}
                 </caption>
                 <thead className="sticky top-0 bg-muted">
                   <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                     <th scope="col" className="px-3 py-2">
-                      Row
+                      {tr("Row")}
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      Name
+                      {tr("Name")}
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      Direction
+                      {trc("Direction", "line")}
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      Category
+                      {tr("Category")}
                     </th>
                     <th scope="col" className="px-3 py-2">
                       OHADA
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      State
+                      {tr("State")}
                     </th>
                   </tr>
                 </thead>
@@ -500,7 +501,7 @@ export function DictImportModal({
                   {pageRows.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-3 py-4 micro">
-                        No rows match this filter.
+                        {tr("No rows match this filter.")}
                       </td>
                     </tr>
                   ) : (
@@ -537,8 +538,8 @@ export function DictImportModal({
                                 <Pill tone="blue">
                                   {tr("AI-suggested posting")}
                                 </Pill>
-                                <Pill tone={CONF_TONE[r.ai.confidence]}>
-                                  {tr(r.ai.confidence)}
+                                <Pill tone={CONFIDENCE[r.ai.confidence].tone}>
+                                  {tr(CONFIDENCE[r.ai.confidence].label)}
                                 </Pill>
                               </span>
                               <span className="block">
@@ -552,7 +553,7 @@ export function DictImportModal({
                               <span className="block micro">
                                 {tr(SOURCE_LABEL[r.ai.source] ?? r.ai.source)}
                                 {r.ai.fallback_reason
-                                  ? ` · ${r.ai.fallback_reason}`
+                                  ? ` · ${serverWords(r.ai.fallback_reason)}`
                                   : ""}
                               </span>
                               {r.ai.sources.length > 0 && (
@@ -613,12 +614,12 @@ export function DictImportModal({
                             <Pill tone="ok">{tr("Valid")}</Pill>
                           ) : (
                             <>
-                              <Pill tone="bad">{tr("Rejected")}</Pill>
+                              <Pill tone="bad">{trc("Rejected", "row")}</Pill>
                               {/* The reason belongs on the row, not in a tooltip:
                                 fixing 40 rows means reading 40 reasons. */}
                               <ul className="mt-1 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
                                 {r.reasons.map((why, j) => (
-                                  <li key={j}>{why}</li>
+                                  <li key={j}>{serverWords(why)}</li>
                                 ))}
                               </ul>
                             </>

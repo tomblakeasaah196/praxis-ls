@@ -167,9 +167,6 @@
   "<meta http-equiv=\"Content-Security-Policy\" content=\"${…}\">",
   "<meta name=\"color-scheme\" content=\"${…}\">"
  ],
- "client/src/features/comms/inbox/pending.tsx": [
-  "s.why"
- ],
  "client/src/features/comms/inbox/thread-arrange.tsx": [
   "A-Z"
  ],
@@ -778,9 +775,6 @@
   "${…} yrs experience",
   "Applied"
  ],
- "client/src/features/hr/appraisal-round.tsx": [
-  "ORIGIN_LABEL[…]"
- ],
  "client/src/features/hr/candidate-page.tsx": [
   "CV ${…}"
  ],
@@ -824,9 +818,6 @@
  ],
  "client/src/features/hr/hub.tsx": [
   "People & HR"
- ],
- "client/src/features/hr/organisation.tsx": [
-  "standing(…)"
  ],
  "client/src/features/hr/payroll-deductions.tsx": [
   "N° 123/ORD/TPI"
@@ -959,682 +950,8 @@
  "client/src/features/library/hub.tsx": [
   "Library"
  ],
- "client/src/features/master/treasury/account-modal.tsx": [
-  "Afriland First Bank",
-  "Afriland Main XAF",
-  "Airtel",
-  "Douala, Bonanjo",
-  "Edit Treasury Account",
-  "Fee Charge Account (Class 6)",
-  "Merchant / Agent Code",
-  "MoMo Network",
-  "Moov",
-  "New Treasury Account",
-  "Opening Balance",
-  "Opening Date",
-  "Praxis Sarl",
-  "Routing Code",
-  "Statement Day",
-  "Treasury account created",
-  "Treasury account updated",
-  "Yaoundé office"
- ],
- "client/src/features/master/treasury/cash-count-sheet.tsx": [
-  "Attest",
-  "Attesting is the custodian saying the money was there. A cou… #cbbe2957",
-  "Cancel Cash Count",
-  "Cancelling lets the count be taken again.",
-  "Cash count approved and locked.",
-  "Count attested.",
-  "Count cancelled.",
-  "Count recorded and it agrees with the ledger.",
-  "Count recorded.",
-  "Count sheet issued and filed in the vault.",
-  "Counts",
-  "Denomination",
-  "Explanation, if the count will not agree with the books",
-  "Last counted",
-  "No counts recorded yet",
-  "Nobody issues a statement for petty cash, so the count is th… #ac1ecc28",
-  "Over the float limit",
-  "Quantity of",
-  "Reason for Cancelling Count",
-  "The first count establishes what the drawer actually holds a… #cd23f846",
-  "ledger balance then"
- ],
- "client/src/features/master/treasury/document-modal.tsx": [
-  "Account Opening Letter",
-  "Attach Treasury Document",
-  "Attach and upload",
-  "Bank Mandate",
-  "Bank RIB / Attestation",
-  "Choose the scan",
-  "Issue Date",
-  "KYC / Identity Document",
-  "Optional. The account warns 60 days before it lapses.",
-  "Signature Card",
-  "The document is saved, but the file did not upload. Retry it… #c52f7ed1"
- ],
- "client/src/features/master/treasury/dossier.tsx": [
-  "All items reconciled",
-  "Attach file",
-  "CoA leaf",
-  "Expires in",
-  "Issue Date",
-  "Items needing reconciliation",
-  "Last Credit",
-  "Last Debit",
-  "Last Movements",
-  "Letter generated and filed under Documents.",
-  "MoMo Network",
-  "Opening Balance",
-  "Opening Date",
-  "Reason for Reversing Entry #",
-  "Recent Journal Lines",
-  "Reversal",
-  "Reversal of #",
-  "Reverse Journal Entry",
-  "Reversed by #",
-  "Routing Code",
-  "Signed for the Company By",
-  "Single signature",
-  "Statement Day",
-  "This treasury account does not exist or you don't have access.",
-  "Unreconciled",
-  "Verified By",
-  "day(s)",
-  "day(s) ago",
-  "e.g. Inadvertent duplicate or wrong account"
- ],
- "client/src/features/master/treasury/index.tsx": [
-  "Documents expired or expiring within 60 days",
-  "Loading accounts…",
-  "No account selected",
-  "No accounts in this category yet.",
-  "Pick an account from the list to see its 360.",
-  "Treasury list width",
-  "to renew"
- ],
- "client/src/features/master/treasury/new-category-modal.tsx": [
-  "Airtel SmartCash",
-  "New Treasury Category"
- ],
  "client/src/features/master/treasury/reconciliation-tab.tsx": [
-  "${…} layout",
-  "Adds up",
-  "Balance per our ledger",
-  "Balance per the statement",
-  "Balances imply",
-  "Build one to see the walk from your ledger balance to the st… #102cbcee",
-  "Charges we have not booked",
-  "Check the date order",
-  "Check them against the paper; the totals check below is the… #73832037",
-  "Column in your file",
-  "Confirmed once. Every future statement with this layout impo… #f62f5684",
-  "Could not verify the totals",
-  "Credits we have not booked",
-  "Deposits in transit",
-  "Draft entry proposed",
-  "Fee",
-  "Filed in the vault",
-  "Find matches",
-  "Import a statement first.",
-  "Import this statement",
-  "Imported",
-  "Importing…",
-  "Institution",
-  "Matching…",
-  "No reconciliation built yet",
-  "No statements imported yet",
-  "OCR",
-  "Set aside",
-  "Sum of lines",
-  "The mapping below was drafted by AI and checked against the… #c4fa4a5f",
-  "The signed statement an auditor asks for. It cannot be appro… #fe3b6447",
-  "These figures were read off a scan",
-  "This exact file was already imported. Re-importing is disabled.",
-  "This mapping does not fit the file",
-  "This statement adds up",
-  "This statement does not add up",
-  "Unexplained difference",
-  "Unpresented payments",
-  "Upload your first export above. The layout is reused after that.",
-  "Usually a dropped row, a debit column read as a credit, or a… #108688c8",
-  "View existing statement",
-  "You have already imported this exact file on",
-  "already present",
-  "already present from an earlier statement",
-  "e.g. Afriland First Bank, MTN MoMo Business",
-  "ledger lines outstanding",
-  "lines",
-  "matched",
-  "no",
-  "not checkable",
-  "page(s) read.",
-  "rows could not be read",
-  "set aside",
-  "set aside by the treasurer",
-  "statement lines outstanding",
-  "to review",
-  "unmatched",
-  "unreadable",
-  "yes"
- ],
- "client/src/features/master/treasury/signatory-modal.tsx": [
-  "Jane Doe",
-  "Signatory Type",
-  "Signing Rule"
- ],
- "client/src/features/master/treasury/treasury-helpers.ts": [
-  "MoMo Network"
- ],
- "client/src/features/master/treasury/treasury-kpi-drill.tsx": [
-  "Nothing has been credited to this account yet.",
-  "Nothing has been debited to this account yet.",
-  "Nothing has been posted to this account this month.",
-  "Nothing has been posted to this account this year."
- ],
- "client/src/features/masterdata/account-opening/forms-panel.tsx": [
-  "The company can still switch between English, French and Ger… #685ef192",
-  "info@example.com, sales@example.com"
- ],
- "client/src/features/masterdata/client-360.tsx": [
-  "Client list width",
-  "Customer master with a live 360: compliance, KYC, banks, ter… #f0d03207",
-  "Loading clients…"
- ],
- "client/src/features/masterdata/clients.tsx": [
-  "Acme",
-  "Acme SA",
-  "Akwa",
-  "Awa Njoya",
-  "Customer master record: country, registrations, contact and terms.",
-  "The company's own number. Contacts carry theirs separately.",
-  "The currency this client is invoiced in when a document does not say.",
-  "Where invoices and receipts are sent.",
-  "Which of our entities bills this client. Only active entitie… #7eb524ba"
- ],
- "client/src/features/masterdata/dedupe-hint.tsx": [
-  "Continue anyway",
-  "Possible duplicates",
-  "already exist. Check before creating.",
-  "similar"
- ],
- "client/src/features/masterdata/expense-rates.tsx": [
-  "Air carriers",
-  "Cost & evolution",
-  "Rates per shipping line, airline and authority. Feeds costin… #5a4ef9d6",
-  "Sea carriers"
- ],
- "client/src/features/masterdata/field-options-dialog.tsx": [
-  ". Order is the order the dropdown shows them in.",
-  "Cancel",
-  "Close",
-  "FOB: Franco à bord",
-  "FOB: Free On Board",
-  "Field key",
-  "Files already filed under",
-  "Label (English)",
-  "Label (French)",
-  "Move ${…} down",
-  "Move ${…} up",
-  "No options yet.",
-  "Not saveable yet",
-  "Option ${…}${…}",
-  "Options: ${…}",
-  "Remove ${…}",
-  "Save",
-  "The value is stored on every file and printed on every docum… #c19d5024",
-  "This version is live, so the list is read-only. Create a new… #de572eab",
-  "Value",
-  "You are changing a stored value",
-  "keep that code and will no longer match this list. Renaming… #53c4b58b",
-  "option",
-  "option ${…}",
-  "＋ Add an option"
- ],
- "client/src/features/masterdata/field-options.ts": [
-  "A dropdown needs at least one option. An empty one cannot be answered.",
-  "Every option needs a label in at least one language.",
-  "Every option needs a stored value.",
-  "Two options cannot share a value: ${…} appears twice."
- ],
- "client/src/features/masterdata/financial-dictionary-form.tsx": [
-  "Frais de transit",
-  "Frais portuaires (THC)",
-  "Port charges (THC)"
- ],
- "client/src/features/masterdata/financial-dictionary-import.tsx": [
-  "Category",
-  "Direction",
-  "Name",
-  "No rows match this filter.",
-  "Row",
-  "Rows staged for import, with the reason each rejected row ca… #a55bcd74",
-  "State",
-  "row(s) had no posting, so one was suggested. A suggested row… #6cd176a8",
-  "shared answer",
-  "shared answer (similar line)",
-  "without a web search"
- ],
- "client/src/features/masterdata/financial-dictionary-settings.tsx": [
-  "+ Add new",
-  "50HC",
-  "50hq, 50dc",
-  "Activate",
-  "Add",
-  "Add your first value.",
-  "Also Known As",
-  "Cancel",
-  "Capacity. A 20' is 1, a 40' is 2.",
-  "Code and French name are required",
-  "Comma-separated, for the finder's search.",
-  "Deactivate",
-  "Family",
-  "Groups the sized variants of one kind.",
-  "How it prints on marks & numbers: e.g. 02*${…}. Leave blank… #9a4efc9c",
-  "Its name says one way of charging, its direction says another.",
-  "Linked",
-  "Marks Token",
-  "Named as one way of charging a service, but no other line of… #843d528b",
-  "Nom (FR)",
-  "Pickers show a service once and ask whether it is billed to… #eb41ce11",
-  "Size Key",
-  "Size is the rate-card lookup key: required.",
-  "TEU is required and must be greater than 0.",
-  "Value added",
-  "Values a manager can extend. Seeded rows are marked",
-  "What the rate card calls it: 20, 40, 40HC.",
-  "but stay editable.",
-  "line(s) could not be compared this run (no web search answer… #719ce121",
-  "to look at",
-  "· prints ${…}"
- ],
- "client/src/features/masterdata/financial-dictionary-spend.tsx": [
-  "12 months",
-  "Add an expense rate for this line and its history builds here.",
-  "Costing-sheet lines in this period: what was planned.",
-  "Currently ${…} since ${…}",
-  "Effective-dated rate versions",
-  "Every document behind this period's figures, all three lenses.",
-  "Every file: search ref, client, B/L…",
-  "From",
-  "In force",
-  "Ledger cost entries in this period: what was really posted.",
-  "Loading rate history…",
-  "Loading spend…",
-  "Manage rates",
-  "No movement yet",
-  "No rate cards",
-  "No rate history",
-  "No rate is in force today",
-  "No spend data",
-  "Note",
-  "PRESETS.label in <Segmented>",
-  "Purchase-order lines and approved cash-request lines in this… #e9146a60",
-  "Rate",
-  "Rate history in ${…}: ${…}",
-  "Spend by month, ${…}.",
-  "Standard rate",
-  "State",
-  "Superseded",
-  "This item has no rate cards yet.",
-  "This item has not been used on a document yet.",
-  "To",
-  "across",
-  "l.label",
-  "rate version",
-  "series"
- ],
- "client/src/features/masterdata/financial-dictionary-usage.tsx": [
-  "Carrier / authority",
-  "Click a row to open it in Invoices.",
-  "Click a row to open it in Purchase orders.",
-  "Click a row to open the cash request.",
-  "Click a row to open the costing sheet.",
-  "Every rate recorded for {{name}}, the ones in force first. C… #fd08b30b",
-  "In force",
-  "Lines that use {{name}}, newest first.",
-  "No cash request uses this line yet.",
-  "No costing sheet uses this line yet.",
-  "No invoice uses this line yet.",
-  "No purchase order uses this line yet.",
-  "This line has no rate yet. Set its standard rate from the Ov… #c3c0b809",
-  "View more in Cash requests",
-  "View more in Costing",
-  "View more in Expense rates",
-  "View more in Invoices",
-  "View more in Purchase orders",
-  "{{count}} more are on invoice types you do not have access to."
- ],
- "client/src/features/masterdata/financial-dictionary.tsx": [
-  "Cost & evolution",
-  "OHADA posting",
-  "Service tiers"
- ],
- "client/src/features/masterdata/import-parties.tsx": [
-  "A different one: create a new",
-  "Already on File",
-  "Every row of the file, what loading it will do, and the fields it fills",
-  "Filled",
-  "Go to Suppliers",
-  "Import Clients",
-  "Import Suppliers",
-  "Importing needs the right to create and edit clients",
-  "Importing needs the right to create and edit suppliers",
-  "Load Clients",
-  "Load Suppliers",
-  "Load a list from the Excel template. Each row is compared wi… #e99b62fd",
-  "New records start as Draft. A record already on file only ga… #794406b1",
-  "Pick Which",
-  "Pick which record this is",
-  "Rows",
-  "The likeness is not certain enough to decide alone. Pick the… #a80f4be9",
-  "What Happens",
-  "Which record is row",
-  "already on file",
-  "and fill",
-  "filled",
-  "kept as recorded",
-  "rows are not loaded. Fix them in the file and upload it agai… #7e8a33ed",
-  "rows look like a record on file",
-  "the file says",
-  "w.goTo",
-  "waiting for approval"
- ],
- "client/src/features/masterdata/master-data-page.tsx": [
-  "Master Data"
- ],
- "client/src/features/masterdata/master-data-settings.tsx": [
-  "Add your first item.",
-  "Applies To",
-  "Client Portal",
-  "Loading configuration…",
-  "Required Fields",
-  "Settings for every client or supplier: required fields, cate… #c32f50fe"
- ],
- "client/src/features/masterdata/milestone-owners-dialog.tsx": [
-  "Expert maritime",
-  "Marine surveyor"
- ],
- "client/src/features/masterdata/party-360.tsx": [
-  "${…} day${…} overdue",
-  "+ Add",
-  ". Review before trading.",
-  "Address added",
-  "Aging: ${…}",
-  "Also known as:",
-  "Banks",
-  "Box A-12",
-  "Client sections",
-  "Contact added",
-  "Copied from origin",
-  "Created",
-  "Document File",
-  "Document added.",
-  "Document added: scan attached.",
-  "Due",
-  "Due in",
-  "Due in ${…} day${…}",
-  "Due today",
-  "Everything on the losing record is reattached to the survivo… #170226aa",
-  "Financial",
-  "Generated automatically when the document is added.",
-  "Invoices issued this calendar year (recent list).",
-  "Invoices past their payment due date with an open balance.",
-  "Invoices with an open balance: click a row to open the invoice.",
-  "Merge submitted for approval",
-  "Merge…",
-  "No due date",
-  "No in-progress operations files.",
-  "No invoices this year on the recent list.",
-  "No open POs on the recent list.",
-  "No open invoices on the recent list.",
-  "No open supplier invoices on the recent list.",
-  "No overdue invoices on the recent list.",
-  "No overdue payables on the recent list.",
-  "No supplier invoices this year on the recent list.",
-  "Nothing to show.",
-  "Number",
-  "Only for paper originals: where the hard copy is filed.",
-  "Open operations files for this client: click a row to open the file.",
-  "Open payables in this bucket.",
-  "Open receivables in this bucket.",
-  "Operations files for this client: status, milestone progress… #96a32d50",
-  "Overdue by",
-  "Owner added",
-  "Owners",
-  "PDF or image, up to 25 MB. You can attach it later from the row.",
-  "POs that are not yet closed or cancelled.",
-  "Physical Archive Ref",
-  "Posted supplier invoices with an open balance.",
-  "Quote requests",
-  "Records merged",
-  "Reference",
-  "Scan attached: the document is now marked scanned.",
-  "Status",
-  "Supplier invoices from this calendar year (recent list).",
-  "Supplier invoices past their due date.",
-  "Supplier payables",
-  "Supplier sections",
-  "This",
-  "This record could not be loaded.",
-  "Title",
-  "Total",
-  "Type",
-  "Type the survivor ref",
-  "Untitled",
-  "as of",
-  "existing record",
-  "invoice",
-  "looks like",
-  "record",
-  "to confirm",
-  "will move to the survivor:"
- ],
- "client/src/features/masterdata/posting-suggestion.tsx": [
-  "High confidence",
-  "Low confidence",
-  "Medium confidence",
-  "No suggestion this time: fill the posting by hand.",
-  "Sources are shown with a live search: use Search again to see them.",
-  "no cost"
- ],
- "client/src/features/masterdata/service-type-assumptions.tsx": [
-  "Customs processes Mon to Fri, 07:30 to 15:30.",
-  "La douane traite du lundi au vendredi, de 07h30 à 15h30.",
-  "Loading the register…"
- ],
- "client/src/features/masterdata/service-type-fields-tab.tsx": [
-  "Booking reference",
-  "Référence de réservation"
- ],
- "client/src/features/masterdata/service-type-form.tsx": [
-  "Fret maritime import",
-  "SL7Z3K9QW2M4XB${…}",
-  "Sea freight import"
- ],
- "client/src/features/masterdata/service-type-template-form.tsx": [
-  "Navire arrivé",
-  "Vessel arrived"
- ],
- "client/src/features/masterdata/service-type-web-ai-dialog.tsx": [
-  "A FAQ entry needs both languages, and only one was drafted.… #f7ef5f47",
-  "Adds headings between your paragraphs and derives the highli… #c9a82b65",
-  "Anything Else (Optional)",
-  "Apply 1 field",
-  "As above, and may also cut repetition and split overlong par… #125b2b92",
-  "Corridor relevance",
-  "Douala, the hinterland, OHADA, francophone trade. Nobody els… #2ae9f63b",
-  "Draft from scratch",
-  "Draft it",
-  "Draft with the assistant",
-  "Each on its own",
-  "Each on its own keeps your French reading as French rather t… #d2c27cbe",
-  "English → French",
-  "Extend one to the other",
-  "French → English",
-  "Full rewrite",
-  "How much may it change your words?",
-  "Ignores the boxes entirely and writes a first draft from the… #2e6b88df",
-  "In your own words: a angle to take, a term to prefer, someth… #d1ab5cc5",
-  "Keep this",
-  "Keyword and entity coverage, heading shape, the meta fields.",
-  "Languages",
-  "No FAQ this time",
-  "Nothing is saved until you press Save on the tab.",
-  "Nothing is saved yet. What you accept goes into the boxes on… #920ec8fb",
-  "One highlight per line. Nothing is saved until you press Sav… #1150f1c1",
-  "One language did not come back",
-  "Only the first eight would be kept. Remove the extras so you… #5fef2f11",
-  "Only the languages listed below were drafted. Nothing else changed.",
-  "Operational / technical",
-  "Plain language",
-  "Read each field before accepting it: the wording is no longe… #48f7e013",
-  "Read full & edit",
-  "Reads the copy you have written and gives it a shape: headin… #d478c37a",
-  "Real stage names, what actually happens, process accuracy.",
-  "Replaces the FAQ list on the tab. You still press Save FAQ there.",
-  "Review the draft",
-  "Rewrites freely for the tone below, using your text as sourc… #23491c41",
-  "Rewritten",
-  "Short sentences, jargon kept in check. The axis that fights… #6fa99123",
-  "Structure and tighten",
-  "Structure only: do not reword",
-  "The assistant could not draft this",
-  "The assistant could not draft this. Nothing has changed.",
-  "The assistant only chose where the headings go. Your paragra… #d4866291",
-  "The assistant rewrote this copy",
-  "The benefit and the reassurance: the reason to call you.",
-  "The server refuses anything past the limit, so trim it here… #a6a9b41f",
-  "There is no copy on this service yet.",
-  "Tone and language",
-  "Too long for this field",
-  "Too many highlights",
-  "Use what is in the boxes",
-  "What should the assistant work from?",
-  "Write the Other Language From",
-  "Your sentences were not touched",
-  "Your wording unchanged",
-  "characters",
-  "highlights",
-  "questions, both languages",
-  "— empty —"
- ],
- "client/src/features/masterdata/service-type-web-pillars.tsx": [
-  "/services#",
-  "A pillar needs a French name.",
-  "A pillar needs an English name.",
-  "A pillar needs an anchor.",
-  "Add pillar",
-  "Changing this breaks links already shared to this section.",
-  "Delete pillar",
-  "Delete this pillar?",
-  "Loading pillars…",
-  "Lower shows first on the page.",
-  "No pillars yet",
-  "No services sit under it, so nothing on the page moves.",
-  "Optional glyph beside the heading.",
-  "Pillars",
-  "Save pillar",
-  "Show this section on the public site",
-  "Switching a section off leaves its services published. They… #535c6495",
-  "The",
-  "The named sections your services page is built from. Every p… #b1991ee0",
-  "What the section is called on the French site.",
-  "Without one, every published service collects into a single… #696d7e32",
-  "service(s)",
-  "service(s) moved to the unnamed group at the foot of the services page.",
-  "service(s) under it stay published and move to the unnamed g… #1ec381ed"
- ],
- "client/src/features/masterdata/service-type-web-quoting.tsx": [
-  "A visitor asks for this service; the quote lands on one of t… #1ba285be",
-  "Check the routing",
-  "Could not save the routing",
-  "Destination Only",
-  "Door to Door",
-  "End to End Type",
-  "Export Type",
-  "Generic",
-  "Generic Quote Routing",
-  "Generic Routing",
-  "Generic routing saved",
-  "Import Type",
-  "Leave a cell on Generic to follow the generic routing. Chang… #3084321c",
-  "Main Carriage Only",
-  "Main Carriage and Destination",
-  "Named Type",
-  "Origin Only",
-  "Origin and Main Carriage",
-  "Quoting",
-  "Restore Defaults",
-  "Routing saved",
-  "Save Routing",
-  "Save Types",
-  "Service Types Quoted",
-  "Service types saved",
-  "TYPE:${…}",
-  "This Service's Own Rules",
-  "Visitor Chooses",
-  "What a visitor who knows their Incoterm is quoted under, by… #97e393ce",
-  "Where Each Incoterm Lands",
-  "Where the work a visitor describes lands, for every website… #a15b9df7"
- ],
- "client/src/features/masterdata/service-type-web-tab.tsx": [
-  "A featured service is drawn on the homepage band with its on… #4a05828e",
-  "Card accent",
-  "Card on the services page",
-  "Choose a PNG, JPEG or WebP image.",
-  "Closing line",
-  "Copy is customer-facing. Follow BRAND_GLOSSARY_FR_EN.md regi… #cceeeafa",
-  "Cover image stored",
-  "Customer-facing copy follows the brand register (BRAND_GLOSS… #d93900e5",
-  "Describe this service for your public website: bilingual cop… #fbb221b5",
-  "Draft applied: review it, then Save and Save FAQ.",
-  "Draft applied: review it, then Save.",
-  "English name: set on the service type",
-  "Every FAQ row needs a question and answer in English.",
-  "Every FAQ row needs a question and answer in French.",
-  "Featured on the Homepage",
-  "Guided 4 to 8 highlights · hard cap 8",
-  "Homepage",
-  "Icon stored",
-  "Images must be no larger than 10 MB.",
-  "No changes to save.",
-  "No pillars yet: every published service collects into one unnamed group.",
-  "One sentence the card ends on. Not a slogan: say what the se… #d1ab2568",
-  "PNG, JPEG or WebP · 10 MB maximum",
-  "Pillar",
-  "That image is empty.",
-  "The name the website shows, such as Sea Freight where the se… #9c551f0e",
-  "The pillar and the accent are the same in both languages: on… #bfd3d92a",
-  "The section of the services page this card sits under.",
-  "Unnamed group (foot of the page)",
-  "Website Name",
-  "Website copy",
-  "Website copy saved.",
-  "Website page",
-  "Which of your brand colours tints this card. Shown in your own palette.",
-  "hidden",
-  "slug_${…}"
- ],
- "client/src/features/masterdata/suppliers.tsx": [
-  "1 to 5",
-  "Add a Category",
-  "Bolloré",
-  "Bolloré Transport SA",
-  "Customs broker",
-  "From the supplier categories registry: add one inline if it is missing.",
-  "Jean Fotso",
-  "Loading suppliers…",
-  "Supplier list width",
-  "The currency this supplier bills in when a document does not say.",
-  "The tax withheld on this supplier's invoices, when it differ… #a0ff19e2",
-  "Vendor master with a live 360: AVL, KYC, banks, WHT and payables.",
-  "Vendor master: country, registrations, payment method and withholding.",
-  "Where purchase orders are sent.",
-  "Which of our entities buys from this supplier. Only active e… #caf85078",
-  "Zone industrielle, Bonabéri"
+  "Set aside"
  ],
  "client/src/features/operations/committed-date-email.ts": [
   "Apologise briefly for the inconvenience and thank the client… #0446d781",
@@ -1679,58 +996,6 @@
  ],
  "client/src/features/operations/shipment-details.tsx": [
   "filled in"
- ],
- "client/src/features/portal/accept-document-dialog.tsx": [
-  "Accept and file",
-  "Accepting files it on the Client 360 as verified by you, and… #9c98abdf",
-  "Assigned automatically when the document is filed.",
-  "File as {{type}}",
-  "Greffe du Tribunal de Commerce de Douala",
-  "This document type is filed with its expiry date.",
-  "This document type is filed with who issued it."
- ],
- "client/src/features/portal/client-kyc.tsx": [
-  "A document with no type yet. It is filed under Other when you accept it.",
-  "Already requested — the client has it on their list.",
-  "Client document types",
-  "Due by (Optional)",
-  "Files as {{type}}",
-  "Find a Document Type",
-  "Lease of the warehouse",
-  "Note to the Client (Optional)",
-  "On file",
-  "On file · valid until {{date}}",
-  "Other — describe it",
-  "RCCM, taxpayer card, attestation…",
-  "Request documents from the client",
-  "Request {{n}} documents",
-  "Requested {{date}}",
-  "Requested — the client sees it in their portal.",
-  "Required to activate",
-  "Sent by the client through the portal",
-  "Sent {{date}}",
-  "The client is asked in their portal and told by email and on… #1a214ea2",
-  "{{n}} documents requested — the client sees them in their portal."
- ],
- "client/src/features/portal/client-portal-people.tsx": [
-  "Sign-in link for {{name}} copied.",
-  "The email could not be sent. Share the sign-in link instead… #ec7452b9",
-  "The link could not be copied — your browser refused. Use Sen… #839a2900",
-  "What They See"
- ],
- "client/src/features/portal/client-portal-settings.tsx": [
-  "Add step",
-  "Customs mandate signed",
-  "Mandat de dédouanement signé",
-  "What They See by Default"
- ],
- "client/src/features/portal/client-portal-staff.tsx": [
-  "Due by (Optional)",
-  "Note to the Client (Optional)",
-  "Received Into"
- ],
- "client/src/features/portal/use-review-request.tsx": [
-  "Accepted — filed on the Client 360."
  ],
  "client/src/features/procurement/goods-received.tsx": [
   "+ Add line",
@@ -1943,7 +1208,6 @@
   "Budget (HT)",
   "Business setup",
   "Business term → account/mapping lookups that drive account d… #76a9d4e5",
-  "Carrier / authority",
   "Cash-advance register — issue advances to holders, age unjus… #2d377497",
   "Central document store with hashes for tamper-evidence. Read… #32bb8d88",
   "Channels",
@@ -2050,7 +1314,6 @@
   "Success stories",
   "Summary & balance",
   "Supplier POs raised from approved requests — the commitment… #ba119e6f",
-  "Supplier invoices",
   "Supplier master — the vendor registry referenced across proc… #268c7c13",
   "The freight-forwarding file is the operational hub — milesto… #2667de48",
   "The legacy's three tabs on OUR data model (§3.4): Summary &… #7738f4d4",
@@ -2184,39 +1447,6 @@
   "No accounts yet",
   "No corporate entities yet. Create one under Master Data."
  ],
- "client/src/features/settings/currencies.tsx": [
-  "(manual override)",
-  "1 ${…} = ${…} ${…} · saved as 1 ${…} = ${…} ${…}",
-  "Add currencies from the world library, set your base, sync l… #01297a36",
-  "Cancel",
-  "Change how this currency is named and formatted. The code is fixed.",
-  "Currency list width",
-  "Daily rates from exchangerate-api.com, against every active… #ae1f3bf7",
-  "Edit ${…}",
-  "Edit Currency",
-  "Hover or focus a point for its date and exact rate.",
-  "Leave blank to keep the current key.",
-  "Loading currency…",
-  "No base currency is set yet.",
-  "No country matches “",
-  "Paste your exchangerate-api.com key.",
-  "Rate trend for ${…}→${…}, ${…} points from ${…} to ${…}",
-  "Record a manual rate for a currency pair (as-of dated). It s… #c05d9f8e",
-  "Save",
-  "Search countries",
-  "Search countries…",
-  "Search the ISO-4217 library by currency or by country ('Holl… #5c32ccd6",
-  "Show all ${…}",
-  "Show fewer",
-  "Test",
-  "This is the base currency. Every amount is expressed relative to it.",
-  "Used in",
-  "countries",
-  "country",
-  "more",
-  "per 1",
-  "· manual"
- ],
  "client/src/features/settings/numbering.tsx": [
   "How each document type is numbered: the company's Document P… #2beb0ee1"
  ],
@@ -2316,40 +1546,6 @@
  ],
  "client/src/features/settings/settings-hub.tsx": [
   "Settings & Admin"
- ],
- "client/src/features/settings/tax-brackets-editor.tsx": [
-  "+ Add band",
-  "+ Add class",
-  "A rate per class, e.g. work-injury office / ops / high.",
-  "Above",
-  "Amounts Are",
-  "Amounts are per",
-  "Annual abatement",
-  "Applied to the base before the scale (IRPP net-taxable).",
-  "Band ${…} amount",
-  "Band ${…} upper limit",
-  "Base is capped, e.g. CNPS ceiling 750,000 XAF/month.",
-  "Contribution cap",
-  "Deduct CNPS pension first",
-  "Fixed amounts by band",
-  "Leave all of these off for a simple percentage code.",
-  "Nothing Due Below",
-  "Nothing due below",
-  "Per Month",
-  "Per Year",
-  "Pre-tax deductions",
-  "Professional allowance",
-  "Progressive scale (barème)",
-  "Remove band",
-  "Remove class",
-  "Risk classes",
-  "Top band amount",
-  "Up to",
-  "e.g. IRPP annual brackets: a rate per income band."
- ],
- "client/src/features/settings/tax-jurisdictions.tsx": [
-  "CGI TVA / LF 2026",
-  "Cameroun (CEMAC)"
  ],
  "client/src/features/settings/website-about-sections.tsx": [
   "Add Office",
@@ -2497,7 +1693,6 @@
   "Body (French)",
   "Byline",
   "Byline and Date",
-  "Choose a PNG, JPEG or WebP image.",
   "Discard changes",
   "Drawn as a grid below the text, in the order here. They cann… #8ae9355b",
   "Edit pin",
@@ -2509,7 +1704,6 @@
   "Headline and Address",
   "Home page",
   "Images in the article",
-  "Images must be no larger than 10 MB.",
   "It comes off the live article straight away. The file is arc… #11bbd812",
   "Lowercase letters, digits and hyphens.",
   "Not on the home page.",
@@ -2535,7 +1729,6 @@
   "Stored: visible once the article is published",
   "Tags and search",
   "Tags filter the Insights index. The search fields are what a… #ecda8fbf",
-  "That image is empty.",
   "That is the most an article can carry.",
   "The article",
   "The edits you have made to this article have not been saved… #5c8d4f23",
@@ -2654,7 +1847,6 @@
  ],
  "client/src/features/settings/website-page-card.tsx": [
   "Header",
-  "Languages",
   "Photographs",
   "Your site picks this up within a few minutes.",
   "site.share.${…}Description",
@@ -3667,20 +2859,7 @@
   "Out of balance by {{debitMinor}}. Debit {{debitMinor2}}, cre… #48b385ce"
  ],
  "packages/shared/rules/quote-engine.js": [
-  "A member has no import, export, end to end or hinterland ter… #9814d027",
-  "This website service has no service type to quote.",
-  "a rule naming a service type belongs to one website service",
-  "an exporting cell cannot route to an import service",
-  "an importing cell cannot route to an export service",
-  "must be IMPORT or EXPORT",
-  "must be one of {{OUTCOMES}}",
-  "must be one of {{SPANS}}",
-  "no generic rule for {{direction}} {{span}}",
-  "not one of the choices offered",
-  "required when the outcome names a service type",
-  "this cell already has a rule",
-  "{{m}} share one flow, so the visitor is asked to choose between them.",
-  "{{name}} has no import, export, end to end or hinterland ter… #8e4a47e7"
+  "must be IMPORT or EXPORT"
  ],
  "packages/shared/rules/work-schedule.js": [
   "Use a time in the form HH:MM"
@@ -3788,12 +2967,9 @@
  ],
  "src/modules/branding/branding.service.js": [
   "Alt logo must be 512 KB or smaller",
-  "Alt logo: use a PNG, JPEG, WebP, SVG or GIF image",
   "App icon must be 2 MB or smaller",
   "Background must be 512 KB or smaller",
   "Favicon must be 512 KB or smaller",
-  "Favicon: use a PNG, JPEG, WebP, SVG or GIF image",
-  "Logo: use a PNG, JPEG, WebP, SVG or GIF image",
   "The company's look could not be read within {{ms}} seconds:… #0a36fce6",
   "The hero image must be 1 MB or smaller",
   "Title bar image must be 2 MB or smaller",
@@ -3817,13 +2993,11 @@
   "Simulation not found"
  ],
  "src/modules/commercial/quotation/quotation.controller.js": [
-  "Quotation not found",
   "Your role does not show margins. An administrator can change… #df815989"
  ],
  "src/modules/commercial/quotation/quotation.generator.js": [
   "Drafting with AI is unavailable",
-  "Only a DRAFT quotation can be drafted",
-  "Quotation not found"
+  "Only a DRAFT quotation can be drafted"
  ],
  "src/modules/commercial/quotation/quotation.pricing.js": [
   "The target margin must be at least 0 % and below 100 %",
@@ -3856,7 +3030,6 @@
   "A {{status}} quotation cannot be sent",
   "Only a sent quotation can be shared",
   "Only a sent, declined or expired quotation can be revised",
-  "Quotation not found",
   "The quotation is sent and its link is open, but the email co… #4038d7dd",
   "This quotation is past its validity. Revise it to send a new offer."
  ],
@@ -3865,10 +3038,8 @@
   "A quotation is created from a costing once it has been valid… #5602512b",
   "Add at least one line before sending this quotation for approval",
   "An invoice draft has already been created from this quotation.",
-  "Costing not found",
   "Only a DRAFT quotation can be edited",
   "Only a draft quotation is sent for approval",
-  "Quotation not found",
   "That company does not exist",
   "That company row belongs to another client",
   "That quotation template does not exist",
@@ -3920,7 +3091,6 @@
   "A photo must be PNG, JPEG or WebP",
   "An article may carry at most {{GALLERY_MAX}} images",
   "An image must be PNG, JPEG or WebP",
-  "Article not found",
   "Give the article a headline in English or French",
   "Give the article a slug before publishing it",
   "Only an announcement can be pinned to the home page",
@@ -3950,29 +3120,18 @@
   "a real date from 1990 onward",
   "lowercase letters, numbers and single hyphens"
  ],
- "src/modules/content/insight_public/insight_public.routes.js": [
-  "Media not found"
- ],
- "src/modules/costing/cash_request/cash_request.rules.js": [
-  "A payment request's source must be one of {{SOURCE_KINDS}}"
- ],
  "src/modules/costing/cash_request/cash_request.sources.js": [
   "\"{{kind}}\" cannot ask for a payment from its own screen"
  ],
  "src/modules/costing/cost_tracking/cost_tracking.service.js": [
   "Allocating {{want}} would earmark {{already}} of a {{amount}… #62048e87",
-  "Allocation not found",
   "an operations file id is required (§6.7 analytical)",
   "at least one line is required"
- ],
- "src/modules/costing/costing/costing.controller.js": [
-  "Costing not found"
  ],
  "src/modules/costing/costing/costing.service.js": [
   "Cash has already been requested against {{named}}. Set the l… #715d1031",
   "Costing amended and re-approved",
   "Costing is {{status}}",
-  "Costing not found",
   "Costing {{doc_number}} is {{status}}. There is nobody waitin… #3d71bbd2",
   "Must hold a line-manager role",
   "Nobody is named to act on this costing yet, so there is no o… #5d5ce48a",
@@ -3991,23 +3150,16 @@
   "{{action}} needs a costing in UNLOCK_REQUESTED; this one is {{status}}"
  ],
  "src/modules/costing/costing/costing.suggest.js": [
-  "Dictionary item not found",
-  "Request not found",
   "This operations file has no service type yet, so there is no… #b7983bca",
   "This request has no service yet, so there is no standard cha… #f3206579"
- ],
- "src/modules/costing/costing_request/costing_request.controller.js": [
-  "Costing request not found"
  ],
  "src/modules/costing/costing_request/costing_request.service.js": [
   "A costing is already asked for on this request.",
   "A reminder was sent on {{last}}. You can send another from {{next}}.",
   "Choose the service on the request first: Operations price a service.",
-  "Costing request not found",
   "Nobody can price this request yet, so there is nobody to rem… #9f6e79ea",
   "Operations need these to price it: {{m}}.",
   "Price at least one line on the costing before sending it to Sales.",
-  "Request not found",
   "That document is not on this request",
   "The costing must be approved before it goes to Sales. Sales… #54190f29",
   "The costing request needs a deadline",
@@ -4036,7 +3188,6 @@
   "One of those budget lines is not on this file's approved costing",
   "Period {{code}} ({{status}}) covers {{spentOn}} on line \"{{l… #a837bea6",
   "Pick at least one line",
-  "Reconciliation not found",
   "Say what is wrong with the figures: the preparer gets this verbatim",
   "Settling this file lower would leave régie advance {{cash_re… #144555ed",
   "That budget line is not on this file's approved costing",
@@ -4059,12 +3210,10 @@
  ],
  "src/modules/costing/dossier_reconciliation/dossier_reconciliation.validator.js": [
   "Invalid request",
-  "expected YYYY-MM-DD",
   "one of {{WINDOWS}}"
  ],
  "src/modules/costing/regie/regie.rules.js": [
-  "Unknown retirement kind {{kind}}",
-  "kind must be one of {{RETIREMENT_KINDS}}"
+  "Unknown retirement kind {{kind}}"
  ],
  "src/modules/documents/template/template.routes.js": [
   "No permission to generate {{docType}} documents (needs {{owningKey}})",
@@ -4097,7 +3246,6 @@
   "Credit note has no lines",
   "Only a DRAFT credit note can be edited",
   "Only a DRAFT credit note can be posted (was {{status}}{{value}}",
-  "Original invoice not found",
   "This credit note has already been posted."
  ],
  "src/modules/finance/debt/debt.rules.js": [
@@ -4113,9 +3261,6 @@
  ],
  "src/modules/finance/final_invoice/final_invoice.ai.js": [
   "Billing off-quotation cannot be done through the assistant.… #75ffa252"
- ],
- "src/modules/finance/final_invoice/final_invoice.controller.js": [
-  "Invoice not found"
  ],
  "src/modules/finance/final_invoice/final_invoice.rules.js": [
   "\"line {{i}}\" is not on the accepted quotation",
@@ -4134,7 +3279,6 @@
  "src/modules/finance/final_invoice/final_invoice.service.js": [
   "Billing off-quotation needs a written reason of at least 10… #d578c3ae",
   "Invoice has no lines",
-  "Invoice not found",
   "Only a DRAFT invoice can be edited (post a reversal instead)",
   "Only a DRAFT invoice can be submitted",
   "These lines do not match the accepted quotation {{doc_number… #ce578752",
@@ -4147,18 +3291,13 @@
   "This {{what}} has no operations file. Every {{what2}} is rec… #851c3fc9"
  ],
  "src/modules/finance/financial_statement/financial_statement.service.js": [
-  "Accounting period not found",
   "Period is already closed"
- ],
- "src/modules/finance/journal_entry/journal_entry.controller.js": [
-  "Journal entry not found"
  ],
  "src/modules/finance/journal_entry/journal_entry.rules.js": [
   "{{label}} must be a non-negative number with at most 2 decimals"
  ],
  "src/modules/finance/journal_entry/journal_entry.service.js": [
   "Entry has already been reversed",
-  "Entry not found",
   "No journal for {{journalCode}}",
   "Only a validated entry can be reversed"
  ],
@@ -4170,15 +3309,11 @@
   "Outflow line not found",
   "That is not an outflow line"
  ],
- "src/modules/finance/smart_receivables/smart_receivables.controller.js": [
-  "Receipt not found"
- ],
  "src/modules/finance/smart_receivables/smart_receivables.rules.js": [
   "receipt amount must be > 0"
  ],
  "src/modules/finance/smart_receivables/smart_receivables.service.js": [
   "Only a DRAFT receipt can be posted",
-  "Receipt not found",
   "This receipt has already been posted."
  ],
  "src/modules/finance/tax_declaration/tax_declaration.service.js": [
@@ -4186,17 +3321,11 @@
   "Only a COMPUTED/APPROVED declaration can be filed (was {{sta… #60a36964",
   "Unknown declaration kind: {{kind}}"
  ],
- "src/modules/fleet/fleet_dispatch/fleet_dispatch.controller.js": [
-  "Dispatch not found"
- ],
  "src/modules/fleet/fleet_dispatch/fleet_dispatch.service.js": [
   "Cannot move dispatch {{status}} → {{status2}}"
  ],
  "src/modules/fleet/fuel_log/fuel_log.service.js": [
   "Odometer {{odometer}} is below last recorded {{last}}"
- ],
- "src/modules/fleet/incident/incident.controller.js": [
-  "Incident not found"
  ],
  "src/modules/fleet/incident/incident.service.js": [
   "Cannot move incident {{status}} → {{status2}}"
@@ -4204,18 +3333,13 @@
  "src/modules/fleet/vehicle/vehicle.service.js": [
   "Cannot dispose: {{dispatch}} active dispatch(es), {{workOrde… #2c31221e",
   "Cannot move vehicle {{status}} → {{status2}}",
-  "Vehicle is {{status}}",
-  "Vehicle not found"
- ],
- "src/modules/fleet/work_order/work_order.controller.js": [
-  "Work order not found"
+  "Vehicle is {{status}}"
  ],
  "src/modules/fleet/work_order/work_order.service.js": [
   "Cannot add parts to a {{status}} work order",
   "Cannot move work order {{status}} → {{status2}}"
  ],
  "src/modules/hr/candidate/candidate.controller.js": [
-  "Candidate not found",
   "No such language",
   "One of the people mentioned has no active account, so they c… #b4cd81fc"
  ],
@@ -4230,12 +3354,9 @@
   "A note needs some text",
   "Add the meeting link for a video interview",
   "Ask for at least one document",
-  "Candidate not found",
   "Choose when the interview starts",
   "Hire one candidate at a time, from their page, so the start date is set.",
-  "Interview not found",
   "No such template",
-  "Note not found",
   "Only the person who wrote a note can delete it.",
   "Only the person who wrote a note can edit it.",
   "That access has already ended",
@@ -4243,9 +3364,6 @@
   "This interview was cancelled. Reinstate it before you move it.",
   "required for a video interview",
   "{{full_name}} is already on this role with that email address."
- ],
- "src/modules/hr/candidate/candidate.validator.js": [
-  "expected YYYY-MM-DD"
  ],
  "src/modules/hr/careers/careers.service.js": [
   "Some answers are still needed",
@@ -4272,12 +3390,9 @@
   "{{{key}}} is not a field this contract knows. Correct the na… #dbc640dd"
  ],
  "src/modules/hr/onboarding/onboarding.controller.js": [
-  "Item not found",
-  "Onboarding checklist not found",
   "Template item not found"
  ],
  "src/modules/hr/onboarding/onboarding.service.js": [
-  "Checklist not found",
   "One step is already done on this checklist, so it is kept as… #e29ea816",
   "Still outstanding: {{b}}",
   "This checklist is already cancelled.",
@@ -4341,11 +3456,7 @@
   "{{name}} has already been applied to someone, so it stays on… #6cdead1a",
   "{{name}} is a built-in rule. Deactivate it instead of deleting it"
  ],
- "src/modules/hr/sop_onboarding/sop_onboarding.controller.js": [
-  "Rule not found"
- ],
  "src/modules/hr/sop_onboarding/sop_onboarding.service.js": [
-  "Procedure not found",
   "This procedure has no text yet, so there is nothing to print… #8c0c81d4"
  ],
  "src/modules/hr/sop_onboarding/sop_onboarding.validator.js": [
@@ -4372,7 +3483,6 @@
   "No notes or recording have been captured for this session yet.",
   "Not on this session's roster",
   "Nothing was recorded. Hold the mic a little longer",
-  "Requirement not found",
   "This person is marked attended. Untick attended first if tha… #2e356f9c",
   "Voice capture isn't set up on this workspace. Ask your admin… #deff16e4"
  ],
@@ -4380,18 +3490,13 @@
   "Expected YYYY-MM-DD"
  ],
  "src/modules/hr/vacancy/vacancy.controller.js": [
-  "Applicant not found",
-  "Criterion not found",
-  "Question not found",
-  "This vacancy has no photograph",
-  "Vacancy not found"
+  "This vacancy has no photograph"
  ],
  "src/modules/hr/vacancy/vacancy.hire.js": [
   "Choose the start date before you hire. The candidate's page asks for it."
  ],
  "src/modules/hr/vacancy/vacancy.service.js": [
   "Bench candidate not found",
-  "Candidate not found",
   "Choose the company that is hiring.",
   "Couldn't transcribe that recording. Try again, or type your answer.",
   "Nothing was recorded. Try holding the button a little longer",
@@ -4408,7 +3513,6 @@
   "This role is in another state, so it cannot become that.",
   "This vacancy has {{applicants}} applicant, so it can only be… #a91e9ed8",
   "This vacancy has {{applicants}} applicants, so it can only b… #2062ea10",
-  "Vacancy not found",
   "Voice input isn't set up on this workspace. Type your answer… #05ebbf1e",
   "{{full_name}} is already on this role with that email address."
  ],
@@ -4434,234 +3538,13 @@
   "This address is hosted on Microsoft 365, which cannot be con… #301d3cca",
   "This address is hosted on Microsoft 365, which cannot be con… #bd1f54ce"
  ],
- "src/modules/master/_shared/actions.js": [
-  "Bank account not found",
-  "Change request not found",
-  "This approval is for someone else to decide.",
-  "You do not have finance visibility to reveal bank details."
- ],
- "src/modules/master/_shared/change-request.service.js": [
-  "A {{CHANGE_LABEL}} is already waiting for approval on this record.",
-  "Change request not found",
-  "Merge {{loser_name}} into Unnamed",
-  "Only a status change is governed on a corporate entity",
-  "This change cannot be requested on a {{noun}}.",
-  "This change was already {{status}}.",
-  "Unknown change type: {{changeType}}",
-  "Unknown kind of record \"{{kind}}\"",
-  "You raised this change, so someone else must approve it.",
-  "{{noun}} not found"
- ],
- "src/modules/master/_shared/dedup.service.js": [
-  "Identical name",
-  "Matching bank account",
-  "Same email",
-  "Same phone",
-  "Same tax / legal ID",
-  "Similar name ({{j}}%)",
-  "unknown party kind \"{{kind}}\""
- ],
- "src/modules/master/_shared/nested.js": [
-  "Add the registration number before verifying it.",
-  "Attach a scan before verifying this document.",
-  "Only documents or entity registrations can be verified",
-  "Parent or referenced record not found",
-  "Parent record not found",
-  "The attached scan is not ready yet.",
-  "This {{noun}} cannot be unverified.",
-  "unknown {{kind}} collection \"{{seg}}\"",
-  "{{noun}} was not found."
- ],
- "src/modules/master/_shared/party-write.service.js": [
-  "Invalid registration format"
- ],
- "src/modules/master/_shared/party.import.http.js": [
-  "Upload the filled .xlsx template"
- ],
- "src/modules/master/_shared/party.import.rules.js": [
-  "A bank account is already waiting for approval, so the bank… #2f7fd9b8",
-  "A credit limit change is already waiting for approval, so Cr… #bc5fe11d",
-  "A legal name change is already waiting for approval, so Lega… #e701af2c",
-  "An {{field}} is already waiting for approval",
-  "Category \"{{category}}\" fits more than one category. Use its code",
-  "Category \"{{category}}\" is not a {{label}} category. Add it… #12309ceb",
-  "Contact name is needed for the other contact cells",
-  "Corporate entity \"{{entity}}\" fits more than one company. Use its code",
-  "Corporate entity \"{{entity}}\" is not one of your companies",
-  "Country \"{{country}}\" is not a country Praxis knows. Use its… #2fb7b686",
-  "Country is needed: fill it, or the Corporate entity whose country it is",
-  "Document 1 and Document 2 are the same type. Keep one",
-  "Document {{n}} expires before it was issued",
-  "Document {{n}} needs a type",
-  "Document {{n}} type \"ambiguous\" fits more than one type. Use its code",
-  "Document {{n}} type \"ambiguous\" is not a {{label}} document type",
-  "Document {{n}} type \"{{t}}\" fits more than one type. Use its code",
-  "Document {{n}} type \"{{t}}\" is not a {{label}} document type",
-  "No Corporate entity, so the record gets no reference number… #16b881f7",
-  "No NIU is YES, but an NIU is filled. Keep one",
-  "No {{e}}: the record will list it as missing",
-  "No {{e}}: the record will list them as missing",
-  "No {{label}} on file matches this row. To create one, it nee… #1e7878e3",
-  "Paid by mobile money, but no Mobile money number",
-  "The bank account needs an Account number (RIB) or an IBAN",
-  "The same {{label}} appears more than once in this file (rows… #dcfb9ecc",
-  "The {{label}} picked for this row no longer exists",
-  "This is the template's example row, so it is not loaded",
-  "This looks like {{n}} ({{reasons}}). Pick one, or create a new {{label}}",
-  "This looks like {{n}} on file ({{reasons}}). Pick one, or cr… #dea2fce3",
-  "Your Master Data settings require {{m}} to create a {{label}}",
-  "{{name}} has the same name but a different NIU. Pick it, or… #3bef8011",
-  "{{name}} usually has an expiry date, and Document {{n}} expi… #f651b257",
-  "{{n}} {{plural}} on file could be this one. Pick one, or cre… #60400f93",
-  "{{regKind}} \"{{number}}\" is not in the format {{country}} uses"
- ],
  "src/modules/master/_shared/party.import.service.js": [
-  "Bank account",
-  "Could not be saved",
-  "Document 1 could not be added: error",
-  "Document 1 could not be added: {{message}}",
-  "Document 2 could not be added: error",
-  "Document 2 could not be added: {{message}}",
-  "No {{plural}} found. Fill the {{sheet}} sheet from row 2 and… #c8b1065b",
   "The address",
   "The bank account",
-  "The contact",
-  "This file has {{n}} rows. Split it into files of {{MAX_ROWS}} or fewer",
-  "banks",
-  "unknown party kind \"{{kind}}\""
- ],
- "src/modules/master/_shared/registry.js": [
-  "A system type can be deactivated but not deleted.",
-  "{{label}} \"{{code}}\" already exists",
-  "{{label}} is in use. Deactivate it instead of deleting.",
-  "{{label}} not found"
- ],
- "src/modules/master/chart_of_accounts/chart_of_accounts.controller.js": [
-  "Account not found"
- ],
- "src/modules/master/chart_of_accounts/chart_of_accounts.rules.js": [
-  "account code must be numeric OHADA (e.g. 4111)",
-  "class {{klass}} must match the first digit of {{code}}"
- ],
- "src/modules/master/chart_of_accounts/chart_of_accounts.service.js": [
-  "account not found",
-  "account {{code}} already exists",
-  "an account with children cannot be postable",
-  "parent account {{parent_code}} not found",
-  "statutory accounts cannot be deleted (deactivate instead)"
- ],
- "src/modules/master/client_application/client_application.controller.js": [
-  "Nothing on this application is waiting for a decision.",
-  "Say why this is declined",
-  "Say why this is declined.",
-  "This approval is for someone else to decide.",
-  "This workspace has no public website address yet, so the for… #90f42be5"
- ],
- "src/modules/master/client_application/client_application.mail.js": [
-  "portal invitation",
-  "team copy"
- ],
- "src/modules/master/client_application/client_application.service.js": [
-  "Application not found",
-  "Attach the documents the form asks for before signing.",
-  "Choose people with an active login.",
-  "Choose people with an active login: anyone else could not be told.",
-  "Online signing is not available right now. Please contact us by email.",
-  "Only a signed application waiting for its decision can be approved.",
-  "Only a signed application waiting for its decision can be declined.",
-  "Only a signed application waiting for its decision can be sent back.",
-  "Sent back for corrections",
-  "Some answers need another look",
-  "Someone else published this form while you were editing it.… #152c0f35",
-  "The server cannot issue links right now.",
-  "This application has been signed and can no longer be changed.",
-  "This application has no client to activate.",
-  "This application is already signed.",
-  "This form does not ask for that document.",
-  "This form was updated while you were filling it in. Your ans… #3242d90a",
-  "This link is no longer active. Please ask for a new one."
- ],
- "src/modules/master/client_application_public/client_application_public.validator.js": [
-  "Some answers need another look"
- ],
- "src/modules/master/client_master/account_manager.service.js": [
-  "Choose people with an active login: anyone else could not be… #39bcb61c",
-  "Choose someone with an active login: client messages could n… #281ec5f9",
-  "Client not found"
- ],
- "src/modules/master/client_master/client_master.controller.js": [
-  "Client not found"
- ],
- "src/modules/master/client_master/client_master.service.js": [
-  "Client not found",
-  "Only a draft client can be discarded. Deactivate instead.",
-  "This client already has {{h}}. Deactivate instead."
- ],
- "src/modules/master/compliance/compliance.rules.js": [
-  "Credit exposure exceeds the limit",
-  "High-risk party — enhanced due diligence",
-  "Legal name not set",
-  "Screening / sanctions hit — review required",
-  "Unverified bank account",
-  "Unverified bank account ({{bank_name}})"
- ],
- "src/modules/master/compliance/compliance.service.js": [
-  "An override reason is required.",
-  "Party is hard-blocked",
-  "This {{kind}} has open compliance issues. Give a reason to g… #832452ff",
-  "This {{kind}} is blocked. Unblock it before going on.",
-  "This {{kind}} is blocked: {{value}}. Unblock it before going on.",
-  "unknown party kind \"{{kind}}\"",
-  "{{kind}} not found"
- ],
- "src/modules/master/country/country.controller.js": [
-  "Unknown country code"
- ],
- "src/modules/master/currency/currency.dossier.js": [
-  "Currency not found"
- ],
- "src/modules/master/currency/currency.repo.js": [
-  "More than one base currency is flagged ({{r}}). Apply migrat… #ee2492fb"
- ],
- "src/modules/master/currency/currency.service.js": [
-  "Cannot rebase onto {{code}}: there is no current {{oldBase}}… #c4e4e7bf",
-  "Currency not found",
-  "Every other active currency is at a fixed parity, so there w… #8bd5b50e",
-  "No FX rate for {{b}}{{value}}{{q}} on/before {{d}}",
-  "No exchange-rate key is set. Add one under Settings to sync… #0a5fe069",
-  "No manual {{b}}→{{q}} rate is standing: the pair already fol… #749f72b0",
-  "The base currency cannot be deactivated. Set another base first.",
-  "The base currency cannot be deleted. Set another base first.",
-  "The base currency cannot change once journal entries are posted.",
-  "The decimals cannot change once the currency is used: every… #cbe945be",
-  "The exchange-rate key has used up its allowance with the pro… #0379407f",
-  "The exchange-rate provider refused the key. Check it under Settings.",
-  "The sync did not finish. Try Sync Now again.",
-  "There is no other active currency to sync.",
-  "This currency has rate history, so it cannot be deleted. Dea… #eb598b04",
-  "This currency is used by existing records, so it cannot be d… #2449e658",
-  "base and quote are required",
-  "rate must be > 0",
-  "{{base}} ↔ {{quote}} is a fixed parity ({{authority}}): 1 {{… #c6d446fb"
- ],
- "src/modules/master/currency/currency.sync.js": [
-  "Every other active currency is at a fixed parity, so there w… #8bd5b50e",
-  "No exchange-rate key is set. Add one under Settings to sync… #0a5fe069",
-  "The exchange-rate key has used up its allowance with the pro… #0379407f",
-  "The exchange-rate provider could not be reached. Try again i… #09e52eeb",
-  "The exchange-rate provider does not publish rates against th… #39f6cadc",
-  "The exchange-rate provider refused the key. Check it under Settings.",
-  "The sync did not finish. Try Sync Now again.",
-  "There is no other active currency to sync."
- ],
- "src/modules/master/currency/currency.validator.js": [
-  "No fields to update"
+  "The contact"
  ],
  "src/modules/master/employees/employees.avatar.js": [
   "Cannot tell which company this record belongs to"
- ],
- "src/modules/master/employees/employees.controller.js": [
-  "Upload the filled .xlsx template"
  ],
  "src/modules/master/employees/employees.import.rules.js": [
   "A driver needs {{k}}",
@@ -4679,7 +3562,6 @@
   "No employee has Matricule {{staff_no}}, but {{n}} people on… #ab46fceb",
   "No employee has Matricule {{staff_no}}. To create one, the r… #df3ccc0c",
   "Paid by bank transfer, but no Account number (RIB)",
-  "Paid by mobile money, but no Mobile money number",
   "Pending until the start date, No, then Active by itself",
   "Pending until the start date, Yes, then Active by itself",
   "Pending until the start date, {{m}}/{{m2}}/{{m3}}, then Active by itself",
@@ -4689,9 +3571,6 @@
   "Same {{labels}} as {{c}}, already on file",
   "Somebody can't be their own line manager",
   "Start date is before Date of birth",
-  "The employee picked for this row no longer exists",
-  "The same person appears more than once in this file (rows {{… #69540275",
-  "This is the template's example row, so it is not loaded",
   "{{full_name}} left on No. Loading this row changes their rec… #25dcd96f",
   "{{full_name}} left on Yes. Loading this row changes their re… #6e74cc70",
   "{{full_name}} left on {{m}}/{{m2}}/{{m3}}. Loading this row… #57c2cfd4",
@@ -4700,12 +3579,9 @@
   "{{n}} employees on file are called {{full_name}}. Add the Ma… #6609d94b"
  ],
  "src/modules/master/employees/employees.import.service.js": [
-  "Could not be saved",
   "Left out during the review",
-  "No employees found. Fill the Employees sheet from row 2 and… #43a6a419",
   "Nobody was picked for this row. {{warnings}}",
-  "Saved, but the leave balance was not loaded: {{message}}",
-  "This file has {{n}} rows. Split it into files of {{MAX_ROWS}} or fewer"
+  "Saved, but the leave balance was not loaded: {{message}}"
  ],
  "src/modules/master/employees/employees.lifecycle.js": [
   "Only a CEO can close a CEO's login. Untick the login, and as… #339611f0",
@@ -4722,7 +3598,6 @@
   "A driver needs a driving licence on file: its number, and th… #c9edd7f6"
  ],
  "src/modules/master/employees/employees.service.js": [
-  "Allowance not found",
   "Employee is deactivated",
   "No staff document type called {{code}}",
   "Somebody can't report to themselves",
@@ -4738,325 +3613,6 @@
   "That file is too large — 6 MB is the limit",
   "Use a date"
  ],
- "src/modules/master/expense_rate/expense_rate.controller.js": [
-  "Expected a base64-encoded .xlsx workbook",
-  "Expense rate not found"
- ],
- "src/modules/master/expense_rate/expense_rate.rules.js": [
-  "Currency must be a 3-letter code.",
-  "Effective from is not a date: type it as dd/mm/yyyy.",
-  "Effective to is before effective from.",
-  "Effective to is not a date: type it as dd/mm/yyyy.",
-  "Rate must be a number, zero or more.",
-  "Unknown container type \"{{typeName}}\".",
-  "Unknown dictionary item \"{{itemName}}\".",
-  "Unknown rate provider \"{{providerName}}\".",
-  "no expense rate effective at {{date}}",
-  "no expense rate matches the given provider/container type"
- ],
- "src/modules/master/expense_rate/expense_rate.service.js": [
-  "A rate cannot end before it starts.",
-  "A rate from {{effective_from}} is already set here. Withdraw… #9e2699bc",
-  "A rate is never edited. Set a new rate from a date instead:… #e0549b97",
-  "Dictionary item not found",
-  "Expense rate not found",
-  "No VAT rate is set up for this line, so a VAT-inclusive pric… #468f5df3",
-  "Set the company's base currency first, or name a currency for this rate.",
-  "That carrier or authority was not found.",
-  "The rate cannot be negative.",
-  "This rate has been in force since {{effective_from}}, so it… #aa9f594c",
-  "This rate has been in force since {{from}} and cannot be cha… #4c871cde"
- ],
- "src/modules/master/financial_dictionary/financial_dictionary.controller.js": [
-  "Listing these needs the {{name}} permission. The count on th… #a550b6a4",
-  "Reference value not found",
-  "Say which list to read.",
-  "Setting a price needs the Expense rates permission. Save the… #b50c4a5f",
-  "That file could not be read. Upload the .xlsx workbook again.",
-  "That line is not in the dictionary.",
-  "The uploaded file is empty"
- ],
- "src/modules/master/financial_dictionary/financial_dictionary.import.js": [
-  "No recognised column headers on the first row. Download the… #daa8f3e3",
-  "That file could not be read as an .xlsx workbook",
-  "The workbook has no sheets"
- ],
- "src/modules/master/financial_dictionary/financial_dictionary.rules.js": [
-  "A SERVICE_SCOPED row must name at least one service key",
-  "Already in the dictionary as {{label_fr}}",
-  "Applicability \"{{applic}}\" is not one of {{APPLICABILITIES}}",
-  "Billable is Y but there is no Sale rule. Add the Sale accoun… #664b383d",
-  "Category \"{{category}}\" is not one of {{CATEGORIES}}",
-  "Currency \"{{currency}}\" must be a 3-letter code",
-  "Default price \"{{default_price}}\" is not a number",
-  "Default price cannot be negative",
-  "Direction \"{{direction}}\" is not one of {{DIRECTIONS}}",
-  "No posting: a row needs at least one context (sale, purchase… #ed236973",
-  "Provider kind \"{{provider}}\" is not in your list ({{kinds}})",
-  "Receipt requirement \"{{receipt}}\" is not one of {{RECEIPTS}}",
-  "Service type \"{{key}}\" does not exist",
-  "Tier \"BASIC\" is not one of {{TIERS}}",
-  "Tier \"{{tier}}\" is not one of {{TIERS}}",
-  "{{ctxName}}: both a debit and a credit account are required… #ad7a2cdc",
-  "{{ctxName}}: both a debit and a credit account are required… #c4b7895c",
-  "{{ctxName}}: both a debit and a credit account are required… #e924d4d2",
-  "{{ctxName}}: both a debit and a credit account are required… #f3eee5e4",
-  "{{ctxName}}: tax code \"{{taxRaw}}\" does not exist",
-  "{{ctxName}}: {{side}} account \"{{code}}\" is not a postable account",
-  "{{label}} \"{{v}}\" is not in your list. Add it in Dictionary… #e35f78c7",
-  "{{value}} must be Y or N (got \"{{raw}}\")"
- ],
- "src/modules/master/financial_dictionary/financial_dictionary.service.js": [
-  "A container type needs a TEU greater than 0.",
-  "A container type needs a size: its rates are looked up by it.",
-  "Account {{bad}} cannot be posted to: it is a heading or is n… #00100236",
-  "Account {{taken}} belongs to one client or supplier, and thi… #e4c8195e",
-  "Expense rate not found",
-  "One or more of those carriers were not found.",
-  "Pick the other line of the same service to link to.",
-  "That client heading is no longer in use. Pick another headin… #e689a594",
-  "That provider kind is not in your list. Add it in Dictionary… #d11966b9",
-  "That service already has a {{direction}} line ({{code}}). A… #963c2da9",
-  "That service already has a {{direction}} line. A service hol… #757d19ec",
-  "The code of a built-in value cannot be changed.",
-  "The line could not be given a code just now. Please save again.",
-  "The line to link to was not found",
-  "This line is still offered on 1 service. Take it off them be… #b12ec1fc",
-  "This line is still offered on {{kept}} services. Take it off… #6d169b00",
-  "Tick at least one carrier.",
-  "direction: {{direction}} here, {{direction2}} suggested",
-  "{{applies_context}}: credit {{credit_account}} here, {{credi… #4f1692a7",
-  "{{applies_context}}: debit {{debit_account}} here, {{debit_a… #76eddd92",
-  "{{applies_context}}: no rule here, suggested {{debit_account… #e99730fa"
- ],
- "src/modules/master/financial_dictionary/financial_dictionary.validator.js": [
-  "TEU is required for a container type and must be greater than 0",
-  "Unknown usage list",
-  "expected YYYY-MM-DD",
-  "size is required for a container type (the rate-lookup key)"
- ],
- "src/modules/master/legal_form/legal_form.controller.js": [
-  "Choose a country from the list.",
-  "Unknown country code",
-  "Unknown legal form"
- ],
- "src/modules/master/master_config/master_config.service.js": [
-  "fields must be an array"
- ],
- "src/modules/master/party-360.service.js": [
-  "Client not found",
-  "Supplier not found",
-  "bucket must be one of {{AGING_BUCKET_KEYS}}"
- ],
- "src/modules/master/party-accounting.service.js": [
-  "unknown party kind \"{{kind}}\"",
-  "{{kind}} has no {{mirror}} mirror account",
-  "{{kind}} not found"
- ],
- "src/modules/master/party-lifecycle.service.js": [
-  "A block reason is required.",
-  "Cannot activate this {{kind}} yet. Still required: {{items}}.",
-  "Cannot verify yet: every required document needs a verified… #a7a0ee54",
-  "Cannot {{verb}} this {{kind}} yet. Still required: {{names}}.",
-  "This record is not linked to an origin to copy from.",
-  "This {{kind}} is blocked. Unblock it before verifying it.",
-  "unknown party kind \"{{kind}}\"",
-  "{{fromKind}} not found",
-  "{{kind}} not found"
- ],
- "src/modules/master/party_merge/party_merge.service.js": [
-  "A record cannot be merged into itself.",
-  "Loser {{kind}} not found",
-  "Survivor {{kind}} not found",
-  "That record has already been merged.",
-  "The survivor has itself been merged into another record.",
-  "unknown party kind \"{{kind}}\""
- ],
- "src/modules/master/rate_provider/rate_provider.controller.js": [
-  "Rate provider not found"
- ],
- "src/modules/master/rate_provider/rate_provider.service.js": [
-  "A seeded provider's code cannot be changed. Deactivate it an… #34c511cd",
-  "Rate provider not found",
-  "The code {{code}} is already used by another carrier or auth… #529700c7"
- ],
- "src/modules/master/reconciliation/reconciliation.controller.js": [
-  "Reconciliation not found",
-  "Statement not found"
- ],
- "src/modules/master/reconciliation/reconciliation.mapping.js": [
-  "No amount column is mapped - map either a single Amount colu… #1fe42953",
-  "No date column is mapped - a statement line without a date c… #6ed94b30",
-  "No description column is mapped. Matching will rely on amoun… #d7fc6196",
-  "The Debit/credit indicator column (\"{{direction}}\") contains… #cb3f4316",
-  "The column mapped to Booking date (\"{{dateColumn}}\") parses… #bad12fdd",
-  "The column mapped to {{label}} (\"{{column}}\") parses as a nu… #db67e6df",
-  "no parsable amount",
-  "no parsable date",
-  "{{both}} of {{n}} sample rows have BOTH the debit and the cr… #e2771a6f",
-  "{{neither}} of {{n}} sample rows have neither debit nor cred… #adb9909a"
- ],
- "src/modules/master/reconciliation/reconciliation.rules.js": [
-  "amount agrees exactly",
-  "amount differs by {{delta}} (within the {{tolerance}} tolerance)",
-  "narrative similarity {{similarity}}",
-  "reference {{r}} appears in the ledger narrative",
-  "reference {{r}} matches ledger reference {{lr}}",
-  "same date",
-  "{{gap}} day(s) apart"
- ],
- "src/modules/master/reconciliation/reconciliation.service.js": [
-  "A count sheet can only be issued once the custodian has atte… #1cafe5d7",
-  "A date column must be mapped",
-  "A draft journal entry has already been proposed for this line",
-  "Cannot cancel an approved and locked cash count",
-  "Cash count must be attested before approval",
-  "Cash count not found",
-  "Cash counts only apply to cash and petty-cash accounts (acco… #591ac77c",
-  "Cash counts only apply to cash and petty-cash accounts (acco… #a762dc2e",
-  "Expected a base64-encoded statement file",
-  "Journal line account ({{account_code}}) does not match treas… #b4dd87e1",
-  "Journal line currency ({{jCurr}}) does not match account cur… #0a6a40d3",
-  "Journal line entity does not match treasury account entity",
-  "Journal line must belong to a validated journal entry (curre… #dab8f0c8",
-  "Ledger journal line not found",
-  "Map either a single Amount column or a Debit/Credit pair",
-  "Match not found",
-  "Money out is recorded as a payment, not a draft entry. Use R… #d1b74192",
-  "No journal configured for entity {{entity_id}}",
-  "No open accounting period for {{entryDate}}",
-  "No usable transaction rows could be read from this file",
-  "Only the designated custodian can attest this physical cash count",
-  "Reconciliation not found",
-  "Statement line direction (credit) does not match journal lin… #9a29e950",
-  "Statement line direction (credit) does not match journal lin… #bea58b82",
-  "Statement line direction (debit) does not match journal line… #5b7f750f",
-  "Statement line direction (debit) does not match journal line… #7e4e8686",
-  "Statement line is already confirmed matched",
-  "Statement not found",
-  "Statement profile belongs to a different corporate entity",
-  "Statement profile not found",
-  "Statement profile source kind ({{source_kind}}) does not mat… #c8d6b351",
-  "That ledger posting is already reconciled against a differen… #95d1d00a",
-  "That ledger posting is already reconciled against another st… #27778081",
-  "That statement belongs to a different treasury account",
-  "The count is over by {{difference}} {{currency}}. A variance… #6714a061",
-  "The count is short by {{difference}} {{currency}}. A varianc… #3a0a060f",
-  "The denominations add up to {{fromDenoms}} but the stated to… #02772bae",
-  "The reconciliation for the period ending {{to}} is already {… #543f6d5c",
-  "The uploaded statement is empty",
-  "This exact file was already imported on {{value}}.",
-  "This layout has not been seen before. Confirm the column map… #0f88b07e",
-  "This reconciliation still has an unexplained difference of {… #93eb955a",
-  "This statement does not add up: its declared balances disagr… #1c5fb3df",
-  "This statement layout has not been mapped yet. Preview the f… #645bed03"
- ],
- "src/modules/master/reconciliation/reconciliation.validator.js": [
-  "Provide either a denomination breakdown or a counted total",
-  "expected YYYY-MM-DD"
- ],
- "src/modules/master/supplier_master/supplier_master.controller.js": [
-  "Supplier not found"
- ],
- "src/modules/master/supplier_master/supplier_master.service.js": [
-  "Only a draft supplier can be discarded. Deactivate instead.",
-  "Supplier not found",
-  "This supplier already has {{h}}. Deactivate instead."
- ],
- "src/modules/master/tax_jurisdiction/tax_jurisdiction.rules.js": [
-  "Both accounts must be postable accounts of the chart of acco… #0fb177e1",
-  "Choose a day on or after the start date.",
-  "Choose both the account the tax code debits and the account… #0abe6caf",
-  "Choose the base the tax is calculated on from the list.",
-  "Choose what the tax code applies to from the list.",
-  "Each band's upper limit must be higher than the one before it.",
-  "Enter a rate between 0 and 100.",
-  "Enter a rate or set a scale.",
-  "Every band needs an amount of 0 or more.",
-  "No version of this tax code is in force on {{date}}{{value}}",
-  "The amounts are either per month or per year.",
-  "The new rate must start after {{from}}, the start of the lat… #02921d50",
-  "The rate must be between 0 and 100.",
-  "The table needs one top band, for everything above the last limit.",
-  "The table of amounts by band is empty.",
-  "This tax code needs a rate or a scale."
- ],
- "src/modules/master/tax_jurisdiction/tax_jurisdiction.service.js": [
-  "A document already uses this version, so it cannot be withdrawn.",
-  "That version of the tax code was not found.",
-  "This jurisdiction has no tax code {{code}}{{value}}",
-  "This jurisdiction has {{n}} tax code, so it stays active.",
-  "This jurisdiction has {{n}} tax codes, so it stays active.",
-  "This version has been in force since {{from}}, so it cannot… #7e63063b"
- ],
- "src/modules/master/treasury-360.service.js": [
-  "Attach the bank's letter or RIB in Documents",
-  "Check the details against the bank's letter, then Verify",
-  "Pick a category in Edit. It is set once and then fixed.",
-  "Renew {{d}} and attach the new copy in Documents",
-  "Set the Opening Date in Edit. An opening balance of 0 is fine.",
-  "Some banks give an account number without an IBAN"
- ],
- "src/modules/master/treasury_account/treasury_account.access.js": [
-  "Treasury balances, statements and bank papers are open to th… #23d7aac6"
- ],
- "src/modules/master/treasury_account/treasury_account.ai.js": [
-  "Treasury balances, statements and bank papers are open to th… #d4a0519f"
- ],
- "src/modules/master/treasury_account/treasury_account.rules.js": [
-  "IBAN or SWIFT / BIC",
-  "Ledger account {{code}} is class {{class}}. Treasury account… #bb909777",
-  "Ledger account {{code}} is postable. Pick a heading account… #6ce0c600",
-  "MoMo Network",
-  "Pick a Custodian: a petty cash account needs the person who… #e817963e",
-  "Pick a Custodian: a {{label}} account needs the person who a… #adbc5be3",
-  "Pick a category for this account.",
-  "Pick the MoMo Network for this Mobile Money account.",
-  "That parent ledger account was not found.",
-  "The Fee Charge Account must be a class 6 expense account, fo… #6fb4f363",
-  "The category {{label}} is inactive. Pick another one.",
-  "The ledger account is auto-minted by the system and cannot be supplied.",
-  "This account already has posted entries, so correcting its o… #3432788d",
-  "This account cannot be verified yet. Fill in {{missing}} fir… #12e9d055",
-  "cannot allocate a 6-digit sub-account under a {{n}}-digit parent {{p}}",
-  "sub-account pool under parent {{p}} is exhausted"
- ],
- "src/modules/master/treasury_account/treasury_account.service.js": [
-  "A {{label}} account needs a Custodian, so it cannot be cleared.",
-  "Add at least one active signatory before generating the auth… #004b94b4",
-  "An inactive account cannot be the primary account. Activate it first.",
-  "Journal entry does not belong to this treasury account",
-  "Pick a category for this account in Edit before making it th… #532908fb",
-  "Pick a category of the same kind as this account (Bank{{value}}",
-  "Pick a category of the same kind as this account (Cash{{value}}",
-  "Pick a category of the same kind as this account (Mobile Money{{value}}",
-  "Signatory not found",
-  "That file belongs to another record.",
-  "The category of this account is fixed once it is set.",
-  "The new primary account must be another active account in th… #850fb841",
-  "The uploaded file was not found in the vault.",
-  "This change cannot be made to a treasury account.",
-  "This is the primary account. Choose the account that becomes… #733b355e",
-  "Treasury document not found"
- ],
- "src/modules/master/treasury_category/treasury_category.controller.js": [
-  "Treasury category not found"
- ],
- "src/modules/master/treasury_category/treasury_category.rules.js": [
-  "Ledger account {{code}} is class {{class}}. Treasury account… #bb909777",
-  "Ledger account {{code}} is postable. Pick a heading account… #6ce0c600",
-  "Pick a Kind: Bank, Cash or Mobile Money.",
-  "That parent ledger account was not found.",
-  "The Code may use capital letters, digits and underscores, an… #a26cb018"
- ],
- "src/modules/master/treasury_category/treasury_category.service.js": [
-  "A category with the code {{normalised}} already exists.",
-  "Built-in categories cannot be deleted.",
-  "Cannot change the field groups of a category with {{usage}}… #e0c32e71",
-  "Cannot change the parent ledger account of a category with {… #807f7c49",
-  "This category is used by {{usage}} treasury account(s). Deac… #9b7f5c46",
-  "Treasury category not found"
- ],
  "src/modules/operations/_shared/live-service-types.js": [
   "Service types are the same in Live and Test, and are changed… #1aea7f13"
  ],
@@ -5067,8 +3623,7 @@
   "This {{name}} is already waiting for approval.",
   "This {{name}} is not waiting for approval.",
   "This {{name}} is still waiting for approval. It can go to th… #77a8a74d",
-  "This {{name}} is waiting for approval. Withdraw it from appr… #0420c65e",
-  "{{value}}{{value2}} not found"
+  "This {{name}} is waiting for approval. Withdraw it from appr… #0420c65e"
  ],
  "src/modules/operations/_shared/paper-send.js": [
   "A cancelled {{name}} cannot be sent to the client.",
@@ -5076,8 +3631,7 @@
   "The PDF of this {{name}} could not be made, so nothing was e… #3708680c",
   "The client cannot be asked to sign this {{name}} online righ… #30b77060",
   "The email could not be delivered.",
-  "This {{name}} is issued, but the email could not be delivere… #08f94ea0",
-  "{{value}}{{value2}} not found"
+  "This {{name}} is issued, but the email could not be delivere… #08f94ea0"
  ],
  "src/modules/operations/delivery_note/delivery_note.rules.js": [
   "A delivery note cannot be issued without: {{missing}}.",
@@ -5119,34 +3673,7 @@
   "{{n}} legs need attention before this itinerary can be saved."
  ],
  "src/modules/operations/itinerary/itinerary.validator.js": [
-  "Invalid itinerary",
-  "expected YYYY-MM-DD"
- ],
- "src/modules/operations/milestone/milestone.service.js": [
-  "A chain cannot have more than {{MAX_STAGES}} stages.",
-  "A chain needs at least {{MIN_STAGES}} stages.",
-  "Cannot move milestone from {{status}} to {{to}}",
-  "Could not apply the chain",
-  "Milestone stage not found",
-  "That document is not on this file any more. Choose another one.",
-  "This file is closed, so its delivery date can no longer be changed.",
-  "This milestone asks for a document that is not on the file.… #364ce3f0",
-  "This milestone completes itself when the file is completed.",
-  "no active milestone template for this service type",
-  "not an active milestone owner: {{unknown}}. Add it under Mil… #b1fb3ff7",
-  "not on this file",
-  "this operations file already has milestones",
-  "too early"
- ],
- "src/modules/operations/milestone/milestone.validator.js": [
-  "The segment must be one of {{CHAIN_SEGMENTS}}",
-  "a template cannot exceed 15 stages",
-  "a template needs at least 3 stages",
-  "an owner code is uppercase letters, digits and underscores",
-  "at least one public field is required",
-  "enter a date as YYYY-MM-DD",
-  "give a French label, an English label, or both",
-  "say why the date is moving"
+  "Invalid itinerary"
  ],
  "src/modules/operations/operations_file/operations_file.closing.js": [
   "Only the CEO, or somebody given that right, can cancel a file.",
@@ -5165,93 +3692,16 @@
   "No such file for this client"
  ],
  "src/modules/operations/service_type/service_type.ai.js": [
-  "Service type not found",
-  "Unknown commercial block",
   "one of: {{BLOCKS}}"
  ],
  "src/modules/operations/service_type/service_type.routes.js": [
-  "No permission to read {{gate}} on this service type",
-  "Service type not found"
- ],
- "src/modules/operations/service_type/service_type.service.js": [
-  "\"{{GENERIC_SERVICE_CODE}}\" is reserved for files with no service type",
-  "A system service type cannot be {{verb}}",
-  "Another service type already uses the code \"{{code}}\"",
-  "Dictionary item not found",
-  "Operations files already carry the code \"{{current}}\". It ca… #bfe585b6",
-  "Service type '{{key}}' already exists",
-  "Service type not found",
-  "That line is not scoped to this service",
-  "This line is non-operational (an overhead) and cannot be sco… #27a95e51",
-  "non-operational lines never surface on a dossier"
- ],
- "src/modules/operations/service_type/service_type.validator.js": [
-  "Two characters, letters or digits, like SM",
-  "Unknown commercial block",
-  "key must be SCREAMING_SNAKE_CASE, e.g. SEA_FREIGHT_IMPORT"
- ],
- "src/modules/operations/service_type/service_type_360.service.js": [
-  "Service type not found"
- ],
- "src/modules/operations/service_type_field/service_type_field.service.js": [
-  "\"{{key}}\" already exists on this version",
-  "\"{{key}}\" already stores into {{column_name}} on this versio… #1229b6eb",
-  "A field's key cannot be changed: values are stored under it.… #e580b3f7",
-  "A version with no active fields cannot be published: a file… #84012c49",
-  "Field not found on this version",
-  "Field set not found on this service type",
-  "Service type not found",
-  "This version is live and cannot be edited. Create a new vers… #637c024b",
-  "already used on this version"
- ],
- "src/modules/operations/service_type_field/service_type_field.validator.js": [
-  "a REF field must name the registry it reads (e.g. CONTAINER_TYPE)",
-  "a SELECT field needs at least one option",
-  "that key is reserved"
+  "No permission to read {{gate}} on this service type"
  ],
  "src/modules/operations/service_type_web/service_type_web.ai_copy.js": [
-  "AI drafting is not available in the test environment.",
-  "AI drafting unavailable",
-  "The draft came back in a shape we could not use. Nothing has… #608c17aa",
-  "There is no copy to work from. Write something first, or cho… #34af6d0c",
   "licence is required when working from existing content"
  ],
- "src/modules/operations/service_type_web/service_type_web.service.js": [
-  "A pillar already uses the key \"{{key}}\"",
-  "A rule can only name one of this website service's types",
-  "A service cannot be related to itself",
-  "A service type belongs to one website service only",
-  "A website service already quotes for its own service type",
-  "Another service already uses the slug \"{{fields}}\" in langua… #9d06e317",
-  "Cannot publish: missing {{missing}}",
-  "Choose active service types only",
-  "Inactive service types cannot be published",
-  "No web profile to remove media from",
-  "No web profile to unpublish",
-  "One or more related service ids are unknown or inactive",
-  "Pillar not found",
-  "Service media must be PNG, JPEG or WebP",
-  "Service type not found",
-  "Unpublish before changing web profile media",
-  "Web profile media not found",
-  "Web profile not found. Create one before adding FAQ",
-  "Web profile not found. Create one before adding related services",
-  "Web profile not found. Create one before publishing",
-  "Web profile not found. Create one before uploading media",
-  "Web profile not found: create one first",
-  "its own service type is always included",
-  "no such pillar"
- ],
  "src/modules/operations/service_type_web/service_type_web.validator.js": [
-  "Body is not accepted on this endpoint",
-  "Video URL must be on YouTube, Vimeo or Dailymotion",
-  "duplicate related service ids are not allowed",
-  "send at least one field to change",
-  "use lowercase letters, digits and hyphens"
- ],
- "src/modules/operations/service_type_web_public/service_type_web_public.routes.js": [
-  "Media not found",
-  "Service not found"
+  "Body is not accepted on this endpoint"
  ],
  "src/modules/operations/shipment_details/shipment_details.service.js": [
   "\"{{key}}\" has been retired on this service type",
@@ -5267,9 +3717,6 @@
   "{{labels}} must be a verified place before this file can be opened.",
   "{{labels}} must each be a verified place before this file can be opened.",
   "{{table}} does not carry a shipment-details snapshot"
- ],
- "src/modules/operations/tracking_public/tracking_public.service.js": [
-  "Shipment not found"
  ],
  "src/modules/operations/transit_order/transit_order.rules.js": [
   "\"{{code0}}\" is not a known document type",
@@ -5295,7 +3742,6 @@
  ],
  "src/modules/portal/invoice_bundle.service.js": [
   "A document is no longer on this file's reconciliation. Reope… #979e0d8d",
-  "Final invoice not found",
   "Issue the invoice before sharing it with the client",
   "Nothing is shared with this invoice yet",
   "That document is not shared with you",
@@ -5398,8 +3844,7 @@
   "decision must be ACCEPT, REJECT or CANCEL",
   "{{fileAs}} is filed with its {{k}}. Add it to accept",
   "{{fileAs}} is filed with its {{k}}. Add them to accept",
-  "{{name}} has already been requested from this client",
-  "{{what}} was not found"
+  "{{name}} has already been requested from this client"
  ],
  "src/modules/portal/portal_notify.service.js": [
   "Nothing is emailed from TEST.",
@@ -5411,7 +3856,6 @@
   "{{refused}} cannot receive this conversation. Only the clien… #8a21a2a4"
  ],
  "src/modules/portal/portal_quotation.service.js": [
-  "Quotation not found",
   "This quotation cannot be signed online. Contact your account manager.",
   "This quotation has already been answered",
   "This quotation is accepted by signing it",
@@ -5474,18 +3918,10 @@
   "{{field}} must be a string or null",
   "{{field}} must be {{MAX_FONT_LEN}} characters or fewer"
  ],
- "src/modules/procurement/goods_received/goods_received.controller.js": [
-  "GRN not found"
- ],
  "src/modules/procurement/goods_received/goods_received.service.js": [
   "A GRN needs received lines before it can be sent to the warehouse",
-  "GRN not found",
   "PO must be APPROVED_LOCKED before goods can be received (is… #a6a492c7",
-  "Purchase order not found",
   "This GRN has already been sent to the warehouse"
- ],
- "src/modules/procurement/purchase_order/purchase_order.controller.js": [
-  "Purchase order not found"
  ],
  "src/modules/procurement/purchase_order/purchase_order.rules.js": [
   "Cannot move purchase order {{from}} -> {{to}}",
@@ -5496,7 +3932,6 @@
  "src/modules/procurement/purchase_order/purchase_order.service.js": [
   "A {{status}} purchase order cannot be paid",
   "Only a DRAFT purchase order can be edited",
-  "Purchase order not found",
   "Say why the purchase order needs reopening",
   "Supplier invoice {{doc_number}} is {{status}}. Reverse it be… #ba3bb7f1",
   "This purchase order has no payable amount",
@@ -5505,17 +3940,6 @@
   "payment amount must be > 0",
   "unknown unlock action",
   "{{action}} needs a purchase order in {{from}}; this one is {{status}}"
- ],
- "src/modules/procurement/supplier-eligibility.js": [
-  "A verified supplier is required",
-  "Supplier not found",
-  "This supplier is blocked. Unblock it before raising anything new for it.",
-  "This supplier is blocked: {{hard_block_reason}}. Unblock it… #7543985d",
-  "This supplier is not active, verified and AVL-approved. Comp… #b56f5763",
-  "supplier must be ACTIVE, VERIFIED and AVL APPROVED",
-  "{{name}} is blocked. Unblock it before raising anything new for it.",
-  "{{name}} is blocked: {{hard_block_reason}}. Unblock it befor… #4d2e25cc",
-  "{{name}} is not active, verified and AVL-approved. Complete… #4c8c7b3e"
  ],
  "src/modules/procurement/supplier_invoice/supplier_invoice.rules.js": [
   "Payments total {{out}} against an invoice of {{ttc}}: {{out2… #f86599a8",
@@ -5547,7 +3971,6 @@
   "15 MB in all",
   "A file on this reply is no longer available. Remove it and a… #249337b3",
   "At most {{REPLY_FILES_MAX}} files on one reply",
-  "Enquiry not found",
   "Only PDF, images, Word and Excel files can be attached",
   "PDF, JPG, PNG, WEBP, HEIC, DOCX or XLSX only",
   "Reopen this enquiry before editing it",
@@ -5560,16 +3983,9 @@
   "not staged for this enquiry",
   "the enquiry was submitted without one"
  ],
- "src/modules/sales/lead/lead.controller.js": [
-  "Lead not found"
- ],
- "src/modules/sales/lead/lead.documents.js": [
-  "Lead not found"
- ],
  "src/modules/sales/lead/lead.mail.js": [
   "This conversation is not linked to this lead.",
-  "This file is not in an email linked to this lead.",
-  "lead not found"
+  "This file is not in an email linked to this lead."
  ],
  "src/modules/sales/lead/lead.next-step.js": [
   "Nobody can own this next step: give the lead an owner",
@@ -5579,7 +3995,6 @@
  ],
  "src/modules/sales/lead/lead.service.js": [
   "Already here: {{company_name}}",
-  "Lead not found",
   "Reopen this company before giving it a next step",
   "Reopen this company before working it",
   "Say what happens next, or archive the company",
@@ -5597,14 +4012,10 @@
   "required when the tenant has several corporate entities",
   "required while the company is open"
  ],
- "src/modules/sales/meeting/meeting.controller.js": [
-  "Meeting not found"
- ],
  "src/modules/sales/meeting/meeting.rules.js": [
   "Unknown discovery section \"{{value}}\": expected one of {{SECTION_KEYS}}"
  ],
  "src/modules/sales/meeting/meeting.service.js": [
-  "Meeting not found",
   "Only {{AUDIO_MIME}} are accepted",
   "Prompt not found",
   "Recording exceeds {{MAX_AUDIO_BYTES}} MB",
@@ -5617,9 +4028,6 @@
  ],
  "src/modules/sales/meeting/meeting.validator.js": [
   "Unknown discovery section: expected one of {{SECTION_KEYS}}"
- ],
- "src/modules/sales/portfolio_public/portfolio_public.service.js": [
-  "Story not found"
  ],
  "src/modules/sales/public_intake/attachments.js": [
   "A file could not be read",
@@ -5652,9 +4060,6 @@
  "src/modules/sales/public_intake/public_intake.validator.js": [
   "Invalid submission"
  ],
- "src/modules/sales/quote_request/quote_request.controller.js": [
-  "Quote request not found"
- ],
  "src/modules/sales/quote_request/quote_request.rules.js": [
   "A request is won by an accepted quotation or Mark Won",
   "KPI tiles sum to {{sum}} but TOTAL is {{TOTAL}}: a stage bel… #d0c6382e",
@@ -5678,7 +4083,6 @@
   "No such request",
   "One of the container types is not in the list of container t… #fbbcc312",
   "One of the documents is no longer waiting to be sent. Add it again",
-  "Quote request not found",
   "Say whether the goods go into or out of the hinterland",
   "That client does not exist",
   "That company does not exist",
@@ -5701,13 +4105,8 @@
  ],
  "src/modules/sales/quote_request/quote_request.win.js": [
   "Only a won request has an operations file. Mark it won first.",
-  "Quote request not found",
   "Say which corporate entity the file belongs to.",
   "This request is already lost"
- ],
- "src/modules/sales/sales-360.service.js": [
-  "Lead not found",
-  "Quote request not found"
  ],
  "src/modules/sales/success_story/success_story.controller.js": [
   "Success story not found"
@@ -5752,8 +4151,7 @@
   "Review entry not found",
   "Soft-delete record not found",
   "Soft-delete record not found or already restored",
-  "The person who deleted a record cannot restore it themselves… #1a576715",
-  "decision must be {{REVIEW_DECISIONS}}"
+  "The person who deleted a record cannot restore it themselves… #1a576715"
  ],
  "src/modules/security/capability/capability.service.js": [
   "You cannot give yourself a signing authority. Another admini… #347b75c1"
@@ -5786,14 +4184,12 @@
  "src/modules/security/permission/permission.access.js": [
   "Not a module: {{unknown}}",
   "Pick a different role to copy from.",
-  "Role not found",
   "The CEO role always has full access and cannot be changed."
  ],
  "src/modules/security/role_kpi/role_kpi.service.js": [
   "A band is four tiles: the layout promise. Got {{n}}.",
   "Locked tiles must be part of the default band (locked withou… #0089c8a4",
   "Not available yet. The picker will offer these when their ti… #e5044d55",
-  "Role not found",
   "This role cannot read the modules behind: {{needs}}. Grant t… #7fabb98f",
   "{{field}} names \"{{id}}\", which is not a KPI in the catalog."
  ],
@@ -5806,7 +4202,6 @@
  ],
  "src/modules/security/scope/scope.service.js": [
   "A scope cannot be its own parent",
-  "Department not found",
   "That company is not in this mode's records. Pick one from th… #e2085cca",
   "That parent sits beneath this scope: it would make the organigramme loop",
   "That person is not in HR records, or has left",
@@ -5849,10 +4244,8 @@
  "src/modules/site/site_content/site_content.service.js": [
   "A page already uses the key \"{{key}}\"",
   "Add at least one visible block before publishing",
-  "Block not found",
   "Duplicate block ids",
   "Invalid content for a {{type}} block",
-  "Page not found",
   "Send every block on the page, exactly once",
   "The key \"{{key}}\" is reserved",
   "The page \"{{key}}\" is managed by the Wording screen and cann… #a46f66af",
@@ -5861,12 +4254,9 @@
   "reserved: this row is managed by Settings › Website › Wording"
  ],
  "src/modules/site/site_content/site_content.validator.js": [
-  "Body is not accepted on this endpoint",
-  "send at least one field to change",
-  "use lowercase letters, digits and hyphens"
+  "Body is not accepted on this endpoint"
  ],
  "src/modules/site/site_public/site_public.routes.js": [
-  "Media not found",
   "No Test environment to preview"
  ],
  "src/modules/site/site_settings/site_settings.media.js": [
@@ -5892,9 +4282,6 @@
   "Unknown service type key(s): {{unknown}}.",
   "Unknown service type: {{unknown}}. Pick one from the catalogue."
  ],
- "src/modules/treasury/treasury_transfer/treasury_transfer.controller.js": [
-  "Transfer not found"
- ],
  "src/modules/treasury/treasury_transfer/treasury_transfer.rules.js": [
   "A {{value}} transfer cannot become {{value2}}",
   "Both accounts hold the same currency, so the same amount arrives",
@@ -5915,7 +4302,6 @@
   "The {{end}} account was not found",
   "There is no {{c}} rate for {{date}}. Add it in Master Data ›… #72d1385b",
   "This transfer is cancelled",
-  "Transfer not found",
   "You raised this transfer, so someone else must approve it.",
   "{{label}} has no ledger account. Set one in Master Data first."
  ],
@@ -5954,51 +4340,13 @@
  "src/modules/vault/document_vault/attachment_outbox.service.js": [
   "SITE_MEDIA object created before an owner-pointer commit tha… #947fd372"
  ],
- "src/modules/vault/document_vault/document_vault.controller.js": [
-  "Only the vault administrators and the uploader see a file's activity",
-  "That document type is not in the registry",
-  "The file this replaces was not found"
- ],
- "src/modules/vault/document_vault/document_vault.folder.js": [
-  "The file could not be saved: it is not clear which company i… #5c8a26b8"
- ],
- "src/modules/vault/document_vault/document_vault.preview.js": [
-  "Document not rendered yet",
-  "This file could not be read."
- ],
- "src/modules/vault/document_vault/document_vault.routes.js": [
-  "Archive was replaced by Remove, which sends a document to th… #55050dab"
- ],
  "src/modules/vault/document_vault/document_vault.service.js": [
-  "A newer version of this file exists. Replace that one.",
-  "Document not rendered yet",
   "Expected a file upload or a base64 data URL",
-  "No permission to read this document (untyped: needs {{doc_type}})",
-  "No permission to read this document ({{doc_type}}: needs {{doc_type2}})",
-  "Only {{allowedTypes}} are accepted here",
-  "The file this replaces was not found",
-  "This file is not a PDF, an image, or an Office document",
-  "This file says it is {{contentType}} but its contents are ap… #3abab562",
-  "This file says it is {{contentType}} but its contents are ap… #52382169",
-  "This file says it is {{contentType}} but its contents are image/jpeg",
-  "This file says it is {{contentType}} but its contents are image/png",
-  "This file says it is {{contentType}} but its contents are image/webp",
-  "This file says it is {{contentType}} but its contents are {{actual}}",
   "an uploaded document starts VERIFIED or PENDING",
   "document status must be one of {{VALID_STATUS}}"
  ],
  "src/modules/vault/document_vault/document_vault.trash.js": [
-  "It could not be removed.",
-  "Only someone who may remove this document can restore it.",
-  "Only someone who may remove {{label}} documents can restore this one.",
-  "That document is already in the Trash.",
-  "That document is not in the Trash.",
-  "That document was not found.",
-  "The {{label}} record this document belonged to no longer exi… #86ec3fd7",
-  "The {{label}} this document belonged to no longer exists, so… #5fc180b7",
-  "This document is already back on its record.",
-  "This document was not removed from a client, a supplier, a c… #2f674ed1",
-  "You may not remove this document."
+  "The {{label}} record this document belonged to no longer exi… #86ec3fd7"
  ],
  "src/modules/vault/document_vault/document_vault.validator.js": [
   "A date is YYYY-MM-DD"
@@ -6083,9 +4431,6 @@
  "src/modules/vault/signature_wet/signature_wet.validator.js": [
   "Expected a base64 data URL"
  ],
- "src/modules/wms/equipment/equipment.controller.js": [
-  "Equipment not found"
- ],
  "src/modules/wms/equipment/equipment.service.js": [
   "Cannot move equipment {{status}} → {{status2}}"
  ],
@@ -6115,20 +4460,16 @@
   "Cannot move outbound order {{status}} → {{status2}}"
  ],
  "src/modules/workflow/approval-permission.js": [
-  "No permission to approve for {{moduleKey}}",
-  "This approval is for someone else to decide."
+  "No permission to approve for {{moduleKey}}"
  ],
  "src/modules/workflow/workflow.controller.js": [
-  "Step not found",
-  "Unknown {{missing}}: pick from the list rather than sending… #eccf11bf",
-  "Workflow not found"
+  "Unknown {{missing}}: pick from the list rather than sending… #eccf11bf"
  ],
  "src/modules/workflow/workflow.service.js": [
   "A step in the list is not part of this chain",
   "Event type '{{key}}' is not approvable: a workflow can only… #44bb00cd",
   "No approvable event with that key",
-  "No event type '{{event_type_key}}'",
-  "Workflow not found"
+  "No event type '{{event_type_key}}'"
  ],
  "src/modules/workflow/workflow.validator.js": [
   "Choose who answers this step.",
@@ -6216,23 +4557,6 @@
   "Signature method '{{presetCode}}' is not available for this… #9ebcc181",
   "Signature method '{{presetCode}}' is not available for this… #a0a2b2c3"
  ],
- "src/services/statements/index.js": [
-  "No transaction rows could be read from this file",
-  "The uploaded statement is empty",
-  "This PDF has no text layer - it looks like a scan or a photograph.",
-  "This is a legacy .xls workbook. Open it and re-save as .xlsx… #51f749cb",
-  "Unsupported statement format \"CAMT053\"",
-  "Unsupported statement format \"CSV\"",
-  "Unsupported statement format \"MT940\"",
-  "Unsupported statement format \"PDF\"",
-  "Unsupported statement format \"XLSX\"",
-  "Unsupported statement format \"{{kind}}\""
- ],
- "src/services/statements/pdf-ocr.js": [
-  "The scan was opened ({{n}} page image(s)) but no transaction… #f047e5a8",
-  "This PDF has no text layer and no readable page image. Ask t… #3d76330c",
-  "This scan is stored as {{undecodable}}, a bitonal fax format… #129de158"
- ],
  "src/services/storage.service.js": [
   "A piece exceeds the {{MAX_BYTES}} byte storage limit",
   "File exceeds the {{MAX_BYTES}} byte storage limit",
@@ -6248,8 +4572,6 @@
   "tenant DB password must be a string of 1–4000 characters"
  ],
  "src/services/workflow/executor.js": [
-  "Step {{step_seq}} is a {{step_kind}} step: it cannot be acti… #d1bfbd38",
-  "This step requires the {{step_capability_code}} authority",
   "action must be validate|approve|reject|skip"
  ],
  "src/services/workflow/pending-guard.js": [
@@ -6269,8 +4591,7 @@
   "Filters {{b}} is not supported here. Available: none.",
   "Filters {{b}} is not supported here. Available: {{sort}}.",
   "Sorting is not available on this resource.",
-  "unsupported sort field \"{{col}}\"",
-  "{{label}} not found"
+  "unsupported sort field \"{{col}}\""
  ],
  "src/shared/db/query-helpers.js": [
   "\"{{value}}\" is not a valid column name",

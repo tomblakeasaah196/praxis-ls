@@ -17,7 +17,8 @@
  */
 import * as React from "react";
 import { quoteEngine } from "@shared";
-import { localName, tr } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
@@ -57,6 +58,18 @@ function nameOf(rows: ServiceTypeRow[], id: string | null | undefined): string {
   if (!id) return "";
   const r = rows.find((x) => x.service_type_id === id);
   return (r && (localName(r.name_en, r.name_fr) || r.key)) || id;
+}
+
+/** A warning of the quoting engine, its service types named as the rest of this screen names them. */
+function warningWords(w: NonNullable<api.ServiceTypeWebTab["engine_warnings"]>[number], rows: ServiceTypeRow[]): string {
+  if (w.code === "UNREACHABLE" && w.member)
+    return tv("{{name}} has no import, export, end to end or hinterland territory, so a quote never reaches it.", { name: nameOf(rows, w.member) });
+  if (w.code === "SAME_FLOW" && w.members && w.members.length > 1) {
+    const names = w.members.map((id) => nameOf(rows, id));
+    const list = tv("{{first}} and {{last}}", { first: names.slice(0, -1).join(", "), last: names[names.length - 1] });
+    return tv("{{charges}} share one flow, so the visitor is asked to choose between them.", { charges: list });
+  }
+  return serverWords(w.message);
 }
 
 /** The outcomes a cell may take: its direction's own flow only, never the other. */
@@ -143,7 +156,7 @@ function GenericRulesDialog({
       <Table density="compact">
         <THead>
           <TR>
-            <TH>{tr("Work")}</TH>
+            <TH>{trc("Work", "covered")}</TH>
             <TH>{tr("Importing")}</TH>
             <TH>{tr("Exporting")}</TH>
           </TR>
@@ -207,6 +220,7 @@ export function ServiceTypeWebQuoting({
   React.useEffect(() => {
     const next: Record<string, string> = {};
     for (const r of routing?.own || []) {
+      // @french:keep the select's value
       next[cellKey(r.direction, r.span)] = r.outcome === "TYPE" ? `TYPE:${r.service_type_id}` : r.outcome;
     }
     setOwn(next);
@@ -276,7 +290,7 @@ export function ServiceTypeWebQuoting({
       {(tab.engine_warnings || []).length > 0 && (
         <Callout tone="warn" title={tr("Check the routing")}>
           <ul className="list-disc pl-4">
-            {(tab.engine_warnings || []).map((w, i) => <li key={i}>{w.message}</li>)}
+            {(tab.engine_warnings || []).map((w, i) => <li key={i}>{warningWords(w, allTypes)}</li>)}
           </ul>
         </Callout>
       )}
@@ -355,7 +369,7 @@ export function ServiceTypeWebQuoting({
           <Table density="compact" data-testid="web-routing-own">
             <THead>
               <TR>
-                <TH>{tr("Work")}</TH>
+                <TH>{trc("Work", "covered")}</TH>
                 {quoteEngine.DIRECTIONS.map((d) => <TH key={d}>{tr(DIRECTION_LABEL[d])}</TH>)}
               </TR>
             </THead>
@@ -374,7 +388,7 @@ export function ServiceTypeWebQuoting({
                           disabled={!canWrite}
                           onChange={(e) => setOwn((o) => ({ ...o, [k]: e.target.value }))}
                         >
-                          <option value="">{`${tr("Generic")}: ${g ? tr(OUTCOME_LABEL[g]) : tr("Desk Review")}`}</option>
+                          <option value="">{tv("Generic: {{outcome}}", { outcome: tr(OUTCOME_LABEL[g || "DESK"]) })}</option>
                           {outcomesFor(direction).map((o) => (
                             <option key={o} value={o}>{tr(OUTCOME_LABEL[o])}</option>
                           ))}
