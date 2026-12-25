@@ -84,9 +84,12 @@ latest**; press it to go to the bottom.
 
 ### Correct a Message Before It Is Sent {#sc-chat-clean-up needs="MOD-64T create"}
 
-Praxis AI can correct your message and send it in one press, in French or in English. It is made for a
-keyboard with no accents: type *je vous envoi le document demain apres midi*, and your colleague reads
-*Je vous envoie le document demain après-midi.*
+Praxis AI can correct your message and send it in one press, in French or in English. Write in your own
+language or in one you are still learning, and do not mind the accents or the spelling:
+
+- *je vous envoi le document demain apres midi* leaves as *Je vous envoie le document demain après-midi.*
+- *I am agree with you, I have send the facture yesterday* leaves as *I agree with you. I sent the invoice
+  yesterday.*
 
 1. Write your message to the end. A pencil with a tick appears at the end of the box.
 2. Press **Clean Up and Send**. A question asks **Finished writing?**
@@ -95,9 +98,10 @@ keyboard with no accents: type *je vous envoi le document demain apres midi*, an
    **Keep Typing**.
 
 It puts back accents and capitals, corrects spelling, grammar and punctuation, writes shorthand such as
-*stp* or *pls* in full, and replaces a clumsy word, in the language you wrote in. Numbers, names,
-references and links stay as you typed them: if Praxis AI changes one, Praxis puts yours back before the
-message leaves.
+*stp* or *pls* in full, and makes a clumsy sentence sound natural, in the language you wrote in. A word
+borrowed from the other language is put in the language of your message; a message half in French and half
+in English keeps both. Numbers, names, references and links stay as you typed them: if Praxis AI changes
+one, Praxis puts yours back before the message leaves.
 
 Sometimes Praxis cannot be sure, for example when an amount is missing from the correction. The corrected
 message then waits in the box and is not sent. A note under the box says what to look at, such as

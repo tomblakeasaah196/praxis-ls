@@ -8,6 +8,7 @@
 import * as React from "react";
 import { getMode, setMode, resolved } from "@/lib/theme-mode";
 import { SunIcon, MoonIcon } from "@/components/ui/icons";
+import { tr, tv } from "@/lib/i18n";
 
 export function ThemeToggle() {
   // Track the concrete appearance (light|dark), resolving "system" via the OS.
@@ -21,12 +22,12 @@ export function ThemeToggle() {
     setDark(next === "dark");
   }
 
-  const label = dark ? "Dark" : "Light";
+  const label = dark ? tr("Dark") : tr("Light");
   return (
     <button
       onClick={toggle}
-      title={`Theme: ${label} (click to switch)`}
-      aria-label={`Theme: ${label}. Click to switch.`}
+      title={tv("Theme: {{name}} (click to switch)", { name: label })}
+      aria-label={tv("Theme: {{name}}. Click to switch.", { name: label })}
       className="flex h-9 w-9 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-accent hover:text-accent-foreground"
     >
       {dark ? <MoonIcon /> : <SunIcon />}

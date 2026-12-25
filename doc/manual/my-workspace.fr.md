@@ -2277,28 +2277,29 @@ chaque type de notification vous parvient. La cloche en haut affiche les derniè
 
 ![Vos notifications](shot:ws-notifications)
 
-La page a deux parties. Appuyez sur **Inbox** ou **Preferences** sous le titre pour passer de l'une à
-l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que vous n'avez pas encore lues.
+La page a deux parties. Appuyez sur **Inbox** (« Boîte de réception ») ou **Preferences** (« Préférences »)
+sous le titre pour passer de l'une à l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que
+vous n'avez pas encore lues.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| **Mark All Read** | En haut à droite, quand vous êtes dans la boîte de réception et que quelque chose n'est pas lu. Marque toutes les notifications comme lues |
-| **Unread** (« Non lu »), **Total**, **High Priority** | Trois chiffres pour toute votre boîte de réception. Ils ne changent pas avec les filtres. Chacun est aussi un filtre : appuyez sur **Unread** ou **High Priority** pour n'afficher que celles-là, et appuyez de nouveau pour arrêter. **Total** retire tous les filtres |
-| **All** et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
+| **Mark All Read** (« Tout marquer comme lu ») | En haut à droite, quand vous êtes dans la boîte de réception et que quelque chose n'est pas lu. Marque toutes les notifications comme lues |
+| **Unread** (« Non lues »), **Total**, **High Priority** (« Haute priorité ») | Trois chiffres pour toute votre boîte de réception. Ils ne changent pas avec les filtres. Chacun est aussi un filtre : appuyez sur **Unread** ou **High Priority** pour n'afficher que celles-là, et appuyez de nouveau pour arrêter. **Total** retire tous les filtres |
+| **All** (« Toutes ») et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Sales & CRM (« Ventes et CRM »), Compliance (« Conformité ») ou System (« Système ») |
 | **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Notification** | Le titre, et le message en dessous. En gras quand elle n'est pas lue. Un titre sur lequel vous pouvez appuyer ouvre ce que la notification concerne. **Opens the list** en dessous signifie qu'il ouvre la liste qui contient la fiche, pas la fiche elle-même |
+| **Notification** | Le titre, et le message en dessous. En gras quand elle n'est pas lue. Un titre sur lequel vous pouvez appuyer ouvre ce que la notification concerne. **Opens the list** (« Ouvre la liste ») en dessous signifie qu'il ouvre la liste qui contient la fiche, pas la fiche elle-même |
 | **Priority** | **High** (en rouge) ou **Normal**. Un changement de la sécurité de votre propre compte arrive toujours en **High** |
 | **Category** | Le type de notification |
-| **When** | Le jour où elle est arrivée |
-| La dernière colonne | **Mark Read** tant qu'elle n'est pas lue, **Read** (« Lu ») une fois lue |
+| **When** (« Quand ») | Le jour où elle est arrivée |
+| La dernière colonne | **Mark Read** (« Marquer comme lu ») tant qu'elle n'est pas lue, **Read** (« Lu ») une fois lue |
 
 Les plus récentes en premier, 25 à la fois. Sous la liste, Showing 25 of 60 compte ce que vos filtres ont
 trouvé. Appuyez sur **Load More** (« Afficher plus ») pour les suivantes.
@@ -2316,7 +2317,7 @@ des filtres pour les atteindre.
 ### Ouvrir une notification {#ws-notifications-open}
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications), ou appuyez sur **View all
-   notifications** sous la cloche.
+   notifications** (« Voir toutes les notifications ») sous la cloche.
 2. Appuyez sur le titre de la notification. Ce qu'elle concerne s'ouvre, par exemple la tâche pour laquelle
    vous avez reçu un ping, et la notification est marquée comme lue.
 
@@ -2328,9 +2329,10 @@ texte simple quand il concerne un écran que votre accès n'inclut pas.
 ### Marquer des notifications comme lues {#ws-notifications-mark-read}
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications).
-2. Pour en marquer une, appuyez sur **Mark Read** sur sa ligne. **Read** (« Lu ») prend la place du bouton.
-3. Pour toutes les marquer, appuyez sur **Mark All Read** en haut à droite. Le bouton disparaît quand plus rien
-   n'est non lu, et le compteur de la cloche s'efface.
+2. Pour en marquer une, appuyez sur **Mark Read** (« Marquer comme lu ») sur sa ligne. **Read** (« Lu ») prend
+   la place du bouton.
+3. Pour toutes les marquer, appuyez sur **Mark All Read** (« Tout marquer comme lu ») en haut à droite. Le
+   bouton disparaît quand plus rien n'est non lu, et le compteur de la cloche s'efface.
 
 [Vidéo : marquer des notifications comme lues](video:ws2-your-hr@07:30)
 
@@ -2353,25 +2355,28 @@ interrompre ou attendre discrètement. Ces réglages ne concernent que vous : il
 d'autre.
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications).
-2. Appuyez sur **Preferences**. ![Vos préférences de notification](shot:ws-notifications-preferences)
-3. Pour recevoir des alertes sur cet appareil même quand Praxis est fermé, appuyez sur **Enable** à côté de
-   **Push notifications on this device**, puis autorisez les notifications quand votre navigateur le demande.
-   Appuyez sur **Send a test** pour vérifier qu'une notification arrive. Sur un iPhone, ajoutez d'abord Praxis
-   à votre écran d'accueil.
+2. Appuyez sur **Preferences** (« Préférences »).
+   ![Vos préférences de notification](shot:ws-notifications-preferences)
+3. Pour recevoir des alertes sur cet appareil même quand Praxis est fermé, appuyez sur **Enable**
+   (« Activer ») à côté de **Push notifications on this device** (« Notifications push sur cet appareil »),
+   puis autorisez les notifications quand votre navigateur le demande. Appuyez sur **Send a test** (« Envoyer
+   un test ») pour vérifier qu'une notification arrive. Sur un iPhone, ajoutez d'abord Praxis à votre écran
+   d'accueil.
 4. Cochez ou décochez les cases. Une ligne par catégorie, une colonne par moyen :
 
    | Colonne | Ce que fait une case cochée |
    |---|---|
-   | **In-app** | La notification arrive dans la cloche et sur cette page |
-   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals, Client activity, Files & Deadlines et Tasks seulement, car quelqu'un vous attend ou un travail est en retard |
-   | **Interrupt** | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** interrompt quoi que dise cette case |
+   | **In-app** (« Dans l'application ») | La notification arrive dans la cloche et sur cette page |
+   | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances ») et Tasks (« Tâches ») seulement, car quelqu'un vous attend ou un travail est en retard |
+   | **Interrupt** (« Interrompre ») | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** (« Haute ») interrompt quoi que dise cette case |
 
-5. Appuyez sur **Save Preferences**. **Preferences saved.** s'affiche à côté. Appuyez plutôt sur **Discard**
-   pour remettre les cases comme elles étaient.
+5. Appuyez sur **Save Preferences** (« Enregistrer les préférences »). **Preferences saved.** (« Préférences
+   enregistrées. ») s'affiche à côté. Appuyez plutôt sur **Discard** (« Écarter ») pour remettre les cases
+   comme elles étaient.
 
-La ligne Security est **Always On** : ses cases ne peuvent pas être décochées, pour que vous soyez toujours
-prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau défile sur le côté
-pour afficher chaque colonne.
+La ligne Security (« Sécurité ») est **Always On** (« Toujours activé ») : ses cases ne peuvent pas être décochées, pour que
+vous soyez toujours prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau
+défile sur le côté pour afficher chaque colonne.
 
 Un e-mail dit ce qui s'est passé, avec l'essentiel et un bouton qui ouvre la fiche dans Praxis. Il est écrit
 dans la langue où vous utilisez Praxis : appuyez sur **FR** ou **EN** en haut pour en changer, ou dans le menu de
@@ -2380,8 +2385,8 @@ demande d'explication ou une évaluation n'affiche jamais le montant ni la raiso
 une fois connecté. La dernière ligne d'un e-mail ouvre ces réglages, pour que vous puissiez choisir ce que
 vous recevez.
 
-Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off**. Si cet appareil a cessé de les
-recevoir de lui-même, appuyez sur **Reconnect**.
+Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off** (« Désactiver »). Si cet appareil a
+cessé de les recevoir de lui-même, appuyez sur **Reconnect** (« Reconnecter »).
 
 [Vidéo : choisir ce que vous recevez](video:ws2-your-hr@07:51)
 
@@ -2414,15 +2419,15 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 | Carte | À quoi elle sert |
 |---|---|
-| **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** |
-| **Typography** | La **Display Font**, la **Body Font** et la **Mono Font** dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
+| **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** (« Très grand ») |
+| **Typography** (« Polices ») | La **Display Font** (« Police des titres »), la **Body Font** (« Police du texte ») et la **Mono Font** (« Police à chasse fixe ») dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
 | **Preview** (« Aperçu ») | L'effet de vos choix, avant de les enregistrer |
 
 ### Changer l'apparence de Praxis pour vous {#ws-my-appearance-change}
 
 1. Appuyez sur **Monitor**, puis sur **My Workspace** (« Mon espace de travail »), puis sur **My Appearance**
    (« Mon apparence »).
-2. Choisissez une taille de texte, ou une police dans **Typography**.
+2. Choisissez une taille de texte, ou une police dans **Typography** (« Polices »).
 3. Vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
    La taille du texte est enregistrée dès que vous la choisissez.
 
@@ -2430,16 +2435,16 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 La façon dont vous entrez dans votre compte : votre photo de profil, vos clés d'accès, votre mot de passe, une
 application d'authentification, votre Quick PIN, et chaque endroit où vous êtes connecté. Tout ici ne concerne
-que vous. Cette page se trouve aussi sous votre nom, en haut à droite, **My security**.
+que vous. Cette page se trouve aussi sous votre nom, en haut à droite, **My security** (« Ma sécurité »).
 
 ![My Security](shot:ws-my-security)
 
 | Carte | À quoi elle sert |
 |---|---|
-| **Profile Picture** | L'image du menu de votre compte |
-| La carte des clés d'accès | Son titre indique comment cet appareil vous connecte, par exemple Windows Hello, Face ID, Touch ID ou **One-Touch Sign-In**. **Your passkeys** liste chaque clé d'accès de votre compte |
+| **Profile Picture** (« Photo de profil ») | L'image du menu de votre compte |
+| La carte des clés d'accès | Son titre indique comment cet appareil vous connecte, par exemple Windows Hello, Face ID, Touch ID ou **One-Touch Sign-In** (« Connexion d'une seule touche »). **Your passkeys** (« Vos clés d'accès ») liste chaque clé d'accès de votre compte |
 | **Password** (« Mot de passe ») | Changer votre mot de passe |
-| **Authenticator App** | Un code de votre téléphone, demandé après votre mot de passe ([Vérification en deux étapes](#gs-two-step)) |
+| **Authenticator App** (« Application d'authentification ») | Un code de votre téléphone, demandé après votre mot de passe ([Vérification en deux étapes](#gs-two-step)) |
 | **Quick PIN** | Quatre chiffres qui vous connectent sur n'importe quel appareil ([Quick PIN](#gs-quicker-ways)) |
 | **My Sessions** (« Mes sessions ») | Chaque endroit où votre compte est connecté, et un moyen d'y mettre fin |
 
@@ -2447,8 +2452,9 @@ Une clé d'accès et un Quick PIN sont les moyens les plus rapides d'entrer : vo
 [Se connecter plus vite](#gs-quicker-ways). Votre mot de passe fonctionne toujours, lui aussi.
 
 Si vous vous êtes connecté il y a un moment, ajouter ou retirer un moyen d'entrer demande d'abord votre mot de
-passe : **Confirm it's you** s'ouvre. Tapez-le dans **Current Password** et appuyez sur **Confirm**. Cela
-empêche quelqu'un, devant un poste que vous avez laissé ouvert, de changer la façon d'accéder à votre compte.
+passe : **Confirm it's you** (« Confirmez que c'est vous ») s'ouvre. Tapez-le dans **Current Password** (« Mot
+de passe actuel ») et appuyez sur **Confirm** (« Confirmer »). Cela empêche quelqu'un, devant un poste que
+vous avez laissé ouvert, de changer la façon d'accéder à votre compte.
 
 Sur un téléphone, les onglets des sections sont en haut de la page et les cartes se suivent les unes sous les
 autres.
@@ -2458,18 +2464,20 @@ autres.
 ### Changer votre photo de profil {#ws-security-picture}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Profile Picture**, appuyez sur **Change Picture** et choisissez une image : PNG, JPG, WEBP ou GIF,
-   jusqu'à 5 Mo. Pour utiliser une image que vous avez copiée, appuyez sur **Paste an image** (« Coller une
-   image ») (le presse-papiers) et appuyez sur `Ctrl+V`.
-3. La nouvelle image s'affiche aussitôt, avec sa progression : **Optimising…**, **Uploading…**, puis **Upload
-   complete**. **Profile picture updated.** s'affiche en dessous, et le menu de votre compte affiche la
-   nouvelle image.
+2. Dans **Profile Picture** (« Photo de profil »), appuyez sur **Change Picture** (« Changer la photo ») et
+   choisissez une image : PNG, JPG, WEBP ou GIF, jusqu'à 5 Mo. Pour utiliser une image que vous avez copiée,
+   appuyez sur **Paste an image** (« Coller une image ») (le presse-papiers) et appuyez sur `Ctrl+V`.
+3. La nouvelle image s'affiche aussitôt, avec sa progression : **Optimising…** (« Optimisation… »),
+   **Uploading…** (« Envoi… »), puis **Upload complete** (« Envoi terminé »). **Profile picture updated.**
+   (« Photo de profil mise à jour. ») s'affiche en dessous, et le menu de votre compte affiche la nouvelle
+   image.
 
 Votre image est recadrée en carré autour de votre visage.
 
-Pour revenir en arrière, appuyez sur **Remove Picture** (« Retirer la photo »). Vous apparaissez alors avec
-la photo que les RH conservent sur votre dossier, ou avec vos initiales s'ils n'en ont pas. **Picture
-removed. You now show with the photo on your HR record.** s'affiche en dessous.
+Pour revenir en arrière, appuyez sur **Remove Picture** (« Retirer la photo »). Vous apparaissez alors avec la
+photo que les RH conservent sur votre dossier, ou avec vos initiales s'ils n'en ont pas. **Picture removed.
+You now show with the photo on your HR record.** (« Photo retirée. Vous apparaissez désormais avec la photo de
+votre dossier RH. ») s'affiche en dessous.
 
 Les RH peuvent faire de la photo d'identité de votre dossier votre photo. Elle s'affiche partout où vous
 n'avez pas choisi la vôtre : une image choisie ici passe toujours en premier, et la photo RH revient si
@@ -2481,28 +2489,31 @@ Une clé d'accès appartient à un seul appareil : votre ordinateur portable a l
 sienne. Configurez-en une sur chaque appareil que vous utilisez.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) sur l'appareil que vous voulez utiliser.
-2. Dans la carte des clés d'accès, appuyez sur son bouton de configuration. Il nomme la façon dont cet appareil
-   vous connecte, par exemple Set Up Windows Hello ou Set Up Face ID, ou indique **Set Up a Passkey**.
+2. Dans la carte des clés d'accès, appuyez sur son bouton de configuration. Il nomme la façon dont cet
+   appareil vous connecte, par exemple Set Up Windows Hello (« Configurer Windows Hello »), ou indique **Set Up a Passkey**
+   (« Configurer une clé d'accès »).
 3. Touchez le lecteur d'empreintes, regardez la caméra, ou tapez le code de verrouillage d'écran de votre
-   appareil, selon ce que demande votre appareil. **Done.** indique que cet appareil vous connecte désormais.
+   appareil, selon ce que demande votre appareil. **Done.** (« C'est fait. ») indique que cet appareil vous
+   connecte désormais.
 
-Ensuite, la carte indique **This device signs you in with** votre empreinte digitale ou votre visage, et
-l'appareil apparaît dans **Your passkeys**, marqué **This Device**. Si la carte indique que cet appareil n'a ni
-empreinte digitale, ni visage, ni Windows Hello, il ne peut pas contenir de clé d'accès : utilisez votre
-Quick PIN ou votre mot de passe sur cet appareil.
+Ensuite, la carte indique **This device signs you in with** (« Cet appareil vous connecte avec ») votre
+empreinte digitale ou votre visage, et l'appareil apparaît dans **Your passkeys** (« Vos clés d'accès »),
+marqué **This Device** (« Cet appareil »). Si la carte indique que cet appareil n'a ni empreinte digitale, ni
+visage, ni Windows Hello, il ne peut pas contenir de clé d'accès : utilisez votre Quick PIN ou votre mot de
+passe sur cet appareil.
 
 [Vidéo : configurer une clé d'accès à la connexion](video:p2-secure-sign-in@00:58)
 
 ### Retirer une clé d'accès {#ws-security-remove-passkey}
 
-**Your passkeys** liste chacune avec le jour où elle a été ajoutée et sa dernière utilisation. **This Device**
-marque celle de l'appareil que vous avez en main. **Synced** marque celle que votre téléphone ou votre
-ordinateur copie sur vos autres appareils.
+**Your passkeys** (« Vos clés d'accès ») liste chacune avec le jour où elle a été ajoutée et sa dernière
+utilisation. **This Device** (« Cet appareil ») marque celle de l'appareil que vous avez en main. **Synced**
+(« Synchronisé ») marque celle que votre téléphone ou votre ordinateur copie sur vos autres appareils.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Sous **Your passkeys**, appuyez sur **Remove** à côté de la clé d'accès.
+2. Sous **Your passkeys**, appuyez sur **Remove** (« Retirer ») à côté de la clé d'accès.
 3. Une fenêtre vous demande de confirmer et indique ce qui cesse de fonctionner. Appuyez sur **Remove
-   Passkey**. **Passkey removed.** s'affiche.
+   Passkey** (« Retirer la clé d'accès »). **Passkey removed.** (« Clé d'accès retirée. ») s'affiche.
 
 > **Important:** Se déconnecter ne retire jamais une clé d'accès. Retirez ici la clé d'accès d'un appareil
 > perdu ou que vous n'utilisez plus, et elle ne pourra plus vous connecter.
@@ -2512,11 +2523,14 @@ ordinateur copie sur vos autres appareils.
 ### Changer votre mot de passe {#ws-security-password}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Password** (« Mot de passe »), tapez votre **Current Password**. ![Changer votre mot de passe](shot:ws-security-password)
-3. Tapez le nouveau dans **New Password**. Les règles sous les champs se cochent au fur et à mesure que vous
-   les respectez : au moins 8 caractères, une majuscule et une minuscule, un chiffre et un symbole.
-4. Tapez-le de nouveau dans **Confirm New Password**.
-5. Appuyez sur **Change Password**. **Password changed. You're still signed in here.** s'affiche.
+2. Dans **Password** (« Mot de passe »), tapez votre **Current Password** (« Mot de passe actuel »).
+   ![Changer votre mot de passe](shot:ws-security-password)
+3. Tapez le nouveau dans **New Password** (« Nouveau mot de passe »). Les règles sous les champs se cochent au
+   fur et à mesure que vous les respectez : au moins 8 caractères, une majuscule et une minuscule, un chiffre
+   et un symbole.
+4. Tapez-le de nouveau dans **Confirm New Password** (« Confirmer le nouveau mot de passe »).
+5. Appuyez sur **Change Password** (« Changer le mot de passe »). **Password changed. You're still signed in
+   here.** (« Mot de passe changé. Vous restez connecté ici. ») s'affiche.
 
 > **Important:** Un nouveau mot de passe déconnecte toutes les autres sessions de votre compte, sur tous vos
 > appareils. Celle-ci reste ouverte.
@@ -2530,20 +2544,23 @@ Vous avez besoin d'une application d'authentification sur votre téléphone, par
 Authy ou 1Password.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Authenticator App**, appuyez sur **Set Up** (« Configurer »). Un code carré apparaît.
+2. Dans **Authenticator App** (« Application d'authentification »), appuyez sur **Set Up** (« Configurer »).
+   Un code carré apparaît.
    ![Configurer l'application d'authentification](shot:ws-security-authenticator)
 3. Dans l'application de votre téléphone, ajoutez un compte et scannez le carré avec l'appareil photo du
    téléphone. Pas d'appareil photo ? Appuyez sur **No camera?** (« Pas de caméra ? ») : la clé de
    configuration s'affiche sous les boutons. Tapez-la dans l'application.
-4. Sous **Ask for a Code** (« Demander un code »), choisissez à quelle fréquence Praxis la demande :
-   **Every Sign-In**, **Daily** ou **Monthly**. Daily et Monthly comptent par appareil.
+4. Sous **Ask for a Code** (« Demander un code »), choisissez à quelle fréquence Praxis la demande : **Every
+   Sign-In** (« À chaque connexion »), **Daily** (« Chaque jour ») ou **Monthly** (« Chaque mois »). Daily et
+   Monthly comptent par appareil.
 5. Tapez le code à six chiffres affiché par l'application. Il est vérifié dès que le sixième chiffre est saisi.
    Vous pouvez aussi appuyer sur **Turn On** (« Activer »). Appuyez sur **Cancel** (« Annuler ») pour arrêter
    sans l'activer.
 6. Dix codes de secours apparaissent. Chacun vous connecte une fois si vous perdez votre téléphone. Appuyez
    sur **Copy** (« Copier ») ou **Download** (« Télécharger ») et gardez-les en lieu sûr.
-7. Appuyez sur **Done** (« Terminé »). **Saved your recovery codes?** vous le demande. Appuyez sur **Yes,
-   Saved**, ou sur **Not Yet** pour y revenir.
+7. Appuyez sur **Done** (« Terminé »). **Saved your recovery codes?** (« Avez-vous gardé vos codes de
+   secours ? ») vous le demande. Appuyez sur **Yes, Saved** (« Oui, c'est fait »), ou sur **Not Yet** (« Pas
+   encore ») pour y revenir.
 
 > **Important:** Les codes de secours ne sont affichés qu'une seule fois. Sans eux, un téléphone perdu
 > demande à votre administrateur de réinitialiser votre authentification.
@@ -2557,8 +2574,9 @@ codes de secours restants. Désormais, la connexion demande un code après votre
 ### Changer la fréquence de demande du code {#ws-security-code-frequency}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Authenticator App**, sous **Ask for a Code** (« Demander un code »), appuyez sur **Every Sign-In**,
-   **Daily** ou **Monthly**. C'est enregistré aussitôt.
+2. Dans **Authenticator App** (« Application d'authentification »), sous **Ask for a Code** (« Demander un
+   code »), appuyez sur **Every Sign-In** (« À chaque connexion »), **Daily** (« Chaque jour ») ou **Monthly**
+   (« Chaque mois »). C'est enregistré aussitôt.
 
 Chaque appareil tient son propre compte : un code saisi sur votre ordinateur portable n'empêche pas votre
 téléphone de le demander.
@@ -2568,9 +2586,10 @@ téléphone de le demander.
 ### Désactiver l'application d'authentification {#ws-security-authenticator-off}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Authenticator App**, appuyez sur **Turn Off** (« Désactiver »).
-3. **Turn off the authenticator?** indique que votre mot de passe seul vous connectera et que vos codes de
-   secours cesseront de fonctionner. Appuyez sur **Turn Off**. **Authenticator turned off.** s'affiche.
+2. Dans **Authenticator App** (« Application d'authentification »), appuyez sur **Turn Off** (« Désactiver »).
+3. **Turn off the authenticator?** (« Désactiver l'application d'authentification ? ») indique que votre mot
+   de passe seul vous connectera et que vos codes de secours cesseront de fonctionner. Appuyez sur **Turn
+   Off**. **Authenticator turned off.** (« Application d'authentification désactivée. ») s'affiche.
 
 Aucun code n'est demandé, vous pouvez donc la désactiver même après avoir perdu votre téléphone.
 
@@ -2581,33 +2600,35 @@ téléphone, votre ordinateur portable, partout. Si vous utilisez une applicatio
 demande toujours son code après le PIN.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Quick PIN**, tapez quatre chiffres dans PIN (4 digits).
+2. Dans **Quick PIN**, tapez quatre chiffres dans PIN (4 digits) (« PIN (4 chiffres) »).
    ![Configurer votre Quick PIN](shot:ws-security-quick-pin)
-3. Tapez-les de nouveau dans **Confirm PIN**.
-4. Appuyez sur **Set Up Quick PIN**. Le PIN fonctionne aussitôt sur tous vos appareils. Dans la fenêtre de
-   connexion, appuyez sur **Quick PIN** pour l'utiliser.
+3. Tapez-les de nouveau dans **Confirm PIN** (« Confirmer le PIN »).
+4. Appuyez sur **Set Up Quick PIN** (« Configurer le Quick PIN »). Le PIN fonctionne aussitôt sur tous vos
+   appareils. Dans la fenêtre de connexion, appuyez sur **Quick PIN** pour l'utiliser.
 
 Les PIN trop simples sont refusés pendant la saisie : un seul chiffre répété, une suite comme 1234, une paire
 répétée comme 1212, deux doublons comme 1122, et quelques-uns des PIN les plus courants.
 
 > **Important:** Cinq essais incorrects d'affilée désactivent le PIN partout, sur tous vos appareils. Vous
 > vous connectez alors avec votre mot de passe et définissez un nouveau PIN. Une notification Security
-> **High** vous prévient que c'est arrivé.
+> **High** (« Haute ») vous prévient que c'est arrivé.
 
 [Vidéo : configurer le Quick PIN](video:p2-secure-sign-in@02:14)
 
 ### Changer ou désactiver votre Quick PIN {#ws-security-quick-pin-change}
 
-Une fois un PIN défini, la carte affiche **Your Quick PIN** avec **On Every Device**, le jour où il a été
-défini et sa dernière utilisation.
+Une fois un PIN défini, la carte affiche **Your Quick PIN** (« Votre Quick PIN ») avec **On Every Device**
+(« Sur tous les appareils »), le jour où il a été défini et sa dernière utilisation.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Pour le changer, tapez les quatre nouveaux chiffres dans New PIN (4 digits) puis de nouveau dans
-   **Confirm PIN**, puis appuyez sur **Change Quick PIN**. L'ancien PIN cesse de fonctionner sur tous vos
-   appareils.
+2. Pour le changer, tapez les quatre nouveaux chiffres dans New PIN (4 digits)
+   (« Nouveau PIN (4 chiffres) ») puis de nouveau dans **Confirm
+   PIN** (« Confirmer le PIN »), puis appuyez sur **Change Quick PIN** (« Changer le Quick PIN »). L'ancien
+   PIN cesse de fonctionner sur tous vos appareils.
 3. Pour le désactiver, appuyez sur **Turn Off** (« Désactiver ») à côté de **Your Quick PIN**. **Turn off your
-   Quick PIN?** vous le demande. Appuyez sur **Turn Off Quick PIN**. **Quick PIN is off on every device.**
-   s'affiche.
+   Quick PIN?** (« Désactiver votre Quick PIN ? ») vous le demande. Appuyez sur **Turn Off Quick PIN**
+   (« Désactiver le Quick PIN »). **Quick PIN is off on every device.** (« Le Quick PIN est désactivé sur tous
+   les appareils. ») s'affiche.
 
 Vos clés d'accès et votre mot de passe fonctionnent toujours une fois le PIN désactivé.
 
@@ -2622,18 +2643,18 @@ derniers mois, celles qui fonctionnent encore en premier.
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Started** | Le moment où la connexion a commencé, jour et heure |
-| **Last Seen** | Sa dernière utilisation |
+| **Started** (« Début ») | Le moment où la connexion a commencé, jour et heure |
+| **Last Seen** (« Dernière activité ») | Sa dernière utilisation |
 | **IP** | L'adresse réseau d'où elle venait |
-| **Device** | Le nom de l'appareil, ou le navigateur et le système, par exemple Chrome on Windows. **This Device** (« Cet appareil ») marque celui que vous utilisez |
-| **State** | **Active** (« Actif ») (fonctionne encore), **Ended** (« Terminé ») (expirée au bout de deux heures, ou laissée inactive) ou **Revoked** (« Révoqué ») (déconnectée, ou révoquée ici) |
+| **Device** (« Appareil ») | Le nom de l'appareil, ou le navigateur et le système, par exemple Chrome on Windows (« Chrome sur Windows »). **This Device** (« Cet appareil ») marque celui que vous utilisez |
+| **State** (« État ») | **Active** (« Actif ») (fonctionne encore), **Ended** (« Terminé ») (expirée au bout de deux heures, ou laissée inactive) ou **Revoked** (« Révoqué ») (déconnectée, ou révoquée ici) |
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) et faites défiler jusqu'à **My Sessions**.
 2. Pour en trouver une, tapez une IP, un appareil ou une date (`01/12/2026`) dans le champ de recherche.
 3. Pour n'en afficher que certaines, appuyez sur **Active**, **Ended** ou **Revoked**. **All** (« Tous »)
    les affiche de nouveau toutes.
-4. Appuyez sur **Load More** (« Afficher plus ») pour les connexions plus anciennes. Showing 25 of 40 indique
-   combien correspondent.
+4. Appuyez sur **Load More** (« Afficher plus ») pour les connexions plus anciennes. Showing 25 of 40
+   (« 25 sur 40 affichées ») indique combien correspondent.
 
 Sur un téléphone, chaque session est une carte.
 
@@ -2643,19 +2664,21 @@ Révoquez une connexion que vous ne reconnaissez pas, ou une connexion sur un ap
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) et faites défiler jusqu'à **My Sessions**
    (« Mes sessions »).
-2. Appuyez sur **Revoke** sur la ligne de la session. La session que vous utilisez n'a pas de **Revoke** :
-   déconnectez-vous pour y mettre fin ([Se déconnecter](#gs-sign-out)).
-3. **Revoke this session?** vous le demande. Appuyez sur **Revoke Session**. **Session revoked** s'affiche,
-   et la ligne indique **Revoked** (« Révoqué »). La personne qui l'utilisait doit se reconnecter.
+2. Appuyez sur **Revoke** (« Révoquer ») sur la ligne de la session. La session que vous utilisez n'a pas de
+   **Revoke** : déconnectez-vous pour y mettre fin ([Se déconnecter](#gs-sign-out)).
+3. **Revoke this session?** (« Révoquer cette session ? ») vous le demande. Appuyez sur **Revoke Session**
+   (« Révoquer la session »). **Session revoked** (« Session révoquée ») s'affiche, et la ligne indique
+   **Revoked** (« Révoqué »). La personne qui l'utilisait doit se reconnecter.
 
 ### Révoquer toutes les autres sessions {#ws-security-revoke-all}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) et faites défiler jusqu'à **My Sessions**
    (« Mes sessions »).
 2. Appuyez sur **Revoke All Others** (« Révoquer toutes les autres »).
-3. **Revoke all other sessions?** vous le demande. Appuyez sur **Revoke All Others**. **All other sessions
-   revoked** s'affiche. Toutes les autres connexions à votre compte cessent aussitôt de fonctionner, sur tous
-   vos appareils. Celle-ci reste ouverte.
+3. **Revoke all other sessions?** (« Révoquer toutes les autres sessions ? ») vous le demande. Appuyez sur
+   **Revoke All Others**. **All other sessions revoked** (« Toutes les autres sessions sont révoquées »)
+   s'affiche. Toutes les autres connexions à votre compte cessent aussitôt de fonctionner, sur tous vos
+   appareils. Celle-ci reste ouverte.
 
 Si vous pensez que quelqu'un connaît votre mot de passe, changez-le aussi
 ([Changer votre mot de passe](#ws-security-password)).

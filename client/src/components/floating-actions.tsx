@@ -256,13 +256,13 @@ export function FloatingActions({
                 key={a.key}
                 type="button"
                 onClick={a.onSelect}
-                aria-label={showBadge ? tv("{{name}}, {{n}} unread", { name: tr(a.label), n: messageBadge }) : tr(a.label)}
+                aria-label={showBadge ? tv("{{label}}, {{n}} unread", { label: a.label, n: messageBadge }) : a.label}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:bg-accent"
               >
                 <span aria-hidden className={a.accent ? "text-primary-mark" : "text-muted-foreground"}>
                   <a.Icon />
                 </span>
-                <span className="flex-1">{tr(a.label)}</span>
+                <span className="flex-1">{a.label}</span>
                 {showBadge && (
                   <span
                     aria-hidden
@@ -282,7 +282,7 @@ export function FloatingActions({
           if (draggedRef.current) return;
           setOpen((o) => !o);
         }}
-        aria-label="Quick actions (drag to move)"
+        aria-label={tr("Quick actions (drag to move)")}
         aria-expanded={open}
         aria-controls={open ? "quick-actions-menu" : undefined}
         className={cn(

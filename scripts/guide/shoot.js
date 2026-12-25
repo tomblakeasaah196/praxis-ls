@@ -149,7 +149,7 @@ async function signIn(page, origin, email, password) {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: /^sign in$/i }).last().click();
-  const account = page.getByRole("button", { name: /^Account:/ });
+  const account = page.getByRole("button", { name: /^(Account|Compte\s?):/ });
   const offer = page.getByRole("button", { name: /^not now$/i });
   const until = Date.now() + 30000;
   while (Date.now() < until && !(await account.isVisible().catch(() => false))) {

@@ -102,7 +102,7 @@ de passe.
 
 Une fois connecté avec votre mot de passe, vous pouvez ajouter des moyens plus rapides de vous connecter depuis
 [My Workspace · My Security](/workspace/my-security), que vous trouvez aussi sous votre nom, en haut à droite,
-dans **My security** :
+dans **My security** (« Ma sécurité ») :
 
 - **A passkey** (une clé d'accès) : votre empreinte digitale, votre visage ou le verrouillage d'écran de votre appareil, sur cet
   appareil seulement.
@@ -124,7 +124,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 |---|---|
 | Le ruban | Praxis regroupé par type de travail : **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** et **Transact** |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation ») |
-| Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem**, **Search** (« Rechercher »), **Messages** et **Help**. Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
+| Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Search** (« Rechercher »), **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
 | **Clock In** | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
@@ -217,9 +217,9 @@ a avancé, une connexion depuis un nouvel appareil.
 ![Vos dernières notifications](shot:gs-notifications)
 
 1. Appuyez sur **Notifications** (la cloche) en haut. Vos dernières notifications s'ouvrent.
-   **You're all caught up.** s'affiche quand il n'y a rien de nouveau.
+   **You're all caught up.** (« Vous êtes à jour. ») s'affiche quand il n'y a rien de nouveau.
 2. Appuyez sur une notification pour ouvrir ce qu'elle concerne.
-3. Appuyez sur **View all notifications** pour les voir toutes dans
+3. Appuyez sur **View all notifications** (« Voir toutes les notifications ») pour les voir toutes dans
    [My Workspace · Notifications](/workspace/notifications).
 
 Une demande qui attend votre décision arrive aussi sur votre téléphone, même lorsque Praxis est fermé, dès que vous y

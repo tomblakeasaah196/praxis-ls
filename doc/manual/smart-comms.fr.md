@@ -92,9 +92,13 @@ descendre en bas de la conversation.
 
 ### Corriger un message avant son envoi {#sc-chat-clean-up needs="MOD-64T create"}
 
-Praxis AI peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. C'est fait
-pour un clavier sans accents : tapez *je vous envoi le document demain apres midi*, et votre collègue lit
-*Je vous envoie le document demain après-midi.*
+Praxis AI peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. Écrivez dans
+votre langue ou dans une langue que vous apprenez encore, sans vous soucier des accents ni de l'orthographe :
+
+- *je vous envoi le document demain apres midi* part sous la forme *Je vous envoie le document demain
+  après-midi.*
+- *I am agree with you, I have send the facture yesterday* part sous la forme *I agree with you. I sent the
+  invoice yesterday.*
 
 1. Écrivez votre message jusqu'au bout. Un crayon avec une coche apparaît au bout de la zone de saisie.
 2. Appuyez sur **Clean Up and Send** (« Corriger et envoyer »). Une question s'affiche : **Finished writing?**
@@ -103,8 +107,9 @@ pour un clavier sans accents : tapez *je vous envoi le document demain apres mid
    appuyez sur **Keep Typing** (« Continuer à écrire »).
 
 Praxis AI remet les accents et les majuscules, corrige l'orthographe, la grammaire et la ponctuation, écrit en
-entier les abréviations comme *stp* ou *pls*, et remplace un mot maladroit, dans la langue où vous avez écrit.
-Les nombres, les noms, les références et les liens restent tels que vous les avez saisis : si Praxis AI en
+entier les abréviations comme *stp* ou *pls*, et rend naturelle une phrase maladroite, dans la langue où vous
+avez écrit. Un mot emprunté à l'autre langue est mis dans la langue de votre message ; un message à moitié en
+français et à moitié en anglais garde les deux. Les nombres, les noms, les références et les liens restent tels que vous les avez saisis : si Praxis AI en
 change un, Praxis remet le vôtre avant le départ du message.
 
 Parfois, Praxis ne peut pas être sûr, par exemple quand un montant manque dans la correction. Le message

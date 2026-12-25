@@ -24,7 +24,7 @@
 import { pageShell } from "@/lib/layout";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 import { dateFmt, fmtRelative } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useAuth } from "@/app/auth/auth-context";
 import { ApiError, tenant, tenantWithProgress } from "@/lib/api-client";
@@ -81,19 +81,20 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { MySessions } from "./sessions";
+import { deviceInWords } from "./device-words";
 
 /**
  * How often the authenticator asks, as the owner chooses it (14401).
  *
  * `daily` and `monthly` are remembered PER DEVICE, server side: proving a code
- * on the laptop never stops the phone asking. Module scope so the enrolment
- * step and the enrolled card offer the identical three, and `as const` so the
- * value type stays `MfaFrequency` rather than widening to string.
+ * on the laptop never stops the phone asking. One function, so the enrolment
+ * step and the enrolled card offer the identical three, and called while
+ * drawing, so the words follow the language.
  */
-const MFA_EVERY: SegmentedOption<MfaFrequency>[] = [
-  { value: "always", label: "Every Sign-In" },
-  { value: "daily", label: "Daily" },
-  { value: "monthly", label: "Monthly" },
+const mfaEvery = (): SegmentedOption<MfaFrequency>[] => [
+  { value: "always", label: tr("Every Sign-In") },
+  { value: "daily", label: trc("Daily", "code") },
+  { value: "monthly", label: trc("Monthly", "code") },
 ];
 
 type Msg = { kind: "ok" | "err"; text: string } | null;
@@ -101,11 +102,16 @@ type Msg = { kind: "ok" | "err"; text: string } | null;
 function errText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === "INVALID_2FA_CODE")
-      return "That code isn't right. Check your authenticator and retry.";
-    return e.message;
+      return tr("That code isn't right. Check your authenticator and retry.");
+    // A refusal the server words itself has its French line where a person meets it here.
+    return tr(e.message);
   }
-  return "Something went wrong. Try again.";
+  return tr("Something went wrong. Try again.");
 }
+
+/** "last used 3h ago", under a passkey and under the PIN. */
+const lastUsed = (at?: string | null) =>
+  at ? tv("last used {{when}}", { when: fmtRelative(at) }) : tr("never used");
 
 export function MySecurityPage() {
   const { user, patchUser } = useAuth();
@@ -132,7 +138,7 @@ export function MySecurityPage() {
     onAllComplete: ([res]) => {
       if (!res) return;
       patchUser({ avatar_url: res.avatar_url, has_own_avatar: true });
-      setAvatarMsg({ kind: "ok", text: "Profile picture updated." });
+      setAvatarMsg({ kind: "ok", text: tr("Profile picture updated.") });
     },
   });
 
@@ -196,15 +202,15 @@ export function MySecurityPage() {
    * the array. @prose:keep password rule lines are messages, not names. */
   const pwRules = [
     {
-      label: `At least ${PASSWORD_MIN_LENGTH} characters`,
+      label: tv("At least {{n}} characters", { n: PASSWORD_MIN_LENGTH }),
       ok: newPw.length >= PASSWORD_MIN_LENGTH,
     },
     {
-      label: "An uppercase and a lowercase letter",
+      label: tr("An uppercase and a lowercase letter"),
       ok: /[A-Z]/.test(newPw) && /[a-z]/.test(newPw),
     },
-    { label: "A number", ok: /[0-9]/.test(newPw) },
-    { label: "A symbol", ok: /[^A-Za-z0-9]/.test(newPw) },
+    { label: tr("A number"), ok: /[0-9]/.test(newPw) },
+    { label: tr("A symbol"), ok: /[^A-Za-z0-9]/.test(newPw) },
   ];
   const pwMatches = newPw.length > 0 && newPw === confirmPw;
   const pwReady =
@@ -225,9 +231,11 @@ export function MySecurityPage() {
       setConfirmPw("");
       setPwMsg({
         kind: "ok",
-        text: signedOut
-          ? `Password changed. You're still signed in here; your other ${signedOut === 1 ? "session was" : `${signedOut} sessions were`} signed out.`
-          : "Password changed. You're still signed in here.",
+        text: !signedOut
+          ? tr("Password changed. You're still signed in here.")
+          : signedOut === 1
+            ? tr("Password changed. You're still signed in here; your other session was signed out.")
+            : tv("Password changed. You're still signed in here; your other {{n}} sessions were signed out.", { n: signedOut }),
       });
     } catch (err) {
       setPwMsg({ kind: "err", text: errText(err) });
@@ -323,9 +331,9 @@ export function MySecurityPage() {
    */
   async function disable() {
     const sure = await confirm({
-      title: "Turn off the authenticator?",
-      body: "Your password alone will sign you in, and your recovery codes stop working.",
-      confirmLabel: "Turn Off",
+      title: tr("Turn off the authenticator?"),
+      body: tr("Your password alone will sign you in, and your recovery codes stop working."),
+      confirmLabel: tr("Turn Off"),
       destructive: true,
     });
     if (!sure) return;
@@ -336,7 +344,7 @@ export function MySecurityPage() {
       if (!done) return;
       setMfa({ is_2fa_enabled: false, mfa_frequency: "always", recovery_codes_remaining: 0 });
       setMfaStage("idle");
-      setMfaMsg({ kind: "ok", text: "Authenticator turned off." });
+      setMfaMsg({ kind: "ok", text: tr("Authenticator turned off.") });
     } catch (e) {
       setMfaMsg({ kind: "err", text: errText(e) });
     } finally {
@@ -359,7 +367,7 @@ export function MySecurityPage() {
       // Not a silent catch, so no taxonomy marker: the clipboard is the
       // browser's to refuse (permissions, an insecure origin, an old Safari),
       // and the user is told what to do instead. The codes are on screen.
-      setMfaMsg({ kind: "err", text: "Could not copy. Select the codes and copy them." });
+      setMfaMsg({ kind: "err", text: tr("Could not copy. Select the codes and copy them.") });
     }
   }
 
@@ -379,10 +387,10 @@ export function MySecurityPage() {
    *  moment to ask. One tap, and it prevents the lockout the codes exist for. */
   async function dismissCodes() {
     const saved = await confirm({
-      title: "Saved your recovery codes?",
-      body: "They are not shown again. Without them, a lost phone needs an administrator to reset your authenticator.",
-      confirmLabel: "Yes, Saved",
-      cancelLabel: "Not Yet",
+      title: tr("Saved your recovery codes?"),
+      body: tr("They are not shown again. Without them, a lost phone needs an administrator to reset your authenticator."),
+      confirmLabel: tr("Yes, Saved"),
+      cancelLabel: tr("Not Yet"),
     });
     if (!saved) return;
     setNewCodes(null);
@@ -407,7 +415,11 @@ export function MySecurityPage() {
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const email = user?.email ?? "";
-  const bio = biometricName();
+  // "your fingerprint" and "your passkey" are words; Face ID, Touch ID and
+  // Windows Hello are names and stay as they are.
+  const method = biometricName();
+  const bio = tr(method);
+  const bioFirst = `${bio.charAt(0).toUpperCase()}${bio.slice(1)}`;
 
   /**
    * Changing a way in on a session that is no longer fresh needs the password
@@ -421,10 +433,12 @@ export function MySecurityPage() {
    * "to add a new way into your account" while they remove one is the kind of
    * small lie that teaches people to stop reading dialogs.
    */
-  const REAUTH_ADD =
-    "You signed in a while ago. Enter your password to add a new way into your account. It stops someone at an unattended desk from adding their own.";
-  const REAUTH_REMOVE =
-    "You signed in a while ago. Enter your password to remove a way into your account. It stops someone at an unattended desk from weakening it.";
+  const REAUTH_ADD = tr(
+    "You signed in a while ago. Enter your password to add a new way into your account. It stops someone at an unattended desk from adding their own.",
+  );
+  const REAUTH_REMOVE = tr(
+    "You signed in a while ago. Enter your password to remove a way into your account. It stops someone at an unattended desk from weakening it.",
+  );
 
   async function withReauth<T>(
     run: (currentPassword: string | null) => Promise<T>,
@@ -435,13 +449,13 @@ export function MySecurityPage() {
     } catch (e) {
       if (!(e instanceof ApiError && e.code === "REAUTH_REQUIRED")) throw e;
       const pw = await prompt({
-        title: "Confirm it's you",
+        title: tr("Confirm it's you"),
         description: why,
-        label: "Current Password",
+        label: tr("Current Password"),
         type: "password",
-        confirmLabel: "Confirm",
+        confirmLabel: tr("Confirm"),
         trim: false,
-        validate: (v) => (v ? null : "Enter your password."),
+        validate: (v) => (v ? null : tr("Enter your password.")),
       });
       if (pw === null) return null;
       return run(pw);
@@ -495,8 +509,8 @@ export function MySecurityPage() {
       setPinMsg({
         kind: "ok",
         text: hasPin
-          ? "Your Quick PIN was changed. The old one no longer works on any device."
-          : "Quick PIN is set up. It signs you in on this device and every other one: your phone, your laptop, anywhere.",
+          ? tr("Your Quick PIN was changed. The old one no longer works on any device.")
+          : tr("Quick PIN is set up. It signs you in on this device and every other one: your phone, your laptop, anywhere."),
       });
     } catch (err) {
       setPinMsg({ kind: "err", text: errText(err) });
@@ -506,16 +520,16 @@ export function MySecurityPage() {
   }
   async function onRemovePin() {
     const ok = await confirm({
-      title: "Turn off your Quick PIN?",
-      body: "It will stop signing you in on every device. Your passkeys and password still work, and you can set a new PIN any time.",
-      confirmLabel: "Turn Off Quick PIN",
+      title: tr("Turn off your Quick PIN?"),
+      body: tr("It will stop signing you in on every device. Your passkeys and password still work, and you can set a new PIN any time."),
+      confirmLabel: tr("Turn Off Quick PIN"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await removeQuickPin();
       notePin(false);
-      setPinMsg({ kind: "ok", text: "Quick PIN is off on every device." });
+      setPinMsg({ kind: "ok", text: tr("Quick PIN is off on every device.") });
       loadPin();
     } catch (err) {
       setPinMsg({ kind: "err", text: errText(err) });
@@ -596,15 +610,15 @@ export function MySecurityPage() {
     try {
       const r = await withReauth((pw) => registerPasskey({ email, label: deviceLabel(), currentPassword: pw }));
       if (!r) return;
-      setPkMsg({ kind: "ok", text: `Done. ${bio.charAt(0).toUpperCase()}${bio.slice(1)} now signs you in on this device.` });
+      setPkMsg({ kind: "ok", text: tv("Done. {{method}} now signs you in on this device.", { method: bioFirst }) });
       loadPasskeys();
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
       if (code === "PASSKEY_ALREADY_ON_DEVICE") {
-        setPkMsg({ kind: "ok", text: "This device already has a passkey for your account. You're all set." });
+        setPkMsg({ kind: "ok", text: tr("This device already has a passkey for your account. You're all set.") });
         bumpDevice();
       } else if (isPasskeyCancel(err)) {
-        setPkMsg({ kind: "err", text: "Passkey setup was cancelled." });
+        setPkMsg({ kind: "err", text: tr("Passkey setup was cancelled.") });
       } else {
         setPkMsg({ kind: "err", text: errText(err) });
       }
@@ -614,13 +628,17 @@ export function MySecurityPage() {
   }
   async function onDeletePasskey(c: PasskeyCredential) {
     const here = passkeyDeviceStore.holds(email, c.credential_id);
-    const name = c.label || "this passkey";
+    const name = c.label ? deviceInWords(c.label) : "";
     const ok = await confirm({
-      title: here ? "Remove this device's passkey?" : `Remove the passkey for "${name}"?`,
+      title: here
+        ? tr("Remove this device's passkey?")
+        : name
+          ? tv("Remove the passkey for \"{{device}}\"?", { device: name })
+          : tr("Remove this passkey?"),
       body: here
-        ? `${bio} will stop signing you in here. Your PIN and password still work, and you can set a passkey up again any time.`
-        : "That device will no longer be able to sign you in with it. Do this for a device you've lost or no longer use.",
-      confirmLabel: "Remove Passkey",
+        ? tv("{{method}} will stop signing you in here. Your PIN and password still work, and you can set a passkey up again any time.", { method: bioFirst })
+        : tr("That device will no longer be able to sign you in with it. Do this for a device you've lost or no longer use."),
+      confirmLabel: tr("Remove Passkey"),
       destructive: true,
     });
     if (!ok) return;
@@ -632,7 +650,7 @@ export function MySecurityPage() {
       // passkey leaves every device on the same account; one that lives
       // elsewhere is simply not in this keychain, and nothing happens.)
       void signalPasskeyGone(c.credential_id);
-      setPkMsg({ kind: "ok", text: "Passkey removed." });
+      setPkMsg({ kind: "ok", text: tr("Passkey removed.") });
       loadPasskeys();
     } catch (err) {
       setPkMsg({ kind: "err", text: errText(err) });
@@ -651,15 +669,15 @@ export function MySecurityPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("My Security")}
-        description="How you get into your account: a passkey on this device, a Quick PIN, your password and an authenticator app."
+        description={tr("How you get into your account: a passkey on this device, a Quick PIN, your password and an authenticator app.")}
       />
       <HubTabs />
 
       <div className="mt-2 flex flex-col gap-5">
         {/* Profile picture */}
         <SettingsCard
-          title="Profile Picture"
-          desc="Shown on your account menu across the app."
+          title={tr("Profile Picture")}
+          desc={tr("Shown on your account menu across the app.")}
         >
           <div className="flex items-center gap-4">
             {/* The preview is the picked file the moment it is chosen, falling
@@ -668,7 +686,7 @@ export function MySecurityPage() {
             {avatarItem?.previewUrl || user?.avatar_url ? (
               <img
                 src={avatarItem?.previewUrl || user?.avatar_url || ""}
-                alt="Your avatar"
+                alt={tr("Your avatar")}
                 className="h-16 w-16 rounded-xl object-cover"
               />
             ) : (
@@ -685,7 +703,7 @@ export function MySecurityPage() {
                 disabled={avatarBusy}
                 trigger={
                   <span className="inline-flex h-9 items-center rounded-lg border px-3 text-sm no-underline">
-                    {avatarBusy ? "Uploading…" : "Change Picture"}
+                    {avatarBusy ? tr("Uploading…") : tr("Change Picture")}
                   </span>
                 }
                 onPick={(files) => {
@@ -706,7 +724,7 @@ export function MySecurityPage() {
                 </Button>
               )}
               <p className="mt-1 text-xs text-muted-foreground">
-                PNG, JPG, WEBP or GIF, up to 5 MB.
+                {tr("PNG, JPG, WEBP or GIF, up to 5 MB.")}
               </p>
               {avatarItem && avatarItem.state !== "idle" && (
                 <UploadProgress
@@ -738,15 +756,13 @@ export function MySecurityPage() {
           )}
         >
           <SettingsCard
-            title={`Passkey: ${bio === "your passkey" ? "One-Touch Sign-In" : bio}`}
-            desc="One touch signs you in, unlocks your session and signs documents. A passkey belongs to one device: your laptop uses the laptop's, your phone uses the phone's. It stays until you remove it here, and signing out never removes it."
+            title={tv("Passkey: {{method}}", { method: method === "your passkey" ? tr("One-Touch Sign-In") : bio })}
+            desc={tr("One touch signs you in, unlocks your session and signs documents. A passkey belongs to one device: your laptop uses the laptop's, your phone uses the phone's. It stays until you remove it here, and signing out never removes it.")}
           >
             {!passkeySupported || platformOk === false ? (
               /* @prose:keep the card's only content when the device cannot hold a passkey. */
               <p className="text-sm text-muted-foreground">
-                This device has no fingerprint, face or Windows Hello sign-in,
-                so it cannot hold a passkey. Use your Quick PIN or password
-                here, and set a passkey up on your phone or laptop.
+                {tr("This device has no fingerprint, face or Windows Hello sign-in, so it cannot hold a passkey. Use your Quick PIN or password here, and set a passkey up on your phone or laptop.")}
               </p>
             ) : passkeyHere ? (
               <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
@@ -754,8 +770,8 @@ export function MySecurityPage() {
                   <FingerprintIcon width={24} height={24} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">This device signs you in with {bio}.</p>
-                  <p className="text-xs text-muted-foreground">When your session locks, one touch unlocks it.</p>
+                  <p className="text-sm font-semibold">{tv("This device signs you in with {{method}}.", { method: bio })}</p>
+                  <p className="text-xs text-muted-foreground">{tr("When your session locks, one touch unlocks it.")}</p>
                 </div>
               </div>
             ) : (
@@ -765,23 +781,22 @@ export function MySecurityPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    Set up {bio} on this device
-                    <span className="status st-ok !py-0.5 !text-[9px]">Recommended</span>
+                    {tv("Set up {{method}} on this device", { method: bio })}
+                    <span className="status st-ok !py-0.5 !text-[9px]">{tr("Recommended")}</span>
                   </p>
                   {/* @prose:keep says what the button beside it buys. */}
                   <p className="text-xs text-muted-foreground">
-                    Your session locks every two hours. A passkey makes getting
-                    back in one touch.
+                    {tr("Your session locks every two hours. A passkey makes getting back in one touch.")}
                   </p>
                 </div>
                 <Button onClick={() => void onRegisterPasskey()} loading={pkBusy}>
-                  {bio === "your passkey" ? "Set Up a Passkey" : `Set Up ${bio}`}
+                  {method === "your passkey" ? tr("Set Up a Passkey") : tv("Set Up {{method}}", { method: bio })}
                 </Button>
               </div>
             )}
 
             <div className="mt-5 border-t pt-4">
-              <p className="micro mb-2">Your passkeys</p>
+              <p className="micro mb-2">{tr("Your passkeys")}</p>
               {pkLoadError ? (
                 <ErrorState
                   message={pkLoadError}
@@ -790,7 +805,7 @@ export function MySecurityPage() {
               ) : passkeys === null ? (
                 <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>
               ) : passkeys.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No passkeys yet.</p>
+                <p className="text-sm text-muted-foreground">{tr("No passkeys yet.")}</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {passkeys.map((c) => {
@@ -801,18 +816,17 @@ export function MySecurityPage() {
                           <FingerprintIcon width={18} height={18} className="shrink-0 text-muted-foreground" />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                              <span className="truncate">{c.label || "Passkey"}</span>
-                              {here && <span className="status st-ok !py-0.5 !text-[9px]">This Device</span>}
-                              {c.backed_up && <span className="status st-mute !py-0.5 !text-[9px]">Synced</span>}
+                              <span className="truncate">{c.label ? deviceInWords(c.label) : tr("Passkey")}</span>
+                              {here && <span className="status st-ok !py-0.5 !text-[9px]">{tr("This Device")}</span>}
+                              {c.backed_up && <span className="status st-mute !py-0.5 !text-[9px]">{tr("Synced")}</span>}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              Added {dateFmt(c.created_at)}
-                              {c.last_used_at ? ` · last used ${fmtRelative(c.last_used_at)}` : " · never used"}
+                              {`${tv("Added {{date}}", { date: dateFmt(c.created_at) })} · ${lastUsed(c.last_used_at)}`}
                             </div>
                           </div>
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => void onDeletePasskey(c)}>
-                          Remove
+                          {trc("Remove", "passkey")}
                         </Button>
                       </div>
                     );
@@ -837,8 +851,7 @@ export function MySecurityPage() {
                consequence of pressing the button below, so it is printed above
                the button and not folded behind the card's ⓘ. §3.17. */
             <Callout tone="warn">
-              Saving a new password signs out your other sessions. This one
-              stays.
+              {tr("Saving a new password signs out your other sessions. This one stays.")}
             </Callout>
           }
         >
@@ -854,8 +867,8 @@ export function MySecurityPage() {
             />
             <div className="grid gap-3 lg:grid-cols-3">
               <Field
-                label="Current Password"
-                about="Forgotten it? Sign out and use Forgot Password on the sign-in screen: we email you a single-use link."
+                label={tr("Current Password")}
+                about={tr("Forgotten it? Sign out and use Forgot Password on the sign-in screen: we email you a single-use link.")}
               >
                 <Input
                   type="password"
@@ -865,7 +878,7 @@ export function MySecurityPage() {
                   placeholder="••••••••••••"
                 />
               </Field>
-              <Field label="New Password">
+              <Field label={tr("New Password")}>
                 <Input
                   type="password"
                   autoComplete="new-password"
@@ -874,7 +887,7 @@ export function MySecurityPage() {
                   placeholder="••••••••••••"
                 />
               </Field>
-              <Field label="Confirm New Password">
+              <Field label={tr("Confirm New Password")}>
                 <Input
                   type="password"
                   autoComplete="new-password"
@@ -899,13 +912,13 @@ export function MySecurityPage() {
             </ul>
             {confirmPw.length > 0 && !pwMatches && (
               <p className="text-xs text-[rgb(var(--bad))]">
-                The two new passwords don&apos;t match.
+                {tr("The two new passwords don't match.")}
               </p>
             )}
 
             <div>
               <Button type="submit" loading={pwBusy} disabled={!pwReady}>
-                Change Password
+                {tr("Change Password")}
               </Button>
             </div>
           </form>
@@ -920,7 +933,7 @@ export function MySecurityPage() {
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
           {/* The authenticator app */}
           <SettingsCard
-            title="Authenticator App"
+            title={tr("Authenticator App")}
             action={
               <InfoHint label={tr("About the authenticator app")}>
                 {tr(
@@ -995,7 +1008,7 @@ export function MySecurityPage() {
                     label={tr("How often a code is asked for")}
                     value={enrollEvery}
                     onChange={setEnrollEvery}
-                    options={MFA_EVERY}
+                    options={mfaEvery()}
                   />
                 </div>
                 <div className="flex w-full items-center justify-between gap-2">
@@ -1055,7 +1068,7 @@ export function MySecurityPage() {
                     label={tr("How often a code is asked for")}
                     value={mfa.mfa_frequency}
                     onChange={(v) => void changeEvery(v)}
-                    options={MFA_EVERY}
+                    options={mfaEvery()}
                   />
                 </div>
               </div>
@@ -1075,12 +1088,11 @@ export function MySecurityPage() {
           {/* Quick PIN — one per person, every device */}
           <SettingsCard
             title="Quick PIN"
-            desc="Four digits that sign you in on any device: your phone, your laptop, anywhere. If you use an authenticator app, it still asks for its code after the PIN."
+            desc={tr("Four digits that sign you in on any device: your phone, your laptop, anywhere. If you use an authenticator app, it still asks for its code after the PIN.")}
             notice={
               /* @prose:keep five wrong tries disables the PIN on every device. */
               <Callout tone="warn">
-                Five wrong tries in a row switch the PIN off everywhere, on
-                every device.
+                {tr("Five wrong tries in a row switch the PIN off everywhere, on every device.")}
               </Callout>
             }
           >
@@ -1097,22 +1109,21 @@ export function MySecurityPage() {
                   <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border p-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 text-sm font-medium">
-                        Your Quick PIN
-                        <span className="status st-ok !py-0.5 !text-[9px]">On Every Device</span>
+                        {tr("Your Quick PIN")}
+                        <span className="status st-ok !py-0.5 !text-[9px]">{tr("On Every Device")}</span>
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {pinStatus.updated_at ? `Set ${dateFmt(pinStatus.updated_at)}` : "Set"}
-                        {pinStatus.last_used_at ? ` · last used ${fmtRelative(pinStatus.last_used_at)}` : " · never used"}
+                        {`${pinStatus.updated_at ? tv("Set {{date}}", { date: dateFmt(pinStatus.updated_at) }) : trc("Set", "pin")} · ${lastUsed(pinStatus.last_used_at)}`}
                       </div>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => void onRemovePin()}>
-                      Turn Off
+                      {tr("Turn Off")}
                     </Button>
                   </div>
                 )}
                 <form onSubmit={onSetPin} className="flex flex-col gap-3" noValidate>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label={hasPin ? `New PIN (${PIN_LENGTH} digits)` : `PIN (${PIN_LENGTH} digits)`}>
+                    <Field label={tv(hasPin ? "New PIN ({{n}} digits)" : "PIN ({{n}} digits)", { n: PIN_LENGTH })}>
                       <Input
                         type="password"
                         inputMode="numeric"
@@ -1123,7 +1134,7 @@ export function MySecurityPage() {
                         aria-invalid={!!pinWeak || undefined}
                       />
                     </Field>
-                    <Field label="Confirm PIN">
+                    <Field label={tr("Confirm PIN")}>
                       <Input
                         type="password"
                         inputMode="numeric"
@@ -1135,14 +1146,14 @@ export function MySecurityPage() {
                       />
                     </Field>
                   </div>
-                  {pinWeak && <p className="text-xs text-[rgb(var(--bad))]">{pinWeak}</p>}
-                  {!pinWeak && pinMismatch && <p className="text-xs text-[rgb(var(--bad))]">The two PINs don&apos;t match.</p>}
+                  {pinWeak && <p className="text-xs text-[rgb(var(--bad))]">{tr(pinWeak)}</p>}
+                  {!pinWeak && pinMismatch && <p className="text-xs text-[rgb(var(--bad))]">{tr("The two PINs don't match.")}</p>}
                   <div className="flex flex-wrap items-center gap-3">
                     <Button type="submit" loading={pinBusy} disabled={!pinReady}>
-                      {hasPin ? "Change Quick PIN" : "Set Up Quick PIN"}
+                      {hasPin ? tr("Change Quick PIN") : tr("Set Up Quick PIN")}
                     </Button>
                     {hasPin && (
-                      <span className="text-xs text-muted-foreground">The old PIN stops working on every device.</span>
+                      <span className="text-xs text-muted-foreground">{tr("The old PIN stops working on every device.")}</span>
                     )}
                   </div>
                 </form>

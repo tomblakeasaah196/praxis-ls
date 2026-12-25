@@ -39,6 +39,7 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { openHelp } from "@/features/help/help-bus";
 import { toggleNotes } from "@/features/notes/notes-store";
+import { tr, useLang } from "@/lib/i18n";
 import {
   getDrawerState, minimiseCommsDrawer, openCommsDrawer, tabOfEntry,
 } from "@/features/comms/drawer/drawer-store";
@@ -115,6 +116,8 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
   const aiEnabled = useAiEnabled();
   const canOpen = useCanOpenRoute();
   const navigate = useNavigate();
+  // The labels are words, so the list is made again when EN/FR is pressed.
+  const lang = useLang();
 
   return React.useMemo(() => {
     const done = () => onDone?.();
@@ -123,7 +126,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     // the person's own, so there is no grant to ask about.
     list.push({
       key: "notes",
-      label: "My Notes",
+      label: tr("My Notes"),
       Icon: NotesIcon,
       accent: true,
       onSelect: () => {
@@ -142,7 +145,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
       key: "feedback",
       // One name on every door to Praxis (owner, 09/12/2026): "Feedback" did
       // not read as the way to report something broken.
-      label: "Report a Problem",
+      label: tr("Report a Problem"),
       Icon: FeedbackIcon,
       onSelect: () => {
         openRaiseTicket();
@@ -173,7 +176,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     if (canOpen("/comms") || canOpen("/comms/mail")) {
       list.push({
         key: "msg",
-        label: "Messages",
+        label: tr("Messages"),
         Icon: ChatIcon,
         onSelect: () => {
           if (tabOfEntry(window.location.pathname)) navigate(canOpen("/comms") ? "/comms" : "/comms/mail");
@@ -189,7 +192,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     // full Help Center is one press further, from the panel's Open Help Center.
     list.push({
       key: "help",
-      label: "Help",
+      label: tr("Help"),
       Icon: HelpIcon,
       onSelect: () => {
         openHelp();
@@ -197,5 +200,6 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
       },
     });
     return list;
-  }, [aiEnabled, canOpen, navigate, onDone]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: see above
+  }, [aiEnabled, canOpen, navigate, onDone, lang]);
 }
