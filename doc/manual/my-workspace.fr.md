@@ -493,9 +493,17 @@ La tâche garde ce qui a été fait, du plus ancien au plus récent, avec le nom
 note écrite par Praxis indique qu'elle a été ajoutée automatiquement.
 
 1. Ouvrez la tâche.
-2. Sous **Progress Notes** (« Notes de suivi »), écrivez ce qui a été fait.
+2. Sous **Progress Notes** (« Notes de suivi »), écrivez ce qui a été fait. Pour interroger ou prévenir un
+   collègue, tapez `@` et choisissez son nom.
 3. Appuyez sur **Add Note** (« Ajouter une note »). Elle s'ajoute à la liste, et toute personne qui peut ouvrir
    la tâche peut la lire.
+
+La personne qui a ajouté la tâche, celle qui s'en occupe, celles qui la suivent et celles qui y ont déjà écrit
+une note reçoivent une notification avec vos mots. Un collègue nommé avec `@` reçoit aussi un e-mail, et il est
+ajouté sous **Watching** (« Observateurs ») : il peut donc ouvrir la tâche et répondre. La liste après `@` ne
+propose que des personnes qui peuvent ouvrir les tâches. Une tâche **Personal** (« Personnelle ») n'est
+qu'à vous : personne ne peut être nommé dans ses notes. Vous n'êtes jamais prévenu d'une note que vous avez
+écrite.
 
 Une note ne peut plus être modifiée ni retirée ensuite : écrivez-en une autre pour la corriger.
 
@@ -2391,7 +2399,7 @@ vous n'avez pas encore lues.
 | **All** (« Toutes ») et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Sales & CRM (« Ventes et CRM »), Compliance (« Conformité ») ou System (« Système ») |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Notes & Activity (« Notes et activité »), Mentions in Notes (« Mentions dans les notes »), Sales & CRM (« Ventes & CRM »), Compliance (« Conformité ») ou System (« Système ») |
 | **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
@@ -2474,12 +2482,16 @@ d'autre.
    | Colonne | Ce que fait une case cochée |
    |---|---|
    | **In-app** (« Dans l'application ») | La notification arrive dans la cloche et sur cette page |
-   | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances ») et Tasks (« Tâches ») seulement, car quelqu'un vous attend ou un travail est en retard |
+   | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches ») et Mentions in Notes (« Mentions dans les notes ») seulement, car quelqu'un vous attend ou un travail est en retard |
    | **Interrupt** (« Sonnerie ») | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** (« Haute ») interrompt quoi que dise cette case |
 
 5. Appuyez sur **Save Preferences** (« Enregistrer les préférences »). **Preferences saved.** (« Préférences
    enregistrées. ») s'affiche à côté. Appuyez plutôt sur **Discard** (« Écarter ») pour remettre les cases
    comme elles étaient.
+
+**Notes & Activity** (« Notes et activité ») est une note, ou un appel, un e-mail ou une visite noté sur ce que
+vous suivez : une tâche, un prospect, une réunion, une formation, une candidature ou la question d'un client.
+**Mentions in Notes** (« Mentions dans les notes ») est une note qui vous nomme avec `@`.
 
 La ligne Security (« Sécurité ») est **Always On** (« Toujours activé ») : ses cases ne peuvent pas être décochées, pour que
 vous soyez toujours prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau
@@ -3153,10 +3165,9 @@ fonction est désactivée.
 ```
 
 ```legend ws-notifications-preferences
-1: Les alertes push sur cet appareil
-2: Les alertes de sécurité ne peuvent pas être désactivées
-3: Une case par catégorie et par moyen
-4: Enregistre vos choix
+1: Les alertes de sécurité ne peuvent pas être désactivées
+2: Une case par catégorie et par moyen
+3: Enregistre vos choix
 ```
 
 ```legend ws-my-appearance

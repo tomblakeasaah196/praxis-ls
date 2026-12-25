@@ -297,7 +297,9 @@ To change it, open the **Interviews** tab:
 3. Write what stood out.
 4. Press **Save Feedback**.
 
-Each member of the panel gives their own. The top of the page counts them, such as `1 of 1 Hire`.
+Each member of the panel gives their own. The top of the page counts them, such as `1 of 1 Hire`. The panel
+and everyone who can open Recruitment are told that somebody gave their feedback, but not what it says, so
+that the others make up their own minds.
 
 The **Interview Scorecard**, in **Overview**, is different: the same questions for every candidate of the
 role, each marked out of five, so that their marks can be compared. **Draft with AI** writes the questions
@@ -343,7 +345,8 @@ What you sent and what they answered is in the **Mail** tab.
 2. Write your note. To ask somebody, type `@` and choose them.
 3. Press **Add Note**.
 
-They are told, with a link to the candidate. If they cannot normally open Recruitment, they can see this
+Everyone who can open Recruitment gets a notification with your words, and so do the panel and anyone who
+wrote a note before. The colleague you named gets an email too, with a link to the candidate. If they cannot normally open Recruitment, they can see this
 candidate, and nobody else, for 14 days. **Shared With** lists who has that access, and **End Access**
 stops it sooner. The candidate never sees a note.
 
@@ -526,7 +529,9 @@ Ending or cancelling a session takes the right to approve, which the CEO and Hum
 ### Keep the Minutes {#hiring-minutes needs="MOD-18 edit"}
 
 1. Open the session.
-2. Under **Notes & Minutes**, type a note and press **Add**. Or press **Record Meeting** just before the
+2. Under **Notes & Minutes**, type a note and press **Add**. The trainer, the people booked and anyone who wrote
+   a note before are told, when they can open this page. To reach another colleague, type `@` and choose
+   their name. Or press **Record Meeting** just before the
    session starts, and **Stop Recording** when it ends: what is said is written down as you go.
 3. Press **Draft Minutes with AI**. When the session ends, this is done by itself.
 

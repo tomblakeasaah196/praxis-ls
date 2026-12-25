@@ -4355,6 +4355,12 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/notifications/note-people": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/notifications/preferences": {
       "auth": true,
       "rbac": false,

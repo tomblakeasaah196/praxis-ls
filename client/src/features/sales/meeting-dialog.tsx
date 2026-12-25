@@ -18,7 +18,7 @@ import { cell, dateFmt, dateTimeFmt } from "@/lib/format";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { Tabs } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
+import { NoteBox, NoteText } from "@/components/note-box";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -88,9 +88,9 @@ export function MeetingDialog({ meetingId, onClose, onChanged }: { meetingId: st
             <li key={String(n.meeting_note_id)} className="rounded-lg border p-3">
               <div className="mb-1 flex items-center gap-2">
                 {n.is_minutes ? <Pill tone="blue">{tr("Minutes")}</Pill> : null}
-                <span className="micro">{dateFmt(n.created_at)}</span>
+                <span className="micro">{[n.author_name, dateFmt(n.created_at)].filter(Boolean).join(" · ")}</span>
               </div>
-              <p className="whitespace-pre-wrap text-sm text-foreground">{cell(n.body)}</p>
+              <p className="whitespace-pre-wrap text-sm text-foreground"><NoteText on="meeting" text={cell(n.body)} /></p>
             </li>
           ))}
         </ul>
@@ -98,7 +98,7 @@ export function MeetingDialog({ meetingId, onClose, onChanged }: { meetingId: st
       {can("edit") ? (
         <div className="space-y-2 border-t pt-4">
           <Field label={tr("Add Note")}>
-            <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
+            <NoteBox on="meeting" multiline rows={3} value={body} onValueChange={setBody} />
           </Field>
           <Checkbox checked={isMinutes} onCheckedChange={(v) => setIsMinutes(v === true)} label={tr("Mark as Minutes")} />
           <div className="flex justify-end">
