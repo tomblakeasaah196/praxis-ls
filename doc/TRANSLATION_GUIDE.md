@@ -202,6 +202,8 @@ gave arrives in the middle of the line, so these gaps have a meaning:
 | `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
 | `{{problem}}`, `{{problems}}` | what is wrong, a sentence of its own, or several with a comma between: "Missing Taxpayer Card, Unverified bank account" | each in French, or the whole sentence stays in English |
 | `{{cells}}` | the words a cell of a template takes: "BANK, MOBILE_MONEY" | the words of the French template, each on a line of its own: `"BANK_cell": "VIREMENT"` |
+| `{{category}}` | a category of treasury account, one Praxis ships or the company's own: "Petty Cash" | in French when Praxis ships it, otherwise as the company wrote it |
+| `{{module}}` | a permission, as the menu names it: "Billing: Invoices" | in French |
 
 ```json
 { "Your {{record}} was rejected. Reason: {{typed}}": "Votre demande est rejetée : {{record}}. Motif : {{typed}}" }
