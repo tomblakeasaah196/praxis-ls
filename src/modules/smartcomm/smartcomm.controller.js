@@ -13,6 +13,7 @@ const { asyncHandler, AppError } = require("../../utils/errors");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { readPermissions } = require("../../middleware/rbac");
 const { commsDb, COMMS_ENV } = require("./smartcomm.env");
+const { certificateHandlers } = require("./smartcomm.certificate.controller");
 const actor = (req) => req.user || { user_id: null };
 const diagnostics = require("./smartcomm.diagnostics.service");
 /** Where a Test calls run's progress is emitted: the runner's own room. */
@@ -397,7 +398,14 @@ module.exports = {
     }));
     res.json({ data });
   }),
-  certify: A((c, req) => service.certifiedExport(c, { groupId: req.params.id, actor: actor(req) })),
+  messageHistory: A((c, req) => service.messageHistory(c, { messageId: req.params.id, actor: actor(req) })),
+  // Print and Authenticate (15800): LIVE, as the chat itself is.
+  certificate: certificateHandlers({
+    surface: "CHAT",
+    run: commsDb,
+    env: () => COMMS_ENV,
+    sourceFor: (req, c) => service.certificateSource(c, { groupId: req.params.id, actor: actor(req) }),
+  }),
   // ── 1:1 voice calls (PR-1) ───────────────────────────────────────────────
   // Membership is asserted in the call service (the channel is the
   // authorisation); the state machine is server-authoritative there too, so

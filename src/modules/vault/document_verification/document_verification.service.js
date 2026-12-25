@@ -48,6 +48,7 @@
 
 const repo = require("./document_verification.repo");
 const sigRepo = require("../document_signature/document_signature.repo");
+const certificates = require("../../smartcomm/smartcomm.certificate.service");
 const sigService = require("../document_signature/document_signature.service");
 const events = require("./document_verification.events");
 const canonical = require("../../../services/signatures/canonical");
@@ -310,6 +311,24 @@ async function afterScan(client, sig, { isNewIp, via }) {
 }
 
 /**
+ * The same code, on a certified conversation (Print and Authenticate, 15800).
+ * Nobody signed it, so there is no signer and no signature to show: who took
+ * part, the period, how many messages, and the file's fingerprint for the page
+ * to compare a PDF with in the visitor's own browser. Never a message.
+ */
+async function resolveConversation(client, { code, language, env }) {
+  const cert = await certificates.byCode(client, code);
+  if (!cert) throw notFound();
+  return {
+    kind: "CONVERSATION",
+    language,
+    test_environment: env === "sandbox",
+    certificate: { ...(await certificates.publicView(client, cert)), verify_code: tokens.formatCode(cert.verify_code) },
+    issuer: await repo.legalBlock(client, cert.entity_id).catch(() => null),
+  };
+}
+
+/**
  * Resolve a verification code to the page behind it.
  *
  * Throws 404 — identically — for a malformed code and for one that has never
@@ -324,7 +343,7 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
   // and a well-formed unknown one leave by the same door.
   if (!tokens.isValidCode(code)) throw notFound();
   const sig = await sigRepo.getByVerifyCode(client, tokens.normaliseCode(code));
-  if (!sig) throw notFound();
+  if (!sig) return resolveConversation(client, { code: tokens.normaliseCode(code), language, env });
 
   // ── The one live read on this page, and it is not the summary ───────────
   let liveDoc = null;

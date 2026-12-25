@@ -207,6 +207,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_LOCKED` | 422 | 2× | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
+| `CERTIFICATE_CHANGED` | 409 | 1× | — |
+| `CERTIFICATE_NOT_KEPT` | 500 | 1× | — |
 | `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
 | `CHARGE_NEVER_BILLED` | 422 | 1× | — |
 | `CHECKLIST_CANCELLED` | — | 1× | — |
@@ -326,6 +328,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |
+| `ENDS_REVERSED` | 422 | 1× | — |
 | `END_BEFORE_START` | 422 | 1× | — |
 | `END_DATE_PAST` | 422 | 1× | — |
 | `END_DATE_REQUIRED` | 422 | 2× | — |
@@ -448,6 +451,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ITINERARY_LEG_NOT_FOUND` | 404 | 1× | — |
 | `JOIN_LINK_REQUIRED` | 422 | 1× | — |
 | `JOURNAL_NOT_VALIDATED` | 422 | 1× | — |
+| `KEPT_AS_EVIDENCE` | 409 | 1× | — |
 | `KEY_IMMUTABLE` | 422 | 1× | — |
 | `KEY_RESERVED` | 422 | 2× | — |
 | `KEY_TAKEN` | 422 | 4× | — |
@@ -496,7 +500,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MEMBER_IS_SELF` | 422 | 1× | — |
 | `MEMBER_TAKEN` | 422 | 1× | — |
 | `MERGE_SAME_RECORD` | 422 | 1× | — |
-| `MESSAGE_NOT_FOUND` | 404 | 1× | — |
+| `MESSAGE_NOT_FOUND` | 404 | 2× | — |
 | `METHOD_FIELDS_REQUIRED` | — | 1× | — |
 | `METHOD_NOT_ALLOWED` | — | 1× | — |
 | `METHOD_REQUIRED` | — | 1× | — |
@@ -561,7 +565,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 996× | — |
+| `NOT_FOUND` | 404, 422 | 999× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -678,6 +682,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_USER_ACCOUNT` | — | 2× | — |
 | `NO_VAT_ACCOUNT` | 422 | 2× | — |
 | `NO_VAT_RATE` | — | 1× | — |
+| `NO_VERIFY_CODE` | 503 | 1× | — |
 | `NO_WEBSITE_INBOX` | 422 | 1× | — |
 | `NO_WORKING_DAYS` | 422 | 1× | — |
 | `NUDGE_QUOTA_EXHAUSTED` | 429 | 1× | — |
@@ -743,7 +748,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
 | `PDF_TIMEOUT` | 503 | 2× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
+| `PERIOD_NOT_INTACT` | — | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
+| `PERIOD_TOO_LONG` | 422 | 1× | — |
 | `PERMISSION_DENIED` | 403 | 21× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 5× | — |

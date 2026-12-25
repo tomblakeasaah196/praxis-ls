@@ -35,6 +35,7 @@ const storage = require("../../../services/storage.service");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { audit } = require("../../../shared/events/emit");
+const library = require("./document_vault.library");
 
 /** How long a file stays in the Trash before the purge deletes it for good. */
 const TRASH_DAYS = 30;
@@ -144,9 +145,11 @@ async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
   const out = { removed: [], refused: [] };
   for (const id of unique) {
     try {
-      const { rows } = await c.query("SELECT doc_id, status, trashed_at FROM document_vault WHERE doc_id = $1", [id]);
+      const { rows } = await c.query("SELECT doc_id, status, trashed_at, entity_ref FROM document_vault WHERE doc_id = $1", [id]);
       const doc = rows[0];
       if (!doc) throw new AppError("NOT_FOUND", "That document was not found.", 404);
+      // The copy a reprint and the public check are compared with.
+      if (library.isPrivate(doc)) throw new AppError("KEPT_AS_EVIDENCE", "A certified conversation is kept and cannot be removed.", 409);
       if (doc.trashed_at) throw new AppError("ALREADY_IN_TRASH", "That document is already in the Trash.", 409);
       const party = await partyRecordOf(c, id);
       const kind = party ? party.kind : "library";

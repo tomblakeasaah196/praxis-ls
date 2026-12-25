@@ -26,10 +26,12 @@
  * finished onboarding should still be able to verify a document; it just shows
  * one block less.
  */
-async function legalBlock(client) {
+async function legalBlock(client, ofEntity = null) {
+  // A certified conversation says whose letterhead it was printed on.
   const { rows } = await client.query(
     "SELECT entity_id, legal_name, trading_name, country_code "
-      + "FROM corporate_entity ORDER BY created_at LIMIT 1",
+      + "FROM corporate_entity ORDER BY (entity_id = $1::uuid) DESC NULLS LAST, created_at LIMIT 1",
+    [ofEntity],
   );
   if (!rows[0]) return null;
   // RCCM, NIU and the registered office live on the company's Registrations

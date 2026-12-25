@@ -45,7 +45,7 @@ const group = (over: Partial<Channel> = {}) =>
 
 async function open(
   channel: Channel,
-  handlers: { onChanged?: () => void; onLeft?: () => void; onOpenInfo?: () => void } = {},
+  handlers: { onChanged?: () => void; onLeft?: () => void; onOpenInfo?: () => void; onCertify?: () => void } = {},
 ) {
   const user = userEvent.setup();
   render(
@@ -54,6 +54,7 @@ async function open(
       onChanged={handlers.onChanged ?? (() => undefined)}
       onLeft={handlers.onLeft ?? (() => undefined)}
       onOpenInfo={"onOpenInfo" in handlers ? handlers.onOpenInfo : () => undefined}
+      onCertify={handlers.onCertify}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Conversation Options" }));
@@ -95,6 +96,15 @@ describe("the conversation menu", () => {
   it("a direct conversation offers Contact Info and the pin, and cannot be left", async () => {
     await open(group({ kind: "DIRECT", can_manage: false }));
     expect(await items()).toEqual(["Contact Info", "Pin"]);
+  });
+
+  it("opens Print and Authenticate for anyone in the conversation, whatever their role may change", async () => {
+    fx.grants = new Set(["view"]);
+    const onCertify = vi.fn();
+    const user = await open(group({ kind: "DIRECT", can_manage: false }), { onCertify });
+    expect(await items()).toEqual(["Contact Info", "Pin", "Print and Authenticate"]);
+    await user.click(screen.getByRole("menuitem", { name: "Print and Authenticate" }));
+    expect(onCertify).toHaveBeenCalled();
   });
 
   it("with nothing to open, there is no info item", async () => {

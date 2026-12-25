@@ -64,6 +64,8 @@ import { useTranslation } from "react-i18next";
    strictly before anything here renders. The copy rides this chunk rather than
    the entry dictionary — see verify-copy.ts for what that costs everyone else. */
 import "./verify-i18n";
+import { ConversationProof, type ConversationAnswer } from "./conversation-proof";
+import { formatWhen, Notice, Row, type Copy, type Lang } from "./verify-parts";
 import { PublicApiError, publicGet } from "@/lib/api";
 import { useRecordMeta } from "@/lib/use-share-meta";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
@@ -84,10 +86,6 @@ import {
   isValidCode,
   normaliseCode,
 } from "@/lib/verify-code";
-/** `site.verify.*`, bound to this page so the key prefix is written once. */
-type Copy = (key: string) => string;
-type Lang = "fr" | "en";
-
 type Verdict = {
   key: string;
   state: "PASS" | "FAIL" | "UNKNOWN";
@@ -98,6 +96,7 @@ type Verdict = {
 type SummaryField = { key: string; label: string; value: string };
 
 type Payload = {
+  kind?: undefined;
   status: "VALID" | "AMENDED" | "REVOKED";
   language: Lang;
   /**
@@ -175,62 +174,13 @@ const VERDICT_MARK: Record<string, string> = {
   UNKNOWN: "?",
 };
 
-const NOTICE_TONE = {
-  ok: "st-ok",
-  warn: "st-warn",
-  bad: "st-bad",
-} as const;
-
 /** Own-properties only — the guard a lookup table exposed to server data wants. */
 function pick<T>(map: Record<string, T>, key: unknown, fallback: T): T {
   if (typeof key !== "string") return fallback;
   return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : fallback;
 }
 
-/**
- * Day-first, always, and never `toLocaleDateString()` with no locale.
- *
- * An undefined locale means "whatever this machine is set to", which is
- * month-first on a US workstation. This page states when a document was signed
- * and is read by people who will act on that date, so the one reading it must
- * not depend on where the reader bought their laptop. CLAUDE.md, second rule.
- */
-function formatWhen(iso: string, lang: Lang): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", {
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(d);
-}
-
 /* ── pieces ──────────────────────────────────────────────────────────────── */
-
-function Notice({
-  tone,
-  title,
-  children,
-}: {
-  tone: keyof typeof NOTICE_TONE;
-  title: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className={`rounded-[var(--radius)] border p-4 ${NOTICE_TONE[tone]}`}>
-      <p className="font-semibold">{title}</p>
-      {children ? <p className="mt-1 text-sm">{children}</p> : null}
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 border-b border-border/60 py-2 last:border-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value}</dd>
-    </div>
-  );
-}
 
 /**
  * The two verdicts, on separate lines and never merged into one badge.
@@ -433,7 +383,9 @@ export function VerifyPage() {
   const c: Copy = (key) => t(`site.verify.${key}`);
 
   const [code, setCode] = React.useState(routeCode || "");
-  const [data, setData] = React.useState<Payload | null>(null);
+  const [answer, setAnswer] = React.useState<Payload | ConversationAnswer | null>(null);
+  const data = answer && !answer.kind ? answer : null;
+  const conversation = answer && answer.kind === "CONVERSATION" ? answer : null;
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
@@ -445,14 +397,14 @@ export function VerifyPage() {
 
   React.useEffect(() => {
     if (!code) {
-      setData(null);
+      setAnswer(null);
       setMissing(false);
       return;
     }
     const ac = new AbortController();
     setBusy(true);
     setMissing(false);
-    publicGet<Payload>(`/v/${encodeURIComponent(code)}`, {
+    publicGet<Payload | ConversationAnswer>(`/v/${encodeURIComponent(code)}`, {
       signal: ac.signal,
       query: {
         lang,
@@ -465,7 +417,7 @@ export function VerifyPage() {
         ...(envParam === "sandbox" ? { e: "sandbox" } : {}),
       },
     })
-      .then((r) => setData(r))
+      .then((r) => setAnswer(r))
       .catch((e: unknown) => {
         if (e instanceof PublicApiError && e.status === 0) return; // aborted or offline
         /* One answer for "no such verification". The server does not distinguish
@@ -476,7 +428,7 @@ export function VerifyPage() {
            is itself a signal, and the honest visitor who hits it is told to
            check the code and contact the issuer, which is the right next step
            either way. */
-        setData(null);
+        setAnswer(null);
         setMissing(true);
       })
       .finally(() => {
@@ -514,7 +466,7 @@ export function VerifyPage() {
           </Button>
         </header>
 
-        {busy && !data && (
+        {busy && !answer && (
           <div className="mt-6 space-y-3" role="status" aria-label={c("checking")}>
             <Skeleton className="h-20" />
             <Skeleton className="h-16" />
@@ -536,6 +488,8 @@ export function VerifyPage() {
             <CodeEntry c={c} initial={code} onSubmit={setCode} busy={busy} />
           </div>
         )}
+
+        {conversation && <ConversationProof c={c} lang={lang} answer={conversation} />}
 
         {data && headline && (
           <div className="mt-6 space-y-6">
@@ -690,11 +644,15 @@ export function VerifyPage() {
           </div>
         )}
 
-        <div className="mt-10 space-y-3 border-t border-border pt-4">
-          <HowDisclosure c={c} />
-          {/* Q13 — one line, always, whether or not a document resolved. */}
-          <p className="text-xs text-muted-foreground">{c("privacy")}</p>
-        </div>
+        {/* About signatures: a certified conversation has none, and its checks
+            are not logged, so neither the explainer nor the line is true of it. */}
+        {!conversation && (
+          <div className="mt-10 space-y-3 border-t border-border pt-4">
+            <HowDisclosure c={c} />
+            {/* Q13 — one line, always, whether or not a document resolved. */}
+            <p className="text-xs text-muted-foreground">{c("privacy")}</p>
+          </div>
+        )}
       </PageContainer>
     </PageShell>
   );

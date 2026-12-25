@@ -169,8 +169,13 @@ appuyez longuement sur le message :
 | **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
 | {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, après confirmation avec **Delete Message** (« Supprimer le message ») |
+| {needs="MOD-64T approve"} **Message History** (« Historique du message ») | Sur un message modifié ou supprimé : ce qu'il disait avant, et quand il a changé. Chaque consultation est inscrite au journal d'audit |
 
 Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.
+
+Praxis garde un historique verrouillé de chaque conversation : chaque message tel qu'il a été envoyé,
+chaque modification et chaque suppression. Personne ne peut le changer, et c'est lui qui fait d'une
+conversation imprimée une preuve ([Imprimer et authentifier une conversation](#sc-chat-certify)).
 
 [Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
 
@@ -209,6 +214,46 @@ personnes l'ont reçue.
 Appuyez sur **Take It** (« Je m'en occupe ») et la tâche est à vous. La carte de chacun affiche alors votre
 nom, et personne d'autre ne peut la prendre
 ([Prendre une tâche envoyée à votre équipe](#ws-task-take)).
+
+### Imprimer et authentifier une conversation {#sc-chat-certify}
+
+Vous pouvez imprimer une partie d'une conversation en PDF, sur l'en-tête de votre entreprise, pour vous en
+servir comme preuve. C'est le système qui la certifie, pas une personne : il compare chaque message à son
+historique verrouillé avant d'imprimer. Seules les personnes de la conversation peuvent le faire.
+
+1. Ouvrez la conversation, appuyez sur **Conversation Options** (« Options de la conversation ») en haut,
+   puis sur **Print and Authenticate** (« Imprimer et authentifier »).
+   ![Imprimer et authentifier](shot:sc-chat-certify)
+2. Dans **Start Date and Time** (« Date et heure de début »), saisissez le début. Les messages de ce jour
+   s'affichent en dessous : appuyez sur le premier à imprimer.
+3. Dans **End Date and Time** (« Date et heure de fin »), faites de même pour le dernier.
+4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »). Tous les messages entre les deux y sont, et
+   aucun ne peut être laissé de côté.
+5. Choisissez la **Language of the PDF** (« Langue du PDF »), et le **Letterhead** (« En-tête ») si votre
+   entreprise en a plusieurs.
+6. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
+   Document Vault.
+
+| Dans le PDF | Ce qu'il contient |
+|---|---|
+| Chaque message | Son numéro, son auteur, son heure, et quand il a été distribué et lu |
+| Un message modifié ou supprimé | Une mention avec l'heure. Un message supprimé garde son numéro, sans ses mots |
+| Un message écrit par Praxis | Une mention qui dit que le système l'a écrit au nom de cette personne ([Les tâches qui arrivent dans Chat](#sc-chat-task)) |
+| Les photos | Les photos elles-mêmes |
+| Les notes vocales | Leurs mots, transcrits automatiquement, et leur durée |
+| Les fichiers | Leur nom et leur empreinte, pas leur contenu |
+| Les appels | Qui a appelé qui, quand et combien de temps |
+| Le code QR | Ouvre une page publique qui dit si le certificat est authentique |
+
+Toute personne qui reçoit le PDF peut scanner son code QR. La page montre qui a participé, les dates et le
+nombre de messages, jamais les messages eux-mêmes. Elle permet aussi d'ajouter le PDF pour savoir s'il a changé.
+
+**Your Certificates** (« Vos certificats »), en bas, garde ceux que vous avez imprimés à partir de cette
+conversation, et **Download** (« Télécharger ») vous redonne le même PDF. Vous seul pouvez les télécharger.
+Personne dans la conversation n'est prévenu.
+
+> **Important:** L'historique verrouillé a commencé le jour où Praxis a reçu cette fonction. Un message plus
+> ancien est certifié tel qu'il était ce jour-là, et le PDF le dit.
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -314,6 +359,10 @@ conversation reste dans votre liste, en lecture seule.
 | Only the group's admins can change it. | Vous êtes membre, pas admin. | Adressez-vous au propriétaire ou à un admin. |
 | That message could not be opened. It may have been deleted. | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
 | This auditor's access has ended. The conversation is kept, read only. | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
+| No messages on this day | Personne n'a écrit à la date saisie pour l'impression. | Appuyez sur le bouton qui mène au jour le plus proche avec des messages. |
+| The last message was sent before the first one | Les deux messages à imprimer sont dans le mauvais ordre. | Choisissez un dernier message plus tardif, ou un premier message plus ancien. |
+| This period cannot be certified | Un message ne correspond plus à son historique verrouillé : il a été changé hors de Praxis. | Prévenez votre administrateur, et choisissez une période sans lui. |
+| This period is too long | Elle contient plus qu'un certificat ne peut en contenir. Le message donne la limite. | Choisissez une période plus courte et imprimez le reste ensuite. |
 
 
 [Vidéo : le menu du groupe](video:sc1-chat-and-calls@02:12)
@@ -548,6 +597,25 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 **Conversation Info** (« Infos de la conversation ») montre le chargé de compte du client, **Account
 manager**, et les personnes prévenues de ses messages.
 
+### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
+
+Une conversation avec un client peut aussi être imprimée comme preuve, sur l'en-tête de votre entreprise et
+certifiée par le système. Toute personne qui peut ouvrir le Client Inbox peut le faire.
+
+1. Ouvrez [Smart Comms · Client Inbox](/comms/clients), appuyez sur le client, puis sur **General**
+   (« Général ») ou sur le dossier.
+2. Appuyez sur **Print and Authenticate** (« Imprimer et authentifier ») en haut. ![La conversation d'un client, prête à imprimer](shot:sc-client-certify)
+3. Dans **Start Date and Time** (« Date et heure de début »), saisissez le début et appuyez sur le premier
+   message à imprimer. Dans **End Date and Time** (« Date et heure de fin »), faites de même pour le dernier.
+4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »), puis choisissez la **Language of the PDF**
+   (« Langue du PDF »).
+5. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
+   Document Vault.
+
+Le PDF contient tous les messages entre les deux, avec leurs photos et leurs notes vocales transcrites, et
+un code QR qui prouve qu'il est authentique. Le client n'est pas prévenu. **Your Certificates** (« Vos
+certificats ») garde ceux que vous avez imprimés.
+
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
@@ -722,6 +790,13 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 3: E-mail professionnel et téléphones
 ```
 
+```legend sc-chat-certify
+1: Le début de la période
+2: Le premier message à imprimer
+3: Le dernier message à imprimer
+4: Ce que le PDF contiendra
+```
+
 ```legend sc-chat-group-info
 1: L'objet du groupe
 2: Le propriétaire et les admins
@@ -775,6 +850,12 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 2: General, ou un dossier
 3: Un fichier dans votre réponse
 4: Votre réponse
+```
+
+```legend sc-client-certify
+1: Le premier message à imprimer
+2: Le dernier message à imprimer
+3: Ce que le PDF contiendra
 ```
 
 ```legend sc-setup

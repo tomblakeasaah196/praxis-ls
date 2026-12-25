@@ -56,10 +56,13 @@ describe("the download header", () => {
 describe("what a reader reaches", () => {
   beforeEach(() => identityCache.getGrants.mockReset());
 
-  it("is everything for the CEO, without asking grants", async () => {
+  it("is everything for the CEO but a certified conversation somebody else asked for, without asking grants", async () => {
     expect(await library.reachFor({}, { user_id: "u", is_ceo: true })).toMatchObject({ ceo: true });
     expect(identityCache.getGrants).not.toHaveBeenCalled();
-    expect(library.readable({ ceo: true }, [])).toBe("TRUE");
+    const params = [];
+    const sql = library.readable({ ceo: true, userId: "ceo-1" }, params);
+    expect(sql).toBe("(NOT (r.p = ANY(ARRAY['comms_certificate']::text[])) OR dv.uploaded_by = $1::uuid)");
+    expect(params).toEqual(["ceo-1"]);
   });
 
   it("is the modules read, and vault administration only with MOD-64 edit", async () => {
