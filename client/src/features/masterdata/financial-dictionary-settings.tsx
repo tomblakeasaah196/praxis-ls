@@ -310,7 +310,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
               <Field
                 label={tr("Marks Token")}
                 className="sm:col-span-2"
-                hint={tv("How it prints on marks & numbers: e.g. 02*{{marks_token}}. Leave blank to use the derived value.", { marks_token: form.marks_token.trim() || previewToken })}
+                hint={tv("On marks & numbers: 02*{{marks_token}}. Leave blank to use the derived value.", { marks_token: form.marks_token.trim() || previewToken })}
               >
                 <Input
                   placeholder={previewToken}
@@ -363,7 +363,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                         size="sm"
                         variant="ghost"
                         disabled={i === 0}
-                        aria-label={tv("{{label}}: {{value}}", { label: tr("Move up"), value: localName(r.name_en, r.name_fr) })}
+                        aria-label={tv("{{label}}: {{value}}", { label: tr("Move Up"), value: localName(r.name_en, r.name_fr) })}
                         onClick={() => void shift(i, -1)}
                       >
                         ↑
@@ -372,7 +372,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                         size="sm"
                         variant="ghost"
                         disabled={i === all.length - 1}
-                        aria-label={tv("{{label}}: {{value}}", { label: tr("Move down"), value: localName(r.name_en, r.name_fr) })}
+                        aria-label={tv("{{label}}: {{value}}", { label: tr("Move Down"), value: localName(r.name_en, r.name_fr) })}
                         onClick={() => void shift(i, 1)}
                       >
                         ↓

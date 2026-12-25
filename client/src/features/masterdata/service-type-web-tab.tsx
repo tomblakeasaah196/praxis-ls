@@ -102,7 +102,7 @@ function CharCount({
       {n}/{max}
       {fallback != null && !value.trim() ? (
         <span className="ml-2 opacity-80">
-          · {tv("{{label}}: {{value}}", { label: tr("Falls back to"), value: fallback || "—" })}
+          · {tv("Falls back to: {{value}}", { value: fallback || "—" })}
         </span>
       ) : null}
     </span>

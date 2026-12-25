@@ -115,7 +115,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_CATEGORY` | 422 | 1× | — |
 | `BAD_CHANGE` | 422 | 4× | — |
 | `BAD_CLOSE_REASON` | 500 | 1× | — |
-| `BAD_CODE` | 422 | 2× | — |
+| `BAD_CODE` | — | 2× | — |
 | `BAD_CONTEXT` | 422 | 1× | — |
 | `BAD_CREDENTIALS` | 401 | 1× | — |
 | `BAD_DATE` | 422 | 2× | — |
@@ -204,7 +204,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_FIXED` | 422 | 1× | — |
 | `CATEGORY_INACTIVE` | 422 | 1× | — |
 | `CATEGORY_KIND_MISMATCH` | 422 | 1× | — |
-| `CATEGORY_LOCKED` | 422 | 2× | — |
+| `CATEGORY_LOCKED` | — | 2× | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CERTIFICATE_CHANGED` | 409 | 1× | — |
@@ -309,7 +309,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUPLICATE_DOSSIER` | 422 | 1× | — |
 | `DUPLICATE_KEY` | 422 | 2× | — |
 | `DUPLICATE_ORDER` | — | 1× | — |
-| `DUPLICATE_STATEMENT` | — | 1× | — |
+| `DUPLICATE_STATEMENT` | 409 | 1× | — |
 | `DUP_TILE` | 422 | 1× | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | 1× | — |
 | `EMAIL_FAILED` | 502 | 1× | — |
@@ -873,7 +873,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
 | `RECIPIENT_REJECTED` | 422 | 2× | — |
 | `RECONCILIATION_DOES_NOT_BALANCE` | — | 1× | — |
-| `RECONCILIATION_LOCKED` | 409 | 1× | — |
+| `RECONCILIATION_LOCKED` | — | 1× | — |
 | `RECONCILIATION_UNSETTLED` | — | 1× | — |
 | `RECORDING_CLOSED` | 409 | 1× | — |
 | `RECORDING_DECLINED` | 409 | 1× | — |
@@ -967,7 +967,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | 1× | — |
 | `SHIFT_DONE_TODAY` | 409 | 1× | — |
 | `SHORTFALL_UNEXPLAINED` | 422 | 1× | — |
-| `SIBLING_MODE_TAKEN` | — | 1× | — |
+| `SIBLING_MODE_TAKEN` | 409 | 1× | — |
 | `SIDE_ALREADY_COMPLETE` | 409 | 1× | — |
 | `SIGNATURE_REQUIRED` | 409 | 2× | — |
 | `SIGNER_IDENTITY_NOT_ACCEPTED` | — | 2× | — |
@@ -1087,7 +1087,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
 | `VALIDATION_ERROR` | 400, 422 | 408× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
-| `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
+| `VARIANCE_UNEXPLAINED` | — | 1× | — |
 | `VAT_TOTAL_MISMATCH` | — | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | 1× | — |

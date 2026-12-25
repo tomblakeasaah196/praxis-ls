@@ -590,7 +590,7 @@ function DictDossier({
                 only to someone who may edit rates: dictionary access alone
                 must not change what a line costs (meeting 5, 01:17:37). */}
             <KV
-              k={tr("Standard rate")}
+              k={tr("Standard Rate")}
               v={
                 <span className="inline-flex items-center gap-1.5">
                   <span>
@@ -663,8 +663,8 @@ function DictDossier({
       {pricing && (
         <SetRateModal
           itemId={id}
-          title={tv("{{label}}: {{value}}", { label: tr("Standard rate"), value: name })}
-          providerLabel={tr("Standard rate")}
+          title={tv("{{label}}: {{value}}", { label: tr("Standard Rate"), value: name })}
+          providerLabel={tr("Standard Rate")}
           providerId={null}
           containerTypeId={null}
           containerTypeLabel={null}
