@@ -130,7 +130,8 @@ function facts(docType, d = {}, extras = {}) {
   switch (docType) {
     case "FINAL_INVOICE":
       out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("due", d.due, "date"),
-        moneyFact("total", t.total_ttc, ccy), moneyFact("owed", extras.owed, ccy), fact("off_quotation", extras.off_quotation)];
+        moneyFact("total", t.total_ttc, ccy), moneyFact("owed", extras.owed, ccy), fact("off_quotation", extras.off_quotation),
+        ...(extras.without_vat || []).map((l, i) => fact(`without_vat_${i + 1}`, l.reason, "text", { label: { en: `No VAT on ${l.label_en}`, fr: `${l.label_fr}, sans TVA` } }))];
       break;
     case "PROFORMA_ADVANCE":
       out = [fact("client", party), fact("issued", d.date, "date"), fact("valid_until", d.valid_until, "date"),

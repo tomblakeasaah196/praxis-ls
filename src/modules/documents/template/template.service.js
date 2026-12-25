@@ -9,6 +9,7 @@
 const { lineMoney, rounding: { round, percentOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { LINE_RATE_SQL } = require("../../../shared/finance/line-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
 const settings = require("../../security/setting/setting.service");
@@ -738,10 +739,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // The catalogue's client heading rides beside each line (14130) so the
     // printed invoice can group by family. Grouping happens at render time
     // (templates/client-headings.js) — these lines stay the signed detail.
-    // A line that names no tax code is taxed by its charge's own sale rule, in
-    // force on the day it was posted: that is what the ledger charges.
+    // A line that says nothing of its VAT is taxed by its charge's own sale rule,
+    // in force on the day it was posted: that is what the ledger charges.
     const lr = await client.query(
-      `SELECT il.*, COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr,
+      `SELECT il.*, ${LINE_RATE_SQL} AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr,
               dr.code AS container_type_code, dr.name_en AS container_type_en, dr.name_fr AS container_type_fr, ${CLIENT_HEADING_COLUMNS}
          FROM invoice_line il
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id

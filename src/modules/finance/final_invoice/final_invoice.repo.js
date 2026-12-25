@@ -6,6 +6,7 @@
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
+const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -30,11 +31,13 @@ const LINE_SELECT =
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   // The charge's names in both languages: a screen shows the reader's.
   "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
+  // The rate its charge is sold at: at 0 % there, no VAT needs no reason (15855).
+  "svat.rate_percent AS sale_tax_rate_percent, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM invoice_line il LEFT JOIN dictionary_ref dr ON dr.ref_id = il.container_type_ref_id " +
   "LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id " +
-  clientHeadingJoin("di") + " ";
+  saleVatJoin("di") + " " + clientHeadingJoin("di") + " ";
 async function listLines(client, invoiceId) {
   const { rows } = await client.query(LINE_SELECT + "WHERE il.invoice_id = $1 ORDER BY il.line_no", [invoiceId]);
   return rows;
@@ -177,7 +180,7 @@ async function acceptedQuotationFor(client, { dossierId = null, quotationId = nu
 async function quotationLinesFor(client, quotationId) {
   const { rows } = await client.query(
     `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement, line_ht,
-            tax_code_id, container_type_ref_id
+            tax_code_id, vat_reason, container_type_ref_id
        FROM quotation_line WHERE quotation_id = $1 ORDER BY line_no`,
     [quotationId],
   );

@@ -31,6 +31,7 @@ const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../.
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { linesInFrancs } = require("../../../shared/finance/quotation-in-francs");
+const { vatOn, codeSaid, asChosen, reasonRequired } = require("../../../shared/finance/line-vat");
 
 const ref = (id) => "invoice:" + id;
 
@@ -182,22 +183,27 @@ async function assertPricedSource(client, { invoice, dossierId, quotationId = nu
  * client accepted on the file's quotation is billed as agreed, whatever the
  * dictionary says since. Unlike the price above, no reason releases either.
  *
- * `refuse: false` only gives each line its nature: a draft's figures can be
- * looked at while it still names something nobody is billed.
+ * Each line also says its VAT, as it stands on the invoice's day (line-vat): what
+ * was chosen, else what the client accepted for that charge, else the charge's
+ * own. `reasonsOwed` names the services without VAT that have not said why.
+ *
+ * `refuse: false` only gives each line its nature and its VAT: a draft's figures
+ * can be looked at while it still names something nobody is billed.
  *
  * `had` is the lines the invoice holds already, when somebody is changing them:
  * a charge retired since stays on it, and goes on no new line (QUO-03).
  */
-async function checkedLines(client, { dossierId, quotationId = null, lines, refuse = true, had = null }) {
+async function checkedLines(client, { entityId, dossierId, quotationId = null, lines, onDate = null, refuse = true, had = null }) {
   const items = await catalogueItems(client, lines);
-  if (!items.size) return lines;
-  const quotation = await repo.acceptedQuotationFor(client, { dossierId, quotationId });
+  const quotation = items.size ? await repo.acceptedQuotationFor(client, { dossierId, quotationId }) : null;
   const quoted = quotation ? await repo.quotationLinesFor(client, quotation.quotation_id) : [];
-  if (had) await assertOffered(client, lines, { kept: [...had, ...quoted] });
+  if (had && items.size) await assertOffered(client, lines, { kept: [...had, ...quoted] });
   const accepted = naturesOf(quoted);
   const agreed = (l) => accepted.get(String(l.dictionary_item_id));
   if (refuse) assertBilled(lines, items, { what: "invoice", agreed: (l) => agreed(l) !== undefined });
-  return withNature(lines, items, agreed);
+  const vat = await vatOn(client, [...lines, ...quoted], { entityId, onDate });
+  const said = vat.said(withNature(lines, items, agreed), { follows: quoted.map(asChosen) });
+  return { lines: said, reasonsOwed: vat.reasonsOwed(said) };
 }
 
 /**
@@ -236,9 +242,8 @@ function amountsAgreed(saved) {
  * state a total which does not equal qty × price, and the printed document
  * would then contradict its own arithmetic.
  *
- * `tax_code_id` is persisted (0230:88). Dropping it was the other half of the
- * TVA 0.00 on that invoice: `determination.resolve` (:143) only taxes a line
- * whose rule names a tax code and which is not a disbursement.
+ * `tax_code_id` is persisted (0230:88), and so is why there is none (15855): the
+ * paper and the ledger both read the line, so they charge the same VAT.
  */
 async function replaceLines(client, invoice, lines) {
   const decimals = await decimalsOf(client, invoice.currency);
@@ -262,6 +267,7 @@ async function replaceLines(client, invoice, lines) {
       // refuse that pair, and a 422 from the schema is the first line of
       // defence — this is the second, for callers that bypass it.
       tax_code_id: isDisbursement ? null : ln.tax_code_id || null,
+      vat_reason: isDisbursement ? null : ln.vat_reason ?? null,
       // Which box this charge was for (0663). NULL for anything with no
       // equipment dimension, and for every line invoiced before it shipped.
       container_type_ref_id: ln.container_type_ref_id || null,
@@ -273,8 +279,12 @@ async function replaceLines(client, invoice, lines) {
   }
 }
 
+/** The stored lines of an invoice or a credit note as the ledger reads them. */
 const econLinesFrom = (lineRows, dossierId) =>
-  lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, label: l.label, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
+  lineRows.map((l) => ({
+    dictionary_item_id: l.dictionary_item_id, label: l.label, amount: Number(l.line_ht), is_disbursement: l.is_disbursement,
+    tax_code_id: codeSaid(l), dossier_id: dossierId,
+  }));
 
 /**
  * What an invoice or a credit note still needs before the ledger can take it
@@ -329,7 +339,7 @@ async function createDraftCore(client, opts) {
   // §2.7 — check BEFORE the row exists: a refused invoice should leave nothing
   // behind. The quotation-conversion path passes lines lifted straight off the
   // quotation, so it reconciles against itself and sails through.
-  const lines = await checkedLines(client, { dossierId, quotationId, lines: asked, had: [] });
+  const { lines } = await checkedLines(client, { entityId, dossierId, quotationId, lines: asked, had: [] });
   const overrideReason = await assertPricedSource(client, { invoice: null, dossierId, quotationId, lines, override: pricingOverride, actor });
   const invoice = await repo.insertInvoice(client, {
     entity_id: entityId, client_id: clientId, dossier_id: dossierId, quotation_id: quotationId, type: "FINAL",
@@ -362,7 +372,9 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
   // The quotation it was made from answers for as long as it stays on that file.
   const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : inv.dossier_id;
   const quotationId = dossierId === inv.dossier_id ? inv.quotation_id : null;
-  const lines = Array.isArray(asked) ? await checkedLines(client, { dossierId, quotationId, lines: asked, had: await repo.listLines(client, invoiceId) }) : null;
+  const { lines } = Array.isArray(asked)
+    ? await checkedLines(client, { entityId: inv.entity_id, dossierId, quotationId, lines: asked, had: await repo.listLines(client, invoiceId) })
+    : { lines: null };
   const overrideReason = Array.isArray(lines)
     ? await assertPricedSource(client, { invoice: inv, dossierId, quotationId, lines, override: pricingOverride, actor })
     : null;
@@ -395,7 +407,10 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
   if (saved.length === 0) throw new AppError("NO_LINES", "Invoice has no lines", 422);
   // Again: a draft can wait while the dictionary changes, and one saved before
   // its charges said what they are can hold a disbursement as a service (E2E-89).
-  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: saved });
+  const { lines: lineRows, reasonsOwed } = await checkedLines(client, {
+    entityId: inv.entity_id, dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: saved, onDate: entryDate,
+  });
+  const restated = lineRows.some((l, i) => ["is_disbursement", "tax_code_id", "vat_reason"].some((k) => l[k] !== saved[i][k]));
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   await journalEntry.openPeriodFor(client, { entityId: inv.entity_id, entryDate });
   const noTaxNumber = await taxNumberMissing(client, inv);
@@ -404,10 +419,11 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
   try {
     // DN-05: a second submit of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", invoiceId, ["DRAFT"], "This invoice has already been submitted.");
-    if (lineRows.some((l, i) => l.is_disbursement !== saved[i].is_disbursement)) await replaceLines(client, inv, lineRows);
+    if (restated) await replaceLines(client, inv, lineRows);
     await repo.updateInvoice(client, invoiceId, { status: "SUBMITTED_FOR_APPROVAL", issued_on: entryDate });
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate, lines: econLines });
     await assertPostable(client, inv, determined.lines);
+    if (reasonsOwed.length) throw reasonRequired(reasonsOwed);
     const started = await executor.start(client, { eventTypeKey: events.ISSUED, entityRef: ref(invoiceId), amountXaf: determined.totals.total, actorUserId: actor.user_id || null });
     await emitEvent(client, { eventTypeKey: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(invoiceId), actorUserId: actor.user_id || null });
     let posted = null;
@@ -567,13 +583,16 @@ onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(
  * posting so the UI can show HT / disbursement / TVA / TTC before the user records
  * the invoice, the advance it will deduct and what is then left to pay, and
  * `missing`: what it still needs before it can be submitted (missingToPost).
- * `books` says why the books cannot take its date, null when they can (E2E-88).
+ * `books` says why the books cannot take its date, null when they can (E2E-88),
+ * and `vat_reasons` names the services without VAT that do not say why.
  */
 async function previewTotals(client, { invoiceId, entryDate = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
-  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: await repo.listLines(client, invoiceId), refuse: false });
   const at = entryDate || (await numbering.companyToday(client, inv.entity_id));
+  const { lines: lineRows, reasonsOwed } = await checkedLines(client, {
+    entityId: inv.entity_id, dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: await repo.listLines(client, invoiceId), onDate: at, refuse: false,
+  });
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   // A line typed by hand has no VAT and no account until its charge is chosen: no figures before that.
   const unnamed = determination.withoutCharge(econLines);
@@ -583,7 +602,7 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
   const deducted = await advancesFor(client, inv, determined.totals.total);
   return {
     totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
-    line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed,
+    line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed, vat_reasons: reasonsOwed,
     books: await journalEntry.dayNotOpen(client, { entityId: inv.entity_id, entryDate: at }),
     tax_number_missing: await taxNumberMissing(client, inv),
   };
@@ -591,5 +610,5 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
 
 module.exports = {
   createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, list, listPaged, get,
-  assertPostable, missingToPost, CLIENT_HEADING,
+  assertPostable, missingToPost, econLinesFrom, CLIENT_HEADING,
 };

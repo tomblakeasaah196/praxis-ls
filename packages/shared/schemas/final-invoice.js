@@ -50,7 +50,12 @@ const line = z
     // client is billed what we really pay. Ignored on a service, whose VAT is
     // ours and comes from its tax code.
     supplier_vat_amount: z.number().nonnegative().max(1e13).nullish(),
+    // The VAT of a service. Named by neither field, the line takes what the
+    // client accepted for that charge, else the charge's own. `vat_reason`
+    // without a code says that no VAT was chosen, and why: it may be left empty
+    // on a draft, never when the invoice is submitted (rules/line-money.js).
     tax_code_id: uuid.nullish(),
+    vat_reason: z.string().trim().max(500).nullish(),
     // Which container type the charge was priced for (0663). NULL/absent is the
     // normal case — most of the catalogue has no equipment dimension at all.
     container_type_ref_id: uuid.nullish(),

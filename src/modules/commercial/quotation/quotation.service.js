@@ -41,6 +41,7 @@ const { getRule, getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
+const { vatOn, asChosen, reasonRequired } = require("../../../shared/finance/line-vat");
 const { catalogueItems, withNature, assertBilled, assertAtCost } = require("../../../shared/finance/billed-charges");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf, decimalsTable } = require("../../../shared/finance/currency-decimals");
@@ -158,6 +159,8 @@ async function writeLines(client, id, lines, { currency = "XAF", was = null } = 
       ...money, line_ht: lineMoney.lineAmount(money, decimals),
       unit_cost: given(l.unit_cost) ? Number(l.unit_cost) : null,
       tax_code_id: passedOn ? null : l.tax_code_id || null,
+      // Why it carries no VAT, for its approver: never printed (15855).
+      vat_reason: passedOn ? null : String(l.vat_reason ?? "").trim() || null,
       // container_type_ref_id (0663): which box the line was priced for, carried
       // through from the costing sheet so the quote says what it is quoting.
       container_type_ref_id: l.container_type_ref_id || null,
@@ -172,10 +175,15 @@ async function writeLines(client, id, lines, { currency = "XAF", was = null } = 
 /**
  * New lines for a draft, held to the catalogue first. `kept`: the lines whose
  * charges stay allowed when the catalogue has retired them since (QUO-03).
+ *
+ * A service that does not mention its VAT starts with its charge's, as one added
+ * on the screen does (E2E-10): no VAT is always somebody's choice.
  */
-async function replaceLines(client, id, input, { currency = "XAF", was = null, kept = [] } = {}) {
+async function replaceLines(client, id, input, { currency = "XAF", was = null, kept = [], entityId = null } = {}) {
   await assertOffered(client, input, { kept });
-  return writeLines(client, id, (await checkedLines(client, input, { currency })).map(lineMoney.atCost), { currency, was });
+  const known = (await checkedLines(client, input, { currency })).map(lineMoney.atCost);
+  const lines = known.map((l) => (l.tax_code_id === undefined ? l : asChosen(l)));
+  return writeLines(client, id, (await vatOn(client, lines, { entityId })).said(lines), { currency, was });
 }
 
 /** A draft's own lines and totals, worked out again as its currency writes them. */
@@ -315,7 +323,7 @@ async function createDraft(client, { data, actor = {} }) {
     if (Array.isArray(data.sections) && data.sections.length) rows = quotationSections.merge(rows, data.sections);
     await quotationSections.assertStories(client, rows);
     await quotationSections.write(client, q.quotation_id, rows);
-    if (data.lines && data.lines.length) await replaceLines(client, q.quotation_id, data.lines, { currency: q.currency, kept: data.kept_charges || [] });
+    if (data.lines && data.lines.length) await replaceLines(client, q.quotation_id, data.lines, { currency: q.currency, kept: data.kept_charges || [], entityId: q.entity_id });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(q.quotation_id), after: q });
     return q.quotation_id;
   });
@@ -393,7 +401,9 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
     const currency = fields.currency || before.currency;
     if (Array.isArray(lines)) {
       const saved = await repo.listLines(client, id);
-      await replaceLines(client, id, lines, { currency, kept: saved, was: patch.family_prices === undefined ? saved : null });
+      await replaceLines(client, id, lines, {
+        currency, kept: saved, was: patch.family_prices === undefined ? saved : null, entityId: fields.entity_id || before.entity_id,
+      });
     // The same charges in another currency, or a family sold another way: their
     // amounts are worked out again.
     } else if (currency !== before.currency || reprice) await restate(client, id, { currency });
@@ -584,15 +594,15 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
  *
  * It also made the quotation fail the §2.7 guard against ITSELF — the
  * conversion is the one path that is definitionally correctly priced.
- * tax_code_id travels too: it is what the printed invoice shows in its VAT
- * column, and dropping it was half of the TVA 0.00 on fb7db2f3.
+ * tax_code_id travels too, and with none, the reason there is none: the invoice
+ * keeps the VAT the client accepted (15855).
  *
  * A quotation in another currency crosses in francs, at the rate it was sent
  * with (E2E-74).
  */
 async function convertToInvoice(client, quotation, actor = {}) {
   const lines = await inFrancs.linesInFrancs(client, quotation, await repo.listLines(client, quotation.quotation_id));
-  const econLines = lines.map((l) => ({
+  const econLines = lines.map(asChosen).map((l) => ({
     dictionary_item_id: l.dictionary_item_id,
     qty: Number(l.qty) || 1,
     unit_price: Number(l.unit_price) || 0,
@@ -600,6 +610,7 @@ async function convertToInvoice(client, quotation, actor = {}) {
     // What we really pay the supplier, its VAT included, reaches the invoice (15775).
     supplier_vat_amount: l.is_disbursement === true ? l.supplier_vat_amount ?? null : null,
     tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
+    vat_reason: l.vat_reason ?? null,
     label: l.label,
     container_type_ref_id: l.container_type_ref_id || null,
     // 14130: the invoice prints the same families the client accepted.
@@ -1108,6 +1119,9 @@ async function submitForApproval(client, { id, lossReason = null, actor = {} }) 
   const lines = await repo.listLines(client, id);
   if (!lines.length) throw new AppError("QUOTATION_NO_LINES", "Add at least one line before sending this quotation for approval", 422);
   await checkedLines(client, lines, { currency: before.currency });
+  // A service without VAT says why, so the approver reads it beside the price.
+  const reasonsOwed = (await vatOn(client, lines, { entityId: before.entity_id })).reasonsOwed(lines);
+  if (reasonsOwed.length) throw reasonRequired(reasonsOwed);
   const reason = lossReasonFor(before, lines, { reason: lossReason, decimals: await decimalsOf(client, before.currency) });
   const executor = require("../../../services/workflow/executor");
   await atomically(client, async () => {

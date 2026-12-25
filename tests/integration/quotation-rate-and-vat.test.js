@@ -8,6 +8,10 @@
  * day the quotation is first sent, printed on it, part of what the client
  * signs, and used by its invoice whatever the rate does since.
  *
+ * THE VAT (owner, 23/12/2026). The invoice keeps the VAT the client accepted,
+ * on the paper and in the books. A service sold without VAT says why before it
+ * is approved, and Finance may correct either before the invoice is posted.
+ *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
  * `migrations` job sets them; skipped otherwise, like every suite here.
@@ -36,6 +40,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
   let raw;
   let c;
   let std; // the standard rate, 19.25 %
+  let zero; // the same law's rate for a service sold abroad, 0 %
   let fee; // our own service
   let port; // paid for the client
 
@@ -119,6 +124,9 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
     ({ tax_code_id: std } = await one(
       `SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id
         WHERE j.country_code = 'CM' AND tc.code = 'TVA_STD' AND tc.effective_to IS NULL`));
+    ({ tax_code_id: zero } = await one(
+      `SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id
+        WHERE j.country_code = 'CM' AND tc.code = 'TVA_EXPORT' AND tc.effective_to IS NULL`));
     fee = await charge("Clearance", "REVENUE", "7061", std);
     port = await charge("Port dues", "DISBURSEMENT", "4731", null);
   }, 60000);
@@ -264,6 +272,159 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       const same = { dictionary_item_id: fee, label: "Clearance", qty: 2, unit_price: Number(line.unit_price), tax_code_id: std };
       expect((await invoices.updateDraft(c, { invoiceId, lines: [same], actor })).lines[0]).toMatchObject({ line_ht: "1311914.00" });
       await refused(() => invoices.updateDraft(c, { invoiceId, lines: [{ ...same, unit_price: 80000 }], actor }), { code: "NOT_PRICED_BY_QUOTATION" });
+    }));
+  });
+
+  describe("the VAT the client accepted", () => {
+    const EXEMPT = "The client holds an exemption certificate for this project.";
+    const ofQuote = async (id) => (await one("SELECT array_agg(jsonb_build_object('code', tax_code_id, 'reason', vat_reason) ORDER BY line_no) AS said FROM quotation_line WHERE quotation_id = $1", [id])).said;
+    const ofInvoice = async (id) => (await linesOf(id)).map((l) => ({ code: l.tax_code_id, reason: l.vat_reason }));
+    const totalsOf = (invoiceId) => invoices.previewTotals(c, { invoiceId, entryDate: day(0) });
+    const submit = (invoiceId) => invoices.submit(c, { invoiceId, entryDate: day(0), actor });
+    /** What the entry credits to VAT accounts. */
+    const vatBooked = async (entryId) => Number((await one("SELECT COALESCE(sum(credit) - sum(debit), 0) AS vat FROM journal_line WHERE entry_id = $1 AND account_code LIKE '443%'", [entryId])).vat);
+    const paper = async (docType, id) => {
+      const { data } = await templates.loadRecord(c, docType, id);
+      return { data, html: registry.get(docType).build(data, { language: "en", show: {} }, { legal_name: "Example Transit", address: "Douala" }, null) };
+    };
+
+    test("a service without VAT says why before it is approved, and nobody outside reads it", isolated(async () => {
+      const q = await quote([clearing(100000, { tax_code_id: null }), clearing(40000), dues(30000)]);
+      await refused(() => quotations.submitForApproval(c, { id: q.id, actor }), {
+        code: "VAT_REASON_REQUIRED", status: 422,
+        message: "Say why there is no VAT on “Clearance”, in at least 10 characters.",
+        details: { lines: [{ line_no: 1, label: "Clearance" }] },
+      });
+      const lines = [clearing(100000, { tax_code_id: null, vat_reason: "exempt" }), clearing(40000), dues(30000)];
+      await quotations.updateDraft(c, { id: q.id, lines, actor });
+      await refused(() => quotations.submitForApproval(c, { id: q.id, actor }), { code: "VAT_REASON_REQUIRED" });
+      lines[0].vat_reason = `  ${EXEMPT} `;
+      await quotations.updateDraft(c, { id: q.id, lines, actor });
+      await quotations.submitForApproval(c, { id: q.id, actor });
+      expect(await ofQuote(q.id)).toEqual([{ code: null, reason: EXEMPT }, { code: std, reason: null }, { code: null, reason: null }]);
+      const read = await quotations.get(c, q.id);
+      expect(read).toMatchObject({ approval_state: "APPROVED", total_ht: "170000.00", total_ttc: "177700.00" });
+      expect(read.lines[0]).toMatchObject({ vat_reason: EXEMPT, sale_tax_rate_percent: "19.2500" });
+      for (const language of ["en", "fr"]) expect(await printed(q.id, language)).not.toContain("exemption certificate");
+      expect(JSON.stringify(await sealOf(q.id))).not.toContain("exemption certificate");
+    }));
+
+    test("the invoice bills it without VAT, on the paper and in the books, and its approver reads why", isolated(async () => {
+      const q = await quote([clearing(100000, { tax_code_id: null, vat_reason: EXEMPT }), clearing(40000), dues(30000)]);
+      await send(q.id);
+      const invoiceId = await invoiced(q.id);
+      expect(await ofInvoice(invoiceId)).toEqual([{ code: null, reason: EXEMPT }, { code: std, reason: null }, { code: null, reason: null }]);
+      expect(await totalsOf(invoiceId)).toMatchObject({ totals: { tax_total: 7700, total: 177700 }, vat_reasons: [] });
+      const { posted } = await submit(invoiceId);
+      expect(posted.totals).toMatchObject({ subtotal_ht: 140000, disbursement_total: 30000, tax_total: 7700, total: 177700 });
+      const row = await one("SELECT * FROM invoice WHERE invoice_id = $1", [invoiceId]);
+      expect(await vatBooked(row.entry_id)).toBe(7700);
+      const { data, html } = await paper("FINAL_INVOICE", invoiceId);
+      expect(data.totals).toMatchObject({ total_ttc: 177700, vat_total: 7700 });
+      expect(data.lines.map((l) => Number(l.tax_rate) || 0)).toEqual([0, 19.25, 0]);
+      expect(html).not.toContain("exemption certificate");
+      const { facts } = await require("../../src/modules/documents/template/template.view").summary(c, { docType: "FINAL_INVOICE", recordId: invoiceId });
+      expect(facts.filter((f) => f.key.startsWith("without_vat"))).toEqual([
+        { key: "without_vat_1", value: EXEMPT, kind: "text", label: { en: "No VAT on Clearance", fr: "Clearance, sans TVA" } },
+      ]);
+    }));
+
+    test("a rate of 0 % is a choice like the other, whatever the charge is usually sold at", isolated(async () => {
+      const q = await quote([clearing(100000, { tax_code_id: zero })]);
+      await refused(() => quotations.submitForApproval(c, { id: q.id, actor }), { code: "VAT_REASON_REQUIRED" });
+      await quotations.updateDraft(c, { id: q.id, lines: [clearing(100000, { tax_code_id: zero, vat_reason: "Service used outside the country." })], actor });
+      await quotations.submitForApproval(c, { id: q.id, actor });
+      await send(q.id);
+      const invoiceId = await invoiced(q.id);
+      expect(await ofInvoice(invoiceId)).toEqual([{ code: zero, reason: "Service used outside the country." }]);
+      const { posted } = await submit(invoiceId);
+      expect(posted.totals).toMatchObject({ tax_total: 0, total: 100000 });
+    }));
+
+    test("Finance may put the VAT back before posting, or take it off and say why", isolated(async () => {
+      const q = await quote([clearing(100000, { tax_code_id: null, vat_reason: EXEMPT })]);
+      await send(q.id);
+      const invoiceId = await invoiced(q.id);
+      const line = (over) => ({ dictionary_item_id: fee, label: "Clearance", qty: 1, unit_price: 100000, ...over });
+      await invoices.updateDraft(c, { invoiceId, lines: [line({ tax_code_id: std })], actor });
+      expect(await ofInvoice(invoiceId)).toEqual([{ code: std, reason: null }]);
+      expect(await totalsOf(invoiceId)).toMatchObject({ totals: { tax_total: 19250 }, vat_reasons: [] });
+
+      await invoices.updateDraft(c, { invoiceId, lines: [line({ tax_code_id: null, vat_reason: "" })], actor });
+      expect(await ofInvoice(invoiceId)).toEqual([{ code: null, reason: "" }]);
+      expect(await totalsOf(invoiceId)).toMatchObject({ totals: { tax_total: 0 }, vat_reasons: [{ line_no: 1, label: "Clearance" }] });
+      await refused(() => submit(invoiceId), { code: "VAT_REASON_REQUIRED", details: { lines: [{ line_no: 1, label: "Clearance" }] } });
+      expect(await one("SELECT status, doc_number FROM invoice WHERE invoice_id = $1", [invoiceId])).toMatchObject({ status: "DRAFT", doc_number: null });
+
+      await invoices.updateDraft(c, { invoiceId, lines: [line({ tax_code_id: null, vat_reason: EXEMPT })], actor });
+      expect((await submit(invoiceId)).posted.totals).toMatchObject({ tax_total: 0, total: 100000 });
+    }));
+
+    test("a line that does not mention its VAT is never silently without: the charge's own, or what was accepted", isolated(async () => {
+      const silent = { dictionary_item_id: fee, label: "Clearance", qty: 1, unit_price: 100000, unit_cost: 0 };
+      const q = await quote([silent]);
+      expect(await ofQuote(q.id)).toEqual([{ code: std, reason: null }]);
+      const byHand = async (on) => ofInvoice((await invoices.createDraft(c, { entityId: ENTITY, clientId: on.clientId, dossierId: on.dossierId, lines: [silent], pricingOverride: { reason: "Agreed with the client by email" }, actor })).invoice_id);
+      expect(await byHand(await file())).toEqual([{ code: std, reason: null }]);
+      const agreed = await quote([clearing(100000, { tax_code_id: null, vat_reason: EXEMPT })]);
+      await send(agreed.id);
+      await quotations.accept(c, { id: agreed.id, actor });
+      expect(await byHand(agreed)).toEqual([{ code: null, reason: EXEMPT }]);
+    }));
+
+    test("a draft saved before a line said its VAT is taxed by its charge's rule, and says so once submitted", isolated(async () => {
+      const on = await file();
+      const { invoice_id: invoiceId } = await invoices.createDraft(c, {
+        entityId: ENTITY, clientId: on.clientId, dossierId: on.dossierId, lines: [clearing(100000)], pricingOverride: { reason: "Agreed with the client by email" }, actor,
+      });
+      await c.query("UPDATE invoice_line SET tax_code_id = NULL, vat_reason = NULL WHERE invoice_id = $1", [invoiceId]);
+      expect((await paper("FINAL_INVOICE", invoiceId)).data.totals).toMatchObject({ vat_total: 19250 });
+      expect((await submit(invoiceId)).posted.totals).toMatchObject({ tax_total: 19250 });
+      expect(await ofInvoice(invoiceId)).toEqual([{ code: std, reason: null }]);
+    }));
+
+    test("a charge the dictionary sells at 0 %, a charge paid for the client and a line at no price need no reason", isolated(async () => {
+      const abroad = await charge("Export file", "REVENUE", "7061", zero);
+      const q = await quote([
+        clearing(100000, { dictionary_item_id: abroad, label: "Export file", tax_code_id: null }),
+        clearing(50000, { dictionary_item_id: abroad, label: "Export file", tax_code_id: zero }),
+        dues(30000), clearing(0, { tax_code_id: null }),
+      ]);
+      await quotations.submitForApproval(c, { id: q.id, actor });
+      expect(await rowOf(q.id)).toMatchObject({ approval_state: "APPROVED", total_ttc: "180000.00" });
+    }));
+
+    test("a company that charges no VAT is asked nothing, and its books charge none", isolated(async () => {
+      await c.query("DELETE FROM entity_tax_registration WHERE entity_id = $1", [ENTITY]);
+      await c.query(
+        `INSERT INTO entity_tax_registration (entity_id, jurisdiction_id, country_code, tax_kind, regime, registered_on, is_primary, is_active)
+         SELECT $1, jurisdiction_id, 'CM', 'VAT', 'FRANCHISE', '2026-01-01', true, true FROM tax_code WHERE tax_code_id = $2`, [ENTITY, std]);
+      const q = await quote([{ dictionary_item_id: fee, label: "Clearance", qty: 1, unit_price: 100000, unit_cost: 0 }]);
+      expect(await ofQuote(q.id)).toEqual([{ code: null, reason: null }]);
+      await quotations.submitForApproval(c, { id: q.id, actor });
+      await send(q.id);
+      const invoiceId = await invoiced(q.id);
+      expect((await submit(invoiceId)).posted.totals).toMatchObject({ tax_total: 0, total: 100000 });
+    }));
+
+    test("a credit note gives back the VAT its invoice carried, and none where there was none", isolated(async () => {
+      const notes = require("../../src/modules/finance/credit_note/credit_note.service");
+      const taxed = await charge("Escort", "REVENUE", "7061", std);
+      const q = await quote([clearing(100000, { tax_code_id: null, vat_reason: EXEMPT }), clearing(40000, { dictionary_item_id: taxed, label: "Escort" })]);
+      await send(q.id);
+      const invoiceId = await invoiced(q.id);
+      await submit(invoiceId);
+      const { invoice_id: noteId } = await notes.createDraft(c, {
+        entityId: ENTITY, reversesInvoiceId: invoiceId, actor,
+        lines: [{ dictionary_item_id: fee, label: "Clearance", amount: 50000 }, { dictionary_item_id: taxed, label: "Escort", amount: 10000 }],
+      });
+      expect(await ofInvoice(noteId)).toEqual([{ code: null, reason: EXEMPT }, { code: std, reason: null }]);
+      expect((await notes.previewTotals(c, { creditNoteId: noteId, entryDate: day(0) })).totals).toMatchObject({ tax_total: 1925, total: 61925 });
+      await notes.post(c, { creditNoteId: noteId, entryDate: day(0), actor });
+      const row = await one("SELECT * FROM invoice WHERE invoice_id = $1", [noteId]);
+      expect(await vatBooked(row.entry_id)).toBe(-1925);
+      expect(Number(row.total_ttc)).toBe(61925);
+      expect((await paper("CREDIT_NOTE", noteId)).data.totals).toMatchObject({ vat_total: 1925 });
     }));
   });
 });
