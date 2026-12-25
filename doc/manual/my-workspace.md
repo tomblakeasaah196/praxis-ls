@@ -453,8 +453,13 @@ The task keeps what was done about it, oldest first, with who wrote it and when.
 itself says added automatically.
 
 1. Open the task.
-2. Under **Progress Notes**, type what was done.
+2. Under **Progress Notes**, type what was done. To ask or tell a colleague, type `@` and choose their name.
 3. Press **Add Note**. It is added to the list, and everyone who can open the task can read it.
+
+Whoever added the task, whoever is doing it, the people watching it and anyone who wrote a note on it before
+get a notification with your words. A colleague you name with `@` gets an email too, and is added under
+**Watching**, so they can open the task and answer. The list after `@` offers only people who can open tasks.
+A **Personal** task is yours alone: nobody can be named in its notes. You are never told of a note you wrote.
 
 A note cannot be changed or removed afterwards: write another one to correct it.
 
@@ -2169,7 +2174,7 @@ number beside **Inbox** is how many you have not read yet.
 | **All** and **Unread** | Show every notification, or only the ones you have not read |
 | **Search** | Finds words in a notification's title, its message or the event it is about |
 | **Priority** | **All Priorities**, **High** or **Normal** |
-| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Files & Deadlines, Tasks, Sales & CRM, Compliance or System |
+| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Files & Deadlines, Tasks, Notes & Activity, Mentions in Notes, Sales & CRM, Compliance or System |
 | **From** and **To** | Only notifications that arrived between these two days, `01/12/2026` |
 
 The list:
@@ -2246,11 +2251,14 @@ quietly. These settings are yours alone: they change nothing for anyone else.
    | Column | What a ticked box does |
    |---|---|
    | **In-app** | The notification arrives in the bell and on this page |
-   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity, Files & Deadlines and Tasks only, because somebody is waiting on you or work is late |
+   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity, Files & Deadlines, Tasks and Mentions in Notes only, because somebody is waiting on you or work is late |
    | **Interrupt** | It plays a sound, keeps its banner on screen until you deal with it, and vibrates a phone. A **High** notification interrupts whatever this box says |
 
 5. Press **Save Preferences**. **Preferences saved.** shows beside it. Press **Discard** instead to put
    the boxes back as they were.
+
+**Notes & Activity** is a note or a logged call, email or visit on something you follow: a task, a lead, a
+meeting, a training, a candidate or a client's query. **Mentions in Notes** is a note that names you with `@`.
 
 The Security row is **Always On**: its boxes cannot be unticked, so you always hear about a change to how
 you sign in. On a phone, the table scrolls sideways to show every column.
@@ -3231,12 +3239,11 @@ do:
   - wait: button "Save Preferences"
   - scroll: button "Save Preferences"
 crop: viewport
-sources: client/src/components/pwa/push-opt-in.tsx, client/src/components/ui/checkbox.tsx
+sources: client/src/components/ui/checkbox.tsx
 marks:
-  1: button "Enable" | Push alerts on this device
-  2: text "Always On" | Security alerts cannot be turned off
-  3: checkbox "Email: Tasks" | One box per category and way
-  4: button "Save Preferences" | Saves your choices
+  1: text "Always On" | Security alerts cannot be turned off
+  2: checkbox "Email: Mentions in Notes" | One box per category and way
+  3: button "Save Preferences" | Saves your choices
 ```
 
 ```shot ws-my-appearance

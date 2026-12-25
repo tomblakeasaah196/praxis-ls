@@ -71,6 +71,7 @@ import { workspaceTask } from "@shared";
 import { TaskDialog } from "./task-dialog";
 import { BlockageSection } from "./task-blockage";
 import { NotesSection } from "./task-notes";
+import { NoteBox } from "@/components/note-box";
 
 /**
  * The stages a task is on, for the panel's list. The set when the read
@@ -202,7 +203,7 @@ export function TaskPanel({
         hint: auto
           ? tr("It stays on the task, for your colleagues to read. You can leave it empty.")
           : tr("Whoever gave you the task reads this. You can leave it empty."),
-        multiline: true,
+        box: (box) => <NoteBox {...box} on={task.is_personal ? null : "task"} multiline rows={4} placeholder="" />,
         optional: true,
         validate: (v) => (v.trim().length > workspaceTask.NOTE_MAX ? tv("At most {{n}} characters.", { n: workspaceTask.NOTE_MAX }) : null),
         confirmLabel: tr("Mark as Done"),

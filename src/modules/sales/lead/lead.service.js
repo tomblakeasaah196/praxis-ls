@@ -26,6 +26,8 @@ const repo = require("./lead.repo");
 const events = require("./lead.events");
 const rules = require("./lead.rules");
 const nextSteps = require("./lead.next-step");
+const { tellNote } = require("../../../shared/notifications/notify-note");
+const { guarded } = require("../../../shared/notifications/record-label");
 const stepWords = require("./lead.step-words");
 const clientMaster = require("../../master/client_master/client_master.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -40,6 +42,7 @@ const ref = (id) => "lead:" + id;
 /** The request service requires this one; reached lazily to keep the cycle out of load order. */
 const requests = () => require("../quote_request/quote_request.service");
 const teamTasks = () => require("../../dashboard/workspace/team-task.service");
+const giverOf = (task) => require("../../dashboard/workspace/task-notice.service").giverOf(task);
 
 const COMPANY_FIELDS = [
   "entity_id", "company_name", "contact_name", "email", "phone", "country", "address",
@@ -691,7 +694,13 @@ async function update(client, { id, patch = {}, actor = {} }) {
 
 /* ─── activities and the loop ─────────────────────────────────────────────── */
 
-async function writeActivity(client, { lead, data, actor }) {
+/**
+ * Something was written on the row, a note or a call, an email, a WhatsApp or a
+ * visit somebody logged: its owner, whoever has the next step and everybody who
+ * wrote there before hear of it, and so does a colleague named with an @.
+ * `told`: people another message already told, with the same words.
+ */
+async function writeActivity(client, { lead, data, actor, told = [] }) {
   if (data.quote_request_id && !(await repo.requestOnLead(client, { leadId: lead.lead_id, quoteRequestId: data.quote_request_id }))) {
     throw new AppError("VALIDATION_ERROR", "That request is not this company's", 422, { quote_request_id: ["not a request of this company"] });
   }
@@ -705,6 +714,14 @@ async function writeActivity(client, { lead, data, actor }) {
   });
   await emitEvent(client, { eventTypeKey: events.ACTIVITY_LOGGED, moduleKey: events.MODULE, entityRef: ref(lead.lead_id), actorUserId: actor.user_id || null, payload: { kind: row.kind, lead_activity_id: row.lead_activity_id } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.ACTIVITY_LOGGED, moduleKey: events.MODULE, entityRef: ref(lead.lead_id), after: { lead_activity_id: row.lead_activity_id, kind: row.kind } });
+  await tellNote(client, {
+    moduleKey: events.MODULE, entityRef: ref(lead.lead_id),
+    title: lead.company_name || lead.contact_name || lead.public_ref || "",
+    text: row.body, actorId: actor.user_id || null,
+    on: (await guarded(client, () => repo.peopleOn(client, lead.lead_id))) || [],
+    except: told,
+    variant: row.kind === "NOTE" ? null : row.kind,
+  });
   return row;
 }
 
@@ -760,15 +777,21 @@ async function completeNextStep(client, { id, data, actor = {} }) {
     const lead = await mustGet(client, id, { forUpdate: true });
     if (lead.status !== "OPEN") throw new AppError("LEAD_ARCHIVED", "Reopen this company before working it", 409);
     const actorId = await resolveActorId(client, actor.user_id);
+    // Whoever gave the step hears that it is done, with these same words.
+    const givers = [];
     if (data.task_id) {
       const t = await require("../../dashboard/workspace/tasks.repo").findTask(client, data.task_id);
       if (!t || t.entity_type !== "lead" || t.entity_id !== id) {
         throw new AppError("NOT_FOUND", "That next step is not this company's", 404);
       }
+      givers.push(giverOf(await nextSteps.current(client, data.task_id)));
       await nextSteps.close(client, { taskId: data.task_id, status: "DONE", actorId, note: data.activity.body });
     }
-    if (lead.next_step_task_id) await nextSteps.close(client, { taskId: lead.next_step_task_id, status: "DONE", actorId, note: data.activity.body });
-    const activity = await writeActivity(client, { lead, data: data.activity, actor });
+    if (lead.next_step_task_id) {
+      givers.push(giverOf(await nextSteps.current(client, lead.next_step_task_id)));
+      await nextSteps.close(client, { taskId: lead.next_step_task_id, status: "DONE", actorId, note: data.activity.body });
+    }
+    const activity = await writeActivity(client, { lead, data: data.activity, actor, told: givers });
     // Another request of this company still waiting is answered by the same call.
     if (ANSWERS[data.activity.kind]) {
       await answered(client, { leadId: id, how: ANSWERS[data.activity.kind], by: actorId, at: activity.occurred_at || new Date(), follow: false });

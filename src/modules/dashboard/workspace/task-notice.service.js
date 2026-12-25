@@ -156,6 +156,9 @@ async function writeChange(client, { before, after, actorId, change = {} }) {
   await write(client, { kind: "CHANGED", task: after, from: actorId, to: after.assigned_to, facts });
 }
 
+/** Who gave a task: they hear when it is done, with the note that closed it. */
+const giverOf = (task) => (task && (task.assigned_by || (task.auto_kind ? null : task.created_by))) || null;
+
 /**
  * The person who gave the task hears it is done, from whoever finished it, with
  * the note they left. Not for a task Praxis gave out: the people in whose name
@@ -163,7 +166,7 @@ async function writeChange(client, { before, after, actorId, change = {} }) {
  * somebody is that colleague's.
  */
 async function writeDone(client, { task, actorId, note = null }) {
-  const giver = task.assigned_by || (task.auto_kind ? null : task.created_by);
+  const giver = giverOf(task);
   if (!giver || !actorId || giver === actorId) return [];
   const said = note || (await repo.lastNoteBy(client, task.task_id, actorId));
   return write(client, { kind: "DONE", task, from: actorId, to: giver, facts: said ? { note: said.slice(0, 1000) } : {} });
@@ -298,4 +301,4 @@ async function sweepOverdue(client, { now = new Date(), limit = 100 } = {}) {
   return told;
 }
 
-module.exports = { SYSTEM, EVENTS, write, writeChange, writeDone, cardChanged, flush, sweepOverdue, dueFacts, urlOf, ringBell };
+module.exports = { SYSTEM, EVENTS, write, writeChange, writeDone, giverOf, cardChanged, flush, sweepOverdue, dueFacts, urlOf, ringBell };

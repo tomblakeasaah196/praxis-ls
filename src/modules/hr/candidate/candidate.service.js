@@ -40,6 +40,8 @@ const vacancyService = require("../vacancy/vacancy.service");
 const vacancyRepo = require("../vacancy/vacancy.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
 const linked = require("../../dashboard/workspace/linked-events");
+const { tellNote } = require("../../../shared/notifications/notify-note");
+const { guarded } = require("../../../shared/notifications/record-label");
 const ownTitles = require("../../dashboard/workspace/own-titles");
 const careersLink = require("../careers/careers.link");
 const { contentTypeForPath } = require("../../vault/document_vault/document_vault.mime");
@@ -47,7 +49,6 @@ const { contentTypeForPath } = require("../../vault/document_vault/document_vaul
 const MODULE = "MOD-11";
 const EVENTS = {
   NOTE_ADDED: "candidate.note_added",
-  MENTIONED: "candidate.mentioned",
   ACCESS_GRANTED: "candidate.access_granted",
   ACCESS_REVOKED: "candidate.access_revoked",
   INTERVIEW_SCHEDULED: "candidate.interview_scheduled",
@@ -283,7 +284,7 @@ async function bulkStatus(client, { ids, status, actor, scopeIds = null }) {
 const listNotes = (client, { id }) => repo.listNotes(client, id);
 
 /**
- * Save a note and reach everybody it names.
+ * Save a note, tell the recruitment team, and reach everybody it names.
  *
  * `mentions` arrives ALREADY RESOLVED by the controller against the identity
  * schema: `[{ user_id, full_name, has_access }]`. Someone without a recruitment
@@ -291,7 +292,7 @@ const listNotes = (client, { id }) => repo.listNotes(client, id);
  * both "mention people with access" and "mention anyone and grant a view"), and
  * every grant is its own audited row.
  */
-async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], actor = {}, scopeIds = null, notify }) {
+async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], actor = {}, scopeIds = null }) {
   const applicant = await must(client, id, { scopeIds });
   const html = clean(bodyHtml);
   const text = textOf(html);
@@ -318,16 +319,6 @@ async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], ac
     if (!m || !m.user_id || m.user_id === actor.user_id) continue;
     let grant = null;
     if (!m.has_access) grant = await grantView(client, { id, userId: m.user_id, actor, noteId: note.candidate_note_id });
-    if (typeof notify === "function") {
-      await notify({
-        userId: m.user_id,
-        title: `${nameOf(actor) || "A colleague"} mentioned you in a note on ${applicant.full_name}`,
-        body: excerpt(text, 200),
-        about: { actor: nameOf(actor), person: applicant.full_name, text: excerpt(text, 700) },
-        url: `/hr/candidates/${id}`,
-        dedupeKey: `MENTION:candidate_note:${note.candidate_note_id}:${m.user_id}`,
-      });
-    }
     reached.push({ user_id: m.user_id, full_name: m.full_name || null, granted_until: grant ? grant.expires_at : null });
   }
   if (reached.length) {
@@ -338,7 +329,27 @@ async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], ac
       actor,
     });
   }
-  return { ...note, reached };
+  const { told } = await tellTeam(client, { applicant, text, actor, named: reached.map((r) => r.user_id) });
+  return { ...note, reached, told: told.length };
+}
+
+/**
+ * A note, or somebody's verdict on an interview, reaches everybody who can work
+ * on recruitment (the same people told of a new application; owner, 25/12/2026),
+ * and the panel. A candidate has no owner in Praxis, so anything narrower could
+ * leave a first note with nobody to read it. Those let into this one candidate
+ * for fourteen days hear of it while they can still open it.
+ */
+async function tellTeam(client, { applicant, text = null, actor = {}, named = [], variant = null }) {
+  const id = applicant.applicant_id;
+  return tellNote(client, {
+    moduleKey: MODULE, entityRef: ref(id), url: `/hr/candidates/${id}`,
+    title: applicant.full_name, text, variant, named,
+    actorId: actor.user_id || null, actorName: nameOf(actor),
+    everyone: true,
+    on: (await guarded(client, () => repo.peopleOn(client, id))) || [],
+    admitted: (await guarded(client, () => repo.admitted(client, id))) || [],
+  });
 }
 
 /** Edit, pin or unpin. Only the author may change the words; anyone who can
@@ -669,6 +680,7 @@ async function saveFeedback(client, { id, interviewId, input, actor = {}, scopeI
   const interview = await repo.getInterview(client, id, interviewId);
   if (!interview) throw new AppError("NOT_FOUND", "Interview not found", 404);
   const html = input.remarks_html ? clean(input.remarks_html) : null;
+  const before = await repo.getFeedback(client, interviewId, actor.user_id);
   const row = await repo.upsertFeedback(client, {
     candidate_interview_id: interviewId,
     applicant_id: id,
@@ -693,6 +705,10 @@ async function saveFeedback(client, { id, interviewId, input, actor = {}, scopeI
   if (row.verdict && interview.status !== "CANCELLED") {
     await reachInterviewed(client, applicant, { actor, reason: "interview feedback" });
   }
+  // Once, and again only when they change their mind or their words. The alert says
+  // there is feedback, never what it says: the others may not have given theirs.
+  const words = (r) => `${(r && r.verdict) || ""}|${(r && r.remarks_text) || ""}`;
+  if (words(row) !== "|" && words(row) !== words(before)) await tellTeam(client, { applicant, actor, variant: "VERDICT" });
   return row;
 }
 

@@ -107,7 +107,7 @@ English whole when it is not there. What recognises an alert
 
 ## 5. Which category
 
-Each alert sits in one row of [My Workspace · Notifications · Preferences]. Three of them are easy to mix up:
+Each alert sits in one row of [My Workspace · Notifications · Preferences]. These are easy to mix up:
 
 - **Approvals** holds decisions only: one waits on you, or one was taken on your request.
 - **Costing & Cash** holds the news of the same records: a costing approved, cash paid out, a
@@ -118,6 +118,14 @@ Each alert sits in one row of [My Workspace · Notifications · Preferences]. Th
   yours". It is on by email (owner, 24/12/2026), and apart from **Operations**, whose news waits for
   nobody. Late work is told together: one message per person and scan, with a list (`about.items`,
   `variant: "many"`), never one email per milestone (`milestone.late.js`).
+
+- **Notes & Activity** and **Mentions in Notes** (owner, 25/12/2026: "bell and phone, email if named") hold
+  what somebody wrote on a task, a lead, a meeting, a training, a candidate or a client's query. The first,
+  for the people on the record, is off by email; the second, for whoever an `@` names, is on. Every place
+  that keeps notes calls `tellNote` (`shared/notifications/notify-note.js`), which asks who can open the
+  record (`shared/people/readers.js`), tells nobody twice, and sends one email per record in fifteen
+  minutes. A new kind of note is a call to it, and a key in `NOTE_MODULES` for its `@` list. What a CLIENT
+  writes on a query is **Client activity** (`q_ticket.notices.js`), as everything else they send is.
 
 An alert whose record its reader cannot open still says what happened. It goes without `entityRef` and
 `url`, which would hide it from them, and names its record in `about.ref`: the email draws the record's

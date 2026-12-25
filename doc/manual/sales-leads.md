@@ -249,6 +249,13 @@ Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 2. Press **Log Activity**: what happened (a call, a visit, a note) and the next step with its date.
 3. Save. The next step goes to your **Today** in My Workspace.
 
+For a note alone, type it at the top of the company's **Activity** and press **Add**.
+
+The company's owner, whoever has the next step and anyone who wrote in its activity before get a notification
+with your words. To reach another colleague, type `@` in the note and choose their name: they get an email
+too. It works the same in a meeting's notes, which reach whoever organised the meeting and the colleagues
+invited.
+
 ### When a Client Refuses {#sales-lead-refused needs="MOD-20 edit"}
 
 A client may refuse a quotation online. Someone who may approve quotations can also write it down for them,

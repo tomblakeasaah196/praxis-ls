@@ -1779,6 +1779,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/notifications/` | — |
 | POST | `/api/tenant/notifications/:id/read` | — |
 | GET | `/api/tenant/notifications/categories` | — |
+| GET | `/api/tenant/notifications/note-people` | — |
 | GET | `/api/tenant/notifications/preferences` | — |
 | PUT | `/api/tenant/notifications/preferences` | — |
 | GET | `/api/tenant/notifications/push/devices` | — |
