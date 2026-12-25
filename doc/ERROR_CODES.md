@@ -32,6 +32,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `2FA_NOT_IMPLEMENTED` | 501 | — |
 | `ABOVE_OWN_ACCESS` | — | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | — |
+| `ACCOUNT_CURRENCY` | — | — |
+| `ACCOUNT_CURRENCY_LOCKED` | — | — |
 | `ACCOUNT_INACTIVE` | 422 | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | — |
 | `ACCOUNT_MISMATCH` | 422 | — |
@@ -40,7 +42,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ACCOUNT_OF_ONE_PARTY` | — | — |
 | `ACCOUNT_REQUIRED` | 422 | — |
 | `ACTIVATION_REQUIREMENTS_MISSING` | 422 | — |
-| `ADVANCE_NOT_CLEARED` | 422 | — |
+| `ADVANCE_NOT_CLEARED` | — | — |
 | `ADVANCE_REQUEST_OPEN` | 409 | — |
 | `ADVANCE_REQUEST_STALE` | 409 | — |
 | `AI_ACTION_FORBIDDEN` | 403 | — |
@@ -60,6 +62,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_DELIVERED` | — | — |
 | `ALREADY_DISOWNED` | 409 | — |
 | `ALREADY_DISPOSED` | 422 | — |
+| `ALREADY_DRAWN` | — | — |
 | `ALREADY_EXISTS` | 409 | — |
 | `ALREADY_HAS_ACCESS` | 409 | — |
 | `ALREADY_INSTANTIATED` | 409 | — |
@@ -661,7 +664,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_FINGERPRINT` | 422 | — |
 | `NO_FX_RATE` | 422 | — |
 | `NO_ITEMS` | 422 | — |
-| `NO_JOURNAL` | 422 | — |
 | `NO_LEDGER_ACCOUNT` | 422 | — |
 | `NO_LINES` | 422 | — |
 | `NO_MAILBOX` | 409, 422 | — |
@@ -669,7 +671,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_NAME_STAMP` | 422 | — |
 | `NO_NETWORK` | 422 | — |
 | `NO_ONE_IN_SCOPE` | 422 | — |
-| `NO_OPEN_PERIOD` | 422 | — |
 | `NO_OPEN_SHIFT` | 404, 409 | — |
 | `NO_ORIGIN` | 422 | — |
 | `NO_OWNER` | 422 | — |
@@ -736,7 +737,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_DISBURSED` | 422 | — |
 | `OVER_PAID` | 422 | — |
 | `OVER_PRINCIPAL` | — | — |
-| `OVER_REQUESTED` | 422 | — |
+| `OVER_REQUESTED` | — | — |
 | `OVER_RETIRED` | 422 | — |
 | `OVER_SPENT` | — | — |
 | `OWN_EMPLOYMENT` | 422 | — |

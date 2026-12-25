@@ -6892,6 +6892,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/treasury-accounts/:id/exchange": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/treasury-accounts/:id/lines": {
       "auth": true,
       "rbac": true,

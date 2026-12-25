@@ -523,7 +523,7 @@ function ReturnCashForm({
             </Select>
           </Field>
           <Field
-            label={tr("Amount")}
+            label={exchange.currency === "XAF" ? tr("Amount") : tv("Amount ({{currency}})", { currency: exchange.currency })}
             about={tr("Leave blank to return the whole open balance.")}
             error={
               amt > open

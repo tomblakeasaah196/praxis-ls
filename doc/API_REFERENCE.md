@@ -2972,6 +2972,7 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/treasury-accounts/:id/documents/:docId` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/scan` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/verify` | — |
+| GET | `/api/tenant/treasury-accounts/:id/exchange` | — |
 | GET | `/api/tenant/treasury-accounts/:id/lines` | — |
 | POST | `/api/tenant/treasury-accounts/:id/primary` | — |
 | POST | `/api/tenant/treasury-accounts/:id/reverse-entry` | — |

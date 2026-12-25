@@ -222,6 +222,33 @@ describe("returning unspent cash (TRX-41)", () => {
   });
 });
 
+describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
+  it("says what arrives in the box, and sends another amount when one is typed", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    renderScreen(<RegieDetail advanceId="r-1" />, {
+      routes: routes({
+        "/regie/r-1": { ...ADVANCE, currency: "EUR", amount: 300, open_balance: 300 },
+        "/treasury-accounts": [{ treasury_account_id: "box-1", label: "Petty cash Douala", kind: "PETTY_CASH", coa_code: "571101", currency: "XAF" }],
+        "/treasury-accounts/box-1/exchange": { on: "2026-12-25", amount: 100, currency: "EUR", rate: 655.957, account_amount: 65596, account_currency: "XAF", account_rate: 1 },
+      }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    choose(await screen.findByLabelText(/^cash box/i), "box-1");
+    await user.type(screen.getByRole("spinbutton", { name: /^amount \(EUR\)/i }), "100");
+    const arrives = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
+    await waitFor(() => expect(arrives).toHaveValue("65,596"));
+    await user.clear(arrives);
+    await user.type(arrives, "65000");
+    await user.click(screen.getByRole("button", { name: "Return cash" }));
+    await waitFor(() => {
+      const call = spy.mock.calls.find(([p, o]) => String(p).includes("/regie/r-1/return-cash") && (o as { method?: string })?.method === "POST");
+      expect(call?.[1]).toMatchObject({ body: { amount: 100, account_amount: 65000, treasury_account_id: "box-1" } });
+    });
+    spy.mockRestore();
+  });
+});
+
 describe("checking what a holder declared (15570)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
