@@ -9,14 +9,14 @@
   },
   "gs-find-your-way": {
     "spec": "5ed181dca0bb6bf0",
-    "source": "94c476180e95e8e7",
+    "source": "a92abc139e82d664",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "3105038b5948b14f",
+    "source": "65c8603368b3d049",
     "devices": [
       "phone"
     ]
