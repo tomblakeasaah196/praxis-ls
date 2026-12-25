@@ -189,8 +189,8 @@ votre entreprise.
    d'introduction », **Button** « Bouton » et **Button Goes To**) et les parties propres à la page, par
    exemple **Figures** (« Chiffres ») et **How It Works** (« Comment ça marche ») sur Home.
 5. Sous **Search and Sharing** (« Recherche et partage »), saisissez le **Search Title** (« Titre dans les
-résultats de recherche ») et la **Search Description** (« Description dans les résultats de recherche ») qu'affichent les moteurs de
-   recherche et les liens partagés.
+   résultats de recherche ») et la **Search Description** (« Description dans les résultats de recherche »)
+   qu'affichent les moteurs de recherche et les liens partagés.
 6. Appuyez sur **Save** (« Enregistrer »). **Discard Changes** (« Abandonner les modifications ») remet la
    fiche telle qu'elle était enregistrée.
 
