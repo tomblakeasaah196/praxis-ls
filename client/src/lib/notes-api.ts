@@ -40,7 +40,7 @@ export type StarredNote = { note_id: string; label: string; updated_at: string; 
 
 const at = (id: string) => `/my-notes/${encodeURIComponent(id)}`;
 
-export function listNotes(p: { q?: string; view?: "notes" | "trash"; before?: string | null }): Promise<NotesPage> {
+export function listMyNotes(p: { q?: string; view?: "notes" | "trash"; before?: string | null }): Promise<NotesPage> {
   const qs = new URLSearchParams();
   if (p.q) qs.set("q", p.q);
   if (p.view === "trash") qs.set("view", "trash");

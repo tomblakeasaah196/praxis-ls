@@ -12,13 +12,14 @@ import * as api from "@/lib/notes-api";
 import type { NoteRow } from "@/lib/notes-api";
 import { errMsg } from "@/lib/use-resource";
 import { Button } from "@/components/ui/button";
-import { ArrowLeftIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
+import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { SearchField } from "@/features/workspace/search-field";
+import { useDebounced } from "@/lib/use-debounced";
 import { groupNotes, whenOf } from "./note-groups";
 import { StarIcon } from "./note-icons";
 import { LINES_KEY, LIST_KEY, refreshLists } from "./note-sessions";
@@ -73,7 +74,7 @@ function Notes({ q, trash, currentId }: { q: string; trash: boolean; currentId: 
   const [confirm, confirmDialog] = useConfirm();
   const list = useInfiniteQuery({
     queryKey: [...LIST_KEY, trash ? "trash" : "notes", q],
-    queryFn: ({ pageParam }) => api.listNotes({ q, view: trash ? "trash" : "notes", before: pageParam }),
+    queryFn: ({ pageParam }) => api.listMyNotes({ q, view: trash ? "trash" : "notes", before: pageParam }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next,
     placeholderData: keepPreviousData,
@@ -190,6 +191,28 @@ function StarredLines() {
   );
 }
 
+/** Its own, not the workspace's: the window is in the frame, and the frame does not depend on a page. */
+function SearchBox({ q, onQ }: { q: string; onQ: (q: string) => void }) {
+  const [text, setText] = React.useState(q);
+  const settled = useDebounced(text, 250);
+  React.useEffect(() => onQ(settled), [settled, onQ]);
+  return (
+    <div role="search" className="relative">
+      <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        type="search"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") setText(""); }}
+        aria-label={tr("Search your notes")}
+        placeholder={tr("Search your notes")}
+        autoComplete="off"
+        className="pl-9"
+      />
+    </div>
+  );
+}
+
 export function NotesList({ view, q, onQ, currentId }: { view: NotesView; q: string; onQ: (q: string) => void; currentId: string | null }) {
   if (view === "trash") {
     return (
@@ -221,7 +244,7 @@ export function NotesList({ view, q, onQ, currentId }: { view: NotesView; q: str
           ]}
           className="w-full [&>*]:flex-1"
         />
-        {view === "notes" && <SearchField value={q} onChange={onQ} label={tr("Search your notes")} placeholder={tr("Search your notes")} className="min-w-0" />}
+        {view === "notes" && <SearchBox q={q} onQ={onQ} />}
       </div>
       {view === "starred" ? <StarredLines /> : <Notes q={q} trash={false} currentId={currentId} />}
       <button

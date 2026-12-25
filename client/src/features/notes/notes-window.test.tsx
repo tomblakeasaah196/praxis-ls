@@ -1,5 +1,5 @@
 /** The My Notes window: opened from anywhere, over anything, and out of the way of the rest. */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { queryClient } from "@/lib/query-client";
 
 const row = (id: string, label: string, more = {}) => ({ note_id: id, label, snippet: "", is_starred: false, starred_count: 0, todo_total: 0, todo_done: 0, rev: 1, created_at: "", updated_at: "2026-12-24T08:00:00Z", deleted_at: null, ...more });
-const api = vi.hoisted(() => ({ listNotes: vi.fn(), starredLines: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn(), restoreNote: vi.fn(), eraseNote: vi.fn() }));
+const api = vi.hoisted(() => ({ listMyNotes: vi.fn(), starredLines: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn(), restoreNote: vi.fn(), eraseNote: vi.fn() }));
 vi.mock("@/lib/notes-api", () => api);
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { user_id: "me" } }) }));
 
@@ -36,11 +36,15 @@ function show(path = "/operations", children?: React.ReactNode) {
 const altN = () => act(async () => { fireEvent.keyDown(document.activeElement || document.body, { code: "KeyN", key: "n", altKey: true }); });
 const notes = () => screen.findByRole("dialog", { name: "My Notes" });
 
+// The window is loaded on first use. Loaded here, so no test waits on the
+// machine to compile the editor.
+beforeAll(async () => { await import("./notes-window"); }, 60_000);
+
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   queryClient.clear();
-  api.listNotes.mockResolvedValue({ notes: [row("n1", "Port visit", { todo_total: 5, todo_done: 2 })], starred: [], next: null });
+  api.listMyNotes.mockResolvedValue({ notes: [row("n1", "Port visit", { todo_total: 5, todo_done: 2 })], starred: [], next: null });
   api.starredLines.mockResolvedValue([{ note_id: "n1", label: "Port visit", updated_at: "", starred_lines: [{ n: 1, text: "Gate 4 closes at 16:00" }] }]);
   api.getNote.mockImplementation(async (id: string) => ({ note_id: id, title: "Port visit", doc: { type: "doc", content: [{ type: "paragraph" }] }, is_starred: false, rev: 1, created_at: "", updated_at: "", deleted_at: null }));
   api.saveNote.mockImplementation(async (id: string, b: { title: string; base_rev: number }) => row(id, b.title, { rev: b.base_rev + 1 }));
