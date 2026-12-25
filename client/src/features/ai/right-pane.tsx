@@ -40,7 +40,10 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { InfoHint } from "@/components/ui/info-hint";
 import { CheckIcon, DownloadIcon, XIcon } from "@/components/ui/icons";
-import { screenByRoute } from "@/app/screen-registry";
+import { screenByRoute, screenName } from "@/app/screen-registry";
+import { commaIsDecimal, numberIn } from "@praxis/shared/text/number-text";
+import { currentLocale, screenLang, tn, tr, trc, tv } from "@/lib/i18n";
+import { sourceWords } from "@/components/ai/words";
 import {
   CopyIcon,
   DocIcon,
@@ -79,6 +82,7 @@ const TABS: {
   label: string;
   Icon: (p: { width?: number; height?: number }) => React.JSX.Element;
 }[] = [
+  // Drawn with trc(label, "pane").
   { value: "canvas", label: "Canvas", Icon: DocIcon },
   { value: "table", label: "Table", Icon: TableIcon },
   { value: "record", label: "Record", Icon: RecordIcon },
@@ -118,16 +122,17 @@ export function AiRightPane({
       <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
         <div
           role="tablist"
-          aria-label="Answer views"
+          aria-label={tr("Answer views")}
           className="flex min-w-0 flex-1 items-center gap-0.5"
         >
-          {TABS.map(({ value, label, Icon }) => {
+          {TABS.map(({ value, label: name, Icon }) => {
+            const label = trc(name, "pane");
             const on = state.tab === value;
             const can = enabled[value];
             return (
               <Tooltip
                 key={value}
-                content={can ? label : `${label}: nothing here yet`}
+                content={can ? label : tv("{{tab}}: nothing here yet", { tab: label })}
               >
                 <button
                   type="button"
@@ -164,11 +169,11 @@ export function AiRightPane({
             );
           })}
         </div>
-        <Tooltip content="Close panel">
+        <Tooltip content={tr("Close panel")}>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close the answer panel"
+            aria-label={tr("Close the answer panel")}
             className="tap-24 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <XIcon width={14} height={14} />
@@ -225,8 +230,8 @@ function CanvasView({
   if (!artifact) {
     return (
       <PaneEmpty
-        title="Nothing on the canvas"
-        body="A long draft opens here for room to read it: a proforma, a memo, a summary."
+        title={tr("Nothing on the canvas")}
+        body={tr("A long draft opens here for room to read it: a proforma, a memo, a summary.")}
       />
     );
   }
@@ -254,10 +259,10 @@ function CanvasView({
         markdown: artifact.text,
         messageId: artifact.messageId ?? null,
         format,
-        filename: `${slug(artifact.title) || "report"}.${format}`,
+        filename: `${slug(artifact.title) || slug(tr("Report"))}.${format}`,
       });
     } catch (e) {
-      toast.error(`Could not prepare the report. ${errMsg(e)}`);
+      toast.error(tv("Could not prepare the report. {{reason}}", { reason: errMsg(e) }));
     } finally {
       setSaving(false);
     }
@@ -269,11 +274,11 @@ function CanvasView({
         <h3 className="min-w-0 flex-1 truncate font-display text-label font-semibold">
           {artifact.title}
         </h3>
-        <Tooltip content={copied ? "Copied" : "Copy"}>
+        <Tooltip content={copied ? tr("Copied") : tr("Copy")}>
           <button
             type="button"
             onClick={copy}
-            aria-label="Copy the draft"
+            aria-label={tr("Copy the draft")}
             className="tap-24 grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             {copied ? <CheckIcon width={14} height={14} /> : <CopyIcon />}
@@ -281,14 +286,14 @@ function CanvasView({
         </Tooltip>
         {/* The tooltip sits on a wrapper: a menu trigger must be the button
             itself, and Tooltip does not forward a ref. */}
-        <Tooltip content={saving ? "Preparing…" : "Download"}>
+        <Tooltip content={saving ? tr("Preparing…") : tr("Download")}>
           <span className="inline-flex">
             <DropdownMenu
               trigger={
                 <button
                   type="button"
                   disabled={saving}
-                  aria-label="Download the report"
+                  aria-label={tr("Download the report")}
                   className="tap-24 grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                 >
                   <DownloadIcon width={14} height={14} />
@@ -312,9 +317,13 @@ function CanvasView({
   );
 }
 
-/** Filename-safe slug for a heading. */
+/** Filename-safe slug for a heading: "Créances échues" is creances-echues, not crances-chues. */
 function slug(s: string): string {
   return s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/œ/gi, "oe")
+    .replace(/['’]/g, " ")
     .replace(/[^\w\s-]/g, "")
     .trim()
     .replace(/\s+/g, "-")
@@ -347,8 +356,8 @@ function TableView({ tables }: { tables: AiTable[] }) {
   if (!tables.length) {
     return (
       <PaneEmpty
-        title="No tables in this answer"
-        body="When an answer comes back with rows in it, they open here: sortable, and exportable to Excel."
+        title={tr("No tables in this answer")}
+        body={tr("When an answer comes back with rows in it, they open here: sortable, and exportable to Excel.")}
       />
     );
   }
@@ -377,24 +386,24 @@ function TableView({ tables }: { tables: AiTable[] }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
         <h3 className="min-w-0 flex-1 truncate font-display text-label font-semibold">
-          {tables.length} table{tables.length === 1 ? "" : "s"}
+          {tn(tables.length, "{{n}} table", "{{n}} tables")}
         </h3>
         <Tooltip
           content={
             tables.length === 1
-              ? "Export to Excel"
-              : `Export all ${tables.length} as one workbook`
+              ? tr("Export to Excel")
+              : tv("Export all {{n}} as one workbook", { n: tables.length })
           }
         >
           <button
             type="button"
             onClick={exportWorkbook}
             disabled={busy}
-            aria-label="Export every table to Excel"
+            aria-label={tr("Export every table to Excel")}
             className="tap-24 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-micro font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
             <DownloadIcon width={13} height={13} />
-            {busy ? "Building…" : "Excel"}
+            {busy ? tr("Preparing…") : "Excel"}
           </button>
         </Tooltip>
       </div>
@@ -423,8 +432,10 @@ function TableView({ tables }: { tables: AiTable[] }) {
  * Sorting is CLIENT-SIDE and numeric-aware: an answer's table is tens of rows,
  * not thousands, so a round trip to sort it would be slower than the sort. The
  * numeric detection is what makes it useful on this product specifically —
- * "1 250 000" and "XAF 1,250,000" both have to sort as numbers, or a sort on an
- * amount column is worse than no sort at all.
+ * "1 250 000" and "1,250,000 XAF" both have to sort as numbers, or a sort on an
+ * amount column is worse than no sort at all. The column says whether its comma
+ * groups or is a decimal, with the reader the Excel export uses, so
+ * "1 250,50" sorts between 1 250 and 1 251 and not after 125 000.
  *
  * Cells render through the app's inline markdown renderer, because models bold
  * their total rows. Rendered as plain strings, the one row that most needed to
@@ -434,31 +445,34 @@ function OneTable({ table, index }: { table: AiTable; index: number }) {
   const [sort, setSort] = React.useState<{ col: number; dir: 1 | -1 } | null>(
     null,
   );
+  const lang = screenLang();
 
   const rows = React.useMemo(() => {
     if (!sort) return table.rows;
-    const num = (v: string) => {
-      const n = Number(v.replace(/[^\d.-]/g, ""));
-      return v.trim() && Number.isFinite(n) ? n : null;
-    };
+    const bare = (v: string) => v.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(/^([A-Z]{3}|FCFA)\s+/, "");
+    const comma = commaIsDecimal(table.rows.map((r) => bare(r[sort.col] ?? "")), lang === "fr");
+    const num = (v: string) => numberIn(bare(v), comma)?.value ?? null;
     return [...table.rows].sort((a, b) => {
       const x = a[sort.col] ?? "";
       const y = b[sort.col] ?? "";
       const nx = num(x);
       const ny = num(y);
       if (nx !== null && ny !== null) return (nx - ny) * sort.dir;
-      return x.localeCompare(y, undefined, { numeric: true }) * sort.dir;
+      return x.localeCompare(y, currentLocale(), { numeric: true }) * sort.dir;
     });
-  }, [table.rows, sort]);
+  }, [table.rows, sort, lang]);
 
   function exportCsv() {
+    // A French spreadsheet splits on the semicolon, its comma being the decimal,
+    // and both need the mark at the front to read an accent as an accent.
+    const sep = lang === "fr" ? ";" : ",";
     const esc = (v: string) =>
-      /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+      /[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
     const csv = [table.header, ...rows]
-      .map((r) => r.map(esc).join(","))
+      .map((r) => r.map(esc).join(sep))
       .join("\n");
     const url = URL.createObjectURL(
-      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+      new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }),
     );
     const a = document.createElement("a");
     a.href = url;
@@ -474,13 +488,13 @@ function OneTable({ table, index }: { table: AiTable; index: number }) {
           {table.title}
         </h4>
         <span className="micro shrink-0 text-muted-foreground">
-          {table.rows.length} row{table.rows.length === 1 ? "" : "s"}
+          {tn(table.rows.length, "{{n}} row", "{{n}} rows")}
         </span>
-        <Tooltip content="Export this table as CSV">
+        <Tooltip content={tr("Export this table as CSV")}>
           <button
             type="button"
             onClick={exportCsv}
-            aria-label={`Export ${table.title} as CSV`}
+            aria-label={tv("Export {{table}} as CSV", { table: table.title })}
             className="tap-24 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <DownloadIcon width={12} height={12} />
@@ -585,8 +599,8 @@ function RecordView({ source }: { source: AiSource | null }) {
   if (!source) {
     return (
       <PaneEmpty
-        title="No record selected"
-        body="Click any source under an answer to preview the record it came from, without losing your place."
+        title={tr("No record selected")}
+        body={tr("Click any source under an answer to preview the record it came from, without losing your place.")}
       />
     );
   }
@@ -606,7 +620,7 @@ function RecordView({ source }: { source: AiSource | null }) {
           </span>
           <div className="min-w-0">
             <h3 className="break-words font-display text-title font-semibold leading-tight">
-              {source.label}
+              {sourceWords(source)}
             </h3>
           </div>
         </div>
@@ -618,8 +632,8 @@ function RecordView({ source }: { source: AiSource | null }) {
                 index, not for the person reading an answer (audit A11); the
                 raw address went for the same reason. */}
             <div>
-              <dt className="micro text-muted-foreground">Lives On</dt>
-              <dd className="text-sm text-foreground">{screen.title}</dd>
+              <dt className="micro text-muted-foreground">{tr("Lives On")}</dt>
+              <dd className="text-sm text-foreground">{screenName(screen)}</dd>
             </div>
           </dl>
         )}
@@ -632,7 +646,7 @@ function RecordView({ source }: { source: AiSource | null }) {
               rel="noreferrer noopener"
               className="btn-surface inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium"
             >
-              Open reference
+              {tr("Open reference")}
             </a>
           ) : (
             // Asks first, like every link into another area (rule seven): a
@@ -641,7 +655,7 @@ function RecordView({ source }: { source: AiSource | null }) {
               to={source.href}
               className="btn-primary inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium"
             >
-              Open {screen?.title ?? "Record"}
+              {screen ? tv("Open {{screen}}", { screen: screenName(screen) }) : tr("Open the Record")}
             </AccessLink>
           )}
         </div>
@@ -660,7 +674,8 @@ function screenFor(href: string) {
 }
 
 function screenTitle(href: string): string | undefined {
-  return screenFor(href)?.title;
+  const screen = screenFor(href);
+  return screen && screenName(screen);
 }
 
 /**
@@ -680,8 +695,8 @@ function SourcesView({
   if (!sources.length) {
     return (
       <PaneEmpty
-        title="Nothing cited yet"
-        body="Records, documents and reports Praxis reads to answer you are collected here as the conversation goes."
+        title={tr("Nothing cited yet")}
+        body={tr("Records, documents and reports Praxis reads to answer you are collected here as the conversation goes.")}
       />
     );
   }
@@ -689,11 +704,10 @@ function SourcesView({
     <div className="px-3 py-3">
       <div className="mb-2 flex items-center gap-1.5 px-1">
         <p className="micro text-muted-foreground">
-          {sources.length} reference{sources.length === 1 ? "" : "s"} across this
-          conversation.
+          {tn(sources.length, "{{n}} reference across this conversation.", "{{n}} references across this conversation.")}
         </p>
-        <InfoHint label="About these references">
-          Everything here was read under your own permissions.
+        <InfoHint label={tr("About these references")}>
+          {tr("Everything here was read under your own permissions.")}
         </InfoHint>
       </div>
       <ul className="space-y-0.5">
@@ -717,12 +731,12 @@ function SourcesView({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm text-foreground">
-                  {s.label}
+                  {sourceWords(s)}
                 </span>
                 {(() => {
                   // Where it lives, by name, unless the label already says it.
                   const where = s.kind !== "external" && screenTitle(s.href);
-                  return where && where !== s.label ? (
+                  return where && where !== sourceWords(s) ? (
                     <span className="micro block truncate text-muted-foreground">
                       {where}
                     </span>

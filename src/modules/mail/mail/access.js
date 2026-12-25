@@ -62,20 +62,20 @@ async function roleFor(client, connectionId, userId) {
 
 const rank = (role) => (role === "OWNER" ? 4 : RANK[role] || 0);
 
-async function assertAtLeast(client, connectionId, userId, needed, what) {
+async function assertAtLeast(client, connectionId, userId, needed, refusal) {
   const role = await roleFor(client, connectionId, userId);
   if (rank(role) < rank(needed)) {
-    throw new AppError("MAILBOX_FORBIDDEN", `You do not have permission to ${what} on this mailbox.`, 403);
+    throw new AppError("MAILBOX_FORBIDDEN", refusal, 403);
   }
   return role;
 }
 
 const assertCanRead = (client, connectionId, userId) =>
-  assertAtLeast(client, connectionId, userId, "VIEWER", "read mail");
+  assertAtLeast(client, connectionId, userId, "VIEWER", "You do not have permission to read mail on this mailbox.");
 const assertCanSend = (client, connectionId, userId) =>
-  assertAtLeast(client, connectionId, userId, "AGENT", "send mail");
+  assertAtLeast(client, connectionId, userId, "AGENT", "You do not have permission to send mail on this mailbox.");
 const assertCanManage = (client, connectionId, userId) =>
-  assertAtLeast(client, connectionId, userId, "MANAGER", "manage members or settings");
+  assertAtLeast(client, connectionId, userId, "MANAGER", "You do not have permission to manage members or settings on this mailbox.");
 
 /**
  * May this caller act on this mailbox as a THING — test it, sync it, retire it,

@@ -41,7 +41,9 @@ import {
   type AiFieldMeta,
   type AiOption,
 } from "@/lib/ai-api";
-import { tr, trc, tn } from "@/lib/i18n";
+import { screenLang, tr, trc, trx, tn } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
+import { fieldName, fieldsInWords } from "@/components/ai/words";
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === "";
 // Compact: these sit in a chat card, not on a form.
@@ -160,7 +162,7 @@ function Field({
       {control}
       {error ? (
         <p id={errId} className="micro mt-0.5 text-bad">
-          {error}
+          {serverWords(error)}
         </p>
       ) : null}
     </div>
@@ -366,9 +368,10 @@ export function ActionForm({
   // field set is fixed for the lifetime of a run, which is what the original
   // `[action.action_run_id]` dep was expressing — it just had nothing stable to
   // express it against.
+  const lang = screenLang();
   const meta = React.useMemo(
-    () => action.field_meta || {},
-    [action.field_meta],
+    () => (lang === "fr" ? fieldsInWords(action.action_key, action.field_meta || {}) : action.field_meta || {}),
+    [action.action_key, action.field_meta, lang],
   );
   const fields = React.useMemo(() => Object.keys(meta), [meta]);
   const schema = action.schema;
@@ -515,7 +518,10 @@ export function ActionForm({
         .filter((k) => !meta[k] || meta[k].widget === "array")
         .map((k) => (
           <p key={k} className="micro text-bad">
-            {meta[k]?.label ?? k.replace(/_/g, " ")}: {notes[k]}
+            {trx("{{label}}: {{value}}", {
+              label: meta[k]?.label ?? fieldName(action.action_key, k),
+              value: serverWords(notes[k]),
+            })}
           </p>
         ))}
       {refusal && refusal.code === "CLASH_DETECTED" && (
@@ -533,7 +539,7 @@ export function ActionForm({
             </Button>
           }
         >
-          {refusal.message}
+          {serverWords(refusal.message)}
         </Callout>
       )}
       <div className="flex items-center justify-between gap-2 pt-1">

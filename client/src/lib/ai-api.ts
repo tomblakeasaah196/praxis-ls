@@ -6,6 +6,7 @@
  */
 import type { PayloadSchema } from "@praxis/shared/rules/ai-payload-check";
 import { tenant, downloadPost } from "./api-client";
+import { tr } from "./i18n";
 
 /** One selectable option for a reference dropdown, sourced from a list-read. */
 export type AiOption = { value: unknown; label: string };
@@ -371,7 +372,7 @@ export function classifyAiFailure(input: {
   if (input.error !== undefined && input.error !== null) {
     const message =
       input.error instanceof DOMException && input.error.name === "TimeoutError"
-        ? "The assistant took too long to answer."
+        ? tr("The assistant took too long to answer.")
         : input.error instanceof Error
           ? input.error.message
           : String(input.error);
@@ -380,7 +381,7 @@ export function classifyAiFailure(input: {
   // A governance refusal is a decision, not a fault: the answer already says so.
   if (input.blocked) return null;
   if (input.completed && !input.provider) {
-    return { kind: "provider", message: PROVIDER_ADVICE };
+    return { kind: "provider", message: tr(PROVIDER_ADVICE) };
   }
   return null;
 }
@@ -628,7 +629,8 @@ export const submitAiFeedback = (feedback: {
  * rows), so the file can hold far more than the 200 the Table page shows.
  */
 export async function downloadAnswerTable(messageId: string, n: number, title?: string): Promise<void> {
-  const safe = (title || "praxis-ai").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "praxis-ai";
+  // Accents come off before the rest: "Créances" is creances, not cr-ances.
+  const safe = (title || "praxis-ai").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "praxis-ai";
   await downloadPost(
     `/tenant/ai/answers/${encodeURIComponent(messageId)}/tables/${n}/export`,
     {},

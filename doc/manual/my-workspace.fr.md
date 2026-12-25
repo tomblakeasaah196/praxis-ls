@@ -336,7 +336,7 @@ seconde fois. Quand il s'agit d'un nouveau prospect, les personnes qui ont le r�
 ### Choisir de qui viennent les tâches automatiques {#ws-tasks-settings needs="MOD-00A approve"}
 
 Une tâche que quelqu'un vous confie arrive dans Chat de la part de cette personne. Une tâche que Praxis ajoute
-de lui-même n'a personne derrière elle : elle vient donc de la tête de votre entreprise, la personne qui a le
+de lui-même n'a personne derrière elle : elle vient donc du dirigeant de votre entreprise, la personne qui a le
 rôle CEO, ou chacune d'elles quand elles sont deux. Vous pouvez choisir quelqu'un d'autre. Vous choisissez
 aussi ici qui reçoit chaque tâche automatique, et son degré d'urgence.
 

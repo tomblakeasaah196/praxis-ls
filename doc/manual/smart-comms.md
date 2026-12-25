@@ -909,7 +909,7 @@ marks:
   1: button "Compose" | A new email
   2: combobox "Mailbox" | Which mailbox you read
   3: [aria-label="Mail folders"] button:has-text("Notices") | Automatic mail, kept apart
-  4: button "Filter" | Unread, starred, VIP or with a file
+  4: button "Filter" | Unread, flagged, mentioned or with a file
   5: text "Estelle Ngo Bikai" | An unread conversation
 ```
 

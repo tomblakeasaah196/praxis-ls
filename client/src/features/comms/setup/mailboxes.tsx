@@ -293,7 +293,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{tr(ROLE_LABEL[m.member_role])}</Pill>
+                  <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{trc(ROLE_LABEL[m.member_role], "access")}</Pill>
                   {can("approve") && (
                     <Button type="button" variant="outline" onClick={() => void remove(m)} disabled={busy}>
                       {tr("Remove")}

@@ -11,7 +11,7 @@ pas les cinq.
 
 Les discussions, les appels et la messagerie sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
 **TEST** : un collègue est le même collègue dans les deux. La boîte de réception clients et la configuration e-mail suivent le
-sélecteur : dans **TEST**, ils montrent les clients d'exemple et les paramètres de test.
+sélecteur : dans **TEST**, elles montrent les clients d'exemple et les paramètres de test.
 
 ## Discussions {#sc-chat screen=/comms}
 
@@ -76,7 +76,7 @@ l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se
 
 | Dans un message | Ce que cela signifie |
 |---|---|
-| L'heure, par exemple `09:41` | Le moment de l'envoi. Les jours sont séparés par **Today** (« Aujourd'hui »), **Yesterday** (« Hier ») ou la date, par exemple `29 Nov 2026` |
+| L'heure, par exemple `09:41` | Le moment de l'envoi. Les jours sont séparés par **Today** (« Aujourd'hui »), **Yesterday** (« Hier ») ou la date, par exemple `29 Nov 2026` (« 29 nov. 2026 ») |
 | Une coche | Envoyé |
 | Deux coches | Distribué à tous les participants de la conversation |
 | Deux coches colorées, **Read** (« Lu ») | Tout le monde l'a lu |
@@ -149,7 +149,7 @@ de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la per
 
 3. Ajoutez du texte si vous le souhaitez, et envoyez.
 4. Pour une note vocale, appuyez sur **Record a voice note** (« Enregistrer une note vocale »), parlez, puis
-   envoyez-le. Une note vocale peut être transcrite pour pouvoir être lue.
+   envoyez-la. Une note vocale peut être transcrite pour pouvoir être lue.
 
 Tous les participants de la conversation peuvent ouvrir et télécharger ses fichiers. Une personne qui quitte
 la conversation ne peut plus les ouvrir.
@@ -171,7 +171,7 @@ appuyez longuement sur le message :
 | {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, après confirmation avec **Delete Message** (« Supprimer le message ») |
 | {needs="MOD-64T approve"} **Message History** (« Historique du message ») | Sur un message modifié ou supprimé : ce qu'il disait avant, et quand il a changé. Chaque consultation est inscrite au journal d'audit |
 
-Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.
+Un fichier joint à un message peut aussi être enregistré dans le Coffre depuis son propre menu.
 
 Praxis garde un historique verrouillé de chaque conversation : chaque message tel qu'il a été envoyé,
 chaque modification et chaque suppression. Personne ne peut le changer, et c'est lui qui fait d'une
@@ -198,7 +198,7 @@ la tâche ») pour l'ouvrir dans [My Workspace · Tasks](/workspace/tasks).
 | Votre tâche est confiée à quelqu'un d'autre. Le message dit à qui | La personne qui l'a transférée |
 | Votre tâche dépasse son échéance, une seule fois | La personne qui l'a confiée |
 | Une tâche que vous avez confiée est terminée, avec ce qui a été fait | La personne qui l'a terminée |
-| Une tâche ajoutée par Praxis est envoyée à votre équipe, puis une seconde fois si personne ne l'a prise à l'heure prévue | La tête de votre entreprise, ou la personne choisie dans **Task Settings** (« Réglages des tâches ») |
+| Une tâche ajoutée par Praxis est envoyée à votre équipe, puis une seconde fois si personne ne l'a prise à l'heure prévue | Le dirigeant de votre entreprise, ou la personne choisie dans **Task Settings** (« Réglages des tâches ») |
 
 Chacun lit ces messages dans la langue où il utilise Praxis. Répondez-y comme à tout autre message : votre
 réponse va à la personne.
@@ -232,7 +232,7 @@ historique verrouillé avant d'imprimer. Seules les personnes de la conversation
 5. Choisissez la **Language of the PDF** (« Langue du PDF »), et le **Letterhead** (« En-tête ») si votre
    entreprise en a plusieurs.
 6. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
-   Document Vault.
+   Coffre.
 
 | Dans le PDF | Ce qu'il contient |
 |---|---|
@@ -262,7 +262,7 @@ Personne dans la conversation n'est prévenu.
 3. Pour une conversation directe, appuyez sur **Start Chat** (« Démarrer la discussion »). Si vous en avez
    déjà une avec cette personne, elle s'ouvre.
 4. Pour un groupe, ajoutez d'autres personnes, saisissez un **Group Name** (« Nom du groupe »), par exemple
-   Ops: Douala corridor, et appuyez sur **Start Group** (« Créer le groupe »). Vous en êtes le créateur.
+   Ops : corridor de Douala, et appuyez sur **Start Group** (« Créer le groupe »). Vous en êtes le créateur.
 
 [Vidéo : démarrer une conversation](video:sc1-chat-and-calls@02:28)
 
@@ -278,7 +278,7 @@ Personne dans la conversation n'est prévenu.
 | Sur la carte | Ce qu'elle montre |
 |---|---|
 | On leave until 20/12/2026 (« En congé jusqu'au 20/12/2026 ») | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
-| **Work** (« Travail ») | Son service, son site, son responsable, **Line Manager** (« Responsable hiérarchique »), son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Horaires de travail ») et sa date d'arrivée, **Joined** (« Arrivée ») |
+| **Work** (« Travail ») | Son département, son agence, son responsable, **Line Manager** (« Responsable hiérarchique »), son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Horaires de travail ») et sa date d'arrivée, **Joined** (« Arrivée ») |
 | **Contact** | Son e-mail professionnel et ses téléphones. Appuyez sur l'un d'eux pour écrire ou appeler |
 | **Shared With You** (« Partagé avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
 
@@ -331,9 +331,9 @@ On ne peut pas quitter une conversation directe.
 #### Une question d'un auditeur
 
 Un auditeur invité par votre entreprise peut vous poser une question en vous désignant par votre nom. Elle
-arrive sous la forme d'une conversation appelée (Auditor) suivie de son nom, et vous seul la voyez.
-Répondez-y comme à toute conversation : vous pouvez écrire, envoyer un fichier et enregistrer un message
-vocal. Les fiches, les appels et les positions ne peuvent pas être envoyés à un auditeur, et la
+arrive sous la forme d'une conversation appelée (Auditor) (« (Auditeur) »), suivie de son nom, et vous seul la voyez.
+Répondez-y comme à toute conversation : vous pouvez écrire, envoyer un fichier et enregistrer une note
+vocale. Les fiches, les appels et les positions ne peuvent pas être envoyés à un auditeur, et la
 conversation ne peut pas être quittée. Votre directeur général et les personnes qui gèrent **Portal Access**
 (« Accès portail ») peuvent lire toutes les conversations d'un auditeur depuis la ligne de cet auditeur,
 avec **Read Conversations** (« Lire les conversations »). Quand l'accès de l'auditeur prend fin, la
@@ -431,7 +431,7 @@ jour ») en envoie un nouveau.
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **With** (« Interlocuteur ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
-| **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
+| **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` (« 01 déc. 2026, 09:12 ») |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
 | **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
@@ -509,7 +509,7 @@ Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouv
 **Summarise** (« Résumer ») en fait un pour une conversation plus courte.
 
 Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à la bonne
-fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande lequel.
+fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande laquelle.
 
 #### Quand personne ne répond
 
@@ -653,13 +653,13 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
    ![La conversation d'un client](shot:sc-client-conversation)
 2. Choisissez la conversation : **General** (« Général »), ou le dossier dont il a parlé, par exemple
    `SBX-2026-0001`.
-3. Saisissez votre réponse dans **Reply to the client…** et envoyez-la. **Add to the Reply** (« Ajouter à la
-   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer une note vocale ») enregistre un
+3. Saisissez votre réponse dans **Reply to the client…** (« Répondre au client… ») et envoyez-la. **Add to the Reply** (« Ajouter à la
+   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer une note vocale ») enregistre une
    note vocale.
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
-**Conversation Info** (« Infos de la conversation ») montre le chargé de compte du client, **Account
-manager**, et les personnes prévenues de ses messages.
+**Conversation Info** (« Infos de la conversation ») montre qui est l'**Account
+manager** du client (« Gestionnaire de compte ») et les personnes prévenues de ses messages.
 
 ### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
 
@@ -674,7 +674,7 @@ certifiée par le système. Toute personne qui peut ouvrir le Client Inbox peut 
 4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »), puis choisissez la **Language of the PDF**
    (« Langue du PDF »).
 5. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
-   Document Vault.
+   Coffre.
 
 Le PDF contient tous les messages entre les deux, avec leurs photos et leurs notes vocales transcrites, et
 un code QR qui prouve qu'il est authentique. Le client n'est pas prévenu. **Your Certificates** (« Vos
@@ -684,7 +684,7 @@ certificats ») garde ceux que vous avez imprimés.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing waiting: every client has an answer (« Rien en attente : chaque client a une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
+| Nothing waiting: every client has an answer (« Rien en attente : chaque client a reçu une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
 | No conversations (« Aucune conversation ») | Aucun client n'a encore écrit. | Rien. |
 | No account manager (« Aucun gestionnaire de compte ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
 | Showing the most recent conversations. Older ones are on each client's Messages tab. (« Les conversations les plus récentes. Les plus anciennes sont dans l'onglet Messages de chaque client. ») | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
@@ -737,7 +737,7 @@ boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire da
 une boîte peut donc attendre son tour. Pendant l'attente, le bouton affiche **Waiting…** (« En attente… »),
 puis **Syncing…** (« Synchronisation… ») pendant la lecture ; vous ne pouvez pas appuyer à nouveau avant la
 fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arrivés, par exemple `Synced: 12 new`
-(« Synchronisation terminée : 12 nouveaux messages »). Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
+(« Synchronisation terminée. Nouveaux messages : 12 »). Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
 
 [Vidéo : les boîtes partagées auxquelles vous avez accès](video:sc2-mail-and-setup@03:20)
 
@@ -796,7 +796,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 #### Voir aussi
 
-- [Nouvelle tâche à partir d'un e-mail](#ws-task-from-mail) : une tâche créée à partir d'une conversation de Mail.
+- [Nouvelle tâche depuis un e-mail](#ws-task-from-mail) : une tâche créée à partir d'une conversation de Mail.
 - [Notifications](#ws-notifications) : là où un appel manqué ou un nouveau message est annoncé.
 - [Tâches](#ws-tasks) : là où cette tâche est traitée.
 
@@ -850,7 +850,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-chat-person
 1: Écrire à ce collègue
-2: Service, responsable, heure locale
+2: Département, responsable, heure locale
 3: E-mail professionnel et téléphones
 ```
 
@@ -863,7 +863,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-chat-group-info
 1: L'objet du groupe
-2: Le propriétaire et les admins
+2: Le propriétaire et les administrateurs
 3: Tout membre du groupe
 ```
 
@@ -892,7 +892,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 1: Un nouvel e-mail
 2: La boîte aux lettres que vous lisez
 3: Les e-mails automatiques, tenus à part
-4: Non lus, favoris, VIP ou avec un fichier
+4: Non lus, avec drapeau, mentions ou pièces jointes
 5: Une conversation non lue
 ```
 
@@ -916,7 +916,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 ```
 
 ```legend sc-client-conversation
-1: Son chargé de compte
+1: Son gestionnaire de compte
 2: General, ou un dossier
 3: Un fichier dans votre réponse
 4: Votre réponse

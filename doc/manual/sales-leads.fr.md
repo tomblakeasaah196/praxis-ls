@@ -47,7 +47,7 @@ du prospect.
 La tâche se ferme toute seule dès que vous avez répondu, avec une note qui dit comment et quand. Une relance
 est fixée deux jours ouvrés plus tard ; appuyez sur **Change** (« Modifier ») dans **Next Step** pour choisir
 un autre jour. Quand personne ne l'a prise dans les 4 heures ouvrées, tout le monde est prévenu une seconde
-fois, et la tête de votre entreprise aussi.
+fois, et le dirigeant de votre entreprise aussi.
 
 Une demande d'une société qui a déjà un responsable va à ce responsable seulement.
 

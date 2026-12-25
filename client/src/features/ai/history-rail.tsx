@@ -74,7 +74,9 @@ import { ChevronIcon, PencilIcon, SearchIcon, TrashIcon } from "@/components/ui/
 import { useAiScopes } from "@/components/ai/context";
 import { ArchiveIcon, KebabIcon, NewChatIcon, PinIcon, PraxisMark } from "@/components/ai/icons";
 import { groupConversations } from "@/components/ai/thread";
+import { scopeWords } from "@/components/ai/words";
 import { errMsg } from "@/lib/use-resource";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import type { AiConversationMeta, AiConversationPatch } from "@/lib/ai-api";
 
 /** Per-user, because a shared workstation is two people and one localStorage. */
@@ -110,10 +112,10 @@ function PurgeChoice({ onChange }: { onChange: (on: boolean) => void }) {
         setOn(v);
         onChange(v);
       }}
-      label="Also erase it permanently"
-      hint="Cannot be undone."
-      about="Destroys the transcript and any action the assistant proposed but never carried out. Actions it did carry out are kept, detached: they are the record of a real change."
-      aboutLabel="About erasing it permanently"
+      label={tr("Also erase it permanently")}
+      hint={tr("Cannot be undone.")}
+      about={tr("Destroys the transcript and any action the assistant proposed but never carried out. Actions it did carry out are kept, detached: they are the record of a real change.")}
+      aboutLabel={tr("About erasing it permanently")}
     />
   );
 }
@@ -208,23 +210,23 @@ export function AiHistoryRail({
     }
   }
 
-  const label = (c: AiConversationMeta) => c.title || "Untitled conversation";
+  const label = (c: AiConversationMeta) => c.title || tr("Untitled conversation");
 
   async function rename(c: AiConversationMeta) {
     const next = await prompt({
-      title: "Rename This Conversation",
-      label: "Title",
+      title: tr("Rename This Conversation"),
+      label: tr("Title"),
       defaultValue: c.title || "",
       // Not "required": clearing it is a real intention, and it restores the
       // derived title rather than leaving a blank row.
-      hint: "Leave it empty to go back to the first thing you asked.",
-      confirmLabel: "Rename",
+      hint: tr("Leave it empty to go back to the first thing you asked."),
+      confirmLabel: tr("Rename"),
     });
     if (next === null) return;
     await run(
       c.conversation_id,
       () => onPatch(c.conversation_id, { title: next }),
-      "Could not rename this conversation.",
+      tr("Could not rename this conversation."),
     );
   }
 
@@ -233,24 +235,23 @@ export function AiHistoryRail({
     // reports outward rather than being read back from state at resolve time.
     const purge = { current: false };
     const ok = await confirm({
-      title: "Delete this conversation?",
+      title: tr("Delete this conversation?"),
       body: (
         <>
           <p>
-            “{label(c)}” leaves your history and stops opening, including from a
-            link you already have.
+            {tv("“{{title}}” leaves your history and stops opening, including from a link you already have.", { title: label(c) })}
           </p>
           <PurgeChoice onChange={(v) => (purge.current = v)} />
         </>
       ),
-      confirmLabel: "Delete conversation",
+      confirmLabel: tr("Delete conversation"),
       destructive: true,
     });
     if (!ok) return;
     await run(
       c.conversation_id,
       () => onRemove(c.conversation_id, { purge: purge.current }),
-      "Could not delete this conversation.",
+      tr("Could not delete this conversation."),
     );
   }
 
@@ -298,8 +299,7 @@ export function AiHistoryRail({
               </span>
             </span>
             <span className="micro text-muted-foreground">
-              {dateDmy(c.last_at)} · {c.message_count} message
-              {c.message_count === 1 ? "" : "s"}
+              {dateDmy(c.last_at)} · {tn(c.message_count, "{{n}} message", "{{n}} messages")}
             </span>
           </button>
 
@@ -317,7 +317,7 @@ export function AiHistoryRail({
                   "group-hover:opacity-100 group-focus-within:opacity-100",
                   "data-[state=open]:opacity-100 disabled:opacity-50",
                 )}
-                aria-label={`Actions for ${label(c)}`}
+                aria-label={tv("Actions for {{title}}", { title: label(c) })}
               >
                 <KebabIcon width={14} height={14} />
               </button>
@@ -328,16 +328,16 @@ export function AiHistoryRail({
                 run(
                   c.conversation_id,
                   () => onPatch(c.conversation_id, { pinned: !pinned }),
-                  pinned ? "Could not unpin this conversation." : "Could not pin this conversation.",
+                  pinned ? tr("Could not unpin this conversation.") : tr("Could not pin this conversation."),
                 )
               }
             >
               <PinIcon width={14} height={14} />
-              {pinned ? "Unpin" : "Pin to Top"}
+              {pinned ? tr("Unpin") : tr("Pin to Top")}
             </DropdownItem>
             <DropdownItem onSelect={() => rename(c)}>
               <PencilIcon width={14} height={14} />
-              Rename
+              {tr("Rename")}
             </DropdownItem>
             <DropdownItem
               onSelect={() =>
@@ -345,18 +345,18 @@ export function AiHistoryRail({
                   c.conversation_id,
                   () => onPatch(c.conversation_id, { archived: !isArchived }),
                   isArchived
-                    ? "Could not restore this conversation."
-                    : "Could not archive this conversation.",
+                    ? tr("Could not restore this conversation.")
+                    : tr("Could not archive this conversation."),
                 )
               }
             >
               <ArchiveIcon width={14} height={14} />
-              {isArchived ? "Restore" : "Archive"}
+              {isArchived ? tr("Restore") : tr("Archive")}
             </DropdownItem>
             <DropdownSeparator />
             <DropdownItem destructive onSelect={() => remove(c)}>
               <TrashIcon width={14} height={14} />
-              Delete
+              {tr("Delete")}
             </DropdownItem>
           </DropdownMenu>
         </div>
@@ -374,7 +374,7 @@ export function AiHistoryRail({
           className="btn-primary flex h-9 w-full items-center justify-center gap-2 rounded-md text-[13px] font-medium disabled:opacity-50"
         >
           <NewChatIcon width={15} height={15} />
-          New Conversation
+          {tr("New Conversation")}
         </button>
         <div className="relative">
           <SearchIcon
@@ -386,8 +386,8 @@ export function AiHistoryRail({
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search conversations"
-            aria-label="Search conversations"
+            placeholder={tr("Search conversations")}
+            aria-label={tr("Search conversations")}
             className="h-9 pl-8 text-sm"
           />
         </div>
@@ -408,7 +408,7 @@ export function AiHistoryRail({
                 height={12}
                 className={cn("transition-transform", spacesOpen ? "rotate-0" : "-rotate-90")}
               />
-              Spaces
+              {tr("Spaces")}
             </button>
           </h3>
           <ul id="ai-spaces-list" hidden={!spacesOpen} className="space-y-0.5 pt-1">
@@ -438,7 +438,7 @@ export function AiHistoryRail({
                         <Icon width={14} height={14} />
                       )}
                     </span>
-                    <span className="truncate">{s.label}</span>
+                    <span className="truncate">{scopeWords(s)}</span>
                   </button>
                 </li>
               );
@@ -448,21 +448,21 @@ export function AiHistoryRail({
 
         <section aria-labelledby="ai-history" className="mt-4">
           <h3 id="ai-history" className="sr-only">
-            Conversations
+            {tr("Conversations")}
           </h3>
           {loading ? (
             <LoadingRow />
           ) : groups.length === 0 ? (
             <p className="micro px-2 py-2 text-muted-foreground">
               {q
-                ? "No conversation matches that."
-                : "No conversations yet. Ask something to start one."}
+                ? tr("No conversation matches that.")
+                : tr("No conversations yet. Ask something to start one.")}
             </p>
           ) : (
             groups.map((g) => (
               <div key={g.heading} className="mb-3">
                 <h4 className="micro px-2 pb-1 uppercase text-muted-foreground">
-                  {g.heading}
+                  {trc(g.heading, "conversations")}
                 </h4>
                 <ul className="space-y-0.5">{g.items.map(row)}</ul>
               </div>
@@ -484,7 +484,7 @@ export function AiHistoryRail({
                 height={12}
                 className={cn("transition-transform", showArchived ? "rotate-0" : "-rotate-90")}
               />
-              Archived
+              {trc("Archived", "conversations")}
             </button>
           </h3>
           {showArchived ? (
@@ -493,7 +493,7 @@ export function AiHistoryRail({
                 archived.map(row)
               ) : (
                 <li className="micro px-2 py-2 text-muted-foreground">
-                  Nothing archived.
+                  {tr("Nothing archived.")}
                 </li>
               )}
             </ul>

@@ -41,7 +41,7 @@ import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { ClockIcon, MicIcon, SendIcon, SparklesIcon, XIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
-import { screenLang, tr, trc, trx, tv } from "@/lib/i18n";
+import { screenLang, tn, tr, trc, trx, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
 import { reportActionError } from "@/lib/action-error";
@@ -750,8 +750,12 @@ export function Composer({
     for (const [label, list] of rows) {
       const bad = list.filter((a) => !isAddress(a));
       if (bad.length) {
-        setError(`${label}: ${bad.map((a) => `"${a}"`).join(", ")} ${
-          bad.length > 1 ? tr("are not email addresses") : tr("is not an email address")}`);
+        setError(tv("{{label}}: {{value}}", {
+          label,
+          value: tn(bad.length, "{{addresses}} is not an email address", "{{addresses}} are not email addresses", {
+            addresses: bad.map((a) => tv("\"{{typed}}\"", { typed: a })).join(", "),
+          }),
+        }));
         return;
       }
     }
