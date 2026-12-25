@@ -46,7 +46,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
 import { useCan } from "@/lib/route-access";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { siteSettings } from "@praxis/shared";
 import * as api from "@/lib/site-settings-api";
@@ -321,7 +321,7 @@ export function SeoAiCard() {
           <SettingsCard title={tr("The Company")}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={LABEL.alternate_names()}>
-                {text("alternate_names", 12 * 121, 3, tr("One per line"))}
+                {text("alternate_names", 12 * 121, 3, trc("One per line", "items"))}
               </Field>
               <Field label={LABEL.founded()}>{text("founded", 40)}</Field>
             </div>
@@ -343,10 +343,10 @@ export function SeoAiCard() {
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={LABEL.sectors()}>
-                  {text("sectors", 30 * 121, 4, tr("One per line"))}
+                  {text("sectors", 30 * 121, 4, trc("One per line", "items"))}
                 </Field>
                 <Field label={LABEL.areas_served()}>
-                  {text("areas_served", 40 * 121, 4, tr("One per line"))}
+                  {text("areas_served", 40 * 121, 4, trc("One per line", "items"))}
                 </Field>
               </div>
               <Field label={LABEL.not_offered()}>

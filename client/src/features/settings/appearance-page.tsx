@@ -19,6 +19,7 @@
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
+import { num } from "@/lib/format";
 import * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
 import { useBranding } from "@/app/branding/branding-context";
@@ -563,7 +564,8 @@ export function AppearancePage() {
                       className="text-xs opacity-80"
                       style={{ fontFamily: form.fontMono || "monospace" }}
                     >
-                      INV-2026-0142 · 12,000,000 XAF
+                      {/* @french:keep a sample number, as on any invoice */}
+                      INV-2026-0142 · {num(12000000)} XAF
                     </code>
                   </div>
 
@@ -590,6 +592,7 @@ export function AppearancePage() {
                     className="p-3 text-sm"
                     style={{
                       borderRadius: radiusVal,
+                      // @french:keep a CSS value
                       borderLeft: `3px solid ${c("accent", "#1c9bd7")}`,
                       background: isDark
                         ? "rgba(255,255,255,0.04)"

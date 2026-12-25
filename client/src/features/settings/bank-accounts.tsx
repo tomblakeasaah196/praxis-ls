@@ -14,7 +14,7 @@ import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
-import { cell } from "@/lib/format";
+import { cell, enumLabel } from "@/lib/format";
 import { Pill } from "@/components/ui/pill";
 import { tenant } from "@/lib/api-client";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -106,8 +106,8 @@ function NewAccountForm({
     <Modal
       open={open}
       onClose={onClose}
-      title="New Bank Account"
-      description="A bank, cash or mobile-money account tied to a corporate entity and a chart-of-accounts code."
+      title={tr("New Bank Account")}
+      description={tr("A bank, cash or mobile-money account tied to a corporate entity and a chart-of-accounts code.")}
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -125,7 +125,7 @@ function NewAccountForm({
             <Select value={kind} onChange={(e) => setKind(e.target.value)}>
               {TREASURY_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {k}
+                  {enumLabel(k)}
                 </option>
               ))}
             </Select>
@@ -141,12 +141,12 @@ function NewAccountForm({
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Afriland: Main XAF"
+              placeholder={tr("Afriland: Main XAF")}
             />
           </Field>
           <Field
-            label="CoA Code"
-            hint="Chart-of-accounts account (class 5)"
+            label={tr("CoA Code")}
+            hint={tr("Chart-of-accounts account (class 5)")}
             required
             className="sm:col-span-2"
           >
@@ -158,14 +158,14 @@ function NewAccountForm({
           </Field>
           {kind === "MOMO" && (
             <>
-              <Field label="MoMo Network">
+              <Field label={tr("MoMo Network")}>
                 <Input
                   value={momoNetwork}
                   onChange={(e) => setMomoNetwork(e.target.value)}
                   placeholder="MTN / Orange"
                 />
               </Field>
-              <Field label="MoMo Fee Account" hint="CoA code for gateway fees">
+              <Field label={tr("MoMo Fee Account")} hint={tr("CoA code for gateway fees")}>
                 <Input
                   value={momoFee}
                   onChange={(e) => setMomoFee(e.target.value)}
@@ -178,16 +178,16 @@ function NewAccountForm({
         {entities.length === 0 && (
           /* @prose:keep says why the entity picker above is empty. */
           <p className="text-xs text-muted-foreground">
-            No corporate entities yet. Create one under Master Data.
+            {tr("No corporate entities yet. Create one under Master Data.")}
           </p>
         )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Create
+            {tr("Create")}
           </Button>
         </div>
       </div>
@@ -235,7 +235,7 @@ export function BankAccountsPage() {
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Bank Accounts")}
-        description="Company bank, cash and mobile-money accounts, each mapped to a chart-of-accounts code."
+        description={tr("Company bank, cash and mobile-money accounts, each mapped to a chart-of-accounts code.")}
         action={
           can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Account")}</Button>
         }
@@ -250,8 +250,8 @@ export function BankAccountsPage() {
         <SkeletonTable />
       ) : rows.length === 0 ? (
         <EmptyState
-          title="No accounts yet"
-          hint="Add a bank, cash or mobile-money account."
+          title={tr("No accounts yet")}
+          hint={tr("Add a bank, cash or mobile-money account.")}
         />
       ) : (
         <Table>
@@ -260,7 +260,7 @@ export function BankAccountsPage() {
               <TH>{tr("Label")}</TH>
               <TH>{tr("Kind")}</TH>
               <TH>{tr("Entity")}</TH>
-              <TH>CoA</TH>
+              <TH>{tr("CoA")}</TH>
               <TH>{tr("Currency")}</TH>
               <TH>{tr("Status")}</TH>
               {can("edit") && <TH>{tr("Actions")}</TH>}
@@ -273,13 +273,13 @@ export function BankAccountsPage() {
               return (
                 <TR key={id}>
                   <TD className="text-sm font-medium">{cell(r.label)}</TD>
-                  <TD className="text-sm">{cell(r.kind)}</TD>
+                  <TD className="text-sm">{enumLabel(String(r.kind))}</TD>
                   <TD className="text-sm">{entityName(r.entity_id)}</TD>
                   <TD className="num text-sm">{cell(r.coa_code)}</TD>
                   <TD className="text-sm">{cell(r.currency)}</TD>
                   <TD className="text-sm">
                     <Pill tone={active ? "ok" : "mute"}>
-                      {active ? "Active" : "Inactive"}
+                      {active ? tr("Active") : tr("Inactive")}
                     </Pill>
                   </TD>
                   {can("edit") && (
@@ -290,7 +290,7 @@ export function BankAccountsPage() {
                         loading={rowBusy === id}
                         onClick={() => setActive(id, !active)}
                       >
-                        {active ? "Deactivate" : "Activate"}
+                        {active ? tr("Deactivate") : tr("Activate")}
                       </Button>
                     </TD>
                   )}

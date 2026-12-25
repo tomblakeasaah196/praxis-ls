@@ -285,7 +285,7 @@ const MODULE_NAMES = {
     ["Bank and cash accounts, their reconciliation, and payment gateways.", "Les comptes bancaires et de caisse, leur rapprochement et les passerelles de paiement."],
   ),
   "MOD-10": M(["Master Data: Expense Rates", "Données de base : Taux de frais"], ["Standard rates for expenses and carriers.", "Les taux standard des frais et des transporteurs."]),
-  "MOD-63": M(["Settings & Admin: Scheduled Reports", "Paramètres & admin : Rapports planifiés"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
+  "MOD-63": M(["Settings & Admin: Scheduled Reports", "Paramètres et administration : Rapports planifiés"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
   "MOD-64": M(
     ["Library: Documents & Signatures", "Bibliothèque : Documents et signatures"],
     ["The document vault and electronic signatures.", "Le coffre de documents et les signatures électroniques."],
@@ -302,7 +302,7 @@ const MODULE_NAMES = {
   ),
   "MOD-68": M(["Control: Sessions", "Contrôle : Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
   "MOD-69": M(["Control: Audit Log", "Contrôle : Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
-  "MOD-70": M(["Settings & Admin", "Paramètres & admin"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
+  "MOD-70": M(["Settings & Admin", "Paramètres et administration"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
   // Its own key since 15/12/2026 (D1, WS-01): the website rode MOD-29, so every
   // Operations user could publish pages and the Super Admin could not.
   "MOD-80": M(

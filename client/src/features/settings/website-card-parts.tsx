@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Pill } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as api from "@/lib/site-content-api";
 import { useCan } from "@/lib/route-access";
 import { languageName, requiredMessage, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
@@ -66,7 +66,7 @@ export function BiRow({
       {halves.map((half) => {
         const isRequired = half === lang;
         const text = value[half] ?? "";
-        const name = halves.length > 1 ? `${label} (${languageName(half)}${isRequired ? "" : `, ${tr("Optional")}`})` : label;
+        const name = halves.length > 1 ? `${label} (${languageName(half)}${isRequired ? "" : `, ${trc("Optional", "aside")}`})` : label;
         return (
           <Field
             key={half}
@@ -166,7 +166,7 @@ export function HeroBand({
   return (
     <>
       <BiRow label={tr("Eyebrow")} value={value.kicker} onChange={set("kicker")} placeholder={placeholder?.kicker} maxLength={120} />
-      <BiRow label={tr("Headline")} value={value.title} onChange={set("title")} placeholder={placeholder?.title} maxLength={200} />
+      <BiRow label={trc("Headline", "hero")} value={value.title} onChange={set("title")} placeholder={placeholder?.title} maxLength={200} />
       <BiRow label={tr("Opening Line")} value={value.lead} onChange={set("lead")} placeholder={placeholder?.lead} maxLength={400} multiline />
       {withButton && (
         <LinkFields
@@ -294,7 +294,7 @@ export function FiguresBand({
               </Select>
             </Field>
             <Field
-              label={tr("Number")}
+              label={trc("Number", "kind")}
               required
               error={Number.isFinite(Number(item.value)) && item.value.trim() !== "" ? undefined : tr("Must be a number.")}
             >

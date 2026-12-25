@@ -21,6 +21,7 @@ import { readWcoState, type WcoState } from "@/lib/wco";
 import { AppIcon, type MaskShape } from "@/components/ui/app-icon";
 import { Callout } from "@/components/ui/callout";
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
 
 export { AppIcon, type MaskShape };
 
@@ -28,6 +29,12 @@ const MASK_LABEL: Record<MaskShape, string> = {
   circle: "Circle",
   squircle: "Squircle",
   rounded: "Rounded",
+};
+
+const MASK_CAPTION: Record<MaskShape, string> = {
+  circle: "Home screen · circle crop",
+  squircle: "Home screen · squircle crop",
+  rounded: "Home screen · rounded crop",
 };
 
 /**
@@ -104,7 +111,7 @@ export function TitleBarPreview({
         <div className="h-11" style={{ background: app }} />
       </div>
       <figcaption className="micro mt-2 text-center">
-        {caption ?? "Desktop title bar"}
+        {caption ?? tr("Desktop title bar")}
       </figcaption>
     </figure>
   );
@@ -148,7 +155,7 @@ export function HomeScreenPreview({
   const maskable = mask !== "rounded"; // iOS uses the plain icon; Android masks
   return (
     <PhoneFrame
-      caption={`Home screen · ${MASK_LABEL[mask].toLowerCase()} crop`}
+      caption={tr(MASK_CAPTION[mask])}
     >
       <div
         className="absolute inset-0 flex flex-col items-center justify-start gap-5 px-4 pt-10"
@@ -213,7 +220,7 @@ export function MaskRow({
             size={72}
             safeZone={safeZone}
           />
-          <span className="micro truncate">{MASK_LABEL[shape]}</span>
+          <span className="micro truncate">{tr(MASK_LABEL[shape])}</span>
         </div>
       ))}
     </div>
@@ -226,12 +233,40 @@ export function MaskRow({
 export function MaskLegend() {
   return (
     <p className="text-[11px] leading-snug text-muted-foreground">
-      Android launchers crop to their own shape: a circle on Pixel, a squircle
-      on Samsung, a rounded square elsewhere. iOS uses the plain icon and rounds
-      it itself.
+      {tr("Android launchers crop to their own shape: a circle on Pixel, a squircle on Samsung, a rounded square elsewhere. iOS uses the plain icon and rounds it itself.")}
     </p>
   );
 }
+
+const WCO_REPORT: Record<
+  WcoState,
+  { tone: "ok" | "info" | "warn"; title: string; detail: string }
+> = {
+  active: {
+    tone: "ok",
+    title: "Active in this window.",
+    detail:
+      "The app is drawing its own title bar. What you see at the top of this window is the design below.",
+  },
+  windowed: {
+    tone: "info",
+    title: "You're in a browser tab.",
+    detail:
+      "There is no title bar to take over here, so this row renders as the app's ordinary utility bar. Install the app to see the real thing.",
+  },
+  unsupported: {
+    tone: "info",
+    title: "Not supported by this browser.",
+    detail:
+      "Window Controls Overlay is desktop Chromium only: Chrome, Edge, Brave. Everywhere else the app keeps its normal header, and the colour below tints the browser or status bar instead.",
+  },
+  inactive: {
+    tone: "warn",
+    title: "Installed, but the overlay is off.",
+    detail:
+      "The app is running as a window and this browser supports the overlay, but the operating system is still drawing its own title bar, so you are seeing two. That means the INSTALLED copy of the manifest has no window-controls-overlay in it. Two things cause it: the app was installed before the setting existed and the browser has not refreshed the manifest yet, or it was added with \u201cCreate shortcut\u201d rather than installed as an app. Check chrome://web-app-internals, find this app, and look at display_override.",
+  },
+};
 
 /**
  * Live report on whether the overlay is actually active, on THIS window.
@@ -266,40 +301,10 @@ export function TitleBarStatus() {
     return () => wco?.removeEventListener("geometrychange", onChange);
   }, []);
 
-  const REPORT: Record<
-    WcoState,
-    { tone: "ok" | "info" | "warn"; title: string; detail: string }
-  > = {
-    active: {
-      tone: "ok",
-      title: "Active in this window.",
-      detail:
-        "The app is drawing its own title bar. What you see at the top of this window is the design below.",
-    },
-    windowed: {
-      tone: "info",
-      title: "You're in a browser tab.",
-      detail:
-        "There is no title bar to take over here, so this row renders as the app's ordinary utility bar. Install the app to see the real thing.",
-    },
-    unsupported: {
-      tone: "info",
-      title: "Not supported by this browser.",
-      detail:
-        "Window Controls Overlay is desktop Chromium only: Chrome, Edge, Brave. Everywhere else the app keeps its normal header, and the colour below tints the browser or status bar instead.",
-    },
-    inactive: {
-      tone: "warn",
-      title: "Installed, but the overlay is off.",
-      detail:
-        "The app is running as a window and this browser supports the overlay, but the operating system is still drawing its own title bar, so you are seeing two. That means the INSTALLED copy of the manifest has no window-controls-overlay in it. Two things cause it: the app was installed before the setting existed and the browser has not refreshed the manifest yet, or it was added with \u201cCreate shortcut\u201d rather than installed as an app. Check chrome://web-app-internals, find this app, and look at display_override.",
-    },
-  };
-
-  const r = REPORT[state];
+  const r = WCO_REPORT[state];
   return (
-    <Callout tone={r.tone} title={r.title}>
-      {r.detail}
+    <Callout tone={r.tone} title={tr(r.title)}>
+      {tr(r.detail)}
     </Callout>
   );
 }

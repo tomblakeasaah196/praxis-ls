@@ -40,7 +40,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
 import { Select } from "@/components/ui/select";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
 import { languageName, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
@@ -99,7 +99,7 @@ function Bilingual({
 const PILLARS = ["environment", "social", "governance"] as const;
 const PILLAR_LABEL: Record<(typeof PILLARS)[number], string> = {
   environment: "Environment",
-  social: "Social",
+  social: "Social", // @french:keep drawn with trc(…, "esg")
   governance: "Governance",
 };
 
@@ -228,7 +228,7 @@ export function WebsiteAboutPage() {
             <SettingsCard title={tr("Positioning")}>
               <div className="space-y-4">
                 <Bilingual
-                  label={tr("Headline")}
+                  label={trc("Headline", "hero")}
                   rows={2}
                   readOnly={!editable}
                   fr={about.headline_fr ?? ""}
@@ -352,7 +352,7 @@ export function WebsiteAboutPage() {
                 {PILLARS.map((k) => (
                   <EsgPillarEditor
                     key={k}
-                    label={tr(PILLAR_LABEL[k])}
+                    label={trc(PILLAR_LABEL[k], "esg")}
                     value={about.esg?.[k] ?? {}}
                     editable={editable}
                     onChange={(next) => set("esg", { ...about.esg, [k]: next })}
@@ -521,7 +521,7 @@ function EsgPillarEditor({
           <div key={i} className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <Bilingual
-                label={`${tr("Point")} ${i + 1}`}
+                label={tv("Point {{n}}", { n: i + 1 })}
                 rows={1}
                 readOnly={!editable}
                 fr={p.fr ?? ""}
@@ -590,7 +590,7 @@ function LeaderList({ leaders, entityId, busy, editable, run, onRemove, onPortra
                     }
                   />
                 </Field>
-                <Field label={tr("LinkedIn")}>
+                <Field label="LinkedIn">
                   <Input
                     defaultValue={l.linkedin_url ?? ""}
                     readOnly={!editable}
@@ -602,7 +602,7 @@ function LeaderList({ leaders, entityId, busy, editable, run, onRemove, onPortra
                   />
                 </Field>
                 {bioHalves.map((half) => (
-                  <Field key={`role-${half}`} label={bioHalves.length > 1 ? `${tr("Role")} (${languageName(half)})` : tr("Role")}>
+                  <Field key={`role-${half}`} label={bioHalves.length > 1 ? `${trc("Role", "job")} (${languageName(half)})` : trc("Role", "job")}>
                     <Input
                       defaultValue={(half === "fr" ? l.role_fr : l.role_en) ?? ""}
                       readOnly={!editable}

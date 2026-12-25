@@ -54,9 +54,10 @@ import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
-import { tr } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
+import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/site-settings-api";
 import { SOCIAL_PLATFORMS, isValidSocialUrl } from "@praxis/shared/design/social";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -65,7 +66,7 @@ import { useCan } from "@/lib/route-access";
 /** The message a field carries when this screen — not the server — refuses it.
  *  Written once so the inline row and the summary cannot drift apart. */
 const localMessage = (name: string) =>
-  `${tr("This is not a")} ${name} ${tr("link. Check the address.")}`;
+  tv("This is not a {{name}} link. Check the address.", { name });
 
 /**
  * The server's `fields` bag → `{ whatsapp: "Must be an https link…" }`.
@@ -86,7 +87,7 @@ function attribute(fields: ApiError["fields"]): {
     (fields ?? {}) as Record<string, string[] | string>,
   )) {
     const text = Array.isArray(value) ? value.join(" ") : String(value);
-    if (known.has(key)) byPlatform[key] = text;
+    if (known.has(key)) byPlatform[key] = serverWords(text);
     else unattributed.push(`${key}: ${text}`);
   }
   return { byPlatform, unattributed };
@@ -172,8 +173,7 @@ export function WebsiteSocialPage() {
    */
   const summary = (ids: string[]) => {
     const names = SOCIAL_PLATFORMS.filter((p) => ids.includes(p.id)).map((p) => p.name);
-    const lead = names.length > 1 ? tr("Check the links for") : tr("Check the link for");
-    return `${lead} ${names.join(", ")}.`;
+    return tn(names.length, "Check the link for {{names}}.", "Check the links for {{names}}.", { names: names.join(", ") });
   };
 
   async function save() {

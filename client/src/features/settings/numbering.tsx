@@ -26,7 +26,7 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { numbering } from "@praxis/shared";
 import { errMsg } from "@/lib/use-resource";
@@ -371,7 +371,7 @@ export function NumberingEditor({
             readOnly={!mayEdit}
           />
         </Field>
-        <Field label={tr("Reset")} error={fieldErrors.reset}>
+        <Field label={trc("Reset", "numbering")} error={fieldErrors.reset}>
           <Select
             value={reset}
             onChange={(e) => patch({ reset: e.target.value as Reset })}
@@ -541,7 +541,7 @@ export function NumberingPage() {
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Document Numbering")}
-        description="How each document type is numbered: the company's Document Prefix, then the code, the year and the counter."
+        description={tr("How each document type is numbered: the company's Document Prefix, then the code, the year and the counter.")}
       />
       {/* The Settings tab strip on a phone, where the ribbon has none. */}
       <HubTabs />

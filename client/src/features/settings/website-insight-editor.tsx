@@ -50,7 +50,7 @@ import { fileToDataUrl } from "@/lib/image-compress";
 import { Callout } from "@/components/ui/callout";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { slug as suggestSlug, isValidSlug } from "@/lib/slug";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import { useCan } from "@/lib/route-access";
 import { SameInTestAndLive } from "./website-nav";
@@ -399,7 +399,7 @@ export function WebsiteInsightEditorPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Insights" to="/settings/website/articles" />}
         title={data ? api.headline(data) || tr("Article") : tr("Article")}
-        description="What it is called, where it lives on your site, and what it says."
+        description={tr("What it is called, where it lives on your site, and what it says.")}
         action={
           <div className="flex items-center gap-3">
             <Pill tone={published ? "ok" : "mute"}>
@@ -426,8 +426,7 @@ export function WebsiteInsightEditorPage() {
            writer drafting a rewrite in the box and a writer publishing three
            half-finished paragraphs to their own site. */
         <Callout tone="warn" title={tr("This article is live")}>
-          Every save goes straight to your public site. To rework it out of
-          sight, unpublish it from the list first.
+          {tr("Every save goes straight to your public site. To rework it out of sight, unpublish it from the list first.")}
         </Callout>
       )}
 
@@ -454,7 +453,7 @@ export function WebsiteInsightEditorPage() {
        * field somebody brushes past while fixing a typo. */}
       <SettingsCard
         title={tr("What this is")}
-        desc="An announcement is an article with a different job: a partnership, a certification, a corridor opening. Publish one and you can pin it to the band under your home page's hero, where it shows its headline until the pin expires."
+        desc={tr("An announcement is an article with a different job: a partnership, a certification, a corridor opening. Publish one and you can pin it to the band under your home page's hero, where it shows its headline until the pin expires.")}
       >
         <Segmented<api.InsightKind>
           label={tr("Kind")}
@@ -486,14 +485,14 @@ export function WebsiteInsightEditorPage() {
       {data?.kind === "announcement" && (
         <SettingsCard
           title={tr("Home page")}
-          desc="Pinned announcements appear in the band under your hero, newest expiry first. At most five show at once, and the pin lapses on its own, so the band empties itself."
+          desc={tr("Pinned announcements appear in the band under your hero, newest expiry first. At most five show at once, and the pin lapses on its own, so the band empties itself.")}
         >
           <div className="flex flex-wrap items-center gap-3">
             {api.isPinned(data) ? (
               <>
                 <Pill tone="ok">{tr("On the home page")}</Pill>
                 <span className="text-sm text-muted-foreground">
-                  {tr("until") + " " + fmtDay(data.pinned_until)}
+                  {tv("until {{date}}", { date: fmtDay(data.pinned_until) })}
                 </span>
               </>
             ) : data.pinned_until ? (
@@ -532,7 +531,7 @@ export function WebsiteInsightEditorPage() {
 
       <SettingsCard
         title={tr("Headline and Address")}
-        desc="A headline in English or French is required; the other language is optional and the public page falls back to the one that exists."
+        desc={tr("A headline in English or French is required; the other language is optional and the public page falls back to the one that exists.")}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr("Headline (English)")}
@@ -544,7 +543,7 @@ export function WebsiteInsightEditorPage() {
           </Field>
           <Field
             label={tr("Address (English)")}
-            about="The last part of the article's URL, suggested from the headline until you type here."
+            about={tr("The last part of the article's URL, suggested from the headline until you type here.")}
             error={slugEnBad ? tr("Lowercase letters, digits and hyphens.") : undefined}
           >
             <Input className="font-mono" value={slugEn}
@@ -573,7 +572,7 @@ export function WebsiteInsightEditorPage() {
        * public site shows it from that day. Left empty, publishing stamps today. */}
       <SettingsCard
         title={tr("Byline and Date")}
-        desc="The name and role printed under the headline, as they were on the article's date, and the date it prints with. A future date schedules the article: it is published but stays off the site until that day."
+        desc={tr("The name and role printed under the headline, as they were on the article's date, and the date it prints with. A future date schedules the article: it is published but stays off the site until that day.")}
       >
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={tr("Byline")}>
@@ -592,7 +591,7 @@ export function WebsiteInsightEditorPage() {
         {draft.published_at && published &&
           new Date(`${draft.published_at}T12:00:00Z`).getTime() > Date.now() && (
             <Callout className="mt-3" tone="info" title={tr("Scheduled")}>
-              {tr("Published, and shown on your site from") + " " + fmtDay(`${draft.published_at}T12:00:00Z`) + "."}
+              {tv("Published, and shown on your site from {{date}}.", { date: fmtDay(`${draft.published_at}T12:00:00Z`) })}
             </Callout>
           )}
         <div className="mt-4">
@@ -631,7 +630,7 @@ export function WebsiteInsightEditorPage() {
 
       <SettingsCard
         title={tr("Cover image")}
-        desc="Shown on the Insights index and across the top of the article. Optional: an article without one reads as text, not as broken."
+        desc={tr("Shown on the Insights index and across the top of the article. Optional: an article without one reads as text, not as broken.")}
       >
         {editable && (
           <FileDrop
@@ -687,7 +686,7 @@ export function WebsiteInsightEditorPage() {
 
       <SettingsCard
         title={tr("Images in the article")}
-        desc="Drawn as a grid below the text, in the order here. They cannot be placed between paragraphs: the article body is plain text on purpose, so images live in one strip underneath."
+        desc={tr("Drawn as a grid below the text, in the order here. They cannot be placed between paragraphs: the article body is plain text on purpose, so images live in one strip underneath.")}
       >
         {editable && (
           <FileDrop
@@ -764,7 +763,7 @@ export function WebsiteInsightEditorPage() {
 
       <SettingsCard
         title={tr("The article")}
-        desc="The excerpt is the line under the headline on the Insights index. The body is the article itself."
+        desc={tr("The excerpt is the line under the headline on the Insights index. The body is the article itself.")}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr("Excerpt (English)")}>
@@ -778,7 +777,7 @@ export function WebsiteInsightEditorPage() {
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label={tr("Body (English)")}
-            hint="Plain text and simple markdown. Blank lines separate paragraphs.">
+            hint={tr("Plain text and simple markdown. Blank lines separate paragraphs.")}>
             <Textarea rows={16} value={draft.body_en}
               onChange={(e) => set("body_en", e.target.value)} />
           </Field>
@@ -791,11 +790,11 @@ export function WebsiteInsightEditorPage() {
 
       <SettingsCard
         title={tr("Tags and search")}
-        desc="Tags filter the Insights index. The search fields are what a search engine and a shared link show; left blank, the headline and excerpt are used."
+        desc={tr("Tags filter the Insights index. The search fields are what a search engine and a shared link show; left blank, the headline and excerpt are used.")}
       >
-        <Field label={tr("Tags")} hint="Separated by commas.">
+        <Field label={tr("Tags")} hint={tr("Separated by commas.")}>
           <Input value={draft.tags} onChange={(e) => set("tags", e.target.value)}
-            placeholder="douane, transit, conteneur" />
+            placeholder={tr("customs, transit, container")} />
         </Field>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label={tr("Search Title (English)")}>
@@ -842,8 +841,8 @@ export function WebsiteInsightEditorPage() {
         onConfirm={() => void onRemoveCover()}
         body={
           published
-            ? "It comes off the live article straight away. The file is archived, not deleted, but you would upload it again to put it back."
-            : "The file is archived, not deleted, but you would upload it again to put it back."
+            ? tr("It comes off the live article straight away. The file is archived, not deleted, but you would upload it again to put it back.")
+            : tr("The file is archived, not deleted, but you would upload it again to put it back.")
         }
       />
 
@@ -857,7 +856,7 @@ export function WebsiteInsightEditorPage() {
           setLeaving(false);
           nav("/settings/website/articles");
         }}
-        body="The edits you have made to this article have not been saved and will be lost."
+        body={tr("The edits you have made to this article have not been saved and will be lost.")}
       />
     </section>
   );

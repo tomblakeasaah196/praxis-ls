@@ -38,7 +38,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Select } from "@/components/ui/select";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -183,7 +183,7 @@ export function WebsitePartnersPage() {
       <div className="space-y-5">
         <PageHeader
           eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-          title={tr("Proof")}
+          title={trc("Proof", "site")}
           description={tr("Carriers, clients and memberships, and the certifications you publish.")}
           action={
             can("edit") && (
@@ -377,7 +377,7 @@ export function WebsitePartnersPage() {
                         onSave={(url) => run(() => api.updateCredential(c.credential_id, { url }))}
                       />
                     </Field>
-                    <Field label={tr("Issued")}>
+                    <Field label={trc("Issued", "date")}>
                       <DateOnBlur
                         value={c.issued_on}
                         disabled={!editable}

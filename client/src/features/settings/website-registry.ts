@@ -16,7 +16,7 @@
  * The Wording screen does not list them: the card is where that sentence is
  * written, and the standard wording shows as the card field's placeholder.
  */
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import type { SiteSwitches } from "@/lib/site-settings-api";
 
 export type WebsitePageKey =
@@ -74,7 +74,7 @@ export const WEBSITE_PAGES: WebsitePageDef[] = [
     bands: ["hero", "figures", "how", "closing"],
     switches: ["case_notes", "corridors"],
   },
-  { key: "about", label: () => tr("About"), path: "/about", seo: true, slots: ["about-hero"], bands: [], switches: [] },
+  { key: "about", label: () => trc("About", "page"), path: "/about", seo: true, slots: ["about-hero"], bands: [], switches: [] },
   { key: "services", label: () => tr("Services"), path: "/services", seo: true, slots: ["services-hero"], bands: [], switches: [] },
   {
     key: "partners",
@@ -88,17 +88,17 @@ export const WEBSITE_PAGES: WebsitePageDef[] = [
   { key: "trust", label: () => tr("Trust"), path: "/trust", seo: true, slots: ["trust-hero"], bands: ["hero"], switches: [] },
   {
     key: "careers",
-    label: () => tr("Careers"),
+    label: () => trc("Careers", "page"),
     path: "/careers",
     seo: true,
     slots: ["careers-hero"],
     bands: ["lookingFor"],
     switches: ["careers_in_header"],
   },
-  { key: "insights", label: () => tr("Insights"), path: "/insights", seo: true, slots: ["insights-hero"], bands: [], switches: [] },
+  { key: "insights", label: () => trc("Insights", "site"), path: "/insights", seo: true, slots: ["insights-hero"], bands: [], switches: [] },
   { key: "contact", label: () => tr("Contact"), path: "/contact", seo: true, slots: ["contact-hero"], bands: [], switches: [] },
-  { key: "track", label: () => tr("Track"), path: "/track", seo: true, slots: ["track-hero"], bands: [], switches: [] },
-  { key: "quote", label: () => tr("Quote"), path: "/quote", seo: true, slots: ["quote-hero"], bands: [], switches: [] },
+  { key: "track", label: () => trc("Track", "page"), path: "/track", seo: true, slots: ["track-hero"], bands: [], switches: [] },
+  { key: "quote", label: () => trc("Quote", "page"), path: "/quote", seo: true, slots: ["quote-hero"], bands: [], switches: [] },
   {
     key: "portfolio",
     label: () => tr("Our Work"),
@@ -108,7 +108,7 @@ export const WEBSITE_PAGES: WebsitePageDef[] = [
     bands: [],
     switches: ["portfolio"],
   },
-  { key: "verify", label: () => tr("Verify"), path: "/verify", seo: true, slots: ["verify-hero"], bands: [], switches: [] },
+  { key: "verify", label: () => trc("Verify", "page"), path: "/verify", seo: true, slots: ["verify-hero"], bands: [], switches: [] },
   // The Impressum and the privacy policy: Master Data and Documents hold the
   // words, and the head has no meta for either, so only the photographs here.
   { key: "legal", label: () => tr("Legal"), path: "/legal", seo: false, slots: ["impressum-hero", "privacy-hero"], bands: [], switches: [] },

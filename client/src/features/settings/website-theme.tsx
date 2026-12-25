@@ -53,8 +53,10 @@ import { Input } from "@/components/ui/input";
 import { SettingsCard, Field, Segmented, ColorRow } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
 import { Select } from "@/components/ui/select";
-import { tr } from "@/lib/i18n";
+import { tr, trc, trx, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
+import { num } from "@/lib/format";
+import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/site-settings-api";
 import { auditTheme, type ContrastRow } from "@praxis/shared/design/palette";
 // The SAME schema the API validates with. Not belt-and-braces: without it the
@@ -73,7 +75,21 @@ const ROLE_LABEL: Record<string, string> = {
   mono: "Figures",
 };
 
-/** Font ids are stable; their human names are not worth a second registry. */
+/** The name each value has on this screen, for the message when one is refused. */
+const FIELD_LABEL: Record<string, string> = {
+  primary_hex: "Accent",
+  secondary_hex: "Secondary",
+  tertiary_hex: "Third", // @french:keep drawn with trc(…, "colour")
+  radius_px: "Corner Radius",
+  default_mode: "Theme on First Visit",
+};
+const fieldLabel = (key: string): string =>
+  key.startsWith("font_") ? trc(ROLE_LABEL[key.slice(5)] ?? "Type", "font")
+  : key === "tertiary_hex" ? trc("Third", "colour")
+  : tr(FIELD_LABEL[key] ?? key);
+
+const MODE_LABEL = { sea: "Sea", air: "Air", road: "Road", rail: "Rail" } as const;
+
 const FONT_NAME: Record<string, string> = {
   archivo: "Archivo",
   "ibm-plex-sans": "IBM Plex Sans",
@@ -138,7 +154,7 @@ function Preview({
               className="inline-flex h-7 items-center rounded border px-3 text-xs font-semibold"
               style={{ borderColor: tokens["--input"], color: tokens["--foreground"] }}
             >
-              {tr("Track")}
+              {trc("Track", "page")}
             </span>
           </div>
           {/* The four transport colours, harmonised into this palette. They are
@@ -150,7 +166,7 @@ function Preview({
                 key={m}
                 className="h-1.5 flex-1 rounded-full"
                 style={{ background: `rgb(${tokens[`--mode-${m}`]})` }}
-                title={m}
+                title={tr(MODE_LABEL[m])}
               />
             ))}
           </div>
@@ -171,13 +187,13 @@ function ContrastReport({ tokens, label }: { tokens: Record<string, string>; lab
       </p>
       {failing.length === 0 ? (
         <p className="text-xs text-ok">
-          {rows.length} {tr("text and interface pairs clear WCAG AA.")}
+          {tv("{{n}} text and interface pairs clear WCAG AA.", { n: rows.length })}
         </p>
       ) : (
         <ul className="space-y-1 text-xs text-bad">
           {failing.map((r: ContrastRow) => (
             <li key={`${r.fg}${r.bg}`}>
-              {r.fg} {tr("on")} {r.bg}: {r.ratio}:1 ({tr("needs")} {r.required}:1)
+              {tv("{{fg}} on {{bg}}: {{ratio}}:1 (needs {{required}}:1)", { fg: r.fg, bg: r.bg, ratio: num(r.ratio), required: num(r.required) })}
             </li>
           ))}
         </ul>
@@ -231,7 +247,11 @@ export function WebsiteThemePage() {
     const parsed = siteSettings.theme.safeParse(form);
     if (!parsed.success) {
       const first = Object.entries(parsed.error.flatten().fieldErrors)[0];
-      setSaveError(first ? `${first[0]}: ${(first[1] as string[])[0]}` : tr("Check the values above."));
+      setSaveError(
+        first
+          ? tv("{{field}}: {{problem}}", { field: fieldLabel(first[0]), problem: serverWords((first[1] as string[])[0]) })
+          : tr("Check the values above."),
+      );
       setSaved(false);
       return;
     }
@@ -301,7 +321,7 @@ export function WebsiteThemePage() {
                   onChange={(v) => set("secondary_hex", v)}
                 />
               </Field>
-              <Field label={tr("Third")}>
+              <Field label={trc("Third", "colour")}>
                 <ColorRow
                   token="--tertiary"
                   value={form.tertiary_hex ?? ""}
@@ -323,22 +343,19 @@ export function WebsiteThemePage() {
               <ul className="space-y-1 text-sm">
                 {preview.corrections.map((c, i) => (
                   <li key={i}>
-                    {c.reason === "accent-as-text" ? (
-                      <>
-                        <strong>{c.theme === "light" ? tr("Light theme") : tr("Dark theme")}:</strong>{" "}
-                        {tr("your accent")} <code>{c.from}</code> {tr("measures")} {c.fromRatio}:1{" "}
-                        {tr("as text and fails the 4.5:1 readability floor, so text uses")}{" "}
-                        <code>{c.to}</code> {tr("at")} {c.toRatio}:1.{" "}
-                        {tr("Fills still use your exact colour.")}
-                      </>
-                    ) : (
-                      <>
-                        <strong>{c.theme === "light" ? tr("Light theme") : tr("Dark theme")}:</strong>{" "}
-                        {tr("neither black nor white was readable on")} <code>{c.from}</code>,{" "}
-                        {tr("so the fill was deepened to")} <code>{c.to}</code>{" "}
-                        {tr("to keep its label legible.")}
-                      </>
-                    )}
+                    {c.reason === "accent-as-text"
+                      ? trx("{{theme}}: your accent {{from}} measures {{ratio}}:1 as text and fails the 4.5:1 readability floor, so text uses {{to}} at {{newRatio}}:1. Fills still use your exact colour.", {
+                          theme: <strong>{c.theme === "light" ? tr("Light theme") : tr("Dark theme")}</strong>,
+                          from: <code>{c.from}</code>,
+                          ratio: num(c.fromRatio),
+                          to: <code>{c.to}</code>,
+                          newRatio: num(c.toRatio),
+                        })
+                      : trx("{{theme}}: neither black nor white was readable on {{from}}, so the fill was deepened to {{to}} to keep its label legible.", {
+                          theme: <strong>{c.theme === "light" ? tr("Light theme") : tr("Dark theme")}</strong>,
+                          from: <code>{c.from}</code>,
+                          to: <code>{c.to}</code>,
+                        })}
                   </li>
                 ))}
               </ul>
@@ -346,19 +363,20 @@ export function WebsiteThemePage() {
           )}
 
           <SettingsCard
-            title={tr("Type")}
+            title={trc("Type", "typeface")}
             desc={tr("Only faces your public site self-hosts, so what you pick is what every visitor renders.")}
           >
             <div className="grid gap-4 sm:grid-cols-3">
               {(["display", "body", "mono"] as const).map((role) => (
-                <Field key={role} label={tr(ROLE_LABEL[role])}>
+                <Field key={role} label={trc(ROLE_LABEL[role], "font")}>
                   <Select
                     value={form[`font_${role}` as const] as string}
                     onChange={(e) => set(`font_${role}` as never, e.target.value as never)}
-                    aria-label={tr(ROLE_LABEL[role])}
+                    aria-label={trc(ROLE_LABEL[role], "font")}
                   >
                     {SITE_FONT_ROLES[role].map((id: string) => (
                       <option key={id} value={id}>
+                        {/* @french:keep the name of a typeface */}
                         {FONT_NAME[id] ?? id}
                       </option>
                     ))}

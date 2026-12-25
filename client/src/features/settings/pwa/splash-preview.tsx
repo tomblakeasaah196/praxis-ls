@@ -19,6 +19,7 @@ import * as React from "react";
 import { SplashScreen } from "@/components/splash-screen";
 import { PhoneFrame } from "./previews";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 import type { EffectivePwa } from "@/lib/pwa-config";
 
 const SIMULATED_BOOT_MS = 900;
@@ -28,7 +29,7 @@ export function SplashPreview({ cfg }: { cfg: EffectivePwa }) {
   const [run, setRun] = React.useState(0);
   return (
     <div className="flex flex-col items-center gap-3">
-      <PhoneFrame caption="Boot splash">
+      <PhoneFrame caption={tr("Boot splash")}>
         <SplashRun key={run} cfg={cfg} />
       </PhoneFrame>
       <Button
@@ -37,7 +38,7 @@ export function SplashPreview({ cfg }: { cfg: EffectivePwa }) {
         size="sm"
         onClick={() => setRun((n) => n + 1)}
       >
-        Replay
+        {tr("Replay")}
       </Button>
     </div>
   );

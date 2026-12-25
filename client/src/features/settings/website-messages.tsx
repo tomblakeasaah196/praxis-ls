@@ -31,8 +31,9 @@ import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
+import { serverWords } from "@/lib/server-words";
 import { tenant } from "@/lib/api-client";
 import { useCan } from "@/lib/route-access";
 import { WebsiteQuotePortsCard } from "./website-quote-ports";
@@ -132,6 +133,7 @@ export function WebsiteFormsCard() {
     try {
       await tenant("/settings/website_messages/delivery", { method: "PUT", body: { value: parsed.data } });
       if (password.trim()) {
+        // @french:keep the name it is stored under
         await saveSecret("website_smtp_pass", "smtp", "Website sending mailbox", password);
         setPassword("");
         setPasswordSaved(true);
@@ -149,7 +151,7 @@ export function WebsiteFormsCard() {
     setBusy("test");
     try {
       const out = await tenant<{ to: string }>("/intake/website-mail/test", { method: "POST" });
-      setNotice({ tone: "ok", text: `${tr("Test message sent to")} ${out?.to || form.inbox}.` });
+      setNotice({ tone: "ok", text: tv("Test message sent to {{address}}.", { address: out?.to || form.inbox }) });
     } catch (e) {
       setNotice({ tone: "bad", text: errMsg(e) });
     } finally {
@@ -168,6 +170,7 @@ export function WebsiteFormsCard() {
       }
       await tenant("/settings/website_messages/turnstile", { method: "PUT", body: { value: parsed.data } });
       if (secret.trim()) {
+        // @french:keep the name it is stored under
         await saveSecret("turnstile_secret", "turnstile", "Website spam check", secret.trim());
         setSecret("");
         setSecretIsSaved(true);
@@ -187,7 +190,7 @@ export function WebsiteFormsCard() {
       const out = await tenant<{ ok?: boolean; error?: string }>("/settings/integration_secret/turnstile_secret/test", { method: "POST" });
       setNotice(out?.ok
         ? { tone: "ok", text: tr("Cloudflare accepted the secret key.") }
-        : { tone: "bad", text: out?.error || tr("The secret key could not be checked.") });
+        : { tone: "bad", text: (out?.error && serverWords(out.error)) || tr("The secret key could not be checked.") });
     } catch (e) {
       setNotice({ tone: "bad", text: errMsg(e) });
     } finally {
@@ -229,7 +232,7 @@ export function WebsiteFormsCard() {
                 onChange={(e) => set("inbox", e.target.value)}
               />
             </Field>
-            {fieldErrors.inbox && <p className="text-sm text-[var(--bad)]">{fieldErrors.inbox}</p>}
+            {fieldErrors.inbox && <p className="text-sm text-[var(--bad)]">{serverWords(fieldErrors.inbox)}</p>}
           </div>
         </SettingsCard>
 
@@ -275,7 +278,7 @@ export function WebsiteFormsCard() {
                 onChange={(e) => set("smtp_host", e.target.value)}
               />
             </Field>
-            <Field label={tr("Port")}>
+            <Field label={trc("Port", "smtp")}>
               <Input
                 inputMode="numeric"
                 autoComplete="off"
@@ -310,7 +313,7 @@ export function WebsiteFormsCard() {
             </Field>
           </div>
           {Object.entries(fieldErrors).filter(([k, v]) => v && k !== "inbox" && k !== "site_key").map(([k, v]) => (
-            <p key={k} className="mt-2 text-sm text-[var(--bad)]">{v}</p>
+            <p key={k} className="mt-2 text-sm text-[var(--bad)]">{serverWords(v)}</p>
           ))}
           {editable && (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -339,7 +342,7 @@ export function WebsiteFormsCard() {
             <Field label={tr("Site Key")}>
               <Input
                 autoComplete="off"
-                placeholder="0x4AAAAAAA…"
+                placeholder="0x4AAAAAAA…" // @french:keep what a key looks like
                 value={siteKey}
                 disabled={loading || !editable}
                 onChange={(e) => {

@@ -2863,7 +2863,7 @@
       "id": "hub_settings",
       "route": "/settings",
       "title": "Settings & Admin",
-      "title_fr": "Paramètres & admin",
+      "title_fr": "Paramètres et administration",
       "synonyms": ["settings", "paramètres", "admin", "administration", "configuration"]
     }
   ],

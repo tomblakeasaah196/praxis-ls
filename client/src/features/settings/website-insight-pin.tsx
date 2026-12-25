@@ -67,7 +67,7 @@ export function PinDialog({
       open
       onClose={onClose}
       title={pinned ? tr("Change how long this stays up") : tr("Pin to the home page")}
-      description="Pinned announcements appear in the band under your hero, newest expiry first. At most five show at once."
+      description={tr("Pinned announcements appear in the band under your hero, newest expiry first. At most five show at once.")}
     >
       <form
         className="space-y-4"
@@ -81,7 +81,7 @@ export function PinDialog({
           label={tr("Show It Until")}
           required
           /* @prose:keep the pin lapses by itself; the article stays published. */
-          hint="It leaves the home page on its own. The article stays published."
+          hint={tr("It leaves the home page on its own. The article stays published.")}
         >
           <DateField
             min={tomorrow()}

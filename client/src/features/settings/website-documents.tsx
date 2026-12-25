@@ -27,9 +27,10 @@ import { Segmented } from "@/components/ui/segmented";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
+import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/site-brand-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -43,7 +44,7 @@ const STATUS: Record<api.DocumentStatus, { label: () => string; tone: Tone }> = 
 const LANGS: { value: api.DocumentLang; label: string }[] = [
   { value: "en", label: "English" },
   { value: "fr", label: "Français" },
-  { value: "de", label: "Deutsch" },
+  { value: "de", label: "Deutsch" }, // @french:keep a language names itself,
 ];
 
 const BLANK: api.DocumentDraft = {
@@ -151,7 +152,7 @@ function Editor({
     const saved = await save();
     if (!saved) return;
     const ok = await confirm({
-      title: `${tr("Publish")} ${titleOf(saved)}?`,
+      title: tv("Publish {{name}}?", { name: titleOf(saved) }),
       body: tr("Visitors will read this version on the website and can download it as a PDF. Later edits stay in draft until you publish again."),
       confirmLabel: tr("Publish"),
     });
@@ -171,7 +172,7 @@ function Editor({
   async function withdraw() {
     if (!doc) return;
     const ok = await confirm({
-      title: `${tr("Take")} ${titleOf(doc)} ${tr("off the website?")}`,
+      title: tv("Take {{name}} off the website?", { name: titleOf(doc) }),
       body: tr("Its page and its PDF stop being available, and any link to them shows the not-found page. The draft is kept."),
       confirmLabel: tr("Withdraw Document"),
       destructive: true,
@@ -191,7 +192,7 @@ function Editor({
   async function remove() {
     if (!doc) return;
     const ok = await confirm({
-      title: `${tr("Delete")} ${titleOf(doc)}?`,
+      title: tv("Delete {{name}}?", { name: titleOf(doc) }),
       body: tr("The draft is deleted for good. This cannot be undone."),
       confirmLabel: tr("Delete Document"),
       destructive: true,
@@ -246,7 +247,7 @@ function Editor({
               set("doc_key", e.target.value);
             }}
           />
-          {errors.doc_key ? <p role="alert" className="text-xs text-destructive">{errors.doc_key}</p> : null}
+          {errors.doc_key ? <p role="alert" className="text-xs text-destructive">{serverWords(errors.doc_key)}</p> : null}
         </Field>
         <Field label={tr("Kind")}>
           <Segmented<api.DocumentKind>
@@ -259,7 +260,7 @@ function Editor({
             onChange={(v) => set("kind", v)}
           />
         </Field>
-        <Field label={tr("Order")} about={tr("Lower numbers are listed first on the Trust and Compliance page.")}>
+        <Field label={trc("Order", "sort")} about={tr("Lower numbers are listed first on the Trust and Compliance page.")}>
           <Input
             type="number"
             min={0}
@@ -291,7 +292,7 @@ function Editor({
         <Segmented<api.DocumentLang>
           label={tr("Language")}
           value={lang}
-          options={LANGS}
+          options={LANGS} // @french:keep a language names itself
           onChange={setLang}
         />
       </div>
@@ -299,7 +300,7 @@ function Editor({
       <div className="mt-4 grid gap-4">
         <Field label={tr("Title")}>
           <Input value={t(`title_${lang}`)} maxLength={160} disabled={locked} onChange={(e) => set(`title_${lang}` as keyof api.DocumentDraft, e.target.value)} />
-          {errors[`title_${lang}`] ? <p role="alert" className="text-xs text-destructive">{errors[`title_${lang}`]}</p> : null}
+          {errors[`title_${lang}`] ? <p role="alert" className="text-xs text-destructive">{serverWords(errors[`title_${lang}`])}</p> : null}
         </Field>
         <Field
           label={tr("Summary")}
@@ -308,7 +309,7 @@ function Editor({
           <Textarea rows={2} value={t(`summary_${lang}`)} maxLength={600} disabled={locked} onChange={(e) => set(`summary_${lang}` as keyof api.DocumentDraft, e.target.value)} />
         </Field>
         <Field
-          label={tr("Body")}
+          label={trc("Body", "text")}
           about={tr("Plain text with light formatting: ## for a heading, - for a bullet, **bold**, *italic*, [a link](https://example.com). A line ending in two spaces keeps its line break.")}
         >
           <Textarea
