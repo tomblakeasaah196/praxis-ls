@@ -142,7 +142,7 @@ export function ApprovalsPage() {
   const columns: Column<ApprovalTask>[] = [
     {
       key: "entity_ref",
-      label: tr("Item"),
+      label: trc("Item", "approval"),
       render: (r) => {
         const { title, sub } = entityLabel(r);
         // The item's name opens the record being approved, for whoever may

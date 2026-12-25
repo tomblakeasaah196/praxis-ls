@@ -14,15 +14,15 @@ Voici les rôles avec lesquels démarre une nouvelle entreprise. Votre entrepris
 
 | Rôle | Ouvre | Peut modifier |
 |---|---|---|
-| CEO | Tous les onglets | Tout. Le CEO passe tous les contrôles : son accès ne peut pas être limité |
+| CEO | Tous les onglets | Tout. Le CEO a d'office tous les accès : son accès ne peut pas être limité |
 | Super Admin | Tous les onglets | Les circuits d'approbation ; les utilisateurs, leurs rôles (tous sauf CEO) et leur accès aux agences ; le nom des rôles ; l'accès au portail ; les alertes de conformité. Consulte l'Audit Log et AI Control |
 | Management | Tous les onglets sauf l'Audit Log | Rien ici : il consulte |
 | Operations, Sales, Human Resources, Fleet, Procurement, Warehouse | **Overview** et **Compliance Flags** | Les alertes de conformité : importer, demander, dispenser |
 | Finance, Accountant | **Overview** et **Compliance Flags** | Rien ici : il consulte |
 
 Deux choses restent au CEO sur une nouvelle entreprise, parce qu'elles décident de ce que tous les autres
-peuvent faire : ce qu'un rôle peut faire ([Modifier ce qu'un rôle peut faire](#ctl-role-access)), et l'accès en
-plus et les habilitations d'une personne ([Donner un accès à quelqu'un](#ctl-user-access)). Le CEO peut le
+peuvent faire : ce qu'un rôle peut faire ([Modifier ce qu'un rôle peut faire](#ctl-role-access)), et les accès
+supplémentaires et les habilitations d'une personne ([Donner un accès à quelqu'un](#ctl-user-access)). Le CEO peut le
 confier à un autre rôle, dans Roles, sur la ligne *Control: Users & Roles*, au niveau **Approve**
 (« Approuver »).
 
@@ -66,7 +66,7 @@ modification ([Confirmer une modification](#ai-confirm)). Cette section décrit 
 |---|---|
 | **Item** | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Appuyez dessus pour ouvrir la fiche |
 | **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)) |
-| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« Sur sa fiche ») quand elle se décide sur son propre écran |
+| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« Sur son écran ») quand elle se décide sur son propre écran |
 | **Raised By** (« Soumis par ») | Qui a demandé. **You** (« Vous ») quand c'est vous |
 | **Amount · XAF** | Son montant, quand elle en a un |
 | **Waiting Since** (« En attente depuis ») | Quand elle est arrivée |
@@ -120,7 +120,7 @@ qui peut attendre une décision, par exemple une demande de congé, une paie ou 
 | **Steps** (« Étapes ») | Qui décide, dans l'ordre |
 | **Status** (« Statut ») | **On** (« Activé »), **Off** (« Désactivé ») ou **No Chain Yet** |
 | **Waiting** (« En attente ») | Combien de demandes s'y trouvent en ce moment |
-| **Needs No Approval** (« Aucune approbation ») | Désactive l'événement ([Désactiver ou réactiver l'approbation](#ctl-chain-none)) |
+| **Needs No Approval** (« Ne plus exiger d'approbation ») | Désactive l'événement ([Désactiver ou réactiver l'approbation](#ctl-chain-none)) |
 | **No Approval Needed** (« Aucune approbation requise ») | Sous la liste : les événements qui passent sans contrôle, chacun avec **Needs Approval** (« Exiger une approbation ») |
 
 Un circuit s'applique dans LIVE comme dans TEST. Une modification enregistrée dans LIVE est copiée dans TEST.
@@ -181,7 +181,7 @@ qu'il n'est pas réactivé.
 
 ### Désactiver ou réactiver l'approbation {#ctl-chain-none needs="MOD-67 edit"}
 
-1. Sur la ligne de l'événement, appuyez sur **Needs No Approval** (« Aucune approbation »).
+1. Sur la ligne de l'événement, appuyez sur **Needs No Approval** (« Ne plus exiger d'approbation »).
 2. Lisez ce que cela signifie et appuyez sur **Needs No Approval**.
 
 > **Important:** À partir de là, cet événement passe sans que personne ne le contrôle. Les demandes qui
@@ -286,8 +286,8 @@ Users liste toutes les personnes qui se connectent à Praxis dans votre entrepri
 | **2FA** | **On** quand la personne utilise une application d'authentification |
 | **Last Sign-in** | Sa dernière connexion |
 | **Edit** (« Modifier ») | Son nom, son e-mail, son nom d'utilisateur, son statut et sa fiche d'employé ([Ajouter un utilisateur](#ctl-user-new)) |
-| **Access** (« Accès ») | Sa page : rôles, accès en plus, habilitations, agences et sessions ([Donner un accès à quelqu'un](#ctl-user-access)) |
-| Le ⋮ | **Send Invitation** (« Envoyer l'invitation »), **Set Password** (« Définir le mot de passe »), **Reset Authenticator** (« Réinitialiser l'authentificateur ») et **Remove User** (« Retirer l'utilisateur ») |
+| **Access** (« Accès ») | Sa page : rôles, accès supplémentaires, habilitations, agences et sessions ([Donner un accès à quelqu'un](#ctl-user-access)) |
+| Le ⋮ | **Send Invitation** (« Envoyer l'invitation »), **Set Password** (« Définir le mot de passe »), **Reset Authenticator** (« Réinitialiser l'application d'authentification ») et **Remove User** (« Retirer l'utilisateur ») |
 
 Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes personnes.
 
@@ -322,11 +322,11 @@ Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace e
    Sa page s'ouvre. ![L'accès d'une personne](shot:ctl-user-access)
 2. {needs="MOD-67 edit"} Sous **Roles** (« Rôles »), appuyez sur un rôle pour le donner ou le retirer, puis
    appuyez sur **Save Roles**. Vous pouvez donner tous les rôles sauf CEO.
-3. {needs="MOD-67 approve"} Sous **Extra Access** (« Accès en plus »), donnez à cette personne seule plus que
+3. {needs="MOD-67 approve"} Sous **Extra Access** (« Accès supplémentaires »), donnez à cette personne seule plus que
    ce que donnent ses rôles : une famille ou un module au niveau **View** (« Voir »), **Work** (« Travail »),
    **Approve** ou **Full** (« Complet »). **Copy access from…** (« Copier l'accès de… ») lui donne exactement
-   les rôles et l'accès en plus d'une autre personne.
-4. {needs="MOD-67 approve"} Sous **Signing Authorities** (« Pouvoirs de signature »), appuyez sur une
+   les rôles et les accès supplémentaires d'une autre personne.
+4. {needs="MOD-67 approve"} Sous **Signing Authorities** (« Habilitations de signature »), appuyez sur une
    habilitation pour la donner : **Validating Authority** et **Signing Authority** sont celles que l'étape d'un
    circuit d'approbation peut demander.
 5. {needs="MOD-67 edit"} Sous **Branch Access** (« Accès aux agences »), appuyez sur les agences et les
@@ -338,7 +338,7 @@ Trois choses ne sont jamais permises, qui que vous soyez : modifier votre propre
 **This Is You**), donner plus que ce que vous avez vous-même sur un module, et modifier l'accès d'un rôle que
 vous avez. Demandez à un autre administrateur.
 
-La page du CEO indique **Always Full Access** (« Accès complet, toujours ») : le CEO passe tous les contrôles.
+La page du CEO indique **Always Full Access** (« Accès complet permanent ») : le CEO a d'office tous les accès.
 
 [Vidéo : donner des accès à une personne](video:ctl1-people-and-access@03:19)
 
@@ -363,7 +363,7 @@ après trop de mots de passe incorrects ; vous pouvez aussi le choisir vous-mêm
   nouvelle personne dont le lien a expiré, ou pour quelqu'un qui a oublié son mot de passe.
 - **Set Password** (« Définir le mot de passe ») en fixe un pour la personne. Elle doit le changer.
   Préférez l'invitation : ainsi personne d'autre qu'elle ne le connaît.
-- **Reset Authenticator** (« Réinitialiser l'authentificateur »), quand elle a perdu le téléphone qui
+- **Reset Authenticator** (« Réinitialiser l'application d'authentification »), quand elle a perdu le téléphone qui
   porte son application d'authentification : elle se connecte avec son seul mot de passe jusqu'à ce qu'elle
   en configure une nouvelle.
 
@@ -413,7 +413,7 @@ Quand l'e-mail d'une personne change, Praxis écrit aussi à l'ancienne adresse,
 ## Rôles {#ctl-roles screen=/control/roles}
 
 Un rôle est un métier, et ce qu'il peut faire dans Praxis. Une personne reçoit ce que ses rôles donnent, plus
-tout accès en plus donné à elle seule.
+tout accès supplémentaire donné à elle seule.
 
 ![La liste Roles](shot:ctl-roles)
 
@@ -421,7 +421,7 @@ tout accès en plus donné à elle seule.
 |---|---|
 | **Role** (« Rôle ») | Son nom |
 | **Description** | À quoi il sert |
-| **Origin** (« Origine ») | **Starter** (« De départ »), un rôle avec lequel démarre une nouvelle entreprise, ou **Yours** (« Le vôtre »), un rôle créé par votre entreprise |
+| **Origin** (« Origine ») | **Starter** (« Fourni par défaut »), un rôle avec lequel démarre une nouvelle entreprise, ou **Yours** (« Le vôtre »), un rôle créé par votre entreprise |
 | **Open** (« Ouvrir ») | Sa page : ce qu'il peut faire, les champs qu'il ne voit pas et son bandeau de la Control Tower |
 
 [Vidéo : la liste des rôles](video:ctl1-people-and-access@04:59)
@@ -468,7 +468,7 @@ personne a plusieurs rôles, le plus strict s'applique.
 
 Une personne qui ne peut pas modifier ce que font les rôles voit **Read Only** (« Lecture seule ») au-dessus
 des niveaux : elle peut toujours donner le rôle à des personnes dans Users. Le rôle CEO indique
-**Always Full Access** (« Accès complet, toujours ») et ne peut pas être limité.
+**Always Full Access** (« Accès complet permanent ») et ne peut pas être limité.
 
 [Vidéo : copier les accès d'un rôle](video:ctl1-people-and-access@05:45)
 
@@ -707,7 +707,7 @@ dans la même fenêtre, active ou désactive les suggestions de Praxis AI.
 
 ```legend ctl-roles
 1: Crée un rôle
-2: De départ ou le vôtre
+2: Fourni par défaut ou le vôtre
 3: Ce que le rôle peut faire
 ```
 

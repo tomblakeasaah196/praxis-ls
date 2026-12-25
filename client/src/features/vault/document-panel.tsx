@@ -20,6 +20,7 @@ import {
   documentVersions,
   expiryState,
   rowName,
+  typeName,
   type ActivityRow,
   type LibraryRow,
 } from "@/lib/document-library-api";
@@ -70,7 +71,7 @@ function DocumentActivity({ docId }: { docId: string }) {
         {lines.rows.map((a) => (
           <li key={a.activity_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="min-w-0 truncate">
-              <span className="font-medium">{tr(ACTIVITY_LABEL[a.action])}</span>
+              <span className="font-medium">{trc(ACTIVITY_LABEL[a.action], "document")}</span>
               {a.user_name ? ` · ${a.user_name}` : ""}
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">{dateTimeFmt(a.created_at)}</span>
@@ -210,7 +211,7 @@ export function DocumentPanel({
           {row.status ? <StatusPill status={row.status} /> : null}
           {row.signed ? <Pill tone="ok">{tr("Signed")}</Pill> : null}
           <ExpiryPill expires={row.expires} />
-          {row.type_label ? <span>{row.type_label}</span> : null}
+          {row.type_label ? <span>{typeName(row)}</span> : null}
           {!mail && row.area_label ? <span>· {areaLabel(row)}</span> : null}
         </div>
       </div>

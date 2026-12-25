@@ -32,6 +32,7 @@ import {
   libraryTiles,
   libraryTypes,
   rowName,
+  typeName,
   type ActivityAction,
   type ActivityRow,
   type Area,
@@ -80,7 +81,7 @@ const views = () => [
 const activityView = () => ({ value: "activity", label: tr("Activity") });
 const actionChips = () => [
   { value: "", label: tr("All") },
-  ...(Object.keys(ACTIVITY_LABEL) as ActivityAction[]).map((a) => ({ value: a, label: tr(ACTIVITY_LABEL[a]) })),
+  ...(Object.keys(ACTIVITY_LABEL) as ActivityAction[]).map((a) => ({ value: a, label: trc(ACTIVITY_LABEL[a], "document") })),
 ];
 const AREA_LABEL: Record<Area, string> = {
   finance: "Finance",
@@ -158,7 +159,7 @@ function DocumentIndexRow({
 }) {
   // A mail attachment names the client or supplier its sender belongs to
   // (matched on the sender's company domain when it arrived), then the email.
-  const sub = mail ? [r.party, r.mail_subject, dateFmt(r.created_at)] : [r.type_label, areaOf(r), dateFmt(r.created_at)];
+  const sub = mail ? [r.party, r.mail_subject, dateFmt(r.created_at)] : [typeName(r), areaOf(r), dateFmt(r.created_at)];
   const row = (
     <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
       <span className="flex min-w-0 flex-1 flex-col">
@@ -222,7 +223,7 @@ function MoreFilters({
             aria-label={tr("Document Type")}
             value={value.doc_type}
             onValueChange={(v) => set({ doc_type: v })}
-            options={[any, ...(types.data ?? []).map((t) => ({ value: t.code, label: t.label }))]}
+            options={[any, ...(types.data ?? []).map((t) => ({ value: t.code, label: typeName({ type_label: t.label, type_label_fr: t.label_fr }) }))]}
             placeholder={tr("Any")}
           />
         </Field>
@@ -333,9 +334,9 @@ function ActivityIndexRow({ a, selected, onOpen }: { a: ActivityRow; selected: b
   return (
     <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium">{a.doc_name || tr("Document")}</span>
+        <span className="truncate font-medium">{a.doc ? rowName(a.doc, tr("Document")) : a.doc_name || tr("Document")}</span>
         <span className="truncate text-xs text-muted-foreground">
-          {[tr(ACTIVITY_LABEL[a.action]), a.user_name, dateTimeFmt(a.created_at)].filter(Boolean).join(" · ")}
+          {[trc(ACTIVITY_LABEL[a.action], "document"), a.user_name, dateTimeFmt(a.created_at)].filter(Boolean).join(" · ")}
         </span>
       </span>
     </IndexRow>
@@ -585,7 +586,7 @@ export function DocumentsPage() {
               onClick={() => setFilters({ ...filters, expiry: filters.expiry === "soon" ? "" : "soon" })}
             />
             <KpiTile
-              label={tr("Signed")}
+              label={trc("Signed", "count")}
               value={tile("signed")}
               tone={filters.signed ? "ok" : "accent"}
               onClick={() => setFilters({ ...filters, signed: !filters.signed })}

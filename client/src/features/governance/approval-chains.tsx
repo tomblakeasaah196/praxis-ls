@@ -22,7 +22,7 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { approvalEventName, chainName, roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -747,7 +747,7 @@ function StepCard({
           {tr("More Conditions")}
           {!more && hasConditions && (
             <span className="text-foreground">
-              {": "}
+              {screenLang() === "fr" ? "\u00a0: " : ": "}
               {[
                 names.scope(step.scope_id),
                 step.capability_code ? tr(AUTHORITY[step.capability_code] || step.capability_code) : null,

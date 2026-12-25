@@ -16,7 +16,7 @@ const SCANS = {
     const { rows } = await client.query(
       "SELECT cost_entry_id, dossier_id, amount FROM cost_entry WHERE proof_vault_id IS NULL AND amount > 0",
     );
-    return rows.map((r) => ({ entity_ref: "cost_entry:" + r.cost_entry_id, message: "No proof for cost entry (" + r.amount + ") on dossier " + r.dossier_id }));
+    return rows.map((r) => ({ entity_ref: "cost_entry:" + r.cost_entry_id, message: "No proof for cost entry (" + r.amount + ") on dossier " + r.dossier_id })); // @french:keep the card says it in French: flagDetail(), compliance-words.ts
   },
   "procurement.unmatched": async (client) => {
     const { rows } = await client.query(
@@ -28,11 +28,11 @@ const SCANS = {
   },
   "regie.aged_unjustified": async (client) => {
     const { rows } = await client.query("SELECT regie_advance_id, amount FROM regie_advance WHERE state = 'AGED_UNJUSTIFIED'");
-    return rows.map((r) => ({ entity_ref: "regie_advance:" + r.regie_advance_id, message: "Aged unjustified advance (" + r.amount + ")" }));
+    return rows.map((r) => ({ entity_ref: "regie_advance:" + r.regie_advance_id, message: "Aged unjustified advance (" + r.amount + ")" })); // @french:keep the card says it in French: flagDetail(), compliance-words.ts
   },
   "disbursement.tax_violation": async (client) => {
     const { rows } = await client.query("SELECT line_id, entry_id FROM journal_line WHERE is_disbursement = true AND tax_code_id IS NOT NULL");
-    return rows.map((r) => ({ entity_ref: "journal_line:" + r.line_id, message: "Disbursement line carries a tax code (entry " + r.entry_id + ")" }));
+    return rows.map((r) => ({ entity_ref: "journal_line:" + r.line_id, message: "Disbursement line carries a tax code (entry " + r.entry_id + ")" })); // @french:keep the card says it in French: flagDetail(), compliance-words.ts
   },
 
   "signature.wet_unreconciled": signatureWetUnreconciled,
@@ -63,7 +63,7 @@ const SCANS = {
     );
     return rows.map((r) => ({
       entity_ref: "cash_request_line:" + r.cash_request_line_id,
-      message: proofMessage(r, { docLabel: "cash request " + (r.doc_number || "(draft)"), amount: r.budget_amount }),
+      message: proofMessage(r, { docLabel: "cash request " + (r.doc_number || "(draft)"), amount: r.budget_amount }), // @french:keep the card says it in French: flagDetail(), compliance-words.ts
       dictionary_item_id: r.dictionary_item_id,
       subject_user_id: r.requested_by || null,
     }));
@@ -79,7 +79,7 @@ const SCANS = {
     );
     return rows.map((r) => ({
       entity_ref: "cost_entry:" + r.cost_entry_id,
-      message: proofMessage(r, { docLabel: "cost entry on dossier " + r.dossier_id, amount: r.amount }),
+      message: proofMessage(r, { docLabel: "cost entry on dossier " + r.dossier_id, amount: r.amount }), // @french:keep the card says it in French: flagDetail(), compliance-words.ts
       dictionary_item_id: r.dictionary_item_id,
       subject_user_id: null, // cost_entry names no requester; the dossier owner is MOD-47's to resolve
     }));

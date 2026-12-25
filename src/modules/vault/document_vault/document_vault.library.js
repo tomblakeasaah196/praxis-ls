@@ -451,6 +451,8 @@ function columns() {
   const fileName = "NULLIF(regexp_replace(COALESCE(dv.original_name, ''), '\\.[A-Za-z0-9]{1,8}$', ''), '')";
   return {
     type_label: type,
+    // The French the company gave a type of its own list; Praxis's own types are said by the app.
+    type_label_fr: "(SELECT dr.name_fr FROM dictionary_ref dr WHERE dr.ref_id = dv.doc_type_ref_id AND NULLIF(dv.doc_type, '') IS NULL)",
     number,
     party,
     owners,

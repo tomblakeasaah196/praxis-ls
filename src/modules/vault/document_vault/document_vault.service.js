@@ -331,7 +331,14 @@ async function activityPage(client, reach, q = {}) {
   return {
     rows: rows.map((r) => {
       const doc = named.get(String(r.doc_id));
-      return { ...r, doc_name: doc ? doc.name : null, doc_category: doc ? doc.category : null };
+      return {
+        ...r, doc_name: doc ? doc.name : null, doc_category: doc ? doc.category : null,
+        // What the name is made of, so the screen can say the type in the reader's language.
+        doc: doc && {
+          name: doc.name, category: doc.category, type_label: doc.type_label, type_label_fr: doc.type_label_fr,
+          doc_type: doc.doc_type, doc_type_ref_id: doc.doc_type_ref_id, number: doc.number, party: doc.party,
+        },
+      };
     }),
     total,
   };

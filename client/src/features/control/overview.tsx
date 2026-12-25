@@ -28,7 +28,7 @@ import { StatusPill, type Tone } from "@/components/ui/pill";
 import { useList, useListPaged, useResource } from "@/lib/use-resource";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { useAiEnabled } from "@/components/ai-actions";
-import { libraryTiles, rowName, type LibraryRow } from "@/lib/document-library-api";
+import { libraryTiles, rowName, typeName, type LibraryRow } from "@/lib/document-library-api";
 import * as aiApi from "@/lib/ai-governance-api";
 import {
   VaultPreviewDialog,
@@ -156,7 +156,7 @@ export function ControlOverview() {
           ) : (
             <ul className="space-y-2 text-sm">
               {recent.rows.map((d) => {
-                const name = rowName(d, d.type_label || tr("Document"));
+                const name = rowName(d, typeName(d) || tr("Document"));
                 return (
                   <li
                     key={d.doc_id}

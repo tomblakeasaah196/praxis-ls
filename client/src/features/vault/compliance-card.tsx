@@ -27,7 +27,7 @@ import { fmtRelative } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { documentTypeName } from "@/lib/names";
 import { serverWords } from "@/lib/server-words";
-import { flagTitle, recordTitle } from "./compliance-words";
+import { flagDetail, flagTitle, recordTitle } from "./compliance-words";
 import { cn } from "@/lib/cn";
 import {
   approveReceived,
@@ -259,8 +259,8 @@ function FlagRow({
           )}
           {flag.requested && <Pill tone="blue">{tr("Requested")}</Pill>}
         </p>
-        {flag.detail && (
-          <p className="truncate text-xs text-muted-foreground">{serverWords(flag.detail)}</p>
+        {flagDetail(flag) && (
+          <p className="truncate text-xs text-muted-foreground">{flagDetail(flag)}</p>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -287,7 +287,7 @@ function FlagRow({
             {isDoc && fixUrl && (
               <DropdownItem to={fixUrl}>{tr("Open Record")}</DropdownItem>
             )}
-            <DropdownItem onSelect={onWaive}>{tr("Waive")}</DropdownItem>
+            <DropdownItem onSelect={onWaive}>{trc("Waive", "flag")}</DropdownItem>
           </MoreMenu>
         )}
       </div>
