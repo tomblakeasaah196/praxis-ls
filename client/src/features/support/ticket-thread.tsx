@@ -18,7 +18,7 @@
  * written. One renderer, both directions (components/markdown.tsx).
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field } from "@/components/ui/modal";
@@ -276,7 +276,7 @@ export function TicketThreadModal({
             </p>
           )}
 
-          <Field label={tr("Reply")}>
+          <Field label={trc("Reply", "field")}>
             <Textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}

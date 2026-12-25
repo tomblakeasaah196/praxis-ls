@@ -3,7 +3,7 @@ title: Tour de contrôle
 summary: Votre écran d'accueil : les dossiers en cours sur une carte, ceux qui attendent un lieu, vos indicateurs clés, votre synthèse et la vue réunion.
 ---
 
-La tour de contrôle est le premier écran que vous voyez après vous être connecté. Elle montre votre réseau
+La tour de contrôle est le premier écran que vous voyez après la connexion. Elle montre votre réseau
 d'opérations d'un coup d'œil : chaque dossier d'opérations ouvert sur une carte et dans une liste, les
 dossiers qui ne peuvent pas encore être tracés, vos indicateurs clés, ce qui vous attend et vos dernières
 actions. Les équipes des opérations y tiennent leur réunion du matin ; pour les autres, c'est une page
@@ -15,15 +15,15 @@ panneau qui concerne un module que vous ne pouvez pas ouvrir n'est pas affiché.
 ## Votre réseau {#ct-overview screen=/}
 
 Le haut de l'écran vous salue et indique quelles données vous regardez : **live** (« en direct ») dans LIVE,
-**test** dans TEST ([LIVE et TEST](#gs-live-test)).
+**test** (« en test ») dans TEST ([LIVE et TEST](#gs-live-test)).
 
 ![Le haut de la tour de contrôle](shot:ct-overview)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Le message d'accueil | Good morning, good afternoon ou good evening (« Bonjour » ou « Bonsoir »), avec votre prénom |
-| Your network, live ou test (« Votre réseau, en direct » ou « test ») | Les données affichées par l'écran. Dans TEST, le mot est orange |
-| La ligne en dessous | Le nombre de dossiers d'opérations en cours et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
+| Your network, live ou test (« Votre réseau, en direct » ou « en test ») | Les données affichées par l'écran. Dans TEST, le mot est orange |
+| La ligne en dessous | Le nombre de dossiers d'opérations actifs et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
 | **Operations Files** (« Dossiers d'opérations ») | Ouvre [Operations · Files](/operations/files), la liste complète |
 | **Invoices** (« Factures ») | Ouvre [Billing · Invoices](/billing/invoices) |
 | **Meeting View** (« Vue réunion ») | La tour en plein écran, pour une réunion ([Vue réunion](#ct-meeting-view)) |
@@ -40,7 +40,7 @@ Sur un téléphone, le haut de l'écran est le même, et les filtres se replient
 ## Filtrer les opérations {#ct-filters screen=/}
 
 Les filtres décident quels dossiers d'opérations la carte et **Live Shipments** (« Expéditions en cours »)
-affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujours tous les dossiers en cours.
+affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujours tous les dossiers actifs.
 
 ![Les filtres](shot:ct-filters)
 
@@ -129,7 +129,7 @@ encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun doss
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Un dossier | Sa référence, son service, l'installation et l'étape où il en est |
+| Un dossier | Sa référence, son service, le lieu et l'étape où il en est |
 | **Needs a Location** (« À localiser ») | Le dossier indique un lieu qui n'est pas vérifié, il ne peut donc pas être tracé. Ces dossiers viennent en premier |
 | Un nombre, par exemple 3 to fix (« 3 à corriger ») | Le nombre de dossiers qui attendent un lieu |
 | **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les vérifier |

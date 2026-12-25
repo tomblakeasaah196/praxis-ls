@@ -223,7 +223,7 @@ module.exports = {
     },
 
     {
-      name: "La Control Tower",
+      name: "La Tour de contrôle",
       en: "The Control Tower",
       shots: [{
         kind: "desktop", as: "nadege", start: "/", env: "sandbox",

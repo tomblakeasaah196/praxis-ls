@@ -113,6 +113,8 @@ const gapsOf = (text) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
 /** A gap the screens fill with a number is never filled with a name: the same list as COUNTED in client/src/lib/server-words.ts. */
 const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
 const NAMED = /(name|label|code|title|type|status|reason)\d*$/i;
+/** Nor is an amount, as AMOUNT in client/src/lib/server-words.ts. */
+const AMOUNT = /^amount\d*$/;
 
 /** Names a sentence's gaps so that no two are alike. */
 function numbered(text) {
@@ -476,7 +478,8 @@ function readerOf(french) {
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];
     if (!mine && COUNTED.test(gap)) return /^[+-]?\d[\d\s.,]*%?$/.test(bare);
-    return mine ? !(COUNTED.test(gap) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || /^\p{Lu}{2,}$/u.test(bare) || isWord(bare);
+    if (!mine && AMOUNT.test(gap) && /\p{L}/u.test(bare) && !/\d/.test(bare)) return false;
+    return mine ? !((COUNTED.test(gap) || AMOUNT.test(gap)) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || /^\p{Lu}{2,}$/u.test(bare) || isWord(bare);
   };
   const patterns = french.texts().filter((key) => key.includes("{{") && LOOKED_FOR(key)).map((key) => ({
     key,

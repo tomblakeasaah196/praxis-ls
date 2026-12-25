@@ -53,7 +53,7 @@
     {
       "n": 4,
       "title": {
-        "fr": "Le Quick PIN",
+        "fr": "Le code PIN rapide",
         "en": "The Quick PIN"
       },
       "start": 134.51,
@@ -62,7 +62,7 @@
     {
       "n": 5,
       "title": {
-        "fr": "Se connecter avec le PIN",
+        "fr": "Se connecter avec le code PIN",
         "en": "Signing in with the PIN"
       },
       "start": 167.48,

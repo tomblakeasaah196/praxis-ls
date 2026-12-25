@@ -330,7 +330,7 @@ module.exports = {
     },
 
     {
-      name: "Le coût de Praxis AI",
+      name: "Le coût de l'IA Praxis",
       en: "What Praxis AI costs",
       shots: [{
         kind: "desktop", as: "patrick", start: "/control/ai", ground: fresh,

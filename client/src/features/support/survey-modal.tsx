@@ -222,7 +222,9 @@ function ForwardDialog({ survey, lang, onClose }: { survey: Survey; lang: Survey
         ) : people.loading ? (
           <Spinner />
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("Everyone found here has already been asked.")}</p>
+          <p className="text-sm text-muted-foreground">
+            {people.data?.length ? t("Everyone found here has already been asked.") : t("No colleague matches your search.")}
+          </p>
         ) : (
           <ul className="max-h-72 space-y-1 overflow-y-auto">
             {rows.map((p) => {

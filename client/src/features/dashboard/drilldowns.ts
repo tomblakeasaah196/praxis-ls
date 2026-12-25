@@ -276,7 +276,7 @@ export function buildOverdueDrill(
       { label: tr("Invoices"), value: String(payload?.count ?? invoices.length) },
       { label: tr("Clients"), value: String(payload?.clients ?? 0) },
       ...(invoices.length
-        ? [{ label: tr("Oldest"), value: dayNoun(oldest) }]
+        ? [{ label: trc("Oldest", "invoice"), value: dayNoun(oldest) }]
         : []),
     ],
     columns: [
@@ -505,7 +505,7 @@ export function buildProformasDrill(rows: Row[] | null, currency: string, author
       key: str(r.invoice_id) || str(r.doc_number),
       cells: [
         str(r.doc_number) || tr("Draft"),
-        word(r.status),
+        word(r.status, "proforma"),
         grouped(Number(r.total_ttc) || 0),
       ],
     })),
@@ -855,7 +855,7 @@ export function buildLeaveDrill(rows: Row[] | null): Drill {
       key: str(r.leave_request_id) || str(r.employee_id),
       cells: [
         str(r.employee_name) || str(r.employee_id).slice(0, 8) || "—",
-        tr(str(r.leave_type_name) || "Leave"),
+        r.leave_type_name ? tr(str(r.leave_type_name)) : trc("Leave", "one"),
         dateFmt(r.starts_on),
         dateFmt(r.ends_on),
       ],
@@ -1430,7 +1430,7 @@ export function buildPosInFlightDrill(rows: Row[] | null, inFlight: number, curr
       { label: tr("Awaiting Receipt"), value: String(inFlight) },
       { label: tv("Issued Value ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: tr("Order") }, { label: tr("Supplier") }, { label: tr("Due") }, { label: currency, align: "right" }],
+    columns: [{ label: tr("Order") }, { label: tr("Supplier") }, { label: trc("Due", "delivery") }, { label: currency, align: "right" }],
     rows: issued.slice(0, 8).map((r) => ({
       key: str(r.po_id) || str(r.doc_number),
       cells: [

@@ -43,6 +43,7 @@ const OURS: Record<string, string> = {
   task: "Price SQ-0042 for Acme",
   elapsed: "2d 3h",
   onday: "Tue 1 Dec, 14:00",
+  amount: "250,000 XAF",
 };
 const filled = (text: string, values: string[], ours: Record<string, string> = {}) => {
   let at = 0;

@@ -225,7 +225,7 @@ module.exports = {
     },
 
     {
-      name: "Briefing et activité",
+      name: "Synthèse et activité",
       en: "Briefing and activity",
       shots: [{
         kind: "desktop", as: "nadege", start: "/", env: "sandbox",

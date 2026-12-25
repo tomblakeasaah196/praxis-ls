@@ -78,7 +78,7 @@ describe("French labels the Help Center quotes", () => {
     expect(tr("My HR")).toBe("Mes RH");
     expect(tr("Effective From")).toBe("En vigueur à partir du");
     expect(tr("Query")).toBe("Demande d'explication");
-    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel\u202f: relire et envoyer");
+    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel à relire");
   });
 
   it("never says courriel", () => {
@@ -127,7 +127,7 @@ describe("trx, a sentence with an element in it", () => {
     setLang("en");
     expect(sentence()).toBe("<p>Ask about <b>Clients</b>, or anything else on your desk.</p>");
     setLang("fr");
-    expect(sentence()).toBe("<p>Posez une question sur <b>Clients</b>, ou sur tout autre sujet de votre travail.</p>");
+    expect(sentence()).toBe("<p>Posez une question sur l&#x27;écran « <b>Clients</b> », ou sur tout autre sujet de votre travail.</p>");
     void i18n.changeLanguage("en");
   });
 });

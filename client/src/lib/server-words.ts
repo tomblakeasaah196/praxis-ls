@@ -83,6 +83,8 @@ const NEXT = new RegExp(`(?<=[.!?])(?<!${SHORTENED}\\.) (?=[\\p{Lu}\\d"“])`, "
  *  The same list as in scripts/french/server.js, which looks for the French of what the server says. */
 const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
 const NUMBER = /^[+-]?\d[\d\s.,]*%?$/;
+/** An amount has a figure in it: "{{amount}} requested" is money, and never "Passport requested". Also in scripts/french/server.js. */
+const AMOUNT = /^amount\d*$/;
 
 /**
  * Whether `text` is a name, a number or something a person typed. Otherwise it is
@@ -91,6 +93,7 @@ const NUMBER = /^[+-]?\d[\d\s.,]*%?$/;
  */
 function isValue(text: string, gap: string, first: boolean): boolean {
   if (COUNTED.test(gap)) return NUMBER.test(text);
+  if (AMOUNT.test(gap) && /\p{L}/u.test(text) && !/\d/.test(text)) return false;
   if (TWO.test(text)) return false;
   if (trWords(text) !== text) return true;
   if (/^(An?|The|Your|This|Its|Their) \p{Ll}/u.test(text)) return false;

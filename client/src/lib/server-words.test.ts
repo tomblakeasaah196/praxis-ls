@@ -54,6 +54,12 @@ describe("in French", () => {
     expect(said("Number must be greater than 1,234,567.50")).toMatch(/1\s234\s567,50/);
   });
 
+  it("takes an amount only where there is a figure, so a paper asked for is no sum of money", () => {
+    const said = (text: string) => serverWords(text).replace(/[\u00a0\u202f]/g, " ");
+    expect(said("National ID card (CNI) / Passport requested")).toBe("Carte nationale d'identité (CNI) ou passeport : demandé");
+    expect(said("250,000 XAF requested")).toBe("250 000 XAF demandés");
+  });
+
   it("says each of the app's own words in a list, however many there are", () => {
     expect(said("An entity cannot go from Draft to Deactivated. From Draft it can move to Pending Review, Active or Archived."))
       .toBe("Le statut d'une entité ne peut pas passer de « Brouillon » à « Désactivé ». Depuis « Brouillon », il peut devenir : À vérifier, Actif ou Archivé.");

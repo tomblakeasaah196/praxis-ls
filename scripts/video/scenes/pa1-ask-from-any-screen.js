@@ -97,7 +97,7 @@ module.exports = {
     },
 
     {
-      name: "Le panneau Praxis AI",
+      name: "Le panneau de l'IA Praxis",
       en: "The Praxis AI panel",
       shots: [{
         kind: "desktop", as: "serge", env: "sandbox", start: "/billing", ground: fresh,

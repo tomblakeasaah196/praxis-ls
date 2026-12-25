@@ -125,7 +125,7 @@ module.exports = {
     },
 
     {
-      name: "Configure et Master Data",
+      name: "Configuration et Données de base",
       en: "Configure and Master Data",
       shots: [{
         kind: "desktop", as: "josiane", start: "/workspace", env: "sandbox", ground: fresh,

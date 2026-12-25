@@ -97,7 +97,7 @@ module.exports = {
     },
 
     {
-      name: "La page Praxis AI",
+      name: "La page de l'IA Praxis",
       en: "The Praxis AI page",
       shots: [{
         kind: "desktop", as: "serge", env: "sandbox", start: "/ai", ground: fresh,
