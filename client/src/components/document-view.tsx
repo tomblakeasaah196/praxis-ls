@@ -465,7 +465,7 @@ export function DocumentPage() {
             )}
             {info?.draft && (
               <Callout tone="info" title={tr("Draft")}>
-                {DRAFT_WAITS[docType] && tr(DRAFT_WAITS[docType])}
+                {docType in DRAFT_WAITS && tr(DRAFT_WAITS[docType])}
               </Callout>
             )}
             {canSend && (

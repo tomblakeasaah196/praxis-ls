@@ -653,7 +653,6 @@
   "Disbursed",
   "Disbursed less what was spent and returned",
   "Every franc disbursed on this file is accounted for. Nothing to return.",
-  "Every line on the approved costing, débours included. Type w… #12fe8669",
   "Excel (audit)",
   "Full view",
   "Goes to Smart Comm, in-house — the vault attachment resolves… #cfdeb324",
@@ -2478,7 +2477,6 @@
   "Internal purchase requisitions with their own approval workf… #01b1dcc5",
   "Invoice/PO/receipt/contract letterhead templates. Only miles… #1610a540",
   "Issue advance",
-  "Job-costing sheet per operations file — budget, HT / VAT / T… #9de48321",
   "Last activity",
   "Leads & intake",
   "Lender",
@@ -2516,7 +2514,6 @@
   "Proof-of-delivery documents — own register, also surfaced as… #0cb871f9",
   "Provenance",
   "Publish milestone template",
-  "Quoted vs budget vs actual per file (§2.1 merged record) — t… #0dfdbc68",
   "Raise flag",
   "Rate cards per financial dictionary item — scoped to a shipp… #51fa983e",
   "Rate configuration",
@@ -5036,11 +5033,7 @@
   "Entry has already been reversed",
   "Entry not found",
   "No journal for {{journalCode}}",
-  "Only a validated entry can be reversed",
-  "Period {{code}} is {{status}}",
-  "The books have no month for {{entryDate}}.",
-  "The books have no month for {{entryDate}}. The first open mo… #9421ad8f",
-  "The books have no month for {{entryDate}}. This company's ac… #cc957739"
+  "Only a validated entry can be reversed"
  ],
  "src/modules/finance/office_expense/office_expense.controller.js": [
   "Office expense not found"
@@ -6597,7 +6590,6 @@
   "no expense rate matches the given provider/container type"
  ],
  "src/modules/master/expense_rate/expense_rate.service.js": [
-  "A débours is always entered HT: it carries no VAT of ours, s… #5583d629",
   "A rate cannot end before it starts.",
   "A rate from {{effective_from}} is already set here. Withdraw… #9e2699bc",
   "A rate is never edited. Set a new rate from a date instead:… #e0549b97",
@@ -6668,8 +6660,6 @@
   "This line is still offered on {{kept}} services. Take it off… #6d169b00",
   "Tick at least one carrier.",
   "direction: {{direction}} here, {{direction2}} suggested",
-  "suggested as a débours (re-billed at cost, no VAT)",
-  "suggested as not a débours",
   "{{applies_context}}: credit {{credit_account}} here, {{credi… #4f1692a7",
   "{{applies_context}}: debit {{debit_account}} here, {{debit_a… #76eddd92",
   "{{applies_context}}: no rule here, suggested {{debit_account… #e99730fa"

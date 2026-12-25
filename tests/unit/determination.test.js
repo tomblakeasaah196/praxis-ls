@@ -176,7 +176,7 @@ describe("determination — resolve (DB wiring, mocked client)", () => {
     expect(one).toMatchObject({ code: "LINE_NEEDS_CHARGE", status: 422, details: { lines: [{ line_no: 2, label: "Weekend release" }] } });
     expect(one.message).toBe("Pick the charge for “Weekend release”, or remove that line.");
     const three = await asked([{ label: "Night watch", amount: 1 }, { label: " ", amount: 1 }, { dictionary_item_id: null, label: "Escort", amount: 1 }]);
-    expect(three.message).toBe("Pick the charge for “Night watch”, line 2 and “Escort”, or remove those lines.");
+    expect(three.message).toBe("Pick the charge for “Night watch”, or remove that line. Pick the charge for line 2, or remove that line. Pick the charge for “Escort”, or remove that line.");
   });
 
   // Services audit FD-01: the refusal used to read "No posting_rule for item

@@ -24,5 +24,5 @@ export function statusWords(status: string, docType = ""): string {
   const code = status.toUpperCase();
   const words = OF_TYPE[docType]?.[code] ?? WORDS[code];
   // The lock is how a decided record is kept, not where it stands.
-  return words ? tr(words) : enumLabel(code.replace(/_LOCKED$/, ""), "state");
+  return words ? tr(words) : enumLabel(code.replace(/_LOCKED$/, ""));
 }

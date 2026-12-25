@@ -153,9 +153,10 @@ const withoutCharge = (lines) =>
   lines.map((ln, i) => (ln.dictionary_item_id ? null : { line_no: i + 1, label: String(ln.label || "").trim() })).filter(Boolean);
 
 function noChargeError(lines) {
-  const said = lines.map((ln) => (ln.label ? `“${ln.label}”` : `line ${ln.line_no}`));
-  const names = said.length === 1 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`;
-  const message = `Pick the charge for ${names}, or remove ${said.length === 1 ? "that line" : "those lines"}.`;
+  // One sentence for each line at fault: French finds them one by one.
+  const message = lines
+    .map((ln) => (ln.label ? `Pick the charge for “${ln.label}”, or remove that line.` : `Pick the charge for line ${ln.line_no}, or remove that line.`))
+    .join(" ");
   return new AppError("LINE_NEEDS_CHARGE", message, 422, { lines });
 }
 

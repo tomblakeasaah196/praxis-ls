@@ -80,10 +80,9 @@ function assertBilled(lines, items, { what = "quotation", agreed = () => false }
   const invoiced = one
     ? `${names} is not billed to clients. Remove it from this invoice. The costing still counts it as our cost.`
     : `${names} are not billed to clients. Remove them from this invoice. The costing still counts them as our cost.`;
-  // "Gate-Pass Fee" is what we pay ourselves; the client is billed "Gate-Pass Fee (Client Account)".
-  const instead = [...new Set(at.filter((x) => x.billed_as.length)
-    .map((x) => ` To bill ${x.label}, use ${x.billed_as.map((t) => t.label_en || t.label_fr).join(" or ")}.`))].join("");
-  throw new AppError("CHARGE_NEVER_BILLED", (what === "invoice" ? invoiced : quoted) + instead, 422, { lines: at });
+  // `billed_as` says what to use instead: "Gate-Pass Fee" is what we pay
+  // ourselves, and the client is billed "Gate-Pass Fee (Client Account)".
+  throw new AppError("CHARGE_NEVER_BILLED", what === "invoice" ? invoiced : quoted, 422, { lines: at });
 }
 
 /** Refuse a charge paid for the client whose price is not its cost. */

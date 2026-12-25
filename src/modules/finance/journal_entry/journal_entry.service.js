@@ -194,15 +194,20 @@ async function whyNotOpen(client, { entityId, entryDate, period }) {
  */
 function dayRefused(books) {
   const dmy = (d) => d.split("-").reverse().join("/");
-  const closed = books.reason === "CLOSED";
-  const said = closed ? `The month of ${dmy(books.day)} is closed in the books.` : `The books have no month for ${dmy(books.day)}.`;
-  const instead = books.reason === "NO_BOOKS"
-    ? " This company's accounting months are not set up yet."
-    : books.first_open
-      ? ` The ${closed ? "next" : "first"} open month starts on ${dmy(books.first_open)}.`
-      : "";
-  const message = said + instead;
-  return closed ? new AppError("PERIOD_NOT_OPEN", message, 422, { books }) : new AppError("NO_PERIOD", message, 422, { books });
+  const day = dmy(books.day);
+  const first = books.first_open ? dmy(books.first_open) : null;
+  // Whole sentences, word for word the screens' own (client/src/lib/books-day.ts): one French for both.
+  if (books.reason === "CLOSED") {
+    return new AppError("PERIOD_NOT_OPEN", first
+      ? `The month of ${day} is closed in the books. The next open month starts on ${first}.`
+      : `The month of ${day} is closed in the books.`, 422, { books });
+  }
+  if (books.reason === "NO_BOOKS") {
+    return new AppError("NO_PERIOD", `The books have no month for ${day}: this company's accounting months are not set up yet.`, 422, { books });
+  }
+  return new AppError("NO_PERIOD", first
+    ? `The books have no month for ${day}. The first open month starts on ${first}.`
+    : `The books have no month for ${day}.`, 422, { books });
 }
 
 /**
