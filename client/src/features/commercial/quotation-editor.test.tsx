@@ -136,19 +136,21 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>;
 }
 
-/** The shell as the app gives it: a person's view of the worksheet, kept as they change it. */
+/** The shell as the app gives it: a person's view of the worksheet, kept as they change it, and what their role may do. */
 const kept: Partial<ShellPrefs>[] = [];
-function Shell({ view, children }: { view: WorksheetView | null; children: React.ReactNode }) {
+type Rights = Record<string, string[]>;
+function Shell({ view, rights, children }: { view: WorksheetView | null; rights?: Rights; children: React.ReactNode }) {
   const outside = useShell();
   const [prefs, setLocal] = React.useState<ShellPrefs>({ ...EMPTY_SHELL_PREFS, quotationView: view });
   const setPrefs = (patch: Partial<ShellPrefs>) => {
     kept.push(patch);
     setLocal((p) => ({ ...p, ...patch }));
   };
-  return <ShellContext.Provider value={{ ...outside, prefs, setPrefs }}>{children}</ShellContext.Provider>;
+  const role = rights ? { access: { ...outside.access, actions: rights }, resolved: true } : {};
+  return <ShellContext.Provider value={{ ...outside, ...role, prefs, setPrefs }}>{children}</ShellContext.Provider>;
 }
 
-function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}, view: WorksheetView | null = null) {
+function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}, view: WorksheetView | null = null, rights?: Rights) {
   routes.current = {
     ...more,
     [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN" },
@@ -156,7 +158,7 @@ function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}
     "/leads/l1": { lead_id: "l1", email: "buyer@cimencam.cm" },
   };
   return renderScreen(
-    <Shell view={view}>
+    <Shell view={view} rights={rights}>
       <Routes>
         <Route path="/sales/quotations/:quotationId" element={<QuotationEditorPage />} />
         <Route path="*" element={<Where />} />
@@ -697,6 +699,38 @@ describe("actions on a quotation", () => {
     expect(screen.queryByRole("button", { name: "Save Worksheet" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Import From Costing" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send Again" })).toBeInTheDocument();
+  });
+});
+
+describe("the language switch in the header", () => {
+  const segment = (name: string) => within(screen.getByRole("radiogroup", { name: "Language" })).getByRole("radio", { name });
+  const why = () => screen.queryByRole("button", { name: "About the language" });
+
+  it("changes a draft's language, and has nothing to explain", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(why()).toBeNull();
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ language: "FR" });
+    fireEvent.click(segment("FR"));
+    await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
+    expect(writes(`/quotations/${ID}`)[0].body).toEqual({ language: "FR" });
+  });
+
+  it.each([
+    ["sent", { status: "SENT", sent_at: "2026-11-10T09:00:00Z" }, undefined, "The language is fixed once the quotation is sent."],
+    ["invoiced", { status: "CONVERTED", sent_at: "2026-11-10T09:00:00Z" }, undefined, "The language is fixed once the quotation is sent."],
+    ["waiting for approval", { approval_state: "PENDING" }, undefined, "The language is fixed while the quotation waits for approval."],
+    ["read by a role that cannot edit", {}, { "MOD-27": ["read"] }, "Your role can read this quotation but not change its language."],
+  ])("%s: the other language is disabled and the reason is beside it", async (_state, over, rights, reason) => {
+    editorAt(quotation(over), {}, null, rights as Rights | undefined);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(segment("EN")).toBeChecked();
+    expect(segment("EN")).toBeEnabled();
+    expect(segment("FR")).toBeDisabled();
+    expect(why()).toHaveAccessibleDescription(reason);
+    fireEvent.click(segment("FR"));
+    fireEvent.keyDown(segment("EN"), { key: "ArrowRight" });
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
   });
 });
 

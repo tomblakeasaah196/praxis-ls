@@ -32,6 +32,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Field, Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { Tabs } from "@/components/ui/tabs";
 import { MoreMenu } from "@/components/ui/more-menu";
@@ -423,6 +424,13 @@ function QuotationEditor({ id }: { id: string }) {
     </MoreMenu>
   );
 
+  // Why the language cannot change, said beside the switch: it is never dead without a reason.
+  const languageLock =
+    editable ? null
+    : status !== "DRAFT" ? tr("The language is fixed once the quotation is sent.")
+    : pending ? tr("The language is fixed while the quotation waits for approval.")
+    : tr("Your role can read this quotation but not change its language.");
+
   const clientLanguage = q.client_language === "FR" || q.client_language === "EN" ? q.client_language : null;
 
   const callouts = (
@@ -582,7 +590,16 @@ function QuotationEditor({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>
             {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
-            <Segmented label={tr("Language")} value={language as QuotationLanguage} options={LANGUAGE_OPTIONS} onChange={(v) => editable && void save({ language: v })} />
+            <div className="flex items-center gap-1">
+              {/* Locked, the language it is in stays readable and the other one is greyed. */}
+              <Segmented
+                label={tr("Language")}
+                value={language as QuotationLanguage}
+                options={languageLock ? LANGUAGE_OPTIONS.map((o) => ({ ...o, disabled: o.value !== language })) : LANGUAGE_OPTIONS}
+                onChange={(v) => editable && void save({ language: v })}
+              />
+              {languageLock ? <InfoHint label={tr("About the language")}>{languageLock}</InfoHint> : null}
+            </div>
             {/* One piece: on a phone the menu never falls to a line of its own. */}
             <div className="flex items-center gap-2">
               {primary}

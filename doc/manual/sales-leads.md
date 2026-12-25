@@ -365,6 +365,9 @@ Under the worksheet, **Notes** and **Terms** print on the quotation as you type 
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
 with your standard terms in the quotation's language. **Payment Days** starts with the client's own terms.
 
+**EN** and **FR**, at the top, set the language the quotation prints in. The language is fixed while the
+quotation waits for approval and once it is sent: the ⓘ beside the switch says why.
+
 ### Send for Approval {#sales-quotations-approve needs="MOD-27 edit"}
 
 Every quotation is approved before it goes to the client, by the **Quotation** chain in

@@ -397,6 +397,9 @@ Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numéro
 espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la langue du devis. **Payment Days**
 (« Délai de paiement (jours) ») reprend les conditions du client.
 
+**EN** et **FR**, en haut, fixent la langue dans laquelle le devis s'imprime. La langue ne change plus tant que le
+devis est en attente d'approbation, ni une fois qu'il est envoyé : le ⓘ à côté du bouton dit pourquoi.
+
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 
 Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quotation** (« Devis ») dans
