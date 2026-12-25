@@ -126,6 +126,8 @@ const CHANGED_FIELD = new Map(Object.entries({
   valid_until:         { fr: "Valable jusqu'au",    en: "Valid until",      show: true },
   revision:            { fr: "Révision",            en: "Revision",         show: true },
   currency:            { fr: "Devise",              en: "Currency",         show: true },
+  // Named only: a number here is written as an amount, and a rate is not one.
+  exchange_rate:       { fr: "Taux de change",      en: "Exchange rate",    show: false },
   dossier_ref:         { fr: "Dossier",             en: "File reference",   show: true },
   origin:              { fr: "Origine",             en: "Origin",           show: true },
   destination:         { fr: "Destination",         en: "Destination",      show: true },
