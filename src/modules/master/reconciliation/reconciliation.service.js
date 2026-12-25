@@ -40,6 +40,10 @@ const { lockDocument } = require("../../../services/documents/lock-document");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { dayFirst } = require("../../../shared/date/day-first");
+const { atomically } = require("../../../shared/db/tx");
+const { accountFor } = require("../../../shared/config/finance-accounts");
+const fx = require("../../../shared/finance/foreign-currency");
+const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 
 const stRef = (id) => "bank_statement:" + id;
 const reconRef = (id) => "reconciliation:" + id;
@@ -1012,96 +1016,42 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
   if (!account) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
 
   const amount = Math.abs(Number(line.amount));
-  const isCredit = Number(line.amount) >= 0;
   // Money out reaches the ledger only through a payment request
   // (BUILD_CONVENTIONS §1.1): a charge the bank took is recorded as a payment
   // after the fact (POST /lines/:id/record-payment, TRX-35), never as a draft
   // that credits the bank.
-  if (!isCredit) {
+  if (Number(line.amount) < 0) {
     throw new AppError("USE_PAYMENT_REQUEST", "Money out is recorded as a payment, not a draft entry. Use Record as Payment on this line", 422);
   }
 
-  let journalId = null;
-  const { rows: journals } = await client.query(
-    "SELECT journal_id FROM journal WHERE entity_id = $1 AND (code = 'BQ' OR code = 'TREASURY' OR code = 'OD') ORDER BY CASE WHEN code = 'BQ' THEN 1 WHEN code = 'TREASURY' THEN 2 ELSE 3 END LIMIT 1",
-    [account.entity_id],
-  );
-  if (journals.length) journalId = journals[0].journal_id;
-  if (!journalId) {
-    const { rows: anyJ } = await client.query("SELECT journal_id FROM journal WHERE entity_id = $1 LIMIT 1", [account.entity_id]);
-    if (anyJ.length) journalId = anyJ[0].journal_id;
-  }
-  if (!journalId) {
-    throw new AppError("NO_JOURNAL", "This entity has no journal to post in.", 422);
-  }
-
-  const entryDate = line.booking_date ? new Date(line.booking_date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-  const { rows: periods } = await client.query(
-    "SELECT period_id, status FROM accounting_period WHERE entity_id = $1 AND $2::date BETWEEN start_date AND end_date LIMIT 1",
-    [account.entity_id, entryDate],
-  );
-  if (!periods.length || periods[0].status !== "OPEN") {
-    throw new AppError("NO_OPEN_PERIOD", `No accounting period is open on ${dayFirst(entryDate)}.`, 422);
-  }
-  const periodId = periods[0].period_id;
-
-  const offsetCode = offsetAccountCode || (isCredit ? "771000" : "631000");
-  const entryDesc = description || line.description || (isCredit ? "Bank interest/receipt" : "Bank charge");
-
-  const actorId = await resolveActorId(client, actor && actor.user_id);
-
-  await client.query("BEGIN");
-  try {
-    const { rows: seq } = await client.query(
-      "SELECT COALESCE(MAX(entry_no), 0) + 1 AS next_no FROM journal_entry WHERE journal_id = $1 AND period_id = $2",
-      [journalId, periodId],
-    );
-    const entryNo = seq[0].next_no;
-
-    const { rows: insertedEntries } = await client.query(
-      `INSERT INTO journal_entry
-         (journal_id, entity_id, period_id, entry_no, entry_date, description, source_doc_ref, status, source, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', 'SYSTEM_RULE', $8)
-       RETURNING *`,
-      [journalId, account.entity_id, periodId, entryNo, entryDate, entryDesc, line.external_ref || `STMT-${line.statement_id}`, actorId],
-    );
-    const entry = insertedEntries[0];
-
-    // Money in only (see the guard above): Dr this account / Cr the offset.
-    const lines = [
+  const entryDate = new Date(line.booking_date || Date.now()).toISOString().slice(0, 10);
+  // Money nobody has explained yet: sundry income, as a cash box counted over is, until the accountant says.
+  const offsetCode = offsetAccountCode || (await accountFor(client, "cash_surplus"));
+  return atomically(client, async () => {
+    // Dr this account / Cr the offset, in the account's currency at the day's rate.
+    const { lines } = await fx.entryAt(client, [
       { account_code: account.coa_code, debit: amount, credit: 0 },
       { account_code: offsetCode, debit: 0, credit: amount },
-    ];
-
-    let lineNo = 1;
-    for (const l of lines) {
-      await client.query(
-        `INSERT INTO journal_line
-           (entry_id, line_no, account_code, debit, credit, currency)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [entry.entry_id, lineNo++, l.account_code, l.debit, l.credit, account.currency || "XAF"],
-      );
-    }
-
+    ], { currency: account.currency, amount, date: entryDate });
+    const { entry } = await journalEntry.buildAndInsert(client, {
+      journalCode: "BQ", entityId: account.entity_id, entryDate,
+      description: description || line.description || "Bank interest or receipt",
+      sourceDocRef: line.external_ref || `STMT-${line.statement_id}`,
+      source: "SYSTEM_RULE", lines, validate: false, actor,
+    });
     await client.query(
       "UPDATE bank_statement_line SET proposed_entry_id = $1 WHERE statement_line_id = $2",
       [entry.entry_id, statementLineId],
     );
-
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null,
       action: "bank_statement_line.entry_proposed",
       moduleKey: events.MODULE,
       entityRef: "bank_statement_line:" + statementLineId,
-      after: { proposed_entry_id: entry.entry_id, entry_no: entryNo },
+      after: { proposed_entry_id: entry.entry_id, entry_no: entry.entry_no },
     });
-
-    await client.query("COMMIT");
     return { proposed_entry_id: entry.entry_id, entry };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+  });
 }
 
 /* ══ Cash census — reconciliation where no statement exists ════════════════ */
@@ -1313,7 +1263,6 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
       shortfallRequestId = cr.cash_request_id;
     }
     if (diff > 0 && proposeAdjustment && !adjustmentEntryId) {
-      const journalEntry = require("../../finance/journal_entry/journal_entry.service");
       const regie = require("../../costing/regie/regie.service");
       // Money in: Dr the box / Cr 758 (income, not treasury).
       const income = accounts.cash_surplus;

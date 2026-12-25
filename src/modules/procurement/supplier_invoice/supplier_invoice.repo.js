@@ -1,7 +1,7 @@
 /** Supplier-invoice repository (MOD-61). All SI / SI-line SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
-const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
@@ -81,7 +81,7 @@ async function paymentsTotal(client, id) {
  * Recompute supplier_master.cached_payables / cached_overdue from the invoices
  * themselves — never incremented, so a reversed payment cannot drift the cache
  * (Landing A's rule). Payable = Σ(what each bill still owes them) over
- * posted/paid invoices, the tax withheld left out (supplierOwedSql); overdue is
+ * posted/paid invoices, in francs, the tax withheld left out (supplierOwedSql); overdue is
  * the same sum restricted to invoices past their due date (the legacy's
  * cached_overdue, which the rebuild never wrote until 10721).
  */
@@ -90,13 +90,13 @@ async function refreshSupplierCache(client, supplierId) {
   const { rows } = await client.query(
     `UPDATE supplier_master
         SET cached_payables = COALESCE((
-              SELECT SUM(${supplierOwedSql("si")})
+              SELECT SUM(${billFrancsSql(supplierOwedSql("si"))})
                 FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')
             ), 0),
             cached_overdue = COALESCE((
-              SELECT SUM(${supplierOwedSql("si")})
+              SELECT SUM(${billFrancsSql(supplierOwedSql("si"))})
                 FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')

@@ -18,7 +18,7 @@ const changeRequest = require("./_shared/change-request.service");
 const supplierScorecard = require("./supplier_scorecard.service");
 const { maskBank } = require("./_shared/confidential");
 const { AppError } = require("../../utils/errors");
-const { owedSql, supplierOwedSql } = require("../../shared/finance/invoice-owed.sql");
+const { owedSql, supplierOwedSql, billFrancsSql } = require("../../shared/finance/invoice-owed.sql");
 
 const INVOICE_LOCKED = ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"];
 const SUPPLIER_POSTED = ["POSTED_LOCKED", "PAID"];
@@ -70,7 +70,7 @@ async function supplierOpenInvoices(c, partyId) {
   const { rows } = await c.query(
     // P-03: a bill is summed in the base currency (amount × its own posted
     // fx_rate, 1 for a base-currency bill) and shown in its own.
-    `SELECT si.supplier_invoice_id AS id, si.doc_number, si.due_on, ${supplierOwedSql("si")} * si.fx_rate AS amount,
+    `SELECT si.supplier_invoice_id AS id, si.doc_number, si.due_on, ${billFrancsSql(supplierOwedSql("si"))} AS amount,
             si.currency, ${supplierOwedSql("si")} AS amount_doc
        FROM supplier_invoice si WHERE si.supplier_id = $1 AND si.status = 'POSTED_LOCKED'`,
     [partyId],
@@ -215,15 +215,15 @@ async function supplierKpis(c, partyId) {
   const payable = await one(
     c,
     `SELECT
-       COALESCE(SUM(${supplierOwedSql("si")} * si.fx_rate) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
-       COALESCE(SUM(${supplierOwedSql("si")} * si.fx_rate) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
+       COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
+       COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
        MIN(due_on) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE) AS oldest_due
      FROM supplier_invoice si WHERE supplier_id = $1`,
     [partyId],
   );
   const ytd = await one(
     c,
-    `SELECT COALESCE(SUM(amount_ttc * fx_rate), 0) AS v FROM supplier_invoice
+    `SELECT COALESCE(SUM(${billFrancsSql("si.amount_ttc")}), 0) AS v FROM supplier_invoice si
       WHERE supplier_id = $1 AND status = ANY($2)
         AND date_part('year', created_at) = date_part('year', CURRENT_DATE)`,
     [partyId, SUPPLIER_POSTED],

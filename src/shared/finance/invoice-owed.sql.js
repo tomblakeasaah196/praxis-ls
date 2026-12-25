@@ -85,8 +85,16 @@ const supplierNetSql = (alias = "si") => `(${ident(alias)}.amount_ttc - COALESCE
 /** What a supplier's bill still owes them. */
 const supplierOwedSql = (alias = "si") => `GREATEST(${supplierNetSql(alias)} - COALESCE(${alias}.amount_paid, 0), 0)`;
 
+/**
+ * An amount of a bill in francs, at the rate the bill was booked at: both of the
+ * above are in its own currency, and a total adds bills in several (E2E-95). To
+ * the whole franc on each bill, as its entry is.
+ */
+const billFrancsSql = (sql, alias = "si") =>
+  `(CASE WHEN ${ident(alias)}.fx_rate = 1 THEN ${sql} ELSE ROUND(${sql} * ${alias}.fx_rate, COALESCE((SELECT decimals FROM currency WHERE code = 'XAF'), 0)) END)`;
+
 module.exports = {
   POSTED_STATUSES, POSTED_SQL, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
   netBilledSql, netBilledBeforeVatSql,
-  supplierNetSql, supplierOwedSql,
+  supplierNetSql, supplierOwedSql, billFrancsSql,
 };

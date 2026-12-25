@@ -34,6 +34,7 @@ const spreadsheet = require("../../../services/spreadsheet");
 const smartcomm = require("../../smartcomm/smartcomm.service");
 const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const fx = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
 const k = require("../../../services/documents/templates/kit");
 
@@ -399,7 +400,7 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
     payload: {
       dossier_ref: dataNumber(dossierHead, sheet),
       doc_id: doc.doc_id, group_id: channel.group_id || channel.comms_group_id,
-      amount_xaf: sheet.totals.actual_ttc,
+      amount_xaf: await fx.francsOrNull(client, sheet.totals.actual_ttc, sheet.currency),
     },
   });
   await audit(client, {
