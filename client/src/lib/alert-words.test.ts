@@ -170,6 +170,12 @@ describe("an alert, in French", () => {
     expect(seen(title, body, event)[1]).toBe(body);
   });
 
+  it("names whoever has the request now: a colleague called like a day, or the holder of a role", () => {
+    const now = (who: string) => seen("Approval step done", `Your quotation QT-2026-0042, Acme passed a step and is now with ${who}.`)[1];
+    expect(now("Sunday")).toMatch(/Prochain approbateur : Sunday\.$/);
+    expect(now("the Finance / Treasury")).not.toMatch(/the /);
+  });
+
   it("takes the title of a message for its writer's name, and never for a day or a word", () => {
     expect(seen("Sunday", "Hello", "comms.message_posted")[0]).toBe("Sunday");
     expect(seen("Express · SLS-2027-0012", "Hello", "client_message.received")[0]).toBe("Express · SLS-2027-0012");

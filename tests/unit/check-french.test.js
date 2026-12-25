@@ -439,6 +439,7 @@ describe("what is wrong with one French text", () => {
     ["the English copied over", "Save the changes for good", "Save the changes for good", /English copied over/],
     ["no space before a colon", "Total: {{n}}", "Total: {{n}}", /space before/],
     ["no space before a question mark", "Sure?", "Sûr?", /space before/],
+    ["quotation marks shut on their words", "Press “Save”.", "Cliquez sur «Enregistrer».", /after « and before »/],
     ["a no-break space typed by hand", "Total: 3", "Total\u202f: 3", /ordinary space/],
     ["a word settled otherwise", "Operations file", "Dossier d'exploitation", /dossier d'opérations/],
     ["the English name of something that has a French one", "Praxis AI", "Praxis AI", /IA Praxis/],

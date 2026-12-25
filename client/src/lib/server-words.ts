@@ -231,7 +231,7 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   if (gap === "paper") return paperWords(text);
   if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
   // Who has it now: a person, or whoever holds a role ("the CEO / Executive").
-  if (gap === "holder" && text.startsWith("the ")) return roleName(text.slice(4));
+  if (gap === "holder") return text.startsWith("the ") ? roleName(text.slice(4)) : text;
   // What happened to a record: "Role changed".
   if (gap === "event") {
     const said = nameInFrench(text);
