@@ -647,7 +647,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_COSTING` | 422 | — |
 | `NO_COUNTERPART` | 422 | — |
 | `NO_CUSTODIAN` | 422 | — |
-| `NO_DISBURSEMENT_ACCOUNT` | 422 | — |
+| `NO_DISBURSEMENT_ACCOUNT` | — | — |
 | `NO_DOCUMENT_LOADER` | — | — |
 | `NO_DOC_TYPE` | 422 | — |
 | `NO_DOSSIER` | 422 | — |
@@ -1106,6 +1106,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VALIDATION_ERROR` | 400, 422 | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | — |
 | `VARIANCE_UNEXPLAINED` | — | — |
+| `VAT_REASON_REQUIRED` | 422 | — |
 | `VAT_TOTAL_MISMATCH` | — | — |
 | `VAULT_DOC_FOREIGN` | 422 | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | — |

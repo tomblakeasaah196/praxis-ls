@@ -3174,6 +3174,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/final-invoices/real-costs": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/final-invoices/sales-vat": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/financial-dictionary/": {
       "auth": true,
       "rbac": false,

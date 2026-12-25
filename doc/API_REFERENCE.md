@@ -1205,6 +1205,8 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/final-invoices/:id` | — |
 | POST | `/api/tenant/final-invoices/:id/submit` | — |
 | GET | `/api/tenant/final-invoices/:id/totals` | — |
+| GET | `/api/tenant/final-invoices/real-costs` | — |
+| GET | `/api/tenant/final-invoices/sales-vat` | — |
 
 ### `tenant/financial-dictionary`
 
