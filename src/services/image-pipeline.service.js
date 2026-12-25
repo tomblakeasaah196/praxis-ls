@@ -609,8 +609,30 @@ async function storeImage(file, { key, profile = DEFAULT_PROFILE } = {}) {
   };
 }
 
+/**
+ * A copy of a picture for a printed page: small enough that a document of a
+ * hundred still prints, on white where it was transparent, and never written
+ * to storage. No tonal correction: a photo printed as evidence shows what the
+ * stored one shows. Null when the bytes are not a picture this can read.
+ */
+async function printCopy(buffer, { edge = 1000 } = {}) {
+  try {
+    const { data, info } = await sharp(buffer, { failOn: "none" })
+      .rotate()
+      .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 76, mozjpeg: true })
+      .toBuffer({ resolveWithObject: true });
+    return { buffer: data, width: info.width, height: info.height, mime: "image/jpeg" };
+  } catch (err) {
+    logger.warn({ err }, "no print copy of a picture");
+    return null;
+  }
+}
+
 module.exports = {
   processImage,
+  printCopy,
   storeImage,
   putDerivatives,
   ensureDerivative,

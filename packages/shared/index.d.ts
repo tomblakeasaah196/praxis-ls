@@ -439,6 +439,20 @@ export declare namespace clientPortal {
 }
 
 /**
+ * Print and Authenticate: a conversation certified as evidence.
+ * See schemas/conversation-certificate.js.
+ */
+export declare namespace conversationCertificate {
+  const LIMITS: Readonly<{ messages: number; photos: number; files: number; bytes: number; day: number }>;
+  const LANGUAGES: readonly ["en", "fr"];
+  const clientThread: z.ZodType<{ client_id: string; thread: string }, unknown>;
+  const dayQuery: z.ZodType<{ since: string; until: string }, unknown>;
+  const ends: z.ZodType<{ from_message_id: string; to_message_id: string }, unknown>;
+  type Issue = { from_message_id: string; to_message_id: string; language: "en" | "fr"; entity_id?: string | null };
+  const issue: z.ZodType<Issue, unknown>;
+}
+
+/**
  * Compliance flags (Vault › Compliance Flags). See schemas/compliance.js.
  */
 export declare namespace compliance {

@@ -1,8 +1,8 @@
 /**
  * Smart Comms (MOD-64) — corporate WhatsApp-style messaging (PRD §11.5): channels
  * (department/project/dossier/direct/client) with members, presence, read
- * receipts, reactions, stars, drafts, quick replies, search, and a tamper-evident
- * CERTIFIED EXPORT (SHA-256 transcript → vault, verifiable via MOD-66). No social
+ * receipts, reactions, stars, drafts, quick replies and search. Printing a
+ * conversation as evidence is smartcomm.certificate.service.js. No social
  * APIs — phone/email are wa.me/tel:/mailto links on the client. Membership is the
  * authorization boundary: you can only read/post in a channel you belong to. All
  * SQL is in the repo.
@@ -15,6 +15,7 @@ const repo = require("./smartcomm.repo");
 const scheduled = require("./smartcomm.schedule.repo");
 const media = require("./smartcomm.media.service");
 const erp = require("./smartcomm.erp.service");
+const certificate = require("./smartcomm.certificate.service");
 // The call record half (PR-2). Required at the top for the card resolution
 // below; the pipeline requires THIS file lazily inside sendSummary, which is
 // what keeps the pair from being a load-time cycle.
@@ -22,7 +23,6 @@ const pipeline = require("./smartcomm.call.pipeline.service");
 const links = require("./smartcomm.links.service");
 const receipts = require("./smartcomm.receipts");
 const events = require("./smartcomm.events");
-const documents = require("../../services/documents/document.service");
 const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
 const realtime = require("../../realtime");
@@ -1167,31 +1167,21 @@ const promoteMedia = (client, { mediaId, actor, slug, docType, entityRef }) =>
 const erpSearch = (client, { term, allow, kinds, limit }) => erp.search(client, { term, allow, kinds, limit });
 const erpCard = (client, { kind, id, allow }) => erp.resolve(client, { kind, id, allow });
 
-// ── Directory + certified export ──
+// ── Directory + what a certificate reads (smartcomm.certificate.service) ──
 const colleagues = (client, q, actor = {}) => repo.listColleagues(client, q, { excludeUserId: actor.user_id || null });
-async function certifiedExport(client, { groupId, actor = {} }) {
+/**
+ * The conversation a certificate is asked for, for somebody who is in it: the
+ * rule every read of a thread has, and the whole of the rule here (owner
+ * decision, 24/12/2026: only the people in a chat, not even the CEO).
+ */
+async function certificateSource(client, { groupId, actor = {} }) {
   await assertMember(client, groupId, actor.user_id);
-  const messages = await repo.listMessages(client, groupId, { limit: 200 });
-  // A voice note used to render as "(media)" here — so the one format people
-  // reach for when an instruction is urgent was the one format that vanished
-  // from the certified record of the channel. Where a transcript exists it IS
-  // the line, marked as spoken so nobody later mistakes it for something that
-  // was typed.
-  const spoken = new Map(
-    (await repo.voiceTranscriptsForGroup(client, groupId)).map((r) => [r.message_id, r.transcript]),
-  );
-  const lineFor = (m) => {
-    if (m.deleted_at) return "(deleted)";
-    if (m.body) return m.body;
-    const said = spoken.get(m.message_id);
-    return said ? `(voice note) ${said}` : "(media)";
-  };
-  const transcript = messages.map((m) => `[${m.created_at}] ${m.sender_user_id || "system"}: ${lineFor(m)}`).join("\n");
-  const contentHash = crypto.createHash("sha256").update(transcript).digest("hex");
-  const doc = await documents.capture(client, { entityRef: gref(groupId), docType: "COMMS_CERTIFIED_EXPORT", contentHash, status: "VERIFIED" });
-  await emitEvent(client, { eventTypeKey: events.EXPORTED, moduleKey: events.MODULE, entityRef: gref(groupId), actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.EXPORTED, moduleKey: events.MODULE, entityRef: gref(groupId), after: { content_hash: contentHash, messages: messages.length } });
-  return { group_id: groupId, message_count: messages.length, content_hash: contentHash, doc_id: doc ? doc.doc_id : null };
+  return certificate.chatSource(groupId);
+}
+/** What a message said before it was edited or deleted: somebody in the chat, and the route asks for Approve. */
+async function messageHistory(client, { messageId, actor = {} }) {
+  const message = await assertMessageMember(client, messageId, actor.user_id);
+  return certificate.originals(client, { message, actor });
 }
 
 // The reconciliation statement (MOD-76/Q19) posts into the file's own thread.
@@ -1206,7 +1196,7 @@ module.exports = {
   react, star, starred, search, markRead, messageInfo, unread,
   getDraft, saveDraft, clearDraft,
   listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
-  colleagues, certifiedExport, acknowledge,
+  colleagues, certificateSource, messageHistory, acknowledge,
   uploadMedia, mediaBytes, chatFile, promoteMedia, transcribeVoiceNote,
   erpSearch, erpCard,
 };

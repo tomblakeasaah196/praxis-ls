@@ -4,10 +4,10 @@
  * ── THE TRANSCRIPT IS ASKED FOR, NOT PRODUCED ─────────────────────────────
  *
  * Somebody in a meeting cannot play a clip. Somebody on a noisy quay cannot
- * hear one. And `certifiedExport` renders every message to one line of a
- * SHA-256'd transcript, so a voice note without words was the one format that
- * vanished from the legal record of a channel — the format people reach for
- * precisely when an instruction is urgent. All of that is why the words matter.
+ * hear one. And a certified conversation is read on paper, where a voice note
+ * without words is the one message nobody can check: the format people reach
+ * for precisely when an instruction is urgent. All of that is why the words
+ * matter. (The certificate writes out the notes nobody has yet, when it prints.)
  *
  * None of it is a reason to produce them for every clip. Every voice note used
  * to go to the provider the moment it landed, unasked: a bill per clip, and a

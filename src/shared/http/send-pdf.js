@@ -59,4 +59,4 @@ async function sendPictures(req, res, { html }) {
   });
 }
 
-module.exports = { sendPdf, sendPictures };
+module.exports = { sendPdf, sendPictures, whileThere };

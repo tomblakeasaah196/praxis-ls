@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1235 keys in 39 sections.
+ * 1271 keys in 39 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1211,6 +1211,42 @@ exports.SITE_COPY_ENTRIES = [
   ["site.verify.code","verify","Code","Code","Code"],
   ["site.verify.codeLabel","verify","Code Label","Verification code","Code de vérification"],
   ["site.verify.contentHash","verify","Content Hash","Content fingerprint","Empreinte du contenu"],
+  ["site.verify.convAuditor","verify","Conv Auditor","External Auditor","Auditeur externe"],
+  ["site.verify.convBrokenBody","verify","Conv Broken Body","It was issued here, but the system’s locked records no longer match it. Contact the company named below before relying on it.","Il a bien été délivré ici, mais les enregistrements verrouillés du système n’y correspondent plus. Contactez l’entreprise indiquée ci-dessous avant de vous y fier."],
+  ["site.verify.convBrokenTitle","verify","Conv Broken Title","This certificate no longer matches","Ce certificat ne correspond plus"],
+  ["site.verify.convBy","verify","Conv By","Certified By","Certifié par"],
+  ["site.verify.convBySystem","verify","Conv By System","The system, automatically","Le système, automatiquement"],
+  ["site.verify.convCalls","verify","Conv Calls","Voice Calls","Appels vocaux"],
+  ["site.verify.convClient","verify","Conv Client","Client","Client"],
+  ["site.verify.convCount","verify","Conv Count","Messages","Messages"],
+  ["site.verify.convDeleted","verify","Conv Deleted","Deleted Messages","Messages supprimés"],
+  ["site.verify.convDetails","verify","Conv Details","The Certified Conversation","La conversation certifiée"],
+  ["site.verify.convEdited","verify","Conv Edited","Edited Messages","Messages modifiés"],
+  ["site.verify.convFileAgain","verify","Conv File Again","Choose Another PDF","Choisir un autre PDF"],
+  ["site.verify.convFileChecking","verify","Conv File Checking","Checking the file…","Vérification du fichier…"],
+  ["site.verify.convFileFailedBody","verify","Conv File Failed Body","Try again, or open this page in another browser.","Réessayez, ou ouvrez cette page dans un autre navigateur."],
+  ["site.verify.convFileFailedTitle","verify","Conv File Failed Title","The file could not be checked","Le fichier n’a pas pu être vérifié"],
+  ["site.verify.convFileHash","verify","Conv File Hash","Fingerprint of the PDF","Empreinte du PDF"],
+  ["site.verify.convFileLead","verify","Conv File Lead","Add the PDF you received to see whether it has changed. It is checked on your device and is not sent anywhere.","Ajoutez le PDF reçu pour savoir s’il a changé. Il est vérifié sur votre appareil et n’est envoyé nulle part."],
+  ["site.verify.convFileOtherBody","verify","Conv File Other Body","It was changed, saved again, or is a different document. Ask for the original PDF.","Il a été modifié, enregistré à nouveau, ou il s’agit d’un autre document. Demandez le PDF d’origine."],
+  ["site.verify.convFileOtherTitle","verify","Conv File Other Title","This is not the file the system issued","Ce n’est pas le fichier délivré par le système"],
+  ["site.verify.convFilePick","verify","Conv File Pick","Choose the PDF","Choisir le PDF"],
+  ["site.verify.convFileSameBody","verify","Conv File Same Body","It is exactly the file the system issued.","C’est exactement le fichier délivré par le système."],
+  ["site.verify.convFileSameTitle","verify","Conv File Same Title","This PDF has not changed","Ce PDF n’a pas changé"],
+  ["site.verify.convFileTitle","verify","Conv File Title","Check Your Copy","Vérifier votre exemplaire"],
+  ["site.verify.convFirst","verify","Conv First","First Message","Premier message"],
+  ["site.verify.convHash","verify","Conv Hash","Fingerprint of the Conversation","Empreinte de la conversation"],
+  ["site.verify.convIssued","verify","Conv Issued","Certified On","Certifié le"],
+  ["site.verify.convLast","verify","Conv Last","Last Message","Dernier message"],
+  ["site.verify.convNoMessages","verify","Conv No Messages","The messages are not shown on this page. They are in the PDF.","Les messages ne sont pas affichés sur cette page. Ils figurent dans le PDF."],
+  ["site.verify.convNumber","verify","Conv Number","Certificate","Certificat"],
+  ["site.verify.convPeople","verify","Conv People","Who Took Part","Participants"],
+  ["site.verify.convSomeone","verify","Conv Someone","Name not recorded","Nom non enregistré"],
+  ["site.verify.convStaff","verify","Conv Staff","Company","Entreprise"],
+  ["site.verify.convTeam","verify","Conv Team","The company’s team","L’équipe de l’entreprise"],
+  ["site.verify.convValidBody","verify","Conv Valid Body","The system of the company named below certified this conversation. Its locked records still match the certificate.","Le système de l’entreprise indiquée ci-dessous a certifié cette conversation. Ses enregistrements verrouillés correspondent toujours au certificat."],
+  ["site.verify.convValidTitle","verify","Conv Valid Title","This certificate is genuine","Ce certificat est authentique"],
+  ["site.verify.convZone","verify","Conv Zone","Times Shown In","Heures affichées en"],
   ["site.verify.device","verify","Device","Device","Appareil"],
   ["site.verify.enterLead","verify","Enter Lead","Enter the twelve-character code printed beneath the QR code on the document.","Saisissez le code à douze caractères imprimé sous le QR code du document."],
   ["site.verify.enterTitle","verify","Enter Title","Verify a document","Vérifier un document"],

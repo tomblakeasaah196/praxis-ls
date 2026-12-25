@@ -486,7 +486,10 @@ async function editMessage(client, id, body) {
   return rows[0] || null;
 }
 async function softDeleteMessage(client, id) {
-  const { rows } = await client.query("UPDATE comms_message SET deleted_at = now(), body = NULL WHERE message_id = $1 RETURNING message_id", [id]);
+  // Once. A second Delete (a double tap, a retry) would move the time it was
+  // deleted at, which the locked history (15800) rightly reads as a change
+  // nobody made, and the period could never be certified.
+  const { rows } = await client.query("UPDATE comms_message SET deleted_at = now(), body = NULL WHERE message_id = $1 AND deleted_at IS NULL RETURNING message_id", [id]);
   return rows[0] || null;
 }
 async function setDelivery(client, id, delivery) {
@@ -841,25 +844,6 @@ async function setMediaPromoted(client, mediaId, vaultId) {
   return rows[0] || null;
 }
 
-/**
- * The transcripts of every voice note in a channel, keyed by message.
- *
- * For the certified export. A voice note used to render as "(media)" in the
- * SHA-256'd transcript, which meant the one format people reach for when an
- * instruction is urgent was the one format that vanished from the legal record
- * of the channel.
- */
-async function voiceTranscriptsForGroup(client, groupId) {
-  const { rows } = await client.query(
-    `SELECT a.message_id, m.transcript
-       FROM comms_attachment a
-       JOIN comms_media m ON m.media_id = a.media_id
-      WHERE m.group_id = $1 AND m.is_voice_note = true AND m.transcript IS NOT NULL`,
-    [groupId],
-  );
-  return rows;
-}
-
 // ── Drafts ──
 async function getDraft(client, groupId, userId) {
   return (await client.query("SELECT * FROM comms_draft WHERE group_id = $1 AND user_id = $2", [groupId, userId])).rows[0] || null;
@@ -943,8 +927,9 @@ async function namesFor(client, userIds) {
  *   - a message that is not deleted carries it, in a conversation the person
  *     is in (the one it was sent to, or one it was forwarded to);
  *   - it was uploaded INTO a conversation the person is in
- *     (`entity_ref = comms_group:<id>`): a file uploaded and not yet sent, and
- *     the conversation's certified export.
+ *     (`entity_ref = comms_group:<id>`): a file uploaded and not yet sent. A
+ *     certified copy of the conversation is not one of them: it is filed as
+ *     `comms_certificate:<id>`, for the person who asked for it alone.
  *
  * The Vault's own rules are not loosened: this answers only for a file a
  * conversation already showed this person.
@@ -989,7 +974,7 @@ module.exports = {
   markDelivered, receiptMembers, messageReceipts, findMessageByClientRef, listCallsForThread,
   addAttachment, listAttachments, groupsWithTask, listAttachmentsForMessages,
   listReactionsForMessages, listStarsForMessages,
-  insertMedia, getMedia, setMediaTranscript, setMediaPromoted, voiceTranscriptsForGroup,
+  insertMedia, getMedia, setMediaTranscript, setMediaPromoted,
   getDraft, upsertDraft, deleteDraft,
   listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
   listColleagues, namesFor, chatFileFor, isManager,

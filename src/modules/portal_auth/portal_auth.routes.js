@@ -41,8 +41,8 @@ const auditLog = require("../security/audit_ledger/audit_ledger.controller");
 const v = require("./portal_auth.validator");
 // The staff half's shared forms (14260, D1/D2): the Accept dialog and "Request
 // from client" validate with the same schemas the API does.
-const { clientPortal } = require("@praxis/shared");
-const { body } = require("../../shared/http/validate");
+const { clientPortal, conversationCertificate: CERTIFIED } = require("@praxis/shared");
+const { body, query } = require("../../shared/http/validate");
 // The client portal redesign (14150): home, shipments, requests, billing,
 // proof of payment, the client's own team — and the staff half of each.
 const pc = require("../portal/portal_client.controller");
@@ -268,6 +268,14 @@ router.post("/chat/read", authMiddleware, requirePermission(INBOX, "view"), v.st
 router.get("/chat/messages/:messageId/recipients", authMiddleware, requirePermission(INBOX, "edit"), pc.staffChatRecipients);
 router.post("/chat/messages/:messageId/email", authMiddleware, requirePermission(INBOX, "edit"), body(clientPortal.messageEmail), pc.staffChatEmail);
 router.get("/chat/attachments/:attachmentId", authMiddleware, requirePermission(INBOX, "view"), pc.staffChatAttachment);
+// Print and Authenticate (15800): a client's thread certified as evidence. The
+// team answers clients together, so whoever may open this inbox is in the
+// conversation; the PDF is read back by whoever asked for it.
+router.get("/chat/certificate/messages", authMiddleware, requirePermission(INBOX, "view"), query(CERTIFIED.clientThread.and(CERTIFIED.dayQuery)), pc.certificate.messages);
+router.get("/chat/certificate/summary", authMiddleware, requirePermission(INBOX, "view"), query(CERTIFIED.clientThread.and(CERTIFIED.ends)), pc.certificate.summary);
+router.get("/chat/certificates", authMiddleware, requirePermission(INBOX, "view"), query(CERTIFIED.clientThread), pc.certificate.mine);
+router.post("/chat/certificates", authMiddleware, requirePermission(INBOX, "view"), query(CERTIFIED.clientThread), body(CERTIFIED.issue), pc.certificate.issue);
+router.get("/chat/certificates/:id/file", authMiddleware, requirePermission(INBOX, "view"), pc.certificate.file);
 // The client's questions per stage of one shipment — the operations file's
 // milestone timeline (tenant review 29 Sep 2026, item 1.7). Same grant as the inbox.
 router.get("/chat/milestones", authMiddleware, requirePermission(INBOX, "view"), pc.staffChatMilestones);

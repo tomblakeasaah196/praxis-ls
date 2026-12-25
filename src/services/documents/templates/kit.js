@@ -1618,7 +1618,7 @@ function shellMm(entity = {}, cfg = {}, opts = {}) {
 }
 
 module.exports = {
-  esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
+  accentInk, esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
   shell, letterhead, titleMeta, head, parties, lineTable, totals, section,
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, factsGrid, ruledBlock, pairRow, instrumentHead,
