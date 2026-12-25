@@ -1261,7 +1261,7 @@
       "module_key": "MOD-70",
       "purpose": "This month's Praxis AI spend against the organisation's monthly budget, with the 80% warning, the average cost of a question, spend per person and the latest questions with what each cost in CFA. Test and Live count together. Settings, at the top right for Approve and above, opens the monthly budget and the AI switches in a window (?settings=open). Who may use Praxis AI is set in role permissions (the Praxis AI line), not here.",
       "actions": [],
-      "title_fr": "Contrôle IA",
+      "title_fr": "Budget IA",
       "synonyms": [
         "ai spend",
         "ai cost",
@@ -2849,7 +2849,7 @@
       "id": "hub_control",
       "route": "/control",
       "title": "Control",
-      "title_fr": "Contrôle",
+      "title_fr": "Contrôle interne",
       "synonyms": [
         "governance",
         "gouvernance",
