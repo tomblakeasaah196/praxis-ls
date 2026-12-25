@@ -344,6 +344,7 @@ async function cleanUploadedMark(markImageB64, language) {
         "EMPTY_SIGNATURE",
         language === "en"
           ? "We could not find a signature in that picture. Sign on plain paper and photograph it closer, or draw your signature."
+          // @french:keep French already: the signer reads this page in the language of the request
           : "Nous ne trouvons pas de signature sur cette image. Signez sur une feuille blanche et photographiez-la de plus près, ou dessinez votre signature.",
         422,
       );

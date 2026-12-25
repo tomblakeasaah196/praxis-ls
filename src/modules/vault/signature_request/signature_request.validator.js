@@ -66,7 +66,7 @@ const create = z
   .refine((b) => b.parties.filter((p) => p.source === "OVERRIDE").length <= 1, {
     // The friendly half of the Q7 cap. `uq_sigparty_one_override` is the half
     // that stays true when a future import path forgets to call this.
-    message: "Only one signatory may be entered by hand — everyone else must come from your records",
+    message: "Only one signatory may be entered by hand. Everyone else must come from your records",
     path: ["parties"],
   });
 

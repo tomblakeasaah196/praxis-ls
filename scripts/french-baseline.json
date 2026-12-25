@@ -2246,8 +2246,7 @@
   "Registration kind"
  ],
  "packages/shared/schemas/quote-request.js": [
-  "Add at least one document — a commercial invoice is best.",
-  "expected a base64 data URL"
+  "Add at least one document — a commercial invoice is best."
  ],
  "packages/shared/schemas/search.js": [
   "Record types are comma-separated keys."
@@ -3104,10 +3103,7 @@
  ],
  "src/modules/portal/portal_auditor_chat.service.js": [
   "An auditor conversation takes words, files and voice notes only.",
-  "Send a PDF, a photo or a voice note.",
-  "That conversation was not found.",
-  "That file was not found.",
-  "That person was not found."
+  "Send a PDF, a photo or a voice note."
  ],
  "src/modules/portal/portal_chat.service.js": [
   "A stage belongs to a shipment's conversation",
@@ -3185,14 +3181,12 @@
   "This quotation is no longer valid. Ask for an updated one."
  ],
  "src/modules/portal/portal_signing.js": [
-  "Choose a reason from the list",
   "Choose a stamp or a drawn signature",
   "Online signing is not available for this document",
   "Online signing is not available right now. Reply to the emai… #90de677c",
   "Start signing first",
   "The signature could not be completed",
-  "The signature request could not be opened",
-  "This signature request is closed. Reload the page."
+  "The signature request could not be opened"
  ],
  "src/modules/portal_auth/portal_auth.middleware.js": [
   "No active {{portalType}} access for this user",
@@ -3219,7 +3213,6 @@
  ],
  "src/modules/portal_auth/portal_auth.validator.js": [
   "A location needs both latitude and longitude",
-  "A signing code is six digits",
   "Invalid request",
   "Not a browser push service",
   "Not a reference a message can carry"
@@ -3453,96 +3446,6 @@
  "src/modules/search/search.validator.js": [
   "Invalid search"
  ],
- "src/modules/security/app_user/app_user.routes.js": [
-  "The Quick PIN is one per person, valid on any device, since 14230."
- ],
- "src/modules/security/app_user/app_user.service.js": [
-  "Not a 2FA challenge token",
-  "Not a refresh token",
-  "Only a CEO can {{what}} a CEO.",
-  "Unknown verification frequency",
-  "status must be ACTIVE/SUSPENDED/LOCKED"
- ],
- "src/modules/security/audit_ledger/audit_ledger.controller.js": [
-  "Audit entry not found"
- ],
- "src/modules/security/audit_ledger/audit_ledger.service.js": [
-  "Access review not found",
-  "Access review not found or already completed",
-  "Already restored",
-  "No known table for entity \"{{entity}}\": can't restore automatically",
-  "Review entry not found",
-  "Soft-delete record not found",
-  "Soft-delete record not found or already restored",
-  "The person who deleted a record cannot restore it themselves… #1a576715"
- ],
- "src/modules/security/capability/capability.service.js": [
-  "You cannot give yourself a signing authority. Another admini… #347b75c1"
- ],
- "src/modules/security/field_visibility/field_visibility.service.js": [
-  "Praxis does not hide that field. Pick one from the list."
- ],
- "src/modules/security/iam_role/iam_role.service.js": [
-  "A role's code is made from its first name and cannot change.",
-  "System/CEO roles cannot be deleted"
- ],
- "src/modules/security/numbering_setting/numbering_setting.renumber.js": [
-  "Clients or the numbering changed while you were reading the… #2aa42610",
-  "Only client codes can be renumbered. An issued document keep… #580ff3b4"
- ],
- "src/modules/security/numbering_setting/numbering_setting.service.js": [
-  "Another document type already has no code, so their numbers… #d6112445",
-  "Operations files take a random reference, so they have no nu… #a1cdff93",
-  "The code {{want}} is already used by another document type,… #144a75e2",
-  "There is no numbered document type {{moduleKey}}{{value}}",
-  "This series has already issued a number this year, so its st… #0f32f157"
- ],
- "src/modules/security/numbering_setting/numbering_setting.validator.js": [
-  "Check the highlighted fields."
- ],
- "src/modules/security/permission/grant-guard.js": [
-  "You cannot give more than you hold yourself on {{listed}}.",
-  "You hold this role, so its access is changed by somebody els… #537e3cf3"
- ],
- "src/modules/security/permission/permission.access.js": [
-  "Not a module: {{unknown}}",
-  "Pick a different role to copy from.",
-  "The CEO role always has full access and cannot be changed."
- ],
- "src/modules/security/role_kpi/role_kpi.service.js": [
-  "A band is four tiles: the layout promise. Got {{n}}.",
-  "Locked tiles must be part of the default band (locked withou… #0089c8a4",
-  "Not available yet. The picker will offer these when their ti… #e5044d55",
-  "This role cannot read the modules behind: {{needs}}. Grant t… #7fabb98f",
-  "{{field}} names \"{{id}}\", which is not a KPI in the catalog."
- ],
- "src/modules/security/role_kpi/role_kpi.validator.js": [
-  "PUT requires an explicit `config` (use null to reset)"
- ],
- "src/modules/security/scope/scope.members.js": [
-  "That unit is not in Live. Access is given in Live's units on… #fc757e6f",
-  "That user is not assigned to this scope"
- ],
- "src/modules/security/scope/scope.service.js": [
-  "A scope cannot be its own parent",
-  "That company is not in this mode's records. Pick one from th… #e2085cca",
-  "That parent sits beneath this scope: it would make the organigramme loop",
-  "That person is not in HR records, or has left",
-  "This department still has {{held}}. Move them first, then remove it."
- ],
- "src/modules/security/session/session.service.js": [
-  "Sessions aren't deleted. Revoke it with POST /sessions/:id/k… #38169ec6"
- ],
- "src/modules/security/setting/setting.rules.js": [
-  "a setting value must be a JSON object (or a list for policy/… #49a400b5",
-  "hr.timezone must be an IANA timezone name, e.g. Africa/Douala",
-  "hr.timezone must be an IANA timezone name, e.g. Africa/Doual… #ebdd07bb",
-  "numbering.{{key}}{{value}}not a numbering scheme",
-  "numbering.{{key}}{{value}}{{first}}"
- ],
- "src/modules/security/setting/setting.service.js": [
-  "No setting {{s}}{{value}}{{key}}"
- ],
  "src/modules/site/site_brand/site_brand.service.js": [
   "Already used by another document.",
   "Another document already uses the address \"{{key}}\".",
@@ -3628,131 +3531,11 @@
   "You raised this transfer, so someone else must approve it.",
   "{{label}} has no ledger account. Set one in Master Data first."
  ],
- "src/modules/vault/compliance_flag/compliance_flag.routes.js": [
-  "Resolve is now Waive, and a reason is required."
- ],
- "src/modules/vault/compliance_flag/compliance_flag.service.js": [
-  "Waiver not found",
-  "kind must be client or supplier"
- ],
- "src/modules/vault/compliance_flag/compliance_request.service.js": [
-  "Documents can be requested from a client or a supplier",
-  "Everything this request asked for is on file",
-  "Pick a {{party_kind}} document type from the list",
-  "Pick {{kind}} document types from the list",
-  "That file was not found",
-  "That request is closed",
-  "That {{kind}} was not found",
-  "The mailbox this request was sent from is no longer connected",
-  "This file has already been dealt with",
-  "{{name}} is filed with its {{k}}"
- ],
- "src/modules/vault/document_signature/document_signature.service.js": [
-  "Cannot load '{{docType}}' for signing. Pass the document exp… #6ebc72a1",
-  "Unknown assurance level",
-  "{{doc_type}} was signed by {{signer_name}} on {{value}} and… #5571bf98",
-  "{{doc_type}} was signed by {{signer_name}} on {{value}} and… #d9f1ff87"
- ],
- "src/modules/vault/document_signature/document_signature.validator.js": [
-  "Unexpected field(s): {{keys}}. A signer's identity is resolv… #820c58cb"
- ],
- "src/modules/vault/document_signature/signing-window.service.js": [
-  "Unknown signing proof method",
-  "Unknown signing-window close reason"
- ],
  "src/modules/vault/document_vault/attachment_outbox.service.js": [
   "SITE_MEDIA object created before an owner-pointer commit tha… #947fd372"
  ],
- "src/modules/vault/document_vault/document_vault.service.js": [
-  "Expected a file upload or a base64 data URL",
-  "an uploaded document starts VERIFIED or PENDING",
-  "document status must be one of {{VALID_STATUS}}"
- ],
- "src/modules/vault/document_vault/document_vault.trash.js": [
-  "The {{label}} record this document belonged to no longer exi… #86ec3fd7"
- ],
- "src/modules/vault/document_vault/document_vault.validator.js": [
-  "A date is YYYY-MM-DD"
- ],
- "src/modules/vault/document_verification/document_verification.service.js": [
-  "No verification matches that code."
- ],
- "src/modules/vault/document_verification/document_verification.validator.js": [
-  "No verification matches that code."
- ],
- "src/modules/vault/report/report-export.js": [
-  "Export format must be csv or xlsx (got '{{format}}'). PDF is… #7b88a16c"
- ],
- "src/modules/vault/report/report.service.js": [
-  "No report '{{reportKey}}'. See /reports/catalogue.",
-  "No report '{{reportKey}}{{value}}",
-  "Not your report",
-  "Saved report not found",
-  "Saved report not found or not yours"
- ],
- "src/modules/vault/signature_public/signature_public.controller.js": [
-  "The document could not be opened. Reply to the email this ca… #49e983b7"
- ],
  "src/modules/vault/signature_public/signature_public.service.js": [
-  "Choose a reason from the list.",
-  "Enter the code we emailed you before signing.",
-  "Nous ne trouvons pas de signature sur cette image. Signez su… #31eef05a",
-  "Online signing is not available right now. Reply to the emai… #c294ebeb",
-  "That signature method is not available for this document.",
-  "This document changed after the request was created. The sen… #2610e935",
-  "This party has already responded.",
-  "This signature request is closed.",
-  "This signing link is not valid.",
-  "We could not find a signature in that picture. Sign on plain… #30edd426",
-  "You have already declined this document.",
-  "You have already signed this document."
- ],
- "src/modules/vault/signature_public/signature_public.validator.js": [
-  "A signer cannot change the address their code is sent to. If… #405ef1cf",
-  "A signing code is six digits",
-  "This signing link is not valid.",
-  "Unexpected field(s): {{keys}}."
- ],
- "src/modules/vault/signature_request/signature_request.service.js": [
-  "'{{docType}}' cannot be signed.",
-  "A certificate is issued when every party has signed.",
-  "A reason is required to decline.",
-  "A signature request needs at least one signatory",
-  "A {{status}} request cannot be dispatched.",
-  "A {{status}} request cannot be voided.",
-  "An authenticated user is required",
-  "Every party has already been sent their link.",
-  "No signature method is available for this document with the… #828a3c4f",
-  "Only one signatory may be entered by hand. Everyone else mus… #9d55021b",
-  "Signature request not found",
-  "The document behind this request could not be read, so it ca… #96743c90",
-  "The issuing company has not signed yet. Sign it internally b… #ff2444dd",
-  "The signing user could not be resolved in this environment.",
-  "This document changed after the signature request was create… #f7304804",
-  "This party has already responded.",
-  "{{doc_type}} changed while a signature chain was open (unkno… #026c1ec8",
-  "{{doc_type}} changed while a signature chain was open ({{fie… #2cef5d40"
- ],
- "src/modules/vault/signature_request/signature_request.validator.js": [
-  "An on-file party has no override reason",
-  "An override needs a reason: it is what the certificate print… #1ad740ad",
-  "Only one signatory may be entered by hand — everyone else mu… #faf211e5",
-  "Unexpected field(s): {{keys}}."
- ],
- "src/modules/vault/signature_wet/signature_wet.service.js": [
-  "A {{status}} print job cannot be bound.",
-  "A {{status}} print job cannot be reprinted.",
-  "Could not mint a unique print code.",
-  "Ingest row or print job not found",
-  "Print job not found",
-  "Signature ingest row not found",
-  "This document changed since the paper-signature copy was iss… #e20fdc58",
-  "This print job has already been reconciled.",
-  "This signing party has already been settled.",
-  "{{doc_type}} {{entity_ref}} was printed for hand-signature o… #29792c70"
- ],
- "src/modules/vault/signature_wet/signature_wet.validator.js": [
-  "Expected a base64 data URL"
+  "Nous ne trouvons pas de signature sur cette image. Signez su… #31eef05a"
  ],
  "src/modules/wms/equipment/equipment.service.js": [
   "Cannot move equipment {{status}} → {{status2}}"
@@ -3781,22 +3564,6 @@
  "src/modules/wms/outbound/outbound.service.js": [
   "Cannot add lines to a {{status}} order",
   "Cannot move outbound order {{status}} → {{status2}}"
- ],
- "src/modules/workflow/approval-permission.js": [
-  "No permission to approve for {{moduleKey}}"
- ],
- "src/modules/workflow/workflow.controller.js": [
-  "Unknown {{missing}}: pick from the list rather than sending… #eccf11bf"
- ],
- "src/modules/workflow/workflow.service.js": [
-  "A step in the list is not part of this chain",
-  "Event type '{{key}}' is not approvable: a workflow can only… #44bb00cd",
-  "No approvable event with that key",
-  "No event type '{{event_type_key}}'"
- ],
- "src/modules/workflow/workflow.validator.js": [
-  "Choose who answers this step.",
-  "The upper amount is below the lower one."
  ],
  "src/server.js": [
   "Bad origin"
@@ -3865,19 +3632,6 @@
  "src/services/print-browser.js": [
   "This document took too long to print. Try again in a minute."
  ],
- "src/services/signatures/canonical.js": [
-  "'{{docType}}' has no canonical signature payload. Register o… #dcef52a3",
-  "Signature payload version {{version}} is not implemented for… #de64f90f"
- ],
- "src/services/signatures/otp.js": [
-  "An OTP belongs to exactly one party or one user"
- ],
- "src/services/signatures/presets.js": [
-  "'{{docType}}' is not a signable document type.",
-  "No signature method is available for '{{docType}}'.",
-  "Signature method '{{presetCode}}' is not available for this… #9ebcc181",
-  "Signature method '{{presetCode}}' is not available for this… #a0a2b2c3"
- ],
  "src/services/storage.service.js": [
   "A piece exceeds the {{MAX_BYTES}} byte storage limit",
   "File exceeds the {{MAX_BYTES}} byte storage limit",
@@ -3891,12 +3645,6 @@
  ],
  "src/services/tenant/db-credential.service.js": [
   "tenant DB password must be a string of 1–4000 characters"
- ],
- "src/services/workflow/executor.js": [
-  "action must be validate|approve|reject|skip"
- ],
- "src/services/workflow/pending-guard.js": [
-  "This {{what}} is in an approval chain: decide it from Approv… #347d881c"
  ],
  "src/shared/config/finance-accounts.js": [
   "No finance account configured for role \"{{role}}\""
@@ -3924,9 +3672,6 @@
  ],
  "src/shared/http/platform-host.js": [
   "This address serves the API only."
- ],
- "src/shared/http/upload.middleware.js": [
-  "Expected a base64 data URL"
  ],
  "src/shared/http/validate.js": [
   "Invalid path parameters",

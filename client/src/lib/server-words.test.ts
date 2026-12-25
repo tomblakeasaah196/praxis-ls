@@ -117,6 +117,19 @@ describe("in French", () => {
       .toBe("Vous n'avez pas accès à ce document : il faut la permission « Facturation : Factures »");
   });
 
+  it("says a code by its name, a list by the names of its parts, and what a department still has by its counts", () => {
+    expect(said("A DRAFT request cannot be dispatched.")).toBe("Cette demande ne peut pas être envoyée. Statut : Brouillon");
+    expect(said("A PARTIALLY_SIGNED request cannot be voided.")).toBe("Cette demande ne peut pas être annulée. Statut : Partiellement signé");
+    expect(said("document status must be one of DRAFT, PENDING, VERIFIED")).toBe("Statut de document non valable. Statuts possibles : Brouillon, En attente, Vérifié");
+    expect(said("FINAL_INVOICE was signed by Paul Ndi on 2026-12-01 and has changed since (unknown fields). The signature no longer covers the current contents.")).toBe("Facture définitive : signé par Paul Ndi le 2026-12-01, puis modifié. La signature ne couvre plus le contenu actuel.");
+    expect(said("You cannot give more than you hold yourself on Control: Users & Roles, Control: Audit Log.")).toBe("Vous ne pouvez pas donner plus d'accès que vous n'en avez vous-même : Contrôle interne : Utilisateurs et rôles, Contrôle interne : Journal d'audit.");
+    expect(said("This department still has 3 people, 1 department under it, 2 open vacancies. Move them first, then remove it.")).toBe("Ce service contient encore : 3 personnes, 1 service rattaché, 2 postes à pourvoir. Déplacez-les d'abord, puis supprimez-le.");
+    expect(said("Unknown role and scope: pick from the list rather than sending an id directly.")).toBe("Valeur inconnue (rôle et périmètre). Choisissez dans la liste.");
+    expect(said("Business Licence / RCCM is filed with its expiry date and issuing authority")).toBe("Pour classer « Registre du commerce (RCCM) », indiquez aussi : date d'expiration et autorité de délivrance");
+    expect(said("Signature method 'WET' is not available for this document (PAPER_NOT_ALLOWED).")).toBe("Ce mode de signature n'est pas disponible pour ce document : WET (L'expéditeur n'a pas autorisé la signature sur papier)");
+    expect(said("A RECONCILED print job cannot be reprinted.")).toBe("Cet exemplaire ne peut pas être réimprimé. Statut : Rapproché");
+  });
+
   it("does not look for gaps in a text no sentence is as long as", () => {
     const long = `XAF ↔ ${"EUR is a fixed parity (BEAC): 1 = ".repeat(60)}`;
     const started = performance.now();

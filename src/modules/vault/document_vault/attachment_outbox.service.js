@@ -308,6 +308,7 @@ async function sweepVaultRow(client, vaultDocId, out) {
       after: archived,
       metadata: {
         reason: isSiteMedia
+          // @french:keep a reason in the clean-up's own log line
           ? "SITE_MEDIA object created before an owner-pointer commit that never came (CE-25)"
           : "document scan bytes never linked (CE-11)",
       },
