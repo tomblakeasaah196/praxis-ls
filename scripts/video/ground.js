@@ -1823,6 +1823,8 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY, anchor
       }
     }
     await live.query("SET search_path = live, public");
+    // Who may take emails out as a certified copy (Export on Mail) is a company's own choice: here, Management.
+    await live.query("UPDATE permission p SET can_export = true FROM role r WHERE r.role_id = p.role_id AND r.code = 'MANAGEMENT' AND p.module_key = 'MOD-72'");
 
     const seeded = await live.query("SELECT 1 FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1");
     // Loaded for another moment (pictures are 10:00 on 01/12/2026, a video is filmed on the real clock):

@@ -37,7 +37,9 @@ CREATE TABLE IF NOT EXISTS email_certified_copy (
   facts             jsonb NOT NULL DEFAULT '{}'::jsonb,
   artifact_hash     text,
   page_count        integer,
-  document_vault_id uuid REFERENCES document_vault(doc_id) ON DELETE SET NULL,
+  -- No ON DELETE: the public page compares a file with this one, so the
+  -- Library's Trash keeps it as it keeps any file still in use.
+  document_vault_id uuid REFERENCES document_vault(doc_id),
   issued_by         uuid REFERENCES app_user(user_id) ON DELETE SET NULL,
   issued_by_name    text NOT NULL,
   issued_by_title   text,

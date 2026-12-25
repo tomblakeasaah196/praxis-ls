@@ -20,6 +20,10 @@ Code: `src/modules/mail/certified_copy/` · table `email_certified_copy` (migrat
 | Hiding part of an email | Not offered: whole emails only |
 | Who vouches | The company's letterhead, and "Issued by" with the name, job title, date and time |
 
+Every access level includes Export (`packages/shared/schemas/access.js`), so whoever can read Mail can issue a
+copy of the conversations they read, until Export is unticked for their role. Put to the owner on 25/12/2026,
+who chose to leave it so: a company takes it away from a role in Settings, Roles.
+
 Chosen while building: a copy never expires but can be withdrawn; the reason of a withdrawal stays in the
 company (the public page says only that it was withdrawn); Bcc is never printed; a picture kept on another
 website is not fetched, and its place is marked; 100 emails at most in one copy.

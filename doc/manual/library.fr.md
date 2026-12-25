@@ -85,6 +85,7 @@ lui-même :
 | Les documents d'un dossier d'opérations | Sous **Operations** (« Opérations »), avec **Open Record** (« Ouvrir la fiche ») vers le dossier |
 | Les factures, devis, bons de commande, bulletins de paie et les autres documents que Praxis imprime | Sous leur domaine, nommés par leur numéro |
 | La pièce jointe d'un e-mail | Dans **Mail Attachments** (« Pièces jointes »), nommée par son fichier et l'objet de l'e-mail |
+| Une copie certifiée d'e-mails | Dans **Mail Attachments** (« Pièces jointes »), avec l'objet des e-mails, pour qui peut lire la conversation ([Créer une copie certifiée](#sc-mail-certified)) |
 | **Upload Documents** (« Téléverser des documents »), ici | Sous le domaine que vous avez choisi |
 
 [Vidéo : rien n'est classé deux fois](video:lib1-library@01:03)

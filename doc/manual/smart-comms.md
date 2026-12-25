@@ -834,7 +834,7 @@ open: /comms/mail
 as: nadege
 device: desktop
 do:
-  - click: text "Estelle Ngo Bikai"
+  - click: text "Kribi container: telex release"
   - click: button "Conversation actions"
   - click: menuitem "Make a Certified Copy"
   - wait: dialog

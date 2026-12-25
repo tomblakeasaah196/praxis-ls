@@ -165,6 +165,13 @@ d("a certified copy of emails", () => {
     await expect(open(x.colleague)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
   });
 
+  test("its file cannot be deleted from under it: the public page still has to compare with it", async () => {
+    await c.query("SAVEPOINT erase");
+    // 23503 is what the Library's Trash reads as "still in use: keep it" (document_vault.trash.js).
+    await expect(c.query("DELETE FROM document_vault WHERE doc_id = $1", [x.copy.document_vault_id])).rejects.toMatchObject({ code: "23503" });
+    await c.query("ROLLBACK TO SAVEPOINT erase");
+  });
+
   test("once withdrawn the page says so, and keeps the reason to the company", async () => {
     const id = x.copy.email_certified_copy_id;
     const { buffer, filename } = await svc().download(c, x.thread.email_thread_id, id, x.issuer);
