@@ -40,7 +40,7 @@ const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { financeAccounts } = require("../../../shared/config/finance-accounts");
-const currencySvc = require("../../master/currency/currency.service");
+const { rateToBase } = require("../../../shared/finance/foreign-currency");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const { rounding: { round } } = require("@praxis/shared");
 const { decimalsOf, decimalsTable, decimalsSettling } = require("../../../shared/finance/currency-decimals");
@@ -62,26 +62,6 @@ async function usableAccount(client, id, end) {
   if (a.is_active === false) throw new AppError("ACCOUNT_INACTIVE", `${a.label} is closed`, 422);
   if (!a.coa_code) throw new AppError("NO_LEDGER_ACCOUNT", `${a.label} has no ledger account. Set one in Master Data first.`, 422);
   return a;
-}
-
-/**
- * A currency's rate to the base currency on a day. A fixed parity is the law;
- * otherwise the rate on file. Missing is a refusal, never 1: a transfer valued
- * at the wrong rate books a false gain or loss.
- */
-async function rateToBase(client, code, date) {
-  const c = String(code || "XAF").toUpperCase();
-  if (c === "XAF") return 1;
-  const fixed = currencySvc.parityToXaf(c, null);
-  if (fixed !== null) return fixed;
-  try {
-    const hit = await currencySvc.rateFor(client, { base: c, quote: "XAF", date });
-    const r = Number(hit && hit.rate);
-    if (Number.isFinite(r) && r > 0) return r;
-  } catch (err) {
-    if (!err || err.code !== "NO_FX_RATE") throw err;
-  }
-  throw new AppError("FX_RATE_MISSING", `There is no ${c} rate for ${date}. Add it in Master Data › Currencies first.`, 422, { currency: c, date });
 }
 
 /** The draft's fields, checked against both accounts. */

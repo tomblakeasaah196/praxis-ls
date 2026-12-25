@@ -11,7 +11,7 @@ const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./debt.repo");
 const events = require("./debt.events");
 const { buildDrawdownLines, buildSchedule } = require("./debt.rules");
-const currencySvc = require("../../master/currency/currency.service");
+const fx = require("../../../shared/finance/foreign-currency");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -133,22 +133,6 @@ async function get(client, id) {
   return eng;
 }
 
-/** A loan's currency to the base, or null when no rate is known (the KPI says so). */
-async function toBase(client, code) {
-  const c = String(code || "XAF").toUpperCase();
-  if (c === "XAF") return 1;
-  const fixed = currencySvc.parityToXaf(c, null);
-  if (fixed !== null) return fixed;
-  try {
-    const hit = await currencySvc.rateFor(client, { base: c, quote: "XAF", date: todayIso() });
-    const r = Number(hit && hit.rate);
-    return Number.isFinite(r) && r > 0 ? r : null;
-  } catch (err) {
-    if (err && err.code === "NO_FX_RATE") return null; // @silent:expected the KPI lists the currency it could not convert
-    throw err;
-  }
-}
-
 /**
  * Financing's KPIs (Transact restructure §7.4, bureau.lpc.cm's four): what we
  * owe (principal still to repay on active loans), what is owed to us (loans
@@ -163,7 +147,7 @@ async function summary(client) {
   const unconverted = new Set();
   let next = null;
   for (const eng of active) {
-    const rate = await toBase(client, eng.currency);
+    const rate = await fx.rateOrNull(client, eng.currency); // none known: the KPI names the currency it left out
     const left = Math.max(0, Number(eng.principal) - Number(eng.repaid_principal));
     if (rate === null) unconverted.add(String(eng.currency).toUpperCase());
     else weOwe += left * rate;

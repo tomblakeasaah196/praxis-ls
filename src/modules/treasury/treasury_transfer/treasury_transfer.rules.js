@@ -25,6 +25,7 @@
 "use strict";
 
 const { treasuryTransfer, rounding: { round } } = require("@praxis/shared");
+const { valued } = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
 
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
@@ -63,19 +64,6 @@ function resolveAmounts({ amount, currency, targetCurrency, targetAmount = null,
     return { amount: out, target_amount: round(out * Number(exchangeRate), decimals(targetCurrency)), exchange_rate: round8(exchangeRate) };
   }
   throw new AppError("RATE_REQUIRED", `The accounts hold ${currency} and ${targetCurrency}. Give the amount that arrives, or the rate agreed with the bank.`, 422);
-}
-
-/**
- * What an account's own amount is worth in the base currency, rounded to what
- * that has, and the rate that gives exactly it: the ledger works a line's base
- * value out from its rate, and both sides of the entry must meet.
- */
-function valued(amount, rateToBase, decimals) {
-  const own = Number(amount);
-  const rate = Number(rateToBase || 1);
-  if (rate === 1) return { own, base: own, rate };
-  const base = round(own * rate, decimals);
-  return { own, base, rate: round8(base / own) };
 }
 
 /** The send entry: Dr 585 at the base value / Cr the source in its own currency. `decimals` are the base's. */
