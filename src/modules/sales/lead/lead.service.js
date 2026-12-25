@@ -107,9 +107,21 @@ async function endOfToday(client, now = new Date()) {
   return new Date(instant({ ...p, hour: 0, minute: 0 }).getTime() + 24 * 3600 * 1000).toISOString();
 }
 
-/** So many working hours from an instant, on the tenant's clock. */
+/** Whether a day is a public holiday in the company's own calendar (Working Calendar). */
+async function holidaysOf(client) {
+  const calendar = await require("../../master/corporate_entity/corporate_entity.calendar").get(client, null);
+  // Only its holidays are read: the desk's hours are DAY_START to DAY_END, whatever the yard keeps.
+  const { fixed, dated } = require("../../operations/milestone/milestone.calendar").buildCalendar({
+    days: [{ weekday: 1, opens_at: "08:00", closes_at: "17:00" }], holidays: (calendar && calendar.holidays) || [],
+  });
+  const two = (n) => String(n).padStart(2, "0");
+  return (p) => fixed.has(`${two(p.month)}-${two(p.day)}`) || dated.has(`${p.year}-${two(p.month)}-${two(p.day)}`);
+}
+
+/** So many working hours from an instant, on the tenant's clock: no weekend, no public holiday. */
 async function withinWorkingHours(client, hours, from = new Date()) {
-  return rules.addWorkingHours(from, hours, clockOf(await timezoneOf(client))).toISOString();
+  const clock = clockOf(await timezoneOf(client));
+  return rules.addWorkingHours(from, hours, { ...clock, closed: await holidaysOf(client) }).toISOString();
 }
 
 /** Four working hours from now, for a website or portal request's first answer. */
