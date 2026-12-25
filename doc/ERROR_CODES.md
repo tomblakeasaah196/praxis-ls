@@ -272,6 +272,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COUNT_SHEET_DISAGREES` | 422 | — |
 | `CREDENTIAL_TAKEN` | 409 | — |
 | `CREDIT_ABOVE_INVOICE` | — | — |
+| `CSAT_RESOLVED_ONLY` | 422 | — |
 | `CURRENCY_DECIMALS_LOCKED` | 409 | — |
 | `CURRENCY_IN_USE` | — | — |
 | `CURRENCY_MISMATCH` | 422 | — |
