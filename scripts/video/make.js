@@ -113,7 +113,7 @@ async function main() {
     const lines = path.join(out, "lines.json");
     fs.writeFileSync(lines, JSON.stringify({
       voices: { fr: "ff_siwis", en: "bf_emma", ...(plan.voices || {}) }, speed: plan.speed || 0.95,
-      lines: plan.shots.flatMap((s) => s.lines.map((l) => ({ id: l.id, speech: l.speech }))),
+      lines: plan.shots.flatMap((s) => s.lines.map((l) => ({ id: l.id, speech: l.speech, ...(l.voice ? { voice: l.voice } : {}) }))),
     }, null, 1));
     execFileSync(python, [path.join(__dirname, "narrate.py"), "speak", lines, audioDir], { stdio: "inherit" });
   }
@@ -141,6 +141,7 @@ async function main() {
       password: ground.PASSWORD,
       emailOf: (key) => emails[key],
       only: only ? new Set(only.slice(7).split(",")) : null,
+      audioDir,
     });
   }
 

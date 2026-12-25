@@ -21,7 +21,9 @@ const ground = require("./ground");
 ground.guard();
 
 const llm = require("../../src/services/ai/llm.service");
-const { SCENES, results } = require("./ai-ground");
+const transcription = require("../../src/services/ai/transcription.service");
+const { SCENES, results, call, say } = require("./ai-ground");
+const notes = require("./notes-ai");
 const { PRESENTATION } = require("../../src/services/ai/answer-visuals");
 
 const fold = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -31,7 +33,7 @@ const text = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) =>
 function sceneFor(messages) {
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const asked = fold(text(lastUser && lastUser.content));
-  return SCENES.find((s) => asked === fold(s.question) || asked.startsWith(fold(s.question).slice(0, 40)));
+  return [...SCENES, notes.ASK].find((s) => asked === fold(s.question) || asked.startsWith(fold(s.question).slice(0, 40)));
 }
 
 /** Which round of the turn this is: one more than the tool rounds since the question. */
@@ -51,6 +53,7 @@ const OFF_SCRIPT = {
 
 function answer(messages) {
   const sys = text((messages[0] || {}).content);
+  if (notes.isTidy(messages)) return { ...OFF_SCRIPT, text: notes.tidy(messages) };
   // After a confirmed change: the short narration of what was done, then the turn that runs by
   // itself to propose a next step, where there is none.
   if (/An action was JUST executed/.test(sys)) {
@@ -62,12 +65,22 @@ function answer(messages) {
     return { ...OFF_SCRIPT, text: "That completes your request." };
   const scene = sceneFor(messages);
   if (!scene) return OFF_SCRIPT;
-  return scene.brain(stepOf(messages), results(messages));
+  return scene.brain(stepOf(messages), results(messages), { call, say });
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-llm.chat = async ({ messages }) => answer(messages);
+llm.chat = async ({ messages }) => {
+  // Long enough to read "Praxis AI is putting your note in order…", as it is with a real model.
+  if (notes.isTidy(messages)) await pause(2600);
+  return answer(messages);
+};
+
+// Speech into text, for a line dictated on camera: the words of the voice the viewer heard (notes-ai.js SPOKEN).
+transcription.transcribe = async () => {
+  await pause(1500);
+  return { text: notes.heard(), audio_seconds: 0, provider: "groq", model: "filming-script", usage: {} };
+};
 
 llm.chatStream = async function* chatStream({ messages }) {
   const r = await answer(messages);

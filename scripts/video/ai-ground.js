@@ -300,7 +300,7 @@ async function ensureAiConversations(log = console.warn, { only } = {}) {
   }
 }
 
-module.exports = { ensureAiConversations, SCENES, ASKER, results };
+module.exports = { ensureAiConversations, SCENES, ASKER, results, call, say, ENV, TENANT };
 
 if (require.main === module) {
   require("dotenv").config();

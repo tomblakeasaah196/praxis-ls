@@ -15,6 +15,9 @@ viewer must find on the screen is said in English: anything between « and » is
 voice (bf_emma), and the two are joined with a breath between them. A viewer hears "Appuyez sur
 Sign In" with Sign In pronounced as the screen spells it. Loudness is set later, by ffmpeg, on
 the finished track.
+
+A line may carry "voice": {"lang": "en", "name": "bm_george", "speed": 0.95}: a person in the scene
+says it, whole, in that voice (somebody dictating into the microphone), and not the narrator.
 """
 import json
 import os
@@ -68,25 +71,31 @@ def speak(lines_path, out_dir):
     voices = spec["voices"]
     pipelines = {}
 
-    def say(lang, text):
+    def say(lang, text, voice=None, speed=None):
         if lang not in pipelines:
             pipelines[lang] = KPipeline(lang_code="f" if lang == "fr" else "b", repo_id="hexgrad/Kokoro-82M")
         chunks = [a.numpy() if hasattr(a, "numpy") else np.asarray(a)
-                  for _, _, a in pipelines[lang](text, voice=voices[lang], speed=spec["speed"])]
+                  for _, _, a in pipelines[lang](text, voice=voice or voices[lang], speed=speed or spec["speed"])]
         return trim(np.concatenate(chunks).astype(np.float32))
 
     for line in spec["lines"]:
         wav = os.path.join(out_dir, line["id"] + ".wav")
         stamp = os.path.join(out_dir, line["id"] + ".txt")
+        person = line.get("voice")
         said = f'{voices["fr"]}|{voices["en"]}|{spec["speed"]}|{line["speech"]}'
+        if person:
+            said = f'{person["name"]}|{person.get("speed", spec["speed"])}|{line["speech"]}'
         if os.path.exists(wav) and os.path.exists(stamp) and open(stamp, encoding="utf-8").read() == said:
             continue
         gap = np.zeros(int(GAP * RATE), dtype=np.float32)
         pieces = []
-        for lang, text in parts_of(line["speech"]):
-            if pieces:
-                pieces.append(gap)
-            pieces.append(say(lang, text))
+        if person:
+            pieces.append(say(person["lang"], line["speech"], person["name"], person.get("speed")))
+        else:
+            for lang, text in parts_of(line["speech"]):
+                if pieces:
+                    pieces.append(gap)
+                pieces.append(say(lang, text))
         audio = np.concatenate(pieces)
         sf.write(wav, audio, RATE)
         open(stamp, "w", encoding="utf-8").write(said)

@@ -163,8 +163,21 @@ function hands(page, { phone, origin }) {
  * Chromium for filming. The app runs on this machine, but every address on screen must read as the
  * tenant's own (smartls.praxisls.com), never localhost: Chromium sends that host to the local server.
  */
-async function browserFor(origin, port) {
-  return launch({ args: localArgs(origin, port) });
+async function browserFor(origin, port, args = []) {
+  return launch({ args: [...localArgs(origin, port), ...args] });
+}
+
+/**
+ * A shot in which a person speaks into the microphone (`microphone: true`) gets a browser of its own whose
+ * microphone hears that person: the recording of the shot's one line in another voice than the narrator's
+ * (narrate.py). What the app records is then what the viewer hears. Played once, and silence after it.
+ */
+function microphoneArgs(shot, audioDir) {
+  const said = shot.lines.filter((l) => l.voice);
+  if (said.length !== 1) throw new Error(`${shot.id} has a microphone: exactly one of its lines needs a \`voice\`, the one spoken into it.`);
+  const wav = path.join(audioDir, `${said[0].id}.wav`);
+  if (!fs.existsSync(wav)) throw new Error(`${wav} is missing: run the narrate step.`);
+  return ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${wav}%noloop`];
 }
 
 /** Answer what opens by itself over a first screen, as a person would before a demonstration. */
@@ -239,7 +252,8 @@ async function quietApi(page, { still = 1500, max = 8000 } = {}) {
  * { id, duration, before, do, after, hold }. A shot with no `as` is filmed signed out (a sign-in
  * shown on camera). `env: "sandbox"` starts it in TEST. `still` asks for reduced motion. `authenticator: true`
  * gives the browser a built-in reader and the hand a `touch()`, for a shot about passkeys. `clock` moves the
- * browser's clock to a day and time (`clockFrom`). `ground` runs before the sign-in, `setup` after it.
+ * browser's clock to a day and time (`clockFrom`). `microphone: true` gives it a microphone that hears the
+ * shot's own spoken line (`microphoneArgs`). `ground` runs before the sign-in, `setup` after it.
  */
 async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   const phone = shot.kind === "phone";
@@ -256,7 +270,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
     serviceWorkers: "block",
     // The browser's location is allowed and fixed on Douala, as a person's is after answering the clock once:
     // left unanswered, a tap on Clock In opens the location step of the clock-in dialog before the punch.
-    permissions: ["geolocation", ...(phone ? [] : ["clipboard-read", "clipboard-write"])],
+    permissions: ["geolocation", ...(phone ? [] : ["clipboard-read", "clipboard-write"]), ...(shot.microphone ? ["microphone"] : [])],
     geolocation: { latitude: 4.0511, longitude: 9.7679 },
     ...(shot.still ? { reducedMotion: "reduce" } : {}),
   });
@@ -377,7 +391,9 @@ async function film(plan, out, opts) {
       process.stdout.write(`filming ${shot.id} (${shot.kind}, ${shot.lines.length} lines) ... `);
       // A shot takes about as long as its narration; far longer means it is stuck, and the run stops there.
       const limit = shot.lines.reduce((n, l) => n + l.duration + 2, 0) * 1.6 + 120;
-      const take = await within(filmShot(browser, shot, path.join(out, "shots", shot.id), opts), limit, `shot ${shot.id}`);
+      const own = shot.microphone ? await browserFor(opts.origin, opts.port, microphoneArgs(shot, opts.audioDir)) : null;
+      const take = await within(filmShot(own || browser, shot, path.join(out, "shots", shot.id), opts), limit, `shot ${shot.id}`)
+        .finally(() => own && own.close());
       console.warn(`${(take.end - take.start).toFixed(1)}s, ${take.frames.length} frames`);
     }
   } finally {
@@ -385,4 +401,4 @@ async function film(plan, out, opts) {
   }
 }
 
-module.exports = { film, settle, clearOffers, named, quietApi, clockFrom, GAP, LEAD, TAIL };
+module.exports = { film, settle, clearOffers, named, quietApi, clockFrom, microphoneArgs, GAP, LEAD, TAIL };
