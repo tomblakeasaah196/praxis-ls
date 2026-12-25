@@ -245,7 +245,7 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 
 #### Related
 
-- [Search With ⌘K](#gs-search): ask Praxis AI from the search box.
+- [Search With Ctrl+K](#gs-search): ask Praxis AI from the search box.
 - [Help](#gs-help): the Help panel answers "how do I" questions from this guide.
 
 ```shot ai-drawer

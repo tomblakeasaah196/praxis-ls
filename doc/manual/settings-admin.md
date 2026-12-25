@@ -412,7 +412,7 @@ a module on or off.
 | The table | **Module** (its code, such as `MOD-27`), **Name**, **Group** and **Status**, **On** or **Off** |
 | **Roles** | Opens [Control · Roles](/control/roles), where the modules are given to roles |
 
-A module that is off is hidden everywhere: the ribbon, the tabs, links on other screens, ⌘K, the Control
+A module that is off is hidden everywhere: the ribbon, the tabs, links on other screens, Ctrl+K, the Control
 Tower, Praxis AI and the Help Center. Its address opens a page saying it is switched off for your company.
 
 Whether a person can open a module that is on is decided by their role, in

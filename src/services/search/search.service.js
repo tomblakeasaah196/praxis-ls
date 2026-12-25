@@ -194,11 +194,14 @@ async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed, cont
   let skipped = 0;
   await atomically(c, async () => {
     // Transaction-local: the timeout and the typo threshold end with this search.
+    // 0.25, not more: two letters swapped leave a word few trigrams ("maresk"
+    // for Maersk scores 0.29). What it lets in too widely, the provider's
+    // `isSlip` refuses.
     await c.query(
       // JIT off: a search is a handful of short queries, and compiling one
       // the planner prices high (the documents' record names) costs more than
       // running it.
-      "SELECT set_config('statement_timeout', $1, true), set_config('pg_trgm.word_similarity_threshold', '0.4', true), set_config('jit', 'off', true)",
+      "SELECT set_config('statement_timeout', $1, true), set_config('pg_trgm.word_similarity_threshold', '0.25', true), set_config('jit', 'off', true)",
       [String(statementMs)],
     );
     // Inside the limits, so a stalled database cannot hold this one either.

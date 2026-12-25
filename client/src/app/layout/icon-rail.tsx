@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { navT, tv } from "@/lib/i18n";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
+import { searchKeys } from "@/lib/keys";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useShell } from "./shell-context";
 import { buildRibbon, iconForArea } from "./ribbon-model";
@@ -181,7 +182,7 @@ export function IconRail({ messageBadge = 0 }: { messageBadge?: number }) {
       >
         <TowerIcon width={18} height={18} />
       </RailButton>
-      <RailButton label={navT(t, "Search (⌘K)")} onSelect={palette.open}>
+      <RailButton label={`${navT(t, "Search")} (${searchKeys()})`} onSelect={palette.open}>
         <SearchIcon width={18} height={18} />
       </RailButton>
 

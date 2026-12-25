@@ -30,7 +30,7 @@ import { tenantKey } from "@/lib/query-client";
 import { SearchField } from "@/features/workspace/search-field";
 import { Select } from "@/components/ui/select";
 import { moduleNames } from "@praxis/shared";
-import { auditAction, auditRecordNoun, auditWho } from "@/lib/audit-action";
+import { auditAction, auditRecordName, auditRecordNoun, auditWho } from "@/lib/audit-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { AuditDetailModal } from "@/components/audit/audit-detail-modal";
 import { shell, shortId } from "./shared";
@@ -71,6 +71,7 @@ type LedgerEntry = {
   /** Resolved by GET /audit: the person, and the record by its name. */
   actor_name?: string | null;
   entity_label?: string | null;
+  entity_label_fr?: string | null;
   created_at?: string | null;
 };
 
@@ -112,6 +113,7 @@ type SecurityEvent = {
   created_at?: string | null;
   /** Resolved by GET /audit/events, as the Log's are: the record by its name. */
   entity_label?: string | null;
+  entity_label_fr?: string | null;
 };
 type ReviewEntry = {
   entry_id: string;
@@ -495,7 +497,7 @@ export function AuditPage() {
     {
       key: "entity_label",
       label: trc("Record", "audit"),
-      render: (r) => r.entity_label || auditRecordNoun(r.entity_ref, lang) || "—",
+      render: (r) => auditRecordName(r, lang) || "—",
     },
     {
       key: "module_key",
@@ -538,7 +540,7 @@ export function AuditPage() {
       label: trc("Record", "audit"),
       render: (r) => (
         <span className="text-muted-foreground">
-          {r.entity_label || auditRecordNoun(r.entity_ref, lang) || "-"}
+          {auditRecordName(r, lang) || "-"}
         </span>
       ),
     },
@@ -666,7 +668,7 @@ export function AuditPage() {
   const eventRows = (events.rows || []).filter((r) =>
     hit(
       `${r.event_type_key} ${auditAction({ action: r.event_type_key, entity_ref: r.entity_ref }, lang)} ` +
-        `${r.entity_label || ""} ${r.entity_ref || ""} ${r.module_key || ""} ${actor(r.actor_user_id)}`,
+        `${auditRecordName(r, lang) || ""} ${r.entity_ref || ""} ${r.module_key || ""} ${actor(r.actor_user_id)}`,
     ),
   );
   const highEvents = (events.rows || []).filter(

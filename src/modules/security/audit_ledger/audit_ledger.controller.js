@@ -104,6 +104,7 @@ const list = asyncHandler(async (req, res) => {
       ...r,
       actor_name: r.actor_name_snapshot || names.get(String(r.actor_user_id)) || null,
       entity_label: labels.get(r.entity_ref)?.label || null,
+      entity_label_fr: labels.get(r.entity_ref)?.label_fr || null,
       entity_noun: labels.get(r.entity_ref)?.noun || null,
     })),
     meta: { has_more: hasMore, limit },
@@ -147,7 +148,13 @@ const decideEntry = asyncHandler(async (req, res) => res.json({ data: await req.
 const listSecurityEvents = asyncHandler(async (req, res) => {
   const rows = await req.identityDb((c) => service.listSecurityEvents(c, req.query));
   const labels = await labelsFor(req, (rows || []).map((r) => r.entity_ref));
-  res.json({ data: (rows || []).map((r) => ({ ...r, entity_label: labels.get(r.entity_ref)?.label || null })) });
+  res.json({
+    data: (rows || []).map((r) => ({
+      ...r,
+      entity_label: labels.get(r.entity_ref)?.label || null,
+      entity_label_fr: labels.get(r.entity_ref)?.label_fr || null,
+    })),
+  });
 });
 
 // GET /audit/my-feed — the Control Tower's "Recent activity" data source.

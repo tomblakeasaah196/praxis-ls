@@ -39,7 +39,7 @@ Configure area. An area your company has not given you is not in that list. On a
 ## Master Data's Sections {#md-sections screen=/master}
 
 Master Data has nine sections. Each opens from the row under the ribbon, from
-[Master Data Overview](/master) or from ⌘K. A section you cannot open is not in the row.
+[Master Data Overview](/master) or from Ctrl+K. A section you cannot open is not in the row.
 
 | Section | What it holds | Chapter |
 |---|---|---|

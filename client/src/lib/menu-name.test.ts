@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 import { AREAS, sectionRoute } from "@/app/layout/areas";
 import registry from "@/app/screen-registry.json";
-import i18n, { menuName, sectionT, tr } from "./i18n";
+import { friendlyModule } from "./format";
+import i18n, { menuName, sectionT, tr, trc } from "./i18n";
 
 afterEach(() => void i18n.changeLanguage("en"));
 
@@ -42,6 +43,12 @@ it("the Costing area is « Coûts » and its first tab, the list, is « Chiffrag
   expect(menuName("Costing")).toBe("Coûts");
   expect(sectionT(t, "Costing")).toBe("Chiffrages");
   expect(sectionT(t, "Cost Tracking")).toBe(menuName("Cost Tracking"));
+});
+
+it("the fleet's Dispatch has one French name, the menu's", async () => {
+  await i18n.changeLanguage("fr");
+  expect(menuName("Dispatch")).toBe("Affectation des véhicules");
+  for (const said of [tr("Dispatch"), trc("Dispatch", "fleet"), friendlyModule("MOD-42")]) expect(said).toBe(menuName("Dispatch"));
 });
 
 it("a bank account's statements stay « Relevés »", async () => {

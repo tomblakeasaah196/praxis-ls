@@ -70,7 +70,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tn, tr, trc, tv } from "@/lib/i18n";
-import { approvalName, recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
+import { approvalName, recordKind, recordLabel, recordLine, saysItsKind, type RecordFacts } from "@/lib/record-label";
 import { alertOf, subjectOf } from "@/lib/server-words";
 import { entityRoute } from "@praxis/shared";
 
@@ -102,16 +102,21 @@ const reconLineLink = (r: ReceiptOwed) =>
 
 /**
  * What an approval row is called: the same words the approvals queue uses
- * (a leave request names the person), else the record's own number with its
+ * (a leave request names the person, a money record whose it is and its day:
+ * `entity_facts`, INV-05), else the record's own number with its
  * kind, else the workflow. The humanised ref is the last resort, because the
  * first eight characters of a UUID name nothing a person recognises.
  */
-function approvalLabel(a: WorkspaceApproval): string {
+function approvalLabel(a: WorkspaceApproval & { entity_facts?: RecordFacts | null }): string {
   if (a.leave_employee) {
     return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
   if (a.subject) return subjectOf(a);
+  if (a.entity_facts) {
+    const { title, amount, day } = recordLine(a.entity_ref, a.entity_facts, a.amount_xaf, a.entity_label);
+    return [title, amount, day].filter(Boolean).join(" · ");
+  }
   if (a.entity_label) {
     const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
     return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");

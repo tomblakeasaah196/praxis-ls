@@ -41,7 +41,7 @@ liste. Sur un téléphone, appuyez sur **Configure** dans la barre en bas, puis 
 ## Les sections de Master Data {#md-sections screen=/master}
 
 Master Data compte neuf sections. Chacune s'ouvre depuis la ligne sous le ruban, depuis
-[Master Data Overview](/master) ou avec ⌘K. Une section que vous ne pouvez pas ouvrir n'est pas dans la ligne.
+[Master Data Overview](/master) ou avec Ctrl+K. Une section que vous ne pouvez pas ouvrir n'est pas dans la ligne.
 
 | Section | Ce qu'elle contient | Chapitre |
 |---|---|---|

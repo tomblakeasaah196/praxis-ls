@@ -186,6 +186,7 @@ const REGISTRY = {
     from: "party_change_request t",
     pk: "t.change_request_id",
     label: "t.summary",
+    label_fr: "t.summary_fr",
   },
   // An Account Opening Form application (15620): the company that applied.
   client_application: {

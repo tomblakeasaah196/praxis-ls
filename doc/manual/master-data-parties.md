@@ -53,7 +53,7 @@ Clients lists every company you bill, with the selected one's page beside the li
 | The ⋮ beside the gear | Holds **To Review** with the number waiting ([Account Opening Applications](#mdp-applications)), **Import** ([Import Clients or Suppliers](#mdp-import)) and **Account Opening Form** ([The Account Opening Form](#mdp-account-opening)) |
 | The page | The selected client's page ([A Client's or Supplier's Page](#mdp-party-360)) |
 
-A link to a client from anywhere else, such as ⌘K, a notification or an approval, opens this screen on
+A link to a client from anywhere else, such as Ctrl+K, a notification or an approval, opens this screen on
 that client, even when it is not on the page of the list you see.
 
 On a phone, the list fills the screen. Press a client to open its page, and press back to return to the
@@ -65,7 +65,7 @@ list.
 2. Type part of the name, the reference such as `SBX-CL-0001`, the NIU or the email in the search box.
 3. Press the client in the list. Its page opens beside the list.
 
-You can also press ⌘K anywhere and type the client's name.
+You can also press Ctrl+K anywhere and type the client's name.
 
 [Watch: finding a client](video:mdp1-clients-and-suppliers@01:21)
 

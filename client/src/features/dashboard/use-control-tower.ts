@@ -396,7 +396,7 @@ export function useKpiDrilldown(
     ...tolerant<Row>("/dashboard/control-tower?verified=UNVERIFIED&limit=20"),
     enabled: is("needs_location"),
   });
-  const approvals = useList<Row>(is("approvals_awaiting") ? "/approvals" : null);
+  const approvals = useList<Row>(is("approvals_awaiting") ? "/approvals?status=PENDING" : null);
   const flags = useList<Row>(is("compliance_open") ? "/compliance" : null);
   const proformas = useListPaged<Row>(is("proformas_open") ? "/proformas" : null, { pageSize: REVENUE_SCAN });
   const journals = useList<Row>(is("journals_unposted") ? "/journal-entries" : null);

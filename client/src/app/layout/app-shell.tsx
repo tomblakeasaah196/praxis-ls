@@ -88,6 +88,7 @@ import { HelpPanel } from "@/features/help/help-panel";
 import { BackToHelp } from "@/features/help/back-to-help";
 import { openHelp } from "@/features/help/help-bus";
 import { isEditing } from "@/lib/is-editing";
+import { searchKeys } from "@/lib/keys";
 import { FloatingActions } from "@/components/floating-actions";
 import { GlobalRaiseTicket } from "@/features/support/global-raise-ticket";
 import { saveEverything } from "@/features/notes/note-sessions";
@@ -1113,13 +1114,13 @@ export function AppShell() {
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label={tr("Search")}
-                title={tr("Search (⌘K)")}
+                title={`${tr("Search")} (${searchKeys()})`}
                 className="wco-touch flex min-w-[40px] items-center justify-center rounded-lg border bg-accent/40 text-muted-foreground transition-colors hover:text-foreground lg:h-auto lg:min-w-0 lg:justify-start lg:gap-2 lg:px-3 lg:py-1.5"
               >
                 <SearchIcon width={16} height={16} />
                 <span className="hidden text-xs lg:inline">{t("common.search")}</span>
                 <span className="ml-4 hidden rounded bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold lg:inline">
-                  ⌘K
+                  {searchKeys()}
                 </span>
               </button>
               {/* Clocking in is a STATE, not a quick action — it lasts a shift, and

@@ -14,7 +14,7 @@
  * it, `escHtml` is gone, and the whole class of bug goes with it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { approvalRecord } from "@/features/governance/approval-words";
+import { approvalLine } from "@/features/governance/approval-words";
 import { runStatus } from "@/features/hr/payroll-shared";
 import { SEVERITY_LABEL, severityTone } from "@/features/vault/compliance-severity";
 import { dateFmt, friendlyModule, percentFmt, timeFmt } from "@/lib/format";
@@ -437,7 +437,7 @@ export function buildApprovalsDrill(rows: Row[] | null): Drill {
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.task_id) || str(r.entity_ref),
       cells: [
-        approvalRecord(r).title || "—",
+        approvalLine(r) || "—",
         r.module_key ? friendlyModule(str(r.module_key)) : "—",
         dateFmt(r.created_at),
       ],

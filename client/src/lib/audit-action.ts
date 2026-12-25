@@ -14,6 +14,7 @@
  * still reads as words, with the key's last segment spelled out.
  */
 import { humanize, recordNounEn } from "@/lib/audit-humanize";
+import { subjectOf } from "@/lib/server-words";
 import type { AuditFeedRow } from "@/features/dashboard/use-my-audit-feed";
 
 type Row = {
@@ -767,6 +768,20 @@ export function auditRecordNoun(entityRef: string | null | undefined, lang: stri
   if (known) return known;
   const spelled = t.replace(/_/g, " ");
   return spelled.charAt(0).toUpperCase() + spelled.slice(1);
+}
+
+/**
+ * The Record column: the record by its name, else by its kind. A name stays as
+ * it was typed. A change waiting for approval is a sentence of the server's
+ * ("Client · Acme · Credit limit: None to 1,500,000"), said as Approvals says it.
+ */
+export function auditRecordName(
+  row: { entity_ref?: string | null; entity_label?: string | null; entity_label_fr?: string | null },
+  lang: string,
+): string | null {
+  if (!row.entity_label) return auditRecordNoun(row.entity_ref, lang);
+  if (refType(row.entity_ref) !== "party_change") return row.entity_label;
+  return subjectOf({ subject: row.entity_label, subject_fr: row.entity_label_fr });
 }
 
 /**

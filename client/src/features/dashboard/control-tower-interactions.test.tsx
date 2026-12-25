@@ -31,6 +31,7 @@ import { LANE_STROKE } from "./map/shipment-map";
 import { MODE_GLYPH } from "./mode-icons";
 import { OperationalActivityPanel } from "./components/operational-activity-panel";
 import type { ActivityRecord, ItineraryLeg, LiveShipment } from "./model";
+import { useKpiDrilldown } from "./use-control-tower";
 
 /** A leg as the API projects it: text under `origin`, the resolved point under
  *  `origin_endpoint`, so a leg can be read and written back unchanged. */
@@ -858,5 +859,24 @@ describe("OperationalActivityPanel", () => {
       />,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("the Approvals Awaiting window", () => {
+  function Window() {
+    const { drill } = useKpiDrilldown("approvals_awaiting", null);
+    return <p>{drill ? `${drill.badge.text}: ${drill.rows.map((r) => String(r.cells[0])).join(", ")}` : "loading"}</p>;
+  }
+  const invoice = (who: string) => ({ entity_ref: "invoice:930a32b2-1111-4111-8111-111111111111", entity_facts: { kind: "FINAL", who } });
+
+  it("lists what still waits, never what was already decided", async () => {
+    renderScreen(<Window />, {
+      routes: {
+        // As the server answers: with no status asked, the decided ones come too.
+        "/approvals": (path: string) =>
+          [invoice("Probe SARL"), ...(path.includes("status=PENDING") ? [] : [invoice("Decided SARL")])],
+      },
+    });
+    expect(await screen.findByText("1 open task: Invoice · Probe SARL")).toBeInTheDocument();
   });
 });
