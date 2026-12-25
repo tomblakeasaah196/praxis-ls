@@ -455,7 +455,7 @@ async function checkProof(client, cr, lines) {
       proofVaultId: l.proof_vault_id || null,
       amount: l.budget_amount,
     })),
-    { kind: "cash_request_line", requesterUserId: cr.requested_by || null, docLabel: "cash request " + (cr.doc_number || "(draft)") },
+    { kind: "cash_request_line", requesterUserId: cr.requested_by || null, docLabel: "cash request " + (cr.doc_number || "(draft)"), docLabelFr: "la demande de fonds " + (cr.doc_number || "(brouillon)") },
   );
 }
 

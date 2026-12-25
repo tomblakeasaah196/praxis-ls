@@ -72,7 +72,7 @@ import { passkeyAssertion, signalPasskeyGone } from "@/lib/webauthn";
 import { queryClient } from "@/lib/query-client";
 import { onReconnect, probeNow, reportUnreachable } from "@/lib/connection";
 import { bindLanguageOwner, tr, tv, type Lang } from "@/lib/i18n";
-import { followAccount, languagePresses } from "@/lib/language-sync";
+import { followAccount, followOtherWindows, languagePresses } from "@/lib/language-sync";
 
 export type User = {
   user_id: string;
@@ -212,6 +212,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (status === "loading" || (status === "anon" && tokenStore.getRefresh())) return;
     bindLanguageOwner(status === "anon" ? null : user?.user_id);
   }, [status, user?.user_id]);
+
+  // Their other windows: EN or FR pressed in one is pressed in all.
+  const signedInAs = status === "anon" ? null : user?.user_id;
+  React.useEffect(() => (signedInAs ? followOtherWindows(signedInAs) : undefined), [signedInAs]);
 
   // Read the live values without re-subscribing the listeners below.
   const statusRef = React.useRef(status);

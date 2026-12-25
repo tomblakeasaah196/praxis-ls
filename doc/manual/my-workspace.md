@@ -2088,6 +2088,10 @@ The list:
 Newest first, 25 at a time. Under the list, Showing 25 of 60 counts what your filters found. Press
 **Load More** for the next ones.
 
+A notification reads in the language of your screen, English or French, here, under the bell and on
+your phone. What somebody wrote to you stays as they wrote it. An older notification can stay in
+English on a French screen.
+
 On a phone, the section tabs sit at the top of the page. The figures and the filters stack one under
 the other, and each notification is a card, with **Mark Read** at its foot. Scroll down past the
 filters to reach them.

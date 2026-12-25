@@ -241,10 +241,12 @@ async function readPreviewMode(client) {
 /** "Subject" -> "Subject."; a subject that already ends in punctuation is left alone. */
 const endSentence = (s) => (/[.?!:;…]$/.test(String(s || "").trim()) ? String(s).trim() : `${String(s || "").trim()}.`);
 
-function compose({ from, subject, bodyText, mailboxLabel = null, mode = "FULL" }) {
+/** The sender's name, their subject and their words: the same in both languages,
+ *  but for a mail with no subject (`none`). */
+function compose({ from, subject, bodyText, mailboxLabel = null, mode = "FULL", none = "(no subject)" }) {
   const who = senderName(from);
   const title = clamp(mailboxLabel ? `${who} → ${mailboxLabel}` : who, TITLE_MAX);
-  const subj = clamp(subject, 120) || "(no subject)";
+  const subj = clamp(subject, 120) || none;
   if (mode === "MINIMAL") return { title, body: subj };
   const snip = snippet(bodyText);
   // A full stop, not a dash: nothing a tenant reads carries one (CLAUDE.md rule six).
@@ -315,13 +317,14 @@ async function onInboundMessage(client, { conn, message, row, ctx = {} }) {
     if (!userIds.length) return { notified: 0, skipped: "no recipients" };
 
     const mode = await previewMode(client, ctx);
-    const { title, body } = compose({
+    const said = {
       from: message && message.from,
       subject: (message && message.subject) || thread.subject,
       bodyText: message && message.bodyText,
       mailboxLabel: conn.kind === "PERSONAL" ? null : conn.email_address,
       mode,
-    });
+    };
+    const { title, body } = compose(said);
 
     // THE CIRCUIT BREAKER. Past the cap this run stops notifying one-by-one and
     // starts counting; flushRun below turns the remainder into a single digest.
@@ -343,6 +346,7 @@ async function onInboundMessage(client, { conn, message, row, ctx = {} }) {
         eventTypeKey: row.is_new_thread ? "email.thread.created" : "email.thread.replied",
         title,
         body,
+        fr: compose({ ...said, none: "(sans objet)" }),
         about: {
           person: senderName(message && message.from),
           mailbox: conn.kind === "PERSONAL" ? null : conn.email_address,
@@ -466,6 +470,7 @@ async function onAssignment(client, { userId, threadId, subject, assignedBy = nu
       eventTypeKey: "email.thread.assigned",
       title,
       body,
+      fr: subject ? { body: `À lire et à traiter\u00a0: ${clamp(subject, 140)}` } : null,
       about: { actor: assignedBy, facts: [[["Subject", "Objet"], subject || null]] },
       entityRef: `email_thread:${threadId}`,
       category: "comms",

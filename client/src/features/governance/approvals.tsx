@@ -7,7 +7,7 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { recordKind, recordLabel } from "@/lib/record-label";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,8 @@ type ApprovalTask = {
   open_url?: string | null;
   /** What the record calls itself: "Client · Probe SARL · Status: Draft to Active". */
   subject?: string | null;
+  /** The same in French, empty on a change asked for before 15795. */
+  subject_fr?: string | null;
   /** The record's number or name when the server read it ("SLAS-CST-2026-0004",
    *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
   entity_label?: string | null;
@@ -73,7 +75,7 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
     return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
   }
   // A master-data change names the record and the change (audit A-05).
-  if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
+  if (r.subject) return { title: localName(r.subject, r.subject_fr), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
   if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };
@@ -167,7 +169,7 @@ export function ApprovalsPage() {
       key: "workflow",
       label: tr("Approval Chain"),
       render: (r) => (
-        <span className="text-muted-foreground">{r.workflow_name || ""}</span>
+        <span className="text-muted-foreground">{r.workflow_name ? tr(r.workflow_name) : ""}</span>
       ),
     },
     {

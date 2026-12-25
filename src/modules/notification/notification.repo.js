@@ -27,7 +27,7 @@ const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);
  * The caller's own inbox, newest first, one page at a time.
  *
  * Filters: `unread`, `channel`, `category`, `priority` (HIGH | NORMAL),
- * `q` (title, body, event type or category) and a created-at window the SERVICE has
+ * `q` (title and body in either language, event type or category) and a created-at window the SERVICE has
  * already turned into instants (`createdFrom` inclusive, `createdBefore` exclusive),
  * because "a day" is a wall-clock idea that belongs to the workplace timezone.
  *
@@ -56,7 +56,7 @@ async function mine(client, userId, q = {}, gate = null) {
     params.push("%" + likeEscape(text) + "%");
     const n = "$" + params.length;
     wh.push(
-      `(title ILIKE ${n} OR body ILIKE ${n} OR category ILIKE ${n}` +
+      `(title ILIKE ${n} OR body ILIKE ${n} OR title_fr ILIKE ${n} OR body_fr ILIKE ${n} OR category ILIKE ${n}` +
       ` OR replace(replace(event_type_key, '.', ' '), '_', ' ') ILIKE ${n})`,
     );
   }
@@ -91,12 +91,12 @@ async function summary(client, userId, gate = null) {
  * shared/events/emit.js. Runs on the caller's connection so it can join the
  * triggering transaction.
  */
-async function insertForUser(client, { userId, eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null, linkUrl = null }) {
+async function insertForUser(client, { userId, eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null, linkUrl = null, titleFr = null, bodyFr = null }) {
   const { rows } = await client.query(
-    `INSERT INTO notification (user_id, channel, event_type_key, title, body, entity_ref, priority, category, link_url)
-     VALUES ($1, 'IN_APP', $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO notification (user_id, channel, event_type_key, title, body, entity_ref, priority, category, link_url, title_fr, body_fr)
+     VALUES ($1, 'IN_APP', $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING notification_id, created_at`,
-    [userId, eventTypeKey, title, body, entityRef, priority === "HIGH" ? "HIGH" : "NORMAL", category, linkUrl],
+    [userId, eventTypeKey, title, body, entityRef, priority === "HIGH" ? "HIGH" : "NORMAL", category, linkUrl, titleFr, titleFr ? bodyFr : null],
   );
   return rows[0];
 }
@@ -504,13 +504,13 @@ async function preferencesFor(client, userIds, channels, category) {
  * building a VALUES list, means N placeholders and a statement whose text
  * changes with the recipient count, which defeats the plan cache.
  */
-async function insertForUsers(client, userIds, { eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null, linkUrl = null }) {
+async function insertForUsers(client, userIds, { eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null, linkUrl = null, titleFr = null, bodyFr = null }) {
   if (!userIds || userIds.length === 0) return [];
   const { rows } = await client.query(
-    `INSERT INTO notification (user_id, channel, event_type_key, title, body, entity_ref, priority, category, link_url)
-     SELECT u, 'IN_APP', $2, $3, $4, $5, $6, $7, $8 FROM unnest($1::uuid[]) AS u
+    `INSERT INTO notification (user_id, channel, event_type_key, title, body, entity_ref, priority, category, link_url, title_fr, body_fr)
+     SELECT u, 'IN_APP', $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM unnest($1::uuid[]) AS u
      RETURNING notification_id, user_id, created_at`,
-    [userIds, eventTypeKey, title, body, entityRef, priority === "HIGH" ? "HIGH" : "NORMAL", category, linkUrl],
+    [userIds, eventTypeKey, title, body, entityRef, priority === "HIGH" ? "HIGH" : "NORMAL", category, linkUrl, titleFr, titleFr ? bodyFr : null],
   );
   return rows;
 }
@@ -540,6 +540,31 @@ async function unreadCountsFor(client, userIds) {
 }
 
 /**
+ * Who among these has the app in French, for the phone: `appLanguage` for many
+ * people at once (shared/notifications/mail/language.js). The switch they
+ * pressed, else what they had before Praxis followed the company's language,
+ * else the company's.
+ */
+async function frenchReaders(client, userIds) {
+  if (!userIds || userIds.length === 0) return new Set();
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const { known, readOrganisationLanguage } = require("../../shared/notifications/mail/language");
+  const at = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT user_id, key, value FROM ${at}user_preference
+      WHERE user_id = ANY($1::uuid[]) AND section = 'language' AND key IN ('code', 'before')`,
+    [userIds],
+  );
+  const saved = new Map();
+  for (const r of rows) {
+    const lang = known(r.value);
+    if (lang && (r.key === "code" || !saved.has(r.user_id))) saved.set(r.user_id, lang);
+  }
+  const company = userIds.every((id) => saved.has(id)) ? null : await readOrganisationLanguage(client);
+  return new Set(userIds.filter((id) => (saved.get(id) || company) === "fr"));
+}
+
+/**
  * PERF S5. Deliverable addresses for many users in one round-trip.
  *
  * `email` is the WORK address on the person's staff record, and the sign-in
@@ -566,7 +591,7 @@ async function activeEmailsFor(client, userIds) {
 module.exports = {
   mine, summary, insertForUser, unreadCount, markRead, markAllRead,
   getPreferences, putPreferences, isChannelEnabled,
-  preferencesFor, insertForUsers, activeEmailsFor, unreadCountsFor,
+  preferencesFor, insertForUsers, activeEmailsFor, unreadCountsFor, frenchReaders,
   savePushSubscription, deletePushSubscription,
   setRotationToken, rotatePushSubscription, countPushSubscriptions, listPushSubscriptions,
   claimDeviceLapseNotice, clearDeviceLapse,

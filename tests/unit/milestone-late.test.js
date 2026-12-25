@@ -19,8 +19,6 @@ const repo = require("../../src/modules/operations/milestone/milestone.repo");
 const people = require("../../src/modules/notification/notification.repo");
 const late = require("../../src/modules/operations/milestone/milestone.late");
 const { compose } = require("../../src/shared/notifications/mail/compose");
-const mockLanguage = jest.fn();
-jest.mock("../../src/shared/notifications/mail/language", () => ({ ...jest.requireActual("../../src/shared/notifications/mail/language"), appLanguage: (...a) => mockLanguage(...a) }));
 
 const NOW = new Date("2026-12-24T17:00:00Z");
 const ROLES = { OPERATIONS: ["ama", "brice"], SALES: ["sam"], CEO: ["boss"], FLEET: ["fred"] };
@@ -44,7 +42,6 @@ beforeEach(() => {
   releases = [];
   policy = null;
   mockSetting.mockImplementation((_s, key) => (key === "milestone_policy" ? policy : undefined));
-  mockLanguage.mockResolvedValue("en");
   jest.spyOn(repo, "lateStages").mockImplementation(async () => stages);
   jest.spyOn(repo, "untoldReleases").mockImplementation(async () => releases);
   jest.spyOn(repo, "forgetTold").mockResolvedValue();
@@ -102,15 +99,14 @@ describe("who hears that a milestone is late", () => {
   });
 
   // A phone shows what the server wrote as it is, so nothing is left for the screen to put into French.
-  test("the bell and the phone are written whole in the language each person has the app in", async () => {
-    mockLanguage.mockImplementation(async (_c, userId) => (userId === "sam" ? "en" : "fr"));
-    const seen = (userId) => [told()[userId].title, told()[userId].body].map((t) => t.replace(/\u00a0/g, " "));
+  test("the bell and the phone have the news whole in both languages, the English one in its own place", async () => {
+    const seen = (userId) => [told()[userId].fr.title, told()[userId].fr.body].map((t) => t.replace(/\u00a0/g, " "));
     const next = async (list, moves = []) => { mockNotify.mockClear(); stages = list; releases = moves; await run(); };
 
     await next([stage()]);
     expect(seen("ama")).toEqual(["Jalon en retard : Navire arrivé, dossier SM-1", "Il était prévu le 22 décembre."]);
     expect(seen("brice")[1]).toBe("Il était prévu le 22 décembre. Responsable du dossier : Ama Koffi.");
-    expect(seen("sam")).toEqual(["Vessel arrived is late on file SM-1", "It was due on 22 December. In charge: Ama Koffi."]);
+    expect(told().ama).toMatchObject({ title: "Vessel arrived is late on file SM-1", body: "It was due on 22 December." });
 
     await next([stage({ owner_ops_id: null, in_charge_active: null, in_charge_name: null })]);
     expect(seen("brice")[1]).toBe("Il était prévu le 22 décembre. Personne n'est responsable du dossier.");

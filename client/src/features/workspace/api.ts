@@ -424,6 +424,8 @@ export type WorkspaceApproval = {
   leave_ends?: string | null;
   /** A master-data change's own words: "Client · Probe SARL · Status: Draft to Active". */
   subject?: string | null;
+  /** The same in French, empty on a change asked for before 15795. */
+  subject_fr?: string | null;
   /** The record's own number ("FAC-2026-0012"), when its kind has one. */
   entity_label?: string | null;
   /** Set when the chain named this person for the step (a line manager). */
@@ -439,6 +441,8 @@ export type WorkspaceAlert = {
   notification_id?: string;
   id?: string;
   title?: string | null;
+  /** The title in French, empty on an alert written before 15795. */
+  title_fr?: string | null;
   priority?: string | null;
   event_type_key?: string | null;
   created_at?: string | null;

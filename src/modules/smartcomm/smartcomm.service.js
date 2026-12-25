@@ -403,7 +403,7 @@ function attachmentSummary(attachments) {
   return list.length > 1 ? `Sent ${list.length} files` : "Sent a file";
 }
 
-/** What was sent, in both languages, for the email of somebody who reads French. */
+/** What was sent, in both languages, for somebody who reads French. */
 function attachmentWords(attachments) {
   const list = attachments || [];
   const n = list.length;
@@ -544,11 +544,13 @@ async function recordMentions(client, { messageId, groupId, body, senderId, repl
  * plain "new message" one and the "mentioned you" one differ in headline, key,
  * push tag and priority, and in nothing a recipient's device does with them.
  */
-function messageNotification({ groupId, m, body, attachments, title, eventTypeKey, pushTag, priority = "NORMAL", about = null }) {
+function messageNotification({ groupId, m, body, attachments, title, titleFr, eventTypeKey, pushTag, priority = "NORMAL", about = null }) {
   return {
     eventTypeKey,
     priority,
     title: String(title).slice(0, 90),
+    // The message is whoever wrote it's, in whatever language they wrote it.
+    fr: { title: String(titleFr || title).slice(0, 90), body: body ? String(body).slice(0, 500) : attachmentWords(attachments)[1] },
     // A lock screen that says "Sent an attachment" for a voice note tells
     // the reader nothing about whether to pick up the phone. Naming the
     // format costs nothing and is the difference between acting now and
@@ -627,10 +629,12 @@ async function notifyMentioned(client, { groupId, rows, m, body, attachments, ac
   const group = await repo.getChannel(client, groupId);
   const who = (actor && (actor.display_name || actor.email)) || "Someone";
   const where = groupNameOf(group) ? ` in ${group.name}` : "";
+  const whoFr = who === "Someone" ? "Quelqu'un" : who;
+  const whereFr = groupNameOf(group) ? ` dans ${group.name}` : "";
   const notifier = require("../notification/notification.service");
   const base = { groupId, m, body, attachments, eventTypeKey: "comms.mentioned", pushTag: `comms-mention:${groupId}`, priority: "HIGH", about: { actor: who === "Someone" ? null : who, group: groupNameOf(group) } };
-  if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: `${who} mentioned you${where}` }));
-  if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: `${who} mentioned everyone${where}` }));
+  if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: `${who} mentioned you${where}`, titleFr: `${whoFr} vous mentionne${whereFr}` }));
+  if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: `${who} mentioned everyone${where}`, titleFr: `${whoFr} mentionne tout le monde${whereFr}` }));
   return new Set([...named, ...everyone]);
 }
 
@@ -715,6 +719,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
         // replaced for a caller that passes neither — a system-posted card,
         // say, which has no human sender to name.
         title: (actor && (actor.display_name || actor.email)) || body || "New message in Smart Comms",
+        titleFr: (actor && (actor.display_name || actor.email)) || body || "Nouveau message dans Smart Comms",
         pushTag: `comms:${groupId}`,
       }));
     }

@@ -31,7 +31,6 @@ const { emitEvent } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const { atomically } = require("../../../shared/db/tx");
 const { kit } = require("../../../shared/notifications/mail/format");
-const { appLanguage } = require("../../../shared/notifications/mail/language");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const notificationRepo = require("../../notification/notification.repo");
 
@@ -134,10 +133,15 @@ const lateToo = (n) =>
   n === 1 ? ["1 milestone is late too", "1 jalon est aussi en retard"] : [`${n} milestones are late too`, `${n} jalons sont aussi en retard`];
 
 /**
- * The two lines of the bell and the phone, and the email's facts, for one person's news. `lang` is the language they
- * have the app in: the lines are written whole in it, because a phone shows them as they come.
+ * The two lines of the bell and the phone, and the email's facts, for one person's news. Written whole in each
+ * language and kept side by side (15795): the screen and the phone show their reader's own.
  */
-function telling(items, { userId, opens, en, fr, lang = "en" }) {
+function telling(items, who) {
+  const { title, body } = tellingIn("fr", items, who);
+  return { ...tellingIn("en", items, who), fr: { title, body } };
+}
+
+function tellingIn(lang, items, { userId, opens, en, fr }) {
   const pick = (pair) => pair[lang === "fr" ? 1 : 0];
   if (items.length === 1) {
     const [item] = items;
@@ -245,7 +249,7 @@ async function tell(client, { ctx = {}, now = new Date() } = {}) {
         priority: promise ? "HIGH" : "NORMAL",
         confirmCommitted: true,
         ctx,
-        ...telling(items, { userId, opens: readers.has(userId), en, fr, lang: await appLanguage(client, userId) }),
+        ...telling(items, { userId, opens: readers.has(userId), en, fr }),
       });
       items.forEach((i) => heard.add(i));
     }

@@ -22,6 +22,7 @@
 "use strict";
 
 const { categoryFor } = require("../notifications/categories");
+const { criticalFrench } = require("../notifications/critical-words");
 const requestContext = require("../../config/request-context");
 
 // Roles that receive Watch-the-Watcher alerts (role.code, seeded in
@@ -35,6 +36,13 @@ function humanizeEventKey(key) {
   return w ? w.charAt(0).toUpperCase() + w.slice(1) : "Change";
 }
 
+/** "permission:f64ba62b-ff25-…" → "f64ba62b". */
+function shortId(ref) {
+  const s = String(ref);
+  const id = s.slice(s.indexOf(":") + 1);
+  return id.length > 8 ? id.slice(0, 8) : id;
+}
+
 /** "permission:f64ba62b-ff25-…" → "permission f64ba62b" (type + short id, no full UUID). */
 function shortRef(ref) {
   if (!ref) return "";
@@ -42,8 +50,7 @@ function shortRef(ref) {
   const i = s.indexOf(":");
   if (i === -1) return s.replace(/_/g, " ");
   const type = s.slice(0, i).replace(/_/g, " ");
-  const id = s.slice(i + 1);
-  return `${type} ${id.length > 8 ? id.slice(0, 8) : id}`.trim();
+  return `${type} ${shortId(s)}`.trim();
 }
 
 /**
@@ -244,19 +251,20 @@ async function emitEvent(client, e) {
     const byPart = actorName ? ` by ${actorName}` : "";
     const title = `Security-critical change: ${label}`;
     const body = `${label}${refPart}${byPart}`;
+    const fr = criticalFrench(key, { ref: e.entityRef ? shortId(e.entityRef) : null, by: actorName });
     // Tag with the notification category so the inbox can filter it. These are
     // security-critical events, but categoryFor keeps the value accurate to the
     // event's domain (they resolve to 'security' for RBAC/auth keys).
     const category = categoryFor(key);
     await client.query(
-      `INSERT INTO notification (user_id, channel, event_type_key, title, body, entity_ref, priority, category)
-       SELECT DISTINCT u.user_id, 'IN_APP', $1, $2, $3, $4, 'HIGH', $6
+      `INSERT INTO notification (user_id, channel, event_type_key, title, body, entity_ref, priority, category, title_fr, body_fr)
+       SELECT DISTINCT u.user_id, 'IN_APP', $1, $2, $3, $4, 'HIGH', $6, $7::text, $8::text
          FROM app_user u
          JOIN user_role ur ON ur.user_id = u.user_id
          JOIN role r       ON r.role_id  = ur.role_id
         WHERE r.code = ANY($5::text[])
           AND u.status = 'ACTIVE'`,
-      [key, title, body, e.entityRef || null, WATCHER_ROLE_CODES, category],
+      [key, title, body, e.entityRef || null, WATCHER_ROLE_CODES, category, fr.title, fr.body],
     );
   }
 

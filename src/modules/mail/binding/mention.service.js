@@ -104,6 +104,7 @@ async function fanOut(client, {
     eventTypeKey: "mention.created",
     title: "You were mentioned on a mail thread",
     body: text,
+    fr: { body: [subject ? `«\u00a0${subject}\u00a0»` : "", excerpt].filter(Boolean).join("\u00a0: ") || null },
     about: { actor: author.full_name || null, text: excerpt, textBy: author.full_name || null, facts: [[["Subject", "Objet"], subject]] },
     entityRef: `email_thread:${threadId}`,
     // "comms", not "MENTION". `MENTION` was not one of the keys in

@@ -46,6 +46,7 @@ import { tenant } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
 import { notificationLink } from "@/lib/notification-link";
+import { alertOf } from "@/lib/server-words";
 import { RecentActivity } from "@/features/dashboard/components/recent-activity";
 import {
   useApprovals,
@@ -69,7 +70,7 @@ import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
-import { tn, tr, trc, tv } from "@/lib/i18n";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
 import { entityRoute } from "@praxis/shared";
 
@@ -110,12 +111,12 @@ function approvalLabel(a: WorkspaceApproval): string {
     return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
-  if (a.subject) return a.subject;
+  if (a.subject) return localName(a.subject, a.subject_fr);
   if (a.entity_label) {
     const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
     return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
   }
-  if (a.workflow_name) return a.workflow_name;
+  if (a.workflow_name) return tr(a.workflow_name);
   return humanizeRef(a.entity_ref) || tr("Approval");
 }
 
@@ -633,7 +634,7 @@ function AlertRow({
             right edge and clipped by the shell. A long subject line is the
             normal case here, not an edge case. */}
         <span className="min-w-0 truncate">
-          {n.title || n.event_type_key || tr("Notification")}
+          {alertOf(n).title || n.event_type_key || tr("Notification")}
         </span>
       </span>
       <span className="micro num shrink-0">{dateFmt(n.created_at)}</span>
@@ -650,7 +651,7 @@ function AlertRow({
     <button
       type="button"
       onClick={() => id && onRead(id)}
-      aria-label={tv("Mark read: {{title}}", { title: n.title || tr("Notification") })}
+      aria-label={tv("Mark read: {{title}}", { title: alertOf(n).title || tr("Notification") })}
       className={shell}
     >
       {content}
