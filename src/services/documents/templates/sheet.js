@@ -330,6 +330,25 @@ function amountInWords(amount, ccy, cfg = {}, decimals = null) {
 /** The label of a figure that names the document's one currency. */
 const inCurrency = (label, ccy) => ({ fr: `${label.fr} (${ccy})`, en: `${label.en} (${ccy})` });
 
+/** A figure as typed, whole numbers whole, grouped like the amounts beside it: a quantity, a rate. */
+function typedFigure(value, digits, cfg = {}) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "";
+  const out = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: digits }).format(n);
+  return cfg.language === "fr" ? out : out.replace(",", ".");
+}
+
+/**
+ * The price of ONE thing. It keeps two decimals in every currency
+ * (packages/shared/rules/rounding.js): 3 at 1,250.50 come to 3,752 francs, and
+ * "1 251" beside it would not say why. A whole price stays whole.
+ */
+function unitFigure(value, cfg = {}) {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  const out = n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  return cfg.language === "fr" ? out : out.replace(",", ".");
+}
+
 /* ── text ────────────────────────────────────────────────────────────────── */
 
 const paraMm = (textValue, kk, mm, style = {}) => lines(textValue, { mm, pt: M.text.pt * kk, ...style }) * line(M.text.pt, M.text.lead) * kk;
@@ -803,6 +822,6 @@ function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, 
 }
 
 module.exports = {
-  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, fig, plain, has, L,
+  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, typedFigure, unitFigure, fig, plain, has, L,
   READABLE, M, layOver, largest, pageWidthMm, STYLE,
 };

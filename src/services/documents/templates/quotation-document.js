@@ -81,14 +81,7 @@ const modeOf = (billing, key) => {
   return shared.FAMILY_MODES.includes(m) ? m : shared.DEFAULT_FAMILY_MODE;
 };
 
-/** A figure as typed: whole numbers whole, and grouped like the amounts beside it (kit `money`). */
-const typedFigure = (value, digits, cfg) => {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return "";
-  const out = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: digits }).format(n);
-  return lang2(cfg) === "fr" ? out : out.replace(",", ".");
-};
-const qtyText = (qty, cfg) => typedFigure(qty, 3, cfg);
+const qtyText = (qty, cfg) => s.typedFigure(qty, 3, cfg);
 
 /**
  * At which rate the invoice will be made, for a quotation in another currency:
@@ -96,7 +89,7 @@ const qtyText = (qty, cfg) => typedFigure(qty, 3, cfg);
  */
 function rateNote(data, cfg) {
   if (!data.exchange) return null;
-  const rate = `1 ${currencyOf(data, cfg)} = ${typedFigure(data.exchange.rate, 8, cfg)} XAF`;
+  const rate = `1 ${currencyOf(data, cfg)} = ${s.typedFigure(data.exchange.rate, 8, cfg)} XAF`;
   return pick({ en: `${rate}. Your invoice will be in XAF, at this rate.`, fr: `${rate}. Votre facture sera établie en XAF, à ce taux.` }, cfg);
 }
 
@@ -193,7 +186,7 @@ function pricing(data, cfg) {
     : {
       label: r.label,
       qty: r.kind === "line" ? qtyText(r.qty, cfg) : "",
-      unit: r.kind === "line" ? k.figure(r.unit, ccy, cfg) : "",
+      unit: r.kind === "line" ? s.unitFigure(r.unit, cfg) : "",
       tax: k.figure(r.vat, ccy, cfg),
       amount: k.figure(r.amount, ccy, cfg),
       indent: r.kind === "line",
