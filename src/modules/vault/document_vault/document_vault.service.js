@@ -203,7 +203,7 @@ async function assertDocumentAccess(docClient, identityClient, docId, user, acti
 
 const denied = (doc) => new AppError(
   "PERMISSION_DENIED",
-  `No permission to read this document (${doc.doc_type || "untyped"}: needs ${moduleKeyForDocType(doc.doc_type)})`,
+  `You do not have access to this document: it needs the permission ${moduleKeyForDocType(doc.doc_type)}`,
   403,
 );
 

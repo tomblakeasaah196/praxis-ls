@@ -13,6 +13,7 @@
 
 const { insertOne } = require("../../shared/db/query-helpers");
 const { AppError } = require("../../utils/errors");
+const { codeWords } = require("../../utils/code-words");
 const { logger } = require("../../config/logger");
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
@@ -392,7 +393,7 @@ function assertEligible(task, actor) {
     if (!held.includes(task.step_capability_code)) {
       throw new AppError(
         "NOT_ELIGIBLE",
-        `This step requires the ${task.step_capability_code} authority`,
+        `This step requires the ${codeWords(task.step_capability_code)} authority`,
         403,
       );
     }
@@ -553,13 +554,13 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   );
   const task = rows[0];
   if (!task) throw new AppError("NOT_FOUND", "Approval task not found", 404);
-  if (task.status !== "PENDING") throw new AppError("ALREADY_ACTED", "Task already " + task.status, 422);
+  if (task.status !== "PENDING") throw new AppError("ALREADY_ACTED", `Already decided: ${codeWords(task.status)}`, 422);
 
   const allowed = KIND_ACTIONS[task.step_kind] || Object.keys(ACTION_STATUS);
   if (!allowed.includes(action)) {
     throw new AppError(
       "WRONG_ACTION_FOR_STEP",
-      `Step ${task.step_seq} is a ${task.step_kind} step: it cannot be actioned with "${action}"`,
+      `Step ${task.step_seq} is a "${codeWords(task.step_kind)}" step: "${codeWords(action)}" is not possible there`,
       422,
     );
   }

@@ -381,7 +381,8 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
   const drawnConstant = (n, scope) => {
     const node = unwrap(n);
     if (!node) return null;
-    if (node.type === "LogicalExpression") return drawnConstant(node.left, scope) || (node.operator === "&&" ? drawnConstant(node.right, scope) : null);
+    // `WAITS[type] && tr(WAITS[type])` draws what is after the && only.
+    if (node.type === "LogicalExpression") return drawnConstant(node.operator === "&&" ? node.right : node.left, scope);
     if (node.type === "ConditionalExpression") return drawnConstant(node.consequent, scope) || drawnConstant(node.alternate, scope);
     if (node.type === "Identifier") return scope.has(node.name) ? (scope.get(node.name).said ?? null) : constant(node.name)?.text ? node.name : null;
     if (/CallExpression$/.test(node.type)) {

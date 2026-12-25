@@ -100,7 +100,7 @@ Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
    | **Withholding Agent** (« Habilité à la retenue à la source ») | Cochez-le si le client pratique une retenue à la source sur ce qu'il vous paie | Non |
 
 4. Appuyez sur **Create Client** (« Créer le client »). Le client est enregistré en **Draft** (« Brouillon ») et sa page
-   s'ouvre. Sa liste **Required to Activate** (« Requis pour activer ») indique ce qui lui manque encore
+   s'ouvre. Sa liste **Required to Activate** (« Requis pour l'activation ») indique ce qui lui manque encore
    ([Activer un client ou un fournisseur](#mdp-activate)).
 
 Un client qui accepte un devis en ligne est créé pour vous, à partir de ce qu'il a saisi sur le site. S'il
@@ -199,10 +199,10 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 | **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
 | **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
 | Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
-| **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour activer ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
-| **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current** (« Non échu »), **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseur) »), ce que vous lui devez |
+| **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour l'activation ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
+| **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current** (« Non échu »), **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseurs) »), ce que vous lui devez |
 | **Possible Duplicates** (« Doublons possibles ») | D'autres fiches qui semblent correspondre à la même société, avec **Merge** (« Fusionner ») ([Fusionner un doublon](#mdp-merge)) |
-| **AVL Scorecard** (« Fiche d'évaluation AVL ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
+| **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
 | **Supplier Terms** (« Conditions fournisseur ») | Les **Payment Methods** (« Moyens de paiement »), **Rating** (« Évaluation »), **Withholding Rate** (« Taux de retenue ») et **Non-Resident** (« Non-résident ») d'un fournisseur (fournisseurs seulement) |
 
 [Vidéo : l'onglet Overview](video:mdp1-clients-and-suppliers@03:40)
@@ -293,8 +293,7 @@ d'abord confirmation.
 
 ### Activer un client ou un fournisseur {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
 
-1. Ouvrez la fiche. Dans **Overview** (« Vue d'ensemble »), lisez **Required to Activate** (« Requis pour
-   activer ») : chaque ligne est un document ou un champ qui lui manque encore, par exemple *Legal name not
+1. Ouvrez la fiche. Dans **Overview** (« Vue d'ensemble »), lisez **Required to Activate** (« Requis pour l'activation ») : chaque ligne est un document ou un champ qui lui manque encore, par exemple *Legal name not
    set* ou *Missing Business Licence / RCCM*.
 2. Ajoutez ce qui manque : la raison sociale avec **Edit** (« Modifier »), chaque document avec son scan dans
    **Documents** ([Ajouter un document](#mdp-document-add)).
@@ -470,7 +469,7 @@ La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documen
 **Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Immatriculations »), **Owners** (« Propriétaires ») et
 **Financial** (« Financier »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
-**AVL Scorecard** (« Fiche d'évaluation AVL ») et **Supplier Terms** (« Conditions fournisseur »).
+**AVL Scorecard** (« Fiche d'évaluation du fournisseur ») et **Supplier Terms** (« Conditions fournisseur »).
 
 [Vidéo : Suppliers et le compte bancaire d'un fournisseur](video:mdp1-clients-and-suppliers@09:06)
 
@@ -485,10 +484,10 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
    |---|---|
    | **Category** (« Catégorie ») | Le type de fournisseur, par exemple Shipping Line, Transporter ou Customs Broker. **+** ajoute une catégorie qui manque |
    | **Payment Methods** (« Moyens de paiement ») | La façon dont vous le payez : **Bank Transfer** (« Virement bancaire »), **Cheque** (« Chèque »), **Cash** (« Espèces »), **Mobile Money**, un ou plusieurs |
-   | **Withholding Rate (%)** (« Taux de retenue (%) ») | La retenue à la source appliquée à ses factures, quand elle diffère de la règle de son pays de résidence |
+   | **Withholding Rate (%)** (« Taux de retenue à la source (%) ») | La retenue à la source appliquée à ses factures, quand elle diffère de la règle de son pays de résidence |
    | **Email** (« E-mail ») | L'adresse e-mail où sont envoyés les bons de commande |
    | **Rating** (« Évaluation ») | Votre évaluation, de 1 à 5 |
-   | **Non-Resident for Withholding** (« Non-résident pour la retenue ») | Cochez-le pour un fournisseur imposé comme étranger |
+   | **Non-Resident for Withholding** (« Non-résident (retenue à la source) ») | Cochez-le pour un fournisseur imposé comme étranger |
 
 4. Appuyez sur **Create Supplier** (« Créer le fournisseur »). Il est enregistré en **Draft** (« Brouillon ») : ajoutez ses
    documents et son compte bancaire dans **Banks** (« Banques »), puis activez-le
@@ -501,7 +500,7 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Rating is 1 to 5. | L'évaluation est hors limites | Choisissez entre 1 et 5 |
-| Enter a percentage between 0 and 100. | **Withholding Rate (%)** (« Taux de retenue (%) ») est hors limites | Corrigez-le |
+| Enter a percentage between 0 and 100. | **Withholding Rate (%)** (« Taux de retenue à la source (%) ») est hors limites | Corrigez-le |
 | Type the full number: a hidden value cannot be saved. | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
 | Bank account added | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
 
@@ -545,8 +544,7 @@ Sous **Form** (« Formulaire ») dans la même fenêtre, pour la société chois
    nouveau pour la remettre.
 2. Cochez **Required** (« Obligatoire ») quand la fiche ne peut pas partir sans la réponse. **By Country**
    (« Selon le pays ») signifie que le pays du client décide, comme pour les numéros d'immatriculation.
-3. Appuyez sur le nom d'une ligne pour ouvrir le reste : son **Name** (« Nom ») et une **Help Line** (« Ligne
-   d'aide ») en anglais, en français et en allemand, les pays où elle est demandée, **Asked In** (« Demandé
+3. Appuyez sur le nom d'une ligne pour ouvrir le reste : son **Name** (« Nom ») et une **Help Line** (« Texte d'aide ») en anglais, en français et en allemand, les pays où elle est demandée, **Asked In** (« Demandé
    dans »), et **Name It Differently in Some Countries** (« Un autre nom dans certains pays »).
 4. Appuyez sur **Add a Question** (« Ajouter une question ») à la fin d'une section pour une réponse qui vous
    est propre : un texte, un nombre, une date, oui ou non, ou un choix parmi plusieurs.
@@ -569,7 +567,7 @@ l'écran, jusqu'à sa publication.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| This form was published by someone else | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger leur formulaire »), puis refaites vos modifications |
+| This form was published by someone else | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger la version publiée »), puis refaites vos modifications |
 | Leave without publishing? | Vos modifications ne sont pas encore sur la fiche | **Keep Editing** (« Continuer à modifier ») et publiez, ou **Discard Changes** (« Abandonner les modifications ») |
 
 ### Imprimer la fiche vierge {#mdp-account-opening-print}
@@ -592,8 +590,7 @@ Sous **Settings** (« Paramètres ») dans la même fenêtre :
 | **Payment Terms Line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
 | **Declaration, EU Companies** (« Déclaration, sociétés de l'UE ») et **Declaration, Other Companies** (« Déclaration, autres sociétés ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
 
-Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Demandes
-acceptées ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
+Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Accepter les demandes ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
 nouveau : l'ancien cesse aussitôt de fonctionner, et les demandes déjà commencées continuent.
 
 ### Qui est prévenu, et quand {#mdp-account-opening-told}
@@ -702,7 +699,7 @@ Choisissez **Clients** ou **Suppliers** (« Fournisseurs ») en haut, puis un on
 
 | Onglet | Ce que vous réglez |
 |---|---|
-| **Required Fields** (« Champs obligatoires ») | Pour chaque champ du formulaire, **Required** (« Obligatoire ») : la fiche ne peut pas être enregistrée sans lui, et **Required to Activate** (« Requis pour activer ») : elle peut être enregistrée, mais pas activée sans lui. Appuyez sur **Save Configuration** (« Enregistrer la configuration ») |
+| **Required Fields** (« Champs obligatoires ») | Pour chaque champ du formulaire, **Required** (« Obligatoire ») : la fiche ne peut pas être enregistrée sans lui, et **Required to Activate** (« Requis pour l'activation ») : elle peut être enregistrée, mais pas activée sans lui. Appuyez sur **Save Configuration** (« Enregistrer la configuration ») |
 | **Categories** (« Catégories ») | Les catégories proposées dans le formulaire |
 | **Document Types** (« Types de documents ») | Les documents que votre entreprise demande, à qui chacun s'applique, et lesquels sont requis pour activer |
 | **Client Portal** (« Portail client ») | Ce que vos clients peuvent faire dans le portail (clients seulement) |

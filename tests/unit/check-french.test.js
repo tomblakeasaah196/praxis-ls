@@ -133,6 +133,9 @@ describe("the screens: words kept in a constant", () => {
   it("follows them through a name they are given on the way", () => {
     const page = (label) => screen(`const STATUS = { PAID: "Paid" }; export const Page = (p) => { const label = ${label}; return <b>{label}</b>; };`);
     expect(page("STATUS[p.s]")).toEqual(["drawn STATUS[…]"]);
+    // What stands before the && decides, and is not drawn.
+    expect(page("STATUS[p.s] && tr(STATUS[p.s])")).toEqual([]);
+    expect(page("p.s && STATUS[p.s]")).toEqual(["drawn STATUS[…]"]);
     expect(page("tr(STATUS[p.s])")).toEqual([]);
   });
 

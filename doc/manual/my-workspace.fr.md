@@ -149,7 +149,7 @@ simple.
 ### Voir ce que vous avez fait {#ws-today-activity}
 
 1. Dans **Recent Activity** (« Activité récente »), appuyez sur une ligne. Son détail s'ouvre : **Area**
-   (« Module »), **Entity** (« Enregistrement »), **Actor** (« Auteur »), **When** (« Quand »), et ce qui a
+   (« Module »), **Entity** (« Enregistrement »), **Actor** (« Auteur »), **When** (« Date »), et ce qui a
    changé sous **Before** (« Avant ») et **After** (« Après »). Une ligne marquée **Sensitive** (« Sensible »)
    a touché quelque chose de privé.
 2. Appuyez sur **Previous** (« Précédent ») ou **Next** (« Suivant ») pour parcourir les actions plus anciennes.
@@ -974,7 +974,7 @@ Vous pouvez changer votre réponse à tout moment : les deux autres boutons rest
 qui refuse ne reçoit plus de rappels pour cet événement.
 
 Si vous ne pouvez pas modifier l'événement, il s'ouvre en **Event** (« Événement ») : son **Title**
-(« Titre »), son **Type**, **When** (« Quand »), **Repeats** (« Se répète »), **Where** (« Lieu »),
+(« Titre »), son **Type**, **When** (« Date »), **Repeats** (« Se répète »), **Where** (« Lieu »),
 **Organiser** (« Organisateur ») et **Notes**, en lecture, avec la liste des invités. Appuyez sur **Close**
 (« Fermer ») quand vous avez terminé.
 
@@ -987,7 +987,7 @@ pour les personnes qui peuvent l'utiliser.
 1. Ouvrez l'événement.
 2. Appuyez sur **Delete**.
 3. **Delete this event?** (« Supprimer cet événement ? ») vous demande de confirmer. Appuyez sur **Delete
-   Event** (« Supprimer l'événement »), ou sur **Keep it** (« Le garder ») pour revenir en arrière.
+   Event** (« Supprimer l'événement »), ou sur **Keep it** (« Conserver ») pour revenir en arrière.
 4. **Event deleted** (« Événement supprimé ») s'affiche, et l'événement disparaît du calendrier de tout le
    monde.
 
@@ -2200,7 +2200,7 @@ La liste :
 | **Notification** | Le titre, et le message en dessous. En gras quand elle n'est pas lue. Un titre sur lequel vous pouvez appuyer ouvre ce que la notification concerne. **Opens the list** (« Ouvre la liste ») en dessous signifie qu'il ouvre la liste qui contient la fiche, pas la fiche elle-même |
 | **Priority** | **High** (en rouge) ou **Normal**. Un changement de la sécurité de votre propre compte arrive toujours en **High** |
 | **Category** | Le type de notification |
-| **When** (« Quand ») | Le jour où elle est arrivée |
+| **When** (« Date ») | Le jour où elle est arrivée |
 | La dernière colonne | **Mark Read** (« Marquer comme lu ») tant qu'elle n'est pas lue, **Read** (« Lu ») une fois lue |
 
 Les plus récentes en premier, 25 à la fois. Sous la liste, Showing 25 of 60 compte ce que vos filtres ont
@@ -2270,7 +2270,7 @@ d'autre.
    |---|---|
    | **In-app** (« Dans l'application ») | La notification arrive dans la cloche et sur cette page |
    | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances ») et Tasks (« Tâches ») seulement, car quelqu'un vous attend ou un travail est en retard |
-   | **Interrupt** (« Interrompre ») | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** (« Haute ») interrompt quoi que dise cette case |
+   | **Interrupt** (« Sonnerie ») | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** (« Haute ») interrompt quoi que dise cette case |
 
 5. Appuyez sur **Save Preferences** (« Enregistrer les préférences »). **Preferences saved.** (« Préférences
    enregistrées. ») s'affiche à côté. Appuyez plutôt sur **Discard** (« Écarter ») pour remettre les cases
@@ -2327,8 +2327,8 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 ### Changer l'apparence de Praxis pour vous {#ws-my-appearance-change}
 
-1. Appuyez sur **Monitor**, puis sur **My Workspace** (« Mon espace de travail »), puis sur **My Appearance**
-   (« Mon apparence »).
+1. Appuyez sur **Monitor** (« Pilotage »), puis sur **My Workspace** (« Mon espace de travail »), puis sur
+   **My Appearance** (« Mon apparence »).
 2. Choisissez une taille de texte, ou une police dans **Typography** (« Polices »).
 3. Vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
    La taille du texte est enregistrée dès que vous la choisissez.
@@ -2347,7 +2347,7 @@ que vous. Cette page se trouve aussi sous votre nom, en haut à droite, **My sec
 | La carte des clés d'accès | Son titre indique comment cet appareil vous connecte, par exemple Windows Hello, Face ID, Touch ID ou **One-Touch Sign-In** (« Connexion d'une seule touche »). **Your passkeys** (« Vos clés d'accès ») liste chaque clé d'accès de votre compte |
 | **Password** (« Mot de passe ») | Changer votre mot de passe |
 | **Authenticator App** (« Application d'authentification ») | Un code de votre téléphone, demandé après votre mot de passe ([Vérification en deux étapes](#gs-two-step)) |
-| **Quick PIN** | Quatre chiffres qui vous connectent sur n'importe quel appareil ([Quick PIN](#gs-quicker-ways)) |
+| **Quick PIN** (« Code PIN rapide ») | Quatre chiffres qui vous connectent sur n'importe quel appareil ([Quick PIN](#gs-quicker-ways)) |
 | **My Sessions** (« Mes sessions ») | Chaque endroit où votre compte est connecté, et un moyen d'y mettre fin |
 
 Une clé d'accès et un Quick PIN sont les moyens les plus rapides d'entrer : voir
@@ -2502,10 +2502,10 @@ téléphone, votre ordinateur portable, partout. Si vous utilisez une applicatio
 demande toujours son code après le PIN.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Quick PIN**, tapez quatre chiffres dans PIN (4 digits) (« PIN (4 chiffres) »).
+2. Dans **Quick PIN** (« Code PIN rapide »), tapez quatre chiffres dans PIN (4 digits) (« PIN (4 chiffres) »).
    ![Configurer votre Quick PIN](shot:ws-security-quick-pin)
-3. Tapez-les de nouveau dans **Confirm PIN** (« Confirmer le PIN »).
-4. Appuyez sur **Set Up Quick PIN** (« Configurer le Quick PIN »). Le PIN fonctionne aussitôt sur tous vos
+3. Tapez-les de nouveau dans **Confirm PIN** (« Confirmer le code PIN »).
+4. Appuyez sur **Set Up Quick PIN** (« Configurer le code PIN rapide »). Le PIN fonctionne aussitôt sur tous vos
    appareils. Dans la fenêtre de connexion, appuyez sur **Quick PIN** pour l'utiliser.
 
 Les PIN trop simples sont refusés pendant la saisie : un seul chiffre répété, une suite comme 1234, une paire
@@ -2519,18 +2519,17 @@ répétée comme 1212, deux doublons comme 1122, et quelques-uns des PIN les plu
 
 ### Changer ou désactiver votre Quick PIN {#ws-security-quick-pin-change}
 
-Une fois un PIN défini, la carte affiche **Your Quick PIN** (« Votre Quick PIN ») avec **On Every Device**
+Une fois un PIN défini, la carte affiche **Your Quick PIN** (« Votre code PIN rapide ») avec **On Every Device**
 (« Sur tous les appareils »), le jour où il a été défini et sa dernière utilisation.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
 2. Pour le changer, tapez les quatre nouveaux chiffres dans New PIN (4 digits)
    (« Nouveau PIN (4 chiffres) ») puis de nouveau dans **Confirm
-   PIN** (« Confirmer le PIN »), puis appuyez sur **Change Quick PIN** (« Changer le Quick PIN »). L'ancien
+   PIN** (« Confirmer le code PIN »), puis appuyez sur **Change Quick PIN** (« Changer le code PIN rapide »). L'ancien
    PIN cesse de fonctionner sur tous vos appareils.
 3. Pour le désactiver, appuyez sur **Turn Off** (« Désactiver ») à côté de **Your Quick PIN**. **Turn off your
-   Quick PIN?** (« Désactiver votre Quick PIN ? ») vous le demande. Appuyez sur **Turn Off Quick PIN**
-   (« Désactiver le Quick PIN »). **Quick PIN is off on every device.** (« Le Quick PIN est désactivé sur tous
-   les appareils. ») s'affiche.
+   Quick PIN?** (« Désactiver votre code PIN rapide ? ») vous le demande. Appuyez sur **Turn Off Quick PIN**
+   (« Désactiver le code PIN rapide »). **Quick PIN is off on every device.** (« Le code PIN rapide est désactivé sur tous les appareils. ») s'affiche.
 
 Vos clés d'accès et votre mot de passe fonctionnent toujours une fois le PIN désactivé.
 

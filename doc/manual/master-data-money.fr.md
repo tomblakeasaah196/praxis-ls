@@ -217,7 +217,7 @@ ouvre le compte là-bas.
   (« État de rapprochement ») que demande un auditeur, qui ne peut pas être approuvé tant qu'un écart reste
   inexpliqué.
 - Une ligne du relevé que rien n'explique en comptabilité est l'une de deux choses. Une entrée d'argent, comme
-  des intérêts : **Propose Draft Entry** (« Proposer une écriture brouillon »). Une sortie d'argent, comme des
+  des intérêts : **Propose Draft Entry** (« Proposer un brouillon d'écriture »). Une sortie d'argent, comme des
   frais bancaires ou un prélèvement : **Record as Payment** (« Enregistrer comme paiement »). L'argent ne sort
   de la comptabilité que par une demande de décaissement : celle-ci est créée déjà payée, datée du relevé, pour
   approbation par la finance.
@@ -360,7 +360,7 @@ Pour utiliser votre propre taux, par exemple celui que votre banque vous a donn�
 
 1. Ouvrez la devise et appuyez sur **Set Rate** (« Saisir le taux »).
 2. Saisissez le **Rate** (« Taux ») par rapport à votre devise de base et le jour auquel il s'applique,
-   **As Of** (« Au »).
+   **As Of** (« Date du taux »).
 3. Appuyez sur **Save Rate** (« Enregistrer le taux »). **Manual Rate Stands** (« Taux manuel en vigueur »)
    s'affiche sur la devise : la synchronisation de nuit ne l'écrase pas.
 

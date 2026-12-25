@@ -16,7 +16,7 @@ const KEY = z
   .string()
   .min(2)
   .max(60)
-  .regex(/^[A-Z][A-Z0-9_]*$/, "key must be SCREAMING_SNAKE_CASE, e.g. SEA_FREIGHT_IMPORT");
+  .regex(/^[A-Z][A-Z0-9_]*$/, "Use capital letters, digits and underscores, for example SEA_FREIGHT_IMPORT");
 
 /**
  * Where the service happens. The last three landed with the seeded service

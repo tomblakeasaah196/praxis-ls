@@ -425,8 +425,7 @@
   "<meta name=\"color-scheme\" content=\"${…}\">"
  ],
  "client/src/features/comms/inbox/pending.tsx": [
-  "The mail server refused it and the queue has stopped trying.… #048f3a92",
-  "s.why"
+  "The mail server refused it and the queue has stopped trying.… #048f3a92"
  ],
  "client/src/features/comms/inbox/thread-arrange.tsx": [
   "A-Z"
@@ -1235,9 +1234,6 @@
   "${…} yrs experience",
   "Applied"
  ],
- "client/src/features/hr/appraisal-round.tsx": [
-  "ORIGIN_LABEL[…]"
- ],
  "client/src/features/hr/candidate-page.tsx": [
   "CV ${…}"
  ],
@@ -1281,9 +1277,6 @@
  ],
  "client/src/features/hr/hub.tsx": [
   "People & HR"
- ],
- "client/src/features/hr/organisation.tsx": [
-  "standing(…)"
  ],
  "client/src/features/hr/payroll-deductions.tsx": [
   "N° 123/ORD/TPI"
@@ -4694,7 +4687,6 @@
   "That leave is already over. Say that every day goes back, or keep it.",
   "That leave is already over. To cancel it, say that every day… #34cd323a",
   "That span contains no working days",
-  "This is your own leave, so someone else must decide it.",
   "This overlaps leave already booked for that person",
   "This request has no day count. Reopen it and save it again.",
   "This request is waiting on someone else.",
@@ -5454,32 +5446,6 @@
  "src/modules/operations/itinerary/itinerary.validator.js": [
   "Invalid itinerary"
  ],
- "src/modules/operations/milestone/milestone.service.js": [
-  "A chain cannot have more than {{MAX_STAGES}} stages.",
-  "A chain needs at least {{MIN_STAGES}} stages.",
-  "Cannot move milestone from {{status}} to {{to}}",
-  "Could not apply the chain",
-  "Milestone stage not found",
-  "That document is not on this file any more. Choose another one.",
-  "This file is closed, so its delivery date can no longer be changed.",
-  "This milestone asks for a document that is not on the file.… #364ce3f0",
-  "This milestone completes itself when the file is completed.",
-  "no active milestone template for this service type",
-  "not an active milestone owner: {{unknown}}. Add it under Mil… #b1fb3ff7",
-  "not on this file",
-  "this operations file already has milestones",
-  "too early"
- ],
- "src/modules/operations/milestone/milestone.validator.js": [
-  "The segment must be one of {{CHAIN_SEGMENTS}}",
-  "a template cannot exceed 15 stages",
-  "a template needs at least 3 stages",
-  "an owner code is uppercase letters, digits and underscores",
-  "at least one public field is required",
-  "enter a date as YYYY-MM-DD",
-  "give a French label, an English label, or both",
-  "say why the date is moving"
- ],
  "src/modules/operations/operations_file/operations_file.closing.js": [
   "File {{ref}} was cancelled",
   "File {{ref}} was completed",
@@ -5503,79 +5469,16 @@
   "No such file for this client"
  ],
  "src/modules/operations/service_type/service_type.ai.js": [
-  "Unknown commercial block",
   "one of: {{BLOCKS}}"
  ],
  "src/modules/operations/service_type/service_type.routes.js": [
   "No permission to read {{gate}} on this service type"
  ],
- "src/modules/operations/service_type/service_type.service.js": [
-  "\"{{GENERIC_SERVICE_CODE}}\" is reserved for files with no service type",
-  "A system service type cannot be {{verb}}",
-  "Another service type already uses the code \"{{code}}\"",
-  "Operations files already carry the code \"{{current}}\". It ca… #bfe585b6",
-  "Service type '{{key}}' already exists",
-  "That line is not scoped to this service",
-  "This line is non-operational (an overhead) and cannot be sco… #27a95e51",
-  "non-operational lines never surface on a dossier"
- ],
- "src/modules/operations/service_type/service_type.validator.js": [
-  "Two characters, letters or digits, like SM",
-  "Unknown commercial block",
-  "key must be SCREAMING_SNAKE_CASE, e.g. SEA_FREIGHT_IMPORT"
- ],
- "src/modules/operations/service_type_field/service_type_field.service.js": [
-  "\"{{key}}\" already exists on this version",
-  "\"{{key}}\" already stores into {{column_name}} on this versio… #1229b6eb",
-  "A field's key cannot be changed: values are stored under it.… #e580b3f7",
-  "A version with no active fields cannot be published: a file… #84012c49",
-  "Field not found on this version",
-  "Field set not found on this service type",
-  "This version is live and cannot be edited. Create a new vers… #637c024b",
-  "already used on this version"
- ],
- "src/modules/operations/service_type_field/service_type_field.validator.js": [
-  "a REF field must name the registry it reads (e.g. CONTAINER_TYPE)",
-  "a SELECT field needs at least one option",
-  "that key is reserved"
- ],
  "src/modules/operations/service_type_web/service_type_web.ai_copy.js": [
-  "AI drafting is not available in the test environment.",
-  "AI drafting unavailable",
-  "The draft came back in a shape we could not use. Nothing has… #608c17aa",
-  "There is no copy to work from. Write something first, or cho… #34af6d0c",
   "licence is required when working from existing content"
  ],
- "src/modules/operations/service_type_web/service_type_web.service.js": [
-  "A pillar already uses the key \"{{key}}\"",
-  "A rule can only name one of this website service's types",
-  "A service cannot be related to itself",
-  "A service type belongs to one website service only",
-  "A website service already quotes for its own service type",
-  "Another service already uses the slug \"{{fields}}\" in langua… #9d06e317",
-  "Cannot publish: missing {{missing}}",
-  "Choose active service types only",
-  "Inactive service types cannot be published",
-  "No web profile to remove media from",
-  "No web profile to unpublish",
-  "One or more related service ids are unknown or inactive",
-  "Service media must be PNG, JPEG or WebP",
-  "Unpublish before changing web profile media",
-  "Web profile media not found",
-  "Web profile not found. Create one before adding FAQ",
-  "Web profile not found. Create one before adding related services",
-  "Web profile not found. Create one before publishing",
-  "Web profile not found. Create one before uploading media",
-  "Web profile not found: create one first",
-  "its own service type is always included",
-  "no such pillar"
- ],
  "src/modules/operations/service_type_web/service_type_web.validator.js": [
-  "Body is not accepted on this endpoint",
-  "Video URL must be on YouTube, Vimeo or Dailymotion",
-  "duplicate related service ids are not allowed",
-  "send at least one field to change",
-  "use lowercase letters, digits and hyphens"
+  "Body is not accepted on this endpoint"
  ],
  "src/modules/operations/shipment_details/shipment_details.service.js": [
   "\"{{key}}\" has been retired on this service type",
@@ -5834,16 +5737,6 @@
  ],
  "src/modules/procurement/purchase_request/purchase_request.service.js": [
   "Sign in to ask for a purchase"
- ],
- "src/modules/procurement/supplier-eligibility.js": [
-  "A verified supplier is required",
-  "This supplier is blocked. Unblock it before raising anything new for it.",
-  "This supplier is blocked: {{hard_block_reason}}. Unblock it… #7543985d",
-  "This supplier is not active, verified and AVL-approved. Comp… #b56f5763",
-  "supplier must be ACTIVE, VERIFIED and AVL APPROVED",
-  "{{name}} is blocked. Unblock it before raising anything new for it.",
-  "{{name}} is blocked: {{hard_block_reason}}. Unblock it befor… #4d2e25cc",
-  "{{name}} is not active, verified and AVL-approved. Complete… #4c8c7b3e"
  ],
  "src/modules/procurement/supplier_invoice/supplier_invoice.rules.js": [
   "Payments total {{out}} against an invoice of {{ttc}}: {{out2… #f86599a8",
@@ -6245,9 +6138,7 @@
   "reserved: this row is managed by Settings › Website › Wording"
  ],
  "src/modules/site/site_content/site_content.validator.js": [
-  "Body is not accepted on this endpoint",
-  "send at least one field to change",
-  "use lowercase letters, digits and hyphens"
+  "Body is not accepted on this endpoint"
  ],
  "src/modules/site/site_public/site_public.routes.js": [
   "No Test environment to preview"
@@ -6529,53 +6420,18 @@
  "src/modules/vault/document_vault/attachment_outbox.service.js": [
   "SITE_MEDIA object created before an owner-pointer commit tha… #947fd372"
  ],
- "src/modules/vault/document_vault/document_vault.controller.js": [
-  "Only the vault administrators and the uploader see a file's activity",
-  "That document type is not in the registry",
-  "The file this replaces was not found"
- ],
- "src/modules/vault/document_vault/document_vault.folder.js": [
-  "The file could not be saved: it is not clear which company i… #5c8a26b8"
- ],
- "src/modules/vault/document_vault/document_vault.preview.js": [
-  "Document not rendered yet",
-  "This file could not be read."
- ],
- "src/modules/vault/document_vault/document_vault.routes.js": [
-  "Archive was replaced by Remove, which sends a document to th… #55050dab"
- ],
  "src/modules/vault/document_vault/document_vault.service.js": [
-  "A newer version of this file exists. Replace that one.",
-  "Document not rendered yet",
   "Expected a file upload or a base64 data URL",
-  "File exceeds {{maxBytes}} MB",
-  "File is empty",
-  "No permission to read this document (untyped: needs {{doc_type}})",
-  "No permission to read this document ({{doc_type}}: needs {{doc_type2}})",
-  "Only {{allowedTypes}} are accepted here",
-  "The file this replaces was not found",
-  "This file is not a PDF, an image, or an Office document",
   "This file says it is {{contentType}} but its contents are ap… #3abab562",
   "This file says it is {{contentType}} but its contents are ap… #52382169",
   "This file says it is {{contentType}} but its contents are image/jpeg",
   "This file says it is {{contentType}} but its contents are image/png",
   "This file says it is {{contentType}} but its contents are image/webp",
-  "This file says it is {{contentType}} but its contents are {{actual}}",
   "an uploaded document starts VERIFIED or PENDING",
   "document status must be one of {{VALID_STATUS}}"
  ],
  "src/modules/vault/document_vault/document_vault.trash.js": [
-  "It could not be removed.",
-  "Only someone who may remove this document can restore it.",
-  "Only someone who may remove {{label}} documents can restore this one.",
-  "That document is already in the Trash.",
-  "That document is not in the Trash.",
-  "That document was not found.",
-  "The {{label}} record this document belonged to no longer exi… #86ec3fd7",
-  "The {{label}} this document belonged to no longer exists, so… #5fc180b7",
-  "This document is already back on its record.",
-  "This document was not removed from a client, a supplier, a c… #2f674ed1",
-  "You may not remove this document."
+  "The {{label}} record this document belonged to no longer exi… #86ec3fd7"
  ],
  "src/modules/vault/document_vault/document_vault.validator.js": [
   "A date is YYYY-MM-DD"
@@ -6864,20 +6720,8 @@
   "Signature method '{{presetCode}}' is not available for this… #a0a2b2c3"
  ],
  "src/services/statements/index.js": [
-  "No transaction rows could be read from this file",
-  "This PDF has no text layer - it looks like a scan or a photograph.",
-  "This is a legacy .xls workbook. Open it and re-save as .xlsx… #51f749cb",
   "Unsupported statement format \"CAMT053\"",
-  "Unsupported statement format \"CSV\"",
-  "Unsupported statement format \"MT940\"",
-  "Unsupported statement format \"PDF\"",
-  "Unsupported statement format \"XLSX\"",
-  "Unsupported statement format \"{{kind}}\""
- ],
- "src/services/statements/pdf-ocr.js": [
-  "The scan was opened ({{n}} page image(s)) but no transaction… #f047e5a8",
-  "This PDF has no text layer and no readable page image. Ask t… #3d76330c",
-  "This scan is stored as {{undecodable}}, a bitonal fax format… #129de158"
+  "Unsupported statement format \"MT940\""
  ],
  "src/services/storage.service.js": [
   "A piece exceeds the {{MAX_BYTES}} byte storage limit",
@@ -6894,22 +6738,6 @@
   "tenant DB password must be a string of 1–4000 characters"
  ],
  "src/services/workflow/executor.js": [
-  "Approval task not found",
-  "No employee record for the requester, so there is no line manager.",
-  "Open the record to decide this one: it is decided on its own screen.",
-  "Say why this is rejected, so the requester knows what to change.",
-  "Step {{step_seq}} is a {{step_kind}} step: it cannot be acti… #d1bfbd38",
-  "Task already {{status}}",
-  "The line manager has no active account.",
-  "The line manager raised this request.",
-  "The requester has no line manager.",
-  "This is your own leave, so someone else must decide it.",
-  "This step belongs to a part of the organisation you are not… #bcceda54",
-  "This step is assigned to a role you do not hold",
-  "This step is for the requester's line manager",
-  "This step requires the {{step_capability_code}} authority",
-  "You raised this item, so someone else must decide it.",
-  "You raised this item. Confirm that you are deciding it as CEO.",
   "action must be validate|approve|reject|skip"
  ],
  "src/services/workflow/pending-guard.js": [
@@ -6954,7 +6782,6 @@
  ],
  "src/shared/http/upload.middleware.js": [
   "Expected a base64 data URL",
-  "File exceeds {{MAX_UPLOAD_BYTES}} MB",
   "That file is larger than {{MAX_UPLOAD_BYTES}} MB. Choose a s… #45c427da",
   "Unexpected file in this upload"
  ],

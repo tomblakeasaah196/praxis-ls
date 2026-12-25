@@ -589,7 +589,7 @@ async function draft(client, { profile, serviceType, input, actor = {}, env = "l
   if (!any) {
     return {
       manual_required: true,
-      reason: "The draft came back in a shape we could not use. Nothing has been changed — try again.",
+      reason: "The draft came back in a shape we could not use. Nothing has been changed. Try again.",
       provider,
     };
   }

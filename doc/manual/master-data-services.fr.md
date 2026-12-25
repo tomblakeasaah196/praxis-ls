@@ -387,7 +387,7 @@ pour revenir à la liste.
    ([Les règles de comptabilisation](#mds-dict-posting)).
 5. Appuyez sur **Next** (« Suivant ») et remplissez les détails : son unité, si elle est **Billable**
    (« Facturable »), si **Justification Required** (« Justification exigée »), son **Receipt Requirement**
-   (« Exigence de reçu »), et son **Standard Rate** (« Tarif standard ») si votre rôle peut définir des
+   (« Reçu à fournir »), et son **Standard Rate** (« Tarif standard ») si votre rôle peut définir des
    tarifs.
 6. Appuyez sur **Next**, vérifiez la **Review** et appuyez sur **Create Item** (« Créer la ligne »).
 
@@ -478,7 +478,7 @@ une devise sans taux de change à sa date est exclu des totaux et compté à par
 3. Appuyez sur **2 · Upload Filled Sheet** (« 2 · Importer la feuille remplie ») et choisissez le fichier.
 4. Vérifiez l'aperçu : chaque rangée est valide ou refusée, avec la raison. Un nom déjà présent dans le
    dictionnaire est signalé, pour que la même feuille ne soit pas importée deux fois.
-5. Appuyez sur **3 · Commit** (« 3 · Valider »), qui compte les rangées valides. **Export Rejected Rows (.xlsx)** (« Exporter les lignes refusées (.xlsx) ») télécharge les rangées refusées pour que vous les corrigiez.
+5. Appuyez sur **3 · Commit** (« 3 · Valider »), qui compte les rangées valides. **Export Rejected Rows (.xlsx)** (« Exporter les lignes rejetées (.xlsx) ») télécharge les rangées refusées pour que vous les corrigiez.
 
 Seules les 2 000 premières rangées d'une feuille sont lues. La rangée d'exemple du modèle est ignorée. Un
 prix figurant dans la feuille n'est importé que si votre rôle peut définir des tarifs ; sinon les lignes
@@ -609,7 +609,7 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
    avec le code de la ligne, le transporteur, le type de conteneur, le tarif, sa devise et sa date
    **Effective from** (« En vigueur à partir du ») au format `dd/mm/yyyy`.
-3. Appuyez sur **Upload Filled Sheet** (« Charger le fichier rempli ») et choisissez le fichier.
+3. Appuyez sur **Upload Filled Sheet** (« Importer la feuille remplie ») et choisissez le fichier.
 4. Vérifiez l'aperçu : rangées **All** (« Tous »), **Valid** (« Valide ») ou **Rejected** (« Rejeté »),
    chaque rangée refusée avec sa raison.
 5. Appuyez sur le bouton qui se termine par **Valid Rows** (« lignes valides »), qui les compte.
