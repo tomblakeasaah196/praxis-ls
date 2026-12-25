@@ -1,6 +1,7 @@
 /**
- * The VAT of an invoice's lines (owner, 23/12/2026): what each carries, why one
- * carries none, and what is sent.
+ * An invoice's lines while they are written (owner, 23/12/2026): the VAT each
+ * carries, why one carries none, and what the file really paid for a charge its
+ * client pays back.
  *
  * A line whose VAT nobody has chosen is left to the server, which gives it the
  * VAT the client accepted for that charge, else the charge's own
@@ -9,6 +10,7 @@
 import { lineMoney, rounding } from "@shared";
 import * as fin from "@/lib/finance-api";
 import type { DictSearchHit } from "@/lib/masterdata-api";
+import { storedSupplierVat } from "@/lib/supplier-vat";
 import { useResource } from "@/lib/use-resource";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import { asksVatReason, rateOf, vatOfCharge, type CompanyVat, type VatCode } from "@/lib/vat";
@@ -62,6 +64,21 @@ export const asksReason = (l: InvoiceLine, vat: InvoiceVat) => asksVatReason({ .
 /** What is sent of it. An empty reason with no code says that no VAT was chosen, and that the reason is still owed. */
 export const vatToSave = (l: InvoiceLine): Pick<fin.InvoiceLineInput, "tax_code_id" | "vat_reason"> =>
   l.tax_code_id === undefined ? {} : { tax_code_id: l.tax_code_id, vat_reason: l.vat_reason?.trim() ?? "" };
+
+/** What the file paid for the charges its client pays back. */
+export function useRealCosts(dossierId: string, invoiceId: string | null = null): fin.RealCost[] {
+  return useResource(() => (dossierId ? fin.listRealCosts(dossierId, invoiceId) : Promise.resolve([])), [dossierId, invoiceId]).data ?? [];
+}
+
+/** The line at what is left to bill of that cost: its quantity kept when a price for one comes to it, else as one amount. */
+export function atRealCost(l: InvoiceLine, { left, left_vat }: fin.RealCost, decimals: number): Partial<InvoiceLine> {
+  const priced = (qty: string) => {
+    const each = String(rounding.round((left - left_vat) / (Number(qty) || 1), 2));
+    return { qty, amount: each, ...storedSupplierVat(left_vat, { qty, unit_cost: each }, decimals) };
+  };
+  const kept = priced(l.qty || "1");
+  return amountOf({ ...l, ...kept, line_ht: null }, decimals) === left ? kept : priced("1");
+}
 
 /** What the lines come to, as the invoice will print them. */
 export function totalsOf(lines: InvoiceLine[], vat: InvoiceVat, decimals: number): NonNullable<fin.InvoiceTotals["totals"]> {

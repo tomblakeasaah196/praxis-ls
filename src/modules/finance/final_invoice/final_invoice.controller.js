@@ -31,6 +31,8 @@ module.exports = {
   }),
   salesVat: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => companySalesVat(c, { entityId: req.query.entity_id })) })),
+  realCosts: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.realCosts(c, { dossierId: req.query.dossier_id, invoiceId: req.query.invoice_id || null })) })),
   totals: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.previewTotals(c, { invoiceId: req.params.id, entryDate: req.query.entry_date })) })),
   submit: asyncHandler(async (req, res) => {

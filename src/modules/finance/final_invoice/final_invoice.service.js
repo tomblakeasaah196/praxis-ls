@@ -9,11 +9,11 @@
  */
 "use strict";
 
-const { lineMoney, rounding: { round } } = require("@praxis/shared");
+const { lineMoney, rounding: { round, sumOf } } = require("@praxis/shared");
 const repo = require("./final_invoice.repo");
 const reconciliation = require("../../costing/dossier_reconciliation/dossier_reconciliation.service");
 const events = require("./final_invoice.events");
-const { reconcileAgainstQuotation, missingTaxNumber } = require("./final_invoice.rules");
+const { reconcileAgainstQuotation, matchQuoted, atRealCost, missingTaxNumber } = require("./final_invoice.rules");
 const { getRule } = require("../../../shared/config/settings");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -73,6 +73,12 @@ const INVOICE_CURRENCY = "XAF";
  * So a caller may pass `pricing_override: { reason }`, which is stored on the
  * invoice, written to the audit trail, and shown to whoever approves. A reason
  * under 10 characters is not a reason.
+ *
+ * NO REASON is asked for a charge billed at what the file really paid for it
+ * (owner, 23/12/2026: "pass-through charges are billed at what we really pay,
+ * supplier VAT included"; CGI art. 137(3)). It is on the quotation as a charge
+ * paid for the client, and the cost recorded on the file is the proof. With no
+ * recorded cost, or another amount, the reason is asked as before.
  *
  * WHO may release it is decided at the edge, not here: the routes gate the
  * field's PRESENCE on `approve` + the APPROVER authority
@@ -159,9 +165,24 @@ async function assertPricedSource(client, { invoice, dossierId, quotationId = nu
       { ...named, violations: [] },
     );
   }
-  const { ok, violations } = reconcileAgainstQuotation(lines, quoted, {
-    tolerance: policy.tolerance, decimals: await decimalsOf(client, INVOICE_CURRENCY), converted: quotation.currency !== INVOICE_CURRENCY,
-  });
+  const decimals = await decimalsOf(client, INVOICE_CURRENCY);
+  const compared = (atCost) =>
+    reconcileAgainstQuotation(lines, quoted, { tolerance: policy.tolerance, decimals, converted: quotation.currency !== INVOICE_CURRENCY, atCost });
+  let { ok, violations } = compared();
+  const passedOn = violations.map((v) => lines[v.line_no - 1]).filter((l) => l.is_disbursement === true && l.dictionary_item_id);
+  if (dossier && passedOn.length) {
+    const itemIds = [...new Set(passedOn.map((l) => l.dictionary_item_id))];
+    const costs = await repo.realCosts(client, { dossierId: dossier, itemIds, invoiceId: invoice ? invoice.invoice_id : null });
+    const paid = atRealCost(lines, quoted, costs, { decimals });
+    ({ ok, violations } = compared(paid));
+    if (ok) {
+      await audit(client, {
+        actorUserId: actor.user_id || null, action: "final_invoice.billed_at_real_cost", moduleKey: events.MODULE,
+        entityRef: invoice ? ref(invoice.invoice_id) : "invoice:new",
+        after: { ...named, charges: costs.filter((c) => paid.has(String(c.dictionary_item_id))) },
+      });
+    }
+  }
   if (!ok) {
     throw new AppError(
       "NOT_PRICED_BY_QUOTATION",
@@ -203,7 +224,7 @@ async function checkedLines(client, { entityId, dossierId, quotationId = null, l
   if (refuse) assertBilled(lines, items, { what: "invoice", agreed: (l) => agreed(l) !== undefined });
   const vat = await vatOn(client, [...lines, ...quoted], { entityId, onDate });
   const said = vat.said(withNature(lines, items, agreed), { follows: quoted.map(asChosen) });
-  return { lines: said, reasonsOwed: vat.reasonsOwed(said) };
+  return { lines: said, reasonsOwed: vat.reasonsOwed(said), quotation, quoted };
 }
 
 /**
@@ -585,14 +606,17 @@ onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(
  * `missing`: what it still needs before it can be submitted (missingToPost).
  * `books` says why the books cannot take its date, null when they can (E2E-88),
  * and `vat_reasons` names the services without VAT that do not say why.
+ * `by_price` names the lines that only their price ties to the quotation, for
+ * Finance to check: Sales typed them by hand, and their charge came later.
  */
 async function previewTotals(client, { invoiceId, entryDate = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
   const at = entryDate || (await numbering.companyToday(client, inv.entity_id));
-  const { lines: lineRows, reasonsOwed } = await checkedLines(client, {
+  const { lines: lineRows, reasonsOwed, quotation, quoted } = await checkedLines(client, {
     entityId: inv.entity_id, dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: await repo.listLines(client, invoiceId), onDate: at, refuse: false,
   });
+  const matched = quotation ? matchQuoted(lineRows, (await linesInFrancs(client, quotation, quoted)) || []) : [];
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   // A line typed by hand has no VAT and no account until its charge is chosen: no figures before that.
   const unnamed = determination.withoutCharge(econLines);
@@ -603,12 +627,39 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
   return {
     totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
     line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed, vat_reasons: reasonsOwed,
+    by_price: matched.flatMap((m, i) => (m.by_price ? [{ line_no: i + 1, label: lineRows[i].label, quoted_as: m.quoted.label }] : [])),
     books: await journalEntry.dayNotOpen(client, { entityId: inv.entity_id, entryDate: at }),
     tax_number_missing: await taxNumberMissing(client, inv),
   };
 }
 
+/**
+ * What the file paid for each charge the client pays back, beside what the
+ * accepted quotation says of it (owner, 23/12/2026: the invoice shows quoted
+ * next to real). `left` is what no other invoice bills yet, and `left_vat` the
+ * supplier's VAT in it, as far as a supplier bill says.
+ */
+async function realCosts(client, { dossierId, invoiceId = null }) {
+  const inv = invoiceId ? await repo.getInvoice(client, invoiceId) : null;
+  const quotation = await repo.acceptedQuotationFor(client, { dossierId, quotationId: inv && inv.dossier_id === dossierId ? inv.quotation_id : null });
+  const quoted = quotation ? (await linesInFrancs(client, quotation, await repo.quotationLinesFor(client, quotation.quotation_id))) || [] : [];
+  const decimals = await decimalsOf(client, INVOICE_CURRENCY);
+  const passedOn = quoted.filter((l) => l.is_disbursement === true && l.dictionary_item_id);
+  const costs = await repo.realCosts(client, { dossierId, invoiceId });
+  const known = new Map(costs.map((c) => [c.dictionary_item_id, c]));
+  return [...new Set([...passedOn.map((l) => l.dictionary_item_id), ...known.keys()])].map((id) => {
+    const { recorded = 0, billed = 0, vat = 0, billed_vat: billedVat = 0 } = known.get(id) || {};
+    const lines = passedOn.filter((l) => l.dictionary_item_id === id);
+    const left = Math.max(round(round(recorded, decimals) - round(billed, decimals), decimals), 0);
+    return {
+      dictionary_item_id: id, recorded: Number(recorded), billed: Number(billed), left,
+      left_vat: Math.min(Math.max(round(vat - billedVat, decimals), 0), left),
+      quoted: lines.length ? sumOf(lines.map((l) => lineMoney.lineAmount(l, decimals)), decimals) : null,
+    };
+  });
+}
+
 module.exports = {
-  createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, list, listPaged, get,
+  createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, realCosts, list, listPaged, get,
   assertPostable, missingToPost, econLinesFrom, CLIENT_HEADING,
 };

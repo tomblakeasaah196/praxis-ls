@@ -29,11 +29,15 @@
  *                   note for every real-world variance.
  *
  * An extra line NOT on the quotation is a violation: that is precisely how an
- * unagreed charge reaches a client's bill.
+ * unagreed charge reaches a client's bill. So is the same quoted line billed
+ * twice on one invoice.
+ *
+ * A charge paid for the client may be billed at what the file really paid
+ * instead (`atRealCost`): nothing is added to it either way.
  */
 "use strict";
 
-const { lineMoney, rounding: { round, units } } = require("@praxis/shared");
+const { lineMoney, rounding: { round, units, sumOf } } = require("@praxis/shared");
 const { expectedRegistrations } = require("@praxis/shared/data/registrations");
 const { moneyText } = require("../../../shared/text/figures");
 
@@ -42,11 +46,14 @@ function unitPriceOf(ln) {
   return ln.unit_price !== undefined ? Number(ln.unit_price) : Number(ln.amount);
 }
 
+/** The line in the shape `lineMoney` reads, worked out from its figures. */
+const asked = (ln) => ({ ...ln, line_ht: null, unit_price: unitPriceOf(ln), qty: ln.unit_price !== undefined ? ln.qty ?? 1 : 1 });
+
 /** What one unit of the line asks the client for: its price, and the supplier's VAT on a charge passed on. */
 function unitAskedOf(ln) {
   const price = unitPriceOf(ln);
   if (!Number.isFinite(price) || ln.is_disbursement !== true) return price;
-  const line = { ...ln, line_ht: null, unit_price: price, qty: ln.unit_price !== undefined ? ln.qty : 1 };
+  const line = asked(ln);
   return lineMoney.unitBilled(line, lineMoney.lineAmount(line, 2));
 }
 
@@ -61,14 +68,16 @@ const roundingOf = (ln, decimals) => 0.5 / 10 ** decimals / (Number(ln.qty) || 1
 
 const wordsOf = (label) => String(label || "").trim().replace(/\s+/g, " ").toLowerCase();
 
-/** `rows` narrowed by `test`, unless that leaves none: a hint, never a refusal. */
-const prefer = (rows, test) => {
-  const hit = rows.filter(test);
-  return hit.length ? hit : rows;
-};
+const known = (ln) => ({
+  item: ln.dictionary_item_id || null, box: ln.container_type_ref_id || null, words: wordsOf(ln.label), price: cents(unitAskedOf(ln)),
+});
+
+/** What two lines must share, the surest first: each is tried for every line before the next one is. */
+const SAME_CHARGE = [["box", "words", "price"], ["box", "words"], ["box", "price"], ["box"], ["words", "price"], ["words"], ["price"], []];
+const TYPED_BY_HAND = [["words", "price"], ["words"], ["price"]];
 
 /**
- * The quoted line an invoice line bills.
+ * The quoted line each invoice line bills, and each quoted line once.
  *
  * By the catalogue item, then by the container type (0663): a quotation may
  * price "THC" differently for a 20' and a 40', and collapsing those would let
@@ -78,22 +87,52 @@ const prefer = (rows, test) => {
  * A line Sales typed freely names no catalogue item, so it is known by its
  * words; and by its price once Finance has given it the charge it posts under,
  * which it must have before the invoice can be posted.
+ *
+ * @returns {{quoted: object|null, by_price?: boolean, taken?: boolean}[]} one
+ *   for each line: `by_price` when nothing but the price says so, which a
+ *   person checks; `taken` when the quotation has the charge, and other lines
+ *   of this invoice already bill it
  */
-function findQuoted(quoted, ln) {
-  const words = wordsOf(ln.label);
-  const price = cents(unitAskedOf(ln));
-  const sameWords = (q) => wordsOf(q.label) === words;
-  const samePrice = (q) => cents(unitAskedOf(q)) === price;
-  const item = ln.dictionary_item_id || null;
-  const sameItem = item ? quoted.filter((q) => q.dictionary_item_id === item) : [];
-  if (sameItem.length) {
-    const box = ln.container_type_ref_id || null;
-    const sameBox = prefer(sameItem, (q) => (q.container_type_ref_id || null) === box);
-    return prefer(prefer(sameBox, sameWords), samePrice)[0];
-  }
-  const typed = quoted.filter((q) => !q.dictionary_item_id);
-  const said = typed.filter(sameWords);
-  return said.length ? prefer(said, samePrice)[0] : typed.find(samePrice) || null;
+function matchQuoted(lines, quotedLines) {
+  const billed = lines.map(known);
+  const offered = quotedLines.map(known);
+  const named = new Set(offered.map((o) => o.item).filter(Boolean));
+  const mayBe = (l, o) => (o.item ? l.item === o.item : !named.has(l.item));
+  const free = new Set(offered.keys());
+  const found = lines.map(() => null);
+  const pass = (keys, typed) => billed.forEach((l, i) => {
+    if (found[i]) return;
+    const at = [...free].find((k) => !offered[k].item === typed && mayBe(l, offered[k]) && keys.every((key) => l[key] === offered[k][key]));
+    if (at === undefined) return;
+    free.delete(at);
+    found[i] = { quoted: quotedLines[at], by_price: typed && !keys.includes("words") };
+  });
+  for (const keys of SAME_CHARGE) pass(keys, false);
+  for (const keys of TYPED_BY_HAND) pass(keys, true);
+  return found.map((f, i) => f || {
+    quoted: null, taken: offered.some((o) => mayBe(billed[i], o) && (o.item || (o.words && o.words === billed[i].words))),
+  });
+}
+
+/**
+ * The charges these lines bill at what the file really paid for them (owner,
+ * 23/12/2026): paid for the client on the accepted quotation too, and coming to
+ * the cost recorded on the file, its supplier's VAT included, less what the
+ * file's other invoices bill of it. To the franc, and over all the lines of a
+ * charge: one supplier bill may cover two boxes in one amount.
+ *
+ * @param {object[]} costs  repo.realCosts
+ * @returns {Set<string>} their catalogue items
+ */
+function atRealCost(lines, quotedLines, costs, { decimals }) {
+  const passedOn = (rows) => new Set(rows.filter((l) => l.is_disbursement === true && l.dictionary_item_id).map((l) => String(l.dictionary_item_id)));
+  const agreed = passedOn(quotedLines);
+  const paid = new Map(costs.map((c) => [String(c.dictionary_item_id), units(round(c.recorded, decimals) - round(c.billed, decimals), decimals)]));
+  return new Set([...passedOn(lines)].filter((id) => {
+    if (!agreed.has(id) || !(paid.get(id) > 0)) return false;
+    const here = sumOf(lines.filter((l) => String(l.dictionary_item_id) === id).map((l) => lineMoney.lineAmount(asked(l), decimals)), decimals);
+    return Math.abs(units(here, decimals) - paid.get(id)) <= 1;
+  }));
 }
 
 /**
@@ -103,20 +142,26 @@ function findQuoted(quoted, ln) {
  * (default 0.01 — one centime, so rounding never trips it, but a real
  * repricing does). `opts.decimals` are those of the invoice's currency, and
  * `opts.converted` says the quoted prices were worked out from another one: a
- * price for one is then itself rounded.
+ * price for one is then itself rounded. `opts.atCost` names the charges billed
+ * at what the file really paid (`atRealCost`), whose price is that and not the
+ * quoted one.
  */
 function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
   const tolerance = Number.isFinite(Number(opts.tolerance)) ? Number(opts.tolerance) : 0.01;
-  const { decimals = 2, converted = false } = opts;
+  const { decimals = 2, converted = false, atCost = new Set() } = opts;
   const violations = [];
+  const matched = matchQuoted(lines, quotedLines);
   lines.forEach((ln, i) => {
     const at = ln.label || `line ${i + 1}`;
-    const q = findQuoted(quotedLines, ln);
+    const { quoted: q, taken } = matched[i];
+    const paid = atCost.has(String(ln.dictionary_item_id));
+    if (!q && taken && paid) return;
     if (!q) {
-      violations.push({
-        line_no: i + 1, label: at, code: "NOT_QUOTED",
-        message: `"${at}" is not on the accepted quotation`,
-      });
+      violations.push(
+        taken
+          ? { line_no: i + 1, label: at, code: "QUOTED_ONCE", message: `"${at}" is billed on more lines than the accepted quotation has for it: put the whole quantity on one line` }
+          : { line_no: i + 1, label: at, code: "NOT_QUOTED", message: `"${at}" is not on the accepted quotation` },
+      );
       return;
     }
     if (!Number.isFinite(unitAskedOf(ln))) {
@@ -131,7 +176,7 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
     // a repricing.
     const vatIncluded = lineMoney.supplierVatOf(ln, 2) > 0 || lineMoney.supplierVatOf(q, 2) > 0;
     const allowed = tolerance + (vatIncluded || converted ? roundingOf(ln, decimals) + roundingOf(q, decimals) : 0);
-    if (Math.abs(cents(billed) - cents(agreed)) > cents(allowed)) {
+    if (!paid && Math.abs(cents(billed) - cents(agreed)) > cents(allowed)) {
       // Neither figure is the price in the box when a supplier's VAT is in them.
       violations.push({
         line_no: i + 1, label: at, code: "PRICE_MISMATCH", quoted: agreed, billed, vat_included: vatIncluded,
@@ -172,4 +217,4 @@ function missingTaxNumber(known) {
   };
 }
 
-module.exports = { reconcileAgainstQuotation, unitPriceOf, missingTaxNumber };
+module.exports = { reconcileAgainstQuotation, matchQuoted, atRealCost, unitPriceOf, missingTaxNumber };

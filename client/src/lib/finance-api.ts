@@ -94,6 +94,21 @@ export const payAdvance = (body: PayAdvanceInput) =>
 export const getSalesVat = (entityId: string) =>
   tenant<CompanyVat>(`/final-invoices/sales-vat?entity_id=${encodeURIComponent(entityId)}`);
 
+/** A charge paid for the client on a file, in francs with its supplier's VAT:
+ *  what the accepted quotation says of it (null when it is not on it), what the
+ *  file really paid, what its other invoices bill already, and what is left. */
+export type RealCost = {
+  dictionary_item_id: string;
+  quoted: number | null;
+  recorded: number;
+  billed: number;
+  left: number;
+  /** The supplier's VAT in `left`, as far as a supplier bill says. */
+  left_vat: number;
+};
+export const listRealCosts = (dossierId: string, invoiceId?: string | null) =>
+  tenant<RealCost[]>(`/final-invoices/real-costs?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
+
 /** `container_type_ref_id` (0663) says which box the charge was for. Absent for
  *  the great majority of lines, which have no equipment dimension. */
 export type InvoiceLineInput = {
@@ -777,6 +792,8 @@ export type InvoiceTotals = {
   unnamed?: { line_no: number; label: string }[];
   /** Services with no VAT that do not say why yet. */
   vat_reasons?: { line_no: number; label: string }[];
+  /** Lines that only their price ties to a line of the accepted quotation. */
+  by_price?: { line_no: number; label: string; quoted_as: string }[];
   /** Set when the books have no open month for the date asked: it cannot be submitted on that day. */
   books?: BooksDay | null;
   /** The client has no tax number (NIU) on record. It is said, and the invoice can still be submitted. */

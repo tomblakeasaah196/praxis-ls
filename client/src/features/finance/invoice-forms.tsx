@@ -37,7 +37,10 @@ import {
   netOf,
   blankInvLine,
 } from "./shared";
-import { amountOf, asksReason, codeOf, totalsOf, useInvoiceVat, vatAmountOf, vatOfHit, vatToSave, type InvoiceLine, type InvoiceVat } from "./invoice-vat";
+import {
+  amountOf, asksReason, atRealCost, codeOf, totalsOf, useInvoiceVat, useRealCosts, vatAmountOf, vatOfHit, vatToSave, type InvoiceLine, type InvoiceVat,
+} from "./invoice-lines";
+import { QuotedAndReal } from "./quoted-and-real";
 import { saveTaxNumber, taxNumberError } from "./client-tax-number";
 import { ClientTaxNumberField } from "./client-tax-number-field";
 import { Figure, NotReady, PostingFigures } from "./before-posting";
@@ -120,6 +123,7 @@ function differenceText(d: Difference): string {
       ? tv("{{line}}: quoted as a disbursement, billed as a service", { line })
       : tv("{{line}}: quoted as a service, billed as a disbursement", { line });
   }
+  if (d.code === "QUOTED_ONCE") return tv("{{line}}: billed on more lines than the quotation has. Put the whole quantity on one line.", { line });
   return d.code === "NO_PRICE" ? tv("{{line}}: no price", { line }) : tv("{{line}}: not on the quotation", { line });
 }
 
@@ -167,14 +171,17 @@ function OffQuotation({ check, approves }: { check: ReturnType<typeof useQuotati
  * The lines both forms edit. On a phone the charge has a row of its own, with
  * the figures under it: side by side, its name was squeezed out of sight.
  */
-function InvoiceLineRows({ lines, setLines, dossierId, vat }: {
+function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: {
   lines: InvoiceLine[];
   setLines: React.Dispatch<React.SetStateAction<InvoiceLine[]>>;
   /** What pre-fills the finder's equipment step, from the file's own boxes. */
   dossierId: string | null;
+  /** The draft being edited: what it bills itself is not already billed. */
+  invoiceId?: string | null;
   vat: InvoiceVat;
 }) {
   const decimals = useDecimalsOf()(CCY);
+  const costs = useRealCosts(dossierId ?? "", invoiceId);
   const setLine = (i: number, patch: Partial<InvoiceLine>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch, decimals) : l)));
   /** Its figures change: the amount it was saved with no longer stands. */
@@ -271,6 +278,9 @@ function InvoiceLineRows({ lines, setLines, dossierId, vat }: {
                   {tr("Amount")} <span className="num font-medium text-foreground">{amount(amountOf(l, decimals), CCY)}</span>
                 </span>
               </div>
+              {l.is_disbursement && (
+                <QuotedAndReal at={i} lines={lines} costs={costs} decimals={decimals} onBill={(cost) => setFigure(i, atRealCost(l, cost, decimals))} />
+              )}
               {vat.ready && asksReason(l, vat) && (
                 <VatReasonField
                   name={l.label || tv("line {{n}}", { n: i + 1 })}
@@ -572,6 +582,13 @@ export function InvoiceSubmitForm({
             onLeave={() => setNiuRead(true)}
           />
         )}
+        {totals?.by_price && totals.by_price.length > 0 && (
+          <Callout tone="info" title={tr("Check Against the Quotation")}>
+            {totals.by_price.map((l) => (
+              <p key={l.line_no}>{tv("“{{line}}” bills “{{quoted}}” of the quotation. Only their price is the same.", { line: l.label, quoted: l.quoted_as })}</p>
+            ))}
+          </Callout>
+        )}
         {totals && figures && (
           <PostingFigures totals={figures}>
             {totals.advance_applied > 0 && (
@@ -750,7 +767,7 @@ export function InvoiceEditForm({
             />
           </div>
 
-          <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} vat={vat} />
+          <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} invoiceId={invoiceId} vat={vat} />
 
           <OffQuotation check={check} approves={can("approve")} />
           {error && <ErrorState message={error} />}

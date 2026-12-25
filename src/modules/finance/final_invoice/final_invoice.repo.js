@@ -7,6 +7,8 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/fina
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
+const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -187,8 +189,40 @@ async function quotationLinesFor(client, quotationId) {
   return rows;
 }
 
+/**
+ * What the file paid for each charge the client pays back, in francs, its
+ * supplier's VAT included, and what the file's invoices already bill of it, one
+ * still in draft included and less what was credited since. `vat` and
+ * `billed_vat` are the supplier's VAT in each, as far as a supplier bill says.
+ *
+ * `itemIds` names the charges asked about; without it, every charge paid for
+ * the client that the file has a cost for. `invoiceId` is the invoice being
+ * written: what it bills is not "already".
+ */
+async function realCosts(client, { dossierId, itemIds = null, invoiceId = null }) {
+  const billed = (amount) =>
+    `COALESCE((SELECT SUM(CASE WHEN i.type = 'CREDIT_NOTE' THEN -${amount} ELSE ${amount} END)
+                 FROM invoice_line il JOIN invoice i ON i.invoice_id = il.invoice_id
+                WHERE i.dossier_id = $1 AND il.dictionary_item_id = charge.id AND i.invoice_id IS DISTINCT FROM $3
+                  AND ((i.type = 'FINAL' AND i.status NOT IN ('CANCELLED', 'REVERSED')) OR (i.type = 'CREDIT_NOTE' AND i.status IN ${POSTED_SQL}))), 0)`;
+  const { rows } = await client.query(
+    `SELECT charge.id AS dictionary_item_id,
+            COALESCE((SELECT ${netAmountSql("ce")} FROM cost_entry ce WHERE ce.dossier_id = $1 AND ce.dictionary_item_id = charge.id), 0) AS recorded,
+            COALESCE((SELECT SUM(ROUND(sl.vat_amount * si.fx_rate, (SELECT decimals FROM currency WHERE code = 'XAF')))
+                        FROM supplier_invoice_line sl JOIN supplier_invoice si ON si.supplier_invoice_id = sl.supplier_invoice_id
+                       WHERE si.dossier_id = $1 AND sl.dictionary_item_id = charge.id AND si.status IN ('POSTED_LOCKED', 'PAID')), 0) AS vat,
+            ${billed(lineAmountSql("il"))} AS billed, ${billed("COALESCE(il.supplier_vat_amount, 0)")} AS billed_vat
+       FROM (SELECT unnest($2::uuid[]) AS id
+             UNION
+             SELECT di.dictionary_item_id FROM cost_entry ce JOIN dictionary_item di ON di.dictionary_item_id = ce.dictionary_item_id
+              WHERE $2::uuid[] IS NULL AND ce.dossier_id = $1 AND di.is_disbursement) charge`,
+    [dossierId, itemIds, invoiceId],
+  );
+  return rows;
+}
+
 module.exports = {
-  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines,
+  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts,
   listInvoices, openAdvances, addAdvanceApplied, needsOperationsFile, paymentDays,
   acceptedQuotationFor, quotationLinesFor, clientTaxNumber,
 };

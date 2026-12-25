@@ -28,6 +28,8 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 // What a company charges on a line whose charge names no VAT: `?entity_id=`.
 router.get("/sales-vat", requirePermission(MODULE, "view"), controller.salesVat);
+// What a file really paid for the charges its client pays back: `?dossier_id=&invoice_id=`.
+router.get("/real-costs", requirePermission(MODULE, "view"), controller.realCosts);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/totals", requirePermission(MODULE, "view"), controller.totals);
 router.post("/", requirePermission(MODULE, "create"), validator.createDraft, OVERRIDE_GATE, controller.create);
