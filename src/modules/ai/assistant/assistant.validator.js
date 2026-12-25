@@ -92,9 +92,16 @@ const schemas = {
   // the rows are markdown cells lifted from a reply the caller already has on
   // screen, so nothing here widens what they can read — the limits are about
   // refusing to build an unbounded workbook, not about access.
-  // The Excel download of one table of an answer. Everything it needs is in
-  // the path (the answer and the table number); the body must be empty.
-  exportAnswerTable: z.object({}).strict(),
+  // The Excel download of one table of an answer. What is read is in the path
+  // (the answer and the table number). The body only says how to WRITE it: the
+  // language, and the words the page shows for its headings and statuses.
+  exportAnswerTable: z.object({
+    language: z.enum(["en", "fr"]).optional(),
+    title: z.string().max(200).optional(),
+    source: z.string().max(200).optional(),
+    columns: z.record(z.string().max(100), z.string().max(200)).optional(),
+    values: z.record(z.string().max(200), z.string().max(200)).optional(),
+  }).strict(),
   exportDocument: z.object({
     title: z.string().max(200).optional(),
     // A draft the person is reading: a long memo or report, not a dataset.
@@ -104,6 +111,11 @@ const schemas = {
     message_id: z.string().uuid().optional(),
     // Word by default, which is what the button did before it became a menu.
     format: z.enum(["docx", "pdf"]).optional(),
+    // The page's words for the headings and statuses of its tables, as above:
+    // the report prints them when it is written in the page's language.
+    language: z.enum(["en", "fr"]).optional(),
+    columns: z.record(z.string().max(100), z.string().max(200)).optional(),
+    values: z.record(z.string().max(200), z.string().max(200)).optional(),
   }).strict(),
   exportTables: z.object({
     tables: z
@@ -120,6 +132,8 @@ const schemas = {
     // caller already has; the file prints them, nothing reads by them.
     title: z.string().max(200).optional(),
     question: z.string().max(10000).optional(),
+    // The language the file's own words are written in.
+    language: z.enum(["en", "fr"]).optional(),
   }).strict(),
 };
 const validate = (key) => (req, _res, next) => {

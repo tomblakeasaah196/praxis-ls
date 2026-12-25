@@ -22,13 +22,22 @@ const { help: shared } = require("@praxis/shared");
 const service = require("./help.service");
 const { accessOf } = require("./help-access");
 const embeddings = require("../../services/ai/embeddings.service");
+const { appLanguage } = require("../../shared/notifications/mail/language");
 
 const NOTHING = Object.freeze({ sections: [], moments: [] });
 
 /** How the assistant cites what it read: the rule the system prompt gives, next to the data it applies to. */
-const HOW_TO_CITE =
-  'Link a section as [title](link) and a moment as "Watch *video* at time" linked to its link. ' +
-  "Name screens and buttons exactly as written here. Use nothing that is not here.";
+const HOW_TO_CITE = {
+  en:
+    'Link a section as [title](link) and a moment as "Watch *video* at time" linked to its link. ' +
+    "Name screens and buttons exactly as written here. Use nothing that is not here.",
+  // The French guide writes "**Send for Approval** (« Envoyer pour approbation »)":
+  // a person whose screen is in French has only the second one in front of them.
+  fr:
+    'Link a section as [title](link) and a moment as "Regardez *video* à time" linked to its link. ' +
+    "Where a name is followed by its French in « », that French is what this person's screen says: " +
+    "use it alone. Use nothing that is not here.",
+};
 
 async function searchHelp(client, payload, caller) {
   const q = String((payload && (payload.q || payload.query)) || "").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -40,10 +49,12 @@ async function searchHelp(client, payload, caller) {
   const { onLedger } = require("../ai/governance/governance.service");
   const access = await onLedger(client, (live) => accessOf(live, user));
   const reader = await service.readerOf(access);
+  // The guide this person reads, whatever language they ask in.
+  const lang = await appLanguage(client, caller.user_id);
   // The assistant only runs with AI on, so the meaning takes part whenever an
   // embeddings vendor is configured; whatever fails there, the words answer.
   const meaning = Boolean(await embeddings.currentModel(null));
-  const found = await service.search({ q, limit: 5 }, reader, { meaning, moments: 3 });
+  const found = await service.search({ q, limit: 5, lang }, reader, { meaning, moments: 3 });
   return {
     sections: found.results.map((r) => ({
       title: r.title,
@@ -60,7 +71,7 @@ async function searchHelp(client, payload, caller) {
       line: m.line,
       link: shared.momentHref(m.slug, m.at),
     })),
-    how_to_cite: HOW_TO_CITE,
+    how_to_cite: HOW_TO_CITE[lang],
   };
 }
 

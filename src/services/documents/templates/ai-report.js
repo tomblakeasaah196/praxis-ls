@@ -71,14 +71,14 @@ const WORDS = {
     test: "TEST",
   },
   fr: {
-    report: "Rapport Praxis AI",
+    report: "Rapport de l'IA Praxis",
     reference: "Référence",
     date: "Date",
     period: "Période",
     asAt: "Au",
     preparedFor: "Préparé pour",
     preparedBy: "Préparé par",
-    withAi: "avec Praxis AI",
+    withAi: "avec l'IA Praxis",
     confidential: "Confidentiel. Usage interne",
     page: "Page",
     of: "sur",
@@ -1019,6 +1019,7 @@ async function toDocx(layout, cfg = {}, entity = {}) {
 
 module.exports = {
   reportLayout,
+  languageOf,
   toHtml,
   toDocx,
   WORDS,

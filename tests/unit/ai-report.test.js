@@ -127,7 +127,7 @@ describe("one language, the AI's own", () => {
   it("speaks French throughout when the answer is French", () => {
     expect(fr.lang).toBe("fr");
     const block = Object.fromEntries(role(fr, "block")[0].rows);
-    expect(block["Préparé par"]).toBe("Ada Okafor avec Praxis AI");
+    expect(block["Préparé par"]).toBe("Ada Okafor avec l'IA Praxis");
     expect(block.Période).toBe("Au 10/12/2026");
     expect(fr.foot.left).toBe("Confidentiel. Usage interne");
     expect(fr.foot.of).toBe("sur");

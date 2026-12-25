@@ -35,6 +35,7 @@
  *
  *   {
  *     title, question, askedBy, askedAt, env,            // env "sandbox"|"test" stamps TEST
+ *     lang,                                              // "fr" writes the file in French
  *     figures: [{ label, value, unit }],                 // unit: an ISO currency code,
  *                                                        // "percent" (value in points, 18.5
  *                                                        // means 18.5%), "count", or a word
@@ -83,6 +84,8 @@ const {
   serialDate,
   safeTimezone,
 } = require("../../../services/spreadsheet/helpers");
+const { commaIsDecimal, numberIn } = require("@praxis/shared/text/number-text");
+const { WORDS } = require("./answer-workbook.words");
 
 /** The most rows one table puts in the file. Decision 15 in MyCity, kept: more
  *  than a year of daily records, and still a file Excel opens in seconds. */
@@ -90,8 +93,8 @@ const EXPORT_ROW_CEILING = 25000;
 /** The most tables one answer turns into sheets. */
 const MAX_TABLES = 25;
 
-const ABOUT_SHEET = "About This File";
-const SUMMARY_SHEET = "Summary";
+const ABOUT_SHEET = WORDS.en.about;
+const SUMMARY_SHEET = WORDS.en.summary;
 const POWERED_BY_URL = "https://praxisls.com";
 
 /** Where a table sheet's parts sit. Every table sheet has the same shape, so
@@ -188,18 +191,20 @@ function stripMarkdown(s) {
 }
 
 /** A string a tenant reads as chrome: Title Case in English, untouched in French. */
-function chrome(s) {
+function chrome(s, lang = "en") {
   const text = undash(stripMarkdown(s)).replace(/\s+/g, " ").trim();
   if (!text) return "";
-  return looksFrench(text) ? text : titleCase(text);
+  return lang === "fr" || looksFrench(text) ? text : titleCase(text);
 }
 
 /* ── Numbers and dates ───────────────────────────────────────────────────── */
 
 const pad = (n) => String(n).padStart(2, "0");
-const COUNT = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-const fmtCount = (n) => COUNT.format(n);
-const plural = (n, one, many) => `${fmtCount(n)} ${n === 1 ? one : many}`;
+const COUNT = {
+  en: new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 }),
+  fr: new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }),
+};
+const fmtCount = (n, lang) => COUNT[lang].format(n);
 
 /** A number from a typed value or a numeric string; null when it is not one. */
 function toNumber(v) {
@@ -209,8 +214,8 @@ function toNumber(v) {
   if (!s) return null;
   const direct = Number(s);
   if (Number.isFinite(direct)) return direct;
-  const ungrouped = Number(s.replace(/[\s\u00A0\u202F,]/g, ""));
-  return Number.isFinite(ungrouped) ? ungrouped : null;
+  const read = numberIn(s, commaIsDecimal([s]));
+  return read && !read.unit ? read.value : null;
 }
 
 /** "dd/mm/yyyy hh:mm" on the entity's wall clock, or "" for no instant. */
@@ -222,11 +227,11 @@ function dayFirstInstant(value, timezone) {
 }
 
 /** ISO days inside free text (a filter value) rewritten day-first. */
-function dayFirstText(s) {
+function dayFirstText(s, to = "to") {
   return String(s ?? "")
     .replace(/\b(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})[\d:.]*Z?)?/g, (_m, y, mo, d, hh, mm) =>
       `${d}/${mo}/${y}${hh ? ` ${hh}:${mm}` : ""}`)
-    .replace(/(\d{2}\/\d{2}\/\d{4})\s*\.\.\s*(\d{2}\/\d{2}\/\d{4})/g, "$1 to $2");
+    .replace(/(\d{2}\/\d{2}\/\d{4})\s*\.\.\s*(\d{2}\/\d{2}\/\d{4})/g, `$1 ${to} $2`);
 }
 
 /** Minor units for a currency: the tenant's row, then the ISO catalogue. */
@@ -316,11 +321,11 @@ function firstFamily(stack) {
 
 /* ── Planning: what goes in each sheet ───────────────────────────────────── */
 
-function planColumn(col, index, ctx) {
+function planColumn(col, index, ctx, lang) {
   const c = col && typeof col === "object" ? col : { key: col };
   const type = TYPES.has(c.type) ? c.type : "text";
   const key = c.key !== undefined && c.key !== null ? String(c.key) : `c${index}`;
-  const label = chrome(c.label ?? c.key) || `Column ${index + 1}`;
+  const label = chrome(c.label ?? c.key, lang) || WORDS[lang].column(index + 1);
   let code = null;
   let header = label;
   if (type === "money") {
@@ -347,7 +352,7 @@ function planColumn(col, index, ctx) {
 /** One value as the cell Excel should hold. Never text for a number or a date
  *  that parses; text (formula-locked) for anything that does not, so a stray
  *  "n/a" is visible rather than silently blank. */
-function cellValue(v, col, ctx) {
+function cellValue(v, col, ctx, lang) {
   if (v === null || v === undefined || v === "") return null;
   switch (col.type) {
     case "money":
@@ -366,8 +371,8 @@ function cellValue(v, col, ctx) {
     case "datetime":
       return serialDate(v, { timezone: ctx.timezone, hasTime: true }) ?? textOut(v);
     case "boolean":
-      if (v === true || v === "true" || v === 1) return "Yes";
-      if (v === false || v === "false" || v === 0) return "No";
+      if (v === true || v === "true" || v === 1) return WORDS[lang].yes;
+      if (v === false || v === "false" || v === 0) return WORDS[lang].no;
       return textOut(v);
     default:
       return textOut(v);
@@ -404,7 +409,8 @@ function widthFor(col, matrix) {
   return Math.min(Math.max(w, min), max);
 }
 
-function planTable(t, i, ctx, taken) {
+function planTable(t, i, ctx, taken, lang) {
+  const w = WORDS[lang];
   const table = t && typeof t === "object" ? t : {};
   const all = Array.isArray(table.rows) ? table.rows : [];
   const rows = all.slice(0, EXPORT_ROW_CEILING);
@@ -416,8 +422,8 @@ function planTable(t, i, ctx, taken) {
   // has; the file then says "more" rather than "40 of 40".
   const totalKnown = total > rows.length;
 
-  const title = chrome(table.title) || `Table ${i + 1}`;
-  const sheet = sheetName(title, { fallback: `Table ${i + 1}`, taken });
+  const title = chrome(table.title, lang) || w.table(i + 1);
+  const sheet = sheetName(title, { fallback: w.table(i + 1), taken });
 
   // Columns as declared; a table that arrives without them still exports,
   // keyed by its first row, as text.
@@ -425,12 +431,12 @@ function planTable(t, i, ctx, taken) {
   if (!declaredCols.length && rows[0] && typeof rows[0] === "object") {
     declaredCols = Object.keys(rows[0]).map((key) => ({ key, label: key, type: "text" }));
   }
-  const columns = declaredCols.map((c, j) => planColumn(c, j, ctx));
+  const columns = declaredCols.map((c, j) => planColumn(c, j, ctx, lang));
 
   const matrix = rows.map((row) =>
     columns.map((c) => {
       const raw = Array.isArray(row) ? row[c.index] : row && typeof row === "object" ? row[c.key] : null;
-      return cellValue(raw, c, ctx);
+      return cellValue(raw, c, ctx, lang);
     }),
   );
 
@@ -480,12 +486,12 @@ function planTable(t, i, ctx, taken) {
     .map((f) => {
       const value = Array.isArray(f && f.value) ? f.value.join(", ") : f && f.value;
       return {
-        label: chrome(f && f.label),
-        value: dayFirstText(undash(value === true ? "Yes" : value === false ? "No" : value ?? "")).trim(),
+        label: chrome(f && f.label, lang),
+        value: dayFirstText(undash(value === true ? w.yes : value === false ? w.no : value ?? ""), w.to).trim(),
       };
     })
     .filter((f) => f.label || f.value);
-  const masked = (Array.isArray(table.masked) ? table.masked : []).map((m) => chrome(m)).filter(Boolean);
+  const masked = (Array.isArray(table.masked) ? table.masked : []).map((m) => chrome(m, lang)).filter(Boolean);
   const emphasis = new Set((Array.isArray(table.emphasis) ? table.emphasis : []).filter(Number.isInteger));
 
   return {
@@ -499,11 +505,11 @@ function planTable(t, i, ctx, taken) {
     capped,
     totalKnown,
     count: complete
-      ? plural(rows.length, "row", "rows")
+      ? w.rows(fmtCount(rows.length, lang), rows.length === 1)
       : totalKnown
-        ? `${fmtCount(rows.length)} of ${plural(total, "row", "rows")}`
-        : `First ${plural(rows.length, "row", "rows")}`,
-    source: { label: chrome(src.label), filters },
+        ? w.rowsOf(fmtCount(rows.length, lang), fmtCount(total, lang))
+        : w.firstRows(fmtCount(rows.length, lang), rows.length === 1),
+    source: { label: chrome(src.label, lang), filters },
     masked,
     emphasis,
     totals: table.totals !== false && rows.length > 0 && columns.some((c) => c.total),
@@ -579,7 +585,7 @@ function placeLogo(wb, ws, ctx, lastCol) {
   }
 }
 
-function printSetup(ws, { landscape, titleRow, who, title, stamp, test }) {
+function printSetup(ws, { landscape, titleRow, who, title, stamp, test, w }) {
   ws.pageSetup = {
     paperSize: 9, // A4
     orientation: landscape ? "landscape" : "portrait",
@@ -591,7 +597,7 @@ function printSetup(ws, { landscape, titleRow, who, title, stamp, test }) {
   if (titleRow) ws.pageSetup.printTitlesRow = `${titleRow}:${titleRow}`;
   ws.headerFooter = {
     oddHeader: `&L${hfEscape(clip(test ? `TEST  ${who}` : who, 60))}&R${hfEscape(clip(title, 80))}`,
-    oddFooter: `&L${hfEscape(`Generated ${stamp}`)}&RPage &P of &N`,
+    oddFooter: `&L${hfEscape(w.generated(stamp))}&R${w.page}`,
   };
 }
 
@@ -606,7 +612,7 @@ function alignFor(col) {
 }
 
 function addTableSheet(wb, plan, look) {
-  const { colors, face, test } = look;
+  const { colors, face, test, w, count } = look;
   const ws = wb.addWorksheet(plan.sheet, {
     properties: { tabColor: { argb: test ? TEST_RED : colors.primary } },
   });
@@ -640,8 +646,8 @@ function addTableSheet(wb, plan, look) {
   const meta = [];
   meta.push(plan.count);
   if (plan.source.label) meta.push(plan.source.label);
-  for (const f of plan.source.filters) meta.push(f.label && f.value ? `${f.label}: ${f.value}` : f.label || f.value);
-  if (plan.masked.length) meta.push(`${plural(plan.masked.length, "field", "fields")} hidden for your role`);
+  for (const f of plan.source.filters) meta.push(f.label && f.value ? w.pair(f.label, f.value) : f.label || f.value);
+  if (plan.masked.length) meta.push(w.hiddenFields(count(plan.masked.length), plan.masked.length === 1));
   const metaCell = ws.getCell(ROW.meta, 1);
   metaCell.value = textOut(meta.join("   \u00B7   "));
   metaCell.font = { size: 10, color: { argb: MUTED } };
@@ -649,12 +655,11 @@ function addTableSheet(wb, plan, look) {
   ws.getRow(ROW.meta).height = 18;
 
   const notices = [];
-  if (test) notices.push("TEST: sample data, not your live records.");
+  if (test) notices.push(w.testNotice);
   if (plan.capped) {
-    const of = plan.totalKnown ? ` of ${fmtCount(plan.total)}` : "";
-    notices.push(`Stopped at ${fmtCount(n)}${of} rows, the most one file holds. About This File says how to get the rest.`);
+    notices.push(w.stopped(count(n), plan.totalKnown ? count(plan.total) : ""));
   } else if (!plan.complete) {
-    notices.push(plan.totalKnown ? `Holds ${fmtCount(n)} of ${fmtCount(plan.total)} rows.` : `Holds the first ${fmtCount(n)} rows. The answer has more.`);
+    notices.push(w.holds(count(n), plan.totalKnown ? count(plan.total) : ""));
   }
   if (notices.length) {
     const ink = test ? TEST_RED : NOTICE_INK;
@@ -697,7 +702,7 @@ function addTableSheet(wb, plan, look) {
 
   if (!n) {
     const empty = ws.getCell(ROW.data, 1);
-    empty.value = "No rows matched this question.";
+    empty.value = w.noRows;
     empty.font = { italic: true, color: { argb: MUTED } };
     empty.alignment = left;
   }
@@ -725,7 +730,7 @@ function addTableSheet(wb, plan, look) {
     const r = lastData + 1;
     const row = ws.getRow(r);
     const labelAt = cols.findIndex((c) => !c.total);
-    const label = plan.complete ? "Total" : `Total of These ${fmtCount(n)} Rows`;
+    const label = plan.complete ? w.total : w.totalOfThese(count(n));
     cols.forEach((c, j) => {
       const cell = row.getCell(j + 1);
       if (c.total) {
@@ -768,6 +773,7 @@ function addTableSheet(wb, plan, look) {
     title: plan.title,
     stamp: look.stamp,
     test,
+    w,
   });
   return ws;
 }
@@ -787,8 +793,8 @@ function figureFormat(unit, ctx) {
 }
 
 function addSummarySheet(wb, model, look) {
-  const { colors, face, test, ctx } = look;
-  const ws = wb.addWorksheet(SUMMARY_SHEET, {
+  const { colors, face, test, ctx, w, lang } = look;
+  const ws = wb.addWorksheet(w.summary, {
     properties: { tabColor: { argb: test ? TEST_RED : colors.primary } },
     views: [{ showGridLines: false }],
   });
@@ -832,12 +838,9 @@ function addSummarySheet(wb, model, look) {
     ws.getRow(r).height = wrappedHeight(model.question, textWidth * 0.9, 17);
     r += 1;
   }
-  const asked = [];
-  if (model.askedBy) asked.push(`Asked by ${model.askedBy}`);
-  if (model.askedOn) asked.push(`${model.askedBy ? "on" : "Asked on"} ${model.askedOn}`);
-  if (asked.length) {
+  if (model.askedBy || model.askedOn) {
     const meta = ws.getCell(r, 2);
-    meta.value = textOut(asked.join(" "));
+    meta.value = textOut(w.asked(model.askedBy, model.askedOn));
     meta.font = { size: 10, color: { argb: MUTED } };
     r += 1;
   }
@@ -845,7 +848,7 @@ function addSummarySheet(wb, model, look) {
     r += 1;
     ws.mergeCells(r, 2, r, lastCol);
     const band = ws.getCell(r, 2);
-    band.value = "TEST: made in Test with sample data, not your live records.";
+    band.value = w.testBand;
     band.font = { bold: true, color: { argb: "FFFFFFFF" } };
     band.fill = solid(TEST_RED);
     band.alignment = { vertical: "middle", indent: 1 };
@@ -868,7 +871,7 @@ function addSummarySheet(wb, model, look) {
       cell.border = { left: { style: "thick", color: { argb: colors.primary } } };
     });
     const label = ws.getCell(r, start);
-    label.value = textOut(chrome(f.label) || `Figure ${i + 1}`);
+    label.value = textOut(chrome(f.label, lang) || w.figure(i + 1));
     label.font = { size: 10, bold: true, color: { argb: MUTED } };
     label.alignment = { vertical: "bottom", indent: 1, wrapText: true };
 
@@ -898,7 +901,7 @@ function addSummarySheet(wb, model, look) {
 
   // Contents: every sheet, linked.
   const heading = ws.getCell(r, 2);
-  heading.value = "In This File";
+  heading.value = w.inThisFile;
   heading.font = { size: 12, bold: true, color: { argb: colors.heading } };
   for (let c = 2; c <= lastCol; c++) {
     ws.getCell(r, c).border = { bottom: { style: "thin", color: { argb: colors.primary } } };
@@ -923,29 +926,29 @@ function addSummarySheet(wb, model, look) {
   }
   ws.mergeCells(r, 2, r, 4);
   const about = ws.getCell(r, 2);
-  about.value = sheetLink(ABOUT_SHEET, ABOUT_SHEET);
+  about.value = sheetLink(w.about, w.about);
   about.font = linkFont;
   const aboutNote = ws.getCell(r, 5);
-  aboutNote.value = "Who asked, when, and where each table comes from";
+  aboutNote.value = w.aboutNote;
   aboutNote.font = { color: { argb: MUTED } };
 
-  printSetup(ws, { landscape: true, titleRow: null, who: look.who, title: model.title, stamp: look.stamp, test });
+  printSetup(ws, { landscape: true, titleRow: null, who: look.who, title: model.title, stamp: look.stamp, test, w });
   return ws;
 }
 
 /* ── About This File ─────────────────────────────────────────────────────── */
 
 function addAboutSheet(wb, model, look) {
-  const { colors, face, test, ctx } = look;
-  const ws = wb.addWorksheet(ABOUT_SHEET, {
+  const { colors, face, test, ctx, w, count } = look;
+  const ws = wb.addWorksheet(w.about, {
     properties: { tabColor: { argb: test ? TEST_RED : GREY_TAB } },
     views: [{ showGridLines: false }],
   });
   // A gutter, then six columns: the "Tables in This File" grid uses all six;
   // a label/value line uses B for the label and C:G for the value.
   const W = [2.5, 31, 26, 34, 14, 16, 28];
-  W.forEach((w, i) => {
-    ws.getColumn(i + 1).width = w;
+  W.forEach((width, i) => {
+    ws.getColumn(i + 1).width = width;
   });
   const FIRST = 2;
   const LAST = W.length;
@@ -954,7 +957,7 @@ function addAboutSheet(wb, model, look) {
   let r = 1;
 
   const title = ws.getCell(r, FIRST);
-  title.value = ABOUT_SHEET;
+  title.value = w.about;
   title.font = { size: 20, bold: true, color: { argb: INK }, ...(face ? { name: face } : {}) };
   ws.getRow(r).height = 34;
   r += 1;
@@ -980,7 +983,7 @@ function addAboutSheet(wb, model, look) {
   if (test) {
     ws.mergeCells(r, FIRST, r, LAST);
     const band = ws.getCell(r, FIRST);
-    band.value = "TEST: this file was made in Test with sample data. Nothing in it comes from your live records.";
+    band.value = w.testFile;
     band.font = { bold: true, color: { argb: "FFFFFFFF" } };
     band.fill = solid(TEST_RED);
     band.alignment = { vertical: "middle", indent: 1, wrapText: true };
@@ -1024,25 +1027,24 @@ function addAboutSheet(wb, model, look) {
   };
 
   if (model.question) {
-    section("The Question");
+    section(w.question);
     paragraph(model.question, { italic: true, size: 12 });
     r += 1;
   }
 
-  section("This File");
-  line("Answer", model.title);
-  line("Asked By", model.askedBy);
-  line("Asked On", model.askedOn ? `${model.askedOn} (${look.tz})` : "");
-  line("Exported On", `${look.stamp}`);
-  if (model.exportedBy && model.exportedBy !== model.askedBy) line("Exported By", model.exportedBy);
-  line("Environment", test ? "Test: sample data, not your live records" : "Live");
-  line("Organisation", org && legal && legal !== org ? `${org} (${legal})` : org || legal);
+  section(w.thisFile);
+  line(w.answerLine, model.title);
+  line(w.askedBy, model.askedBy);
+  line(w.askedOn, model.askedOn ? `${model.askedOn} (${look.tz})` : "");
+  line(w.exportedOn, `${look.stamp}`);
+  if (model.exportedBy && model.exportedBy !== model.askedBy) line(w.exportedBy, model.exportedBy);
+  line(w.environment, test ? w.testEnvironment : w.live);
+  line(w.organisation, org && legal && legal !== org ? `${org} (${legal})` : org || legal);
   r += 1;
 
   if (model.plans.length) {
-    section("Tables in This File");
-    const heads = ["Sheet", "Source", "Filters", "Rows in File", "Rows in Answer", "Hidden for You"];
-    heads.forEach((h, j) => {
+    section(w.tables);
+    w.heads.forEach((h, j) => {
       const cell = ws.getCell(r, FIRST + j);
       cell.value = h;
       cell.font = { bold: true, color: { argb: colors.foreground } };
@@ -1052,14 +1054,14 @@ function addAboutSheet(wb, model, look) {
     ws.getRow(r).height = 22;
     r += 1;
     model.plans.forEach((p, i) => {
-      const filters = p.source.filters.map((f) => (f.label && f.value ? `${f.label}: ${f.value}` : f.label || f.value)).join("\n") || "None";
-      const hidden = p.masked.length ? p.masked.join(", ") : "None";
+      const filters = p.source.filters.map((f) => (f.label && f.value ? w.pair(f.label, f.value) : f.label || f.value)).join("\n") || w.none;
+      const hidden = p.masked.length ? p.masked.join(", ") : w.none;
       const cells = [
         sheetLink(p.sheet, p.sheet),
-        textOut(p.source.label || "Not recorded"),
+        textOut(p.source.label || w.notRecorded),
         textOut(filters),
         p.exported,
-        p.complete || p.totalKnown ? p.total : `More than ${fmtCount(p.exported)}`,
+        p.complete || p.totalKnown ? p.total : w.moreThan(count(p.exported)),
         textOut(hidden),
       ];
       cells.forEach((v, j) => {
@@ -1085,36 +1087,30 @@ function addAboutSheet(wb, model, look) {
   const notes = [];
   for (const p of model.plans) {
     if (p.capped) {
-      notes.push(
-        `${p.sheet} stopped at ${fmtCount(p.exported)} rows, the most one file holds. The answer has ${p.totalKnown ? `${fmtCount(p.total)} rows` : "more"}: ask a narrower question, such as a shorter period or one customer, to get the rest.`,
-      );
+      notes.push(w.noteStopped(p.sheet, count(p.exported), p.totalKnown ? count(p.total) : ""));
     } else if (!p.complete) {
-      notes.push(
-        p.totalKnown
-          ? `${p.sheet} holds ${fmtCount(p.exported)} of the answer's ${fmtCount(p.total)} rows.`
-          : `${p.sheet} holds the first ${fmtCount(p.exported)} rows of the answer, which has more.`,
-      );
+      notes.push(w.noteHolds(p.sheet, count(p.exported), p.totalKnown ? count(p.total) : ""));
     }
     if (p.masked.length) {
-      const list = p.masked.length === 1 ? p.masked[0] : `${p.masked.slice(0, -1).join(", ")} and ${p.masked[p.masked.length - 1]}`;
-      notes.push(`Your role does not see ${list}, so ${p.masked.length === 1 ? "it is" : "they are"} not in ${p.sheet}.`);
+      const list = p.masked.length === 1 ? p.masked[0] : `${p.masked.slice(0, -1).join(", ")} ${w.and} ${p.masked[p.masked.length - 1]}`;
+      notes.push(w.noteHidden(list, p.masked.length === 1, p.sheet));
     }
   }
   if (model.plans.some((p) => p.totals)) {
-    notes.push("Each Total row is a live formula: filter a sheet and it adds up only the rows you can see.");
+    notes.push(w.noteTotals);
   }
   if (notes.length) {
-    section("Notes");
+    section(w.notes);
     for (const note of notes) paragraph(`\u2022  ${note}`);
     r += 1;
   }
 
   r += 1;
   const powered = ws.getCell(r, FIRST);
-  powered.value = { text: "Powered by Praxis LS", hyperlink: POWERED_BY_URL };
+  powered.value = { text: w.poweredBy, hyperlink: POWERED_BY_URL };
   powered.font = { color: { argb: colors.heading }, underline: true };
 
-  printSetup(ws, { landscape: false, titleRow: null, who: look.who, title: ABOUT_SHEET, stamp: look.stamp, test });
+  printSetup(ws, { landscape: false, titleRow: null, who: look.who, title: w.about, stamp: look.stamp, test, w });
   return ws;
 }
 
@@ -1129,6 +1125,8 @@ function addAboutSheet(wb, model, look) {
 async function buildAnswerWorkbook(answer, context = null) {
   const ctx = context || neutralContext();
   const a = answer && typeof answer === "object" ? answer : {};
+  const lang = a.lang === "fr" ? "fr" : "en";
+  const w = WORDS[lang];
   const tz = safeTimezone(ctx.timezone);
   const env = String(a.env || ctx.env || "live").toLowerCase();
   const test = env === "sandbox" || env === "test";
@@ -1140,12 +1138,12 @@ async function buildAnswerWorkbook(answer, context = null) {
   const figures = (Array.isArray(a.figures) ? a.figures : []).filter(
     (f) => f && typeof f === "object" && (f.label || (f.value !== null && f.value !== undefined && f.value !== "")),
   );
-  const taken = new Set([ABOUT_SHEET.toLowerCase()]);
-  if (figures.length) taken.add(SUMMARY_SHEET.toLowerCase());
-  const plans = (Array.isArray(a.tables) ? a.tables : []).slice(0, MAX_TABLES).map((t, i) => planTable(t, i, ctx, taken));
+  const taken = new Set([w.about.toLowerCase()]);
+  if (figures.length) taken.add(w.summary.toLowerCase());
+  const plans = (Array.isArray(a.tables) ? a.tables : []).slice(0, MAX_TABLES).map((t, i) => planTable(t, i, ctx, taken, lang));
 
   const title =
-    chrome(a.title) || (plans.length === 1 ? plans[0].title : "") || "Praxis AI Answer";
+    chrome(a.title, lang) || (plans.length === 1 ? plans[0].title : "") || w.answer;
   const question = undash(String(a.question ?? "")).trim();
   const model = {
     title,
@@ -1162,6 +1160,9 @@ async function buildAnswerWorkbook(answer, context = null) {
     test,
     colors,
     face,
+    lang,
+    w,
+    count: (n) => fmtCount(n, lang),
     who: ctx.tenant.name || "Praxis LS",
     stamp: `${dayFirstInstant(when, tz)} (${tz})`,
   };

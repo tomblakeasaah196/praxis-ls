@@ -14,15 +14,17 @@
  * this panel draws them.
  */
 import FR from "./ai-words.fr.json";
-import i18n, { currentLocale, navT, screenLang, tr, trc, trWords, tv } from "@/lib/i18n";
+import i18n, { currentLocale, navT, screenLang, tn, tr, trc, trWords, tv } from "@/lib/i18n";
 import { screenByRoute, screenName } from "@/app/screen-registry";
 import { enumLabel } from "@/lib/format";
-import type { AiFieldMeta } from "@/lib/ai-api";
+import { serverWords } from "@/lib/server-words";
+import type { AiFieldMeta, AiFileWords, AiVisualTable } from "@/lib/ai-api";
 
 const ACTIONS = FR.actions as Record<string, string>;
 const READS = FR.reads as Record<string, string>;
 const FIELDS = FR.fields as Record<string, string>;
 const CHOICES = FR.choices as Record<string, Record<string, string>>;
+const COLUMNS = FR.columns as Record<string, string>;
 
 const inFrench = () => screenLang() === "fr";
 const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase(currentLocale()) + s.slice(1);
@@ -35,6 +37,27 @@ export function actionWords(key: string): string {
 /** "Create task: done", on the line a confirmed card leaves behind. */
 export const actionDone = (key: string): string =>
   inFrench() ? `${upperFirst(actionWords(key))} : c'est fait` : `${actionWords(key)}: done`;
+
+/** What Praxis told itself after a Confirm. Kept as the person's words until 24/12/2026: never drawn as theirs. */
+export const isOwnPrompt = (text: string): boolean => text.startsWith("The previous action was just executed successfully.");
+
+/**
+ * The note a conversation keeps of a change that was made: "✓ Executed
+ * create_client — name: Kribi Imports (client:<id>)." It is written for the
+ * assistant's memory. A person reads what the card said when they confirmed it.
+ */
+export function doneNote(text: string): string | null {
+  const key = /^✓ Executed ([a-z0-9_]+)\b/.exec(text)?.[1];
+  return key ? `✓ ${actionDone(key)}` : null;
+}
+
+/**
+ * An answer Praxis did not write: the assistant is not connected, paused, over
+ * its budget, or the request was declined. The server says it in English, in the
+ * place of an answer. A real answer is never touched.
+ */
+export const answerWords = (text: string): string =>
+  inFrench() && /^(Praxis AI |I cannot help with that request\.)/.test(text) ? serverWords(text) : text;
 
 /** What a read reads: "open work orders", or « ordres de travail ». */
 function readWords(phrase: string): string {
@@ -144,15 +167,60 @@ export function sourceWords(source: { label: string; href: string; kind?: string
 /** A column that holds a code, by its name: the server writes these out as words ("In progress"). */
 const CODE_COLUMN = /(^|_)(status|state|stage|type|kind|method|priority|mode|category)$/;
 
-/** The heading of a table's column: `client_name` arrives as "Client name". */
+/** A figure worked out over a column: "sum_total_ttc", "avg_days_overdue". */
+const MEASURE = /^(count_distinct|count|sum|avg|min|max)_(.+)$/;
+
+/** The heading of a table's column: `total_ttc` arrives as "Total TTC", `sum_total_ttc` as "Sum Total TTC". */
 export function columnWords(col: { key: string; label: string }): string {
   if (!inFrench()) return col.label;
-  return FIELDS[col.key] ?? READS[col.label.toLowerCase()] ?? trWords(col.label, "column");
+  const known = COLUMNS[col.key] ?? FIELDS[col.key];
+  if (known) return known;
+  const measure = MEASURE.exec(col.key);
+  if (measure) {
+    const column = columnWords({ key: measure[2], label: col.label.replace(/^(Count Distinct|Count|Sum|Avg|Min|Max) /, "") });
+    if (measure[1] === "sum") return tv("{{column}} (total)", { column });
+    if (measure[1] === "avg") return tv("{{column}} (average)", { column });
+    if (measure[1] === "min") return tv("{{column}} (lowest)", { column });
+    if (measure[1] === "max") return tv("{{column}} (highest)", { column });
+    return tv("{{column}} (count)", { column });
+  }
+  const read = READS[col.label.toLowerCase()];
+  return read ? upperFirst(read) : trWords(col.label, "column");
 }
 
 /** One value of a table that is a code written out. Anything a person typed is left alone. */
-export const codeWords = (column: string, value: string): string =>
-  inFrench() && CODE_COLUMN.test(column) ? trWords(value) : value;
+export function codeWords(column: string, value: string): string {
+  if (!inFrench()) return value;
+  // A list inside a cell, counted by the server: "3 items".
+  const items = /^(\d+) items$/.exec(value);
+  if (items) return tn(Number(items[1]), "{{n}} item", "{{n}} items");
+  return CODE_COLUMN.test(column) ? trWords(value) : value;
+}
+
+/**
+ * The words a file made from these tables is to use: the ones on the page. The
+ * server reads the rows again and has no dictionary; the page has already said
+ * every heading and status in the reader's language. In English there is nothing
+ * to send.
+ */
+export function fileWords(tables: readonly AiVisualTable[]): AiFileWords {
+  if (!inFrench()) return {};
+  const columns: Record<string, string> = {};
+  const values: Record<string, string> = {};
+  for (const t of tables) {
+    for (const c of t.columns) {
+      columns[c.key] = columnWords(c);
+      if (!CODE_COLUMN.test(c.key)) continue;
+      for (const r of t.rows) {
+        const v = r[c.key];
+        if (typeof v !== "string") continue;
+        const said = codeWords(c.key, v);
+        if (said !== v) values[v] = said;
+      }
+    }
+  }
+  return { language: "fr", columns, values };
+}
 
 /** A chart's category as the server wrote it: "Mar 2026", "Q1 2026", "In progress", "Other". */
 export function pointWords(x: string, axis?: string | null): string {

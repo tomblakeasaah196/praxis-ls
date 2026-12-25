@@ -34,7 +34,7 @@ import { serverWords } from "@/lib/server-words";
 import { errMsg } from "@/lib/use-resource";
 import { downloadAnswerTable, type AiChart, type AiVisuals, type AiVisualTable } from "@/lib/ai-api";
 import type { AiTable } from "@/components/ai/grounding";
-import { codeWords, columnWords, linkWords, pointWords, titleWords } from "@/components/ai/words";
+import { codeWords, columnWords, fileWords, linkWords, pointWords, titleWords } from "@/components/ai/words";
 
 const CURRENCY = /^[A-Z]{3}$/;
 
@@ -277,7 +277,7 @@ function AnswerTable({ table, messageId }: { table: AiVisualTable; messageId?: s
     if (!messageId) return;
     setDownloading(true);
     try {
-      await downloadAnswerTable(messageId, table.n, title);
+      await downloadAnswerTable(messageId, table.n, title, fileWords([table]));
     } catch (e) {
       toast.error(tv("Could not download the table: {{reason}}", { reason: errMsg(e) }));
     } finally {

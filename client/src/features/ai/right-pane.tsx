@@ -43,7 +43,7 @@ import { CheckIcon, DownloadIcon, XIcon } from "@/components/ui/icons";
 import { screenByRoute, screenName } from "@/app/screen-registry";
 import { commaIsDecimal, numberIn } from "@praxis/shared/text/number-text";
 import { currentLocale, screenLang, tn, tr, trc, tv } from "@/lib/i18n";
-import { sourceWords } from "@/components/ai/words";
+import { fileWords, sourceWords } from "@/components/ai/words";
 import {
   CopyIcon,
   DocIcon,
@@ -132,6 +132,7 @@ export function AiRightPane({
             return (
               <Tooltip
                 key={value}
+                // @prose:keep a sentence about the tab, not its name
                 content={can ? label : tv("{{tab}}: nothing here yet", { tab: label })}
               >
                 <button
@@ -260,6 +261,7 @@ function CanvasView({
         messageId: artifact.messageId ?? null,
         format,
         filename: `${slug(artifact.title) || slug(tr("Report"))}.${format}`,
+        words: fileWords(artifact.records ?? []),
       });
     } catch (e) {
       toast.error(tv("Could not prepare the report. {{reason}}", { reason: errMsg(e) }));

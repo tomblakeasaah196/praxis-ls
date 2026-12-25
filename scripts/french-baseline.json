@@ -3852,21 +3852,6 @@
   "The request was closed before its database connection was ready",
   "This is the tenant API, and the request arrived on a platfor… #52b91070"
  ],
- "src/modules/ai/assistant/answer-workbook.js": [
-  "Each Total row is a live formula: filter a sheet and it adds… #f6e9b863",
-  "Your role does not see {{list}}, so it is not in {{sheet}}.",
-  "Your role does not see {{list}}, so they are not in {{sheet}}.",
-  "Your role does not see {{value}} and {{masked}}, so it is no… #a26f3d19",
-  "Your role does not see {{value}} and {{masked}}, so they are… #7b6a23d3",
-  "{{sheet}} holds the first {{exported}} rows of the answer, w… #5e41b002",
-  "{{sheet}} holds {{exported}} of the answer's {{total}} rows.",
-  "{{sheet}} stopped at {{exported}} rows, the most one file ho… #3065133a",
-  "{{sheet}} stopped at {{exported}} rows, the most one file ho… #9391dc22"
- ],
- "src/modules/ai/governance/governance.service.js": [
-  "Feature flag {{featureKey}} not found",
-  "The monthly AI budget must be zero or more"
- ],
  "src/modules/branding/branding.service.js": [
   "Alt logo must be 512 KB or smaller",
   "Alt logo: use a PNG, JPEG, WebP, SVG or GIF image",
@@ -6263,25 +6248,6 @@
  "src/services/accounting/invoicing.rules.js": [
   "amount may have at most 2 decimals",
   "at least one line is required"
- ],
- "src/services/ai/action-registrar.js": [
-  "must be a valid {{format}}",
-  "must contain \"{{includes}}\"",
-  "must end with \"{{suffix}}\"",
-  "must start with \"{{prefix}}\""
- ],
- "src/services/ai/answer-replay.js": [
-  "The list this table was read from is no longer available.",
-  "This table cannot be downloaded again: it has no record of h… #2276927e"
- ],
- "src/services/ai/llm.service.js": [
-  "declined the request (refusal)",
-  "declined the request (refusal{{value}}{{category}})"
- ],
- "src/services/ai/orchestrator.service.js": [
-  "Praxis AI is unavailable: {{reason}}.",
-  "The previous action was just executed successfully. If there… #d54bde4d",
-  "invalid payload: {{pr}}"
  ],
  "src/services/documents/lock-document.js": [
   "This document has already been posted (it is {{status}}{{value}}"

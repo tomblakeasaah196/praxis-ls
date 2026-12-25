@@ -196,6 +196,7 @@ describe("open-in-canvas downloads a report in Word or PDF (A21, AI-06)", () => 
       messageId: "m-1",
       format: "docx",
       filename: "reminder-sbx-2026-0001.docx",
+      words: {},
     });
   });
 

@@ -34,7 +34,7 @@ import { Markdown } from "@/components/markdown";
 import { ActionForm } from "@/components/action-form";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CheckIcon } from "@/components/ui/icons";
-import { submitAiFeedback } from "@/lib/ai-api";
+import { submitAiFeedback, type AiVisualTable } from "@/lib/ai-api";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import { tn, tr, trc, tv } from "@/lib/i18n";
@@ -93,6 +93,8 @@ export type TurnOutput = {
     text: string;
     /** The stored answer it came from, so the report reads its records again. */
     messageId?: string | null;
+    /** That answer's own tables, for the words the report prints them in. */
+    records?: AiVisualTable[];
   } | null;
 };
 
@@ -109,6 +111,7 @@ export function outputFor(turn: AiTurn): TurnOutput {
           title: artifactTitle(turn.text),
           text: documentBody(turn.text),
           messageId: turn.messageId ?? null,
+          records: turn.visuals?.tables,
         }
       : null,
   };

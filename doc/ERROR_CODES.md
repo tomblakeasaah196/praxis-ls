@@ -43,7 +43,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ADVANCE_NOT_CLEARED` | 422 | 3× | — |
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
-| `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
+| `AI_ACTION_FORBIDDEN` | 403 | 3× | — |
 | `AI_BUDGET_USED_UP` | 403 | 1× | — |
 | `AI_UNAVAILABLE` | 403, 503 | 10× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |

@@ -46,7 +46,9 @@ import {
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { reportClientError } from "@/lib/error-reporting";
+import { answerWords, doneNote, isOwnPrompt } from "./words";
 import type { AiMode } from "./context";
 import type { AskScreen } from "@/lib/ai-api";
 
@@ -214,12 +216,12 @@ export function useAiThread(
         // stored before the migration, and the renderers test presence.
         let asked: string | undefined;
         setTurns(
-          (h.messages || []).map((m) => {
+          (h.messages || []).filter((m) => !(m.role === "user" && isOwnPrompt(m.content))).map((m) => {
             if (m.role === "user") asked = m.content;
             return {
               id: m.ai_message_id || nextId(),
               role: m.role === "user" ? "user" : "assistant",
-              text: m.content,
+              text: m.role === "assistant" ? (doneNote(m.content) ?? answerWords(m.content)) : m.content,
               sources: m.sources ?? undefined,
               trace: m.trace ?? undefined,
               visuals: m.visuals ?? undefined,
@@ -367,7 +369,7 @@ export function useAiThread(
               );
             } else if (event.type === "answer") {
               accText = event.text || accText;
-              const snap = accText;
+              const snap = answerWords(accText);
               setTurns((t) =>
                 t.map((x) =>
                   x.id === assistantTurnId
@@ -436,7 +438,7 @@ export function useAiThread(
                     x.id === assistantTurnId
                       ? {
                           ...x,
-                          text: accText || why.message,
+                          text: answerWords(accText) || why.message,
                           failed: true,
                           failureKind: why.kind,
                         }
@@ -449,7 +451,7 @@ export function useAiThread(
                   x.id === assistantTurnId
                     ? {
                         ...x,
-                        text: event.message,
+                        text: serverWords(event.message),
                         failed: true,
                         failureKind: "transient",
                       }

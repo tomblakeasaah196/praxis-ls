@@ -90,7 +90,7 @@ describe("AnswerPages", () => {
     expect(screen.getByText("2 of 137 rows")).toBeInTheDocument();
     expect(screen.getByText("03 Jul 2026")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Download Excel/ }));
-    expect(downloadAnswerTable).toHaveBeenCalledWith("m1", 1, "Employees");
+    expect(downloadAnswerTable).toHaveBeenCalledWith("m1", 1, "Employees", {});
   });
 
   it("sorts by a column when its heading is pressed", async () => {
