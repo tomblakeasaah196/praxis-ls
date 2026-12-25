@@ -11,6 +11,7 @@
  * not have shown them.
  *
  * `rows(sql)` answers a query; a query containing `pg_sleep` never finishes.
+ * `mute` takes a line and never says a word on it; `lines` counts those taken.
  */
 
 const net = require("net");
@@ -50,6 +51,8 @@ class FakePostgres {
     this.sessions = new Set();
     this.server = null;
     this.seen = [];
+    this.mute = false;
+    this.lines = 0;
   }
 
   async start() {
@@ -85,8 +88,10 @@ class FakePostgres {
 
   session(s) {
     this.sessions.add(s);
+    this.lines += 1;
     s.on("close", () => this.sessions.delete(s));
     s.on("error", () => {});
+    if (this.mute) return;
     let buf = Buffer.alloc(0);
     let started = false;
     let sql = "";

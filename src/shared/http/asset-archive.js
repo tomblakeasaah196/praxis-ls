@@ -24,6 +24,18 @@
  * running version with the time; a file that has not been part of a running
  * version for KEEP_MS is removed. A tab left open over a weekend or a short
  * holiday is covered, and the folder stays at a few hundred megabytes at most.
+ *
+ * THE WEBSITE TOO, FOR A MONTH (fault 67e8c4d4, 24/12/2026; owner's decision,
+ * 25/12/2026). Only the staff app was kept. Six minutes after a deploy, Bing
+ * read a tenant's careers page from the copy it held and asked for five of its
+ * files: 404, every one. The visitors here are search engines as much as
+ * people, and they come back to a page weeks after they first read it. The
+ * website's files are kept in a folder of their own.
+ *
+ * WHICH VERSIONS ARE KEPT. Beside its files each version leaves an empty marker
+ * with its name, kept and removed by the same rule. So a page that says which
+ * version it is can be told apart: one whose files should be here, or one from
+ * before (`keepsVersion`, crawler-asset.service.js).
  */
 "use strict";
 
@@ -33,12 +45,18 @@ const path = require("path");
 const fsp = fs.promises;
 
 const KEEP_MS = 7 * 24 * 60 * 60_000;
+/** The website's, which search engines ask for from pages they read weeks ago. */
+const KEEP_SITE_MS = 30 * 24 * 60 * 60_000;
 /** A half-copied file (a crash between copy and rename) is cleared after this. */
 const TEMP_MS = 60 * 60_000;
 
 /** A built file's name: no folders, no leading dot, nothing to climb out with. */
 const FILE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
-const ASSET_PATH = /^\/assets\/([^/]+)$/;
+/** /assets/ is the staff app's, /public-assets/ the website's. */
+const ASSET_PATH = /^\/(?:public-)?assets\/([^/]+)$/;
+/** A version's name: the commit it was built from. */
+const RELEASE = /^[0-9a-f]{7,40}$/;
+const markerOf = (release) => `version-${release}.txt`;
 
 /**
  * Copy this version's files into the archive, stamp them as current, and
@@ -46,7 +64,7 @@ const ASSET_PATH = /^\/assets\/([^/]+)$/;
  * processes at once (primary and standby): a copy lands under a temporary name
  * and is renamed into place, so a reader never sees half a file.
  */
-async function archiveBuildAssets({ distAssets, archiveDir, keepMs = KEEP_MS, now = Date.now() }) {
+async function archiveBuildAssets({ distAssets, archiveDir, release = "", keepMs = KEEP_MS, now = Date.now() }) {
   await fsp.mkdir(archiveDir, { recursive: true });
   const stamp = new Date(now);
   const current = new Set();
@@ -64,10 +82,16 @@ async function archiveBuildAssets({ distAssets, archiveDir, keepMs = KEEP_MS, no
     }
     await fsp.utimes(dest, stamp, stamp);
   }
+  // Last, so a version that has its marker has all its files.
+  const marker = RELEASE.test(release) ? markerOf(release) : null;
+  if (marker) {
+    await fsp.writeFile(path.join(archiveDir, marker), "");
+    await fsp.utimes(path.join(archiveDir, marker), stamp, stamp);
+  }
 
   let removed = 0;
   for (const name of await fsp.readdir(archiveDir)) {
-    if (current.has(name)) continue;
+    if (current.has(name) || name === marker) continue;
     const file = path.join(archiveDir, name);
     const st = await fsp.stat(file).catch(() => null);
     if (!st || !st.isFile()) continue;
@@ -78,6 +102,11 @@ async function archiveBuildAssets({ distAssets, archiveDir, keepMs = KEEP_MS, no
     }
   }
   return { current: current.size, copied, removed };
+}
+
+/** Are this version's files kept here? False for a name that is not a version's. */
+function keepsVersion(archiveDir, release) {
+  return RELEASE.test(String(release || "")) && fs.existsSync(path.join(archiveDir, markerOf(release)));
 }
 
 /** The archived file for a request path, or null when it is not one we keep. */
@@ -102,4 +131,4 @@ function sendArchivedAsset(archiveDir, req, res, missing) {
   });
 }
 
-module.exports = { archiveBuildAssets, archivedFileFor, sendArchivedAsset, KEEP_MS };
+module.exports = { archiveBuildAssets, archivedFileFor, sendArchivedAsset, keepsVersion, KEEP_MS, KEEP_SITE_MS };
