@@ -171,21 +171,21 @@
   },
   "ws-notes-phone": {
     "spec": "c266b2c0e1eb13ab",
-    "source": "40eec697a8f84e8c",
+    "source": "cbc8fdf0a6da49a1",
     "devices": [
       "phone"
     ]
   },
   "ws-notes-starred": {
     "spec": "d4c7f94735130bc4",
-    "source": "df3d4e62ef345ca7",
+    "source": "264f8973da521fe4",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-window": {
     "spec": "ec757bb650908a71",
-    "source": "b762eaf0107997f3",
+    "source": "120cc73d6b9c4b3d",
     "devices": [
       "desktop"
     ]
