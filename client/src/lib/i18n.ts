@@ -252,6 +252,30 @@ export function tr(label: string): string {
   return typeof out === "string" ? out : label;
 }
 
+/** French label -> the English texts it is the words of. Made once, the first time a French screen asks. */
+let englishOf: Map<string, string[]> | null = null;
+const LABEL_LENGTH = 60;
+
+/**
+ * The English a French label was written from, for what is chosen by the words
+ * of a label and must not depend on how they were translated: a button's icon.
+ * Several when they share their French (Edit and Change are both « Modifier »),
+ * none for a label that is not in the dictionary as it stands (a name in it).
+ */
+export function englishFor(label: string): readonly string[] {
+  if (screenLang() !== "fr") return [];
+  if (!englishOf) {
+    englishOf = new Map();
+    const [words, english] = [fr.strings, en.strings] as Record<string, string>[];
+    for (const [key, text] of Object.entries(words)) {
+      if (text.length > LABEL_LENGTH) continue;
+      const said = frenchSpaces(text);
+      englishOf.set(said, [...(englishOf.get(said) ?? []), english[key] ?? key]);
+    }
+  }
+  return englishOf.get(label) ?? [];
+}
+
 /**
  * tr() with interpolation: same exact-English-key lookup, but
  * {{placeholders}} are filled from `vars` inside the translation (i18next),

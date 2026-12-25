@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { englishFor } from "@/lib/i18n";
 import { textRuns } from "@/lib/text-runs";
 import {
   PlusIcon,
@@ -17,11 +18,17 @@ type Variant = "default" | "outline" | "ghost" | "destructive" | "confirm";
 type Size = "default" | "sm" | "lg" | "icon";
 
 // Auto-icon: infer a leading icon from a button's verb so action buttons read as
-// finished without every call site passing one. Matches the first word only, in
-// the language the label is written in; an explicit `icon` prop always wins, and
-// `icon={null}` opts out. "Enregistrer" is both Save and Record: with "un" or
-// "une" after it something is being added, otherwise it saves. "Saisir" adds what
-// it names, except when it only types a figure ("Saisir le montant").
+// finished without every call site passing one. An explicit `icon` prop always
+// wins, and `icon={null}` opts out.
+//
+// The verb is the first word of the ENGLISH label, whatever the reader's
+// language: French often starts with another word ("Mark All Read" is « Tout
+// marquer comme lu », "Create Another" is « En créer un autre »), and those
+// buttons were plain in French alone (WSP-08). The French verbs below are for a
+// label the dictionary does not hold as it stands, one with a name in it.
+// "Enregistrer" is both Save and Record: with "un" or "une" after it something
+// is being added, otherwise it saves. "Saisir" adds what it names, except when
+// it only types a figure ("Saisir le montant").
 type IconCmp = React.ComponentType<React.SVGProps<SVGSVGElement>>;
 const verbs = (en: string, fr: string) => new RegExp(`^(${en}|${fr})(?![\\p{L}\\p{N}])`, "iu");
 const ACTION_ICONS: { re: RegExp; Icon: IconCmp }[] = [
@@ -48,11 +55,17 @@ const ACTION_ICONS: { re: RegExp; Icon: IconCmp }[] = [
   },
   { re: verbs("send|submit", "envoyer|renvoyer|soumettre"), Icon: SendIcon },
 ];
+const iconOfVerb = (label: string): IconCmp | null => ACTION_ICONS.find(({ re }) => re.test(label))?.Icon ?? null;
+
 function inferIcon(children: React.ReactNode): IconCmp | null {
   if (typeof children !== "string") return null;
   const label = children.trim();
-  for (const { re, Icon } of ACTION_ICONS) if (re.test(label)) return Icon;
-  return null;
+  const own = iconOfVerb(label);
+  const english = englishFor(label);
+  if (!english.length) return own;
+  // One French word for two English ones ("Enregistrer"): its own verb decides.
+  const icons = english.map(iconOfVerb);
+  return own && icons.includes(own) ? own : (icons.find(Boolean) ?? null);
 }
 
 const variants: Record<Variant, string> = {

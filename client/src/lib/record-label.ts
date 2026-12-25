@@ -5,6 +5,7 @@
  * one that has no number yet by what it is for, in English ("Draft transit
  * order for Probe SARL, SLAS-OPS-2026-0001"): workspace.repo REF_NUMBER.
  */
+import { dateFmt, money } from "./format";
 import { screenLang, tr, trc, tv } from "./i18n";
 
 // @french:keep the first of each pair is what the server wrote, looked for and never shown
@@ -42,6 +43,53 @@ export function recordKind(ref?: string | null): string {
 /** The approval a record is waiting in, for one with no name of its own: "Sanction approval" is a name Praxis gives,
  *  in small letters in the bell's sentences, and one a company typed stays as it is. */
 export const approvalName = (name?: string | null): string => (name ? capital(trc(name, "record")) : "");
+
+/** A money record waiting for approval, as the server read it: src/modules/workflow/approval-facts.js. */
+export type RecordFacts = {
+  kind?: string;
+  number?: string;
+  who?: string;
+  amount?: string | number;
+  currency?: string;
+  on?: string;
+  until?: string;
+  from?: string;
+  to?: string;
+};
+
+/** The three papers kept as invoices. An invoice for approval is "Invoice", as its screen says. */
+// @prose:keep the start of a line, before a number and a name, worded as recordKind words every other kind
+const INVOICE_KIND: Record<string, string> = { CREDIT_NOTE: "Credit note", PROFORMA: "Proforma invoice" };
+/** Kept as "reconciliation", which alone does not say of what. */
+// @prose:keep the start of a line, as above
+const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation" };
+
+/**
+ * What a money record is called while it waits (INV-05): what it is, its number
+ * once it has one, whose it is, then how much and of what day. An invoice is
+ * numbered only after its approval, so the client is what tells two apart.
+ *
+ * `amountShown` is the figure in francs the row already prints beside it: the
+ * amount is said again only when that is another figure, or none.
+ */
+export function recordLine(
+  ref: string | null | undefined,
+  facts: RecordFacts,
+  amountShown?: string | number | null,
+): { title: string; amount: string; day: string } {
+  const type = String(ref || "").split(":")[0];
+  const named = INVOICE_KIND[facts.kind || ""] || FULL_KIND[type];
+  const what = [named ? tr(named) : recordKind(ref), facts.number].filter(Boolean).join(" ");
+  const who = facts.who || [facts.from, facts.to].filter(Boolean).join(" → ");
+  const beside = amountShown !== null && amountShown !== undefined && amountShown !== "";
+  const said = beside && (facts.currency || "XAF") === "XAF" && Number(amountShown) === Number(facts.amount);
+  const [on, until] = [facts.on, facts.until].map((d) => (d ? dateFmt(d) : ""));
+  return {
+    title: [what, who].filter(Boolean).join(" · "),
+    amount: facts.amount === undefined || said ? "" : money(facts.amount, facts.currency),
+    day: on && until && on !== until ? tv("{{from}} to {{to}}", { from: on, to: until }) : on || until,
+  };
+}
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;

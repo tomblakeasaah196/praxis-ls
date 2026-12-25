@@ -1,0 +1,95 @@
+"use strict";
+/**
+ * What an approval row says about the money record it waits on: whose it is, its
+ * number, how much and of what day (INV-05).
+ *
+ * A row used to carry the record's number alone (workspace.repo REF_NUMBER). An
+ * invoice is numbered when it is posted, which is AFTER its approval, so the one
+ * moment somebody has to decide it is the one moment it has no number, and the
+ * list said "Invoice" and nothing else.
+ *
+ * These are facts, not a sentence: the screen words them in the reader's
+ * language (client/src/lib/record-label.ts `recordLine`).
+ *
+ * The tables and joins are the ones an alert email reads (mail/records.js), so a
+ * record is found the same way in both places and a file still in DRAFT is never
+ * named. Only the columns of the line are read.
+ *
+ *   kind      INVOICE rows hold three papers; the type says which
+ *   number    the record's own, or the other party's when it has none
+ *   who       the client, supplier, payee, holder, cash box or bank account
+ *   amount    in `currency`, the record's own, never converted
+ *   on, until the record's own day, or the period it covers
+ *   from, to  a transfer goes between two of the company's own accounts
+ *
+ * No entry adds an amount to a payroll or a salary advance (owner, 23/12/2026:
+ * "say what, hide the details"): the month or the person names them.
+ */
+const { REGISTRY, SAME } = require("../../shared/notifications/mail/records");
+const { UUID, guarded } = require("../../shared/notifications/record-label");
+
+const day = (col) => `${col}::text`;
+
+const FACTS = Object.freeze({
+  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", amount: "t.total_ttc", currency: "t.currency", on: day("t.issued_on") },
+  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", amount: "t.amount_ttc", currency: "t.currency", on: day("t.invoice_date") },
+  purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency" },
+  purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
+  cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },
+  regie_advance: { number: "t.doc_number", who: "u.full_name", amount: "t.amount", currency: "t.currency", on: day("t.issued_on") },
+  treasury_transfer: { number: "t.doc_number", from: "s.label", to: "g.label", amount: "t.amount", currency: "t.currency", on: day("t.planned_on") },
+  reconciliation: { number: "t.doc_number", who: "s.label", amount: "t.statement_balance", currency: "t.currency", on: day("t.period_start"), until: day("t.period_end") },
+  cash_count: { number: "t.doc_number", who: "s.label", amount: "t.counted_total", currency: "t.currency", on: day("t.counted_on") },
+  tax_declaration: { number: "t.kind || ' ' || t.period_code", who: "ce.legal_name", amount: "t.amount_due", currency: "'XAF'" },
+  dossier_reconciliation: { number: "d.ref", who: "c.name" },
+  payroll_run: { number: "t.period_code", who: "ce.legal_name" },
+  salary_advance_request: { number: "t.doc_number", who: "t.employee_name", on: day("t.requested_on") },
+});
+
+/** One statement for every row of a type. Exported for the schema test. */
+function buildSql(type) {
+  const { from, pk } = REGISTRY[type];
+  const cols = Object.entries(FACTS[type]).map(([alias, expr]) => `${expr} AS "${alias}"`);
+  return `SELECT ${pk}::text AS id, ${cols.join(", ")} FROM ${from} WHERE ${pk} = ANY($1::uuid[])`;
+}
+
+/**
+ * `{ [entity_ref]: facts }` for the references given. A record that cannot be
+ * read is absent: its row keeps the name it already had, and the list opens.
+ */
+async function factsFor(client, refs) {
+  const byType = new Map();
+  for (const ref of new Set((refs || []).filter(Boolean))) {
+    const [name, id] = String(ref).split(":");
+    const type = SAME[name] || name;
+    if (!FACTS[type] || !UUID.test(id || "")) continue;
+    if (!byType.has(type)) byType.set(type, []);
+    byType.get(type).push({ ref, id: id.toLowerCase() });
+  }
+  const out = {};
+  for (const [type, asked] of byType) {
+    const rows = await guarded(client, async () => (await client.query(buildSql(type), [asked.map((a) => a.id)])).rows);
+    const byId = new Map((rows || []).map(({ id, ...facts }) => [id, facts]));
+    for (const { ref, id } of asked) {
+      const facts = byId.get(id);
+      if (facts) out[ref] = Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== null && v !== undefined && v !== ""));
+    }
+  }
+  return out;
+}
+
+/** May this reader be told whose record it is? The rule Awaiting Me already keeps
+ *  for the number: a row with no module is open to anyone, so it stays unnamed
+ *  unless the chain gave it to this person. */
+const mayName = (row, { userId = null, isCeo = false } = {}) =>
+  Boolean(isCeo || row.module_key || (userId && row.assigned_user_id && String(row.assigned_user_id) === String(userId)));
+
+/** The rows, each with `entity_facts` where its record could be read. */
+async function withFacts(client, rows, viewer) {
+  const named = rows.filter((r) => mayName(r, viewer));
+  if (!named.length) return rows;
+  const facts = await factsFor(client, named.map((r) => r.entity_ref));
+  return rows.map((r) => (facts[r.entity_ref] && mayName(r, viewer) ? { ...r, entity_facts: facts[r.entity_ref] } : r));
+}
+
+module.exports = { FACTS, buildSql, factsFor, withFacts };

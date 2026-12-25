@@ -27423,7 +27423,7 @@ export const fr: Dict = {
     "Discount": "Remise",
     "Dismiss": "Fermer",
     "Dismissal": "Licenciement",
-    "Dispatch": "Expédition",
+    "Dispatch": "Affectation des véhicules",
     "Display font": "Police des titres",
     "Display name": "Nom affiché",
     "Display_font": "Titres",

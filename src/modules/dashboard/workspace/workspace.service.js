@@ -1,5 +1,6 @@
 "use strict";
 const repo = require("./workspace.repo");
+const { withFacts } = require("../../workflow/approval-facts");
 const reconService = require("../../costing/dossier_reconciliation/dossier_reconciliation.service");
 
 /**
@@ -22,10 +23,11 @@ async function approvals(client, user, viewer = null) {
   // module-less row is open to anyone, so it keeps the humanised ref.
   const named = rows.filter((r) => v.isCeo || r.module_key);
   const labels = named.length ? await repo.refNumbers(client, named.map((r) => r.entity_ref)) : {};
-  return rows.map((r) => ({
+  // ...and a money record by whose it is, how much and of what day (INV-05).
+  return withFacts(client, rows.map((r) => ({
     ...r,
     entity_label: (v.isCeo || r.module_key) && labels[r.entity_ref] ? labels[r.entity_ref] : null,
-  }));
+  })), v);
 }
 
 async function alerts(client, user) {

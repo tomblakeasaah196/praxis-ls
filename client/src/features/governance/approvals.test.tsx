@@ -55,6 +55,36 @@ describe("Approvals: opened on one approval", () => {
 });
 
 /**
+ * INV-05: an invoice has no number until it is approved, so its row said
+ * "Invoice" and nothing else. It now says whose it is, how much and of what day.
+ */
+describe("Approvals: a money record names itself", () => {
+  const invoice = {
+    approval_task_id: "t3", entity_ref: "invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6", status: "PENDING", step_kind: "APPROVE",
+    raised_by_name: "Awa Ndiaye", amount_xaf: "1250000.00",
+    entity_facts: { kind: "FINAL", who: "Probe SARL", amount: "1250000.00", currency: "XAF", on: "2026-12-24" },
+  };
+
+  it("shows the client and the day, and the amount once", async () => {
+    tenant.mockImplementation(async () => [invoice]);
+    view("/approvals");
+    expect((await screen.findAllByText("Invoice · Probe SARL")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("24 Dec 2026 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-row-key="t3"]')?.textContent?.match(/1,250,000/g)).toHaveLength(1);
+  });
+
+  it("shows a supplier's bill with its amount when the row has none of its own", async () => {
+    tenant.mockImplementation(async () => [{
+      ...invoice, entity_ref: "supplier_invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6", amount_xaf: null,
+      entity_facts: { number: "F-88", who: "Port Autonome", amount: "900", currency: "EUR", on: "2026-12-20" },
+    }]);
+    view("/approvals");
+    expect((await screen.findAllByText("Supplier invoice F-88 · Port Autonome")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("900.00 EUR · 20 Dec 2026 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+  });
+});
+
+/**
  * A rejection always says why (owner, 10/12/2026), and the CEO deciding an item
  * they raised is asked once, then the decision is sent as a CEO override (APR-01).
  */

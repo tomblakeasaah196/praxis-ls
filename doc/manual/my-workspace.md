@@ -56,7 +56,7 @@ and the section tabs (**Today**, **Tasks**, **Calendar** and the rest) sit at th
 |---|---|
 | **New Event** | Opens the form to book an event. See [My Workspace · Calendar](/workspace/calendar) |
 | **New Task** | Opens the form to add a task ([Add a Task](#ws-task-new)) |
-| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Shown if you can open [Control · Approvals](/control/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
+| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. An invoice says its client and its day. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Shown if you can open [Control · Approvals](/control/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
 | **Unread Alerts** | Your unread notifications, up to eight, with **High** or **Normal**, the title and the day. **All Notifications** opens [My Workspace · Notifications](/workspace/notifications) |
 | **The Day** | Your tasks, steps and events for today in time order. Under the title, a count such as 3 task deadlines, 1 step deadline, 2 events |
 | **Recent Activity** | What you did yourself, newest first: **Last 24 hours**, or **Latest actions** when there is nothing that recent |

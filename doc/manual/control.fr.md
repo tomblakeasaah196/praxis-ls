@@ -64,7 +64,7 @@ modification ([Confirmer une modification](#ai-confirm)). Cette section décrit 
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **Item** | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Appuyez dessus pour ouvrir la fiche |
+| **Item** | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Une facture, une facture fournisseur ou une autre pièce d'argent dit à qui elle se rapporte, son numéro et sa date. Une facture n'a pas de numéro avant son approbation : c'est son client qui la désigne. Appuyez dessus pour ouvrir la fiche |
 | **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)) |
 | **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« Sur sa fiche ») quand elle se décide sur son propre écran |
 | **Raised By** (« Soumis par ») | Qui a demandé. **You** (« Vous ») quand c'est vous |

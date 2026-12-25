@@ -242,7 +242,7 @@ dit et ne prépare rien.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Praxis AI is unavailable: it is switched off for your company (« L'IA Praxis n'est pas disponible : elle est désactivée pour votre entreprise ») | Votre entreprise n'a pas activé l'IA Praxis | Adressez-vous à votre administrateur |
-| Praxis AI is unavailable: this month's AI budget is used up (« L'IA Praxis n'est pas disponible : le budget d'IA de ce mois-ci est épuisé ») | Votre entreprise a utilisé tout le budget d'IA prévu pour ce mois | Adressez-vous à votre administrateur, ou attendez le mois suivant |
+| Praxis AI is unavailable: this month's AI budget is used up (« L'IA Praxis n'est pas disponible : le budget IA de ce mois-ci est épuisé ») | Votre entreprise a utilisé tout le budget IA prévu pour ce mois | Adressez-vous à votre administrateur, ou attendez le mois suivant |
 | Praxis AI is unavailable: the plan's AI spend limit for this month has been reached (« L'IA Praxis n'est pas disponible : la limite de dépenses d'IA de votre abonnement est atteinte pour ce mois-ci ») | L'abonnement de votre entreprise ne permet plus d'utiliser l'IA Praxis ce mois-ci | Adressez-vous à votre administrateur |
 | Praxis AI is unavailable: your plan's limits could not be checked just now (« L'IA Praxis n'est pas disponible : les limites de votre abonnement n'ont pas pu être vérifiées pour le moment ») | Praxis n'a pas pu vérifier votre abonnement | Réessayez dans une minute ; si cela se reproduit, prévenez votre administrateur |
 | Praxis AI could not make this change: … (« L'IA Praxis n'a pas pu faire ce changement : … ») | La modification a été refusée, pour la raison indiquée | Corrigez la valeur indiquée, et appuyez à nouveau sur **Confirm** |
