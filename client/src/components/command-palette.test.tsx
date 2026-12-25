@@ -236,6 +236,21 @@ describe("records, from /search", () => {
     expect(screen.getByTestId("where").textContent).toBe("/sales/quotations?focus=q1");
   });
 
+  it("names what the server sends as a code, and leaves a name as it was typed", async () => {
+    searchRecords.mockResolvedValue(
+      answer([
+        { type: "treasury_account", module: "MOD-09", label: { en: "Treasury accounts", fr: "Comptes de trésorerie" }, route: "/master/treasury-accounts",
+          items: [hit({ id: "t1", type: "treasury_account", title: "Main account", sub: "Bank of the Sea · MOMO", url: "/master/treasury-accounts/t1" })] },
+        { type: "service_type", module: "MOD-79", label: { en: "Service types", fr: "Types de service" }, route: "/master/service-types",
+          items: [hit({ id: "s1", type: "service_type", title: "Import by road", sub: "ROAD", url: "/master/service-types?focus=s1" })] },
+      ]),
+    );
+    open(shell(["MOD-09", "MOD-79"]));
+    await type("main");
+    expect(await screen.findByText("Bank of the Sea · Mobile Money")).toBeInTheDocument();
+    expect(screen.queryByText(/ROAD/)).toBeNull();
+  });
+
   it("drops a record whose address the person cannot open, even if a response carries it", async () => {
     searchRecords.mockResolvedValue(
       answer([

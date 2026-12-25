@@ -39,7 +39,7 @@ const textOf = (b) => (b ? b.lines.map((l) => l.text).join(" | ") : null);
 describe("composition — the content is derived, never typed", () => {
   test("the company qualifier is assembled from stored facts, per language", () => {
     expect(textOf(byId(blocks.compose({ entity: ENTITY }, "fr").header, "company_line")))
-      .toBe("SARL au capital de 100,000,000 XAF");
+      .toBe("SARL au capital de 100\u00a0000\u00a0000 XAF");
     expect(textOf(byId(blocks.compose({ entity: ENTITY }, "en").header, "company_line")))
       .toBe("SARL share capital 100,000,000 XAF");
   });
@@ -194,7 +194,8 @@ describe("composition — the content is derived, never typed", () => {
     expect(textOf(pay)).toContain("Afriland First Bank");
     expect(textOf(pay)).toContain("1000500012345");
     // A4: the holder — the detail that decides whether a remittance lands.
-    expect(textOf(pay)).toContain("Holder Smart Logistics and Services Ltd");
+    expect(textOf(pay)).toContain("Titulaire Smart Logistics and Services Ltd");
+    expect(textOf(byId(blocks.compose(payInput([PRIMARY_ACCOUNT]), "en").footer, "payment"))).toContain("Holder Smart Logistics and Services Ltd");
     expect(pay.visible).toBe(true);
     expect(c.empty_blocks).not.toContain("payment");
   });
@@ -405,11 +406,12 @@ describe("the catalogue tells the editor where to send someone", () => {
   });
 
   test("the token picker offers only tokens that resolve", () => {
-    const names = blocks.tokens("en").map((t) => t.token);
+    const names = blocks.tokens().map((t) => t.token);
     expect(names).toContain("{{entity.rccm}}");
-    for (const t of blocks.tokens("en")) {
+    for (const t of blocks.tokens()) {
       expect(t.token).toMatch(/^\{\{[a-z_]+\.[a-z_]+\}\}$/);
-      expect(t.label.length).toBeGreaterThan(0);
+      expect(t.label_en.length).toBeGreaterThan(0);
+      expect(t.label_fr.length).toBeGreaterThan(0);
     }
   });
 });

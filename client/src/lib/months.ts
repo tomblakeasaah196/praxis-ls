@@ -28,3 +28,8 @@ export function monthsBetween(from: string, to: string): string[] {
   for (let m = from; m <= to; m = addMonths(m, 1)) out.push(m);
   return out;
 }
+
+/** "March", "mars": a month by its number, 1 to 12, in the reader's language. */
+export function monthName(month: number, form: "long" | "short" = "long"): string {
+  return new Intl.DateTimeFormat(currentLocale(), { month: form, timeZone: "UTC" }).format(new Date(Date.UTC(2000, month - 1, 1)));
+}

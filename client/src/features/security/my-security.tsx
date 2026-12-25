@@ -608,6 +608,7 @@ export function MySecurityPage() {
     setPkBusy(true);
     setPkMsg(null);
     try {
+      // @french:keep stored in English: deviceInWords() says it in the reader's language
       const r = await withReauth((pw) => registerPasskey({ email, label: deviceLabel(), currentPassword: pw }));
       if (!r) return;
       setPkMsg({ kind: "ok", text: tv("Done. {{method}} now signs you in on this device.", { method: bioFirst }) });
@@ -1087,7 +1088,7 @@ export function MySecurityPage() {
 
           {/* Quick PIN — one per person, every device */}
           <SettingsCard
-            title="Quick PIN"
+            title={tr("Quick PIN")}
             desc={tr("Four digits that sign you in on any device: your phone, your laptop, anywhere. If you use an authenticator app, it still asks for its code after the PIN.")}
             notice={
               /* @prose:keep five wrong tries disables the PIN on every device. */

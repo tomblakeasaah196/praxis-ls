@@ -186,6 +186,14 @@ describe("flushOutbox", () => {
     expect(queuedCount()).toBe(0);
   });
 
+  it("keeps why in the server's own words: the reader may change language before they read it", async () => {
+    tenantMock.mockRejectedValueOnce(offline());
+    await submitQueued({ path: "/journal-entries", body: {}, label: "March" });
+    tenantMock.mockRejectedValueOnce(Object.assign(new ApiError("PERIOD_CLOSED", "Cette période est clôturée.", 409), { said: "That period is closed." }));
+    await flushOutbox();
+    expect(getOutbox()[0].lastError).toBe("That period is closed.");
+  });
+
   it("never replays a SANDBOX write into LIVE", async () => {
     vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
     tenantMock.mockRejectedValueOnce(offline());

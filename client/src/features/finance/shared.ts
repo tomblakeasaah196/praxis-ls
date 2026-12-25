@@ -15,8 +15,7 @@
  */
 import * as React from "react";
 import type { Option } from "@/lib/finance-api";
-import { tr } from "@/lib/i18n";
-import { enumLabel } from "@/lib/format";
+import { labelOf } from "@/lib/format";
 import { followSupplierVat, type SupplierVat } from "@/lib/supplier-vat";
 
 /**
@@ -71,7 +70,7 @@ const INVOICE_STATUS: Record<string, string> = {
   CANCELLED: "Cancelled",
   REVERSED: "Reversed",
 };
-export const invoiceStatus = (s: string) => tr(INVOICE_STATUS[s.toUpperCase()] ?? enumLabel(s));
+export const invoiceStatus = (s: string) => labelOf(INVOICE_STATUS, INVOICE_STATUS[s.toUpperCase()] ? s.toUpperCase() : s);
 
 /**
  * A document line under edit.

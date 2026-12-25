@@ -499,7 +499,7 @@
         "update_dispatch",
         "set_dispatch_status"
       ],
-      "title_fr": "Expédition"
+      "title_fr": "Affectation des véhicules"
     },
     {
       "id": "fleet_fuel",
@@ -1261,7 +1261,7 @@
       "module_key": "MOD-70",
       "purpose": "This month's Praxis AI spend against the organisation's monthly budget, with the 80% warning, the average cost of a question, spend per person and the latest questions with what each cost in CFA. Test and Live count together. Settings, at the top right for Approve and above, opens the monthly budget and the AI switches in a window (?settings=open). Who may use Praxis AI is set in role permissions (the Praxis AI line), not here.",
       "actions": [],
-      "title_fr": "Contrôle de l'IA",
+      "title_fr": "Contrôle IA",
       "synonyms": [
         "ai spend",
         "ai cost",
@@ -1634,7 +1634,7 @@
         "post_supplier_invoice",
         "reverse_supplier_invoice"
       ],
-      "title_fr": "Fournisseurs à payer",
+      "title_fr": "Dettes fournisseurs",
       "synonyms": ["supplier invoices", "factures fournisseurs", "accounts payable", "dettes fournisseurs"]
     },
     {
@@ -2024,7 +2024,7 @@
     {
       "id": "workspace_my_hr",
       "title": "My HR",
-      "title_fr": "Mon RH",
+      "title_fr": "Mes RH",
       "route": "/workspace/my-hr",
       "area": "home",
       "module_key": null,
@@ -2574,7 +2574,7 @@
     {
       "id": "costing_sheet_360",
       "title": "Costing Sheet",
-      "title_fr": "Fiche de prix de revient",
+      "title_fr": "Feuille de chiffrage",
       "route": "/costing/costing/:costingId",
       "area": "costing",
       "module_key": "MOD-46",
@@ -2793,7 +2793,7 @@
       "id": "hub_hr",
       "route": "/hr",
       "title": "People & HR",
-      "title_fr": "Personnel et RH",
+      "title_fr": "Personnel & RH",
       "synonyms": [
         "rh",
         "ressources humaines",
@@ -2804,7 +2804,7 @@
       "id": "hub_master",
       "route": "/master",
       "title": "Master Data",
-      "title_fr": "Données de référence",
+      "title_fr": "Données de base",
       "synonyms": [
         "référentiel",
         "master"
@@ -2841,7 +2841,7 @@
       "id": "hub_settings",
       "route": "/settings",
       "title": "Settings & Admin",
-      "title_fr": "Paramètres et administration",
+      "title_fr": "Paramètres & admin",
       "synonyms": ["settings", "paramètres", "admin", "administration", "configuration"]
     }
   ],
@@ -3707,7 +3707,7 @@
       "source": "client/src/features/master/treasury/dossier.tsx",
       "value": "Timeline",
       "title": "Timeline",
-      "title_fr": "Historique",
+      "title_fr": "Chronologie",
       "record_types": [
         "treasury_account"
       ]
@@ -3998,7 +3998,7 @@
       "source": "client/src/features/masterdata/financial-dictionary.tsx",
       "value": "OHADA posting",
       "title": "OHADA Posting",
-      "title_fr": "Imputation OHADA",
+      "title_fr": "Comptabilisation OHADA",
       "record_types": [
         "dictionary_item"
       ],
@@ -4079,7 +4079,7 @@
       "source": "client/src/features/operations/file-360.tsx",
       "value": "queries",
       "title": "Queries",
-      "title_fr": "Questions",
+      "title_fr": "Demandes",
       "record_types": [
         "file"
       ]
@@ -4104,7 +4104,7 @@
       "source": "client/src/features/operations/file-360.tsx",
       "value": "people",
       "title": "People",
-      "title_fr": "Intervenants",
+      "title_fr": "Personnes",
       "record_types": [
         "file"
       ]
@@ -4184,7 +4184,7 @@
       "source": "client/src/features/operations/delivery-note-360.tsx",
       "value": "progress",
       "title": "Progress",
-      "title_fr": "Avancement",
+      "title_fr": "Progression",
       "record_types": [
         "delivery_note"
       ]
@@ -4319,7 +4319,7 @@
       "source": "client/src/features/hr/candidate-page.tsx",
       "value": "mail",
       "title": "Mail",
-      "title_fr": "Courriels",
+      "title_fr": "Messagerie",
       "record_types": [
         "applicant"
       ],
@@ -4340,7 +4340,7 @@
       "source": "client/src/features/hr/candidate-page.tsx",
       "value": "timeline",
       "title": "Timeline",
-      "title_fr": "Historique",
+      "title_fr": "Chronologie",
       "record_types": [
         "applicant"
       ]
@@ -4466,7 +4466,7 @@
       "source": "client/src/features/workspace/my-requests.tsx",
       "value": "requests",
       "title": "My Requests: Payment Requests",
-      "title_fr": "Mes demandes : demandes de paiement",
+      "title_fr": "Mes demandes : demandes de décaissement",
       "record_types": []
     },
     {
@@ -4482,7 +4482,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "overview",
       "title": "My HR: Overview",
-      "title_fr": "Mon RH : vue d'ensemble",
+      "title_fr": "Mes RH : vue d'ensemble",
       "record_types": []
     },
     {
@@ -4490,7 +4490,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "attendance",
       "title": "My HR: Attendance",
-      "title_fr": "Mon RH : présence",
+      "title_fr": "Mes RH : présence",
       "record_types": []
     },
     {
@@ -4498,7 +4498,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "leave",
       "title": "My HR: Leave",
-      "title_fr": "Mon RH : congés",
+      "title_fr": "Mes RH : congés",
       "record_types": []
     },
     {
@@ -4506,7 +4506,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "pay",
       "title": "My HR: Pay",
-      "title_fr": "Mon RH : paie",
+      "title_fr": "Mes RH : paie",
       "record_types": []
     },
     {
@@ -4514,7 +4514,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "reviews",
       "title": "My HR: Reviews",
-      "title_fr": "Mon RH : évaluations",
+      "title_fr": "Mes RH : évaluations",
       "record_types": []
     },
     {
@@ -4522,7 +4522,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "trainings",
       "title": "My HR: Trainings",
-      "title_fr": "Mon RH : formations",
+      "title_fr": "Mes RH : formations",
       "record_types": []
     },
     {
@@ -4530,7 +4530,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "contracts",
       "title": "My HR: Contracts",
-      "title_fr": "Mon RH : contrats",
+      "title_fr": "Mes RH : contrats",
       "record_types": []
     },
     {
@@ -4538,7 +4538,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "documents",
       "title": "My HR: Documents",
-      "title_fr": "Mon RH : documents",
+      "title_fr": "Mes RH : documents",
       "record_types": []
     },
     {
@@ -4546,7 +4546,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "discipline",
       "title": "My HR: Discipline",
-      "title_fr": "Mon RH : discipline",
+      "title_fr": "Mes RH : discipline",
       "record_types": []
     },
     {
@@ -4554,7 +4554,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "balance",
       "title": "My HR: Leave Balance",
-      "title_fr": "Mon RH : solde de congés",
+      "title_fr": "Mes RH : solde de congés",
       "record_types": []
     },
     {
@@ -4562,7 +4562,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "requests",
       "title": "My HR: Leave Requests",
-      "title_fr": "Mon RH : demandes de congé",
+      "title_fr": "Mes RH : demandes de congé",
       "record_types": []
     },
     {
@@ -4570,7 +4570,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "payslips",
       "title": "My HR: Payslips",
-      "title_fr": "Mon RH : bulletins de paie",
+      "title_fr": "Mes RH : bulletins de paie",
       "record_types": []
     },
     {
@@ -4578,7 +4578,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "advance-requests",
       "title": "My HR: Advance Requests",
-      "title_fr": "Mon RH : demandes d'avance",
+      "title_fr": "Mes RH : demandes d'avance",
       "record_types": []
     },
     {
@@ -4586,7 +4586,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "deductions",
       "title": "My HR: Advances and Deductions",
-      "title_fr": "Mon RH : avances et retenues",
+      "title_fr": "Mes RH : avances et retenues",
       "record_types": []
     },
     {
@@ -4610,7 +4610,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "queries",
       "title": "My HR: Queries",
-      "title_fr": "Mon RH : demandes d'explication",
+      "title_fr": "Mes RH : demandes d'explication",
       "record_types": []
     },
     {
@@ -4618,7 +4618,7 @@
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "sanctions",
       "title": "My HR: Sanctions",
-      "title_fr": "Mon RH : sanctions",
+      "title_fr": "Mes RH : sanctions",
       "record_types": []
     }
   ]

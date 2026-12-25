@@ -17,29 +17,31 @@ import { currencies, countries } from "@shared";
 import { flagOf } from "@/components/smart-country-picker";
 import { Popover, PopoverClose } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
+import { tr, tn } from "@/lib/i18n";
+import { countryTerms, currencyName, currencyTerms } from "@/lib/names";
+import { fold } from "@/lib/search-match";
 
 const CATALOGUE = currencies.CATALOGUE;
 
-// Colloquial names people type that the canonical country list does not carry.
+// Names people type that no country list carries.
+// @french:keep only searched, never shown
 const COUNTRY_ALIASES: Record<string, string> = {
   NL: "holland",
-  GB: "uk britain england scotland wales",
-  US: "usa america united states",
+  GB: "uk britain england scotland wales angleterre ecosse",
+  US: "usa america amerique",
   AE: "uae emirates dubai",
-  KR: "south korea",
-  KP: "north korea",
   RU: "russia",
   CD: "drc congo kinshasa",
   CI: "ivory coast",
   CZ: "czechia",
 };
 
-// code → lowercased haystack of "code name <country names + aliases>", built once.
+// code → "code name <country names + aliases>" in both languages, without accents, built once.
 const SEARCH_INDEX: Map<string, string> = (() => {
   const byCur = new Map<string, string[]>();
   for (const c of countries.COUNTRIES) {
     const arr = byCur.get(c.currency) || [];
-    arr.push(c.name);
+    arr.push(countryTerms(c.code));
     if (COUNTRY_ALIASES[c.code]) arr.push(COUNTRY_ALIASES[c.code]);
     byCur.set(c.currency, arr);
   }
@@ -47,7 +49,7 @@ const SEARCH_INDEX: Map<string, string> = (() => {
   for (const cur of CATALOGUE) {
     idx.set(
       cur.code,
-      `${cur.code} ${cur.name} ${(byCur.get(cur.code) || []).join(" ")}`.toLowerCase(),
+      `${currencyTerms(cur.code)} ${(byCur.get(cur.code) || []).join(" ")}`,
     );
   }
   return idx;
@@ -57,7 +59,7 @@ export function SmartCurrencyPicker({
   value,
   onChange,
   exclude = [],
-  label = "Currency",
+  label = tr("Currency"),
   id,
 }: {
   value?: string | null;
@@ -82,7 +84,7 @@ export function SmartCurrencyPicker({
   }, [open]);
 
   const filtered = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = fold(q.trim());
     return CATALOGUE.filter((c) => !excluded.has(c.code)).filter(
       (c) => !needle || (SEARCH_INDEX.get(c.code) || "").includes(needle),
     );
@@ -117,11 +119,11 @@ export function SmartCurrencyPicker({
                 <span aria-hidden>{flagOf(selected.country_code)}</span>
                 <span className="num font-medium">{selected.code}</span>
                 <span className="truncate text-muted-foreground">
-                  {selected.name}
+                  {currencyName(selected.code)}
                 </span>
               </>
             ) : (
-              <span className="text-muted-foreground">Select a currency…</span>
+              <span className="truncate text-muted-foreground">{tr("Select a currency…")}</span>
             )}
           </span>
           <span aria-hidden className="text-muted-foreground">
@@ -135,8 +137,8 @@ export function SmartCurrencyPicker({
           ref={searchRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search currency or country…"
-          aria-label="Search currency or country"
+          placeholder={tr("Search currency or country…")}
+          aria-label={tr("Search currency or country")}
           className="h-8 w-full rounded-md border bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
@@ -147,8 +149,10 @@ export function SmartCurrencyPicker({
         aria-live="polite"
       >
         {filtered.length === 0
-          ? "No match"
-          : `${filtered.length} ${filtered.length === 1 ? "currency" : "currencies"}${q.trim() ? " match" : " available"} · scroll for all`}
+          ? tr("No match")
+          : q.trim()
+            ? tn(filtered.length, "{{n}} currency matches", "{{n}} currencies match · scroll for all")
+            : tn(filtered.length, "{{n}} currency available", "{{n}} currencies available · scroll for all")}
       </div>
       <div
         className="max-h-72 overflow-auto p-1"
@@ -157,7 +161,7 @@ export function SmartCurrencyPicker({
       >
         {filtered.length === 0 ? (
           <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-            No match.
+            {tr("No match.")}
           </div>
         ) : (
           filtered.map((c) => (
@@ -179,7 +183,7 @@ export function SmartCurrencyPicker({
                 </span>
                 <span className="num w-10 font-medium">{c.code}</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                  {c.name}
+                  {currencyName(c.code)}
                 </span>
                 <span
                   aria-hidden

@@ -20,7 +20,7 @@
  * `onChanged`, so the KPI band and this table cannot disagree.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -34,9 +34,10 @@ import { useToast } from "@/components/ui/toast";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { useList, errMsg } from "@/lib/use-resource";
-import { dateDmy, enumLabel } from "@/lib/format";
+import { dateDmy, labelOf } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import type * as api from "@/lib/masterdata-api";
-import { countryName, obligationLabel, periodLabel } from "./entity-labels";
+import { obligationLabel, periodLabel } from "./entity-labels";
 
 const generateObligations = (entityId: string) =>
   tenant<{ created?: number }>(
@@ -230,7 +231,7 @@ export function FilingCalendar({
             tr("Filing marked done."),
           ),
       });
-      out.push({ key: "waive", label: tr("Waive"), run: () => void waive(o) });
+      out.push({ key: "waive", label: trc("Waive", "filing"), run: () => void waive(o) });
     } else {
       out.push({
         key: "reopen",
@@ -253,7 +254,7 @@ export function FilingCalendar({
 
   const statusCell = (o: api.TaxObligation) => (
     <Pill tone={statusTone(o.status)}>
-      {STATUS_LABEL[o.status] ?? enumLabel(o.status)}
+      {labelOf(STATUS_LABEL, o.status, "filing")}
     </Pill>
   );
   const obligationName = (o: api.TaxObligation) =>

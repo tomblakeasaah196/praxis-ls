@@ -181,7 +181,7 @@ describe("Corporate entities · Public story — where it operates", () => {
     await user.type(screen.getAllByRole("textbox", { name: /label \(en\)/i })[1], "Port-Gentil");
     await user.click(screen.getByRole("button", { name: /save places/i }));
 
-    expect(await screen.findByText(/one place is incomplete/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 place is incomplete/i)).toBeInTheDocument();
     expect(screen.getByText("Pick the country.")).toBeInTheDocument();
     expect(puts).toHaveLength(0);
     // Still on screen, label intact.

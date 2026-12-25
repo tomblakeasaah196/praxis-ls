@@ -18,7 +18,7 @@ module.exports = recordProvider({
   from: "training t",
   columns: ["t.title", "t.location", "t.facilitator"],
   select:
-    "t.training_id AS id, NULL::text AS ref, t.title AS title, NULLIF(concat_ws(' · ', initcap(replace(t.status, '_', ' ')), t.location), '') AS sub, t.status AS status, COALESCE(t.starts_at::date, t.scheduled_on) AS date",
+    "t.training_id AS id, NULL::text AS ref, t.title AS title, t.location AS sub, t.status AS status, COALESCE(t.starts_at::date, t.scheduled_on) AS date",
   order: "t.starts_at DESC NULLS LAST",
   url: (r) => `/hr/training/sessions/${encodeURIComponent(r.id)}`,
 });

@@ -29,7 +29,7 @@ import {
   type FontSlot,
 } from "@/lib/fonts";
 import { cn } from "@/lib/cn";
-import { tr, useLang } from "@/lib/i18n";
+import { screenLang, tr, trIn } from "@/lib/i18n";
 
 /** Sentinel for a stack that matches no library entry. Not a persisted value. */
 const CUSTOM = "__custom__";
@@ -61,18 +61,18 @@ export function FontPicker({
     void loadAllFonts();
   }, []);
 
-  const lang = useLang();
   const selected = fontByValue(value);
   const isCustom = Boolean(value) && !selected;
   const [showAdvanced, setShowAdvanced] = React.useState(isCustom);
 
+  const lang = screenLang();
   const options: SelectOption[] = React.useMemo(() => {
     const out: SelectOption[] = [];
     for (const group of fontGroups(slot)) {
       for (const font of group.fonts) {
         out.push({
           value: font.id,
-          group: tr(group.label),
+          group: trIn(lang, group.label),
           // 15px: the names are the preview, and several of these families
           // (Montserrat, Merriweather) only show their character above the 13px
           // the shell runs at.
@@ -88,30 +88,27 @@ export function FontPicker({
           // back to the option's value, so typing "mer" would not find
           // Merriweather in a fifteen-item list.
           text: font.name,
-          hint: tr(font.note),
+          hint: trIn(lang, font.note),
         });
       }
     }
     if (isCustom) {
       out.push({
         value: CUSTOM,
-        group: tr("Custom"),
+        group: trIn(lang, "Custom"),
         label: (
           <span
             style={{ fontFamily: value, fontSize: 15 }}
             className="truncate"
           >
-            {tr("Custom")}
+            {trIn(lang, "Custom")}
           </span>
         ),
-        text: tr("Custom"),
+        text: trIn(lang, "Custom"),
         hint: value,
       });
     }
     return out;
-    // `lang`: the notes are said in the reader's language, and EN/FR can be
-    // pressed while this is on screen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, isCustom, value, lang]);
 
   return (
@@ -145,11 +142,12 @@ export function FontPicker({
             value={value}
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
-            placeholder='"Acme Grotesk", system-ui, sans-serif'
+            // @french:keep a sample font stack, the same in any language
+            placeholder={'"Acme Grotesk", system-ui, sans-serif'}
             className="font-mono text-xs"
           />
           <p className="text-[11px] text-muted-foreground">
-            {tr("A raw CSS font-family. It only shows where the font is installed or self-hosted; the library above is guaranteed on every device.")}
+            {tr("A raw CSS font-family. It only shows where the font is installed or self-hosted. The library above works on every device.")}
           </p>
         </div>
       ) : disabled ? null : (

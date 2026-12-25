@@ -102,7 +102,7 @@ describe("FileDrop preview", () => {
     expect(screen.queryByTitle("Selected PDF preview")).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
     await waitFor(() => expect(loadPdfjs).toHaveBeenCalled());
-    expect(await screen.findByText("Page 1 / 2")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 2")).toBeInTheDocument();
   });
 
   it("still previews an image with <img>, not the PDF canvas", async () => {

@@ -186,7 +186,7 @@ export function DepartmentSelect({
             <Input
               value={newName}
               aria-label={tr("New department name")}
-              placeholder="Operations"
+              placeholder={tr("Operations")}
               onChange={(e) => {
                 const name = e.target.value;
                 setNewName(name);

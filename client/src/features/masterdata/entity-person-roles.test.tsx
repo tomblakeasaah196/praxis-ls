@@ -296,6 +296,11 @@ describe("Corporate entities · what a share and a limit are priced in (E2E-64),
     expect(form.getByLabelText("Signature Limit (XAF)")).toBeInTheDocument();
   });
 
+  it("opens as active, as the shareholder will be saved", async () => {
+    const { form } = await openForm();
+    expect(form.getByRole("checkbox", { name: "Active" })).toBeChecked();
+  });
+
   it("does not offer the company itself as its own holder", async () => {
     const { user, form } = await openForm();
     await user.click(form.getByRole("combobox", { name: "Held by One of Our Entities" }));

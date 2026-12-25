@@ -19,7 +19,7 @@
  * client portals sees the client logins without their buttons.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { screenLang, tr, trIn, tv } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
@@ -107,6 +107,7 @@ export function PortalAccessPage() {
     [portalUsers],
   );
 
+  const lang = screenLang();
   const logins: Login[] = React.useMemo(
     () =>
       (rows || [])
@@ -123,20 +124,20 @@ export function PortalAccessPage() {
             email,
             name: login && login.full_name ? String(login.full_name) : null,
             clientId,
-            clientName: clientId ? (g.client_name ? cell(g.client_name) : tr("Client")) : null,
+            clientName: clientId ? (g.client_name ? cell(g.client_name) : trIn(lang, "Client")) : null,
             ends: g.expires_at ? String(g.expires_at) : null,
             ended,
             signIn: ended
-              ? { tone: "bad" as const, label: tr("Access Ended") }
+              ? { tone: "bad" as const, label: trIn(lang, "Access Ended") }
               : !login
-                ? { tone: "warn" as const, label: tr("No Sign-In Yet") }
+                ? { tone: "warn" as const, label: trIn(lang, "No Sign-In Yet") }
                 : !last
-                  ? { tone: "blue" as const, label: tr("Invitation Sent") }
+                  ? { tone: "blue" as const, label: trIn(lang, "Invitation Sent") }
                   // @prose:keep a date makes it a sentence, not a name; same words as Client Portal People
-                  : { tone: "ok" as const, label: tv("Last signed in {{date}}", { date: dateFmt(last) }) },
+                  : { tone: "ok" as const, label: trIn(lang, "Last signed in {{date}}", { date: dateFmt(last) }) },
           };
         }),
-    [rows, loginByEmail],
+    [rows, loginByEmail, lang],
   );
 
   const counts = React.useMemo(

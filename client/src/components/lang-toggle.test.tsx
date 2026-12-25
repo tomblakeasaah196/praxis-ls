@@ -15,7 +15,7 @@ vi.mock("@/lib/language-sync", () => ({
   },
 }));
 
-import { LangToggle } from "./lang-toggle";
+import { LangToggle, SignInLangToggle } from "./lang-toggle";
 
 const button = () => document.querySelector<HTMLButtonElement>("[data-lang-toggle]")!;
 const flagOf = (el: Element) => el.querySelector("[data-flag]")?.getAttribute("data-flag");
@@ -61,5 +61,18 @@ describe("the language button", () => {
     render(<LangToggle />);
     enter(button(), "touch");
     expect(screen.queryByRole("button", { name: "Français" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the same button before anybody has signed in", () => {
+  it("shows the language of the page and its flag, and a click switches the page", () => {
+    render(<SignInLangToggle className="login-lang" />);
+    const press = screen.getByRole("button", { name: "EN, English. Passer en français" });
+    expect(flagOf(press)).toBe("gb");
+    fireEvent.click(press);
+    expect(i18n.language).toBe("fr");
+    expect(flagOf(screen.getByRole("button", { name: "FR, Français. Switch to English" }))).toBe("fr");
+    // Nobody is signed in, so there is no account to save it to yet.
+    expect(mock.choose).not.toHaveBeenCalled();
   });
 });

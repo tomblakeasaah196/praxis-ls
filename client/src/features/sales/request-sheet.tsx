@@ -178,7 +178,7 @@ export function LostDialog({
     }
     const ok = await confirm({
       title: tv("Mark {{request}} Lost?", { request: label }),
-      body: `${lostReasonLabel(code)}${reason.trim() ? `: ${reason.trim()}` : ""}. ${tr("A lost request cannot be reopened.")}`,
+      body: `${reason.trim() ? tv("{{label}}: {{value}}", { label: lostReasonLabel(code), value: reason.trim() }) : lostReasonLabel(code)}. ${tr("A lost request cannot be reopened.")}`,
       confirmLabel: tr("Mark Lost"),
       destructive: true,
     });

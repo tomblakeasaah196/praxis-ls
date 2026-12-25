@@ -213,7 +213,7 @@ async function tellOwner(client, { userId, request, lead, dossier, onFile, clien
   // the French line says what to do and the bell keeps the reason.
   const items = [
     clientError ? [left[0], "Créez la fiche client à la main\u00a0: elle n'a pas pu être créée automatiquement."] : null,
-    dossierError ? [left[left.length - 1], "Le dossier d'exploitation n'est pas encore ouvert."] : null,
+    dossierError ? [left[left.length - 1], "Le dossier d'opérations n'est pas encore ouvert."] : null,
     dossierError ? ["Press Open File on the request when this is settled.", "Ouvrez-le depuis la demande quand le point ci-dessus est réglé."] : null,
     draftNote,
   ].filter(Boolean);

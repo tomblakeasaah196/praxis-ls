@@ -40,7 +40,7 @@
 
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import i18n from "i18next";
+import { holdLang } from "@/lib/i18n";
 import { tenant, tenantBlob } from "@/lib/api-client";
 import { useBranding } from "@/app/branding/branding-context";
 import { DocumentPreview } from "@/components/document-preview";
@@ -269,11 +269,7 @@ export function SignPage() {
   const documentPath = `/public/sign/${encodeURIComponent(token)}/document`;
   // The parts shared with the app (the page viewer, the uploader) take their
   // words from the app's language, which is this page's while it is open.
-  React.useEffect(() => {
-    const before = i18n.language;
-    void i18n.changeLanguage(lang);
-    return () => void i18n.changeLanguage(before);
-  }, [lang]);
+  React.useEffect(() => holdLang(lang), [lang]);
   const toggleLang = () => {
     const next = new URLSearchParams(query);
     next.set("lang", lang === "fr" ? "en" : "fr");

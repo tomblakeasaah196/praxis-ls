@@ -11,7 +11,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 module.exports = recordProvider({
   type: "purchase_order",
   module: "MOD-60",
-  label: { en: "Purchase orders", fr: "Bons de commande" },
+  label: { en: "Purchase orders", fr: "Commandes fournisseurs" },
   route: "/procurement/purchase-orders",
   from: "purchase_order po LEFT JOIN supplier_master s ON s.supplier_id = po.supplier_id",
   columns: ["po.doc_number", "po.supplier_name", "s.name"],

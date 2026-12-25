@@ -30,7 +30,7 @@ import { useResource } from "@/lib/use-resource";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { groupTypes, teuOf, typeLabel } from "@/lib/container-types";
 import { getDossierContainers } from "@/lib/operations-api";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, tn } from "@/lib/i18n";
 import { num } from "@/lib/format";
 
 /** `label` rides along so the calling form can show what was picked without
@@ -182,7 +182,7 @@ export function EquipmentStep({
                       {typeLabel(t)}
                       {t.extra?.teu ? (
                         <span className="ml-1 micro text-muted-foreground">
-                          {t.extra.teu} TEU
+                          {tv("{{n}} TEU", { n: num(t.extra.teu) })}
                         </span>
                       ) : null}
                     </label>
@@ -207,8 +207,8 @@ export function EquipmentStep({
           {value.length === 0
             ? tr("Nothing selected")
             : [
-                value.length === 1 ? tr("1 line") : tv("{{n}} lines", { n: value.length }),
-                totalTeu ? `${num(Math.round(totalTeu * 100) / 100)} TEU` : null,
+                tn(value.length, "{{n}} line", "{{n}} lines"),
+                totalTeu ? tv("{{n}} TEU", { n: num(Math.round(totalTeu * 100) / 100) }) : null,
               ].filter(Boolean).join(" · ")}
         </p>
         <div className="flex gap-2">

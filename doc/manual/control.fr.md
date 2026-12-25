@@ -1,5 +1,5 @@
 ---
-title: Control
+title: Contrôle
 summary: Qui travaille dans Praxis et ce que chacun peut faire, qui approuve quoi et dans quel ordre, les alertes de conformité, les personnes extérieures à votre entreprise qui se connectent, la trace de tout ce qui a été fait et ce que coûte Praxis AI.
 ---
 
@@ -121,7 +121,7 @@ qui peut attendre une décision, par exemple une demande de congé, une paie ou 
 | **Status** (« Statut ») | **On** (« Activé »), **Off** (« Désactivé ») ou **No Chain Yet** |
 | **Waiting** (« En attente ») | Combien de demandes s'y trouvent en ce moment |
 | **Needs No Approval** (« Aucune approbation ») | Désactive l'événement ([Désactiver ou réactiver l'approbation](#ctl-chain-none)) |
-| **No Approval Needed** (« Aucune approbation requise ») | Sous la liste : les événements qui passent sans contrôle, chacun avec **Needs Approval** (« Demande une approbation ») |
+| **No Approval Needed** (« Aucune approbation requise ») | Sous la liste : les événements qui passent sans contrôle, chacun avec **Needs Approval** (« Exiger une approbation ») |
 
 Un circuit s'applique dans LIVE comme dans TEST. Une modification enregistrée dans LIVE est copiée dans TEST.
 
@@ -187,7 +187,7 @@ qu'il n'est pas réactivé.
 > **Important:** À partir de là, cet événement passe sans que personne ne le contrôle. Les demandes qui
 > attendent déjà gardent leurs approbations. L'Audit Log enregistre qui l'a désactivé.
 
-Pour le contrôler à nouveau, appuyez sur **Needs Approval** (« Demande une approbation ») sur sa ligne sous
+Pour le contrôler à nouveau, appuyez sur **Needs Approval** (« Exiger une approbation ») sur sa ligne sous
 **No Approval Needed** (« Aucune approbation requise »). Son circuit s'ouvre, désactivé, pour que vous le
 relisiez avant de l'activer. Un événement sans circuit a **Set Up Chain** (« Configurer le circuit »), qui en
 crée un sans étape.
@@ -255,7 +255,7 @@ Les gravités, de la pire à la plus légère : **Hard Block** (« Blocage ferme
 
 Quand une règle ne s'applique pas, par exemple une attestation fiscale dont un client est exempté :
 
-1. Sur la carte, ouvrez son menu et appuyez sur **Waive** (« Dispenser »).
+1. Sur la carte, ouvrez son menu et appuyez sur **Waive** (« Accorder une dispense »).
 2. Dites pourquoi, en quelques mots, et appuyez sur **Waive Flag**.
 
 L'alerte passe dans **Waived**, avec votre motif et votre nom, et l'Audit Log l'enregistre. Dans **Waived**,

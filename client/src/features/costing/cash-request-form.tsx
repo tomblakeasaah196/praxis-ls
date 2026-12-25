@@ -15,6 +15,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { tr } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -138,7 +139,7 @@ export function CostingGatePanel({
 
   /* ── 3, 4 in My Requests: where it is, and who has it ────────────────── */
   if (self) {
-    const holder = gate.awaiting?.name || gate.awaiting?.role_name || null;
+    const holder = gate.awaiting?.name || roleName(gate.awaiting?.role_name) || null;
     return (
       <Callout tone="warn" title={`${tr("The costing is not approved yet")} · ${ref}`}>
         {c.status === "DRAFT"
@@ -183,7 +184,7 @@ export function CostingGatePanel({
   /* ── 4. Sitting in somebody's queue ─────────────────────────────────── */
   const who =
     gate.awaiting?.name ||
-    gate.awaiting?.role_name ||
+    roleName(gate.awaiting?.role_name) ||
     (gate.stage === "VALIDATION" ? tr("the validator") : tr("the approver"));
   return (
     <Callout tone="warn" title={`${tr("Waiting on")} ${who} · ${ref}`}>

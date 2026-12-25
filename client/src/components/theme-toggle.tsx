@@ -26,8 +26,8 @@ export function ThemeToggle() {
   return (
     <button
       onClick={toggle}
-      title={tv("Theme: {{name}} (click to switch)", { name: label })}
-      aria-label={tv("Theme: {{name}}. Click to switch.", { name: label })}
+      title={tv("Theme: {{label}} (click to switch)", { label })}
+      aria-label={tv("Theme: {{label}}. Click to switch.", { label })}
       className="flex h-9 w-9 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-accent hover:text-accent-foreground"
     >
       {dark ? <MoonIcon /> : <SunIcon />}

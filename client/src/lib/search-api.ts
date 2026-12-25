@@ -20,6 +20,8 @@ export type RecordHit = {
   title: string | null;
   title_fr: string | null;
   sub: string | null;
+  /** The second line in French, where the server writes it in both languages (Help). */
+  sub_fr?: string | null;
   status: string | null;
   amount: number | null;
   currency: string | null;

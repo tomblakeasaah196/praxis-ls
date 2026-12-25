@@ -1,0 +1,111 @@
+/**
+ * The server and the shared rules write English; the screen says it in French
+ * (lib/server-words.ts). What is held here: a sentence is recognised with its
+ * value in it, one nobody translated is shown as it came, and what the forms'
+ * own library says about a real rule reads as a sentence.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+import i18n from "./i18n";
+import { fr } from "./i18n-dict";
+import { fieldSentence, serverWords } from "./server-words";
+
+/** French writes a thin space before « : »; a test types an ordinary one. */
+const plain = (text?: string | null) => (text ?? "").replace(/\u202f/g, " ");
+const said = (text: string) => plain(serverWords(text));
+
+afterEach(() => void i18n.changeLanguage("en"));
+
+describe("in English", () => {
+  it("passes a sentence on as it came, and names the field in front of a bare rule", () => {
+    expect(serverWords("Still offline.")).toBe("Still offline.");
+    expect(fieldSentence("lines.0.unit_price", "Expected number, received string")).toBe("Unit price: expected number, received string.");
+    expect(fieldSentence("client_id", "Required")).toBe("Client is required.");
+    expect(fieldSentence("amount", "must be positive")).toBe("Amount must be positive.");
+  });
+});
+
+describe("in French", () => {
+  beforeEach(() => void i18n.changeLanguage("fr"));
+
+  it("finds a sentence with or without its full stop, and with a small first letter", () => {
+    expect(said("Still offline.")).toBe("Toujours hors ligne.");
+    expect(said("Still offline")).toBe("Toujours hors ligne.");
+    expect(said("still offline")).toBe("Toujours hors ligne.");
+  });
+
+  it("finds one whose value was filled in before it was sent", () => {
+    expect(said("String must contain at least 8 character(s)")).toMatch(/8 caractères/);
+  });
+
+  it("writes an amount as the server sends it, kept on one line, and a small one too", () => {
+    const said = serverWords("This credit note comes to 59,625\u00a0XAF with its VAT, and only 500\u00a0XAF of INV-12 is left to credit. Lower its lines, then post it again.");
+    expect(said.replace(/\s/g, " ")).toMatch(/^Cet avoir s'élève à 59 625 XAF TVA comprise, et il ne reste que 500 XAF/);
+  });
+
+  it("writes a rate with a comma, and leaves an address of numbers alone", () => {
+    expect(said("Number must be greater than 0.87")).toMatch(/0,87/);
+    expect(said("Number must be greater than 10.0.0.1")).not.toMatch(/0,0/);
+  });
+
+  it("writes an amount as a French reader does, and leaves a name alone", () => {
+    const key = "Number must be greater than {{n}}";
+    expect((fr.strings as Record<string, string>)[key]).toContain("{{n}}");
+    expect(said("Number must be greater than 1,234,567.50")).toMatch(/1\s234\s567,50/);
+  });
+
+  it("says each of the app's own words in a list, however many there are", () => {
+    expect(said("An entity cannot go from Draft to Deactivated. From Draft it can move to Pending Review, Active or Archived."))
+      .toBe("Le statut d'une entité ne peut pas passer de « Brouillon » à « Désactivé ». Depuis « Brouillon », il peut devenir : À vérifier, Actif ou Archivé.");
+    expect(said("An entity cannot go from Suspended to Draft. From Suspended it can move to Active.")).toMatch(/il peut devenir : Actif\.$/);
+  });
+
+  it("leaves a name the company chose as it wrote it, with the \"and\" it holds", () => {
+    const left = (names: string) =>
+      /^Non facturés aux clients : (.*)\. Retirez/.exec(said(`${names} are not billed to clients. Remove them from this quotation. The costing still counts them as our cost.`))?.[1];
+    expect(left("Crane and Lifting, Frais de grue and Péage")).toBe("Crane and Lifting, Frais de grue et Péage");
+    expect(left("Crane and Lifting and Office Supplies and Furniture")).toBe("Crane and Lifting and Office Supplies and Furniture");
+  });
+
+  it("takes only the server's own \"and\" for the end of a list, and never one in a name or in what was typed for it", () => {
+    const toFill = (names: string) => /^Reste à renseigner : (.*)\.$/.exec(said(`Still to fill in: ${names}.`))?.[1];
+    expect(toFill("Volume (CBM), Crane and Lifting and 2 more")).toBe("Volume (m³), Crane and Lifting et 2 de plus");
+    expect(toFill("Commodity, Length and Width")).toBe("Marchandise, Length and Width");
+    const toPin = (places: string) => /^À placer sur la carte : (.*)\.$/.exec(said(`Pin on the map: ${places}.`))?.[1];
+    expect(toPin("Delivery Address (Akwa and Bonanjo)")).toBe("Adresse de livraison (Akwa and Bonanjo)");
+    expect(toPin("Place of Delivery (Bonapriso), Delivery Address (Akwa, Bali and Bonanjo) and 2 more"))
+      .toBe("Lieu de livraison (Bonapriso), Adresse de livraison (Akwa, Bali and Bonanjo) et 2 de plus");
+    expect(said("Commodity and Guarding (day and night) are not billed to clients. Remove them from this invoice. The costing still counts them as our cost."))
+      .toMatch(/^Non facturés aux clients : Marchandise et Guarding \(day and night\)\./);
+  });
+
+  it("shows a sentence nobody translated as it came, never half of it", () => {
+    for (const english of ["The moon is in the wrong place today.", "Number must be greater than what the budget allows. Ask the owner."])
+      expect(serverWords(english)).toBe(english);
+    expect(serverWords(undefined)).toBeUndefined();
+    expect(serverWords("")).toBe("");
+  });
+
+  it("says in French everything the forms' library can say", () => {
+    const rules: [z.ZodType, unknown][] = [
+      [z.string(), 3], [z.string(), undefined], [z.number(), "x"], [z.number().int(), 1.5], [z.boolean(), "x"], [z.array(z.string()), "x"],
+      [z.object({ a: z.string() }), "x"], [z.string().min(1), ""], [z.string().min(3), "a"], [z.string().max(3), "abcdef"], [z.string().length(2), "a"],
+      [z.number().positive(), -1], [z.number().min(5), 1], [z.number().max(5), 9], [z.array(z.string()).min(1), []], [z.array(z.string()).max(1), ["a", "b"]],
+      [z.string().email(), "x"], [z.string().url(), "x"], [z.string().uuid(), "x"], [z.enum(["A", "B"]), "C"], [z.literal("A"), "B"],
+      [z.strictObject({ a: z.string() }), { a: "x", b: 1 }], [z.string().datetime(), "x"], [z.string().regex(/^a$/), "b"], [z.number().multipleOf(5), 3],
+    ];
+    const english = rules.map(([rule, value]) => rule.safeParse(value).error?.issues[0]?.message ?? "no error");
+    expect(english).not.toContain("no error");
+    expect(english.filter((message) => serverWords(message) === message)).toEqual([]);
+  });
+
+  it("names the field, then says what is wrong with it", () => {
+    expect(plain(fieldSentence("lines.0.unit_price", "Expected number, received string"))).toBe("Prix unitaire : un nombre est attendu.");
+    expect(plain(fieldSentence("currency", "Required"))).toBe("Devise : obligatoire.");
+  });
+
+  it("says the whole of it in English when the field, or what is wrong with it, has no French", () => {
+    expect(fieldSentence("moon_phase", "Required")).toBe("Moon phase is required.");
+    expect(fieldSentence("currency", "must match the moon")).toBe("Currency must match the moon.");
+  });
+});

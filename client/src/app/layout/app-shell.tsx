@@ -76,6 +76,7 @@ import { setAppBadge } from "@/lib/app-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LangChoice, LangToggle } from "@/components/lang-toggle";
 import { navT, tr, tv } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { getMode, setMode, resolved } from "@/lib/theme-mode";
 import { ClockPunchChip, ClockPunchProvider } from "@/components/clock-punch";
 import { openInstallUi, isStandalone } from "@/lib/pwa-install";
@@ -450,7 +451,7 @@ function UserMenu({
     tr("Account")
   ).replace(/[._-]+/g, " ");
   const email = user?.email || "";
-  const role = user?.role || tr("Member");
+  const role = roleName(user?.role) || tr("Member");
   // "Share the app" (tenant review 29 Sep 2026, item 1.9): the workspace's
   // address to copy, send on WhatsApp or scan — installing it needs nobody to
   // explain where the app lives any more.
@@ -687,7 +688,7 @@ function SidebarLinks({ onNavigate }: { onNavigate: () => void }) {
                       className={childLink}
                     >
                       <CIcon />
-                      <span>{it.label}</span>
+                      <span>{navT(t, it.label)}</span>
                     </NavLink>
                   );
                 })}
@@ -1096,7 +1097,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label={tr("Search")}
-                title={navT(t, "Search (⌘K)")}
+                title={tr("Search (⌘K)")}
                 className="wco-touch flex min-w-[40px] items-center justify-center rounded-lg border bg-accent/40 text-muted-foreground transition-colors hover:text-foreground lg:h-auto lg:min-w-0 lg:justify-start lg:gap-2 lg:px-3 lg:py-1.5"
               >
                 <SearchIcon width={16} height={16} />

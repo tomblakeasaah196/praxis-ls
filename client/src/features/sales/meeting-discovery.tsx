@@ -202,7 +202,7 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
         const key = section.section_key;
         const recording = dictation.recording === key;
         const pending = dictation.pending === key;
-        const label = readerName(section.label_en, section.label_fr) || tr(enumLabel(key));
+        const label = readerName(section.label_en, section.label_fr) || enumLabel(key.toUpperCase());
         return (
           <Panel
             key={key}

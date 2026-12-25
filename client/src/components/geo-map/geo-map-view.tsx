@@ -30,6 +30,7 @@ const MAX_ZOOM = 19;
 /** A single spot opens at street level, not at country level. */
 const SINGLE_ZOOM = 16;
 
+// @french:keep the credit line the map providers ask for, word for word
 const ATTRIBUTION =
   'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> | ' +
   '<a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> ' +

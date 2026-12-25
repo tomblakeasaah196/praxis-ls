@@ -25,6 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { deliveryLines, type DeliveryPerson } from "./client-message-delivery";
+import { serverWords } from "@/lib/server-words";
 
 export type { DeliveryPerson, DeliveryState } from "./client-message-delivery";
 
@@ -84,7 +85,7 @@ export function SendByEmailDialog({
     const body = { recipients: [...picked], request_key: key };
     const ok = clientPortal.messageEmail.safeParse(body);
     if (!ok.success) {
-      setError(ok.error.issues[0]?.message || tr("Choose who receives it."));
+      setError(serverWords(ok.error.issues[0]?.message) || tr("Choose who receives it."));
       return;
     }
     setBusy(true);

@@ -35,6 +35,7 @@ const path = require("node:path");
 const { parseChapter } = require("../../packages/shared/guide/parse");
 const src = require("./sources");
 const { dropClockReminder } = require("../video/quiet-reminder");
+const { inEnglish, launch, localArgs } = require("../video/browser");
 
 /** The fixed clock every picture is taken at (§6.1): 01/12/2026, 10:00 in Douala. */
 const CLOCK = new Date("2026-12-01T10:00:00+01:00");
@@ -412,6 +413,7 @@ async function takeOne(browser, ctx, item, spec, device) {
     // not from CLOCK, so it drew over every retake after the start time
     // (10/12/2026). Dropped from this browser only: scripts/video/quiet-reminder.js.
     await dropClockReminder(context);
+    await inEnglish(context);
     await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
     // The pictures are of a Windows PC and an Android phone (UA above), and
     // both have their own sign-in (Windows Hello, the screen lock). Headless
@@ -566,7 +568,6 @@ async function main() {
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 
-  const { launch, localArgs } = require("../video/browser");
   // At device scale 2 a recent Chromium paints only a quarter of a sandboxed frame it runs in a process of
   // its own: the signature card on Email Setup was cut off half way across and half way down.
   const browser = await launch({ args: [...localArgs(ground.ORIGIN, config.PORT), "--disable-features=IsolateSandboxedIframes"] });

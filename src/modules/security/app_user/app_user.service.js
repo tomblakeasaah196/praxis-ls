@@ -53,6 +53,7 @@ const imagePipeline = require("../../../services/image-pipeline.service");
 const qr = require("../../../services/signatures/qr");
 const passwordPolicy = require("../../../shared/security/password-policy");
 const notificationRepo = require("../../notification/notification.repo");
+const { languageForSignIn } = require("../../preference/preference.service");
 const repo = require("./app_user.repo");
 const events = require("./app_user.events");
 const sessionPolicy = require("./session-policy");
@@ -261,6 +262,7 @@ async function issueSessionTokens(client, user, { ip, userAgent, environment, me
   const aiFeatures = await resolveAiFeatures(client);
   const channels = await resolveChannels(client);
   const hasQuickPin = await quickPinFlag(client, user.user_id);
+  const language = await languageForSignIn(client, user.user_id);
 
   return {
     access_token: accessToken,
@@ -268,7 +270,7 @@ async function issueSessionTokens(client, user, { ip, userAgent, environment, me
     token_type: "Bearer",
     expires_in: config.JWT_ACCESS_TTL,
     ...sessionClock(remaining),
-    user: { user_id: user.user_id, email: user.email, display_name: user.full_name, ai_enabled: aiEnabled, ai_features: aiFeatures, channels, has_quick_pin: hasQuickPin },
+    user: { user_id: user.user_id, email: user.email, display_name: user.full_name, ai_enabled: aiEnabled, ai_features: aiFeatures, channels, has_quick_pin: hasQuickPin, ...language },
   };
 }
 
@@ -960,6 +962,8 @@ async function me(client, user) {
     hidden_fields: user.is_ceo ? [] : await identityCache.getMaskedFieldKeys(client, user.user_id),
     // The sign-in and lock screens offer the PIN on any device where this is true.
     has_quick_pin: await quickPinFlag(client, user.user_id),
+    // EN or FR as they chose it, and what the app is in for them until they do.
+    ...(await languageForSignIn(client, user.user_id)),
   };
 }
 

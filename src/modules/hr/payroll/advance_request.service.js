@@ -428,7 +428,10 @@ async function askFinance(client, advanceId, actor) {
   }
 }
 
-/** The approval as its employee reads it: their language, the month in words (PAY-32). */
+/**
+ * The approval as its employee reads it: their language, the month in words (PAY-32).
+ * @french:keep both languages are written here
+ */
 function approvedNotice(r, lang) {
   const amount = moneyText(r.amount, r.currency, lang);
   const month = monthLabel(r.first_period_code, lang);

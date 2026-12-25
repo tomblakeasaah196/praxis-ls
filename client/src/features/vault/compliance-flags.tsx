@@ -29,7 +29,7 @@ import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/lib/route-access";
 import { useLiveNotifications } from "@/lib/use-live-notifications";
 import { dateFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { AddDocumentModal } from "@/features/masterdata/party-360";
 import {
   getBoard,
@@ -118,7 +118,7 @@ export function ComplianceFlagsPage() {
               value={section}
               onChange={setSection}
               options={[
-                { value: "flags", label: tr("Flags") },
+                { value: "flags", label: trc("Flags", "compliance") },
                 { value: "waived", label: tr("Waived") },
                 { value: "rules", label: tr("Rules") },
               ]}

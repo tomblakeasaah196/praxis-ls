@@ -19,8 +19,8 @@ export type AccessTarget =
   | { family: AccessFamily }
   | { all: true };
 
-/** The six families, in the ribbon's order, under the ribbon's own names
- *  (which the ribbon does not translate, so neither does this). */
+/** The six families, in the ribbon's order, under the ribbon's own names. Draw
+ *  one with `navT(t, label)`, as the ribbon does. */
 const FAMILY_ORDER: AccessFamily[] = ["monitor", "engage", "fulfill", "transact", "empower", "configure"];
 export const FAMILIES: { key: AccessFamily; label: string }[] = FAMILY_ORDER.map((key) => ({
   key,

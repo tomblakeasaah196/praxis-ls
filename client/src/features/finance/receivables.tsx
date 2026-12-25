@@ -25,7 +25,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { useFocusRow } from "@/lib/use-focus-row";
-import { money, dateFmt, todayISO, enumLabel } from "@/lib/format";
+import { money, dateFmt, todayISO, labelOf } from "@/lib/format";
 import type { Client, Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/finance-api";
 import { PaymentProofQueue } from "@/features/portal/client-portal-staff";
@@ -47,7 +47,7 @@ const METHOD_NAME: Record<string, string> = {
   MOBILE_MONEY: "Mobile Money",
   CHEQUE: "Cheque",
 };
-const methodName = (m?: string | null) => tr(METHOD_NAME[String(m || "").toUpperCase()] ?? enumLabel(m));
+const methodName = (m?: string | null) => labelOf(METHOD_NAME, String(m || "").toUpperCase());
 const nameMap = (rows: Client[] | null) => {
   const m: Record<string, string> = {};
   (rows || []).forEach((c) => {

@@ -70,6 +70,7 @@ import { canRenew, stepQuestion } from "./contract-state";
 import { ContractStatus } from "./contract-status";
 import { DRAFT_FIELD, KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "./contract-vocab";
 import { UploadSigned } from "./contract-upload";
+import { serverWords } from "@/lib/server-words";
 
 const DOC_TYPE = "EMPLOYMENT_CONTRACT";
 /** The reasons a person's signature on a contract is given under. */
@@ -207,10 +208,10 @@ function ReviewStrip({
                 className="text-left underline-offset-2 hover:underline"
                 onClick={() => onField(w.field as string)}
               >
-                {w.message}
+                {serverWords(w.message)}
               </button>
             ) : (
-              <span>{w.message}</span>
+              <span>{serverWords(w.message)}</span>
             )}
             {w.fix && (
               <AccessLink

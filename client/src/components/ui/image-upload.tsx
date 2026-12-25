@@ -27,7 +27,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { fileSizeFmt } from "@/lib/format";
-import { tr, tv, useLang } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload, type UploadItem } from "@/lib/use-upload";
@@ -266,12 +266,7 @@ export function FilePicker({
   const pasteTargetRef = React.useRef<HTMLSpanElement>(null);
   const [pasteArmed, setPasteArmed] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
-  const lang = useLang();
-  const pasteCopy = React.useMemo(
-    () => pasteControlCopy(accept, variant),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the copy is words
-    [accept, variant, lang],
-  );
+  const pasteCopy = pasteControlCopy(accept, variant);
 
   // ONE listener for the ONE clipboard: a capture-phase `paste` on window sees
   // a paste into any focusable element and, when the clipboard holds a file the
