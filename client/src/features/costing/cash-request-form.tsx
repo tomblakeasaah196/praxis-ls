@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -29,6 +29,7 @@ import { money } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/costing-api";
 import { COSTING_BASE } from "./costing-model";
+import { DISBURSEMENT_METHODS, methodLabel } from "./cash-request-model";
 
 /* ── The costing gate, inside the cash-request dialog (12774) ───────────────
  *
@@ -131,7 +132,7 @@ export function CostingGatePanel({
     return (
       <Callout tone="ok" title={`${tr("Budget approved")} · ${ref}`}>
         {c.total_ttc !== null
-          ? `${tr("This file's costing is approved for")} ${money(c.total_ttc)}. ${tr("Its lines load into the worksheet.")}`
+          ? tv("This file's costing is approved for {{amount}}. Its lines load into the worksheet.", { amount: money(c.total_ttc) })
           : tr("Its lines load into the worksheet.")}
       </Callout>
     );
@@ -145,7 +146,7 @@ export function CostingGatePanel({
         {c.status === "DRAFT"
           ? tr("It has to be validated and approved before this request can be funded. Ask whoever prepares it to submit it.")
           : holder
-            ? `${tr("It is waiting on")} ${holder}. ${tr("You can raise the request now; it is paid once the costing is approved.")}`
+            ? tv("It is waiting on {{holder}}. You can raise the request now; it is paid once the costing is approved.", { holder })
             : tr("You can raise the request now; it is paid once the costing is approved.")}
       </Callout>
     );
@@ -187,7 +188,7 @@ export function CostingGatePanel({
     roleName(gate.awaiting?.role_name) ||
     (gate.stage === "VALIDATION" ? tr("the validator") : tr("the approver"));
   return (
-    <Callout tone="warn" title={`${tr("Waiting on")} ${who} · ${ref}`}>
+    <Callout tone="warn" title={`${tv("Waiting on {{who}}", { who })} · ${ref}`}>
       <p className="mb-2">
         {gate.stage === "VALIDATION"
           ? tr("The costing has been submitted and is waiting to be validated.")
@@ -213,7 +214,7 @@ export function CostingGatePanel({
             "Show how many more times they have please." */}
         <span className="micro">
           {left > 0
-            ? `${left} ${left === 1 ? tr("reminder") : tr("reminders")} ${tr("left today")} (${tr("max")} ${limit})`
+            ? tn(left, "{{n}} reminder left today (max {{max}})", "{{n}} reminders left today (max {{max}})", { max: limit })
             : tr("No reminders left today. The count resets tomorrow.")}
         </span>
       </div>
@@ -366,11 +367,11 @@ export function CashRequestForm({
       open
       onClose={onClose}
       size="lg"
-      title={self ? tr("New Payment Request") : "New Cash Request"}
+      title={self ? tr("New Payment Request") : tr("New Cash Request")}
       description={
         self
           ? tr("Ask Finance to pay for something: for an operations file you work on, or for the office.")
-          : "Request an advance against an operations file budget."
+          : tr("Request an advance against an operations file budget.")
       }
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -380,15 +381,15 @@ export function CashRequestForm({
               value={category}
               onChange={(e) => setCategory(e.target.value as "OPS" | "OVH")}
             >
-              <option value="OPS">Operations</option>
-              <option value="OVH">Overhead</option>
+              <option value="OPS">{tr("Operations")}</option>
+              <option value="OVH">{tr("Overhead")}</option>
             </Select>
           </Field>
           <Field label={tr("Beneficiary")}>
             <Input
               value={beneficiary}
               onChange={(e) => setBeneficiary(e.target.value)}
-              placeholder="Who is paid"
+              placeholder={tr("Who is paid")}
             />
           </Field>
           {category === "OPS" ? (
@@ -402,7 +403,7 @@ export function CashRequestForm({
                 >
                   <Select value={dossierId} onChange={(e) => setDossierId(e.target.value)}>
                     <option value="">
-                      {(myFiles.data || []).length ? tr("Choose a file") : tr("No file of yours is open")}
+                      {(myFiles.data || []).length ? trc("Choose a file", "dossier") : tr("No file of yours is open")}
                     </option>
                     {(myFiles.data || []).map((f) => (
                       <option key={f.dossier_id} value={f.dossier_id}>
@@ -451,7 +452,7 @@ export function CashRequestForm({
           <Input
             value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
-            placeholder="Instructions that print on the request"
+            placeholder={tr("Instructions that print on the request")}
           />
         </Field>
         {/* §3.5 — the disbursement method and its conditional fields (legacy
@@ -459,7 +460,7 @@ export function CashRequestForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Disbursement Method")}
-            hint="Required before the request can be submitted"
+            hint={tr("Required before the request can be submitted")}
           >
             <Select
               value={method}
@@ -469,10 +470,9 @@ export function CashRequestForm({
               }}
             >
               <option value="">—</option>
-              <option value="CASH">Cash</option>
-              <option value="BANK">Bank transfer</option>
-              <option value="CHEQUE">Cheque</option>
-              <option value="MOMO">Mobile money</option>
+              {DISBURSEMENT_METHODS.map((m) => (
+                <option key={m} value={m}>{methodLabel(m)}</option>
+              ))}
             </Select>
           </Field>
           {method === "BANK" && (
@@ -534,7 +534,7 @@ export function CashRequestForm({
           busy={busy}
           disabled={busy}
           onCancel={onClose}
-          saveLabel="Create & open worksheet"
+          saveLabel={tr("Create & open worksheet")}
         />
       </form>
     </Modal>

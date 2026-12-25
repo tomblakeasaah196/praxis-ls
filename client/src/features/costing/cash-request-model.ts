@@ -19,7 +19,7 @@
  * figures the server tests use. If they ever drift, the screen tells somebody
  * they are inside their budget and the approval refuses them.
  */
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import * as api from "@/lib/costing-api";
 
@@ -40,8 +40,21 @@ const STATUS_LABEL: Record<string, string> = {
   REJECTED: "Rejected",
 };
 
+/** The word agrees with « demande »: the same status on a costing or an
+ *  invoice is masculine in French, so these ask for the request's own words. */
 export const statusLabel = (s?: string | null) =>
-  tr(STATUS_LABEL[String(s || "")] || String(s || "—"));
+  trc(STATUS_LABEL[String(s || "")] || String(s || "—"), "request");
+
+/** How the money leaves, in the reader's words. */
+const METHOD_LABEL: Record<api.DisbursementMethod, string> = {
+  CASH: "Cash",
+  BANK: "Bank transfer",
+  CHEQUE: "Cheque",
+  MOMO: "Mobile money",
+};
+export const DISBURSEMENT_METHODS = Object.keys(METHOD_LABEL) as api.DisbursementMethod[];
+export const methodLabel = (m?: string | null) =>
+  tr(METHOD_LABEL[m as api.DisbursementMethod] || String(m || "—"));
 
 const STATUS_TONE: Record<string, Tone> = {
   DRAFT: "mute",
@@ -251,7 +264,7 @@ export const toPayload = (l: LineDraft): api.CashLine => ({
   cash_request_line_id: l.cash_request_line_id,
   costing_line_id: l.costing_line_id,
   dictionary_item_id: l.dictionary_item_id,
-  label: l.label || "Line",
+  label: l.label || tr("Line"),
   // Coerced again on the way out. The entry points above are the real fix;
   // this is the edge where a regression becomes a 422 in somebody's face
   // rather than a wrong pixel, so it is guarded twice on purpose.

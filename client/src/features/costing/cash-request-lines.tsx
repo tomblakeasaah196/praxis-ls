@@ -31,7 +31,7 @@ import { Panel } from "@/components/ui/panel";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { money, num } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import {
   computeTotals,
   isOverBudget,
@@ -169,7 +169,7 @@ export function CashLineGrid({
                 <TD className="num text-right font-medium tabular-nums">
                   {money(claim, currency)}
                   {l.vat_percent ? (
-                    <span className="micro block">{tr("net")} {money(lineAmount(l), currency)}</span>
+                    <span className="micro block">{tv("net {{amount}}", { amount: money(lineAmount(l), currency) })}</span>
                   ) : null}
                 </TD>
                 {budgeted && (

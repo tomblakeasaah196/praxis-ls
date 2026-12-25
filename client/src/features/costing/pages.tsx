@@ -28,7 +28,7 @@ import { exportCsv } from "@/lib/export-csv";
 import { cn } from "@/lib/cn";
 import { RowActions } from "@/components/ui/row-actions";
 import { Panel } from "@/components/ui/panel";
-import { RegieDetail, MyAdvances, WindowPill, regieTone } from "./regie-detail";
+import { RegieDetail, MyAdvances, WindowPill, regieStateLabel, regieTone } from "./regie-detail";
 import {
   DisburseForm,
   JustifyForm,
@@ -1607,7 +1607,7 @@ export function RegiePage() {
         const waiting = Number(r.pending_claims) > 0;
         return (
           <span className="flex flex-wrap items-center gap-1.5">
-            {st ? <Pill tone={regieTone(st)}>{enumLabel(st)}</Pill> : null}
+            {st ? <Pill tone={regieTone(st)}>{regieStateLabel(st)}</Pill> : null}
             {waiting && <Pill tone="warn">{tr("To Check")}</Pill>}
           </span>
         );

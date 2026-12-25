@@ -190,7 +190,11 @@ export function DisburseForm({
       <form className="space-y-4" onSubmit={submit}>
         {paid > 0 && (
           <Callout tone="info">
-            {`${money(paid)} of ${money(requested)} has already been paid. ${money(outstanding)} is outstanding.`}
+            {tv("{{paid}} of {{requested}} has already been paid. {{outstanding}} is outstanding.", {
+              paid: money(paid),
+              requested: money(requested),
+              outstanding: money(outstanding),
+            })}
           </Callout>
         )}
         <div className="grid gap-4 lg:grid-cols-2">
@@ -386,14 +390,14 @@ export function JustifyForm({
       description={
         self
           ? tr("Say what each line actually spent. Finance checks it against your receipts before the advance is cleared; nothing is recorded until then.")
-          : "Records what was actually spent and retires the régie advance this request drew on."
+          : tr("Records what was actually spent and retires the régie advance this request drew on.")
       }
     >
       <form className="space-y-4" onSubmit={submit}>
         {unspent > 0 && (
           <Callout tone="warn">
             {tr(
-              "This leaves unspent cash on the advance. A fully justified advance must net to zero, so record the remainder as cash returned on the advance before justifying — otherwise the server will refuse.",
+              "This leaves unspent cash on the advance. Record the rest on the advance as returned cash first: an advance is cleared only when all of it is accounted for.",
             )}
           </Callout>
         )}

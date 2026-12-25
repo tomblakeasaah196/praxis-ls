@@ -41,7 +41,7 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
@@ -61,6 +61,17 @@ const STATE_TONE: Record<string, Tone> = {
 };
 export const regieTone = (s?: string | null): Tone =>
   STATE_TONE[String(s || "").toUpperCase()] || "mute";
+
+const STATE_LABEL: Record<string, string> = {
+  ISSUED: "Issued",
+  PARTIALLY_JUSTIFIED: "Partly Justified",
+  JUSTIFIED: "Justified",
+  AGED_UNJUSTIFIED: "Aged Unjustified",
+  QUERIED: "Queried",
+};
+/** An advance's state in words. They agree with « avance » in French. */
+export const regieStateLabel = (s?: string | null) =>
+  trc(STATE_LABEL[String(s || "").toUpperCase()] || String(s || "—"), "advance");
 
 const KIND_LABEL: Record<api.RegieRetirementKind, string> = {
   RECEIPT: "Receipt",
@@ -85,11 +96,11 @@ export function WindowPill({
   if (aged) return <Pill tone="bad">{tr("Aged")}</Pill>;
   if (days == null) return <span className="text-muted-foreground">—</span>;
   if (days < 0)
-    return <Pill tone="bad">{`${num(Math.abs(days))} ${tr("days overdue")}`}</Pill>;
-  if (days === 0) return <Pill tone="warn">{tr("Due today")}</Pill>;
+    return <Pill tone="bad">{tn(Math.abs(days), "{{n}} day overdue", "{{n}} days overdue")}</Pill>;
+  if (days === 0) return <Pill tone="warn">{trc("Due today", "advance")}</Pill>;
   return (
     <Pill tone={days <= 2 ? "warn" : "mute"}>
-      {`${num(days)} ${tr("days left")}`}
+      {tn(days, "{{n}} day left", "{{n}} days left")}
     </Pill>
   );
 }
@@ -153,7 +164,7 @@ export function MyAdvances({
   return (
     <Panel
       title={tr("My Advances")}
-      subtitle={`${num(rows.length)} open · ${money(owed)} ${tr("to justify")}`}
+      subtitle={tv("{{n}} open · {{amount}} to justify", { n: num(rows.length), amount: money(owed) })}
       className="mb-4"
     >
       <ul className="divide-y divide-border">
@@ -167,7 +178,7 @@ export function MyAdvances({
                 {r.doc_number || r.ref || r.regie_advance_id.slice(0, 8)}
               </div>
               <div className="text-micro text-muted-foreground">
-                {tr("Issued")} {dateFmt(r.issued_on)}
+                {trc("Issued", "advancedate")} {dateFmt(r.issued_on)}
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -310,7 +321,7 @@ function RetireForm({
       let proofId = f.proof_vault_id;
       if (f.kind === "RECEIPT" && upload.items.length > 0) {
         const out = await upload.start();
-        if (!out.ok) throw new Error("The proof document did not upload — remove it or try again.");
+        if (!out.ok) throw new Error(tr("The proof document did not upload. Remove it, or try again."));
         if (out.results.length > 0) {
           proofId = out.results[0].doc_id;
           set("proof_vault_id", proofId);
@@ -341,7 +352,9 @@ function RetireForm({
       description={
         port.self
           ? `${tr("You can still declare")} ${money(open, advance.currency)}. ${tr("Finance checks the receipt before anything is recorded.")}`
-          : `Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file and credits 581. Unspent cash goes back through Return Unspent Cash.`
+          : tv("Open balance {{amount}}. A receipt posts Dr 4731 per operations file and credits 581. Unspent cash goes back through Return Unspent Cash.", {
+              amount: money(open, advance.currency),
+            })
       }
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -351,7 +364,7 @@ function RetireForm({
             required
             error={
               overRetired
-                ? `Cannot retire more than the open balance (${money(open, advance.currency)})`
+                ? tv("Cannot retire more than the open balance ({{amount}})", { amount: money(open, advance.currency) })
                 : undefined
             }
           >
@@ -368,14 +381,18 @@ function RetireForm({
             <Field
               label={tr("Operations File")}
               required
-              hint="4731 is analytical — a receipt must say which operations file it belongs to."
+              hint={
+                port.self
+                  ? tr("The file this money was spent on.")
+                  : tr("4731 is analytical: a receipt must say which operations file it belongs to.")
+              }
             >
               {port.self ? (
                 <Select
                   value={f.dossier_id}
                   onChange={(e) => set("dossier_id", e.target.value)}
                 >
-                  <option value="">{tr("Choose a file")}</option>
+                  <option value="">{trc("Choose a file", "dossier")}</option>
                   {(myFiles.data || []).map((d) => (
                     <option key={d.dossier_id} value={d.dossier_id}>
                       {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
@@ -405,16 +422,18 @@ function RetireForm({
             <Field
               label={tr("Proof Document")}
               required={port.self}
-              hint={tr(
-                "The receipt or invoice for this cash. Required unless the tenant has relaxed require_proof_for_receipt — the server decides, not this form.",
-              )}
+              hint={
+                port.self
+                  ? tr("The receipt or invoice for this cash. Finance checks it before anything is recorded.")
+                  : tr("The receipt or invoice for this cash. Your company's finance settings say whether it is required.")
+              }
             >
               <div className="space-y-2">
                 <FilePicker
                   accept={PROOF_ACCEPT}
                   onPick={(files) => void upload.pick(files)}
                   label={tr("Attach the receipt or invoice")}
-                  hint={tr("PDF, image, Word or Excel — up to 15 MB. Uploaded when you record the retirement.")}
+                  hint={tr("PDF, image, Word or Excel, up to 15 MB. It uploads when you save.")}
                 />
                 <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
               </div>
@@ -502,7 +521,9 @@ function ReturnCashForm({
       description={
         port.self
           ? `${tr("You can still declare")} ${money(open, advance.currency)}. ${tr("Finance confirms the cash reached the box before anything is recorded.")}`
-          : `Open balance ${money(open, advance.currency)}. The cash box you choose is debited and 581 is credited.`
+          : tv("Open balance {{amount}}. The cash box you choose is debited and 581 is credited.", {
+              amount: money(open, advance.currency),
+            })
       }
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -525,7 +546,7 @@ function ReturnCashForm({
             about={tr("Leave blank to return the whole open balance.")}
             error={
               amt > open
-                ? `Cannot return more than the open balance (${money(open, advance.currency)})`
+                ? tv("Cannot return more than the open balance ({{amount}})", { amount: money(open, advance.currency) })
                 : undefined
             }
           >
@@ -603,7 +624,7 @@ function QueryForm({
       open
       onClose={onClose}
       title={tr("Query advance")}
-      description="A hold, not a verdict: a queried advance can still be justified, or written off if it proves unrecoverable. Nothing is posted."
+      description={tr("A hold, not a verdict: a queried advance can still be justified, or written off if it proves unrecoverable. Nothing is posted.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Reason")} required>
@@ -676,16 +697,16 @@ function WriteOffForm({
       open
       onClose={onClose}
       title={tr("Write off advance")}
-      description="Gives up on recovering the money: Dr 658 sundry charges / Cr 581. This is an approval, and may route through the tenant's chain."
+      description={tr("Gives up on recovering the money: Dr 658 sundry charges / Cr 581. This is an approval, and may go through your company's approval chain.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 lg:grid-cols-2">
           <Field
             label={tr("Amount")}
-            hint={`Leave blank to write off the whole open balance (${money(open, advance.currency)}).`}
+            hint={tv("Leave blank to write off the whole open balance ({{amount}}).", { amount: money(open, advance.currency) })}
             error={
               amt > open
-                ? `Cannot write off more than the open balance (${money(open, advance.currency)})`
+                ? tv("Cannot write off more than the open balance ({{amount}})", { amount: money(open, advance.currency) })
                 : undefined
             }
           >
@@ -770,7 +791,7 @@ function UnageForm({
       open
       onClose={onClose}
       title={tr("Un-age advance")}
-      description="The holder justified late: move the balance back out of the 4211 receivable and into 581 so receipts can post against it again."
+      description={tr("The holder justified late: move the balance back out of the 4211 receivable and into 581 so receipts can post against it again.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -1050,27 +1071,27 @@ export function RegieDetail({
     <div className="space-y-5">
       <Panel
         title={a.doc_number || a.ref || a.regie_advance_id.slice(0, 8)}
-        subtitle={`Régie d'avance · ${a.currency || "XAF"}`}
-        action={<Pill tone={regieTone(a.state)}>{a.state || "—"}</Pill>}
+        subtitle={`${tr("Régie d'avance")} · ${a.currency || "XAF"}`}
+        action={<Pill tone={regieTone(a.state)}>{regieStateLabel(a.state)}</Pill>}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Figure label={tr("Issued")} value={money(a.amount, a.currency)} />
+          <Figure label={trc("Issued", "amount")} value={money(a.amount, a.currency)} />
           <Figure
-            label={tr("Justified")}
+            label={trc("Justified", "amount")}
             value={money(a.justified_amount, a.currency)}
           />
           <Figure
-            label={tr("Returned")}
+            label={trc("Returned", "amount")}
             value={money(a.returned_amount, a.currency)}
           />
           <Figure
-            label={tr("Open")}
+            label={trc("Open", "amount")}
             value={money(a.open_balance, a.currency)}
             strong
           />
           <div>
             <div className="text-micro uppercase text-muted-foreground">
-              {tr("Window")}
+              {trc("Window", "advance")}
             </div>
             <div className="mt-1">
               <WindowPill days={a.days_to_window} aged={a.is_aged} />
@@ -1106,7 +1127,7 @@ export function RegieDetail({
           )}
           {closed && (
             <span className="text-sm text-muted-foreground">
-              {tr("Fully justified and closed — 581 is flat for this advance.")}
+              {tr("Fully justified and closed: 581 is flat for this advance.")}
             </span>
           )}
         </div>
@@ -1116,7 +1137,7 @@ export function RegieDetail({
 
       <Panel
         title={tr("Retirement Ledger")}
-        subtitle={`${num(rows.length)} ${rows.length === 1 ? tr("entry") : tr("entries")}`}
+        subtitle={tn(rows.length, "{{n}} entry", "{{n}} entries")}
       >
         {rows.length === 0 ? (
           <EmptyState
@@ -1136,7 +1157,7 @@ export function RegieDetail({
                   <th className="py-2 pr-3 text-right font-medium">
                     {tr("Amount")}
                   </th>
-                  <th className="py-2 font-medium">{tr("Proof")}</th>
+                  <th className="py-2 font-medium">{trc("Proof", "document")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1150,7 +1171,7 @@ export function RegieDetail({
                     </td>
                     <td className="py-2 pr-3">
                       <Pill tone={r.kind === "WRITE_OFF" ? "bad" : "mute"}>
-                        {KIND_LABEL[r.kind] || r.kind}
+                        {trc(KIND_LABEL[r.kind] || r.kind, "advance")}
                       </Pill>
                     </td>
                     <td className="py-2 pr-3 text-muted-foreground">

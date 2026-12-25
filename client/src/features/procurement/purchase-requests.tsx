@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -37,6 +37,21 @@ type PrLine = {
   qty: string;
   unit_price: string;
 };
+const PR_STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  ORDERED: "Ordered",
+  CANCELLED: "Cancelled",
+};
+/** Where a purchase request stands. The words agree with « demande » in French. */
+export const prStatusLabel = (s?: string | null) =>
+  trc(PR_STATUS_LABEL[String(s || "DRAFT")] || String(s), "request");
+
+/** A line somebody started: anything typed on it, so nothing they wrote is
+ *  dropped in silence when they save. The quantity opens at 1 and says nothing. */
+const started = (l: PrLine) => !!l.dictionary_item_id || l.unit_price !== "" || (l.qty !== "1" && l.qty !== "");
 const blankPrLine = (): PrLine => ({
   dictionary_item_id: "",
   label: "",
@@ -70,10 +85,24 @@ export function PrForm({
   const [lines, setLines] = React.useState<PrLine[]>([blankPrLine()]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // What is missing is said on the form, once the person has tried to save: a
+  // request for nothing, or with no reason, leaves its approver nothing to
+  // decide on.
+  const [tried, setTried] = React.useState(false);
+  const noReason = !justification.trim();
+  const itemsProblem = !lines.some((l) => l.dictionary_item_id)
+    ? tr("Choose at least one item to buy.")
+    : lines.some((l) => started(l) && !l.dictionary_item_id)
+      ? tr("Choose the item on every line, or remove the line.")
+      : lines.some((l) => l.dictionary_item_id && !(Number(l.qty) > 0))
+        ? tr("Enter a quantity above zero on every line.")
+        : null;
   const setLine = (i: number, patch: Partial<PrLine>) =>
     setLines((s) => s.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setTried(true);
+    if (noReason || itemsProblem) return;
     setBusy(true);
     setError(null);
     try {
@@ -88,8 +117,8 @@ export function PrForm({
       const created = await create({
         scope_id: dept.scope_id || undefined,
         department: dept.department || undefined,
-        justification: justification || undefined,
-        lines: cleaned.length ? cleaned : undefined,
+        justification: justification.trim(),
+        lines: cleaned,
       });
       onSaved(created?.pr_id || null);
       onClose();
@@ -103,8 +132,8 @@ export function PrForm({
     <Modal
       open
       onClose={onClose}
-      title="New Purchase Request"
-      description="Ask for a purchase to be raised."
+      title={tr("New Purchase Request")}
+      description={tr("Say what to buy and why. Your approvers decide, then Procurement orders it.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field
@@ -114,15 +143,19 @@ export function PrForm({
         >
           <DepartmentSelect id="pr-department" value={dept} onChange={setDept} />
         </Field>
-        <Field label="Justification">
+        <Field
+          label={tr("Justification")}
+          required
+          error={tried && noReason ? tr("Say why this is needed.") : undefined}
+        >
           <Input
             value={justification}
             onChange={(e) => setJustification(e.target.value)}
-            placeholder="Why this is needed"
+            placeholder={tr("Why this is needed")}
           />
         </Field>
         <div className="space-y-2">
-          <div className="micro">Items</div>
+          <div className="micro">{trc("Items", "purchase")}</div>
           {lines.map((l, i) => (
             <div
               key={i}
@@ -143,6 +176,7 @@ export function PrForm({
                 value={l.qty}
                 onChange={(e) => setLine(i, { qty: e.target.value })}
                 placeholder={tr("Qty")}
+                aria-label={tv("Quantity, line {{n}}", { n: i + 1 })}
               />
               <Input
                 type="number"
@@ -151,12 +185,14 @@ export function PrForm({
                 className="num text-right"
                 value={l.unit_price}
                 onChange={(e) => setLine(i, { unit_price: e.target.value })}
-                placeholder="Unit (XAF)"
+                placeholder={tr("Unit (XAF)")}
+                aria-label={tv("Unit price in XAF, line {{n}}", { n: i + 1 })}
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={tv("Remove line {{n}}", { n: i + 1 })}
                 onClick={() =>
                   setLines((s) =>
                     s.length > 1 ? s.filter((_, idx) => idx !== i) : s,
@@ -173,15 +209,20 @@ export function PrForm({
             size="sm"
             onClick={() => setLines((s) => [...s, blankPrLine()])}
           >
-            Add item
+            {tr("Add item")}
           </Button>
+          {tried && itemsProblem && (
+            <p role="alert" className="text-sm text-[rgb(var(--bad))]">
+              {itemsProblem}
+            </p>
+          )}
         </div>
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
           disabled={busy}
           onCancel={onClose}
-          saveLabel="Create request"
+          saveLabel={tr("Create request")}
         />
       </form>
     </Modal>
@@ -217,19 +258,19 @@ export function PurchaseRequestsPage() {
   const columns: Column<api.PurchaseRequest>[] = [
     {
       key: "ref",
-      label: "Ref",
+      label: tr("Ref"),
       render: (r) => (
         <span className="num font-medium text-foreground">
           {r.ref || r.pr_id.slice(0, 8)}
         </span>
       ),
     },
-    { key: "department", label: "Department" },
-    { key: "justification", label: "Justification" },
+    { key: "department", label: tr("Department") },
+    { key: "justification", label: tr("Justification") },
     {
       key: "status",
-      label: "Status",
-      render: (r) => <Pill tone={tone(r.status)}>{r.status}</Pill>,
+      label: tr("Status"),
+      render: (r) => <Pill tone={tone(r.status)}>{prStatusLabel(r.status)}</Pill>,
     },
     {
       key: "_a",
@@ -239,7 +280,7 @@ export function PurchaseRequestsPage() {
           <DocButton
             docType="PURCHASE_REQUEST"
             id={r.pr_id}
-            title={r.ref || `Request ${r.pr_id.slice(0, 8)}`}
+            title={r.ref || `${tr("Purchase Request")} ${r.pr_id.slice(0, 8)}`}
             label={tr("View")}
           />
           {(r.status === "DRAFT" || !r.status) && mayMove("SUBMITTED") && (
@@ -249,7 +290,7 @@ export function PurchaseRequestsPage() {
               loading={busyId === r.pr_id}
               onClick={() => submitPr(r)}
             >
-              Submit
+              {tr("Submit")}
             </Button>
           )}
         </RowActions>
@@ -261,18 +302,18 @@ export function PurchaseRequestsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Procurement" to="/procurement" />}
         title={tr("Purchase Requests")}
-        description="Requests to buy, before a PO is raised."
+        description={tr("Requests to buy, before a PO is raised.")}
         action={can("create") && <Button onClick={() => setOpen(true)}>{tr("New request")}</Button>}
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label="Requests" value={num(list.length)} />
+        <KpiTile label={tr("Requests")} value={num(list.length)} />
         <KpiTile
-          label={tr("Approved")}
+          label={trc("Approved", "requests")}
           value={num(list.filter((p) => p.status === "APPROVED").length)}
         />
         <KpiTile
-          label="Submitted"
+          label={trc("Submitted", "requests")}
           value={num(list.filter((p) => p.status === "SUBMITTED").length)}
         />
       </KpiRow>
@@ -288,8 +329,8 @@ export function PurchaseRequestsPage() {
         loading={loading}
         rowKey={(r) => r.pr_id}
         empty={{
-          title: "No purchase requests",
-          hint: "Raise a request to start procurement.",
+          title: tr("No purchase requests"),
+          hint: tr("Raise a request to start procurement."),
         }}
       />
       {open && <PrForm onClose={() => setOpen(false)} onSaved={reload} />}
