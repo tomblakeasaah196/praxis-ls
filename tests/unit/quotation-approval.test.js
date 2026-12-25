@@ -59,7 +59,8 @@ const onApproved = require("../../src/services/workflow/on-approved");
 const ID = "00000000-0000-4000-8000-000000000042";
 const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
 const draft = (over = {}) => ({ quotation_id: ID, status: "DRAFT", client_id: "c1", lead_id: null, currency: "XAF", total_ttc: "1193000", approval_state: null, ...over });
-const db = (rows = []) => ({ query: jest.fn(async () => ({ rows })) });
+/** Answers with the charges given, all of them still offered. */
+const db = (rows = []) => ({ query: jest.fn(async (sql) => ({ rows: String(sql).includes("NOT di.is_active") ? [] : rows })) });
 
 beforeEach(() => {
   mockRow = draft();

@@ -239,7 +239,8 @@ whoever sends it, so **Remind** waits until then. It goes once the costing is pr
    to the company the request came from. If the client writes to you in French, the draft says so: press
    **Switch to French** and its lines, terms and page change language. A cost nobody is billed for is left
    out, and the **Margin** tab names it.
-3. Type your prices, send it for approval, then send it: see [Quotations](#sales-quotations).
+3. Type a price for each family, send it for approval, then send it to the client: see
+   [Quotations](#sales-quotations).
 
 Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 
@@ -307,16 +308,16 @@ When a prospect's request is won, the main button says **Make Client**.
 
 ## Quotations {#sales-quotations screen=/sales/quotations}
 
-A quotation is one worksheet and one document. You price it line by line and see the margin as you
+A quotation is one worksheet and one document. You price it by family or by line and see the margin as you
 type, it is approved, and then it goes to the client with a link they answer on.
 
 ![A quotation's worksheet](shot:sales-quotation-worksheet)
 
 | Tab | What it shows |
 |---|---|
-| **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, its **VAT** as a rate and an amount, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
+| **Worksheet** | One row for each family with its cost, its price and its margin, or every line: choose **By Family** or **By Line**. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. The costs the costing counted and the client is not billed are named there and count against the margin. |
-| **Preview** | The pages the client receives, as they print, in the quotation's language. |
+| **Preview** | The pages the client receives, as they print, in the quotation's language. It shows your changes before you save them, and says they are not saved yet. |
 
 The list of quotations shows each one's company, request, total and status. If your role sees margins, it also
 shows **Cost**, **Margin** and **Margin %** on each row, and their totals above the list. The totals follow the
@@ -325,19 +326,34 @@ search and the status you pick, and count one currency at a time.
 ### Price the Worksheet {#sales-quotations-price needs="MOD-27 edit"}
 
 1. Open the quotation. Lines from a costing come in at their cost: nothing is marked up for you.
-2. Type each **Unit Price**. The margin of the line, of its family and of the quotation change as you
-   type. A line with no cost counts as costing nothing. A disbursement has no price to type: it is billed
-   **At Cost**, which is its unit cost plus the **Supplier VAT** beside it.
-3. Choose how each family prints, beside its name:
+2. Choose **By Family** or **By Line**. The worksheet opens the way you left it, on any computer.
+   - **By Family**: type the price of the whole family on its row. Press the family's name to see its lines.
+   - **By Line**: type each **Unit Price**.
+
+   The margins change as you type, and one below zero turns to the warning colour. A line with no cost
+   counts as costing nothing. What you pay for the client has no price to type: it is billed at its unit
+   cost plus the **Supplier VAT**. The ⓘ beside its price says so.
+3. For the rest of a line, press its **Details**: its VAT, its family, what it is, the cost that came from the
+   costing, and **Remove**. On a phone, **Details** holds the cost of every line.
+4. Choose how each family prints, under **Prints As**:
 
    | Choice | What the client sees |
    |---|---|
    | **Show Lines** | Every line, with its quantity, unit price and amount. |
    | **One Total** | The family as one line with its total. This is the default. |
-   | **One Price** | You type the family's price; it is spread over its service lines by what each costs, and disbursements stay at cost. |
+   | **One Price** | The family as one line, at the price you typed for it. |
 
    **Set All Families** sets one choice for every family. The arrows beside a family move it up or down.
-4. Press **Save Worksheet**.
+5. Press **Preview** to see the pages, saved or not. Then press **Save Worksheet**, or **Send for Approval**,
+   which saves first.
+
+A price typed on a family is kept to the franc. It is shared over the family's services by what each costs, and
+never touches what you pay for the client. Add a line, remove one or change a cost, and the family stays at
+your price. Choose **Show Lines** or **One Total** again, and each line keeps its share as its own price.
+
+A new version keeps the prices typed for its families. **Import From Costing** keeps them for the families that
+are on the costing, and names those it clears before you import. Another **Currency** converts nothing: every figure
+stays as you typed it.
 
 Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
 VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
@@ -387,7 +403,9 @@ In TEST, nothing is emailed and no client link is made.
 | This quotation is waiting for approval. Withdraw it from approval to change it. | It is locked while it waits. | Press **Withdraw**, change it, then send it again. |
 | Add at least one line before sending this quotation for approval | The worksheet is empty. | Add a line or import a costing. |
 | Choose the client or the prospect this quotation is for | Nobody is named on it. | Pick the company under **Details**. |
-| The price cannot be below the family's disbursements, and the family needs at least one service line. | The **One Price** typed is too low. | Type a price above the family's disbursements. |
+| These services have different VAT. Type a price on each. | One price cannot carry two rates of VAT. | Open the family and type a **Unit Price** on each service. |
+| This price does not cover what we pay for the client in this family. | The price typed for the family is too low. | Type a price above what you pay for the client. |
+| Everything here is paid for the client, so it is billed at what it costs. | The family has no service to put a price on. | To change what is billed, change the cost of its lines. |
 | Not billed to clients: Facility Payment. Remove it, then save again. | It is one of your own costs, a deposit, or a line whose **Billable** is off in the [Financial Dictionary](/master/financial-dictionary). | Remove the line. The costing still counts it. |
 | Set back to cost. | This draft was started before disbursements were billed at cost, and one was priced otherwise. | Check it, then press **Save Worksheet**. |
 
@@ -499,7 +517,7 @@ device: desktop
 do:
   - click: text "SBX-QUO-0002"
   - wait: button "Save Worksheet"
-sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
+sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-families.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
 marks:
   1: combobox "Set All Families" | How every family prints
   2: button "Send for Approval" | Sends it to the Quotation chain

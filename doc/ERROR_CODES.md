@@ -356,6 +356,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EVIDENCE_REQUIRED` | — | — |
 | `EXISTS` | 409 | — |
 | `EXTERNAL_SIGNING_OFF` | — | — |
+| `FAMILY_PRICE_REFUSED` | 422 | — |
 | `FEATURE_DISABLED` | 403 | — |
 | `FIELD_NOT_WRITABLE` | — | — |
 | `FILES_TOO_LARGE` | 413 | — |

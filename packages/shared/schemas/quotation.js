@@ -138,9 +138,9 @@ const sections = z
  *   LINES  every line, with its quantity, unit price and amount
  *   TOTAL  one row: the sum of its lines' prices (how every quotation printed
  *          before, so a family nobody chose prints this way)
- *   PRICE  one row at a price typed for the family; the editor spreads it
- *          over the family's service lines (`spreadFamilyPrice`), so every
- *          total, the VAT and the invoice stay line by line
+ *   PRICE  one row at a price typed for the family and kept on it
+ *          (`family_prices`); its services share it (`shareFamilyPrice`), so
+ *          every total, the VAT and the invoice stay line by line
  *
  * Send for Approval: a DRAFT's `approval_state` is null (not asked),
  * PENDING, APPROVED or REJECTED. Only an APPROVED draft is sent.
@@ -154,41 +154,91 @@ const familyBilling = z
   .record(z.string().trim().min(1).max(160), z.enum(FAMILY_MODES))
   .refine((m) => Object.keys(m).length <= 60, { message: "At most 60 families." });
 
+/** The prices typed for the families that print as One Price: `{ "<family key>": amount }`, before our VAT. */
+const familyPrices = z
+  .record(z.string().trim().min(1).max(160), z.number().nonnegative().max(1e13))
+  .refine((m) => Object.keys(m).length <= 60, { message: "At most 60 families." });
+
+/** Why a family cannot be sold at one price, in the words its writer reads. */
+const FAMILY_PRICE_REFUSALS = Object.freeze({
+  DIFFERENT_VAT: "These services have different VAT. Type a price on each.",
+  ONLY_PASSED_ON: "Everything here is paid for the client, so it is billed at what it costs.",
+  BELOW_PASSED_ON: "This price does not cover what we pay for the client in this family.",
+});
+
+const isService = (l) => l.is_disbursement !== true;
+
 /**
- * One price typed for a family, spread over its lines (mode PRICE).
- * Disbursements are billed at cost, the supplier's VAT included, so they keep
- * their price; the rest of the family price is shared over the service lines in
- * proportion to what each costs us (or, with no cost known, to its current
- * price, else equally). The last service line takes the rounding, so the family
- * adds up to the price typed to the franc. Returns the new unit prices, line by line, or null when
- * the family has no service line or the price does not cover its
- * disbursements.
+ * One price typed for a family, shared over its lines (mode PRICE, QUO-07).
  *
- * `lines`: [{ qty, unit_price, unit_cost, supplier_vat_amount, is_disbursement }].
+ * What we pay for the client is billed as it is, the supplier's VAT included, so
+ * those lines keep their amount. The rest is shared over the services by what
+ * each costs us. A service nobody has costed counts as an average one: at
+ * nothing, it would get nothing, and the one charge with a cost would carry the
+ * whole margin. With no cost at all, by what they are priced at now, else
+ * equally.
+ *
+ * The share decides how much of the price is taxed, so services at different
+ * rates are not shared silently: the price is refused and each is typed.
+ *
+ * Every share is whole in the currency and they add up to the price typed, to
+ * the franc. A share is the line's amount (`line_ht`): the price for one keeps
+ * two decimals, and 12,500 of those cannot be made to come to it.
+ *
+ * `vatOf(line)`: what tells two rates apart, its rate in percent.
+ * Returns `{ shares }`, `{ unit_price, line_ht }` for each service and null for
+ * the rest, or `{ refused }`, a key of FAMILY_PRICE_REFUSALS.
  */
-function spreadFamilyPrice(lines, price, decimals) {
+function shareFamilyPrice(lines, price, { decimals, vatOf }) {
   const list = Array.isArray(lines) ? lines : [];
-  const target = Number(price);
-  if (!Number.isFinite(target) || target < 0) return null;
-  const qty = (l) => Number(l.qty) || 0;
-  const services = list.map((l, i) => ({ l, i })).filter((x) => x.l.is_disbursement !== true && qty(x.l) > 0);
-  if (!services.length) return null;
-  const disbursed = sumOf(list.filter((l) => l.is_disbursement === true).map((l) => lineAmount(l, decimals)), decimals);
-  const left = round(target - disbursed, decimals);
-  if (left < 0) return null;
-  let weights = services.map((x) => lineCost(x.l, decimals));
-  if (!weights.some((w) => w > 0)) weights = services.map((x) => qty(x.l) * (Number(x.l.unit_price) || 0));
+  const qty = (l) => Number(l.qty) || 1;
+  const services = list.filter(isService);
+  if (!services.length) return { refused: "ONLY_PASSED_ON" };
+  if (new Set(services.map(vatOf)).size > 1) return { refused: "DIFFERENT_VAT" };
+  const passedOn = sumOf(list.filter((l) => !isService(l)).map((l) => lineAmount(l, decimals)), decimals);
+  const left = round(round(price, decimals) - passedOn, decimals);
+  if (left < 0) return { refused: "BELOW_PASSED_ON" };
+
+  const costs = services.map((l) => lineCost({ ...l, qty: qty(l) }, decimals));
+  const known = costs.filter((c) => c > 0);
+  let weights = known.length ? costs.map((c) => c || known.reduce((a, x) => a + x, 0) / known.length) : services.map((l) => lineAmount({ ...l, qty: qty(l) }, decimals));
   if (!weights.some((w) => w > 0)) weights = services.map(() => 1);
   const sum = weights.reduce((a, w) => a + w, 0);
-  const out = list.map((l) => Number(l.unit_price) || 0);
+
+  // Each share is the step between two whole running totals, so none is below
+  // zero and the last lands on the price.
+  let weight = 0;
   let given = 0;
-  services.forEach((x, k) => {
-    const share = round(k === services.length - 1 ? left - given : (left * weights[k]) / sum, decimals);
-    given = round(given + share, decimals);
-    // A price for one keeps two decimals in every currency (rules/line-money).
-    out[x.i] = round(share / qty(x.l), 2);
+  let k = 0;
+  const shares = list.map((l) => {
+    if (!isService(l)) return null;
+    weight += weights[k];
+    k += 1;
+    const reached = k === services.length ? left : round((left * weight) / sum, decimals);
+    const share = round(reached - given, decimals);
+    given = reached;
+    return { unit_price: round(share / qty(l), 2), line_ht: share };
   });
-  return out;
+  return { shares };
+}
+
+/**
+ * The lines with every family price shared over them. `prices` is
+ * `{ family key: amount }`, `keyOf(line)` the line's family key. A family with
+ * no line here is passed over; one that cannot be sold at its price keeps its
+ * lines as they are and is named in `refused`, `{ family key: reason }`.
+ */
+function holdFamilyPrices(lines, prices, { keyOf, vatOf, decimals }) {
+  const out = [...(lines || [])];
+  const refused = {};
+  for (const [key, price] of Object.entries(prices || {})) {
+    const at = out.map((l, i) => i).filter((i) => keyOf(out[i]) === key);
+    if (!at.length) continue;
+    const { shares, refused: why } = shareFamilyPrice(at.map((i) => out[i]), price, { decimals, vatOf });
+    if (why) refused[key] = why;
+    else at.forEach((i, n) => { if (shares[n]) out[i] = { ...out[i], ...shares[n] }; });
+  }
+  return { lines: out, refused };
 }
 
 /** Price, cost and what is left, from two sums. Percent is on the price, to one decimal; null with no price. */
@@ -262,6 +312,7 @@ const documentFields = {
   terms: termsText,
   payment_terms_days: z.number().int().min(0, "Payment days cannot be negative.").max(365, "At most 365 days.").nullable().optional(),
   family_billing: familyBilling.optional(),
+  family_prices: familyPrices.optional(),
 };
 
 /** A template's defaults for one section (the leanest builder: on/off, words per language). */
@@ -358,6 +409,7 @@ module.exports = {
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
   send, revise, share, recordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
-  FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, spreadFamilyPrice, termsSettings,
+  FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
+  FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,
 };

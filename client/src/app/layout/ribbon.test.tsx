@@ -43,6 +43,7 @@ const stored = {
     towerPins: null,
     kpiPins: null,
     railHintSeen: true,
+    quotationView: null,
   } as ShellPrefs,
 };
 /** Make the preferences read fail, which is NOT the same as it returning
@@ -249,6 +250,7 @@ beforeEach(() => {
     towerPins: null,
     kpiPins: null,
     railHintSeen: true,
+    quotationView: null,
   };
   // THE SHELL NOW REMEMBERS. `lib/nav-access-cache` persists the last answer so
   // the ribbon paints before the network replies, which makes every test in
@@ -478,6 +480,7 @@ describe("pinned / collapsed round-trips through the preference API", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: true,
+      quotationView: null,
     };
     renderRibbon("/wms");
     await screen.findByRole("navigation", { name: "Workflow" });
@@ -498,6 +501,7 @@ describe("pinned / collapsed round-trips through the preference API", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: true,
+      quotationView: null,
     };
     renderRibbon("/wms");
     const [fulfil] = await tabs();
@@ -574,6 +578,7 @@ describe("the icon rail", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: null,
+      quotationView: null,
     };
     renderChrome(<IconRail />, "/");
 
@@ -600,6 +605,7 @@ describe("the icon rail", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: null,
+      quotationView: null,
     };
     renderChrome(<IconRail />, "/wms");
     const rail = await screen.findByRole("navigation", { name: "Shortcuts" });
@@ -618,6 +624,7 @@ describe("the icon rail", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: true,
+      quotationView: null,
     };
     renderChrome(<IconRail />, "/");
     const rail = await screen.findByRole("navigation", { name: "Shortcuts" });
@@ -641,6 +648,7 @@ describe("the icon rail", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: true,
+      quotationView: null,
     };
     renderChrome(<IconRail />, "/wms");
     const rail = await screen.findByRole("navigation", { name: "Shortcuts" });
@@ -660,6 +668,7 @@ describe("the icon rail", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: null,
+      quotationView: null,
     };
     renderChrome(<IconRail />, "/");
     // The rail paints before the preferences land — the hint is decided once
@@ -681,6 +690,7 @@ describe("the icon rail", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: true,
+      quotationView: null,
     };
     renderChrome(<IconRail />, "/");
     const edit = await screen.findByRole("link", { name: "Edit shortcuts" });

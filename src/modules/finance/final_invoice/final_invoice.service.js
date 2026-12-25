@@ -183,6 +183,24 @@ async function checkedLines(client, { dossierId, lines, refuse = true, had = nul
 }
 
 /**
+ * The amount a line keeps when it is saved again as it was. In a family the
+ * client accepted at one price, a line is billed at its exact share
+ * (`agreed_ht`, from `quotation.convertToInvoice`: no request can send it), and
+ * the price for one beside it has two decimals. Worked out again from that
+ * price, 12,500 of them would come to another total than the one accepted. A
+ * line whose quantity, price or nature changed is worked out like any other.
+ */
+function amountsAgreed(saved) {
+  const same = (money) => [Number(money.qty), round(money.unit_price, 2), money.is_disbursement === true, Number(money.supplier_vat_amount) || 0].join("|");
+  const left = new Map();
+  for (const l of saved) {
+    const key = `${l.dictionary_item_id}|${l.container_type_ref_id || ""}|${same(l)}`;
+    left.set(key, [...(left.get(key) || []), l.line_ht]);
+  }
+  return (ln, money) => (left.get(`${ln.dictionary_item_id}|${ln.container_type_ref_id || ""}|${same(money)}`) || []).shift() ?? null;
+}
+
+/**
  * §2.2 — qty and unit price are preserved, and the extension is OURS.
  *
  * This used to hardcode `qty: 1` and write the caller's `amount` into
@@ -195,7 +213,7 @@ async function checkedLines(client, { dossierId, lines, refuse = true, had = nul
  * the client is billed what we really pay.
  *
  * `line_ht` is whole in the invoice's currency (E2E-83), and is computed here
- * rather than taken from the payload. A caller
+ * rather than taken from the payload (`amountsAgreed` is the one exception). A caller
  * that can state the total independently of qty × price is a caller that can
  * state a total which does not equal qty × price, and the printed document
  * would then contradict its own arithmetic.
@@ -206,6 +224,7 @@ async function checkedLines(client, { dossierId, lines, refuse = true, had = nul
  */
 async function replaceLines(client, invoice, lines) {
   const decimals = await decimalsOf(client, invoice.currency);
+  const agreed = amountsAgreed(await repo.listLines(client, invoice.invoice_id));
   await repo.deleteLines(client, invoice.invoice_id);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
@@ -230,7 +249,7 @@ async function replaceLines(client, invoice, lines) {
       container_type_ref_id: ln.container_type_ref_id || null,
       // 14130: the family this line prints under; null = the catalogue's.
       client_heading: ln.client_heading && String(ln.client_heading).trim() ? String(ln.client_heading).trim() : null,
-      line_ht: lineMoney.lineAmount(money, decimals),
+      line_ht: lineMoney.lineAmount({ ...money, line_ht: ln.agreed_ht ?? agreed(ln, money) }, decimals),
       line_no: i + 1,
     });
   }

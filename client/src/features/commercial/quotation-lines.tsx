@@ -22,10 +22,13 @@ import { quotationFromCostingPreview, type FromCostingPreview } from "@/lib/quot
 export function ImportCostingDialog({
   open,
   onClose,
+  prices,
   onImport,
 }: {
   open: boolean;
   onClose: () => void;
+  /** The families whose typed price stays with these lines, and those it leaves, by name. */
+  prices: (p: FromCostingPreview) => { kept: string[]; cleared: string[] };
   onImport: (p: FromCostingPreview) => void;
 }) {
   const [costingId, setCostingId] = React.useState<string | null>(null);
@@ -58,6 +61,7 @@ export function ImportCostingDialog({
   }, [costingId]);
 
   const ccy = preview?.costing.currency || "XAF";
+  const typed = preview ? prices(preview) : null;
   return (
     <Dialog
       open={open}
@@ -101,6 +105,8 @@ export function ImportCostingDialog({
             <p className="num font-semibold">
               {tr("Cost (HT)")}: {money(preview.totals.total_ht, ccy)}
             </p>
+            {typed && typed.kept.length > 0 ? <p>{tv("The family price you typed stays: {{names}}.", { names: typed.kept.join(", ") })}</p> : null}
+            {typed && typed.cleared.length > 0 ? <p>{tv("The family price you typed is cleared: {{names}}.", { names: typed.cleared.join(", ") })}</p> : null}
           </div>
         ) : null}
         {preview ? <LeftOut own={preview.own_costs} currency={ccy} /> : null}

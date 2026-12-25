@@ -34,10 +34,12 @@ type Props = {
   /** Wait this long after a change before fetching: `SETTLE_MS` for a page that follows typing. */
   settleMs?: number;
   links?: PdfLinks;
+  /** The words for a page that could not be made, when the screen has better ones than `errMsg`. */
+  errorText?: (e: unknown) => string;
 };
 
 export const DocumentPreview = React.forwardRef<PdfPagesHandle, Props>(function DocumentPreview(
-  { load, stamp, title, className = "h-[78dvh]", settleMs = 0, links },
+  { load, stamp, title, className = "h-[78dvh]", settleMs = 0, links, errorText = errMsg },
   ref,
 ) {
   const [blob, setBlob] = React.useState<Blob | null>(null);
@@ -46,6 +48,8 @@ export const DocumentPreview = React.forwardRef<PdfPagesHandle, Props>(function 
   const [again, setAgain] = React.useState(0);
   const fetchPages = React.useRef(load);
   fetchPages.current = load;
+  const words = React.useRef(errorText);
+  words.current = errorText;
   const first = React.useRef(true);
   const waiting = !load;
 
@@ -63,7 +67,7 @@ export const DocumentPreview = React.forwardRef<PdfPagesHandle, Props>(function 
         },
         (e: unknown) => {
           if (ctl.signal.aborted) return;
-          setError(errMsg(e));
+          setError(words.current(e));
           setState("failed");
         },
       );

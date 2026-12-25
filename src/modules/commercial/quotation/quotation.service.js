@@ -30,6 +30,7 @@ const repo = require("./quotation.repo");
 const events = require("./quotation.events");
 const rules = require("./quotation.rules");
 const pricing = require("./quotation.pricing");
+const familyPrice = require("./quotation.family-price");
 const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf } = rules;
 const quotationSections = require("./quotation.sections");
 const quotationDoc = require("./quotation.document");
@@ -41,6 +42,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { atomically } = require("../../../shared/db/tx");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const { catalogueItems, withNature, assertBilled, assertAtCost } = require("../../../shared/finance/billed-charges");
+const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf, decimalsTable } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
 
@@ -135,9 +137,11 @@ const given = (v) => v !== null && v !== undefined && v !== "";
  * The lines as they are given, and the quotation's totals. Each keeps its
  * amount, whole in the quotation's currency (15810): the figure the totals add,
  * the client signs and the invoice bills. It is worked out here, never taken
- * from the caller.
+ * from the caller. In a family sold at one price it is the line's share of it
+ * (quotation.family-price.js); `was`, the lines before, comes with a save that
+ * did not mention the family prices.
  */
-async function writeLines(client, id, lines, { currency = "XAF" } = {}) {
+async function writeLines(client, id, lines, { currency = "XAF", was = null } = {}) {
   const decimals = await decimalsOf(client, currency);
   await repo.deleteLines(client, id);
   for (let i = 0; i < lines.length; i += 1) {
@@ -158,13 +162,18 @@ async function writeLines(client, id, lines, { currency = "XAF" } = {}) {
       client_heading: headingOf(l), line_no: i + 1,
     });
   }
-  const totals = computeTotals(await repo.listLines(client, id), { vatRate: await vatRate(client), decimals });
+  const written = await familyPrice.hold(client, await repo.get(client, id), { decimals, was });
+  const totals = computeTotals(written, { vatRate: await vatRate(client), decimals });
   return repo.update(client, id, { total_ht: totals.total_ht, total_ttc: totals.total_ttc });
 }
 
-/** New lines for a draft, held to the catalogue first. */
-async function replaceLines(client, id, input, { currency = "XAF" } = {}) {
-  return writeLines(client, id, (await checkedLines(client, input, { currency })).map(lineMoney.atCost), { currency });
+/**
+ * New lines for a draft, held to the catalogue first. `kept`: the lines whose
+ * charges stay allowed when the catalogue has retired them since (QUO-03).
+ */
+async function replaceLines(client, id, input, { currency = "XAF", was = null, kept = [] } = {}) {
+  await assertOffered(client, input, { kept });
+  return writeLines(client, id, (await checkedLines(client, input, { currency })).map(lineMoney.atCost), { currency, was });
 }
 
 /** A draft's own lines and totals, worked out again as its currency writes them. */
@@ -287,6 +296,7 @@ async function createDraft(client, { data, actor = {} }) {
         ? data.payment_terms_days
         : await quotationDoc.paymentDays(client, { client_id: clientId, lead_id: lead ? lead.lead_id : null }),
       family_billing: JSON.stringify(rules.normaliseFamilyBilling(data.family_billing)),
+      family_prices: JSON.stringify(data.family_prices || {}),
     });
     // The sections: the template's, Your Needs from the request and discovery,
     // then whatever the caller wrote over them.
@@ -303,7 +313,7 @@ async function createDraft(client, { data, actor = {} }) {
     if (Array.isArray(data.sections) && data.sections.length) rows = quotationSections.merge(rows, data.sections);
     await quotationSections.assertStories(client, rows);
     await quotationSections.write(client, q.quotation_id, rows);
-    if (data.lines && data.lines.length) await replaceLines(client, q.quotation_id, data.lines, { currency: q.currency });
+    if (data.lines && data.lines.length) await replaceLines(client, q.quotation_id, data.lines, { currency: q.currency, kept: data.kept_charges || [] });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(q.quotation_id), after: q });
     return q.quotation_id;
   });
@@ -337,6 +347,16 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
       const was = termsIn(std, rules.languageOf(before));
       if (!before.terms || (was && before.terms.trim() === was.trim())) fields.terms = termsIn(std, fields.language);
     }
+    // The price typed for a family goes with One Price, and stays when a save
+    // does not mention it. `writeLines` shares it, or refuses it.
+    const heldBefore = before.family_prices || {};
+    const held = familyPrice.pricesFor(
+      patch.family_prices !== undefined ? patch.family_prices : heldBefore,
+      fields.family_billing !== undefined ? rules.normaliseFamilyBilling(patch.family_billing) : before.family_billing,
+      await decimalsOf(client, fields.currency || before.currency),
+    );
+    const reprice = !familyPrice.sameIn(held, heldBefore);
+    if (reprice) fields.family_prices = JSON.stringify(held);
     // Any change after approval sends it back for approval (owner, 17/12/2026).
     const changed = Object.keys(fields).length > 0 || Array.isArray(lines) || Array.isArray(patch.sections);
     if (changed && before.approval_state === "APPROVED") {
@@ -369,9 +389,12 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
       await quotationSections.write(client, id, rows);
     }
     const currency = fields.currency || before.currency;
-    if (Array.isArray(lines)) await replaceLines(client, id, lines, { currency });
-    // The same charges in another currency: their amounts have its decimals now.
-    else if (currency !== before.currency) await restate(client, id, { currency });
+    if (Array.isArray(lines)) {
+      const saved = await repo.listLines(client, id);
+      await replaceLines(client, id, lines, { currency, kept: saved, was: patch.family_prices === undefined ? saved : null });
+    // The same charges in another currency, or a family sold another way: their
+    // amounts are worked out again.
+    } else if (currency !== before.currency || reprice) await restate(client, id, { currency });
     await audit(client, { actorUserId: actor.user_id || null, action: "quotation.updated", moduleKey: events.MODULE, entityRef: ref(id), before: { status: before.status }, after: { fields: Object.keys(fields), lines: Array.isArray(lines) ? lines.length : null, sections: Array.isArray(patch.sections) ? patch.sections.map((x) => x.section_key) : null } });
   });
   return get(client, id);
@@ -576,6 +599,9 @@ async function convertToInvoice(client, quotation, actor = {}) {
     container_type_ref_id: l.container_type_ref_id || null,
     // 14130: the invoice prints the same families the client accepted.
     client_heading: l.client_heading || null,
+    // What the client accepted for the line, to the franc: in a family sold at
+    // one price it is a share, which no price for one can come to (QUO-07).
+    agreed_ht: l.line_ht ?? null,
   }));
   // The core, not `createDraft`: that one ends the transaction it is called in,
   // which left an invoice behind when anything after it failed.
@@ -707,7 +733,12 @@ async function readCosting(client, costingId) {
   const costing = await repo.costingToQuote(client, costingId);
   if (!costing) throw new AppError("NOT_FOUND", "Costing not found", 404);
   const unclassified = [];
-  const lines = (await repo.costingLinesToQuote(client, costingId)).map((l) => {
+  const read = await repo.costingLinesToQuote(client, costingId);
+  // A service that took the place of a charge we passed on, whose own rule names
+  // no VAT, starts with the company's, as a line added by hand does.
+  const vatless = read.some((l) => l.sold_instead && !l.tax_code_id) ? await companySalesVat(client, { entityId: costing.entity_id || null }) : null;
+  const lines = read.map((row) => {
+    const l = vatless && row.sold_instead && !row.tax_code_id ? { ...row, tax_code_id: vatless.tax_code_id, tax_rate_percent: vatless.rate_percent } : row;
     const dict = l.dict_direction
       ? { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement, is_billable: l.dict_is_billable }
       : null;

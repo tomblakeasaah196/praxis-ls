@@ -69,6 +69,15 @@ describe("a charge that may not be billed, or not at that price", () => {
     expect(chargeRefusal(retired)).toBe("Fret Maritime (#D081) n'est plus proposé. Utilisez Fret Maritime (#R021). Ancien Frais (#D900) n'est plus proposé. Choisissez un autre frais.");
   });
 
+  it("a family that cannot be sold at its price is named in the reader's language, with why", () => {
+    const refusal = new ApiError("FAMILY_PRICE_REFUSED", "Check the price of Agency Fees. These services have different VAT. Type a price on each.", 422, {
+      family: "AGENCY_FEES", family_en: "Agency Fees", family_fr: "Frais d'agence", reason: "DIFFERENT_VAT",
+    } as never);
+    expect(chargeRefusal(refusal)).toBe("Agency Fees: These services have different VAT. Type a price on each.");
+    setLang("fr");
+    expect(chargeRefusal(refusal)).toBe("Frais d'agence\u202f: Ces prestations n'ont pas la même TVA. Saisissez un prix pour chacune.");
+  });
+
   it("anything else reads as the server said it", () => {
     expect(chargeRefusal(refused("CHARGE_NEVER_BILLED"))).toBe("The server's own words.");
     expect(chargeRefusal(refused("CHARGE_RETIRED"))).toBe("The server's own words.");

@@ -150,6 +150,38 @@ async function runOne(fn) {
   }
 }
 
+/**
+ * Do `fn` for its answer only, and keep nothing: what it wrote is taken back,
+ * and what it left for after the commit is dropped. "What would this be if it
+ * were saved?" is then asked of the code that saves, not of a second copy of
+ * its arithmetic. Taken back to a savepoint, so it is true inside a transaction
+ * somebody else opened as well.
+ *
+ * `fn` must reach nothing but this connection: a mail or a chat message is not
+ * taken back.
+ */
+async function rehearse(client, fn) {
+  return atomically(client, async () => {
+    const waiting = client[AFTER] ? [...client[AFTER]] : null;
+    await client.query("SAVEPOINT praxis_rehearsal");
+    let out;
+    try {
+      out = await fn();
+    } catch (err) {
+      try {
+        await client.query("ROLLBACK TO SAVEPOINT praxis_rehearsal");
+      } catch {
+        /* @silent:teardown connection already gone; the original error is the useful one */
+      }
+      client[AFTER] = waiting;
+      throw err;
+    }
+    await client.query("ROLLBACK TO SAVEPOINT praxis_rehearsal");
+    client[AFTER] = waiting;
+    return out;
+  });
+}
+
 /** Run what is waiting on this connection, unless a transaction is still open on it. */
 async function runAfterCommit(client) {
   if (!client || !client[AFTER] || !client[AFTER].length || client[DEPTH] > 0) return;
@@ -169,4 +201,4 @@ function inTransaction(client) {
   return (client && client[DEPTH] > 0) || false;
 }
 
-module.exports = { atomically, inTransaction, afterCommit, runAfterCommit, dropAfterCommit, DEPTH };
+module.exports = { atomically, rehearse, inTransaction, afterCommit, runAfterCommit, dropAfterCommit, DEPTH };
