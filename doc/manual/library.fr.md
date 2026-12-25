@@ -19,6 +19,9 @@ la paie, le document d'un client suit les clients, le document d'un dossier d'op
 opérations, et la pièce jointe d'un e-mail suit les boîtes de réception que vous lisez. Chacun voit les
 documents qu'il a lui-même téléversés et ceux qui le concernent.
 
+Une [conversation certifiée](#sc-chat-certify) n'est vue que par la personne qui l'a imprimée, pas par un
+administrateur ni par le CEO.
+
 Voici les rôles avec lesquels démarre une nouvelle entreprise ; votre administrateur peut les modifier
 dans [Control · Roles](/control/roles).
 
@@ -85,6 +88,7 @@ lui-même :
 | Les documents d'un dossier d'opérations | Sous **Operations** (« Opérations »), avec **Open Record** (« Ouvrir la fiche ») vers le dossier |
 | Les factures, devis, bons de commande, bulletins de paie et les autres documents que Praxis imprime | Sous leur domaine, nommés par leur numéro |
 | La pièce jointe d'un e-mail | Dans **Mail Attachments** (« Pièces jointes »), nommée par son fichier et l'objet de l'e-mail |
+| Une copie certifiée d'e-mails | Dans **Mail Attachments** (« Pièces jointes »), avec l'objet des e-mails, pour qui peut lire la conversation ([Créer une copie certifiée](#sc-mail-certified)) |
 | **Upload Documents** (« Téléverser des documents »), ici | Sous le domaine que vous avez choisi |
 
 [Vidéo : rien n'est classé deux fois](video:lib1-library@01:03)
@@ -197,6 +201,9 @@ La confirmation indique ce qui se passe d'autre :
   demande de conserver. Vous pouvez quand même le retirer.
 - Un e-mail qui porte le fichier garde sa pièce jointe.
 
+Une conversation certifiée ne peut pas être retirée : c'est à cette copie qu'un exemplaire imprimé est
+comparé.
+
 Un document du personnel retiré sur la fiche même de l'employé va dans la corbeille de la même façon.
 
 [Vidéo : retirer un document](video:lib1-library@02:46)
@@ -219,6 +226,7 @@ Un document du personnel retiré sur la fiche même de l'employé va dans la cor
 | 2 moved to the Trash. 1 could not be removed. | Certains documents sont partis, d'autres non | Ouvrez celui qui reste pour savoir pourquoi |
 | You may not remove this document. | Vous ne pouvez pas retirer ce genre de document | Demandez à qui peut le retirer |
 | That document is already in the Trash. | Quelqu'un l'a retiré avant vous | Rien |
+| A certified conversation is kept and cannot be removed. | C'est à cette copie qu'un exemplaire imprimé est comparé | Rien |
 | This file is not a PDF, an image, or an Office document | Le type du fichier n'est pas accepté | Enregistrez-le en PDF ou en image et téléversez-le à nouveau |
 | File is empty | Le fichier n'a pas de contenu | Choisissez le bon fichier |
 | A newer version of this file exists. Replace that one. | Quelqu'un a téléversé une version depuis que vous l'avez ouvert | Ouvrez la version la plus récente et appuyez sur **Upload New Version** (« Nouvelle version ») |

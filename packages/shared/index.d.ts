@@ -439,6 +439,20 @@ export declare namespace clientPortal {
 }
 
 /**
+ * Print and Authenticate: a conversation certified as evidence.
+ * See schemas/conversation-certificate.js.
+ */
+export declare namespace conversationCertificate {
+  const LIMITS: Readonly<{ messages: number; photos: number; files: number; bytes: number; day: number }>;
+  const LANGUAGES: readonly ["en", "fr"];
+  const clientThread: z.ZodType<{ client_id: string; thread: string }, unknown>;
+  const dayQuery: z.ZodType<{ since: string; until: string }, unknown>;
+  const ends: z.ZodType<{ from_message_id: string; to_message_id: string }, unknown>;
+  type Issue = { from_message_id: string; to_message_id: string; language: "en" | "fr"; entity_id?: string | null };
+  const issue: z.ZodType<Issue, unknown>;
+}
+
+/**
  * Compliance flags (Vault › Compliance Flags). See schemas/compliance.js.
  */
 export declare namespace compliance {
@@ -1823,6 +1837,15 @@ export declare namespace costingRequest {
   const listQuery: z.ZodTypeAny;
   const aiAssign: z.ZodTypeAny;
   const aiById: z.ZodTypeAny;
+}
+
+/** Certified copies of emails. See schemas/mail-copy.js. */
+export declare namespace mailCopy {
+  /** The most emails one copy may hold. */
+  const MAX_EMAILS: number;
+  const LANGUAGES: ReadonlyArray<"en" | "fr">;
+  const issue: z.ZodType<{ message_ids: string[]; language: "en" | "fr" }, unknown>;
+  const withdraw: z.ZodType<{ reason: string }, unknown>;
 }
 
 /** Task Settings, a task's notes and its moves (LED-09). See schemas/workspace-task.js. */

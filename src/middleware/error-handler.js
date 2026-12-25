@@ -328,7 +328,7 @@ function errorHandler(err, req, res, _next) {
   // handled 500 into an unhandled one.
   report(err, { origin: "server", route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`, request_id });
   return res.status(500).json({
-    error: { code: "INTERNAL_ERROR", message: "Something went wrong on our side — please try again.", reference: request_id },
+    error: { code: "INTERNAL_ERROR", message: "Something went wrong on our side. Please try again.", reference: request_id },
     request_id,
   });
 }

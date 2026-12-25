@@ -1971,6 +1971,11 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/portal/auth/sessions` | — |
 | POST | `/api/tenant/portal/auth/sessions/:id/revoke` | — |
 | GET | `/api/tenant/portal/chat/attachments/:attachmentId` | — |
+| GET | `/api/tenant/portal/chat/certificate/messages` | — |
+| GET | `/api/tenant/portal/chat/certificate/summary` | — |
+| GET | `/api/tenant/portal/chat/certificates` | — |
+| POST | `/api/tenant/portal/chat/certificates` | — |
+| GET | `/api/tenant/portal/chat/certificates/:id/file` | — |
 | GET | `/api/tenant/portal/chat/inbox` | — |
 | GET | `/api/tenant/portal/chat/messages` | — |
 | POST | `/api/tenant/portal/chat/messages` | — |
@@ -2598,12 +2603,16 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/calls/processing` | — |
 | GET | `/api/tenant/smartcomm/calls/ringing` | — |
 | POST | `/api/tenant/smartcomm/calls/test-ring` | — |
+| GET | `/api/tenant/smartcomm/certificates/:id/file` | — |
 | GET | `/api/tenant/smartcomm/channels` | — |
 | POST | `/api/tenant/smartcomm/channels` | — |
 | GET | `/api/tenant/smartcomm/channels/:id` | — |
 | PATCH | `/api/tenant/smartcomm/channels/:id` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/archive` | — |
-| POST | `/api/tenant/smartcomm/channels/:id/certify` | — |
+| GET | `/api/tenant/smartcomm/channels/:id/certificate/messages` | — |
+| GET | `/api/tenant/smartcomm/channels/:id/certificate/summary` | — |
+| GET | `/api/tenant/smartcomm/channels/:id/certificates` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/certificates` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/clean-up` | — |
 | DELETE | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/draft` | — |
@@ -2649,6 +2658,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/media/:mediaId` | — |
 | POST | `/api/tenant/smartcomm/media/:mediaId/promote` | — |
 | POST | `/api/tenant/smartcomm/media/:mediaId/transcribe` | — |
+| GET | `/api/tenant/smartcomm/messages/:id/history` | — |
 | DELETE | `/api/tenant/smartcomm/messages/:messageId` | — |
 | PATCH | `/api/tenant/smartcomm/messages/:messageId` | — |
 | POST | `/api/tenant/smartcomm/messages/:messageId/acknowledge` | — |

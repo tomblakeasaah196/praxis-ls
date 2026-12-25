@@ -32,11 +32,14 @@ FROM ${NODE_IMAGE} AS base
 # disk (doc/OPS_PLATFORM_PLAN.md decision 1), and its settings and documents
 # are tar archives. GNU tar rather than BusyBox's for `-T` (a list of files)
 # and `-O` (extract one document to stdout), which a restore relies on.
+#
+# font-noto-emoji: a certified conversation prints the messages people wrote,
+# and without it every emoji in one comes out as an empty box.
 RUN apk add --no-cache \
       ffmpeg tini \
       postgresql16-client \
       age tar \
-      chromium nss freetype harfbuzz ca-certificates ttf-freefont
+      chromium nss freetype harfbuzz ca-certificates ttf-freefont font-noto-emoji
 # Alpine's chromium package installs the binary at /usr/bin/chromium (the legacy
 # /usr/bin/chromium-browser name no longer exists on current Alpine). pdf.service
 # also auto-detects the real path, so a mismatch here no longer breaks rendering.

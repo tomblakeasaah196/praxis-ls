@@ -196,6 +196,9 @@ async function store(client, { groupId, file, isVoiceNote = false, durationMs = 
     storage_path: key,
     content_type: storedType,
     size_bytes: storedBuffer.length,
+    // Of the bytes STORED, not the ones received: a certified conversation
+    // reads the file back and compares (smartcomm.certificate.service.js).
+    content_hash: crypto.createHash("sha256").update(storedBuffer).digest("hex"),
     original_name: file.originalname || null,
     width: processed ? (processed.master.width ?? width) : width,
     height: processed ? (processed.master.height ?? height) : height,
@@ -242,10 +245,10 @@ async function store(client, { groupId, file, isVoiceNote = false, durationMs = 
  *
  * The result IS stored, and that is deliberate rather than an oversight about
  * caching: the second person to press the button in the same channel must get
- * the same words as the first, and `certifiedExport` folds transcripts into the
- * SHA-256'd record of the channel — a transcript that lived only in one
- * reader's tab would be absent from the legal record of exactly the message
- * format that has no text of its own.
+ * the same words as the first, and a certified conversation prints them (one
+ * nobody asked for yet is written out while the certificate is made). A
+ * transcript that lived only in one reader's tab would be absent from the
+ * record of exactly the message format that has no text of its own.
  *
  * The three failure shapes stay distinguishable, because they need three
  * different sentences on screen:

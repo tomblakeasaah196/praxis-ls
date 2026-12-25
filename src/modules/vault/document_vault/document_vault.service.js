@@ -189,7 +189,7 @@ async function assertDocumentAccess(docClient, identityClient, docId, user, acti
   if (!user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
   const doc = await repo.get(docClient, docId);
   if (!doc) return null;
-  if (user.is_ceo) return doc;
+  if (user.is_ceo && !library.isPrivate(doc)) return doc;
 
   // The same question the library's list asks (document_vault.library.js), so
   // a document that is listed opens and one that is not listed does not: the
@@ -223,7 +223,7 @@ const readerReach = (identityClient, user, action = "view") => library.reachFor(
 /** Whether this reader may read this document: the same rule as assertDocumentReach, as a yes or no. */
 async function mayRead(docClient, reach, docId, user) {
   if (!user) return false;
-  if (user.is_ceo) return true;
+  if (user.is_ceo && !library.isPrivate(await repo.get(docClient, docId))) return true;
   return Boolean(reach && (await repo.isReadable(docClient, reach, docId)));
 }
 
@@ -231,7 +231,7 @@ async function assertDocumentReach(docClient, reach, docId, user) {
   if (!user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
   const doc = await repo.get(docClient, docId);
   if (!doc) return null;
-  if (user.is_ceo) return doc;
+  if (user.is_ceo && !library.isPrivate(doc)) return doc;
   if (reach && (await repo.isReadable(docClient, reach, docId))) return doc;
   throw denied(doc);
 }
@@ -288,6 +288,7 @@ async function listLibrary(client, reach, q = {}) {
  * tick box only where Remove will work (Library audit X-03).
  */
 function withRemovable(row, reach = {}) {
+  if (library.isPrivate(row)) return { ...row, removable: false };
   if (!reach.removable && !reach.ceo) return row;
   const kinds = trash.kindsFor(reach.ceo ? { all: true } : reach.removable);
   return { ...row, removable: kinds.includes(row.remove_kind || "library") };

@@ -140,6 +140,7 @@ export function MessageBubble({
   onToggleReveal,
   onReacted,
   onInfo,
+  onHistory,
   pending,
   onSenderOpen,
   onQuoteOpen,
@@ -161,6 +162,8 @@ export function MessageBubble({
   onReacted?: () => void;
   /** Message Info: who has this message, and who has read it. Own messages. */
   onInfo?: (m: CommMessage) => void;
+  /** Message History: the original words of an edited or deleted message (Approve on Chat). */
+  onHistory?: (m: CommMessage) => void;
   /** The sender's name opens their person card (a group's bubbles). */
   onSenderOpen?: () => void;
   /** A tap on the quote opens the message it quotes, however far back. */
@@ -217,7 +220,7 @@ export function MessageBubble({
       title: tr("Delete this message for everyone?"),
       // Plain words (audit K17): it used to name "certified exports of this
       // channel", which no screen offers.
-      body: tr("Everyone in the conversation will see “This message was deleted” in its place."),
+      body: tr("Everyone in the conversation will see “This message was deleted” in its place. The original stays in the locked history."),
       confirmLabel: tr("Delete Message"),
       cancelLabel: tr("Keep It"),
       destructive: true,
@@ -400,6 +403,9 @@ export function MessageBubble({
               {mine && onInfo && (
                 <DropdownItem onSelect={() => onInfo(message)}>{tr("Message Info")}</DropdownItem>
               )}
+              {message.edited_at && onHistory && can("approve") && (
+                <DropdownItem onSelect={() => onHistory(message)}>{tr("Message History")}</DropdownItem>
+              )}
               {mine && message.body && onEdit && can("edit") && (
                 <>
                   <DropdownSeparator />
@@ -452,7 +458,18 @@ export function MessageBubble({
           )}
 
           {deleted ? (
-            <span className="italic">{tr("This message was deleted")}</span>
+            <>
+              <span className="italic">{tr("This message was deleted")}</span>
+              {onHistory && can("approve") && (
+                <button
+                  type="button"
+                  onClick={() => onHistory(message)}
+                  className="ml-2 rounded text-xs font-semibold text-primary-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {tr("Message History")}
+                </button>
+              )}
+            </>
           ) : (
             <>
               {wordsFirst && words}

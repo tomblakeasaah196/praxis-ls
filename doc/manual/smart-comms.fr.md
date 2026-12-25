@@ -172,8 +172,13 @@ appuyez longuement sur le message :
 | **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
 | {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, après confirmation avec **Delete Message** (« Supprimer le message ») |
+| {needs="MOD-64T approve"} **Message History** (« Historique du message ») | Sur un message modifié ou supprimé : ce qu'il disait avant, et quand il a changé. Chaque consultation est inscrite au journal d'audit |
 
 Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.
+
+Praxis garde un historique verrouillé de chaque conversation : chaque message tel qu'il a été envoyé,
+chaque modification et chaque suppression. Personne ne peut le changer, et c'est lui qui fait d'une
+conversation imprimée une preuve ([Imprimer et authentifier une conversation](#sc-chat-certify)).
 
 [Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
 
@@ -212,6 +217,46 @@ personnes l'ont reçue.
 Appuyez sur **Take It** (« Je m'en occupe ») et la tâche est à vous. La carte de chacun affiche alors votre
 nom, et personne d'autre ne peut la prendre
 ([Prendre une tâche envoyée à votre équipe](#ws-task-take)).
+
+### Imprimer et authentifier une conversation {#sc-chat-certify}
+
+Vous pouvez imprimer une partie d'une conversation en PDF, sur l'en-tête de votre entreprise, pour vous en
+servir comme preuve. C'est le système qui la certifie, pas une personne : il compare chaque message à son
+historique verrouillé avant d'imprimer. Seules les personnes de la conversation peuvent le faire.
+
+1. Ouvrez la conversation, appuyez sur **Conversation Options** (« Options de la conversation ») en haut,
+   puis sur **Print and Authenticate** (« Imprimer et authentifier »).
+   ![Imprimer et authentifier](shot:sc-chat-certify)
+2. Dans **Start Date and Time** (« Date et heure de début »), saisissez le début. Les messages de ce jour
+   s'affichent en dessous : appuyez sur le premier à imprimer.
+3. Dans **End Date and Time** (« Date et heure de fin »), faites de même pour le dernier.
+4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »). Tous les messages entre les deux y sont, et
+   aucun ne peut être laissé de côté.
+5. Choisissez la **Language of the PDF** (« Langue du PDF »), et le **Letterhead** (« En-tête ») si votre
+   entreprise en a plusieurs.
+6. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
+   Document Vault.
+
+| Dans le PDF | Ce qu'il contient |
+|---|---|
+| Chaque message | Son numéro, son auteur, son heure, et quand il a été distribué et lu |
+| Un message modifié ou supprimé | Une mention avec l'heure. Un message supprimé garde son numéro, sans ses mots |
+| Un message écrit par Praxis | Une mention qui dit que le système l'a écrit au nom de cette personne ([Les tâches qui arrivent dans Chat](#sc-chat-task)) |
+| Les photos | Les photos elles-mêmes |
+| Les notes vocales | Leurs mots, transcrits automatiquement, et leur durée |
+| Les fichiers | Leur nom et leur empreinte, pas leur contenu |
+| Les appels | Qui a appelé qui, quand et combien de temps |
+| Le code QR | Ouvre une page publique qui dit si le certificat est authentique |
+
+Toute personne qui reçoit le PDF peut scanner son code QR. La page montre qui a participé, les dates et le
+nombre de messages, jamais les messages eux-mêmes. Elle permet aussi d'ajouter le PDF pour savoir s'il a changé.
+
+**Your Certificates** (« Vos certificats »), en bas, garde ceux que vous avez imprimés à partir de cette
+conversation, et **Download** (« Télécharger ») vous redonne le même PDF. Vous seul pouvez les télécharger.
+Personne dans la conversation n'est prévenu.
+
+> **Important:** L'historique verrouillé a commencé le jour où Praxis a reçu cette fonction. Un message plus
+> ancien est certifié tel qu'il était ce jour-là, et le PDF le dit.
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -317,6 +362,10 @@ conversation reste dans votre liste, en lecture seule.
 | Only the group's admins can change it. | Vous êtes membre, pas admin. | Adressez-vous au propriétaire ou à un admin. |
 | That message could not be opened. It may have been deleted. | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
 | This auditor's access has ended. The conversation is kept, read only. | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
+| No messages on this day | Personne n'a écrit à la date saisie pour l'impression. | Appuyez sur le bouton qui mène au jour le plus proche avec des messages. |
+| The last message was sent before the first one | Les deux messages à imprimer sont dans le mauvais ordre. | Choisissez un dernier message plus tardif, ou un premier message plus ancien. |
+| This period cannot be certified | Un message ne correspond plus à son historique verrouillé : il a été changé hors de Praxis. | Prévenez votre administrateur, et choisissez une période sans lui. |
+| This period is too long | Elle contient plus qu'un certificat ne peut en contenir. Le message donne la limite. | Choisissez une période plus courte et imprimez le reste ensuite. |
 
 
 [Vidéo : le menu du groupe](video:sc1-chat-and-calls@02:12)
@@ -455,8 +504,8 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
 | **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans **Archive** |
 | **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
-| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
-| **Message actions** (« Actions sur le message ») | Sur un seul message : **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
+| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
+| **Message actions** (« Actions sur le message ») | Sur un seul message : **Make a Certified Copy** (« Créer une copie certifiée »), **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
 
 Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
 (« Résumé ») et sa **Next Step** (« Prochaine étape »), dans la langue que vous utilisez dans Praxis.
@@ -495,6 +544,70 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
 6. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
 
 [Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
+
+### Créer une copie certifiée {#sc-mail-certified needs="MOD-72 export"}
+
+Une copie certifiée est un PDF d'un e-mail, de quelques-uns ou de toute une conversation, que vous pouvez
+imprimer ou envoyer comme preuve. Elle porte l'en-tête de votre entreprise, votre nom et votre fonction, la
+date et l'heure, et un code sur chaque page. Chacun peut saisir ce code sur la page publique de votre
+entreprise et vérifier que son fichier est bien celui que vous avez émis. La page ne montre jamais le texte
+des e-mails.
+
+1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur la conversation.
+2. Appuyez sur **Conversation actions** (« Actions sur la conversation »), puis sur **Make a Certified
+   Copy** (« Créer une copie certifiée »). Pour prendre un seul e-mail, passez par **Message actions**
+   (« Actions sur le message ») sur celui-ci.
+3. Cochez les e-mails à inclure. La copie dit toujours combien n'y figurent pas.
+   ![Choisir les e-mails d'une copie certifiée](shot:sc-mail-certified)
+4. Choisissez la **Language of the Copy** (« Langue de la copie »). Les e-mails restent dans la langue où
+   ils ont été écrits.
+5. Appuyez sur **Issue Copy** (« Émettre la copie »). La copie est prête en quelques secondes, sous
+   **Copies Issued** (« Copies émises »).
+6. Appuyez sur **Download** (« Télécharger ») pour l'enregistrer ou l'imprimer, ou sur **Copy actions**
+   (« Actions sur la copie ») puis **Send by Email** (« Envoyer par e-mail ») pour l'envoyer avec le PDF
+   en pièce jointe.
+
+| Sur la copie | Ce qu'elle dit |
+|---|---|
+| Chaque e-mail | Qui l'a écrit, qui l'a reçu, quand, son objet et tout son texte tel qu'il a été envoyé. Les images gardées sur un autre site ne sont pas chargées : la copie marque leur place |
+| Ses fichiers | Leur nom, leur taille et leur empreinte. Les fichiers eux-mêmes ne sont pas dans la copie |
+| L'enregistrement dans Praxis | Si l'e-mail est toujours celui que Praxis a reçu ou envoyé |
+| La signature propre à l'expéditeur | Si le serveur de messagerie de l'expéditeur l'a signé, et si cette signature correspond toujours. Beaucoup d'entreprises ne signent pas leurs e-mails, et la copie le dit alors |
+| Les copies cachées | **Bcc** (« Cci ») n'est jamais sur la copie |
+
+#### Quand quelqu'un vérifie une copie
+
+Il scanne le code imprimé sur n'importe quelle page, ou le saisit sur la page de vérification de votre
+entreprise. Il voit qui a émis la copie et quand et, pour chaque e-mail, l'expéditeur, les destinataires, la
+date, l'objet et ce qui a été vérifié. Il ajoute ensuite son PDF, et la page donne l'une de ces réponses :
+
+- c'est exactement le fichier émis ;
+- il a été enregistré à nouveau, et son texte et ses pages sont ceux qui ont été émis ;
+- il a été modifié, avec l'e-mail ou la page qui diffère.
+
+Le fichier ajouté est comparé puis effacé. Une copie papier ne se vérifie pas ainsi : on la compare aux
+détails affichés sur la page, ou l'on vous demande le PDF.
+
+#### Retirer une copie
+
+1. Ouvrez **Make a Certified Copy** (« Créer une copie certifiée ») dans la même conversation. Toutes les
+   copies qui en ont été faites sont sous **Copies Issued** (« Copies émises »), quel qu'en soit l'auteur.
+2. Appuyez sur **Copy actions** (« Actions sur la copie »), puis sur **Withdraw** (« Retirer »), et donnez
+   le motif.
+
+> **Important:** C'est définitif. Toute personne qui vérifie son code lit que la copie a été retirée, mais
+> pas pourquoi : le motif reste dans votre entreprise.
+
+Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le journal d'audit.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
+| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
+| This copy could not be prepared. Try again in a few minutes. | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
+| These emails are too long to print as one copy. Choose fewer of them and try again. | Le PDF serait trop lourd. | Faites deux copies. |
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
@@ -550,6 +663,25 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 
 **Conversation Info** (« Infos de la conversation ») montre le chargé de compte du client, **Account
 manager**, et les personnes prévenues de ses messages.
+
+### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
+
+Une conversation avec un client peut aussi être imprimée comme preuve, sur l'en-tête de votre entreprise et
+certifiée par le système. Toute personne qui peut ouvrir le Client Inbox peut le faire.
+
+1. Ouvrez [Smart Comms · Client Inbox](/comms/clients), appuyez sur le client, puis sur **General**
+   (« Général ») ou sur le dossier.
+2. Appuyez sur **Print and Authenticate** (« Imprimer et authentifier ») en haut. ![La conversation d'un client, prête à imprimer](shot:sc-client-certify)
+3. Dans **Start Date and Time** (« Date et heure de début »), saisissez le début et appuyez sur le premier
+   message à imprimer. Dans **End Date and Time** (« Date et heure de fin »), faites de même pour le dernier.
+4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »), puis choisissez la **Language of the PDF**
+   (« Langue du PDF »).
+5. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
+   Document Vault.
+
+Le PDF contient tous les messages entre les deux, avec leurs photos et leurs notes vocales transcrites, et
+un code QR qui prouve qu'il est authentique. Le client n'est pas prévenu. **Your Certificates** (« Vos
+certificats ») garde ceux que vous avez imprimés.
 
 #### Messages que vous pouvez voir
 
@@ -725,6 +857,13 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 3: E-mail professionnel et téléphones
 ```
 
+```legend sc-chat-certify
+1: Le début de la période
+2: Le premier message à imprimer
+3: Le dernier message à imprimer
+4: Ce que le PDF contiendra
+```
+
 ```legend sc-chat-group-info
 1: L'objet du groupe
 2: Le propriétaire et les admins
@@ -768,6 +907,12 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 5: L'adresse a été vérifiée
 ```
 
+```legend sc-mail-certified
+1: Décocher tout, puis choisir
+2: Anglais ou français
+3: Crée le PDF
+```
+
 ```legend sc-client-inbox
 1: Waiting, Mine ou All
 2: Un client qui attend une réponse
@@ -778,6 +923,12 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 2: General, ou un dossier
 3: Un fichier dans votre réponse
 4: Votre réponse
+```
+
+```legend sc-client-certify
+1: Le premier message à imprimer
+2: Le dernier message à imprimer
+3: Ce que le PDF contiendra
 ```
 
 ```legend sc-setup

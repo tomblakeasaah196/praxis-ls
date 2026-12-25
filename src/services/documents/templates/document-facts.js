@@ -50,6 +50,7 @@ const TYPE_WORDS = {
   EMPLOYMENT_CONTRACT: { en: "Contract", fr: "Contrat" },
   SALARY_ADVANCE_AGREEMENT: { en: "Salary advance", fr: "Avance sur salaire" },
   ACCOUNT_OPENING: { en: "Account opening", fr: "Ouverture de compte" },
+  COMMS_CERTIFIED_EXPORT: { en: "Certified conversation", fr: "Conversation certifiée" },
 };
 
 const asLang = (lang) => (lang === "fr" ? "fr" : "en");
@@ -219,6 +220,9 @@ function facts(docType, d = {}, extras = {}) {
         fact("ends", terms.end_on, "date"), moneyFact("salary", terms.gross_salary, ccy)];
       break;
     }
+    case "COMMS_CERTIFIED_EXPORT":
+      out = [fact("party", d.conversation && d.conversation.name), fact("issued", d.issued_at, "date")];
+      break;
     default:
       out = [fact("party", party), fact("issued", d.date, "date"), moneyFact("total", t.total_ttc ?? d.amount, ccy)];
   }

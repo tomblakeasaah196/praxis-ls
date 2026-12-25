@@ -107,7 +107,7 @@ function bindIdGuard(router, seen = new Set()) {
  * and guarding them would reject valid requests.
  */
 const ID_PARAM_NAMES = ["id", "userId", "dossierId", "messageId", "stepId", "lineId",
-  "attendeeId", "applicantId", "siteId", "itemId", "entryId"];
+  "attendeeId", "applicantId", "siteId", "itemId", "entryId", "copyId"];
 
 /**
  * The last mount result, for the readiness probe and the CI manifest check.
