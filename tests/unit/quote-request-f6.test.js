@@ -16,6 +16,7 @@ jest.mock("../../src/modules/sales/lead/lead.service", () => ({
   findOrCreateForIntake: jest.fn(async () => ({ lead: { lead_id: "LEAD-1" }, created: false })),
   stepForArrival: jest.fn(async () => null),
   advanceStep: jest.fn(async () => null),
+  answered: jest.fn(async () => null),
 }));
 jest.mock("../../src/modules/vault/document_vault/document_vault.service");
 jest.mock("../../src/services/storage.service");

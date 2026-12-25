@@ -75,16 +75,6 @@ function assertValue(section, key, value) {
       throw new AppError("BAD_VALUE", "commercial.quotation_terms must be { terms_en: text or null, terms_fr: text or null }, at most 8,000 characters each", 422);
     }
   }
-  // The default sales owner (lean revamp PR 2; the Leads page's settings
-  // button since SET-09): who owns a website lead no existing company row
-  // claims. The shared definition, so the dialog refuses exactly what this
-  // refuses.
-  if (section === "sales" && key === "default_owner") {
-    const parsed = require("@praxis/shared").lead.defaultOwnerSetting.safeParse(value);
-    if (!parsed.success) {
-      throw new AppError("BAD_VALUE", "sales.default_owner must be { user_id: <a user id or null> }", 422);
-    }
-  }
   // My Workspace › Task Settings: whose name the tasks Praxis gives out carry.
   if (section === "workspace" && key === "auto_tasks") {
     const parsed = require("@praxis/shared").workspaceTask.settingsStored.safeParse(value);

@@ -9,14 +9,22 @@ import userEvent from "@testing-library/user-event";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 import type { CommMessage, TaskCard } from "@/lib/smartcomm-api";
 
-const open = vi.hoisted(() => ({ allowed: true }));
+const open = vi.hoisted(() => ({ allowed: true, edit: true }));
+const take = vi.hoisted(() => ({ calls: [] as string[], answer: (): unknown => ({}) }));
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+  return { ...actual, tenant: async (path: string) => { take.calls.push(path); return take.answer(); } };
+});
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 vi.mock("@/lib/route-access", async () => ({
   ...(await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access")),
   useCanOpenRoute: () => () => open.allowed,
+  useCan: () => () => open.edit,
 }));
 
+import { waitFor } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
+import { ApiError } from "@/lib/api-client";
 import { MessageBubble } from "./message-bubble";
 import { TaskCardView } from "./task-card";
 
@@ -53,6 +61,8 @@ const now = vi.spyOn(Date, "now");
 
 beforeEach(() => {
   open.allowed = true;
+  open.edit = true;
+  take.calls.length = 0;
   now.mockReturnValue(Date.parse("2026-12-23T09:00:00.000Z"));
 });
 
@@ -100,6 +110,46 @@ describe("the task card", () => {
     unmount();
     draw({ ...hidden, gone: true });
     expect(screen.getByText("This task was deleted.")).toBeInTheDocument();
+  });
+});
+
+describe("a task asked of a team", () => {
+  const OFFERED: TaskCard = {
+    ...CARD, assignee_id: null, assignee_name: null, can_take: true, asked: 4, file: null, client: null,
+    facts: { service: { en: "Sea Freight", fr: "Fret maritime" }, route: "Shanghai to Douala", contact: "Paul Client", phone: "+237 699 11 22 33" },
+  };
+
+  it("says what they want and who to call, and that nobody has it yet", () => {
+    draw(OFFERED);
+    expect(screen.getByText("Sea Freight · Shanghai to Douala")).toBeInTheDocument();
+    expect(screen.getByText("Paul Client · +237 699 11 22 33")).toBeInTheDocument();
+    expect(screen.getByText("Sent to 4 people, nobody has it yet")).toBeInTheDocument();
+  });
+
+  it("Take It makes it the reader's, on the card at once", async () => {
+    take.answer = () => ({ assigned_to: "u-test", assigned_to_name: "Test Operator" });
+    draw(OFFERED);
+    await userEvent.click(screen.getByRole("button", { name: "Take It" }));
+    expect(await screen.findByText("With Test Operator")).toBeInTheDocument();
+    expect(take.calls).toEqual(["/workspace/tasks/t-1/take"]);
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+  });
+
+  it("says who was faster", async () => {
+    take.answer = () => { throw new ApiError("TASK_TAKEN", "Bruno Next already took this task.", 409, { assigned_to: "u-2", assigned_to_name: "Bruno Next" } as never); };
+    draw(OFFERED);
+    await userEvent.click(screen.getByRole("button", { name: "Take It" }));
+    await waitFor(() => expect(screen.getByText("With Bruno Next")).toBeInTheDocument());
+    expect(screen.getByText("Bruno Next already took this task.")).toBeInTheDocument();
+  });
+
+  it("draws no Take It once somebody has it, or for a reader who may not work on tasks", () => {
+    const { unmount } = draw({ ...OFFERED, can_take: false, assignee_id: "u-2", assignee_name: "Bruno Next" });
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+    unmount();
+    open.edit = false;
+    draw(OFFERED);
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
   });
 });
 

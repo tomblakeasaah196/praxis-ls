@@ -175,7 +175,7 @@ Press the ⓘ beside **Tasks** to read what the page is for.
 | Part | What it is for |
 |---|---|
 | **New Task** | Adds a task ([Add a Task](#ws-task-new)) |
-| The button with the wheel, **Task Settings** | Whose name automatic tasks carry ([Choose Who Automatic Tasks Come From](#ws-tasks-settings)). Shown to the CEO, and to people who may approve in My Workspace |
+| The button with the wheel, **Task Settings** | The tasks Praxis adds by itself: whose name they carry, who receives them and how urgent they are ([Choose Who Automatic Tasks Come From](#ws-tasks-settings)). Shown to the CEO, and to people who may approve in My Workspace |
 | **Board** and **List** | How the tasks are laid out. **Board** is the default |
 | **My work**, **My team**, **Everyone** | Whose tasks you see ([Whose Work You See](#ws-tasks-audience)). Shown only when you have more than one choice |
 | Search, **Search title, notes, file or client…** | Finds tasks by a word of their title, notes, the operations file's reference, its client, or a step's title. Works in both layouts. Press the cross, or `Esc`, to clear it |
@@ -185,7 +185,7 @@ Press the ⓘ beside **Tasks** to read what the page is for.
 
 | Choice | What it shows |
 |---|---|
-| **My work** | Tasks assigned to you, and tasks you wrote |
+| **My work** | Tasks assigned to you, tasks you wrote, and tasks sent to you that nobody has taken yet |
 | **My team** | Your work, plus the tasks of the part of your company your access covers. Offered when your access is limited to part of the organisation |
 | **Everyone** | Every task in your company. Offered when your access covers the whole company |
 
@@ -279,19 +279,57 @@ the figure counted, and says so: **Assigned To**, **Milestone** or **Showing** (
 
 [Watch: the list view](video:ws1-your-day@02:29)
 
+### Take a Task Sent to Your Team {#ws-task-take needs="MOD-00A edit"}
+
+When something new comes in, Praxis adds the task by itself and sends it at once to everyone who may do the
+work. It belongs to the first person who takes it. Until then it is under **My work** for each of them, with
+**Nobody yet** beside **Assigned**.
+
+1. Open the task from the message in [Chat](#sc-chat-task), or from [My Workspace · Tasks](/workspace/tasks).
+2. Press **Take It**. The task is yours, and the others see your name on it.
+
+If a colleague was faster, Praxis says who already took it. When the task is about a lead, taking it makes you
+the owner of the lead.
+
+| A task comes when | It asks to | It closes by itself when |
+|---|---|---|
+| Somebody asks for a quotation on your website, in the client portal or by email | Answer them, within 4 working hours | You email them, log a call, a WhatsApp or a visit, book a meeting, or send the quotation |
+| Somebody writes through the contact page of your website | Answer the message | They are answered, or become a lead |
+| A client accepts a quotation | Complete the new operations file. The task says what is missing | Nothing is missing on the file |
+| A client says in the portal that they have paid | Check the money has arrived | The payment is confirmed or refused |
+| A client sends a document through the portal | Check it | It is accepted or sent back |
+
+Praxis writes what was done under **Progress Notes**, with who did it and when. Once a new lead is answered,
+it also adds the next task, to follow the company up two working days later. Change that date like any other.
+
+If nobody has taken a task by its due time, everyone it was sent to is told once more. When the task is a new
+lead, the people with the CEO role are told too.
+
 ### Choose Who Automatic Tasks Come From {#ws-tasks-settings needs="MOD-00A approve"}
 
-A task somebody gives you arrives in Chat from that person. A task Praxis gives out by itself, such as
-the first answer to a request from your website, has nobody behind it, so it comes from the head of your
-company: the person with the CEO role, or each of them when there are two. You can choose somebody else.
+A task somebody gives you arrives in Chat from that person. A task Praxis adds by itself has nobody behind
+it, so it comes from the head of your company: the person with the CEO role, or each of them when there are
+two. You can choose somebody else. You also choose here who receives each automatic task, and how urgent it is.
 
 1. Open [My Workspace · Tasks](/workspace/tasks).
-2. Press the button with the wheel, **Task Settings**. ![Choosing who automatic tasks come from](shot:ws-task-settings)
+2. Press the button with the wheel, **Task Settings**. It is on [Sales & CRM · Leads](/sales/leads) too.
+   ![The settings of automatic tasks](shot:ws-task-settings)
 3. In **Automatic Tasks Come From**, type a name and pick the person. You can choose up to three people:
    the task then arrives as a direct message from each of them. Press **Remove** beside a name to take it
    off. With nobody chosen, the window names who they come from.
-4. Press **Save**. **Task settings saved** shows. It counts for the next automatic tasks, not for the
-   messages already sent.
+4. Under **Automatic Tasks**, set each task:
+
+   | Field | What to choose |
+   |---|---|
+   | The switch | Off, and this task is no longer added. **New Lead** is **Always on**: an open lead always needs a next step |
+   | **Who Receives It** | **Everyone who may do this work**, or **Only the people chosen here** |
+   | **People Who Receive It** | Type a name and pick each person. Shown with **Only the people chosen here** |
+   | **Priority** | **Low**, **Normal**, **High** or **Urgent**. **New Lead** starts on **High** |
+
+5. Press **Save**. **Task settings saved** shows. It counts for the next automatic tasks, not for the ones
+   already sent.
+
+When a request comes from a company that already has an owner, the task goes to that owner only.
 
 #### Messages You May See
 
@@ -299,6 +337,9 @@ company: the person with the CEO role, or each of them when there are two. You c
 |---|---|---|
 | Nobody here has the CEO role, so these tasks arrive with no message. Choose who they come from. | Nobody is chosen, and nobody holds the CEO role. | Choose somebody in **Task Settings**. |
 | Nadège Tchouameni can no longer sign in, so nothing is sent in that name. Remove it to save. | That person's access was closed. | Press **Remove** beside the name, choose another and press **Save**. |
+| Choose at least one person. | **Only the people chosen here** is picked for a task, and the list is empty. | Choose somebody, or go back to **Everyone who may do this work**. |
+| Nadège Tchouameni can no longer sign in, so the task does not go there. If nobody else is chosen, it goes to everyone who may do this work. | That person's access was closed. | Press **Remove** beside the name and choose somebody else. |
+| Nadège Tchouameni already took this task. | A colleague pressed **Take It** before you. | Nothing: the task is with that person. |
 | Nothing on the board | You have no open task, and none finished in the last 14 days. | Press **Add the First Task**, or the List view for older tasks. |
 | No tasks match "chase" (with the words you typed) | No task has those words. | Try another word, or press **Show All Tasks**. |
 | Drop here, or add a task | The column is empty. | Drag a card in, or press it to add a task. Without the edit permission it reads **Add a Task**; with neither permission, **Nothing here**. |
@@ -328,7 +369,8 @@ a sheet over the board. Press **Close** to close it.
 
 | Part | What it shows |
 |---|---|
-| The title, and Added 2 hours ago by Nadège Tchouameni | The task, when it was written and by whom |
+| The title, and Added 2 hours ago by Nadège Tchouameni | The task, when it was written and by whom. Added automatically when Praxis wrote it |
+| **Take It** | Shown on a task sent to your team that nobody has taken yet ([Take a Task Sent to Your Team](#ws-task-take)) |
 | **Edit** | Opens the task's form ([Edit a Task](#ws-task-edit)) |
 | The pills | Its priority and status, and **Personal**, **Overdue** or **Blocked** when they are true |
 | A note in amber | Why it is blocked: a blockage, tasks it waits on, or both, and what clears it |
@@ -338,6 +380,7 @@ a sheet over the board. Press **Close** to close it.
 | **Status** | The status, which you can change here ([Change a Task's Status](#ws-task-status)) |
 | **Due** | When it is due, with the time, or **No deadline**. Red when it is late |
 | **Assigned** | Who it is assigned to, or **Nobody yet** |
+| **Sent To** | Everyone an automatic task was sent to, when there are several |
 | **Reminder** | When its reminder is set to go off, when it has one |
 | The notes | What was written in **Notes** |
 | **Progress Notes** | What was done about it, by whom and when ([Say What Was Done](#ws-task-notes)) |
@@ -2374,7 +2417,8 @@ crop: modal
 sources: client/src/features/workspace/assignee-picker.tsx
 marks:
   1: button "Automatic Tasks Come From" | Type a name and pick the person
-  2: button "Save" | Saves it
+  2: listitem "New Lead" | Who receives this task, and how urgent it is
+  3: button "Save" | Saves it
 ```
 
 ```shot ws-tasks-list

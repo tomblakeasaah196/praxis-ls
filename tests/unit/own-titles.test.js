@@ -20,6 +20,11 @@ const FACTS = {
   FOLLOW_UP: { person: "Awa N'Diaye-Biya de Souza" },
   INTERVIEW_FOR: { person: "Awa N'Diaye", post: "Agent de transit for the port" },
   INTERVIEW: { person: "NGONO Élodie" },
+  ENQUIRY: { party: "Awa N'Diaye" },
+  NEW_FILE: { file: "SLAS-2026-0042", party: "Towers Test Import & Co: Douala" },
+  PAYMENT: { party: "Towers Test Import" },
+  DOCUMENT: { party: "Towers Test Import" },
+  ANSWER: { party: "Towers Test Import" },
 };
 const on = (key) => titlesOn(TITLES[key].on, { event: Boolean(TITLES[key].event) });
 
@@ -65,7 +70,7 @@ describe("the titles", () => {
   });
 
   test("a record with no title of ours has no words", () => {
-    expect(titlesOn("dossier")).toBeNull();
+    expect(titlesOn("invoice")).toBeNull();
     expect(titlesOn("costing_request", { event: true })).toBeNull();
     expect(titlesOn(undefined)).toBeNull();
   });
@@ -143,9 +148,12 @@ describe("no automatic title is built outside own-titles.js", () => {
     expect(files.flatMap((f) => built(fs.readFileSync(f, "utf8")).map((t) => [path.basename(f), t]))).toEqual([]);
   });
 
-  test("the three that do ask for theirs by name", () => {
+  test("the ones that do ask for theirs by name", () => {
     const asks = files.flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/ownTitles\.write\(([^)]*)/g)].map((m) => [path.basename(f), m[1]]));
-    expect(asks.map(([f]) => f).sort()).toEqual(["candidate.controller.js", "candidate.service.js", "costing_request.service.js"]);
+    expect(asks.map(([f]) => f).sort()).toEqual([
+      "candidate.controller.js", "candidate.service.js", "costing_request.service.js", "inbound_intake.service.js",
+      "operations_file.to_complete.js", "portal_client.tasks.js", "portal_client.tasks.js",
+    ]);
   });
 
   test("the scan catches a new one", () => {

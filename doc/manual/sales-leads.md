@@ -27,9 +27,26 @@ the list, but stays in Master Data; a new request brings it back.
 | **Due Today** and **Overdue** | Companies whose next step is due today, or late. |
 | **Open Value** | What the open requests are worth, when your role may see money. |
 | **List** and **Board** | The same companies as rows, or in columns by where they stand. |
+| The button with the wheel, **Task Settings** | Who a new lead is sent to, and how urgent it is ([Choose Who Automatic Tasks Come From](#ws-tasks-settings)). Shown to people who may approve in My Workspace. |
 
 Each row shows the company's name, whether it is a **Prospect** or a **Client**, and its next step with its
 date. A company with **No next step** needs one: open it and set one.
+
+### Take a New Lead {#sales-leads-take needs="MOD-20 edit"}
+
+When somebody asks for a quotation on your website, in the client portal or by email, the company joins the
+list with **No Owner Yet**, and everyone who works on leads receives the task at once in [Chat](#sc-chat-task).
+The first to take it owns the lead.
+
+1. Press **Take It** on the message in Chat, or open the company and press **Take It** on its **Next Step**.
+   **This lead is yours** shows.
+2. Answer them: [email the company](#sales-lead-email), or call and [log it](#sales-lead-log).
+
+The task closes by itself as soon as you have answered, with a note of how and when. A follow-up is set two
+working days later; press **Change** on the **Next Step** to choose another day. When nobody has taken it
+within 4 working hours, everyone is told once more, and so is the head of your company.
+
+A request from a company that already has an owner goes to that owner only.
 
 ### Find a Company {#sales-leads-find}
 

@@ -152,7 +152,7 @@ describe("tasks.service.listTasks — the AI read path, which has no validator",
     const call = listCall(client);
     expect(boundTo(call, "t\\.dossier_id")).toBe(FILE);
     // No reach on the AI path: "all" is narrowed to the caller's own work.
-    expect(call.sql).toMatch(/t\.assigned_to = \$\d+ OR t\.created_by = \$\d+/);
+    expect(call.sql).toMatch(/t\.assigned_to = \$\d+ OR \(t\.created_by = \$\d+ AND t\.auto_kind IS NULL\)/);
   });
 });
 

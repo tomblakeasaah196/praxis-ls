@@ -27,6 +27,11 @@ module.exports = {
   TASK_MOVED: "task.moved",
   TASK_OVERDUE: "task.overdue",
   TASK_NOTE_ADDED: "task.note_added",
+  // 15790 (LED-09): a task Praxis asks a whole team to take, who took it, and
+  // one nobody answered in time (team-task.service.js).
+  TASK_OFFERED: "task.offered",
+  TASK_TAKEN: "task.taken",
+  TASK_WAITING: "task.waiting",
 
   // PR 2 (13870). Hierarchy needs no key of its own — a child task IS a task
   // and emits `task.created` — but an edge, a watcher and a ping are actions

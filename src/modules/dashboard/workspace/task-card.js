@@ -16,6 +16,19 @@ const repo = require("./tasks.repo");
 const { timezoneOf } = require("./workspace.time");
 const { entityRoute } = require("@praxis/shared");
 
+const CLOSED = new Set(["DONE", "CANCELLED"]);
+
+/** Whether this person may take the task: asked of them, open, and nobody has it. */
+const canTake = (task, userId) =>
+  Boolean(task.auto_kind && !task.assigned_to && !CLOSED.has(task.status) && (task.offered_to || []).includes(userId));
+
+/** The two or three things worth reading before opening it: what, where, and who to call. */
+function factsOf(facts) {
+  if (!facts) return null;
+  const { service = null, route = null, contact = null, phone = null } = facts;
+  return service || route || contact || phone ? { service, route, contact, phone } : null;
+}
+
 function shape(task, { label, reader, watching, timeZone = null }) {
   if (!task) return { task_id: null, title: label || null, gone: true, redacted: true, url: null };
   const { canSeeTask } = require("./tasks.service");
@@ -35,6 +48,10 @@ function shape(task, { label, reader, watching, timeZone = null }) {
     time_zone: timeZone,
     assignee_id: task.assigned_to || null,
     assignee_name: task.assigned_to_name || null,
+    // Asked of a team and still nobody's: the reader may take it from here.
+    can_take: canTake(task, reader.user_id),
+    asked: task.auto_kind ? (task.offered_to || []).length : 0,
+    facts: factsOf(task.auto_facts),
     file: task.dossier_ref || null,
     client: task.dossier_client_name || null,
     gone: false,
@@ -54,4 +71,4 @@ async function cardsFor(client, refs, reader) {
   return new Map(ids.map((id) => [id, shape(tasks.get(id), { label: labels.get(id), reader, watching: watched.has(id), timeZone })]));
 }
 
-module.exports = { cardsFor, shape };
+module.exports = { cardsFor, shape, canTake };

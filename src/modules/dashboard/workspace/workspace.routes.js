@@ -66,6 +66,8 @@ tasks.patch("/:id/subtasks/:subtaskId", can("edit"), v.subtaskPatch, t.patchSubt
 tasks.delete("/:id/subtasks/:subtaskId", can("edit"), t.deleteSubtask);
 
 // A note on the task (15780), read by everyone who can open it.
+// Take It: a task given to a team becomes the caller's, unless a colleague was faster (409 TASK_TAKEN).
+tasks.post("/:id/take", can("edit"), validator.take, t.takeTask);
 tasks.post("/:id/notes", can("edit"), validator.note, t.addNote);
 
 tasks.post("/:id/watchers", can("edit"), v.watcherAdd, t.addWatcher);

@@ -292,7 +292,7 @@ const STATED = /^(Leave request|Contract): /;
 /** A message: its title is whoever wrote it, and its line what they wrote. */
 const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;
 /** Its line is only what somebody typed: the name of a task, a reason, a comment. */
-const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|status_changed)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|offered|waiting|status_changed)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
 /** It starts with the reason somebody gave, in their own language, and goes on with who it is from. */
 const REASONED = /^quotation\.declined_by_client$/;
 /** What such an alert says by itself, when there was nothing to read or too much to list. */

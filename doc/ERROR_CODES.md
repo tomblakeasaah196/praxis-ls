@@ -179,7 +179,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_TOTALS` | 422 | 1× | — |
 | `BAD_TRAINING_MODE` | — | 1× | — |
 | `BAD_TRANSITION` | 409, 422 | 3× | — |
-| `BAD_VALUE` | 400, 422 | 16× | — |
+| `BAD_VALUE` | 400, 422 | 15× | — |
 | `BAD_WINDOW` | 422 | 2× | — |
 | `BASE_CURRENCY` | 409, 422 | 2× | — |
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
@@ -588,6 +588,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_SIGNED_OFF` | 422 | 1× | — |
 | `NOT_STORED` | 409 | 1× | — |
 | `NOT_TENANT_CAUSED` | — | 1× | — |
+| `NOT_TO_TAKE` | 422 | 1× | — |
 | `NOT_TREASURY_CLASS` | 422 | 2× | — |
 | `NOT_TWO_BANKS` | — | 1× | — |
 | `NOT_VERIFIABLE` | 422 | 1× | — |
@@ -712,7 +713,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_REQUESTED` | 422 | 1× | — |
 | `OVER_RETIRED` | 422 | 2× | — |
 | `OVER_SPENT` | — | 1× | — |
-| `OWNER_NOT_ACTIVE` | — | 1× | — |
 | `OWN_EMPLOYMENT` | 422 | 1× | — |
 | `OWN_RECORD` | 403 | 1× | — |
 | `OWN_ROLE` | — | 1× | — |
@@ -853,6 +853,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECEIPT_NOT_THIS_REQUEST` | — | 1× | — |
 | `RECEIPT_REQUIRED` | 422 | 2× | — |
 | `RECEIVED_BEFORE_SENT` | 422 | 1× | — |
+| `RECEIVER_NOT_ACTIVE` | — | 1× | — |
 | `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
 | `RECIPIENT_REJECTED` | 422 | 2× | — |
 | `RECONCILIATION_DOES_NOT_BALANCE` | — | 1× | — |
@@ -1001,6 +1002,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SYSTEM_TEMPLATE` | 422 | 1× | — |
 | `SYSTEM_TYPE` | 422 | 2× | — |
 | `TARIFF_GAP` | 422 | 1× | — |
+| `TASK_CLOSED` | 409 | 1× | — |
+| `TASK_TAKEN` | 409 | 1× | — |
 | `TAX_CODE_UNMAPPED` | 422 | 1× | — |
 | `TEMPLATE_IS_DEFAULT` | 409 | 2× | — |
 | `TEMPLATE_NOT_FOUND` | 422 | 1× | — |

@@ -1,13 +1,11 @@
 /**
- * SET-08 and SET-09 (owner decisions of 10/12/2026): the default margin and
- * the default sales owner left Settings for a settings button on the page each
- * one governs. Only a person who may APPROVE there sees the button:
+ * SET-08 and SET-09 (owner decisions of 10/12/2026): a setting that governs a
+ * page left Settings for a button on it. Only a person who may APPROVE what the
+ * button opens sees it:
  *
- *   Quotations  MOD-27 `approve`  (PUT /quotations/settings)
- *   Leads       MOD-20 `approve`  (PUT /leads/settings)
- *
- * and the dialog behind it saves to that page's own endpoint, in the shared
- * shape the route parses with.
+ *   Quotations  MOD-27 `approve`   (PUT /quotations/settings)
+ *   Leads       MOD-00A `approve`  (Task Settings, LED-09: who a new lead is
+ *               sent to; it replaced the default sales owner)
  */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -16,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { workspaceTask } from "@shared";
 import type { NavAccess } from "@/lib/nav-access";
 
 type Call = { path: string; method: string; body: unknown };
@@ -65,8 +64,10 @@ beforeEach(() => {
   state.routes = {
     "/quotations/settings": { terms_en: "Payment on receipt.", terms_fr: null },
     "PUT /quotations/settings": { terms_en: "Payment on receipt.", terms_fr: "Paiement à réception." },
-    "/leads/settings": { user_id: "u-ada", name: "Ada Mbarga", active: true },
-    "PUT /leads/settings": { user_id: null, name: null, active: false },
+    "/workspace/task-settings": {
+      senders: [], default_senders: [],
+      kinds: Object.fromEntries(workspaceTask.AUTO_KINDS.map((k) => [k, { on: true, receivers: "TEAM", people: [], priority: "HIGH" }])),
+    },
   };
 });
 
@@ -103,29 +104,17 @@ describe("Quotations: the standard terms (owner, 17/12/2026)", () => {
   });
 });
 
-describe("Leads: the default sales owner (SET-09)", () => {
-  it("draws no settings button for a role that cannot approve leads", async () => {
-    withAccess(<LeadsPage />, { "MOD-20": ["view", "create", "edit"] }, "/sales/leads");
+describe("Leads: who a new lead is sent to (LED-09)", () => {
+  it("draws no settings button for a role that cannot approve in My Workspace, whatever it holds on leads", async () => {
+    withAccess(<LeadsPage />, { "MOD-20": ["view", "create", "edit", "approve"], "MOD-00A": ["view", "edit"] }, "/sales/leads");
     expect(await screen.findByRole("button", { name: "Capture Lead" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Lead Settings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Task Settings" })).not.toBeInTheDocument();
   });
 
-  it("an approver clears the owner and saves it to the Leads endpoint", async () => {
+  it("an approver opens Task Settings from here, on the new lead's own line", async () => {
     const user = userEvent.setup();
-    withAccess(<LeadsPage />, { "MOD-20": ["view", "approve"] }, "/sales/leads");
-    await user.click(await screen.findByRole("button", { name: "Lead Settings" }));
-    expect(await screen.findByText("Ada Mbarga")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(writes("/leads/settings")).toHaveLength(1));
-    expect(writes("/leads/settings")[0].body).toEqual({ user_id: null });
-  });
-
-  it("says so when the saved owner can no longer sign in", async () => {
-    state.routes["/leads/settings"] = { user_id: "u-gone", name: "Old Hand", active: false };
-    const user = userEvent.setup();
-    withAccess(<LeadsPage />, { "MOD-20": ["approve"] }, "/sales/leads");
-    await user.click(await screen.findByRole("button", { name: "Lead Settings" }));
-    expect(await screen.findByText(/can no longer sign in/)).toBeInTheDocument();
+    withAccess(<LeadsPage />, { "MOD-20": ["view"], "MOD-00A": ["approve"] }, "/sales/leads");
+    await user.click(await screen.findByRole("button", { name: "Task Settings" }));
+    expect(await screen.findByRole("listitem", { name: "New Lead" })).toBeInTheDocument();
   });
 });

@@ -41,6 +41,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
 import { errMsg } from "@/lib/use-resource";
+import { takeRefused, useTakeTask } from "@/lib/task-take";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { tenantWallInput } from "../time";
@@ -104,6 +105,12 @@ const statusOptions = (): SelectOption[] =>
     label: <Pill tone={STATUS_TONE[s]}>{tr(STATUS_LABEL[s])}</Pill>,
   }));
 
+/** Everybody by name, up to six; then how many more. */
+function namesOf(names: (string | null)[]): string {
+  const said = names.slice(0, 6).map((n) => n || tr("Unnamed user")).join(", ");
+  return names.length > 6 ? tv("{{names}} and {{n}} more", { names: said, n: names.length - 6 }) : said;
+}
+
 export function TaskPanel({
   taskId,
   onClose,
@@ -134,6 +141,7 @@ export function TaskPanel({
   const q = useTask(taskId, audience);
   const toggle = useToggleSubtask();
   const move = useMoveTask();
+  const take = useTakeTask();
   const addStep = useAddSubtask();
   const del = useDeleteTask();
   const delStep = useDeleteSubtask();
@@ -180,14 +188,20 @@ export function TaskPanel({
   async function changeStatus(status: Task["status"]) {
     if (!task) return;
     const me = user?.user_id;
-    const mineToFinish = task.assigned_to === me && (task.assigned_by ?? task.created_by) !== me;
+    // One Praxis gave out: nobody is told, and the line stays on the task for the team.
+    const auto = Boolean(task.auto_kind);
+    const mineToFinish = auto
+      ? !task.assigned_to || task.assigned_to === me
+      : task.assigned_to === me && (task.assigned_by ?? task.created_by) !== me;
     let note: string | null = null;
     // Not for one that is blocked: the server is about to refuse it.
     if (status === "DONE" && mineToFinish && !task.is_blocked) {
       note = await prompt({
         title: tr("Mark This Task as Done?"),
         label: tr("What Was Done"),
-        hint: tr("Whoever gave you the task reads this. You can leave it empty."),
+        hint: auto
+          ? tr("It stays on the task, for your colleagues to read. You can leave it empty.")
+          : tr("Whoever gave you the task reads this. You can leave it empty."),
         multiline: true,
         optional: true,
         validate: (v) => (v.trim().length > workspaceTask.NOTE_MAX ? tv("At most {{n}} characters.", { n: workspaceTask.NOTE_MAX }) : null),
@@ -202,6 +216,16 @@ export function TaskPanel({
       // where it was, which it does: the value is the server's task, and
       // nothing local was changed.
       toast.error(errMsg(err));
+    }
+  }
+
+  async function takeIt() {
+    if (!task) return;
+    try {
+      await take.mutateAsync({ id: task.task_id, audience });
+      toast.success(tr("This task is yours"));
+    } catch (err) {
+      toast.error(takeRefused(err));
     }
   }
 
@@ -234,6 +258,9 @@ export function TaskPanel({
   const overdue =
     task.due_at && task.status !== "DONE" && task.status !== "CANCELLED" && new Date(task.due_at) < new Date();
   const mayEdit = can("edit");
+  const asked = task.asked ?? [];
+  const open = task.status !== "DONE" && task.status !== "CANCELLED";
+  const mayTake = mayEdit && open && !task.assigned_to && asked.some((p) => p.user_id === user?.user_id);
   // D1: the creator, or a holder of MOD-00A delete. The DELETE route is
   // guarded with `edit` for both (the controller reads the delete grant
   // itself), so without edit Delete Task was offered and then refused.
@@ -246,7 +273,9 @@ export function TaskPanel({
       <Panel
         title={task.title}
         subtitle={
-          task.created_by_name
+          task.auto_kind
+            ? tv("Added automatically {{when}}", { when: fmtRelative(task.created_at) })
+            : task.created_by_name
             ? tv("Added {{when}} by {{name}}", { when: fmtRelative(task.created_at), name: task.created_by_name })
             : tv("Added {{when}}", { when: fmtRelative(task.created_at) })
         }
@@ -274,6 +303,16 @@ export function TaskPanel({
             {overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
             {task.is_blocked && <Pill tone="warn">{tr("Blocked")}</Pill>}
           </div>
+
+          {/* Asked of a team: the one thing to do with it is to say "I have it". */}
+          {mayTake && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
+              <p className="min-w-0 text-sm">{tr("Nobody has this task yet. The first to take it has it.")}</p>
+              <Button size="sm" loading={take.isPending} onClick={() => void takeIt()}>
+                {tr("Take It")}
+              </Button>
+            </div>
+          )}
 
           {/*
             BLOCKED IS SAID FIRST, BECAUSE IT CHANGES WHAT THE READER SHOULD DO.
@@ -415,6 +454,13 @@ export function TaskPanel({
 
             <dt className="micro">{trc("Assigned", "task")}</dt>
             <dd>{task.assigned_to_name ?? trc("Nobody yet", "task")}</dd>
+
+            {asked.length > 1 && (
+              <>
+                <dt className="micro">{trc("Sent To", "task")}</dt>
+                <dd>{namesOf(asked.map((p) => p.name))}</dd>
+              </>
+            )}
 
             {task.remind_at && (
               <>

@@ -183,7 +183,7 @@ describe("every panel answers for the SAME population", () => {
       for (const call of client.calls) {
         // A panel that forgot the predicate leaks a tenant-wide count through
         // an aggregate — no titles, but the number itself is the disclosure.
-        expect(call.sql).toMatch(/t\.assigned_to = \$\d+ OR t\.created_by = \$\d+/);
+        expect(call.sql).toMatch(/t\.assigned_to = \$\d+ OR \(t\.created_by = \$\d+ AND t\.auto_kind IS NULL\)/);
         expect(call.params).toContain(ME);
       }
     }

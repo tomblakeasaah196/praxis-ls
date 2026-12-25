@@ -5285,7 +5285,6 @@
  "src/modules/hr/appraisal/appraisal.round.js": [
   "A rating between 0 and {{scale}}.",
   "A round with code {{code}} already exists",
-  "Choose at least one person.",
   "Rating must be between 0 and {{scale}}",
   "Round not found",
   "That KPI was not found",
@@ -5308,7 +5307,6 @@
  ],
  "src/modules/hr/appraisal/appraisal.validator.js": [
   "Choose at least one department.",
-  "Choose at least one person.",
   "Letters, numbers, dashes and underscores only",
   "Make the weights add up to 100. They add up to {{total}} now.",
   "Say why you disagree. This is the part that gets read later.",
@@ -7576,7 +7574,6 @@
   "Say what happens next, or archive the company",
   "That client does not exist",
   "That next step is not this company's",
-  "That person cannot sign in, so new website leads cannot go t… #f40b9291",
   "That request is not this company's",
   "This company is already a client",
   "This company is already archived",
