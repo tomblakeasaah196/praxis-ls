@@ -23,13 +23,16 @@ async function receivingAccount(client, { entityId, code = null, usual }) {
   return code;
 }
 
-/** The currency one of our accounts is held in, by its record or by its ledger account. Francs when it is neither. */
-async function heldIn(client, { id = null, code = null }) {
+/**
+ * The currency one of our accounts is held in, by its record or by its ledger
+ * account (the company's own one first). Francs when it is neither.
+ */
+async function heldIn(client, { id = null, code = null, entityId = null }) {
   const { rows: [a] } = await client.query(
     `SELECT currency FROM treasury_account
       WHERE treasury_account_id = $1::uuid OR ($1::uuid IS NULL AND coa_code = $2)
-      ORDER BY is_active DESC, created_at LIMIT 1`,
-    [id, code],
+      ORDER BY (entity_id = $3::uuid) DESC NULLS LAST, is_active DESC, created_at LIMIT 1`,
+    [id, code, entityId],
   );
   return String((a && a.currency) || "XAF").trim();
 }

@@ -26,9 +26,9 @@ const updateReceipt = (client, id, fields) => {
   return updateOne(client, "payment_receipt", "receipt_id", id, fields, "*", null);
 };
 
-/** The bank, till or mobile money account the money landed in: its ledger account, and the company that holds it. */
+/** The bank, till or mobile money account the money landed in: its ledger account and currency, and the company that holds it. */
 async function treasuryAccount(client, treasuryAccountId) {
-  const { rows } = await client.query("SELECT coa_code, entity_id FROM treasury_account WHERE treasury_account_id = $1", [treasuryAccountId]);
+  const { rows } = await client.query("SELECT coa_code, currency, entity_id FROM treasury_account WHERE treasury_account_id = $1", [treasuryAccountId]);
   return rows[0] || null;
 }
 
@@ -47,12 +47,13 @@ async function companyOfEntry(client, entryId) {
 /**
  * The account that holds what is left of a posted receipt: the one its entry
  * credited beyond the invoices the money went to. It is the client's own
- * account as it was that day, which is another one once they were merged.
+ * account as it was that day, which is another one once they were merged. Never
+ * the exchange gain a payment in another currency may also have credited.
  */
 async function accountOfWhatIsLeft(client, { receiptId, entryId }) {
   const { rows } = await client.query(
     `SELECT jl.account_code FROM journal_line jl
-      WHERE jl.entry_id = $2 AND jl.credit > 0
+      WHERE jl.entry_id = $2 AND jl.credit > 0 AND jl.account_code LIKE '4%'
       ORDER BY jl.credit - COALESCE((
         SELECT SUM(pa.amount) FROM payment_allocation pa JOIN invoice i ON i.invoice_id = pa.invoice_id
          WHERE pa.receipt_id = $1 AND EXISTS (

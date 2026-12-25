@@ -33,10 +33,9 @@
 
 const repo = require("./dossier_reconciliation.repo");
 const rules = require("./dossier_reconciliation.rules");
-const { rateFor } = require("../../master/currency/currency.service");
+const { rateOrNull } = require("../../../shared/finance/foreign-currency");
 const { monthsBack } = require("../../../shared/date/months-back");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
-const { AppError } = require("../../../utils/errors");
 
 const BASE = "XAF";
 /** The windows the screen offers, in months. */
@@ -57,21 +56,10 @@ const isoDay = (v) => {
  * must not blank the whole report, and the caller counts it as left out.
  */
 async function rateToBase(client, { currency, date, cache }) {
-  const code = String(currency || BASE).trim().toUpperCase();
-  if (code === BASE) return 1;
-  const key = `${code}|${date || ""}`;
-  if (cache.has(key)) return cache.get(key);
-  let rate = null;
-  try {
-    const row = await rateFor(client, { base: code, quote: BASE, date });
-    rate = Number(row.rate) || null;
-  } catch (err) {
-    // Not swallowed: the file is left out of the figures and counted under
-    // `left_out.no_rate`, which the screen says. Anything else still throws.
-    if (!(err instanceof AppError) || err.code !== "NO_FX_RATE") throw err;
-  }
-  cache.set(key, rate);
-  return rate;
+  const key = `${currency || BASE}|${date || ""}`;
+  // No rate leaves the file out of the figures, counted under `left_out.no_rate`.
+  if (!cache.has(key)) cache.set(key, await rateOrNull(client, currency, date || undefined));
+  return cache.get(key);
 }
 
 /**

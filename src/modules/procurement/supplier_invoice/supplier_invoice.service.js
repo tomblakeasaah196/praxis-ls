@@ -296,14 +296,15 @@ async function postCore(client, { supplierInvoiceId, entryDate: chosen = null, s
   const entryDate = chosen || (await entryDay(client, si));
   const built = await entryOf(client, si, entryDate);
   if (!viaChain) await assertNoChainDecides(client, si, { total: built.totals.amount_ttc, day: entryDate });
+  const booked = await fx.entryAt(client, built.lines, { currency: si.currency, amount: built.totals.amount_ttc, date: entryDate });
 
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: "AC", entityId: si.entity_id, entryDate,
     description: "Supplier invoice " + (si.supplier_ref || si.supplier_invoice_id), sourceDocRef: sourceDocRef || ref(supplierInvoiceId), source: "SYSTEM_RULE",
-    lines: built.lines, validate: true, actor, ip,
+    lines: booked.lines, validate: true, actor, ip,
   });
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: si.entity_id, date: entryDate });
-  const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, ...built.totals });
+  const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, fx_rate: booked.rate, ...built.totals });
   // What we owe them starts here. It was only worked out at the first payment,
   // so their page said nothing was owed until part of it had been paid.
   await repo.refreshSupplierCache(client, si.supplier_id);

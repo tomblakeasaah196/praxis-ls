@@ -10,13 +10,13 @@
 const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./debt.repo");
 const events = require("./debt.events");
-const { buildDrawdownLines, buildSchedule } = require("./debt.rules");
+const { buildSchedule } = require("./debt.rules");
 const fx = require("../../../shared/finance/foreign-currency");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
-const { accountFor } = require("../../../shared/config/finance-accounts");
-const { receivingAccount } = require("../../../shared/finance/treasury-account");
+const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
+const { receivingAccount, heldIn } = require("../../../shared/finance/treasury-account");
 const { decimalsOf, decimalsTable } = require("../../../shared/finance/currency-decimals");
 
 const ref = (id) => "debt_engagement:" + id;
@@ -34,22 +34,39 @@ async function createEngagement(client, { entityId, dossierId = null, lenderKind
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-/** Post the loan drawdown to the GL (Dr treasury / Cr loan-liability). */
-async function drawdown(client, { id, entityId, entryDate, sourceDocRef, treasuryCoa = null, actor = {}, ip = null }) {
+/**
+ * Post the loan drawdown to the GL (Dr treasury / Cr loan-liability), once.
+ *
+ * A loan in another currency is owed at the day's rate, and its repayments
+ * leave the books at those same francs (E2E-95). `accountAmount` is what
+ * reached the account when the bank applied its own rate.
+ */
+async function drawdown(client, { id, entityId = null, entryDate, sourceDocRef, treasuryCoa = null, accountAmount = null, actor = {}, ip = null }) {
   const eng = await repo.getEngagement(client, id);
   if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
-  const treasury = await receivingAccount(client, { entityId: entityId || eng.entity_id, code: treasuryCoa, usual: await accountFor(client, "treasury") });
+  const company = entityId || eng.entity_id;
+  const treasury = await receivingAccount(client, { entityId: company, code: treasuryCoa, usual: await accountFor(client, "treasury") });
+  const principal = Number(eng.principal);
   await client.query("BEGIN");
   try {
-    const lines = buildDrawdownLines({ principal: Number(eng.principal), treasuryCoa: treasury, loanCoa: eng.coa_code || "162" });
-    const { entry } = await journalEntry.buildAndInsert(client, {
-      journalCode: "BQ", entityId: entityId || eng.entity_id, entryDate,
-      description: "Loan drawdown " + (eng.lender_name || eng.lender_kind), sourceDocRef: sourceDocRef || ref(id), source: "SYSTEM_RULE",
-      lines, validate: true, actor, ip,
+    const money = await fx.exchange(client, {
+      amount: principal, currency: eng.currency, accountAmount, date: entryDate,
+      accountCurrency: await heldIn(client, { code: treasury, entityId: company }),
     });
+    const { entry } = await journalEntry.buildAndInsert(client, {
+      journalCode: "BQ", entityId: company, entryDate,
+      description: "Loan drawdown " + (eng.lender_name || eng.lender_kind), sourceDocRef: sourceDocRef || ref(id), source: "SYSTEM_RULE",
+      lines: fx.movement({
+        lines: [{ account_code: eng.coa_code || "162", debit: 0, credit: principal }], francs: [money.asked],
+        money, accountCode: treasury, into: true, accounts: await financeAccounts(client),
+      }),
+      validate: true, actor, ip,
+    });
+    const drawn = await repo.markDrawn(client, id, entry.entry_id);
+    if (!drawn) throw new AppError("ALREADY_DRAWN", "The money of this loan is already in the books. To record it again, reverse that entry first.", 409);
     await audit(client, { actorUserId: actor.user_id || null, action: events.DRAWDOWN, moduleKey: events.MODULE, entityRef: ref(id), after: { entry_id: entry.entry_id } });
     await client.query("COMMIT");
-    return { engagement: eng, entry };
+    return { engagement: drawn, entry };
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 

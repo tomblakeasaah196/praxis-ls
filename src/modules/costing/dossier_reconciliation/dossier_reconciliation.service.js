@@ -68,8 +68,8 @@ const ref = (id) => "dossier_reconciliation:" + id;
  * nothing a person can look up. The journal entry's own details (date,
  * description) are fetched LAZILY, on tray expand, never on the sheet GET.
  *
- * The currency is deliberately NOT per row: `cost_entry.amount` is booked in
- * the ledger's currency and the sheet's single currency lives on the header.
+ * The currency is deliberately NOT per row: `cost_entry.amount` is in francs, as
+ * the ledger is, whatever the currency of the sheet it waits beside.
  */
 function unaccountedView(r) {
   return {
@@ -812,6 +812,10 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     }
 
     const sheet = await sheetFor(client, { dossierId });
+    // What the file carries is in francs, whatever its costing is in (E2E-95).
+    const rate = Number(sheet.costing.exchange_rate_to_xaf) || 1;
+    const baseDecimals = await decimalsOf(client, "XAF");
+    const inFrancs = (n) => (rate === 1 ? n : round(n * rate, baseDecimals));
 
     // ── 2. Post the actuals — DELTA, never gross (Q3, guide §4.4 step 2) ──
     //
@@ -822,7 +826,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     // period, the line and the earliest open date (guide §4.3).
     for (const l of sheet.lines) {
       const spentOn = l.spent_on || null;
-      const delta = rules.round2(rules.carriedFor(l, l.actual_ttc, decimals) - (Number(l.posted) || 0));
+      const delta = rules.round2(inFrancs(rules.carriedFor(l, l.actual_ttc, decimals)) - (Number(l.posted) || 0));
 
       if (Math.abs(delta) < 0.005) continue; // no-op: the file already agrees
       // One cost per line and per round: a file re-opened and settled again
@@ -951,7 +955,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     await emitEvent(client, {
       eventTypeKey: events.SETTLED, moduleKey: MODULE,
       entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
-      payload: { dossier_id: dossierId, amount_xaf: sheet.totals.actual_ttc, returned_ttc: sheet.totals.returned },
+      payload: { dossier_id: dossierId, amount_xaf: inFrancs(sheet.totals.actual_ttc), returned_ttc: sheet.totals.returned },
     });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.SETTLED, moduleKey: MODULE,

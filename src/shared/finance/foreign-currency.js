@@ -163,6 +163,20 @@ function worthOf(lines, { currency, total, rate = 1, decimals }) {
 }
 
 /**
+ * An entry whose lines are all in one currency, at the day's rate: `amount` is
+ * what each of its sides adds up to, so both are worth the same francs. A
+ * supplier's bill. In francs it is left as it is.
+ */
+async function entryAt(client, lines, { currency, amount, date }) {
+  if (isBase(currency)) return { lines, rate: 1 };
+  const decimals = await decimalsOf(client, BASE);
+  const rate = await rateToBase(client, currency, date);
+  const total = valued(amount, rate, decimals).base;
+  const side = (k) => worthOf(lines.filter((l) => Number(l[k]) > 0), { currency, total, rate, decimals });
+  return { lines: [...side("debit"), ...side("credit")], rate };
+}
+
+/**
  * The entry, with the exchange difference on its last line when the francs of
  * its two sides differ: a loss when more went out, or less came in, than the
  * books held. Worked out as the ledger does, so it never misses by a hundredth.
@@ -220,14 +234,15 @@ async function exchange(client, { amount, currency, accountCurrency, accountAmou
  * The entry of one such movement: the document's lines, the account's own line,
  * and the exchange difference. `francs` is what each of the document's lines is
  * worth: what it was booked at when it settles something (`closing`), its share
- * of what was paid when it is new (`spread`). `into` is money coming in.
+ * of what was paid when it is new (`spread`). `into` is money coming in, and
+ * `tags` what the account's line carries besides (the file it is for).
  *
  * Francs on both sides is the entry it has always been.
  */
-function movement({ lines, francs = null, money, accountCode, into = false, accounts }) {
+function movement({ lines, francs = null, money, accountCode, into = false, tags = {}, accounts }) {
   const legs = isBase(money.currency) ? lines : lines.map((l, i) => worth(l, { currency: money.currency, base: francs[i], rate: money.rate }));
   const own = worth(
-    { account_code: accountCode, debit: into ? money.account_amount : 0, credit: into ? 0 : money.account_amount },
+    { account_code: accountCode, debit: into ? money.account_amount : 0, credit: into ? 0 : money.account_amount, ...tags },
     { currency: money.account_currency, base: money.worth, rate: money.account_rate },
   );
   const entry = into ? [own, ...legs] : [...legs, own];
@@ -237,5 +252,5 @@ function movement({ lines, francs = null, money, accountCode, into = false, acco
 module.exports = {
   BASE, isBase, lacksRate, rateOrNull, rateToBase, inFrancs, francsOrNull, bookedOn,
   valued, rateGiving, ledgerFrancs, spread, closing,
-  worth, worthOf, withDifference, exchange, movement,
+  worth, worthOf, entryAt, withDifference, exchange, movement,
 };
