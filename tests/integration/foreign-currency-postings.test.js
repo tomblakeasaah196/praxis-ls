@@ -153,6 +153,7 @@ d("money in another currency (real Postgres)", () => {
       treasury: at("master/treasury_account/treasury_account.service"), treasury360: at("master/treasury-360.service"),
       reconciliation: at("master/reconciliation/reconciliation.service"), statements: at("finance/financial_statement/financial_statement.repo"),
       outflows: at("finance/outflow/outflow.service"), reports: at("vault/report/report.repo"),
+      papers: at("documents/template/template.service"),
     };
     // Who may approve what, and how it is signed, are other suites' subjects.
     jest.spyOn(at("vault/document_signature/signing-proof.service"), "settle")
@@ -227,6 +228,21 @@ d("money in another currency (real Postgres)", () => {
     await refused(() => pay(id, { from: francs, accountAmount: 99000 }), { code: "SAME_CURRENCY" });
     const out = await pay(id, { from: francs });
     expect(await legs(out.entry_id)).toEqual([["6221", 100000, "XAF", 100000], [francs.coa_code, -100000, "XAF", -100000]]);
+  }));
+
+  test("instalments of one day keep the order they were paid in, and each receipt its number and its balance", () => isolated(async () => {
+    const id = await approve(await asked({ amount: 1000 }));
+    const paid = [];
+    for (const amount of [400, 300, 200, 50]) {
+      const { payment } = await pay(id, { from: euros, amount });
+      paid.push(payment.cash_request_payment_id);
+      // Every row of this suite is written in one transaction, so in one instant.
+      await c.query("UPDATE cash_request_payment SET created_at = now() + $2 * interval '1 minute' WHERE cash_request_payment_id = $1", [payment.cash_request_payment_id, paid.length]);
+    }
+    expect((await svc.requests.get(c, id)).payments.map((p) => p.cash_request_payment_id)).toEqual(paid);
+    const receipts = [];
+    for (const paymentId of paid) receipts.push((await svc.papers.loadRecord(c, "CASH_PAYMENT_RECEIPT", paymentId)).data);
+    expect(receipts.map((r) => [r.instalment_no, r.balance])).toEqual([[1, 600], [2, 300], [3, 100], [4, 50]]);
   }));
 
   test("an account is weighed in what it holds: 200,000 euros are not in it, whatever the francs", () => isolated(async () => {

@@ -7,12 +7,13 @@
  */
 import type * as React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { CashRequest360 } from "@/features/costing/cash-request-360";
 import { CashRequestsPage } from "@/features/costing/pages";
 import { PurchaseOrdersPage } from "@/features/procurement/purchase-orders";
 import { SupplierInvoicesPage } from "@/features/procurement/supplier-invoices";
@@ -30,6 +31,25 @@ describe("a record in euros", () => {
     shown(<CashRequestsPage />, "/payments/requests", {
       "/cash-requests": [{ cash_request_id: "cr-1", doc_number: "REG-1", status: "APPROVED", currency: "EUR", amount: 3200, total_budget: 3200 }],
     }, ["3,200.00 EUR"]));
+
+  it("shows its payments with their cents, in the order they were made within a day", async () => {
+    const payment = (id: string, at: string, amount: number, more = {}) => ({ cash_request_payment_id: id, amount, paid_on: "2026-12-25", created_at: `2026-12-25T${at}:00Z`, ...more });
+    renderScreen(<CashRequest360 id="cr-1" />, {
+      path: "/payments/requests/cr-1",
+      routes: {
+        "/cash-requests/cr-1": {
+          cash_request_id: "cr-1", doc_number: "REG-1", status: "PARTIALLY_DISBURSED", category: "OVH", currency: "EUR", amount: 586.2, disbursed_amount: 500, lines: [],
+          payments: [
+            payment("a-second", "15:00", 200, { account_label: "Bank in francs", account_currency: "XAF", account_amount: 132000 }),
+            payment("b-first", "09:00", 300, { account_label: "Bank in euros", account_currency: "EUR", account_amount: 300 }),
+          ],
+        },
+      },
+    });
+    const table = (await screen.findByRole("columnheader", { name: "Balance" })).closest("table") as HTMLElement;
+    const rows = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(1, 3).map((cell) => cell.textContent));
+    expect(rows).toEqual([["300.00", "286.20"], ["200.00132,000 XAF", "86.20"]]);
+  });
 
   it("is in euros on the list of purchase orders, with what is paid of it", () =>
     shown(<PurchaseOrdersPage />, "/procurement/purchase-orders", {
