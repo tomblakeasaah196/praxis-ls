@@ -705,6 +705,8 @@ device: desktop
 do:
   - fill: css=input[placeholder^="Code or name"] = ocean freight
   - wait: 1500
+  - click: text "Ocean Freight"
+  - wait: 800
   - click: button "Sea Carriers"
   - wait: 800
 marks:
@@ -721,6 +723,8 @@ device: desktop
 do:
   - fill: css=input[placeholder^="Code or name"] = ocean freight
   - wait: 1500
+  - click: text "Ocean Freight"
+  - wait: 800
   - click: button "Sea Carriers"
   - wait: 800
   - click: cell "CMA CGM, 20'"

@@ -1,77 +1,77 @@
 {
   "mds-dict-new": {
     "spec": "19e1e1c3b56886d2",
-    "source": "1a7fd4556cdf1b0d",
+    "source": "56c1e93b46d8a635",
     "devices": [
       "desktop"
     ]
   },
   "mds-dict-posting": {
     "spec": "c56d71a611eed6fc",
-    "source": "1a7fd4556cdf1b0d",
+    "source": "56c1e93b46d8a635",
     "devices": [
       "desktop"
     ]
   },
   "mds-dictionary": {
     "spec": "ad6d5ac5a33877cf",
-    "source": "1a7fd4556cdf1b0d",
+    "source": "56c1e93b46d8a635",
     "devices": [
       "desktop"
     ]
   },
   "mds-rate-set": {
-    "spec": "449244960f1f5401",
-    "source": "a1d9987161a9387e",
+    "spec": "793e305ec4aac0bc",
+    "source": "bbda43bc10e79963",
     "devices": [
       "desktop"
     ]
   },
   "mds-rates": {
-    "spec": "a29b5b4442040f32",
-    "source": "a1d9987161a9387e",
+    "spec": "6c2a32f36939dc05",
+    "source": "bbda43bc10e79963",
     "devices": [
       "desktop"
     ]
   },
   "mds-service-types": {
     "spec": "e2a8850275aad09a",
-    "source": "7529d8282f952be3",
+    "source": "f8b2ac56f1b6effd",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-chain": {
     "spec": "9eaf1d697c5c37b3",
-    "source": "7529d8282f952be3",
+    "source": "f8b2ac56f1b6effd",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-commercial": {
     "spec": "9206a951db7112ed",
-    "source": "7529d8282f952be3",
+    "source": "f8b2ac56f1b6effd",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-dictionary": {
     "spec": "27d4d1df5a8c907b",
-    "source": "7529d8282f952be3",
+    "source": "f8b2ac56f1b6effd",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-late": {
     "spec": "a498d156e6e1bfc5",
-    "source": "7529d8282f952be3",
+    "source": "f8b2ac56f1b6effd",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-milestones": {
     "spec": "6b0b41778a703acf",
-    "source": "7529d8282f952be3",
+    "source": "f8b2ac56f1b6effd",
     "devices": [
       "desktop"
     ]
