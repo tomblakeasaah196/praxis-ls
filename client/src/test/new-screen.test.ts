@@ -24,6 +24,7 @@ import { describe, it, expect, afterAll, beforeAll } from "vitest";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { rmSync, existsSync, readFileSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 
 const execFileAsync = promisify(execFile);
@@ -157,6 +158,20 @@ describe("scripts/new-screen.mjs", () => {
       run("node", ["scripts/check-palette.mjs"]),
     ).resolves.toBeDefined();
   }, 180_000);
+
+  it("writes every text in tr(), so its French is all that is left to give", () => {
+    const { scanScreens } = createRequire(__filename)("../../../scripts/french/screens.js");
+    const noFrench = { has: () => false, hasNav: () => false, hasKey: () => false };
+    const found: { rule: string; text: string }[] = scanScreens({
+      root: join(clientRoot, ".."),
+      french: noFrench,
+      sources: { [file]: readFileSync(file, "utf8") },
+    });
+    // "missing" is a text asked for with tr() that waits for its French. Any
+    // other finding would stay English whatever the dictionary says.
+    expect(found.filter((f) => f.rule !== "missing")).toEqual([]);
+    expect(found.map((f) => f.text)).toContain("New Widget Order");
+  });
 
   it("refuses to overwrite without --force, and rejects a bad width", async () => {
     // A generator that silently clobbers work is one nobody runs twice.

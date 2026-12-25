@@ -228,6 +228,7 @@ export function labelForPath(pathname: string): {
   context?: string;
 } {
   const area: Area | undefined = areaForPath(pathname);
+  // @french:keep nav-arrows.tsx translates the entry where it draws it
   if (!area) return { label: prettify(pathname) };
   if (pathname === areaRoute(area) || pathname === area.basePath) {
     return { label: area.label };
@@ -237,6 +238,7 @@ export function labelForPath(pathname: string): {
     return pathname === to || pathname.startsWith(to + "/");
   });
   if (section) return { label: section.label, context: area.label };
+  // @french:keep the same
   return { label: prettify(pathname), context: area.label };
 }
 

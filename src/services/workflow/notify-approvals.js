@@ -22,12 +22,15 @@ const { moneyText } = require("../../shared/text/figures");
 /** "invoice:9f8c…" → "invoice 9f8c" (type + short id). */
 function shortEntity(entityRef) {
   const [type, id] = String(entityRef || "").split(":");
-  if (!type) return "an item";
+  if (!type) return "request";
   const label = type.replace(/_/g, " ");
   const shortId = id && id.length > 8 ? id.slice(0, 8) : id;
   return shortId ? `${label} ${shortId}` : label;
 }
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** "Cash count: Treasury account 1a2b3c4d": what is decided, then the record. A change's summary names both, and is said once. */
+const subjectOf = (label, what) => (label && !what.includes(label) ? `${label}: ${what}` : what);
 
 /**
  * How an approval notification travels, the same for every one of them.
@@ -119,7 +122,7 @@ async function onTaskOpened(client, {
     const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
     // A colon, never a dash (CLAUDE.md rule six): the bell is copy a tenant reads.
     const waiting = reminder ? "is still awaiting your approval" : "is awaiting your approval";
-    const subject = label && !described ? `${label}: ${what}` : what;
+    const subject = subjectOf(label, what);
     const body = described
       ? `${described} It ${waiting}.`
       : `${subject} ${waiting}${amt ? `: ${amt}` : ""}.`;
@@ -257,7 +260,7 @@ async function onOverdue(client, { userId, entityRef, label = null, url = null, 
     const service = require("../../modules/notification/notification.service");
     const resolved = await recordLabel.resolve(client, entityRef);
     const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
-    const subject = label ? `${label}: ${what}` : what;
+    const subject = subjectOf(label, what);
     const holder = await holderOf(client, { roleId, userId: assignedUserId });
     const who = holder && (holder.isRole ? `the ${holder.name}` : holder.name);
     await service.notify(client, {

@@ -11,10 +11,10 @@
  * Each of those reads is its own query; saying it in each is the copy somebody
  * forgets. The routers that answer with one mount this once.
  *
- * WHOSE LANGUAGE. The one saved on the reader's account when they press EN/FR
- * (client lib/language-sync.ts), read from the identity schema, where it is
- * kept for both environments. Nobody who never chose has a French screen, so
- * they read English: not the company's default, which is for emails.
+ * WHOSE LANGUAGE. The one the reader's screen is in: what they picked with EN/FR,
+ * or where their account starts when they never did, the company's Default
+ * Language for whoever is new (preference.service.js, getLanguage). Read from the
+ * identity schema, where it is kept for both environments.
  *
  * It costs nothing where there is nothing to say: the language is looked up
  * only for an answer that carries an automatic title. When that lookup fails the
@@ -25,6 +25,7 @@ const leadSteps = require("../modules/sales/lead/lead.step-words");
 const { TITLES, titlesOn } = require("../modules/dashboard/workspace/own-titles");
 const { autoWords } = require("../modules/dashboard/workspace/task-notice.words");
 const { wordsFor } = require("../modules/dashboard/workspace/team-task.words");
+const { getLanguage } = require("../modules/preference/preference.service");
 const { logger } = require("../config/logger");
 
 const isRecord = (v) => v !== null && typeof v === "object" && !(v instanceof Date) && !Buffer.isBuffer(v);
@@ -91,13 +92,8 @@ function hasStep(body) {
 }
 
 async function languageOf(req) {
-  const { rows } = await req.identityDb((client) =>
-    client.query(
-      "SELECT value #>> '{}' AS language FROM user_preference WHERE user_id = $1 AND section = 'language' AND key = 'code'",
-      [req.user.user_id],
-    ),
-  );
-  return rows[0] && rows[0].language === "fr" ? "fr" : "en";
+  const { language, start } = await req.identityDb((client) => getLanguage(client, req.user.user_id));
+  return language || start || "en";
 }
 
 function readerSteps(req, res, next) {

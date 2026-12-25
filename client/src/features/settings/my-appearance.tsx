@@ -106,13 +106,13 @@ export function MyAppearancePage() {
       setDraft(saved);
       setMsg({
         kind: "ok",
-        text: "Saved. Your fonts are applied across the app.",
+        text: tr("Saved. Your fonts are applied across the app."),
       });
     } catch (err) {
       setMsg({
         kind: "err",
         text:
-          err instanceof ApiError ? err.message : "Couldn't save. Try again.",
+          err instanceof ApiError ? err.message : tr("Couldn't save. Try again."),
       });
     } finally {
       setBusy(false);

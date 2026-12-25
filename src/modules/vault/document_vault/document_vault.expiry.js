@@ -64,6 +64,7 @@ function wording({ name, expiresOn, daysLeft }) {
   const on = dayFirst(expiresOn);
   if (daysLeft < 0) return { title: "Document expired", body: `${name} expired on ${on}.` };
   if (daysLeft === 0) return { title: "Document expires today", body: `${name} expires today, ${on}.` };
+  if (daysLeft === 1) return { title: "Document expiring", body: `${name} expires tomorrow, ${on}.` };
   return { title: "Document expiring", body: `${name} expires in ${daysLeft} days, on ${on}.` };
 }
 

@@ -263,9 +263,9 @@ export const clockOut = (body: ClockOutBody = {}) =>
  * server's decisions are not retried.
  */
 export const punchIn = (body: ClockInBody): Promise<SubmitResult<AttendanceRow>> =>
-  submitQueued<AttendanceRow>({ path: "/attendance/clock-in", method: "POST", body, label: "Clock In", anyEnv: true });
+  submitQueued<AttendanceRow>({ path: "/attendance/clock-in", method: "POST", body, label: tr("Clock In"), anyEnv: true });
 export const punchOut = (body: ClockOutBody = {}): Promise<SubmitResult<AttendanceRow>> =>
-  submitQueued<AttendanceRow>({ path: "/attendance/clock-out", method: "POST", body, label: "Clock Out", anyEnv: true });
+  submitQueued<AttendanceRow>({ path: "/attendance/clock-out", method: "POST", body, label: tr("Clock Out"), anyEnv: true });
 
 /** A location reading that arrived after its punch, addressed by `client_ref`. */
 export type AttachFixBody = Fix & {
@@ -275,7 +275,7 @@ export type AttachFixBody = Fix & {
   fix_at?: string;
 };
 export const attachFix = (body: AttachFixBody): Promise<SubmitResult<AttendanceRow>> =>
-  submitQueued<AttendanceRow>({ path: "/attendance/fix", method: "POST", body, label: "Clock Location", anyEnv: true });
+  submitQueued<AttendanceRow>({ path: "/attendance/fix", method: "POST", body, label: tr("Clock Location"), anyEnv: true });
 
 /** Punches held for a manager's decision (14403). */
 export const reviewQueue = () => tenant<AttendanceRow[]>("/attendance/review");

@@ -12,7 +12,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 module.exports = recordProvider({
   type: "costing_request",
   module: "MOD-46",
-  label: { en: "Costing Requests", fr: "Demandes de prix de revient" },
+  label: { en: "Costing Requests", fr: "Demandes de chiffrage" },
   route: "/costing/requests",
   from: "costing_request cr JOIN quote_request qr ON qr.quote_request_id = cr.quote_request_id LEFT JOIN lead l ON l.lead_id = qr.lead_id",
   columns: ["qr.public_ref", "qr.title", "l.company_name"],

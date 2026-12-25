@@ -15,6 +15,7 @@ import {
   sendPushTest,
   syncPushSubscription,
 } from "@/lib/push-sync";
+import { tr } from "@/lib/i18n";
 
 const pushSupported = () =>
   typeof window !== "undefined" &&
@@ -83,7 +84,7 @@ export function PushOptIn() {
     try {
       const outcome = await syncPushSubscription();
       if (outcome === "skipped") {
-        setError("Couldn't re-register this device. Try turning notifications off and on again.");
+        setError(tr("Couldn't re-register this device. Try turning notifications off and on again."));
       } else {
         setSubscribed(true);
         setDevices(await countRegisteredDevices());
@@ -115,7 +116,7 @@ export function PushOptIn() {
     } catch (e) {
       setTestResult({
         ok: false,
-        message: e instanceof Error ? e.message : "The test couldn't be sent.",
+        message: e instanceof Error ? e.message : tr("The test couldn't be sent."),
       });
     } finally {
       setTesting(false);
@@ -142,8 +143,8 @@ export function PushOptIn() {
         setDenied(permission === "denied");
         setError(
           permission === "denied"
-            ? "Notifications are blocked in your browser settings."
-            : "Permission wasn't granted.",
+            ? tr("Notifications are blocked in your browser settings.")
+            : tr("Permission wasn't granted."),
         );
         return;
       }
@@ -160,14 +161,14 @@ export function PushOptIn() {
        */
       const outcome = await syncPushSubscription();
       if (outcome === "skipped") {
-        setError("Couldn't register this device. Try again in a moment.");
+        setError(tr("Couldn't register this device. Try again in a moment."));
         return;
       }
       setSubscribed(true);
       setDevices(await countRegisteredDevices());
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Couldn't enable push notifications.",
+        e instanceof Error ? e.message : tr("Couldn't enable push notifications."),
       );
     } finally {
       setBusy(false);
@@ -195,7 +196,7 @@ export function PushOptIn() {
       setError(
         e instanceof Error
           ? e.message
-          : "Couldn't turn off push notifications.",
+          : tr("Couldn't turn off push notifications."),
       );
     } finally {
       setBusy(false);
@@ -205,8 +206,7 @@ export function PushOptIn() {
   if (!supported) {
     return (
       <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-        Push notifications aren't supported in this browser. Install the app or
-        use a modern browser to enable them.
+        {tr("Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them.")}
       </div>
     );
   }
@@ -215,18 +215,18 @@ export function PushOptIn() {
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
       <div className="min-w-0">
         <p className="text-sm font-semibold text-foreground">
-          Push notifications on this device
+          {tr("Push notifications on this device")}
         </p>
         <p className="text-[13px] text-muted-foreground">
           {unavailable
-            ? "Not available yet: your administrator hasn't configured push delivery."
+            ? tr("Not available yet: your administrator hasn't configured push delivery.")
             : denied
-              ? "Blocked in your browser settings. Allow notifications for this site to enable."
+              ? tr("Blocked in your browser settings. Allow notifications for this site to enable.")
               : lapsed
-                ? "This device stopped receiving notifications. Browsers do this on their own from time to time. Reconnect it to start getting alerts again."
+                ? tr("This device stopped receiving notifications. Browsers do this on their own from time to time. Reconnect it to start getting alerts again.")
                 : subscribed
-                  ? "You'll get alerts here even when the app is closed."
-                  : "Get alerts on this device even when the app is closed."}
+                  ? tr("You'll get alerts here even when the app is closed.")
+                  : tr("Get alerts on this device even when the app is closed.")}
         </p>
         {error && (
           <p className="mt-1 text-[13px] text-[rgb(var(--bad))]">{error}</p>
@@ -240,7 +240,7 @@ export function PushOptIn() {
             }
           >
             {testResult.ok
-              ? "Sent. It should appear on this device within a few seconds. If it doesn't, check that notifications are allowed for this app in your phone's settings."
+              ? tr("Sent. It should appear on this device within a few seconds. If it doesn't, check that notifications are allowed for this app in your phone's settings.")
               : testResult.message}
           </p>
         )}
@@ -258,7 +258,7 @@ export function PushOptIn() {
             disabled={busy || repairing || testing}
             className="rounded-lg border px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
           >
-            {testing ? "Sending…" : "Send a test"}
+            {testing ? tr("Sending…") : tr("Send a test")}
           </button>
         )}
       <button
@@ -271,7 +271,7 @@ export function PushOptIn() {
             : "rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
         }
       >
-        {busy || repairing ? "…" : lapsed ? "Reconnect" : subscribed ? "Turn off" : "Enable"}
+        {busy || repairing ? "…" : lapsed ? tr("Reconnect") : subscribed ? tr("Turn off") : tr("Enable")}
       </button>
       </div>
     </div>

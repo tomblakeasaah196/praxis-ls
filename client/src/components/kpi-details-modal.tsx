@@ -43,6 +43,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { num } from "@/lib/format";
 import { useIsCompact } from "@/lib/use-media-query";
 import { useCanOpenRoute } from "@/lib/route-access";
+import { tr, tv } from "@/lib/i18n";
 
 /** Table chrome, local to this dialog so the extraction carries no dependency
  *  back into the party dossier. */
@@ -182,7 +183,7 @@ export function KpiDetailsModal({
       {error ? (
         <ErrorState message={error} />
       ) : loading ? (
-        <LoadingRow label="Loading…" />
+        <LoadingRow label={tr("Loading…")} />
       ) : (
         <>
           {moreHint && <p className="mb-2 micro">{moreHint}</p>}
@@ -256,8 +257,7 @@ export function KpiDetailsModal({
               {total > pageSize && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="micro">
-                    Showing {start + 1}–{Math.min(start + pageSize, total)} of{" "}
-                    {num(total)}
+                    {tv("Showing {{from}} to {{to}} of {{total}}", { from: num(start + 1), to: num(Math.min(start + pageSize, total)), total: num(total) })}
                   </span>
                   <div className="flex items-center gap-2">
                     <Button
@@ -266,10 +266,10 @@ export function KpiDetailsModal({
                       disabled={page === 0}
                       onClick={() => setPage(Math.max(0, page - 1))}
                     >
-                      Previous
+                      {tr("Previous")}
                     </Button>
                     <span className="micro">
-                      Page {page + 1} / {totalPages}
+                      {tv("Page {{n}} of {{total}}", { n: page + 1, total: totalPages })}
                     </span>
                     <Button
                       size="sm"
@@ -277,7 +277,7 @@ export function KpiDetailsModal({
                       disabled={page >= totalPages - 1}
                       onClick={() => setPage(page + 1)}
                     >
-                      Next
+                      {tr("Next")}
                     </Button>
                   </div>
                 </div>

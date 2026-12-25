@@ -18,6 +18,7 @@
 import { tokenStore } from "./token-store";
 import { ApiError, readBody, send } from "./api-client";
 import { currentLocale, tr, tv } from "./i18n";
+import { serverWords } from "./server-words";
 
 /**
  * What the file picker offers for a scan.
@@ -69,7 +70,7 @@ export function readFileAsDataUrl(file: File): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () =>
-      reject(new ApiError("FILE_READ_FAILED", "Could not read that file.", 0));
+      reject(new ApiError("FILE_READ_FAILED", tr("Could not read that file."), 0));
     reader.readAsDataURL(file);
   });
 }
@@ -149,16 +150,16 @@ export async function fetchVaultPreview(id: string, base?: string): Promise<Vaul
   if (!res.ok) {
     let message =
       res.status === 409
-        ? "This document hasn't been rendered yet."
+        ? tr("This document hasn't been rendered yet.")
         : res.status === 404
-          ? "That file is no longer in the vault."
-          : "The preview could not be opened.";
+          ? tr("That file is no longer in the vault.")
+          : tr("The preview could not be opened.");
     // A 422 carries the one sentence the server wrote for it ("This file
     // could not be read.") and a 403 says whose grant it needs.
     if (res.status === 422 || res.status === 403) {
       try {
         const body = await res.json();
-        if (body?.error?.message) message = String(body.error.message);
+        message = serverWords(body?.error?.message) || message;
       } catch {
         /* @silent:parse not JSON: keep the generic sentence */
       }
@@ -199,10 +200,10 @@ export async function fetchVaultDoc(
     // it means the file is not there yet.
     const message =
       res.status === 409
-        ? "This document hasn't been rendered yet."
+        ? tr("This document hasn't been rendered yet.")
         : res.status === 404
-          ? "That file is no longer in the vault."
-          : "Download failed.";
+          ? tr("That file is no longer in the vault.")
+          : tr("Download failed.");
     throw new ApiError("DOWNLOAD_FAILED", message, res.status);
   }
   return readBody(() => res.blob());

@@ -6,8 +6,10 @@
  * key is rendered as the LABEL OF A COUNT on at least three stat tiles, where
  * French needs "Ouvert". Analytics would have made it four.
  */
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it, expect, afterEach } from "vitest";
-import i18n, { tr, trc, setLang } from "./i18n";
+import i18n, { tn, tr, trc, trIn, trWords, trx, tv, setLang } from "./i18n";
 import { fr } from "./i18n-dict";
 
 describe("trc", () => {
@@ -61,7 +63,7 @@ describe("French labels the Help Center quotes", () => {
     expect(tr("Answer")).toBe("Répondre");
     expect(trc("Answer", "noun")).toBe("Réponse");
     // Excusing a filing, and cancelling an attendance deduction.
-    expect(tr("Waive")).toBe("Dispenser");
+    expect(tr("Waive")).toBe("Accorder une dispense");
     expect(trc("Waive", "deduction")).toBe("Annuler la retenue");
     expect(trc("Waived", "deduction")).toBe("Retenue annulée");
     // The logistics file, and the uploaded file.
@@ -76,7 +78,7 @@ describe("French labels the Help Center quotes", () => {
     expect(tr("My HR")).toBe("Mes RH");
     expect(tr("Effective From")).toBe("En vigueur à partir du");
     expect(tr("Query")).toBe("Demande d'explication");
-    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel : relire et envoyer");
+    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel\u202f: relire et envoyer");
   });
 
   it("never says courriel", () => {
@@ -88,5 +90,82 @@ describe("French labels the Help Center quotes", () => {
     };
     walk(fr);
     expect(values.filter((v) => /courriel/i.test(v))).toEqual([]);
+  });
+});
+
+describe("tn, a sentence that counts", () => {
+  afterEach(() => {
+    void i18n.changeLanguage("en");
+  });
+  const days = (n: number) => tn(n, "{{n}} day", "{{n}} days");
+
+  it("is singular at 1 alone in English, and at 0 as well in French", () => {
+    setLang("en");
+    expect([0, 1, 2].map(days)).toEqual(["0 days", "1 day", "2 days"]);
+    setLang("fr");
+    expect([0, 1, 2].map(days)).toEqual(["0 jour", "1 jour", "2 jours"]);
+    expect(days(12500)).toBe("12\u202f500 jours");
+  });
+
+  it("never says 1 for none, when the text writes the 1 itself", () => {
+    setLang("fr");
+    expect([0, 1].map((n) => tn(n, "1 file", "{{n}} files"))).toEqual(["0 fichiers", "1 fichier"]);
+  });
+
+  it("takes a meaning of its own", () => {
+    setLang("fr");
+    expect(tn(1, "1 open", "{{n}} open")).toBe("1 ouvert");
+    expect(tn(1, "1 open", "{{n}} open", "request")).toBe("1 ouverte");
+  });
+});
+
+describe("trx, a sentence with an element in it", () => {
+  it("keeps the sentence whole, so French puts the element where it belongs", () => {
+    const sentence = () => renderToStaticMarkup(createElement("p", null, trx("Ask about {{screen}}, or anything else on your desk.", { screen: createElement("b", null, "Clients") })));
+    setLang("en");
+    expect(sentence()).toBe("<p>Ask about <b>Clients</b>, or anything else on your desk.</p>");
+    setLang("fr");
+    expect(sentence()).toBe("<p>Posez une question sur <b>Clients</b>, ou sur tout autre sujet de votre travail.</p>");
+    void i18n.changeLanguage("en");
+  });
+});
+
+describe("tr and tv, a name that only the menu has in French", () => {
+  afterEach(() => {
+    void i18n.changeLanguage("en");
+  });
+
+  it("say it as the menu does, so a page's title is never left in English", () => {
+    expect(fr.nav["Expense Rates"]).toBe("Taux de frais");
+    expect(fr.strings).not.toHaveProperty(["Expense Rates"]);
+    setLang("fr");
+    expect(tr("Expense Rates")).toBe("Taux de frais");
+    expect(tv("Expense Rates", {})).toBe("Taux de frais");
+    setLang("en");
+    expect(tr("Expense Rates")).toBe("Expense Rates");
+    expect(trIn("fr", "Expense Rates")).toBe("Taux de frais");
+  });
+
+  it("take the screens' own words first: the menu's « Fiscalité » is not the tax on a line", () => {
+    setLang("fr");
+    expect([fr.nav.Tax, tr("Tax")]).toEqual(["Fiscalité", "Taxe"]);
+  });
+});
+
+describe("trWords, words made from a code or a column", () => {
+  afterEach(() => {
+    void i18n.changeLanguage("en");
+  });
+
+  it("looks for the state before the button's verb, then for the label a screen gives it", () => {
+    setLang("fr");
+    expect(trWords("Open")).toBe("Ouvert");
+    expect(trWords("legal name")).toBe(tr("Legal Name"));
+    expect(trWords("reticulated splines")).toBe("reticulated splines");
+  });
+
+  it("leaves English as the code says it", () => {
+    setLang("en");
+    expect(trWords("legal name")).toBe("legal name");
   });
 });

@@ -199,15 +199,12 @@ function LocationStep({
    * might not work on some phone is never the only way through.
    */
   const [note, setNote] = React.useState<keyof typeof NATIVE_NOTE | null>(null);
-  const steps = React.useMemo(
-    () =>
-      step.cause === "denied"
-        ? geoRecoverySteps(undefined, { standalone: isStandalone() })
-        : step.cause === "os_off" || step.cause === "unavailable"
-          ? deviceLocationSteps()
-          : [],
-    [step.cause],
-  );
+  const steps =
+    step.cause === "denied"
+      ? geoRecoverySteps(undefined, { standalone: isStandalone() })
+      : step.cause === "os_off" || step.cause === "unavailable"
+        ? deviceLocationSteps()
+        : [];
   const onOutcome = React.useCallback(
     (o: GeolocationOutcome) => {
       if (o === "granted" || o === "answered") {

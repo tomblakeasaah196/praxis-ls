@@ -14,7 +14,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { launch, localArgs } = require("./browser");
+const { inEnglish, launch, localArgs } = require("./browser");
 const { dropClockReminder } = require("./quiet-reminder");
 const { DESKTOP, PHONE } = require("./style");
 
@@ -263,6 +263,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   // The clock reminder window follows the REAL time of day on the server, so a video filmed after
   // the start time showed "Time to Clock In" over every scene. Dropped in this browser only.
   await dropClockReminder(context);
+  await inEnglish(context);
   if (!phone) await context.addInitScript(CURSOR);
   if (shot.authenticator) await context.addInitScript(TOUCH_GATE);
   if (shot.clock) await context.addInitScript(clockFrom(shot.clock));

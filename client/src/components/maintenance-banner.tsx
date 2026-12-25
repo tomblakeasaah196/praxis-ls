@@ -34,6 +34,7 @@ import { useEffect, useState } from "react";
 import { tenant } from "@/lib/api-client";
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
+import { tr, tv, tn, currentLocale } from "@/lib/i18n";
 
 type MaintenanceWindow = {
   maintenance_window_id: string;
@@ -81,12 +82,12 @@ function isWindow(w: unknown): w is MaintenanceWindow {
 }
 
 function humanDuration(minutes: number): string {
-  if (minutes < 1) return "shortly";
-  if (minutes < 60) return `in ${minutes} minute${minutes === 1 ? "" : "s"}`;
+  if (minutes < 1) return tr("shortly");
+  if (minutes < 60) return tn(minutes, "in {{n}} minute", "in {{n}} minutes");
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `in ${hours} hour${hours === 1 ? "" : "s"}`;
+  if (hours < 24) return tn(hours, "in {{n}} hour", "in {{n}} hours");
   const days = Math.round(hours / 24);
-  return `in ${days} day${days === 1 ? "" : "s"}`;
+  return tn(days, "in {{n}} day", "in {{n}} days");
 }
 
 function endsAtLabel(iso: string): string {
@@ -94,7 +95,7 @@ function endsAtLabel(iso: string): string {
   if (isNaN(d.getTime())) return "";
   // en-GB, not the workstation locale: a US-configured machine renders this
   // "Sep 11, 14:00" and Praxis is read day-first.
-  return d.toLocaleString("en-GB", {
+  return d.toLocaleString(currentLocale().startsWith("fr") ? "fr-FR" : "en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -140,12 +141,12 @@ export function MaintenanceBanner() {
       : "info";
 
   const headline = win.writes_blocked
-    ? `${win.title} — changes are paused until ${endsAtLabel(win.ends_at)}.`
+    ? tv("{{title}}: changes are paused until {{time}}.", { title: win.title, time: endsAtLabel(win.ends_at) })
     : win.state === "ACTIVE"
-      ? `${win.title} — in progress until ${endsAtLabel(win.ends_at)}.`
+      ? tv("{{title}}: in progress until {{time}}.", { title: win.title, time: endsAtLabel(win.ends_at) })
       : win.mode === "READ_ONLY"
-        ? `${win.title} — starting ${humanDuration(win.starts_in_minutes)}. Saving will be paused during this window.`
-        : `${win.title} — scheduled ${humanDuration(win.starts_in_minutes)}.`;
+        ? tv("{{title}}: starting {{when}}. Saving will be paused during this window.", { title: win.title, when: humanDuration(win.starts_in_minutes) })
+        : tv("{{title}}: scheduled {{when}}.", { title: win.title, when: humanDuration(win.starts_in_minutes) });
 
   return (
     <div className="px-3 pt-3">
@@ -156,7 +157,7 @@ export function MaintenanceBanner() {
             <button
               type="button"
               onClick={() => setDismissedId(win.maintenance_window_id)}
-              aria-label="Dismiss"
+              aria-label={tr("Dismiss")}
               className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <XIcon width={14} height={14} />

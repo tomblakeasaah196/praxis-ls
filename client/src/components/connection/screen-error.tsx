@@ -15,7 +15,7 @@
  *
  * @example  // the whole migration, per screen
  * - {error ? <ErrorState message={error} /> : <DataTable …/>}
- * + {error ? <ScreenError message={error} what="Corporate entities" onRetry={reload} /> : <DataTable …/>}
+ * + {error ? <ScreenError message={error} what={tr("Corporate entities")} onRetry={reload} /> : <DataTable …/>}
  */
 import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";

@@ -187,8 +187,9 @@ export function FullViewDrawer({
     [open, sheet.dossier_id],
   );
 
-  const bars = React.useMemo(() => spendByLine(sheet.lines), [sheet.lines]);
-  const fall = React.useMemo(() => waterfallOf(sheet), [sheet]);
+  // Worked out on every render: both write words, and a word follows EN / FR at once.
+  const bars = spendByLine(sheet.lines);
+  const fall = waterfallOf(sheet);
 
   const trend = React.useMemo(() => {
     if (!timeline.data) return null;

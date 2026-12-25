@@ -57,6 +57,18 @@ describe("which address prints", () => {
     expect(addr).toContain("5120, Douala");
     expect(addr).not.toContain("5121");
   });
+
+  // A French letterhead read "PO Box 5120", and one typed "BP 5120" read "PO Box BP 5120".
+  test.each([
+    ["en", "5120", "PO Box 5120"],
+    ["fr", "5120", "BP 5120"],
+    ["de", "5120", "Postfach 5120"],
+    ["fr", "BP 5120", "BP 5120"],
+    ["en", "P.O. Box 5120", "P.O. Box 5120"],
+  ])("the box is written in the document's language (%s, typed %s)", (language, typed, printed) => {
+    const c = blocks.compose({ entity: { legal_name: "ACME" }, addresses: [{ ...OLD, po_box: typed }] }, language);
+    expect(c.header.find((b) => b.id === "po_box").lines.map((l) => l.text)).toEqual([printed]);
+  });
 });
 
 describe("RCCM and NIU on one line", () => {

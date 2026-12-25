@@ -31,7 +31,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
-import { navT, tv } from "@/lib/i18n";
+import { navT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
 import {
@@ -206,7 +206,7 @@ function NavRow({
       )}
       <nav
         className="flex min-w-0 items-center gap-0.5"
-        aria-label={`${name} ${asAreas ? "areas" : "sections"}`}
+        aria-label={asAreas ? tv("{{name}} areas", { name }) : tv("{{name}} sections", { name })}
       >
         {items.map((it, i) => (
           <NavLink
@@ -229,7 +229,7 @@ function NavRow({
             <button
               type="button"
               className={cn("ribbon-item", !hidden && "hidden")}
-              aria-label={`All ${name} destinations`}
+              aria-label={tv("All {{name}} destinations", { name })}
             >
               <MoreIcon />
             </button>
@@ -371,7 +371,8 @@ function CommandCluster({
 }
 
 export function Ribbon({ pathname }: { pathname: string }) {
-    const { access, resolved, prefs, setPrefs } = useShell();
+  const { t } = useTranslation();
+  const { access, resolved, prefs, setPrefs } = useShell();
   const families = React.useMemo(() => buildRibbon(access), [access]);
   const { family: routeFamily, area: routeArea } = React.useMemo(
     () => locate(families, pathname),
@@ -428,7 +429,7 @@ export function Ribbon({ pathname }: { pathname: string }) {
   return (
     <header
       className="ribbon relative z-30 hidden flex-none flex-col md:flex"
-      aria-label="Ribbon"
+      aria-label={tr("Ribbon")}
     >
       <div className="ribbon-row flex items-center gap-3 px-4 md:px-6">
         {/*
@@ -444,7 +445,7 @@ export function Ribbon({ pathname }: { pathname: string }) {
           real href that middle-clicks and opens in a new tab. `aria-current`
           carries which one you are in.
         */}
-        <nav className="ribbon-track" aria-label="Workflow">
+        <nav className="ribbon-track" aria-label={tr("Workflow")}>
           {families.map((f) => {
             const on = f.key === family?.key;
             const first = f.areas[0];
@@ -460,7 +461,7 @@ export function Ribbon({ pathname }: { pathname: string }) {
                 }}
               >
                 <f.Icon />
-                <span>{f.label}</span>
+                <span>{navT(t, f.label)}</span>
               </Link>
             );
           })}
@@ -469,12 +470,12 @@ export function Ribbon({ pathname }: { pathname: string }) {
         <div className="flex-1" />
 
         <Tooltip
-          content={pinned ? "Collapse the ribbon" : "Keep the ribbon open"}
+          content={pinned ? tr("Collapse the ribbon") : tr("Keep the ribbon open")}
         >
           <button
             type="button"
             aria-pressed={pinned}
-            aria-label={pinned ? "Collapse the ribbon" : "Keep the ribbon open"}
+            aria-label={pinned ? tr("Collapse the ribbon") : tr("Keep the ribbon open")}
             onClick={() => {
               setPrefs({ ribbonPinned: !pinned });
               setPeek(false);

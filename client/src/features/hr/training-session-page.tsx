@@ -20,7 +20,7 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Modal } from "@/components/ui/modal";
@@ -38,7 +38,7 @@ import { JobTitleSelect } from "@/components/job-title-select";
 import { Markdown } from "@/components/markdown";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateTimeFmt, dateFmt, enumLabel } from "@/lib/format";
+import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { normTitle } from "@/lib/job-titles";
 import { toLocalInput } from "@/lib/local-input";
 import { cn } from "@/lib/cn";
@@ -47,6 +47,7 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { MeetingRecorder, ScheduleForm } from "./trainings";
 import { STATUS_TONE, MODE_LABEL, durationLabel } from "./training-shared";
+import { serverWords } from "@/lib/server-words";
 
 /* ── 1. What the session is ─────────────────────────────────────────────── */
 
@@ -76,7 +77,7 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
             {t.actual_minutes != null ? ` · ${durationLabel(t.actual_minutes)}` : ""}
           </Detail>
         )}
-        <Detail label={tr("Mode")}>{t.mode ? tr(MODE_LABEL[t.mode] || enumLabel(t.mode)) : ""}</Detail>
+        <Detail label={tr("Mode")}>{t.mode ? labelOf(MODE_LABEL, t.mode) : ""}</Detail>
         {t.location && <Detail label={tr("Location")}>{t.location}</Detail>}
         {t.join_url && (
           <Detail label={tr("Session Link")}>
@@ -85,7 +86,7 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
                 {tr("Open the session link")}
               </a>
             ) : (
-              <span className="text-muted-foreground">{t.join_state?.message || t.join_url}</span>
+              <span className="text-muted-foreground">{serverWords(t.join_state?.message) || t.join_url}</span>
             )}
           </Detail>
         )}
@@ -694,7 +695,7 @@ export function TrainingSessionPage() {
         description={tr("A training session: its details, everybody booked on it and what happened, with the minutes.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={STATUS_TONE[t.status] || "mute"}>{trc(enumLabel(t.status), "session")}</Pill>
+            <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status, "session")}</Pill>
             {t.status === "SCHEDULED" && mayMove("LIVE") && (
               <Button loading={busy === "LIVE"} disabled={!!busy} onClick={() => move("LIVE")}>
                 {tr("Start Session")}

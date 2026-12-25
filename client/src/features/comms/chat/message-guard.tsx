@@ -29,7 +29,7 @@ export function MessageGuard({
   return (
     <ErrorBoundary
       key={resetKey}
-      name="Chat message"
+      name={tr("Chat message")}
       fatal={false}
       fallback={
         <div className={mine ? "flex justify-end" : "flex justify-start"}>

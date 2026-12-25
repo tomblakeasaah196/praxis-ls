@@ -5,7 +5,8 @@
  * shape as master-data-settings.tsx.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { num } from "@/lib/format";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { SectionTabs } from "@/components/ui/section-tabs";
@@ -387,9 +388,9 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                   {isContainer && (
                     <td className="px-3 py-1.5 micro text-muted-foreground">
                       {r.extra?.teu ? (
-                        `${r.extra.teu} TEU`
+                        tv("{{n}} TEU", { n: num(r.extra.teu) })
                       ) : (
-                        <span className="text-destructive">no TEU</span>
+                        <span className="text-destructive">{tr("no TEU")}</span>
                       )}
                       {r.extra?.size ? ` · ${r.extra.size}` : ""}
                       {r.extra?.family ? ` · ${r.extra.family}` : ""}

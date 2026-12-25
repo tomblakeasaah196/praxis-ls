@@ -7,11 +7,13 @@
  * components and fast refresh keeps working on it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { currentLocale, trc, tv } from "@/lib/i18n";
+import { countryName } from "@/lib/names";
 import { ApiError } from "@/lib/api-client";
 import { addMonths, monthYear } from "@/lib/months";
 import { errMsg } from "@/lib/use-resource";
 import type * as api from "@/lib/hr-api";
+import { serverWords } from "@/lib/server-words";
 
 const n = (v: unknown) => (v == null || v === "" ? 0 : Number(v));
 
@@ -87,15 +89,6 @@ export function nameList(all: (string | null | undefined)[]): string {
   return tv("{{first}} and {{last}}", { first: shown.slice(0, -1).join(", "), last: shown[shown.length - 1] });
 }
 
-/** "Germany", or "Allemagne" on a French screen. */
-export function countryText(code: string): string {
-  try {
-    return new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) || code;
-  } catch {
-    return code; // @silent:parse not a region code: the code itself says enough
-  }
-}
-
 type Named = { employee_name?: string | null; currency?: string | null };
 
 /**
@@ -119,15 +112,15 @@ export function refusalText(r: { code: string; message: string; fields?: unknown
   if (r.code === "PAYROLL_COUNTRY" && f.country && f.company) {
     return tv("Praxis prepares payroll only for companies in Cameroon. {{company}} is in {{country}}, where other contributions and taxes apply.", {
       company: f.company,
-      country: countryText(f.country),
+      country: countryName(f.country),
     });
   }
   if (r.code === "PAYROLL_COUNTRY" && f.country) {
     return tv("Praxis prepares payroll only for companies in Cameroon. This one is in {{country}}, where other contributions and taxes apply.", {
-      country: countryText(f.country),
+      country: countryName(f.country),
     });
   }
-  return tr(r.message);
+  return serverWords(r.message);
 }
 
 /** `errMsg` for a payroll call: the refusals above in the reader's language, and any other as usual. */
@@ -135,7 +128,7 @@ export function payrollErrMsg(e: unknown): string {
   if (e instanceof ApiError && ["RUN_OUT_OF_DATE", "SALARY_CURRENCY", "PAYROLL_COUNTRY"].includes(e.code)) {
     return refusalText(e);
   }
-  return tr(errMsg(e));
+  return errMsg(e);
 }
 
 /** The first and last month a new schedule may start: from last month, for two years. */

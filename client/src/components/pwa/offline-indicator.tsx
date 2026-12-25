@@ -22,6 +22,7 @@ import * as React from "react";
 import { useBranding } from "@/app/branding/branding-context";
 import { useConnection } from "@/lib/connection";
 import { queuedCount, subscribeOutbox } from "@/lib/outbox";
+import { tr, tn } from "@/lib/i18n";
 
 export function OfflineIndicator() {
   // Wording is tenant-authored (Settings › App & PWA › Offline & updates) — the
@@ -51,10 +52,10 @@ export function OfflineIndicator() {
           }
           aria-hidden
         />
-        {pwa.offlineText || "You're offline: some data may be out of date."}
+        {pwa.offlineText || tr("You're offline: some data may be out of date.")}
         {queued > 0 && (
           <span className="text-[rgb(var(--ok))]">
-            · {queued} {queued === 1 ? "change" : "changes"} held, will send
+            {tn(queued, "· {{n}} change held, will be sent", "· {{n}} changes held, will be sent")}
           </span>
         )}
       </div>

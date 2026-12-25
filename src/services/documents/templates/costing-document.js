@@ -41,6 +41,7 @@ const k = require("./kit");
 const incoterms = require("@praxis/shared/data/incoterms");
 const pages = require("./costing-pages");
 const { addUp } = require("./vat-amounts");
+const { poBoxLine } = require("../../../modules/master/entity-letterhead.service");
 
 /** Lines a one-page sheet prints at full size; past this it tightens by FIT_STEP a line. */
 const FULL_SIZE_LINES = 12;
@@ -136,7 +137,7 @@ function clientHtml(data, lang) {
   // still prints the identifiers it has.
   const idLine = ids.length ? ids : (party.lines || []);
   const address = [b.address, b.country && k.t(b.country, lang)].filter(Boolean).join(", ");
-  const place = [address, b.po_box && `${tr("BP", "PO Box")} ${b.po_box}`].filter(Boolean).join(" · ");
+  const place = [address, poBoxLine(b.po_box, lang)].filter(Boolean).join(" · ");
   const reach = [b.phone, b.email].filter(Boolean).join(" · ");
   const rows = [
     idLine.length ? k.esc(idLine.join(" · ")) : "",

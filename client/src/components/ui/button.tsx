@@ -17,22 +17,35 @@ type Variant = "default" | "outline" | "ghost" | "destructive" | "confirm";
 type Size = "default" | "sm" | "lg" | "icon";
 
 // Auto-icon: infer a leading icon from a button's verb so action buttons read as
-// finished without every call site passing one. Matches the first word only; an
-// explicit `icon` prop always wins, and `icon={null}` opts out.
+// finished without every call site passing one. Matches the first word only, in
+// the language the label is written in; an explicit `icon` prop always wins, and
+// `icon={null}` opts out. "Enregistrer" is both Save and Record: with "un" or
+// "une" after it something is being added, otherwise it saves.
 type IconCmp = React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const verbs = (en: string, fr: string) => new RegExp(`^(${en}|${fr})(?![\\p{L}\\p{N}])`, "iu");
 const ACTION_ICONS: { re: RegExp; Icon: IconCmp }[] = [
   {
-    re: /^(new|add|create|grant|register|invite|generate|issue|assign|record)\b/i,
+    re: verbs(
+      "new|add|create|grant|register|invite|generate|issue|assign|record",
+      // @french:keep these are the French verbs
+      "nouveau|nouvel|nouvelle|ajouter|créer|accorder|inviter|générer|émettre|attribuer|enregistrer une?",
+    ),
     Icon: PlusIcon,
   },
-  { re: /^(delete|remove|revoke|archive|purge)\b/i, Icon: TrashIcon },
-  { re: /^(export|download)\b/i, Icon: DownloadIcon },
-  { re: /^(edit|rename)\b/i, Icon: PencilIcon },
-  { re: /^(save|apply|confirm|enable|approve|mark)\b/i, Icon: CheckIcon },
-  { re: /^(search|find)\b/i, Icon: SearchIcon },
-  { re: /^(filter)\b/i, Icon: FilterIcon },
-  { re: /^(refresh|reload|retry|sync|renew)\b/i, Icon: RefreshIcon },
-  { re: /^(send|submit)\b/i, Icon: SendIcon },
+  { re: verbs("delete|remove|revoke|archive|purge", "supprimer|retirer|révoquer|archiver|purger"), Icon: TrashIcon },
+  { re: verbs("export|download", "exporter|télécharger"), Icon: DownloadIcon },
+  { re: verbs("edit|rename", "modifier|renommer"), Icon: PencilIcon },
+  {
+    re: verbs("save|apply|confirm|enable|approve|mark", "enregistrer|appliquer|confirmer|activer|approuver|marquer"),
+    Icon: CheckIcon,
+  },
+  { re: verbs("search|find", "rechercher|chercher|trouver"), Icon: SearchIcon },
+  { re: verbs("filter", "filtrer"), Icon: FilterIcon },
+  {
+    re: verbs("refresh|reload|retry|sync|renew", "actualiser|recharger|réessayer|synchroniser|renouveler"),
+    Icon: RefreshIcon,
+  },
+  { re: verbs("send|submit", "envoyer|renvoyer|soumettre"), Icon: SendIcon },
 ];
 function inferIcon(children: React.ReactNode): IconCmp | null {
   if (typeof children !== "string") return null;

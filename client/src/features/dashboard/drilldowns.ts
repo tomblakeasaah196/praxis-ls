@@ -434,7 +434,7 @@ export function buildApprovalsDrill(rows: Row[] | null): Drill {
       key: str(r.task_id) || str(r.entity_ref),
       cells: [
         str(r.entity_ref) || str(r.workflow_id).slice(0, 8) || "—",
-        r.module_key ? tr(friendlyModule(str(r.module_key))) : "—",
+        r.module_key ? friendlyModule(str(r.module_key)) : "—",
         dateFmt(r.created_at),
       ],
     })),

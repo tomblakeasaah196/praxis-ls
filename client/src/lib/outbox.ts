@@ -152,6 +152,13 @@ export const rejectedCount = (): number =>
   getOutbox().filter((e) => e.state === "rejected").length;
 
 /**
+ * Why a change was not sent, in the words of whoever refused it: the server's are kept
+ * in English and said in the reader's language where they are drawn (serverWords).
+ */
+const whyOf = (e: unknown): string | undefined =>
+  e instanceof ApiError ? (e.said ?? e.message) : e instanceof Error ? e.message : undefined;
+
+/**
  * The signed-in user's id, read from the access token's `sub` claim.
  *
  * Decoded rather than plumbed through, because the outbox is not a React module
@@ -244,7 +251,7 @@ export async function submitQueued<T>({
       ...(anyEnv ? { anyEnv: true } : {}),
       attempts: 1,
       state: "queued",
-      lastError: e instanceof Error ? e.message : undefined,
+      lastError: whyOf(e),
     };
     entries = [...entries, entry];
     persist();
@@ -311,12 +318,14 @@ async function runFlush(): Promise<FlushSummary> {
           // Still down. Stop — everything after this depends on being able to
           // reach the server, and burning attempts against a dead network is
           // how a queue rejects itself for no reason.
+          // @french:keep stored with the queue, and said in the reader's language where it is drawn (serverWords)
           update(entry.id, { lastError: "Still offline." });
           break;
         }
         const status = e instanceof ApiError ? e.status : 0;
         const code = e instanceof ApiError ? e.code : "";
-        const message = e instanceof Error ? e.message : "Failed to send.";
+        // @french:keep stored with the queue, as above
+        const message = whyOf(e) ?? "Failed to send.";
         // 4xx is a decision, not a blip — except the three that explicitly say
         // "ask again": 408 (timeout), 429 (slow down), and the server's own
         // IDEMPOTENCY_IN_PROGRESS, which means our FIRST attempt is still being

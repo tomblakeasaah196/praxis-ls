@@ -24,6 +24,7 @@ import { proposedNextStep } from "@/lib/lead-api";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { SearchSelect } from "@/components/ui/search-select";
 import { lead as leadShape } from "@shared";
+import { serverWords } from "@/lib/server-words";
 
 /** The source vocabulary is the shared one (CAMPAIGN left with Campaigns). */
 const LEAD_SOURCES = leadShape.SOURCES;
@@ -114,7 +115,7 @@ export function LeadForm({
         };
         const parsed = leadShape.capture.safeParse(capture);
         if (!parsed.success) {
-          setError(parsed.error.issues[0]?.message || tr("Check the form"));
+          setError(serverWords(parsed.error.issues[0]?.message) || tr("Check the form"));
           return;
         }
         const created = (await tenant("/leads", { method: "POST", body: capture })) as Row | null;

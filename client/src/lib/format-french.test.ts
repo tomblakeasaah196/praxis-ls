@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "./i18n";
-import { dateTimeFmt, fileSizeFmt } from "./format";
+import { dateTimeFmt, fileSizeFmt, percentFmt } from "./format";
+import { monthName } from "./months";
 
 const AT = "2026-12-23T20:24:00Z";
 
@@ -21,8 +22,24 @@ describe("a day with its hour", () => {
 
 describe("a file's size", () => {
   it("is in the units of the language", async () => {
-    expect([512, 43 * 1024, 5 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 B", "43 KB", "5.0 MB"]);
+    expect([512, 43 * 1024, 5 * 1024 * 1024, 1.44 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 B", "43 KB", "5 MB", "1.4 MB"]);
     await i18n.changeLanguage("fr");
-    expect([512, 43 * 1024, 5 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 o", "43 Ko", "5,0 Mo"]);
+    expect([512, 43 * 1024, 5 * 1024 * 1024, 1.44 * 1024 * 1024].map(fileSizeFmt)).toEqual(["512 o", "43 Ko", "5 Mo", "1,4 Mo"]);
+  });
+});
+
+describe("a share", () => {
+  it("has its sign set apart in French", async () => {
+    expect([60, "33.5", 0, null].map(percentFmt)).toEqual(["60%", "33.5%", "0%", "—"]);
+    await i18n.changeLanguage("fr");
+    expect([60, "33.5", 0, null].map(percentFmt)).toEqual(["60\u202f%", "33,5\u202f%", "0\u202f%", "—"]);
+  });
+});
+
+describe("a month of the year", () => {
+  it("has its French name, without the English capital", async () => {
+    expect([monthName(1), monthName(12), monthName(2, "short")]).toEqual(["January", "December", "Feb"]);
+    await i18n.changeLanguage("fr");
+    expect([monthName(1), monthName(12), monthName(2, "short")]).toEqual(["janvier", "décembre", "févr."]);
   });
 });

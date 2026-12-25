@@ -32,10 +32,12 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { flushSync } from "react-dom";
+import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
+import { useReloadBranding } from "@/app/branding/branding-context";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -67,6 +69,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { EntityPicker } from "@/components/entity-picker";
 import { enumLabel } from "@/lib/format";
+import { monthName } from "@/lib/months";
 import { common, entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
 import { shell } from "./shared";
@@ -146,8 +149,8 @@ function EntityLogoField({
     <Field
       label={
         variant === "light"
-          ? "Logo (Light Background)"
-          : "Logo (Dark Background)"
+          ? tr("Logo (Light Background)")
+          : tr("Logo (Dark Background)")
       }
       about={hint}
     >
@@ -164,7 +167,7 @@ function EntityLogoField({
             variant="inline"
             accept="image/png,image/jpeg,image/webp,image/svg+xml"
             disabled={busy || !entityId}
-            trigger={busy ? "Uploading…" : current ? "Replace" : "Upload logo"}
+            trigger={busy ? tr("Uploading…") : current ? tr("Replace") : tr("Upload logo")}
             onPick={(files) => {
               if (!entityId) return;
               onError(null);
@@ -205,7 +208,7 @@ function Fieldset({
         {legend}
       </legend>
       {about ? (
-        <InfoHint label={`About ${legend}`} className="-mt-1">
+        <InfoHint label={tv("About {{label}}", { label: legend })} className="-mt-1">
           {about}
         </InfoHint>
       ) : null}
@@ -232,6 +235,7 @@ function EntityForm({
   const [queued, setQueued] = React.useState(false);
   const { rows: jurisdictions } =
     useList<api.TaxJurisdiction>("/tax-jurisdictions");
+  const reloadBranding = useReloadBranding();
 
   /**
    * Autosave. Keyed by entity id (or "new") so the draft for a NEW entity and
@@ -242,7 +246,7 @@ function EntityForm({
   const draft = useFormDraft<EntityFormValues>({
     key: `entity:${row?.entity_id ?? "new"}`,
     values: v,
-    label: "Corporate entity",
+    label: tr("Corporate entity"),
   });
 
   const set = (k: string, value: string) => setV((s) => ({ ...s, [k]: value }));
@@ -339,13 +343,15 @@ function EntityForm({
                 api.EntityLifecycle | undefined,
               ...(initialAddress ? { initial_address: initialAddress } : {}),
             },
-            label: `New corporate entity: ${v.legal_name.trim() || v.code.trim()}`,
+            // @prose:keep how a change waiting for the network is listed
+            label: tv("New corporate entity: {{name}}", { name: v.legal_name.trim() || v.code.trim() }),
           })
         : await submitQueued<api.Entity>({
             path: `/entities/${row!.entity_id}`,
             method: "PATCH",
             body,
-            label: `Corporate entity: ${row!.legal_name}`,
+            // @prose:keep how a change waiting for the network is listed
+            label: tv("Corporate entity: {{name}}", { name: row!.legal_name }),
           });
 
       // The draft has served its purpose either way: the values are now the
@@ -362,6 +368,7 @@ function EntityForm({
         setQueued(true);
         return;
       }
+      if ((row?.default_language ?? "") !== v.default_language) void reloadBranding();
       onSaved(result.data);
       onClose();
     } catch (err) {
@@ -393,14 +400,14 @@ function EntityForm({
     <Modal
       open
       onClose={onClose}
-      title={isNew ? "New Corporate Entity" : "Edit Corporate Entity"}
-      description="A legal entity we bill and report from. Its registrations, shareholders and addresses are collections on the entity's own page."
+      title={isNew ? tr("New Corporate Entity") : tr("Edit Corporate Entity")}
+      description={tr("A legal entity we bill and report from. Its registrations, shareholders and addresses are collections on the entity's own page.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         {draft.pending && (
           <DraftBanner
             savedAt={draft.pending.savedAt}
-            what="entity"
+            what={tr("entity")}
             onRestore={() => {
               const restored = draft.restore();
               if (restored) setV(restored);
@@ -416,13 +423,11 @@ function EntityForm({
             role="status"
             className="rounded-lg border border-ok/40 bg-ok/10 p-3 text-sm text-ok"
           >
-            You're offline, so this is saved on your device and will be sent
-            automatically the moment the connection comes back. You can close
-            this: nothing will be lost.
+            {tr("You're offline, so this is saved on your device and will be sent automatically the moment the connection comes back. You can close this: nothing will be lost.")}
           </div>
         )}
 
-        <Fieldset legend="Identity">
+        <Fieldset legend={tr("Identity")}>
           {/* E-13: the code cannot change once the entity exists, and that is
               said on the label, not discovered by finding the box greyed. */}
           <Field
@@ -437,7 +442,7 @@ function EntityForm({
             }
             required
             aboutLabel={tr("About Code")}
-            about="A short key that leads this entity's references. It cannot be changed once the entity is created."
+            about={tr("A short key that leads this entity's references. It cannot be changed once the entity is created.")}
           >
             <Input
               value={v.code}
@@ -451,12 +456,12 @@ function EntityForm({
             <Input
               value={v.legal_name}
               onChange={(e) => set("legal_name", e.target.value)}
-              placeholder="Smart Logistics and Services Ltd"
+              placeholder="Wouri Transit SARL" // @french:keep a sample
             />
           </Field>
           <Field
-            label="Trading Name"
-            about="If it trades under a different name"
+            label={tr("Trading Name")}
+            about={tr("If it trades under a different name")}
           >
             <Input
               value={v.trading_name}
@@ -465,7 +470,7 @@ function EntityForm({
           </Field>
           <Field
             label={tr("Country")}
-            about="Legal forms below are limited to this jurisdiction"
+            about={tr("Legal forms below are limited to this jurisdiction")}
           >
             <CountrySelect
               value={v.country_code}
@@ -475,8 +480,8 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Legal Form"
-            about="Verified for the selected country and printed on the letterhead"
+            label={tr("Legal Form")}
+            about={tr("Verified for the selected country and printed on the letterhead")}
           >
             <LegalFormPicker
               countryCode={v.country_code}
@@ -497,17 +502,17 @@ function EntityForm({
               }
             />
           </Field>
-          <Field label="Industry">
+          <Field label={tr("Industry")}>
             <Input
               value={v.industry}
               onChange={(e) => set("industry", e.target.value)}
-              placeholder="Freight forwarding"
+              placeholder={tr("Freight forwarding")}
             />
           </Field>
           {isNew && (
             <Field
-              label="Opening Status"
-              about="A file can be opened as a draft and completed later"
+              label={tr("Opening Status")}
+              about={tr("A file can be opened as a draft and completed later")}
             >
               <Select
                 value={v.registration_status}
@@ -523,20 +528,20 @@ function EntityForm({
           )}
           <Field
             label={tr("Description")}
-            about="Shown on the entity picker and internal directories"
+            about={tr("Shown on the entity picker and internal directories")}
             className="sm:col-span-2"
           >
             <Input
               value={v.description}
               onChange={(e) => set("description", e.target.value)}
-              placeholder="Handles European clients and EU customs clearance."
+              placeholder={tr("Handles European clients and EU customs clearance.")}
             />
           </Field>
         </Fieldset>
 
         <Fieldset
-          legend="Public Contact"
-          about="Printed in the letterhead's contact line. The readiness checklist wants at least one of email or phone."
+          legend={tr("Public Contact")}
+          about={tr("Printed in the letterhead's contact line. The readiness checklist wants at least one of email or phone.")}
         >
           <Field label={tr("Email")}>
             <Input
@@ -548,7 +553,7 @@ function EntityForm({
           </Field>
           <Field
             label={tr("Phone")}
-            about="Type it however you like. Spaces and dashes are removed when you leave the field"
+            about={tr("Type it however you like. Spaces and dashes are removed when you leave the field")}
           >
             {/* 16 Sep review (M3-B29): "+237 6 90 00 00 00" was refused by the
                 E.164 rule. The shared schema now strips separators server-side;
@@ -573,8 +578,8 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Headcount"
-            about="Indicative: HR holds the real establishment"
+            label={tr("Headcount")}
+            about={tr("Indicative: HR holds the real establishment")}
           >
             <Input
               type="number"
@@ -584,64 +589,64 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Timezone"
-            about="Used when a document's date matters locally"
+            label={tr("Timezone")}
+            about={tr("Used when a document's date matters locally")}
           >
             <TimezonePicker
               value={v.timezone}
               onChange={(timezone) => set("timezone", timezone)}
-              label="Timezone"
+              label={tr("Timezone")}
             />
           </Field>
         </Fieldset>
 
         {isNew && (
           <Fieldset
-            legend="Registered Office"
-            about="Creates the REGISTERED address used on letterheads. Example: 1030, Avenue Douala Manga Bell, PO Box 5120, Douala, CM."
+            legend={tr("Registered Office")}
+            about={tr("Creates the registered address the letterhead prints. Example: 1030, Avenue Douala Manga Bell, PO Box 5120, Douala, CM.")}
           >
-            <Field label="Address Line 1" about="Street and number: e.g. 1030, Avenue Douala Manga Bell">
+            <Field label={tr("Address Line 1")} about={tr("Street and number: e.g. 1030, Avenue Douala Manga Bell")}>
               <Input
                 value={v.address_line1}
                 onChange={(e) => set("address_line1", e.target.value)}
-                placeholder="1030, Avenue Douala Manga Bell"
+                placeholder="1030, Avenue Douala Manga Bell" // @french:keep a sample
               />
             </Field>
-            <Field label="Address Line 2">
+            <Field label={tr("Address Line 2")}>
               <Input
                 value={v.address_line2}
                 onChange={(e) => set("address_line2", e.target.value)}
-                placeholder="Akwa"
+                placeholder="Akwa" // @french:keep a sample
               />
             </Field>
-            <Field label="City">
+            <Field label={tr("City")}>
               <Input
                 value={v.address_city}
                 onChange={(e) => set("address_city", e.target.value)}
-                placeholder="Douala"
+                placeholder={tr("Douala")}
               />
             </Field>
-            <Field label="Region">
+            <Field label={tr("Region")}>
               <Input
                 value={v.address_region}
                 onChange={(e) => set("address_region", e.target.value)}
-                placeholder="Littoral"
+                placeholder="Littoral" // @french:keep a sample
               />
             </Field>
-            <Field label="Postal Code">
+            <Field label={tr("Postal Code")}>
               <Input
                 value={v.address_postal_code}
                 onChange={(e) => set("address_postal_code", e.target.value)}
               />
             </Field>
-            <Field label="Registered Country">
+            <Field label={tr("Registered Country")}>
               <CountrySelect
                 value={v.address_country_code || v.country_code}
                 onChange={(c) => set("address_country_code", c)}
-                label="Registered country"
+                label={tr("Registered country")}
               />
             </Field>
-            <Field label="PO Box" about="Printed on letterhead as 'PO Box …'">
+            <Field label={tr("PO Box")} about={tr("Printed on letterhead as 'PO Box …'")}>
               <Input
                 value={v.address_po_box}
                 onChange={(e) => set("address_po_box", e.target.value)}
@@ -652,18 +657,18 @@ function EntityForm({
         )}
 
         <Fieldset
-          legend="Incorporation and Capital"
-          about="The statutory facts documents print. Share capital is mandatory on French invoices and is on the readiness checklist."
+          legend={tr("Incorporation and Capital")}
+          about={tr("The statutory facts documents print. Share capital is mandatory on French invoices and is on the readiness checklist.")}
         >
-          <Field label="Date of Incorporation">
+          <Field label={tr("Date of Incorporation")}>
             <DateField
               value={v.incorporation_date}
               onChange={(iso) => set("incorporation_date", iso)}
             />
           </Field>
           <Field
-            label="Place of Incorporation"
-            about="The registry town, not the trading address"
+            label={tr("Place of Incorporation")}
+            about={tr("The registry town, not the trading address")}
           >
             <Input
               value={v.incorporation_place}
@@ -672,18 +677,18 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Country of Incorporation"
-            about="Differs from the country above for a redomiciled company"
+            label={tr("Country of Incorporation")}
+            about={tr("Differs from the country above for a redomiciled company")}
           >
             <CountrySelect
               value={v.incorporation_country}
               onChange={(c) => set("incorporation_country", c)}
-              label="Country of incorporation"
+              label={tr("Country of incorporation")}
             />
           </Field>
           <Field
-            label="Dissolution Date"
-            about="Leave blank while the company exists"
+            label={tr("Dissolution Date")}
+            about={tr("Leave blank while the company exists")}
           >
             <DateField
               value={v.dissolution_date}
@@ -691,8 +696,8 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Share Capital"
-            about="The registered figure, as stated in the statutes"
+            label={tr("Share Capital")}
+            about={tr("The registered figure, as stated in the statutes")}
           >
             <Input
               type="number"
@@ -704,8 +709,8 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Paid Up"
-            about="How much of it has actually been called and paid"
+            label={tr("Paid Up")}
+            about={tr("How much of it has actually been called and paid")}
           >
             <Input
               type="number"
@@ -716,21 +721,21 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Capital Currency"
-            about="Often not the reporting currency"
+            label={tr("Capital Currency")}
+            about={tr("Often not the reporting currency")}
           >
             <SmartCurrencyPicker
               value={v.share_capital_currency}
               onChange={(c) => set("share_capital_currency", c)}
-              label="Capital currency"
+              label={tr("Capital currency")}
             />
           </Field>
         </Fieldset>
 
-        <Fieldset legend="Documents and Reporting">
+        <Fieldset legend={tr("Documents and Reporting")}>
           <Field
             label={tr("Document Prefix")}
-            about="Leads this entity's invoice numbers"
+            about={tr("Leads this entity's invoice numbers")}
           >
             <Input
               value={v.doc_prefix}
@@ -738,7 +743,7 @@ function EntityForm({
               placeholder="SLAS"
             />
           </Field>
-          <Field label="Default Language">
+          <Field label={tr("Default Language")}>
             <Select
               value={v.default_language}
               onChange={(e) => set("default_language", e.target.value)}
@@ -747,14 +752,14 @@ function EntityForm({
               <option value="en">{tr("English")}</option>
             </Select>
           </Field>
-          <Field label="Fiscal Year Start Month">
+          <Field label={tr("Fiscal Year Start Month")}>
             <Select
               value={v.fiscal_year_start_month}
               onChange={(e) => set("fiscal_year_start_month", e.target.value)}
             >
               {Array.from({ length: 12 }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
-                  {new Date(2000, i, 1).toLocaleString("en", { month: "long" })}
+                  {monthName(i + 1)}
                 </option>
               ))}
             </Select>
@@ -763,8 +768,8 @@ function EntityForm({
               France subsidiary reporting under IFRS, and consolidation needs to
               know which is which. */}
           <Field
-            label="Accounting Framework"
-            about="What this entity reports under"
+            label={tr("Accounting Framework")}
+            about={tr("What this entity reports under")}
           >
             <Select
               value={v.accounting_framework}
@@ -782,12 +787,12 @@ function EntityForm({
         </Fieldset>
 
         <Fieldset
-          legend="Defaults Carried into Other Modules"
-          about="What HR, payroll and billing inherit when someone picks this entity."
+          legend={tr("Defaults Carried into Other Modules")}
+          about={tr("What HR, payroll and billing inherit when someone picks this entity.")}
         >
           <Field
             label={tr("Default Currency")}
-            about="What this entity invoices and reports in"
+            about={tr("What this entity invoices and reports in")}
           >
             <SmartCurrencyPicker
               value={v.default_currency}
@@ -797,7 +802,7 @@ function EntityForm({
           </Field>
           <Field
             label={tr("Payroll Country")}
-            about="Which country's payroll rules apply to its staff"
+            about={tr("Which country's payroll rules apply to its staff")}
           >
             <CountrySelect
               value={v.payroll_country}
@@ -806,8 +811,8 @@ function EntityForm({
             />
           </Field>
           <Field
-            label="Default Tax Jurisdiction"
-            about="Which rate card a new document reaches for first"
+            label={tr("Default Tax Jurisdiction")}
+            about={tr("Which rate card a new document reaches for first")}
           >
             <Select
               value={v.default_tax_jurisdiction_id}
@@ -815,7 +820,7 @@ function EntityForm({
                 set("default_tax_jurisdiction_id", e.target.value)
               }
             >
-              <option value="">{tr("None")}</option>
+              <option value="">{trc("None", "feminine")}</option>
               {(jurisdictions || []).map((j) => (
                 <option key={j.jurisdiction_id} value={j.jurisdiction_id}>
                   {j.name}
@@ -825,8 +830,8 @@ function EntityForm({
             </Select>
           </Field>
           <Field
-            label="VAT Registered"
-            about="Drives whether its documents carry VAT"
+            label={tr("VAT Registered")}
+            about={tr("Drives whether its documents carry VAT")}
           >
             <Select
               value={v.vat_registered}
@@ -840,24 +845,24 @@ function EntityForm({
         </Fieldset>
 
         <Fieldset
-          legend="Group"
-          about="Ownership percentage and consolidation live on the entity's Structure tab, which runs the cycle check."
+          legend={tr("Group")}
+          about={tr("Ownership percentage and consolidation live on the entity's Structure tab, which runs the cycle check.")}
         >
           <Field
-            label="Parent Entity"
-            about="Leave blank for a standalone or top-level company. Only active entities can be a new parent."
+            label={tr("Parent Entity")}
+            about={tr("Leave blank for a standalone or top-level company. Only active entities can be a new parent.")}
             className="sm:col-span-2"
           >
             <EntityPicker
-              label="Parent entity"
+              label={tr("Parent entity")}
               value={v.parent_entity_id || null}
               onChange={(id) => set("parent_entity_id", id ?? "")}
               excludeIds={row ? [row.entity_id] : []}
-              emptyLabel={tr("None")}
+              emptyLabel={trc("None", "feminine")}
             />
           </Field>
           {v.parent_entity_id && (
-            <Field label="Relationship to Parent">
+            <Field label={tr("Relationship to Parent")}>
               <Select
                 value={v.relationship_type}
                 onChange={(e) => set("relationship_type", e.target.value)}
@@ -867,7 +872,7 @@ function EntityForm({
                   (r) => r !== "HEADQUARTERS",
                 ).map((r) => (
                   <option key={r} value={r}>
-                    {enumLabel(r)}
+                    {enumLabel(r, "group")}
                   </option>
                 ))}
               </Select>
@@ -877,18 +882,18 @@ function EntityForm({
 
         {!isNew && (
           <Fieldset
-            legend="Letterhead Logos"
-            about="PNG/JPG/WebP/SVG, max 512 KB. The dark variant is used on dark document themes and on the app's dark mode."
+            legend={tr("Letterhead Logos")}
+            about={tr("PNG/JPG/WebP/SVG, max 512 KB. The dark variant is used on dark document themes and on the app's dark mode.")}
           >
             {logoField(
               "light",
               logoLight,
-              "Printed on white paper and light headers.",
+              tr("Printed on white paper and light headers."),
             )}
             {logoField(
               "dark",
               logoDark,
-              "Optional: the light logo is used when this is blank.",
+              tr("Optional: the light logo is used when this is blank."),
             )}
           </Fieldset>
         )}
@@ -902,7 +907,7 @@ function EntityForm({
           busy={busy}
           disabled={!v.code || !v.legal_name || busy || queued}
           onCancel={onClose}
-          saveLabel={isNew ? "Create Entity" : "Save Changes"}
+          saveLabel={isNew ? tr("Create Entity") : tr("Save Changes")}
         />
       </form>
     </Modal>
@@ -1023,16 +1028,20 @@ export function CorporateEntitiesPage() {
       .getEntity(editId)
       .then((row) => {
         if (!mounted.current || !row?.entity_id) return;
+        // The record is on the page before the form is asked for: on a phone it is
+        // a sheet of its own, and the one that opens second is the one on top.
+        flushSync(() => {
+          setSelId(row.entity_id);
+          setSelRow(row);
+        });
         setEditing(row);
-        setSelId(row.entity_id);
-        setSelRow(row);
       })
       .catch((err) => {
         // Real handling rather than silence: a deep link someone followed is
         // an expectation, and "the screen did nothing" sends the reader
         // hunting for a grant that is not the problem. The param is already
         // stripped, so the toast fires once and a refresh does not repeat it.
-        if (mounted.current) toast.error(`Couldn't open that entity. ${errMsg(err)}`);
+        if (mounted.current) toast.error(tv("Couldn't open that entity. {{reason}}", { reason: errMsg(err) }));
       });
   }, [editId, params, setParams, toast, can]);
 
@@ -1045,20 +1054,20 @@ export function CorporateEntitiesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title={tr("Corporate Entities")}
-        description="The legal entities we bill and report from: registrations, shareholders, addresses and group structure, per entity."
+        description={tr("The legal entities we bill and report from: registrations, shareholders, addresses and group structure, per entity.")}
         action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New Entity")}</Button>}
       />
       <HubTabs />
       {error ? (
         <ScreenError
           message={error}
-          what="Corporate entities"
+          what={tr("Corporate entities")}
           onRetry={reload}
         />
       ) : (
         <SplitPane
           storageKey="master.corporate-entities"
-          label="Entity list width"
+          label={tr("Entity list width")}
           defaultSize={280}
           min={220}
           max={480}
@@ -1077,18 +1086,18 @@ export function CorporateEntitiesPage() {
         >
           <IndexPane>
             <Input
-              placeholder="Search entity…"
+              placeholder={tr("Search entity…")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
             <IndexList>
               {loading ? (
-                <LoadingRow label="Loading entities…" />
+                <LoadingRow label={tr("Loading entities…")} />
               ) : entities.length === 0 ? (
                 <div className="px-3 py-4 micro">
                   {search
-                    ? `No entity matches “${search}”.`
-                    : "No entities yet."}
+                    ? tv("No entity matches “{{search}}”.", { search })
+                    : tr("No entities yet.")}
                 </div>
               ) : (
                 entities.map((en) => (
@@ -1128,8 +1137,8 @@ export function CorporateEntitiesPage() {
             />
           ) : (
             <EmptyState
-              title="No entity selected"
-              hint="Choose an entity from the list."
+              title={tr("No entity selected")}
+              hint={tr("Choose an entity from the list.")}
             />
           )}
         </SplitPane>

@@ -13,7 +13,7 @@
  * survive the rehousing.
  */
 import { dateFmt, enumLabel } from "@/lib/format";
-import { currentLocale, localName, tr, trc } from "@/lib/i18n";
+import { currentLocale, localName, tr } from "@/lib/i18n";
 import { stageLabel } from "@/lib/stage-name";
 import type { Tone } from "@/components/ui/pill";
 import { routeLabel } from "@/features/operations/shared";
@@ -26,9 +26,6 @@ export const numOrNull = (v: unknown): number | null =>
   v === null || v === undefined ? null : Number(v);
 
 const place = (v: unknown): string | null => str(v).trim() || null;
-
-/** A file's or a leg's status as its reader says it: "In progress", "En cours". */
-const statusWord = (code: string): string => trc(enumLabel(code), "state");
 
 /** The service by its name in the reader's language. */
 const serviceNameOf = (s: Row): string =>
@@ -203,7 +200,7 @@ export function toLiveShipment(s: Row): LiveShipment {
     route: fileRoute(s) || [from, to].filter(Boolean).join(" → "),
     // "IN_PROGRESS" → "In progress". The pill sat next to a formatted date while
     // still showing a raw enum token.
-    status: statusWord(rawStatus),
+    status: enumLabel(rawStatus),
     tone: shipmentTone(rawStatus),
     // The reader's language (OUT-3): French name, or the English beside it.
     stage: stageLabel(str(s.current_milestone), str(s.current_milestone_en)) || vessel,
@@ -334,7 +331,7 @@ export function toLanes(rawShipments: Row[]): Lane[] {
           dossierId,
           ref: mapped.ref,
           mode: MODE_FROM_SERVER[str(leg.mode).toUpperCase()] || "other",
-          status: str(leg.status) ? statusWord(str(leg.status)) : mapped.status,
+          status: str(leg.status) ? enumLabel(str(leg.status)) : mapped.status,
           legType: str(leg.leg_type) || "OTHER",
           seq,
           from,

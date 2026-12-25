@@ -37,6 +37,6 @@ describe("SmartCurrencyPicker — discoverability", () => {
     // EUR is reachable (the classic "Holland finds EUR" case), and the count line
     // reflects the matches rather than hiding them behind a static label.
     expect(within(listbox).getByRole("option", { name: /EUR/ })).toBeInTheDocument();
-    expect(screen.getByText(/match · scroll for all/i)).toBeInTheDocument();
+    expect(screen.getByText(/^(1 currency matches|\d+ currencies match · scroll for all)$/i)).toBeInTheDocument();
   });
 });

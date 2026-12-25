@@ -19,7 +19,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT } from "@/lib/i18n";
+import { navT, tr } from "@/lib/i18n";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { Dialog } from "@/components/ui/dialog";
@@ -134,7 +134,7 @@ export function BottomNav({ onMenu }: { onMenu?: () => void }) {
     <>
       <nav
         className="lux-botnav flex md:hidden"
-        aria-label="Primary"
+        aria-label={tr("Primary")}
         aria-busy={!ready || undefined}
       >
         {!ready ? (
@@ -151,7 +151,7 @@ export function BottomNav({ onMenu }: { onMenu?: () => void }) {
                 <span className="mt-0.5 h-2 w-8 rounded bg-current opacity-20" />
               </span>
             ))}
-            <span className="sr-only">Loading navigation…</span>
+            <span className="sr-only">{tr("Loading navigation…")}</span>
           </>
         ) : families.length === 0 ? (
           /*
@@ -163,7 +163,7 @@ export function BottomNav({ onMenu }: { onMenu?: () => void }) {
            */
           <button type="button" className="lux-botnav-btn" onClick={onMenu}>
             <GridIcon width={20} height={20} />
-            <span>All areas</span>
+            <span>{tr("All areas")}</span>
           </button>
         ) : (
           families.map((f) => (

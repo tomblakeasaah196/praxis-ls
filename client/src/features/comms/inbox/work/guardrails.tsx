@@ -45,6 +45,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Textarea } from "@/components/ui/textarea";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
+import { serverWords } from "@/lib/server-words";
 
 const VERDICT: Record<api.AuthVerdict, { tone: Tone; label: string; why: string }> = {
   VERIFIED: {
@@ -159,7 +160,7 @@ const SAID: Record<string, string> = {
   BANK_CHANGE: "This looks like a change of bank details, and the sender is not verified.",
   FINANCIAL_TO_SUSPICIOUS: "A financial document, to an address that is not verified. Say why to send it anyway.",
 };
-const said = (w: { code: string; message: string }) => (SAID[w.code] ? tr(SAID[w.code]) : w.message);
+const said = (w: { code: string; message: string }) => (SAID[w.code] ? tr(SAID[w.code]) : serverWords(w.message));
 
 /**
  * The composer's pre-send bar.
