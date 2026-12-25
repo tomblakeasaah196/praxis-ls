@@ -15,6 +15,7 @@ import { type Tone } from "@/components/ui/pill";
 import { errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { pageShell } from "@/lib/layout";
+import { tr } from "@/lib/i18n";
 
 /** The page shell every Security screen uses. Was a file-local const. */
 export const shell = pageShell.wide;
@@ -126,7 +127,7 @@ export function ConfirmDelete({
       open
       onClose={onClose}
       title={title}
-      description="This archives the record. Existing assignments referencing it are removed by the database."
+      description={tr("This archives the record. Existing assignments referencing it are removed by the database.")}
     >
       <div className="space-y-4">
         <div className="rounded-lg border border-[rgb(var(--bad))]/40 bg-[rgb(var(--bad)/0.08)] px-3 py-2 text-sm">
@@ -140,11 +141,11 @@ export function ConfirmDelete({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           {/* @access:open the commit of a dialog opened only from behind the parent's own grant check (roles.tsx can("delete"), field-visibility.tsx can("approve")); the module is the caller's, by path */}
           <Button type="button" onClick={go} loading={busy}>
-            Delete
+            {tr("Delete")}
           </Button>
         </div>
       </div>

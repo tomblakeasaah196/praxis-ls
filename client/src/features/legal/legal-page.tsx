@@ -65,6 +65,7 @@ function Block({ block }: { block: LegalBlock }) {
   );
 }
 
+// @french:keep the page is in the language of its text, legal-content.ts
 function LegalDocument({ doc, other }: { doc: LegalDoc; other: { to: string; label: string } }) {
   React.useEffect(() => {
     const previous = document.title;
@@ -114,10 +115,12 @@ function LegalDocument({ doc, other }: { doc: LegalDoc; other: { to: string; lab
   );
 }
 
+// @french:keep the page is in the language of its text, legal-content.ts
 export function PrivacyPage() {
   return <LegalDocument doc={PRIVACY} other={{ to: "/terms", label: "Terms of Service" }} />;
 }
 
+// @french:keep the page is in the language of its text, legal-content.ts
 export function TermsPage() {
   return <LegalDocument doc={TERMS} other={{ to: "/privacy", label: "Privacy Policy" }} />;
 }

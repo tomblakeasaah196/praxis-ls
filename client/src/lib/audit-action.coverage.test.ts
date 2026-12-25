@@ -120,7 +120,7 @@ describe("every Audit Log action reads as a sentence", () => {
   it("reads the mailbox row from LIVE as a sentence", () => {
     const row = { action: "mailbox.disconnected", entity_ref: "email_connection:1" };
     expect(auditActionEn(row)).toBe("Disconnected a mailbox");
-    expect(auditActionFr(row)).toBe("Déconnexion d'une boîte mail");
+    expect(auditActionFr(row)).toBe("Déconnexion d'une boîte aux lettres");
   });
 
   it("keeps the object of an \"<object>_<verb>\" action in French", () => {

@@ -2228,7 +2228,7 @@ export function PartyDossier({
               ) : (
                 p.compliance_state && (
                   <Pill tone={STATE_TONE[p.compliance_state] || "mute"}>
-                    {enumLabel(p.compliance_state)}
+                    {enumLabel(p.compliance_state, "compliance")}
                   </Pill>
                 )
               )}
@@ -2583,7 +2583,7 @@ export function PartyDossier({
                             className="flex items-center gap-2 text-sm"
                           >
                             <Pill tone={SEVERITY_TONE[f.severity] || "mute"}>
-                              {tr(SEVERITY_LABEL[f.severity] || "Note")}
+                              {trc(SEVERITY_LABEL[f.severity] || "Note", "compliance")}
                             </Pill>
                             <span className="text-muted-foreground">
                               {serverWords(f.message) ||

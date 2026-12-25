@@ -75,7 +75,7 @@ describe("in French", () => {
 
   it("says why there is no answer, and leaves a real one as the assistant wrote it", () => {
     expect(plain(answerWords("Praxis AI is unavailable: this month's AI budget is used up.")))
-      .toBe("L'IA Praxis n'est pas disponible : le budget d'IA de ce mois-ci est épuisé.");
+      .toBe("L'IA Praxis n'est pas disponible : le budget IA de ce mois-ci est épuisé.");
     expect(plain(answerWords("Praxis AI could not answer this question: Gemini returned an error (400): bad schema. Please try again. If it happens again, a Praxis administrator should check the AI providers in the admin console, under Integrations.")))
       .toMatch(/^L'IA Praxis n'a pas pu répondre à cette question : .*bad schema.* Réessayez\./);
     expect(answerWords("Approved.")).toBe("Approved.");

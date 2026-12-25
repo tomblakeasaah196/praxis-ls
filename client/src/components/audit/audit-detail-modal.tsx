@@ -36,6 +36,7 @@ import { dateTimeFmt, friendlyModule } from "@/lib/format";
 import { humanize } from "@/lib/audit-humanize";
 import { auditAction, auditRecordNoun } from "@/lib/audit-action";
 import { screenLang, tr, trc } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 
 /**
  * The wire shape of a ledger entry. Both surfaces converge on this: the
@@ -193,7 +194,7 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
             <div className="micro uppercase tracking-wide">{tr("Actor")}</div>
             <span>{full.actor_name || actorLabel(full, actorName)}</span>
             {row.actor_role ? (
-              <span className="text-muted-foreground"> · {row.actor_role}</span>
+              <span className="text-muted-foreground"> · {roleName(row.actor_role)}</span>
             ) : null}
           </div>
           <div>

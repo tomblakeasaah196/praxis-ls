@@ -155,7 +155,7 @@ argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
 | Élément | Ce qu'il montre |
 |---|---|
 | Le nom | Sa raison sociale, avec sa référence et son NIU en dessous, par exemple *SBX-CL-0001 · NIU M0100CL0001* |
-| La pastille de conformité | **OK**, **Warn** (« Avertissement »), **Escalated** (« Escaladé »), **Onboarding** (« Intégration ») pendant la mise en place d'un brouillon, ou **Documents Missing** (« Documents manquants ») quand il manque un document à une fiche active |
+| La pastille de conformité | **OK**, **Warn** (« Avertissement »), **Escalated** (« Urgent »), **Onboarding** (« Intégration ») pendant la mise en place d'un brouillon, ou **Documents Missing** (« Documents manquants ») quand il manque un document à une fiche active |
 | La pastille de statut | Draft, Pending Review, Active, Suspended, Deactivated ou Archived |
 | **Verified** (« Vérifié ») | Quelqu'un a contrôlé ses documents par rapport aux originaux ([Vérifier un client ou un fournisseur](#mdp-verify)) |
 | AVL Approved | Un fournisseur de votre liste de fournisseurs agréés (fournisseurs seulement) |

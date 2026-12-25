@@ -22,8 +22,8 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
-import { roleName } from "@/lib/names";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
+import { approvalEventName, chainName, roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -73,6 +73,10 @@ function bandOf(s: Pick<wf.WorkflowStep, "min_amount_xaf" | "max_amount_xaf">): 
   return tv("Up to {{hi}} XAF", { hi: money(hi) });
 }
 
+/** What starts a chain, in the reader's language. */
+const eventOf = (c: Pick<wf.ApprovalChain, "event_name" | "event_type_key">): string =>
+  approvalEventName(c.event_name) || c.event_type_key;
+
 /** "Line Manager › CEO", the chain read left to right. */
 function StepTrail({ steps, names }: { steps: wf.WorkflowStep[]; names: Names }) {
   if (!steps.length) return <span className="text-sm text-muted-foreground">{tr("No steps yet")}</span>;
@@ -84,8 +88,7 @@ function StepTrail({ steps, names }: { steps: wf.WorkflowStep[]; names: Names })
             <ChevronIcon className="-rotate-90 text-muted-foreground" width={12} height={12} />
           )}
           <Pill tone={s.step_kind === "VALIDATE" ? "blue" : "mute"}>
-            {s.step_kind === "VALIDATE" ? `${tr("Validate")}: ` : ""}
-            {approverOf(s, names)}
+            {s.step_kind === "VALIDATE" ? tv("Validate: {{who}}", { who: approverOf(s, names) }) : approverOf(s, names)}
           </Pill>
         </li>
       ))}
@@ -110,7 +113,7 @@ function useNames(): Names & { roles: Role[]; scopes: ScopeTreeNode[]; loading: 
     roles: roles.data || [],
     scopes: flat,
     loading: roles.loading,
-    role: (id) => (roles.data || []).find((r) => r.role_id === id)?.name || null,
+    role: (id) => roleName((roles.data || []).find((r) => r.role_id === id)?.name) || null,
     scope: (id) => {
       const s = flat.find((x) => x.scope_id === id);
       return s ? s.name : null;
@@ -152,7 +155,7 @@ export function ApprovalChainsPage() {
   }
 
   async function needsNone(c: wf.ApprovalChain) {
-    const name = c.name || c.event_name || c.event_type_key;
+    const name = chainName(c.name, c.event_name) || eventOf(c);
     const ok = await confirm({
       title: tv("{{name}} needs no approval?", { name }),
       body: (
@@ -164,7 +167,7 @@ export function ApprovalChainsPage() {
           </p>
           <p className="mt-2">
             {tv("From now on, {{event}} goes through with nobody checking it. The Audit Log records that you switched it off.", {
-              event: c.event_name || c.event_type_key,
+              event: eventOf(c),
             })}
           </p>
         </>
@@ -206,9 +209,9 @@ export function ApprovalChainsPage() {
       label: tr("Approval Chain"),
       render: (c) => (
         <div className="min-w-0">
-          <div className="font-medium text-foreground">{c.name || c.event_name || c.event_type_key}</div>
+          <div className="font-medium text-foreground">{chainName(c.name, c.event_name) || eventOf(c)}</div>
           <div className="text-xs text-muted-foreground">
-            {tv("Starts when: {{event}}", { event: c.event_name || c.event_type_key })}
+            {tv("Starts when: {{event}}", { event: eventOf(c) })}
           </div>
         </div>
       ),
@@ -225,9 +228,9 @@ export function ApprovalChainsPage() {
         !c.workflow_id ? (
           <Pill tone="warn">{tr("No Chain Yet")}</Pill>
         ) : c.is_active ? (
-          <Pill tone="ok">{tr("On")}</Pill>
+          <Pill tone="ok">{trc("On", "chain")}</Pill>
         ) : (
-          <Pill tone="mute">{tr("Off")}</Pill>
+          <Pill tone="mute">{trc("Off", "chain")}</Pill>
         ),
     },
     {
@@ -266,8 +269,8 @@ export function ApprovalChainsPage() {
       label: tr("Event"),
       render: (c) => (
         <div className="min-w-0">
-          <div className="font-medium text-foreground">{c.event_name || c.event_type_key}</div>
-          {c.name && <div className="text-xs text-muted-foreground">{tv("Chain kept: {{name}}", { name: c.name })}</div>}
+          <div className="font-medium text-foreground">{eventOf(c)}</div>
+          {c.name && <div className="text-xs text-muted-foreground">{tv("Chain kept: {{name}}", { name: chainName(c.name, c.event_name) })}</div>}
         </div>
       ),
     },
@@ -507,8 +510,8 @@ function ChainWindow({
       open
       onClose={() => void close()}
       size="lg"
-      title={chain.name || chain.event_name || tr("Approval Chain")}
-      description={tv("Starts when: {{event}}", { event: chain.event_name || chain.event_type_key })}
+      title={chainName(chain.name, chain.event_name) || approvalEventName(chain.event_name) || tr("Approval Chain")}
+      description={tv("Starts when: {{event}}", { event: eventOf(chain) })}
       footer={
         view === "steps" && canEdit ? (
           <>
@@ -744,7 +747,7 @@ function StepCard({
           {tr("More Conditions")}
           {!more && hasConditions && (
             <span className="text-foreground">
-              {": "}
+              {screenLang() === "fr" ? "\u00a0: " : ": "}
               {[
                 names.scope(step.scope_id),
                 step.capability_code ? tr(AUTHORITY[step.capability_code] || step.capability_code) : null,
@@ -785,7 +788,7 @@ function StepCard({
                   onChange({ capability_code: (e.target.value || null) as Draft["capability_code"] })
                 }
               >
-                <option value="">{tr("None")}</option>
+                <option value="">{trc("None", "feminine")}</option>
                 <option value="VALIDATOR">{tr("Validating Authority")}</option>
                 <option value="APPROVER">{tr("Signing Authority")}</option>
               </Select>
@@ -797,7 +800,7 @@ function StepCard({
                 className="num text-right"
                 value={step.min_amount_xaf ?? ""}
                 disabled={!canEdit}
-                placeholder={tr("Any")}
+                placeholder={trc("Any", "amount")}
                 onChange={(e) => onChange({ min_amount_xaf: e.target.value === "" ? null : Number(e.target.value) })}
               />
             </Field>
@@ -808,7 +811,7 @@ function StepCard({
                 className="num text-right"
                 value={step.max_amount_xaf ?? ""}
                 disabled={!canEdit}
-                placeholder={tr("Any")}
+                placeholder={trc("Any", "amount")}
                 onChange={(e) => onChange({ max_amount_xaf: e.target.value === "" ? null : Number(e.target.value) })}
               />
             </Field>
@@ -841,8 +844,8 @@ function History({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="flex items-center gap-2">
                 <span className="font-medium text-foreground">{tv("Version {{n}}", { n: v.version_no })}</span>
-                {i === 0 && <Pill tone="ok">{tr("Current")}</Pill>}
-                {v.snapshot.is_active === false && <Pill tone="mute">{tr("Off")}</Pill>}
+                {i === 0 && <Pill tone="ok">{trc("Current", "version")}</Pill>}
+                {v.snapshot.is_active === false && <Pill tone="mute">{trc("Off", "chain")}</Pill>}
               </span>
               <span className="text-xs text-muted-foreground">
                 {[dateTimeFmt(v.created_at), v.changed_by_name].filter(Boolean).join(" · ")}

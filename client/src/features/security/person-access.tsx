@@ -21,7 +21,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
@@ -35,7 +35,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useList, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
-import { dateTimeFmt } from "@/lib/format";
+import { dateTimeFmt, enumLabel } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { useShell } from "@/app/layout/shell-context";
 import { useAuth } from "@/app/auth/auth-context";
@@ -175,7 +175,7 @@ export function PersonPage({
     if (!from) return;
     const ok = await confirm({
       title: tr("Give this person the same access?"),
-      body: `${name} ${tr("gets exactly the roles and extra access of")} ${from.full_name || from.email}. ${tr("What they have now is replaced. Signing authorities and branch access are not copied.")}`,
+      body: tv("{{person}} gets exactly the roles and extra access of {{name}}. What they have now is replaced. Signing authorities and branch access are not copied.", { person: name, name: from.full_name || from.email }),
       confirmLabel: tr("Copy Access"),
       destructive: true,
     });
@@ -235,19 +235,19 @@ export function PersonPage({
   }
 
   const sessionCols: Column<Session>[] = [
-    { key: "created_at", label: "Signed In", render: (s) => dateTimeFmt(s.created_at) },
-    { key: "last_seen_at", label: "Last Seen", render: (s) => dateTimeFmt(s.last_seen_at) },
-    { key: "ip", label: "Address", render: (s) => <span className="num">{s.ip || "—"}</span> },
+    { key: "created_at", label: tr("Signed In"), render: (s) => dateTimeFmt(s.created_at) },
+    { key: "last_seen_at", label: tr("Last Seen"), render: (s) => dateTimeFmt(s.last_seen_at) },
+    { key: "ip", label: trc("Address", "network"), render: (s) => <span className="num">{s.ip || "—"}</span> },
     {
       key: "killed_at",
-      label: "Status",
+      label: tr("Status"),
       render: (s) =>
         s.killed_at ? (
-          <Pill tone="mute">{tr("Signed Out")}</Pill>
+          <Pill tone="mute">{trc("Signed Out", "session")}</Pill>
         ) : s.expired ? (
-          <Pill tone="mute">{tr("Expired")}</Pill>
+          <Pill tone="mute">{trc("Expired", "pass")}</Pill>
         ) : (
-          <Pill tone="ok">{tr("Active")}</Pill>
+          <Pill tone="ok">{trc("Active", "feminine")}</Pill>
         ),
     },
     {
@@ -358,8 +358,9 @@ export function PersonPage({
           />
           {banded.length > 0 && (
             <p className="hint">
-              {tr("Also, for some documents only")}:{" "}
-              {banded.map((c) => `${tr(authorityLabel(c.code, c.name))} (${c.document_type})`).join(", ")}
+              {tv("Also, for some documents only: {{list}}", {
+                list: banded.map((c) => `${tr(authorityLabel(c.code, c.name))} (${enumLabel(c.document_type)})`).join(", "),
+              })}
             </p>
           )}
         </section>
@@ -386,7 +387,7 @@ export function PersonPage({
               history={sessions}
               columns={sessionCols}
               emptyTitle={tr("Not signed in anywhere")}
-              labels={{ ended: tr("Expired"), revoked: tr("Signed Out") }}
+              labels={{ ended: trc("Expired", "sessions"), revoked: trc("Signed Out", "sessions") }}
             />
           </section>
         )}

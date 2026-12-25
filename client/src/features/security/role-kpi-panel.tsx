@@ -22,6 +22,7 @@
 import { InfoHint } from "@/components/ui/info-hint";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
@@ -244,7 +245,7 @@ export function RoleKpiPanel({ roleId }: { roleId: string }) {
                   </label>
                   <button
                     type="button"
-                    aria-label="move left"
+                    aria-label={tr("Move left")}
                     disabled={i === 0}
                     onClick={() => moveDefault(id, -1)}
                     className="disabled:opacity-40"
@@ -253,7 +254,7 @@ export function RoleKpiPanel({ roleId }: { roleId: string }) {
                   </button>
                   <button
                     type="button"
-                    aria-label="move right"
+                    aria-label={tr("Move right")}
                     disabled={i === defaults.length - 1}
                     onClick={() => moveDefault(id, +1)}
                     className="disabled:opacity-40"
@@ -262,7 +263,7 @@ export function RoleKpiPanel({ roleId }: { roleId: string }) {
                   </button>
                   <button
                     type="button"
-                    aria-label="remove"
+                    aria-label={tr("Remove")}
                     onClick={() => toggleDefault(id)}
                   >
                     ✕
@@ -325,7 +326,7 @@ export function RoleKpiPanel({ roleId }: { roleId: string }) {
                         disabled={!defaulted && (defaults.length >= MAX_BAND_TILES || !scoped)}
                         className="shrink-0 text-primary-ink disabled:opacity-40"
                       >
-                        {defaulted ? "− band" : "+ band"}
+                        {defaulted ? tr("− band") : tr("+ band")}
                       </button>
                     </div>
                   );

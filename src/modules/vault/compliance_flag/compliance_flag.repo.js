@@ -63,7 +63,7 @@ const SCANS = {
     );
     return rows.map((r) => ({
       entity_ref: "cash_request_line:" + r.cash_request_line_id,
-      message: proofMessage(r, { docLabel: "cash request " + (r.doc_number || "(draft)"), amount: r.budget_amount }),
+      message: proofMessage(r, { docLabel: "cash request " + (r.doc_number || "(draft)"), amount: r.budget_amount }), // @french:keep the card says it in French: flagDetail(), compliance-words.ts
       dictionary_item_id: r.dictionary_item_id,
       subject_user_id: r.requested_by || null,
     }));
@@ -79,7 +79,7 @@ const SCANS = {
     );
     return rows.map((r) => ({
       entity_ref: "cost_entry:" + r.cost_entry_id,
-      message: proofMessage(r, { docLabel: "cost entry on dossier " + r.dossier_id, amount: r.amount }),
+      message: proofMessage(r, { docLabel: "cost entry on dossier " + r.dossier_id, amount: r.amount }), // @french:keep the card says it in French: flagDetail(), compliance-words.ts
       dictionary_item_id: r.dictionary_item_id,
       subject_user_id: null, // cost_entry names no requester; the dossier owner is MOD-47's to resolve
     }));

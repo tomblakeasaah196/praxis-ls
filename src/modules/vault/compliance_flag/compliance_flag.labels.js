@@ -125,7 +125,8 @@ function present(flag, { documentName = null } = {}) {
   } else {
     title = problem;
     problem = null;
-    detail = flag.message || null;
+    // "Legal name not set" is the problem itself: said once.
+    detail = flag.message && flag.message !== title ? flag.message : null;
   }
   return {
     title,
