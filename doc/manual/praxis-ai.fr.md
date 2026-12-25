@@ -25,6 +25,8 @@ se trouvent sur la page [Praxis AI](/ai) (« IA Praxis »).
 
 ![Le panneau de l'IA Praxis, ouvert sur les factures](shot:ai-drawer)
 
+[Vidéo : quand demander à l'IA Praxis, et quand ouvrir l'aide](video:hc1-getting-help@05:05)
+
 | Élément | Ce qu'il montre |
 |---|---|
 | **Viewing** (« Écran ») | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. Appuyez sur la croix à côté pour poser la question sans lui |

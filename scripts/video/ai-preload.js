@@ -24,6 +24,7 @@ const llm = require("../../src/services/ai/llm.service");
 const transcription = require("../../src/services/ai/transcription.service");
 const { SCENES, results, call, say } = require("./ai-ground");
 const notes = require("./notes-ai");
+const help = require("./help-ai");
 const { PRESENTATION } = require("../../src/services/ai/answer-visuals");
 
 const fold = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -33,7 +34,7 @@ const text = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) =>
 function sceneFor(messages) {
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const asked = fold(text(lastUser && lastUser.content));
-  return [...SCENES, notes.ASK].find((s) => asked === fold(s.question) || asked.startsWith(fold(s.question).slice(0, 40)));
+  return [...SCENES, notes.ASK, help.LATE].find((s) => asked === fold(s.question) || asked.startsWith(fold(s.question).slice(0, 40)));
 }
 
 /** Which round of the turn this is: one more than the tool rounds since the question. */
@@ -54,6 +55,7 @@ const OFF_SCRIPT = {
 function answer(messages) {
   const sys = text((messages[0] || {}).content);
   if (notes.isTidy(messages)) return { ...OFF_SCRIPT, text: notes.tidy(messages) };
+  if (help.isHelp(messages)) return { ...OFF_SCRIPT, text: help.reply(messages) };
   // After a confirmed change: the short narration of what was done, then the turn that runs by
   // itself to propose a next step, where there is none.
   if (/An action was JUST executed/.test(sys)) {
@@ -73,6 +75,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 llm.chat = async ({ messages }) => {
   // Long enough to read "Praxis AI is putting your note in order…", as it is with a real model.
   if (notes.isTidy(messages)) await pause(2600);
+  if (help.isHelp(messages)) await pause(1400);
   return answer(messages);
 };
 

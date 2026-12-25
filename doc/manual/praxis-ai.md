@@ -25,6 +25,8 @@ it. It starts a new conversation each time you open it. Your past conversations 
 
 ![The Praxis AI panel, opened on the Invoices screen](shot:ai-drawer)
 
+[Watch: when to ask Praxis AI, and when to open Help](video:hc1-getting-help@05:05)
+
 | Part | What it shows |
 |---|---|
 | **Viewing** | The screen you are on. It is sent with your question, so "this" and "these" mean what you are looking at. Press the cross beside it to ask without it |

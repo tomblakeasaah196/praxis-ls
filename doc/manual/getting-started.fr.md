@@ -183,6 +183,8 @@ exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous
 
 [Vidéo : la recherche](video:p1-first-steps@04:46)
 
+[Vidéo : trouver une page avec un mot français](video:hc1-getting-help@04:30)
+
 ## LIVE et TEST {#gs-live-test}
 
 **LIVE**, c'est le vrai travail de votre entreprise. **TEST** est une copie d'entraînement de votre espace,
@@ -276,6 +278,10 @@ vous lisez une étape et vous la faites en même temps.
 
 ![L'aide à côté de l'écran](shot:gs-help)
 
+[Vidéo : toutes les façons d'obtenir de l'aide, du début à la fin](video:hc1-getting-help@00:00)
+
+[Vidéo : laquelle choisir](video:hc1-getting-help@06:53)
+
 ### Ouvrir l'aide à côté d'un écran {#gs-open-help}
 
 1. Appuyez sur **Help** (« Aide ») dans le rail à gauche, ou sur `?` depuis n'importe quel écran (pas
@@ -293,7 +299,7 @@ vous lisez une étape et vous la faites en même temps.
    de l'aide pour prévenir l'équipe Praxis, avec une capture d'écran
    ([Signaler un problème](#sf-report)).
 
-Quand Praxis AI est activé dans votre entreprise, **Ask** (« Demander ») se trouve à côté de **Search Help**.
+Quand Praxis AI est activé dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
 Tapez une question et appuyez sur **Ask**, ou sur `Enter` : la réponse, **Answer** (« Réponse »), tient en
 quelques phrases tirées du guide et des vidéos que vous pouvez ouvrir. Chaque phrase porte les numéros des
 sources sur lesquelles elle s'appuie, listées en dessous. Appuyez sur une source pour ouvrir l'étape ou le moment
@@ -303,6 +309,14 @@ L'aide reste ouverte pendant que vous travaillez sur un ordinateur. Appuyez sur 
 (« Fermer l'aide ») pour la fermer.
 
 [Vidéo : ouvrir l'aide](video:p1-first-steps@07:19)
+
+[Vidéo : le petit ⓘ sur l'écran](video:hc1-getting-help@00:36)
+
+[Vidéo : lire les étapes à côté de l'écran](video:hc1-getting-help@01:07)
+
+[Vidéo : chercher dans l'aide, et poser une question](video:hc1-getting-help@02:03)
+
+[Vidéo : l'aide sur un téléphone](video:hc1-getting-help@06:25)
 
 ### Le centre d'aide {#gs-help-center}
 
@@ -334,6 +348,12 @@ sont numérotées pour vous.
 Une vidéo que vous avez ouverte porte **Watched** (« Vue ») sur sa carte, et une vidéo regardée jusqu'au bout
 porte **Finished** (« Terminée »). Votre entreprise peut voir qui a regardé ses vidéos de formation, et pendant
 combien de temps : le ⓘ à côté du titre d'une vidéo le dit.
+
+[Vidéo : les dossiers, un article et ses étapes](video:hc1-getting-help@02:49)
+
+[Vidéo : trouver une vidéo, et la lire à la bonne seconde](video:hc1-getting-help@03:35)
+
+[Vidéo : envoyer à un collègue le lien d'un moment](video:hc1-getting-help@04:23)
 
 ### Voir qui a regardé une vidéo {#gs-video-viewers needs="MOD-81 view"}
 
