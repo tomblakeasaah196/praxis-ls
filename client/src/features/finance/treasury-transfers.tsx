@@ -21,7 +21,7 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { treasuryTransfer } from "@praxis/shared";
-import { tr } from "@/lib/i18n";
+import { menuName, tr } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -795,7 +795,7 @@ export function TreasuryTransfersPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Treasury" to="/treasury" />}
-        title={tr("Transfers")}
+        title={menuName("Transfers")}
         description={tr("The company's own money moving between its accounts, through money in transit (585).")}
         action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Transfer")}</Button>}
       />

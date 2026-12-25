@@ -71,6 +71,12 @@ services/mail-layout.js   the letterhead, and the plain-text half
 5. Pick its category in `shared/notifications/categories.js`. Only add a category to
    `packages/shared/rules/notification-email-default.js` when somebody is waiting on the reader.
 
+6. The producer's `title` and `body` stay English, whoever they are for: the bell's French comes from
+   `words.js` by itself (section 4). Three kinds of producer hand their own as `fr: { title, body }`:
+   one whose lines are a person's own words (a message, a mail), one whose event is `private`, because
+   the email's words hold back what the app may show, and one whose names come in two languages
+   (tasks, late milestones).
+
 `tests/unit/alert-mail-words.test.js` reads the source for every `eventTypeKey` that can reach a
 person and fails when one has no words, so step 1 cannot be forgotten.
 
@@ -80,6 +86,7 @@ person and fails when one has no words, so step 1 cannot be forgotten.
 | `alert-mail-records` | every fact is read from a column that exists; every card is drawn even from an empty row |
 | `alert-mail-compose` | the heading, the button and the way out are always there; nothing private leaks |
 | `alert-mail-delivery` | one read per fan-out, each reader in their own language |
+| `alerts-in-french` | the row holds both languages; the English column is English; the phone rings in the reader's |
 | `mail-layout` | the letterhead, and the plain-text half |
 
 ## 4. Whose language
@@ -88,6 +95,15 @@ person and fails when one has no words, so step 1 cannot be forgotten.
 made on one device follows the person to the others (`client/src/lib/language-sync.ts`). Reading it for
 an email is `personLanguage` in `shared/notifications/mail/language.js`: the person's choice, then the
 company's default language (`corporate_entity.default_language`), then French.
+
+**In the app, both languages are stored** (migration 15795, `title_fr` and `body_fr` on `notification`).
+`notification.mail.js inFrench()` writes them when the alert is written, from the same words, so no
+producer asks who will read it. The bell, the Notifications list, Today and the pop-up show the one that
+matches the screen (`alertOf`, `client/src/lib/server-words.ts`) and change with the EN/FR switch; the phone
+rings in the language the account has. A row without French is looked up in the dictionary, and stays in
+English whole when it is not there. What recognises an alert
+(grouping, "already told", the event key) reads the English columns only. The one alert written outside
+`notify()`, for the watchers of security, has its words in `shared/notifications/critical-words.js`.
 
 ## 5. Which category
 

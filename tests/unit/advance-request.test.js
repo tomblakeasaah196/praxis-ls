@@ -282,13 +282,16 @@ describe("HR validates (approve)", () => {
     expect(advances.create).not.toHaveBeenCalled();
   });
 
-  it("tells the employee in their language, with the month in words (PAY-32)", async () => {
-    client.query.mockImplementation(async (sql) => ({ rows: /language/i.test(sql) ? [{ language: "fr", preferred_language: "fr", contract_language: "fr" }] : [{ user_id: "emp-user" }] }));
-    const spy = jest.spyOn(require("../../src/modules/hr/payroll/advance_request.document"), "readerLanguage").mockResolvedValue("fr");
+  it("tells the employee in both languages, with the month in words (PAY-32, WSP-03)", async () => {
+    client.query.mockResolvedValue({ rows: [{ user_id: "emp-user" }] });
     await service.approve(client, { id: "req-1", actor: hr });
-    const said = notifications.notifyMany.mock.calls.map((c) => c[2]).find((n) => /avance/.test(n.title || ""));
-    expect(said).toMatchObject({ title: "Votre avance sur salaire est approuvée", body: expect.stringContaining("janvier 2099") });
-    spy.mockRestore();
+    const said = notifications.notifyMany.mock.calls.map((c) => c[2]).find((n) => /advance/.test(n.title || ""));
+    // English in the English column whoever reads it: the French is beside it.
+    expect(said).toMatchObject({
+      title: "Your salary advance was approved",
+      body: expect.stringContaining("January 2099"),
+      fr: { title: "Votre avance sur salaire est approuvée", body: expect.stringContaining("janvier 2099") },
+    });
   });
 
   it("refuses a request the employee has not signed", async () => {

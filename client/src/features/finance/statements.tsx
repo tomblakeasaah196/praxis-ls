@@ -5,7 +5,7 @@
  * Split out of `features/finance/pages.tsx` in Phase 3 (audit F7).
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { menuName, tr } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -195,7 +195,7 @@ function PeriodsPanel() {
 }
 export const StatementsPage = () => (
   <ReportTabs
-    title={tr("Statements")}
+    title={menuName("Statements")}
     description="SYSCOHADA financial statements, general ledger and the guided monthly close."
     periodMode="period_id"
     tabs={[

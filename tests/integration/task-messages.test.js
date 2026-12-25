@@ -49,7 +49,7 @@ d("task messages (real Postgres)", () => {
   }
   const about = async (from, to, taskId) => (await chat(from, to)).filter((m) => m.task_id === taskId);
   const bells = async (to, taskId) => (await c.query(
-    "SELECT title, body, event_type_key, link_url AS url FROM notification WHERE user_id = $1 AND entity_ref = $2 ORDER BY created_at",
+    "SELECT title, body, title_fr, body_fr, event_type_key, link_url AS url FROM notification WHERE user_id = $1 AND entity_ref = $2 ORDER BY created_at",
     [to, `task:${taskId}`])).rows;
   const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString();
 
@@ -85,8 +85,8 @@ d("task messages (real Postgres)", () => {
     expect(m).toMatchObject({ attachment_kind: "TASK", auto: { kind: "ASSIGNED" } });
     const rung = await bells(ALICE, t.task_id);
     expect(rung).toHaveLength(1);
-    expect(rung[0]).toMatchObject({ event_type_key: "task.assigned", title: "Marie Boss vous a confié une tâche", url: `/workspace/tasks?task=${t.task_id}` });
-    expect(rung[0].body).toMatch(/Échéance 15\/01\/2027 à \d\d:\d\d/);
+    expect(rung[0]).toMatchObject({ event_type_key: "task.assigned", title: "Marie Boss gave you a task", title_fr: "Marie Boss vous a confié une tâche", url: `/workspace/tasks?task=${t.task_id}` });
+    expect(rung[0].body_fr).toMatch(/Échéance 15\/01\/2027 à \d\d:\d\d/);
     // The sweep has nothing left to send, however often it runs.
     await notices().flush(c);
     expect(await about(BOSS, ALICE, t.task_id)).toHaveLength(1);
@@ -95,12 +95,13 @@ d("task messages (real Postgres)", () => {
   it("speaks the company's language to somebody who never picked one, and English to whoever had Praxis in English before", async () => {
     const { organisationLanguage } = require("../../src/shared/notifications/mail/language");
     const said = {
-      fr: ["Bonjour Second, merci de vous occuper de cette tâche.", "Marie Boss vous a confié une tâche"],
-      en: ["Hello Second, please take care of this task. Thank you.", "Marie Boss gave you a task"],
+      fr: "Bonjour Second, merci de vous occuper de cette tâche.",
+      en: "Hello Second, please take care of this task. Thank you.",
     }[await organisationLanguage(c)];
     const t = await tasks().createTask(c, ctx(BOSS), { title: `Weigh the crates ${run}`, assigned_to: CEO2 });
-    expect((await about(BOSS, CEO2, t.task_id))[0].body).toBe(said[0]);
-    expect((await bells(CEO2, t.task_id))[0].title).toBe(said[1]);
+    expect((await about(BOSS, CEO2, t.task_id))[0].body).toBe(said);
+    // The bell holds both languages, whoever reads it: the screen and the phone pick.
+    expect((await bells(CEO2, t.task_id))[0]).toMatchObject({ title: "Marie Boss gave you a task", title_fr: "Marie Boss vous a confié une tâche" });
 
     const kept = await tasks().createTask(c, ctx(BOSS), { title: `Count the crates ${run}`, assigned_to: CEO1 });
     expect((await about(BOSS, CEO1, kept.task_id))[0].body).toBe("Hello First, please take care of this task. Thank you.");
