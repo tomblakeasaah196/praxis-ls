@@ -225,6 +225,13 @@ refuses new work at once instead of making each person wait.
 - *What is listed.* Nothing when it is back within a minute. `report()` checks
   with `kindOf(err)`, so no caller has to. A connection lost while the database
   goes on answering is still listed, and so is any other service refusing us.
+- *When it is this process that did not listen* (owner's decision, 25/12/2026).
+  Work that holds the one thread for longer than the connection timeout makes
+  every connection being opened look refused, by a database that had answered.
+  `guardPool` then asks once more (its thread was held for more than half of the
+  wait) and writes a line in the log; a second failure is listed as before. That
+  is a safety net: work of a second or more belongs before the first job or the
+  first request (`help.service.js` `warm`, called by both), or on another thread.
 
 **One fault, every route.** The signature is the error, its message with ids
 folded, and the first frame of OUR code (a frame inside `pg` is not where the
@@ -267,11 +274,20 @@ button in its place, `withChunkReload(load, 2)` leaves out an extra the page is
 complete without, and only `withChunkReload(load, 1)`, the router's, ends in the
 crash screen. The crash screen is for a page with nothing to show.
 
+**The files of earlier versions.** Every deploy gives the built files new names,
+and a page opened before it goes on asking for the old ones. Each version copies
+its files at boot into `data/build-archive`, which outlives it
+(`src/shared/http/asset-archive.js`): a week for the staff app, a month for the
+website, where search engines come back to a page weeks after they read it
+(owner's decisions, 16/12 and 25/12/2026).
+
 **A robot that skips a file** (owner's decision, 24/12/2026). A search robot
 reads a page and may leave out its styles or its code. Before such a report is
 filed, `crawler-asset.service.js` asks this server for the file, by the same
 address: delivered, and nothing is filed; missing, or something else sent in its
-place, and it is. A real visitor's report is always filed.
+place, and it is. A page from a version older than the files we keep is the
+robot's own old copy, and goes to the app log. A real visitor's report is always
+filed.
 
 **A browser that refuses the service worker.** Some do: workers switched off
 (`register()` gives nothing back), or a browser built into another app. The page

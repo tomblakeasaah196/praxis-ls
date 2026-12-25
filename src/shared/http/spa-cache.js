@@ -74,9 +74,10 @@ function setSpaCacheHeaders(res, filePath) {
  * recovery could not tell a stale tab from a broken build: "A screen's code
  * would not load, even after a reload" was raised 22 times in a week. A plain
  * 404 that nothing keeps is the honest answer. A page route never looks like
- * this: it is not under /assets/ and has no script or style extension.
+ * this: it is not under /assets/ (the website's build: /public-assets/) and has
+ * no script or style extension.
  */
-const BUILD_FILE = /^\/assets\/|\.(?:m?js|css|map)$/i;
+const BUILD_FILE = /^\/(?:public-)?assets\/|\.(?:m?js|css|map)$/i;
 
 function isBuildFile(reqPath) {
   return BUILD_FILE.test(String(reqPath || ""));
