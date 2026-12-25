@@ -82,7 +82,7 @@ async function applyVatBasis(client, { dictionaryItemId, figure, priceIncludesVa
   }
   const basis = await vatBasisFor(client, { dictionaryItemId, date });
   if (basis.is_disbursement) {
-    throw new AppError("DEBOURS_ALWAYS_HT", "A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it.", 422);
+    throw new AppError("DEBOURS_ALWAYS_HT", "A disbursement is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it.", 422);
   }
   if (basis.vat_rate_percent === null) {
     throw new AppError("NO_VAT_RATE", "No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead.", 422);

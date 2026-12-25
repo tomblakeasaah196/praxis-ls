@@ -93,10 +93,10 @@ const accountName = (accounts, code) => {
 const SAYS = {
   en: {
     posting: (context, debit, credit) => `${context}: debit ${debit}, credit ${credit}`,
-    DISBURSEMENT: "A débours: re-billed at cost, no VAT of ours.",
+    DISBURSEMENT: "A disbursement: re-billed at cost, no VAT of ours.",
     EXEMPT: "No VAT.",
     STANDARD: "Standard VAT applies.",
-    saleAdded: "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a débours).",
+    saleAdded: "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a disbursement).",
     likeLine: (label, code) => `Posted like your line “${label}” (${code}).`,
     byDefault: (ref) => `The SYSCOHADA default for this direction (${ref}).`,
   },

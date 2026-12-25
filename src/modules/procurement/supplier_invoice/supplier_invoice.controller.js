@@ -15,7 +15,7 @@ module.exports = {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, {
       entityId: b.entity_id, supplierId: b.supplier_id, poId: b.po_id, grnId: b.grn_id, dossierId: b.dossier_id,
-      supplierRef: b.supplier_ref, currency: b.currency, vatTotal: b.vat_total, whtTotal: b.wht_total, dueOn: b.due_on, lines: b.lines || [], actor: actor(req),
+      supplierRef: b.supplier_ref, currency: b.currency, vatTotal: b.vat_total, whtTotal: b.wht_total, invoiceDate: b.invoice_date, dueOn: b.due_on, lines: b.lines || [], actor: actor(req),
     }));
     res.status(201).json({ data });
   }),

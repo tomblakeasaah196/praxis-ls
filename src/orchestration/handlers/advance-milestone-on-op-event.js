@@ -28,6 +28,14 @@
  * lodged (15757). A door to door file crosses two borders, so its order says
  * which: an export declaration never completes the import one.
  *
+ * ── AN INVOICE IS ISSUED WHEN IT IS POSTED ─────────────────────────────────
+ *
+ * The final-invoice stage is named after `invoice.issued`, which is what its
+ * approval chain starts on: the stage closed while somebody was still to
+ * approve the invoice, and stayed closed when they refused it (INV-02). It is
+ * the posting, once approved and numbered, that completes it now. The stages
+ * keep the name they carry, in every tenant's chains and on every open file.
+ *
  * SAFE + idempotent: no mapping → no-op; already-DONE → skip; a disallowed
  * transition (milestone.rules) is caught and skipped, and so is a file closed
  * meanwhile: its milestones no longer move (15758). Registered for the op-doc
@@ -53,8 +61,11 @@ const SOURCES = {
   "delivery_note.created": { table: "delivery_note", pk: "delivery_note_id", refPrefix: "delivery_note" },
   "delivery_note.issued": { table: "delivery_note", pk: "delivery_note_id", refPrefix: "delivery_note" },
   "delivery_note.delivered": { table: "delivery_note", pk: "delivery_note_id", refPrefix: "delivery_note" },
-  "invoice.issued": { table: "invoice", pk: "invoice_id", refPrefix: "invoice" },
+  "invoice.posted": { table: "invoice", pk: "invoice_id", refPrefix: "invoice" },
 };
+
+/** The event a stage is named after, where another one is the proof of it. */
+const NAMED_AFTER = { "invoice.posted": "invoice.issued" };
 
 /** An event that shows the work of another event's stage has begun. */
 const STARTS = { "delivery_note.issued": "delivery_note.delivered" };
@@ -95,6 +106,7 @@ async function run(client, event) {
   if (!dossierId) return { skipped: "source not tagged to a dossier" };
 
   const actor = { user_id: null };
+  const stageKey = NAMED_AFTER[event.event_type_key] || event.event_type_key;
   const start = async (inst) => {
     if (!inst || inst.status !== "PENDING") return null;
     await milestone.advance(client, { instanceId: inst.milestone_instance_id, to: "IN_PROGRESS", fromEvent: true, actor });
@@ -113,13 +125,13 @@ async function run(client, event) {
   const nothingMore = (skipped) => (started ? { started } : { skipped });
 
   // (1) the stage that declares this event as its own trigger.
-  let inst = await declaredStage(client, dossierId, event.event_type_key, direction);
+  let inst = await declaredStage(client, dossierId, stageKey, direction);
 
   // (2) the legacy setting map, only when no stage declared itself.
   if (!inst) {
     const map = await getSetting(client, "operations", "milestone_map", null);
     if (!map || typeof map !== "object") return nothingMore("no declared trigger and no operations.milestone_map configured");
-    const code = map[event.event_type_key];
+    const code = map[stageKey] || map[event.event_type_key];
     if (!code) return nothingMore("event not in milestone_map");
     const mapped = await client.query(
       "SELECT milestone_instance_id, status, code FROM milestone_instance WHERE dossier_id = $1 AND code = $2 LIMIT 1",

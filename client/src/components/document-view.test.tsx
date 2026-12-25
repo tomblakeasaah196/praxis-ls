@@ -145,6 +145,18 @@ describe("DocumentPage shows the real document", () => {
     expect(within(details).getByRole("button", { name: "Download" })).toBeInTheDocument();
   });
 
+  // An invoice still waiting for its approver offered Send as its main button, under a code for a number (E2E-93).
+  it("an invoice waiting for approval says what it waits for, and is not sent", async () => {
+    getView.mockResolvedValue({ ...INVOICE, number: null, status: "SUBMITTED_FOR_APPROVAL", draft: true });
+    pdfOf(1);
+    open("FINAL_INVOICE");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(await within(details).findByText("It gets its number, and can be sent, once it is approved and posted.")).toBeInTheDocument();
+    expect(within(details).getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for approval")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
   it("a contract signed on paper reads as signed on both sides, never 'Not yet'", async () => {
     getView.mockResolvedValue({
       ...CONTRACT,

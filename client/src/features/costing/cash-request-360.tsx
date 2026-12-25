@@ -49,7 +49,7 @@ import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, dateFmt, todayISO } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
 import { JustifyForm } from "./cash-request-actions";
@@ -250,7 +250,7 @@ function PaymentsPanel({
   }, [payments, requested, request.doc_number, unnumbered]);
 
   return (
-    <Panel title={tr("Disbursement")}>
+    <Panel title={trc("Disbursement", "payment")}>
       {/* One scale, so "paid" and "outstanding" are read against the request
           rather than against each other. */}
       <MeterGroup

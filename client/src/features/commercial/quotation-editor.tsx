@@ -217,8 +217,10 @@ function QuotationEditor({ id }: { id: string }) {
 
   async function onSubmitForApproval() {
     if (!q) return;
-    if (toSave) await save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing });
-    const figures = shared.figuresOf(lines, { ownCost: q.own_cost_total });
+    // Asked of the lines the server will hold: an empty one at the end is not a charge.
+    const kept = cleanLines(lines);
+    if (toSave) await save({ lines: kept, family_order: familyOrder, family_billing: billing });
+    const figures = shared.figuresOf(kept, { ownCost: q.own_cost_total });
     if (shared.needsLossReason(figures)) {
       // At or below cost (owner, 23/12/2026): the approver must know it was meant.
       const reason = await prompt({

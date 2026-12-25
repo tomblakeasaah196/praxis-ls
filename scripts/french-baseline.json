@@ -629,7 +629,6 @@
   "Disbursed",
   "Disbursed less what was spent and returned",
   "Every franc disbursed on this file is accounted for. Nothing to return.",
-  "Every line on the approved costing, débours included. Type w… #12fe8669",
   "Excel (audit)",
   "Full view",
   "Goes to Smart Comm, in-house — the vault attachment resolves… #cfdeb324",
@@ -1709,7 +1708,6 @@
   "Internal purchase requisitions with their own approval workf… #01b1dcc5",
   "Invoice/PO/receipt/contract letterhead templates. Only miles… #1610a540",
   "Issue advance",
-  "Job-costing sheet per operations file — budget, HT / VAT / T… #9de48321",
   "Last activity",
   "Leads & intake",
   "Lender",
@@ -1747,7 +1745,6 @@
   "Proof-of-delivery documents — own register, also surfaced as… #0cb871f9",
   "Provenance",
   "Publish milestone template",
-  "Quoted vs budget vs actual per file (§2.1 merged record) — t… #0dfdbc68",
   "Raise flag",
   "Rate cards per financial dictionary item — scoped to a shipp… #51fa983e",
   "Rate configuration",
@@ -4089,11 +4086,7 @@
  "src/modules/finance/journal_entry/journal_entry.service.js": [
   "Entry has already been reversed",
   "No journal for {{journalCode}}",
-  "Only a validated entry can be reversed",
-  "Period {{code}} is {{status}}",
-  "The books have no month for {{entryDate}}.",
-  "The books have no month for {{entryDate}}. The first open mo… #9421ad8f",
-  "The books have no month for {{entryDate}}. This company's ac… #cc957739"
+  "Only a validated entry can be reversed"
  ],
  "src/modules/finance/office_expense/office_expense.controller.js": [
   "Office expense not found"

@@ -19,6 +19,7 @@ const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const { AppError } = require("../../../utils/errors");
 const { accountFor } = require("../../../shared/config/finance-accounts");
+const { receivingAccount } = require("../../../shared/finance/treasury-account");
 const { FILE_NEEDED } = require("./proforma.rules");
 
 const refused = (code, message) => new AppError(code, message, 422, { dossier_id: [message] });
@@ -44,10 +45,7 @@ async function recordPayment(client, opts) {
   partyAccounting.assertParty("client", clientId);
   await assertFile(client, { dossierId, clientId, entityId });
 
-  // "521" is a non-postable grouping (9000:77) — the ledger trigger refused it,
-  // so a proforma payment failed unless the caller named an account. It now
-  // comes from ('finance','accounts'); an explicit override still wins.
-  const treasury = await accountFor(client, "treasury", treasuryCoa);
+  const treasury = await receivingAccount(client, { entityId, code: treasuryCoa, usual: await accountFor(client, "treasury") });
 
   await client.query("BEGIN");
   try {

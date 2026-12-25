@@ -121,7 +121,11 @@ describe("posting service", () => {
       code: "2026-01",
     });
     const c = fakeClient();
-    await expect(service.post(c, baseInput)).rejects.toThrow(/CLOSED/);
+    await expect(service.post(c, baseInput)).rejects.toMatchObject({
+      code: "PERIOD_NOT_OPEN",
+      message: expect.stringMatching(/^The month of \d\d\/\d\d\/\d{4} is closed in the books\./),
+      details: { books: { reason: "CLOSED" } },
+    });
   });
 
   it("reverses a validated entry by swapping debit/credit (#23.16)", async () => {

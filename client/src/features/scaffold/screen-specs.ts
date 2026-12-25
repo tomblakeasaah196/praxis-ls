@@ -298,7 +298,7 @@ export const SPECS: ScreenSpec[] = [
     area: "Costing",
     title: "Operations file costing",
     purpose:
-      "Job-costing sheet per operations file — budget, HT / VAT / TTC (débours pass-through, §6.7). No margin: pricing lives in the quotation (§2.2).",
+      "Job-costing sheet per operations file — budget, HT / VAT / TTC (disbursements pass through, §6.7). No margin: pricing lives in the quotation (§2.2).",
     module: "MOD-46",
     status: "ready",
     tabs: [
@@ -344,7 +344,7 @@ export const SPECS: ScreenSpec[] = [
     area: "Costing",
     title: "Reconciliation",
     purpose:
-      "Quoted vs budget vs actual per file (§2.1 merged record) — three questions in sequence with the offending line visible; débours stay out of the variance.",
+      "Quoted vs budget vs actual per file (§2.1 merged record) — three questions in sequence with the offending line visible; disbursements stay out of the variance.",
     module: "MOD-47",
     status: "ready",
     columns: ["Item", "Budget (HT)", "Actual (HT)", "Variance", "Provenance", "Proof"],

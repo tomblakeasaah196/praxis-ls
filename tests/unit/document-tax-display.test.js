@@ -57,6 +57,44 @@ describe("every document that has a VAT column", () => {
   });
 });
 
+/** What stands over a total says how it is reached: a credit note of 10,000 and 1,925 of VAT came to 31,925 (E2E-90). */
+describe("an invoice and a credit note", () => {
+  const FEE = { label: "File Opening", qty: 1, unit: 10000, amount: 10000, tax: 19.25, tax_rate: 19.25 };
+  const PAID = { label: "Port Charges", qty: 1, unit: 20000, amount: 20000, tax: 0, tax_rate: null, is_disbursement: true };
+  const WHOLE = { lines: [FEE, PAID], totals: { service_ht: 10000, disbursement_total: 20000, vat_total: 1925, total_ttc: 31925 } };
+  const NO_COST = { lines: [FEE], totals: { service_ht: 10000, disbursement_total: 0, vat_total: 1925, total_ttc: 11925 } };
+  /** The rows under the lines, as [words, amount]. */
+  const totals = (docType, language, over) => {
+    const html = print(registry.get(docType), language, { ...registry.get(docType).sampleData, ...over });
+    const block = html.slice(html.indexOf('class="totals"'));
+    return [...block.slice(0, block.indexOf("</table>")).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)]
+      .map(([, row]) => cells(row).map((c) => c.text)).map(([words, sum]) => [words, figure(sum.replace(/\s/g, ""))]);
+  };
+
+  test.each([
+    ["FINAL_INVOICE", "en", 1, ["Subtotal", "Disbursements", "VAT 19.25%", "Total"]],
+    ["FINAL_INVOICE", "fr", 1, ["Total HT", "Débours", "TVA 19,25 %", "Total TTC"]],
+    ["CREDIT_NOTE", "en", -1, ["Subtotal", "Disbursements", "VAT 19.25%", "Credit total"]],
+    ["CREDIT_NOTE", "fr", -1, ["Total HT", "Débours", "TVA 19,25 %", "Total avoir TTC"]],
+  ])("%s (%s) shows every part of its total", (docType, language, sign, words) => {
+    const rows = totals(docType, language, WHOLE);
+    expect(rows).toEqual(words.map((w, i) => [w, sign * [10000, 20000, 1925, 31925][i]]));
+  });
+
+  test("with nothing paid for the client there is no such row", () => {
+    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) expect(totals(docType, "en", NO_COST).map(([w]) => w)).not.toContain("Disbursements");
+  });
+
+  test.each([["en", "Draft"], ["fr", "Brouillon"]])("without a number it says it is a draft (%s), never a code", (language, word) => {
+    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) {
+      const tpl = registry.get(docType);
+      const page = text(print(tpl, language, { ...tpl.sampleData, number: null, draft: true }));
+      expect([docType, page.includes(word)]).toEqual([docType, true]);
+      expect(page).not.toMatch(/null|undefined/);
+    }
+  });
+});
+
 /** A credit note lists its charges one by one: each is worded in the sheet's language, whatever language Finance typed it in. */
 describe("a charge from the catalogue", () => {
   const { sampleData, build } = registry.get("CREDIT_NOTE");
