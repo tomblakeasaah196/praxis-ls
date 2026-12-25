@@ -17,20 +17,20 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_m, key) => (values[k
 /** [state, English, French]. State: ok (good news), warn (read this), info (neutral). */
 const SEAL = {
   UNCHANGED_IN: ["ok",
-    "Unchanged since it was received. Praxis LS sealed it on {at}, and it still matches its seal.",
-    "Inchangé depuis sa réception. Praxis LS l’a scellé le {at}, et il correspond toujours à son sceau."],
+    "Unchanged since it was received. Our system sealed it on {at}, and it still matches its seal.",
+    "Inchangé depuis sa réception. Notre système l’a scellé le {at}, et il correspond toujours à son sceau."],
   UNCHANGED_OUT: ["ok",
-    "Unchanged since it was sent. Praxis LS sealed it on {at}, and it still matches its seal.",
-    "Inchangé depuis son envoi. Praxis LS l’a scellé le {at}, et il correspond toujours à son sceau."],
+    "Unchanged since it was sent. Our system sealed it on {at}, and it still matches its seal.",
+    "Inchangé depuis son envoi. Notre système l’a scellé le {at}, et il correspond toujours à son sceau."],
   PARTIAL: ["info",
-    "Praxis LS sealed only the date of this email, on {at}, so our records cannot confirm its text.",
-    "Praxis LS n’a scellé que la date de cet e-mail, le {at}\u00a0: nos registres ne peuvent donc pas confirmer son texte."],
+    "Our system sealed only the date of this email, on {at}, so our records cannot confirm its text.",
+    "Notre système n’a scellé que la date de cet e-mail, le {at}\u00a0: nos registres ne peuvent donc pas confirmer son texte."],
   MISMATCH: ["warn",
-    "The seal made on {at} does not match what is stored today, so Praxis LS cannot confirm this email.",
-    "Le sceau posé le {at} ne correspond pas à ce qui est enregistré aujourd’hui\u00a0: Praxis LS ne peut donc pas confirmer cet e-mail."],
+    "The seal made on {at} does not match what is stored today, so our system cannot confirm this email.",
+    "Le sceau posé le {at} ne correspond pas à ce qui est enregistré aujourd’hui\u00a0: notre système ne peut donc pas confirmer cet e-mail."],
   NONE: ["info",
-    "Praxis LS did not seal this email when it was stored, so our records cannot confirm it has not changed.",
-    "Praxis LS n’a pas scellé cet e-mail à son enregistrement\u00a0: nos registres ne peuvent donc pas confirmer qu’il n’a pas changé."],
+    "Our system did not seal this email when it was stored, so our records cannot confirm it has not changed.",
+    "Notre système n’a pas scellé cet e-mail à son enregistrement\u00a0: nos registres ne peuvent donc pas confirmer qu’il n’a pas changé."],
 };
 
 const SENDER = {
@@ -70,8 +70,8 @@ const UNANSWERED = ["info",
   "Sent from our mailbox. This conversation holds no answer to it.",
   "Envoyé depuis notre boîte aux lettres. Cette conversation ne contient aucune réponse à cet e-mail."];
 const WARNED = ["warn",
-  "When it arrived, Praxis LS warned that it may not come from the person it names.",
-  "À son arrivée, Praxis LS a averti qu’il ne vient peut-être pas de la personne qu’il nomme."];
+  "When it arrived, our system warned that it may not come from the person it names.",
+  "À son arrivée, notre système a averti qu’il ne vient peut-être pas de la personne qu’il nomme."];
 
 const said = ([state, en, fr], lang, values = {}) => ({ state, text: fill(lang === "en" ? en : fr, values) });
 
