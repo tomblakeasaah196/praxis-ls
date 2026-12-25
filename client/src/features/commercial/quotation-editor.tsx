@@ -73,6 +73,7 @@ import {
 import { headingLabel, resolveHeading } from "@/lib/client-headings";
 import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
+import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
@@ -517,6 +518,7 @@ function QuotationEditor({ id }: { id: string }) {
           companyVat={q.sales_vat}
         />
         <Totals lines={lines} currency={ccy} taxCodes={tax.codes} ownCost={Number(q.own_cost_total) || 0} />
+        <QuotationRate quotation={q} />
       </section>
 
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-details">

@@ -1155,6 +1155,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
           { label: "VAT 19.25%", amount: 100000 },
           { label: "Paid on your behalf, no VAT", amount: 400000 },
         ],
+        rate_note: null,
       },
       // The price table's rows exactly as the PDF prints them.
       lines: [
@@ -1266,6 +1267,15 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     expect(getAllByText(en.offer.ttc).length).toBeGreaterThan(0);
     fireEvent.click(getByText(en.offer.back));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/quotations"));
+  });
+
+  it("in another currency, says under the total at which rate the invoice will be made", async () => {
+    const note = "1 EUR = 655.957 XAF. Your invoice will be in XAF, at this rate.";
+    const euros = { ...DETAIL.quotation, currency: "EUR", totals: { ...DETAIL.quotation.totals, rate_note: note } };
+    stubApi(true, offerRoutes({ [`/portal/client/quotations/${Q}`]: () => [200, { data: { ...DETAIL, quotation: euros } }] }));
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText } = await mount(`/portal/quotations/${Q}`);
+    await findByText(note);
   });
 
   it("accepts by signing — the code, then the stamp — against the quotation's own endpoints", async () => {

@@ -89,10 +89,13 @@ const typedFigure = (value, digits, cfg) => {
 };
 const qtyText = (qty, cfg) => typedFigure(qty, 3, cfg);
 
-/** At which rate the invoice will be made, for a quotation in another currency: every invoice is in francs. */
-function rateNote(data, ccy, cfg) {
+/**
+ * At which rate the invoice will be made, for a quotation in another currency:
+ * every invoice is in francs. The client portal says it in the same words.
+ */
+function rateNote(data, cfg) {
   if (!data.exchange) return null;
-  const rate = `1 ${ccy} = ${typedFigure(data.exchange.rate, 8, cfg)} XAF`;
+  const rate = `1 ${currencyOf(data, cfg)} = ${typedFigure(data.exchange.rate, 8, cfg)} XAF`;
   return pick({ en: `${rate}. Your invoice will be in XAF, at this rate.`, fr: `${rate}. Votre facture sera établie en XAF, à ce taux.` }, cfg);
 }
 
@@ -286,7 +289,7 @@ function build(data, cfg, entity, verify) {
         label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(price.ccy, cfg)),
         value: totals.total,
         words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, price.ccy, cfg, decimals),
-        note: rateNote(d, price.ccy, cfg),
+        note: rateNote(d, cfg),
       }),
       s.pair([
         cfg.show && cfg.show.notes === false ? null : s.text(SECTION_TITLE.notes, [{ typed: d.notes }]),
@@ -314,4 +317,4 @@ const sampleData = {
   contact: { name: "Sales Desk", email: "sales@example.com", phone: null },
 };
 
-module.exports = { build, pricing, priceRows, totalRows, lineName, sampleData, TITLE, SECTION_TITLE };
+module.exports = { build, pricing, priceRows, totalRows, rateNote, lineName, sampleData, TITLE, SECTION_TITLE };

@@ -1740,7 +1740,6 @@
   "This quotation has already been answered",
   "This quotation is already approved. Send it to the client.",
   "This quotation is already waiting for approval",
-  "This quotation is in {{currency}} and invoices are in XAF. C… #14c9765f",
   "This quotation is not waiting for approval",
   "This quotation is priced at or below what it costs us. Say w… #dc2b5592",
   "belongs to another client",

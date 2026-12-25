@@ -311,6 +311,25 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(await screen.findByText("Now in EUR. Every figure stays as you typed it, family prices included. Nothing was converted.")).toBeInTheDocument();
   });
 
+  it("in another currency it says the rate its invoice will use: today's, then the one it was sent with (E2E-74)", async () => {
+    editorAt(quotation({ currency: "EUR", exchange: { rate: 655.957, fixed: false } }));
+    expect(await screen.findByText("1 EUR = 655.957 XAF today. The rate is fixed when you send the quotation, and its invoice uses it.")).toBeInTheDocument();
+  });
+
+  it("sent, it keeps the rate it was sent with", async () => {
+    editorAt(quotation({ status: "SENT", currency: "USD", exchange: { rate: 612.5, fixed: true } }));
+    expect(await screen.findByText("1 USD = 612.5 XAF, the rate this quotation was sent with. Its invoice uses it.")).toBeInTheDocument();
+  });
+
+  it("with no rate on file it says so before anybody tries to send it, and nothing at all in francs", async () => {
+    const { unmount } = editorAt(quotation({ currency: "USD", exchange: null }));
+    expect(await screen.findByText("There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation.")).toBeInTheDocument();
+    unmount();
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByText(/ XAF today\.|rate on file/)).toBeNull();
+  });
+
   it("each line shows its VAT as an amount beside the rate chosen, 0 where there is none", async () => {
     const q = quotation();
     const [haulage, handling, dues] = q.lines;

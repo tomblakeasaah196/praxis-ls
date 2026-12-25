@@ -302,6 +302,9 @@ export type Quotation = QuotationListRow & {
   /** What this company charges when a charge names no VAT; null once it is no
    *  longer a draft. */
   sales_vat?: CompanyVat | null;
+  /** In another currency, the francs one unit is worth on its invoice: today's on a draft, the
+   *  one it was sent with after. Null in francs, and when no rate is on file. */
+  exchange?: { rate: number; fixed: boolean } | null;
   updated_at: string | null;
 };
 
