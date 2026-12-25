@@ -3029,7 +3029,7 @@ sources: client/src/features/hr/advance-request.tsx
 marks:
   1: [role="dialog"] input[step="1"] | The amount you ask for
   2: [role="dialog"] input[max="60"] | Over how many months
-  3: [role="dialog"] select | The first month it is taken
+  3: [role="dialog"] button[role="combobox"] | The first month it is taken
   4: text "3 × 50,000 XAF" | Taken from each month's pay
   5: button "Continue" | On to the agreement
 ```
