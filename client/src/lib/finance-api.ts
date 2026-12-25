@@ -6,6 +6,7 @@
  */
 import { tenant, tenantWithProgress } from "@/lib/api-client";
 import type { BooksDay } from "@/lib/books-day";
+import type { CompanyVat } from "@/lib/vat";
 
 /* ── option loaders (id + display) ── */
 export type Option = { id: string; label: string; extra?: string };
@@ -89,6 +90,10 @@ export type PayAdvanceInput = {
 export const payAdvance = (body: PayAdvanceInput) =>
   tenant("/proformas/pay", { method: "POST", body });
 
+/** What a company charges on a line whose charge names no VAT. */
+export const getSalesVat = (entityId: string) =>
+  tenant<CompanyVat>(`/final-invoices/sales-vat?entity_id=${encodeURIComponent(entityId)}`);
+
 /** `container_type_ref_id` (0663) says which box the charge was for. Absent for
  *  the great majority of lines, which have no equipment dimension. */
 export type InvoiceLineInput = {
@@ -106,8 +111,10 @@ export type InvoiceLineInput = {
   container_type_ref_id?: string | null;
   /** 14130: the family this line prints under; null = the catalogue's. */
   client_heading?: string | null;
-  /** Never on a disbursement: the server refuses the pair. */
+  /** Never on a disbursement: the server refuses the pair. Left out, the server takes the charge's own. */
   tax_code_id?: string | null;
+  /** Why a service has no VAT. Empty: none was chosen, and the reason is still to come. */
+  vat_reason?: string | null;
 };
 
 export const createInvoiceDraft = (body: {
@@ -150,6 +157,11 @@ export type InvoiceDetail = {
     /** 14130: the family this line prints under, when moved on this invoice. */
     client_heading?: string | null;
     tax_code_id?: string | null;
+    /** With no code: text, even empty, when no VAT was chosen; null when nobody said. */
+    vat_reason?: string | null;
+    /** The VAT its charge is sold at. */
+    sale_tax_code_id?: string | null;
+    sale_tax_rate_percent?: number | string | null;
     container_type_ref_id?: string | null;
     container_type_code?: string | null;
     container_type_en?: string | null;
@@ -763,6 +775,8 @@ export type InvoiceTotals = {
   missing?: ("client_id" | "dossier_id")[];
   /** Lines typed by hand, whose charge is still to be chosen. */
   unnamed?: { line_no: number; label: string }[];
+  /** Services with no VAT that do not say why yet. */
+  vat_reasons?: { line_no: number; label: string }[];
   /** Set when the books have no open month for the date asked: it cannot be submitted on that day. */
   books?: BooksDay | null;
   /** The client has no tax number (NIU) on record. It is said, and the invoice can still be submitted. */

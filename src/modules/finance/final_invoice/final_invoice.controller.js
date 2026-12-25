@@ -3,6 +3,7 @@ const service = require("./final_invoice.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const { sendPaged } = require("../../../shared/http/paged");
+const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
   list: asyncHandler(async (req, res) =>
@@ -28,6 +29,8 @@ module.exports = {
     }));
     res.json({ data });
   }),
+  salesVat: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => companySalesVat(c, { entityId: req.query.entity_id })) })),
   totals: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.previewTotals(c, { invoiceId: req.params.id, entryDate: req.query.entry_date })) })),
   submit: asyncHandler(async (req, res) => {

@@ -1,0 +1,74 @@
+/**
+ * The VAT of an invoice's lines (owner, 23/12/2026): what each carries, why one
+ * carries none, and what is sent.
+ *
+ * A line whose VAT nobody has chosen is left to the server, which gives it the
+ * VAT the client accepted for that charge, else the charge's own
+ * (src/shared/finance/line-vat.js). The window shows the charge's own until then.
+ */
+import { lineMoney, rounding } from "@shared";
+import * as fin from "@/lib/finance-api";
+import type { DictSearchHit } from "@/lib/masterdata-api";
+import { useResource } from "@/lib/use-resource";
+import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
+import { asksVatReason, rateOf, vatOfCharge, type CompanyVat, type VatCode } from "@/lib/vat";
+import type { InvLine } from "./shared";
+
+/** `tax_code_id` is null once "No VAT" was chosen, and undefined while nobody has said. */
+export type InvoiceLine = InvLine & {
+  vat_reason?: string | null;
+  /** The VAT its charge is sold at. */
+  sale_tax_code_id?: string | null;
+  sale_tax_rate_percent?: number | string | null;
+  /** The amount it was saved with, until its figures change: in a family sold at
+   *  one price it is a share, which no price for one comes to (QUO-07). */
+  line_ht?: number | string | null;
+};
+
+export type InvoiceVat = { codes: VatCode[]; company: CompanyVat | null; degraded: boolean; ready: boolean };
+
+/** The codes a line may carry, and what the company charges when a charge says nothing. */
+export function useInvoiceVat(entityId: string, open: boolean): InvoiceVat {
+  const { codes, degraded, ready } = useSalesTaxCodes(open);
+  const company = useResource(() => (open && entityId ? fin.getSalesVat(entityId) : Promise.resolve(null)), [open, entityId]);
+  return { codes, degraded, company: company.data ?? null, ready: ready && !company.loading };
+}
+
+/** What a charge brings with it when it is picked: its own VAT, and nothing of the line it replaces. */
+export const vatOfHit = (hit?: DictSearchHit): Partial<InvoiceLine> => ({
+  tax_code_id: undefined,
+  vat_reason: undefined,
+  sale_tax_code_id: hit?.sale_tax_code_id ?? null,
+  sale_tax_rate_percent: hit?.sale_tax_rate_percent ?? null,
+});
+
+/** The code a line carries: the one chosen, else the one its charge starts with. Null for no VAT. */
+export function codeOf(l: InvoiceLine, { codes, company }: InvoiceVat): string | null {
+  if (l.is_disbursement) return null;
+  return l.tax_code_id !== undefined ? l.tax_code_id : (vatOfCharge(l, codes, company)?.tax_code_id ?? null);
+}
+
+const moneyOf = (l: InvoiceLine) => ({ ...l, qty: l.qty ?? "1", unit_price: l.amount });
+export const amountOf = (l: InvoiceLine, decimals: number) => lineMoney.lineAmount(moneyOf(l), decimals);
+
+export function vatAmountOf(l: InvoiceLine, vat: InvoiceVat, decimals: number): number {
+  const code = codeOf(l, vat);
+  return rounding.percentOf(amountOf(l, decimals), rateOf(vat.codes.find((c) => c.tax_code_id === code)?.rate_percent) ?? 0, decimals);
+}
+
+/** Whether a line has to say why it has no VAT. */
+export const asksReason = (l: InvoiceLine, vat: InvoiceVat) => asksVatReason({ ...moneyOf(l), tax_code_id: codeOf(l, vat) }, vat.codes, vat.company);
+
+/** What is sent of it. An empty reason with no code says that no VAT was chosen, and that the reason is still owed. */
+export const vatToSave = (l: InvoiceLine): Pick<fin.InvoiceLineInput, "tax_code_id" | "vat_reason"> =>
+  l.tax_code_id === undefined ? {} : { tax_code_id: l.tax_code_id, vat_reason: l.vat_reason?.trim() ?? "" };
+
+/** What the lines come to, as the invoice will print them. */
+export function totalsOf(lines: InvoiceLine[], vat: InvoiceVat, decimals: number): NonNullable<fin.InvoiceTotals["totals"]> {
+  const sum = (kept: InvoiceLine[], of: (l: InvoiceLine) => number) => rounding.sumOf(kept.map(of), decimals);
+  const services = lines.filter((l) => !l.is_disbursement);
+  const subtotal_ht = sum(services, (l) => amountOf(l, decimals));
+  const disbursement_total = sum(lines.filter((l) => l.is_disbursement), (l) => amountOf(l, decimals));
+  const tax_total = sum(services, (l) => vatAmountOf(l, vat, decimals));
+  return { subtotal_ht, disbursement_total, tax_total, total: rounding.sumOf([subtotal_ht, disbursement_total, tax_total], decimals) };
+}

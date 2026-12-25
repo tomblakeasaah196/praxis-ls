@@ -26,6 +26,8 @@ const OVERRIDE_GATE = requireFieldPermission(MODULE, "pricing_override", "approv
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+// What a company charges on a line whose charge names no VAT: `?entity_id=`.
+router.get("/sales-vat", requirePermission(MODULE, "view"), controller.salesVat);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/totals", requirePermission(MODULE, "view"), controller.totals);
 router.post("/", requirePermission(MODULE, "create"), validator.createDraft, OVERRIDE_GATE, controller.create);

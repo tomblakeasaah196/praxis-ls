@@ -6,7 +6,7 @@
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
-const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -31,8 +31,8 @@ const LINE_SELECT =
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   // The charge's names in both languages: a screen shows the reader's.
   "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
-  // The rate its charge is sold at: at 0 % there, no VAT needs no reason (15855).
-  "svat.rate_percent AS sale_tax_rate_percent, " +
+  // The VAT its charge is sold at: what a line starts with, and at 0 % there no reason is owed (15855).
+  SALE_VAT_COLUMNS + ", " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM invoice_line il LEFT JOIN dictionary_ref dr ON dr.ref_id = il.container_type_ref_id " +
