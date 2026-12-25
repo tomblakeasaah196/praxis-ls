@@ -120,7 +120,7 @@ d("Discard a draft client (meeting 6, 3.6)", () => {
     await expect(service().discard(c, { id: cl.client_id, actor: { user_id: null } })).rejects.toMatchObject({
       code: "CLIENT_HAS_HISTORY",
       status: 409,
-      message: expect.stringMatching(/1 operations files.*Deactivate instead/),
+      message: expect.stringMatching(/operations files \(1\)\. Deactivate instead\./),
     });
     expect((await c.query("SELECT 1 FROM client_master WHERE client_id = $1", [cl.client_id])).rowCount).toBe(1);
     expect((await c.query("SELECT 1 FROM client_contact WHERE client_id = $1", [cl.client_id])).rowCount).toBe(1);

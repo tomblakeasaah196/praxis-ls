@@ -16,7 +16,7 @@
  * Clicking any procedure in the list opens the generated document itself.
  */
 import * as React from "react";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -499,7 +499,7 @@ export function SopDocumentModal({
       title: tr("Archive this procedure?"),
       body: tr("It is no longer in force, and stays in the register marked Archived. You can bring it back at any time."),
       confirmLabel: tr("Archive"),
-      cancelLabel: trc("Keep It Active", "archive"),
+      cancelLabel: tr("Keep It Active"),
     });
     if (ok) await run("archive", async () => void (await api.archiveSop(sopId)));
   }

@@ -30778,7 +30778,7 @@ export const fr: Dict = {
     "Import Dictionary Items": "Importer des lignes du dictionnaire",
     "It is on {{costings}} costing lines, {{cash}} cash request lines, {{invoices}} invoice lines and {{pos}} purchase order lines. Those keep it. It will no longer be offered on new documents, and Show Inactive lists it again.": "Elle figure sur {{costings}} lignes de chiffrage, {{cash}} lignes de demande de fonds, {{invoices}} lignes de facture et {{pos}} lignes de bon de commande. Celles-ci la conservent. Elle ne sera plus proposée sur les nouveaux documents, et « Afficher les inactives » la fait réapparaître.",
     "Justification Required": "Justification exigée",
-    "Keep It Active": "Ne pas désactiver",
+    "Keep It Active": "Ne rien changer",
     "Keep It Active_archive": "Ne pas archiver",
     "Keep the Code": "Garder le code",
     "Lens Filter": "Filtre par type de montant",
