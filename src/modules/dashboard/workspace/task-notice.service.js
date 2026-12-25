@@ -298,4 +298,4 @@ async function sweepOverdue(client, { now = new Date(), limit = 100 } = {}) {
   return told;
 }
 
-module.exports = { SYSTEM, EVENTS, write, writeChange, writeDone, cardChanged, flush, sweepOverdue, dueFacts, urlOf };
+module.exports = { SYSTEM, EVENTS, write, writeChange, writeDone, cardChanged, flush, sweepOverdue, dueFacts, urlOf, ringBell };

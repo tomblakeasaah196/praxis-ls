@@ -227,3 +227,26 @@ describe("a missing supporting document", () => {
     expect(said).toBe("#D263 Frais portuaires exige toujours un reçu, mais aucune pièce justificative n'est jointe à la demande de fonds CR-1 (85\u00a0000). Source attendue\u00a0: terminal portuaire.");
   });
 });
+
+describe("a task's bell, one person's or a team's", () => {
+  const notifications = require("../../src/modules/notification/notification.service");
+  const { ringBell } = require("../../src/modules/dashboard/workspace/task-notice.service");
+  const task = { title: "Clear the container", priority: "NORMAL", entity_type: null };
+  const due = { day: "28/12/2026", time: "18:00" };
+  afterEach(() => jest.restoreAllMocks());
+
+  test.each([
+    ["ASSIGNED", { from: "Awa", due }, "Awa gave you a task", "Awa vous a confié une tâche"],
+    ["OFFERED", { due }, "A task is waiting for your team", "Une tâche attend votre équipe"],
+    ["REMINDER", { due }, "Nobody has taken this task yet", "Personne n'a encore pris cette tâche"],
+    ["WAITING", { company: "Probe SA", due }, "Probe SA is still waiting for an answer", "Probe SA attend toujours une réponse"],
+  ])("%s keeps its English in the English column and its French beside it", async (kind, facts, title, french) => {
+    const notify = jest.spyOn(notifications, "notify").mockResolvedValue(null);
+    await ringBell({}, { kind, facts, task_id: "t-1", to_user_id: "u-1", task_notice_id: "n-1" }, task);
+    const said = notify.mock.calls[0][1];
+    expect(said.title).toBe(title);
+    expect(said.fr.title).toBe(french);
+    expect(said.body).toMatch(/^Clear the container\n.*28\/12\/2026 at 18:00/);
+    expect(said.fr.body).toMatch(/^Clear the container\n.*28\/12\/2026 à 18:00/);
+  });
+});
