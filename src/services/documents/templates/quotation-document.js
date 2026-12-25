@@ -23,9 +23,10 @@
  *
  * `data.family_billing` names each family's way (shared FAMILY_MODES):
  * LINES prints every line with its quantity, unit price and amount; TOTAL and
- * PRICE print the family as one row (two when it mixes disbursements with our
- * fees, which are taxed differently: client-headings.js). A family it does not
- * name prints one row, as every quotation printed before. The numbers come
+ * PRICE print the family as one row, also when it mixes amounts paid for the
+ * client with our fees (client-headings.js). A family it does not name prints
+ * one row. A row is plain: nothing beside its name (owner, 25/12/2026). The
+ * numbers come
  * from the lines either way (a PRICE family's lines already carry the typed
  * price, spread by the editor), so the rows always add up to the totals.
  *
@@ -33,8 +34,9 @@
  *
  * A quotation with our own services and charges paid for the client says each
  * beside the total (owner, 23/12/2026, QUO-02): the services and their VAT, the
- * charges passed on and none. A charge passed on is billed at what we really
- * pay, its supplier's VAT included, and the sentence under the total says so.
+ * charges passed on and none (client-totals.js, one rule with the invoice). A
+ * charge passed on is billed at what we really pay, its supplier's VAT
+ * included.
  *
  * ── ONE LANGUAGE PER SHEET ─────────────────────────────────────────────────
  *
@@ -47,7 +49,8 @@
 const k = require("./kit");
 const s = require("./sheet");
 const { groupLines, resolveHeading, familyRank } = require("./client-headings");
-const { withVat, vatRows, rateOf } = require("./vat-amounts");
+const { withVat } = require("./vat-amounts");
+const { madeOf } = require("./client-totals");
 const { quotation: shared, dictionarySibling } = require("@praxis/shared");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -60,26 +63,6 @@ const SECTION_TITLE = {
   notes: { en: "Notes", fr: "Notes" },
   terms: { en: "Terms", fr: "Conditions" },
   next_steps: { en: "How to Accept", fr: "Pour accepter" },
-};
-
-/**
- * A charge we only pass on says so beside its name, and one sentence under the
- * total says why its VAT is 0: a client read it as a missing tax (22/12/2026).
- * The portal shows the same two words beside the line.
- */
-const AT_COST = { en: "At cost", fr: "Débours" };
-const AT_COST_WHY = {
-  en: "Amounts we pay to third parties on your behalf. They are billed at cost, with no VAT added.",
-  fr: "Sommes que nous payons à des tiers pour votre compte. Elles sont facturées à leur coût réel, sans TVA ajoutée.",
-};
-const AT_COST_WITH_VAT_WHY = {
-  en: "Amounts we pay to third parties on your behalf. They are billed at cost, the VAT they charge us included, with no VAT added.",
-  fr: "Sommes que nous payons à des tiers pour votre compte. Elles sont facturées à leur coût réel, TVA de ces tiers comprise, sans TVA ajoutée.",
-};
-const NATURE = {
-  taxed: { en: "Services, taxed", fr: "Prestations taxées" },
-  services: { en: "Services", fr: "Prestations" },
-  passed_on: { en: "Paid on your behalf, no VAT", fr: "Débours, sans TVA" },
 };
 
 const lang2 = (cfg) => (cfg.language === "fr" ? "fr" : "en");
@@ -127,9 +110,8 @@ function taxedLines(data, cfg) {
 /**
  * The price table's rows, family by family, in the document's family order:
  * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax, vat,
- * is_disbursement, named }`: `tax` the rate, `vat` the amount, `named` when the
- * label already says it is a disbursement. The client portal lists these very
- * rows, so its page and the download cannot disagree.
+ * is_disbursement }`: `tax` the rate, `vat` the amount. The client portal lists
+ * these very rows, so its page and the download cannot disagree.
  */
 function priceRows(data, cfg, lines = taxedLines(data, cfg)) {
   const lang = lang2(cfg);
@@ -155,38 +137,23 @@ function priceRows(data, cfg, lines = taxedLines(data, cfg)) {
       }
     } else {
       for (const g of groupLines(f.lines, lang, registry, null)) {
-        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, vat: g.vat ?? 0, is_disbursement: g.is_disbursement, named: g.mixed });
+        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, vat: g.vat ?? 0, is_disbursement: g.is_disbursement });
       }
     }
   }
   return rows;
 }
 
-const passedOn = (lines) => lines.filter((l) => l && l.is_disbursement === true);
-
 /**
- * What the total is made of, `[{ label, amount }]` in the order it adds up: the
- * services, their VAT and the charges paid for the client when there are both,
- * one subtotal and its VAT when there is only one kind. The client portal
- * prints these very rows.
+ * What the total is made of, `[{ label, amount }]` in the order it adds up
+ * (client-totals.js). A quotation's own subtotal holds both kinds of charge.
+ * The client portal prints these very rows.
  */
 function totalRows(data, cfg, lines = taxedLines(data, cfg)) {
   const t = data.totals || {};
-  const vat = vatRows(lines, t.vat_total, { decimals: k.decimalsOf(currencyOf(data, cfg), cfg) });
-  const subtotal = Number(t.service_ht || 0);
-  const passed = passedOn(lines);
-  const ours = lines.filter((l) => l && l.is_disbursement !== true);
-  if (!passed.length || !ours.length) return [{ label: { en: "Subtotal", fr: "Total HT" }, amount: subtotal }, ...vat];
-  const theirs = passed.reduce((n, l) => n + (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0)), 0);
-  const label = ours.every((l) => rateOf(l) > 0) ? NATURE.taxed : NATURE.services;
-  return [{ label, amount: subtotal - theirs }, ...vat, { label: NATURE.passed_on, amount: theirs }];
-}
-
-/** The sentence that says why a charge passed on has no VAT, in both languages; null when there is none. */
-function atCostWhy(data) {
-  const passed = passedOn(data.lines || []);
-  if (!passed.length) return null;
-  return passed.some((l) => Number(l.supplier_vat) > 0) ? AT_COST_WITH_VAT_WHY : AT_COST_WHY;
+  const theirs = lines.filter((l) => l && l.is_disbursement === true)
+    .reduce((n, l) => n + (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0)), 0);
+  return madeOf({ lines, services: Number(t.service_ht || 0) - theirs, passedOn: theirs, vatTotal: t.vat_total, decimals: k.decimalsOf(currencyOf(data, cfg), cfg) });
 }
 
 /** What the tenant calls the currency: its symbol when it has one ("FCFA"), else the code. */
@@ -203,7 +170,6 @@ function pricing(data, cfg) {
     ? { kind: "group", label: r.label }
     : {
       label: r.label,
-      tag: r.is_disbursement && !r.named ? pick(AT_COST, cfg) : null,
       qty: r.kind === "line" ? qtyText(r.qty, cfg) : "",
       unit: r.kind === "line" ? k.figure(r.unit, ccy, cfg) : "",
       tax: k.figure(r.vat, ccy, cfg),
@@ -215,7 +181,6 @@ function pricing(data, cfg) {
     rows,
     ccy,
     itemised: rows.some((r) => r.qty || r.unit),
-    at_cost: atCostWhy(data),
     totals: {
       cells: totalRows(data, cfg, lines).map((r) => [r.label, k.figure(r.amount, ccy, cfg)]),
       total: k.figure(t.total_ttc, ccy, cfg),
@@ -308,7 +273,6 @@ function build(data, cfg, entity, verify) {
         value: totals.total,
         words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, price.ccy, cfg, decimals),
       }),
-      price.at_cost ? s.text(null, [{ label: AT_COST, text: pick(price.at_cost, cfg) }]) : null,
       s.pair([
         cfg.show && cfg.show.notes === false ? null : s.text(SECTION_TITLE.notes, [{ typed: d.notes }]),
         s.text(SECTION_TITLE.terms, [{ typed: d.terms }]),
@@ -331,8 +295,8 @@ const sampleData = {
   family_billing: { FREIGHT_CARRIER: "LINES" },
   totals: { service_ht: 1220000, vat_total: 173250, total_ttc: 1393250 },
   notes: "Prices include:\n- port handling in Douala\n- one customs declaration\n\nNot included:\n1. demurrage after 10 free days\n2. inspection fees",
-  terms: "Disbursements are invoiced at cost, on receipts.",
+  terms: "Prices are valid for one shipment, on the dates agreed.",
   contact: { name: "Sales Desk", email: "sales@example.com", phone: null },
 };
 
-module.exports = { build, pricing, priceRows, totalRows, atCostWhy, lineName, sampleData, TITLE, SECTION_TITLE };
+module.exports = { build, pricing, priceRows, totalRows, lineName, sampleData, TITLE, SECTION_TITLE };

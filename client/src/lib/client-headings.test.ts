@@ -8,7 +8,7 @@ const REG = [
 const C = { client_heading_code: "CUSTOMS_FORMALITIES", client_heading_fr: "Formalités Douanières", client_heading_en: "Customs Formalities" };
 
 describe("client headings on screen — the twin of the printed grouping", () => {
-  it("splits a mixed family into disbursements and fees, disbursements first", () => {
+  it("a family that mixes disbursements and fees is one block, its lines in their own order", () => {
     const fams = groupByFamily(
       [
         { ...C, is_disbursement: false, label: "Clearance fee" },
@@ -17,10 +17,12 @@ describe("client headings on screen — the twin of the printed grouping", () =>
       ],
       REG,
     );
-    expect(fams.map((f) => [f.heading.key, f.nature, f.mixed, f.lines.map((l) => l.index)])).toEqual([
-      ["CUSTOMS_FORMALITIES", "disbursement", true, [1, 2]],
-      ["CUSTOMS_FORMALITIES", "service", true, [0]],
-    ]);
+    expect(fams.map((f) => [f.heading.key, f.nature, f.lines.map((l) => l.index)])).toEqual([["CUSTOMS_FORMALITIES", "mixed", [0, 1, 2]]]);
+  });
+
+  it("a family says when all of it is paid for the client, and when none is", () => {
+    const fams = groupByFamily([{ ...C, is_disbursement: true }, { client_heading: "PORT_TERMINAL", is_disbursement: false }], REG);
+    expect(fams.map((f) => f.nature)).toEqual(["disbursement", "service"]);
   });
 
   it("an override stored as a registry code resolves to that heading", () => {

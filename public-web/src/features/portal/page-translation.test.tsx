@@ -132,7 +132,7 @@ describeTranslated("a quotation on a translated page", () => {
       valid_until: "2099-12-31", sent_on: "2026-09-25T09:00:00Z", request: null, dossier_ref: null, payment_terms_days: 30,
       totals: { ht: 1000000, vat: 100000, ttc: 1100000, made_of: [{ label: "Subtotal", amount: 1000000 }, { label: "VAT 19.25%", amount: 100000 }] },
       lines: [{ kind: "group", label: "Port charges", qty: null, unit_price: null, amount: 400000, vat_rate: null, is_disbursement: true }],
-      at_cost_why: null, decline_reason: null, answered_at: null,
+      decline_reason: null, answered_at: null,
     },
     signature: null,
     signing: { available: true, cards: [{ preset_code: "STAMP", label: "Stamp", blurb: null }] },

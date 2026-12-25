@@ -6,8 +6,9 @@
  * the officers' transport, a gate pass… — and the quotation and invoice must
  * show the client the one line. This view groups the detailed lines exactly as
  * those documents print them (lib/client-headings.ts, the twin of the
- * template's grouping): one block per heading × nature, disbursements and our
- * own fees never mixed, a subtotal per block.
+ * template's grouping): one block and one subtotal per heading, also when it
+ * mixes disbursements with our own fees (QUO-02). In such a block each charge
+ * paid for the client says so on its own line.
  *
  * It is also where a pricer MOVES a line to another family for this file, or
  * makes one up ("DAP Douala–Bangui"). The choice is saved on the line as
@@ -267,8 +268,6 @@ export function ClientFamilies<T extends FamilyLine>({
     if (moved) say(tv("{{family}} is now family {{n}} of {{total}}.", { family: headingLabel(moved), n: keys.indexOf(key) + 1, total: keys.length }));
   };
 
-  const firstOfHeading = new Set<string>();
-
   return (
     <div className="space-y-3">
       {askDialog}
@@ -276,7 +275,7 @@ export function ClientFamilies<T extends FamilyLine>({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="micro max-w-prose">
           {tr(
-            "What the client's quotation and invoice will print: one line per family, disbursements and our fees kept apart. The costing keeps every line.",
+            "What the client's quotation and invoice will print: one line per family. What is taxed and what is paid on the client's behalf stand under the total. The costing keeps every line.",
           )}
           {!readOnly ? ` ${tr("Drag a line onto another family, or pick its family in the list; ↑ ↓ set the order this document prints its families in.")}` : ""}
         </p>
@@ -300,11 +299,8 @@ export function ClientFamilies<T extends FamilyLine>({
 
       {families.map((f) => {
         const subtotal = f.lines.reduce((a, x) => a + (Number(x.line.amount) || 0), 0);
-        const name = headingLabel(f.heading);
-        const title = f.mixed ? `${name} (${f.nature === "disbursement" ? tr("Disbursements") : tr("Service Fee")})` : name;
-        const sectionKey = `${f.heading.key}|${f.nature}`;
-        const first = !firstOfHeading.has(f.heading.key);
-        firstOfHeading.add(f.heading.key);
+        const title = headingLabel(f.heading);
+        const sectionKey = f.heading.key;
         const pos = headings.findIndex((h) => h.key === f.heading.key);
         const allTicked = selection ? f.lines.every((x) => selection.selected.has(x.index)) : false;
         return (
@@ -346,7 +342,7 @@ export function ClientFamilies<T extends FamilyLine>({
             {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
             <header
               className="flex items-center justify-between gap-3 border-b bg-muted/40 px-3 py-2"
-              draggable={!readOnly && !!onOrder && first}
+              draggable={!readOnly && !!onOrder}
               onDragStart={(e) => {
                 e.dataTransfer.setData(FAMILY_MIME, f.heading.key);
                 e.dataTransfer.effectAllowed = "move";
@@ -365,16 +361,16 @@ export function ClientFamilies<T extends FamilyLine>({
                 {f.heading.custom && <Pill tone="blue">{tr("This document only")}</Pill>}
               </div>
               <div className="flex items-center gap-1">
-                {onOrder && !readOnly && first ? (
+                {onOrder && !readOnly ? (
                   <>
-                    <Button size="sm" variant="ghost" disabled={pos <= 0} aria-label={tv("Move {{family}} up", { family: name })} onClick={() => shift(f.heading, -1)}>
+                    <Button size="sm" variant="ghost" disabled={pos <= 0} aria-label={tv("Move {{family}} up", { family: title })} onClick={() => shift(f.heading, -1)}>
                       ↑
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={pos < 0 || pos >= headings.length - 1}
-                      aria-label={tv("Move {{family}} down", { family: name })}
+                      aria-label={tv("Move {{family}} down", { family: title })}
                       onClick={() => shift(f.heading, 1)}
                     >
                       ↓
@@ -409,7 +405,10 @@ export function ClientFamilies<T extends FamilyLine>({
                   ) : (
                     <span />
                   )}
-                  <span className="min-w-0 truncate text-sm text-foreground">{line.label || tv("Line {{n}}", { n: index + 1 })}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+                    <span className="min-w-0 truncate">{line.label || tv("Line {{n}}", { n: index + 1 })}</span>
+                    {f.nature === "mixed" && line.is_disbursement ? <Pill tone="mute">{tr("Disbursement")}</Pill> : null}
+                  </span>
                   <FamilyPicker
                     line={line}
                     index={index}
