@@ -250,7 +250,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
             value={severity}
             onValueChange={setSeverity}
             className="h-9 w-40"
-            options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))}
+            options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: trc(o.label, "compliance") }))}
           />
         </div>
       </div>
@@ -416,7 +416,7 @@ function RulesList() {
         return (
           <li key={r.rule_key} className="flex items-center gap-3 px-4 py-2.5">
             <span className="min-w-0 flex-1 text-sm text-foreground">{serverWords(r.describe) || r.rule_key}</span>
-            <Pill tone={severityTone(sev)}>{tr(SEVERITY_LABEL[sev] ?? sev)}</Pill>
+            <Pill tone={severityTone(sev)}>{trc(SEVERITY_LABEL[sev] ?? sev, "compliance")}</Pill>
           </li>
         );
       })}

@@ -40,7 +40,7 @@ import { cn } from "@/lib/cn";
 import {
   FAMILIES,
   LEVELS,
-  LEVEL_LABEL,
+  accessLevelName,
   LEVEL_ABOUT,
   familyLevel,
   flagWords,
@@ -65,7 +65,7 @@ const TONE: Record<LevelOrCustom | "mixed", Tone> = {
 export function LevelPill({ level }: { level: LevelOrCustom | "mixed" }) {
   return (
     <Pill tone={TONE[level]}>
-      {level === "mixed" ? tr("Mixed") : tr(LEVEL_LABEL[level])}
+      {level === "mixed" ? tr("Mixed") : accessLevelName(level)}
     </Pill>
   );
 }
@@ -98,7 +98,7 @@ function LevelSelect({
       )}
       {LEVELS.map((l) => (
         <option key={l} value={l}>
-          {tr(LEVEL_LABEL[l])}
+          {accessLevelName(l)}
         </option>
       ))}
     </Select>
@@ -257,7 +257,7 @@ export function AccessEditor({
                     {person && effective && effective !== "none" && (
                       <>
                         {" · "}
-                        {tv("Can now: {{level}}", { level: effective === "mixed" ? tr("Mixed") : tr(LEVEL_LABEL[effective]) })}
+                        {tv("Can now: {{level}}", { level: effective === "mixed" ? tr("Mixed") : accessLevelName(effective) })}
                       </>
                     )}
                   </div>
@@ -270,7 +270,7 @@ export function AccessEditor({
                     disabled={busy || !f.rows.length}
                     label={tv("{{label}}: {{value}}", { label: f.name, value: person ? tr("Extra Access") : tr("Access") })}
                     onChange={(l) =>
-                      write({ family: f.key }, l, tv("{{label}}: {{value}}", { label: f.name, value: tr(LEVEL_LABEL[l]) }))
+                      write({ family: f.key }, l, tv("{{label}}: {{value}}", { label: f.name, value: accessLevelName(l) }))
                     }
                   />
                 )}
@@ -295,13 +295,13 @@ export function AccessEditor({
                 size="sm"
                 disabled={!picked.size || busy}
                 onClick={() =>
-                  write({ modules: [...picked] }, bulk, tv("{{label}}: {{value}}", { label: tn(picked.size, "{{n}} module", "{{n}} modules"), value: tr(LEVEL_LABEL[bulk]) }))
+                  write({ modules: [...picked] }, bulk, tv("{{label}}: {{value}}", { label: tn(picked.size, "{{n}} module", "{{n}} modules"), value: accessLevelName(bulk) }))
                 }
               >
                 {tr("Set Selected")}
               </Button>
               <InfoHint label={tr("About levels")}>
-                {LEVELS.map((l) => tv("{{label}}: {{value}}", { label: tr(LEVEL_LABEL[l]), value: tr(LEVEL_ABOUT[l]) })).join(" ")}
+                {LEVELS.map((l) => tv("{{label}}: {{value}}", { label: accessLevelName(l), value: tr(LEVEL_ABOUT[l]) })).join(" ")}
               </InfoHint>
             </div>
           )}
@@ -366,7 +366,7 @@ export function AccessEditor({
                         <span className="flex items-center gap-2">
                           {person && r.fromRoles && r.fromRoles !== "none" && (
                             <span className="text-xs text-muted-foreground">
-                              {tv("{{label}}: {{value}}", { label: tr("Roles"), value: tr(LEVEL_LABEL[r.fromRoles]) })}
+                              {tv("{{label}}: {{value}}", { label: tr("Roles"), value: accessLevelName(r.fromRoles) })}
                             </span>
                           )}
                           <LevelPill level={r.level} />

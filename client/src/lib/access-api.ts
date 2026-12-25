@@ -29,6 +29,8 @@ export const FAMILIES: { key: AccessFamily; label: string }[] = FAMILY_ORDER.map
 
 export const LEVELS = access.LEVELS;
 export const LEVEL_LABEL = access.LEVEL_LABEL;
+/** A level as the reader names it: "Work" is a kind of access here, not a job. */
+export const accessLevelName = (l: keyof typeof LEVEL_LABEL): string => trc(LEVEL_LABEL[l], "access");
 export const LEVEL_ABOUT = access.LEVEL_ABOUT;
 export const levelOf = (g: Partial<AccessFlags> | null | undefined): LevelOrCustom => access.levelOf(g);
 
@@ -189,7 +191,7 @@ export function moduleAbout(key: string): string {
   const lines = LEVELS.filter((l) => l !== "none").map((l) => {
     const own = text?.levels[l];
     const words = own ? (fr ? own.fr : own.en) : tr(LEVEL_ABOUT[l]);
-    return tv("{{label}}: {{value}}", { label: tr(LEVEL_LABEL[l]), value: words });
+    return tv("{{label}}: {{value}}", { label: accessLevelName(l), value: words });
   });
   return [opens, ...lines].filter(Boolean).join(" ");
 }

@@ -1,9 +1,9 @@
 ---
-title: Contrôle
+title: Contrôle interne
 summary: Qui travaille dans Praxis et ce que chacun peut faire, qui approuve quoi et dans quel ordre, les alertes de conformité, les personnes extérieures à votre entreprise qui se connectent, la trace de tout ce qui a été fait et ce que coûte Praxis AI.
 ---
 
-Control est l'endroit où votre entreprise décide qui fait quoi dans Praxis. Neuf onglets, du quotidien à l'occasionnel : ce qui attend une décision (**Approvals**, « Approbations »), qui la prend et dans quel ordre (**Approval Chains**), ce que les contrôles de conformité ont trouvé (**Compliance Flags**, « Alertes de conformité »), les personnes qui se connectent (**Users**, « Utilisateurs ») et ce que chaque métier peut faire (**Roles**, « Rôles »), les personnes extérieures à votre entreprise qui se connectent (**Portal Access**), la trace de tout ce qui a été fait (**Audit Log**) et ce que coûte Praxis AI (**AI Control**).
+Control (« Contrôle interne ») est l'endroit où votre entreprise décide qui fait quoi dans Praxis. Neuf onglets, du quotidien à l'occasionnel : ce qui attend une décision (**Approvals**, « Approbations »), qui la prend et dans quel ordre (**Approval Chains**), ce que les contrôles de conformité ont trouvé (**Compliance Flags**, « Alertes de conformité »), les personnes qui se connectent (**Users**, « Utilisateurs ») et ce que chaque métier peut faire (**Roles**, « Rôles »), les personnes extérieures à votre entreprise qui se connectent (**Portal Access**), la trace de tout ce qui a été fait (**Audit Log**) et ce que coûte Praxis AI (**AI Control**, « Budget IA »).
 
 La plupart des gens ne voient ici que **Overview** (« Vue d'ensemble ») et **Compliance Flags**. Le reste est pour votre administrateur, votre direction et le CEO.
 
@@ -24,7 +24,7 @@ Deux choses restent au CEO sur une nouvelle entreprise, parce qu'elles décident
 peuvent faire : ce qu'un rôle peut faire ([Modifier ce qu'un rôle peut faire](#ctl-role-access)), et les accès
 supplémentaires et les habilitations d'une personne ([Donner un accès à quelqu'un](#ctl-user-access)). Le CEO peut le
 confier à un autre rôle, dans Roles, sur la ligne *Control: Users & Roles*, au niveau **Approve**
-(« Approuver »).
+(« Approbation »).
 
 Un onglet que vous ne pouvez pas ouvrir n'est pas dans votre barre d'onglets, et un bouton que vous ne pouvez
 pas utiliser n'est pas affiché.
@@ -66,7 +66,7 @@ modification ([Confirmer une modification](#ai-confirm)). Cette section décrit 
 |---|---|
 | **Item** | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Appuyez dessus pour ouvrir la fiche |
 | **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)) |
-| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« Sur son écran ») quand elle se décide sur son propre écran |
+| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« Sur sa fiche ») quand elle se décide sur son propre écran |
 | **Raised By** (« Soumis par ») | Qui a demandé. **You** (« Vous ») quand c'est vous |
 | **Amount · XAF** | Son montant, quand elle en a un |
 | **Waiting Since** (« En attente depuis ») | Quand elle est arrivée |
@@ -226,13 +226,13 @@ fournisseur ou personne, la plus grave en premier.
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Flags**, **Waived** (« Dispensé »), **Rules** (« Règles ») | Ce qui est ouvert maintenant ; ce que votre entreprise a jugé sans objet, avec le motif ; et chaque règle que les contrôles appliquent, avec sa gravité |
+| **Flags**, **Waived** (« Dispenses »), **Rules** (« Règles ») | Ce qui est ouvert maintenant ; ce que votre entreprise a jugé sans objet, avec le motif ; et chaque règle que les contrôles appliquent, avec sa gravité |
 | **Run Checks** (« Lancer les contrôles ») | Relance tous les contrôles maintenant. Ils tournent aussi tout seuls chaque nuit |
 | Les filtres | **All** (« Tous »), **Documents**, **Parties** (« Tiers »), **Staff** (« Personnel »), **Finance**, **Signatures**, et la gravité |
 | Une carte | La fiche, ses problèmes en toutes lettres, et une action pour chacun |
 
-Les gravités, de la pire à la plus légère : **Hard Block** (« Blocage ferme »), **Escalated** (« Escaladé »),
-**Red** (« Rouge »), **Soft Block** (« Blocage conseillé »), **Warning** (« Avertissement »), **Info**.
+Les gravités, de la pire à la plus légère : **Hard Block** (« Bloqué »), **Escalated** (« Urgent »),
+**Red** (« Critique »), **Soft Block** (« Blocage conseillé »), **Warning** (« Avertissement »), **Info**.
 
 [Vidéo : ce que les contrôles ont trouvé](video:ctl2-decisions-and-the-record@03:58)
 
@@ -323,8 +323,8 @@ Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace e
 2. {needs="MOD-67 edit"} Sous **Roles** (« Rôles »), appuyez sur un rôle pour le donner ou le retirer, puis
    appuyez sur **Save Roles**. Vous pouvez donner tous les rôles sauf CEO.
 3. {needs="MOD-67 approve"} Sous **Extra Access** (« Accès supplémentaires »), donnez à cette personne seule plus que
-   ce que donnent ses rôles : une famille ou un module au niveau **View** (« Voir »), **Work** (« Travail »),
-   **Approve** ou **Full** (« Complet »). **Copy access from…** (« Copier l'accès de… ») lui donne exactement
+   ce que donnent ses rôles : une famille ou un module au niveau **View** (« Consultation »), **Work** (« Saisie »),
+   **Approve** ou **Full** (« Accès complet »). **Copy access from…** (« Copier l'accès de… ») lui donne exactement
    les rôles et les accès supplémentaires d'une autre personne.
 4. {needs="MOD-67 approve"} Sous **Signing Authorities** (« Habilitations de signature »), appuyez sur une
    habilitation pour la donner : **Validating Authority** et **Signing Authority** sont celles que l'étape d'un
@@ -448,10 +448,10 @@ tout accès supplémentaire donné à elle seule.
    | Niveau | Ce qu'il permet |
    |---|---|
    | **No Access** (« Aucun accès ») | Ne peut pas l'ouvrir |
-   | **View** (« Voir ») | Ouvrir, lire et exporter |
-   | **Work** (« Travail ») | Voir, plus ajouter et modifier |
-   | **Approve** (« Approuver ») | Travail, plus approuver et le visa financier |
-   | **Full** (« Complet ») | Tout, y compris supprimer, décaisser et les tests en direct |
+   | **View** (« Consultation ») | Ouvrir, lire et exporter |
+   | **Work** (« Saisie ») | Consultation, plus l'ajout et la modification |
+   | **Approve** (« Approbation ») | Saisie, plus l'approbation et le visa financier |
+   | **Full** (« Accès complet ») | Tout, y compris supprimer, décaisser et les tests en direct |
 
    **Custom** (« Personnalisé ») signifie que les actions ont été réglées une par une.
 3. Cela s'applique aussitôt à toutes les personnes qui ont le rôle.
@@ -603,7 +603,7 @@ Une ou deux fois par an, regardez qui a quels rôles, et gardez la trace de cett
 | Nothing in this period matches | Rien de ce qui a été fait sur cette période ne correspond à la recherche | Élargissez la période ou effacez la recherche |
 | This is the TEST log. | Vous êtes dans TEST | Passez dans LIVE pour les personnes, les rôles et les accès |
 
-## Contrôle de l'IA {#ctl-ai screen=/control/ai}
+## Budget IA {#ctl-ai screen=/control/ai}
 
 AI Control montre ce que Praxis AI a coûté à votre entreprise ce mois-ci, face au budget auquel il s'arrête.
 

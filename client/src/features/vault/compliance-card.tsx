@@ -139,7 +139,7 @@ export function ComplianceCard({
               .join(" · ")}
           </p>
         </div>
-        <Pill tone={tone}>{tr(SEVERITY_LABEL[card.worst_severity] ?? card.worst_severity)}</Pill>
+        <Pill tone={tone}>{trc(SEVERITY_LABEL[card.worst_severity] ?? card.worst_severity, "compliance")}</Pill>
         {isParty && may.edit && docFlags.length > 0 && (
           <Button size="sm" variant="outline" onClick={() => onRequest(card)}>
             {tr("Request Documents")}

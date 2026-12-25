@@ -104,7 +104,7 @@ lui-même :
    | Filtre | Ce qu'il garde |
    |---|---|
    | **Document Type** (« Type de document ») | Un seul type |
-   | **Belongs To** (« Appartient à ») | Les documents d'une **Corporate Entity** (« Entité »), d'un **Client**, d'un **Supplier** (« Fournisseur »), d'un **Employee** (« Employé ») ou d'un **Operations File** (« Dossier d'opérations ») |
+   | **Belongs To** (« Rattaché à ») | Les documents d'une **Corporate Entity** (« Entité »), d'un **Client**, d'un **Supplier** (« Fournisseur »), d'un **Employee** (« Employé ») ou d'un **Operations File** (« Dossier d'opérations ») |
    | **Added From** (« Ajouté à partir du »), **Added To** (« Ajouté jusqu'au ») | Ajoutés entre deux jours |
    | **Status** (« Statut ») | **Verified** (« Vérifié »), **Pending Review** (« À vérifier ») ou **Archived** (« Archivé »). Les documents archivés n'apparaissent qu'ici |
    | **Expiry** (« Expiration ») | **Expiring Soon** (« Expire bientôt », dans les 60 jours) ou **Expired** (« Expiré ») |
@@ -130,7 +130,7 @@ Sous l'aperçu :
 
 | Partie | Ce qu'elle montre |
 |---|---|
-| **Belongs To** (« Appartient à ») | La fiche, ou **Mail Subject** (« Objet du message ») pour la pièce jointe d'un e-mail |
+| **Belongs To** (« Rattaché à ») | La fiche, ou **Mail Subject** (« Objet du message ») pour la pièce jointe d'un e-mail |
 | **Number** (« Numéro »), **File Name** (« Nom du fichier »), **Added** (« Ajouté »), **Added By** (« Ajouté par ») | Ce qu'est le fichier et qui l'a classé |
 | **Expiry Date** (« Date d'expiration »), **Tags** (« Étiquettes ») | Quand il expire, et les mots avec lesquels il a été étiqueté |
 | **Version** | De quelle version il s'agit |
@@ -148,7 +148,7 @@ Sous l'aperçu :
    documents »). ![Upload Documents](shot:lib-upload)
 2. Sous **Files** (« Fichiers »), choisissez un ou plusieurs fichiers : un PDF, une image, un fichier texte
    ou Office, jusqu'à 25 Mo chacun. Chaque fichier montre un aperçu et sa progression.
-3. Choisissez à quoi il appartient, dans **Belongs To** (« Appartient à ») :
+3. Choisissez à quoi il appartient, dans **Belongs To** (« Rattaché à ») :
 
    | Choix | Ce qu'il fait |
    |---|---|

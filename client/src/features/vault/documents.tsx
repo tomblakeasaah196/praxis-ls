@@ -323,7 +323,7 @@ function MoreFilters({
           />
         </Field>
         <Checkbox checked={value.mine} onCheckedChange={(v) => set({ mine: v })} label={tr("Added By Me")} />
-        <Checkbox checked={value.signed} onCheckedChange={(v) => set({ signed: v })} label={tr("Signed")} />
+        <Checkbox checked={value.signed} onCheckedChange={(v) => set({ signed: v })} label={trc("Signed", "count")} />
       </div>
     </Dialog>
   );

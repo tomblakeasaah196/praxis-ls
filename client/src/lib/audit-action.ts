@@ -210,7 +210,7 @@ const SPECIALS_FR: Record<string, string> = {
   "company_seal.holders": "Modification des détenteurs du cachet de la société",
   "compliance_flag.raised": "Nouvelle alerte de conformité",
   "compliance_flag.resolved": "Clôture d'une alerte de conformité",
-  "compliance_flag.waived": "Levée d'une alerte de conformité",
+  "compliance_flag.waived": "Dispense sur une alerte de conformité",
   "compliance.document_sent_back": "Renvoi d'un document pour correction",
   "contact_enquiry.routed_to_lead": "Transformation d'une demande de contact en prospect",
   "cycle_count.discrepancy_found": "Écart constaté lors d'un comptage",

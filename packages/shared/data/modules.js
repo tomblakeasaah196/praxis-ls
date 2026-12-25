@@ -291,17 +291,17 @@ const MODULE_NAMES = {
     ["The document vault and electronic signatures.", "Le coffre de documents et les signatures électroniques."],
     { approve: ["Also certify documents.", "Aussi certifier des documents."] },
   ),
-  "MOD-65": M(["Control: Compliance Flags", "Contrôle : Alertes de conformité"], ["Documents and records that break a compliance rule.", "Les documents et fiches qui enfreignent une règle de conformité."]),
+  "MOD-65": M(["Control: Compliance Flags", "Contrôle interne : Alertes de conformité"], ["Documents and records that break a compliance rule.", "Les documents et fiches qui enfreignent une règle de conformité."]),
   "MOD-66": M(["Library: Document Verification", "Bibliothèque : Vérification des documents"], ["Checks that a document's QR code matches the original.", "Vérifie que le code QR d'un document correspond à l'original."]),
   "MOD-73": M(["Library: File Repository", "Bibliothèque : Dépôt de fichiers"], ["The file repository behind the vault.", "Le dépôt de fichiers derrière le coffre."]),
-  "MOD-75": M(["Control", "Contrôle"], ["The Control area itself.", "L'espace Contrôle lui-même."]),
+  "MOD-75": M(["Control", "Contrôle interne"], ["The Control area itself.", "L'espace Contrôle interne lui-même."]),
   "MOD-67": M(
-    ["Control: Users & Roles", "Contrôle : Utilisateurs et rôles"],
+    ["Control: Users & Roles", "Contrôle interne : Utilisateurs et rôles"],
     ["Users, roles, approvals, workflows and who may open what.", "Les utilisateurs, rôles, approbations, flux de travail et qui peut ouvrir quoi."],
     { approve: ["Also change people's access.", "Aussi modifier les accès des personnes."] },
   ),
-  "MOD-68": M(["Control: Sessions", "Contrôle : Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
-  "MOD-69": M(["Control: Audit Log", "Contrôle : Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
+  "MOD-68": M(["Control: Sessions", "Contrôle interne : Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
+  "MOD-69": M(["Control: Audit Log", "Contrôle interne : Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
   "MOD-70": M(["Settings & Admin", "Paramètres & admin"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
   // Its own key since 15/12/2026 (D1, WS-01): the website rode MOD-29, so every
   // Operations user could publish pages and the Super Admin could not.
