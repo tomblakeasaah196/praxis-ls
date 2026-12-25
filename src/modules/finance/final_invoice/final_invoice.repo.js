@@ -119,8 +119,8 @@ async function needsOperationsFile(client, codes) {
  * The days this client has to pay: those of the quotation they accepted for the
  * file, else those on their own record. Null when neither says.
  */
-async function paymentDays(client, { clientId, dossierId }) {
-  const quotation = await acceptedQuotationFor(client, dossierId);
+async function paymentDays(client, { clientId, dossierId, quotationId = null }) {
+  const quotation = await acceptedQuotationFor(client, { dossierId, quotationId });
   if (quotation && quotation.payment_terms_days !== null && quotation.payment_terms_days !== undefined) return Number(quotation.payment_terms_days);
   const { rows } = await client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [clientId || null]);
   const days = rows[0] ? rows[0].payment_terms_days : null;
@@ -153,30 +153,30 @@ async function addAdvanceApplied(client, advanceId, amount) {
 }
 
 /**
- * §2.7 — the priced document behind an invoice: the dossier's accepted
- * quotation, with its lines.
+ * §2.7 — the priced document behind an invoice: the quotation it was made
+ * from, else its operations file's accepted one.
  *
  * ACCEPTED **or** CONVERTED: `accept({convert:true})` moves a quotation
  * straight on to CONVERTED (quotation.service.js), so restricting this to
  * ACCEPTED would make the guard blind on exactly the path that is supposed to
  * be the correct one. Most recent wins — a re-quote supersedes.
  */
-async function acceptedQuotationFor(client, dossierId) {
-  if (!dossierId) return null;
+async function acceptedQuotationFor(client, { dossierId = null, quotationId = null }) {
+  if (!dossierId && !quotationId) return null;
   const { rows } = await client.query(
-    `SELECT quotation_id, doc_number, status, currency, total_ht, total_ttc, payment_terms_days
+    `SELECT quotation_id, doc_number, status, currency, fx_rate, total_ht, total_ttc, payment_terms_days
        FROM quotation
-      WHERE dossier_id = $1 AND status IN ('ACCEPTED','CONVERTED')
-      ORDER BY updated_at DESC, created_at DESC
+      WHERE (quotation_id = $2 OR dossier_id = $1) AND status IN ('ACCEPTED','CONVERTED')
+      ORDER BY (quotation_id = $2) DESC NULLS LAST, updated_at DESC, created_at DESC
       LIMIT 1`,
-    [dossierId],
+    [dossierId, quotationId],
   );
   return rows[0] || null;
 }
 
 async function quotationLinesFor(client, quotationId) {
   const { rows } = await client.query(
-    `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement,
+    `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement, line_ht,
             tax_code_id, container_type_ref_id
        FROM quotation_line WHERE quotation_id = $1 ORDER BY line_no`,
     [quotationId],

@@ -92,8 +92,14 @@ describe("Send for Approval", () => {
     expect(executor.start.mock.calls[0][1].amountXaf).toBe(566438);
   });
 
-  test("a quotation in another currency goes to the chain without an amount", async () => {
+  test("in another currency, the chain weighs it in francs, never euros as francs", async () => {
     mockRow = draft({ currency: "EUR", total_ttc: "1500" });
+    await quotation.submitForApproval(db(), { id: ID, actor: ACTOR });
+    expect(executor.start.mock.calls[0][1].amountXaf).toBe(983936);
+  });
+
+  test("a currency with no rate on file goes without an amount, which every step reads", async () => {
+    mockRow = draft({ currency: "USD", total_ttc: "1500" });
     await quotation.submitForApproval(db(), { id: ID, actor: ACTOR });
     expect(executor.start.mock.calls[0][1].amountXaf).toBeNull();
   });

@@ -44,6 +44,8 @@ const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const { catalogueItems, withNature, assertBilled, assertAtCost } = require("../../../shared/finance/billed-charges");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf, decimalsTable } = require("../../../shared/finance/currency-decimals");
+const { francsOrNull } = require("../../../shared/finance/foreign-currency");
+const inFrancs = require("../../../shared/finance/quotation-in-francs");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "quotation:" + id;
@@ -443,7 +445,7 @@ async function issue(client, { before, entityId = null, actor = {} }) {
   // sandbox send by a live-only user stores nobody rather than a dangling id.
   const fields = {
     status: "SENT", sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
-    ...(await quotationDoc.asSent(client, before)),
+    ...(await quotationDoc.asSent(client, before)), ...(await inFrancs.fixRate(client, before)),
   };
   if (!before.doc_number) {
     const eid = entityId || before.entity_id;
@@ -584,9 +586,12 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
  * conversion is the one path that is definitionally correctly priced.
  * tax_code_id travels too: it is what the printed invoice shows in its VAT
  * column, and dropping it was half of the TVA 0.00 on fb7db2f3.
+ *
+ * A quotation in another currency crosses in francs, at the rate it was sent
+ * with (E2E-74).
  */
 async function convertToInvoice(client, quotation, actor = {}) {
-  const lines = await repo.listLines(client, quotation.quotation_id);
+  const lines = await inFrancs.linesInFrancs(client, quotation, await repo.listLines(client, quotation.quotation_id));
   const econLines = lines.map((l) => ({
     dictionary_item_id: l.dictionary_item_id,
     qty: Number(l.qty) || 1,
@@ -605,7 +610,9 @@ async function convertToInvoice(client, quotation, actor = {}) {
   }));
   // The core, not `createDraft`: that one ends the transaction it is called in,
   // which left an invoice behind when anything after it failed.
-  const inv = await finalInvoice.createDraftCore(client, { entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, lines: econLines, actor });
+  const inv = await finalInvoice.createDraftCore(client, {
+    entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, actor,
+  });
   // G2: and in the order the client accepted them.
   if (quotation.family_order) {
     await client.query("UPDATE invoice SET family_order = $2::jsonb WHERE invoice_id = $1", [inv.invoice_id, JSON.stringify(quotation.family_order)]);
@@ -638,10 +645,10 @@ async function convert(client, { id, actor = {} }) {
   let before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   assertInvoiceable(before);
-  if (before.currency !== INVOICE_CURRENCY) {
+  if (inFrancs.rateOf(before) === null) {
     throw new AppError(
       "QUOTATION_CURRENCY",
-      `This quotation is in ${before.currency} and invoices are in ${INVOICE_CURRENCY}. Create the invoice from the operations file, with the amounts in ${INVOICE_CURRENCY}.`,
+      `This quotation is in ${before.currency} and was sent before its exchange rate was kept with it. Create the invoice from the operations file, with the amounts in ${INVOICE_CURRENCY}.`,
       422,
       { currency: before.currency },
     );
@@ -1018,6 +1025,8 @@ async function get(client, id) {
   q.client_language = q.status === "DRAFT" ? await repo.partyLanguage(client, q) : null;
   // The VAT a line added by hand starts with (E2E-10), as on the costing.
   q.sales_vat = q.status === "DRAFT" ? await companySalesVat(client, { entityId: q.entity_id || null }) : null;
+  // The rate its invoice is worked out with, in another currency: today's until it is sent (E2E-74).
+  q.exchange = await inFrancs.rateSaid(client, q);
   return q;
 }
 const list = async (client, q) => (await repo.list(client, q)).rows.map(strip);
@@ -1066,8 +1075,8 @@ async function listPage(client, q = {}, { canSeeFinancials = false, canSeeMargin
  */
 const APPROVAL_EVENT = "quotation.submitted";
 
-/** The amount the chain's thresholds read: the total with VAT, in XAF only. */
-const approvalAmount = (q) => (String(q.currency || "XAF").toUpperCase() === "XAF" ? Number(q.total_ttc) || 0 : null);
+/** The amount the chain's thresholds read: the total with VAT, in francs at today's rate. Null when there is none, and every step then applies. */
+const approvalAmount = async (client, q) => francsOrNull(client, Number(q.total_ttc) || 0, q.currency, await numbering.companyToday(client, q.entity_id || null));
 
 /**
  * A quotation priced at or below what it costs us needs a written reason first
@@ -1107,7 +1116,7 @@ async function submitForApproval(client, { id, lossReason = null, actor = {} }) 
     if (lines.some((l) => !given(l.line_ht))) before = await restate(client, id, before);
     await repo.update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null, loss_reason: reason });
     const started = await executor.start(client, {
-      eventTypeKey: APPROVAL_EVENT, entityRef: ref(id), amountXaf: approvalAmount(before), actorUserId: actor.user_id || null,
+      eventTypeKey: APPROVAL_EVENT, entityRef: ref(id), amountXaf: await approvalAmount(client, before), actorUserId: actor.user_id || null,
     });
     // No chain applies (retired, or none above this amount): approved as it stands.
     if (started && started.autoApproved && !started.alreadyPending) {

@@ -38,6 +38,12 @@
  * charge passed on is billed at what we really pay, its supplier's VAT
  * included.
  *
+ * ── IN ANOTHER CURRENCY ────────────────────────────────────────────────────
+ *
+ * Invoices are in francs, so a quotation in euros or dollars says under its
+ * total at which rate its invoice will be made (owner, 23/12/2026, E2E-74). A
+ * draft says today's; the rate is fixed when it is sent.
+ *
  * ── ONE LANGUAGE PER SHEET ─────────────────────────────────────────────────
  *
  * `cfg.language` is the sheet's one language: English or French, never both
@@ -74,13 +80,21 @@ const modeOf = (billing, key) => {
   return shared.FAMILY_MODES.includes(m) ? m : shared.DEFAULT_FAMILY_MODE;
 };
 
-/** A quantity as typed: whole numbers whole, at most three decimals, grouped like the amounts beside it (kit `money`). */
-const qtyText = (qty, cfg) => {
-  const n = Number(qty);
+/** A figure as typed: whole numbers whole, and grouped like the amounts beside it (kit `money`). */
+const typedFigure = (value, digits, cfg) => {
+  const n = Number(value);
   if (!Number.isFinite(n)) return "";
-  const out = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(n);
+  const out = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: digits }).format(n);
   return lang2(cfg) === "fr" ? out : out.replace(",", ".");
 };
+const qtyText = (qty, cfg) => typedFigure(qty, 3, cfg);
+
+/** At which rate the invoice will be made, for a quotation in another currency: every invoice is in francs. */
+function rateNote(data, ccy, cfg) {
+  if (!data.exchange) return null;
+  const rate = `1 ${ccy} = ${typedFigure(data.exchange.rate, 8, cfg)} XAF`;
+  return pick({ en: `${rate}. Your invoice will be in XAF, at this rate.`, fr: `${rate}. Votre facture sera établie en XAF, à ce taux.` }, cfg);
+}
 
 const fold = (v) => dictionarySibling.clientLabel(v).toLowerCase();
 
@@ -272,6 +286,7 @@ function build(data, cfg, entity, verify) {
         label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(price.ccy, cfg)),
         value: totals.total,
         words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, price.ccy, cfg, decimals),
+        note: rateNote(d, price.ccy, cfg),
       }),
       s.pair([
         cfg.show && cfg.show.notes === false ? null : s.text(SECTION_TITLE.notes, [{ typed: d.notes }]),

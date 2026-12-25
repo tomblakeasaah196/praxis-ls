@@ -731,7 +731,7 @@ async function spendTimeline(client, { dossierId }) {
  */
 async function acceptedQuotations(client, dossierIds) {
   const { rows } = await client.query(
-    `SELECT q.dossier_id, q.quotation_id, q.doc_number, q.currency,
+    `SELECT q.dossier_id, q.quotation_id, q.doc_number, q.currency, q.fx_rate,
             COALESCE(q.answered_at, q.created_at) AS agreed_on,
             COALESCE(SUM(${lineAmountSql("ql")}) FILTER (WHERE NOT ql.is_disbursement), 0) AS quoted_ht
        FROM quotation q

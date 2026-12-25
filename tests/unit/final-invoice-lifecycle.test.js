@@ -128,7 +128,7 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
       if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
       // The client's tax number: on record (E2E-84 has its own suite).
       if (/^SELECT cm\.client_id, .* AS niu, .* FROM client_master cm JOIN corporate_entity/.test(s)) return { rows: [{ client_id: params[0], niu: "M012345678901X" }] };
-      if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
+      if (/^SELECT .* FROM quotation WHERE \(quotation_id = \$2 OR dossier_id = \$1\)/.test(s)) return { rows: [] };
       // Which of the charges are retired: none (shared/finance/retired-charges).
       if (/^SELECT .* FROM dictionary_item di WHERE di.dictionary_item_id = ANY.* AND NOT di.is_active/.test(s)) return { rows: [] };
       // The charges the lines name, as the Financial Dictionary has them.

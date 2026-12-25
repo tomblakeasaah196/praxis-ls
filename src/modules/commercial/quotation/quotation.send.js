@@ -43,6 +43,7 @@ const events = require("./quotation.events");
 const quotationSections = require("./quotation.sections");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { fixRate } = require("../../../shared/finance/quotation-in-francs");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -161,7 +162,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       // Sent again, it goes out as the records read today (`issue` did it the first time).
       ...(firstSend ? {} : {
         sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
-        ...(await require("./quotation.document").asSent(client, q)),
+        ...(await require("./quotation.document").asSent(client, q)), ...(await fixRate(client, q)),
       }),
     });
     const minted = await mint(client, q);

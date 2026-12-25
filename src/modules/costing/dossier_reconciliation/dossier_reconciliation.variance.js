@@ -69,13 +69,14 @@ async function rateToBase(client, { currency, date, cache }) {
  * (the job, then an extra agreed later), and each is money the client agreed to
  * pay, so they add up. Returns Map(dossier_id → { quoted_xaf, quotations }),
  * with `quoted_xaf` null when one of them has no rate: a partial price would
- * read as a loss.
+ * read as a loss. One in another currency counts at the rate it was sent with,
+ * which is what its invoice bills (E2E-74).
  */
 async function quotedByDossier(client, dossierIds, cache = new Map()) {
   const out = new Map();
   if (!dossierIds.length) return out;
   for (const q of await repo.acceptedQuotations(client, dossierIds)) {
-    const rate = await rateToBase(client, { currency: q.currency, date: isoDay(q.agreed_on), cache });
+    const rate = Number(q.fx_rate) || (await rateToBase(client, { currency: q.currency, date: isoDay(q.agreed_on), cache }));
     const prev = out.get(q.dossier_id) || { quoted_xaf: 0, quotations: 0 };
     out.set(q.dossier_id, {
       quoted_xaf: rate === null || prev.quoted_xaf === null ? null : rules.round2(prev.quoted_xaf + Number(q.quoted_ht) * rate),

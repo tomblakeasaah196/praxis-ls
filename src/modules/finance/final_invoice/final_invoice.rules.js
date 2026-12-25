@@ -101,11 +101,13 @@ function findQuoted(quoted, ln) {
  *
  * Pure. `opts.tolerance` is an absolute money tolerance on unit price
  * (default 0.01 — one centime, so rounding never trips it, but a real
- * repricing does). `opts.decimals` are those of the quotation's currency.
+ * repricing does). `opts.decimals` are those of the invoice's currency, and
+ * `opts.converted` says the quoted prices were worked out from another one: a
+ * price for one is then itself rounded.
  */
 function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
   const tolerance = Number.isFinite(Number(opts.tolerance)) ? Number(opts.tolerance) : 0.01;
-  const { decimals = 2 } = opts;
+  const { decimals = 2, converted = false } = opts;
   const violations = [];
   lines.forEach((ln, i) => {
     const at = ln.label || `line ${i + 1}`;
@@ -128,7 +130,7 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
     // which a 0.01 tolerance then rejects — a rounding difference reported as
     // a repricing.
     const vatIncluded = lineMoney.supplierVatOf(ln, 2) > 0 || lineMoney.supplierVatOf(q, 2) > 0;
-    const allowed = tolerance + (vatIncluded ? roundingOf(ln, decimals) + roundingOf(q, decimals) : 0);
+    const allowed = tolerance + (vatIncluded || converted ? roundingOf(ln, decimals) + roundingOf(q, decimals) : 0);
     if (Math.abs(cents(billed) - cents(agreed)) > cents(allowed)) {
       // Neither figure is the price in the box when a supplier's VAT is in them.
       violations.push({

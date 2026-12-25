@@ -20,6 +20,7 @@ const rules = require("./quotation.rules");
 const { requested, subjectOf } = require("./quotation.mail");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { rehearse } = require("../../../shared/db/tx");
+const { rateSaid } = require("../../../shared/finance/quotation-in-francs");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
@@ -98,10 +99,13 @@ async function paymentDays(client, q) {
  *
  * `subject` is what the sheet says it is for (E2E-70): the title, and with none
  * typed the service and the route the client asked for, as its email says.
+ *
+ * `exchange` is the rate its invoice will use, on one in another currency
+ * (E2E-74). Once fixed it is part of what the client signs (canonical.js).
  */
 async function extras(client, q, _variant = {}) {
-  const [who, days, asked] = await Promise.all([
-    contact(client, q), paymentDays(client, q), has(q.title) ? {} : requested(client, q.quote_request_id, q.language),
+  const [who, days, asked, exchange] = await Promise.all([
+    contact(client, q), paymentDays(client, q), has(q.title) ? {} : requested(client, q.quote_request_id, q.language), rateSaid(client, q),
   ]);
   return {
     title: q.title || null,
@@ -113,6 +117,7 @@ async function extras(client, q, _variant = {}) {
     family_billing: q.family_billing && typeof q.family_billing === "object" ? q.family_billing : {},
     contact: who,
     payment_terms_days: days,
+    exchange,
     share_open: rules.linkState(q) === "OPEN",
   };
 }

@@ -30,6 +30,7 @@ const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../../shared/finance/billed-charges");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const { linesInFrancs } = require("../../../shared/finance/quotation-in-francs");
 
 const ref = (id) => "invoice:" + id;
 
@@ -39,6 +40,9 @@ const ref = (id) => "invoice:" + id;
  * client's own account, and nothing is ever posted to the heading (E2E-77).
  */
 const CLIENT_HEADING = "4111";
+
+/** Every invoice is in the ledger's currency (`invoice.currency` has no other writer). */
+const INVOICE_CURRENCY = "XAF";
 
 /**
  * §2.7 — THE PRICING GUARD. Lines may not be invented at the invoice.
@@ -96,8 +100,11 @@ async function pricingPolicy(client) {
  * Returns the override reason to persist (or null). Throws 422 listing every
  * violation — all of them, not the first: a pricer fixing one line at a time
  * against a silent endpoint is how an afternoon disappears.
+ *
+ * The prices compared are the quotation's in francs, at the rate it was sent
+ * with (E2E-74).
  */
-async function assertPricedSource(client, { invoice, dossierId, lines, override = null, actor = {} }) {
+async function assertPricedSource(client, { invoice, dossierId, quotationId = null, lines, override = null, actor = {} }) {
   const dossier = dossierId || (invoice && invoice.dossier_id) || null;
   /* MOD-76/Q18, owner decision (warn by default, guide's default): before
    * any pricing question is asked, the file's reconciliation gate. Runs even
@@ -113,7 +120,7 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
   const policy = await pricingPolicy(client);
   if (policy.mode === "FREE" || !Array.isArray(lines) || !lines.length) return null;
 
-  const quotation = await repo.acceptedQuotationFor(client, dossier);
+  const quotation = await repo.acceptedQuotationFor(client, { dossierId: dossier, quotationId });
 
   const reason = override && String(override.reason || "").trim();
   const overriding = Boolean(reason);
@@ -141,8 +148,19 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
     return reason;
   }
 
-  const quoted = await repo.quotationLinesFor(client, quotation.quotation_id);
-  const { ok, violations } = reconcileAgainstQuotation(lines, quoted, { tolerance: policy.tolerance, decimals: await decimalsOf(client, quotation.currency) });
+  const named = { quotation_id: quotation.quotation_id, doc_number: quotation.doc_number };
+  const quoted = await linesInFrancs(client, quotation, await repo.quotationLinesFor(client, quotation.quotation_id));
+  if (!quoted) {
+    throw new AppError(
+      "NOT_PRICED_BY_QUOTATION",
+      `The accepted quotation ${quotation.doc_number || quotation.quotation_id} is in ${quotation.currency} and was sent before its exchange rate was kept with it, so these prices cannot be compared with it. Ask someone who approves invoices to save them with a reason.`,
+      422,
+      { ...named, violations: [] },
+    );
+  }
+  const { ok, violations } = reconcileAgainstQuotation(lines, quoted, {
+    tolerance: policy.tolerance, decimals: await decimalsOf(client, INVOICE_CURRENCY), converted: quotation.currency !== INVOICE_CURRENCY,
+  });
   if (!ok) {
     throw new AppError(
       "NOT_PRICED_BY_QUOTATION",
@@ -150,7 +168,7 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
         violations.map((v) => v.message).join("; ") +
         ". Correct them, or ask someone who approves invoices to save them with a reason.",
       422,
-      { quotation_id: quotation.quotation_id, doc_number: quotation.doc_number, violations },
+      { ...named, violations },
     );
   }
   return null;
@@ -170,10 +188,10 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
  * `had` is the lines the invoice holds already, when somebody is changing them:
  * a charge retired since stays on it, and goes on no new line (QUO-03).
  */
-async function checkedLines(client, { dossierId, lines, refuse = true, had = null }) {
+async function checkedLines(client, { dossierId, quotationId = null, lines, refuse = true, had = null }) {
   const items = await catalogueItems(client, lines);
   if (!items.size) return lines;
-  const quotation = await repo.acceptedQuotationFor(client, dossierId);
+  const quotation = await repo.acceptedQuotationFor(client, { dossierId, quotationId });
   const quoted = quotation ? await repo.quotationLinesFor(client, quotation.quotation_id) : [];
   if (had) await assertOffered(client, lines, { kept: [...had, ...quoted] });
   const accepted = naturesOf(quoted);
@@ -300,21 +318,21 @@ const addDays = (day, days) => new Date(Date.parse(day + "T00:00:00Z") + days * 
  */
 async function dueOn(client, invoice, issuedOn) {
   if (invoice.payment_due_on) return invoice.payment_due_on;
-  const days = await repo.paymentDays(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id });
+  const days = await repo.paymentDays(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id, quotationId: invoice.quotation_id });
   return days === null ? null : addDays(issuedOn, days);
 }
 
 /** Insert a DRAFT invoice. TX-AGNOSTIC: assumes the caller's transaction context
  *  (so it can run inside a costing-approval tx OR standalone). */
 async function createDraftCore(client, opts) {
-  const { entityId, clientId = null, dossierId = null, lines: asked = [], actor = {}, pricingOverride = null } = opts;
+  const { entityId, clientId = null, dossierId = null, quotationId = null, lines: asked = [], actor = {}, pricingOverride = null } = opts;
   // §2.7 — check BEFORE the row exists: a refused invoice should leave nothing
   // behind. The quotation-conversion path passes lines lifted straight off the
   // quotation, so it reconciles against itself and sails through.
-  const lines = await checkedLines(client, { dossierId, lines: asked, had: [] });
-  const overrideReason = await assertPricedSource(client, { invoice: null, dossierId, lines, override: pricingOverride, actor });
+  const lines = await checkedLines(client, { dossierId, quotationId, lines: asked, had: [] });
+  const overrideReason = await assertPricedSource(client, { invoice: null, dossierId, quotationId, lines, override: pricingOverride, actor });
   const invoice = await repo.insertInvoice(client, {
-    entity_id: entityId, client_id: clientId, dossier_id: dossierId, type: "FINAL",
+    entity_id: entityId, client_id: clientId, dossier_id: dossierId, quotation_id: quotationId, type: "FINAL",
     status: "DRAFT", issued_by: await resolveActorId(client, actor.user_id),
     pricing_override_reason: overrideReason,
   });
@@ -341,19 +359,21 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
   // END UP on, not the one they came from: a patch may move the invoice and
   // its lines in the same call, and validating the old dossier's quotation
   // would check the lines against an offer they no longer belong to.
+  // The quotation it was made from answers for as long as it stays on that file.
   const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : inv.dossier_id;
-  const lines = Array.isArray(asked) ? await checkedLines(client, { dossierId, lines: asked, had: await repo.listLines(client, invoiceId) }) : null;
+  const quotationId = dossierId === inv.dossier_id ? inv.quotation_id : null;
+  const lines = Array.isArray(asked) ? await checkedLines(client, { dossierId, quotationId, lines: asked, had: await repo.listLines(client, invoiceId) }) : null;
   const overrideReason = Array.isArray(lines)
-    ? await assertPricedSource(client, { invoice: inv, dossierId, lines, override: pricingOverride, actor })
+    ? await assertPricedSource(client, { invoice: inv, dossierId, quotationId, lines, override: pricingOverride, actor })
     : null;
   await client.query("BEGIN");
   try {
-    const fields = {};
+    const fields = { quotation_id: quotationId };
     for (const k of ["client_id", "dossier_id"]) if (patch[k] !== undefined) fields[k] = patch[k];
     // Only ever set on a call that actually re-stated the lines; a later patch
     // that touches nothing else must not silently clear the recorded reason.
     if (Array.isArray(lines)) fields.pricing_override_reason = overrideReason;
-    if (Object.keys(fields).length) await repo.updateInvoice(client, invoiceId, fields);
+    await repo.updateInvoice(client, invoiceId, fields);
     if (Array.isArray(lines)) await replaceLines(client, inv, lines);
     await client.query("COMMIT");
     return get(client, invoiceId);
@@ -375,7 +395,7 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
   if (saved.length === 0) throw new AppError("NO_LINES", "Invoice has no lines", 422);
   // Again: a draft can wait while the dictionary changes, and one saved before
   // its charges said what they are can hold a disbursement as a service (E2E-89).
-  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, lines: saved });
+  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: saved });
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   await journalEntry.openPeriodFor(client, { entityId: inv.entity_id, entryDate });
   const noTaxNumber = await taxNumberMissing(client, inv);
@@ -552,7 +572,7 @@ onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(
 async function previewTotals(client, { invoiceId, entryDate = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
-  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, lines: await repo.listLines(client, invoiceId), refuse: false });
+  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, quotationId: inv.quotation_id, lines: await repo.listLines(client, invoiceId), refuse: false });
   const at = entryDate || (await numbering.companyToday(client, inv.entity_id));
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   // A line typed by hand has no VAT and no account until its charge is chosen: no figures before that.

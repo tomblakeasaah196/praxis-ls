@@ -157,6 +157,9 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
     date: str(d.date),
     valid_until: str(d.valid_until || d.due),
     currency: str(d.currency || "XAF"),
+    // The rate the invoice will use, fixed when it is sent in another currency.
+    // Absent otherwise, so every quotation signed before it was kept still verifies.
+    ...(d.exchange && d.exchange.fixed === true ? { exchange_rate: num(d.exchange.rate, 8) } : {}),
     party: party(d.party),
     lines: priceLines(d.lines),
     totals: totals(d.totals),

@@ -1,5 +1,6 @@
 /**
- * A quotation in another currency, as its invoice bills it (E2E-74).
+ * A quotation in another currency: the rate it is sent with, and what its
+ * invoice bills (E2E-74).
  *
  * Invoices are in francs. The rate is fixed the day the quotation is first
  * sent, printed on it and used by its invoice, so the client pays what they
@@ -13,8 +14,13 @@
 
 const { lineMoney, rounding: { round, sumOf } } = require("@praxis/shared");
 const currencySvc = require("../../modules/master/currency/currency.service");
-const { BASE, isBase, spread } = require("./foreign-currency");
+const { companyToday } = require("../../services/documents/numbering.service");
+const { BASE, isBase, rateOrNull, rateToBase, spread } = require("./foreign-currency");
 const { decimalsTable } = require("./currency-decimals");
+
+/** A rate as it can be written out: what the client reads is exactly what their invoice is worked out with. */
+const written = (rate) => round(rate, rate >= 1 ? 6 : 8);
+const fixedOn = (q) => (Number(q.fx_rate) > 0 ? Number(q.fx_rate) : null);
 
 /**
  * What one unit of the quotation's currency is worth on its invoice: the rate
@@ -23,7 +29,30 @@ const { decimalsTable } = require("./currency-decimals");
  */
 function rateOf(q) {
   if (isBase(q.currency)) return 1;
-  return Number(q.fx_rate) > 0 ? Number(q.fx_rate) : currencySvc.parityToXaf(String(q.currency).trim().toUpperCase(), null);
+  return fixedOn(q) ?? currencySvc.parityToXaf(String(q.currency).trim().toUpperCase(), null);
+}
+
+/**
+ * The rate to keep with a quotation that goes out: today's, the first time.
+ * Sent again, it keeps the one its client already holds. A currency with no
+ * rate cannot be promised in francs, so it is refused here, before it leaves.
+ */
+async function fixRate(client, q) {
+  if (isBase(q.currency) || fixedOn(q) !== null) return {};
+  return { fx_rate: written(await rateToBase(client, q.currency, await companyToday(client, q.entity_id || null))) };
+}
+
+/**
+ * What the page and the screen say about the rate: `{ rate, fixed }`, or null
+ * for a quotation in francs and when no rate is known. A draft shows today's,
+ * which is what it would be sent with.
+ */
+async function rateSaid(client, q) {
+  if (isBase(q.currency)) return null;
+  const kept = fixedOn(q);
+  if (kept !== null) return { rate: kept, fixed: true };
+  const rate = q.status === "DRAFT" ? await rateOrNull(client, q.currency, await companyToday(client, q.entity_id || null)) : rateOf(q);
+  return rate === null ? null : { rate: written(rate), fixed: false };
 }
 
 /**
@@ -52,4 +81,4 @@ async function linesInFrancs(client, quotation, lines) {
   });
 }
 
-module.exports = { rateOf, linesInFrancs };
+module.exports = { rateOf, fixRate, rateSaid, linesInFrancs };
