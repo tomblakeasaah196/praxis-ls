@@ -504,7 +504,7 @@ function detectDateFormat(samples = []) {
   if (dayFirst && monthFirst) {
     return {
       format: "DD/MM/YYYY", confidence: 0.3, ambiguous: true,
-      reason: `inconsistent column: ${dayFirst} sample(s) can only be day-first, ${monthFirst} can only be month-first`,
+      reason: `The dates of this column do not all follow the same order: day first for ${dayFirst}, month first for ${monthFirst}.`,
     };
   }
   if (dayFirst) {
@@ -516,7 +516,7 @@ function detectDateFormat(samples = []) {
   // Every sample fits both readings — the genuinely ambiguous case.
   return {
     format: "DD/MM/YYYY", confidence: 0.5, ambiguous: true,
-    reason: "every sample is valid read either way; defaulted to day-first (CEMAC convention) — confirm before importing",
+    reason: "Every date can be read either way. Day first was assumed (CEMAC convention): confirm before importing.",
   };
 }
 

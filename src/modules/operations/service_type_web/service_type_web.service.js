@@ -252,7 +252,7 @@ async function upsertProfile(client, { serviceTypeId, patch, actor = {} }) {
       if (dup.rowCount) {
         throw new AppError(
           "SLUG_TAKEN",
-          `Another service already uses the slug "${fields[key]}" in language "${lang}"`,
+          `Another service already uses the slug "${fields[key]}" in ${lang === "fr" ? "French" : "English"}`,
           422,
           { [key]: ["already in use"] },
         );

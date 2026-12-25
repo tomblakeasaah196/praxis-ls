@@ -12,7 +12,7 @@
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
 import { currentLocale, tr, trWords, tv } from "./i18n";
-import { documentTypeName, roleName } from "./names";
+import { accountCategoryName, documentTypeName, permissionName, roleName } from "./names";
 
 const inFrench = () => currentLocale().startsWith("fr");
 const french = fr.strings as Record<string, string>;
@@ -143,7 +143,8 @@ const small = (text: string): string => text.replace(/^\p{Lu}(?!\p{Lu})/u, (lett
  */
 function oneOf(part: string): string | null {
   const whole = nameInFrench(part);
-  if (whole !== null) return whole;
+  // "purchase orders" is said from the title "Purchase Orders", and stays small as the server wrote it.
+  if (whole !== null) return /^\p{Ll}/u.test(part) ? small(whole) : whole;
   const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
   const [, more] = /^(\d+) more$/.exec(words) ?? [];
   const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? inSmall(words);
@@ -284,6 +285,9 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   // A name Praxis ships or the company chose: a type of document, a charge. Never two sentences.
   if (gap === "named") return nameInFrench(text) ?? (TWO.test(text) ? null : text);
   if (gap === "paper") return paperWords(text);
+  // "Petty Cash", and never the « Espèces » a payment is made in.
+  if (gap === "category") return accountCategoryName(text);
+  if (gap === "module") return permissionName(text);
   if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
   // Who has it now: a person, or whoever holds a role ("the CEO / Executive").
   if (gap === "holder") return text.startsWith("the ") ? roleName(text.slice(4)) : text;

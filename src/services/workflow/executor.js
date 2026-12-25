@@ -560,7 +560,7 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   if (!allowed.includes(action)) {
     throw new AppError(
       "WRONG_ACTION_FOR_STEP",
-      `Step ${task.step_seq} is a "${codeWords(task.step_kind)}" step: "${codeWords(action)}" is not possible there`,
+      `Step ${task.step_seq} is for "${codeWords(task.step_kind)}": "${codeWords(action)}" is not possible there`,
       422,
     );
   }

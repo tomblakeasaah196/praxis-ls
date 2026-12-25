@@ -536,7 +536,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td>{r.method}</Td>
+        <Td>{enumLabel(r.method)}</Td>
         <Td>{dateFmt(r.received_on)}</Td>
         <Td r>{money(r.amount, r.currency)}</Td>
       </>
@@ -547,7 +547,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         subtitle={r.client_name}
         meta={[
           [tr("File"), r.dossier_ref],
-          [trc("Method", "payment"), r.method],
+          [trc("Method", "payment"), enumLabel(r.method)],
           [tr("Received"), dateFmt(r.received_on)],
           [tr("Amount"), money(r.amount, r.currency)],
         ]}

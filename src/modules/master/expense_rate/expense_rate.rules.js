@@ -51,9 +51,9 @@ function pickRate(rows, { date, rateProviderId = null, containerTypeRefId = null
  */
 const IMPORT_COLUMNS = [
   { key: "dictionary_item", header: "Dictionary item (name or code)", fr: { header: "Ligne du dictionnaire (nom ou code)" }, width: 34, required: true },
-  { key: "rate_provider", header: "Rate provider (name or code)", fr: { header: "Fournisseur (nom ou code)" }, width: 26 },
+  { key: "rate_provider", header: "Rate provider (name or code)", fr: { header: "Transporteur ou autorité (nom ou code)" }, width: 36 },
   { key: "container_type", header: "Container type (code)", fr: { header: "Type de conteneur (code)" }, width: 24 },
-  { key: "rate", header: "Rate", fr: { header: "Taux" }, width: 12, required: true },
+  { key: "rate", header: "Rate", fr: { header: "Tarif" }, width: 12, required: true },
   { key: "currency", header: "Currency", fr: { header: "Devise" }, width: 10 },
   // A date typed in Excel arrives as a date cell, and a person in this
   // corridor types it day-first: both are accepted (toDay below), so the

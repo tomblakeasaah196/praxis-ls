@@ -414,7 +414,7 @@ export function ServiceTypeWebPillars({
                         </div>
                         <span className="micro text-muted-foreground">
                           <span className="font-mono">#{g.key}</span>
-                          {g.icon ? ` · ${g.icon}` : ""}
+                          {g.icon ? ` · ${tr(ICON_LABEL[g.icon as (typeof ICONS)[number]] ?? g.icon)}` : ""}
                           {" · "}
                           {tn(g.service_count ?? 0, "{{n}} service", "{{n}} services")}
                         </span>

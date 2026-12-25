@@ -608,7 +608,10 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         const phrase = text !== null && MAY_BE_WORDS.has(name) && !stored && isPhrase(text);
         // `headers: { Accept: "…" }` is for a server, `headers: [{ label: "Holder" }]` heads a table's columns.
         const columns = name === "headers" && unwrap(node.value)?.type === "ArrayExpression";
-        if (key === "code" || (isCodeName(name) && !phrase && !columns)) {
+        // `{ fill: { label: "Fill Empty Fields" } }`: under a code, what has a label holds words.
+        const held = unwrap(node.value);
+        const labelled = held?.type === "ObjectExpression" && [...keysOf(held)].some((inner) => WORD_NAMES.test(inner));
+        if (key === "code" || (isCodeName(name) && !phrase && !columns && !labelled)) {
           if (text === null) visit(node.value, "code", node, scope);
           return;
         }

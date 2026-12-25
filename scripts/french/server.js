@@ -43,7 +43,7 @@ const MESSAGE_PROPS = new Set(["message", "error", "required_error", "invalid_ty
 const WHY_PROPS = new Set(["reason", "hint"]);
 const isSentence = (text) => /^\p{Lu}/u.test(text) && /\s\S+\s/.test(text);
 /** `warnings.push("Row 4 has no name")`: a list a screen shows line by line. */
-const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.push$/;
+const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.(push|unshift)$/;
 /**
  * `{ eventTypeKey, title, body }`, however the producer calls the event; what is handed to a function that sends it
  * (`notify({ userId, title, body })`, `{ title, body, about, url }`); the two words a helper answers with (`{ title, body }`);
@@ -482,6 +482,8 @@ function readerOf(french) {
     if (gap === "cells") return text.split(", ").every((part) => GAP.test(part) || french.has(`${part}_cell`));
     if (/^(list|fields|charges)$/.test(gap)) return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part) || isWord(withCapital(part)) || !/\p{Ll}/u.test(part));
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
+    // A permission, by its name in both languages (packages/shared/data/modules.js) or its key.
+    if (gap === "module") return true;
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];
     if (!mine && COUNTED.test(gap)) return /^[+-]?\d[\d\s.,]*%?$/.test(bare);

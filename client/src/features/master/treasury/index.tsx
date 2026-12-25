@@ -322,7 +322,7 @@ export function TreasuryMasterPage() {
                           )}
                           {!a.category_label && (
                             <Pill tone={KIND_TONE[a.kind] || "mute"}>
-                              {labelOf(ACCOUNT_KIND, a.kind)}
+                              {labelOf(ACCOUNT_KIND, a.kind, "account")}
                             </Pill>
                           )}
                         </div>

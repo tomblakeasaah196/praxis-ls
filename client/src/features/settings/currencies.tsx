@@ -1327,7 +1327,7 @@ function CurrencyDossier({
 
       {/* Rate history & trend */}
       <SectionCard
-        title={d.base ? tv("Rate History vs {{base}}", { base: d.base }) : tr("Rate History")}
+        title={d.base ? tv("Rate History vs {{base}}", { base: d.base }) : trc("Rate History", "fx")}
         right={
           points.length >= 2 && d.base ? (
             <Sparkline

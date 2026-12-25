@@ -25,6 +25,7 @@
 import * as React from "react";
 import { tr, trc, tv, tn } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
+import { CONFIDENCE } from "./posting-confidence";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 import {
@@ -61,7 +62,6 @@ type StagedRow = {
   ai?: api.ImportAiPosting;
 };
 
-const CONF_TONE = { high: "ok", medium: "warn", low: "bad" } as const;
 const SOURCE_LABEL: Record<string, string> = {
   search: "web search",
   cache: "shared answer",
@@ -406,9 +406,9 @@ export function DictImportModal({
                 value={filter}
                 onChange={(v) => setFilter(v as Filter)}
                 options={[
-                  { value: "all", label: tr("All") },
+                  { value: "all", label: trc("All", "row") },
                   { value: "valid", label: tr("Valid") },
-                  { value: "rejected", label: tr("Rejected") },
+                  { value: "rejected", label: trc("Rejected", "row") },
                 ]}
               />
             </div>
@@ -538,8 +538,8 @@ export function DictImportModal({
                                 <Pill tone="blue">
                                   {tr("AI-suggested posting")}
                                 </Pill>
-                                <Pill tone={CONF_TONE[r.ai.confidence]}>
-                                  {tr(r.ai.confidence)}
+                                <Pill tone={CONFIDENCE[r.ai.confidence].tone}>
+                                  {tr(CONFIDENCE[r.ai.confidence].label)}
                                 </Pill>
                               </span>
                               <span className="block">
@@ -553,7 +553,7 @@ export function DictImportModal({
                               <span className="block micro">
                                 {tr(SOURCE_LABEL[r.ai.source] ?? r.ai.source)}
                                 {r.ai.fallback_reason
-                                  ? ` · ${r.ai.fallback_reason}`
+                                  ? ` · ${serverWords(r.ai.fallback_reason)}`
                                   : ""}
                               </span>
                               {r.ai.sources.length > 0 && (
@@ -614,7 +614,7 @@ export function DictImportModal({
                             <Pill tone="ok">{tr("Valid")}</Pill>
                           ) : (
                             <>
-                              <Pill tone="bad">{tr("Rejected")}</Pill>
+                              <Pill tone="bad">{trc("Rejected", "row")}</Pill>
                               {/* The reason belongs on the row, not in a tooltip:
                                 fixing 40 rows means reading 40 reasons. */}
                               <ul className="mt-1 list-none space-y-0.5 p-0 text-xs text-muted-foreground">

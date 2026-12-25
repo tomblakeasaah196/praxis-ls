@@ -192,6 +192,8 @@ const TABLE_LABELS = {
   supplier_master: "Suppliers",
   corporate_entity: "Corporate entities",
   expense_rate: "Expense rates",
+  marketing_campaign: "Marketing campaigns",
+  opportunity: "Opportunities",
 };
 const stripSchema = (t) => String(t).replace(/^.*\./, "").replace(/"/g, "");
 const prettify = (t) => stripSchema(t).replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());

@@ -44,12 +44,19 @@ async function update(client, { code, patch, actor = {} }) {
   return row;
 }
 
+/** What keeps an account from being deleted, by what `referencedBy` found. Whole sentences, so each has its own French. */
+const STILL_USED = {
+  journal_line: (code) => `Account ${code} has journal entries. Deactivate it instead of deleting it`,
+  posting_rule: (code) => `Account ${code} is used by a posting rule. Deactivate it instead of deleting it`,
+  child_accounts: (code) => `Account ${code} has accounts under it. Deactivate it instead of deleting it`,
+};
+
 async function remove(client, { code, actor = {} }) {
   const before = await repo.get(client, code);
   if (!before) throw new AppError("NOT_FOUND", "Account not found", 404);
   if (before.is_system) throw new AppError("SYSTEM_ACCOUNT", "An account of the OHADA chart cannot be deleted. Deactivate it instead", 422);
   const ref = await repo.referencedBy(client, code);
-  if (ref) throw new AppError("REFERENCED", "account " + code + " is referenced by " + ref + ". Deactivate instead of delete", 409);
+  if (ref) throw new AppError("REFERENCED", STILL_USED[ref](code), 409);
   await client.query("BEGIN");
   try {
     await repo.remove(client, code);

@@ -8,7 +8,7 @@
  *
  * What a company typed is its own: only a name Praxis ships is translated.
  */
-import { countries, currencies, shippedNames } from "@shared";
+import { countries, currencies, moduleNames, shippedNames } from "@shared";
 import { currentLocale, screenLang, tr, trc } from "./i18n";
 import { fold } from "./search-match";
 
@@ -74,6 +74,12 @@ export const roleName = (name?: string | null): string =>
 
 /** The five categories of treasury account every company starts with; the others are its own. */
 const SHIPPED_ACCOUNT_CATEGORIES = new Set(["Bank", "Cash", "Petty Cash", "MTN Mobile Money", "Orange Money"]);
+
+/** "Billing: Invoices": what a permission is called, from its English name. */
+export const permissionName = (name: string): string => {
+  const [, french] = Object.values(moduleNames.MODULE_NAMES).find((m) => m.name[0] === name)?.name ?? [];
+  return french && currentLocale().startsWith("fr") ? french : name;
+};
 
 /** "Petty Cash": a category of treasury account. */
 export const accountCategoryName = (label?: string | null): string =>

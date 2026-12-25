@@ -700,7 +700,10 @@ async function manualMatch(client, { statementLineId, journalLineId, actor }) {
   if (Math.sign(stmtAmt) !== 0 && Math.sign(jlAmt) !== 0 && Math.sign(stmtAmt) !== Math.sign(jlAmt)) {
     throw new AppError(
       "DIRECTION_MISMATCH",
-      `Statement line direction (${stmtAmt >= 0 ? "credit" : "debit"}) does not match journal line direction (${jlAmt >= 0 ? "debit" : "credit"})`,
+      // The two books are kept from opposite sides: a credit is money in on the bank's statement, and money out in ours.
+      stmtAmt >= 0
+        ? "The statement line is money in (credit) and the journal line is money out (credit), so they cannot be matched"
+        : "The statement line is money out (debit) and the journal line is money in (debit), so they cannot be matched",
       422,
     );
   }

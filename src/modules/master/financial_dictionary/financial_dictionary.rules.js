@@ -345,7 +345,7 @@ const IMPORT_COLUMNS = [
   { key: "proof_source", header: "Proof source", fr: { header: "Source du justificatif", width: 24 }, width: 22, ref: "PROOF_SOURCE" },
   {
     key: "receipt_requirement", header: "Receipt requirement", width: 24, enum: RECEIPTS,
-    fr: { header: "Exigence de reçu", words: { ALWAYS_REQUIRED: "Toujours exigé", CONDITIONALLY_REQUIRED: "Exigé sous condition", NOT_REQUIRED: "Non requis" } },
+    fr: { header: "Reçu à fournir", words: { ALWAYS_REQUIRED: "Toujours exigé", CONDITIONALLY_REQUIRED: "Exigé sous condition", NOT_REQUIRED: "Non requis" } },
   },
   { key: "requires_justification", header: "Justification (Y/N)", fr: { header: "Justification exigée (O/N)", width: 26 }, width: 18, bool: true },
   { key: "disbursement_vat_transparent", header: "Show upstream VAT (Y/N)", fr: { header: "Montrer la TVA du fournisseur (O/N)", width: 34 }, width: 22, bool: true },

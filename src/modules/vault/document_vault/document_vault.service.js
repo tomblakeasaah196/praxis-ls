@@ -5,6 +5,7 @@
 "use strict";
 const crypto = require("crypto");
 const nodePath = require("path");
+const { moduleNames } = require("@praxis/shared");
 const repo = require("./document_vault.repo");
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
@@ -201,9 +202,15 @@ async function assertDocumentAccess(docClient, identityClient, docId, user, acti
   throw denied(doc);
 }
 
+/** A permission by the name the access editor gives it ("Billing: Invoices"), never by its key. */
+const permissionOf = (docType) => {
+  const key = moduleKeyForDocType(docType);
+  return moduleNames.moduleText(key)?.name ?? key;
+};
+
 const denied = (doc) => new AppError(
   "PERMISSION_DENIED",
-  `You do not have access to this document: it needs the permission ${moduleKeyForDocType(doc.doc_type)}`,
+  `You do not have access to this document: it needs the permission "${permissionOf(doc.doc_type)}"`,
   403,
 );
 

@@ -51,7 +51,7 @@ const WORDS = {
   fr: {
     items: "Lignes", rejected: "Lignes rejetées", title: "Modèle d'importation du dictionnaire financier", rejectedTitle: "Lignes rejetées du dictionnaire financier",
     row: "Ligne de la feuille", why: "Motif du rejet", yesNo: ["O", "N"], sample: "Ligne d'exemple : à supprimer avant l'importation.", letter: (l) => `lettre du code : ${l}`,
-    category: "Catégorie", direction: "Nature", applicability: "Applicabilité", receipt: "Exigence de reçu", service: "Clé de service",
+    category: "Catégorie", direction: "Nature", applicability: "Applicabilité", receipt: "Reçu à fournir", service: "Clé de service",
     account: "Compte imputable", tax: "Code de taxe", subcategory: "Sous-catégorie", unit: "Unité", proof: "Source du justificatif", provider: "Type de prestataire",
   },
 };

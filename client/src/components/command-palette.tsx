@@ -570,7 +570,7 @@ function secondLine(r: RecordHit): string | null {
   if (r.type === "dictionary_item") return enumLabel(r.sub);
   if (r.type === "service_type") return cardLabel(r.sub);
   const parts = r.sub.split(" · ");
-  return parts.map((part, i) => (r.type === "treasury_account" && i === parts.length - 1 ? labelOf(ACCOUNT_KIND, part) : trWords(part))).join(" · ");
+  return parts.map((part, i) => (r.type === "treasury_account" && i === parts.length - 1 ? labelOf(ACCOUNT_KIND, part, "account") : trWords(part))).join(" · ");
 }
 
 function recordRow(r: RecordHit, run: () => void, fr: boolean): Row {

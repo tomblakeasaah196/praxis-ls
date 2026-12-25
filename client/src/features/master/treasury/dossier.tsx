@@ -358,7 +358,7 @@ export function TreasuryDossier({
   // (D1) and says why it cannot run yet instead of failing on the click.
   const verifyMissing = data.verify_missing || [];
   const verifyBlocked = verifyMissing.length > 0
-    ? tv("Fill in {{missing}} first, using Edit.", { missing: verifyMissing.join(", ") })
+    ? tv("Fill in {{missing}} first, using Edit.", { missing: verifyMissing.map((m) => tr(m)).join(", ") })
     : null;
 
   async function onVerify() {

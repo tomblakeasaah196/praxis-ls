@@ -252,9 +252,9 @@ describe("the templates in French", () => {
       containerTypes: [],
     });
     const wb = await load(buf);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(["Taux", "Référence"]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Tarifs", "Référence"]);
     expect(wb.getWorksheet("Référence").getCell("B3").value).toBe("Fret maritime");
-    const ws = wb.getWorksheet("Taux");
+    const ws = wb.getWorksheet("Tarifs");
     const cells = { dictionary_item: "Fret maritime", rate_provider: "Maersk", rate: 1250.5, currency: "XAF", effective_from: "01/09/2026" };
     for (const [key, value] of Object.entries(cells)) ws.getCell(2, RATE_COLUMNS.findIndex((c) => c.key === key) + 1).value = value;
     const parsed = await rates.parseUploaded(Buffer.from(await wb.xlsx.writeBuffer()));
