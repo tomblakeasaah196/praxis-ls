@@ -13,13 +13,12 @@
  *     line — postings, margins, cash requests, reconciliation and the
  *     quotation → invoice price guard all work per line. Only the printed
  *     document is grouped, and it never carries the detail (no annex).
- *   * A family that mixes disbursements (no VAT, 4731) with our own fees (VAT,
- *     class 7) prints as TWO lines — "… — Disbursements" and "… — Service Fee"
- *     — because the two are taxed and posted differently and the client must
- *     be able to see which part was taxed. A family of one nature prints as
- *     one line with no suffix. Fees at two rates (a service sold here and one
- *     exported) print one line each and name their rate, because the VAT
- *     column shows the amount and not the rate (owner, 23/12/2026).
+ *   * ONE LINE PER FAMILY, always (owner, 23/12/2026, QUO-02): also when it
+ *     mixes disbursements (no VAT, 4731) with our own fees (VAT, class 7), and
+ *     when its fees carry two rates. VAT is still worked out charge by charge:
+ *     the VAT column shows what the family's own lines come to, and the taxed
+ *     part, the VAT at each rate and what was paid for the client stand under
+ *     the total (client-totals.js). Until then such a family printed two lines.
  *   * Small internal charges are simply inside their family's total.
  *
  * WHY HERE AND NOT IN THE DATA. `template.service.loadRecord`'s `data.lines`
@@ -31,12 +30,6 @@
 "use strict";
 
 const OTHER = { key: "OTHER", fr: "Autres Frais", en: "Other Charges", sort: 1000 };
-const SUFFIX = {
-  disbursement: { fr: "Débours", en: "Disbursements" },
-  service: { fr: "Honoraires", en: "Service Fee" },
-};
-
-const { rateText } = require("./vat-amounts");
 
 const text = (v) => (v === null || v === undefined ? "" : String(v).trim());
 
@@ -90,17 +83,16 @@ const amountOf = (l) =>
   l.amount !== undefined && l.amount !== null ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0);
 
 /**
- * Detailed lines → one printed line per heading × nature (× VAT rate, for the
- * rare family whose fees carry two rates). Input lines are `data.lines` as
- * `loadRecord` builds them, plus `is_disbursement` and the heading fields.
+ * Detailed lines → one printed line per heading. Input lines are `data.lines`
+ * as `loadRecord` builds them, plus `is_disbursement` and the heading fields.
  * `registry` is the CLIENT_HEADING list (`{code, fr, en, sort}`), so an
  * override naming a registry heading prints as that heading.
  * Output is the same shape (`label`, `qty`, `unit`, `tax`, `amount`), so the
  * line table renders it unchanged, with the lines' VAT added up in `vat` when
- * they carry it (vat-amounts.js) and `mixed` when the label already says which
- * nature it is. Ordered by the heading's registry order, disbursements before
- * fees within a family. Totals are untouched: the sum of the groups IS the sum
- * of the lines.
+ * they carry it (vat-amounts.js). `is_disbursement` when every line in it was
+ * paid for the client, `tax` the rate when the whole family is taxed at one.
+ * Ordered by the heading's registry order.
+ * Totals are untouched: the sum of the groups IS the sum of the lines.
  *
  * `order` (meeting 6, G2) is the family order THIS document chose — an array
  * of heading keys (a registry code, or "custom:<text>"). Families it names
@@ -119,41 +111,32 @@ function familyRank(order = []) {
 function groupLines(lines = [], lang = "en", registry = [], order = null) {
   const rank = familyRank(order);
   const groups = new Map();
-  const naturesByHeading = new Map();
-  const ratesByHeading = new Map();
   for (const l of Array.isArray(lines) ? lines : []) {
     const h = resolveHeading(l, registry);
-    const nature = l.is_disbursement === true ? "disbursement" : "service";
-    const tax = nature === "disbursement" ? null : (l.tax === null || l.tax === undefined ? null : Number(l.tax));
-    // A fee with no tax code and one at 0 % carry the same VAT, none: one row.
-    const key = `${h.key}|${nature}|${nature === "disbursement" ? "-" : tax || 0}`;
-    if (!groups.has(key)) groups.set(key, { heading: h, nature, tax, amount: 0, vat: null });
-    const g = groups.get(key);
+    if (!groups.has(h.key)) groups.set(h.key, { heading: h, amount: 0, vat: null, passed: 0, ours: 0, rates: new Set() });
+    const g = groups.get(h.key);
     g.amount += amountOf(l);
     if (l.vat !== undefined && l.vat !== null) g.vat = (g.vat || 0) + Number(l.vat);
-    if (!naturesByHeading.has(h.key)) naturesByHeading.set(h.key, new Set());
-    naturesByHeading.get(h.key).add(nature);
-    if (nature === "service") {
-      if (!ratesByHeading.has(h.key)) ratesByHeading.set(h.key, new Set());
-      ratesByHeading.get(h.key).add(tax || 0);
+    if (l.is_disbursement === true) g.passed += 1;
+    else {
+      g.ours += 1;
+      g.rates.add(l.tax === null || l.tax === undefined ? null : Number(l.tax));
     }
   }
   const round2 = (n) => Math.round(n * 100) / 100;
   return [...groups.values()]
     .sort((a, b) =>
       rank(a.heading) - rank(b.heading)
-      || inLang(a.heading, lang).localeCompare(inLang(b.heading, lang))
-      || (a.nature === b.nature ? 0 : a.nature === "disbursement" ? -1 : 1)
-      || (a.tax ?? -1) - (b.tax ?? -1))
+      || inLang(a.heading, lang).localeCompare(inLang(b.heading, lang)))
     .map((g) => {
-      const mixed = naturesByHeading.get(g.heading.key).size > 1;
-      const name = inLang(g.heading, lang);
-      const part = mixed ? `${name}${lang === "fr" ? "\u00a0" : ""}: ${inLang(SUFFIX[g.nature], lang)}` : name;
-      const rates = g.nature === "service" ? ratesByHeading.get(g.heading.key).size : 1;
-      const label = rates > 1 ? `${part}, ${inLang({ fr: "TVA", en: "VAT" }, lang)} ${rateText(g.tax || 0, lang)}` : part;
       const amount = round2(g.amount);
       return {
-        label, qty: 1, unit: amount, tax: g.tax, amount, is_disbursement: g.nature === "disbursement", mixed,
+        label: inLang(g.heading, lang),
+        qty: 1,
+        unit: amount,
+        tax: !g.passed && g.rates.size === 1 ? [...g.rates][0] : null,
+        amount,
+        is_disbursement: g.ours === 0,
         ...(g.vat === null ? {} : { vat: round2(g.vat) }),
       };
     });

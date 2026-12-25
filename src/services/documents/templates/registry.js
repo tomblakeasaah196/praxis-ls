@@ -11,6 +11,7 @@
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
 const { withVat, vatRows } = require("./vat-amounts");
+const { madeOf } = require("./client-totals");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
@@ -66,32 +67,36 @@ function displayLines(lines = []) {
 }
 
 /**
- * The priced table and the VAT rows under it, from one reading of the lines so
- * they agree: `table` is the line table, `vat` the totals rows, one for each
- * rate charged. The VAT column goes when the document does not know each
+ * The priced table and what its total is made of, from one reading of the lines
+ * so they agree: `table` is the line table, `vat` one row for each rate
+ * charged, `made` everything above the grand total of a paper a client reads
+ * (client-totals.js). The VAT column goes when the document does not know each
  * line's VAT (vat-amounts.js).
  */
 function pricedLines(data, ccy, cfg, { grouped = false, sign = "" } = {}) {
-  const total = data.totals ? data.totals.vat_total : null;
+  const t = data.totals || {};
+  const total = data.totals ? t.vat_total : null;
   const decimals = k.decimalsOf(ccy, cfg);
+  const inMoney = (rows) => rows.map((r) => [r.label, sign + k.money(r.amount, ccy, cfg)]);
   const known = withVat(data.lines, { total, decimals });
   const lines = displayLines(known || data.lines);
-  // `grouped`: one printed line per client heading × nature (14130). The data,
+  // `grouped`: one printed line per client heading (14130, QUO-02). The data,
   // and the signature over it, stays the detailed lines. `family_order`
   // (meeting 6, G2) is the order this document chose; absent, the registry's.
   const shown = grouped ? groupLines(lines, cfg.language, data.client_headings, data.family_order) : lines;
   return {
     table: k.lineTable(known ? LINE_COLS : LINE_COLS.filter((c) => c.key !== "tax"), fmtLines(shown, ccy, cfg), cfg),
-    vat: vatRows(known, total, { decimals }).map((r) => [r.label, sign + k.money(r.amount, ccy, cfg)]),
+    vat: inMoney(vatRows(known, total, { decimals })),
+    made: inMoney(madeOf({ lines: known || data.lines, services: t.service_ht, passedOn: t.disbursement_total, vatTotal: total, decimals })),
   };
 }
 
 /**
  * Shared builder for the line-item + totals family (invoice / proforma /
- * quotation / credit note). `opts`: { title, meta, totalsRows(data, ccy, cfg,
- * vat), notesLabel, words? }: `vat` is the document's VAT rows, and `words`
- * adds the amount-in-words block (the legacy PO and invoice both carried it;
- * see kit.wordsBlock).
+ * credit note). `opts`: { title, meta, totalsRows(data, ccy, cfg, priced),
+ * notesLabel, words? }: `priced` carries the rows of `pricedLines` above, and
+ * `words` adds the amount-in-words block (the legacy PO and invoice both
+ * carried it; see kit.wordsBlock).
  */
 function lineDoc(opts) {
   return (data, cfg, entity, verify) => {
@@ -110,7 +115,7 @@ function lineDoc(opts) {
         { label: opts.partyLabel || { fr: "Client", en: "Bill to" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] },
       ], cfg),
       priced.table,
-      k.totals(opts.totalsRows(data, ccy, cfg, priced.vat), cfg),
+      k.totals(opts.totalsRows(data, ccy, cfg, priced), cfg),
       words,
       cfg.show && cfg.show.notes && data.notes ? k.section({ fr: "Notes", en: "Notes" }, `<div class="box">${k.esc(data.notes).replace(/\n/g, "<br>")}</div>`, cfg) : "",
       cfg.show && cfg.show.bank ? k.bankBlock(entity, cfg) : "",
@@ -121,15 +126,6 @@ function lineDoc(opts) {
     return k.shell(k.t(opts.title, cfg.language) + " " + (number || ""), body, cfg);
   };
 }
-
-/**
- * What was paid on the client's behalf, a row of its own: without it a credit
- * note of 10,000 and its VAT came to 31,925 with no word on the difference
- * (E2E-90). None, no row.
- */
-const disbursementsRow = (d, ccy, cfg, sign = "") => (Number(d.totals.disbursement_total) > 0
-  ? [{ fr: "Débours", en: "Disbursements" }, sign + k.money(d.totals.disbursement_total, ccy, cfg)]
-  : null);
 
 /* ── sample data (shared shape) ──────────────────────────────────────────── */
 const sampleParty = { name: "CIMENCAM SA", lines: ["Douala, Cameroun", "NIU P012345678", "contact@cimencam.cm"] };
@@ -168,15 +164,13 @@ const TEMPLATES = {
     module: "finance/final_invoice",
     fields: ["payment terms", "PAID watermark"],
     build: lineDoc({
-      // Printed by client heading × nature (14130, meeting 5): the client reads
-      // "Customs Formalities", not the six lines the costing breaks it into.
+      // Printed by client heading (14130, meeting 5; one line each, QUO-02): the
+      // client reads "Customs Formalities", not the six lines behind it.
       grouped: true,
       title: { fr: "Facture", en: "Invoice" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.dossier_ref]],
-      totalsRows: (d, ccy, cfg, vat) => [
-        [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
-        disbursementsRow(d, ccy, cfg),
-        ...vat,
+      totalsRows: (d, ccy, cfg, { made }) => [
+        ...made,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
       // The legacy invoice printed "ARRÊTÉE LA PRÉSENTE FACTURE À LA SOMME DE :"
@@ -194,9 +188,8 @@ const TEMPLATES = {
     build: lineDoc({
       title: { fr: "Facture proforma", en: "Proforma invoice" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Valable jusqu'au", en: "Valid until" }, k.dateFmt(d.valid_until)], [{ fr: "Acompte", en: "Advance" }, has(d.advance_pct) ? `${d.advance_pct}%` : ""]],
-      totalsRows: (d, ccy, cfg, vat) => [
-        [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
-        ...vat,
+      totalsRows: (d, ccy, cfg, { made }) => [
+        ...made,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
         has(d.advance_pct) ? [{ fr: `Acompte ${d.advance_pct}%`, en: `Advance ${d.advance_pct}%` }, k.money(d.totals.total_ttc * (d.advance_pct / 100), ccy, cfg)] : null,
       ],
@@ -211,7 +204,7 @@ const TEMPLATES = {
     fields: ["the worksheet's lines by family", "notes", "terms", "accept / e-sign CTA"],
     // One document (E2E-11, 17/12/2026): the lines, each family printed its
     // own way (its lines, one total or one price), the totals, the notes and
-    // the terms. Family rows group by client heading × nature (14130).
+    // the terms. One row per family (14130, QUO-02).
     build: (data, cfg, entity, verify) => quotationDocument.build(data, cfg, entity, verify),
     sampleData: quotationDocument.sampleData,
   },
@@ -225,10 +218,8 @@ const TEMPLATES = {
       title: { fr: "Avoir", en: "Credit note" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref], [{ fr: "Motif", en: "Reason" }, d.reason]],
       sign: "-",
-      totalsRows: (d, ccy, cfg, vat) => [
-        [{ fr: "Total HT", en: "Subtotal" }, "-" + k.money(d.totals.service_ht, ccy, cfg)],
-        disbursementsRow(d, ccy, cfg, "-"),
-        ...vat,
+      totalsRows: (d, ccy, cfg, { made }) => [
+        ...made,
         [{ fr: "Total avoir TTC", en: "Credit total" }, "-" + k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
     }),
@@ -316,7 +307,7 @@ const TEMPLATES = {
     build: (data, cfg, entity, verify) => lineDoc({
       title: { fr: "Facture fournisseur", en: "Supplier invoice" }, partyLabel: { fr: "Fournisseur", en: "Supplier" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "N° fournisseur", en: "Supplier ref" }, d.supplier_ref], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "PO", en: "PO" }, d.po_ref]],
-      totalsRows: (d, ccy, _cfg, vat) => [
+      totalsRows: (d, ccy, _cfg, { vat }) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
         ...vat,
         [{ fr: "Retenue à la source", en: "Withholding" }, "- " + k.money(d.totals.wht_total || 0, ccy, cfg)],

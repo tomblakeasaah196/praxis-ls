@@ -478,10 +478,6 @@ export const en = {
     issued: "Issued",
     dueOn: "Due",
     lines: "What it covers",
-    atCost: "at cost",
-    services: "Services (excl. VAT)",
-    disbursements: "Disbursements",
-    vat: "VAT",
     receiptFile: "payment-proof",
     docs: {
       title: "Supporting documents",
@@ -493,7 +489,7 @@ export const en = {
       downloadOne: "Download {{name}}",
       about: "About these documents",
       info:
-        "The receipts behind the costs this invoice bills at cost. The ZIP holds the invoice and every document, numbered in the order of its lines.",
+        "The receipts behind the amounts paid on your behalf. The ZIP holds the invoice and every document, numbered in the order of its lines.",
       zipName: "documents",
     },
     proof: {
@@ -710,7 +706,6 @@ export const en = {
     request: "Request",
     file: "File",
     pricing: "Pricing",
-    atCost: "At cost",
     ttc: "Total incl. VAT",
     download: "Download PDF",
     ask: "Ask about this quotation",
@@ -1325,10 +1320,6 @@ export const fr = {
     issued: "Émise",
     dueOn: "Échéance",
     lines: "Détail",
-    atCost: "au coût réel",
-    services: "Prestations (HT)",
-    disbursements: "Débours",
-    vat: "TVA",
     receiptFile: "preuve-de-paiement",
     docs: {
       title: "Justificatifs",
@@ -1340,7 +1331,7 @@ export const fr = {
       downloadOne: "Télécharger {{name}}",
       about: "À propos de ces justificatifs",
       info:
-        "Les reçus des frais que cette facture refacture au coût réel. Le ZIP contient la facture et chaque justificatif, numérotés dans l’ordre de ses lignes.",
+        "Les reçus des sommes payées pour votre compte. Le ZIP contient la facture et chaque justificatif, numérotés dans l’ordre de ses lignes.",
       zipName: "justificatifs",
     },
     proof: {
@@ -1552,7 +1543,6 @@ export const fr = {
     request: "Demande",
     file: "Dossier",
     pricing: "Tarification",
-    atCost: "Débours",
     ttc: "Total TTC",
     download: "Télécharger le PDF",
     ask: "Poser une question sur ce devis",

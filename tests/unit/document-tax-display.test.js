@@ -72,17 +72,17 @@ describe("an invoice and a credit note", () => {
   };
 
   test.each([
-    ["FINAL_INVOICE", "en", 1, ["Subtotal", "Disbursements", "VAT 19.25%", "Total"]],
-    ["FINAL_INVOICE", "fr", 1, ["Total HT", "Débours", "TVA 19,25 %", "Total TTC"]],
-    ["CREDIT_NOTE", "en", -1, ["Subtotal", "Disbursements", "VAT 19.25%", "Credit total"]],
-    ["CREDIT_NOTE", "fr", -1, ["Total HT", "Débours", "TVA 19,25 %", "Total avoir TTC"]],
+    ["FINAL_INVOICE", "en", 1, ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total"]],
+    ["FINAL_INVOICE", "fr", 1, ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC"]],
+    ["CREDIT_NOTE", "en", -1, ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit total"]],
+    ["CREDIT_NOTE", "fr", -1, ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC"]],
   ])("%s (%s) shows every part of its total", (docType, language, sign, words) => {
     const rows = totals(docType, language, WHOLE);
-    expect(rows).toEqual(words.map((w, i) => [w, sign * [10000, 20000, 1925, 31925][i]]));
+    expect(rows).toEqual(words.map((w, i) => [w, sign * [10000, 1925, 20000, 31925][i]]));
   });
 
   test("with nothing paid for the client there is no such row", () => {
-    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) expect(totals(docType, "en", NO_COST).map(([w]) => w)).not.toContain("Disbursements");
+    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) expect(totals(docType, "en", NO_COST).map(([w]) => w)).not.toContain("Paid on your behalf, no VAT");
   });
 
   test.each([["en", "Draft"], ["fr", "Brouillon"]])("without a number it says it is a draft (%s), never a code", (language, word) => {
@@ -144,16 +144,13 @@ describe("the amounts", () => {
     expect(rows([line(1000, null, { is_disbursement: true })], 0)).toEqual([["VAT", 0]]);
   });
 
-  test("a family whose fees carry two rates prints both, each naming its rate", () => {
+  test("a family whose fees carry two rates is one row, with the VAT its lines come to (QUO-02)", () => {
     const FREIGHT = { client_heading_code: "FREIGHT", client_heading_en: "Freight", client_heading_fr: "Fret" };
     const lines = withVat([line(900000, 19.25, FREIGHT), line(100000, 0, FREIGHT), line(50000, null, { ...FREIGHT, is_disbursement: true })], { total: 173250, decimals: 0 })
       .map((l) => ({ ...l, tax: l.tax_rate }));
     expect(groupLines(lines, "en").map((l) => [l.label, l.amount, l.vat])).toEqual([
-      ["Freight: Disbursements", 50000, 0],
-      ["Freight: Service Fee, VAT 0%", 100000, 0],
-      ["Freight: Service Fee, VAT 19.25%", 900000, 173250],
+      ["Freight", 1050000, 173250],
     ]);
-    expect(groupLines(lines, "fr")[2].label).toBe("Fret\u00a0: Honoraires, TVA 19,25\u00a0%");
   });
 });
 
@@ -168,5 +165,5 @@ test("the signed record does not move: the true rate and the amount travel besid
   ];
   const now = [{ ...signed[0], tax_rate: 0 }, { ...signed[1], tax_rate: null, is_disbursement: true }];
   expect(canonical.hash("QUOTATION", doc(now))).toBe(canonical.hash("QUOTATION", doc(signed)));
-  expect(vatColumn(registry.get("QUOTATION").build({ ...doc(now), client_headings: [] }, cfg("en"), ENTITY, null))).toEqual(["0", "0"]);
+  expect(vatColumn(registry.get("QUOTATION").build({ ...doc(now), client_headings: [] }, cfg("en"), ENTITY, null))).toEqual(["0"]);
 });

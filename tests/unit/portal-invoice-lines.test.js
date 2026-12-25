@@ -22,7 +22,7 @@ const line = (label, amount, code, extra = {}) => ({
   ...extra,
 });
 
-test("six customs lines read as one family line, disbursements apart", async () => {
+test("the customs lines read as one family line, and the total says what it is made of", async () => {
   jest.spyOn(repo, "clientInvoiceWithLines").mockResolvedValue({
     invoice: { invoice_id: "i1", doc_number: "FCT-1", status: "ISSUED_LOCKED", currency: "XAF", service_ht: 300000, disbursement_total: 200000, vat_total: 57750, total_ttc: 557750 },
     lines: [
@@ -33,10 +33,10 @@ test("six customs lines read as one family line, disbursements apart", async () 
     registry: REGISTRY,
   });
   const out = await service.clientInvoice({}, { clientId: "c1", invoiceId: "i1", lang: "en" });
-  expect(out.lines).toHaveLength(2);
-  expect(out.lines.map((l) => l.amount).sort()).toEqual([200000, 300000]);
-  expect(out.lines.find((l) => l.is_disbursement).tax).toBeNull();
-  expect(out.lines.every((l) => l.label.startsWith("Customs Formalities"))).toBe(true);
+  expect(out.lines).toEqual([{ label: "Customs Formalities", amount: 500000, tax: null, is_disbursement: false }]);
+  expect(out.made_of).toEqual([
+    { label: "Services, taxed", amount: 300000 }, { label: "VAT 19.25%", amount: 57750 }, { label: "Paid on your behalf, no VAT", amount: 200000 },
+  ]);
 });
 
 test("an invoice that is not this client's (or not issued) is a 404", async () => {

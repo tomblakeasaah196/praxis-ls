@@ -137,6 +137,25 @@ describe("ClientFamilies — G2", () => {
     expect(sectionTitles()).toEqual(["Customs Formalities", "Port Charges", "Transport"]);
   });
 
+  it("a family that mixes our fees with what is paid for the client is one block, and says which line is which", async () => {
+    listDictRefs.mockResolvedValue(REGISTRY);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ClientFamilies
+          lines={[...START, { label: "Customs duty", qty: 1, amount: 50, is_disbursement: true, ...AT("CUSTOMS", "Customs Formalities") }]}
+          currency="XAF"
+          readOnly
+          onHeading={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(sectionTitles()).toEqual(["Customs Formalities", "Port Charges", "Transport"]));
+    const customs = within(screen.getByRole("region", { name: "Customs Formalities" }));
+    expect(customs.getByRole("heading", { level: 4 }).closest("header")).toHaveTextContent("150");
+    expect(customs.getByText("Customs duty").closest("li")).toHaveTextContent("Disbursement");
+    expect(customs.getByText("Clearance fee").closest("li")).not.toHaveTextContent("Disbursement");
+  });
+
   it("orders exactly as the printer's twin does", () => {
     const reg = REGISTRY.map((r) => ({ code: r.code, name_en: r.name_en, name_fr: r.name_fr, sort_order: r.sort_order }));
     expect(groupByFamily(START, reg, ["TRANSPORT"]).map((f) => f.heading.key)).toEqual(["TRANSPORT", "CUSTOMS", "PORT"]);
