@@ -37,13 +37,14 @@ import {
 } from "./cash-request-actions";
 import {
   CASH_REQUEST_BASE,
+  categoryLabel,
   statusLabel as cashStatusLabel,
   statusTone as cashStatusTone,
 } from "./cash-request-model";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt, enumLabel, money, money0, num, todayISO } from "@/lib/format";
+import { dateFmt, money, money0, num, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import type { Entity } from "@/lib/masterdata-api";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -1366,7 +1367,7 @@ export function CashRequestsPage() {
           className="num font-medium text-foreground underline-offset-2 hover:underline"
           to={`${CASH_REQUEST_BASE}/${r.cash_request_id}`}
         >
-          {r.doc_number || r.ref || tr("Draft")}
+          {r.doc_number || r.ref || tr("Not yet numbered")}
         </Link>
       ),
     },
@@ -1383,7 +1384,7 @@ export function CashRequestsPage() {
     {
       key: "category",
       label: tr("Type"),
-      render: (r) => (r.category ? <Pill tone="mute">{enumLabel(r.category)}</Pill> : null),
+      render: (r) => (r.category ? <Pill tone="mute">{categoryLabel(r.category)}</Pill> : null),
     },
     {
       key: "total_budget",
@@ -1408,7 +1409,7 @@ export function CashRequestsPage() {
           <DocButton
             docType="CASH_REQUEST"
             id={r.cash_request_id}
-            title={r.ref || `Cash request ${r.cash_request_id.slice(0, 8)}`}
+            title={r.ref || tr("Payment Request")}
             label={tr("View")}
           />
           {r.status === "DRAFT" && can("edit") && (
@@ -1465,7 +1466,7 @@ export function CashRequestsPage() {
         value={stage}
         onChange={setStage}
         options={[
-          { value: "all", label: tr("All") },
+          { value: "all", label: trc("All", "requests") },
           { value: "to-validate", label: `${tr("To Validate")} (${num(kpis.data?.to_validate)})` },
           { value: "to-approve", label: `${tr("To Approve")} (${num(kpis.data?.to_approve)})` },
           { value: "to-disburse", label: `${tr("To Disburse")} (${num(Number(kpis.data?.to_disburse || 0) + Number(kpis.data?.partially_disbursed || 0))})` },
@@ -1486,7 +1487,7 @@ export function CashRequestsPage() {
         // what happened.
         onRowClick={openCashRequest}
         empty={{
-          title: tr("No cash requests"),
+          title: tr("No payment requests yet"),
           hint: tr("Request an advance for an operations file."),
         }}
       />
@@ -1588,7 +1589,7 @@ export function RegiePage() {
       label: tr("Ref"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || r.ref || tr("Draft")}
+          {r.doc_number || r.ref || tr("Not yet numbered")}
         </span>
       ),
     },
@@ -1616,7 +1617,7 @@ export function RegiePage() {
     },
     {
       key: "issued_on",
-      label: tr("Issued"),
+      label: trc("Issued", "advancedate"),
       render: (r) => dateFmt(r.issued_on || r.created_at),
     },
     {
@@ -1651,19 +1652,19 @@ export function RegiePage() {
       label: tr("Ref"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || r.ref || tr("Draft")}
+          {r.doc_number || r.ref || tr("Not yet numbered")}
         </span>
       ),
     },
     {
       key: "open_balance",
-      label: tr("Open"),
+      label: trc("Open", "amount"),
       className: "num text-right",
       render: (r) => money(r.open_balance, r.currency),
     },
     {
       key: "days_to_window",
-      label: tr("Window"),
+      label: trc("Window", "advance"),
       render: (r) => <WindowPill days={r.days_to_window} aged={r.is_aged} />,
     },
     {

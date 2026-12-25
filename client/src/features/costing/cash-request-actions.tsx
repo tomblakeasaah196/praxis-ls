@@ -33,6 +33,7 @@ import { Callout } from "@/components/ui/callout";
 import { useList, errMsg } from "@/lib/use-resource";
 import { dateDmy, money, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
@@ -386,7 +387,7 @@ export function JustifyForm({
       open
       size="wide"
       onClose={onClose}
-      title={self ? tr("Submit Justification") : tr("Justify cash request")}
+      title={self ? tr("Submit Justification") : tr("Justify payment request")}
       description={
         self
           ? tr("Say what each line actually spent. Finance checks it against your receipts before the advance is cleared; nothing is recorded until then.")
@@ -431,7 +432,7 @@ export function JustifyForm({
                         className="num ml-auto max-w-[10rem] text-right"
                         value={String(l.spent_amount ?? 0)}
                         onChange={(e) => setLine(i, Number(e.target.value))}
-                        aria-label={`${tr("Spent")} — ${l.label || i + 1}`}
+                        aria-label={lineField("Spent", l.label, i)}
                       />
                     </td>
                     {receipts && (

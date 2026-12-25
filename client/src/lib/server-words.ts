@@ -168,8 +168,10 @@ function titleWords(text: string): string {
   return text;
 }
 
-/** "January 2027" → « janvier 2027 ». */
+/** "January 2027", or a payroll's "2027-01" → « janvier 2027 ». */
 function monthWords(text: string): string | null {
+  const [, y, m] = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(text) ?? [];
+  if (m) return monthWords(`${MONTHS[Number(m) - 1]} ${y}`);
   const [, name, year] = /^(\p{Lu}\p{Ll}{2})\p{Ll}* (\d{4})$/u.exec(text) ?? [];
   if (!name || !MONTHS.includes(name)) return null;
   return new Date(Date.UTC(Number(year), MONTHS.indexOf(name), 1)).toLocaleDateString(currentLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
@@ -274,6 +276,22 @@ function named(text: string): string {
  */
 const leave = (text: string): string => text.replace(/(^|, )([^,]+)(?=, [a-z_]+$)/, (_, before: string, kind: string) => before + tr(kind));
 
+/** « de Nadège », « d'Estelle », « d'Yves » and « de Yann ». */
+const ofWhom = (name: string): string => (/^([aeiouh]|y(?![aeiou]))/i.test(name.normalize("NFD")) ? "d'" : "de ") + name;
+
+/**
+ * The same request inside a sentence, after « demande de congé »: "Estelle Manga, Annual leave, requested" →
+ * « d'Estelle Manga, congé annuel ». It says neither "Leave", which is what it is a request for, nor "requested".
+ */
+function whoseLeave(text: string): string | null {
+  const [, who, kind, state] = /^([^,]+)(?:, ([^,]+))?, ([a-z_]+)$/.exec(text) ?? [];
+  if (!who || who === "Mission") return null;
+  const type = !kind || kind === "Leave" || kind === "Mission" ? "" : tr(kind);
+  const parts = [ofWhom(who), type === kind ? type : small(type)];
+  if (state !== "requested") parts.push(small(enumLabel(state.toUpperCase(), "request")));
+  return parts.filter(Boolean).join(", ");
+}
+
 /** "Driving licence 1234 · Paul Ndongo": the type of document is one Praxis ships, or one the company named. Its number and whose it is stay as they are. */
 function paperWords(text: string): string {
   const [what, ...whose] = text.split(PARTS);
@@ -318,8 +336,12 @@ function recordWords(text: string): string | null {
     const said = french[`${kind.charAt(0).toUpperCase()}${kind.slice(1)}_record`];
     const name = words.slice(n).join(" ");
     const away = kind === "Leave request" ? mission(name) : null;
-    if (away) return `${french["Mission request_record"]} ${away}`;
-    if (said) return name ? `${said} ${named(kind === "Leave request" ? leave(name) : name)}` : said;
+    const whose = kind === "Leave request" ? whoseLeave(name) : null;
+    if (away) return `${french["Mission request_record"]} ${whose ?? away}`;
+    if (whose) return `${said} ${whose}`;
+    const month = kind === "Payroll run" ? monthWords(name) : null;
+    if (month) return `${said} ${ofWhom(month)}`;
+    if (said) return name ? `${said} ${named(name)}` : said;
   }
   return null;
 }
@@ -466,7 +488,7 @@ function standardLine(title: string, heading: string, body: string): string | nu
   const [, record, amount] = found;
   // One nobody could read goes by its kind and the start of its id: "Contact enquiry 87817c1a".
   const unread = record && /^[^,:]+ [\da-f]{8}$/.test(record) ? recordWords(record) : null;
-  const what = record ? tv("{{label}}: {{value}}", { label: heading, value: unread ?? named(record) }) : heading;
+  const what = record ? tv("{{label}}: {{value}}", { label: heading, value: unread ?? monthWords(record) ?? named(record) }) : heading;
   const all = stopped(amount ? `${what} (${figure(amount) ?? amount})` : what);
   return who ? `${all} ${stopped(tv("From {{who}}", { who }))}` : all;
 }
@@ -486,7 +508,9 @@ function factsLine(line: string): string {
 /** A message: its title is whoever wrote it, and its line what they wrote. */
 const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;
 /** Its line is only what somebody typed: the name of a task, a reason, a comment. */
-const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|offered|waiting|status_changed)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|offered|waiting)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+/** A task that moved: its name as somebody typed it, then two columns of the board. */
+const MOVED = /^([^]+): (To Do|In Progress|In Review|Done|Cancelled) → (To Do|In Progress|In Review|Done|Cancelled)$/;
 /** It starts with the reason somebody gave, in their own language, and goes on with who it is from. */
 const REASONED = /^quotation\.declined_by_client$/;
 /** What such an alert says by itself, when there was nothing to read or too much to list. */
@@ -548,6 +572,8 @@ export function alertWords(title: string, body?: string | null, event?: string |
   if (!body?.trim() || !inFrench()) return { title: heading, body: body?.trim() };
   const line = plain(body.trim());
   if ((message || TYPED.test(event ?? "")) && !BY_ITSELF.test(line)) return { title: heading, body: message ? line : titleWords(line) };
+  const [, task, from, to] = event === "task.status_changed" ? (MOVED.exec(line) ?? []) : [];
+  if (task && from && to) return { title: heading, body: tv("{{label}}: {{value}}", { label: titleWords(task), value: `${tr(from)} → ${tr(to)}` }) };
   if (REASONED.test(event ?? "")) return { title: heading, body: reasonLine(line) };
   const [, stated] = STATED.exec(title) ?? [];
   if (stated) {

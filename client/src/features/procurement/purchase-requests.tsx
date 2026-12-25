@@ -250,7 +250,7 @@ export function PurchaseRequestsPage() {
       label: tr("Ref"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.ref || r.pr_id.slice(0, 8)}
+          {r.ref || tr("Not yet numbered")}
         </span>
       ),
     },
@@ -269,7 +269,7 @@ export function PurchaseRequestsPage() {
           <DocButton
             docType="PURCHASE_REQUEST"
             id={r.pr_id}
-            title={r.ref || `${tr("Purchase Request")} ${r.pr_id.slice(0, 8)}`}
+            title={r.ref || tr("Purchase Request")}
             label={tr("View")}
           />
           {(r.status === "DRAFT" || !r.status) && mayMove("SUBMITTED") && (

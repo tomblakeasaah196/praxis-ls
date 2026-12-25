@@ -176,7 +176,7 @@ export function MySessions() {
         history={mine}
         columns={withKill}
         emptyTitle={tr("Signed in on this device only")}
-        labels={{ ended: trc("Ended", "feminine"), revoked: trc("Revoked", "feminine") }}
+        labels={{ ended: trc("Ended", "sessions"), revoked: trc("Revoked", "sessions") }}
       />
     </section>
   );

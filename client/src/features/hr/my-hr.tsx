@@ -178,7 +178,7 @@ type DisciplineView = (typeof DISCIPLINE_TABS)[number];
 
 // A sub-tab's name is the heading of the card it replaced, so its French is
 // already in the dictionary.
-const LEAVE_VIEW_LABEL: Record<LeaveView, string> = { balance: "Leave Balance", requests: "My Requests" };
+const LEAVE_VIEW_LABEL: Record<LeaveView, string> = { balance: "Leave Balance", requests: "My Leave Requests" };
 const PAY_VIEW_LABEL: Record<PayView, string> = {
   payslips: "Payslips",
   "advance-requests": "Advance Requests",

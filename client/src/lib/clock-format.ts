@@ -3,11 +3,16 @@
  * component module exports components only (fast refresh), and so the two
  * formats are tested on their own.
  */
+import { screenLang } from "@/lib/i18n";
 
-/** "7h 42m", "8h", "25m". */
+/** "7h 42m", "8h", "25m"; in French « 7 h 42 », « 8 h », « 25 min ». */
 export function hoursFmt(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
+  if (screenLang() === "fr") {
+    if (h && m) return `${h} h ${String(m).padStart(2, "0")}`;
+    return h ? `${h} h` : `${m} min`;
+  }
   if (h && m) return `${h}h ${m}m`;
   return h ? `${h}h` : `${m}m`;
 }

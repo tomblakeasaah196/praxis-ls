@@ -18,6 +18,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
+import { lineField } from "./cash-request-model";
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
@@ -442,7 +443,7 @@ function LineRow({
             value={draft !== undefined ? draft : String(line.actual_ttc)}
             onChange={(e) => onDraft(e.target.value)}
             onBlur={onCommit}
-            aria-label={`${tr("Actual spent")} — ${line.label}`}
+            aria-label={lineField("Actual spent", line.label, 0)}
           />
         ) : (
           <span className="num tabular-nums">{money(line.actual_ttc)}</span>
@@ -464,7 +465,7 @@ function LineRow({
               type="button"
               className="rounded-md border border-border px-2 py-0.5 text-sm text-primary-ink hover:bg-muted"
               onClick={onOpen}
-              aria-label={`${tr("Attach proof")} — ${line.label}`}
+              aria-label={lineField("Attach proof", line.label, 0)}
             >
               +
             </button>
@@ -914,7 +915,7 @@ function FileSheet() {
                           onChange={(e) =>
                             setUnaccountedPick((p) => ({ ...p, [u.cost_entry_id]: e.target.value }))
                           }
-                          aria-label={`${tr("Map to line")} — ${u.source_hint}`}
+                          aria-label={lineField("Map to line", u.source_hint, 0)}
                         >
                           <option value="">{tr("Pick a budget line…")}</option>
                           {lines.map((l) => (
@@ -1352,7 +1353,7 @@ function SettleModal({
                         onChange={(e) =>
                           setReturned((r) => ({ ...r, [l.costing_line_id]: e.target.value }))
                         }
-                        aria-label={`${tr("Returned")} — ${l.label}`}
+                        aria-label={lineField("Returned", l.label, 0)}
                       />
                     </td>
                   </tr>

@@ -358,37 +358,30 @@ function RetireForm({
               onChange={(e) => set("amount", e.target.value)}
             />
           </Field>
-          {f.kind === "RECEIPT" && (
-            <Field
+          {f.kind === "RECEIPT" && !port.self && (
+            // The picker writes its own label: inside a Field it was drawn twice.
+            <OperationsFilePicker
               label={tr("Operations File")}
+              about={tr("4731 is analytical: a receipt must say which operations file it belongs to.")}
               required
-              hint={
-                port.self
-                  ? tr("The file this money was spent on.")
-                  : tr("4731 is analytical: a receipt must say which operations file it belongs to.")
-              }
-            >
-              {port.self ? (
-                <Select
-                  value={f.dossier_id}
-                  onChange={(e) => set("dossier_id", e.target.value)}
-                >
-                  <option value="">{trc("Choose a file", "dossier")}</option>
-                  {(myFiles.data || []).map((d) => (
-                    <option key={d.dossier_id} value={d.dossier_id}>
-                      {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
-                    </option>
-                  ))}
-                </Select>
-              ) : (
-                <OperationsFilePicker
-                  label={tr("Operations file")}
-                  required
-                  value={f.dossier_id || null}
-                  onSelect={(picked) => set("dossier_id", picked.dossier_id)}
-                  onClear={() => set("dossier_id", "")}
-                />
-              )}
+              value={f.dossier_id || null}
+              onSelect={(picked) => set("dossier_id", picked.dossier_id)}
+              onClear={() => set("dossier_id", "")}
+            />
+          )}
+          {f.kind === "RECEIPT" && port.self && (
+            <Field label={tr("Operations File")} required about={tr("The file this money was spent on.")}>
+              <Select
+                value={f.dossier_id}
+                onChange={(e) => set("dossier_id", e.target.value)}
+              >
+                <option value="">{trc("Choose a file", "dossier")}</option>
+                {(myFiles.data || []).map((d) => (
+                  <option key={d.dossier_id} value={d.dossier_id}>
+                    {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
+                  </option>
+                ))}
+              </Select>
             </Field>
           )}
           {!port.self && (
@@ -536,7 +529,7 @@ function ReturnCashForm({
               min="0"
               step="0.01"
               className="num text-right"
-              placeholder={String(open)}
+              placeholder={num(open)}
               value={f.amount}
               onChange={(e) => set("amount", e.target.value)}
             />
@@ -696,7 +689,7 @@ function WriteOffForm({
               min="0"
               step="0.01"
               className="num text-right"
-              placeholder={String(open)}
+              placeholder={num(open)}
               value={f.amount}
               onChange={(e) => set("amount", e.target.value)}
             />

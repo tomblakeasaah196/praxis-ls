@@ -29,8 +29,11 @@ const APPROVALS: Line[] = [
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the CEO / Executive.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : DG / Direction générale."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with Paul Ndongo.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Paul Ndongo."],
   // A leave request goes by its person, the kind of leave and its state.
-  ["Approval still waiting", "Leave request Estelle Manga, Annual leave, requested is still awaiting your approval.", "Approbation toujours en attente", "Toujours à approuver : demande de congé Estelle Manga, Congé annuel, demandé."],
-  ["Approval needed", "Leave request Estelle Manga, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de congé Estelle Manga, demandé."],
+  ["Approval still waiting", "Leave request Estelle Manga, Annual leave, requested is still awaiting your approval.", "Approbation toujours en attente", "Toujours à approuver : demande de congé d'Estelle Manga, congé annuel."],
+  ["Approval needed", "Leave request Nadège Tchouameni, Leave, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de congé de Nadège Tchouameni."],
+  ["Payroll posted", "Payroll posted: 2026-10.", "Paie comptabilisée", "Paie comptabilisée : octobre 2026."],
+  ["Approval needed", "Payroll run 2026-10 is awaiting your approval: 5,261,604 XAF.", "Approbation requise", "À approuver : paie d'octobre 2026. Montant : 5 261 604 XAF."],
+  ["Approval needed", "Leave request Estelle Manga, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de congé d'Estelle Manga."],
   // A role the company named itself stays as it named it, even when the app has the word.
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the Driver.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Driver."],
   ["Approved", "Your quotation SLS-QT-0001 was approved.", "Approuvé", "Votre demande est approuvée : devis SLS-QT-0001."],
@@ -241,7 +244,7 @@ const REVIEWED: [...Line, event?: string][] = [
   ["A task you follow moved", "Call the port: To Do → Done", "Une tâche que vous suivez a changé de statut", "Call the port : À faire → Terminé"],
   ["Mission request: Nadège Tchouameni", "Mission, approved.", "Demande de mission : Nadège Tchouameni", "Mission, approuvée."],
   ["Leave request: Nadège Tchouameni", "Annual leave, approved.", "Demande de congé : Nadège Tchouameni", "Congé annuel, approuvé."],
-  ["Approval needed", "Leave request Nadège Tchouameni, Mission, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de mission Nadège Tchouameni, demandée."],
+  ["Approval needed", "Leave request Nadège Tchouameni, Mission, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de mission de Nadège Tchouameni."],
   ["You're invited", "“Interview: Awa Ndiaye for Accountant” takes place on Tue 8 Dec, 09:00, Douala.", "Vous avez une invitation", "« Entretien : Awa Ndiaye pour Accountant » aura lieu le mar. 8 déc., 09:00, Douala."],
   ["Supporting document needed: #D263", "#D263 Port charges always requires a receipt, but the cash request CR-1 (85,000) has no supporting document attached. Expected source: PORT_TERMINAL.", "Justificatif à fournir : #D263", "#D263 Port charges exige toujours un reçu, mais aucun justificatif n'est joint : demande de fonds CR-1 (85 000). Source attendue : PORT_TERMINAL."],
   ["File to complete: SLS-1", "Opened from a won request. Pin on the map: Pickup Address (Douala), Port of Entry and 3 more. Still to fill in: Commodity.", "Dossier à compléter : SLS-1", "Ouvert à partir d'une demande gagnée. À placer sur la carte : Pickup Address (Douala), Port d'entrée et 3 de plus. Reste à renseigner : Marchandise."],

@@ -872,7 +872,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Yours", "rating")}</th>
                 {shown && (
                   <>
-                    <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Manager")}</th>
+                    <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Manager", "rating")}</th>
                     <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{trc("Evidence", "review")}</th>
                   </>
                 )}

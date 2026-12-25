@@ -367,7 +367,7 @@ export function CashRequestForm({
       open
       onClose={onClose}
       size="lg"
-      title={self ? tr("New Payment Request") : tr("New Cash Request")}
+      title={tr("New Payment Request")}
       description={
         self
           ? tr("Ask Finance to pay for something: for an operations file you work on, or for the office.")

@@ -537,7 +537,7 @@ export function NotificationsPage() {
               disabled={busy === r.notification_id}
               onClick={() => markRead(r.notification_id)}
             >
-              {tr("Mark Read")}
+              {trc("Mark Read", "notification")}
             </Button>
           )}
         </RowActions>

@@ -14,7 +14,7 @@ import { notificationLink } from "@/lib/notification-link";
 import { Popover } from "@/components/ui/popover";
 import { tenant } from "@/lib/api-client";
 import { fmtRelative } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { alertWords } from "@/lib/server-words";
 import { LoadingRow } from "@/components/ui/states";
 
@@ -109,9 +109,9 @@ function NotificationRow({
     <span className="min-w-0 flex-1">
       {/* The unread state was conveyed by a coloured dot and bold weight only —
           both invisible to a screen reader. */}
-      {!n.read_at && <span className="sr-only">{tr("Unread")}. </span>}
+      {!n.read_at && <span className="sr-only">{trc("Unread", "notification")}. </span>}
       <span
-        className={`block truncate text-sm ${n.read_at ? "text-muted-foreground" : "font-semibold text-foreground"}`}
+        className={`line-clamp-2 break-words text-sm ${n.read_at ? "text-muted-foreground" : "font-semibold text-foreground"}`}
       >
         {said.title}
       </span>

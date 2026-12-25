@@ -32,7 +32,7 @@ import { tr, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
-import { dateFmt, enumLabel, money, num, labelOf } from "@/lib/format";
+import { dateFmt, enumLabel, money, num, percentFmt, labelOf } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
@@ -48,6 +48,8 @@ import { useToast } from "@/components/ui/toast";
 import { PdfPages, type PdfPagesHandle } from "@/components/pdf-pages";
 import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
 
+/** Requests: in French their status is feminine, « Approuvée », and a costing's is « Approuvé ». */
+const REQUESTS = new Set(["PURCHASE_REQUEST", "CASH_REQUEST"]);
 /** Types the composer can send. A contract is not one: it goes for signature. */
 const SENDABLE = new Set([
   "FINAL_INVOICE",
@@ -149,7 +151,7 @@ function factValue(f: api.DocFact): string {
     case "money":
       return money(v, f.currency || "XAF");
     case "percent":
-      return `${num(v as number)}%`;
+      return percentFmt(v as number);
     case "enum":
       return enumLabel(String(v));
     case "km":
@@ -397,7 +399,7 @@ export function DocumentPage() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate font-display text-xl tracking-tight">{heading}</h1>
-            {info?.status && <Pill tone={STATUS_TONE(info.status)}>{enumLabel(info.status)}</Pill>}
+            {info?.status && <Pill tone={STATUS_TONE(info.status)}>{enumLabel(info.status, REQUESTS.has(docType) ? "request" : "state")}</Pill>}
           </div>
           {info?.party && <div className="truncate text-sm text-muted-foreground">{info.party}</div>}
         </div>

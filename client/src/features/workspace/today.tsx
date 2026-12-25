@@ -446,7 +446,8 @@ export function TodayPage() {
                       tn(counts.tasks, "{{n}} task deadline", "{{n}} task deadlines"),
                       tn(counts.deadlines, "{{n}} step deadline", "{{n}} step deadlines"),
                       tn(counts.events, "{{n}} event", "{{n}} events"),
-                    ].join(" · ");
+                      // A number stays with its word when the line wraps.
+                    ].map((part) => part.replace(/ /g, "\u00a0")).join(" · ");
                   })()
                 : undefined
             }
@@ -629,14 +630,10 @@ function AlertRow({
     <>
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Pill tone={prioTone(n.priority)}>{tr(alertPriority(n.priority))}</Pill>
-        {/* `min-w-0` beside `truncate`, because `truncate` is
-            `white-space: nowrap` — which makes this span's min-content width
-            the WHOLE title, and a flex item's default minimum is its
-            min-content width. Without it the title cannot shrink, the
-            ellipsis never appears, and the text is laid out past the panel's
-            right edge and clipped by the shell. A long subject line is the
-            normal case here, not an edge case. */}
-        <span className="min-w-0 truncate">{title}</span>
+        {/* `min-w-0`, or one long word (a reference, an address) makes this span
+            wider than the row and is clipped by the shell. Two lines: on a
+            phone one line held "A task you…" and not what had happened. */}
+        <span className="line-clamp-2 min-w-0 break-words">{title}</span>
       </span>
       <span className="micro num shrink-0">{dateFmt(n.created_at)}</span>
     </>

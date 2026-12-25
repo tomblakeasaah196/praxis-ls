@@ -62,6 +62,7 @@ import {
   isOverBudget,
   methodLabel,
   pickedLines,
+  categoryLabel,
   statusLabel,
   statusTone,
   toPayload,
@@ -232,7 +233,7 @@ function PaymentsPanel({
    * Two payments released on one day would otherwise order arbitrarily here and
    * deterministically there, and the two would disagree.
    */
-  const unnumbered = tr("Cash request");
+  const unnumbered = tr("Payment Request");
   const rows = React.useMemo(() => {
     const ordered = [...(payments || [])].sort(
       (a, b) =>
@@ -297,15 +298,17 @@ function PaymentsPanel({
               {rows.map((p) => (
                 <TR key={p.cash_request_payment_id}>
                   <TD className="num">{dateFmt(p.paid_on)}</TD>
-                  <TD className="num text-right tabular-nums">
-                    {money(p.amount, currency)}
+                  {/* The currency is in the three figures above: repeated in
+                      each cell, it pushed the date received out of the panel. */}
+                  <TD className="num whitespace-nowrap text-right tabular-nums">
+                    {num(p.amount)}
                   </TD>
                   {/* Running, not final: a request paid in tranches is read to
                       answer "how much is left", and nobody should have to
                       subtract down a column to find out. Same figure the
                       printed receipt for this instalment carries. */}
-                  <TD className="num text-right tabular-nums">
-                    {money(p.balance, currency)}
+                  <TD className="num whitespace-nowrap text-right tabular-nums">
+                    {num(p.balance)}
                   </TD>
                   <TD>
                     {p.received_at ? (
@@ -607,7 +610,7 @@ export function CashRequest360({
     return (
       <ScreenError
         message={res.error}
-        what={tr("Cash request")}
+        what={tr("Payment Request")}
         onRetry={res.reload}
       />
     );
@@ -625,7 +628,7 @@ export function CashRequest360({
         <DocButton
           docType="CASH_REQUEST"
           id={cr.cash_request_id}
-          title={cr.doc_number || tr("Cash request")}
+          title={cr.doc_number || tr("Payment Request")}
           label={tr("Print / Preview")}
         />
       )}
@@ -844,7 +847,7 @@ export function CashRequest360({
       )}
       {control && <BudgetBanner control={control} />}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           <Panel title={tr("What the Money Is For")}>
             {(lines || []).length === 0 ? (
@@ -1040,13 +1043,13 @@ export function CashRequest360({
   return (
     <Record360Page
       basePath={CASH_REQUEST_BASE}
-      backLabel={tr("Cash requests")}
+      backLabel={tr("Payment Requests")}
       id={id}
     >
       <Record360Header
         title={
           cr.doc_number ||
-          `${tr("Cash request")} ${cr.cash_request_id.slice(0, 8)}`
+          tr("Payment Request")
         }
         titleClassName="num"
         pills={
@@ -1054,7 +1057,7 @@ export function CashRequest360({
         }
         meta={[
           cr.beneficiary,
-          cr.category === "OVH" ? tr("Overhead") : tr("Operations"),
+          categoryLabel(cr.category || "OPS"),
           tv("{{amount}} requested", { amount: money(totals.total_payable, ccy) }),
         ]}
         actions={actions}
@@ -1083,8 +1086,8 @@ export function CashRequest360Modal({
       open
       onClose={onClose}
       ownsHistory={false}
-      eyebrow={port?.self ? tr("Payment Request") : tr("Cash Request")}
-      title={reference || (port?.self ? tr("Payment Request") : tr("Cash request"))}
+      eyebrow={tr("Payment Request")}
+      title={reference || tr("Payment Request")}
     >
       <CashRequest360 id={id} variant="modal" onChanged={onChanged} port={port} />
     </RecordSheet>

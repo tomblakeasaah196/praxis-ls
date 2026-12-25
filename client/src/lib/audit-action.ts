@@ -235,6 +235,8 @@ const SPECIALS_FR: Record<string, string> = {
   "entity.document_expiring": "Expiration prochaine d'un document d'entité",
   "milestone.at_risk": "Jalon à risque",
   "task.reminder_due": "Rappel dû sur une tâche",
+  "task.dependency_overridden": "Dépendance ignorée sur une tâche",
+  "task.blockage_resolved": "Levée du blocage d'une tâche",
   "task.offered": "Tâche envoyée à une équipe",
   "task.taken": "Prise en charge d'une tâche",
   "task.waiting": "Tâche encore sans responsable",

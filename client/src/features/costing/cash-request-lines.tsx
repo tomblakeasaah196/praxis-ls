@@ -33,6 +33,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { money, num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import {
+  lineField,
   computeTotals,
   isOverBudget,
   lineAmount,
@@ -62,12 +63,14 @@ export function CashLineGrid({
   const budgeted = lines.some((l) => l.remaining !== undefined);
 
   return (
+    // Never narrower than its boxes: on a phone the table scrolls, where the
+    // description used to shrink to two letters and the quantity to nothing.
     <div className="overflow-x-auto">
-      <Table>
+      <Table className="min-w-[46rem]">
         <THead>
           <TR>
             {!readOnly && <TH className="w-10" />}
-            <TH>{tr("Charge")}</TH>
+            <TH className="min-w-[12rem]">{tr("Charge")}</TH>
             <TH className="w-20 text-right">{tr("Qty")}</TH>
             <TH className="w-32 text-right">{tr("Unit cost (TTC)")}</TH>
             {budgeted && <TH className="w-32 text-right">{tr("Budget")}</TH>}
@@ -101,7 +104,7 @@ export function CashLineGrid({
                       onCheckedChange={(v) => setLine(i, { picked: v === true })}
                       label={
                         <span className="sr-only">
-                          {tr("Include this line in the request")} — {l.label || `${tr("line")} ${i + 1}`}
+                          {lineField("Include this line in the request", l.label, i)}
                         </span>
                       }
                     />
@@ -117,7 +120,7 @@ export function CashLineGrid({
                       value={l.label}
                       onChange={(e) => setLine(i, { label: e.target.value })}
                       placeholder={tr("What the money is for")}
-                      aria-label={`${tr("Description")} — ${tr("line")} ${i + 1}`}
+                      aria-label={lineField("Description", "", i)}
                     />
                   )}
                   <p className="micro mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -137,7 +140,7 @@ export function CashLineGrid({
                       className="num text-right"
                       value={String(l.qty)}
                       onChange={(e) => setLine(i, { qty: Number(e.target.value) })}
-                      aria-label={`${tr("Quantity")} — ${l.label || i + 1}`}
+                      aria-label={lineField("Quantity", l.label, i)}
                     />
                   )}
                 </TD>
@@ -152,7 +155,7 @@ export function CashLineGrid({
                       className="num text-right"
                       value={String(l.unit_cost)}
                       onChange={(e) => setLine(i, { unit_cost: Number(e.target.value) })}
-                      aria-label={`${tr("Unit cost (TTC)")} — ${l.label || i + 1}`}
+                      aria-label={lineField("Unit cost (TTC)", l.label, i)}
                     />
                   )}
                 </TD>

@@ -28,7 +28,7 @@
  * a question the screen answers rather than raises.
  */
 import * as React from "react";
-import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { currentLocale, tn, tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Modal, Select } from "@/components/ui/modal";
@@ -245,7 +245,7 @@ function cellTone(c: api.AttendanceHeatCell): { cls: string; label: string } {
   if (c.suspended) return { cls: "bg-[rgb(var(--brand-orange))]", label: tr("Suspended") };
   if (c.holiday > 0) return { cls: "bg-muted", label: tr("Holiday") };
   // Expected, nothing recorded: the reconciler has not run for this date yet.
-  if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: tr("Not Reconciled") };
+  if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: trc("Not Reconciled", "day") };
   // Not a working day for anybody in scope. Faint, not absent — the point of a
   // heatmap over EXPECTED days is that the shape of the week is visible.
   return { cls: "bg-muted/40", label: tr("Not a Working Day") };
@@ -284,12 +284,12 @@ function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
                 // carried. One humaniser, used everywhere a status is shown.
                 const detail = c.status
                   ? dayStatusLabel(c.status)
-                  : `${c.present + c.late} ${tr("in")} · ${c.absent} ${tr("absent")}`;
+                  : `${tn(c.present + c.late, "1 in", "{{n}} in")} · ${tn(c.absent, "1 absent", "{{n}} absent")}`;
                 return (
                   <span
                     key={di}
                     className={cn("h-3 w-3 rounded-[2px]", tone.cls)}
-                    title={`${dateDmy(c.date)}: ${tone.label} · ${detail}`}
+                    title={tv("{{label}}: {{value}}", { label: dateDmy(c.date), value: `${tone.label} · ${detail}` })}
                   />
                 );
               })}
@@ -544,7 +544,7 @@ function EmployeePicker({
       label={tr("Choose Employees")}
       className="w-72 p-2"
       trigger={
-        <Button variant="outline" icon={null} className="justify-between gap-2" aria-label={`${tr("Employees")}: ${label}`}>
+        <Button variant="outline" icon={null} className="justify-between gap-2" aria-label={tv("{{label}}: {{value}}", { label: tr("Employees"), value: label })}>
           <span>{label}</span>
           <ChevronIcon width={14} height={14} aria-hidden />
         </Button>

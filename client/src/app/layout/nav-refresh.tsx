@@ -52,7 +52,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { navT } from "@/lib/i18n";
+import { navT, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -413,10 +413,10 @@ export function tipFor(
   if (s.armed)
     return navT(t, "Offline — will refresh when the connection returns");
   if (s.updateReady)
-    return `${navT(t, "New version ready")} — ${navT(t, "hold to reload into it")}`;
+    return tv("{{label}}: {{value}}", { label: navT(t, "New version ready"), value: navT(t, "hold to reload into it") });
   const age = ageLabel(t, s.ageMs);
   return age
-    ? `${navT(t, "Refresh data")} — ${age} (${s.chord})`
+    ? `${tv("{{label}}: {{value}}", { label: navT(t, "Refresh data"), value: age })} (${s.chord})`
     : `${navT(t, "Refresh data")} (${s.chord})`;
 }
 

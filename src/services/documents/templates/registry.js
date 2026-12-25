@@ -447,6 +447,7 @@ const TEMPLATES = {
         CASH: { fr: "Espèces", en: "Cash" }, BANK: { fr: "Virement bancaire", en: "Bank transfer" },
         CHEQUE: { fr: "Chèque", en: "Cheque" }, MOMO: { fr: "Mobile money", en: "Mobile money" },
       };
+      const CATEGORY_LABEL = { OPS: { fr: "Opérations", en: "Operations" }, OVH: { fr: "Frais généraux", en: "Overhead" } };
 
       const meta = [
         [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
@@ -457,7 +458,7 @@ const TEMPLATES = {
         data.costing_ref
           ? [{ fr: "Chiffrage", en: "Costing" }, data.costing_revision > 1 ? `${data.costing_ref} · rév. ${data.costing_revision}` : data.costing_ref]
           : null,
-        [{ fr: "Catégorie", en: "Category" }, data.category],
+        [{ fr: "Catégorie", en: "Category" }, data.category ? k.t(CATEGORY_LABEL[data.category] || { fr: data.category, en: data.category }, lang) : null],
         [{ fr: "Centre de coût", en: "Cost centre" }, data.cost_center],
         [{ fr: "Bénéficiaire", en: "Beneficiary" }, data.beneficiary],
         data.method ? [{ fr: "Mode de paiement", en: "Payment method" }, k.t(METHOD_LABEL[data.method] || { fr: data.method, en: data.method }, lang)] : null,
@@ -563,7 +564,7 @@ const TEMPLATES = {
           { key: "paid_on", label: { fr: "Date", en: "Date" } },
           { key: "amount", label: { fr: "Montant", en: "Amount" }, num: true },
           { key: "balance", label: { fr: "Solde", en: "Balance" }, num: true },
-          { key: "received", label: { fr: "Reçu par", en: "Acknowledged" } },
+          { key: "received", label: { fr: "Reçu le", en: "Acknowledged" } },
         ], data.payments.map((p) => ({
           no: String(p.no),
           paid_on: k.dateFmt(p.paid_on),
@@ -695,6 +696,7 @@ const TEMPLATES = {
         CASH: { fr: "Espèces", en: "Cash" }, BANK: { fr: "Virement bancaire", en: "Bank transfer" },
         CHEQUE: { fr: "Chèque", en: "Cheque" }, MOMO: { fr: "Mobile money", en: "Mobile money" },
       };
+      const CATEGORY_LABEL = { OPS: { fr: "Opérations", en: "Operations" }, OVH: { fr: "Frais généraux", en: "Overhead" } };
 
       const meta = [
         [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],

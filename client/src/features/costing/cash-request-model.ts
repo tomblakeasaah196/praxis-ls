@@ -19,7 +19,7 @@
  * figures the server tests use. If they ever drift, the screen tells somebody
  * they are inside their budget and the approval refuses them.
  */
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import * as api from "@/lib/costing-api";
 
@@ -44,6 +44,14 @@ const STATUS_LABEL: Record<string, string> = {
  *  invoice is masculine in French, so these ask for the request's own words. */
 export const statusLabel = (s?: string | null) =>
   trc(STATUS_LABEL[String(s || "")] || String(s || "—"), "request");
+
+/** What the money is for, in words: never the stored "OPS" or "OVH". */
+export const categoryLabel = (c: string) =>
+  c === "OVH" ? tr("Overhead") : c === "OPS" ? tr("Operations") : c;
+
+/** What a box of a line is, read aloud: "Quantity: Truck hire", or "Quantity: line 2" before the line has a name. */
+export const lineField = (field: string, label: string | null | undefined, i: number) =>
+  tv("{{label}}: {{value}}", { label: tr(field), value: label || tv("line {{n}}", { n: i + 1 }) });
 
 /** How the money leaves, in the reader's words. */
 const METHOD_LABEL: Record<api.DisbursementMethod, string> = {
