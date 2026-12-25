@@ -258,7 +258,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
             <Field label={tr("Access Level for the Next Person You Add")}>
               <Select value={role} onChange={(e) => setRole(e.target.value as api.MemberRole)}>
                 {(Object.keys(ROLE_LABEL) as api.MemberRole[]).map((r) => (
-                  <option key={r} value={r}>{tv("{{label}}: {{value}}", { label: trc(ROLE_LABEL[r], "access"), value: tr(ROLE_HINT[r]) })}</option>
+                  <option key={r} value={r}>{tv("{{label}}: {{value}}", { label: trc(ROLE_LABEL[r], "access"), value: trc(ROLE_HINT[r], "after") })}</option>
                 ))}
               </Select>
             </Field>
@@ -548,7 +548,7 @@ export function MailboxesTab({
                 refuses anybody else, so it is not offered to anybody else. */}
             {m.kind !== "PERSONAL" && mayEdit && (
               <>
-                <DropdownItem onSelect={() => void ops.test(m.email_connection_id)}>{tr("Test")}</DropdownItem>
+                <DropdownItem onSelect={() => void ops.test(m.email_connection_id)}>{trc("Test", "connection")}</DropdownItem>
                 <DropdownItem onSelect={() => void ops.sync(m.email_connection_id)}>{tr("Sync Now")}</DropdownItem>
               </>
             )}
@@ -835,7 +835,7 @@ function MailboxSettingsForm({
           <Input
             value={f.imap_host}
             onChange={(e) => set("imap_host", e.target.value)}
-            placeholder="mail.company.cm"
+            placeholder={tr("mail.company.cm")}
           />
         </Field>
         <Field label={tr("IMAP Port")}>
@@ -850,7 +850,7 @@ function MailboxSettingsForm({
           <Input
             value={f.smtp_host}
             onChange={(e) => set("smtp_host", e.target.value)}
-            placeholder="mail.company.cm"
+            placeholder={tr("mail.company.cm")}
           />
         </Field>
         <Field label={tr("SMTP Port")}>

@@ -91,7 +91,7 @@ Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
    | **Contact Name** (« Nom du contact »), **Contact Email** (« E-mail du contact »), **Contact Phone** (« Téléphone du contact ») | La personne avec qui vous traitez. Elle devient son contact principal | Non |
    | **Address Line** (« Ligne d'adresse »), **City** (« Ville ») | Son adresse. Elle devient son adresse principale | Non |
    | **Account Manager** (« Chargé de compte ») | Le collègue qui s'en occupe. Il est prévenu en premier quand le client écrit, envoie un document ou demande un devis | Non |
-   | **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi, avec le chargé de compte et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
+   | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi, avec le chargé de compte et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
    | **Payment Terms (Days)** (« Délai de paiement (jours) ») | Le nombre de jours dont il dispose pour payer, par exemple `30` | Non |
    | Credit Limit | Le montant maximal qu'il peut vous devoir, dans la devise de votre entreprise | Non |
    | **Currency** (« Devise ») | La devise dans laquelle il est facturé quand un document ne la précise pas | Non |
@@ -197,7 +197,7 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 | Carte | Ce qu'elle montre |
 |---|---|
 | **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
-| **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
+| **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
 | Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
 | **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour activer ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
 | **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current**, **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseur) »), ce que vous lui devez |
@@ -214,7 +214,7 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
    (« Modifier ») si quelqu'un est déjà désigné.
 3. Choisissez le collègue et enregistrez. Il est désormais prévenu au sujet du client.
 4. Pour prévenir d'autres personnes, appuyez sur **Add a Person** (« Ajouter une personne ») sous **Also
-   Notify** (« Notifier aussi »).
+   Notify** (« Autres personnes à prévenir »).
 
 ### Documents et scans {#mdp-documents}
 

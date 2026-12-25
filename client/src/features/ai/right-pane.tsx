@@ -41,7 +41,7 @@ import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { InfoHint } from "@/components/ui/info-hint";
 import { CheckIcon, DownloadIcon, XIcon } from "@/components/ui/icons";
 import { screenByRoute, screenName } from "@/app/screen-registry";
-import { commaIsDecimal, numberIn } from "@praxis/shared/text/number-text";
+import { readColumn } from "@praxis/shared/text/number-text";
 import { currentLocale, screenLang, tn, tr, trc, tv } from "@/lib/i18n";
 import { fileWords, sourceWords } from "@/components/ai/words";
 import {
@@ -451,9 +451,12 @@ function OneTable({ table, index }: { table: AiTable; index: number }) {
 
   const rows = React.useMemo(() => {
     if (!sort) return table.rows;
-    const bare = (v: string) => v.trim().replace(/^\*\*(.*)\*\*$/, "$1").replace(/^([A-Z]{3}|FCFA)\s+/, "");
-    const comma = commaIsDecimal(table.rows.map((r) => bare(r[sort.col] ?? "")), lang === "fr");
-    const num = (v: string) => numberIn(bare(v), comma)?.value ?? null;
+    const bare = (v: string) => v.trim().replace(/^\*\*(.*)\*\*$/, "$1");
+    const read = readColumn(table.rows.map((r) => bare(r[sort.col] ?? "")), {
+      header: table.header[sort.col] ?? "",
+      french: lang === "fr",
+    });
+    const num = (v: string) => read(bare(v))?.value ?? null;
     return [...table.rows].sort((a, b) => {
       const x = a[sort.col] ?? "";
       const y = b[sort.col] ?? "";
@@ -462,7 +465,7 @@ function OneTable({ table, index }: { table: AiTable; index: number }) {
       if (nx !== null && ny !== null) return (nx - ny) * sort.dir;
       return x.localeCompare(y, currentLocale(), { numeric: true }) * sort.dir;
     });
-  }, [table.rows, sort, lang]);
+  }, [table.header, table.rows, sort, lang]);
 
   function exportCsv() {
     // A French spreadsheet splits on the semicolon, its comma being the decimal,

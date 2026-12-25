@@ -32,6 +32,7 @@ import {
 } from "recharts";
 import { CHART_INK, SERIES, type AnswerChartData, type BarsPoint, type BarsSeries, type SeriesTone, type TrendPoint, type WaterfallPoint } from "@/components/ui/chart";
 import { useIsCompact } from "@/lib/use-media-query";
+import { percentFmt } from "@/lib/format";
 import { tr, trc } from "@/lib/i18n";
 
 /* ─── shared bits ───────────────────────────────────────────────────────── */
@@ -418,7 +419,7 @@ export function AnswerChartImpl({
           items={rows.map((r, i) => {
             const v = Number(r[key]) || 0;
             const pct = total ? Math.round((v / total) * 100) : 0;
-            return { label: r.x, shade: shadeOf(i), neutral: r.x === "Other", value: `${f(v)} (${pct}%)` };
+            return { label: r.x, shade: shadeOf(i), neutral: r.x === "Other", value: `${f(v)} (${percentFmt(pct)})` };
           })}
         />
       </div>

@@ -239,9 +239,10 @@ export function AiComposer({
           className={cn(
             "flex items-center gap-1.5 px-2",
             // The scope, the four modes and Send do not fit one line of a phone
-            // in French, and Send went off the box: there the modes take a line
-            // of their own, under the others.
-            hero ? "flex-wrap pb-2 pt-1.5" : "pb-1.5 pt-1",
+            // or of the side panel in French, and Send went off the box: what
+            // does not fit takes a line of its own, under the others.
+            "flex-wrap",
+            hero ? "pb-2 pt-1.5" : "pb-1.5 pt-1",
           )}
         >
           <ScopePicker

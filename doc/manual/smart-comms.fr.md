@@ -294,12 +294,12 @@ Personne dans la conversation n'est prévenu.
 | On leave until 20/12/2026 (« En congé jusqu'au 20/12/2026 ») | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
 | **Work** (« Travail ») | Son département, son agence, son responsable, **Line Manager** (« Responsable hiérarchique »), son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Horaires de travail ») et sa date d'arrivée, **Joined** (« Arrivée ») |
 | **Contact** | Son e-mail professionnel et ses téléphones. Appuyez sur l'un d'eux pour écrire ou appeler |
-| **Shared With You** (« Partagé avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
+| **Shared With You** (« En commun avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
 
 Appuyez sur le nom du responsable pour voir sa carte ; **Back** (« Retour ») ramène à la première. Tout le
 monde voit la même carte : seules des informations professionnelles y figurent.
 
-Appuyez sur une photo sous **Shared With You** (« Partagé avec vous ») pour la voir en grand, puis sur
+Appuyez sur une photo sous **Shared With You** (« En commun avec vous ») pour la voir en grand, puis sur
 **Show in Chat** (« Afficher dans la conversation ») pour aller au message qui l'a apportée : la conversation
 s'ouvre, défile jusqu'à lui et l'entoure un instant. Le compte à côté des photos, par exemple 18 photos,
 3 fichiers, ouvre toutes les photos et tous les fichiers que vous avez partagés ; appuyez sur **Files**
@@ -397,8 +397,8 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
    ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
 3. Pendant l'appel : **Mute** (« Couper le micro ») ou **Unmute** (« Réactiver le micro ») pour couper ou rétablir votre
    micro, **Yard noise filter** (« Filtre anti-bruit ») pour atténuer un environnement bruyant,
-   **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Terminer
-   l'appel ») pour raccrocher. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
+   **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Raccrocher »)
+   pour y mettre fin. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
    (« 1 minute restante ») s'affiche avant.
 4. À la fin, l'appel apparaît dans la conversation, par exemple **Outgoing voice call** (« Appel vocal
    sortant ») avec sa durée.
@@ -489,7 +489,7 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 | Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
-| **Arrange By** (« Organiser par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
+| **Arrange By** (« Trier par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
 | Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
@@ -723,7 +723,7 @@ Mail, Email Setup n'affiche que **My Signature** (« Ma signature »).
    boîte aux lettres »).
 2. Choisissez où se trouve la messagerie de votre entreprise : **Sign In with Microsoft** (« Se connecter
    avec Microsoft ») pour Microsoft 365 ou Outlook, **Sign In with Zoho** (« Se connecter avec Zoho ») pour
-   Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre propre serveur de messagerie ») pour cPanel,
+   Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre serveur ») pour cPanel,
    un hébergeur ou un relais SMTP. Une option que votre entreprise n'a pas activée l'indique et ne peut pas
    être choisie.
 3. Avec Microsoft ou Zoho, vous vous connectez chez eux : aucun mot de passe n'est saisi dans Praxis.

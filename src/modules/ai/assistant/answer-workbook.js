@@ -84,7 +84,7 @@ const {
   serialDate,
   safeTimezone,
 } = require("../../../services/spreadsheet/helpers");
-const { commaIsDecimal, numberIn } = require("@praxis/shared/text/number-text");
+const { readColumn } = require("@praxis/shared/text/number-text");
 const { WORDS } = require("./answer-workbook.words");
 
 /** The most rows one table puts in the file. Decision 15 in MyCity, kept: more
@@ -214,7 +214,7 @@ function toNumber(v) {
   if (!s) return null;
   const direct = Number(s);
   if (Number.isFinite(direct)) return direct;
-  const read = numberIn(s, commaIsDecimal([s]));
+  const read = readColumn([s])(s);
   return read && !read.unit ? read.value : null;
 }
 

@@ -218,7 +218,7 @@ describe("a cancel push (A7, step 6)", () => {
     const w = worker({ language: "fr" });
     await w.push(ring());
     await w.push(cancel("missed"));
-    expect(w.shown()[0].title).toBe("Appel manqué: Bruno Kamga");
+    expect(w.shown()[0].title).toBe("Appel manqué\u00a0: Bruno Kamga");
   });
 
   it("declined and ended read as ended", async () => {

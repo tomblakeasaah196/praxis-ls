@@ -43,7 +43,7 @@
  *   bottom, so mark-read is called only then. The composer keeps focus.
  */
 import * as React from "react";
-import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { messageWords } from "./chat/message-words";
 import { Callout } from "@/components/ui/callout";
 import { dateFmt } from "@/lib/format";
@@ -114,15 +114,15 @@ import { ColourAvatar as Avatar } from "./chat/colour-avatar";
 function fmtRelative(iso?: string | null) {
   if (!iso) return "";
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  // Through tv(), so French reads "5 min" and "3 j" rather than "5m" and "3d".
+  // French says how long ago, « il y a 16 h »: « 16 h » alone is four in the afternoon.
   if (mins < 1) return tr("now");
-  if (mins < 60) return tv("{{n}}m", { n: mins });
+  if (mins < 60) return trc("{{n}}m", "ago", { n: mins });
   const h = Math.floor(mins / 60);
-  if (h < 24) return tv("{{n}}h", { n: h });
+  if (h < 24) return trc("{{n}}h", "ago", { n: h });
   const d = Math.floor(h / 24);
-  if (d < 7) return tv("{{n}}d", { n: d });
+  if (d < 7) return trc("{{n}}d", "ago", { n: d });
   // The reader's language, never the workstation's: "11 Sep", « 11 sept. ».
-  return new Date(iso).toLocaleDateString(currentLocale(), {
+  return new Date(iso).toLocaleDateString(screenLang() === "fr" ? "fr-FR" : "en-GB", {
     month: "short",
     day: "numeric",
   });

@@ -23,6 +23,7 @@
  */
 import { useParams, NavLink, Navigate, useLocation } from "react-router-dom";
 import { moduleNames } from "@praxis/shared";
+import { ScrollStrip } from "@/components/ui/scroll-strip";
 import { cn } from "@/lib/cn";
 import { TeamChatPage } from "./team-chat";
 import { InboxPage } from "./inbox";
@@ -155,18 +156,21 @@ export function CommsHub() {
         isMail && "lg:flex lg:h-full lg:min-h-0 lg:flex-col",
       )}
     >
-      <nav
-        className={cn(
-          "mb-4 flex shrink-0 items-end gap-1 overflow-x-auto border-b border-border whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          immersive && "max-md:hidden",
-        )}
-        aria-label={tr("Comms sections")}
+      {/* The strip fades where there is more, and brings the open tab into view:
+          on a phone the last tabs are off the screen, in French most of all. */}
+      <ScrollStrip
+        as="nav"
+        label={tr("Comms sections")}
+        activeKey={tabOf(pathname)}
+        wrapperClassName={cn("mb-4 shrink-0", immersive && "max-md:hidden")}
+        className="items-end border-border whitespace-nowrap"
       >
         {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             end={t.end}
+            data-strip-active={tabOf(pathname) === t.to || undefined}
             className={({ isActive }) =>
               cn(
                 "-mb-px border-b-2 px-3 pb-2 pt-1 text-sm font-medium transition-colors",
@@ -179,7 +183,7 @@ export function CommsHub() {
             {tr(t.label)}
           </NavLink>
         ))}
-      </nav>
+      </ScrollStrip>
       {page}
     </section>
   );

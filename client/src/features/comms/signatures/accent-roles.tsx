@@ -249,7 +249,7 @@ export function AccentRoles({
         <Callout tone="info" title={tr("This template is not the card")}>
           {tr(
             "“{name}” renders a plain table, which uses none of these. Switch to the signature card to see them.",
-          ).replace("{name}", template.name)}
+          ).replace("{name}", tr(template.name))}
         </Callout>
       )}
 
@@ -318,7 +318,7 @@ export function AccentRoles({
         <p className="min-w-[200px] flex-1 text-xs text-muted-foreground">
           {tr(
             "Applies to everyone whose signature uses “{name}”.",
-          ).replace("{name}", template.name)}
+          ).replace("{name}", tr(template.name))}
         </p>
         {mayEdit && repointed.length > 0 && (
           <Button size="sm" variant="outline" disabled={busy} onClick={resetAll}>

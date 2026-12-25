@@ -27,7 +27,7 @@
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { tn, tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -297,7 +297,7 @@ export function PersonCardDialog({
           {away && <Pill tone="warn">{away}</Pill>}
           {!isMe && canChat && shown.user_id && (
             <Button size="sm" loading={messaging} onClick={() => void message()} className="mt-2">
-              {tr("Message")}
+              {trc("Message", "write")}
             </Button>
           )}
           {atStart && actions}

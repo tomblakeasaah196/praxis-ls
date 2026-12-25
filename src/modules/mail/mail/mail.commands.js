@@ -282,7 +282,7 @@ module.exports = [
     params: ["document_id?"],
     label_en: "Document", label_fr: "Document",
     describe_en: "Attach a file from the document vault, without re-uploading it.",
-    describe_fr: "Joindre un fichier depuis le coffre, sans le téléverser à nouveau.",
+    describe_fr: "Joindre un fichier depuis le coffre, sans l'importer à nouveau.",
     // The picker is the UI; this resolves the chosen document so the block can
     // name it. Attaching the bytes is POST /mail/attachments/from-vault.
     resolve: (client, params, ctx) => require("../../vault/document_vault/document_vault.service")
@@ -350,13 +350,13 @@ module.exports = [
     label_en: "Signature", label_fr: "Signature",
     describe_en: "Insert your signature.",
     describe_fr: "Insérer votre signature.",
-    // PR-2 owns signatures. Declared here so the command appears in the registry
-    // and in the docs from day one, and refuses honestly rather than being
-    // missing — a command that silently does not exist is a support ticket.
+    // The composer adds the signature itself, so there is nothing to insert.
+    // Declared so that somebody who types it is told so, and not that no such
+    // command exists.
     available: false,
-    unavailable_en: "Signatures arrive with the next release.",
-    unavailable_fr: "Les signatures arrivent avec la prochaine version.",
-    resolve: () => { throw new AppError("NOT_ENABLED", "Signatures are not enabled yet.", 400); },
+    unavailable_en: "Your signature is added for you: no command is needed.",
+    unavailable_fr: "Votre signature est ajoutée pour vous : aucune commande n'est nécessaire.",
+    resolve: () => { throw new AppError("NOT_ENABLED", "Your signature is added for you: no command is needed.", 400); },
     render: () => ({ label: null, nodes: [] }),
   },
 ];

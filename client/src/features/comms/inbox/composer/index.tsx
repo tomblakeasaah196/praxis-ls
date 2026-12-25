@@ -904,7 +904,7 @@ export function Composer({
         )}
         {fromShared && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground sm:w-10 sm:shrink-0" aria-hidden="true">{tr("Sign")}</span>
+            <span className="text-xs text-muted-foreground sm:w-10 sm:shrink-0" aria-hidden="true">{trc("Sign", "with")}</span>
             <Segmented
               label={tr("Sign As")}
               value={signAs}

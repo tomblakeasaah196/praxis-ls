@@ -214,7 +214,7 @@ function ConnectWizard({
             <Input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@yourcompany.cm"
+              placeholder={tr("you@yourcompany.cm")}
               type="email"
             />
           </Field>
@@ -350,9 +350,9 @@ function PersonalMailboxCard({
   return (
     <div className="rounded-xl border border-border p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="num text-base font-medium">{mailbox.email_address}</span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="num break-all text-base font-medium">{mailbox.email_address}</span>
             {/* One pill. A connected mailbox says how it is doing; one
                 that is not says what state it is in instead. */}
             {mailbox.status === "CONNECTED"
@@ -392,7 +392,7 @@ function PersonalMailboxCard({
               disabled={ops.busyId === mailbox.email_connection_id}
               onClick={() => void ops.test(mailbox.email_connection_id)}
             >
-              {tr("Test")}
+              {trc("Test", "connection")}
             </Button>
             <Button
               size="sm"

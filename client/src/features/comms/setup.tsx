@@ -233,7 +233,7 @@ export function SystemEmailSection() {
               onChange={(e) =>
                 setEmF((s) => ({ ...s, smtp_host: e.target.value }))
               }
-              placeholder="smtp.provider.com"
+              placeholder={tr("smtp.provider.com")}
             />
           </Field>
           <Field label={tr("SMTP Port")}>
@@ -348,7 +348,7 @@ export function SystemEmailSection() {
                 onClick={testEm}
                 disabled={emBusy || unsaved}
               >
-                {tr("Test")}
+                {trc("Test", "connection")}
               </Button>
               <Button type="submit" size="sm" loading={emBusy} disabled={emBusy}>
                 {tr("Save")}

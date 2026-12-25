@@ -86,10 +86,10 @@ panneau.
 | **Conversations** | Vos conversations dans cet espace, les plus récentes en premier, sous **Pinned** (« Épinglées »), **Today** (« Aujourd'hui »), **Yesterday** (« Hier »), **Previous 7 Days** (« 7 derniers jours »), **Previous 30 Days** (« 30 derniers jours ») et **Older** (« Plus anciennes ») |
 | **Archived** (« Archivées ») | Les conversations que vous avez rangées. Appuyez dessus pour les afficher |
 | La conversation | Vos questions à droite, les réponses de Praxis à gauche |
-| Le panneau des réponses | Ce qu'une réponse a produit : un brouillon, ses tableaux, une fiche et ses sources. Voir [Le panneau des réponses](#ai-panel) |
+| Le panneau de réponse | Ce qu'une réponse a produit : un brouillon, ses tableaux, une fiche et ses sources. Voir [Le panneau de réponse](#ai-panel) |
 
 Sur un téléphone, la liste des conversations est masquée jusqu'à ce que vous appuyiez sur le bouton de menu
-en haut à gauche, et le panneau des réponses s'ouvre par-dessus la conversation.
+en haut à gauche, et le panneau de réponse s'ouvre par-dessus la conversation.
 
 [Vidéo : la page de l'IA Praxis](video:pa2-the-praxis-ai-page@00:31)
 
@@ -127,7 +127,7 @@ contient les lignes qui sont derrière.
 ![Le tableau d'une réponse](shot:ai-answer-table)
 
 Sur la page **Table**, **Download Excel** (« Télécharger en Excel ») télécharge le tableau avec toutes ses lignes, pas seulement celles
-affichées. Dans le panneau des réponses, **Excel** télécharge tous les tableaux de la réponse dans un seul
+affichées. Dans le panneau de réponse, **Excel** télécharge tous les tableaux de la réponse dans un seul
 classeur.
 
 Sous chaque réponse :
@@ -138,7 +138,7 @@ Sous chaque réponse :
 | **Listen** (« Écouter ») | Lit la réponse à voix haute, en français si elle est écrite en français et en anglais si elle est en anglais. Appuyez sur **Stop** (« Arrêter la lecture ») pour arrêter |
 | **Good answer** (« Bonne réponse »), **Bad answer** (« Mauvaise réponse ») | Indique à votre administrateur ce que vaut la réponse. Rien ne change dans la réponse |
 | **Ask again** (« Reposer la question ») | Pose à nouveau la même question, pour une nouvelle réponse |
-| **Open in canvas** (« Ouvrir comme document »), **Open the tables** (« Ouvrir les tableaux ») | Ouvre le brouillon ou les tableaux dans le panneau des réponses, sur la page de l'IA Praxis |
+| **Open in canvas** (« Ouvrir comme document »), **Open the tables** (« Ouvrir les tableaux ») | Ouvre le brouillon ou les tableaux dans le panneau de réponse, sur la page de l'IA Praxis |
 
 [Vidéo : lire une réponse](video:pa2-the-praxis-ai-page@01:08)
 
@@ -166,9 +166,9 @@ Vos conversations vous appartiennent : personne d'autre dans votre entreprise ne
 
 [Vidéo : gérer vos conversations](video:pa2-the-praxis-ai-page@01:37)
 
-## Le panneau des réponses {#ai-panel screen=/ai needs="MOD-78 view"}
+## Le panneau de réponse {#ai-panel screen=/ai needs="MOD-78 view"}
 
-Sur la page de l'IA Praxis, le panneau des réponses, à droite, garde ce qu'une réponse a produit, pour que vous le
+Sur la page de l'IA Praxis, le panneau de réponse, à droite, garde ce qu'une réponse a produit, pour que vous le
 lisiez à côté de la conversation. Il a quatre onglets.
 
 | Onglet | Ce qu'il montre |

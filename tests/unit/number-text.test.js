@@ -8,7 +8,7 @@
  */
 "use strict";
 
-const { commaIsDecimal, numberIn } = require("@praxis/shared/text/number-text");
+const { commaIsDecimal, numberIn, readColumn } = require("@praxis/shared/text/number-text");
 
 const read = (cell, comma) => numberIn(cell, comma);
 
@@ -37,6 +37,9 @@ describe("numberIn", () => {
     expect(read("19,25 %", true)).toEqual({ value: 19.25, unit: "%" });
     expect(read("1 250 000 XAF", true)).toMatchObject({ value: 1250000, unit: "XAF" });
     expect(read("1 250 000 FCFA", true)).toMatchObject({ value: 1250000 });
+    expect(read("1\u202f250\u202f000 F CFA", true)).toEqual({ value: 1250000, unit: "FCFA" });
+    expect(read("1 250,50 €", true)).toEqual({ value: 1250.5, unit: "EUR" });
+    expect(read("(1 250) XAF", true)).toEqual({ value: -1250, unit: "XAF" });
   });
 
   it.each(["INV-2026-0031", "SBX-2026-0001", "03/07/2026", "", "Kribi Imports", "1.2.3", "40HC"])("is not taken in by %s", (cell) => {
@@ -61,5 +64,23 @@ describe("commaIsDecimal", () => {
     expect(commaIsDecimal(["12,500", "8,000"])).toBe(false);
     expect(commaIsDecimal(["12,500", "8,000"], true)).toBe(true);
     expect(commaIsDecimal(["Kribi Imports", "4"])).toBe(false);
+  });
+});
+
+describe("readColumn", () => {
+  const values = (cells, about) => { const r = readColumn(cells, about); return cells.map((c) => r(c)?.value ?? null); };
+
+  it("reads three digits after a mark as thousands in an amount of money, whatever the language", () => {
+    expect(values(["950,000 XAF", "450,000 XAF"], { french: true })).toEqual([950000, 450000]);
+    expect(values(["950,000", "450,000"], { header: "Encours (XAF)", french: true })).toEqual([950000, 450000]);
+    expect(values(["250.000", "950.000"], { header: "Montant (XAF)", french: true })).toEqual([250000, 950000]);
+    expect(values(["1.250.000", "950.000"], { french: true })).toEqual([1250000, 950000]);
+    expect(values(["1.250,50 €", "12,75 €"], { french: true })).toEqual([1250.5, 12.75]);
+  });
+
+  it("leaves what is not money to the language: tonnes have three decimals", () => {
+    expect(values(["12,500", "8,250"], { header: "Tonnes", french: true })).toEqual([12.5, 8.25]);
+    expect(values(["0.125", "2.500"], { header: "Weight (t)" })).toEqual([0.125, 2.5]);
+    expect(values(["0.500", "2.125"], { header: "Rate (XAF)" })).toEqual([0.5, 2.125]);
   });
 });

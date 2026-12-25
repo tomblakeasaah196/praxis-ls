@@ -175,6 +175,20 @@ describe("buildTablesWorkbook: the Table pane's download", () => {
     expect(amounts(["12,500", "8,000"], "fr")).toEqual([12.5, 8]);
   });
 
+  it.each(["Montant total", "Reste à payer", "Solde dû", "Solde restant dû", "Totaux", "Sous total", "Sous-total", "Ensemble", "Cumul", "Total général", "Balance due", "Invoice total", "Net à payer"])(
+    "takes a last row called « %s » for the total it is", (label) => {
+      const [t] = answerFromTables([{ title: "T", header: ["Facture", "Montant (XAF)"], rows: [["A", "1 000"], ["B", "2 000"], [label, "3 000"]] }], { lang: "fr" }).tables;
+      expect(t.totals).toBe(false);
+      expect(t.emphasis).toEqual([2]);
+    });
+
+  it.each(["N° de facture", "Facture n°", "Réf. facture", "Matricule", "Tél.", "Mobile", "Contact", "Numéro de facture", "Compte"])(
+    "never adds up the codes under « %s »", (label) => {
+      const [t] = answerFromTables([{ title: "T", header: ["Client", label], rows: [["A", "677 12 34 56"], ["B", "2045"]] }], { lang: "fr" }).tables;
+      expect(t.columns[1].type).toBe("text");
+      expect(t.rows[0].c1).toBe("677 12 34 56");
+    });
+
   it("adds up a French answer's amounts, percentages and FCFA as they read", async () => {
     const answer = answerFromTables([{
       title: "Encours par client",

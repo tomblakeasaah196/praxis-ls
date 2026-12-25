@@ -142,6 +142,19 @@ describe("one language, the AI's own", () => {
     expect(role(fr, "kpis")[0].items[0].value).toBe("1 250 000,5");
   });
 
+  it("keeps the apostrophes and the spaces French puts before : and ;", () => {
+    const { tidy } = report._internal;
+    expect(tidy("L'échéance est dépassée et l'écart augmente. Le solde s'élève à 5.", "fr")).toBe("L’échéance est dépassée et l’écart augmente. Le solde s’élève à 5.");
+    expect(tidy("Montant : 18 000 000 XAF ; merci .", "fr").replace(/[\u00a0\u202f]/g, " ")).toBe("Montant : 18 000 000 XAF ; merci.");
+    expect(tidy("Amount : 5 ; thanks", "en")).toBe("Amount: 5; thanks");
+  });
+
+  it("knows a short French text from an English one", () => {
+    const { languageOf } = report._internal;
+    for (const s of ["Relance de paiement", "Bonjour, merci", "Montant dû : 5 XAF", "Échéance dépassée"]) expect(languageOf(s)).toBe("fr");
+    for (const s of ["Payment reminder", "Invoice total: 5 XAF", ""]) expect(languageOf(s)).toBe("en");
+  });
+
   it("leaves years, plain numbers and day-first dates untouched in English", () => {
     const { tidy } = report._internal;
     expect(tidy("In 2026, 14 files; on 03/07/2026 and 1,234.50 XAF.", "en")).toBe("In 2026, 14 files; on 03/07/2026 and 1,234.50 XAF.");

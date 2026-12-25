@@ -24,7 +24,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
-import { tn, tr, tv } from "@/lib/i18n";
+import { screenLang, tn, tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -40,7 +40,7 @@ export function BatchTab() {
   const toast = useToast();
   const [search, setSearch] = React.useState("");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
-  const [lang, setLang] = React.useState<Lang>("en");
+  const [lang, setLang] = React.useState<Lang>(screenLang);
   const [busy, setBusy] = React.useState(false);
   /** The row a Copy or Send is running on, so only that row's buttons wait. */
   const [rowBusy, setRowBusy] = React.useState<string | null>(null);

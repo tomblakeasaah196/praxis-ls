@@ -163,7 +163,7 @@ export function ZohoConnectForm({
             <Input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@yourcompany.com"
+              placeholder={tr("you@yourcompany.com")}
               type="email"
               autoComplete="off"
               disabled={retrying}

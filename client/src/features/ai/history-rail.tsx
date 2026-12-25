@@ -219,6 +219,7 @@ export function AiHistoryRail({
       defaultValue: c.title || "",
       // Not "required": clearing it is a real intention, and it restores the
       // derived title rather than leaving a blank row.
+      optional: true,
       hint: tr("Leave it empty to go back to the first thing you asked."),
       confirmLabel: tr("Rename"),
     });

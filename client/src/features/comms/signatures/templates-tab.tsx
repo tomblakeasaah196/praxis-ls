@@ -51,7 +51,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { useDeepLinkEdit, useFieldHighlight } from "@/lib/use-url-tab";
 import { useToast } from "@/components/ui/toast";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -175,7 +175,7 @@ function NoticesModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const [lang, setLang] = React.useState<Lang>("en");
+  const [lang, setLang] = React.useState<Lang>(screenLang);
   const [form, setForm] = React.useState<api.SignatureNotices | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);

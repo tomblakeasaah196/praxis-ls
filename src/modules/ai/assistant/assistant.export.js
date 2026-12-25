@@ -30,7 +30,7 @@
 
 const { sheetName: safeSheetName } = require("../../../services/spreadsheet");
 const { currencies } = require("@praxis/shared");
-const { commaIsDecimal, numberIn } = require("@praxis/shared/text/number-text");
+const { readColumn } = require("@praxis/shared/text/number-text");
 const {
   buildAnswerWorkbook,
   undash,
@@ -62,12 +62,12 @@ const MAX_COLS = 60;
  * other letters in it stays text. A document reference like "SBX-2026-0001" must
  * never become -20260001, and a date must not silently become a serial.
  */
-function coerce(raw, comma) {
+function coerce(raw, reader) {
   const v = String(raw ?? "").trim();
   if (!v) return "";
   // Strip markdown emphasis the model uses on total rows.
   const bare = v.replace(/^\*\*(.*)\*\*$/, "$1").trim();
-  const read = numberIn(bare, comma ?? commaIsDecimal([bare]));
+  const read = (reader || readColumn([bare]))(bare);
   if (!read) return bare;
   return read.unit === "%" ? read.value / 100 : read.value;
 }
@@ -89,12 +89,13 @@ function cleanCell(raw) {
   return /^[-\u2012-\u2015]$/.test(v) ? "" : v;
 }
 
-/** A row the model already totals: its first cell is bold or says so. */
-const TOTAL_ROW = /^(?:grand\s+)?(?:sub-?\s*)?totals?\b|^sous-total|^net\b/i;
+/** A row the model already totals: its first cell is bold or says so. Adding a
+ *  Total under « Montant total » or « Reste à payer » would count it twice. */
+const TOTAL_ROW = /^(?:grand\s+)?(?:sub-?\s*)?totals?\b|^sous[-\s]total|^totaux\b|\btotal$|^net\b|^balance due\b|^solde\b|^reste\s+(?:[àa]\s+payer|d[ûu])|^(?:ensemble|cumul)$/i;
 
 /** A column that holds codes, not quantities: an account number or a year
  *  summed is nonsense, and "411000" printed "411,000" is a corrupted code. */
-const CODE_HEADER = /\b(?:account|compte|code|ref|reference|r[ée]f[ée]rence|no|number|num[ée]ro|n°|id|phone|t[ée]l[ée]phone|rib|iban|niu|rccm|year|ann[ée]e|exercice|fy)\b/i;
+const CODE_HEADER = /(?<![\p{L}\p{N}])(?:account|compte|code|r[ée]f(?:[ée]rence)?|no|number|num[ée]ro|n[°º]|id|phone|t[ée]l(?:[ée]phone)?|mobile|contact|matricule|rib|iban|niu|rccm|year|ann[ée]e|exercice|fy)(?![\p{L}\p{N}])/iu;
 
 /** dd/mm/yyyy (the way this product writes a date) or ISO, to ISO. */
 function isoDay(v) {
@@ -112,8 +113,8 @@ function isoDay(v) {
 }
 
 /** "19.25%", « 19,25 % » or "(5%)" in percentage POINTS, which is what the builder takes. */
-function percentPoints(v, comma) {
-  const read = numberIn(v, comma);
+function percentPoints(v, reader) {
+  const read = reader(v);
   return read && read.unit === "%" ? read.value : null;
 }
 
@@ -128,12 +129,13 @@ function currencyOf(header, cells, context) {
     const base = context && context.baseCurrency;
     return base === "XAF" || base === "XOF" ? base : "XAF";
   };
+  if (/\u20ac/.test(String(header))) return "EUR";
   for (const word of String(header).toUpperCase().split(/[^A-Z]+/)) {
     if (word.length === 3 && known(word)) return word;
     if (word === "FCFA" || word === "CFA") return cfa();
   }
   const suffixes = new Set(
-    cells.map((c) => (/\s([A-Z]{3}|FCFA)$/.exec(c) || [])[1]).filter(Boolean),
+    cells.map((c) => (readColumn([c])(c) || {}).unit).filter((u) => u && u !== "%"),
   );
   if (suffixes.size === 1) {
     const [code] = suffixes;
@@ -148,24 +150,24 @@ function currencyOf(header, cells, context) {
  * comes with its reader, which returns null for a cell that does not fit.
  *
  * The column says what its comma is: one "1 250,50" or "19,25 %" makes it the
- * decimal mark for all of them, one "1,250,000" makes it the grouping. Where
- * nothing settles it, `lang` does.
+ * decimal mark for all of them, one "1,250,000" makes it the grouping, and so
+ * does an amount of money ("950,000 XAF"). Where nothing settles it, `lang` does.
  */
 function inferColumn(header, cells, context, lang) {
   const filled = cells.filter(Boolean);
   if (!filled.length) return { type: "text" };
-  const comma = commaIsDecimal(filled, lang === "fr");
-  const asPoints = (v) => percentPoints(v, comma);
+  const currency = currencyOf(header, filled, context);
+  const reader = readColumn(filled, { header, french: lang === "fr", money: !!currency });
+  const asPoints = (v) => percentPoints(v, reader);
   /** coerce() as a reader: the number, or null when the cell is not one. */
   const asNumber = (v) => {
-    const n = coerce(v, comma);
+    const n = coerce(v, reader);
     return typeof n === "number" ? n : null;
   };
   if (filled.every((c) => asPoints(c) !== null)) return { type: "percent", read: asPoints };
   if (filled.every((c) => isoDay(c) !== null)) return { type: "date", read: isoDay };
-  const numbers = filled.map((c) => coerce(c, comma));
+  const numbers = filled.map((c) => coerce(c, reader));
   if (numbers.every((n) => typeof n === "number")) {
-    const currency = currencyOf(header, filled, context);
     if (currency) return { type: "money", currency, read: asNumber };
     // A code column is text however numeric it looks; so is anything with a
     // leading zero, which a number would drop.

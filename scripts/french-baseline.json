@@ -177,9 +177,6 @@
   "Fwd: ${…}",
   "Re: ${…}"
  ],
- "client/src/features/comms/mail-setup-wizard.tsx": [
-  "YourCo Billing"
- ],
  "client/src/features/comms/setup/my-mailbox.tsx": [
   "Ada Lovelace"
  ],
@@ -2186,19 +2183,6 @@
   "New Bank Account",
   "No accounts yet",
   "No corporate entities yet. Create one under Master Data."
- ],
- "client/src/features/settings/calls-page.tsx": [
-  "Empty keeps them with the conversation. {{min}} to {{max}} d… #52fe9fe1",
-  "Keep Recordings for (Days)",
-  "Keep Transcripts for (Days)",
-  "My Preference",
-  "No call relay is configured",
-  "Removes steady background noise (engines, forklifts, a loadi… #5f076865",
-  "Summaries still arrive in the app, without an email or a push.",
-  "The call recording feature must also be on for your company.",
-  "This deployment has no relay server set up yet, so relay-onl… #e2797049",
-  "Without the call relay set up, calls will not connect.",
-  "Your personal preference could not be read: the company defa… #c01119ce"
  ],
  "client/src/features/settings/currencies.tsx": [
   "(manual override)",

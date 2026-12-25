@@ -67,6 +67,10 @@ describe("in French", () => {
     expect(plain(statusWords("Reading open work orders"))).toMatch(/^Lecture : /);
     expect(statusWords("Writing the answer")).toBe("Rédaction de la réponse");
     expect(plain(stepWords("Read clients (status: IN_PROGRESS): 4 records"))).toBe("Lecture : clients (statut : En cours), 4 résultats");
+    // A period is not the « Nouveau statut » a card's "to" is, and a filter of
+    // two words finds its French too.
+    expect(plain(stepWords("Read clients (from: 2026-12-01, to: 2026-12-31): 2 records"))).toBe("Lecture : clients (du 01/12/2026, au 31/12/2026), 2 résultats");
+    expect(plain(stepWords("Read clients (sub family: PAYROLL): 2 records"))).toMatch(/sous-famille : /);
   });
 
   it("says why there is no answer, and leaves a real one as the assistant wrote it", () => {

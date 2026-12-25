@@ -7,7 +7,8 @@
  * `ai-words.fr.json`: what Praxis can DO (actions, an infinitive), what it can
  * READ (reads, a noun), the card's FIELDS (by field, or by action and field
  * where one word means two things) and its CHOICES (by field, or action and
- * field). A jest test reads the live catalogue and fails when one is missing
+ * field). A table has its COLUMNS and, for the codes in it that read otherwise
+ * than anywhere else in the app, its VALUES. A jest test reads the live catalogue and fails when one is missing
  * (tests/unit/ai-action-french.test.js), so a new action comes with its French.
  *
  * Kept out of i18n-dict.ts, which every screen loads, like the emoji names: only
@@ -25,6 +26,7 @@ const READS = FR.reads as Record<string, string>;
 const FIELDS = FR.fields as Record<string, string>;
 const CHOICES = FR.choices as Record<string, Record<string, string>>;
 const COLUMNS = FR.columns as Record<string, string>;
+const VALUES = FR.values as Record<string, string>;
 
 const inFrench = () => screenLang() === "fr";
 const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase(currentLocale()) + s.slice(1);
@@ -103,7 +105,7 @@ export function fieldsInWords(
   );
 }
 
-/** "status: IN_PROGRESS, from: 2026-12-01" as « statut : En cours, du : 01/12/2026 ». */
+/** "status: IN_PROGRESS, from: 2026-12-01" as « statut : En cours, du 01/12/2026 ». */
 function filterWords(filters: string): string {
   return filters
     .split(/, (?=[a-z][a-z0-9 ]*: )/)
@@ -112,7 +114,6 @@ function filterWords(filters: string): string {
       if (at === -1) return f;
       const key = f.slice(0, at);
       const value = f.slice(at + 2);
-      const label = FIELDS[key.replace(/ /g, "_")] ?? tr(upperFirst(key));
       const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
       const said = day
         ? `${day[3]}/${day[2]}/${day[1]}`
@@ -120,7 +121,10 @@ function filterWords(filters: string): string {
           ? tr("Yes").toLowerCase()
           : value === "false"
             ? tr("No").toLowerCase()
-            : enumLabel(value);
+            : (VALUES[upperFirst(value.toLowerCase().replace(/_/g, " "))] ?? enumLabel(value));
+      // A period: « du 01/12/2026, au 31/12/2026 ». On a card "to" is a new status.
+      if (day && (key === "from" || key === "to")) return `${key === "from" ? "du" : "au"} ${said}`;
+      const label = FIELDS[key.replace(/ /g, "_")] ?? trWords(upperFirst(key));
       return `${label.charAt(0).toLowerCase()}${label.slice(1)} : ${said}`;
     })
     .join(", ");
@@ -195,7 +199,7 @@ export function codeWords(column: string, value: string): string {
   // A list inside a cell, counted by the server: "3 items".
   const items = /^(\d+) items$/.exec(value);
   if (items) return tn(Number(items[1]), "{{n}} item", "{{n}} items");
-  return CODE_COLUMN.test(column) ? trWords(value) : value;
+  return CODE_COLUMN.test(column) ? (CHOICES[column]?.[value] ?? VALUES[value] ?? trWords(value)) : value;
 }
 
 /**
