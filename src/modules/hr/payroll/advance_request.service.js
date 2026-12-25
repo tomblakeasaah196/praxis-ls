@@ -103,6 +103,7 @@ async function tellHr(client, r) {
       category: "approvals",
       title: `${r.employee_name} asked for a salary advance`,
       body: `${moneyText(r.amount, r.currency)} over ${r.instalments} month${Number(r.instalments) === 1 ? "" : "s"}, signed. It needs your approval.`,
+      fr: { body: `${moneyText(r.amount, r.currency || "XAF", "fr")} sur ${r.instalments} mois. La demande est signée et attend votre accord.` },
       about: { person: r.employee_name },
       entityRef: ref(r.salary_advance_request_id),
       url: "/hr/payroll?tab=deductions",
@@ -115,7 +116,7 @@ async function tellHr(client, r) {
   }
 }
 
-async function tellEmployee(client, r, { eventTypeKey, title, body }) {
+async function tellEmployee(client, r, { eventTypeKey, title, body, fr }) {
   try {
     const { rows } = await client.query(
       "SELECT user_id FROM app_user WHERE employee_id = $1 AND status = 'ACTIVE'",
@@ -127,6 +128,7 @@ async function tellEmployee(client, r, { eventTypeKey, title, body }) {
       category: "approvals",
       title,
       body,
+      fr,
       entityRef: ref(r.salary_advance_request_id),
       url: "/workspace/my-hr?tab=pay",
       ...approvalDelivery(client, ref(r.salary_advance_request_id)),
@@ -400,11 +402,7 @@ async function approve(client, { id, actor = {} }) {
     });
     payment = await askFinance(client, plan.salary_advance_id, actor);
   });
-  const lang = (await doc.readerLanguage(client, r.employee_id)) || "en";
-  await tellEmployee(client, r, {
-    eventTypeKey: EVENTS.APPROVED,
-    ...approvedNotice(r, lang),
-  });
+  await tellEmployee(client, r, { eventTypeKey: EVENTS.APPROVED, ...approvedNotice(r, "en"), fr: approvedNotice(r, "fr") });
   return { ...present(await repo.get(client, id)), payment };
 }
 
@@ -429,7 +427,8 @@ async function askFinance(client, advanceId, actor) {
 }
 
 /**
- * The approval as its employee reads it: their language, the month in words (PAY-32).
+ * The approval as its employee reads it, the month in words (PAY-32). Both
+ * languages are stored; their screen and their phone show their own (WSP-03).
  * @french:keep both languages are written here
  */
 function approvedNotice(r, lang) {
@@ -468,7 +467,10 @@ async function decline(client, { id, reason, actor = {} }) {
       before: { status: r.status }, after: { status: "DECLINED", decline_reason: why },
     });
   });
-  await tellEmployee(client, r, { eventTypeKey: EVENTS.DECLINED, title: "Your salary advance was declined", body: why });
+  await tellEmployee(client, r, {
+    eventTypeKey: EVENTS.DECLINED, title: "Your salary advance was declined", body: why,
+    fr: { title: "Votre avance sur salaire est refusée", body: why },
+  });
   return present(await repo.get(client, id));
 }
 

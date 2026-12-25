@@ -58,6 +58,8 @@ type ApprovalTask = {
   open_url?: string | null;
   /** What the record calls itself: "Client · Probe SARL · Status: Draft to Active". */
   subject?: string | null;
+  /** The same in French, empty on a change asked for before 15795. */
+  subject_fr?: string | null;
   /** The record's number or name when the server read it ("SLAS-CST-2026-0004",
    *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
   entity_label?: string | null;

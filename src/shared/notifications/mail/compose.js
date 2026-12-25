@@ -53,8 +53,8 @@ const dialled = (v) => {
   return /^\+?\d{6,15}$/.test(digits) ? digits : "";
 };
 
-/** "de Paul", "d'Ama": French elides before a vowel. */
-const deFr = (name) => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(name) ? `d'${name}` : `de ${name}`);
+/** "de Paul", "d'Ama", "d'Yvette", "de Yannick": French elides before a vowel, and a y with one after it is not one. */
+const deFr = (name) => (/^([aeiouàâäéèêëîïôöùûü]|y(?![aeiou]))/i.test(name) ? `d'${name}` : `de ${name}`);
 
 /**
  * The first line whose every placeholder has a value.
@@ -174,6 +174,76 @@ function valuesOf({ about, card, record, noun, unit, k }) {
 const pick = (o, keys) => Object.fromEntries(keys.filter((x) => o[x] !== undefined).map((x) => [x, o[x]]));
 
 /**
+ * What an alert says in one language: its headline, its sentence, the words
+ * somebody wrote, and everything those were chosen from. The email and the bell
+ * both start here, so they cannot tell two stories.
+ *
+ * `inApp`: read by somebody signed in, so a private alert holds nothing back that
+ * its English line shows. Hiding the details is for a mailbox (`private`).
+ */
+function tell({ alert, lang, tz, now = new Date(), inApp = false }) {
+  const k = kit(lang, tz, now);
+  const key = alert.eventTypeKey || "";
+  const record = alert.record || null;
+  const said = alert.about || {};
+  const hidden = !inApp && Boolean((WORDS[key] && WORDS[key].private) || records.isPrivate(alert.entityRef));
+  const about = hidden ? pick(said, KEPT) : said;
+  const card = records.card(record, k, about);
+  const noun = card.noun || records.nounOf(alert.entityRef, about.label);
+  const words = wordsFor(key, [about.variant, card.variant]);
+  const values = valuesOf({ about, card, record, noun, unit: words && words.unit, k });
+  // What the producer said itself, for an event nobody wrote words for: its own
+  // French when it gave one.
+  const own = k.lang === "fr" && alert.titleFr ? { title: alert.titleFr, body: alert.bodyFr } : alert;
+
+  // Private keeps even that back: it says only that there is something to read.
+  const heading = clamp((words && choose(words.head, values, k))
+    || (hidden ? k.say(["There is something for you to read", "Vous avez quelque chose à lire"]) : text(own.title)), 160);
+  const sentence = [words && choose(words.lead, values, k), words && choose(words.also, values, k)].filter(has).join(" ")
+    || (words || hidden ? "" : String(own.body || ""));
+  const quoted = hidden ? "" : String(about.text || about.note || (words && usesReason(words.lead) ? card.reason || "" : "")).trim();
+  return { k, about, hidden, card, noun, words, values, heading, sentence, quoted };
+}
+
+/** A meeting's day, hours and place when the producer or the record has them; else the record's own figure. */
+function appointment({ about, card, k }) {
+  const tile = about.start ? k.tile(about.start, about.end) : null;
+  return tile ? { kind: "when", ...tile, note: text(about.place) } : card.hero;
+}
+
+const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
+const digits = (s) => String(s || "").replace(/\D/g, "");
+const ended = (s) => (/[.!?…:]$/.test(s) ? s : `${s}.`);
+
+/**
+ * The bell's title and the line under it, in one language, or null for an event
+ * nobody wrote words for (WSP-03).
+ *
+ * Shorter than the email and complete without it: there are no facts below, so
+ * the line first names what the headline leaves out (the number, the client, the
+ * person, when and where), then says the sentence, then what somebody wrote. The person, the
+ * amount and their words are there only when the producer's own line shows them:
+ * the bell must not say more in French than it does in English.
+ *
+ * @returns {{ title: string, body: string|null }|null}
+ */
+function bell({ alert, lang, tz, now }) {
+  const t = tell({ alert, lang, tz, now, inApp: true });
+  if (!t.words) return null;
+  const shown = flat(`${alert.title || ""} ${alert.body || ""}`);
+  const already = `${t.heading} ${t.sentence}`;
+  const planned = appointment(t);
+  const { reference, client, person, amount } = t.values;
+  const which = (t.card.line ? [t.card.line] : [reference, client, shown.includes(person) ? person : ""])
+    .concat(planned && planned.kind === "when" ? [heroLine(planned)] : [])
+    .concat(amount && digits(shown).includes(digits(amount)) ? [amount] : [])
+    .filter((v, i, all) => has(v) && !already.includes(v) && all.indexOf(v) === i);
+  const wrote = t.quoted && shown.includes(flat(t.quoted).slice(0, 40)) ? t.quoted : "";
+  const body = [which.length ? ended(which.join(", ")) : "", t.sentence, wrote].filter(has).join(" ");
+  return { title: t.heading, body: body ? clamp(body, 500) : null };
+}
+
+/**
  * @param {object} o
  * @param {object} o.alert     what was announced: `{ title, body, eventTypeKey, entityRef, category, linkUrl, about, record }`
  * @param {string} o.lang      the reader's language
@@ -185,31 +255,12 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((x) => o[x] !== undefin
  * @returns the frame's own options (services/mail-layout.js), and `subject`
  */
 function compose({ alert, lang, tz, origin = null, company = "", why = "preference", now = new Date() }) {
-  const k = kit(lang, tz, now);
-  const key = alert.eventTypeKey || "";
-  const record = alert.record || null;
-  const said = alert.about || {};
-  const hidden = Boolean((WORDS[key] && WORDS[key].private) || records.isPrivate(alert.entityRef));
-  const about = hidden ? pick(said, KEPT) : said;
-  const card = records.card(record, k, about);
-  const noun = card.noun || records.nounOf(alert.entityRef, about.label);
-  const words = wordsFor(key, [about.variant, card.variant]);
-  const values = valuesOf({ about, card, record, noun, unit: words && words.unit, k });
-
-  // An event nobody wrote words for keeps the producer's own line, unless it is
-  // private: then it says only that there is something to read.
-  const heading = clamp((words && choose(words.head, values, k))
-    || (hidden ? k.say(["There is something for you to read", "Vous avez quelque chose à lire"]) : text(alert.title)), 160);
-  const sentence = [words && choose(words.lead, values, k), words && choose(words.also, values, k)].filter(has).join(" ")
-    || (words || hidden ? "" : String(alert.body || ""));
+  const { k, about, hidden, card, noun, words, values, heading, sentence, quoted } = tell({ alert, lang, tz, now });
 
   // The words somebody wrote come before a figure: they are why it was sent. The
   // figure they push aside becomes the first row of the facts.
-  const quoted = hidden ? "" : String(about.text || about.note || (words && usesReason(words.lead) ? card.reason || "" : "")).trim();
   const quote = quoted ? { kind: "quote", text: clamp(quoted, 900), by: text(about.textBy) } : null;
-  const tile = about.start ? k.tile(about.start, about.end) : null;
-  const planned = tile && { kind: "when", ...tile, note: text(about.place) };
-  const drawn = planned || card.hero;
+  const drawn = appointment({ about, card, k });
   const hero = quote || drawn;
   const person = reach(contactOf(about, card), k, { buttons: Boolean(words && words.contact) && !hidden });
   const facts = [
@@ -257,4 +308,4 @@ function contactOf(about, card) {
   return { name: by.name || (card.contact && card.contact.name), email: by.email || (card.contact && card.contact.email), phone: by.phone || (card.contact && card.contact.phone) };
 }
 
-module.exports = { compose, choose, KEPT, PREFERENCES_PATH };
+module.exports = { compose, bell, choose, KEPT, PREFERENCES_PATH };

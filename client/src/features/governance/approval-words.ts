@@ -3,7 +3,7 @@ import { daysText, leaveKindLabel, periodText } from "@/features/hr/leave-model"
 import { humanizeRef } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { recordKind, recordLabel } from "@/lib/record-label";
-import { subjectWords } from "@/lib/server-words";
+import { subjectOf } from "@/lib/server-words";
 
 export type ApprovalRecord = {
   entity_ref?: string | null;
@@ -14,6 +14,7 @@ export type ApprovalRecord = {
   leave_type?: string | null;
   leave_days?: number | string | null;
   subject?: string | null;
+  subject_fr?: string | null;
   entity_label?: string | null;
   raised_by_name?: string | null;
 };
@@ -29,7 +30,7 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
     return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
   }
   // A master-data change names the record and the change (audit A-05).
-  if (r.subject) return { title: subjectWords(r.subject), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
+  if (r.subject) return { title: subjectOf(r), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
   if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };

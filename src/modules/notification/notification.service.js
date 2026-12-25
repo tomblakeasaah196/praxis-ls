@@ -271,7 +271,7 @@ async function noticeDeviceLapse(client, userId) {
  */
 async function deliverOutbound(client, { recipients, notification }) {
   const {
-    title, body = null, isSecurity = false,
+    title, body = null, titleFr = null, bodyFr = null, isSecurity = false,
     url = "/notifications", tag, renotify = false, requireInteraction = false,
     urgency = "normal", data = null, actions = null, emailFallback = false,
     emailWhy = isSecurity ? "security" : "preference",
@@ -295,8 +295,12 @@ async function deliverOutbound(client, { recipients, notification }) {
     : new Map();
 
   const on = onceFor(client);
-  // What a phone shows somebody who reads French. Asked for only when there is a phone.
-  const fr = async () => alertMail.pushInFrench({ notification, tz: (await on()).tz });
+
+  // The phone speaks the language each reader has the app in (WSP-03). English
+  // when it cannot be read: the alert matters more than its language.
+  const inFrench = titleFr && typeof repo.frenchReaders === "function"
+    ? (await Promise.resolve(repo.frenchReaders(client, list.map((r) => r.userId || r.user_id))).catch(() => null)) || new Set()
+    : new Set();
 
   let pushed = 0;
   let emailed = 0;
@@ -314,7 +318,8 @@ async function deliverOutbound(client, { recipients, notification }) {
       ? { sent: 0, reason: "suppressed by preference" }
        
       : await deliverPush(client, {
-        userId, title, body, fr, url, tag, renotify, urgency,
+        userId, url, tag, renotify, urgency,
+        ...(inFrench.has(userId) ? { title: titleFr, body: bodyFr } : { title, body }),
         // The recipient's own answer wins over the notification's blanket one.
         // `requireInteraction` used to be "HIGH priority" for everybody; it is
         // now "this person asked to be interrupted by this category", which is
@@ -576,8 +581,11 @@ function announce(recipients, notification, inserted) {
       const r = byUser.get(row.user_id);
       send(row.user_id, {
         notification_id: row.notification_id,
+        // Both languages: the tab says it in the one its screen is in.
         title: notification.title,
         body: notification.body ?? null,
+        title_fr: notification.titleFr ?? null,
+        body_fr: notification.bodyFr ?? null,
         priority: notification.priority ?? "NORMAL",
         category: notification.category ?? null,
         link_url: notification.linkUrl ?? null,
@@ -635,12 +643,18 @@ async function claimEmailWindow(key, seconds) {
  * What the alert's email needs beyond the title and the line: the record's facts
  * and what the producer knows (`about`; the list is in shared/notifications/mail/
  * compose.js). Read here, on the producer's connection, once for the whole
- * fan-out, and only when somebody may be emailed.
+ * fan-out, and only when somebody may be emailed or there are French words to
+ * choose (`factsOf`: the two ask for the same reading, which is done once).
  */
-async function mailParts(client, recipients, { entityRef, about, emailFallback, isSecurity, asked, mail = null }) {
+function factsOf(client, { entityRef, about }) {
+  let read = null;
+  return () => (read = read || alertMail.gather(client, { entityRef, about }));
+}
+
+async function mailParts(recipients, { facts, emailFallback, isSecurity, asked, mail = null }) {
   if (mail || !recipients.some((r) => r.email || emailFallback)) return {};
   return {
-    ...(await alertMail.gather(client, { entityRef, about })),
+    ...(await facts()),
     emailWhy: isSecurity ? "security" : asked ? "asked" : "preference",
   };
 }
@@ -649,7 +663,7 @@ async function notifyMany(client, userIds, {
   eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null,
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, force = false, ctx = {},
-  silentFor = [], emailOnceEvery = null, confirmCommitted = false, about = null,
+  silentFor = [], emailOnceEvery = null, confirmCommitted = false, about = null, fr = null,
 } = {}) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   if (ids.length === 0 || !title) return 0;
@@ -679,8 +693,10 @@ async function notifyMany(client, userIds, {
   // 2. one INSERT for all in-app rows.
   const inAppUsers = ids.filter(wantsInApp);
   const { linkUrl, pushUrl } = resolveDestination({ url, entityRef });
+  const facts = factsOf(client, { entityRef, about });
+  const french = await alertMail.inFrench(client, { eventTypeKey, title, body, entityRef }, { fr, facts });
   const inserted = await repo.insertForUsers(client, inAppUsers, {
-    eventTypeKey, title, body, entityRef, priority, category: cat, linkUrl,
+    eventTypeKey, title, body, entityRef, priority, category: cat, linkUrl, ...french,
   });
 
   // 3. the badge number each recipient's phone should show, one query. Read
@@ -713,13 +729,13 @@ async function notifyMany(client, userIds, {
   })).filter((r) => r.email || r.push);
 
   const notification = {
-    title, body, category: cat, isSecurity, priority, linkUrl,
+    title, body, ...french, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
     data: pushData, actions, emailFallback, eventTypeKey, entityRef,
     // `confirmCommitted`, as in `notify`: one of the rows is enough, because
     // they are written by one INSERT and appear together or not at all.
     confirmNotificationId: confirmCommitted && inserted.length ? inserted[0].notification_id : null,
-    ...(await mailParts(client, recipients, { entityRef, about, emailFallback, isSecurity, asked: forced })),
+    ...(await mailParts(recipients, { facts, emailFallback, isSecurity, asked: forced })),
   };
 
   // Live first: the people with the app open should learn about this before the
@@ -796,7 +812,7 @@ async function notify(client, {
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, forceEmail = false,
   force = false, ctx = {}, emailOnceEvery = null, confirmCommitted = false, inAppOnly = false,
-  mail = null, about = null,
+  mail = null, about = null, fr = null,
 } = {}) {
   if (!userId || !title) return null;
   const cat = category || categoryFor(eventTypeKey);
@@ -814,9 +830,11 @@ async function notify(client, {
   // exactly one producer today: a raised task blockage (13975), where "one
   // hold nobody noticed" costs more than every unwanted alert combined. New
   // callers should earn the same bar before reaching for it.
+  const facts = factsOf(client, { entityRef, about });
+  const french = await alertMail.inFrench(client, { eventTypeKey, title, body, entityRef }, { fr, facts });
   let inApp = null;
   if (force || isSecurity || (await repo.isChannelEnabled(client, userId, "IN_APP", cat))) {
-    inApp = await repo.insertForUser(client, { userId, eventTypeKey, title, body, entityRef, priority, category: cat, linkUrl });
+    inApp = await repo.insertForUser(client, { userId, eventTypeKey, title, body, entityRef, priority, category: cat, linkUrl, ...french });
   }
 
   // The recipient's badge number, read after the insert so it counts this one.
@@ -871,7 +889,7 @@ async function notify(client, {
     || (await claimEmailWindow(`${emailOnceEvery.key}:${userId}`, emailOnceEvery.seconds || 900)));
   const recipients = [{ userId, email: emailNow, push: Boolean(inApp) || isSecurity, badgeCount, interrupt }];
   const notification = {
-    title, body, category: cat, isSecurity, priority, linkUrl,
+    title, body, ...french, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
     data: pushData, actions, emailFallback, eventTypeKey, entityRef,
     // `mail`: the producer's own email, when one title and one line are not
@@ -882,8 +900,8 @@ async function notify(client, {
     // committed. Queued from inside that transaction, the push could otherwise
     // ring a phone about an approval that was then rolled back.
     confirmNotificationId: confirmCommitted && inApp ? inApp.notification_id : null,
-    ...(await mailParts(client, inAppOnly && !isSecurity && !force ? [] : recipients, {
-      entityRef, about, emailFallback, isSecurity, mail, asked: force || forceEmail === true,
+    ...(await mailParts(inAppOnly && !isSecurity && !force ? [] : recipients, {
+      facts, emailFallback, isSecurity, mail, asked: force || forceEmail === true,
     })),
   };
 

@@ -212,6 +212,7 @@ async function tellResponded(client, { review, agree, comment = null, actor = {}
         agree,
         comment,
       }),
+      fr: { body: `${review.cycle_name ? `Son évaluation pour ${review.cycle_name}.` : "Son évaluation."}${!agree && String(comment || "").trim() ? ` Son commentaire\u00a0: ${String(comment).trim()}` : ""}` },
       entityRef: `appraisal_review:${review.appraisal_review_id}`,
       url: HR_URL,
       // What they wrote is about a person's work: it is read in Praxis, never in
@@ -238,6 +239,7 @@ async function tellAnswered(client, { review, answer, changed = 0, actor = {} })
       eventTypeKey: EVENTS.ANSWERED,
       title: "Your disagreement was answered",
       body: describeAnswered({ cycleName: review.cycle_name, answer, changed }),
+      fr: { body: `${review.cycle_name ? `Votre évaluation pour ${review.cycle_name}.` : "Votre évaluation."}${changed ? " Vos notes ont été modifiées." : ""} La réponse\u00a0: ${String(answer || "").trim()}` },
       entityRef: `appraisal_review:${review.appraisal_review_id}`,
       url: MY_REVIEWS_URL,
       about: { title: review.cycle_name },

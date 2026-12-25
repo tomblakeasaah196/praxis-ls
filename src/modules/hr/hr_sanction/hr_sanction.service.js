@@ -47,6 +47,16 @@ const TYPE_WORD = {
   WARNING: "warning", REPRIMAND: "reprimand", SUSPENSION: "suspension",
   DEMOTION: "demotion", DISMISSAL: "dismissal", FINE: "fine",
 };
+const TYPE_WORD_FR = {
+  WARNING: "avertissement", REPRIMAND: "blâme", SUSPENSION: "suspension",
+  DEMOTION: "rétrogradation", DISMISSAL: "licenciement", FINE: "amende",
+};
+
+/** "Avertissement": the sanction's kind, to open a line. */
+const typeFr = (row) => {
+  const w = TYPE_WORD_FR[row.type] || "sanction";
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 
 /**
  * May this actor make a serious sanction take effect on their own? The CEO
@@ -94,11 +104,12 @@ async function approvers(client) {
   return rows.map((r) => r.user_id);
 }
 
-const tellEmployee = async (client, row, { event = events.CREATED, title = null, body = row.reason } = {}) =>
+const tellEmployee = async (client, row, { event = events.CREATED, title = null, body = row.reason, fr = null } = {}) =>
   notify(client, await employeeUsers(client, row.employee_id), {
     eventTypeKey: event,
     title: title || `A ${TYPE_WORD[row.type] || "sanction"} was recorded on your file`,
     body,
+    fr: fr || { title: `Une décision est ajoutée à votre dossier\u00a0: ${TYPE_WORD_FR[row.type] || "sanction"}`, body: row.reason },
     entityRef: ref(row.hr_sanction_id),
     url: MY_DISCIPLINE,
   }, "the employee");
@@ -171,6 +182,7 @@ async function announceDecision(client, row, { waits, actor }) {
     priority: "HIGH",
     title: `A ${TYPE_WORD[row.type]} for ${who} needs your approval`,
     body: row.reason,
+    fr: { body: `${typeFr(row)}. ${row.reason || ""}`.trim() },
     about: { person: rows[0] && rows[0].full_name },
     entityRef: ref(row.hr_sanction_id),
     url: `/hr/discipline?sanction=${row.hr_sanction_id}`,
@@ -314,6 +326,7 @@ async function decide(client, { id, approve, note = null, actor }) {
         category: "approvals",
         title: approve ? `The ${TYPE_WORD[row.type]} you recorded was approved` : `The ${TYPE_WORD[row.type]} you recorded was declined`,
         body: note || row.reason,
+        fr: { body: `${typeFr(row)}. ${note || row.reason || ""}`.trim() },
         entityRef: ref(id),
         url: `/hr/discipline?sanction=${id}`,
         ...approvalDelivery(client, ref(id)),
@@ -358,6 +371,10 @@ async function lift(client, { id, actor }) {
       event: events.LIFTED,
       title: `Your ${TYPE_WORD[row.type] || "sanction"} was lifted`,
       body: `It ended on ${dayFirst(row.end_date)}. It stays on your file as lifted.`,
+      fr: {
+        title: `Une décision de votre dossier est levée\u00a0: ${TYPE_WORD_FR[row.type] || "sanction"}`,
+        body: `Elle a pris fin le ${dayFirst(row.end_date)}. Elle reste dans votre dossier, marquée comme levée.`,
+      },
     });
     return row;
   });
@@ -375,6 +392,7 @@ async function endSuspensions(client) {
     await tellEmployee(client, row, {
       event: events.ENDED, title: "Your suspension has ended",
       body: `Its last day was ${dayFirst(row.end_date)}. You are expected back at work.`,
+      fr: { title: "Votre suspension est terminée", body: `Son dernier jour était le ${dayFirst(row.end_date)}. Vous reprenez le travail.` },
     });
   }
   return over.length;

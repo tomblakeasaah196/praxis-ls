@@ -51,6 +51,14 @@ describe("notification pop-ups", () => {
     expect(opened).toEqual(["/hr/leave"]);
   });
 
+  it("says a line of two on one, a dot between them", () => {
+    view(0);
+    act(() => {
+      popUp?.({ notification_id: "n9", title: "Awa gave you a task", body: "Clear the container\nDue 05/12/2026 at 17:00", link_url: "/hr/leave", interrupt: false });
+    });
+    expect(screen.getByText("Awa gave you a task: Clear the container · Due 05/12/2026 at 17:00")).toBeTruthy();
+  });
+
   it("does not pop a chat message up over the conversation it belongs to (WhatsApp, 8 Dec 2026)", () => {
     const close = markConversationOpen("g1");
     try {

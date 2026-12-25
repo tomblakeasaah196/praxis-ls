@@ -27,7 +27,7 @@ import { tenant } from "./api-client";
 import { tr, tv } from "./i18n";
 import { notificationLink } from "./notification-link";
 import { isConversationOnScreen } from "./open-conversation";
-import { alertWords } from "./server-words";
+import { alertOf } from "./server-words";
 import { useCanOpenRoute } from "./route-access";
 import { playOnce, tierFor } from "./notif-sound";
 import type { LiveNotification } from "./use-live-notifications";
@@ -38,7 +38,7 @@ export const NOTIFICATION_ARRIVED_EVENT = "praxis:notification-arrived";
 
 export type PopUpNotification = Pick<
   LiveNotification,
-  "notification_id" | "title" | "body" | "link_url" | "entity_ref" | "event_type_key" | "priority" | "interrupt"
+  "notification_id" | "title" | "body" | "title_fr" | "body_fr" | "event_type_key" | "link_url" | "entity_ref" | "priority" | "interrupt"
 >;
 
 /** How many the catch-up shows at once: a mail sync landing twenty is a bell
@@ -78,10 +78,11 @@ export function useNotificationPopups(
       playOnce(tier, id);
       // A preview, not the whole message: the pop-up points at the thing. A
       // colon, never a dash (CLAUDE.md rule six).
-      const said = alertWords(n.title, n.body, n.event_type_key);
+      // On one line there: a dot stands between the two an alert may have.
+      const said = alertOf(n);
+      const line = said.body.replace(/\n/g, " · ");
       // One colon to a line: a French headline may already have its own.
-      const preview = !said.body ? said.title
-        : /\s: /.test(said.title) ? `${said.title}. ${said.body}` : tv("{{label}}: {{value}}", { label: said.title, value: said.body });
+      const preview = !line ? said.title : /\s: /.test(said.title) ? `${said.title}. ${line}` : tv("{{label}}: {{value}}", { label: said.title, value: line });
       toast.info(preview.length > 140 ? `${preview.slice(0, 139)}…` : preview, {
         open: target ? { label: tr("Open"), onOpen: () => openRef.current(target.url) } : undefined,
         duration: tier === "silent" ? 6_000 : 9_000,

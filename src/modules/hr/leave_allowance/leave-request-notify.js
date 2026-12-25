@@ -33,6 +33,7 @@
 
 const { logger } = require("../../../config/logger");
 const { categoryFor } = require("../../../shared/notifications/categories");
+const { quantityText } = require("../../../shared/text/figures");
 
 const MODULE = "MOD-15";
 const EVENT = "leave_allowance.created";
@@ -65,6 +66,34 @@ function describe({ employeeName, days, typeName, startsOn, endsOn, mission = fa
   const what = mission ? "a mission" : typeName || "leave";
   const dates = datesText(startsOn, endsOn);
   return span ? `${who} asked for ${span} of ${what}, ${dates}.` : `${who} asked for ${what}, ${dates}.`;
+}
+
+/** The leave types every company starts with, in French. A type a company named
+ *  itself keeps its name. */
+const TYPE_FR = {
+  "Annual leave": "congé annuel",
+  "Sick leave": "congé maladie",
+  "Unpaid leave": "congé sans solde",
+  "Compassionate leave": "congé de circonstance",
+  "Maternity leave": "congé de maternité",
+  "Paternity leave": "congé de paternité",
+  "Family events leave": "congé pour événements familiaux",
+  "Maternity extension (illness)": "prolongation de maternité (maladie)",
+  "Workers' education leave": "congé d'éducation ouvrière",
+  mission: "mission",
+};
+const typeFr = (name) => TYPE_FR[name] || name || "congé";
+const daysFr = (days) => {
+  const n = Number(days);
+  return Number.isFinite(n) && n > 0 ? `${quantityText(Math.round(n * 10) / 10, "fr")} ${n < 2 ? "jour" : "jours"}` : "";
+};
+const spanFr = (from, to) => (from && to ? (from === to ? `le ${from}` : `du ${from} au ${to}`) : "");
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What `describe` says, under a French headline that names the person. */
+function describeFr({ days, typeName, startsOn, endsOn, mission = false }) {
+  const what = capital(typeFr(mission ? "mission" : typeName));
+  return `${[what, daysFr(days), spanFr(dmy(startsOn), dmy(endsOn))].filter(Boolean).join(", ")}.`;
 }
 
 /**
@@ -111,6 +140,7 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
       eventTypeKey: EVENT,
       title: row.kind === "mission" ? "New mission request" : "New leave request",
       body,
+      fr: { body: describeFr({ days: row.days, typeName, startsOn: row.starts_on, endsOn: row.ends_on, mission: row.kind === "mission" }) },
       entityRef,
       about: { variant: row.kind === "mission" ? "mission" : null },
       category: categoryFor(EVENT),
@@ -142,6 +172,18 @@ function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note
     endedOn ? `Your ${leave}, ${dates}, now ends on ${dmy(endedOn)}.` : `Your ${leave}, ${dates}, was cancelled.`,
     money,
     note ? `Note: ${note}` : null,
+  ].filter(Boolean).join(" ");
+}
+
+/** The same facts in French, for the employee (`balance`) and for HR (no `balance`). */
+function describeCancelledFr({ typeName, startsOn, endsOn, returned, balance, note, endedOn = null }) {
+  const what = [capital(typeFr(typeName)), spanFr(dmy(startsOn), dmy(endsOn))].filter(Boolean).join(", ");
+  const back = daysFr(returned);
+  const left = balance === null || balance === undefined ? "" : daysFr(balance) || "0 jour";
+  return [
+    `${what}${endedOn ? `, se termine maintenant le ${dmy(endedOn)}` : ""}.`,
+    back && `Jours rendus\u00a0: ${back}${left ? `, solde\u00a0: ${left}` : ""}.`,
+    note && `Note\u00a0: ${note}`,
   ].filter(Boolean).join(" ");
 }
 
@@ -185,6 +227,7 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
         eventTypeKey: EVENT_CANCELLED,
         title: endedOn ? "Your leave ends early" : "Your leave was cancelled",
         body: describeCancelled({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance, note, endedOn }),
+        fr: { body: describeCancelledFr({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance, note, endedOn }) },
         entityRef,
         url: "/workspace/my-hr?tab=leave",
         about: {
@@ -210,6 +253,7 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
         eventTypeKey: EVENT_CANCELLED,
         title: endedOn ? "Leave ended early" : "Leave cancelled",
         body: [happened, span ? `${span} returned.` : null, `Note: ${note}`].filter(Boolean).join(" "),
+        fr: { body: describeCancelledFr({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance: null, note, endedOn }) },
         entityRef,
         about: { ...about, variant: endedOn ? "early" : null, person: name },
         category: categoryFor(EVENT_CANCELLED),
@@ -224,4 +268,4 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
   }
 }
 
-module.exports = { tellHr, tellCancelled, describe, describeCancelled, dmy };
+module.exports = { tellHr, tellCancelled, describe, describeFr, describeCancelled, describeCancelledFr, dmy };

@@ -2314,6 +2314,10 @@ La liste :
 Les plus récentes en premier, 25 à la fois. Sous la liste, Showing 25 of 60 compte ce que vos filtres ont
 trouvé. Appuyez sur **Load More** (« Afficher plus ») pour les suivantes.
 
+Une notification se lit dans la langue de votre écran, français ou anglais, ici, sous la cloche et sur votre
+téléphone. Ce que quelqu'un vous a écrit reste tel qu'il l'a écrit. Une notification plus ancienne peut
+rester en anglais sur un écran en français.
+
 Sur un téléphone, les onglets des sections sont en haut de la page. Les chiffres et les filtres s'empilent les
 uns sous les autres, et chaque notification est une carte, avec **Mark Read** en bas. Faites défiler au-delà
 des filtres pour les atteindre.

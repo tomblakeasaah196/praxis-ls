@@ -504,6 +504,7 @@ async function alertTeam(c, { clientId, dossier, row, kind, who = null }) {
     // wrote, not only which company.
     const line = previewOf(row) || KIND_LINE[kind] || KIND_LINE.TEXT;
     const body = who ? `${who}: ${line}` : line;
+    const lineFr = previewOf(row) || (KIND_WORDS[kind] || KIND_WORDS.TEXT)[1];
     for (const userId of ids) {
       // One notify per person: each carries its own one-a-minute claim.
       await notifications.notify(c, {
@@ -512,6 +513,11 @@ async function alertTeam(c, { clientId, dossier, row, kind, who = null }) {
         category: "clients",
         title: dossier ? `${company} · ${dossier.ref}` : company,
         body,
+        // Their name and their words: the same in French, but for what a photo is called.
+        fr: {
+          title: [(rows[0] && rows[0].name) || "Un client", dossier && dossier.ref].filter(Boolean).join(" · "),
+          body: who ? `${who}\u00a0: ${lineFr}` : lineFr,
+        },
         about: {
           by: who && !who.includes("@") ? who : null, client: rows[0] && rows[0].name, file: dossier && dossier.ref,
           text: previewOf(row) || null, textBy: who,

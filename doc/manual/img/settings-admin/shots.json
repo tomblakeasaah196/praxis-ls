@@ -51,7 +51,7 @@
   },
   "set-website": {
     "spec": "81016df51aedfa67",
-    "source": "76d4d65ca6ad719c",
+    "source": "e706989c9ac76181",
     "devices": [
       "desktop"
     ]
@@ -65,7 +65,7 @@
   },
   "set-website-phone": {
     "spec": "394944c9e61d8343",
-    "source": "76d4d65ca6ad719c",
+    "source": "e706989c9ac76181",
     "devices": [
       "phone"
     ]

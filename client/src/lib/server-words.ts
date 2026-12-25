@@ -590,8 +590,27 @@ export function alertWords(title: string, body?: string | null, event?: string |
   return { title: heading, body: standardLine(title, heading, line) ?? (parts === line ? factsLine(line) : parts) };
 }
 
-/** What an approval is about, as the server puts it: "Client · Kribi Imports · Credit limit: 50,000,000 to 75,000,000". */
-export const subjectWords = (subject: string): string => alertWords("", subject).body ?? subject;
+/** An alert as the API sends it. */
+export type SentAlert = { title?: string | null; body?: string | null; title_fr?: string | null; body_fr?: string | null; event_type_key?: string | null };
+
+/** A line may have two (a task's title, then when it is due). They stay two, with no empty one between them. */
+const linesApart = (body?: string | null): string => (body ?? "").trim().replace(/\s*\n\s*/g, "\n");
+
+/**
+ * What an alert says on screen (WSP-03). The server keeps its French beside the English when it writes it (migration
+ * 15795), so the bell, the pop-up and the phone say the same. One that has none, because it is older or nobody wrote
+ * its French there, is said from the dictionary (`alertWords`). Title and line together, never one of each.
+ */
+export function alertOf(n: SentAlert): { title: string; body: string } {
+  if (inFrench() && n.title_fr) return { title: n.title_fr, body: linesApart(n.body_fr) };
+  const said = alertWords(n.title ?? "", n.body, n.event_type_key);
+  return { title: said.title, body: linesApart(said.body) };
+}
+
+/** What an approval is about, as the server puts it: "Client · Kribi Imports · Credit limit: 50,000,000 to 75,000,000".
+ *  Its French is kept beside it too, but for one asked for before 15795. */
+export const subjectOf = (r: { subject?: string | null; subject_fr?: string | null }): string =>
+  (inFrench() && r.subject_fr) || alertWords("", r.subject).body || r.subject || "";
 
 /** "must be positive" → "Must be positive." */
 function asSentence(message: string): string {

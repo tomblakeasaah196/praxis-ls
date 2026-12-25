@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./preferences", () => ({ saveLanguagePref: vi.fn() }));
 
 import i18n, { LANG_KEY, bindLanguageOwner, chosenLang, detectLang, holdLang, pickSignInLang, setCompanyLang, setLang, type Lang } from "./i18n";
-import { chooseLanguage, followAccount, languagePresses } from "./language-sync";
+import { chooseLanguage, followAccount, followOtherWindows, languagePresses } from "./language-sync";
 import { saveLanguagePref } from "./preferences";
 import { queryClient, TENANT_KEY } from "./query-client";
 
@@ -98,6 +98,41 @@ describe("the top-bar switch", () => {
     first();
     await settle();
     expect(savePref).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the same person's other windows", () => {
+  /** What the browser tells this window when another one writes. */
+  const elsewhere = (key: string, newValue: string | null) =>
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+
+  it("take the language chosen in one of them, and save nothing themselves", () => {
+    const stop = followOtherWindows(USER);
+    elsewhere(`${LANG_KEY}.${USER}`, "fr");
+    expect(i18n.language).toBe("fr");
+    expect(savePref).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("read their lists again once the account has the choice, and not before", () => {
+    const again = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue(undefined);
+    const stop = followOtherWindows(USER);
+    elsewhere(`${LANG_KEY}.${USER}.unsaved`, "1");
+    elsewhere(`${LANG_KEY}.${USER}`, "fr");
+    expect(again).not.toHaveBeenCalled();
+    elsewhere(`${LANG_KEY}.${USER}.unsaved`, null);
+    expect(again).toHaveBeenCalledWith({ queryKey: [TENANT_KEY] });
+    stop();
+    again.mockRestore();
+  });
+
+  it("leave somebody else's choice alone, and stop listening on sign-out", () => {
+    const stop = followOtherWindows(USER);
+    elsewhere(`${LANG_KEY}.u-2`, "fr");
+    expect(i18n.language).toBe("en");
+    stop();
+    elsewhere(`${LANG_KEY}.${USER}`, "fr");
+    expect(i18n.language).toBe("en");
   });
 });
 

@@ -132,7 +132,7 @@ async function clearFor(client, ruleKey, entityRef) {
  * That is not a downgrade: the notifications service's own premise is that "the
  * row is the notification" and the other channels are the courtesy.
  */
-async function notifyOwner(client, { userId, item, words, entityRef }) {
+async function notifyOwner(client, { userId, item, message, messageFr, entityRef }) {
   if (!userId) return 0;
   try {
     const repo = require("../../modules/notification/notification.repo");
@@ -144,7 +144,9 @@ async function notifyOwner(client, { userId, item, words, entityRef }) {
       userId,
       eventTypeKey: "compliance_flag.raised",
       title: item.code ? `Supporting document needed: ${item.code}` : "Supporting document needed",
-      body: rules.proofMessage(item, { ...words, lang: await appLanguage(client, userId) }),
+      body: message,
+      titleFr: item.code ? `Pièce justificative attendue\u00a0: ${item.code}` : "Pièce justificative attendue",
+      bodyFr: messageFr,
       entityRef,
       priority: "NORMAL",
       category,
@@ -168,10 +170,11 @@ async function notifyOwner(client, { userId, item, words, entityRef }) {
  * @param {string|null} input.requesterUserId  who owes the document
  * @param {number|null} input.amount
  * @param {string} [input.docLabel]      human noun for the message ("cash request")
+ * @param {string} [input.docLabelFr]    the same in French, with its article ("la demande de fonds CR-1")
  * @returns {Promise<{raised:boolean, cleared:number, notified:number, reasons:string[]}>}
  */
 async function check(client, input = {}) {
-  const { kind, entityRef, dictionaryItemId, proofVaultId = null, requesterUserId = null, amount = null, docLabel = null } = input;
+  const { kind, entityRef, dictionaryItemId, proofVaultId = null, requesterUserId = null, amount = null, docLabel = null, docLabelFr = null } = input;
   const ruleKey = RULE_KEYS[kind];
   const out = { raised: false, cleared: 0, notified: 0, reasons: [] };
   if (!ruleKey || !entityRef) return out;
@@ -193,17 +196,18 @@ async function check(client, input = {}) {
       return out;
     }
 
-    const words = { docLabel: docLabel || kind.replace(/_/g, " "), amount };
+    const message = rules.proofMessage(item, { docLabel: docLabel || kind.replace(/_/g, " "), amount });
     const flag = await raiseOnce(client, {
       rule_key: ruleKey,
       entity_ref: entityRef,
-      message: rules.proofMessage(item, words),
+      message,
       dictionary_item_id: item.dictionary_item_id,
       subject_user_id: requesterUserId,
     });
     if (flag) {
       out.raised = true;
-      out.notified = await notifyOwner(client, { userId: requesterUserId, item, words, entityRef });
+      const messageFr = rules.proofMessageFr(item, { docLabel: docLabelFr || undefined, amount });
+      out.notified = await notifyOwner(client, { userId: requesterUserId, item, message, messageFr, entityRef });
     }
     return out;
   } catch (err) {

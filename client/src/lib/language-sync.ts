@@ -81,6 +81,27 @@ async function sendChoice(userId: string) {
   void queryClient.invalidateQueries({ queryKey: [TENANT_KEY] });
 }
 
+/**
+ * The same person's other windows. One of them took a language: this one takes
+ * it too. The server answers in the account's language, so a window left in the
+ * old one mixed the two (WSP-03). Its lists are read again when the other window
+ * has saved the choice (its `.unsaved` mark goes), not before, or they would come
+ * back in the language just left.
+ *
+ * The browser tells every window but the one that made the change.
+ */
+export function followOtherWindows(userId: string): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === `${LANG_KEY}.${userId}` && (e.newValue === "en" || e.newValue === "fr")) {
+      setLang(e.newValue);
+    } else if (e.key === unsavedKey(userId) && e.newValue === null) {
+      void queryClient.invalidateQueries({ queryKey: [TENANT_KEY] });
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
 function save(userId: string, lang: Lang) {
   picked.set(userId, lang);
   void sendChoice(userId).catch(() => {

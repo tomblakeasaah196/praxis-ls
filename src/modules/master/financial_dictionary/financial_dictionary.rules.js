@@ -39,6 +39,7 @@ function formatCode(direction, serial) {
  * cases — change one and change the other.
  */
 const { titleCase } = require("@praxis/shared/text/title-case");
+const { quantityText } = require("../../../shared/text/figures");
 
 /** A débours item always carries the flag; otherwise the explicit toggle wins. */
 function resolveDisbursement(direction, isDisbursement) { return direction === "DISBURSEMENT" ? true : !!isDisbursement; }
@@ -265,8 +266,8 @@ function missingProof(item, line = {}) {
   return !line.proof_vault_id;
 }
 
-/** One sentence for the flag + the notification. Same text in both, on purpose; `lang` is whose name of the line goes in it. */
-function proofMessage(item = {}, { docLabel = "document", amount = null, lang = "en" } = {}) {
+/** One sentence for the flag + the notification. Same text in both, on purpose. */
+function proofMessage(item = {}, { docLabel = "document", amount = null } = {}) {
   const why = item.receipt_requirement === "ALWAYS_REQUIRED"
     ? "always requires a receipt"
     : "requires a written justification";
@@ -275,9 +276,22 @@ function proofMessage(item = {}, { docLabel = "document", amount = null, lang = 
     : ` (${Number(amount).toLocaleString("en-GB")})`;
   const src = item.proof_source ? ` Expected source: ${item.proof_source}.` : "";
   // No dashes: this is read in a notification (CLAUDE.md rule six).
-  const name = [item.code, lang === "fr" ? item.label_fr || item.label_en : item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";
+  const name = [item.code, item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";
   return `${name} ${why}, ` +
     `but the ${docLabel}${amt} has no supporting document attached.${src}`;
+}
+
+/** The same sentence for a reader of French (WSP-03). `docLabel` is French too. */
+const PROOF_SOURCE_FR = {
+  CARRIER_AIRLINE: "compagnie de transport", PORT_TERMINAL: "terminal portuaire", GOVERNMENT_AUTHORITY: "administration",
+  THIRD_PARTY_VENDOR: "prestataire", INTERNAL_SERVICE: "service interne",
+};
+function proofMessageFr(item = {}, { docLabel = "ce document", amount = null } = {}) {
+  const why = item.receipt_requirement === "ALWAYS_REQUIRED" ? "exige toujours un reçu" : "exige une justification écrite";
+  const amt = amount === null || amount === undefined || !Number.isFinite(Number(amount)) ? "" : ` (${quantityText(amount, "fr")})`;
+  const src = item.proof_source ? ` Source attendue\u00a0: ${PROOF_SOURCE_FR[item.proof_source] || item.proof_source}.` : "";
+  const name = [item.code, item.label_fr || item.label_en].filter(Boolean).join(" ") || "Cette ligne";
+  return `${name} ${why}, mais aucune pièce justificative n'est jointe à ${docLabel}${amt}.${src}`;
 }
 
 /* ═══════════════════ BULK IMPORT — the row contract ═══════════════════════ */
@@ -552,7 +566,7 @@ module.exports = {
   // cost evolution
   rateTimeline, rateState, rateTrend, dayBefore, currentPoint, upcomingPoint,
   // compliance
-  proofObligation, missingProof, proofMessage,
+  proofObligation, missingProof, proofMessage, proofMessageFr,
   // import
   IMPORT_COLUMNS, CATEGORIES, DIRECTIONS, APPLICABILITIES, RECEIPTS, PROVIDER_KINDS, CONTEXTS, TIERS,
   parseBool, parseNumber, validateImportRow, partitionImport,

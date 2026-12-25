@@ -216,6 +216,13 @@ export function navT(t: (k: string, o?: { defaultValue?: string }) => string, la
 }
 
 /**
+ * A page's heading when the menu's name for it is not what the word means
+ * elsewhere: "Statements" is « États financiers » in the menu and « Relevés »
+ * beside a bank account. The heading then says what the menu does.
+ */
+export const menuName = (label: string): string => navT((k, o) => String(i18n.t(k, o)), label);
+
+/**
  * Where a text's French is: with the texts, or with the menu's names when it is
  * only there. The title of "Expense Rates" is then French the day its name in
  * the menu is, and is the same name.

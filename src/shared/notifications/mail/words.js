@@ -66,6 +66,11 @@ const WORDS = {
       },
     },
   },
+  // The bell only (`inAppOnly`): each step is quiet, the final decision is not.
+  "approval.step": {
+    head: [["A step of your {noun} is done", "Une étape de votre {noun} est franchie"], ["Approval step done", "Une étape de l'approbation est franchie"]],
+    lead: [["The decision is now with: {holder}.", "La décision revient maintenant à\u00a0: {holder}."], ["The next step is open.", "L'étape suivante est ouverte."]],
+  },
   "approval.approved": {
     head: [["Your {noun} is approved", "Votre {noun} est approuvé{e}"], ["Your request is approved", "Votre demande est approuvée"]],
     lead: [["{actor} approved it.", "Décision {de actor}."], ["You can go on with it.", "Vous pouvez poursuivre."]],

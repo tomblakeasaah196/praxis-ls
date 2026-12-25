@@ -178,10 +178,13 @@ throw new AppError("ON_HOLD", `Client ${row.code} is on hold`, 409);
 - A sentence about a column (`survivor_id is required`) is for the developer and is left alone. A person
   should never meet it: check the field on the screen first.
 
-**An alert in the bell is English on the server too**, and the bell says it in French (`alertWords` in the
-same file). Its title and its line need their French like any other sentence, wherever they are written
-(`notify({ title, body })`, a helper that answers `{ title, body }`, `src/shared/notifications/notify-events.js`).
-The name of a record or the reason somebody gave arrives in the middle of the line, so these gaps have a meaning:
+**An alert in the bell is English on the server too, and its French is kept beside it** (`title_fr`, `body_fr`,
+migration 15795): from the words of its email when it has them (`mail/words.js`), or from the producer,
+`notify({ title, body, fr: { title, body } })`. The bell shows what is kept (`alertOf` in the same file). For an
+older alert, or one with no French kept, it looks the English up (`alertWords`). So its title and its line need
+their French like any other sentence, wherever they are written (`notify({ title, body })`, a helper that answers
+`{ title, body }`, `src/shared/notifications/notify-events.js`). The name of a record or the reason somebody
+gave arrives in the middle of the line, so these gaps have a meaning:
 
 | Gap | What stands there | Shown as |
 | --- | --- | --- |
@@ -216,10 +219,10 @@ they wrote it. Add its event to `TYPED` in `server-words.ts`, to `MESSAGE` when 
 or to `REASONED` when its line is a reason somebody gave, then " · From " and who it is from. Otherwise a message
 that says "Approved" reaches a French reader as « Approuvé ».
 
-**A phone shows an alert as the server wrote it**, so its banner is in English, but for the alerts the server
-writes whole in the language the reader has the app in (`appLanguage()`): tasks, and late milestones, whose names
-come in two languages. When part of an alert depends on the reader's language, write all of it that way, both
-versions side by side as `[English, French]` (`src/modules/operations/milestone/milestone.late.js`).
+**A phone shows what the server kept**, in the language its owner has the app in, and English when no French was
+kept. So never write French in `title` or `body`, even for a reader you know reads French: what is grouped, searched
+and "already told" is read there. When an alert's words come in two languages (a milestone's name), write it whole in
+both (`src/modules/operations/milestone/milestone.late.js`).
 
 The email of the same alert has its own words in both languages (`src/shared/notifications/mail/words.js`),
 printed documents have their own templates, and Help has a French file beside each chapter

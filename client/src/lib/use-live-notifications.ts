@@ -28,6 +28,8 @@ export type LiveNotification = {
   notification_id: string;
   title: string;
   body?: string | null;
+  title_fr?: string | null;
+  body_fr?: string | null;
   priority?: string | null;
   category?: string | null;
   link_url?: string | null;
