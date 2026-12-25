@@ -26,6 +26,13 @@ describe("what is read", () => {
     expect(facts.FACTS.salary_advance_request.amount).toBeUndefined();
   });
 
+  it("reads the operations file of an invoice and of a supplier's bill, never one still in draft (E2E-102)", () => {
+    for (const type of ["invoice", "supplier_invoice"]) {
+      expect(facts.buildSql(type)).toMatch(/\bd\.ref AS "file"/);
+      expect(facts.buildSql(type)).toMatch(/JOIN dossier_visible d ON d\.dossier_id = t\.dossier_id/);
+    }
+  });
+
   it("covers the records of money that wait for a decision", () => {
     expect(Object.keys(facts.FACTS)).toEqual(expect.arrayContaining([
       "invoice", "supplier_invoice", "purchase_order", "purchase_request", "cash_request", "regie_advance",

@@ -174,15 +174,15 @@ describe("what a window calls its rows, in French", () => {
   it("tells two invoices of one client apart: there is no amount beside them here (INV-05)", async () => {
     const id = "930a32b2-1111-4111-8111-111111111111";
     const invoice = (amount: string, on: string) => ({
-      entity_ref: `invoice:${id}`, amount_xaf: amount, entity_facts: { kind: "FINAL", who: "N1", amount, currency: "XAF", on },
+      entity_ref: `invoice:${id}`, amount_xaf: amount, entity_facts: { kind: "FINAL", who: "N1", file: "OPS-1", amount, currency: "XAF", on },
     });
     const names = () => first(d.buildApprovalsDrill(rows(invoice("1250000", "2026-12-24"), invoice("90000", "2026-12-23"))))
       .map((n) => n.replace(/[\u00a0\u202f]/g, " "));
     await i18n.changeLanguage("fr");
-    expect(names()[0]).toMatch(/^Facture · N1 · 1 250 000 (XAF|FCFA) · 24 /);
-    expect(names()[1]).toMatch(/^Facture · N1 · 90 000 (XAF|FCFA) · 23 /);
+    expect(names()[0]).toMatch(/^Facture · N1, OPS-1 · 1 250 000 (XAF|FCFA) · 24 /);
+    expect(names()[1]).toMatch(/^Facture · N1, OPS-1 · 90 000 (XAF|FCFA) · 23 /);
     await i18n.changeLanguage("en");
-    expect(names()[0]).toMatch(/^Invoice · N1 · /);
+    expect(names()[0]).toMatch(/^Invoice · N1, OPS-1 · /);
     expect(names().join()).not.toContain("930a32b2");
   });
 

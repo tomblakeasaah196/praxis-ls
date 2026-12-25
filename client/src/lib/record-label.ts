@@ -49,6 +49,8 @@ export type RecordFacts = {
   kind?: string;
   number?: string;
   who?: string;
+  /** The operations file it is for: "SLAS-OPS-2026-0001". */
+  file?: string;
   amount?: string | number;
   currency?: string;
   on?: string;
@@ -74,7 +76,8 @@ const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation
  *
  * `label` is the name the server gave the record (workspace.repo REF_NUMBER). One
  * that says what it is and for whom ("Draft costing for Probe SARL") is the title
- * as it stands, so a record has one name everywhere; a bare number is not.
+ * as it stands, so a record has one name everywhere; a bare number is not. The
+ * file follows the client, unless that name already says it (E2E-102).
  */
 export function recordLine(
   ref: string | null | undefined,
@@ -88,9 +91,12 @@ export function recordLine(
   const who = facts.who || [facts.from, facts.to].filter(Boolean).join(" → ");
   const beside = amountShown !== null && amountShown !== undefined && amountShown !== "";
   const said = beside && (facts.currency || "XAF") === "XAF" && Number(amountShown) === Number(facts.amount);
+  const given = label && saysItsKind(label) ? recordLabel(label) : "";
+  const name = given || [what, who].filter(Boolean).join(" · ");
+  const file = facts.file && !name.includes(facts.file) ? `${given || who ? ", " : " · "}${facts.file}` : "";
   const [on, until] = [facts.on, facts.until].map((d) => (d ? dateFmt(d) : ""));
   return {
-    title: label && saysItsKind(label) ? recordLabel(label) : [what, who].filter(Boolean).join(" · "),
+    title: name + file,
     amount: facts.amount === undefined || said ? "" : money(facts.amount, facts.currency),
     day: on && until && on !== until ? tv("{{from}} to {{to}}", { from: on, to: until }) : on || until,
   };

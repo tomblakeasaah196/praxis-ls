@@ -68,7 +68,7 @@ Deciding one is explained where you meet it: from **Awaiting Me** on your day
 
 | Column | What it shows |
 |---|---|
-| **Item** | What waits: the record and the change, such as a leave request with its dates. An invoice, a supplier's bill or another record of money says whose it is, its number and its day. An invoice has no number before it is approved: its client names it. Press it to open the record |
+| **Item** | What waits: the record and the change, such as a leave request with its dates. An invoice, a supplier's bill or another record of money says whose it is, its number and its day; an invoice or a bill also says its operations file. An invoice has no number before it is approved: its client names it. Press it to open the record |
 | **Approval Chain** | The chain it is on ([Approval Chains](#ctl-chains)) |
 | **Stage** | The step it has reached: **Validate** or **Approve**, and its number. **Line Manager** when it waits for the requester's manager, **You, as Line Manager** when that is you. **On Its Screen** when it is decided on its own screen |
 | **Raised By** | Who asked. **You** when it was you |

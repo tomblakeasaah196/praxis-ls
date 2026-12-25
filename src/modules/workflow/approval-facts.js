@@ -18,6 +18,8 @@
  *   kind      INVOICE rows hold three papers; the type says which
  *   number    the record's own, or the other party's when it has none
  *   who       the client, supplier, payee, holder, cash box or bank account
+ *   file      the operations file of an invoice or a bill (E2E-102: "client and
+ *             file are shown"), whatever number the paper itself goes by
  *   amount    in `currency`, the record's own, never converted
  *   on, until the record's own day, or the period it covers
  *   from, to  a transfer goes between two of the company's own accounts
@@ -31,8 +33,8 @@ const { UUID, guarded } = require("../../shared/notifications/record-label");
 const day = (col) => `${col}::text`;
 
 const FACTS = Object.freeze({
-  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", amount: "t.total_ttc", currency: "t.currency", on: day("t.issued_on") },
-  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", amount: "t.amount_ttc", currency: "t.currency", on: day("t.invoice_date") },
+  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "t.total_ttc", currency: "t.currency", on: day("t.issued_on") },
+  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: "t.amount_ttc", currency: "t.currency", on: day("t.invoice_date") },
   purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency" },
   purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
   cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },

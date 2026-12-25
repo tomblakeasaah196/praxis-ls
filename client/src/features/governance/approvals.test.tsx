@@ -73,6 +73,12 @@ describe("Approvals: a money record names itself", () => {
     expect(document.querySelector('[data-row-key="t3"]')?.textContent?.match(/1,250,000/g)).toHaveLength(1);
   });
 
+  it("says the operations file a waiting invoice is for, after the client (E2E-102)", async () => {
+    tenant.mockImplementation(async () => [{ ...invoice, entity_facts: { ...invoice.entity_facts, file: "SLAS-OPS-2026-0001" } }]);
+    view("/approvals");
+    expect((await screen.findAllByText("Invoice · Probe SARL, SLAS-OPS-2026-0001")).length).toBeGreaterThan(0);
+  });
+
   it("shows a supplier's bill with its amount when the row has none of its own", async () => {
     tenant.mockImplementation(async () => [{
       ...invoice, entity_ref: "supplier_invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6", amount_xaf: null,

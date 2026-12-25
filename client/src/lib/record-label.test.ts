@@ -77,6 +77,28 @@ describe("a money record waiting for approval", () => {
     expect(said(invoice, facts)).toBe("Facture · Probe SARL | 1 250 000 XAF | 24 déc. 2026");
   });
 
+  it("always says the operations file, and only once (E2E-102)", async () => {
+    const file = "SLAS-OPS-2026-0001";
+    const facts = { who: "Probe SARL", file };
+    const bill = "supplier_invoice:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11";
+    const title = (ref: string, over: RecordFacts, label?: string) => recordLine(ref, { ...facts, ...over }, null, label).title;
+    // Whether or not the server's own name for it says the file.
+    const rows = () => [
+      title(invoice, {}),
+      title(invoice, { number: "SLAS-INV-2026-0012" }, "SLAS-INV-2026-0012"),
+      title(invoice, {}, `Draft invoice for Probe SARL, ${file}`),
+      title(bill, { number: "B-12" }, "Draft supplier invoice from Garage SARL, B-12"),
+      title(invoice, { who: undefined }),
+    ];
+    for (const said of rows()) expect(said.split(file)).toHaveLength(2);
+    expect(rows()[0]).toBe(`Invoice · Probe SARL, ${file}`);
+    expect(rows()[1]).toBe(`Invoice SLAS-INV-2026-0012 · Probe SARL, ${file}`);
+    expect(rows()[4]).toBe(`Invoice · ${file}`);
+    await inFrench();
+    for (const said of rows()) expect(said.split(file)).toHaveLength(2);
+    expect(rows()[0]).toBe(`Facture · Probe SARL, ${file}`);
+  });
+
   it("does not say twice the amount the row already shows, unless it is another figure", () => {
     const facts = { who: "Probe SARL", amount: "1250000.00", currency: "XAF" };
     expect(said(invoice, facts, "1250000")).toBe("Invoice · Probe SARL");

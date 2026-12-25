@@ -653,14 +653,14 @@ describe("Today — alerts and approvals say what they are", () => {
             entity_ref: "invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6",
             workflow_name: "Invoice approval",
             amount_xaf: "1250000.00",
-            entity_facts: { kind: "FINAL", who: "Probe SARL", amount: "1250000.00", currency: "XAF", on: "2026-12-24" },
+            entity_facts: { kind: "FINAL", who: "Probe SARL", file: "SLAS-OPS-2026-0001", amount: "1250000.00", currency: "XAF", on: "2026-12-24" },
           },
         ]);
       if (p === "/workspace/context") return Promise.resolve({ timeZone: "Africa/Douala" });
       return Promise.resolve([]);
     });
     view();
-    expect(await screen.findByText("Invoice · Probe SARL · 24 Dec 2026")).toBeTruthy();
+    expect(await screen.findByText("Invoice · Probe SARL, SLAS-OPS-2026-0001 · 24 Dec 2026")).toBeTruthy();
   });
 
   it("prints no count under Cash to Account For when its read failed", async () => {
