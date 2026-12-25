@@ -389,7 +389,7 @@ export function NumberingEditor({
             maxLength={numbering.SEPARATOR_MAX}
             value={draft.separator ?? ""}
             onChange={(e) => patch({ separator: e.target.value })}
-            placeholder="-"
+            placeholder={tr("None")}
             readOnly={!mayEdit}
           />
         </Field>
@@ -434,6 +434,11 @@ export function NumberingEditor({
       {renumbered !== null && (
         <Callout tone="ok" className="mt-3">
           {renumbered === 1 ? tr("1 client has its new code.") : tv("{{count}} clients have their new code.", { count: renumbered })}
+        </Callout>
+      )}
+      {saved && data.can_renumber && mayEditClients && renumbered === null && (
+        <Callout tone="info" className="mt-3">
+          {tr("New codes read this way. Past ones stay as they are until you press Renumber Past Codes, in More Options.")}
         </Callout>
       )}
       {mayEdit && (
