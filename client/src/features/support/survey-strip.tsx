@@ -29,7 +29,7 @@ export function SurveyStrip({ surveys, onOpen }: { surveys: SurveySummary[] | nu
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-foreground">{titleOf(s, lang)}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {featureOf(s, lang)} · {tn(s.question_count, "{{n}} question", "{{n}} questions")}
+                  {featureOf(s, lang)} · {tn(s.question_count || 0, "{{n}} question", "{{n}} questions")}
                   {s.closes_on && s.state === "OPEN" ? ` · ${tv("Open until {{date}}", { date: dateFmt(s.closes_on) })}` : ""}
                 </p>
               </div>
