@@ -182,7 +182,7 @@ appuyez longuement sur le message :
 | **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde dans vos messages favoris, pour vous seul |
 | **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
-| {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, après confirmation avec **Delete Message** (« Supprimer le message ») |
+| {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, et son texte dans les alertes déjà envoyées, après confirmation avec **Delete Message** (« Supprimer le message ») |
 | {needs="MOD-64T approve"} **Message History** (« Historique du message ») | Sur un message modifié ou supprimé : ce qu'il disait avant, et quand il a changé. Chaque consultation est inscrite au journal d'audit |
 
 Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.

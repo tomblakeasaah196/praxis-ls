@@ -168,7 +168,7 @@ Point at a message and press **Message actions** (on a phone, press and hold it)
 | **Star** / **Remove Star** | Keeps it in your starred messages, for you only |
 | **Message Info** | Who it was **Delivered To** and **Read By**, and who is still **Waiting** |
 | {needs="MOD-64T edit"} **Edit** | Changes your own message. It then shows **(edited)** |
-| {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, after you confirm with **Delete Message** |
+| {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, and its words in the alerts it sent, after you confirm with **Delete Message** |
 | {needs="MOD-64T approve"} **Message History** | On an edited or deleted message: what it said before, and when it changed. Each look is written to the audit log |
 
 A file in a message can also be saved to the Vault from its own menu.
