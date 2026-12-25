@@ -50,7 +50,7 @@ import { fileToDataUrl } from "@/lib/image-compress";
 import { Callout } from "@/components/ui/callout";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { slug as suggestSlug, isValidSlug } from "@/lib/slug";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import { useCan } from "@/lib/route-access";
 import { SameInTestAndLive } from "./website-nav";
@@ -579,7 +579,7 @@ export function WebsiteInsightEditorPage() {
             <Input value={draft.byline_name}
               onChange={(e) => set("byline_name", e.target.value)} />
           </Field>
-          <Field label={tr("Role")}>
+          <Field label={trc("Role", "byline")}>
             <Input value={draft.byline_role}
               onChange={(e) => set("byline_role", e.target.value)} />
           </Field>

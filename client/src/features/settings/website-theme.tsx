@@ -154,7 +154,7 @@ function Preview({
               className="inline-flex h-7 items-center rounded border px-3 text-xs font-semibold"
               style={{ borderColor: tokens["--input"], color: tokens["--foreground"] }}
             >
-              {trc("Track", "page")}
+              {trc("Track", "button")}
             </span>
           </div>
           {/* The four transport colours, harmonised into this palette. They are
@@ -307,27 +307,21 @@ export function WebsiteThemePage() {
             )}
           >
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={tr("Accent")}>
-                <ColorRow
-                  token="--primary"
-                  value={form.primary_hex}
-                  onChange={(v) => set("primary_hex", v)}
-                />
-              </Field>
-              <Field label={tr("Secondary")}>
-                <ColorRow
-                  token="--secondary"
-                  value={form.secondary_hex ?? ""}
-                  onChange={(v) => set("secondary_hex", v)}
-                />
-              </Field>
-              <Field label={trc("Third", "colour")}>
-                <ColorRow
-                  token="--tertiary"
-                  value={form.tertiary_hex ?? ""}
-                  onChange={(v) => set("tertiary_hex", v)}
-                />
-              </Field>
+              <ColorRow
+                label={tr("Accent")}
+                value={form.primary_hex}
+                onChange={(v) => set("primary_hex", v)}
+              />
+              <ColorRow
+                label={tr("Secondary")}
+                value={form.secondary_hex ?? ""}
+                onChange={(v) => set("secondary_hex", v)}
+              />
+              <ColorRow
+                label={trc("Third", "colour")}
+                value={form.tertiary_hex ?? ""}
+                onChange={(v) => set("tertiary_hex", v)}
+              />
             </div>
             {(preview.derived.secondary || preview.derived.tertiary) && (
               <p className="mt-3 text-xs text-muted-foreground">
@@ -440,7 +434,7 @@ export function WebsiteThemePage() {
                 onChange={(v) => set("label_case", v)}
                 options={[
                   { value: "TITLE", label: tr("Title Case (Standard)") },
-                  { value: "AS_WRITTEN", label: tr("As Written") },
+                  { value: "AS_WRITTEN", label: trc("As Written", "labels") },
                 ]}
               />
             </Field>

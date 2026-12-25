@@ -416,9 +416,9 @@ export function WebsitePartnersPage() {
                     {isExpired(c) ? (
                       <Pill tone="bad">{tr("Expired: not shown on the site")}</Pill>
                     ) : c.is_active ? (
-                      <Pill tone="ok">{tr("Shown")}</Pill>
+                      <Pill tone="ok">{trc("Shown", "feminine")}</Pill>
                     ) : (
-                      <Pill>{tr("Not shown")}</Pill>
+                      <Pill>{trc("Not shown", "feminine")}</Pill>
                     )}
                     {editable && (
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void removeCredential(c)}>

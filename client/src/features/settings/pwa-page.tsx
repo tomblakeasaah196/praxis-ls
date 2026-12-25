@@ -168,6 +168,19 @@ function Warnings({ items }: { items: PwaWarning[] }) {
   );
 }
 
+/** The choices, and the names the Identity preview repeats. */
+const displayModes = (): { value: EffectivePwa["display"]; label: string }[] => [
+  { value: "standalone", label: trc("Standalone", "window") },
+  { value: "fullscreen", label: tr("Full Screen") },
+  { value: "minimal-ui", label: tr("Minimal UI") },
+  { value: "browser", label: trc("Browser", "window") },
+];
+const orientations = (): { value: EffectivePwa["orientation"]; label: string }[] => [
+  { value: "any", label: trc("Any", "orientation") },
+  { value: "portrait", label: tr("Portrait") },
+  { value: "landscape", label: tr("Landscape") },
+];
+
 /** "20%", and "20 %" in French, which sets the sign apart. */
 const percentSign = () => (screenLang() === "fr" ? "\u202f%" : "%");
 
@@ -452,10 +465,10 @@ export function PwaPage() {
           </div>
           <dl className="w-full space-y-1 text-xs">
             {[
-              ["display", cfg.display],
-              ["orientation", cfg.orientation],
-              ["theme_color", cfg.themeColor],
-              ["background_color", cfg.backgroundColor],
+              [tr("Display Mode"), displayModes().find((o) => o.value === cfg.display)?.label],
+              [tr("Orientation"), orientations().find((o) => o.value === cfg.orientation)?.label],
+              [tr("Theme Colour"), cfg.themeColor],
+              [tr("Launch Background"), cfg.backgroundColor],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">{k}</dt>
@@ -504,23 +517,14 @@ export function PwaPage() {
             <Segmented
               value={cfg.display}
               onChange={(v) => set("display", v)}
-              options={[
-                { value: "standalone", label: trc("Standalone", "window") },
-                { value: "fullscreen", label: tr("Full Screen") },
-                { value: "minimal-ui", label: tr("Minimal UI") },
-                { value: "browser", label: trc("Browser", "window") },
-              ]}
+              options={displayModes()}
             />
           </FormField>
           <FormField label={tr("Orientation")}>
             <Segmented
               value={cfg.orientation}
               onChange={(v) => set("orientation", v)}
-              options={[
-                { value: "any", label: trc("Any", "orientation") },
-                { value: "portrait", label: tr("Portrait") },
-                { value: "landscape", label: tr("Landscape") },
-              ]}
+              options={orientations()}
             />
           </FormField>
           <Warnings items={manifestIssues} />
