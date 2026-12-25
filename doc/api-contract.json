@@ -4090,6 +4090,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/mail/threads/:id/certified-copies": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/mail/threads/:id/certified-copies/:copyId/download": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/mail/threads/:id/intake": {
       "auth": true,
       "rbac": true,
@@ -10757,6 +10769,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/mail/threads/:id/certified-copies": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/mail/threads/:id/certified-copies/:copyId/withdraw": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/mail/threads/:id/claim": {
       "auth": true,
       "rbac": true,
@@ -13354,6 +13378,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/v/:code/check": {
+      "auth": false,
+      "rbac": false,
+      "validated": true,
+      "tier": "public"
     },
     "POST /api/tenant/vacancies/": {
       "auth": true,

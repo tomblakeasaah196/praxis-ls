@@ -1,5 +1,5 @@
 /**
- * The thread that compares two PDFs: the certified copy as it was issued, and
+ * The process that compares two PDFs: the certified copy as it was issued, and
  * the file a stranger dropped on the public page (file-check.js).
  *
  * It answers WHICH parts differ and never what they say: the public page must
@@ -7,7 +7,6 @@
  */
 "use strict";
 
-const { parentPort, workerData } = require("worker_threads");
 const path = require("path");
 const { createCanvas } = require("@napi-rs/canvas");
 const { words } = require("./words");
@@ -338,4 +337,8 @@ async function compare({ ours, theirs, marks: headings }) {
   }
 }
 
-compare(workerData).then((answer) => parentPort.postMessage({ answer }), (err) => parentPort.postMessage({ error: err.message }));
+process.once("message", (job) => {
+  compare(job).then((answer) => process.send({ answer }), (err) => process.send({ error: err.message }));
+});
+// The app went away in the middle of a check: nobody is waiting for the answer.
+process.once("disconnect", () => process.exit(0));

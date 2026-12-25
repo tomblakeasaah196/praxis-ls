@@ -38,6 +38,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { tenant } from "@/lib/api-client";
 import { useBranding } from "@/app/branding/branding-context";
 import { PublicPage } from "./public-page";
+import { ConversationProof, type ConversationAnswer } from "./conversation-proof";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
@@ -120,8 +121,8 @@ type Payload = {
   } | null;
 };
 
-/** A printed code opens a signature, or a certified copy of emails (`kind`). */
-type Answer = (Payload & { kind?: undefined }) | MailCopyPayload;
+/** A printed code opens a signature, a certified copy of emails, or a certified conversation (`kind`). */
+type Answer = (Payload & { kind?: undefined }) | MailCopyPayload | ConversationAnswer;
 
 /**
  * Every word this page says on its own behalf, in both languages.
@@ -146,6 +147,9 @@ const COPY = {
     notFoundTitle: "Aucune vérification ne correspond à ce code",
     notFoundBody:
       "Vérifiez les douze caractères imprimés sous le QR code. Si le code est correct et que cette page persiste, contactez directement l'émetteur du document.",
+    unknownTitle: "Ce document ne peut pas être affiché",
+    unknownBody:
+      "Cette page ne sait pas afficher ce que ce code ouvre. Rechargez la page, ou contactez directement l'émetteur du document.",
     revokedTitle: "Cette signature a été révoquée",
     revokedBody:
       "Elle a bien été apposée, puis retirée par l'émetteur. Le document ne doit plus être considéré comme signé.",
@@ -205,6 +209,9 @@ const COPY = {
     notFoundTitle: "No verification matches that code",
     notFoundBody:
       "Check the twelve characters printed beneath the QR code. If the code is right and this page persists, contact the issuer of the document directly.",
+    unknownTitle: "This document cannot be shown",
+    unknownBody:
+      "This page does not know how to show what this code opens. Reload the page, or contact the issuer of the document directly.",
     revokedTitle: "This signature has been revoked",
     revokedBody:
       "It was genuinely applied, and then withdrawn by the issuer. The document should no longer be treated as signed.",
@@ -438,7 +445,10 @@ export function VerifyPage() {
   const [code, setCode] = React.useState(routeCode || "");
   const [answer, setAnswer] = React.useState<Answer | null>(null);
   const copy = answer?.kind === "mail_copy" ? answer : null;
-  const data = answer && answer.kind !== "mail_copy" ? answer : null;
+  const conversation = answer?.kind === "CONVERSATION" ? answer : null;
+  // Only an answer with no `kind` is a signature. One this page has never heard
+  // of, from a server newer than the page, must not be read as one.
+  const data = answer && !answer.kind ? answer : null;
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [how, setHow] = React.useState(false);
@@ -539,6 +549,16 @@ export function VerifyPage() {
       )}
 
       {copy && <MailCopyView key={code} code={code} copy={copy} lang={lang} />}
+
+      {conversation && <ConversationProof key={code} c={c} lang={lang} answer={conversation} />}
+
+      {answer && !data && !copy && !conversation && (
+        <div className="mt-6">
+          <Callout tone="warn" title={c.unknownTitle}>
+            {c.unknownBody}
+          </Callout>
+        </div>
+      )}
 
       {data && headline && (
         <div className="mt-6 space-y-6">
@@ -709,20 +729,24 @@ export function VerifyPage() {
         </div>
       )}
 
-      <footer className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">
-        {/* It explains signatures; a copy of emails says what was checked beside each email. */}
-        {!copy && (
-          <button
-            type="button"
-            className="underline underline-offset-2"
-            onClick={() => setHow(true)}
-          >
-            {c.howLink}
-          </button>
-        )}
-        {/* Q13 — one line, always, whether or not a document resolved. */}
-        <p className="mt-2">{c.privacy}</p>
-      </footer>
+      {/* A certified conversation has no signature to explain, and its checks are
+          not logged, so neither line below is true of it. */}
+      {(!answer || data || copy) && (
+        <footer className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">
+          {/* It explains signatures; a copy of emails says what was checked beside each email. */}
+          {!copy && (
+            <button
+              type="button"
+              className="underline underline-offset-2"
+              onClick={() => setHow(true)}
+            >
+              {c.howLink}
+            </button>
+          )}
+          {/* Q13 — one line, always, whether or not a document resolved. */}
+          <p className="mt-2">{c.privacy}</p>
+        </footer>
+      )}
 
       <HowDialog open={how} onClose={() => setHow(false)} c={c} />
     </main>
