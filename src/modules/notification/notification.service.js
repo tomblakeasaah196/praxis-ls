@@ -1152,9 +1152,13 @@ async function unsubscribePush(client, actor, { endpoint }) {
   return { unsubscribed: true };
 }
 
+/** A chat message was edited or deleted: its alerts say so too. On the caller's
+ *  transaction, so a delete never leaves the text readable under the bell. */
+const rewordMessageAlerts = (client, words) => repo.rewordMessageAlerts(client, words);
+
 module.exports = {
   DEDUPE_MS, DEDUPE_TTL_S, shouldDedupe, claimDedupe, recentDedupe, claimEmailWindow, emailWindows,
   notifyMany, deliverOutbound, resolveTenantMeta,
-  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, getPreferences, setPreferences,
+  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, rewordMessageAlerts, getPreferences, setPreferences,
   pushPublicKey, subscribePush, unsubscribePush, rotatePush, pushDevices, sendPushTest, envOf,
 };

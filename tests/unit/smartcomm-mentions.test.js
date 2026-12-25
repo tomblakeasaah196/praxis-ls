@@ -28,6 +28,7 @@ jest.mock("../../src/modules/smartcomm/smartcomm.repo", () => ({
   insertMessage: jest.fn(async (_c, row) => ({ message_id: "m-1", ...row })),
   getMessage: jest.fn(async () => ({ message_id: "m-1", group_id: "g-1", sender_user_id: "u-tim", body: "hello" })),
   editMessage: jest.fn(async (_c, id, body) => ({ message_id: id, group_id: "g-1", sender_user_id: "u-tim", body })),
+  softDeleteMessage: jest.fn(async () => ({ message_id: "m-1" })),
   getChannel: jest.fn(async () => ({ group_id: "g-1", kind: "PROJECT", name: "HQ - Cameroon" })),
   addAttachment: jest.fn(async () => ({})),
   updateChannel: jest.fn(async () => ({})),
@@ -44,6 +45,7 @@ jest.mock("../../src/shared/events/emit", () => ({
 jest.mock("../../src/realtime", () => ({ publish: jest.fn() }));
 jest.mock("../../src/modules/notification/notification.service", () => ({
   notifyMany: jest.fn(async () => 1),
+  rewordMessageAlerts: jest.fn(async () => 1),
 }));
 
 const service = require("../../src/modules/smartcomm/smartcomm.service");
@@ -144,5 +146,34 @@ describe("editing a message", () => {
     await service.editMessage(client, { messageId: "m-1", body: "never mind", actor });
     expect(repo.replaceMentions).toHaveBeenCalledWith(client, expect.objectContaining({ messageId: "m-1", rows: [] }));
     expect(notify.notifyMany).not.toHaveBeenCalled();
+  });
+
+  it("the alerts it already raised say the new words", async () => {
+    await service.editMessage(client, { messageId: "m-1", body: "never mind", actor });
+    expect(notify.rewordMessageAlerts).toHaveBeenCalledWith(client, { messageId: "m-1", body: "never mind", bodyFr: "never mind" });
+  });
+});
+
+describe("deleting a message", () => {
+  const steps = () => client.query.mock.calls.map(([sql]) => sql).filter((sql) => /^(BEGIN|COMMIT|ROLLBACK)$/.test(sql));
+
+  it("takes its text out of the alerts too, in the same transaction", async () => {
+    expect(await service.deleteMessage(client, { messageId: "m-1", actor })).toEqual({ deleted: true });
+    expect(notify.rewordMessageAlerts).toHaveBeenCalledWith(client, {
+      messageId: "m-1", body: "This message was deleted", bodyFr: "Ce message a été supprimé",
+    });
+    expect(steps()).toEqual(["BEGIN", "COMMIT"]);
+  });
+
+  it("is refused whole when the alerts cannot be reworded", async () => {
+    notify.rewordMessageAlerts.mockRejectedValueOnce(new Error("lock timeout"));
+    await expect(service.deleteMessage(client, { messageId: "m-1", actor })).rejects.toThrow("lock timeout");
+    expect(steps()).toEqual(["BEGIN", "ROLLBACK"]);
+  });
+
+  it("a second delete changes nothing", async () => {
+    repo.softDeleteMessage.mockResolvedValueOnce(null);
+    expect(await service.deleteMessage(client, { messageId: "m-1", actor })).toEqual({ deleted: false });
+    expect(notify.rewordMessageAlerts).not.toHaveBeenCalled();
   });
 });
