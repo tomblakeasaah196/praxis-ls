@@ -240,6 +240,24 @@ function cashByRequest(lines, requests) {
 }
 
 /**
+ * A request's cash over its instalments, the oldest closed first: what was spent
+ * of each, then what was handed back. `left` stays open on that advance, and its
+ * holder still answers for it.
+ */
+function overInstalments({ advances, spent, back }) {
+  let toSpend = round2([...spent.values()].reduce((a, n) => a + n, 0));
+  let toReturn = back;
+  const take = (wanted, room) => round2(Math.max(0, Math.min(wanted, room)));
+  return advances.map((advance) => {
+    const receipt = take(toSpend, advance.open);
+    const returned = take(toReturn, advance.open - receipt);
+    toSpend = round2(toSpend - receipt);
+    toReturn = round2(toReturn - returned);
+    return { advance, receipt, returned, left: Math.max(0, round2(advance.open - receipt - returned)) };
+  });
+}
+
+/**
  * What the file carries for a line on which `ttc` was spent (KB §6.7). A charge
  * paid for the client: all of it, its supplier's VAT included, because the
  * client pays that back and the file must come out even. A service of ours:
@@ -541,5 +559,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, carriedFor, actualHt, pct, round2, inFrancs, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, overInstalments, carriedFor, actualHt, pct, round2, inFrancs, receiptSplit,
 };

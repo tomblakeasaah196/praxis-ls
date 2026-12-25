@@ -847,6 +847,7 @@ export type ReconSheet = {
 /** Receipts a person owes — "Cash to account for". */
 export type ReceiptsOwed = {
   count: number;
+  /** In francs, as each item is: one person may hold cash in several currencies. */
   total_ttc: number;
   items: Array<{
     dossier_id: string;
@@ -939,6 +940,25 @@ export const settleReconciliation = (
   returned?: Record<string, number>,
 ) =>
   tenant<ReconSheet>(`${RECON}/${dossierId}/settle`, { method: "POST", body: { returned } });
+
+/** Who would still have cash to account for once the file is settled. */
+export type SettlementPreview = {
+  currency: string;
+  /** By payment request and by person: it stays open on their cash advance. */
+  held: Array<{
+    cash_request_id: string;
+    cash_request_ref: string | null;
+    holder_user_id: string;
+    holder_name: string | null;
+    amount: number;
+  }>;
+  /** Paid without a cash advance: nobody is held to it. */
+  unheld: number;
+};
+
+/** The same answer the settlement would leave behind. Nothing is written. */
+export const previewSettlement = (dossierId: string, returned: Record<string, number>) =>
+  tenant<SettlementPreview>(`${RECON}/${dossierId}/settle/preview`, { method: "POST", body: { returned } });
 
 export const myReceiptsOwed = () => tenant<ReceiptsOwed>(`${RECON}/owed`);
 export const allReceiptsOwed = () => tenant<ReceiptsOwed>(`${RECON}/owed/all`);

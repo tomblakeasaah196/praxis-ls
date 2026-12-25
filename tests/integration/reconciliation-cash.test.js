@@ -23,6 +23,8 @@
  *      asks for it again.
  *   8. A FILE BUDGETED IN EUROS is settled in euros; its costs, the books and the
  *      till are in francs (E2E-95).
+ *   9. CASH STILL MISSING does not stop Finance, who is told before settling who
+ *      holds how much of it, and what nobody answers for.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
@@ -284,6 +286,35 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await settle(file);
     expect(await statusOf(advance)).toBe("DISBURSED");
     expect(await figures(advance)).toEqual([30000, 22000, 0]);
+  }));
+
+  test("who still has cash to account for is said before settling, and is what the settlement leaves open", () => isolated(async () => {
+    const file = await newFile();
+    const holder = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Ama Example', 'x') RETURNING user_id", [`holder-${tag}@example.test`]);
+    const advance = await paid(file, pass, [20000, 10000], { isCashAdvance: true, from: till });
+    await c.query("UPDATE regie_advance SET holder_user_id = $2 WHERE regie_advance_id IN (SELECT regie_advance_id FROM cash_request_payment WHERE cash_request_id = $1)", [advance, holder.user_id]);
+    await paid(file, truck, [40000], { isCashAdvance: false, from: bank });
+    await type(file, pass, 12000);
+    await type(file, truck, 35000);
+    await receiptOn(file, pass);
+
+    const { doc_number: number } = await one("SELECT doc_number FROM cash_request WHERE cash_request_id = $1", [advance]);
+    const left = async (back) => {
+      const { held, unheld, currency } = await svc.sheet.settlePreview(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: back } });
+      return [currency, held.map((h) => [h.holder_name, h.cash_request_ref, h.amount]), unheld];
+    };
+    // 18,000 of the cash and 5,000 of the transfer are not explained.
+    expect(await left(0)).toEqual(["XAF", [["Ama Example", number, 18000]], 5000]);
+    expect(await left(18000)).toEqual(["XAF", [], 5000]);
+    const before = await balance(till.coa_code);
+    expect(await left(11000)).toEqual(["XAF", [["Ama Example", number, 7000]], 5000]);
+    expect(await balance(till.coa_code)).toBe(before);
+
+    await settle(file, { [pass]: 11000 });
+    expect(await figures(advance)).toEqual([30000, 12000, 11000]);
+    expect(await statusOf(advance)).toBe("DISBURSED");
+    const news = await one("SELECT payload FROM event_log WHERE event_type_key = 'reconciliation.settled' ORDER BY created_at DESC LIMIT 1");
+    expect(news.payload).toMatchObject({ outstanding_ttc: 12000, currency: "XAF" });
   }));
 
   test("two people held cash: the one who spent theirs is not asked for the other's", () => isolated(async () => {

@@ -831,6 +831,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reasons` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reject` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/settle` | — |
+| POST | `/api/tenant/costing/reconciliations/:dossierId/settle/preview` | — |
 | GET | `/api/tenant/costing/reconciliations/:dossierId/statement` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/statement/send` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/submit` | — |

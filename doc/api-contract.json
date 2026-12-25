@@ -9617,6 +9617,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/costing/reconciliations/:dossierId/settle/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/costing/reconciliations/:dossierId/statement/send": {
       "auth": true,
       "rbac": true,

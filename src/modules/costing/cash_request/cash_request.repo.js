@@ -213,7 +213,7 @@ async function kpis(client, q = {}) {
       // 15570: justifications the requester submitted, waiting for Finance.
       "COUNT(*) FILTER (WHERE status IN ('DISBURSED','CLOSED_SHORT') AND justification_submitted_at IS NOT NULL)::int AS to_check, " +
       "COUNT(*) FILTER (WHERE status = 'REJECTED')::int AS rejected, " +
-      // In francs: what each payment was worth the day the money left (15845),
+      // In francs: what each payment was worth the day the money left (15850),
       // and for one recorded before, its request's own rate.
       "COALESCE(SUM(COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * cash_request.exchange_rate_to_xaf)) FROM cash_request_payment p " +
       "  WHERE p.cash_request_id = cash_request.cash_request_id), disbursed_amount * exchange_rate_to_xaf)), 0) AS disbursed_total_xaf, " +

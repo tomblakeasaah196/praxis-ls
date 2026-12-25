@@ -609,7 +609,8 @@ async function receiptsOwed(client, { userId = null } = {}) {
             p.received_by AS owed_by,
             u.full_name    AS owed_by_name,
             r.reconciliation_id,
-            crl.budget_amount + ROUND(crl.budget_amount * COALESCE(crl.vat_percent, 0) / 100, cur.decimals) AS claimed_ttc
+            crl.budget_amount + ROUND(crl.budget_amount * COALESCE(crl.vat_percent, 0) / 100, cur.decimals) AS claimed_ttc,
+            cr.exchange_rate_to_xaf
        FROM cash_request_line crl
        JOIN cash_request cr        ON cr.cash_request_id = crl.cash_request_id
        ${costingRepo.currencyJoin("cr")}
