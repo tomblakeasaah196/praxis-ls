@@ -68,6 +68,8 @@ export const en = {
   errDocs: "Add at least one document. A commercial invoice is best.",
   // The hint under the cargo's description, per card (E2E-58); a sea request's is the dictionary's.
   cargoHintAIR: "What the goods are, and anything dangerous, fragile or perishable about them.",
+  // What counts as project cargo in an aircraft (LED-11); by sea, rail and road it is the dictionary's container.
+  projectCargoHintAIR: "Oversized, heavy-lift, or anything that will not fit a standard aircraft hold.",
   cargoHintOther: "What the goods are, how they are packed, their volume, and anything dangerous about them.",
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Your Terms",
@@ -132,6 +134,7 @@ export const fr = {
   errDocs: "Ajoutez au moins un document, de préférence la facture commerciale.",
   // The hint under the cargo's description, per card (E2E-58); a sea request's is the dictionary's.
   cargoHintAIR: "La nature de la marchandise, et tout ce qu’elle a de dangereux, de fragile ou de périssable.",
+  projectCargoHintAIR: "Surdimensionné, très lourd, ou tout ce qui n’entre pas dans une soute d’avion standard.",
   cargoHintOther: "La nature de la marchandise, son conditionnement, son volume, et tout ce qu’elle a de dangereux.",
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Vos conditions",
