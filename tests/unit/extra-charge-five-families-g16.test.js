@@ -138,9 +138,10 @@ describe("G16 — demurrage: two tiers on absolute port-stay days", () => {
   it("40HC uses the 40' tariff — 13465.2 then 25444.8", () => {
     expect(dem[0].unit).toBe(13465.2);
     expect(dem[1].unit).toBe(25444.8);
-    expect(dem[0].total).toBeCloseTo(10 * 13465.2, 2); // 134,652
-    expect(dem[1].total).toBeCloseTo(9 * 25444.8, 2); // 229,003.20
-    expect(out.families.Demurrage).toBeCloseTo(363655.2, 2);
+    // A price for one day keeps its cents; an amount is whole francs (E2E-83).
+    expect(dem[0].total).toBe(134652);
+    expect(dem[1].total).toBe(229003); // 229,003.20
+    expect(out.families.Demurrage).toBe(363655);
   });
 
   it("a reefer bills the same demurrage as its dry equivalent, not zero", () => {
@@ -153,7 +154,7 @@ describe("G16 — demurrage: two tiers on absolute port-stay days", () => {
     const d = rf.rows.filter((r) => r.cat === "Demurrage");
     expect(d[0].unit).toBe(7092);
     expect(d[1].unit).toBe(12962.4);
-    expect(rf.families.Demurrage).toBeCloseTo(10 * 7092 + 9 * 12962.4, 2); // 187,581.60
+    expect(rf.families.Demurrage).toBe(70920 + 116662); // 9 × 12,962.40 is 116,661.60
   });
 
   it("a longer free period pushes tier 1 out but never tier 2 before day 22", () => {
@@ -188,7 +189,7 @@ describe("G16 — demurrage: two tiers on absolute port-stay days", () => {
       gateOut: "2026-01-31",
       freeDays: 11,
     });
-    expect(two.families.Demurrage).toBeCloseTo(2 * 363655.2, 2);
+    expect(two.families.Demurrage).toBe(269304 + 458006); // 2 × 9 × 25,444.80 is 458,006.40
   });
 });
 
@@ -354,9 +355,9 @@ describe("G16 — totals, VAT and currency", () => {
   it("HT is the sum of the rows and TTC carries 19.25% VAT", () => {
     const out = simulateCharges(base);
     const sum = out.rows.reduce((a, r) => a + r.total, 0);
-    expect(out.total_ht).toBeCloseTo(sum, 2);
-    expect(out.vat).toBeCloseTo(out.total_ht * 0.1925, 2);
-    expect(out.total_ttc).toBeCloseTo(out.total_ht * 1.1925, 2);
+    expect(out.total_ht).toBe(sum);
+    expect(out.vat).toBe(Math.round(out.total_ht * 0.1925));
+    expect(out.total_ttc).toBe(out.total_ht + out.vat);
     expect(out.vat_rate).toBe(0.1925);
   });
 

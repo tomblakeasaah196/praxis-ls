@@ -41,22 +41,31 @@ const ROW = {
   amount: 250,
   posted: false,
 };
+/** A database with no currency of its own: the franc has no decimals (ISO 4217). */
+const DB = { query: async () => ({ rows: [] }) };
 
-/** Load the service with the journal + repo mocked. */
+/**
+ * Load the service with the journal + repo mocked. The ledger answers
+ * `{ entry }`: this mock used to hand back the entry itself, and so passed while
+ * every real posting was committed and then refused as failed.
+ */
 function load({ postImpl } = {}) {
   jest.resetModules();
-  const post = jest.fn(postImpl || (async () => ({ entry_id: "entry-99" })));
-  const markPosted = jest.fn(async (_c, id, entryId) => ({
+  const post = jest.fn(postImpl || (async () => ({ entry: { entry_id: "entry-99" }, lines: [] })));
+  const markPosted = jest.fn(async (_c, id, { entryId, amount }) => ({
     ...ROW,
     depreciation_id: id,
     posted: true,
     entry_id: entryId,
+    amount,
   }));
 
-  jest.doMock(JOURNAL, () => ({ post }));
+  jest.doMock(JOURNAL, () => ({ postWithin: post }));
   jest.doMock(REPO, () => ({
     findById: async () => ASSET,
+    lockById: async () => ASSET,
     scheduleRow: async () => ({ ...ROW }),
+    listSchedule: async () => [{ ...ROW }, { ...ROW, depreciation_id: "dep-2", period_code: "2026-04" }],
     markPosted,
     accumulatedPosted: async () => 0,
     update: async (_c, _id, patch) => ({ ...ASSET, ...patch }),
@@ -79,7 +88,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
     // `account_code: undefined` inside buildAndInsert.
     const { service, post } = load();
     await service.depreciate(
-      {},
+      DB,
       { id: "asset-1", period_code: "2026-03", actor: {} },
     );
 
@@ -97,7 +106,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
     // when `validate` is on (the default) and sourceDocRef is absent.
     const { service, post } = load();
     await service.depreciate(
-      {},
+      DB,
       { id: "asset-1", period_code: "2026-03", actor: {} },
     );
     expect(post.mock.calls[0][1].sourceDocRef).toBe("asset:asset-1");
@@ -106,7 +115,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
   it("posts a balanced entry: debit 6813, credit the accumulated account", async () => {
     const { service, post } = load();
     await service.depreciate(
-      {},
+      DB,
       { id: "asset-1", period_code: "2026-03", actor: {} },
     );
     const { lines } = post.mock.calls[0][1];
@@ -121,7 +130,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
   it("dates the entry on the last day of the period", async () => {
     const { service, post } = load();
     await service.depreciate(
-      {},
+      DB,
       { id: "asset-1", period_code: "2026-03", actor: {} },
     );
     expect(post.mock.calls[0][1].entryDate).toBe("2026-03-31");
@@ -130,10 +139,10 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
   it("marks the row posted WITH the returned entry id", async () => {
     const { service, markPosted } = load();
     const out = await service.depreciate(
-      {},
+      DB,
       { id: "asset-1", period_code: "2026-03", actor: {} },
     );
-    expect(markPosted).toHaveBeenCalledWith({}, "dep-1", "entry-99");
+    expect(markPosted).toHaveBeenCalledWith(DB, "dep-1", { entryId: "entry-99", amount: 250 });
     expect(out.posted_to_gl).toBe(true);
   });
 
@@ -151,7 +160,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
       const { service } = load(rejecting);
       await expect(
         service.depreciate(
-          {},
+          DB,
           { id: "asset-1", period_code: "2026-03", actor: {} },
         ),
       ).rejects.toMatchObject({ code: "GL_POST_FAILED" });
@@ -160,16 +169,33 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
     it("does NOT mark the period posted — the regression that hid this", async () => {
       const { service, markPosted } = load(rejecting);
       await service
-        .depreciate({}, { id: "asset-1", period_code: "2026-03", actor: {} })
+        .depreciate(DB, { id: "asset-1", period_code: "2026-03", actor: {} })
         .catch(() => {});
       expect(markPosted).not.toHaveBeenCalled();
+    });
+
+    it("takes back all it wrote, so the next try starts from nothing", async () => {
+      // No transaction open yet: Postgres refuses a SAVEPOINT (25P01).
+      const said = [];
+      const db = { query: async (sql) => { said.push(sql); if (/^SAVEPOINT/.test(sql)) throw new Error("25P01"); return { rows: [] }; } };
+      const { service } = load(rejecting);
+      await service.depreciate(db, { id: "asset-1", period_code: "2026-03", actor: {} }).catch(() => {});
+      expect(said).toContain("BEGIN");
+      expect(said.at(-1)).toBe("ROLLBACK");
+      expect(said).not.toContain("COMMIT");
+    });
+
+    it("hands on the facts of the ledger's own refusal", async () => {
+      const closed = { books: { day: "2026-03-31", reason: "CLOSED", first_open: "2026-04-01" } };
+      const { service } = load({ postImpl: async () => { throw Object.assign(new Error("closed"), { details: closed }); } });
+      await expect(service.depreciate(DB, { id: "asset-1", period_code: "2026-03", actor: {} })).rejects.toMatchObject({ details: closed });
     });
 
     it("surfaces the underlying reason to the caller", async () => {
       const { service } = load(rejecting);
       await expect(
         service.depreciate(
-          {},
+          DB,
           { id: "asset-1", period_code: "2026-03", actor: {} },
         ),
       ).rejects.toThrow(/locked/);
@@ -181,7 +207,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
     const { service, markPosted } = load({ postImpl: async () => ({}) });
     await expect(
       service.depreciate(
-        {},
+        DB,
         { id: "asset-1", period_code: "2026-03", actor: {} },
       ),
     ).rejects.toMatchObject({ code: "GL_POST_FAILED" });
@@ -191,9 +217,9 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
   it("stays idempotent for an already-posted period", async () => {
     jest.resetModules();
     const post = jest.fn();
-    jest.doMock(JOURNAL, () => ({ post }));
+    jest.doMock(JOURNAL, () => ({ postWithin: post }));
     jest.doMock(REPO, () => ({
-      findById: async () => ASSET,
+      lockById: async () => ASSET,
       scheduleRow: async () => ({ ...ROW, posted: true }),
       markPosted: jest.fn(),
       accumulatedPosted: async () => 0,
@@ -206,7 +232,7 @@ describe("DATA 5.5 — depreciation posts to the general ledger", () => {
     const service = require(SERVICE);
 
     const out = await service.depreciate(
-      {},
+      DB,
       { id: "asset-1", period_code: "2026-03", actor: {} },
     );
     expect(out.already_posted).toBe(true);

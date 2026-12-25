@@ -156,7 +156,7 @@ describe("entering a bill", () => {
     await user.type(await screen.findByRole("textbox", { name: `Charge, line ${line}` }), typed);
     await user.click(await screen.findByRole("option", { name: new RegExp(typed, "i") }));
   };
-  const beforeVat = (form: Form, line: number) => form.getAllByRole("spinbutton", { name: "Before VAT" })[line - 1];
+  const beforeVat = (form: Form, line: number) => form.getAllByRole("textbox", { name: "Before VAT" })[line - 1];
 
   it("a charge brings its account, its VAT and its need of a file", async () => {
     const user = userEvent.setup();
@@ -208,7 +208,7 @@ describe("entering a bill", () => {
     await user.click(form.getByRole("button", { name: "Account" }));
     await user.type(await screen.findByRole("combobox", { name: "Account" }), typed);
     await user.click(await screen.findByRole("option", { name: new RegExp(typed, "i") }));
-    await user.type(form.getByRole("spinbutton", { name: "Before VAT" }), amount);
+    await user.type(form.getByRole("textbox", { name: "Before VAT" }), amount);
   }
 
   it("asks for the operations file when the account is followed file by file, and sends the VAT and the tax withheld", async () => {
@@ -220,7 +220,7 @@ describe("entering a bill", () => {
     await charge(user, form, "road", "300000");
     choose(form.getByRole("combobox", { name: "Supplier VAT on Night delivery" }), "Type the Amount");
     await user.type(form.getByRole("textbox", { name: "Supplier VAT amount of Night delivery" }), "57750");
-    await user.type(form.getByRole("spinbutton", { name: /^Tax Withheld/ }), "16500");
+    await user.type(form.getByRole("textbox", { name: /^Tax Withheld/ }), "16500");
 
     expect(form.getByText("This cost is followed file by file: choose the file.")).toBeInTheDocument();
     expect(form.getByRole("button", { name: "Create Draft" })).toBeDisabled();
@@ -246,7 +246,7 @@ describe("entering a bill", () => {
 
     // A second line with an amount and no account: it used to be left out of the save.
     await user.click(form.getByRole("button", { name: "Add Line" }));
-    await user.type(form.getAllByRole("spinbutton", { name: "Before VAT" })[1], "5000");
+    await user.type(form.getAllByRole("textbox", { name: "Before VAT" })[1], "5000");
     expect(form.getByRole("button", { name: "Create Draft" })).toBeDisabled();
 
     await user.click(form.getAllByRole("button", { name: "Remove Line" })[1]);

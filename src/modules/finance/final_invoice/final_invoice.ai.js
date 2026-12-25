@@ -49,6 +49,6 @@ module.exports = {
       describe:
         "Edit a DRAFT final invoice by id. Lines must match the operations file's accepted quotation, the supplier's VAT on a disbursement (supplier_vat_amount) included. Billing something unquoted is not available here — it needs an approver on the invoice screen.",
     },
-    { key: "submit_final_invoice", service: (c, p, actor) => service.submit(c, { invoiceId: p.invoice_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.aiSubmit, permission: { module: "MOD-51", action: "approve" }, confirm: true, describe: "Submit a final invoice by id; auto-posts (revenue+débours+VAT, clears advance, numbers + captures the doc) when no workflow is bound. KB §8.3." },
+    { key: "submit_final_invoice", service: (c, p, actor) => service.submit(c, { invoiceId: p.invoice_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.aiSubmit, permission: { module: "MOD-51", action: "approve" }, confirm: true, describe: "Submit a final invoice by id; auto-posts (revenue+disbursements+VAT, clears advance, numbers + captures the doc) when no workflow is bound. KB §8.3. When the answer has tax_number_missing, the invoice is submitted and its client has no NIU on record: say so, and that it can be added on the client's page (declared_none: they are recorded as having none; waiting: one is waiting for approval)." },
   ],
 };

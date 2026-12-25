@@ -535,6 +535,8 @@ Dr  4111 Clients – <client> .......................... service_TTC + disbursem
 
 A credit note against it never takes the total credited above the invoice's own total, earlier credit notes included.
 
+An invoice carries both parties' tax number (CGI 2022, art. 150). For a client in the country with none on record, the Submit window says so and offers to add it there; it never refuses.
+
 Then clear the advance:
 
 ```
@@ -1176,6 +1178,7 @@ immutable_log(id, user, action, entity, before_json, after_json, date, ip, modul
 15. **Provenance & review are mandatory, but review never gates.** Every `journal_entry` records a `source` and a `review_status`. A missing human review never blocks the ledger — an unreviewed entry is valid and flagged, not withheld (§13).
 16. **Corrections, not edits.** A `validated` entry is immutable; any fix is a linked reversal + replacement (`source = HUMAN_CORRECTION`, `corrects_entry_id` set). Reject any attempt to update or delete a validated entry in place (Art. 20/22).
 17. **Advance justification aging.** A cash advance posts to **581** on issue and is retired to **4731** only against receipts. An advance still open past its policy window auto-reclassifies from 581 to a receivable from the holder (**4211**) — never auto-allocated to 4731. MOD-65 flags it (§6.8).
+18. **Whole francs.** An amount is rounded once, where it is first worked out or typed, to the decimals its currency has in the currency table (`currency.decimals`: XAF 0, EUR and USD 2), half away from zero. From there it is only added and subtracted. VAT is worked out line by line and the total adds the lines, so the quotation the client accepted, the invoice and the entry carry the same figures, and paying the printed total closes the account. A price for ONE unit keeps two decimals. The rule is `packages/shared/rules/rounding.js`, the decimals are `src/shared/finance/currency-decimals.js`: never `toFixed(2)`, never a list of currencies in the code. An amount recorded in cents before this rule is settled to the cent.
 
 ---
 

@@ -2,7 +2,7 @@
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
-const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
+const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 
 const insert = (client, data) => insertOne(client, "quotation", data);
 const get = (client, id) => getById(client, "quotation", "quotation_id", id);
@@ -45,8 +45,8 @@ const FIGURES_JOIN = `
        LEFT JOIN LATERAL (
          SELECT COUNT(*)::int AS line_count,
                 COUNT(*) FILTER (WHERE ql.unit_cost IS NULL)::int AS uncosted,
-                COALESCE(SUM(${lineAmountSql("ql", "unit_price")}), 0) AS price,
-                COALESCE(SUM(${lineAmountSql("ql", "unit_cost")}), 0) + COALESCE(q.own_cost_total, 0) AS cost
+                COALESCE(SUM(${lineAmountSql("ql")}), 0) AS price,
+                COALESCE(SUM(${lineCostSql("ql", "q.currency")}), 0) + COALESCE(q.own_cost_total, 0) AS cost
            FROM quotation_line ql WHERE ql.quotation_id = q.quotation_id
        ) f ON TRUE`;
 

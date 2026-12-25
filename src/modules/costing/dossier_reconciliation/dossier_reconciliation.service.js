@@ -25,6 +25,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./dossier_reconciliation.repo");
 const rules = require("./dossier_reconciliation.rules");
 const events = require("./dossier_reconciliation.events");
@@ -35,6 +36,7 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const costTracking = require("../cost_tracking/cost_tracking.service");
 const regie = require("../regie/regie.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -278,6 +280,10 @@ async function patchLine(client, { dossierId, costingLineId, fields = {}, actor 
     if (fields[key] === null || fields[key] === "") clear.push(key);
     else write[key] = fields[key];
   }
+  const decimals = await decimalsOf(client, header.currency);
+  for (const key of ["actual_ttc", "returned_amount"]) {
+    if (key in write) write[key] = round(write[key], decimals);
+  }
   if (!Object.keys(write).length && !clear.length) {
     throw new AppError("VALIDATION_ERROR", "Nothing to change", 422);
   }
@@ -289,7 +295,7 @@ async function patchLine(client, { dossierId, costingLineId, fields = {}, actor 
     const rows = await repo.gridFor(client, { dossierId, reconciliationId: header.reconciliation_id });
     const before = rows.find((r) => r.costing_line_id === costingLineId);
     const shown = before ? rules.lineView(before).actual_ttc : 0;
-    write.actual_source = rules.round2(Number(write.actual_ttc)) === shown ? "CONFIRMED" : "OVERRIDDEN";
+    write.actual_source = write.actual_ttc === shown ? "CONFIRMED" : "OVERRIDDEN";
   }
 
   // A reason typed straight onto one line leaves any group it was part of: it
@@ -634,6 +640,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
   }
 
   const lineReturns = Object.entries(returned || {});
+  const decimals = await decimalsOf(client, header.currency);
   const regiePol = await regie.policy(client);
   const entityId = await repo.dossierEntityId(client, { dossierId });
 
@@ -649,7 +656,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
         fields: {
           actual_ttc: null, actual_source: null, spent_on: null,
           variance_reason: null, reason_group_id: null,
-          returned_amount: Number(amount) || 0,
+          returned_amount: round(amount, decimals),
         },
         actorUserId: actor.user_id || null,
       });
@@ -677,7 +684,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
 
       // The line's already-posted HT, taken from the grid.
       const postedHt = Number(l.posted_ht) || 0;
-      const targetHt = rules.round2(actualTtc * ratio);
+      const targetHt = round(actualTtc * ratio, decimals);
       const deltaHt = rules.round2(targetHt - postedHt);
 
       if (Math.abs(deltaHt) < 0.005) continue; // no-op: the ledger already agrees
@@ -779,7 +786,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
           if (i === advances.length - 1) {
             shares.push(rules.round2(total - running));
           } else {
-            const s = rules.round2(total * (Number(advances[i].amount) || 0) / totalIssued);
+            const s = round(total * (Number(advances[i].amount) || 0) / totalIssued, decimals);
             shares.push(s);
             running += s;
           }
@@ -865,7 +872,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
             kind: "RECEIPT",
             dossierId,
             amount: receiptDelta,
-            debitLines: rules.receiptSplit({ lines: sheet.lines, amount: receiptDelta, accountOf, vatAccountOf, dossierId }),
+            debitLines: rules.receiptSplit({ lines: sheet.lines, amount: receiptDelta, accountOf, vatAccountOf, dossierId, decimals }),
             proofVaultId: anyDoc,
             memo: `Settlement of reconciliation ${header.reconciliation_id} (${adv.cash_request_ref || adv.cash_request_id})`,
             entityId, entryDate: advanceEntryDate,

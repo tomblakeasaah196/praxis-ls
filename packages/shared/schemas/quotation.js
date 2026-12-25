@@ -21,6 +21,7 @@
 const { z } = require("zod");
 const { uuid, isoDate } = require("./common");
 const { lineAmount, lineCost } = require("../rules/line-money");
+const { round, sumOf } = require("../rules/rounding");
 
 /**
  * Approved (end-to-end test 17/12/2026, E2E-02: the validator step is gone and
@@ -153,8 +154,6 @@ const familyBilling = z
   .record(z.string().trim().min(1).max(160), z.enum(FAMILY_MODES))
   .refine((m) => Object.keys(m).length <= 60, { message: "At most 60 families." });
 
-const round2 = (n) => Math.round(n * 100) / 100;
-
 /**
  * One price typed for a family, spread over its lines (mode PRICE).
  * Disbursements are billed at cost, the supplier's VAT included, so they keep
@@ -167,35 +166,36 @@ const round2 = (n) => Math.round(n * 100) / 100;
  *
  * `lines`: [{ qty, unit_price, unit_cost, supplier_vat_amount, is_disbursement }].
  */
-function spreadFamilyPrice(lines, price) {
+function spreadFamilyPrice(lines, price, decimals) {
   const list = Array.isArray(lines) ? lines : [];
   const target = Number(price);
   if (!Number.isFinite(target) || target < 0) return null;
   const qty = (l) => Number(l.qty) || 0;
   const services = list.map((l, i) => ({ l, i })).filter((x) => x.l.is_disbursement !== true && qty(x.l) > 0);
   if (!services.length) return null;
-  const disbursed = list.filter((l) => l.is_disbursement === true).reduce((a, l) => a + lineAmount(l), 0);
-  const left = round2(target - disbursed);
+  const disbursed = sumOf(list.filter((l) => l.is_disbursement === true).map((l) => lineAmount(l, decimals)), decimals);
+  const left = round(target - disbursed, decimals);
   if (left < 0) return null;
-  let weights = services.map((x) => lineCost(x.l));
+  let weights = services.map((x) => lineCost(x.l, decimals));
   if (!weights.some((w) => w > 0)) weights = services.map((x) => qty(x.l) * (Number(x.l.unit_price) || 0));
   if (!weights.some((w) => w > 0)) weights = services.map(() => 1);
   const sum = weights.reduce((a, w) => a + w, 0);
   const out = list.map((l) => Number(l.unit_price) || 0);
   let given = 0;
   services.forEach((x, k) => {
-    const share = k === services.length - 1 ? round2(left - given) : round2((left * weights[k]) / sum);
-    given = round2(given + share);
-    out[x.i] = round2(share / qty(x.l));
+    const share = round(k === services.length - 1 ? left - given : (left * weights[k]) / sum, decimals);
+    given = round(given + share, decimals);
+    // A price for one keeps two decimals in every currency (rules/line-money).
+    out[x.i] = round(share / qty(x.l), 2);
   });
   return out;
 }
 
 /** Price, cost and what is left, from two sums. Percent is on the price, to one decimal; null with no price. */
-function marginOf(price, cost) {
-  const p = round2(Number(price) || 0);
-  const c = round2(Number(cost) || 0);
-  const margin = round2(p - c);
+function marginOf(price, cost, decimals) {
+  const p = round(price, decimals);
+  const c = round(cost, decimals);
+  const margin = round(p - c, decimals);
   return { price: p, cost: c, margin, percent: p > 0 ? Math.round((margin / p) * 1000) / 10 : null };
 }
 
@@ -208,19 +208,19 @@ function marginOf(price, cost) {
  * billed (`own_cost_total`): we pay it, so it comes off the margin. A line with
  * no cost (null, or an emptied box) counts at 0 and is counted in `uncosted`,
  * so a reader can be told the margin reads too high. `passed_on` says that every
- * charge is one we pay for the client.
+ * charge is one we pay for the client. `decimals` is the quotation's currency's.
  */
-function figuresOf(lines, { ownCost = 0 } = {}) {
+function figuresOf(lines, { ownCost = 0, decimals }) {
   let price = 0;
   let cost = Number(ownCost) || 0;
   let uncosted = 0;
   const all = Array.isArray(lines) ? lines : [];
   for (const l of all) {
-    price += lineAmount({ ...l, qty: l.qty ?? 0 });
-    cost += lineCost({ ...l, qty: l.qty ?? 0 });
+    price += lineAmount({ ...l, qty: l.qty ?? 0 }, decimals);
+    cost += lineCost({ ...l, qty: l.qty ?? 0 }, decimals);
     if (String(l.unit_cost ?? "").trim() === "" && String(l.label ?? "").trim() !== "") uncosted += 1;
   }
-  return { ...marginOf(price, cost), uncosted, passed_on: all.length > 0 && all.every((l) => l.is_disbursement === true) };
+  return { ...marginOf(price, cost, decimals), uncosted, passed_on: all.length > 0 && all.every((l) => l.is_disbursement === true) };
 }
 
 /**

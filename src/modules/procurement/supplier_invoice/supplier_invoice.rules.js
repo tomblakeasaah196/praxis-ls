@@ -7,12 +7,14 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
 const cents = (v) => Math.round(Number(v || 0) * 100);
 const has = (v) => v !== null && v !== undefined && v !== "";
-/** What a line comes to before VAT, in cents. */
-const lineCents = (l) => Math.round(cents(l.unit_price) * Number(l.qty || 1));
+/** What a line comes to before VAT, in what the bill's currency has. */
+const lineHt = (l, decimals) => round(Number(l.unit_price || 0) * Number(l.qty || 1), decimals);
 const pct = (a, b) => (b > 0 ? round2((Math.abs(a - b) / b) * 100) : (a > 0 ? 100 : 0));
 
 /**
@@ -115,18 +117,18 @@ function payState(totalTtc, paid) {
 const netPayable = (si) => round2(Number(si.amount_ttc || 0) - Number(si.wht_total || 0));
 
 /**
- * The VAT of each line, in cents: as written on the lines (15781), else the
- * bill's one total shared by what each line comes to before VAT, the last one
- * taking the rounding.
+ * The VAT of each line: as written on the lines (15781), else the bill's one
+ * total shared by what each line comes to before VAT, the last one taking the
+ * rounding.
  */
-function vatByLine(lines, vatTotal) {
-  if (lines.some((l) => has(l.vat_amount))) return lines.map((l) => cents(l.vat_amount));
-  let left = cents(vatTotal);
-  let over = lines.reduce((sum, l) => sum + lineCents(l), 0);
+function vatByLine(lines, vatTotal, decimals) {
+  if (lines.some((l) => has(l.vat_amount))) return lines.map((l) => round(l.vat_amount, decimals));
+  let left = round(vatTotal, decimals);
+  let over = lines.reduce((sum, l) => sum + lineHt(l, decimals), 0);
   return lines.map((l) => {
-    const share = over > 0 ? Math.round((left * lineCents(l)) / over) : 0;
-    left -= share;
-    over -= lineCents(l);
+    const share = over > 0 ? round((left * lineHt(l, decimals)) / over, decimals) : 0;
+    left = round2(left - share);
+    over = round2(over - lineHt(l, decimals));
     return share;
   });
 }
@@ -136,19 +138,22 @@ function vatByLine(lines, vatTotal) {
  * total as typed. One that says both, and not the same, is refused: nobody can
  * tell which of the two the supplier printed.
  */
-function billVat(lines, vatTotal) {
-  if (!lines.some((l) => has(l.vat_amount))) return round2(Number(vatTotal || 0));
-  const sum = round2(vatByLine(lines, 0).reduce((a, b) => a + b, 0) / 100);
-  if (has(vatTotal) && Math.abs(Number(vatTotal) - sum) > 0.005) {
+function billVat(lines, vatTotal, decimals) {
+  if (!lines.some((l) => has(l.vat_amount))) return round(vatTotal, decimals);
+  const sum = round2(vatByLine(lines, 0, decimals).reduce((a, b) => a + b, 0));
+  // As the lines add up, or as they were sent: a caller that totals its cents says the same thing.
+  const sent = lines.reduce((a, l) => a + Number(l.vat_amount || 0), 0);
+  if (has(vatTotal) && round(vatTotal, decimals) !== sum && Math.abs(Number(vatTotal) - sent) > 0.005) {
     throw new AppError("VAT_TOTAL_MISMATCH", `The VAT of the lines comes to ${sum}, and the bill's VAT is given as ${round2(Number(vatTotal))}. Correct one of them.`, 422, { vat_total: ["does not match the lines"] });
   }
   return sum;
 }
 
 /**
- * buildPostingLines({ lines, vatTotal, whtTotal, dossierId, supplierAccount, vatAccounts, whtAccount, disbursementAccount })
+ * buildPostingLines({ lines, vatTotal, whtTotal, dossierId, supplierAccount, vatAccounts, whtAccount, disbursementAccount, decimals })
  * → balanced legs: Dr each line's account, Dr the VAT we deduct; Cr the supplier
- * (net of the tax withheld), Cr the tax withheld.
+ * (net of the tax withheld), Cr the tax withheld. With them, the bill's totals as
+ * posted: each amount is rounded once, so they are the sum of the legs.
  *
  * lines = [{ expense_account, qty, unit_price, vat_amount }]. `supplierAccount`
  * is the supplier's own account, never the general one (E2E-77). `vatAccounts`
@@ -157,35 +162,35 @@ function billVat(lines, vatTotal) {
  * The VAT on a line paid for the client (`disbursementAccount`, 4731) is not
  * ours to deduct: it stays with the charge, and the client is billed both.
  */
-function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null, supplierAccount, vatAccounts = [], whtAccount, disbursementAccount = null }) {
+function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null, supplierAccount, vatAccounts = [], whtAccount, disbursementAccount = null, decimals }) {
   if (!Array.isArray(lines) || lines.length === 0) throw new AppError("NO_LINES", "supplier invoice needs at least one line", 422);
   const legs = [];
-  const vats = vatByLine(lines, vatTotal);
+  const vats = vatByLine(lines, vatTotal, decimals);
   const deducted = new Map();
-  let htCents = 0;
+  let ht = 0;
   let vat = 0;
   lines.forEach((ln, i) => {
     const acct = ln.expense_account;
     if (!acct) throw new AppError("NO_EXPENSE_ACCOUNT", `line ${i + 1}: expense_account (6xx) is required`, 422);
-    const lineHt = lineCents(ln);
-    if (lineHt <= 0) throw new AppError("ZERO_LINE", `line ${i + 1}: amount must be > 0`, 422);
+    const amount = lineHt(ln, decimals);
+    if (amount <= 0) throw new AppError("ZERO_LINE", `line ${i + 1}: amount must be > 0`, 422);
     const forClient = disbursementAccount !== null && acct === disbursementAccount;
-    htCents += lineHt;
-    vat += vats[i];
-    legs.push({ account_code: acct, debit: round2((lineHt + (forClient ? vats[i] : 0)) / 100), credit: 0, dossier_id: dossierId, dictionary_item_id: ln.dictionary_item_id || null, is_disbursement: forClient });
+    ht = round2(ht + amount);
+    vat = round2(vat + vats[i]);
+    legs.push({ account_code: acct, debit: round2(amount + (forClient ? vats[i] : 0)), credit: 0, dossier_id: dossierId, dictionary_item_id: ln.dictionary_item_id || null, is_disbursement: forClient });
     if (forClient || !(vats[i] > 0)) return;
     if (!vatAccounts[i]) throw new Error(`buildPostingLines: line ${i + 1} has no account for its VAT`);
-    deducted.set(vatAccounts[i], (deducted.get(vatAccounts[i]) || 0) + vats[i]);
+    deducted.set(vatAccounts[i], round2((deducted.get(vatAccounts[i]) || 0) + vats[i]));
   });
-  for (const [account, amount] of deducted) legs.push({ account_code: account, debit: round2(amount / 100), credit: 0, dossier_id: null });
-  const wht = cents(whtTotal);
+  for (const [account, amount] of deducted) legs.push({ account_code: account, debit: amount, credit: 0, dossier_id: null });
+  const wht = round(whtTotal, decimals);
   if (wht > 0 && !whtAccount) throw new Error("buildPostingLines: the account for tax withheld is required");
-  const supplierCredit = htCents + vat - wht;
+  const supplierCredit = round2(ht + vat - wht);
   if (supplierCredit <= 0) throw new AppError("BAD_TOTALS", "supplier net payable must be > 0", 422);
   if (!supplierAccount) throw new Error("buildPostingLines: the supplier's own account is required");
-  legs.push({ account_code: supplierAccount, debit: 0, credit: round2(supplierCredit / 100), dossier_id: null });
-  if (wht > 0) legs.push({ account_code: whtAccount, debit: 0, credit: round2(wht / 100), dossier_id: null });
-  return { lines: legs, amount_ht: round2(htCents / 100), amount_ttc: round2((htCents + vat) / 100) };
+  legs.push({ account_code: supplierAccount, debit: 0, credit: supplierCredit, dossier_id: null });
+  if (wht > 0) legs.push({ account_code: whtAccount, debit: 0, credit: wht, dossier_id: null });
+  return { lines: legs, totals: { amount_ht: ht, vat_total: vat, wht_total: wht, amount_ttc: round2(ht + vat) } };
 }
 
-module.exports = { matchThreeWay, vatByLine, billVat, buildPostingLines, payState, netPayable };
+module.exports = { matchThreeWay, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable };

@@ -19,7 +19,7 @@
 "use strict";
 
 const { POSTED_SQL, owedSql, supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
-const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
+const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 
 const ENTRIES = [
   {
@@ -260,7 +260,7 @@ async function values(client, { num, count, ratio }) {
     // /quotations?closed_file=1 lists the same set (quotation.repo).
     "SELECT round(AVG((f.price - f.cost) / NULLIF(f.price, 0) * 100)) AS value, count(*) AS denominator " +
       "FROM quotation q JOIN dossier_visible d ON d.dossier_id = q.dossier_id " +
-      `JOIN LATERAL (SELECT SUM(${lineAmountSql("ql", "unit_price")}) AS price, SUM(${lineAmountSql("ql", "unit_cost")}) + COALESCE(q.own_cost_total, 0) AS cost, ` +
+      `JOIN LATERAL (SELECT SUM(${lineAmountSql("ql")}) AS price, SUM(${lineCostSql("ql", "q.currency")}) + COALESCE(q.own_cost_total, 0) AS cost, ` +
       "count(*) FILTER (WHERE ql.unit_cost IS NULL) AS uncosted " +
       "FROM quotation_line ql WHERE ql.quotation_id = q.quotation_id) f ON TRUE " +
       "WHERE q.status IN ('ACCEPTED','CONVERTED') AND q.superseded_at IS NULL AND d.status = 'COMPLETED' " +

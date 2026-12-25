@@ -61,6 +61,7 @@ import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
 import { useFormDraft } from "@/lib/form-draft";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { chargeRefusal } from "@/lib/charge-refusal";
@@ -229,6 +230,7 @@ export function CostingSheet360({
   const [confirm, confirmUi] = useConfirm();
   const [confirmSign, signUi] = useSigningProof();
   const toast = useToast();
+  const decimalsOf = useDecimalsOf();
   // Which slow action is running, so THAT button shows it is working and the
   // others wait (E2E-34: an eight second Validate with no busy sign).
   const [pending, setPending] = React.useState<string | null>(null);
@@ -441,9 +443,9 @@ export function CostingSheet360({
    * One rate for the whole sheet, so a change moves every line together and
    * the pricer sees how many moved.
    */
-  function convertAll(nextRate: number, label: string) {
+  function convertAll(nextRate: number, label: string, into = currency) {
     if (!lines || !lines.length || nextRate === sheetRate) return;
-    setLines(convertLines(lines, sheetRate, nextRate));
+    setLines(convertLines(lines, sheetRate, nextRate, decimalsOf(into)));
     toast.info(
       lines.length === 1
         ? tv("1 line converted: {{rate}}", { rate: label })
@@ -455,7 +457,7 @@ export function CostingSheet360({
     if (!next || next === currency) return;
     setDirty(true);
     if (next === "XAF") {
-      convertAll(1, "XAF");
+      convertAll(1, "XAF", next);
       setCurrency("XAF");
       setRateText("1");
       setRateSource(null);
@@ -471,7 +473,7 @@ export function CostingSheet360({
     }
     setCurrency(next);
     if (fx && fx.found && fx.rate_to_xaf) {
-      convertAll(fx.rate_to_xaf, `1 ${next} = ${fx.rate_to_xaf} XAF`);
+      convertAll(fx.rate_to_xaf, `1 ${next} = ${fx.rate_to_xaf} XAF`, next);
       setRateText(String(fx.rate_to_xaf));
       setRateSource(
         fx.fixed
@@ -533,9 +535,9 @@ export function CostingSheet360({
   // would refuse.
   const approval = c.approval || null;
   const inChain = c.status === "SUBMITTED_FOR_APPROVAL" && approval?.in_chain === true;
-  // The header total follows the lines as they are typed (E2E-33), not the
-  // last saved figure.
-  const liveTotal = lines ? computeTotals(lines).total_ttc : (c.totals?.total_ttc ?? null);
+  // The totals follow the lines as they are typed (E2E-33). A sheet nobody is
+  // editing shows the ones it holds: they are what was approved.
+  const totals = (!(editable && lines) && c.totals) || computeTotals(lines || [], decimalsOf(ccy));
 
   const existingKeys = new Set((lines || []).map(lineKey));
 
@@ -778,6 +780,7 @@ export function CostingSheet360({
                       withVatDefault(
                         { ...BLANK_LINE },
                         defaultVat(vatCodes, c.sales_vat),
+                        decimalsOf(ccy),
                       ),
                     ]);
                     setDirty(true);
@@ -903,7 +906,7 @@ export function CostingSheet360({
             {announcer}
           </Panel>
 
-          <TotalsFooter lines={lines || []} currency={ccy} />
+          <TotalsFooter totals={totals} currency={ccy} />
           <VatPanel lines={lines || []} currency={ccy} />
         </div>
 
@@ -1063,7 +1066,7 @@ export function CostingSheet360({
             setLines([
               ...(lines || []),
               ...picked.map((s) =>
-                withVatDefault(fromSuggestion(s), defaultVat(vatCodes, c.sales_vat)),
+                withVatDefault(fromSuggestion(s), defaultVat(vatCodes, c.sales_vat), decimalsOf(ccy)),
               ),
             ]);
             setDirty(true);
@@ -1141,7 +1144,7 @@ export function CostingSheet360({
           readerName(file?.service_name_en, file?.service_name_fr, file?.service_type_key) ||
             readerName(request?.service_name_en, request?.service_name_fr, request?.service_type_key),
           file?.rate_provider_name,
-          liveTotal !== null ? `${tr("Total")} ${money(liveTotal, ccy)}` : null,
+          `${tr("Total")} ${money(totals.total_ttc, ccy)}`,
           c.created_at ? `${trc("Raised", "costing")} ${dateFmt(c.created_at)}` : null,
         ]}
         actions={actions}

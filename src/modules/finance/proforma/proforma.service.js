@@ -10,6 +10,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./proforma.repo");
 const events = require("./proforma.events");
 const journalEntry = require("../journal_entry/journal_entry.service");
@@ -20,9 +21,11 @@ const documents = require("../../../services/documents/document.service");
 const { AppError } = require("../../../utils/errors");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const { receivingAccount } = require("../../../shared/finance/treasury-account");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { FILE_NEEDED } = require("./proforma.rules");
 
 const refused = (code, message) => new AppError(code, message, 422, { dossier_id: [message] });
+const nothingPaid = () => new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
 
 /** The file the money is for: this client's, and run by the company that received it. */
 async function assertFile(client, { dossierId, clientId, entityId }) {
@@ -37,13 +40,16 @@ async function assertFile(client, { dossierId, clientId, entityId }) {
 
 async function recordPayment(client, opts) {
   const {
-    entityId, clientId = null, dossierId = null, amount,
+    entityId, clientId = null, dossierId = null,
     treasuryCoa = null,
     entryDate, sourceDocRef, actor = {}, ip = null,
   } = opts;
-  if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
+  if (!(Number(opts.amount) > 0)) throw nothingPaid();
   partyAccounting.assertParty("client", clientId);
   await assertFile(client, { dossierId, clientId, entityId });
+  // Rounded once, here, so the entry and the advance carry the same francs.
+  const amount = round(opts.amount, await decimalsOf(client));
+  if (!(amount > 0)) throw nothingPaid();
 
   const treasury = await receivingAccount(client, { entityId, code: treasuryCoa, usual: await accountFor(client, "treasury") });
 

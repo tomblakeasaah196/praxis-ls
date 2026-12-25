@@ -19,6 +19,7 @@
  * figures the server tests use. If they ever drift, the screen tells somebody
  * they are inside their budget and the approval refuses them.
  */
+import { rounding } from "@shared";
 import { tr } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import * as api from "@/lib/costing-api";
@@ -133,9 +134,14 @@ const num = (v: unknown, fallback = 0) => {
   return Number.isFinite(n) ? n : fallback;
 };
 
-/** The net a line claims — `qty × unit_cost`, the server's `budget_amount`. */
-export const lineAmount = (l: Pick<LineDraft, "qty" | "unit_cost">) =>
-  round2((Number(l.qty) || 0) * (Number(l.unit_cost) || 0));
+/** The net a line claims — `qty × unit_cost`, the server's `budget_amount`.
+ *  Here and below, `decimals` are the request's currency's. */
+export const lineAmount = (l: Pick<LineDraft, "qty" | "unit_cost">, decimals: number) =>
+  rounding.round((Number(l.qty) || 0) * (Number(l.unit_cost) || 0), decimals);
+
+/** The VAT on it, for a line that still holds a rate. */
+const lineVat = (l: Pick<LineDraft, "qty" | "unit_cost" | "vat_percent">, decimals: number) =>
+  rounding.percentOf(lineAmount(l, decimals), l.vat_percent, decimals);
 
 /**
  * What a line claims against its budget line — TTC.
@@ -153,34 +159,35 @@ export const lineAmount = (l: Pick<LineDraft, "qty" | "unit_cost">) =>
  * Mirrors `cash_request.rules.lineClaim`, rounded the same way — per line, not
  * once at the foot — because a per-line balance is what it is compared against.
  */
-export const lineClaim = (l: Pick<LineDraft, "qty" | "unit_cost" | "vat_percent">) =>
-  round2(lineAmount(l) * (1 + (Number(l.vat_percent) || 0) / 100));
+export const lineClaim = (l: Pick<LineDraft, "qty" | "unit_cost" | "vat_percent">, decimals: number) =>
+  round2(lineAmount(l, decimals) + lineVat(l, decimals));
 
 /** What is left on this line for THIS request after what it already claims. */
-export const lineRemainingAfter = (l: LineDraft) =>
-  l.remaining === undefined ? null : round2(l.remaining - lineClaim(l));
+export const lineRemainingAfter = (l: LineDraft, decimals: number) =>
+  l.remaining === undefined ? null : round2(l.remaining - lineClaim(l, decimals));
 
 /** A line claiming more than its budget line has left. */
-export const isOverBudget = (l: LineDraft) => {
-  const after = lineRemainingAfter(l);
+export const isOverBudget = (l: LineDraft, decimals: number) => {
+  const after = lineRemainingAfter(l, decimals);
   return after !== null && after < 0;
 };
 
+export type RequestTotals = NonNullable<api.CashRequest["totals"]>;
+
 /** The voucher footer: Subtotal / VAT / TOTAL PAYABLE, over the picked lines
  *  only — an unticked line is not part of this request. */
-export function computeTotals(lines: LineDraft[]) {
+export function computeTotals(lines: LineDraft[], decimals: number): RequestTotals {
   let subtotal = 0;
   let vat = 0;
   for (const l of lines) {
     if (!l.picked) continue;
-    const amt = lineAmount(l);
-    subtotal += amt;
-    vat += amt * ((Number(l.vat_percent) || 0) / 100);
+    subtotal += lineAmount(l, decimals);
+    vat += lineVat(l, decimals);
   }
   return {
     subtotal: round2(subtotal),
     vat_total: round2(vat),
-    total_payable: round2(round2(subtotal) + round2(vat)),
+    total_payable: round2(subtotal + vat),
   };
 }
 

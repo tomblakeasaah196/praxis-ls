@@ -12,15 +12,15 @@
  *
  * That test is not wrong — a lifecycle test should mock the ledger. What was
  * missing is the other half, and this is it: `determination.compute` run for
- * real, against OHADA account codes, with the arithmetic checked to the centime.
+ * real, against OHADA account codes, with the arithmetic checked to the franc.
  *
- * WHY THE CENTIME MATTERS ENOUGH TO TEST
+ * WHY THE FRANC MATTERS ENOUGH TO TEST
  *
- * `compute` works in integer cents and converts back at the edges. That is the
- * correct design and it is also the one that fails invisibly: a rounding error
- * does not throw, it produces an entry that is off by 0.01 and still balances,
- * or one that does not balance and is rejected by a trigger hours later during
- * posting. Neither says "rounding" anywhere.
+ * `compute` rounds each amount once, to what the currency has, and only adds
+ * after that. That is the correct design and it is also the one that fails
+ * invisibly: a rounding error does not throw, it produces an entry that is off
+ * by one and still balances, or one that does not balance and is rejected by a
+ * trigger hours later during posting. Neither says "rounding" anywhere.
  *
  * The balance assertion is the load-bearing one. `assert_entry_balanced` in the
  * database is the final authority, but it fires at INSERT time — by then the
@@ -30,6 +30,10 @@
  */
 
 const determination = require("../../src/services/accounting/determination");
+const { amountOf } = require("../../src/services/accounting/invoicing.rules");
+
+/** Documents in francs (E2E-83), unless they say otherwise. */
+const compute = (doc) => determination.compute({ decimals: 0, ...doc });
 
 /** Sum both sides of a computed leg set, in centimes, as integers. */
 function sides(legs) {
@@ -61,7 +65,7 @@ const purchaseLine = (over = {}) => ({
 
 describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
   it("balances a single taxed service line", () => {
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [saleLine()],
@@ -70,8 +74,8 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
     expect(debit).toBe(credit);
   });
 
-  it("computes Cameroonian VAT at 19.25% to the centime", () => {
-    const out = determination.compute({
+  it("computes Cameroonian VAT at 19.25% to the franc", () => {
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [saleLine({ amount: 1_000_000 })],
@@ -84,7 +88,7 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
 
   it("puts the receivable on the DEBIT side of a sale", () => {
     // Getting this backwards inverts the balance sheet and still "balances".
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [saleLine()],
@@ -95,7 +99,7 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
   });
 
   it("credits revenue and output VAT to their own accounts", () => {
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [saleLine()],
@@ -111,7 +115,7 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
     // A débours is a disbursement made on the client's behalf. Taxing it would
     // overcharge the client and overstate output VAT to the revenue authority
     // — a filing error, not just an invoice error.
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [
@@ -128,7 +132,7 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
   });
 
   it("flags the débours leg so it can be reported separately", () => {
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [
@@ -140,7 +144,7 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
   });
 
   it("balances an untaxed line", () => {
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [saleLine({ taxRate: 0, taxCreditAccount: null })],
@@ -154,21 +158,24 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
     // The rounding case. Each line's VAT rounds independently, so the
     // counterpart must be the SUM of the rounded parts, not a rounding of the
     // sum — those differ, and the difference is exactly what breaks the ledger.
-    const odd = [333_33, 666_67, 1_00, 99_99, 12_345].map((amount) =>
-      saleLine({ amount: amount / 100 }),
+    const odd = [33_333, 66_667, 101, 9_999, 12_345].map((amount) =>
+      saleLine({ amount }),
     );
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: odd,
     });
     const { debit, credit } = sides(out.lines);
     expect(debit).toBe(credit);
+    // 6,417 + 12,833 + 19 + 1,925 + 2,376 = 23,570, where 19.25% of the sum is 23,571.
+    expect(out.totals.tax_total).toBe(23_570);
+    for (const l of out.lines) expect(Number.isInteger(l.debit + l.credit)).toBe(true);
   });
 
   it("never emits a zero-value leg", () => {
     // A zero leg is noise in the ledger and some reports treat it as an error.
-    const out = determination.compute({
+    const out = compute({
       context: "sale",
       counterpartAccount: "4111",
       resolvedLines: [saleLine({ taxRate: 0, taxCreditAccount: null })],
@@ -181,7 +188,7 @@ describe("determination.compute — sales (TC-C5, TC-Q4)", () => {
 
 describe("determination.compute — purchases", () => {
   it("mirrors the sale: expense and input VAT on DEBIT, payable on CREDIT", () => {
-    const out = determination.compute({
+    const out = compute({
       context: "purchase",
       counterpartAccount: "4011",
       resolvedLines: [purchaseLine()],
@@ -285,7 +292,7 @@ describe("determination.compute — refusals", () => {
       // 500 from inside a posting, with no indication of which line was wrong.
       let err = null;
       try {
-        determination.compute(input);
+        compute(input);
       } catch (e) {
         err = e;
       }
@@ -296,47 +303,24 @@ describe("determination.compute — refusals", () => {
   }
 });
 
-describe("determination.toCents — the boundary the rest depends on", () => {
-  it("converts without floating-point drift", () => {
-    // 0.1 + 0.2 !== 0.3 is why this function exists.
-    expect(determination.toCents(0.1)).toBe(10);
-    expect(determination.toCents(1234.56)).toBe(123456);
-    expect(determination.toCents("1234.56")).toBe(123456);
-    expect(determination.toCents(0)).toBe(0);
+describe("amountOf, the boundary the rest depends on", () => {
+  it("makes an amount whole in its currency, without floating-point drift", () => {
+    // 0.1 + 0.2 !== 0.3, and 19.25% of 475,000 is held as 91,437.499999999985.
+    expect(amountOf(0.1 + 0.2, 2)).toBe(0.3);
+    expect(amountOf(475000 * 0.1925, 0)).toBe(91438);
+    expect(amountOf("1234.56", 2)).toBe(1234.56);
+    expect(amountOf("1234.56", 0)).toBe(1235);
+    expect(amountOf(0, 0)).toBe(0);
   });
 
-  it("REFUSES sub-centime precision rather than silently rounding it", () => {
-    // I expected this to round. It does not, and refusing is the better
-    // contract: XAF has no sub-unit in practice, and an amount carrying a third
-    // of a centime came from somewhere — a bad division, a foreign-currency
-    // conversion applied too early, a spreadsheet import. Rounding it away
-    // makes the invoice total disagree with its source by an amount nobody can
-    // trace. Refusing sends it back to whoever produced it.
-    let err = null;
-    try {
-      determination.toCents(0.005);
-    } catch (e) {
-      err = e;
+  it("REFUSES a negative amount, and one that is not a number", () => {
+    // A negative line amount is refused rather than posted as a contra:
+    // reducing a sale is a credit note, which is a document with its own number
+    // and its own ledger entry. Letting a negative line through would produce
+    // the same net effect with no document behind it, invisible to the
+    // sequential numbering that statutory reporting depends on.
+    for (const wrong of [-1.5, "abc", undefined, Infinity]) {
+      expect(() => amountOf(wrong, 0)).toThrow(/non-negative/);
     }
-    expect(err).toBeTruthy();
-    expect(err.message).toContain("2 decimals");
-  });
-
-  it("accepts exactly two decimals, and REFUSES a negative amount", () => {
-    expect(determination.toCents(0.99)).toBe(99);
-    // Also stricter than I assumed. A negative line amount is refused rather
-    // than posted as a contra: reducing a sale is a credit note, which is a
-    // document with its own number and its own ledger entry. Letting a negative
-    // line through would produce the same net effect with no document behind
-    // it — invisible to the sequential-numbering that statutory reporting
-    // depends on.
-    let err = null;
-    try {
-      determination.toCents(-1.5);
-    } catch (e) {
-      err = e;
-    }
-    expect(err).toBeTruthy();
-    expect(err.message).toContain("non-negative");
   });
 });

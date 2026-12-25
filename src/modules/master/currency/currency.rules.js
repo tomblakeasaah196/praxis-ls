@@ -30,7 +30,7 @@
  */
 "use strict";
 
-const { currencies } = require("@praxis/shared");
+const { currencies, rounding: { round } } = require("@praxis/shared");
 
 /** A human's override, not yet released as of `date`. */
 function isStanding(r, date) {
@@ -90,10 +90,10 @@ function pickRate(rows, base, quote, date) {
   return released[0] || null;
 }
 
-/** Convert an amount base→quote given a rate row; rounds to 2 decimals. */
-function convert(amount, rateRow) {
+/** Convert an amount base→quote given a rate row, rounded to the `decimals` of the quote. */
+function convert(amount, rateRow, decimals) {
   if (!rateRow) return null;
-  return Math.round(Number(amount) * Number(rateRow.rate) * 100) / 100;
+  return round(Number(amount) * Number(rateRow.rate), decimals);
 }
 
 /**

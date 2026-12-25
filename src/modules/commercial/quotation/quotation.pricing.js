@@ -8,14 +8,13 @@
  * is `figuresOf` in packages/shared/schemas/quotation.js, which the screens and
  * the server share.
  *
- * Money is summed in integer centimes to avoid float drift.
+ * An amount is whole in the costing's currency; a price for one keeps two
+ * decimals in every currency (packages/shared/rules/line-money.js).
  */
 "use strict";
 
-const { lineMoney } = require("@praxis/shared");
+const { lineMoney, rounding: { round, sumOf } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
-
-const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
  * COST NATURE IS THE CONTRACT (§2.1).
@@ -78,7 +77,7 @@ function priceForMargin(cost, marginPercent) {
   const m = Number(marginPercent);
   if (!Number.isFinite(c) || c < 0) throw new AppError("INVALID_AMOUNT", "cost must be >= 0", 422);
   if (!Number.isFinite(m) || m < 0 || m >= 100) throw new AppError("INVALID_MARGIN", "margin_percent must be in [0,100)", 422);
-  return round2(c / (1 - m / 100));
+  return round(c / (1 - m / 100), 2);
 }
 
 /**
@@ -123,9 +122,11 @@ const isOwnCost = (l) => l.own_cost === true;
  * at least cover what we pay out of our own pocket for it. A file whose
  * services bill less than its own costs loses money whatever the margin says.
  *
+ * `decimals` is the costing's currency's.
+ *
  * Pure; pinned by tests/unit/quotation-from-costing.test.js.
  */
-function priceCostingLines(lines = [], { targetMarginPercent = 0 } = {}) {
+function priceCostingLines(lines = [], { targetMarginPercent = 0, decimals }) {
   const m = Number(targetMarginPercent);
   if (!Number.isFinite(m) || m < 0 || m >= 100) {
     throw new AppError("INVALID_MARGIN", "The target margin must be at least 0 % and below 100 %", 422);
@@ -135,38 +136,33 @@ function priceCostingLines(lines = [], { targetMarginPercent = 0 } = {}) {
   }
   const billed = [];
   const own = [];
-  let ownC = 0;
-  let serviceC = 0;
   for (const l of lines) {
     const qty = Number(l.qty) || 1;
-    const unitCost = round2(Number(l.unit_cost) || 0);
+    const unitCost = round(l.unit_cost, 2);
     if (isOwnCost(l)) {
-      const amount = lineMoney.lineCost({ ...l, qty, unit_cost: unitCost });
-      own.push({ ...l, qty, unit_cost: unitCost, amount });
-      ownC += Math.round(amount * 100);
+      own.push({ ...l, qty, unit_cost: unitCost, amount: lineMoney.lineCost({ ...l, qty, unit_cost: unitCost }, decimals) });
       continue;
     }
     const debours = l.is_disbursement === true;
-    const unitPrice = debours ? unitCost : priceForMargin(unitCost, m);
-    const line = {
-      ...l, qty, unit_cost: unitCost, unit_price: unitPrice,
-      supplier_vat_amount: debours ? l.supplier_vat_amount ?? null : null,
+    billed.push({
+      ...l, qty, unit_cost: unitCost, unit_price: debours ? unitCost : priceForMargin(unitCost, m),
+      supplier_vat_amount: debours && l.supplier_vat_amount !== null && l.supplier_vat_amount !== undefined ? lineMoney.supplierVatOf(l, decimals) : null,
       vat_applicable: debours ? false : l.vat_applicable === true,
-    };
-    if (!debours) serviceC += Math.round(unitPrice * 100 * qty);
-    billed.push(line);
+    });
   }
   if (!billed.length) {
     throw new AppError("NOTHING_TO_BILL", "Nothing on this costing is billed to a client: every line is a cost of our own. Add the service you sell, then create the quotation.", 422);
   }
+  const ownCosts = sumOf(own.map((l) => l.amount), decimals);
+  const services = sumOf(billed.filter((l) => l.is_disbursement !== true).map((l) => lineMoney.lineAmount(l, decimals)), decimals);
   return {
     billed,
     own,
     floor: {
-      own_cost_total: round2(ownC / 100),
-      service_total: round2(serviceC / 100),
-      covered: serviceC >= ownC,
-      shortfall: serviceC >= ownC ? 0 : round2((ownC - serviceC) / 100),
+      own_cost_total: ownCosts,
+      service_total: services,
+      covered: services >= ownCosts,
+      shortfall: Math.max(0, round(ownCosts - services, decimals)),
     },
   };
 }

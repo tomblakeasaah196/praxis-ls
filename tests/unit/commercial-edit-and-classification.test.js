@@ -130,8 +130,9 @@ describe("simulateCharges — VAT comes from the tenant, not a literal (§2.3)",
   it("uses the rate it is given", () => {
     const out = simulateCharges({ ...base, vatRate: 0.05 });
     expect(out.vat_rate).toBe(0.05);
-    expect(out.vat).toBe(Math.round(out.total_ht * 0.05 * 100) / 100);
-    expect(out.total_ttc).toBe(Math.round((out.total_ht + out.vat) * 100) / 100);
+    // In whole francs, like every amount in XAF (E2E-83).
+    expect(out.vat).toBe(Math.round(out.total_ht * 0.05));
+    expect(out.total_ttc).toBe(out.total_ht + out.vat);
   });
 
   it("a zero-rated tenant gets zero VAT, not 19.25%", () => {

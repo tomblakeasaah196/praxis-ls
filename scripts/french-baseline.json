@@ -772,9 +772,7 @@
   "Post depreciation",
   "Post one month's dotation for ${…}. Debit 6813, credit accum… #5a857c44",
   "Post period",
-  "Posted to the ledger.",
   "Proceeds (${…})",
-  "Recorded (ledger not configured — no GL entry).",
   "Residual value (${…})",
   "Sale proceeds; 0 if scrapped.",
   "Salvage value at end of life. Defaults to 0.",
@@ -3773,7 +3771,6 @@
   "Give the asset its account before paying for it",
   "Only an active advance can be paid out",
   "Only an active loan can be repaid",
-  "Only {{left}} of the principal is left to repay",
   "Post the credit note before refunding it",
   "Post the supplier invoice before asking for its payment",
   "Say how much of this instalment is principal and how much is interest",
@@ -3907,7 +3904,6 @@
   "Pick the cash box the money goes back into",
   "Régie advance justified after aging",
   "Someone other than the holder checks what they declared.",
-  "The amount must be more than zero",
   "This advance was aged before its reclassification entry was… #bcaa6f95",
   "This declaration has already been decided",
   "amount must be > 0",
@@ -4025,7 +4021,6 @@
   "Asset already disposed",
   "Asset is disposed",
   "Depreciation for {{period_code}} could not be posted to the… #e52f07a6",
-  "Depreciation for {{period_code}} returned no journal entry i… #a90f5b9a",
   "No depreciation scheduled for {{period_code}}"
  ],
  "src/modules/finance/credit_note/credit_note.service.js": [
@@ -4096,16 +4091,12 @@
   "Outflow line not found",
   "That is not an outflow line"
  ],
- "src/modules/finance/proforma/proforma.service.js": [
-  "amount must be > 0"
- ],
  "src/modules/finance/smart_receivables/smart_receivables.rules.js": [
   "receipt amount must be > 0"
  ],
  "src/modules/finance/smart_receivables/smart_receivables.service.js": [
   "Only a DRAFT receipt can be posted",
-  "This receipt has already been posted.",
-  "amount must be > 0"
+  "This receipt has already been posted."
  ],
  "src/modules/finance/tax_declaration/tax_declaration.service.js": [
   "Only a COMPUTED declaration can be approved (was {{status}}{{value}}",
@@ -6201,7 +6192,6 @@
   "Count the cash that arrived before confirming it",
   "Send and Receive in one step is for a transfer between two b… #309926b6",
   "The accounts hold {{currency}} and {{targetCurrency}}. Give… #433d30bd",
-  "The amount must be more than zero",
   "The count ({{c}}) is more than was sent ({{expected}}). Coun… #4f858ec7",
   "The count is short by {{shortfall}}. Say what happened befor… #102e0944",
   "{{label}} holds {{balance}}. It cannot send {{need}}. Move m… #8efa4837"
@@ -6483,8 +6473,6 @@
   "Line {{code}} {{label}} has no Sale rule, so it cannot be po… #8c35a800",
   "Line {{code}} {{label}} has no {{ctx}} rule, so it cannot be… #c40622db",
   "a line amount must be > 0",
-  "amount may have at most 2 decimals",
-  "amount must be a non-negative number",
   "at least one line is required",
   "context must be 'sale' or 'purchase'",
   "débours line needs a credit account (e.g. 4731)",
@@ -6498,7 +6486,6 @@
   "{{code}} {{label}} has no {{ctx}} rule, so it cannot be post… #2bcd2443"
  ],
  "src/services/accounting/invoicing.rules.js": [
-  "amount may have at most 2 decimals",
   "amount must be a non-negative number",
   "at least one line is required"
  ],

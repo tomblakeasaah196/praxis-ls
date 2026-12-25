@@ -6,8 +6,8 @@
  *   1. A DIRECT PAYMENT: an instalment of a payment request that is not a cash
  *      advance, on its payment date. One row per request line, the line's share
  *      of the instalment split exactly the way the disbursement split it
- *      (cash_request.rules.apportionSettlement), so a row is what that line
- *      cost, its VAT included.
+ *      (cash_request.rules.paymentShares), so a row is what that line cost, its
+ *      VAT included.
  *   2. A JUSTIFIED ADVANCE LINE: one debit leg of the entry that retired a cash
  *      advance against a receipt (Dr 6xx / 4731 / 2x, Cr 581), on the receipt
  *      date, and the write-off of one (Dr 658 / Cr 581).
@@ -24,8 +24,8 @@
  */
 "use strict";
 
-const { outflow } = require("@praxis/shared");
-const { apportionSettlement } = require("../../costing/cash_request/cash_request.rules");
+const { outflow, rounding: { round } } = require("@praxis/shared");
+const { paymentShares } = require("../../costing/cash_request/cash_request.rules");
 
 const { FAMILIES, SUB_FAMILIES, FAMILY_LABEL, SUB_FAMILY_LABEL } = outflow;
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -134,16 +134,17 @@ const isRecoverable = (l = {}) => l.is_disbursement === true || String(l.directi
  * behalf, when the dictionary item passes it through (disclosed on the row,
  * never deducted: it is part of what left and of what is billed back).
  */
-function passedThroughVat(l, gross) {
+function passedThroughVat(l, gross, decimals) {
   if (!isRecoverable(l) || l.disbursement_vat_transparent !== true) return 0;
   const vat = Number(l.vat_percent || 0);
   if (!(vat > 0)) return 0;
-  return round2(gross - gross / (1 + vat / 100));
+  return round2(gross - round(gross / (1 + vat / 100), decimals));
 }
 
 /**
  * Direct payments into rows: each instalment split across its request's lines
- * exactly as disbursing split it. `payments` carry the request fields; `lines`
+ * exactly as disbursing split it. `payments` carry the request fields and what
+ * the request had paid before (`paid_before`); `lines`
  * map cash_request_id to its lines in line order (cash_request.repo.listLines'
  * order), each with the account it settled (`account_code`).
  */
@@ -151,7 +152,7 @@ function rowsFromPayments(payments = [], linesByRequest = new Map()) {
   const out = [];
   for (const p of payments) {
     const lines = linesByRequest.get(p.cash_request_id) || [];
-    const shares = apportionSettlement(lines, Number(p.amount || 0));
+    const { shares } = paymentShares(lines, { before: p.paid_before, pay: Number(p.amount || 0), decimals: p.decimals });
     lines.forEach((l, i) => {
       const amount = round2(shares[i] || 0);
       if (!(amount > 0)) return;
@@ -178,7 +179,7 @@ function rowsFromPayments(payments = [], linesByRequest = new Map()) {
         treasury_account_id: p.treasury_account_id || null,
         treasury_account_label: p.treasury_account_label || null,
         is_recoverable: recoverable,
-        passed_through_vat: passedThroughVat(l, amount),
+        passed_through_vat: passedThroughVat(l, amount, p.decimals),
       });
     });
   }
@@ -210,7 +211,7 @@ function rowsFromLegs(legs = []) {
     treasury_account_id: null,
     treasury_account_label: null,
     is_recoverable: isRecoverable(g),
-    passed_through_vat: passedThroughVat(g, round2(g.debit)),
+    passed_through_vat: passedThroughVat(g, round2(g.debit), 2),
   }));
 }
 

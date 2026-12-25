@@ -211,10 +211,10 @@ describe("JournalEntryForm", () => {
       screen.getByRole("textbox", { name: /Source Document Ref/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("spinbutton", { name: "Debit, line 1" }),
+      screen.getByRole("textbox", { name: "Debit, line 1" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("spinbutton", { name: "Credit, line 2" }),
+      screen.getByRole("textbox", { name: "Credit, line 2" }),
     ).toBeInTheDocument();
   });
 
@@ -232,11 +232,11 @@ describe("JournalEntryForm", () => {
     // The regression the old boolean allowed through to the server.
     await renderForm();
     await userEvent.type(
-      screen.getByRole("spinbutton", { name: "Debit, line 1" }),
+      screen.getByRole("textbox", { name: "Debit, line 1" }),
       "100",
     );
     await userEvent.type(
-      screen.getByRole("spinbutton", { name: "Credit, line 1" }),
+      screen.getByRole("textbox", { name: "Credit, line 1" }),
       "100",
     );
     await waitFor(() =>

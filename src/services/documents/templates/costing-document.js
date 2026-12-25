@@ -357,16 +357,19 @@ function build(data, cfg, entity, verify) {
   const title = { fr: "Chiffrage", en: "Costing" };
 
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
-  // VAT is an amount on every line, 0 where there is none, and the column adds
-  // up to the VAT under it (vat-amounts.js): our own fees at their rate, a
-  // disbursement at the VAT its supplier charged.
+  // Both columns add up to the figure under them (vat-amounts.js), even on a
+  // costing priced in cents. VAT is an amount on every line, 0 where there is
+  // none: our own fees at their rate, a disbursement at the VAT its supplier
+  // charged.
+  const decimals = k.decimalsOf(ccy, cfg);
+  const amounts = addUp((data.lines || []).map(amountOf), t.total_ht, decimals);
   const vatAmounts = addUp(
     (data.lines || []).map((l) => (l.is_disbursement ? Number(l.upstream_vat) || 0 : (amountOf(l) * (Number(l.tax) || 0)) / 100)),
     t.vat_total,
-    k.decimalsOf(ccy, cfg),
+    decimals,
   );
+  const ofDisbursements = (values) => (data.lines || []).reduce((sum, l, i) => (l.is_disbursement ? sum + values[i] : sum), 0);
   const rows = (data.lines || []).map((l, i) => {
-    const amount = amountOf(l);
     const [label, code] = lineName(l, lang);
     return {
       label,
@@ -374,7 +377,7 @@ function build(data, cfg, entity, verify) {
       qty: has(l.qty) ? String(l.qty) : "",
       unit: has(l.unit) ? k.figure(l.unit, ccy, cfg) : "",
       vat: k.figure(vatAmounts[i], ccy, cfg),
-      amount: k.figure(amount, ccy, cfg),
+      amount: k.figure(amounts[i], ccy, cfg),
     };
   });
 
@@ -382,19 +385,18 @@ function build(data, cfg, entity, verify) {
   const totalsRows = [
     [L("Sous-total (HT)", "Subtotal (excl. VAT)"), k.figure(t.total_ht, ccy, cfg)],
     has(t.disbursement_total) && Number(t.disbursement_total) > 0
-      ? [L("dont débours (au coût)", "of which disbursements (at cost)"), k.figure(t.disbursement_total, ccy, cfg), "sub"] : null,
+      ? [L("dont débours (au coût)", "of which disbursements (at cost)"), k.figure(ofDisbursements(amounts), ccy, cfg), "sub"] : null,
     [L("TVA", "VAT"), k.figure(t.vat_total, ccy, cfg)],
     has(t.upstream_vat_total) && Number(t.upstream_vat_total) > 0
-      ? [L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), k.figure(t.upstream_vat_total, ccy, cfg), "sub"] : null,
+      ? [L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), k.figure(ofDisbursements(vatAmounts), ccy, cfg), "sub"] : null,
     [L("Total estimé (TTC)", "Total estimate (incl. VAT)"), k.money(t.total_ttc, ccy, cfg), "g"],
   ].filter(Boolean);
 
   const cur = cfg.currencies && cfg.currencies[ccy];
   const unitWord = (cur && cur.symbol) || ccy;
-  const decimals = data.currency_decimals ?? entity.default_currency_decimals;
   const wordsHtml = cfg.show && cfg.show.words !== false && has(data.amount_in_words)
     ? `<div class="cst-words">${k.t(L("Arrêté le présent chiffrage à la somme de :", "Amount in words:"), lang)}<b>${
-      k.esc(k.wordsWithUnit(k.words(data.amount_in_words, lang, decimals === undefined ? 2 : decimals), unitWord, lang))
+      k.esc(k.wordsWithUnit(k.words(data.amount_in_words, lang, decimals), unitWord, lang))
     }</b></div>`
     : "";
 

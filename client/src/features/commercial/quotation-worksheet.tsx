@@ -18,7 +18,7 @@
  * Everything here reads the page's lines in memory; nothing waits on the server.
  */
 import * as React from "react";
-import { lineMoney, quotation as shared, type QuotationFamilyMode } from "@shared";
+import { lineMoney, quotation as shared, rounding, type QuotationFamilyMode } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/modal";
@@ -36,6 +36,7 @@ import { headingLabel } from "@/lib/client-headings";
 import { type TaxCode } from "@/lib/masterdata-api";
 import { defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
 import { startingRate } from "@/lib/supplier-vat";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dictLabel } from "@/lib/dict-label";
 import { amount, money, num as figure } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -81,8 +82,8 @@ export function Worksheet({
   const [askFamily, askFamilyDialog] = useNewFamily();
   const blocks = familyBlocks(lines, registry, familyOrder);
   const customs = customFamilies(lines, registry);
-  const supplierRate = startingRate(taxCodes, companyVat);
-  const setLine = (i: number, patch: Partial<QLine>) => onChange((rs) => rs.map((r, idx) => (idx === i ? editLine(r, patch, supplierRate) : r)));
+  const starting = { vatRate: startingRate(taxCodes, companyVat), decimals: useDecimalsOf()(currency) };
+  const setLine = (i: number, patch: Partial<QLine>) => onChange((rs) => rs.map((r, idx) => (idx === i ? editLine(r, patch, starting) : r)));
 
   function moveFamily(key: string, step: -1 | 1) {
     const keys = blocks.map((b) => b.heading.key);
@@ -193,7 +194,8 @@ function FamilySection({
   const fig = (v: unknown) => amount(v, currency);
   const name = headingLabel(block.heading);
   const lines = block.rows.map((r) => r.line);
-  const f = figuresOf(lines);
+  const decimals = useDecimalsOf()(currency);
+  const f = figuresOf(lines, decimals);
   const [typed, setTyped] = React.useState<string>("");
   const [refused, setRefused] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -201,9 +203,9 @@ function FamilySection({
   }, [f.price]);
 
   function applyPrice() {
-    const target = Number(typed);
+    const target = rounding.round(typed, decimals);
     if (!Number.isFinite(target) || target === f.price) return;
-    const out = shared.spreadFamilyPrice(lines, target);
+    const out = shared.spreadFamilyPrice(lines, target, decimals);
     if (!out) {
       setRefused(tr("The price cannot be below the family's disbursements, and the family needs at least one service line."));
       return;
@@ -352,14 +354,15 @@ function LineRow({
   onPatch: (patch: Partial<QLine>) => void;
   onRemove: () => void;
 }) {
-  const f = figuresOf([l]);
+  const decimals = useDecimalsOf()(currency);
+  const f = figuresOf([l], decimals);
   const fig = (v: unknown) => amount(v, currency);
   const costed = hasCost(l);
   const name = l.label || tv("line {{n}}", { n: i + 1 });
   const standardVat = defaultVat(taxCodes, companyVat)?.tax_code_id ?? null;
   const marginCls = `num whitespace-nowrap px-2 py-1.5 text-right ${f.margin < 0 ? "text-bad" : "text-muted-foreground"}`;
   const box = l.container ? <Pill tone="blue">{l.container}</Pill> : null;
-  const supplierVat = lineMoney.supplierVatOf(l);
+  const supplierVat = lineMoney.supplierVatOf(l, decimals);
   // Billed at what it cost us: it has no margin to show, and none to type.
   const atCost = l.is_disbursement && !lineMoney.pricedOffCost(l);
   if (readOnly) {
@@ -488,7 +491,7 @@ function LineRow({
   );
   // The rate is the choice; the VAT is an amount, as it prints. A charge paid
   // for the client carries its supplier's, which says its own amount.
-  const vatFigure = l.is_disbursement ? null : <span className="num whitespace-nowrap text-xs text-foreground">{fig(vatOf([l], taxCodes))}</span>;
+  const vatFigure = l.is_disbursement ? null : <span className="num whitespace-nowrap text-xs text-foreground">{fig(vatOf([l], taxCodes, decimals))}</span>;
   const vatLabel = l.is_disbursement ? tr("Supplier VAT") : tr("VAT");
   const remove = (
     <Button size="sm" variant="ghost" className={wide ? "ml-auto" : "-ml-2"} aria-label={tv("Remove {{name}}", { name })} onClick={onRemove}>
@@ -577,8 +580,9 @@ export function Totals({ lines, currency, taxCodes, ownCost = 0, large = false }
   ownCost?: number;
   large?: boolean;
 }) {
-  const f = figuresOf(lines, ownCost);
-  const vat = vatOf(lines, taxCodes);
+  const decimals = useDecimalsOf()(currency);
+  const f = figuresOf(lines, decimals, ownCost);
+  const vat = vatOf(lines, taxCodes, decimals);
   // Large is for reading across a desk; two on a phone, three on a laptop, so
   // an amount never breaks from its currency.
   const size = `whitespace-nowrap ${large ? "text-base sm:text-lg lg:text-2xl" : ""}`;
@@ -630,9 +634,10 @@ export function MarginView({ lines, currency, taxCodes, familyOrder, ownCost = 0
   ownCosts?: OwnCost[] | null;
 }) {
   const registry = useFamilyRegistry();
-  const blocks = familyBlocks(lines, registry, familyOrder).map((b) => ({ name: headingLabel(b.heading), f: figuresOf(b.rows.map((r) => r.line)) }));
-  const all = figuresOf(lines, ownCost);
-  const rows = ownCost > 0 ? [...blocks, { name: tr("Our Own Costs, Not Billed"), f: figuresOf([], ownCost) }] : blocks;
+  const decimals = useDecimalsOf()(currency);
+  const blocks = familyBlocks(lines, registry, familyOrder).map((b) => ({ name: headingLabel(b.heading), f: figuresOf(b.rows.map((r) => r.line), decimals) }));
+  const all = figuresOf(lines, decimals, ownCost);
+  const rows = ownCost > 0 ? [...blocks, { name: tr("Our Own Costs, Not Billed"), f: figuresOf([], decimals, ownCost) }] : blocks;
   const wide = useMediaQuery("(min-width: 640px)", true);
   const fig = (v: unknown) => amount(v, currency);
   return (

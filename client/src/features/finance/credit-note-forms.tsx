@@ -14,11 +14,13 @@ import { boxName } from "@/lib/container-types";
 import { lineName } from "@/lib/dict-label";
 import { dateFmt, money } from "@/lib/format";
 import { creditRefusal } from "@/lib/charge-refusal";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { errMsg } from "@/lib/use-resource";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/amount-input";
 import { Modal, Field } from "@/components/ui/modal";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
@@ -175,6 +177,7 @@ function CreditNoteLines({
   setLines: React.Dispatch<React.SetStateAction<InvLine[]>>;
   dossierId?: string | null;
 }) {
+  const decimals = useDecimalsOf()("XAF");
   const setLine = (i: number, patch: Partial<InvLine>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   return (
@@ -221,19 +224,17 @@ function CreditNoteLines({
                 })
               }
               onPickMulti={(id, label, hit, picks) =>
-                setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true))
+                setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true, decimals))
               }
             />
           </div>
-          <Input
-            type="number"
-            min="0"
-            step="0.01"
+          <AmountInput
             className="num order-4 col-span-2 text-right sm:order-none sm:col-span-1"
             placeholder={tr("Amount")}
             aria-label={tv("Amount, line {{n}}", { n: i + 1 })}
+            decimals={decimals}
             value={l.amount}
-            onChange={(e) => setLine(i, { amount: e.target.value })}
+            onChange={(amount) => setLine(i, { amount })}
           />
           <Button
             type="button"

@@ -165,8 +165,8 @@ describe("the worksheet: cost, price and margin as you type", () => {
     fireEvent.change(price, { target: { value: "1650000" } });
     fireEvent.blur(price);
     // 1,650,000 less 200,000 of port dues = 1,450,000 over the services by cost (800k : 100k).
-    // The boxes read in the house format (E2E-33): grouped, never "1288888.89".
-    await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe("1,288,888.89"));
+    // The boxes read in the house format (E2E-33), and a franc has no cents (E2E-83).
+    await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe("1,288,889"));
     // Paid for the client: it stays at its cost, and there is no price to type.
     expect(screen.queryByLabelText("Unit price of Port dues")).toBeNull();
     routes.current[`PATCH /quotations/${ID}`] = quotation();

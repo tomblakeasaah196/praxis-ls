@@ -20,6 +20,7 @@
  *    register's chunk, and tripped `react-refresh/only-export-components` on
  *    every module that mixed a component with a helper.
  */
+import { rounding } from "@shared";
 import { boxName } from "@/lib/container-types";
 import { dictLabel, lineName } from "@/lib/dict-label";
 import { tr, tv, currentLocale } from "@/lib/i18n";
@@ -121,12 +122,15 @@ export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
   return vatName({ code: code?.code, rate_percent: l.tax_rate_percent ?? code?.rate_percent });
 };
 
+/** What a line comes to before VAT. Here and below, `decimals` are the sheet's currency's. */
+export const lineNet = (l: LineDraft, decimals: number): number =>
+  rounding.round((Number(l.qty) || 0) * (Number(l.unit_cost) || 0), decimals);
+
 /** A line's VAT amount: the supplier's on a disbursement, ours on a service. */
-export const lineVat = (l: LineDraft): number => {
-  if (l.is_disbursement) return Number(l.upstream_vat_amount) || 0;
-  const net = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
-  return Math.round(net * (rateOf(l.tax_rate_percent) ?? 0)) / 100;
-};
+export const lineVat = (l: LineDraft, decimals: number): number =>
+  l.is_disbursement
+    ? rounding.round(l.upstream_vat_amount, decimals)
+    : rounding.percentOf(lineNet(l, decimals), rateOf(l.tax_rate_percent) ?? 0, decimals);
 
 /** How a disbursement line's VAT is being entered: a rate the standard case
  *  derives the amount from, or a free-text amount for the rare bill whose VAT
@@ -183,10 +187,11 @@ export const BLANK_LINE: LineDraft = {
   is_disbursement: false,
 };
 
-/** The VAT a débours line's rate implies, from its net. */
+/** A price for one keeps two decimals in every currency; so does a sum of rounded amounts, whose dust this drops. */
 const round2 = (n: number) => Math.round(n * 100) / 100;
-export const deboursVatFromRate = (l: LineDraft, rate: number): number =>
-  round2((Number(l.qty) || 0) * (Number(l.unit_cost) || 0) * (rate / 100));
+/** The VAT a débours line's rate implies, from its net. */
+export const deboursVatFromRate = (l: LineDraft, rate: number, decimals: number): number =>
+  rounding.percentOf(lineNet(l, decimals), rate, decimals);
 
 /**
  * Give a freshly-created line its default VAT (12768). Applied only where a line
@@ -197,7 +202,7 @@ export const deboursVatFromRate = (l: LineDraft, rate: number): number =>
  * and none when there is none (a company on the franchise regime). A rate the
  * catalogue or the user has already set is left alone.
  */
-export const withVatDefault = (l: LineDraft, def?: VatCode): LineDraft => {
+export const withVatDefault = (l: LineDraft, def: VatCode | undefined, decimals: number): LineDraft => {
   // A number, always (E2E-01): the code's rate arrives as text.
   const rate = rateOf(def?.rate_percent) ?? STD_RATE;
   if (l.is_disbursement) {
@@ -211,7 +216,7 @@ export const withVatDefault = (l: LineDraft, def?: VatCode): LineDraft => {
       vat_mode: "RATE",
       upstream_vat_rate_percent: rate,
       upstream_vat_tax_code_id: def?.tax_code_id ?? null,
-      upstream_vat_amount: deboursVatFromRate(l, rate),
+      upstream_vat_amount: deboursVatFromRate(l, rate, decimals),
     };
   }
   if (l.tax_code_id) return { ...l, tax_rate_percent: rateOf(l.tax_rate_percent) }; // already carries a real code
@@ -280,16 +285,17 @@ export function priceNote(p: {
  *
  * A débours VAT in RATE mode needs no conversion — it is re-derived from the
  * converted net. One typed as a free AMOUNT is converted the same way.
+ * `decimals` are the new currency's.
  */
 export function convertLines(
   lines: LineDraft[],
   oldRateToXaf: number,
   newRateToXaf: number,
+  decimals: number,
 ): LineDraft[] {
   const from = oldRateToXaf > 0 ? oldRateToXaf : 1;
   const to = newRateToXaf > 0 ? newRateToXaf : 1;
   if (from === to) return lines;
-  const round2 = (n: number) => Math.round(n * 100) / 100;
   return lines.map((l) => {
     const baseUnit =
       l.base_unit_cost ?? (l.unit_cost === null ? null : Number(l.unit_cost || 0) * from);
@@ -302,9 +308,9 @@ export function convertLines(
       if (l.vat_mode === "AMOUNT") {
         const baseVat = l.base_upstream_vat ?? Number(l.upstream_vat_amount) * from;
         next.base_upstream_vat = baseVat;
-        next.upstream_vat_amount = round2(baseVat / to);
+        next.upstream_vat_amount = rounding.round(baseVat / to, decimals);
       } else if (l.upstream_vat_rate_percent !== null && l.upstream_vat_rate_percent !== undefined) {
-        next.upstream_vat_amount = deboursVatFromRate(next, l.upstream_vat_rate_percent);
+        next.upstream_vat_amount = deboursVatFromRate(next, l.upstream_vat_rate_percent, decimals);
       }
     }
     return next;
@@ -363,39 +369,45 @@ export const toPayload = (l: LineDraft) => ({
   client_heading: l.client_heading && l.client_heading.trim() ? l.client_heading.trim() : null,
 });
 
+/** What a sheet adds up to, as its footer shows it. */
+export type SheetTotals = Pick<
+  NonNullable<api.Costing["totals"]>,
+  "service_cost" | "disbursement_total" | "total_ht" | "vat_total" | "total_ttc" | "upstream_vat_total"
+>;
+
 /**
  * The footer arithmetic, computed the same way the server computes it
  * (costing.rules.computeCosting — keep the two in step).
  *
  * 12768: a disbursement's VAT is BUDGETED. Its net is in HT, its supplier VAT
  * is in the VAT total and the TTC like any other line, and `upstream_vat_total`
- * is a memo naming how much of that VAT is the suppliers' own.
+ * is a memo naming how much of that VAT is the suppliers' own. Each line is
+ * rounded, then added up.
  */
-export function computeTotals(lines: LineDraft[]) {
+export function computeTotals(lines: LineDraft[], decimals: number): SheetTotals {
   let service = 0;
   let disbursement = 0;
   let serviceVat = 0;
   let upstream = 0;
   for (const l of lines) {
-    const amt = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
+    const amt = lineNet(l, decimals);
     if (l.is_disbursement) {
       disbursement += amt;
-      upstream += Number(l.upstream_vat_amount) || 0;
+      upstream += lineVat(l, decimals);
     } else {
       service += amt;
-      serviceVat += (amt * (rateOf(l.tax_rate_percent) ?? 0)) / 100;
+      serviceVat += lineVat(l, decimals);
     }
   }
-  const r = (n: number) => Math.round(n * 100) / 100;
-  const ht = r(service + disbursement);
-  const vat = r(r(serviceVat) + r(upstream));
+  const ht = round2(service + disbursement);
+  const vat = round2(serviceVat + upstream);
   return {
-    service_cost: r(service),
-    disbursement_total: r(disbursement),
+    service_cost: round2(service),
+    disbursement_total: round2(disbursement),
     total_ht: ht,
     vat_total: vat,
-    total_ttc: r(ht + vat),
-    upstream_vat_total: r(upstream),
+    total_ttc: round2(ht + vat),
+    upstream_vat_total: round2(upstream),
   };
 }
 
