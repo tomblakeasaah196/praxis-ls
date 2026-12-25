@@ -25,6 +25,7 @@ import { myNote, type NoteDoc } from "@shared";
 import { ApiError } from "@/lib/api-client";
 import { onReconnect } from "@/lib/connection";
 import { reportFailure } from "@/lib/fault-capture";
+import { tr } from "@/lib/i18n";
 import { TENANT_KEY, queryClient } from "@/lib/query-client";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/notes-api";
@@ -358,7 +359,7 @@ export async function star(key: string, starred: boolean): Promise<void> {
     // A note that is not saved yet has no star to set.
     await save(key);
     const s = sessions.get(key);
-    if (!s || s.rev === 0) throw new ApiError("NOTE_NOT_SAVED", "This note is not saved yet. Try again in a moment.", 0);
+    if (!s || s.rev === 0) throw new ApiError("NOTE_NOT_SAVED", tr("This note is not saved yet. Try again in a moment."), 0);
     showRow(await api.starNote(s.id, starred), false);
   } catch (e) {
     patch(key, { starred: !starred });

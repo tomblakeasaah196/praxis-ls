@@ -201,7 +201,7 @@ function isBlank({ title, doc }) {
 
 /* ── what the API accepts ──────────────────────────────────────────────── */
 
-const title = z.string().max(MAX_TITLE, `A title is at most ${MAX_TITLE} characters.`).transform((s) => storable(s).replace(/\s+/g, " ").trim());
+const title = z.string().max(MAX_TITLE, "A title is at most 200 characters.").transform((s) => storable(s).replace(/\s+/g, " ").trim());
 
 const doc = z
   .custom((v) => isObject(v) && v.type === "doc", { message: "This is not a note." })
