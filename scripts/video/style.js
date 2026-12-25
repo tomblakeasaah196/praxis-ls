@@ -93,7 +93,8 @@ function page(height, css, body) {
  */
 const titleSize = (title) => Math.min(128, Math.floor(1520 / (String(title).length * 0.55)));
 
-function card({ eyebrow, title, subtitle, english, left, right = "JBS Praxis", rightLabel = "Conçu par", closing = false }) {
+function card({ eyebrow, title, subtitle, english, left, right = "JBS Praxis", rightLabel = "Conçu par", closing = false, choices }) {
+  if (choices) return choicesCard({ eyebrow, title, english, choices, left, right, rightLabel });
   const size = titleSize(title);
   const css = `
 .logo{position:absolute;left:200px;top:96px;height:132px;padding:16px 30px;border-radius:26px;background:#fff;display:flex;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.35)}
@@ -112,6 +113,36 @@ h1{position:absolute;left:200px;top:${352 + Math.round((128 - size) * 1.05)}px;f
 <div class="sub">${esc(subtitle)}</div>
 <div class="en">${esc(english)}</div>
 <div class="rule"></div>
+<div class="foot"><span>${esc(left)}</span><span>${esc(rightLabel)} <b>${esc(right)}</b></span></div>`);
+}
+
+/**
+ * A closing card that answers "which one?": a line for each choice, what you need on the left, and on the right the
+ * name of the thing as an English screen and then a French one shows it, with its keys. Made to be photographed, so
+ * nothing on it is smaller than 30 px.
+ */
+function choicesCard({ eyebrow, title, english, choices, left, right, rightLabel }) {
+  const css = `
+.logo{position:absolute;right:120px;top:64px;height:104px;padding:12px 24px;border-radius:22px;background:#fff;display:flex;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.logo img{height:80px;width:auto;display:block}
+.eyebrow{position:absolute;left:120px;top:72px;font:700 27px "Plus Jakarta Sans";letter-spacing:.16em;color:${COLOUR.primary};text-transform:uppercase}
+h1{position:absolute;left:120px;top:116px;font:800 76px/1.05 "Plus Jakarta Sans";letter-spacing:-.01em;white-space:nowrap}
+h1 span{margin-left:28px;font:400 34px "Public Sans";letter-spacing:0;color:${COLOUR.muted}}
+.veil{position:absolute;inset:0;background:rgba(10,22,38,.62)}
+ul{position:absolute;left:120px;right:120px;top:232px;list-style:none}
+li{display:grid;grid-template-columns:790px 1fr auto;align-items:center;column-gap:36px;height:118px;border-top:2px solid rgba(255,255,255,.16)}
+.need{font:500 36px/1.2 "Public Sans";color:${COLOUR.soft}}
+.name{font:800 42px/1.15 "Plus Jakarta Sans";white-space:nowrap}
+.other{font:500 32px/1.25 "Public Sans";color:${COLOUR.muted}}
+kbd{font:700 36px/1 "Plus Jakarta Sans";color:${COLOUR.ink};border:2px solid ${COLOUR.primary};border-radius:14px;padding:14px 24px;white-space:nowrap}
+.foot{position:absolute;left:120px;right:120px;top:866px;display:flex;justify-content:space-between;font:400 30px "Public Sans";color:${COLOUR.muted}}
+.foot b{color:${COLOUR.primary};font-weight:700}`;
+  const rows = choices.map((c) => `<li><span class="need">${esc(c.need)}</span><span><div class="name">${esc(c.name)}</div><div class="other">${esc(c.other)}</div></span>${c.keys ? `<kbd>${esc(c.keys)}</kbd>` : "<span></span>"}</li>`).join("");
+  return page(SIZE.picture, css, `<div class="ground"></div><div class="veil"></div>
+<div class="logo">${logo()}</div>
+<div class="eyebrow">${esc(eyebrow)}</div>
+<h1 data-closing="true">${esc(title)}<span>${esc(english)}</span></h1>
+<ul>${rows}</ul>
 <div class="foot"><span>${esc(left)}</span><span>${esc(rightLabel)} <b>${esc(right)}</b></span></div>`);
 }
 

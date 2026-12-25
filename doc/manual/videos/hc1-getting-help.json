@@ -1,0 +1,721 @@
+{
+  "schema": 1,
+  "slug": "hc1-getting-help",
+  "title": {
+    "fr": "Trouver de l'aide",
+    "en": "Getting Help"
+  },
+  "series": "Help Center",
+  "voice": "fr",
+  "duration": 441.33,
+  "file": "Praxis-LS-18-Trouver-De-L-Aide-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-18-Trouver-De-L-Aide-FR-EN.en.vtt",
+    "fr": "Praxis-LS-18-Trouver-De-L-Aide-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-18-Trouver-De-L-Aide-FR-EN.jpg",
+  "audience": "all",
+  "routes": [
+    "/workspace/my-hr",
+    "/workspace/tasks",
+    "/workspace",
+    "/help",
+    "/help/videos",
+    "/support"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 35.9
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Le petit i, sur l'écran",
+        "en": "The small i, on the screen"
+      },
+      "start": 35.9,
+      "end": 66.96
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "L'aide à côté de l'écran",
+        "en": "Help beside the screen"
+      },
+      "start": 66.96,
+      "end": 123.04
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Chercher, ou poser la question",
+        "en": "Search, or ask the question"
+      },
+      "start": 123.04,
+      "end": 169.04
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Le Help Center et ses dossiers",
+        "en": "The Help Center and its folders"
+      },
+      "start": 169.04,
+      "end": 215.54
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Les vidéos, à la bonne seconde",
+        "en": "Videos, at the right second"
+      },
+      "start": 215.54,
+      "end": 269.72
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Contrôle et K : aller droit au but",
+        "en": "Control and K: straight to the point"
+      },
+      "start": 269.72,
+      "end": 305.38
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Praxis AI, pour vos données",
+        "en": "Praxis AI, for your own data"
+      },
+      "start": 305.38,
+      "end": 338.74
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Signaler un problème",
+        "en": "Reporting a problem"
+      },
+      "start": 338.74,
+      "end": 385.54
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Sur votre téléphone",
+        "en": "On your phone"
+      },
+      "start": 385.54,
+      "end": 413.3
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Laquelle choisir ?",
+        "en": "Which one to choose?"
+      },
+      "start": 413.3,
+      "end": 441.33
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.85,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue. Une question dans «Praxis LS» ? La réponse n'est jamais loin, et vous n'avez pas à attendre un collègue.",
+      "en": "Welcome. A question in Praxis LS? The answer is never far away, and you do not have to wait for a colleague."
+    },
+    {
+      "start": 7.55,
+      "end": 12.78,
+      "chapter": 1,
+      "route": null,
+      "fr": "Cette vidéo montre toutes les façons d'obtenir de l'aide, de la plus proche à la plus complète.",
+      "en": "This video shows every way to get help, from the closest to the most complete."
+    },
+    {
+      "start": 13.48,
+      "end": 15.85,
+      "chapter": 1,
+      "route": null,
+      "fr": "Elle est pour tout le monde, quel que soit votre métier.",
+      "en": "It is for everyone, whatever your job."
+    },
+    {
+      "start": 16.55,
+      "end": 23.44,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les écrans de cette vidéo sont en anglais. Les boutons sont donc nommés en anglais, et les principaux aussi en français.",
+      "en": "The screens in this video are in English. So buttons are named in English, and the main ones in French too."
+    },
+    {
+      "start": 24.14,
+      "end": 27.39,
+      "chapter": 1,
+      "route": null,
+      "fr": "Si votre Praxis est en français, tout est à la même place.",
+      "en": "If your Praxis is in French, everything is in the same place."
+    },
+    {
+      "start": 28.09,
+      "end": 35.45,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Brice Mbarga. Il veut demander un congé, et il ne l'a jamais fait dans Praxis. Les personnes et les données sont fictives.",
+      "en": "We follow Brice Mbarga. He wants to ask for leave, and has never done it in Praxis. The people and data are fictional."
+    },
+    {
+      "start": 36.25,
+      "end": 41.32,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "La première aide est déjà sur l'écran : un petit “i” dans un cercle, à côté du titre.",
+      "en": "The first help is already on the screen: a small i in a circle, beside the title."
+    },
+    {
+      "start": 42.03,
+      "end": 45.86,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Brice appuie dessus. Une phrase dit à quoi sert la page, et qui la voit.",
+      "en": "Brice presses it. One sentence says what the page is for, and who sees it."
+    },
+    {
+      "start": 46.56,
+      "end": 48.98,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie encore, et la phrase se referme.",
+      "en": "He presses again, and the sentence closes."
+    },
+    {
+      "start": 53.68,
+      "end": 59.87,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Vous le trouvez aussi dans les formulaires, à côté des cases qui méritent une explication. Passez la souris dessus.",
+      "en": "You find it in forms too, beside the boxes that need explaining. Rest the mouse on it."
+    },
+    {
+      "start": 60.58,
+      "end": 66.5,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "Ici, il explique ce que devient une tâche personnelle. Quand un mot vous arrête, cherchez d'abord le petit “i”.",
+      "en": "Here, it explains what a personal task means. When a word stops you, look for the small i first."
+    },
+    {
+      "start": 67.32,
+      "end": 71.71,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Brice est sur «Leave», la page de ses congés. Comment faire une demande ?",
+      "en": "Brice is on “Leave”, the page of his days off. How does he make a request?"
+    },
+    {
+      "start": 72.42,
+      "end": 76.62,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie sur «Help», “Aide” en français, en bas de la barre de gauche.",
+      "en": "He presses “Help”, at the bottom of the bar on the left."
+    },
+    {
+      "start": 77.33,
+      "end": 83.91,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Au clavier, la touche point d'interrogation fait la même chose, sur n'importe quel écran, quand vous n'êtes pas en train d'écrire.",
+      "en": "On the keyboard, the question mark key does the same, on any screen, when you are not typing."
+    },
+    {
+      "start": 84.61,
+      "end": 89.9,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "«For This Screen», “Pour cet écran” : l'aide sait où il est, et montre déjà le guide de cette page.",
+      "en": "“For This Screen”: Help knows where he is, and already shows the guide to this page."
+    },
+    {
+      "start": 90.62,
+      "end": 97.2,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Les étapes sont numérotées. Il lit : ouvrir la page, appuyer sur «Request Leave», remplir le formulaire.",
+      "en": "The steps are numbered. He reads: open the page, press “Request Leave”, fill in the form."
+    },
+    {
+      "start": 97.9,
+      "end": 103.35,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "L'écran reste à lui : il lit à droite, et il clique à gauche. Ici, la liste de ses demandes.",
+      "en": "The screen stays his: he reads on the right, and clicks on the left. Here, the list of his requests."
+    },
+    {
+      "start": 104.06,
+      "end": 108.59,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Quand l'aide cache un bouton, la croix la referme. Il appuie sur «Request Leave».",
+      "en": "When Help covers a button, the cross closes it. He presses “Request Leave”."
+    },
+    {
+      "start": 109.32,
+      "end": 113.04,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Voilà le formulaire. Brice l'a trouvé seul, en moins d'une minute.",
+      "en": "There is the form. Brice found it by himself, in less than a minute."
+    },
+    {
+      "start": 115.11,
+      "end": 122.58,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Il rouvre l'aide. Plus bas, «Video Moments», “Moments des vidéos” : les passages filmés sur cet écran. Nous y revenons dans un instant.",
+      "en": "He opens Help again. Further down, “Video Moments”: the passages of the videos filmed on this screen. We come back to them in a moment."
+    },
+    {
+      "start": 123.4,
+      "end": 129.6,
+      "chapter": 4,
+      "route": "/workspace",
+      "fr": "L'aide répond aussi sur tout le reste. Dans «Search Help», “Rechercher dans l'aide”, il tape un seul mot : «leave».",
+      "en": "Help answers about everything else too. In “Search Help”, he types one word: “leave”."
+    },
+    {
+      "start": 130.31,
+      "end": 135.31,
+      "chapter": 4,
+      "route": "/workspace",
+      "fr": "Les articles d'abord, puis les moments des vidéos. Chaque ligne ouvre la réponse au bon endroit.",
+      "en": "The articles first, then the moments of the videos. Each line opens the answer at the right place."
+    },
+    {
+      "start": 136.02,
+      "end": 140.56,
+      "chapter": 4,
+      "route": "/workspace",
+      "fr": "Vous ne connaissez pas le mot exact ? Écrivez une phrase, en français ou en anglais.",
+      "en": "You do not know the exact word? Write a sentence, in French or in English."
+    },
+    {
+      "start": 141.27,
+      "end": 145.73,
+      "chapter": 4,
+      "route": "/workspace",
+      "fr": "Il appuie sur «Ask», “Poser la question” en français, ou sur la touche Entrée.",
+      "en": "He presses “Ask”, or the Enter key."
+    },
+    {
+      "start": 146.44,
+      "end": 149.81,
+      "chapter": 4,
+      "route": "/workspace",
+      "fr": "La réponse tient en quelques phrases, tirées du guide et des vidéos.",
+      "en": "The answer is a few sentences, taken from the guide and the videos."
+    },
+    {
+      "start": 150.52,
+      "end": 157.09,
+      "chapter": 4,
+      "route": "/workspace",
+      "fr": "Après chaque phrase, un petit numéro. Les sources sont listées dessous, avec le même numéro : vous pouvez vérifier.",
+      "en": "After each sentence, a small number. The sources are listed below, with the same number: you can check."
+    },
+    {
+      "start": 157.79,
+      "end": 161.31,
+      "chapter": 4,
+      "route": "/help",
+      "fr": "Il appuie sur «Request Leave», et l'article s'ouvre.",
+      "en": "He presses “Request Leave”, and the article opens."
+    },
+    {
+      "start": 162.01,
+      "end": 168.59,
+      "chapter": 4,
+      "route": "/help",
+      "fr": "Si l'aide n'a pas de réponse courte, elle le dit, et les résultats restent dessous. Reformulez, ou essayez un autre mot.",
+      "en": "If Help has no short answer, it says so, and the results stay below. Say it another way, or try another word."
+    },
+    {
+      "start": 169.39,
+      "end": 176.47,
+      "chapter": 5,
+      "route": "/help",
+      "fr": "Pour lire tranquillement, tout le guide est dans le «Help Center», “Centre d'aide” en français. En bas du panneau, «Open Help Center».",
+      "en": "To read at your own pace, the whole guide is in the Help Center. At the bottom of the panel, “Open Help Center”."
+    },
+    {
+      "start": 177.86,
+      "end": 183.69,
+      "chapter": 5,
+      "route": "/help",
+      "fr": "Les articles sont rangés dans des dossiers. «Getting Started» d'abord : se connecter, se repérer, chercher.",
+      "en": "The articles are kept in folders. “Getting Started” first: signing in, finding your way, searching."
+    },
+    {
+      "start": 184.39,
+      "end": 189.85,
+      "chapter": 5,
+      "route": "/help",
+      "fr": "Puis un dossier pour chaque famille de la barre du haut. Vous n'y voyez que les écrans que vous pouvez ouvrir.",
+      "en": "Then a folder for each family of the top bar. You see only the screens you can open."
+    },
+    {
+      "start": 190.57,
+      "end": 193.8,
+      "chapter": 5,
+      "route": "/help",
+      "fr": "Brice ouvre «Monitor», puis «My Workspace».",
+      "en": "Brice opens “Monitor”, then “My Workspace”."
+    },
+    {
+      "start": 194.51,
+      "end": 198.31,
+      "chapter": 5,
+      "route": "/help",
+      "fr": "Un long article est coupé en parties, une par écran. Il choisit «Leave».",
+      "en": "A long article is cut into parts, one for each screen. He picks “Leave”."
+    },
+    {
+      "start": 199.01,
+      "end": 205.56,
+      "chapter": 5,
+      "route": "/help",
+      "fr": "Une explication simple, une image de l'écran, puis les étapes. À la fin, «Next» ouvre la partie suivante.",
+      "en": "A simple explanation, a picture of the screen, then the steps. At the end, “Next” opens the next part."
+    },
+    {
+      "start": 206.27,
+      "end": 210.98,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "Dans une étape, le nom d'un écran est un lien. Il appuie dessus : Praxis l'y emmène.",
+      "en": "In a step, the name of a screen is a link. He presses it: Praxis takes him there."
+    },
+    {
+      "start": 211.7,
+      "end": 215.09,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "Et en bas, «Back to Help» le ramène à l'étape qu'il lisait.",
+      "en": "And at the bottom, “Back to Help” takes him back to the step he was reading."
+    },
+    {
+      "start": 215.9,
+      "end": 221.21,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Vous préférez regarder ? L'onglet «Videos» range les vidéos de formation dans les mêmes dossiers.",
+      "en": "You would rather watch? The “Videos” tab keeps the training videos in the same folders."
+    },
+    {
+      "start": 221.91,
+      "end": 227.17,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Pour en trouver une, tapez dans «Search Videos» : un écran, un sujet, en français ou en anglais.",
+      "en": "To find one, type in “Search Videos”: a screen, a subject, in French or in English."
+    },
+    {
+      "start": 227.88,
+      "end": 232.53,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Mais vous n'êtes pas obligé de tout regarder. Souvent, vous voulez voir un seul geste.",
+      "en": "But you do not have to watch it all. Often, you want to see one single step."
+    },
+    {
+      "start": 233.33,
+      "end": 240.65,
+      "chapter": 6,
+      "route": "/help",
+      "fr": "Revenons à l'article «Leave». À droite, «Video Moments» : chaque moment porte une heure. Ici, deux minutes vingt et une.",
+      "en": "Back to the article “Leave”. On the right, “Video Moments”: each moment carries a time. Here, two minutes twenty-one."
+    },
+    {
+      "start": 241.36,
+      "end": 246.29,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Il appuie dessus. La vidéo s'ouvre à cette seconde-là, au moment où l'on demande un congé.",
+      "en": "He presses it. The video opens at that very second, just as leave is being requested."
+    },
+    {
+      "start": 247,
+      "end": 251.32,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Il lance la lecture. La voix est en français, et les sous-titres sont en anglais.",
+      "en": "He starts it. The voice is in French, and the subtitles are in English."
+    },
+    {
+      "start": 252.03,
+      "end": 257.99,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "À droite, «Transcript» : tout ce qui est dit, ligne par ligne. Un clic sur une ligne, et la vidéo y saute.",
+      "en": "On the right, “Transcript”: everything that is said, line by line. Click a line, and the video jumps to it."
+    },
+    {
+      "start": 258.7,
+      "end": 262.98,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Sous la vidéo, les chapitres. Et «Open This Screen» ouvre l'écran dont on parle.",
+      "en": "Under the video, the chapters. And “Open This Screen” opens the screen being talked about."
+    },
+    {
+      "start": 263.68,
+      "end": 269.26,
+      "chapter": 6,
+      "route": "/help/videos",
+      "fr": "Un collègue pose la même question ? «Copy Link at This Moment» copie un lien vers cette seconde précise.",
+      "en": "A colleague has the same question? “Copy Link at This Moment” copies a link to this exact second."
+    },
+    {
+      "start": 270.08,
+      "end": 275.47,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "Vous savez ce que vous cherchez, mais pas où c'est ? Appuyez sur Contrôle et K, ou sur la loupe en haut.",
+      "en": "You know what you are looking for, but not where it is? Press Control and K, or the magnifying glass at the top."
+    },
+    {
+      "start": 276.18,
+      "end": 280.78,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "Une seule recherche pour tout : les pages, les clients, les dossiers, les factures, et l'aide.",
+      "en": "One search for everything: pages, clients, files, invoices, and help."
+    },
+    {
+      "start": 281.49,
+      "end": 286.84,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "Brice tape «congé», en français. Praxis trouve la page, même sur un écran en anglais.",
+      "en": "Brice types the French word for leave. Praxis finds the page, even on an English screen."
+    },
+    {
+      "start": 287.54,
+      "end": 292.22,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "«Pages» ouvre l'écran. «Help» ouvre l'article, ou le moment de la vidéo.",
+      "en": "“Pages” opens the screen. “Help” opens the article, or the moment of the video."
+    },
+    {
+      "start": 292.92,
+      "end": 297.86,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "Les flèches descendent dans la liste, la touche Entrée ouvre. Vos mains ne quittent pas le clavier.",
+      "en": "The arrows move down the list, the Enter key opens. Your hands never leave the keyboard."
+    },
+    {
+      "start": 299.7,
+      "end": 304.93,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "Et si vous tapez une vraie question, la première ligne propose de la poser à «Praxis AI».",
+      "en": "And if you type a real question, the first line offers to ask Praxis AI."
+    },
+    {
+      "start": 305.73,
+      "end": 312.3,
+      "chapter": 8,
+      "route": "/workspace/tasks",
+      "fr": "«Help» explique comment faire. «Praxis AI», “IA Praxis” en français, répond sur votre travail à vous.",
+      "en": "Help explains how to do something. Praxis AI answers about your own work."
+    },
+    {
+      "start": 313.01,
+      "end": 315.5,
+      "chapter": 8,
+      "route": "/workspace/tasks",
+      "fr": "Brice demande quelles sont ses tâches en retard.",
+      "en": "Brice asks which of his tasks are late."
+    },
+    {
+      "start": 319.94,
+      "end": 326.89,
+      "chapter": 8,
+      "route": "/workspace/tasks",
+      "fr": "Praxis lit ses fiches, puis répond avec les titres et les dates. Vérifiez toujours un chiffre important avant de vous y fier.",
+      "en": "Praxis reads his records, then answers with the titles and the dates. Always check an important figure before you rely on it."
+    },
+    {
+      "start": 327.59,
+      "end": 331.99,
+      "chapter": 8,
+      "route": "/workspace/tasks",
+      "fr": "Il ne voit que ce que votre rôle peut ouvrir. Et rien ne change sans votre accord.",
+      "en": "It sees only what your role can open. And nothing changes without your agreement."
+    },
+    {
+      "start": 332.69,
+      "end": 338.28,
+      "chapter": 8,
+      "route": "/workspace/tasks",
+      "fr": "Vous n'avez pas ce bouton ? Votre rôle ne l'inclut pas. «Search Help» et «Ask» restent à vous.",
+      "en": "You do not have this button? Your role does not include it. “Search Help” and “Ask” are still yours."
+    },
+    {
+      "start": 339.09,
+      "end": 344.74,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Parfois, ce n'est pas une question : quelque chose ne marche pas. Le bulletin de Brice ne se télécharge pas.",
+      "en": "Sometimes it is not a question: something does not work. Brice's payslip does not download."
+    },
+    {
+      "start": 345.44,
+      "end": 351.27,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie sur «Report a Problem», “Signaler un problème”, dans la barre de gauche ou en bas de l'aide.",
+      "en": "He presses “Report a Problem”, in the bar on the left or at the bottom of Help."
+    },
+    {
+      "start": 351.97,
+      "end": 357.71,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Il choisit «Bug», puis écrit une ligne dans «Summary», et ce qui s'est passé dans «Details».",
+      "en": "He picks “Bug”, then writes one line in “Summary”, and what happened in “Details”."
+    },
+    {
+      "start": 361.01,
+      "end": 365.61,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Il ajoute une image de son écran. C'est souvent ce qui fait gagner le plus de temps.",
+      "en": "He adds a picture of his screen. It is often what saves the most time."
+    },
+    {
+      "start": 366.31,
+      "end": 371.14,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "«Send to Praxis», “Envoyer à Praxis” : le message part, avec l'écran où il était.",
+      "en": "“Send to Praxis”: the message goes, with the screen he was on."
+    },
+    {
+      "start": 371.95,
+      "end": 374.89,
+      "chapter": 9,
+      "route": "/workspace",
+      "fr": "Plus tard, la cloche a un message pour lui. Il l'ouvre.",
+      "en": "Later, the bell has a message for him. He opens it."
+    },
+    {
+      "start": 375.6,
+      "end": 379.76,
+      "chapter": 9,
+      "route": "/support",
+      "fr": "L'équipe Praxis a répondu. Un clic, et il lit la réponse, dans son ticket.",
+      "en": "The Praxis team has answered. One click, and he reads the answer, in his ticket."
+    },
+    {
+      "start": 380.46,
+      "end": 385.08,
+      "chapter": 9,
+      "route": "/support",
+      "fr": "Tous ses tickets sont dans «Support & Feedback». Une autre vidéo leur est consacrée.",
+      "en": "All his tickets are in “Support & Feedback”. Another video is all about them."
+    },
+    {
+      "start": 385.89,
+      "end": 389.12,
+      "chapter": 10,
+      "route": "/workspace/my-hr",
+      "fr": "Sur le téléphone, tout est dans le bouton rond, en bas à droite.",
+      "en": "On the phone, everything is in the round button, bottom right."
+    },
+    {
+      "start": 389.82,
+      "end": 394.31,
+      "chapter": 10,
+      "route": "/workspace/my-hr",
+      "fr": "«Help» et «Praxis AI» sont là, sous le pouce. Il touche «Help».",
+      "en": "“Help” and “Praxis AI” are there, under the thumb. He taps “Help”."
+    },
+    {
+      "start": 395.02,
+      "end": 400.52,
+      "chapter": 10,
+      "route": "/workspace/my-hr",
+      "fr": "L'aide monte du bas de l'écran, déjà ouverte à la bonne page. «Report a Problem» est tout en bas.",
+      "en": "Help rises from the bottom of the screen, already open at the right page. “Report a Problem” is at the very bottom."
+    },
+    {
+      "start": 401.22,
+      "end": 405.8,
+      "chapter": 10,
+      "route": "/workspace/my-hr",
+      "fr": "Il cherche de la même façon. Il touche un résultat, et l'article s'ouvre en grand.",
+      "en": "He searches in the same way. He taps a result, and the article opens full screen."
+    },
+    {
+      "start": 408.56,
+      "end": 412.56,
+      "chapter": 10,
+      "route": "/workspace/my-hr",
+      "fr": "En haut, la loupe remplace Contrôle et K. Et le petit “i” s'ouvre d'un doigt.",
+      "en": "At the top, the magnifying glass replaces Control and K. And the small i opens with a finger."
+    },
+    {
+      "start": 413.65,
+      "end": 417.14,
+      "chapter": 11,
+      "route": null,
+      "fr": "Pour vous en souvenir : un mot que vous ne comprenez pas ? Le petit “i”.",
+      "en": "To help you remember: a word you do not understand? The small i."
+    },
+    {
+      "start": 417.84,
+      "end": 421.75,
+      "chapter": 11,
+      "route": null,
+      "fr": "Comment faire quelque chose ? «Help», ou la touche point d'interrogation.",
+      "en": "How to do something? Help, or the question mark key."
+    },
+    {
+      "start": 422.45,
+      "end": 425.88,
+      "chapter": 11,
+      "route": null,
+      "fr": "Où se trouve une page, un client, un dossier ? Contrôle et K.",
+      "en": "Where a page, a client or a file is? Control and K."
+    },
+    {
+      "start": 426.58,
+      "end": 432.48,
+      "chapter": 11,
+      "route": null,
+      "fr": "Une question sur votre travail ? «Praxis AI». Quelque chose ne marche pas ? «Report a Problem».",
+      "en": "A question about your work? Praxis AI. Something does not work? Report a Problem."
+    },
+    {
+      "start": 433.18,
+      "end": 440.88,
+      "chapter": 11,
+      "route": null,
+      "fr": "Essayez aujourd'hui : ouvrez l'écran que vous utilisez le plus, et appuyez sur la touche point d'interrogation. Merci d'avoir regardé.",
+      "en": "Try it today: open the screen you use the most, and press the question mark key. Thank you for watching."
+    }
+  ]
+}

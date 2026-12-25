@@ -171,6 +171,8 @@ invoice**. It shows only what you can open.
 
 [Watch: search](video:p1-first-steps@04:46)
 
+[Watch: finding a page from a French word](video:hc1-getting-help@04:30)
+
 ## LIVE and TEST {#gs-live-test}
 
 **LIVE** is your company's real work. **TEST** is a practice copy of your workspace, with sample data:
@@ -258,6 +260,10 @@ a step and do it at the same time.
 
 ![Help beside the screen](shot:gs-help)
 
+[Watch: every way to get help, from beginning to end](video:hc1-getting-help@00:00)
+
+[Watch: which one to choose](video:hc1-getting-help@06:53)
+
 ### Open Help Beside a Screen {#gs-open-help}
 
 1. Press **Help** in the rail on the left, or press `?` on any screen (not while typing in a box). On a
@@ -280,6 +286,14 @@ the step or the video moment. When Help has no short answer, the results below i
 Help stays open while you work on a computer. Press `Esc` or **Close Help** to close it.
 
 [Watch: opening Help](video:p1-first-steps@07:19)
+
+[Watch: the small ⓘ on the screen](video:hc1-getting-help@00:36)
+
+[Watch: reading the steps beside the screen](video:hc1-getting-help@01:07)
+
+[Watch: searching Help, and asking a question](video:hc1-getting-help@02:03)
+
+[Watch: Help on a phone](video:hc1-getting-help@06:25)
 
 ### The Help Center {#gs-help-center}
 
@@ -304,6 +318,12 @@ steps you read are numbered for you.
 
 A video you opened shows **Watched** on its card, and one you played to the end shows **Finished**. Your
 company can see who watched its training videos, and for how long: the ⓘ beside a video's title says so.
+
+[Watch: the folders, an article and its steps](video:hc1-getting-help@02:49)
+
+[Watch: finding a video, and playing it from the right second](video:hc1-getting-help@03:35)
+
+[Watch: sending a colleague a link to a moment](video:hc1-getting-help@04:23)
 
 ### See Who Watched a Video {#gs-video-viewers needs="MOD-81 view"}
 

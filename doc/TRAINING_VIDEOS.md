@@ -33,6 +33,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Empower, part 3: Temps et discipline (Attendance this morning, Clock-In Rules, the history and a day corrected, House Rules, a leave request and Leave Settings, the same on the Managing Director's phone, a query, its answer and the decision) | `emp3-time-and-conduct.js` | Filmed 23/12/2026, one shot again on 24/12/2026, 6:20, 11 chapters; manifest in `doc/manual/videos/`, 19 moments in the Time and Conduct chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Empower, part 4: Paie et évaluations (Payroll, its Rates, a month prepared, checked and submitted, the Pay List and Request Payment, a paid payslip corrected, Deductions with an approval on a phone, a round of appraisals, a review rated, a disagreement and a reward) | `emp4-pay-and-performance.js` | Filmed 23/12/2026, four shots again on 24/12/2026, 5:34, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Pay and Performance chapter; for JBS Praxis to upload in Help Videos (§5) |
 | My Notes: Mes notes (the notebook over any screen, a meeting's note, stars and boxes to tick, Speak with a man's voice dictating, Tidy Up, a line made into a task and seen by the colleague who does it, Send Note and the PDF, a note about a file, Remind Me and the bell, Starred Lines, search and Ask Praxis AI, the phone with no network, Recently Deleted) | `nt1-my-notes.js` | Filmed 25/12/2026, 10:50, 13 chapters; manifest in `doc/manual/videos/`, 19 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Help Center: Trouver de l'aide, for everyone (the small ⓘ, Help beside the screen and its ? key, Search Help and Ask, the Help Center's folders and an article, Videos and a moment opened at its second, Ctrl + K, Praxis AI, Report a Problem and its answer, the phone, which one to choose) | `hc1-getting-help.js` | Filmed 25/12/2026, 7:21, 11 chapters; manifest in `doc/manual/videos/`, 12 moments in Getting Started, Support & Feedback and Praxis AI; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -86,7 +87,7 @@ tenant's orange, the chapter's French name in white bold and its English name un
 Smart LS is Smart LS's video): the login photograph under a navy veil, the logo on a white pill, an
 eyebrow in the brand colour, the title in Plus Jakarta Sans at 128 px, a French subtitle, an English
 line under it and a rule, "Conçu par **JBS Praxis**" at the foot. The closing card is the same with
-"Merci" and the tenant's address. Narration starts on the opening card at once and ends on the closing.
+"Merci" and the tenant's address, or, with `choices`, a list to photograph (`hc1-getting-help.js`). Narration starts on the opening card at once and ends on the closing.
 
 **Desktop.** The app at 1536 × 768 CSS pixels, device scale 1.25, so it fills the picture exactly. A
 drawn arrow glides to what is pressed. Real records, real clicks, nothing faked.
@@ -152,6 +153,12 @@ only the model's choices scripted: the reads, the figures, the charts, the store
 prepared change are the product's own, and each answer's words are built from the numbers the reads
 returned. It stops if the TEST receivables no longer match the scenes. `npm run guide:shots` runs it before
 the Praxis AI pictures.
+
+**The video library on the filming copy.** A fresh copy has every manifest and no file, so Videos, Video Moments and
+the player are empty. `help-video-ground.js` (`publishLibrary`) uploads the finished files through the product's own
+checks and publishes them on the copy: `VIDEO_LIBRARY` names the folders they are in. A video whose files are missing,
+or are of another length than this release's manifest, is left out and said. `help-ai.js` holds what the model says to
+Help's **Ask** and to the question about late tasks.
 
 ## 4 · Filming
 
@@ -230,11 +237,18 @@ node scripts/video/make.js <scene> rehearse     # every move with no voice and n
 node scripts/video/make.js <scene> narrate     # cached by text: only changed lines are spoken again
 node scripts/video/make.js <scene> film        # or --only=c03s01,c04s02 to refilm some shots
 node scripts/video/make.js <scene> assemble    # the MP4, two .srt, two .vtt, the poster and the manifest
+node scripts/video/make.js <scene> replace --chapter=9 --from=<folder>   # one chapter filmed again, put in the finished film
 ```
 
 Shots are named `cCCsSS` (chapter, shot). **Look at every shot before assembling**: a contact sheet of the
 MP4 (`ffmpeg -i x.mp4 -vf "fps=1/4,scale=480:270,tile=4x4" sheet%02d.jpg`) shows it in a few images. Check
 the loudness (`-af ebur128`, about -16 LUFS) and the chapters (`ffprobe -show_chapters`).
+
+**One old chapter, and the rest left as it is.** When the takes of a finished film are gone, correct the chapter in
+its scene, narrate and film only its shots (`--only=c09s01,c09s02`), then `replace`: it cuts the finished MP4 at the
+chapter's two ends, puts the new one between, and writes the two VTT files, the poster and the manifest again under
+the same names and slug (`replace-chapter.js`). Every line before the chapter keeps its time to the hundredth, and
+every line after it moves by the number the command prints: move the guide's `video:` moments by the same number.
 
 ## 5 · Delivering
 
@@ -436,6 +450,13 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
     a last time and call `forgetRecords()`.
 50. **A time field follows Windows, not the browser.** `<input type="time">` reads "09:00 AM" on a PC set to US
     formats, and neither `--lang` nor the page's locale changes it.
+51. **Help covers the right of the screen.** At the width of a laptop its panel is over a button at the top right
+    (**Request Leave** on My HR). Close it with its cross before the click, as a reader would, and say so.
+52. **The pointer picks a line in ⌘K.** Pointing at a result selects it, so `Enter` then opens that one and not the
+    first. Leave the pointer on the box while the keyboard is what the voice talks about.
+53. **The guide's pictures from a worktree.** The server refuses a file whose path holds a folder starting with a dot,
+    so a copy run from `.claude/worktrees/` shows the articles without their pictures. Look at one article's picture
+    before the first take.
 
 ## 7 · Bugs found while filming
 
@@ -516,6 +537,7 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 23/12/2026 | Discipline | A suspension approved for a later date read "In Effect" at once | Fixed the same day in #982 (it reads **Upcoming**), and the shot filmed again |
 | 23/12/2026 | Discipline, **Approve** | The question before the approval still said "It takes effect now" for a suspension that begins later | Fixed the same day in #990 (it names the day), and the shot filmed again |
 | 23/12/2026 | Leave, a request on a chain | When somebody's manager is also the last approver, the same person was asked twice, and after the first **Approve** the request looked unchanged | Fixed the same day in #990: one person answers a request once |
+| 25/12/2026 | Search (⌘K), "congé" | Somebody looking for their leave, their payslip or a salary advance was sent to Smart Comms: My HR was filed under none of those words | Fixed the same day: My HR answers to them in both languages (`screen-registry.json`); `search-index.test.ts` |
 
 ## 8 · Where the work stands
 
@@ -793,6 +815,7 @@ part 4 says who reads payslips now that they follow the salary setting, with a n
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [x] 16/12/2026 · Settings & Admin (`set1-settings-admin.js`), with its manifest and the chapter's `video:` moments.
 - [x] 23/12/2026 · Empower, parts 1 to 4 (`emp1-your-people.js` to `emp4-pay-and-performance.js`), with their manifests and the four chapters' `video:` moments.
+- [x] 25/12/2026 · My Notes (`nt1-my-notes.js`) and Getting Help (`hc1-getting-help.js`), with their manifests and their chapters' `video:` moments.
 - [ ] 17/12/2026 · Finance split into Billing, Payments, Accounting and Treasury (Transact restructure, PR 1).
       Part 1's ribbon tour (chapter 7) and Praxis AI part 1 were filmed on the retired Finance hub: their manifests
       now name `/billing`, where `/finance` lands, so the Help Center keeps sending people to them, but the picture
