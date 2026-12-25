@@ -173,8 +173,9 @@ describe("what a window calls its rows, in French", () => {
 
   it("tells two invoices of one client apart: there is no amount beside them here (INV-05)", async () => {
     const id = "930a32b2-1111-4111-8111-111111111111";
+    // As it waits: its own total is written when it is posted, so the row alone knows the amount.
     const invoice = (amount: string, on: string) => ({
-      entity_ref: `invoice:${id}`, amount_xaf: amount, entity_facts: { kind: "FINAL", who: "N1", file: "OPS-1", amount, currency: "XAF", on },
+      entity_ref: `invoice:${id}`, amount_xaf: amount, entity_facts: { kind: "FINAL", who: "N1", file: "OPS-1", currency: "XAF", on },
     });
     const names = () => first(d.buildApprovalsDrill(rows(invoice("1250000", "2026-12-24"), invoice("90000", "2026-12-23"))))
       .map((n) => n.replace(/[\u00a0\u202f]/g, " "));
@@ -184,6 +185,9 @@ describe("what a window calls its rows, in French", () => {
     await i18n.changeLanguage("en");
     expect(names()[0]).toMatch(/^Invoice · N1, OPS-1 · /);
     expect(names().join()).not.toContain("930a32b2");
+    // Never the amount of a payroll or an advance on a salary (owner, 23/12/2026).
+    const [payroll] = first(d.buildApprovalsDrill(rows({ entity_ref: `payroll_run:${id}`, amount_xaf: "5261604", entity_facts: { number: "2026-10", who: "N1" } })));
+    expect(payroll).not.toMatch(/5.?261/);
   });
 
   it("says what is wrong and how serious it is", async () => {

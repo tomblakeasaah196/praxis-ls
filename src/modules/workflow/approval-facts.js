@@ -20,7 +20,10 @@
  *   who       the client, supplier, payee, holder, cash box or bank account
  *   file      the operations file of an invoice or a bill (E2E-102: "client and
  *             file are shown"), whatever number the paper itself goes by
- *   amount    in `currency`, the record's own, never converted
+ *   amount    in `currency`, the record's own, never converted. An invoice's and a
+ *             bill's totals are written when they are posted, so one that waits
+ *             holds 0: a bill's is what its lines and VAT come to, an invoice's is
+ *             left out, and the row's own `amount_xaf` says it
  *   on, until the record's own day, or the period it covers
  *   from, to  a transfer goes between two of the company's own accounts
  *
@@ -32,9 +35,14 @@ const { UUID, guarded } = require("../../shared/notifications/record-label");
 
 const day = (col) => `${col}::text`;
 
+/** What a bill comes to before it is posted, as the bills' own list counts it (`draft_ttc`, supplier_invoice.repo). */
+const BILL_TOTAL = `CASE WHEN t.status IN ('DRAFT', 'MATCHED') THEN NULLIF(COALESCE(t.vat_total, 0) + COALESCE((
+    SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = t.currency
+     WHERE l.supplier_invoice_id = t.supplier_invoice_id), 0), 0) ELSE t.amount_ttc END`;
+
 const FACTS = Object.freeze({
-  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "t.total_ttc", currency: "t.currency", on: day("t.issued_on") },
-  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: "t.amount_ttc", currency: "t.currency", on: day("t.invoice_date") },
+  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },
+  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: BILL_TOTAL, currency: "t.currency", on: day("t.invoice_date") },
   purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency" },
   purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
   cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },

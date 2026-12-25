@@ -43,10 +43,17 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
   return { title: refTitle(r.entity_ref), sub: raised };
 }
 
-/** The same on one line, for a list with no column of its own for the amount (the Control Tower's window). */
+/**
+ * The same on one line, for a list with no column of its own for the amount (the
+ * Control Tower's window). An invoice has no total of its own until it is posted:
+ * what was sent for approval says it. A record that keeps its amount to itself
+ * (a payroll, a salary advance) names no currency, and nothing is said for it.
+ */
 export function approvalLine(r: ApprovalRecord): string {
   if (r.leave_employee || r.subject || !r.entity_facts) return approvalRecord(r).title;
-  const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, null, r.entity_label);
+  const own = r.entity_facts;
+  const asked = own.amount === undefined && own.currency === "XAF" && Number(r.amount_xaf) ? { ...own, amount: r.amount_xaf ?? undefined } : own;
+  const { title, amount, day } = recordLine(r.entity_ref, asked, null, r.entity_label);
   return [title, amount, day].filter(Boolean).join(" · ");
 }
 

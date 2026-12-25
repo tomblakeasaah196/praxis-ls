@@ -62,7 +62,8 @@ describe("Approvals: a money record names itself", () => {
   const invoice = {
     approval_task_id: "t3", entity_ref: "invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6", status: "PENDING", step_kind: "APPROVE",
     raised_by_name: "Awa Ndiaye", amount_xaf: "1250000.00",
-    entity_facts: { kind: "FINAL", who: "Probe SARL", amount: "1250000.00", currency: "XAF", on: "2026-12-24" },
+    // Its own total is written when it is posted: only the row says the amount while it waits.
+    entity_facts: { kind: "FINAL", who: "Probe SARL", currency: "XAF", on: "2026-12-24" },
   };
 
   it("shows the client and the day, and the amount once", async () => {
@@ -77,6 +78,16 @@ describe("Approvals: a money record names itself", () => {
     tenant.mockImplementation(async () => [{ ...invoice, entity_facts: { ...invoice.entity_facts, file: "SLAS-OPS-2026-0001" } }]);
     view("/approvals");
     expect((await screen.findAllByText("Invoice · Probe SARL, SLAS-OPS-2026-0001")).length).toBeGreaterThan(0);
+  });
+
+  it("says a supplier's bill by the name the server gave it, with its file, and its amount once", async () => {
+    tenant.mockImplementation(async () => [{
+      ...invoice, entity_ref: "supplier_invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6", entity_label: "Draft supplier invoice from Garage SARL, B-12",
+      entity_facts: { number: "B-12", who: "Garage SARL", file: "SLAS-OPS-2026-0001", amount: "1250000", currency: "XAF", on: "2026-12-20" },
+    }]);
+    view("/approvals");
+    expect((await screen.findAllByText("Draft supplier invoice from Garage SARL, B-12, SLAS-OPS-2026-0001")).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-row-key="t3"]')?.textContent?.match(/1,250,000/g)).toHaveLength(1);
   });
 
   it("shows a supplier's bill with its amount when the row has none of its own", async () => {

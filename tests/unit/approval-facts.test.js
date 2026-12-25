@@ -33,6 +33,13 @@ describe("what is read", () => {
     }
   });
 
+  it("never takes the 0 an invoice or a bill holds until it is posted for its amount", () => {
+    expect(facts.buildSql("invoice")).toContain('NULLIF(t.total_ttc, 0) AS "amount"');
+    const bill = facts.buildSql("supplier_invoice");
+    expect(bill).toMatch(/WHEN t\.status IN \('DRAFT', 'MATCHED'\) THEN NULLIF\(COALESCE\(t\.vat_total, 0\) \+/);
+    expect(bill).toContain("ELSE t.amount_ttc END");
+  });
+
   it("covers the records of money that wait for a decision", () => {
     expect(Object.keys(facts.FACTS)).toEqual(expect.arrayContaining([
       "invoice", "supplier_invoice", "purchase_order", "purchase_request", "cash_request", "regie_advance",
