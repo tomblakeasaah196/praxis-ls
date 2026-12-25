@@ -53,7 +53,7 @@ function Root({ screen }: { screen: React.ReactElement }) {
 /** The screen in one language; `then` presses the language button while it stays open. */
 async function drawn({ ui, routes, path, ready }: TwoLanguageScreen, language: string, same: ReadonlySet<string>, then?: string) {
   await speak(language);
-  renderScreen(<Root screen={ui} />, { routes, path });
+  renderScreen(React.createElement(Root, { screen: ui }), { routes, path });
   await ready();
   if (then) await speak(then);
   const out = said(same);
