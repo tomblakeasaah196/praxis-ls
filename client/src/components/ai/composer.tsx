@@ -153,6 +153,8 @@ export function AiComposer({
     if (!focusOnMount) return;
     if (!window.matchMedia?.("(min-width: 768px)").matches) return;
     ref.current?.focus();
+    // After a question begun elsewhere, not before it: the browser starts at the first letter.
+    ref.current?.setSelectionRange(ref.current.value.length, ref.current.value.length);
   }, [focusOnMount]);
 
   // Auto-grow to a ceiling, then scroll. Measured off `scrollHeight` after a

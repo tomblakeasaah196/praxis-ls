@@ -96,14 +96,16 @@ module.exports = {
       shots: [{
         kind: "card", card: "opening",
         lines: [
-          { fr: "Bienvenue. Cette vidéo vous présente «My Notes», votre carnet personnel dans «Praxis LS».",
+          { fr: "Bienvenue. Cette vidéo vous présente «My Notes», “Mes notes” en français : votre carnet personnel dans «Praxis LS».",
             en: "Welcome. This video introduces My Notes, your personal notebook in Praxis LS." },
           { fr: "Une réunion, un appel, une visite chez un client : vous écrivez, ou vous parlez, et rien ne se perd.",
             en: "A meeting, a call, a visit to a client: you write, or you speak, and nothing is lost." },
           { fr: "Ensuite, une ligne devient une tâche, un message, un rappel ou une page à imprimer.",
             en: "Then a line becomes a task, a message, a reminder or a page to print." },
-          { fr: "La vidéo est en français. L'application reste en anglais, et les noms de boutons sont dits en anglais, comme à l'écran.",
-            en: "The video is in French. The application stays in English, and button names are spoken in English, as on screen." },
+          { fr: "Les écrans de cette vidéo sont en anglais. Les boutons sont donc nommés en anglais, comme à l'écran, et les principaux aussi en français.",
+            en: "The screens in this video are in English. So buttons are named in English, as on screen, and the main ones in French too." },
+          { fr: "Si votre Praxis est en français, tout est à la même place.",
+            en: "If your Praxis is in French, everything is in the same place." },
           { fr: "Nous suivons Brice Mbarga, responsable des opérations d'import. Les personnes et les données sont fictives.",
             en: "We follow Brice Mbarga, the Import Operations Lead. The people and data are fictional." },
         ],
@@ -116,8 +118,8 @@ module.exports = {
       shots: [{
         kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("blank"),
         lines: [
-          { fr: "À droite de l'écran, une icône est en couleur : un carnet et un crayon. C'est «My Notes».",
-            en: "On the right of the screen, one icon is in colour: a notepad and a pen. That is “My Notes”.",
+          { fr: "À gauche de l'écran, vers le bas, une icône est en couleur : un carnet et un crayon. C'est «My Notes».",
+            en: "On the left of the screen, near the bottom, one icon is in colour: a notepad and a pen. That is “My Notes”.",
             do: async (s) => { await s.wait(1.6); await s.hover(rail(s)); } },
           { fr: "Brice appuie dessus. Son carnet s'ouvre par-dessus son travail, et le curseur attend déjà.",
             en: "Brice presses it. His notebook opens over his work, and the cursor is already waiting.",
@@ -166,7 +168,7 @@ module.exports = {
             do: async (s) => {
               await s.key("Alt+n");
               await s.click("New Task");
-              await field(s, "Title").waitFor({ state: "visible" });
+              await dialog(s, "New Task").getByLabel("Title").first().waitFor({ state: "visible" });
               await s.wait(0.8);
               await open(s);
             } },
@@ -247,7 +249,7 @@ module.exports = {
       name: "Parler au lieu de taper",
       en: "Speaking instead of typing",
       shots: [{
-        kind: "desktop", as: "brice", start: "/", microphone: true, ground: at("met"),
+        kind: "desktop", as: "brice", start: "/", microphone: "ask", ground: at("met"),
         async setup(s) {
           willHear("meeting");
           await open(s);
@@ -258,9 +260,12 @@ module.exports = {
           { fr: "La réunion s'achève, et il reste beaucoup à écrire. Au lieu de taper, Brice va parler.",
             en: "The meeting is ending, and there is a lot left to write. Instead of typing, Brice will speak.",
             do: (s) => soft(s, inNote(s, "Speak")) },
-          { fr: "Il place le curseur à l'endroit où les mots doivent aller, puis il appuie sur «Speak», le micro.",
-            en: "He puts the cursor where the words should go, then presses “Speak”, the microphone.",
+          { fr: "Il place le curseur à l'endroit où les mots doivent aller, puis il appuie sur le micro : «Speak», “Dicter” en français.",
+            en: "He puts the cursor where the words should go, then presses the microphone: “Speak”, or “Dicter” in French.",
             do: async (s) => { await cursorAfter(s, WRITTEN.starred); await s.key("Enter"); await s.wait(1.6); await s.click(inNote(s, "Speak")); } },
+          { fr: "La première fois, le navigateur demande à utiliser le micro. Acceptez, avec «Allow» ou “Autoriser” : sans cela, Praxis ne vous entend pas.",
+            en: "The first time, the browser asks to use the microphone. Accept, with “Allow”: without it, Praxis cannot hear you.",
+            do: async (s) => { await s.wait(3); await s.click("Allow while visiting the site"); } },
           { fr: "Le bouton passe au rouge, et «Listening» compte les secondes. Praxis l'écoute.",
             en: "The button turns red, and “Listening” counts the seconds. Praxis is listening to him.",
             do: (s) => soft(s, text(s, "Listening")) },
@@ -297,8 +302,8 @@ module.exports = {
           { fr: "Des fautes, des moitiés de mots, aucun ordre. Demain, il ne s'y retrouvera plus.",
             en: "Mistakes, half words, no order. Tomorrow he will not make sense of it.",
             do: async (s) => { await saved(s); await soft(s, line(s, HURRIED[1])); } },
-          { fr: "Sous la note, il appuie sur «Tidy Up». Praxis la remet en ordre, en quelques secondes.",
-            en: "Under the note, he presses “Tidy Up”. Praxis puts it in order, in a few seconds.",
+          { fr: "Sous la note, il appuie sur «Tidy Up», “Mettre au propre” en français. Praxis s'en occupe en quelques secondes.",
+            en: "Under the note, he presses “Tidy Up”, or “Mettre au propre” in French. Praxis takes care of it in a few seconds.",
             do: async (s) => { await s.click(inNote(s, "Tidy Up")); await button(s, "Keep").waitFor({ state: "visible", timeout: 20000 }); } },
           { fr: "Les fautes sont corrigées. Les lignes sont rangées sous des titres, et ce qu'il faut faire a sa case à cocher.",
             en: "The mistakes are corrected. The lines are sorted under headings, and what has to be done has its box to tick.",
@@ -332,8 +337,8 @@ module.exports = {
               speech: "Revenons à la réunion. Appeler le transporteur : cette ligne, c'est Carine qui doit s'en charger.",
               en: "Back to the meeting. Call the transporter: that line is for Carine to take care of.",
               do: async (s) => { await s.wait(1.4); await cursorAfter(s, TASK_TITLE); } },
-            { fr: "Le curseur est sur la ligne. Brice appuie sur «Make a Task».",
-              en: "The cursor is on the line. Brice presses “Make a Task”.",
+            { fr: "Le curseur est sur la ligne. Brice appuie sur «Make a Task», “Créer une tâche” en français.",
+              en: "The cursor is on the line. Brice presses “Make a Task”, or “Créer une tâche” in French.",
               do: (s) => s.click(inNote(s, "Make a Task")) },
             { fr: "Le formulaire s'ouvre, et la ligne en est déjà le titre. Rien à recopier.",
               en: "The form opens, and the line is already its title. Nothing to copy.",
@@ -341,9 +346,10 @@ module.exports = {
             { fr: "Dans «Assigned To», il cherche Carine, et la choisit.",
               en: "In “Assigned To”, he looks for Carine, and picks her.",
               do: async (s) => {
-                const who = dialog(s, "New Task").getByPlaceholder("Search by name…");
-                await s.type(who, "Carine", { clear: false });
-                await s.click(s.page.getByRole("option", { name: /Carine Fokou/ }).or(dialog(s, "New Task").getByRole("button", { name: /Carine Fokou/ })).first());
+                await s.click(dialog(s, "New Task").getByRole("button", { name: "Assigned To" }).first());
+                await s.wait(0.4);
+                await write(s, "Carine", 80);
+                await s.click(s.page.getByRole("option", { name: /Carine Fokou/ }).first());
               } },
             { fr: "«Add Task» : la tâche est chez Carine, et elle est prévenue.",
               en: "“Add Task”: the task is with Carine, and she has been told.",
@@ -364,7 +370,8 @@ module.exports = {
               do: async (s) => {
                 await s.click(text(s, TASK_TITLE));
                 await s.wait(0.8);
-                await s.click(s.page.getByRole("button", { name: /^In Progress$/i }).or(s.page.getByRole("radio", { name: /^In Progress$/i })).last());
+                await s.click(s.page.getByLabel("Status", { exact: true }).last());
+                await s.click(s.page.getByRole("option", { name: "In Progress", exact: true }).first());
               } },
           ],
         },
@@ -391,8 +398,8 @@ module.exports = {
           kind: "desktop", as: "brice", start: "/", ground: at("spoken"),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, WRITTEN.starred).waitFor({ state: "visible" }); },
           lines: [
-            { fr: "Votre note est privée, jusqu'au moment où vous l'envoyez vous-même. Dans «Note Actions», choisissez «Send Note».",
-              en: "Your note is private, until the moment you send it yourself. In “Note Actions”, choose “Send Note”.",
+            { fr: "Votre note est privée, jusqu'à ce que vous l'envoyiez vous-même. Dans «Note Actions», les trois points, choisissez «Send Note», “Envoyer la note”.",
+              en: "Your note is private, until you send it yourself. In “Note Actions”, the three dots, choose “Send Note”, or “Envoyer la note”.",
               do: async (s) => { await s.wait(2.4); await menu(s, "Send Note…"); } },
             { fr: "Vous lisez d'abord exactement ce que les autres vont lire.",
               en: "First you read exactly what the others will read.",
@@ -412,8 +419,8 @@ module.exports = {
             { fr: "«Send in Chat» montre ses conversations. Il envoie au groupe «Kribi Imports».",
               en: "“Send in Chat” shows his conversations. He sends to the “Kribi Imports” group.",
               do: async (s) => { await s.click("Send in Chat"); await s.wait(1); await s.click("Send to Kribi Imports"); } },
-            { fr: "Pour quelqu'un d'extérieur, «Write an Email» ouvre un message où tout est déjà écrit.",
-              en: "For someone outside, “Write an Email” opens a message with everything already written.",
+            { fr: "Et si vous écrivez vos e-mails dans Praxis, «Write an Email» ouvre un message où tout est déjà écrit.",
+              en: "And if you write your emails in Praxis, “Write an Email” opens a message with everything already written.",
               before: (s) => s.wait(0.8),
               do: async (s) => { await menu(s, "Send Note…"); await s.wait(0.4); await s.click("Write an Email"); } },
             { fr: "Et «Download as PDF» en fait une page à l'en-tête de la société, à classer ou à imprimer.",
@@ -493,8 +500,8 @@ module.exports = {
           kind: "desktop", as: "brice", start: "/", ground: at("spoken"),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, WRITTEN.starred).waitFor({ state: "visible" }); },
           lines: [
-            { fr: "Cette note, Brice veut la relire au bon moment. «Note Actions», puis «Remind Me».",
-              en: "Brice wants to read this note again at the right moment. “Note Actions”, then “Remind Me”.",
+            { fr: "Cette note, Brice veut la relire au bon moment. «Note Actions», puis «Remind Me», “Me le rappeler” en français.",
+              en: "Brice wants to read this note again at the right moment. “Note Actions”, then “Remind Me”, or “Me le rappeler” in French.",
               do: async (s) => { await s.wait(1.6); await menu(s, "Remind Me…"); } },
             { fr: "Dans une heure, demain à huit heures, ou le jour et l'heure de votre choix, dans «Another Time».",
               en: "In an hour, tomorrow at eight, or the day and time you choose, in “Another Time”.",
@@ -510,9 +517,9 @@ module.exports = {
         {
           kind: "desktop", as: "brice", start: "/", ground: at("rung"),
           lines: [
-            { fr: "À l'heure dite, Praxis prévient Brice dans la cloche, en haut de l'écran, et sur son téléphone.",
-              en: "When the time comes, Praxis tells Brice in the bell, at the top of the screen, and on his phone.",
-              do: async (s) => { await s.wait(1.6); await s.click(s.page.locator("header").getByRole("button", { name: /^Notifications/ }).first()); await soft(s, text(s, "Reminder from My Notes")); } },
+            { fr: "À l'heure dite, la cloche prévient Brice, en haut de l'écran. Son téléphone sonne aussi, s'il y a autorisé les notifications.",
+              en: "When the time comes, the bell tells Brice, at the top of the screen. His phone rings too, if he has allowed notifications on it.",
+              do: async (s) => { await s.wait(1.6); await s.click(s.page.getByRole("button", { name: /^Notifications \(/ }).first()); await soft(s, text(s, "Reminder from My Notes")); } },
             { fr: "Un clic sur l'alerte, et la note s'ouvre.",
               en: "A click on the alert, and the note opens.",
               do: (s) => s.click(text(s, "Reminder from My Notes")) },
@@ -533,8 +540,8 @@ module.exports = {
           { fr: "Une note à garder sous la main ? «Star Note» la place en haut, sous «Starred».",
             en: "A note to keep close at hand? “Star Note” puts it at the top, under “Starred”.",
             do: async (s) => { await s.click(row(s, MEETING.title)); await s.wait(0.5); await s.click("Star Note"); await s.wait(0.8); await soft(s, row(s, MEETING.title)); } },
-          { fr: "«Starred Lines» réunit toutes vos lignes étoilées, chacune sous sa note.",
-            en: "“Starred Lines” gathers all your starred lines, each under its note.",
+          { fr: "«Starred Lines», “Lignes étoilées”, réunit toutes vos lignes étoilées, chacune sous sa note.",
+            en: "“Starred Lines”, or “Lignes étoilées”, gathers all your starred lines, each under its note.",
             do: async (s) => { await s.click(text(s, "Starred Lines")); await s.wait(0.8); await soft(s, s.page.getByRole("button", { name: /Port gate closes/ }).first()); } },
           { fr: "Vous cherchez un mot ? «Search your notes» lit chaque ligne de chaque note.",
             en: "Looking for a word? “Search your notes” reads every line of every note.",

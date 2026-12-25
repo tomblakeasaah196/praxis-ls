@@ -283,6 +283,24 @@ const changeElsewhere = (title) => with_(async (c) => {
 /** The file's page, for a shot that starts on it. */
 const filePath = () => with_(async (c) => `/operations/files/${(await ensureFile(c, await people(c))).dossier_id}`);
 
+/** Brice writes emails too: Operations does not by itself, so he has it as his own extra access, as a person would. */
+async function ensureMailFor(c, person) {
+  const code = `PERSONAL_${person.user_id.replace(/-/g, "").slice(0, 16).toUpperCase()}`;
+  await c.query(
+    `INSERT INTO role (code, name, description, is_system, personal_user_id)
+     SELECT $1, $2, 'Access given to this one person on top of their roles.', false, $3
+      WHERE NOT EXISTS (SELECT 1 FROM role WHERE personal_user_id = $3)`,
+    [code, `Own access: ${person.full_name}`, person.user_id],
+  );
+  const { rows } = await c.query("SELECT role_id FROM role WHERE personal_user_id = $1", [person.user_id]);
+  await c.query("INSERT INTO user_role (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [person.user_id, rows[0].role_id]);
+  await c.query(
+    `INSERT INTO permission (role_id, module_key, can_read, can_create) VALUES ($1, 'MOD-72', true, true)
+     ON CONFLICT (role_id, module_key) DO UPDATE SET can_read = true, can_create = true`,
+    [rows[0].role_id],
+  );
+}
+
 async function ensureNotesVideoData(log = console.warn) {
   await ground.ensureEntity(log);
   await ground.ensureCommsData(log, { anchor: new Date(Date.now() - 12 * 60_000) });
@@ -290,6 +308,7 @@ async function ensureNotesVideoData(log = console.warn) {
     const who = await people(c);
     const file = await ensureFile(c, who);
     await ensureWork(c, who);
+    await ensureMailFor(c, who.brice);
     log(`My Notes video: ${file.ref} for ${CLIENT}, ${WORK.length} tasks`);
   });
   await lay("blank");

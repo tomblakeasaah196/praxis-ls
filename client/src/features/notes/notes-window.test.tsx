@@ -8,6 +8,7 @@ import "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { __resetConnectionForTests, reportUnreachable } from "@/lib/connection";
 import { queryClient } from "@/lib/query-client";
 
 const row = (id: string, label: string, more = {}) => ({ note_id: id, label, snippet: "", is_starred: false, starred_count: 0, todo_total: 0, todo_done: 0, rev: 1, created_at: "", updated_at: "2026-12-24T08:00:00Z", deleted_at: null, ...more });
@@ -54,6 +55,19 @@ beforeEach(() => {
 afterEach(() => {
   resetNotes();
   vi.clearAllMocks();
+});
+
+describe("My Notes on a phone with no connection", () => {
+  it("leaves room for the offline pill, which covered its bar", async () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ matches: /max-width/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList);
+    show();
+    await altN();
+    expect((await notes()).className).not.toContain("mt-11");
+    act(() => reportUnreachable());
+    expect((await notes()).className).toContain("mt-11");
+    act(() => __resetConnectionForTests());
+    media.mockRestore();
+  });
 });
 
 describe("My Notes", () => {

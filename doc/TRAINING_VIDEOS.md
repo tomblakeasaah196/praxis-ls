@@ -96,12 +96,22 @@ phone segment** (about 40 seconds), showing what its chapter pictures on a phone
 bottom bar, part 2 his sign-in with a code.
 
 **The voice.** The narrator is French: Kokoro's `ff_siwis`, the only French voice Kokoro has (a
-woman), at speed 0.95 (about 155 words a minute). **The application stays in English on purpose**, so
+woman), at speed 0.95 (about 155 words a minute). **The screens of a video are in English on purpose** (Praxis
+itself is in French for whoever chooses it, since #1065: never say that it "stays in English"), so
 every name a viewer must find on the screen is spoken in English: anything between « and » in a line's
 `fr` is read by the English voice (`bf_emma`), joined to the French with a breath, so a viewer hears
 "Appuyez sur *Sign In*" with Sign In pronounced as the screen spells it. `SAID` in `make.js` says how
 an English name is read (initials spelled, TEST read as a word, LIVE as the adjective). The words in
 « » are shown in the French transcript with their guillemets and in the English subtitle in quotes.
+
+**The main buttons are named in French too**, the first time each is pressed, as the French guide does: "«Speak»,
+“Dicter” en français". The French name comes from `client/src/lib/i18n-dict.ts`, in curly quotes so that the French
+voice reads it. Only the few buttons the video is about: naming every one twice would slow it down. Welcome says
+that the screens are in English and that everything is in the same place in French.
+
+**A second voice.** A line with `voice: { lang, name }` is said by a person in the scene, whole, in that voice:
+somebody dictating. A shot with `microphone: true` has a microphone that hears that line, and `microphone: "ask"`
+shows the browser's question first, drawn by `film.js`, because a headless browser has none.
 
 **The script.** Present tense, plain words, one fact a sentence, about 20 words at most, "vous". It
 follows a named person doing real work. Buttons, tabs and fields are named exactly as the screen reads
@@ -213,6 +223,7 @@ a line that only points never costs a take), `tour` and `mailPage` (the invitati
 ```bash
 export PRAXIS_CHROMIUM=/opt/pw-browsers/chromium VIDEO_PYTHON=~/.video-venv/bin/python VIDEO_OUT=/tmp/video/<scene>
 node scripts/video/make.js <scene> script      # read it: French and English, with a word count
+node scripts/video/make.js <scene> rehearse     # every move with no voice and no film, one picture a line: do it before the first filming
 node scripts/video/make.js <scene> narrate     # cached by text: only changed lines are spoken again
 node scripts/video/make.js <scene> film        # or --only=c03s01,c04s02 to refilm some shots
 node scripts/video/make.js <scene> assemble    # the MP4, two .srt, two .vtt, the poster and the manifest
@@ -796,7 +807,7 @@ Asked for a training or introduction video ("make the finance video", "make the 
 the tooling in `scripts/video/`, the invented cast, how to stand up a throwaway filming copy, the
 pitfalls met and where the work stands. The short version:
 
-- **French narration, English subtitles, and the application stays in English.** The voice says every
+- **French narration, English subtitles, and the screens in English.** The voice says every
   button and menu name in English (between « » in a line's `fr`), exactly as the screen reads it.
 - **Never film a deployed site or a real tenant**, and never put a real person on screen: the cast is
   invented (`scripts/video/cast.js`). `scripts/video/ground.js` refuses anything but a development
