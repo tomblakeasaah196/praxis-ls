@@ -104,6 +104,15 @@ const CALENDAR = {
 };
 const CLOCK = { "/workspace/context": { timeZone: "Africa/Douala" } };
 
+// The tasks Praxis gives out: to the team, to nobody yet, to somebody who left, and one switched off.
+const auto = (over = {}) => ({ on: true, receivers: "TEAM", people: [], priority: "HIGH", ...over });
+const KINDS = {
+  LEAD_NEW: auto(), ENQUIRY: auto({ receivers: "PEOPLE" }), QUOTATION_ACCEPTED: auto({ priority: "URGENT" }),
+  PAYMENT_PROOF: auto({ receivers: "PEOPLE", people: [{ user_id: "u-3", name: "P3", active: false }], priority: "LOW" }),
+  CLIENT_DOCUMENT: auto({ on: false, priority: "NORMAL" }),
+};
+const TEAM = ["u-test", "u-2", "u-3", "u-4", "u-5", "u-6", "u-7", "u-8"].map((user_id, i) => ({ user_id, name: i ? `P${i + 1}` : null }));
+
 const SCREENS: Record<string, TwoLanguageScreen> = {
   "the board": {
     ui: <TaskBoard board={BOARD} loading={false} selectedId={null} onOpen={() => {}} onCreate={() => {}} />,
@@ -113,6 +122,11 @@ const SCREENS: Record<string, TwoLanguageScreen> = {
     ui: <TaskPanel taskId="t-1" onClose={() => {}} />,
     routes: { "/workspace/tasks/t-1": TASK },
     ready: () => screen.findByText("S2"),
+  },
+  "a task asked of a team": {
+    ui: <TaskPanel taskId="t-1" onClose={() => {}} />,
+    routes: { "/workspace/tasks/t-1": { ...TASK, auto_kind: "LEAD_NEW", created_by: null, created_by_name: null, assigned_to: null, assigned_to_name: null, asked: TEAM } },
+    ready: () => screen.findByText(/Nobody has this task yet|Personne n'a encore cette tâche/),
   },
   "the new task window": {
     ui: <TaskDialog open onClose={() => {}} />,
@@ -125,17 +139,17 @@ const SCREENS: Record<string, TwoLanguageScreen> = {
   },
   "task settings, nobody chosen": {
     ui: <TaskSettingsDialog open onClose={() => {}} />,
-    routes: { "/workspace/task-settings": { senders: [], default_senders: [{ user_id: "u-2", name: "P2", active: true }] } },
+    routes: { "/workspace/task-settings": { senders: [], default_senders: [{ user_id: "u-2", name: "P2", active: true }], kinds: KINDS } },
     ready: () => screen.findByText(/P2/),
   },
   "task settings, nobody to fall back on": {
     ui: <TaskSettingsDialog open onClose={() => {}} />,
-    routes: { "/workspace/task-settings": { senders: [], default_senders: [] } },
+    routes: { "/workspace/task-settings": { senders: [], default_senders: [], kinds: KINDS } },
     ready: () => screen.findByText(/Nobody here has|Personne n'a le rôle/),
   },
   "task settings, somebody who left": {
     ui: <TaskSettingsDialog open onClose={() => {}} />,
-    routes: { "/workspace/task-settings": { senders: [{ user_id: "u-2", name: "P2", active: false }], default_senders: [] } },
+    routes: { "/workspace/task-settings": { senders: [{ user_id: "u-2", name: "P2", active: false }], default_senders: [], kinds: KINDS } },
     ready: () => screen.findAllByText(/P2/),
   },
   "the calendar's month": {
