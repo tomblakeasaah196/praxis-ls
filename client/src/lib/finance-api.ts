@@ -370,6 +370,9 @@ export type Receipt = {
   client_name?: string | null;
   /** The account the money landed in, and the company that holds it. */
   account_label?: string | null;
+  /** What reached an account kept in another currency, and which one. */
+  account_amount?: number | string | null;
+  account_currency?: string | null;
   entity_name?: string | null;
   /** What a posted receipt has left once the invoices it paid are taken off. */
   left_to_use?: number;
@@ -415,7 +418,10 @@ export const createReceipt = (body: {
   client_id: string;
   method: string;
   treasury_account_id?: string;
-  amount: number;
+  /** In francs: what it settles. Either of the two amounts gives the other at the day's rate. */
+  amount?: number;
+  /** What reached an account kept in another currency, in that currency. */
+  account_amount?: number;
   received_on?: string;
 }) => tenant<Receipt>("/receivables", { method: "POST", body });
 export const postReceipt = (

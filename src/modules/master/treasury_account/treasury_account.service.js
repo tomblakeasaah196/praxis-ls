@@ -35,6 +35,8 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { atomically } = require("../../../shared/db/tx");
+const fx = require("../../../shared/finance/foreign-currency");
+const numbering = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "treasury_account:" + id;
 
@@ -790,7 +792,27 @@ async function removeSignatory(client, { accountId, signatoryId, actor = {} }) {
   return { deleted: true };
 }
 
+/**
+ * What an amount in one currency is on this account, or the other way round,
+ * at the day's rate (E2E-95): a window that records money shows both before
+ * anything is posted. Rates only, never what the account holds, so it is open
+ * to whoever may record the payment or the receipt.
+ */
+async function exchange(client, { id, currency = null, amount = null, accountAmount = null, date = null }) {
+  const account = await repo.get(client, id);
+  if (!account) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+  const on = date || (await numbering.companyToday(client, account.entity_id));
+  const paper = currency || fx.BASE;
+  if (amount !== null) {
+    const m = await fx.exchange(client, { amount, currency: paper, accountCurrency: account.currency, accountAmount, date: on });
+    return { on, amount: m.amount, currency: m.currency, rate: m.rate, account_amount: m.account_amount, account_currency: m.account_currency, account_rate: m.account_rate, worth: m.worth };
+  }
+  const m = await fx.exchange(client, { amount: accountAmount, currency: account.currency, accountCurrency: paper, date: on });
+  return { on, amount: m.account_amount, currency: m.account_currency, rate: m.account_rate, account_amount: m.amount, account_currency: m.currency, account_rate: m.rate, worth: m.worth };
+}
+
 module.exports = {
+  exchange,
   create, update, setActive, setPrimary, verify, unverify, get, list, summary, reverseEntry,
   applyApprovedChange, writeUpdate, writeSetActive, writeSetPrimary, writeVerify,
   GOVERNED_IDENTITY, CHANGE_KIND,

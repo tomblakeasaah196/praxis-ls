@@ -156,7 +156,7 @@ const withWhatIsLeft = async (client, rows) => {
 /** The account the money landed in, and whose it is. */
 const RECEIVED_ON_JOIN = `LEFT JOIN treasury_account ta ON ta.treasury_account_id = r.treasury_account_id
   LEFT JOIN corporate_entity ce ON ce.entity_id = ta.entity_id`;
-const RECEIVED_ON_COLUMNS = `ta.label AS account_label, ta.entity_id, COALESCE(ce.trading_name, ce.legal_name) AS entity_name`;
+const RECEIVED_ON_COLUMNS = `ta.label AS account_label, ta.currency AS account_currency, ta.entity_id, COALESCE(ce.trading_name, ce.legal_name) AS entity_name`;
 
 /** A receipt as its page shows it: the account it landed in, and what is left of it. */
 async function receiptInFull(client, id) {

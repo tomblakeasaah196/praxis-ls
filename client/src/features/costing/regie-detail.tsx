@@ -461,11 +461,15 @@ function ReturnCashForm({
     treasury_account_id: "",
     memo: "",
     entry_date: todayISO(),
+    account_amount: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const amt = f.amount === "" ? open : Number(f.amount);
+  // The holder declares what they hand back; Finance, who posts it, sees what it is in the box.
+  const box = port.self ? null : choices.find((b) => b.treasury_account_id === f.treasury_account_id);
+  const exchange = useExchange({ account: box, currency: advance.currency, amount: amt, on: f.entry_date });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -477,6 +481,7 @@ function ReturnCashForm({
         treasury_account_id: f.treasury_account_id,
         memo: f.memo || undefined,
         entry_date: f.entry_date,
+        account_amount: exchange.crosses && f.account_amount ? Number(f.account_amount) : undefined,
       });
       onSaved();
       onClose();
@@ -531,9 +536,19 @@ function ReturnCashForm({
               className="num text-right"
               placeholder={num(open)}
               value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
+              onChange={(e) => setF((s) => ({ ...s, amount: e.target.value, account_amount: "" }))}
             />
           </Field>
+          {exchange.crosses && (
+            <OtherAmount
+              side="account"
+              exchange={exchange}
+              label={tv("Amount That Arrives ({{currency}})", { currency: exchange.accountCurrency })}
+              about={tr("Worked out at the day's rate. Type what really reached the account if it was another amount.")}
+              value={f.account_amount}
+              onChange={(v) => set("account_amount", v)}
+            />
+          )}
           {!port.self && (
             <Field label={tr("Date")} required>
               <DateField

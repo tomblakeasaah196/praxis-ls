@@ -1379,6 +1379,8 @@ export const disburseCashRequest = (
   body: {
     /** Omit to pay the whole outstanding balance (the common case). */
     amount?: number;
+    /** What left the account, in its own currency, when the bank did not use the day's rate. */
+    account_amount?: number;
     entity_id?: string;
     entry_date: string;
     treasury_account_id: string;
