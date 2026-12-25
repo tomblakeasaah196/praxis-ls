@@ -85,6 +85,20 @@ describe("D-01 / D-02: a register's paper is named by its own type", () => {
   });
 });
 
+describe("a type of the company's own list has its French", () => {
+  const fr = library.columns().type_label_fr;
+
+  test("a file that stores the type's code as well, as every upload with a type does, still gets it", () => {
+    expect(fr).toMatch(/ELSE \(SELECT dr\.name_fr FROM dictionary_ref dr WHERE dr\.ref_id = dv\.doc_type_ref_id\) END$/);
+    expect(fr).not.toContain("'PAYMENT_PROOF'");
+  });
+
+  test("a type Praxis or a register names is left to the app", () => {
+    for (const code of ["QUOTATION", "CLIENT_DOCUMENT", "EMPLOYEE_DOCUMENT", "CV"]) expect(fr.split(" THEN NULL ")[0]).toContain(`'${code}'`);
+    expect(fr).toContain("dv.doc_type LIKE 'EMP\\_%'");
+  });
+});
+
 describe("D-03 / D2: a staff paper is filed under HR", () => {
   test("the employee record's first owner is HR (MOD-12); Employees still reads it", () => {
     expect(library.recordOf("employee").owners).toEqual(["MOD-12", "MOD-02"]);

@@ -34,7 +34,7 @@ import { tenant } from "@/lib/api-client";
 import { useResource } from "@/lib/use-resource";
 import { dateTimeFmt, friendlyModule } from "@/lib/format";
 import { humanize } from "@/lib/audit-humanize";
-import { auditAction, auditRecordNoun } from "@/lib/audit-action";
+import { auditAction, auditRecordName } from "@/lib/audit-action";
 import { screenLang, tr, trc } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 
@@ -71,6 +71,7 @@ export type AuditLedgerEntry = {
    *  on Governance rows, both of which still just show the raw entity_ref
    *  until/unless this arrives. */
   entity_label?: string | null;
+  entity_label_fr?: string | null;
   /** The person's name, resolved by GET /audit (the Audit Log's list). */
   actor_name?: string | null;
 };
@@ -155,7 +156,7 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
   // one's own row and anybody else's read the same.
   const title = subject === "others" || lang === "fr" ? auditAction(full, lang) : humanised.text;
   const recordLabel =
-    full.entity_label || row.entity_label || auditRecordNoun(row.entity_ref, lang) || row.entity_ref || "—";
+    auditRecordName(full.entity_label ? full : row, lang) || row.entity_ref || "—";
   const isSensitive =
     row.is_sensitive === true ||
     full.is_sensitive === true ||
