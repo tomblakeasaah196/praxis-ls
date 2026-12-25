@@ -218,7 +218,7 @@ export function RequestFromClientDialog({
         body: parsed.data,
       });
       const n = Array.isArray(made) ? made.length : items.length;
-      toast.success(n === 1 ? tr("Requested — the client sees it in their portal.") : tv("{{n}} documents requested — the client sees them in their portal.", { n }));
+      toast.success(n === 1 ? tr("Requested: the client sees it in their portal.") : tv("{{n}} documents requested: the client sees them in their portal.", { n }));
       onSent?.();
       onClose();
     } catch (e) {
@@ -262,7 +262,7 @@ export function RequestFromClientDialog({
                   onCheckedChange={(on) => toggle(t.document_type_id, on)}
                   disabled={blocked}
                   label={documentTypeName(t.name)}
-                  hint={blocked ? tr("Already requested — the client has it on their list.") : undefined}
+                  hint={blocked ? tr("Already requested: the client has it on their list.") : undefined}
                 />
                 {status.loading ? null : <StandingPill standing={standing} />}
               </li>
@@ -271,7 +271,7 @@ export function RequestFromClientDialog({
           {!shown.length ? <li className="px-3 py-4 text-sm text-muted-foreground">{tr("No document type matches.")}</li> : null}
         </ul>
         <div className="grid gap-2">
-          <Checkbox checked={other} onCheckedChange={setOther} label={tr("Other — describe it")} hint={tr("A document with no type yet. It is filed under Other when you accept it.")} />
+          <Checkbox checked={other} onCheckedChange={setOther} label={tr("Other: describe it")} hint={tr("A document with no type yet. It is filed under Other when you accept it.")} />
           {other ? (
             <Field label={tr("What You Need")} htmlFor="kyc-req-other" required>
               <Input id="kyc-req-other" value={otherText} maxLength={200} onChange={(e) => setOtherText(e.target.value)} placeholder={tr("Lease of the warehouse")} />

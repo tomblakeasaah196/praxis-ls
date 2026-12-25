@@ -33,6 +33,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import * as React from "react";
 import { localName, tr, tv, trc } from "@/lib/i18n";
+import { dictLabel } from "@/lib/dict-label";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
@@ -947,14 +948,14 @@ function DictionaryTab({
         <Td>
           <DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>
         </Td>
-        <Td>{d.label_en || d.label_fr}</Td>
+        <Td>{dictLabel(d)}</Td>
         {showTier && (
           <Td>
             {mayEdit ? (
               <CoreToggle
                 value={(d.tier || "BASIC") as api.Tier}
                 busy={act.busyId === d.dictionary_item_id}
-                label={d.label_en || d.label_fr || d.code}
+                label={dictLabel(d)}
                 onChange={(t) => setTier(d, t)}
               />
             ) : (d.tier || "BASIC") === "BASIC" ? (
@@ -986,7 +987,7 @@ function DictionaryTab({
     (showTier: boolean) => (d: api.ServiceTypeDictionaryItem) => (
       <RecordCard
         title={<DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>}
-        subtitle={d.label_en || d.label_fr}
+        subtitle={dictLabel(d)}
         pills={
           <>
             <Pill tone={CATEGORY_TONE[d.category] || "mute"}>
@@ -1012,7 +1013,7 @@ function DictionaryTab({
               <CoreToggle
                 value={(d.tier || "BASIC") as api.Tier}
                 busy={act.busyId === d.dictionary_item_id}
-                label={d.label_en || d.label_fr || d.code}
+                label={dictLabel(d)}
                 onChange={(t) => setTier(d, t)}
               />
             ) : (d.tier || "BASIC") === "BASIC" ? (

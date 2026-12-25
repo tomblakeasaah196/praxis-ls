@@ -1460,63 +1460,7 @@
   "filled in"
  ],
  "client/src/features/portal/accept-document-dialog.tsx": [
-  "Accept and file",
-  "Accepting files it on the Client 360 as verified by you, and… #9c98abdf",
-  "Assigned automatically when the document is filed.",
-  "File as {{type}}",
-  "Greffe du Tribunal de Commerce de Douala",
-  "This document type is filed with its expiry date.",
-  "This document type is filed with who issued it."
- ],
- "client/src/features/portal/client-kyc.tsx": [
-  "A document with no type yet. It is filed under Other when you accept it.",
-  "Already requested — the client has it on their list.",
-  "Client document types",
-  "Due by (Optional)",
-  "Files as {{type}}",
-  "Find a Document Type",
-  "Lease of the warehouse",
-  "Note to the Client (Optional)",
-  "On file",
-  "On file · valid until {{date}}",
-  "Other — describe it",
-  "RCCM, taxpayer card, attestation…",
-  "Request documents from the client",
-  "Request {{n}} documents",
-  "Requested {{date}}",
-  "Requested — the client sees it in their portal.",
-  "Required to activate",
-  "Sent by the client through the portal",
-  "Sent {{date}}",
-  "The client is asked in their portal and told by email and on… #1a214ea2",
-  "{{n}} documents requested — the client sees them in their portal."
- ],
- "client/src/features/portal/client-message-delivery.ts": [
-  "already emailed about this conversation within the hour",
-  "never signed in",
-  "no email went out",
-  "switched message emails off",
-  "the email could not be sent"
- ],
- "client/src/features/portal/client-portal-people.tsx": [
-  "Sign-in link for {{name}} copied.",
-  "The email could not be sent. Share the sign-in link instead… #ec7452b9",
-  "The link could not be copied — your browser refused. Use Sen… #839a2900",
-  "What They See"
- ],
- "client/src/features/portal/client-portal-settings.tsx": [
-  "Add step",
-  "Customs mandate signed",
-  "Mandat de dédouanement signé",
-  "What They See by Default"
- ],
- "client/src/features/portal/client-portal-staff.tsx": [
-  "Due by (Optional)",
-  "Note to the Client (Optional)",
-  "Received Into"
- ],
- "client/src/features/portal/use-review-request.tsx": [
-  "Accepted — filed on the Client 360."
+  "Greffe du Tribunal de Commerce de Douala"
  ],
  "client/src/features/procurement/goods-received.tsx": [
   "+ Add line",
@@ -3478,18 +3422,7 @@
   "Out of balance by {{debitMinor}}. Debit {{debitMinor2}}, cre… #48b385ce"
  ],
  "packages/shared/rules/quote-engine.js": [
-  "A member has no import, export, end to end or hinterland ter… #9814d027",
-  "This website service has no service type to quote.",
-  "a rule naming a service type belongs to one website service",
-  "an exporting cell cannot route to an import service",
-  "an importing cell cannot route to an export service",
-  "must be IMPORT or EXPORT",
-  "no generic rule for {{direction}} {{span}}",
-  "not one of the choices offered",
-  "required when the outcome names a service type",
-  "this cell already has a rule",
-  "{{m}} share one flow, so the visitor is asked to choose between them.",
-  "{{name}} has no import, export, end to end or hinterland ter… #8e4a47e7"
+  "must be IMPORT or EXPORT"
  ],
  "packages/shared/rules/work-schedule.js": [
   "Use a time in the form HH:MM"
@@ -3574,9 +3507,6 @@
  ],
  "src/middleware/error-handler.js": [
   "No route for {{method}} {{path}}"
- ],
- "src/middleware/feature-gate.js": [
-  "This is switched off for your company."
  ],
  "src/middleware/host-tenent-resolver.js": [
   "Changes are paused while maintenance is in progress.",
@@ -6613,7 +6543,6 @@
   "at least one line is required"
  ],
  "src/services/ai/action-authz.js": [
-  "This is switched off for your company.",
   "Your role does not allow this. Ask your administrator if you need it."
  ],
  "src/services/ai/action-registrar.js": [

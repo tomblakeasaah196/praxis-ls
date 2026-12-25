@@ -53,7 +53,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { periodLabel } from "@/features/hr/payroll-shared";
@@ -266,7 +266,7 @@ function AccountField({
         value={value}
         placeholder={value || tr("Search account…")}
         getKey={(r) => String(r.code)}
-        getLabel={(r) => `${r.code} · ${r.label_fr ?? r.label_en ?? ""}`.trim()}
+        getLabel={(r) => `${r.code} · ${localName(r.label_en as string | null, r.label_fr as string | null)}`.trim()}
         filter={canPostTaxTo}
         onSelect={(r) => onChange(String(r.code))}
       />

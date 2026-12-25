@@ -12,7 +12,8 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { tr, trc, trx, tv, tn } from "@/lib/i18n";
+import { localName, tr, trc, trx, tv, tn } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { stageLabel } from "@/lib/stage-name";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useNavigate } from "react-router-dom";
@@ -2221,7 +2222,7 @@ export function PartyDossier({
               {papersMissing ? (
                 // P-08: the pill only, with the list on hover; the list
                 // itself is in the Overview's Compliance card.
-                <span title={missingPapers.map((f) => f.message).join(", ")}>
+                <span title={missingPapers.map((f) => serverWords(f.message)).join(", ")}>
                   <Pill tone="warn">{tr("Documents Missing")}</Pill>
                 </span>
               ) : (
@@ -2560,7 +2561,7 @@ export function PartyDossier({
                             className="flex items-center gap-2 text-sm"
                           >
                             <span className="text-muted-foreground">
-                              {f.message ||
+                              {serverWords(f.message) ||
                                 tr("A compliance check needs attention")}
                             </span>
                           </li>
@@ -2585,7 +2586,7 @@ export function PartyDossier({
                               {tr(SEVERITY_LABEL[f.severity] || "Note")}
                             </Pill>
                             <span className="text-muted-foreground">
-                              {f.message ||
+                              {serverWords(f.message) ||
                                 tr("A compliance check needs attention")}
                             </span>
                           </li>
@@ -3218,7 +3219,7 @@ export function PartyDossier({
                       {ds.ref || ds.dossier_id.slice(0, 8)}
                     </button>
                   </Td>
-                  <Td>{ds.title || ds.service_name || "—"}</Td>
+                  <Td>{ds.title || localName(ds.service_name, ds.service_name_fr) || "—"}</Td>
                   <Td>
                     {ds.status ? (
                       <Pill tone={DOSSIER_TONE[ds.status] || "mute"}>

@@ -22,6 +22,7 @@ import { DictionaryFinder } from "@/components/dictionary-finder";
 import { useCan } from "@/lib/route-access";
 import { num } from "@/lib/format";
 import { familyName } from "@/lib/container-types";
+import { directionLabel } from "./financial-dictionary-labels";
 
 const KINDS: { kind: api.DictRefKind; label: string }[] = [
   { kind: "SUBCATEGORY", label: "Sub-Categories" },
@@ -493,9 +494,9 @@ export function SiblingPairing() {
               {r.code}
             </span>
             <span className="text-sm text-foreground">
-              {r.label_en || r.label_fr}
+              {localName(r.label_en, r.label_fr)}
             </span>
-            <Pill tone="mute">{r.direction}</Pill>
+            <Pill tone="mute">{directionLabel(r.direction)}</Pill>
           </div>
           <p className="micro">{tr(REASON[r.reason])}</p>
           {can("edit") && (

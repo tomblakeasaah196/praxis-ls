@@ -19,7 +19,7 @@
  * invoice cites a field that no longer exists. Cloning costs one click.
  */
 import * as React from "react";
-import { tr, tv, trc } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { facetRoleLabel, fieldTypeLabel } from "./service-type-labels";
@@ -364,7 +364,7 @@ function fieldCells({ field, editable, onPatch, onRemove, onEditOptions, busy }:
         />
       </div>
     ) : (
-      <span className="text-sm">{field.label_en || field.label_fr}</span>
+      <span className="text-sm">{localName(field.label_en, field.label_fr)}</span>
     ),
     type: (
       <span className="text-sm">
@@ -478,7 +478,7 @@ function FieldCard(props: FieldRowProps) {
     <RecordCard
       className={field.is_active ? undefined : "opacity-50"}
       title={<span className="num">{field.key}</span>}
-      subtitle={props.editable ? undefined : field.label_en || field.label_fr}
+      subtitle={props.editable ? undefined : localName(field.label_en, field.label_fr)}
       pills={c.origin}
       actions={props.showActions ? c.action : undefined}
     >
@@ -578,7 +578,7 @@ export function ServiceTypeFieldsTab({
    * from the draft. Neither touches the live version or a file already open.
    */
   async function removeField(f: api.ServiceTypeField, fieldSet: api.ServiceTypeFieldSet) {
-    const name = f.label_en || f.label_fr || f.key;
+    const name = localName(f.label_en, f.label_fr) || f.key;
     const ok = await confirm(
       f.is_system
         ? {
@@ -778,7 +778,7 @@ export function ServiceTypeFieldsTab({
               editable={editable}
               busy={busy}
               fieldKey={optionsField.key}
-              fieldLabel={optionsField.label_en || optionsField.label_fr}
+              fieldLabel={localName(optionsField.label_en, optionsField.label_fr)}
               options={optionsField.options_json || []}
               onClose={() => setOptionsFor(null)}
               onSave={(options_json) => {

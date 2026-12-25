@@ -2548,6 +2548,7 @@ export type Client360 = {
     status?: string | null;
     created_at?: string;
     service_name?: string | null;
+    service_name_fr?: string | null;
     value?: number | string | null;
     milestone_total?: number | null;
     milestone_done?: number | null;

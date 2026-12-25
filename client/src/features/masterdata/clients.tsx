@@ -393,7 +393,7 @@ export function ClientForm({
                   type="email"
                   value={contact.email}
                   onChange={(e) => setContact({ ...contact, email: e.target.value })}
-                  placeholder="billing@client.cm"
+                  placeholder={tr("billing@client.cm")}
                 />
               </Field>
               <Field label={tr("Contact Phone")} htmlFor="client-contact-phone">
@@ -505,7 +505,7 @@ export function ClientForm({
             {(field) => (
               <Input
                 type="email"
-                placeholder="ap@client.cm"
+                placeholder={tr("ap@client.cm")}
                 {...field}
                 value={String(field.value ?? "")}
               />

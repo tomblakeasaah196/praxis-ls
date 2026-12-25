@@ -13,7 +13,7 @@
  * from. That was the whole point of the audit.
  */
 import * as React from "react";
-import { tn, tr, trc, tv } from "@/lib/i18n";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { useParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -875,7 +875,7 @@ export function TreasuryDossier({
               <Detail label={tr("Code")}>{cell(data.coa_leaf.code)}</Detail>
               <Detail label={tr("Heading Account")}>{cell(data.coa_leaf.parent_code)}</Detail>
               <Detail label={tr("Label")}>
-                {cell(data.coa_leaf.label_en || data.coa_leaf.label_fr)}
+                {cell(localName(data.coa_leaf.label_en, data.coa_leaf.label_fr))}
               </Detail>
               <Detail label={tr("Class")}>{String(data.coa_leaf.class)}</Detail>
               <Detail label={tr("Postable")}>
@@ -1063,7 +1063,7 @@ export function TreasuryDossier({
             {(data.documents || []).map((doc) => (
               <tr key={doc.document_id}>
                 <Td>{tr(DOCUMENT_TYPE_LABEL[doc.document_type] || "Other")}</Td>
-                <Td className="font-medium">{doc.title}</Td>
+                <Td className="font-medium">{serverWords(doc.title)}</Td>
                 <Td>{cell(doc.document_number)}</Td>
                 <Td>{dateFmt(doc.issue_date)}</Td>
                 <Td>
@@ -1112,7 +1112,7 @@ export function TreasuryDossier({
                         onClick={() =>
                           void rowAction(
                             () => api.verifyDocument(id, doc.document_id),
-                            tv("{{title}} verified", { title: doc.title }),
+                            tv("{{title}} verified", { title: serverWords(doc.title) }),
                           )
                         }
                       >
@@ -1124,7 +1124,7 @@ export function TreasuryDossier({
                       variant="ghost"
                       onClick={async () => {
                         const ok = await confirm({
-                          title: tv("Remove {{title}}?", { title: doc.title }),
+                          title: tv("Remove {{title}}?", { title: serverWords(doc.title) }),
                           body: doc.vault_id
                             ? tr("The record leaves this account and its file goes to the Library Trash, where it can be restored.")
                             : tr("The record leaves this account."),
@@ -1136,8 +1136,8 @@ export function TreasuryDossier({
                           const out = await api.removeDocument(id, doc.document_id);
                           toast.success(
                             out && out.trashed
-                              ? tv("{{title}} removed. Its file is in the Library Trash.", { title: doc.title })
-                              : tv("{{title}} removed", { title: doc.title }),
+                              ? tv("{{title}} removed. Its file is in the Library Trash.", { title: serverWords(doc.title) })
+                              : tv("{{title}} removed", { title: serverWords(doc.title) }),
                           );
                           reload();
                           onChanged?.();

@@ -44,6 +44,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { CurrencySelect } from "@/components/currency-select";
 import { useBaseCurrency } from "@/lib/use-base-currency";
+import { typeLabel } from "@/lib/container-types";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { expenseRate } from "@shared";
@@ -459,7 +460,7 @@ export function ApplyToCarriersModal({
               <Select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
                 {containerTypes.map((ct) => (
                   <option key={ct.ref_id} value={ct.ref_id}>
-                    {(ct.name_en || ct.name_fr) + " · " + ct.code}
+                    {typeLabel(ct) + " · " + ct.code}
                   </option>
                 ))}
               </Select>

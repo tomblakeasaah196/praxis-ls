@@ -32,6 +32,7 @@
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import { localName, tr, trc, tv } from "@/lib/i18n";
+import { dictLabel } from "@/lib/dict-label";
 import { useListPaged } from "@/lib/use-resource";
 import { dateFmt, enumLabel, money, num } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
@@ -270,7 +271,7 @@ export function DictUsageDrill({
     api.dictUsagePath(itemId, kind),
     { page, pageSize: KPI_PAGE_SIZE },
   );
-  const name = item.label_en || item.label_fr || item.code;
+  const name = dictLabel(item);
   const paging = {
     page,
     pageSize: KPI_PAGE_SIZE,

@@ -14,7 +14,7 @@
  *    groups or heading account once accounts use it (CATEGORY_LOCKED).
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -202,7 +202,7 @@ export function NewCategoryModal({
               <option value="">{parents === null ? tr("Loading…") : tr("Choose a heading account")}</option>
               {parentRows.map((p) => (
                 <option key={p.code} value={p.code}>
-                  {p.label_en || p.label_fr ? `${p.code} · ${p.label_en || p.label_fr}` : p.code}
+                  {[p.code, localName(p.label_en, p.label_fr)].filter(Boolean).join(" · ")}
                 </option>
               ))}
             </Select>

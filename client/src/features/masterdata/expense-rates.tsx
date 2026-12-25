@@ -59,13 +59,13 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, dateFmt, enumLabel } from "@/lib/format";
+import { money, dateFmt } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { shell } from "./shared";
 import { SetRateModal, ApplyToCarriersModal } from "./rate-modals";
 import { ExpenseRateImportModal } from "./expense-rates-import";
-import { categoryLabel } from "./financial-dictionary-labels";
+import { categoryLabel, refLabel } from "./financial-dictionary-labels";
 import { dictLabel } from "@/lib/dict-label";
 import { typeLabel } from "@/lib/container-types";
 import { DICTIONARY_PAGE_SIZE, useDictionaryRegister } from "./dictionary-register";
@@ -743,6 +743,8 @@ function RateDossier({
   // carrier is `create`. Dictionary access alone changes nothing here.
   const can = useCan("MOD-10");
   const typesRes = useResource(() => api.listDictRefs("CONTAINER_TYPE"), []);
+  // Inactive ones too: a line keeps the sub-category it was filed under.
+  const subcats = useResource(() => api.listDictRefs("SUBCATEGORY", true), []);
   const [tab, setTab] = React.useState<RateTab>("Default rate"); // @french:keep a tab's value
   const [editing, setEditing] = React.useState<{
     provider: api.RateProvider | null;
@@ -776,7 +778,7 @@ function RateDossier({
   // not the stored "disbursement".
   const facts = [
     item.category ? categoryLabel(item.category) : null,
-    item.subcategory ? enumLabel(item.subcategory) : null,
+    item.subcategory ? refLabel(subcats.data, item.subcategory) : null,
   ].filter((v): v is string => !!v);
   const editingSeries = editing
     ? seriesMap.get(

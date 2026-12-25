@@ -176,7 +176,7 @@ export function ClientPortalPeople({
     try {
       const r = await tenant<Added>(`${peoplePath(clientId)}/${encodeURIComponent(p.portal_access_id)}/invite`, { method: "POST" });
       if (r.invite.emailed) toast.success(tv("Invitation sent to {{email}}.", { email: p.email }));
-      else toast.error(tr("The email could not be sent. Share the sign-in link instead — Send on WhatsApp or Copy link, from the row's ⋯ menu."));
+      else toast.error(tr("The email could not be sent. Share the sign-in link instead: Send on WhatsApp or Copy link, from the row's ⋯ menu."));
       // An open sheet shows the new state of the link, not the one it opened on.
       setEditing((cur) => (cur && cur.portal_access_id === p.portal_access_id ? r : cur));
       people.reload();
@@ -241,7 +241,7 @@ export function ClientPortalPeople({
       await navigator.clipboard.writeText(p.sign_in_url);
       toast.success(tv("Sign-in link for {{name}} copied.", { name: displayName(p) }));
     } catch {
-      toast.error(tr("The link could not be copied — your browser refused. Use Send on WhatsApp instead."));
+      toast.error(tr("The link could not be copied: your browser refused. Use Send on WhatsApp instead."));
     }
   }
 

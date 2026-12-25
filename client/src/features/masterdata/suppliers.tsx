@@ -424,7 +424,7 @@ export function SupplierForm({
               type="url"
               value={v.website}
               onChange={(e) => set("website", e.target.value)}
-              placeholder="https://supplier.cm"
+              placeholder={tr("https://supplier.cm")}
             />
           </Field>
 
@@ -453,7 +453,7 @@ export function SupplierForm({
                   type="email"
                   value={contact.email}
                   onChange={(e) => setContact({ ...contact, email: e.target.value })}
-                  placeholder="ap@supplier.cm"
+                  placeholder={tr("ap@supplier.cm")}
                 />
               </Field>
               <Field label={tr("Contact Phone")}>
@@ -575,7 +575,7 @@ export function SupplierForm({
               type="email"
               value={v.email}
               onChange={(e) => set("email", e.target.value)}
-              placeholder="ap@supplier.cm"
+              placeholder={tr("ap@supplier.cm")}
             />
           </Field>
           <Field label={tr("Rating")}>
