@@ -259,7 +259,7 @@ export function FinancialDictionaryPage() {
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {r.is_active === false && (
-                        <Pill tone="mute">{tr("Inactive")}</Pill>
+                        <Pill tone="mute">{trc("Inactive", "feminine")}</Pill>
                       )}
                       <Pill tone={DIR_TONE[r.direction] || "mute"}>
                         {dirLabel(r.direction)}
@@ -476,7 +476,7 @@ function DictDossier({
                 {dirLabel(it.direction)}
               </Pill>
               <Pill tone={it.is_active ? "ok" : "mute"}>
-                {it.is_active ? tr("Active") : tr("Inactive")}
+                {it.is_active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
               </Pill>
               {/* A débours flag on a line that is not already a #D line: the
                   direction pill says it for those, and a phone showed the

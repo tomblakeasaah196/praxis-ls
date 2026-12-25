@@ -716,6 +716,8 @@ const TAB_LABEL: Record<RateTab, string> = {
   Authorities: "Authorities",
   Other: "Other",
 };
+/** "Land" is a mode of transport elsewhere; here it names who carries: by road, by rail, by barge. */
+const tabLabel = (t: RateTab): string => (t === "Land" ? trc("Land", "carriers") : tr(TAB_LABEL[t]));
 
 function RateDossier({
   item,
@@ -851,7 +853,7 @@ function RateDossier({
         onChange={setTab}
         sticky
         className="mb-3"
-        tabs={RATE_TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t]) }))}
+        tabs={RATE_TABS.map((t) => ({ value: t, label: tabLabel(t) }))}
       />
 
       {tab === "Default rate" && (
@@ -887,7 +889,7 @@ function RateDossier({
       {applyingAll && tab !== "Default rate" && (
         <ApplyToCarriersModal
           itemId={id}
-          kindLabel={tr(TAB_LABEL[tab])}
+          kindLabel={tabLabel(tab)}
           providers={tabProviders}
           containerTypes={containerTypes}
           onClose={() => setApplyingAll(false)}

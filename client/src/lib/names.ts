@@ -15,11 +15,14 @@ import { fold } from "./search-match";
 type Kind = "region" | "currency";
 const books: Partial<Record<Kind, Intl.DisplayNames>> = {};
 
-/** "dollar canadien" → "Dollar canadien"; null for a code the browser does not know. */
+/**
+ * "dollar canadien" → "Dollar canadien"; null for a code the browser does not know.
+ * "franc CFA (BEAC)" loses its brackets: a list of currencies puts the name in some of its own.
+ */
 function french(kind: Kind, code: string): string | null {
   try {
     books[kind] ||= new Intl.DisplayNames(["fr"], { type: kind, fallback: "none" });
-    const name = books[kind]?.of(code);
+    const name = books[kind]?.of(code)?.replace(/ \((BEAC|BCEAO)\)$/, " $1");
     return name ? name.charAt(0).toUpperCase() + name.slice(1) : null;
   } catch {
     // @silent:parse not a country's or a currency's code: it is shown as it is
@@ -36,6 +39,10 @@ export function countryName(code?: string | null): string {
   return (inFrench() && french("region", c)) || countries.byCode(c)?.name || c;
 }
 
+/** The names a new company's list starts with, where they are not the catalogue's (migrations/seeds/9005_seed_currency.sql). */
+// @french:keep compared with the name on the list, never shown from here
+const FIRST_LIST: Record<string, string> = { XAF: "CFA Franc BEAC" };
+
 /**
  * "Euro" for EUR. `given` is the name on the company's own currency list: one
  * somebody typed is kept, one Praxis filled in is translated.
@@ -43,8 +50,8 @@ export function countryName(code?: string | null): string {
 export function currencyName(code?: string | null, given?: string | null): string {
   const c = String(code || "").trim().toUpperCase();
   const shipped = currencies.CATALOGUE.find((x) => x.code === c)?.name;
-  if (given && given !== shipped) return given;
-  return (inFrench() && french("currency", c)) || shipped || given || c;
+  if (given && given !== shipped && given !== FIRST_LIST[c]) return given;
+  return (inFrench() && french("currency", c)) || given || shipped || c;
 }
 
 /** What a search box compares: the name in both languages, and the code, without accents. */

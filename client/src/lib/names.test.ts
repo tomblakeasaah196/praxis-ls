@@ -25,6 +25,7 @@ describe("in English", () => {
     expect(countryName("CI")).toBe("Côte d'Ivoire");
     expect(countryName("cm")).toBe("Cameroon");
     expect(currencyName("XAF", null)).toMatch(/CFA/);
+    expect(currencyName("XAF", "CFA Franc BEAC")).toBe("CFA Franc BEAC");
     expect(roleName("Finance / Treasury")).toBe("Finance / Treasury");
   });
 });
@@ -36,6 +37,9 @@ describe("in French", () => {
     expect(countryName("CM")).toBe("Cameroun");
     expect(countryName("DE")).toBe("Allemagne");
     expect(currencyName("CAD", "Canadian Dollar")).toBe("Dollar canadien");
+    // The base currency of a new company, whose name on its list is not the catalogue's.
+    expect(currencyName("XAF", "CFA Franc BEAC")).toBe("Franc CFA BEAC");
+    expect(currencyName("XOF")).toBe("Franc CFA BCEAO");
   });
 
   it("keeps a currency's name when somebody at the company typed it", () => {
