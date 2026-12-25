@@ -100,6 +100,8 @@ const VALUE: Record<string, (v: string, kind: api.PartyKind) => string> = {
   country: (v) => (/^[A-Z]{2}$/.test(v) ? countryName(v) : v),
   category: (v, kind) => (kind === "client" ? clientCategoryName(v) : supplierCategoryName(v)),
   payment_methods: (v) => v.split(", ").map((m) => (PAYMENT_METHOD_LABEL[m] ? labelOf(PAYMENT_METHOD_LABEL, m) : m)).join(", "),
+  // MTN and ORANGE are names; the French template writes AUTRE for the third.
+  momo_network: (v) => (v === "OTHER" ? trc(v, "cell") : v),
   doc1_type: documentTypeName,
   doc2_type: documentTypeName,
 };

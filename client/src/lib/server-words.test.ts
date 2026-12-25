@@ -35,8 +35,8 @@ describe("in French", () => {
   });
 
   it("does not take the full stop of a sentence for the end of the name before it", () => {
-    expect(said("Missing Business Licence / RCCM. Legal name not set.")).toBe("Manquant : Registre du commerce (RCCM). Raison sociale non renseignée.");
-    expect(said("Missing Business Licence / RCCM")).toBe("Manquant : Registre du commerce (RCCM)");
+    expect(said("Missing Business Licence / RCCM. Legal name not set.")).toBe("Registre du commerce (RCCM) : à fournir. Raison sociale non renseignée.");
+    expect(said("Missing Business Licence / RCCM")).toBe("Registre du commerce (RCCM) : à fournir");
     expect(said("Service type not found: Kamga S.A.")).toMatch(/Kamga S\.A\.$/);
   });
 

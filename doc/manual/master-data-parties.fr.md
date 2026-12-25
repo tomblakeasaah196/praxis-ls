@@ -175,7 +175,7 @@ contient.
 | **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
 | **Banks** (« Banques ») | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
 | **Registrations** (« Immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
-| **Owners** (« Propriétaires ») | Ses bénéficiaires effectifs |
+| **Owners** (« Bénéficiaires ») | Ses bénéficiaires effectifs |
 | **Operations** (« Opérations ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
 | **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
 | **Financial** (« Financier ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
@@ -277,11 +277,11 @@ trouve dans le ⋮ en haut de sa page, **Client Actions** (« Actions sur le cli
 | Action | Ce qu'elle fait | Proposée quand |
 |---|---|---|
 | **Verify** (« Vérifier ») | Enregistre que ses documents ont été contrôlés par rapport aux originaux | Chaque document obligatoire a un scan vérifié, et la fiche n'est pas encore vérifiée |
-| **Activate** (« Activer ») | La rend utilisable sur les dossiers, les devis, les factures ou les bons de commande | Elle est en brouillon, en attente de revue, suspendue ou désactivée |
+| **Activate** (« Activer ») | La rend utilisable sur les dossiers, les devis, les factures ou les bons de commande | Elle est en brouillon, à vérifier, suspendue ou désactivée |
 | **Convert to Supplier** (« Convertir en fournisseur ») ou **Convert to Client** (« Convertir en client ») | Crée la même société dans l'autre registre | Elle n'a pas encore d'équivalent, et vous avez le droit d'ajouter des fiches dans l'autre registre |
 | **View Supplier** (« Voir le fournisseur ») ou **View Client** (« Voir le client ») | Ouvre son équivalent | Elle en a un, et vous pouvez ouvrir ce registre |
 | **Unblock** (« Débloquer ») | Lève un blocage | Elle est bloquée |
-| **Deactivate** (« Désactiver ») | Empêche de la choisir pour un nouveau travail. Elle peut être réactivée | Elle est active, suspendue ou en attente de revue |
+| **Deactivate** (« Désactiver ») | Empêche de la choisir pour un nouveau travail. Elle peut être réactivée | Elle est active, suspendue ou à vérifier |
 | **Deactivate Instead** (« Désactiver plutôt ») | Proposée à la place de la suppression d'un brouillon qui a déjà un historique | Un brouillon avec des dossiers, des devis ou des factures |
 | **Block** (« Bloquer ») | Arrête tout travail avec elle, avec une raison | Elle n'est pas bloquée |
 | **Discard Draft** (« Supprimer le brouillon ») | Supprime un brouillon qui n'a jamais servi | C'est un brouillon sans historique, et vous avez le droit de le supprimer |
@@ -387,7 +387,7 @@ archivé, jamais supprimé.
 |---|---|---|
 | Client activated (« Client activé »), Supplier activated (« Fournisseur activé ») | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
 | Sent for approval (« Envoyé pour approbation ») | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
-| Missing Business Licence / RCCM. Legal name not set. (« Manquant : Registre du commerce (RCCM). Raison sociale non renseignée. »), par exemple | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** (« Activer ») |
+| Missing Business Licence / RCCM. Legal name not set. (« Registre du commerce (RCCM) : à fournir. Raison sociale non renseignée. »), par exemple | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** (« Activer ») |
 | Cannot verify yet: every required document needs a verified scan on file. (« Vérification impossible pour l'instant : chaque document obligatoire doit avoir un scan vérifié. ») | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
 | This client is blocked. Unblock it before verifying it. (« Ce client est bloqué. Débloquez-le avant de le vérifier. ») | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** (« Débloquer ») |
 | A block reason is required. (« Indiquez le motif du blocage. ») | **Block** (« Bloquer ») exige une raison | Écrivez pourquoi |
@@ -466,7 +466,7 @@ actions. Ce qui diffère, c'est ce dont un fournisseur a besoin pour que vous pu
 ![La liste Suppliers et la page d'un fournisseur](shot:mdp-suppliers)
 
 La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documents**, **Contacts**,
-**Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Immatriculations »), **Owners** (« Propriétaires ») et
+**Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Immatriculations »), **Owners** (« Bénéficiaires ») et
 **Financial** (« Financier »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
 **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») et **Supplier Terms** (« Conditions fournisseur »).
@@ -665,7 +665,7 @@ ligne est comparée aux fiches existantes avec le même contrôle des doublons q
    ligne de fournisseur peut aussi porter un compte bancaire.
 4. Sous **Upload the Filled Template** (« Importer le modèle rempli »), déposez le fichier ou choisissez-le. Rien n'est encore enregistré.
 5. Lisez **What Happens** (« Ce qui se passe ») : chaque ligne avec son **Outcome** (« Résultat »), **New** (« Nouveau »), **On File**
-   (« Enregistré ») (et les champs qu'elle remplit), **To Pick** (« À identifier ») ou **Problems** (« Problèmes »). Utilisez **Show rows** (« Afficher les lignes ») pour
+   (« Déjà enregistré ») (et les champs qu'elle remplit), **To Pick** (« À identifier ») ou **Problems** (« Problèmes »). Utilisez **Show rows** (« Afficher les lignes ») pour
    n'afficher qu'un seul type.
 6. Pour chaque ligne **To Pick**, choisissez la fiche correspondante, ou **A different one: create a new**,
    ou laissez la ligne de côté.

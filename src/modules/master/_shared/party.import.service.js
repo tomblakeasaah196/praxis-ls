@@ -196,12 +196,12 @@ async function preview(client, kind, { buffer }) {
 
 /* ── Commit ────────────────────────────────────────────────────────────── */
 
-/** Parse with the collection's own schema, so a bad value fails here with its name. */
-function shaped(schema, data, label) {
+/** Parse with the collection's own schema. What is wrong is all it says: the note around it names the contact or the address. */
+function shaped(schema, data) {
   const res = schema.safeParse(data);
   if (res.success) return res.data;
   const i = res.error.issues[0];
-  throw new AppError("IMPORT_ROW_INVALID", `${label}: ${i.message}`, 422);
+  throw new AppError("IMPORT_ROW_INVALID", i.message, 422);
 }
 
 /** A collection write that may come back as a change request (LIVE). */
@@ -227,32 +227,32 @@ async function addChildren(client, kind, partyId, { documents = [], bank = null,
   };
   for (const reg of registrations) {
     const out = await attempt(reg.kind, () => partyResource(kind, "registrations").create(client, {
-      parentId: partyId, data: shaped(partyCommon.registrationCreate, reg, reg.kind), actor, env,
+      parentId: partyId, data: shaped(partyCommon.registrationCreate, reg), actor, env,
     }));
     if (out && !isPending(out)) regsWritten.push(reg);
   }
   // @french:keep each is said whole, with its fault: "The contact could not be added: …"
   if (contact) {
     await attempt("The contact", () => partyResource(kind, "contacts").create(client, {
-      parentId: partyId, data: shaped(partyCommon.contactCreate, { ...contact, is_primary: true }, "Contact"), actor, env,
+      parentId: partyId, data: shaped(partyCommon.contactCreate, { ...contact, is_primary: true }), actor, env,
     }));
   }
   // @french:keep the same
   if (address) {
     await attempt("The address", () => partyResource(kind, "addresses").create(client, {
-      parentId: partyId, data: shaped(partyCommon.addressCreate, { ...address, is_primary: true }, "Address"), actor, env,
+      parentId: partyId, data: shaped(partyCommon.addressCreate, { ...address, is_primary: true }), actor, env,
     }));
   }
   for (const { slot, ...doc } of documents) {
     const label = slot === "doc1" ? "Document 1" : "Document 2";
     await attempt(label, () => partyResource(kind, "documents").create(client, {
-      parentId: partyId, data: shaped(partyCommon.documentCreate, doc, label), actor, env,
+      parentId: partyId, data: shaped(partyCommon.documentCreate, doc), actor, env,
     }));
   }
   // @french:keep the same
   if (bank) {
     await attempt("The bank account", () => partyResource(kind, "banks").create(client, {
-      parentId: partyId, data: shaped(partyCommon.bankCreate, bank, "Bank account"), actor, env,
+      parentId: partyId, data: shaped(partyCommon.bankCreate, bank), actor, env,
     }));
   }
   return { notes, pending, regsWritten };

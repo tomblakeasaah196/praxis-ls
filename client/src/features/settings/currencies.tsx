@@ -1233,7 +1233,7 @@ function CurrencyDossier({
                 <span className="num text-lg font-semibold">{c.code}</span>
                 {c.is_base && <Pill tone="blue">{tr("Base")}</Pill>}
                 <Pill tone={c.is_active ? "ok" : "mute"}>
-                  {c.is_active ? tr("Active") : tr("Inactive")}
+                  {c.is_active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
                 </Pill>
                 {c.most_used && <Pill tone="orange">{tr("Most Used")}</Pill>}
               </div>
@@ -2055,7 +2055,7 @@ export function CurrenciesPage() {
                     {c.most_used && !c.is_base && (
                       <Pill tone="orange">{tr("Most Used")}</Pill>
                     )}
-                    {!c.is_active && <Pill tone="mute">{tr("Inactive")}</Pill>}
+                    {!c.is_active && <Pill tone="mute">{trc("Inactive", "feminine")}</Pill>}
                   </IndexRow>
                 ))
               )}

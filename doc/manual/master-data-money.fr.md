@@ -151,14 +151,14 @@ La page d'un compte dit ce qu'il contient et ce qu'il attend.
 | Le haut | Son libellé, **Primary** (« Principal »), **Verified** (« Vérifié ») ou **Unverified** (« Non vérifié »), **Active** (« Actif ») ou **Inactive** (« Inactif »), sa catégorie et son compte comptable |
 | **Edit** (« Modifier »), **Verify** (« Vérifier »), le ⋮ | Modifier ses informations, le vérifier, et **Account Actions** (« Actions sur le compte ») ([Les actions sur le compte](#mdm-account-actions)) |
 | Les chiffres | **Balance** (« Solde »), **Opening Balance** (« Solde d'ouverture »), **Debits Posted** (« Débits comptabilisés »), **Credits Posted** (« Crédits comptabilisés »), **Net This Month** (« Net du mois »), **Net This Year** (« Net de l'année »), et le nombre de lignes de relevé pas encore rapprochées. Appuyez sur l'un d'eux pour voir les lignes qui le composent |
-| **Readiness** (« Préparation ») | Ce qui manque encore pour que le compte soit complet, par exemple un IBAN ou le courrier de la banque. Disparaît quand il ne manque plus rien |
+| **Readiness** (« Configuration ») | Ce qui manque encore pour que le compte soit complet, par exemple un IBAN ou le courrier de la banque. Disparaît quand il ne manque plus rien |
 
 Ses sections :
 
 | Section | Ce qu'elle contient |
 |---|---|
 | **Overview** (« Vue d'ensemble ») | Ses informations bancaires ou Mobile Money, ses derniers mouvements et qui l'a vérifié |
-| **Statement** (« Relevé ») | Les dernières écritures passées sur le compte, avec **Posted** (« Comptabilisé »), **Draft** (« Brouillon ») ou **Reversed** (« Extourné ») sur chacune |
+| **Statement** (« Relevé ») | Les dernières écritures passées sur le compte, avec **Posted** (« Comptabilisée »), **Draft** (« Brouillon ») ou **Reversed** (« Extournée ») sur chacune |
 | **Reconciliation** (« Rapprochement ») | Les relevés importés et rapprochés de la comptabilité, ou pour une caisse, les comptages, à consulter. Le travail lui-même se fait dans la trésorerie ([Rapprochements et comptages de caisse](#mdm-reconciliation)) |
 | **Ledger Account** (« Compte comptable ») | Son compte comptable et le compte de regroupement sous lequel il se trouve |
 | **Signatories** (« Signataires ») | Qui peut signer sur le compte, et la lettre d'habilitation ([Les signataires](#mdm-signatories)) |
@@ -217,7 +217,7 @@ ouvre le compte là-bas.
   (« État de rapprochement ») que demande un auditeur, qui ne peut pas être approuvé tant qu'un écart reste
   inexpliqué.
 - Une ligne du relevé que rien n'explique en comptabilité est l'une de deux choses. Une entrée d'argent, comme
-  des intérêts : **Propose Draft Entry** (« Proposer un brouillon d'écriture »). Une sortie d'argent, comme des
+  des intérêts : **Propose Draft Entry** (« Proposer une écriture »). Une sortie d'argent, comme des
   frais bancaires ou un prélèvement : **Record as Payment** (« Enregistrer comme paiement »). L'argent ne sort
   de la comptabilité que par une demande de décaissement : celle-ci est créée déjà payée, datée du relevé, pour
   approbation par la finance.
@@ -279,7 +279,7 @@ Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify** (« Vérifier »), *
 | Message | Ce que cela veut dire | Ce qu'il faut faire |
 |---|---|---|
 | Sent for approval (« Envoyé pour approbation ») | L'action attend votre approbateur (LIVE seulement) | Rien : vous êtes prévenu de la décision |
-| Fill in IBAN or SWIFT / BIC first, using Edit. (« Renseignez d'abord IBAN ou SWIFT / BIC avec le bouton “Modifier”. »), par exemple | **Verify** (« Vérifier ») a besoin de ces informations | Appuyez sur **Edit** (« Modifier ») et ajoutez-les |
+| Fill in IBAN or SWIFT / BIC first, using Edit. (« Complétez d'abord avec “Modifier” : IBAN ou SWIFT / BIC. »), par exemple | **Verify** (« Vérifier ») a besoin de ces informations | Appuyez sur **Edit** (« Modifier ») et ajoutez-les |
 | An inactive account cannot be the primary account. Activate it first. (« Un compte inactif ne peut pas être le compte principal. Activez-le d'abord. ») | Le compte est inactif | Appuyez sur **Activate** (« Activer »), puis sur **Set as Primary** (« Définir comme principal ») |
 | The new primary account must be another active account in the same category. (« Le nouveau compte principal doit être un autre compte actif de la même catégorie. ») | Le successeur choisi ne peut pas prendre le relais | Choisissez-en un autre, ou aucun |
 | Add at least one active signatory before generating the authorisation letter. (« Ajoutez au moins un signataire actif avant de créer la lettre d'habilitation. ») | **Authorisation Letter** (« Lettre d'habilitation ») a besoin d'un signataire | Appuyez d'abord sur **Add Signatory** (« Ajouter un signataire ») |
@@ -316,7 +316,7 @@ Vous n'approuvez jamais votre propre modification. Cela fonctionne comme pour le
 ## Devises {#mdm-currencies screen=/master/currencies needs="MOD-08 view"}
 
 Currencies liste les devises qu'utilise votre entreprise, avec la page de la devise choisie à côté de la
-liste. L'une d'elles est votre devise **Base** (« Devise de base ») : chaque montant de la comptabilité est tenu dans cette
+liste. L'une d'elles est votre devise de base, marquée **Base** : chaque montant de la comptabilité est tenu dans cette
 devise, et chaque autre devise a un taux de change par rapport à elle.
 
 ![La liste Currencies et la page d'une devise](shot:mdm-currencies)
@@ -326,8 +326,8 @@ devise, et chaque autre devise a un taux de change par rapport à elle.
 | La ligne de synchronisation | Quand les taux de change ont été récupérés pour la dernière fois, et ce qui s'est mal passé |
 | **Sync Now** (« Synchroniser maintenant ») | Récupère aussitôt les taux du jour |
 | **Add Currency** (« Ajouter une devise ») | Ajoute une devise de la liste mondiale ([Ajouter une devise](#mdm-currency-add)) |
-| La liste | Chaque devise, avec **Base**, **Fixed** (« Fixe ») pour un taux fixé par traité, **Inactive** (« Inactif »), et **Most Used** (« La plus utilisée ») |
-| La page | Son format, les pays qui l'utilisent, son **Rate History** (« Historique des tarifs »), où elle est utilisée, sa synchronisation et ses taux saisis à la main |
+| La liste | Chaque devise, avec **Base**, **Fixed** (« Fixe ») pour un taux fixé par traité, **Inactive** (« Inactive »), et **Most Used** (« La plus utilisée ») |
+| La page | Son format, les pays qui l'utilisent, son **Rate History** (« Historique des taux »), où elle est utilisée, sa synchronisation et ses taux saisis à la main |
 
 Un lien vers une devise depuis ⌘K ouvre cet écran sur elle.
 

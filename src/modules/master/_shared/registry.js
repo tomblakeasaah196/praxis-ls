@@ -19,8 +19,8 @@ const { insertOne, updateOne, getById, page } = require("../../../shared/db/quer
 const { audit } = require("../../../shared/events/emit");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
-/** What a person calls a line of each of these lists: "Client type", and never the name of its table. */
-const NOUN = { client_type: "Client type", supplier_type: "Supplier type", party_document_type: "Document type", milestone_owner: "Milestone owner" };
+/** What a person calls a line of each of these lists, as its own screen does: "Client category", and never the name of its table. */
+const NOUN = { client_type: "Client category", supplier_type: "Supplier category", party_document_type: "Document type", milestone_owner: "Milestone owner" };
 
 const actorOf = (req) => req.user || { user_id: null };
 

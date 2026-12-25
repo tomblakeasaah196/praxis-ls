@@ -212,7 +212,7 @@ function columnsFor(kind) {
         fr: { header: "Moyens de paiement", list: MOYENS_DE_PAIEMENT, help: "VIREMENT, MOBILE MONEY, ESPÈCES ou CHÈQUE. S'il y en a plusieurs, séparez-les par des virgules, le plus courant en premier.", example: "VIREMENT" } },
       { key: "withholding_rate", header: "Withholding rate (%)", section: "terms", type: "number", min: 0, max: 100, target: "master", field: "withholding_rate", width: 10,
         help: "The rate you withhold on what you pay this supplier, if any.", example: "",
-        fr: { header: "Taux de retenue (%)", help: "Le taux que vous retenez sur ce que vous payez à ce fournisseur, s'il y en a un." } },
+        fr: { header: "Taux de retenue à la source (%)", help: "Le taux que vous retenez sur ce que vous payez à ce fournisseur, s'il y en a un." } },
       { key: "is_non_resident", header: "Non-resident", section: "terms", type: "bool", list: YES_NO, synonyms: "yes_no", target: "master", field: "is_non_resident", width: 10,
         help: "YES for a supplier with no establishment in your country.", example: "NO",
         fr: { header: "Non-résident", list: OUI_NON, help: "OUI pour un fournisseur sans établissement dans votre pays.", example: "NON" } },

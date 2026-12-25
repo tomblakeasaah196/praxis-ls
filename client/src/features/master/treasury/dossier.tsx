@@ -96,9 +96,9 @@ const DOCUMENT_TYPE_LABEL: Record<string, string> = Object.fromEntries(
 
 /** A journal line's status in words: `validated` is what the books call Posted (TD-07). */
 function lineStatus(status: string): string {
-  if (status === "validated") return tr("Posted");
+  if (status === "validated") return trc("Posted", "line");
   if (status === "draft") return tr("Draft");
-  if (status === "reversed") return tr("Reversed");
+  if (status === "reversed") return trc("Reversed", "line");
   return status ? status.charAt(0).toUpperCase() + status.slice(1) : "";
 }
 
