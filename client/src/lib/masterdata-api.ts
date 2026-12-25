@@ -2494,6 +2494,8 @@ export type PendingChange = {
   summary?: string | null;
   /** The change in words, from and to: "Status: Draft to Active". */
   change?: string | null;
+  /** The same in French: « Statut : Actif (avant : Brouillon) ». */
+  change_fr?: string | null;
   label?: string | null;
   approval_task_id?: string | null;
   /** Decided by the register's approval chain (D1); false: by the approve grant. */

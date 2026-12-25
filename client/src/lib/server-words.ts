@@ -43,7 +43,14 @@ function allPatterns(): Pattern[] {
       words: key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length,
       // Its full stop is there or not, as for any text ("Client {{code}} is on hold", inDictionary), and is no part of
       // a name that ends it: "Missing {{name}}" is found in "Missing Taxpayer Card. Legal name not set."
-      text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}${key.endsWith("}}") ? "(?:(?<!\\.)\\.)?" : ""}$`),
+      // Words between brackets are the last ones, whole: "Cimencam (Cameroun) SA (similar name (62%), same phone)".
+      text: new RegExp(
+        `^${key
+          .replace(/[.*+?^$()|[\]\\]/g, "\\$&")
+          .replace(/\{\{\w+\}\} \\\(\{\{\w+\}\}\\\)/g, "([^]+) \\(((?:[^()]|\\([^()]*\\))+)\\)")
+          .replace(/\{\{\w+\}\}/g, "([^]+?)")
+          .replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}${key.endsWith("}}") ? "(?:(?<!\\.)\\.)?" : ""}$`,
+      ),
     }))
     .filter((p) => p.words >= MIN_LETTERS || SHORT.test(p.key))
     // Of two that say as much, the one that cuts the sentence finer: "back with {{person}}: {{typed}}" before "back with {{person}}".
@@ -142,18 +149,18 @@ const small = (text: string): string => text.replace(/^\p{Lu}(?!\p{Lu})/u, (lett
  * its own ("Volume (CBM)"), so it is looked for whole first. Null when it has no French.
  */
 function oneOf(part: string): string | null {
-  const whole = nameInFrench(part);
-  // "purchase orders" is said from the title "Purchase Orders", and stays small as the server wrote it.
-  if (whole !== null) return /^\p{Ll}/u.test(part) ? small(whole) : whole;
+  const whole = asWritten(part);
+  if (whole !== null) return whole;
   const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
   const [, more] = /^(\d+) more$/.exec(words) ?? [];
-  const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? inSmall(words);
+  const name = more ? tv("{{n}} more", { n: more }) : asWritten(words);
   return name === null ? null : name + typed;
 }
 
-/** "identical name", a text of the app in the middle of a sentence: « nom identique », from "Identical name". */
-function inSmall(words: string): string | null {
-  const said = /^\p{Ll}/u.test(words) ? nameInFrench(words.charAt(0).toUpperCase() + words.slice(1)) : null;
+/** "identical name" in the middle of a sentence: « nom identique », from "Identical name" or from the title "Identical Name". */
+function asWritten(words: string): string | null {
+  if (!/^\p{Ll}/u.test(words)) return nameInFrench(words);
+  const said = nameInFrench(words) ?? nameInFrench(words.charAt(0).toUpperCase() + words.slice(1));
   return said && small(said);
 }
 
@@ -237,9 +244,6 @@ function changeWords(kind: string, name: string, change: string): string | null 
   return whose && said ? `${whose} ${name} (${said.map(small).join(" ; ")})` : null;
 }
 
-/** The same change on its own record, which needs no name: "Status: Draft to Active". One nobody translated is shown as it came. */
-export const changeSentence = (change: string): string => (inFrench() && changeParts(plain(change))?.join(" ; ")) || change;
-
 /**
  * A record as an alert names it, its kind and then what a person knows it by: "Quotation QT-2026-0042, Acme"
  * → « devis QT-2026-0042, Acme ». The kinds are the nouns of src/shared/notifications/record-label.js, in the
@@ -321,8 +325,12 @@ function inDictionary(text: string, alert = false): string | null {
   return withGaps(text, alert);
 }
 
+/** No sentence of the server is as long. In a longer one, made to be, looking for its gaps could hold the screen for seconds. */
+const LONGEST = 1200;
+
 /** The same, through the sentences that have a gap. */
 function withGaps(text: string, alert: boolean): string | null {
+  if (text.length > LONGEST) return null;
   const capital = text.charAt(0).toUpperCase() + text.slice(1);
   for (const pattern of allPatterns()) {
     const { key, names, words } = pattern;
@@ -350,7 +358,9 @@ const stopped = (text: string | null): string => (/[.!?…]$/.test(text ?? "") ?
 /** What is wrong, after the name of what it is about: « adresse e-mail non valide ». Null when it has no French. */
 function problemWords(text: string): string | null {
   const said = inDictionary(text) ?? sentenceBySentence(text, false);
-  return said && small(said);
+  // A document the company named itself keeps its capital: « Kribi Port Permit : scan attendu ».
+  const [word] = /^\p{L}+/u.exec(said ?? "") ?? [];
+  return said && word && text.includes(word) && nameInFrench(word) === null ? said : said && small(said);
 }
 
 /** "Email: Invalid email address", as a file's row says it: a box, then what is wrong with it. Both have French, or the line stays as it came. */

@@ -529,13 +529,17 @@ function missingRequired(kind, payload, config) {
   return partyConfig.checkRequired(masterData, rows).missing;
 }
 
+/** Where the schema keeps what the file writes beside the record: `primary_contact.email` is its "Contact email" column. */
+const NESTED = { primary_contact: "contact", primary_address: "address" };
+
 function zodErrors(kind, schema, payload) {
   const res = schema.safeParse(payload);
   if (res.success) return [];
   const C = columnsFor(kind);
   return res.error.issues.map((i) => {
-    const field = String(i.path[0] || "");
-    const col = C.find((c) => c.field === field && (c.target === "master" || field === "name"));
+    const beside = NESTED[i.path[0]];
+    const field = String((beside ? i.path[1] : i.path[0]) || "");
+    const col = C.find((c) => c.field === field && (beside ? c.target === beside : c.target === "master" || field === "name"));
     return `${col ? col.header : FIELD_LABELS[field] || field}: ${i.message}`;
   });
 }

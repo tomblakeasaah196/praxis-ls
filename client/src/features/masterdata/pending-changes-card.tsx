@@ -15,7 +15,7 @@
  * A rejection always says why, as on the Approvals list.
  */
 import * as React from "react";
-import { tr, tv, trc } from "@/lib/i18n";
+import { localName, tr, tv, trc } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -23,7 +23,6 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { dateFmt } from "@/lib/format";
 import { roleName } from "@/lib/names";
-import { changeSentence } from "@/lib/server-words";
 import type { PendingChange, ChangeDecision } from "@/lib/masterdata-api";
 import { mayDecide } from "./pending-changes";
 
@@ -130,7 +129,7 @@ export function PendingChangesCard({
               className="flex flex-wrap items-start justify-between gap-2 text-sm"
             >
               <div className="min-w-0">
-                <p className="font-medium text-foreground">{changeSentence(c.change || c.label || "")}</p>
+                <p className="font-medium text-foreground">{localName(c.change || c.label || "", c.change_fr)}</p>
                 <p className="text-muted-foreground">
                   {c.requested_by_name
                     ? tv("Raised by {{name}}", { name: c.requested_by_name })

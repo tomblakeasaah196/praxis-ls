@@ -292,7 +292,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | — |
 | `DIAGNOSTICS_DAILY_CAP` | 429 | — |
 | `DIAGNOSTICS_RUN_CLOSED` | 409 | — |
-| `DIRECTION_MISMATCH` | 422 | — |
+| `DIRECTION_MISMATCH` | — | — |
 | `DIRECT_CONVERSATION` | 422 | — |
 | `DOCUMENTS_MISSING` | 422 | — |
 | `DOCUMENT_AMENDED` | 409 | — |

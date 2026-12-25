@@ -134,9 +134,9 @@ describe("the explanation is in the language of whoever asked", () => {
   it("our own words, in French and in English", async () => {
     const said = spaces((await ask({ language: "fr", is_billable: true }, { callBudget: { left: 0 } })).rationale);
     expect(said).toMatch(/^Imputation SYSCOHADA habituelle/);
-    expect(said).toMatch(/achat : débit 4731, crédit 4011 ; vente : débit 4111, crédit 4731\. Débours : refacturé au coût, sans TVA de notre part\./);
+    expect(said).toMatch(/Achat : débit 4731, crédit 4011 ; vente : débit 4111, crédit 4731\. Débours : refacturé au coût, sans TVA de notre part\./);
     expect(said).not.toMatch(/debit|credit|SYSCOHADA default/);
-    expect((await ask({}, { callBudget: { left: 0 } })).rationale).toMatch(/purchase: debit 4731, credit 4011/);
+    expect((await ask({}, { callBudget: { left: 0 } })).rationale).toMatch(/Purchase: debit 4731, credit 4011/);
   });
 
   it("a billable line with no Sale rule says in French that one is added", async () => {

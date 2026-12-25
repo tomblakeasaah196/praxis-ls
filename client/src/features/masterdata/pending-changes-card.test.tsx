@@ -54,15 +54,13 @@ describe("PendingChangesCard", () => {
 
   it("says the change in French, and whose decision it is", async () => {
     await i18n.changeLanguage("fr");
-    const said = (change: string) => row({ change_request_id: change, change, decider_role: "Accountant" });
+    const said = (change: string, change_fr?: string) => row({ change_request_id: change, change, change_fr, decider_role: "Accountant" });
     render(
       <PendingChangesCard
         items={[
-          said("Status: Draft to Active"),
-          said("Bank Name: Ecobank to UBA; IBAN: None to ending 0142"),
-          said("NIU: None to M012300012345X"),
-          said("Block: Unpaid since June"),
-          said("Something nobody translated"),
+          said("Status: Draft to Active", "Statut\u00a0: Actif (avant\u00a0: Brouillon)"),
+          said("Legal name: Door to Door SARL to Kamga SARL", "Raison sociale\u00a0: Kamga SARL (avant\u00a0: Door to Door SARL)"),
+          said("Something the server has only in English"),
         ]}
         approveGrant={false}
         onDecide={vi.fn()}
@@ -71,13 +69,11 @@ describe("PendingChangesCard", () => {
     );
     const lines = screen.getAllByRole("listitem").map((li) => (li.querySelector("p")?.textContent ?? "").replace(/\s/g, " "));
     expect(lines).toEqual([
-      "Statut : Brouillon → Actif",
-      "Nom de la banque : Ecobank → UBA ; IBAN : Aucun → se terminant par 0142",
-      "NIU : Aucun → M012300012345X",
-      "Blocage : Unpaid since June",
-      "Something nobody translated",
+      "Statut : Actif (avant : Brouillon)",
+      "Raison sociale : Kamga SARL (avant : Door to Door SARL)",
+      "Something the server has only in English",
     ]);
-    expect(screen.getAllByText(/Comptable/)).toHaveLength(5);
+    expect(screen.getAllByText(/Comptable/)).toHaveLength(3);
   });
 
   it("offers no Approve to the person who raised it", () => {

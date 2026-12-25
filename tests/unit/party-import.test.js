@@ -314,6 +314,12 @@ describe("a new record", () => {
     expect(bad.errors[0]).toMatch(/NIU "12" is not in the format CM uses/);
   });
 
+  it("names the file's own column when the register refuses the contact's address", () => {
+    const r = only([{ legal_name: "Kamga Logistics", country: "CM", contact_name: "Awa Kamga", contact_email: "nom.@kamga.example" }]);
+    expect(r.action).toBe("blocked");
+    expect(r.errors).toEqual(["Contact email: Enter a valid email address."]);
+  });
+
   it("warns when a tax number the country expects is missing, unless No NIU says there is none", () => {
     expect(only([{ legal_name: "X SA", country: "CM" }]).warnings.join(" ")).toMatch(/No NIU or RCCM/);
     expect(only([{ legal_name: "X SA", country: "CM", no_niu: "YES" }]).warnings.join(" ")).toMatch(/No RCCM/);

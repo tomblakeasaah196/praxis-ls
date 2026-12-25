@@ -85,6 +85,39 @@ describe("in French", () => {
       .toMatch(/^Non facturés aux clients : Marchandise et Guarding \(day and night\)\./);
   });
 
+  it("takes the words between brackets whole, whatever brackets the name before them has", () => {
+    const alike = (name: string, why: string) => said(`This looks like ${name} (${why}). Pick one, or create a new client`);
+    expect(alike("Kamga SARL", "similar name (62%), same phone"))
+      .toBe("Cette ligne ressemble à Kamga SARL (nom semblable (62%), même téléphone). Choisissez une fiche, ou créez un nouveau client");
+    expect(alike("Kamga (Cameroun) SA", "same email"))
+      .toBe("Cette ligne ressemble à Kamga (Cameroun) SA (même e-mail). Choisissez une fiche, ou créez un nouveau client");
+  });
+
+  it("keeps the capital of a document the company named itself, in the middle of a list too", () => {
+    expect(said("Cannot activate this client yet. Still to put right: Kribi Port Permit awaiting digital scan, Missing Kribi Pass, Missing Business Licence / RCCM, Unverified bank account."))
+      .toBe("Impossible d'activer ce client pour l'instant. Reste à régler : Kribi Port Permit : scan attendu, Kribi Pass : à fournir, registre du commerce (RCCM) : à fournir, compte bancaire non vérifié.");
+  });
+
+  it("keeps a word small in a list where the server wrote it small", () => {
+    expect(said("This supplier already has purchase orders (1), supplier invoices (2). Deactivate instead."))
+      .toBe("Ce fournisseur a déjà : commandes fournisseurs (1), factures fournisseurs (2). Désactivez-le plutôt.");
+  });
+
+  it("never translates the name of a supplier, a category by its own words, and a permission by its name in the menu", () => {
+    expect(said("Port Authority is blocked. Unblock it before raising anything new for it."))
+      .toBe("Le fournisseur Port Authority est bloqué. Débloquez-le avant de créer un nouveau document pour lui.");
+    expect(said("The category Petty Cash is inactive. Pick another one.")).toBe("La catégorie « Petite caisse » est inactive. Choisissez-en une autre.");
+    expect(said('You do not have access to this document: it needs the permission "Billing: Invoices"'))
+      .toBe("Vous n'avez pas accès à ce document : il faut la permission « Facturation : Factures »");
+  });
+
+  it("does not look for gaps in a text no sentence is as long as", () => {
+    const long = `XAF ↔ ${"EUR is a fixed parity (BEAC): 1 = ".repeat(60)}`;
+    const started = performance.now();
+    expect(serverWords(long)).toBe(long);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("shows a sentence nobody translated as it came, never half of it", () => {
     for (const english of ["The moon is in the wrong place today.", "Number must be greater than what the budget allows. Ask the owner."])
       expect(serverWords(english)).toBe(english);

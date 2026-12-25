@@ -98,7 +98,7 @@ const SAYS = {
     STANDARD: "Standard VAT applies.",
     saleAdded: "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a disbursement).",
     likeLine: (label, code) => `Posted like your line “${label}” (${code}).`,
-    byDefault: (ref) => `The SYSCOHADA default for this direction (${ref}).`,
+    byDefault: "The SYSCOHADA default for this direction.",
   },
   fr: {
     posting: (context, debit, credit) => `${CONTEXT_FR[context] || context}\u00a0: débit ${debit}, crédit ${credit}`,
@@ -107,7 +107,7 @@ const SAYS = {
     STANDARD: "TVA au taux normal.",
     saleAdded: "La ligne est facturable\u00a0: une règle Vente est donc ajoutée, au débit du client et au crédit du produit (ou du 4731 pour un débours).",
     likeLine: (label, code) => `Imputation reprise de votre ligne «\u00a0${label}\u00a0» (${code}).`,
-    byDefault: () => "Imputation SYSCOHADA habituelle pour cette nature de ligne.",
+    byDefault: "Imputation SYSCOHADA habituelle pour cette nature de ligne.",
   },
 };
 const CONTEXT_FR = { sale: "vente", purchase: "achat", disbursement: "débours" };
@@ -117,7 +117,8 @@ const saysIn = (language) => SAYS[language] || SAYS.en;
 function ourRationale(answer, accounts, language) {
   const says = saysIn(language);
   const lines = answer.postings.map((p) => says.posting(p.context, accountName(accounts, p.debit), accountName(accounts, p.credit)));
-  return `${lines.join(language === "fr" ? "\u00a0; " : "; ")}. ${says[answer.vat_treatment] || says.STANDARD}`;
+  const postings = lines.join(language === "fr" ? "\u00a0; " : "; ");
+  return `${postings.charAt(0).toUpperCase()}${postings.slice(1)}. ${says[answer.vat_treatment] || says.STANDARD}`;
 }
 
 /* ── The result shape ────────────────────────────────────────────────────── */
@@ -158,7 +159,7 @@ function shape({ source, answer: asked, ctx, model = null, entry = null, extra =
 function local(ctx, q, similar, reason) {
   const { answer, basis } = rules.localSuggestion({ category: q.category, direction: q.direction, similar });
   const says = saysIn(q.language);
-  const why = basis.kind === "tenant_line" ? says.likeLine(basis.label, basis.code) : says.byDefault(basis.ref);
+  const why = basis.kind === "tenant_line" ? says.likeLine(basis.label, basis.code) : says.byDefault;
   return shape({
     source: "local",
     answer,
@@ -167,7 +168,7 @@ function local(ctx, q, similar, reason) {
     language: q.language,
     extra: {
       rationale: `${why} ${ourRationale(answer, ctx.accounts, q.language)}`,
-      sources: basis.kind === "ohada_kb" ? [{ title: basis.ref, uri: null }] : [],
+      sources: basis.kind === "ohada_kb" ? [{ title: basis.ref[q.language] || basis.ref.en, uri: null }] : [],
       fallback_reason: reason,
       basis,
     },
