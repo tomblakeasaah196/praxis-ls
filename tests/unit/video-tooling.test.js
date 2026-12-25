@@ -917,7 +917,8 @@ describe("the video about getting help", () => {
   });
 
   it("writes the five choices on the closing card, in the order the voice says them, by the names the screens show", () => {
-    const { card } = require("../../scripts/video/style");
+    // The rows alone: the whole card inlines the client's fonts, which the backend job does not install.
+    const { choiceRows } = require("../../scripts/video/style");
     const { closing } = require("../../scripts/video/scenes/hc1-getting-help");
     const dict = fs.readFileSync(path.join(__dirname, "../../client/src/lib/i18n-dict.ts"), "utf8");
     const said = scene.shots[scene.shots.length - 1].lines.map((l) => l.fr).join(" ");
@@ -925,8 +926,9 @@ describe("the video about getting help", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at).not.toContain(-1);
     for (const c of closing.choices.slice(1)) expect(dict).toContain(`"${c.name}": "${c.other}"`);
-    const html = card({ ...closing, closing: true });
-    for (const c of closing.choices) for (const t of [c.need, c.name, c.other]) expect(html).toContain(t);
+    const rows = choiceRows(closing.choices).split("</li>").filter(Boolean);
+    expect(rows).toHaveLength(5);
+    closing.choices.forEach((c, i) => { for (const t of [c.need, c.name, c.other, c.keys || ""]) expect(rows[i]).toContain(t); });
   });
 
   it("lays its own ground before every shot that opens the product, and shows nobody else's viewing", () => {

@@ -116,6 +116,10 @@ h1{position:absolute;left:200px;top:${352 + Math.round((128 - size) * 1.05)}px;f
 <div class="foot"><span>${esc(left)}</span><span>${esc(rightLabel)} <b>${esc(right)}</b></span></div>`);
 }
 
+/** The lines of a closing card with choices. Words only, so a test reads them on a machine without the fonts. */
+const choiceRows = (choices) =>
+  choices.map((c) => `<li><span class="need">${esc(c.need)}</span><span><div class="name">${esc(c.name)}</div><div class="other">${esc(c.other)}</div></span>${c.keys ? `<kbd>${esc(c.keys)}</kbd>` : "<span></span>"}</li>`).join("");
+
 /**
  * A closing card that answers "which one?": a line for each choice, what you need on the left, and on the right the
  * name of the thing as an English screen and then a French one shows it, with its keys. Made to be photographed, so
@@ -137,12 +141,11 @@ li{display:grid;grid-template-columns:790px 1fr auto;align-items:center;column-g
 kbd{font:700 36px/1 "Plus Jakarta Sans";color:${COLOUR.ink};border:2px solid ${COLOUR.primary};border-radius:14px;padding:14px 24px;white-space:nowrap}
 .foot{position:absolute;left:120px;right:120px;top:866px;display:flex;justify-content:space-between;font:400 30px "Public Sans";color:${COLOUR.muted}}
 .foot b{color:${COLOUR.primary};font-weight:700}`;
-  const rows = choices.map((c) => `<li><span class="need">${esc(c.need)}</span><span><div class="name">${esc(c.name)}</div><div class="other">${esc(c.other)}</div></span>${c.keys ? `<kbd>${esc(c.keys)}</kbd>` : "<span></span>"}</li>`).join("");
   return page(SIZE.picture, css, `<div class="ground"></div><div class="veil"></div>
 <div class="logo">${logo()}</div>
 <div class="eyebrow">${esc(eyebrow)}</div>
 <h1 data-closing="true">${esc(title)}<span>${esc(english)}</span></h1>
-<ul>${rows}</ul>
+<ul>${choiceRows(choices)}</ul>
 <div class="foot"><span>${esc(left)}</span><span>${esc(rightLabel)} <b>${esc(right)}</b></span></div>`);
 }
 
@@ -189,4 +192,4 @@ function bar({ number, total, chapter, chapterEn, caption }) {
 <div class="caption">${esc(caption)}</div>`);
 }
 
-module.exports = { ROOT, SIZE, DESKTOP, PHONE, COLOUR, card, titleSize, phoneGround, phoneRim, bar, esc };
+module.exports = { ROOT, SIZE, DESKTOP, PHONE, COLOUR, card, choiceRows, titleSize, phoneGround, phoneRim, bar, esc };
