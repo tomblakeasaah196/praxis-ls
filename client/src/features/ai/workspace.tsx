@@ -692,8 +692,10 @@ function Landing({
   const first = (name || "").trim().split(/\s+/)[0];
 
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-8">
-      <div className="w-full max-w-reading">
+    // `my-auto` on the child, not `items-center` here: centred content taller than
+    // a phone's screen is cut at the top, where no scrolling reaches it.
+    <div className="flex min-h-0 flex-1 justify-center overflow-y-auto px-4 py-8">
+      <div className="my-auto w-full max-w-reading">
         <div className="mb-5 flex flex-col items-center text-center">
           <span
             aria-hidden

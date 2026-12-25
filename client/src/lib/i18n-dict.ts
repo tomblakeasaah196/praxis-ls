@@ -36796,7 +36796,7 @@ export const fr: Dict = {
     "(not yet)": "(pas encore)",
     "Resize panel": "Redimensionner le panneau",
     "Praxis acts with your permissions only. Changes always ask first.": "Praxis agit uniquement avec vos permissions. Aucune modification sans votre accord.",
-    "Reads freely · writes need your sign-off": "Lit librement · n'écrit qu'avec votre accord",
+    "Reads freely · writes need your sign-off": "N'écrit qu'avec votre accord",
     "Start a new conversation": "Commencer une nouvelle conversation",
     "Open full page": "Ouvrir en pleine page",
     "Open this conversation in the full page": "Ouvrir cette conversation en pleine page",

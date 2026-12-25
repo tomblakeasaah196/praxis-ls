@@ -205,7 +205,7 @@ describe("the download reads the table again, with today's rights", () => {
     const fr = inWords(read, { language: "fr", columns: { full_name: "Nom complet", status: "Statut" }, values: { Active: "Actif" } });
     expect(fr.columns.map((c) => c.label)).toEqual(["Nom complet", "Statut"]);
     expect(fr.rows.every((r) => r.status === "Actif")).toBe(true);
-    expect(fr.source.filters).toEqual([{ label: "Statut", value: "Actif" }]);
+    expect(fr.source).toEqual({ label: "Dossiers du personnel", filters: [{ label: "Statut", value: "Actif" }] });
     // A name is not a status, whatever it spells.
     expect(inWords({ ...read, rows: [{ full_name: "Active", status: "Active" }] }, { language: "fr", values: { Active: "Actif" } }).rows)
       .toEqual([{ full_name: "Active", status: "Actif" }]);

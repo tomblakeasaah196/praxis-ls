@@ -98,7 +98,6 @@ const schemas = {
   exportAnswerTable: z.object({
     language: z.enum(["en", "fr"]).optional(),
     title: z.string().max(200).optional(),
-    source: z.string().max(200).optional(),
     columns: z.record(z.string().max(100), z.string().max(200)).optional(),
     values: z.record(z.string().max(200), z.string().max(200)).optional(),
   }).strict(),

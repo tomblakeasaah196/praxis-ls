@@ -156,7 +156,8 @@ export function statusWords(text: string): string {
 /** A source under an answer: the screen it is on, by its own name, or a record's name as it is. */
 export function sourceWords(source: { label: string; href: string; kind?: string }): string {
   if (!inFrench() || source.kind === "external") return source.label;
-  const screen = screenByRoute(source.href.split(/[?#]/)[0]);
+  // A view of a screen has its own name ("Ageing" is Invoices, ?view=ageing).
+  const screen = screenByRoute(source.href) ?? screenByRoute(source.href.split(/[?#]/)[0]);
   if (!screen || !source.label.startsWith(screen.title)) return source.label;
   const rest = source.label.slice(screen.title.length);
   if (rest === "") return screenName(screen);

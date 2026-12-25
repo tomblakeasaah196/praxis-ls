@@ -238,8 +238,9 @@ export function AiComposer({
         <div
           className={cn(
             "flex items-center gap-1.5 px-2",
-            // The four modes and the scope do not fit one line of a phone in
-            // French, and they pushed Send off the box: there they wrap.
+            // The scope, the four modes and Send do not fit one line of a phone
+            // in French, and Send went off the box: there the modes take a line
+            // of their own, under the others.
             hero ? "flex-wrap pb-2 pt-1.5" : "pb-1.5 pt-1",
           )}
         >
@@ -262,32 +263,32 @@ export function AiComposer({
             />
           )}
 
-          <span className="flex-1" />
-
-          {dictation.supported && (
-            <DictateButton
-              listening={dictation.listening}
-              onStart={dictate}
-              onStop={dictation.stop}
-            />
-          )}
-
-          <button
-            type="submit"
-            disabled={!canSend}
-            aria-label={tr("Send")}
-            className={cn(
-              "grid h-8 w-8 shrink-0 place-items-center rounded-md transition-all",
-              canSend
-                ? "bg-primary text-primary-foreground hover:opacity-90"
-                // contrast-exempt: a DISABLED control, which WCAG 2.1 §1.4.3
-                // exempts outright — holding its label to 4.5:1 would make the
-                // disabled state look enabled, which is worse for the same user.
-                : "bg-muted text-muted-foreground/60",
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            {dictation.supported && (
+              <DictateButton
+                listening={dictation.listening}
+                onStart={dictate}
+                onStop={dictation.stop}
+              />
             )}
-          >
-            <SendArrow />
-          </button>
+
+            <button
+              type="submit"
+              disabled={!canSend}
+              aria-label={tr("Send")}
+              className={cn(
+                "grid h-8 w-8 shrink-0 place-items-center rounded-md transition-all",
+                canSend
+                  ? "bg-primary text-primary-foreground hover:opacity-90"
+                  // contrast-exempt: a DISABLED control, which WCAG 2.1 §1.4.3
+                  // exempts outright — holding its label to 4.5:1 would make the
+                  // disabled state look enabled, which is worse for the same user.
+                  : "bg-muted text-muted-foreground/60",
+              )}
+            >
+              <SendArrow />
+            </button>
+          </span>
         </div>
       </form>
     </div>
@@ -448,7 +449,7 @@ function ModeChips({
     <div
       role="radiogroup"
       aria-label={tr("Answer mode")}
-      className={cn("flex items-center gap-0.5", compact && "max-sm:hidden")}
+      className={cn("flex items-center gap-0.5", compact ? "max-sm:hidden" : "max-sm:order-last")}
     >
       {AI_MODES.map((m) => {
         const on = m.value === value;

@@ -29,7 +29,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { ArrowRightIcon, ChevronIcon, DownloadIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { amount, dateFmt, dateTimeFmt, moneyCompact, num, percentFmt } from "@/lib/format";
-import { currentLocale, screenLang, tn, tr, tv } from "@/lib/i18n";
+import { currentLocale, screenLang, tn, tr, trc, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { errMsg } from "@/lib/use-resource";
 import { downloadAnswerTable, type AiChart, type AiVisuals, type AiVisualTable } from "@/lib/ai-api";
@@ -208,7 +208,7 @@ export function AnswerPages({
 
   const tabs = [
     ...(overview ? [{ value: "overview", label: tr("Overview"), content: overview }] : []),
-    ...(tablePage ? [{ value: "table", label: tr("Table"), count: tables.length > 1 ? tables.length : undefined, content: tablePage }] : []),
+    ...(tablePage ? [{ value: "table", label: trc("Table", "pane"), count: tables.length > 1 ? tables.length : undefined, content: tablePage }] : []),
   ];
 
   return (
