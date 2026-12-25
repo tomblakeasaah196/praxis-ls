@@ -1132,7 +1132,7 @@ envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, ro
 1. Appuyez sur **Note Actions**, puis sur **Send Note…** (« Envoyer la note… »).
 2. Choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
    texte qui sera envoyé et modifiez-le à votre guise : votre note ne change pas.
-3. Appuyez sur **Send in Chat** (« Envoyer par messagerie »), puis sur **Send** (« Envoyer ») à côté de la
+3. Appuyez sur **Send in Chat** (« Envoyer dans Discussions »), puis sur **Send** (« Envoyer ») à côté de la
    conversation. Ou appuyez sur **Write an Email**, qui ouvre un nouveau message avec votre texte.
 
 Le destinataire reçoit une copie du texte. Il ne peut pas ouvrir la note, et ce que vous y changez ensuite ne lui

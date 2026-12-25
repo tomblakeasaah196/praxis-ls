@@ -115,7 +115,7 @@ const WORDS = {
   "client_message.received": {
     head: [["{by} wrote to you", "{by} vous a écrit"], ["{client} wrote to you", "{client} vous a écrit"], ["A client wrote to you", "Un client vous a écrit"]],
     lead: [["{client}, in the client portal.", "{client}, dans le portail client."], ["In the client portal.", "Dans le portail client."]],
-    go: ["Answer in the Chat", "Répondre dans la messagerie"],
+    go: ["Answer in the Chat", "Répondre dans la discussion"],
   },
   "payment_proof.submitted": {
     contact: true,

@@ -177,7 +177,7 @@ describe("what a window calls its rows, in French", () => {
       { message: "Missing Work / residence permit", severity: "WARN" },
       { message: "Driving licence expires in 21d", severity: "ESCALATED" },
     ));
-    expect(first(panel)[0].replace(/[\u00a0\u202f]/g, " ")).toBe("Manquant : Permis de travail ou titre de séjour");
+    expect(first(panel)[0].replace(/[\u00a0\u202f]/g, " ")).toBe("Permis de travail ou titre de séjour : à fournir");
     expect(panel.rows.map((r) => (r.cells[1] as { text: string }).text)).toEqual(["Avertissement", "Escaladé"]);
   });
 
