@@ -393,13 +393,28 @@ const WRITTEN = /^(reason|note|text)\d*$/;
 /** A reason, a name: the words of whoever typed them, in the language they typed them in, on as many lines as they took. */
 const TYPED_IN = /^typed\d*$/;
 
+/** A code of the server's, or several: "PARTIALLY_SIGNED". Said by its name, as the screens say it. */
+const CODED = /^(status|docType|doc_type|presetCode|VALID_STATUS|why)$/;
+const CODES = /^[A-Z][A-Z0-9_]{2,}(, [A-Z][A-Z0-9_]{2,})*$/;
+
 /** What goes in a gap of the French sentence, or null when the words found there are not what the gap stands for. */
 function filling(text: string, gap: string, first: boolean, alert: boolean): string | null {
   // At the start of a sentence, a line above or an open quotation mark says that it began before these words.
   if (TYPED_IN.test(gap)) return first && /[\n«“]/.test(text) ? null : text;
   if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
-  if (gap === "list") return listWords(text);
+  if (gap === "list" || gap === "missing" || gap === "k") return listWords(text);
+  if (CODED.test(gap) && CODES.test(text)) return text.split(", ").map((code) => enumLabel(code)).join(", ");
+  // What a department still has, each part a count of its own: "3 people, 1 department under it".
+  if (gap === "held") {
+    const parts = text.split(", ").map((part) => {
+      const [, people] = /^(\d+) (?:person|people)$/.exec(part) ?? [];
+      return people ? tn(Number(people), "{{n}} person", "{{n}} people") : inDictionary(part);
+    });
+    return parts.every((part) => part !== null) ? parts.join(", ") : null;
+  }
+  // The modules of the access page, by the names it gives them: "Control: Users & Roles, Operations: Files".
+  if (gap === "listed") return text.split(/, (?=\p{Lu}[^,:]*: )/u).map(permissionName).join(", ");
   if (gap === "cells") return cellWords(text);
   // What went wrong, in a sentence of its own: "The contact could not be added: Email is already used."
   if (gap === "problem") return problemWords(text);
