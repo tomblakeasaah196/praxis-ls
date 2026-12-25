@@ -116,7 +116,7 @@ company gave you access to: an area you cannot open is not shown.
 |---|---|
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing** |
-| The rail | On the left: back and forward, the areas you keep at hand, **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
+| The rail | On the left: back and forward, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
 | **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
@@ -141,7 +141,8 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 
 1. Press a workflow at the bottom, such as **Transact**. Its areas open over the screen.
 2. Press the area you want.
-3. Press **Quick actions**, the round button above the bar, for **Clock In**, **Messages** and **Help**.
+3. Press **Quick actions**, the round button above the bar, for **Clock In**, **My Notes**, **Messages**
+   and **Help**.
    Drag it if it covers something.
 4. Press your initials at the top right for your account. Beside **Language**, press **EN** or **FR** to
    change the language of Praxis.

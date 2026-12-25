@@ -20,6 +20,7 @@ const SCREENS = [
   "features/dashboard",
   "features/comms/certificate",
   "features/comms/chat/message-history.tsx",
+  "features/notes",
   "features/operations",
   "features/workspace",
   "features/masterdata/service-type-dossier.tsx",

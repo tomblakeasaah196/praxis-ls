@@ -87,7 +87,7 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "1844e968147d5841",
+    "source": "b93f94e40dbf5125",
     "devices": [
       "desktop"
     ]
@@ -166,6 +166,13 @@
     "source": "bbc97d0213cfa409",
     "devices": [
       "desktop",
+      "phone"
+    ]
+  },
+  "ws-notes-phone": {
+    "spec": "c266b2c0e1eb13ab",
+    "source": "882fd444fcb5459e",
+    "devices": [
       "phone"
     ]
   },

@@ -89,6 +89,8 @@ import { openHelp } from "@/features/help/help-bus";
 import { isEditing } from "@/lib/is-editing";
 import { FloatingActions } from "@/components/floating-actions";
 import { GlobalRaiseTicket } from "@/features/support/global-raise-ticket";
+import { saveEverything } from "@/features/notes/note-sessions";
+import { NotesHost } from "@/features/notes/notes-host";
 import { SignOutDialog } from "@/app/layout/sign-out-dialog";
 import {
   DropdownMenu,
@@ -781,6 +783,8 @@ export function AppShell() {
   const { user, logout } = useAuth();
   /** The sign-out question — see `onLogout` and sign-out-dialog.tsx. */
   const [signOutOpen, setSignOutOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
+  const [notesUnsaved, setNotesUnsaved] = React.useState(false);
   // `pwa` is the resolved installed-app identity (icon, app name, title-bar
   // treatment); `branding` is the in-app token layer. The title bar uses the
   // former, the drawer's wordmark the latter — see AppMark.
@@ -923,10 +927,22 @@ export function AppShell() {
    * branch any more; removing a passkey is done in My security.
    */
   async function onLogout() {
+    setNotesUnsaved(false);
     setSignOutOpen(true);
   }
 
+  /** Signing out clears this device of notes, so what is not saved yet is saved
+      first. Offline it cannot be: the dialog says so, and a second press goes. */
   async function finishSignOut() {
+    if (!notesUnsaved) {
+      setSigningOut(true);
+      const left = await saveEverything();
+      setSigningOut(false);
+      if (left > 0) {
+        setNotesUnsaved(true);
+        return;
+      }
+    }
     setSignOutOpen(false);
     await logout();
     navigate("/login", { replace: true });
@@ -1380,6 +1396,8 @@ export function AppShell() {
               Support page all open it through the same event, so it lives
               here with the other shell-level surfaces, not on the page. */}
           <GlobalRaiseTicket />
+          {/* My Notes: the window over any screen, and Alt+N. */}
+          <NotesHost />
           {/* Sign out confirms first — a shell-level surface because every door
               into it (the account menu, and whatever else grows one) asks the
               same question. It never makes the device forget its person. */}
@@ -1387,7 +1405,9 @@ export function AppShell() {
             open={signOutOpen}
             onClose={() => setSignOutOpen(false)}
             onSignOut={finishSignOut}
+            busy={signingOut}
             email={user?.email ?? null}
+            warning={notesUnsaved ? tr("A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost.") : null}
           />
           {/* ON EVERY TOUCH SCREEN, Smart Comms included.
 

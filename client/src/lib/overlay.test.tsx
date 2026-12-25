@@ -43,6 +43,26 @@ describe("an open window", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("stays open when the button pressed goes away with the press", async () => {
+    const onClose = vi.fn();
+    // Gone before the click reaches the document, as React does it in the
+    // browser. (In a test React waits for the end of `act`, which hides it.)
+    const notice = document.createElement("div");
+    notice.setAttribute("data-above-windows", "");
+    const back = notice.appendChild(document.createElement("button"));
+    back.textContent = "Back";
+    back.addEventListener("click", () => back.remove());
+    document.body.append(notice);
+    render(<Dialog open onClose={onClose} title="New Employee"><input aria-label="Full name" /></Dialog>);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    // With its button named, which `fireEvent.pointerDown` drops in jsdom: only
+    // a main-button press waits for its click.
+    for (const type of ["pointerdown", "click"]) back.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
+    notice.remove();
+    expect(screen.queryByText("Back")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("still closes on a press outside it", async () => {
     const onClose = vi.fn();
     render(<Screen onClose={onClose} />);

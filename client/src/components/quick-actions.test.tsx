@@ -40,10 +40,11 @@ describe("useQuickActions", () => {
       );
     }
     wrap(<Probe />);
-    // Feedback leads by design (0105 revamp): the rail renders this list
-    // top-to-bottom, so it sits above the Praxis AI icon — the one entry that
-    // must never be two taps deep, ungated like Help.
+    // The rail renders this list top to bottom. My Notes leads (owner,
+    // 25/12/2026), and feedback under it sits above the Praxis AI icon (0105
+    // revamp): the one entry that must never be two taps deep, ungated like Help.
     expect(screen.getAllByRole("listitem").map((n) => n.textContent)).toEqual([
+      "My Notes",
       "Report a Problem",
       "Praxis AI",
       "Messages",
@@ -60,7 +61,7 @@ describe("useQuickActions", () => {
       return <span data-testid="keys">{actions.map((a) => a.key).join(",")}</span>;
     }
     wrap(<Probe />);
-    expect(screen.getByTestId("keys").textContent).toBe("feedback,ai,msg,help");
+    expect(screen.getByTestId("keys").textContent).toBe("notes,feedback,ai,msg,help");
   });
 
   it("calls back so the caller can close itself", async () => {

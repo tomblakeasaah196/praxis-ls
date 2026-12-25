@@ -563,6 +563,8 @@ async function main() {
     await require("../video/hiring-ground").ensureHiringData(console.warn);
     await require("../video/time-ground").ensureTimeData(console.warn);
     await require("../video/pay-ground").ensurePayData(console.warn);
+    // Brice's own notebook (My Workspace, My Notes), put back as seeded.
+    await require("../video/notes-ground").ensureNotesData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

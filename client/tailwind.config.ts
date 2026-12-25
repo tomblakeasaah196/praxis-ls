@@ -55,6 +55,8 @@ export default {
           // white it fails WCAG AA as type (audit F13). Brand identity is
           // unchanged — fills keep --primary, text uses --primary-ink (4.64:1).
           ink: "var(--primary-ink)",
+          // Accent for a GLYPH or a mark: 3:1, nearer the brand than the ink.
+          mark: "var(--primary-mark)",
         },
         secondary: {
           DEFAULT: "var(--secondary)",

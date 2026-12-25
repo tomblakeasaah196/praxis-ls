@@ -2022,6 +2022,28 @@
       "title_fr": "Analyses"
     },
     {
+      "id": "workspace_notes",
+      "title": "My Notes",
+      "title_fr": "Mes notes",
+      "route": "/workspace/notes",
+      "area": "home",
+      "module_key": null,
+      "purpose": "The signed-in person's private notebook: write during a meeting or at any moment, star the lines that matter, tick off to-dos, and search every word. Also opens as a window over any screen from the left rail, the floating button on a phone, or Alt+N. Ungated: every call reads only the caller's own notes, and nobody else can open them.",
+      "actions": [],
+      "synonyms": [
+        "notes",
+        "notepad",
+        "jotter",
+        "memo",
+        "meeting notes",
+        "starred lines",
+        "bloc-notes",
+        "carnet",
+        "notes de réunion",
+        "pense-bête"
+      ]
+    },
+    {
       "id": "workspace_my_hr",
       "title": "My HR",
       "title_fr": "Mon RH",

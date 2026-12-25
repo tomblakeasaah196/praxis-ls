@@ -72,6 +72,7 @@ const PROCESSORS = [
   // Sign-in history older than the retention window (security/session): one
   // bounded DELETE a tenant, once a day.
   { name: "session-retention", concurrency: 1, handler: require("./handlers/session-retention") },
+  { name: "notes-retention", concurrency: 1, handler: require("./handlers/notes-retention") },
   /**
    * Smart Comms link previews. Concurrency 2 rather than 1: the work is one
    * outbound HTTP request to a third party that may take seconds, and two
@@ -511,6 +512,11 @@ async function scheduleRecurring() {
   // nobody is waiting on the table the DELETE touches.
   await require("./queue-producer").enqueue("session-retention", "run", {}, {
     repeat: { pattern: "30 3 * * *", tz: "Africa/Douala" },
+    attempts: 1, removeOnComplete: 30, removeOnFail: 30,
+  });
+  // My Notes: what was deleted 30 days ago, and what a leaver left 90 days ago.
+  await require("./queue-producer").enqueue("notes-retention", "run", {}, {
+    repeat: { pattern: "40 3 * * *", tz: "Africa/Douala" },
     attempts: 1, removeOnComplete: 30, removeOnFail: 30,
   });
   // The relay's shared secret, when the console owns it. Every 10 minutes:

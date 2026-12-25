@@ -1,8 +1,8 @@
 ---
 title: My Workspace
 area: workspace
-summary: Your day, your tasks and calendar, how your work is going, and your own HR, requests, signature, notifications, appearance and security.
-covers: client/src/features/workspace, client/src/features/settings/my-appearance.tsx, client/src/app/layout/ribbon.tsx
+summary: Your day, your tasks and calendar, your private notes, how your work is going, and your own HR, requests, signature, notifications, appearance and security.
+covers: client/src/features/workspace, client/src/features/notes, client/src/features/settings/my-appearance.tsx, client/src/app/layout/ribbon.tsx
 ---
 
 My Workspace is the part of Praxis about you: what wants you today, the tasks and appointments you share
@@ -32,8 +32,8 @@ bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)
 
 1. Press **Monitor** in the ribbon.
 2. Press **My Workspace** in the row below it. It opens on [Today](#ws-today).
-3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **Analytics**, **My HR**, **My
-   Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
+3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **My Notes**, **Analytics**,
+   **My HR**, **My Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
    swipe them sideways to see them all.
 
 > **Tip:** **My security** is also under your name at the top right, and **View all notifications**
@@ -907,6 +907,97 @@ access to everyone's events. **Delete** shows only to those who may use it.
 
 - [My Workspace · Tasks](/workspace/tasks), where a deadline opens
 - [My Workspace · Notifications](/workspace/notifications), where invitations, answers and reminders arrive
+
+## My Notes {#ws-notes screen=/workspace/notes}
+
+My Notes is your private notebook: what was said in a meeting, a number to remember, what to do next.
+Everyone has one. It opens as a window over whatever you are doing, so you can write while you read the
+screen behind it. Nobody else can open your notes, whatever their role, and what you write never appears in
+the audit log.
+
+![My Notes open over the Calendar](shot:ws-notes-window)
+
+| Part | What it is for |
+|---|---|
+| **New Note** | Starts a blank note, with the cursor in it |
+| **All Notes** / **Starred Lines** | Your notes, or every line you starred in any of them |
+| **Search your notes** | Finds a note by any word in it |
+| The list | It sorts itself: your starred notes first, then **Today**, **This Week**, and one group for each month. A note with tick boxes shows how many are done, such as *1 of 3 done* |
+| **Recently Deleted** | What you deleted in the last 30 days |
+| The note | Its title and its words |
+| The row under the note | **Star This Line**, **Tick Box**, **Bullets**, **Heading**, **Bold** and **Highlight** |
+| **Saved** | Your note is safe. There is no save button: it saves by itself as you write |
+
+Your notes are the same on your computer and your phone, and the same in LIVE and in TEST.
+
+### Write a Note {#ws-notes-write}
+
+1. Press **My Notes**, the notepad in your company's colour near the bottom of the rail. `Alt+N` does the same
+   from any screen, even with a form open. On a phone, press **Quick actions**, then **My Notes**.
+2. Write. The first line names the note in the list. For a name of its own, type it in **Title**.
+3. Press **Close**, or `Esc`, when you are done.
+
+Open My Notes again within 30 minutes and the note you were writing is there, so a second point goes under
+the first. After that it opens on a blank note. A note with nothing in it is not kept.
+
+To keep the window out of your way, drag it by its top bar, or resize it from its bottom right corner. It
+opens where you left it. **Open Full Page** shows My Notes in [My Workspace](/workspace/notes), with more room.
+
+### Star What Matters {#ws-notes-star}
+
+1. Press in the margin, to the left of the line. A star appears and the line is coloured. With the cursor on
+   the line, **Star This Line** or `Alt+S` does the same.
+2. Press **Starred Lines** to read every starred line, each under its note. Press a line to open its note.
+3. To keep a whole note at the top of the list, press **Star Note**, at the top right of the note.
+
+Press the star again to take it off.
+
+![The lines you starred, in every note](shot:ws-notes-starred)
+
+### Make a List of Things to Do {#ws-notes-tick}
+
+1. Press **Tick Box**, or type `[ ]` and a space at the start of a line.
+2. Write what is to be done, and press `Enter` for the next one. Press `Enter` on an empty box to stop.
+3. Press a box to tick it. The line is struck through.
+
+### On a Phone {#ws-notes-phone}
+
+My Notes takes the whole screen. Press the arrow at the top left for your list of notes, and the cross at the
+top right to go back to what you were doing.
+
+![My Notes on a phone](shot:ws-notes-phone)
+
+### Delete a Note or Bring It Back {#ws-notes-delete}
+
+1. Press **Note Actions**, the three dots at the top right of the note, then **Delete Note**. Press **Undo** in
+   the message that appears if it was a mistake.
+2. To bring it back later, press **Recently Deleted** under the list, then **Put Back** on the note.
+
+> **Important:** A note stays in **Recently Deleted** for 30 days and is then deleted for good. **Delete for
+> Good** does it at once. Neither can be undone.
+
+When someone leaves the company, their notes are locked with their account and erased 90 days later. Nobody
+reads them in between.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Your notes will show here as you write them. | You have no notes yet. | Write in the note beside the list, or press **New Note**. |
+| No note holds these words. | The search found nothing. | Try one word, or clear the box. |
+| Star a line in a note and it shows here. | You have not starred a line yet. | See [Star What Matters](#ws-notes-star). |
+| Kept on this device. It saves when the connection is back. | You are offline. What you wrote is safe on this device. | Keep writing. It saves by itself. |
+| This note was changed on another device. What you wrote here is kept as a second note. | You wrote in the same note on two devices at once. Both versions are kept. | Copy what you need from one to the other, then delete the one you do not want. |
+| This note was deleted. | You deleted it, here or on another device. | Look in **Recently Deleted**. |
+| This note could not be opened. | Praxis could not be reached. | Press **Try Again**. |
+| This note is too long. Start a second one. | A note holds about 100,000 characters, some 40 pages. | Press **New Note** and go on there. |
+| Your notebook is full. Delete some notes you no longer need. | You have 5,000 notes. | Delete some. |
+| A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost. | You are signing out while offline. | Press **Cancel**, and sign out when you are connected again. |
+
+#### Related
+
+- [My Workspace · Tasks](/workspace/tasks), for work with a deadline or that somebody else must see
+- [My Workspace · Calendar](/workspace/calendar), for the meetings your notes are about
 
 ## Analytics {#ws-analytics screen=/workspace/analytics}
 
@@ -2703,6 +2794,61 @@ marks:
   2: button "Accept" | You are coming
   3: button "Decline" | You are not coming
   4: button "Maybe" | You do not know yet
+```
+
+```shot ws-notes-window
+open: /workspace/calendar
+as: brice
+device: desktop
+do:
+  - click: button "My Notes"
+  - wait: dialog "My Notes"
+  - click: [data-notes-window] li button:has-text("Weekly operations meeting")
+  - wait: textbox "Title"
+crop: viewport
+sources: client/src/features/notes, client/src/components/quick-actions.tsx, client/src/app/layout/icon-rail.tsx
+marks:
+  1: .rail-accent | Opens My Notes over any screen
+  2: [data-notes-window] button:has-text("New Note") | A blank note
+  3: [data-notes-window] input[type="search"] | Finds a note by any word in it
+  4: [data-notes-window] [data-starred] | A starred line
+  5: [data-notes-window] [aria-label="Format"] | Star, tick box, bullets, heading, bold, highlight
+  6: [data-notes-window] button[aria-label="Open Full Page"] | The same notes with more room
+```
+
+```shot ws-notes-starred
+open: /workspace/notes?note=5a3c1f00-0000-4000-8000-000000000001
+as: brice
+device: desktop
+do:
+  - click: radio "Starred Lines"
+  - wait: button "Class 3 and class 8 never share a container"
+crop: viewport
+sources: client/src/features/notes
+marks:
+  1: radio "Starred Lines" | Every line you starred
+  2: button "Class 3 and class 8 never share a container" | Press a line to open its note
+  3: button "Star Note" | Keeps the whole note at the top of the list
+```
+
+```shot ws-notes-phone
+open: /workspace/calendar
+as: brice
+device: phone
+do:
+  - click: button "Quick actions (drag to move)"
+  - click: button "My Notes"
+  - wait: dialog "My Notes"
+  - click: button "All Notes"
+  - click: [data-notes-window] li button:has-text("Weekly operations meeting")
+  - wait: textbox "Title"
+crop: viewport
+sources: client/src/features/notes, client/src/components/quick-actions.tsx, client/src/components/floating-actions.tsx
+marks:
+  1: button "All Notes" | Your list of notes
+  2: button "Star Note" | Keeps the note at the top of the list
+  3: button "Close" | Back to what you were doing
+  4: button "Star This Line" | Stars the line the cursor is on
 ```
 
 ```shot ws-analytics

@@ -86,6 +86,7 @@ below are current.
 | ---------------------- | ----------------------------------------------- | ---------------------------------------------------- |
 | `--primary`            | `rgb(245 130 31)`                               | Brand accent — **fills only**                        |
 | `--primary-ink`        | `rgb(169 77 12)` light / `rgb(250 158 78)` dark | Brand accent **as text** (4.93:1 on the pill ground) |
+| `--primary-mark`       | `rgb(216 114 27)` light / `rgb(245 130 31)` dark | Brand accent **as a glyph** (`text-primary-mark`): the nearest shade to the brand that clears 3:1, derived per tenant like the ink. My Notes on the rail, a star. Never text |
 | `--primary-foreground` | `rgb(255 255 255)`                              | Text _on_ primary                                    |
 | `--ring`               | `rgb(245 130 31)`                               | Focus ring                                           |
 | `--destructive`        | `rgb(210 68 58)`                                | Danger                                               |

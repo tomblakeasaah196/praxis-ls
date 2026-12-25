@@ -13,7 +13,8 @@
  * tabs. It is not part of the queue; it is here because this hub is the page
  * about the person signed in. See features/hr/my-hr.tsx. My Signature is the
  * sixth, the same day and for the same reason: see
- * features/vault/my-signature/my-signature-page.tsx.
+ * features/vault/my-signature/my-signature-page.tsx. My Notes (25/12/2026) is
+ * the person's private notebook: see features/notes/notes-page.tsx.
  *
  * Today, Tasks and Calendar are three VIEWS of one queue, not three features,
  * and Analytics is that same queue counted. It earns a section rather than a
@@ -32,6 +33,7 @@ import { TodayPage } from "./today";
 import { TasksPage } from "./tasks/tasks-page";
 import { CalendarPage } from "./calendar/calendar-page";
 import { AnalyticsPage } from "./analytics/analytics-page";
+import { NotesPage } from "@/features/notes/notes-page";
 import { MyHrPage } from "@/features/hr/my-hr";
 import { MyRequestsPage } from "./my-requests";
 import { MySignaturePage } from "@/features/vault/my-signature/my-signature-page";
@@ -48,6 +50,7 @@ export function WorkspaceHub() {
         today: TodayPage,
         tasks: TasksPage,
         calendar: CalendarPage,
+        notes: NotesPage,
         analytics: AnalyticsPage,
         "my-hr": MyHrPage,
         "my-requests": MyRequestsPage,

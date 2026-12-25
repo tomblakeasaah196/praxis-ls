@@ -15,6 +15,7 @@
  * passkey is in My security, where it is a deliberate, audited act.
  */
 import { useTranslation } from "react-i18next";
+import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
 
 export function SignOutDialog({
@@ -24,12 +25,15 @@ export function SignOutDialog({
   busy,
   /** Whose account is being signed out, so the dialog can name them. */
   email,
+  /** What is lost by signing out now. Shown once it is known; the button then goes through. */
+  warning,
 }: {
   open: boolean;
   onClose: () => void;
   onSignOut: () => void;
   busy?: boolean;
   email?: string | null;
+  warning?: string | null;
 }) {
   const { t } = useTranslation();
 
@@ -61,6 +65,11 @@ export function SignOutDialog({
         </>
       }
     >
+      {warning && (
+        <Callout tone="warn" className="mb-3">
+          {warning}
+        </Callout>
+      )}
       <p className="text-sm text-muted-foreground">{t("shell.signOutKeeps")}</p>
     </Dialog>
   );
