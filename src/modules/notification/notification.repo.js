@@ -131,6 +131,22 @@ async function markAllRead(client, userId) {
   return rowCount + live.rowCount;
 }
 
+/**
+ * What a chat message's alerts say, after the message itself changed. An alert
+ * keeps its own copy of the text, so a message deleted from the conversation
+ * stayed readable under the bell (25/12/2026: a password somebody had taken
+ * back). `category` keeps this to the chat's own rows. `body_fr` follows the
+ * rule insertForUser keeps: French words only beside a French title.
+ */
+async function rewordMessageAlerts(client, { messageId, body, bodyFr }) {
+  const { rowCount } = await client.query(
+    `UPDATE notification SET body = $2, body_fr = CASE WHEN title_fr IS NULL THEN NULL ELSE $3 END
+      WHERE entity_ref = $1 AND category = 'comms'`,
+    [`comms_message:${messageId}`, body, bodyFr],
+  );
+  return rowCount;
+}
+
 // ── Preferences (1.2) — a user manages their own opt-outs. Missing row = enabled. ──
 /**
  * INTERRUPT is a pseudo-channel. It reads and writes through this same endpoint
@@ -589,7 +605,7 @@ async function activeEmailsFor(client, userIds) {
 }
 
 module.exports = {
-  mine, summary, insertForUser, unreadCount, markRead, markAllRead,
+  mine, summary, insertForUser, unreadCount, markRead, markAllRead, rewordMessageAlerts,
   getPreferences, putPreferences, isChannelEnabled,
   preferencesFor, insertForUsers, activeEmailsFor, unreadCountsFor, frenchReaders,
   savePushSubscription, deletePushSubscription,
