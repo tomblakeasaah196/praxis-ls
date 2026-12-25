@@ -1,8 +1,9 @@
 "use strict";
 const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { directionLetter, formatCode } = require("./financial_dictionary.rules");
-// Actual spend per item is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
-const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+// Actual spend per item is NET of what was taken back: see shared/finance/cost-entry-sql.
+const { netAmountSql, signedAmountSql, COST_ORIGIN_JOIN } = require("../../../shared/finance/cost-entry-sql");
+const { COSTING_LINE, currencyJoin } = require("../../../shared/finance/line-money.sql");
 // An item's price is its STANDARD expense rate, never a column on the item (14120).
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../expense_rate/standard-rate.sql");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("./client-heading.sql");
@@ -431,11 +432,11 @@ const USAGE_DOC_SQL = {
   costings: `
     SELECT cl.costing_line_id AS row_id, co.costing_id AS doc_id, co.doc_number, co.status,
            NULL::text AS doc_type, co.created_at AS doc_date, co.currency,
-           (cl.qty * cl.unit_cost) AS amount, cl.label,
+           ${COSTING_LINE.cost} AS amount, cl.label,
            d.dossier_id, d.ref AS dossier_ref, cm.client_id AS party_id, cm.name AS party_name,
            ${TOTAL_COL}
       FROM costing_line cl
-      JOIN costing co ON co.costing_id = cl.costing_id
+      JOIN costing co ON co.costing_id = cl.costing_id ${currencyJoin("co")}
       LEFT JOIN dossier_visible d ON d.dossier_id = co.dossier_id
       LEFT JOIN client_master cm ON cm.client_id = d.client_id
      WHERE cl.dictionary_item_id = $1
@@ -525,18 +526,21 @@ async function usageRows(c, id, kind, q = {}, { invoiceTypes = [] } = {}) {
  * belongs in March's estimate and June's actual, and a naive created_at on all
  * three would pile the whole story into one month.
  *
- *   estimated  costing_line.qty * unit_cost, dated by its costing.created_at
+ *   estimated  what the costing line costs us (`COSTING_LINE.cost`, the basis a
+ *              recorded cost is in, KB §6.7), dated by its costing.created_at
  *   committed  purchase_order_item (qty * unit_price) on a non-CANCELLED PO,
  *              dated by the PO; PLUS cash_request_line.budget_amount on a
  *              SUBMITTED/APPROVED (or later) cash request
- *   actual     cost_entry.amount, dated by the journal_entry's entry_date —
- *              the REAL posting date — falling back to cost_entry.created_at
- *              when the entry is missing (a cost recorded outside a posting).
+ *   actual     cost_entry.amount, dated by `COST_DAY`: the REAL posting date,
+ *              else the day the money was spent (a cost recorded outside a
+ *              posting), else the day it was typed in.
  *
  * All three are `>= from AND < to + 1 day` so an inclusive `to` really includes
  * that whole day regardless of the column's timestamptz/date type.
  */
 const MONTH = (expr) => `to_char((${expr})::date, 'YYYY-MM')`;
+/** The day of a recorded cost, over `COST_ORIGIN_JOIN`. */
+const COST_DAY = "COALESCE(origin.entry_date, ce.spent_on, ce.created_at::date)";
 
 /*
  * The estimated and committed sums come back per month AND per document
@@ -549,10 +553,10 @@ const MONTH = (expr) => `to_char((${expr})::date, 'YYYY-MM')`;
 async function spendEstimated(c, id, from, to, dossierId = null) {
   const { rows } = await c.query(
     `SELECT ${MONTH("co.created_at")} AS month, co.currency, co.exchange_rate_to_xaf AS rate,
-            COALESCE(SUM(cl.qty * cl.unit_cost), 0) AS amount,
+            COALESCE(SUM(${COSTING_LINE.cost}), 0) AS amount,
             COUNT(*) AS count
        FROM costing_line cl
-       JOIN costing co ON co.costing_id = cl.costing_id
+       JOIN costing co ON co.costing_id = cl.costing_id ${currencyJoin("co")}
       WHERE cl.dictionary_item_id = $1
         AND co.created_at >= $2::date AND co.created_at < ($3::date + 1)
         AND ($4::uuid IS NULL OR co.dossier_id = $4::uuid)
@@ -597,14 +601,14 @@ async function spendCommitted(c, id, from, to, dossierId = null, { purchaseOrder
 
 async function spendActual(c, id, from, to, dossierId = null) {
   const { rows } = await c.query(
-    `SELECT ${MONTH("COALESCE(je.entry_date, ce.created_at)")} AS month,
+    `SELECT ${MONTH(COST_DAY)} AS month,
             COALESCE(${netAmountSql("ce")}, 0) AS amount,
             COUNT(*) AS count
        FROM cost_entry ce
-       LEFT JOIN journal_entry je ON je.entry_id = ce.entry_id
+       LEFT JOIN journal_entry origin ON origin.entry_id = ce.entry_id
       WHERE ce.dictionary_item_id = $1
-        AND COALESCE(je.entry_date, ce.created_at::date) >= $2::date
-        AND COALESCE(je.entry_date, ce.created_at::date) <= $3::date
+        AND ${COST_DAY} >= $2::date
+        AND ${COST_DAY} <= $3::date
         AND ($4::uuid IS NULL OR ce.dossier_id = $4::uuid)
       GROUP BY 1 ORDER BY 1`,
     [id, from, to, dossierId],
@@ -623,10 +627,10 @@ async function spendActual(c, id, from, to, dossierId = null) {
 const SPEND_DOCS_UNION = `
        SELECT 'estimated' AS lens, 'costing' AS doc_type, co.costing_id AS doc_id,
               co.doc_number, co.status, co.dossier_id, d.ref AS dossier_ref,
-              (cl.qty * cl.unit_cost) AS amount, co.currency, co.exchange_rate_to_xaf AS rate,
+              ${COSTING_LINE.cost} AS amount, co.currency, co.exchange_rate_to_xaf AS rate,
               co.created_at::date AS doc_date, cl.label
          FROM costing_line cl
-         JOIN costing co ON co.costing_id = cl.costing_id
+         JOIN costing co ON co.costing_id = cl.costing_id ${currencyJoin("co")}
          LEFT JOIN dossier_visible d ON d.dossier_id = co.dossier_id
         WHERE cl.dictionary_item_id = $1 AND co.created_at >= $2::date AND co.created_at < ($3::date + 1)
           AND ($5::uuid IS NULL OR co.dossier_id = $5::uuid)
@@ -649,14 +653,16 @@ const SPEND_DOCS_UNION = `
           AND cr.created_at >= $2::date AND cr.created_at < ($3::date + 1)
           AND ($5::uuid IS NULL OR cr.dossier_id = $5::uuid)
        UNION ALL
-       SELECT 'actual', 'cost_entry', ce.cost_entry_id, je.source_doc_ref, je.status, ce.dossier_id, d.ref,
-              ce.amount, NULL, NULL::numeric, COALESCE(je.entry_date, ce.created_at::date), ce.category
-         FROM cost_entry ce
-         LEFT JOIN journal_entry je ON je.entry_id = ce.entry_id
+       -- Named by the paper it comes from: the supplier's bill, else what the
+       -- person who recorded it typed.
+       SELECT 'actual', 'cost_entry', ce.cost_entry_id, COALESCE(bill.doc_number, bill.supplier_ref, ce.document_ref),
+              origin.status, ce.dossier_id, d.ref,
+              ${signedAmountSql("ce")}, NULL, NULL::numeric, ${COST_DAY}, ce.category
+         FROM cost_entry ce ${COST_ORIGIN_JOIN}
          LEFT JOIN dossier_visible d ON d.dossier_id = ce.dossier_id
         WHERE ce.dictionary_item_id = $1
-          AND COALESCE(je.entry_date, ce.created_at::date) >= $2::date
-          AND COALESCE(je.entry_date, ce.created_at::date) <= $3::date
+          AND ${COST_DAY} >= $2::date
+          AND ${COST_DAY} <= $3::date
           AND ($5::uuid IS NULL OR ce.dossier_id = $5::uuid)
 `;
 

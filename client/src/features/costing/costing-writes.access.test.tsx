@@ -111,16 +111,16 @@ async function reconButtons(status: string, actions: Who) {
 describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () => {
   it("Finance (`validate`) settles and sends back", async () => {
     const names = await reconButtons("SUBMITTED", ["validate"]);
-    expect(names).toEqual(expect.arrayContaining(["Settle", "Send back"]));
+    expect(names).toEqual(expect.arrayContaining(["Settle", "Send Back"]));
   });
 
   it("A ROLE THAT CAN ONLY READ IS OFFERED NO STEP AND NO STATEMENT", async () => {
     const submitted = await reconButtons("SUBMITTED", []);
     expect(submitted).not.toEqual(expect.arrayContaining(["Settle"]));
-    expect(submitted).not.toEqual(expect.arrayContaining(["Send back"]));
+    expect(submitted).not.toEqual(expect.arrayContaining(["Send Back"]));
     expect(submitted).not.toEqual(expect.arrayContaining(["Statement…"]));
     expect(submitted).not.toEqual(expect.arrayContaining(["Send…"]));
-    expect(submitted).toEqual(expect.arrayContaining(["Full view"]));
+    expect(submitted).toEqual(expect.arrayContaining(["Full View"]));
     const open = await reconButtons("OPEN", []);
     expect(open).not.toEqual(expect.arrayContaining(["Submit to Finance"]));
   });
@@ -139,7 +139,7 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
   it("the CEO, and an answer with no `actions`, are offered every step", async () => {
     for (const who of ["ceo", "unknown"] as const) {
       expect(await reconButtons("SUBMITTED", who)).toEqual(
-        expect.arrayContaining(["Settle", "Send back", "Statement…", "Send…"]),
+        expect.arrayContaining(["Settle", "Send Back", "Statement…", "Send…"]),
       );
     }
   });

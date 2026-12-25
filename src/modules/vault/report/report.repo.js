@@ -5,8 +5,9 @@
  */
 "use strict";
 const { insertOne, getById, page } = require("../../../shared/db/query-helpers");
-// Actual cost is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
+// Actual cost is NET of what was taken back: see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { netBilledSql, netBilledBeforeVatSql } = require("../../../shared/finance/invoice-owed.sql");
 
 // ── Cross-module read rollups ──
 /** Cash position: balance per class-5 treasury account (debit-positive). */
@@ -40,23 +41,34 @@ async function procurementSpend(client, { from = null, to = null } = {}) {
   };
 }
 
-/** Portfolio margin: billed vs actual cost per dossier (open + recent). */
+/**
+ * Portfolio margin: billed vs actual cost per dossier (open + recent), by the
+ * rule of the file's own page (KB §6.7): billed before our VAT and net of credit
+ * notes, less what the file cost. `billed_ttc` is what the clients owe for it.
+ */
 async function dossierMarginPortfolio(client, { limit = 50 } = {}) {
   const { rows } = await client.query(
     "SELECT d.dossier_id, d.ref, d.status, " +
-      "  COALESCE(inv.billed, 0) AS billed_ttc, COALESCE(ce.actual, 0) AS actual_cost, " +
-      "  (COALESCE(inv.billed,0) - COALESCE(ce.actual,0)) AS gross_margin " +
+      "  COALESCE(inv.billed_ttc, 0) AS billed_ttc, COALESCE(inv.billed_ht, 0) AS billed_ht, " +
+      "  COALESCE(ce.actual, 0) AS actual_cost, " +
+      "  (COALESCE(inv.billed_ht, 0) - COALESCE(ce.actual, 0)) AS gross_margin " +
       "FROM dossier_visible d " +
-      "LEFT JOIN (SELECT dossier_id, SUM(total_ttc) AS billed FROM invoice WHERE type='FINAL' AND status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED') GROUP BY dossier_id) inv ON inv.dossier_id = d.dossier_id " +
+      `LEFT JOIN (SELECT i.dossier_id, ${netBilledSql("i", "total_ttc")} AS billed_ttc, ${netBilledBeforeVatSql("i")} AS billed_ht ` +
+      "FROM invoice i WHERE i.type IN ('FINAL','CREDIT_NOTE') GROUP BY i.dossier_id) inv ON inv.dossier_id = d.dossier_id " +
       `LEFT JOIN (SELECT dossier_id, ${netAmountSql()} AS actual FROM cost_entry GROUP BY dossier_id) ce ON ce.dossier_id = d.dossier_id ` +
       "ORDER BY d.created_at DESC LIMIT $1",
     [Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200)],
   );
-  return rows.map((r) => ({
-    dossier_id: r.dossier_id, ref: r.ref, status: r.status,
-    billed_ttc: Number(r.billed_ttc), actual_cost: Number(r.actual_cost), gross_margin: Number(r.gross_margin),
-    margin_percent: Number(r.billed_ttc) > 0 ? Math.round((Number(r.gross_margin) / Number(r.billed_ttc)) * 10000) / 100 : 0,
-  }));
+  return rows.map((r) => {
+    const billed = Number(r.billed_ht);
+    const margin = Number(r.gross_margin);
+    return {
+      dossier_id: r.dossier_id, ref: r.ref, status: r.status,
+      billed_ttc: Number(r.billed_ttc), billed_ht: billed, actual_cost: Number(r.actual_cost), gross_margin: margin,
+      // Null, not 0: a file nobody has billed yet has no margin rate.
+      margin_percent: billed > 0 ? Math.round((margin / billed) * 10000) / 100 : null,
+    };
+  });
 }
 
 // ── Saved reports ──

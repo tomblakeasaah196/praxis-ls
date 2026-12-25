@@ -188,7 +188,8 @@ function assertRetirable(advance, { kind, amount, dossierId, proofVaultId }, opt
   if (kind === "RECEIPT" && requireProofForReceipt && !proofVaultId) {
     throw new AppError(
       "PROOF_REQUIRED",
-      "Never invent a 4731 line without a document (KB §6.8 step 5). Attach the receipt or hold the advance as a query",
+      // KB §6.8 step 5: never a 4731 line without a document.
+      "Attach the receipt first. What was spent from a cash advance needs a document.",
       422,
     );
   }

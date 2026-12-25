@@ -61,7 +61,7 @@ import { statusLabel } from "@/features/costing/costing-model";
 import { invoiceStatus } from "@/features/finance/shared";
 import { fileStatusLabel } from "@/features/masterdata/service-type-labels";
 import { stageName } from "@/features/workspace/labels";
-import { dateFmt, money, num } from "@/lib/format";
+import { dateFmt, money, num, percentFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
@@ -405,7 +405,11 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {held.invoices && (
-        <Panel title={tr("Billed")} about={tr("From the final invoices that are locked.")} bodyClassName="space-y-1.5">
+        <Panel
+          title={tr("Billed")}
+          about={tr("From the invoices that are posted, less their credit notes.")}
+          bodyClassName="space-y-1.5"
+        >
           <MoneyRow label={tr("Services (HT)")} value={money(m.service_ht)} />
           <MoneyRow label={tr("Disbursement (pass-through)")} value={money(m.disbursement_total)} />
           <MoneyRow label={tr("Revenue (HT)")} value={money(m.revenue_ht)} />
@@ -414,7 +418,11 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
         </Panel>
       )}
       {(held.costing || held.tracking) && (
-        <Panel title={tr("Costs")} bodyClassName="space-y-1.5">
+        <Panel
+          title={tr("Costs")}
+          about={tr("What is paid for the client counts with the supplier's VAT, as the client pays it back. Our own costs count before VAT.")}
+          bodyClassName="space-y-1.5"
+        >
           {held.costing && (
             <>
               <MoneyRow label={tr("Planned Services")} value={money(m.planned_service_cost)} />
@@ -429,7 +437,7 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
       {held.invoices && held.tracking && (
         <Panel
           title={tr("File Margin")}
-          about={tr("Revenue before VAT, less what the file really cost.")}
+          about={tr("What was billed before our VAT, less what the file really cost. An amount paid for the client and billed at cost adds nothing.")}
           bodyClassName="space-y-1.5"
         >
           {m.dossier_margin == null ? (
@@ -447,7 +455,7 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
                 }
               />
               {m.margin_percent != null && (
-                <MoneyRow label={tr("Margin %")} value={`${num(m.margin_percent)}%`} />
+                <MoneyRow label={tr("Margin %")} value={percentFmt(m.margin_percent)} />
               )}
             </>
           )}

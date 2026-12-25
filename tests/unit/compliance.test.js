@@ -55,8 +55,8 @@ describe("Compliance Checker run (MOD-65)", () => {
   test("raises a RED flag for a débours-with-tax violation", async () => {
     const client = {
       query: async (sql, params = []) => {
-        if (/FROM journal_line WHERE is_disbursement/.test(sql))
-          return { rows: [{ line_id: "l1", entry_id: "e1" }] };
+        if (/FROM journal_line jl [^]*jl\.is_disbursement = true/.test(sql))
+          return { rows: [{ line_id: "l1", entry_no: "OD-2026-0007" }] };
         if (/INTO compliance_flag/.test(sql))
           return {
             rows: [
@@ -80,6 +80,8 @@ describe("Compliance Checker run (MOD-65)", () => {
     expect(out.summary.red).toBe(1);
     expect(out.flags[0].severity).toBe("RED");
     expect(out.flags[0].entity_ref).toBe("journal_line:l1");
+    // Its email lists the flags with nothing else around them: each names its record.
+    expect(out.flags[0].message).toBe("Journal entry OD-2026-0007 puts VAT on a disbursement.");
   });
 
   test("clean run when no offenders", async () => {

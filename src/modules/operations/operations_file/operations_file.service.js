@@ -657,10 +657,9 @@ const { reconcile } = require("../../costing/costing/costing.rules");
 const person = (id, name) => (id ? { user_id: id, name: name || null } : null);
 
 /**
- * 360° view of a dossier: header + downstream rollups, plus derived economics
- * (billed vs planned/actual cost, gross margin, receivable outstanding), the
- * Money breakdown (service HT / débours / TVA / margin / budget-vs-actual), the
- * SoD People (issuer/validator/approver with names) and document rows.
+ * 360° view of a dossier: header + downstream rollups, plus the Money breakdown
+ * (service HT / débours / TVA / margin / budget-vs-actual), what is still owed,
+ * the SoD People (issuer/validator/approver with names) and document rows.
  * Margin keys are named so the `dossier.margin` field-mask catches them
  * (`dossier_margin`, `margin_percent`) — Sales/Ops receive them nulled.
  */
@@ -671,14 +670,13 @@ async function overview(client, id) {
   const billed = Number(agg.invoices.billed_ttc || 0);
   const plannedCost = Number(agg.costing.planned_cost || 0);
   const actualCost = Number(agg.actual.actual_cost || 0);
-  const grossMargin = round2(billed - actualCost);
-  const marginPercent = billed > 0 ? round2((grossMargin / billed) * 100) : 0;
   const milestoneCounts = agg.milestones.reduce((acc, m) => { acc[m.status] = m.n; return acc; }, {});
 
-  // Money breakdown. Revenue side is the LOCKED final invoices (what was actually
-  // billed); dossier margin = HT revenue (service + débours, VAT excluded) minus
-  // ALL actual direct costs — débours are billed at cost so they net out of the
-  // margin when re-invoiced 1:1 (KB §6.7).
+  // Money breakdown. Revenue side is what was really billed: the LOCKED final
+  // invoices less the credit notes posted since. The file's margin is that,
+  // before our VAT, less every cost the file carries. A charge paid for the
+  // client is on both sides at what the supplier was paid, VAT included, so an
+  // amount passed on at cost adds nothing to it (KB §6.7).
   const serviceHt = Number(agg.invoices.billed_service_ht || 0);
   const disbursementBilled = Number(agg.invoices.billed_disbursement || 0);
   const vatTotal = Number(agg.invoices.billed_vat || 0);
@@ -695,7 +693,8 @@ async function overview(client, id) {
     planned_cost: plannedCost,
     actual_cost: actualCost,
     dossier_margin: dossierMargin,
-    margin_percent: revenueHt > 0 ? round2((dossierMargin / revenueHt) * 100) : 0,
+    // Null, not 0: a file nobody has billed yet has no margin rate.
+    margin_percent: revenueHt > 0 ? round2((dossierMargin / revenueHt) * 100) : null,
     budget: reconcile(plannedCost, actualCost),
   };
 
@@ -724,7 +723,9 @@ async function overview(client, id) {
   // dossier.fully_collected signals). Derived from live state so the badge is robust
   // even if a signal was missed. Nothing left to do is what the closing asks.
   const milestonesComplete = head.milestone_total > 0 && head.milestone_left === 0;
-  const fullyCollected = billed > 0 && Number(agg.outstanding.outstanding || 0) === 0;
+  // Asked of the invoices posted, not of the net billed: a file credited in full
+  // owes nothing either.
+  const fullyCollected = agg.invoices.posted > 0 && Number(agg.outstanding.outstanding || 0) === 0;
   const readiness = {
     milestones_complete: milestonesComplete,
     fully_collected: fullyCollected,
@@ -799,7 +800,6 @@ async function overview(client, id) {
     },
     costs: { actual_cost: actualCost, gl_entries: agg.actual.entries },
     invoicing: { count: agg.invoices.count, invoiced_ttc: Number(agg.invoices.invoiced_ttc || 0), billed_ttc: billed, outstanding: Number(agg.outstanding.outstanding || 0) },
-    economics: { billed_ttc: billed, actual_cost: actualCost, gross_margin: grossMargin, margin_percent: marginPercent },
     money,
     people,
     milestones: milestoneCounts,

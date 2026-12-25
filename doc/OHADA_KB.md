@@ -453,6 +453,8 @@ Every shipment is a **dossier** (operation file, MOD-29) and must be a **cost ob
 `Dossier margin = Service revenue (706/707 tagged to dossier) − SmartLS's OWN direct costs tagged to dossier`
 **Débours are excluded from the margin** — they are neither revenue nor cost; they are pass-through. (You may still show "débours handled" as an operational metric.)
 
+**One basis on both sides** (INV-07, 25/12/2026). The app shows débours on both sides, because a person wants to see the money move, so they must come to nothing there. Every reader of a file's costs therefore uses one rule: **a cost is what it takes out of the company, in francs.** A charge of our own counts **before VAT**, which we deduct; a charge paid for the client counts **with its supplier's VAT**, which the client pays back. What was billed counts **before our own VAT** (`service_ht + disbursement_total`), less the posted credit notes. So 50,000 paid for the client with 9,625 of VAT, and billed 59,625, is a margin of 0, not of 9,625. The planned budget, the file's page, the margin report, the type of service and the charge's own page all read `src/shared/finance/{line-money.sql, cost-entry-sql, invoice-owed.sql}.js`; do not write the sums again beside them. A posted supplier bill records one cost per line with its charge, read from the bill's own entry, and takes them back when it is reversed.
+
 This single analytical dimension powers **MOD-46 Project Costing**, **MOD-47 Cost Tracking (per file and per category of disbursement)**, **MOD-48 Reconciliation (budget vs actual)** and the **MOD-27 Margin Simulator** — and it is the _same_ data feeding the quote and the P&L-per-dossier. Implement it as a dimension on `journal_lines`, **not** as class-9 accounts.
 
 ### 6.8 Operational cash advances (régie d'avance) and the justification workflow — MOD-49
@@ -571,6 +573,8 @@ Dr  4452 État, TVA récupérable sur achats ............ amount_HT × 19.25%   
 ```
 
 Line by line, the VAT goes on the account named by the charge's own purchase rule (4453 for transport), and on 4452 only when it names none (`src/shared/finance/input-vat.js`).
+
+**When it posts** (INV-04). With an approval chain on supplier invoices, its last approval posts it, on the day chosen when it was sent for approval. Without one, **Post** does. The day proposed is the date on the bill, or the first day of an open month when its own is closed.
 
 Payment:
 

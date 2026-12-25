@@ -1,30 +1,33 @@
 /**
- * Entering a supplier's bill: who billed, on which operations file, for what,
- * and what is really paid them once the tax kept back is taken off.
+ * Entering a supplier's bill, or correcting one that is not in the books yet:
+ * who billed, on which operations file, for what, and what is really paid them
+ * once the tax kept back is taken off.
  */
 import * as React from "react";
 import { rounding } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
-import { ErrorState } from "@/components/ui/states";
+import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
-import { amount as figure, todayISO } from "@/lib/format";
-import { followSupplierVat, NO_SUPPLIER_VAT, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
+import { todayISO } from "@/lib/format";
+import { followSupplierVat, NO_SUPPLIER_VAT, storedSupplierVat, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
 import { rateOf } from "@/lib/vat";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
+import { BillFigures } from "./bill-figures";
 
 type BillLine = {
   /** The charge bought. Empty when the bill names something the dictionary does not have. */
@@ -39,9 +42,11 @@ type BillLine = {
   accountName: string;
   /** The account is followed file by file: the ledger refuses it without one. */
   needsFile: boolean;
+  /** The line as it was read, for what this form does not show. */
+  was?: api.StoredBillLine;
 } & SupplierVat;
 const blankLine = (written = false): BillLine => ({
-  charge: "", label: "", written, amount: "", account: "", accountName: "", needsFile: false, ...NO_SUPPLIER_VAT,
+  charge: "", label: "", written, amount: "", account: "", accountName: "", needsFile: false, was: undefined, ...NO_SUPPLIER_VAT,
 });
 const started = (l: BillLine) => !!(l.label.trim() || Number(l.amount) || l.account);
 const complete = (l: BillLine) => Number(l.amount) > 0 && !!l.account;
@@ -62,6 +67,34 @@ const booked = (l: BillLine, at: api.ChargeBooking, decimals: number): BillLine 
   needsFile: at.requires_analytic === true,
   ...supplierVatOn(netOf(l.amount), rateOf(at.vat_rate_percent) ?? 0, decimals),
 });
+
+/** What a stored line comes to before VAT. */
+const beforeVatOf = (l: api.StoredBillLine, decimals: number) =>
+  rounding.round(Number(l.qty) * Number(l.unit_price), decimals);
+
+/** A stored line, as the form holds it. */
+function readBack(l: api.StoredBillLine, decimals: number): BillLine {
+  const net = String(beforeVatOf(l, decimals));
+  return {
+    charge: l.dictionary_item_id ?? "",
+    label: l.label,
+    written: !l.dictionary_item_id,
+    amount: net,
+    account: l.expense_account ?? "",
+    accountName: l.expense_account
+      ? accountName({ code: l.expense_account, label_en: l.account_label_en, label_fr: l.account_label_fr })
+      : "",
+    needsFile: l.requires_analytic === true,
+    ...storedSupplierVat(l.vat_amount, netOf(net), decimals),
+    was: l,
+  };
+}
+
+/** Three at 50,000 stay three at 50,000: only a line whose amount was typed again becomes one at that amount. */
+const priceOf = ({ was, amount }: BillLine, decimals: number) =>
+  was && beforeVatOf(was, decimals) === Number(amount)
+    ? { qty: Number(was.qty), unit_price: Number(was.unit_price) }
+    : { unit_price: Number(amount) };
 
 /** A bill is entered in the currency of the books. */
 const CCY = "XAF";
@@ -138,31 +171,81 @@ function BilledCell({ line, index, dossierId, onCharge, onWrite }: {
   );
 }
 
-export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+/** Correcting a draft: read as it is stored, then the same form. */
+export function EditSupplierInvoice({ bill, onClose, onSaved }: {
+  bill: api.SupplierInvoice;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const id = bill.supplier_invoice_id;
+  const [stored, setStored] = React.useState<api.StoredSupplierInvoice | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    api
+      .getSupplierInvoice(id)
+      .then((read) => live && setStored(read))
+      .catch((e) => live && setError(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (stored) {
+    return (
+      <SupplierInvoiceForm
+        stored={stored}
+        sentBack={bill.approval?.refused_because}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    );
+  }
+  return (
+    <Modal open onClose={onClose} size="lg" title={tr("Edit Supplier Invoice")}>
+      {error ? <ErrorState message={error} /> : <LoadingRow />}
+    </Modal>
+  );
+}
+
+export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
+  /** The draft to correct. Left out, a new one is entered. */
+  stored?: api.StoredSupplierInvoice;
+  /** Why its approver sent it back. */
+  sentBack?: string | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const ccy = stored?.currency ?? CCY;
   const { rows: entities } = useList<Entity>("/entities");
   const { rows: suppliers } = useList<Supplier>("/suppliers?limit=200");
+  // One entered while its supplier was approved still says who billed it.
   const usableSuppliers = (suppliers || []).filter(
-    (s) => s.registration_status === "ACTIVE" && s.verification_status === "VERIFIED" && s.avl_status === "APPROVED",
+    (s) =>
+      s.supplier_id === stored?.supplier_id ||
+      (s.registration_status === "ACTIVE" && s.verification_status === "VERIFIED" && s.avl_status === "APPROVED"),
   );
+  const decimals = useDecimalsOf()(ccy);
   const [f, setF] = React.useState(() => ({
-    entity_id: "",
-    supplier_id: "",
-    dossier_id: "",
-    supplier_ref: "",
-    invoice_date: todayISO(),
-    due_on: "",
-    withheld: "",
+    entity_id: stored?.entity_id ?? "",
+    supplier_id: stored?.supplier_id ?? "",
+    dossier_id: stored?.dossier_id ?? "",
+    supplier_ref: stored?.supplier_ref ?? "",
+    invoice_date: stored ? stored.invoice_date ?? "" : todayISO(),
+    due_on: stored?.due_on ?? "",
+    withheld: Number(stored?.wht_total) ? String(Number(stored?.wht_total)) : "",
   }));
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   // One company: nothing to choose.
   const onlyEntity = entities?.length === 1 ? entities[0].entity_id : "";
   const entityId = f.entity_id || onlyEntity;
 
-  const [lines, setLines] = React.useState<BillLine[]>([blankLine()]);
+  const [lines, setLines] = React.useState<BillLine[]>(() =>
+    stored?.lines.length ? stored.lines.map((l) => readBack(l, decimals)) : [blankLine()],
+  );
   const setLine = (i: number, p: Partial<BillLine>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const { codes, degraded } = useSalesTaxCodes();
-  const decimals = useDecimalsOf()(CCY);
 
   /** The charge fills the rest of its line: the account it is booked on and its VAT. */
   async function pickCharge(i: number, charge: string, label: string) {
@@ -195,23 +278,37 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
     if (!ready || busy) return;
     setBusy(true);
     setError(null);
+    const said = {
+      entity_id: entityId,
+      supplier_id: f.supplier_id,
+      invoice_date: f.invoice_date,
+      wht_total: withheld,
+      lines: billed.map((l) => ({
+        dictionary_item_id: l.charge || undefined,
+        label: l.label.trim() || undefined,
+        ...priceOf(l, decimals),
+        tax_code_id: l.was?.tax_code_id,
+        container_type_ref_id: l.was?.container_type_ref_id,
+        vat_amount: supplierVatToSave(l) ?? 0,
+        expense_account: l.account,
+      })),
+    };
     try {
-      await api.createSupplierInvoice({
-        entity_id: entityId,
-        supplier_id: f.supplier_id,
-        dossier_id: f.dossier_id || undefined,
-        supplier_ref: f.supplier_ref || undefined,
-        invoice_date: f.invoice_date,
-        due_on: f.due_on || undefined,
-        wht_total: withheld || undefined,
-        lines: billed.map((l) => ({
-          dictionary_item_id: l.charge || undefined,
-          label: l.label.trim() || undefined,
-          unit_price: Number(l.amount),
-          vat_amount: supplierVatToSave(l) ?? 0,
-          expense_account: l.account,
-        })),
-      });
+      if (stored) {
+        await api.updateSupplierInvoice(stored.supplier_invoice_id, {
+          ...said,
+          dossier_id: f.dossier_id || null,
+          supplier_ref: f.supplier_ref || null,
+          due_on: f.due_on || null,
+        });
+      } else {
+        await api.createSupplierInvoice({
+          ...said,
+          dossier_id: f.dossier_id || undefined,
+          supplier_ref: f.supplier_ref || undefined,
+          due_on: f.due_on || undefined,
+        });
+      }
       onSaved();
       onClose();
     } catch (err) {
@@ -226,10 +323,15 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
       open
       onClose={onClose}
       size="lg"
-      title={tr("New Supplier Invoice")}
+      title={stored ? tr("Edit Supplier Invoice") : tr("New Supplier Invoice")}
       description={tr("What a supplier has billed you, entered before it is posted and paid.")}
     >
       <form className="space-y-4" onSubmit={submit}>
+        {sentBack && (
+          <Callout tone="warn" title={tr("Sent Back by Its Approver")}>
+            {sentBack}
+          </Callout>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Entity")} required>
             <Select value={entityId} onChange={(e) => set("entity_id", e.target.value)}>
@@ -331,7 +433,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
                     vat={l}
                     net={netOf(l.amount)}
                     codes={codes}
-                    currency={CCY}
+                    currency={ccy}
                     onChange={(next) => setLine(i, next)}
                     compact
                   />
@@ -354,25 +456,10 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
         </div>
 
         {beforeVat > 0 && (
-          <dl className="space-y-1 rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">
-            {[
-              { label: tr("Before VAT"), value: beforeVat },
-              { label: tr("VAT"), value: vat },
-              ...(withheld ? [{ label: tr("Tax Withheld"), value: -withheld }] : []),
-            ].map((r) => (
-              <div key={r.label} className="flex items-baseline justify-between text-muted-foreground">
-                <dt>{r.label}</dt>
-                <dd className="num">{figure(r.value, CCY)}</dd>
-              </div>
-            ))}
-            <div className="flex items-baseline justify-between border-t border-border pt-1 font-medium">
-              <dt className="text-foreground">{tr("To Pay the Supplier")}</dt>
-              <dd className="num text-primary-ink">{figure(toPay, CCY)}</dd>
-            </div>
-          </dl>
+          <BillFigures beforeVat={beforeVat} vat={vat} withheld={withheld} currency={ccy} />
         )}
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} disabled={!ready || busy} onCancel={onClose} saveLabel={tr("Create Draft")} />
+        <FormButtons busy={busy} disabled={!ready || busy} onCancel={onClose} saveLabel={stored ? tr("Save Changes") : tr("Create Draft")} />
       </form>
     </Modal>
   );

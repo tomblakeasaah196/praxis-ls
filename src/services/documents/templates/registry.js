@@ -8,6 +8,7 @@
  */
 "use strict";
 
+const { rounding } = require("@praxis/shared");
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
 const { withVat, vatRows } = require("./vat-amounts");
@@ -29,6 +30,11 @@ const has = (v) => v !== undefined && v !== null;
 const datedOn = (d) => k.dateFmt(d.date || d.posted_on);
 // The empty-value marker in a cell, not copy.
 const NONE = "—";
+/** An amount taken off what stands above it, or credited. Nothing at all prints "0", never "-0" (E2E-101). */
+const less = (amount, ccy, cfg) => {
+  const v = rounding.round(Number(amount) || 0, k.decimalsOf(ccy, cfg));
+  return `${v > 0 ? "-" : ""}${k.money(v || 0, ccy, cfg)}`;
+};
 
 /* ── shared column sets ──────────────────────────────────────────────────── */
 const LINE_COLS = [
@@ -71,13 +77,13 @@ function displayLines(lines = []) {
  * so they agree: `table` is the line table, `vat` one row for each rate
  * charged, `made` everything above the grand total of a paper a client reads
  * (client-totals.js). The VAT column goes when the document does not know each
- * line's VAT (vat-amounts.js).
+ * line's VAT (vat-amounts.js). `credited`: the amounts are given back.
  */
-function pricedLines(data, ccy, cfg, { grouped = false, sign = "" } = {}) {
+function pricedLines(data, ccy, cfg, { grouped = false, credited = false } = {}) {
   const t = data.totals || {};
   const total = data.totals ? t.vat_total : null;
   const decimals = k.decimalsOf(ccy, cfg);
-  const inMoney = (rows) => rows.map((r) => [r.label, sign + k.money(r.amount, ccy, cfg)]);
+  const inMoney = (rows) => rows.map((r) => [r.label, (credited ? less : k.money)(r.amount, ccy, cfg)]);
   const known = withVat(data.lines, { total, decimals });
   const lines = displayLines(known || data.lines);
   // `grouped`: one printed line per client heading (14130, QUO-02). The data,
@@ -94,9 +100,10 @@ function pricedLines(data, ccy, cfg, { grouped = false, sign = "" } = {}) {
 /**
  * Shared builder for the line-item + totals family (invoice / proforma /
  * credit note). `opts`: { title, meta, totalsRows(data, ccy, cfg, priced),
- * notesLabel, words? }: `priced` carries the rows of `pricedLines` above, and
- * `words` adds the amount-in-words block (the legacy PO and invoice both
- * carried it; see kit.wordsBlock).
+ * notesLabel, words?, credited?, received? }: `priced` carries the rows of
+ * `pricedLines` above, and `words` adds the amount-in-words block (the legacy
+ * PO and invoice both carried it; see kit.wordsBlock). `received` is a paper
+ * somebody sent us: it comes from them, to us.
  */
 function lineDoc(opts) {
   return (data, cfg, entity, verify) => {
@@ -106,14 +113,15 @@ function lineDoc(opts) {
       : "";
     const signers = opts.signers ? opts.signers(data) : null;
     const sig = signers && signers.length ? k.signerBlock(signers, cfg) : k.signatureBlock(cfg);
-    const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped, sign: opts.sign });
+    const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped, credited: opts.credited });
+    const us = { name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] };
+    const them = { name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] };
     const number = data.draft ? k.t({ fr: "Brouillon", en: "Draft" }, cfg.language) : data.number;
     const body = [
       k.standardHead(entity, cfg, { title: opts.title, number, meta: opts.meta(data) }),
-      k.parties([
-        { label: { fr: "Émetteur", en: "From" }, name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] },
-        { label: opts.partyLabel || { fr: "Client", en: "Bill to" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] },
-      ], cfg),
+      k.parties(opts.received
+        ? [{ label: opts.partyLabel, ...them }, { label: { fr: "Facturé à", en: "Billed to" }, ...us }]
+        : [{ label: { fr: "Émetteur", en: "From" }, ...us }, { label: opts.partyLabel || { fr: "Client", en: "Bill to" }, ...them }], cfg),
       priced.table,
       k.totals(opts.totalsRows(data, ccy, cfg, priced), cfg),
       words,
@@ -157,6 +165,22 @@ const sopProse = (html) => String(html || "")
   .replace(/<p>/g, '<p style="margin:0 0 6px">')
   .replace(/<(ul|ol)>/g, '<$1 style="margin:0 0 6px;padding-left:18px">');
 
+/**
+ * The client's advance deducted when the invoice was posted, and what it leaves
+ * to pay (INV-08). Under the total, which stays what was billed and what a
+ * signature covers. Money received since is not here: the paper stays what was
+ * issued, and the client's statement follows it.
+ */
+function afterAdvance(d, ccy, cfg) {
+  const advance = Number(d.advance_received) || 0;
+  if (!(advance > 0)) return [];
+  return [
+    [{ fr: "Avance reçue", en: "Advance received" }, less(advance, ccy, cfg)],
+    [{ fr: "Reste à payer", en: "Left to pay" }, k.money(leftToPay(d), ccy, cfg), { grand: true }],
+  ];
+}
+const leftToPay = (d) => Math.max(rounding.round(Number(d.totals.total_ttc) - (Number(d.advance_received) || 0), 2), 0);
+
 const TEMPLATES = {
   FINAL_INVOICE: {
     docType: "FINAL_INVOICE",
@@ -172,12 +196,13 @@ const TEMPLATES = {
       totalsRows: (d, ccy, cfg, { made }) => [
         ...made,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
+        ...afterAdvance(d, ccy, cfg),
       ],
       // The legacy invoice printed "ARRÊTÉE LA PRÉSENTE FACTURE À LA SOMME DE :"
       // (printfi.php): kept, in the document's one language.
       words: true,
     }),
-    sampleData: { number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", dossier_ref: "SBX-2026-0001", party: sampleParty, lines: sampleLines, totals: sampleTotals, amount_in_words: sampleTotals.total_ttc, currency: "XAF" },
+    sampleData: { number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", dossier_ref: "SBX-2026-0001", party: sampleParty, lines: sampleLines, totals: sampleTotals, advance_received: 500000, amount_in_words: sampleTotals.total_ttc, currency: "XAF" },
   },
 
   PROFORMA_ADVANCE: {
@@ -217,10 +242,10 @@ const TEMPLATES = {
     build: lineDoc({
       title: { fr: "Avoir", en: "Credit note" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, datedOn(d)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref], [{ fr: "Motif", en: "Reason" }, d.reason]],
-      sign: "-",
+      credited: true,
       totalsRows: (d, ccy, cfg, { made }) => [
         ...made,
-        [{ fr: "Total avoir TTC", en: "Credit total" }, "-" + k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
+        [{ fr: "Total avoir TTC", en: "Credit total" }, less(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
     }),
     sampleData: { number: "AVR-2026-0003", date: "2026-07-27", original_ref: "FCT-2026-0001", reason: "Remise commerciale", party: sampleParty, lines: [sampleLines[0]], totals: { service_ht: 900000, vat_total: 173250, total_ttc: 1073250 }, currency: "XAF" },
@@ -304,19 +329,24 @@ const TEMPLATES = {
 
   SUPPLIER_INVOICE: {
     docType: "SUPPLIER_INVOICE", title: { fr: "Facture fournisseur", en: "Supplier invoice" }, module: "procurement/supplier_invoice", fields: ["COPY watermark", "amount in words"],
+    // Our copy of the supplier's bill: from them, to us, and in the order it is
+    // paid (INV-06): the total with VAT, the tax we withhold, what they receive.
     build: (data, cfg, entity, verify) => lineDoc({
-      title: { fr: "Facture fournisseur", en: "Supplier invoice" }, partyLabel: { fr: "Fournisseur", en: "Supplier" },
+      title: { fr: "Facture fournisseur", en: "Supplier invoice" }, partyLabel: { fr: "Fournisseur", en: "Supplier" }, received: true,
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "N° fournisseur", en: "Supplier ref" }, d.supplier_ref], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "PO", en: "PO" }, d.po_ref]],
       totalsRows: (d, ccy, _cfg, { vat }) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
         ...vat,
-        [{ fr: "Retenue à la source", en: "Withholding" }, "- " + k.money(d.totals.wht_total || 0, ccy, cfg)],
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
+        ...(Number(d.totals.wht_total) > 0 ? [
+          [{ fr: "Retenue à la source", en: "Tax withheld" }, less(d.totals.wht_total, ccy, cfg)],
+          [{ fr: "Net à payer", en: "Amount to pay" }, k.money(d.totals.net_payable, ccy, cfg), { grand: true }],
+        ] : []),
       ],
       words: true,
       signers: (d) => [{ label: { fr: "Comptabilisé par", en: "Posted by" }, name: d.posted_by_name, title: d.posted_by_title }],
     })(data, { ...cfg, watermark: cfg.watermark || "COPY" }, entity, verify),
-    sampleData: { number: "FF-2026-0088", date: "2026-07-27", due: "2026-08-26", supplier_ref: "INV-9921", po_ref: "BC-2026-0031", party: { name: "SDV Cameroun", lines: ["Douala", "NIU M042116033580Q"] }, lines: sampleLines.slice(0, 2), totals: { service_ht: 1080000, vat_total: 207900, wht_total: 54000, total_ttc: 1233900 }, amount_in_words: 1233900, currency: "XAF" },
+    sampleData: { number: "FF-2026-0088", date: "2026-07-27", due: "2026-08-26", supplier_ref: "INV-9921", po_ref: "BC-2026-0031", party: { name: "SDV Cameroun", lines: ["Douala", "NIU M042116033580Q"] }, lines: sampleLines.slice(0, 2), totals: { service_ht: 1080000, vat_total: 207900, wht_total: 54000, total_ttc: 1287900, net_payable: 1233900 }, amount_in_words: 1233900, currency: "XAF" },
   },
 
   PURCHASE_REQUEST: {
@@ -1277,7 +1307,10 @@ function cellText(kind, value, cfg) {
 function arrayTable(arr, cfg, types) {
   if (!Array.isArray(arr) || !arr.length) return `<div class="muted">${NONE}</div>`;
   const keys = Object.keys(arr[0]);
-  const kinds = Object.fromEntries(keys.map((kk) => [kk, kindOf(kk, arr[0][kk], types)]));
+  // Typed by the first row that has a value: a file nobody billed has no margin
+  // rate, and as the first row it made a whole column of rates plain text.
+  const first = (kk) => (arr.find((r) => r[kk] !== null && r[kk] !== undefined) || {})[kk];
+  const kinds = Object.fromEntries(keys.map((kk) => [kk, kindOf(kk, first(kk), types)]));
   const cols = keys.map((kk) => ({ key: kk, label: humanize(kk), num: ["money", "count", "rate"].includes(kinds[kk]) }));
   const rows = arr.map((r) => { const o = {}; for (const kk of keys) o[kk] = cellText(kinds[kk], r[kk], cfg); return o; });
   return k.lineTable(cols, rows, cfg);
@@ -1333,7 +1366,7 @@ const REPORT_SPECS = [
   ["dossier_360", { fr: "Dossier 360°", en: "Operations file 360" }, "vault/report", { reference: "SBX-2026-0001", client: "CIMENCAM", statut: "En cours", marge: 620000, jalons: [{ jalon: "Arrivée navire", statut: "Fait" }, { jalon: "Dédouanement", statut: "En cours" }] }],
   ["cash_position", { fr: "Position de trésorerie", en: "Cash position" }, "vault/report", { period: { as_of: "2026-07-31" }, comptes: [{ compte: "Banque Afriland", solde: 4200000 }, { compte: "Mobile money", solde: 300000 }, { compte: "Caisse", solde: 700000 }], total: 5200000 }],
   ["procurement_spend", { fr: "Dépenses achats", en: "Procurement spend" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ fournisseur: "SDV Cameroun", commandes: 3, montant: 3200000 }, { fournisseur: "TENOR", commandes: 1, montant: 900000 }], total: 4100000 }],
-  ["dossier_margin_portfolio", { fr: "Portefeuille des marges", en: "Margin portfolio" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ dossier: "SBX-2026-0001", facture: 1607900, cout: 987900, marge: 620000, taux: "38%" }] }],
+  ["dossier_margin_portfolio", { fr: "Portefeuille des marges", en: "Margin portfolio" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ dossier: "SBX-2026-0001", facture_ht: 1607900, cout: 987900, marge: 620000, taux: "38.56%" }] }],
 ];
 const TAX_SPECS = [
   ["VAT_RETURN", { fr: "Déclaration TVA", en: "VAT return" }, "finance/tax_declaration", { period: { period_code: "2026-07" }, tva_collectee: 3560000, tva_deductible: 1193000, net_a_payer: 2367000 }],
@@ -1701,6 +1734,8 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     original_ref: data.original_ref || "",
     total: amount(totals.total_ttc ?? data.total),
     amount: amount(data.amount),
+    // Only when an advance was deducted: what is left to pay is then not the total.
+    ...(Number(data.advance_received) > 0 ? { advance: amount(data.advance_received), left: amount(leftToPay(data)) } : {}),
     period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
     // Whoever the document is addressed to, by the same reading the file name
     // and the View page use: a contract's `party` is a label, not a name.
@@ -1726,9 +1761,9 @@ const EMAIL_COPY = {
   FINAL_INVOICE: {
     subject: { fr: "Facture {number}[[, dossier {dossier_ref}]]", en: "Invoice {number}[[, file {dossier_ref}]]" },
     body: {
-      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint la facture {number}[[ relative au dossier {dossier_ref}]][[, d'un montant de {total}]][[, payable au plus tard le {due}]].\n\n"
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint la facture {number}[[ relative au dossier {dossier_ref}]][[, d'un montant de {total}]][[, payable au plus tard le {due}]].[[ Votre avance de {advance} est déduite : il reste {left} à payer.]]\n\n"
         + "Nous restons à votre disposition pour toute question.\n\nCordialement,\n{entity_name}",
-      en: "Dear Sir or Madam,\n\nPlease find attached invoice {number}[[ for file {dossier_ref}]][[, for {total}]][[, due on {due}]].\n\n"
+      en: "Dear Sir or Madam,\n\nPlease find attached invoice {number}[[ for file {dossier_ref}]][[, for {total}]][[, due on {due}]].[[ Your advance of {advance} is deducted, which leaves {left} to pay.]]\n\n"
         + "Please let us know if you have any question.\n\nKind regards,\n{entity_name}",
     },
   },

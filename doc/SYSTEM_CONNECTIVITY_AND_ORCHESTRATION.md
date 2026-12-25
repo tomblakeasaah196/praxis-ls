@@ -64,7 +64,7 @@ Per-module depth is genuinely built (payroll statutory compute, OHADA ledger, re
 | Opportunity won → dossier                     | n/a                       | **Manual/opt-in** (`opportunity.win({ createDossier })` flag) | —                                       |
 | Quotation accepted → costing/invoice          | Yes                       | Manual                                                        | —                                       |
 | Costing approved → draft final invoice        | Yes                       | **Manual**                                                    | n/a                                     |
-| PO → GRN → supplier invoice (3-way) → GL      | Yes                       | Semi (match posts GL)                                         | Partial — GL yes; `cost_entry` not auto |
+| PO → GRN → supplier invoice (3-way) → GL      | Yes                       | Yes (posting, or the last approval, writes the GL)            | Yes: one `cost_entry` per bill line     |
 | Fuel log → dossier cost                       | Yes (stores `dossier_id`) | **No posting**                                                | **No** (KB §8.7 unmet)                  |
 | Payroll run posted → dossier labor cost       | No                        | n/a                                                           | **No** (GL only)                        |
 | Fleet dispatch / work order cost → cost_entry | Partial                   | **No**                                                        | **No**                                  |
@@ -115,7 +115,7 @@ Two options:
 
 - `opportunity.won` → **create dossier** (make win auto-open a dossier; keep a manual override for edge cases).
 - `costing.approved` → **draft final invoice** from the costing lines (service + débours), status DRAFT, awaiting SoD.
-- `grn.received` / `supplier_invoice.matched` → **create `cost_entry`** (actual cost) tagged `dossier_id` (idempotent on the source doc).
+- `supplier_invoice.posted` → **create `cost_entry`** (actual cost), one per bill line tagged `dossier_id`; `supplier_invoice.reversed` takes them back. A goods receipt or a three-way match books no cost by itself.
 - `invoice.posted` → ensure a receivable is open (verify current behaviour; wire if missing).
 
 **Phase 2 — operational costs flow back (fixes the margin gap):**
@@ -138,7 +138,7 @@ Two options:
 - `opportunity.won → open-dossier` — idempotent (skips if already linked); coexists with the manual `win({createDossier})` path.
 - `dossier.created → instantiate-milestones` — stamps the service_type's milestone template onto a new dossier; skips cleanly on ALREADY_INSTANTIATED / NO_TEMPLATE / no service_type.
 - `costing.approved → draft-invoice` — DRAFT shell bound to dossier+client; one per dossier; no fabricated prices, SoD intact. **Sync primary** (in `costing.service`) + this async backstop share `ensureDraftForCosting`.
-- `supplier_invoice.posted → cost-entry` — links a `cost_entry` to the invoice's **existing** GL `entry_id` (no re-post); HT amount; idempotent on `entry_id`.
+- `supplier_invoice.posted → cost-entry` — one `cost_entry` per bill line that names its operations file, linked to the bill's **existing** GL `entry_id` (no re-post): before VAT for a cost of our own, with its VAT for a charge paid for the client (KB §6.7); idempotent on `entry_id`. `supplier_invoice.reversed` takes the same costs off the file again.
 - `fuel_log.created → dossier-cost` — `recordCost` (GL + cost_entry) gated on `finance.fuel_expense_account`; idempotent on `source_doc_ref`.
 - `dossier.updated → instantiate-milestones` — catches a service_type set after the dossier opens (reuses the created-handler run; idempotent).
 - `transit_order.lodged` / `delivery_note.issued` / `delivery_note.delivered → advance-milestone` — the file's stage names the event it waits for (`auto_advance_on_event`; `operations.milestone_map` is the fallback). A note going out starts the delivery stage; the last delivery completes it. Skips already-DONE / disallowed transitions.
@@ -146,7 +146,7 @@ Two options:
 - `fleet_dispatch RETURNED → driver-labour` — PRD §6.7/§1093 labour attribution: driver daily rate (`employee.base_salary` ÷ working days) × dispatch duration → analytical `cost_entry` on the dossier (661 already in payroll's GL — no re-post). Idempotent on `cost_entry.source_ref`.
 - `work_order DONE → dossier maintenance cost` — a dossier-tagged completed work order's `cost` → `cost_entry` (links its GL `entry_id` if present, else analytical). Idempotent on source_ref.
 - `outbound DISPATCHED → dossier handling cost` — OPT-IN via `wms.handling_rate = {flat?, per_unit?}`; derives handling cost from picked units → analytical `cost_entry`. Idempotent on source_ref.
-- `receipt.posted → dossier.fully_collected` — resolves receipt → allocation → invoice → dossier and signals once a dossier's billed invoices are fully settled; idempotent; signal only (no transition).
+- `receipt.posted` / `receipt.allocated → dossier.fully_collected` — resolves receipt → allocation → invoice → dossier and signals once a dossier's billed invoices are fully settled; idempotent; signal only (no transition).
 
 (`cost_entry.source_ref` added in migration `0463` as the idempotency key for these analytical, non-GL attributions.)
 

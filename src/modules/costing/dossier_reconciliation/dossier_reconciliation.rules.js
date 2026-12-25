@@ -63,20 +63,21 @@ function reasonRequired(line, allowance = DEFAULT_ALLOWANCE) {
 /**
  * One grid row, as the screen and the statement read it.
  *
- * PRE-FILL (Q2 = C, owner answer). Pre-fill from what the system knows, and
- * once postings exist that is `posted_ttc` (what the LEDGER holds for this
- * line) rather than `disbursed` (what cash went out the door). Before the first
- * settlement, nothing writes cost_entry.costing_line_id, so posted is zero and
- * pre-fill falls back to disbursed — which is exactly the hypothesis worth
- * putting in front of a person: "119 250 was disbursed — is that what you
- * spent?". The owner's sentence, unchanged.
+ * PRE-FILL (Q2 = C, owner answer). Pre-fill from what the system knows. A cost
+ * with a paper of its own (`recorded_ttc`: a supplier's bill put on this line) is
+ * known. What was paid out in cash is a hypothesis, the one worth putting in
+ * front of a person: "119 250 was disbursed — is that what you spent?". The
+ * owner's sentence, unchanged. Once the sheet has been settled, what it recorded
+ * (`posted_ttc` less `recorded_ttc`) replaces the hypothesis.
  *
- * HT/TTC (Q4). Posted is stored HT (cost_entry.amount); the grid is TTC end to
- * end. The join grosses HT up using the line's own VAT ratio so both bases
+ * HT/TTC (Q4). The grid is TTC end to end; a cost is recorded as `carriedFor`
+ * says. The join brings what is recorded back to the TTC of the line, so the two
  * never meet in one column.
  *
- * A stored row exists — so a stored ZERO is a real answer, not an absent one,
- * and must not fall back to the pre-fill.
+ * A stored amount somebody typed is the answer, a ZERO included, and must not
+ * fall back to the pre-fill. A stored row is not enough to say so: attaching a
+ * receipt, or writing the day or a reason, stores a row too and says nothing
+ * about the amount (`actual_source` stays DERIVED).
  *
  * A line that was budgeted and never funded AND never posted pre-fills 0, not
  * its budget: it is unused budget, not a saving anybody achieved (Q14).
@@ -86,10 +87,13 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
   const committed = round2(num(row.committed));
   const disbursed = round2(num(row.disbursed));
   const postedTtc = round2(num(row.posted_ttc));
-  const touched = row.line_id !== null && row.line_id !== undefined;
-  const prefill = postedTtc > 0 ? postedTtc : disbursed;
-  const actual = touched ? round2(num(row.actual_ttc)) : prefill;
+  const recorded = round2(num(row.recorded_ttc));
+  const settled = round2(postedTtc - recorded);
+  const typed = row.line_id !== null && row.line_id !== undefined && row.actual_source !== "DERIVED";
+  const actual = typed ? round2(num(row.actual_ttc)) : round2(recorded + (settled > 0 ? settled : disbursed));
   const returned = round2(num(row.returned_amount));
+  // The day the cash left, until somebody gives another.
+  const spentOn = row.spent_on || row.paid_on || null;
   // Computed BEFORE the object literal rather than assigned onto it after.
   // Mutating a returned view hides the fields from every static reader — the
   // response-contract gate among them, which scans object-literal keys to know
@@ -107,8 +111,11 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
     line_no: row.line_no,
     label: row.label,
     item_code: row.item_code || null,
-    item_label: row.item_label || null,
+    item_label_en: row.item_label_en || null,
+    item_label_fr: row.item_label_fr || null,
     container_type_code: row.container_type_code || null,
+    container_type_en: row.container_type_en || null,
+    container_type_fr: row.container_type_fr || null,
     dictionary_item_id: row.dictionary_item_id || null,
     is_disbursement: row.is_disbursement === true,
     qty: num(row.qty),
@@ -119,11 +126,16 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
     committed,
     pending: round2(num(row.pending)),
     disbursed,
-    posted_ht: round2(num(row.posted_ht)),
+    // The part of it a person took as a cash advance, and answers for.
+    advanced: round2(num(row.advanced)),
+    posted: round2(num(row.posted)),
     posted_ttc: postedTtc,
+    recorded_ttc: recorded,
     actual_ttc: actual,
-    actual_source: touched ? row.actual_source : "DERIVED",
-    spent_on: row.spent_on || null,
+    actual_source: typed ? row.actual_source : "DERIVED",
+    spent_on: spentOn,
+    // The books need a day for what this line still has to record.
+    day_missing: !spentOn && Math.abs(round2(actual - postedTtc)) >= 0.005,
     // Positive = under budget, which is the direction a reader expects "good"
     // to point. Negative is the overspend that has to be explained.
     variance,
@@ -131,8 +143,9 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
     reason_group_id: row.reason_group_id || null,
     returned_amount: returned,
     // What the person who took the cash still has to account for. Disbursed
-    // money that is neither evidenced as spent nor handed back.
-    outstanding: round2(disbursed - actual - returned),
+    // money that is neither evidenced as spent nor handed back. What a paper of
+    // its own recorded was never paid with it.
+    outstanding: round2(disbursed - Math.max(0, round2(actual - recorded)) - returned),
     justification_required: justificationRequired,
     document_count: documentCount,
     funded: disbursed > 0,
@@ -147,6 +160,91 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
     updated_at: row.updated_at || null,
     updated_by: row.updated_by || null,
   };
+}
+
+/**
+ * What the holder of a cash advance spent on a line: its whole cost, less what a
+ * supplier's bill or another paper recorded, less what was paid straight from an
+ * account. Settled against the whole cost, an advance looked fully spent as soon
+ * as the file had any bill, and the cash handed back never reached the till.
+ */
+function spentFromAdvance(line) {
+  const paidDirectly = round2(num(line.disbursed) - num(line.advanced));
+  return Math.max(0, round2(num(line.actual_ttc) - num(line.recorded_ttc) - paidDirectly));
+}
+
+/**
+ * Whose cash paid for what. The sheet is written line by line; an advance is held
+ * by a person, through a payment request that says which lines it pays for.
+ * Answers, per request (oldest first), what the books do not hold yet: what its
+ * holder spent, line by line for the accounts, and what they handed back.
+ *
+ *   1. What the books hold comes off first, cash or receipts a holder declared
+ *      themselves as well as an earlier round (delta, never gross). `missing` is
+ *      what they hold and the sheet no longer says.
+ *   2. A line is taken from the requests that paid for it, up to what each paid.
+ *   3. The rest was paid with cash meant for another line.
+ *
+ * Cash handed back goes before what was spent, so it always reaches the till:
+ * what a holder spent beyond their advance came out of their own pocket, and no
+ * advance answers for it. `too_much_back` is cash no advance could have left.
+ */
+function cashByRequest(lines, requests) {
+  const left = lines.map((l) => ({
+    id: l.costing_line_id,
+    spent: spentFromAdvance(l),
+    back: num(l.advanced) > 0 ? round2(num(l.returned_amount)) : 0,
+  }));
+  const out = requests.map((r) => ({
+    ...r, spent: new Map(), back: 0, missing: { spent: 0, back: 0 },
+    own: new Map((r.paid || []).map((p) => [p.costing_line_id, num(p.paid)])),
+  }));
+  const own = (r, l) => num(r.own.get(l.id));
+  const take = (r, l, key, most) => {
+    const n = round2(Math.max(0, Math.min(l[key], most)));
+    l[key] = round2(l[key] - n);
+    r.own.set(l.id, Math.max(0, round2(own(r, l) - n)));
+    return n;
+  };
+  // What the cash of the other requests was meant to pay on a line.
+  const meant = (r, l) => out.reduce((s, q) => (q === r ? s : round2(s + own(q, l))), 0);
+
+  for (const r of out) {
+    for (const [key, held] of [["back", r.returned], ["spent", r.justified]]) {
+      let rest = round2(num(held));
+      for (const l of left) rest = round2(rest - take(r, l, key, Math.min(rest, own(r, l))));
+      for (const l of left) rest = round2(rest - take(r, l, key, Math.min(rest, round2(l[key] - meant(r, l)))));
+      r.missing[key] = rest;
+    }
+  }
+  const place = (r, l, key, reach) => {
+    const n = take(r, l, key, Math.min(reach(r, l), r.open));
+    if (!(n > 0)) return;
+    r.open = round2(r.open - n);
+    if (key === "back") r.back = round2(r.back + n);
+    else r.spent.set(l.id, round2(num(r.spent.get(l.id)) + n));
+  };
+  // What is left over is taken to be the last cash paid out.
+  const newestFirst = [...out].reverse();
+  for (const reach of [own, () => Infinity]) {
+    for (const l of left) for (const r of newestFirst) place(r, l, "back", reach);
+    for (const l of left) for (const r of out) place(r, l, "spent", reach);
+  }
+  return { requests: out, too_much_back: round2(left.reduce((s, l) => s + l.back, 0)) };
+}
+
+/**
+ * What the file carries for a line on which `ttc` was spent (KB §6.7). A charge
+ * paid for the client: all of it, its supplier's VAT included, because the
+ * client pays that back and the file must come out even. A service of ours:
+ * before VAT, which we deduct, by the line's own VAT ratio. A line of 0 implies
+ * no rate, so its amount is read as it is.
+ */
+function carriedFor(line, ttc, decimals) {
+  const net = num(line.net);
+  const gross = num(line.budget_ttc);
+  const ratio = !line.is_disbursement && net > 0 && gross > 0 ? net / gross : 1;
+  return round(num(ttc) * ratio, decimals);
 }
 
 /**
@@ -186,9 +284,17 @@ function actualHt(lines = []) {
  * The third one is keyed `margin` because it IS the file's margin: that is the
  * property name the `dossier.margin` field mask governs (shared/rbac/field-mask),
  * so a role that may not see margins gets null here on every path that masks.
+ *
+ * Neither the first nor the third has an answer before somebody, or a paper, has
+ * said what was spent: a sheet nobody has filled in read "Margin earned", the
+ * whole quoted price, against a cost of nothing.
  */
-function summarise(lines = [], { quotedHt = null } = {}) {
+function summarise(lines = [], { quotedHt = null, sent = false } = {}) {
   const sum = (k) => round2(lines.reduce((s, l) => s + num(l[k]), 0));
+  const anyActual = lines.some((l) => l.actual_source !== "DERIVED" || num(l.posted_ttc) > 0);
+  // Cash a person took, offered as spent until somebody says so. Sending the
+  // sheet to Finance says it for every line.
+  const unconfirmed = sent ? 0 : round2(lines.reduce((s, l) => s + (l.actual_source === "DERIVED" ? spentFromAdvance(l) : 0), 0));
   const totals = {
     budget_ttc: sum("budget_ttc"),
     committed: sum("committed"),
@@ -200,18 +306,18 @@ function summarise(lines = [], { quotedHt = null } = {}) {
     lines_over_budget: lines.filter((l) => l.over_budget).length,
     reasons_missing: lines.filter((l) => l.reason_missing).length,
     proofs_missing: lines.filter((l) => l.proof_missing).length,
+    days_missing: lines.filter((l) => l.day_missing).length,
     // Service-only HT, débours excluded — the one fiscal number (§4.5).
     actual_ht: actualHt(lines),
     // Assigned in the literal for the same reason lineView's flags are: a field
     // the client types and no static reader can see is invisible drift.
     variance: round2(sum("budget_ttc") - sum("actual_ttc")),
     margin_ht:
-      quotedHt === null || quotedHt === undefined
+      quotedHt === null || quotedHt === undefined || !anyActual
         ? null
         : round2(num(quotedHt) - actualHt(lines)),
   };
 
-  const anyActual = lines.some((l) => l.actual_source !== "DERIVED");
   return {
     totals,
     grades: {
@@ -222,12 +328,16 @@ function summarise(lines = [], { quotedHt = null } = {}) {
           : { key: "OVER_BUDGET", label: "Over budget", percent: pct(-totals.variance, totals.budget_ttc) },
       accountability: totals.outstanding > 0
         ? { key: "OUTSTANDING", label: "Cash to account for", amount: totals.outstanding }
-        : { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 },
-      margin: totals.margin_ht === null
+        : unconfirmed > 0
+          ? { key: "UNCONFIRMED", label: "Not confirmed yet", amount: unconfirmed }
+          : { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 },
+      margin: quotedHt === null || quotedHt === undefined
         ? { key: "NO_QUOTE", label: "No accepted quotation", percent: null }
-        : totals.margin_ht >= 0
-          ? { key: "PROFITABLE", label: "Margin earned", percent: pct(totals.margin_ht, quotedHt) }
-          : { key: "LOSS", label: "Below quoted price", percent: pct(-totals.margin_ht, quotedHt) },
+        : !anyActual
+          ? { key: "PENDING", label: "Awaiting inputs", percent: null }
+          : totals.margin_ht >= 0
+            ? { key: "PROFITABLE", label: "Margin earned", percent: pct(totals.margin_ht, quotedHt) }
+            : { key: "LOSS", label: "Loss", percent: pct(-totals.margin_ht, quotedHt) },
     },
   };
 }
@@ -247,7 +357,7 @@ function pct(value, base) {
  * reasons should be told that once, not handed a 422 five times in a row. The
  * caller turns this into a single error whose detail names every line.
  */
-function submissionBlockers(lines = []) {
+function submissionBlockers(lines, { receiptMissing = false } = {}) {
   const blockers = [];
   for (const l of lines) {
     if (l.reason_missing) {
@@ -266,6 +376,18 @@ function submissionBlockers(lines = []) {
         detail: "needs a supporting document",
       });
     }
+    if (l.day_missing) {
+      blockers.push({
+        costing_line_id: l.costing_line_id,
+        label: l.label,
+        kind: "DAY",
+        detail: "needs the day its money left",
+      });
+    }
+  }
+  // Said once: a line that waits for its own document says it already.
+  if (receiptMissing && !blockers.some((b) => b.kind === "PROOF")) {
+    blockers.push({ costing_line_id: null, label: null, kind: "RECEIPT", detail: "needs a receipt for the cash that was spent" });
   }
   return blockers;
 }
@@ -413,5 +535,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, actualHt, pct, round2, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, carriedFor, actualHt, pct, round2, receiptSplit,
 };

@@ -55,7 +55,7 @@ function stubClient({
     async query(text, params) {
       this.queries.push({ text, params });
       if (/FROM dossier_visible d/i.test(text)) return { rows };
-      if (/FROM costing_line cl JOIN costing/i.test(text))
+      if (/FROM costing_line cl\s+JOIN costing/i.test(text))
         return { rows: [{ total: budget }] };
       if (/FROM cost_entry WHERE dossier_id/i.test(text))
         return { rows: [{ total: actual }] };
@@ -195,7 +195,21 @@ describe("the portfolio sheet", () => {
     const q = c.queries.find((x) =>
       /FROM dossier_visible d/i.test(x.text),
     ).text;
-    expect(q).toMatch(/cg\.status = 'APPROVED_LOCKED'/);
+    expect(q).toMatch(/c\.status = 'APPROVED_LOCKED'/);
+  });
+
+  test("planned is what the file will cost, in francs, on the same basis as spent", async () => {
+    // KB §6.7: a charge paid for the client with its supplier's VAT, a charge of
+    // our own before it, at the sheet's own rate. The single file reads the same.
+    const c = stubClient({ rows: ROWS });
+    await service.portfolio(c);
+    await service.reconcileDossier(c, { dossierId: "d1" });
+    const planned = c.queries.map((x) => x.text).filter((t) => /FROM costing_line cl\s+JOIN costing/i.test(t));
+    expect(planned).toHaveLength(2);
+    for (const q of planned) {
+      expect(q).toContain("upstream_vat");
+      expect(q).toContain("exchange_rate_to_xaf");
+    }
   });
 
   test("dossiers with neither a budget nor an actual are excluded", async () => {

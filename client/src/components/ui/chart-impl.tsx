@@ -97,6 +97,18 @@ function ChartLegend({ items }: { items: Array<{ label: string; color: string }>
 const fmt = (formatValue?: (v: number) => string) => (v: number) =>
   formatValue ? formatValue(v) : String(v);
 
+/**
+ * Room for the figures of the left axis. Counts need little; an amount too long
+ * for its gutter breaks over two lines, and the top one then leaves the picture
+ * ("1,800,000 XAF"). The axis ends a little above the highest value, hence the
+ * quarter added before measuring.
+ */
+function gutter(values: number[], formatValue?: (v: number) => string) {
+  if (!formatValue) return 48;
+  const ends = [Math.max(0, ...values), Math.min(0, ...values)].map((v) => formatValue(Math.round(v * 1.25)));
+  return Math.max(84, Math.ceil(Math.max(...ends.map((s) => s.length)) * 6.2) + 12);
+}
+
 /* ─── grouped bars (spend by line) ──────────────────────────────────────── */
 
 export function SeriesBarsChart({
@@ -147,9 +159,7 @@ export function SeriesBarsChart({
             tick={AXIS_TICK}
             axisLine={false}
             tickLine={false}
-            // Counts need little room on a phone; formatted money keeps the
-            // wider gutter used by reconciliation charts.
-            width={formatValue ? 84 : 48}
+            width={gutter(data.flatMap((p) => series.map((s) => p.values[s.key] ?? 0)), formatValue)}
           />
           <RTooltip
             cursor={{ fill: CHART_INK.cursor }}
@@ -244,7 +254,7 @@ export function WaterfallChart({
         <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
           <CartesianGrid stroke={CHART_INK.grid} vertical={false} />
           <XAxis dataKey="label" tickFormatter={short} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-          <YAxis tickFormatter={fmt(formatValue)} tick={AXIS_TICK} axisLine={false} tickLine={false} width={84} />
+          <YAxis tickFormatter={fmt(formatValue)} tick={AXIS_TICK} axisLine={false} tickLine={false} width={gutter(rows.flatMap((r) => [r.base, r.base + r.span]), formatValue)} />
           <RTooltip cursor={{ fill: CHART_INK.cursor }} content={<WaterfallTip formatValue={formatValue} />} />
           <ReferenceLine y={0} stroke={CHART_INK.grid} />
           <Bar dataKey="base" stackId="wf" fill="transparent" isAnimationActive={false} />
@@ -316,7 +326,7 @@ export function TrendChart({
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
           <CartesianGrid stroke={CHART_INK.grid} vertical={false} />
           <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-          <YAxis allowDecimals={!counts} tickFormatter={fmt(formatValue)} tick={AXIS_TICK} axisLine={false} tickLine={false} width={84} />
+          <YAxis allowDecimals={!counts} tickFormatter={fmt(formatValue)} tick={AXIS_TICK} axisLine={false} tickLine={false} width={gutter(data.flatMap((p) => [p.value, p.benchmark ?? 0]), formatValue)} />
           <RTooltip cursor={{ fill: CHART_INK.cursor }} content={<ChartTip formatValue={formatValue} />} />
           <Area
             name={valueLabel}

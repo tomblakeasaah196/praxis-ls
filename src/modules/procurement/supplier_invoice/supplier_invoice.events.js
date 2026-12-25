@@ -6,6 +6,8 @@ module.exports = {
   UPDATED: "supplier_invoice.updated",
   ARCHIVED: "supplier_invoice.archived",
   MATCHED: "supplier_invoice.matched",
+  SUBMITTED: "supplier_invoice.submitted",
+  REJECTED: "supplier_invoice.rejected",
   POSTED: "supplier_invoice.posted",
   PAID: "supplier_invoice.paid",
   REVERSED: "supplier_invoice.reversed",

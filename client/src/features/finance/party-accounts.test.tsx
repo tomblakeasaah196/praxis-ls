@@ -33,7 +33,10 @@ const h = vi.hoisted(() => ({
   payAdvance: vi.fn(),
   createReceipt: vi.fn(),
   postReceipt: vi.fn(),
+  allocateReceipt: vi.fn(),
   totals: {} as Record<string, unknown>,
+  /** What is left to credit on the invoice a note takes back. */
+  credit: null as Record<string, unknown> | null,
   /** The days the books cannot take. */
   closed: {} as Record<string, unknown>,
   /** Why the figures cannot be read, when they cannot. */
@@ -50,10 +53,12 @@ vi.mock("@/lib/finance-api", async (importOriginal) => ({
   payAdvance: h.payAdvance,
   createReceipt: h.createReceipt,
   postReceipt: h.postReceipt,
+  allocateReceipt: h.allocateReceipt,
   getInvoiceTotals: async (_id: string, day: string) => {
     if (h.refusal) throw h.refusal;
     return { ...h.totals, books: h.closed[day] ?? null };
   },
+  getCreditNoteTotals: async (_id: string, day: string) => ({ ...h.totals, unnamed: [], books: h.closed[day] ?? null, credit: h.credit }),
 }));
 
 const access = {
@@ -90,8 +95,9 @@ const show = (ui: React.ReactElement, routes: Record<string, RouteFixture> = ROU
 beforeEach(() => {
   vi.clearAllMocks();
   fixtures.current = { routes: ROUTES };
-  for (const fn of [h.createCreditNote, h.postCreditNote, h.submitInvoice, h.payAdvance, h.createReceipt, h.postReceipt]) fn.mockResolvedValue({});
+  for (const fn of [h.createCreditNote, h.postCreditNote, h.submitInvoice, h.payAdvance, h.createReceipt, h.postReceipt, h.allocateReceipt]) fn.mockResolvedValue({});
   h.closed = {};
+  h.credit = null;
   h.refusal = null;
   h.totals = { totals: { subtotal_ht: 100000, disbursement_total: 0, tax_total: 19250, total: 119250 }, advance_applied: 0, net_due: 119250, line_count: 1, missing: [] };
 });
@@ -174,12 +180,49 @@ describe("a credit note", () => {
     expect(h.createCreditNote.mock.calls[0][0]).toMatchObject({ entity_id: ENTITY, client_id: CLIENT, dossier_id: FILE });
   });
 
-  it("is posted under its own id", async () => {
-    const { CreditNotePostForm } = await import("./credit-note-forms");
-    const user = userEvent.setup();
-    show(<CreditNotePostForm creditNote={{ invoice_id: NOTE, entity_id: ENTITY, status: "DRAFT" }} onClose={() => {}} onPosted={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "Post Credit Note" }));
-    await waitFor(() => expect(h.postCreditNote).toHaveBeenCalledWith(NOTE, expect.objectContaining({ entry_date: expect.any(String) })));
+  /** E2E-100: it was posted blind, without its totals nor a word about a closed month. */
+  describe("to post", () => {
+    const open = async () => {
+      const { CreditNotePostForm } = await import("./credit-note-forms");
+      const onEdit = vi.fn();
+      show(<CreditNotePostForm creditNote={{ invoice_id: NOTE, entity_id: ENTITY, status: "DRAFT" }} onClose={() => {}} onPosted={() => {}} onEdit={onEdit} />);
+      return { onEdit, user: userEvent.setup(), post: screen.getByRole("button", { name: "Post Credit Note" }) };
+    };
+
+    it("shows what it comes to and what its invoice has left to credit, then posts it under its own id", async () => {
+      h.credit = { number: "DEMO-INV-2026-0012", currency: "XAF", total: 119250, open: 159250, above: false };
+      const { user, post } = await open();
+      expect((await screen.findByText("Total TTC")).nextElementSibling).toHaveTextContent(/119[,\s]250/);
+      expect(screen.getByText("VAT").nextElementSibling).toHaveTextContent(/19[,\s]250/);
+      expect(screen.getByText("Left to credit on DEMO-INV-2026-0012").nextElementSibling).toHaveTextContent(/159[,\s]250/);
+      await user.click(post);
+      await waitFor(() => expect(h.postCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
+    });
+
+    it("says it takes back more than its invoice has left, and opens the draft", async () => {
+      h.credit = { number: "DEMO-INV-2026-0012", currency: "XAF", total: 119250, open: 87700, above: true };
+      const { user, post, onEdit } = await open();
+      expect(await screen.findByText(/^This credit note comes to 119[,\s]250 XAF with its VAT, and only 87[,\s]700 XAF of DEMO-INV-2026-0012 is left to credit/)).toBeInTheDocument();
+      expect(post).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Edit Draft" }));
+      expect(onEdit).toHaveBeenCalledWith(NOTE);
+    });
+
+    it("says the books cannot take its date, with the first day they can", async () => {
+      const { user, post } = await open();
+      await screen.findByText("Total TTC");
+      const day = screen.getByRole("textbox", { name: /credit note date/i });
+      h.closed = { "2026-11-15": { day: "2026-11-15", reason: "NO_MONTH", first_open: "2027-01-01" } };
+      await user.clear(day);
+      await user.type(day, "15/11/2026");
+      await user.tab();
+      expect(await screen.findByText("The books have no month for 15/11/2026. The first open month starts on 01/01/2027.")).toBeInTheDocument();
+      expect(post).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Use 01/01/2027" }));
+      await waitFor(() => expect(post).toBeEnabled());
+      await user.click(post);
+      await waitFor(() => expect(h.postCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: "2027-01-01" }));
+    });
   });
 });
 
@@ -351,28 +394,99 @@ describe("money received", () => {
     expect(form.getByRole("combobox", { name: /operations file/i })).toBeInTheDocument();
   });
 
-  it("a receipt names who paid, and is posted for the only company there is", async () => {
+  const RECEIPT = {
+    receipt_id: NOTE, client_id: CLIENT, client_name: "Example Trading", method: "BANK", treasury_account_id: BANK, account_label: "Main bank", entity_name: "Demo Freight SARL",
+    amount: 50000, received_on: "2026-12-15", status: "DRAFT", left_to_use: 0,
+  };
+  async function receipts(row: Record<string, unknown> = {}, routes: Record<string, RouteFixture> = {}) {
     const { ReceivablesPage } = await import("./receivables");
-    const user = userEvent.setup();
-    show(<ReceivablesPage />, {
-      ...ROUTES,
-      "/receivables": [{ receipt_id: NOTE, client_id: CLIENT, method: "BANK", amount: 50000, received_on: "2026-12-15", status: "DRAFT" }],
-    });
+    show(<ReceivablesPage />, { ...ROUTES, "/receivables": [{ ...RECEIPT, ...row }], ...routes });
+    return userEvent.setup();
+  }
+
+  it("a receipt names who paid, and is posted on the day it was received without asking whose books", async () => {
+    const user = await receipts();
 
     await user.click(await screen.findByRole("button", { name: "New Receipt" }));
     const create = await screen.findByRole("dialog");
     await user.type(within(create).getByRole("textbox", { name: /amount/i }), "50000");
-    await untilOffered(within(create).getByRole("combobox", { name: /receiving account/i }), BANK);
-    choose(within(create).getByRole("combobox", { name: /receiving account/i }), BANK);
+    // The only bank there is, is the one it went to.
+    await waitFor(() => expect(within(create).getByRole("combobox", { name: /receiving account/i })).toHaveTextContent("Main bank"));
     expect(within(create).getByRole("button", { name: "Create Receipt" })).toBeDisabled();
     await untilOffered(within(create).getByRole("combobox", { name: /client/i }), CLIENT);
     choose(within(create).getByRole("combobox", { name: /client/i }), CLIENT);
     await user.click(within(create).getByRole("button", { name: "Create Receipt" }));
-    await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 50000 })));
+    await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 50000, treasury_account_id: BANK })));
 
     await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
-    const post = await screen.findByRole("dialog");
-    await user.click(await within(post).findByRole("button", { name: "Post Receipt" }));
-    await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, expect.objectContaining({ entity_id: ENTITY })));
+    const post = within(await screen.findByRole("dialog"));
+    expect(post.getByText("Main bank")).toBeInTheDocument();
+    expect(post.queryByRole("combobox", { name: /entity/i })).not.toBeInTheDocument();
+    await user.click(post.getByRole("button", { name: "Post Receipt" }));
+    await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, { entity_id: undefined, entry_date: "2026-12-15", source_doc_ref: undefined }));
+  });
+
+  it("a receipt of a closed month is posted on the first day that can be used, once somebody agrees", async () => {
+    h.postReceipt.mockRejectedValueOnce(new ApiError("PERIOD_NOT_OPEN", "The server's own words.", 422, { books: { day: "2026-12-15", reason: "CLOSED", first_open: "2027-01-01" } } as never));
+    const user = await receipts();
+    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    const post = within(await screen.findByRole("dialog"));
+    await user.click(post.getByRole("button", { name: "Post Receipt" }));
+    expect(await post.findByText("The month of 15/12/2026 is closed in the books. The next open month starts on 01/01/2027.")).toBeInTheDocument();
+    expect(post.getByRole("button", { name: "Post Receipt" })).toBeDisabled();
+    await user.click(post.getByRole("button", { name: /01\/01\/2027/ }));
+    await user.click(post.getByRole("button", { name: "Post Receipt" }));
+    await waitFor(() => expect(h.postReceipt).toHaveBeenLastCalledWith(NOTE, expect.objectContaining({ entry_date: "2027-01-01" })));
+  });
+
+  it("cash that names no till is asked for its company only when there are several", async () => {
+    const user = await receipts({ method: "CASH", treasury_account_id: null, account_label: null, entity_name: null }, {
+      "/entities": [...ROUTES["/entities"], { entity_id: OTHER_ENTITY, legal_name: "Demo Warehouse SARL", code: "DWH" }],
+    });
+    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    const post = within(await screen.findByRole("dialog"));
+    const company = await post.findByRole("combobox", { name: /entity/i });
+    expect(post.getByRole("button", { name: "Post Receipt" })).toBeDisabled();
+    choose(company, OTHER_ENTITY);
+    await user.click(post.getByRole("button", { name: "Post Receipt" }));
+    await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, expect.objectContaining({ entity_id: OTHER_ENTITY })));
+  });
+
+  describe("before its invoice was made", () => {
+    const POSTED = { status: "POSTED_LOCKED", amount: 20000, left_to_use: 20000, doc_number: "DEMO-REC-2026-0003" };
+    const use = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click((await screen.findAllByRole("button", { name: "Use on an Invoice" }))[0]);
+      return within(await screen.findByRole("dialog"));
+    };
+
+    it("is used on an invoice made afterwards, for as much as both can take", async () => {
+      const owes = (n: string, doc: string, outstanding: number) => ({ invoice_id: id(n), doc_number: doc, invoice_date: "2026-12-20", outstanding });
+      const user = await receipts(POSTED, {
+        [`/receivables/${NOTE}`]: { ...RECEIPT, ...POSTED, allocations: [], open_invoices: [owes("1", "DEMO-INV-2026-0014", 8000), owes("2", "DEMO-INV-2026-0015", 319250)] },
+      });
+      const form = await use(user);
+      expect(form.getByText("DEMO-REC-2026-0003 · Example Trading · 20,000 XAF left on this receipt")).toBeInTheDocument();
+      const invoice = await form.findByRole("combobox", { name: /invoice/i });
+      expect(form.getByRole("button", { name: "Use This Amount" })).toBeDisabled();
+      choose(invoice, id("1"));
+      expect(form.getByRole("textbox", { name: /amount to use/i })).toHaveValue("8,000");
+      choose(invoice, id("2"));
+      expect(form.getByRole("textbox", { name: /amount to use/i })).toHaveValue("20,000");
+      await user.click(form.getByRole("button", { name: "Use This Amount" }));
+      await waitFor(() => expect(h.allocateReceipt).toHaveBeenCalledWith(NOTE, { invoice_id: id("2"), amount: 20000 }));
+    });
+
+    it("waits when the client has no unpaid invoice yet", async () => {
+      const user = await receipts(POSTED, { [`/receivables/${NOTE}`]: { ...RECEIPT, ...POSTED, allocations: [], open_invoices: [] } });
+      const form = await use(user);
+      expect(await form.findByText("The money stays in the client's favour. Once their next invoice is posted, you can use it here.")).toBeInTheDocument();
+      expect(form.queryByRole("button", { name: "Use This Amount" })).not.toBeInTheDocument();
+    });
+
+    it("is not offered on a receipt whose money is all on invoices", async () => {
+      await receipts({ ...POSTED, left_to_use: 0 });
+      expect((await screen.findAllByText("DEMO-REC-2026-0003")).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
+    });
   });
 });

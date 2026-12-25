@@ -2,9 +2,9 @@
  * What a compliance flag is about, in the reader's language: the server says it
  * in English (compliance_flag.labels.js), and the page and its cards draw it.
  */
+import type { BoardFlag } from "@/lib/compliance-api";
 import { documentTypeName } from "@/lib/names";
-import { num } from "@/lib/format";
-import { screenLang, tr, tv } from "@/lib/i18n";
+import { screenLang } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 
 /** The rules whose title is the name of a document (compliance_flag.labels.js DOCUMENT_RULES). */
@@ -20,20 +20,9 @@ export const flagTitle = (f: { rule_key: string; title: string }): string =>
 export const recordTitle = (r: { entity_ref: string; name: string }): string =>
   BY_NAME.test(r.entity_ref) ? r.name : serverWords(r.name);
 
-/**
- * What the rule adds to the title. The finance rules write theirs for the
- * record they scanned ("... on dossier 163df389-..., expected source:
- * GOVERNMENT_AUTHORITY"): in French it is what a person can use of it, the item
- * of the dictionary, what it asks for and the amount.
- */
-export function flagDetail(f: { rule_key: string; detail: string | null }): string | null {
-  if (!f.detail || screenLang() !== "fr") return f.detail;
-  if (f.rule_key === "disbursement.tax_violation") return null; // the title says it all
-  const [, amount] = /\((\d[\d.]*)\)/.exec(f.detail) ?? [];
-  const sum = amount ? tv("Amount: {{amount}}.", { amount: num(amount) }) : "";
-  if (f.rule_key === "cost_entry.missing_proof" || f.rule_key === "regie.aged_unjustified") return sum || null;
-  if (!f.rule_key.startsWith("dictionary.proof_missing.")) return serverWords(f.detail);
-  const [code] = /^#\w+/.exec(f.detail) ?? [];
-  const asks = f.detail.includes("always requires a receipt") ? tr("A receipt is always required.") : tr("A written justification is required.");
-  return [code && tv("Dictionary item {{code}}.", { code }), asks, sum].filter(Boolean).join(" ");
+/** What the rule adds to the title: the server's own sentence. One about a charge names it in English first. */
+export function flagDetail({ detail, charge }: Pick<BoardFlag, "detail" | "charge">): string | null {
+  if (!detail || screenLang() !== "fr") return detail;
+  const { label_en: en, label_fr: fr } = charge ?? {};
+  return serverWords(en && fr && detail.startsWith(en) ? fr + detail.slice(en.length) : detail);
 }

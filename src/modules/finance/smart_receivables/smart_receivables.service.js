@@ -1,7 +1,8 @@
 /**
  * Smart Receivables (MOD-52, KB §8) — receipts, FIFO allocation, ageing, dunning.
  * Lifecycle: createDraft → post (allocate + Dr cash / Cr the client's own account
- * + capture). Ageing and reminder planning are read-only. Business rules (dunning policy, default
+ * + capture) → allocate (what is left, on an invoice made afterwards). Ageing and
+ * reminder planning are read-only. Business rules (dunning policy, default
  * cash accounts) come from tenant settings. All SQL is in the repo.
  */
 "use strict";
@@ -13,11 +14,13 @@ const { ageingBuckets, planAllocation, dunningFor, daysOverdue, round2 } = requi
 const journalEntry = require("../journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
 const numbering = require("../../../services/documents/numbering.service");
-const { lockForPost } = require("../../../services/documents/lock-document");
+const { lockDocument, lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
 const { getSetting } = require("../../../shared/config/settings");
+const { atomically } = require("../../../shared/db/tx");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const { decimalsSettling } = require("../../../shared/finance/currency-decimals");
+const { moneyText } = require("../../../shared/text/figures");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
@@ -41,11 +44,13 @@ async function createDraft(client, { clientId = null, method = "BANK", treasuryA
   const owed = await repo.openInvoices(client, { clientId });
   const amount = round(typed, await decimalsSettling(client, null, owed.map((i) => i.outstanding)));
   if (!(amount > 0)) throw nothingPaid();
+  const account = treasuryAccountId ? await repo.treasuryAccount(client, treasuryAccountId) : null;
+  const day = receivedOn || (await numbering.companyToday(client, account && account.entity_id));
   await client.query("BEGIN");
   try {
     const receipt = await repo.insertReceipt(client, {
       client_id: clientId, method, treasury_account_id: treasuryAccountId, amount,
-      received_on: receivedOn || new Date().toISOString().slice(0, 10), status: "DRAFT",
+      received_on: day, status: "DRAFT",
     });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(receipt.receipt_id), after: receipt });
     await client.query("COMMIT");
@@ -53,13 +58,20 @@ async function createDraft(client, { clientId = null, method = "BANK", treasuryA
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function cashCoaFor(client, receipt) {
-  if (receipt.treasury_account_id) {
-    const coa = await repo.treasuryCoa(client, receipt.treasury_account_id);
-    if (coa) return coa;
+/**
+ * Whose books a receipt goes into. The account the money landed in belongs to
+ * one company, so nobody is asked (E2E-99); cash that names no till is the only
+ * company's, or that of the one who posts it.
+ */
+async function companyPaid(client, { account, entityId }) {
+  if (account && entityId && entityId !== account.entity_id) {
+    throw new AppError("ENTITY_MISMATCH", "This money landed on another company's account. Post the receipt in that company's books.", 422);
   }
-  return accountFor(client, CASH_ROLE[receipt.method] || "treasury");
+  const found = (account && account.entity_id) || entityId || (await repo.onlyCompany(client));
+  if (!found) throw new AppError("ENTITY_REQUIRED", CHOOSE_COMPANY, 422, { entity_id: [CHOOSE_COMPANY] });
+  return found;
 }
+const CHOOSE_COMPANY = "Choose the company that received the money.";
 
 /**
  * What the receipt credits (E2E-77). The money paid for an invoice goes to the
@@ -82,18 +94,25 @@ async function creditLines(client, { clientId, plan, invoices }) {
  * OBS L2. Cash arriving is the event a finance team reconciles against a bank statement. It was invisible.
  */
 async function post(client, opts) {
-  const { receiptId, entityId, entryDate } = opts;
+  const { receiptId } = opts;
   return withMoneyLog(
     "receipt.posted",
-    (out) => ({ doc: receiptId, receipt_id: receiptId, entity_id: entityId, entry_date: entryDate, entry_id: out && out.entry ? out.entry.entry_id : null }),
+    (out) => {
+      const { entry_id: entryId = null, entity_id: entityId = opts.entityId, entry_date: entryDate = opts.entryDate } = (out && out.entry) || {};
+      return { doc: receiptId, receipt_id: receiptId, entity_id: entityId, entry_date: entryDate, entry_id: entryId };
+    },
     () => postCore(client, opts),
   );
 }
 
-async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, actor = {}, ip = null }) {
+/** `entityId` and `entryDate` need no answer: the account says the company, and the receipt the day (E2E-99). */
+async function postCore(client, { receiptId, entityId: named = null, entryDate: chosen = null, sourceDocRef, actor = {}, ip = null }) {
   const receipt = await repo.getReceipt(client, receiptId);
   if (!receipt) throw new AppError("NOT_FOUND", "Receipt not found", 404);
   if (receipt.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT receipt can be posted", 422);
+  const account = receipt.treasury_account_id ? await repo.treasuryAccount(client, receipt.treasury_account_id) : null;
+  const entityId = await companyPaid(client, { account, entityId: named });
+  const entryDate = chosen || receipt.received_on;
 
   await client.query("BEGIN");
   try {
@@ -104,16 +123,16 @@ async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, 
     if (!receipt.client_id) {
       throw new AppError("CLIENT_REQUIRED", "This receipt names no client. Record it again and choose who paid.", 422);
     }
-    // DATA 5.3: LOCK the open invoices before planning the allocation. This is
-    // the only caller that WRITES allocations; the read-only callers below
+    // DATA 5.3: LOCK the open invoices before planning the allocation. Posting
+    // and `allocate` WRITE allocations; the read-only callers below
     // deliberately do not lock. Two concurrent receipts for one client used to
     // both see the same open invoices, both FIFO-allocate, and both commit —
     // over-allocating an invoice past its value, which makes `outstanding`
     // negative and then hides the invoice from ageing and dunning entirely,
     // because openInvoices filters `outstanding > 0`.
-    const openInv = await repo.openInvoices(client, { clientId: receipt.client_id, forUpdate: true });
+    const openInv = await repo.openInvoices(client, { clientId: receipt.client_id, entityId, forUpdate: true });
     const plan = planAllocation(receipt.amount, openInv);
-    const cashCoa = await cashCoaFor(client, receipt);
+    const cashCoa = account ? account.coa_code : await accountFor(client, CASH_ROLE[receipt.method] || "treasury");
 
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
@@ -139,6 +158,51 @@ async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, 
     return { receipt: updated, entry, doc_number: number, allocation: plan };
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
+
+/**
+ * Money received before its invoice was made: what a posted receipt has left is
+ * set against one of the client's invoices (E2E-98). `amount` is as much as both
+ * can take when nobody says.
+ *
+ * It sits on the client's own account already, and so does the invoice, so
+ * nothing is posted. Only a client merged into another has the two on different
+ * accounts: the money then moves to the invoice's, and both close.
+ */
+async function allocate(client, { receiptId, invoiceId, amount: typed = null, actor = {}, ip = null }) {
+  return atomically(client, async () => {
+    const receipt = await lockDocument(client, "payment_receipt", receiptId);
+    if (receipt.status !== "POSTED_LOCKED") throw new AppError("RECEIPT_NOT_POSTED", "Post this receipt first. What it has left can then be used on an invoice.", 422);
+    const { left_to_use: left } = await repo.receiptInFull(client, receiptId);
+    if (!(left > 0)) throw new AppError("RECEIPT_USED_UP", "Nothing is left on this receipt: all of it is on invoices already.", 422);
+    const entityId = await repo.companyOfEntry(client, receipt.entry_id);
+    const open = await repo.openInvoices(client, { clientId: receipt.client_id, entityId, forUpdate: true });
+    const invoice = open.find((i) => i.invoice_id === invoiceId);
+    if (!invoice) throw new AppError("INVOICE_NOT_OPEN", CHOOSE_INVOICE, 422, { invoice_id: [CHOOSE_INVOICE] });
+
+    const owed = Number(invoice.outstanding);
+    const amount = typed === null || typed === undefined ? Math.min(left, owed) : round(typed, await decimalsSettling(client, null, [left, owed]));
+    if (!(amount > 0)) throw nothingPaid();
+    if (amount > left) throw new AppError("ALLOCATION_TOO_HIGH", `Only ${moneyText(left)} is left on this receipt.`, 422);
+    if (amount > owed) throw new AppError("ALLOCATION_TOO_HIGH", `Only ${moneyText(owed)} is still to pay on ${invoice.doc_number}.`, 422);
+
+    const from = await repo.accountOfWhatIsLeft(client, { receiptId, entryId: receipt.entry_id });
+    const to = await partyAccounting.settlingAccount(client, { kind: "client", partyId: receipt.client_id, entryId: invoice.entry_id });
+    if (from && from !== to) {
+      await journalEntry.buildAndInsert(client, {
+        journalCode: "OD", entityId, entryDate: await numbering.companyToday(client, entityId),
+        description: `Receipt ${receipt.doc_number || ""} used on invoice ${invoice.doc_number}`.replace("  ", " "), sourceDocRef: ref(receiptId), source: "SYSTEM_RULE",
+        lines: [{ account_code: from, debit: amount, credit: 0 }, { account_code: to, debit: 0, credit: amount }],
+        validate: true, actor, ip,
+      });
+    }
+    await repo.insertAllocation(client, { receipt_id: receiptId, invoice_id: invoiceId, amount });
+    const used = { invoice_id: invoiceId, amount };
+    await emitEvent(client, { eventTypeKey: events.ALLOCATED, moduleKey: events.MODULE, entityRef: ref(receiptId), actorUserId: actor.user_id || null, payload: used });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.ALLOCATED, moduleKey: events.MODULE, entityRef: ref(receiptId), after: used });
+    return get(client, receiptId);
+  });
+}
+const CHOOSE_INVOICE = "Choose an unpaid invoice of the client who paid.";
 
 /** Ageing report — outstanding open invoices bucketed by overdue age. */
 async function ageing(client, { clientId = null, asOf = null } = {}) {
@@ -201,10 +265,16 @@ async function reminders(client, { asOf = null } = {}) {
   return { as_of: at, count: due.length, reminders: due };
 }
 
+/** A receipt with the invoices it paid and, while something is left of it, those it can still go to. */
 async function get(client, id) {
-  const receipt = await repo.getReceipt(client, id);
+  const receipt = await repo.receiptInFull(client, id);
   if (!receipt) return null;
   receipt.allocations = await repo.allocationsForReceipt(client, id);
+  receipt.open_invoices = [];
+  if (receipt.left_to_use > 0) {
+    const open = await repo.openInvoices(client, { clientId: receipt.client_id, entityId: await repo.companyOfEntry(client, receipt.entry_id) });
+    receipt.open_invoices = open.map(({ invoice_id, doc_number, invoice_date, outstanding }) => ({ invoice_id, doc_number, invoice_date, outstanding }));
+  }
   return receipt;
 }
 
@@ -215,4 +285,4 @@ const listPaged = (client, q) =>
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, q) => (await listPaged(client, q)).rows;
 
-module.exports = { createDraft, post, ageing, overdue, reminders, get, list, listPaged };
+module.exports = { createDraft, post, allocate, ageing, overdue, reminders, get, list, listPaged };

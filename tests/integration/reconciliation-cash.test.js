@@ -1,0 +1,372 @@
+"use strict";
+
+/**
+ * The cash a person took for an operations file, settled against a REAL ledger.
+ *
+ * A file is paid for in three ways: cash handed to a person, a transfer from an
+ * account, and a supplier's bill. Only the first is theirs to account for. The
+ * settlement used to set the advances against the whole cost of the file, so as
+ * soon as it had a bill or a transfer the advance looked spent to the last franc
+ * and the cash handed back never reached the till (25/12/2026).
+ *
+ *   1. THE CASH IS TOLD APART from what a bill recorded and an account paid.
+ *   2. EVERY INSTALMENT of the advance is accounted for, not the first alone.
+ *   3. EACH HOLDER answers for the lines their own cash paid for.
+ *   4. WHAT IS HANDED BACK is on the till's own account, the day it comes back,
+ *      once: cash a holder already brought back is not counted a second time.
+ *   5. A COST PUT ON A LINE somebody had filled in is added to it when what they
+ *      typed cannot hold it, and left alone when it can.
+ *   6. WHAT IS MISSING (a receipt, a day) is asked for before the sheet leaves
+ *      Operations, never by a refusal when Finance settles it.
+ *   7. A RECEIPT ON THE SHEET answers the reminder the payment request raised and
+ *      stays on the cost it proves. Neither the settlement nor the morning check
+ *      asks for it again.
+ *
+ * Everything happens inside one transaction that is rolled back. Runs only with
+ * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
+ * with its journals and an OPEN period covering today), as CI's `migrations`
+ * job sets them; skipped otherwise, like every suite in this directory.
+ */
+
+const { nested } = require("./helpers/nested-transaction");
+
+const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
+const d = hasDb ? describe : describe.skip;
+
+d("settling the cash of an operations file (real Postgres)", () => {
+  const ENTITY = process.env.TEST_ENTITY_ID;
+  const today = new Date().toISOString().slice(0, 10);
+  const tag = `${Date.now()}`.slice(-7);
+  const actor = { user_id: null };
+  const till = {};
+  const bank = {};
+
+  let pool;
+  let raw;
+  let c;
+  let svc;
+  let pass; // our own cost, paid in cash
+  let port; // paid for the client, on a supplier's bill
+  let truck; // paid for the client, by transfer
+
+  const one = async (sql, params = []) => (await c.query(sql, params)).rows[0];
+
+  async function isolated(fn) {
+    await raw.query("SAVEPOINT one_case");
+    try {
+      await fn();
+    } finally {
+      await raw.query("ROLLBACK TO SAVEPOINT one_case");
+    }
+  }
+
+  async function charge(name, direction, [debit, vat]) {
+    const disbursement = direction === "DISBURSEMENT";
+    const { dictionary_item_id: id } = await one(
+      `INSERT INTO dictionary_item (code, label_en, label_fr, direction, category, subcategory, unit_of_measure, is_disbursement, is_billable, is_active, currency)
+       VALUES ($1, $2, $2, $3, 'service', 'DOCUMENTATION', 'UNIT', $4, $4, true, 'XAF') RETURNING dictionary_item_id`,
+      [`#C${name.slice(0, 2).toUpperCase()}${tag}`, `${name} ${tag}`, direction, disbursement],
+    );
+    await c.query(
+      `INSERT INTO posting_rule (dictionary_item_id, applies_context, debit_account, credit_account, tax_code_id, is_disbursement)
+       SELECT $1, 'purchase', $2, '4011', (SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id
+         WHERE j.country_code = 'CM' AND tc.code = $3 AND tc.effective_to IS NULL), $4`,
+      [id, debit, vat, disbursement],
+    );
+    return id;
+  }
+
+  /** A file whose approved costing holds the three charges. */
+  async function newFile() {
+    const n = `${tag}${Math.floor(Math.random() * 1e6)}`;
+    const { client_id: clientId } = await one(
+      "INSERT INTO client_master (name, legal_name, name_norm, ref, registration_status, payment_terms_days) VALUES ($1,$1,lower($1),$2,'DRAFT',30) RETURNING client_id",
+      [`Example Imports ${n}`, `K-${n}`],
+    );
+    const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`K-${n}`, ENTITY, clientId]);
+    const costing = await svc.costings.createDraft(c, {
+      data: { dossier_id: dossierId, lines: [
+        { dictionary_item_id: pass, label: "Gate pass", qty: 1, unit_cost: 30000, is_disbursement: false },
+        { dictionary_item_id: port, label: "Port", qty: 1, unit_cost: 50000, is_disbursement: true, upstream_vat_rate_percent: 19.25 },
+        { dictionary_item_id: truck, label: "Truck", qty: 1, unit_cost: 40000, is_disbursement: true },
+      ] }, actor,
+    });
+    await c.query("UPDATE costing SET status = 'APPROVED_LOCKED' WHERE costing_id = $1", [costing.costing_id]);
+    const step = { dossierId, actor };
+    const lines = (await svc.sheet.sheetFor(c, step)).lines;
+    const lineOf = (item) => lines.find((l) => l.dictionary_item_id === item);
+    return { dossierId, costingId: costing.costing_id, step, lineOf };
+  }
+
+  /** Money asked for on a budget line, approved, and paid out in the parts given. */
+  async function paid(file, item, parts, { isCashAdvance, from }) {
+    const line = file.lineOf(item);
+    const total = parts.reduce((s, n) => s + n, 0);
+    const request = await svc.requests.createDraft(c, {
+      dossierId: file.dossierId, costingId: file.costingId, category: "OPS", beneficiary: "A. Holder",
+      disbursementMethod: "CASH", isCashAdvance, actor,
+      lines: [{ costing_line_id: line.costing_line_id, dictionary_item_id: item, label: line.label, qty: 1, unit_cost: total, is_disbursement: line.is_disbursement }],
+    });
+    const id = request.cash_request_id;
+    for (const to of ["SUBMITTED", "VALIDATED", "APPROVED"]) await svc.requests.transition(c, { id, to, entityId: ENTITY, actor });
+    for (const amount of parts) await svc.requests.disburse(c, { id, amount, entryDate: today, treasuryAccountId: from.treasury_account_id, actor });
+    return id;
+  }
+
+  /** The supplier's bill for the port, posted, and the cost it puts on the file. */
+  async function portBill(file) {
+    const { supplier_id: supplierId } = await one(
+      `INSERT INTO supplier_master (name, legal_name, entity_id, registration_status, verification_status, avl_status)
+       VALUES ($1, $1, $2, 'ACTIVE', 'VERIFIED', 'APPROVED') RETURNING supplier_id`,
+      [`Example Supplies ${tag}${Math.random()}`, ENTITY],
+    );
+    const draft = await svc.bills.createDraft(c, {
+      entityId: ENTITY, supplierId, dossierId: file.dossierId, actor,
+      lines: [{ dictionary_item_id: port, label: "Port", qty: 1, unit_price: 50000, vat_amount: 9625 }],
+    });
+    const { supplier_invoice: bill } = await svc.bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });
+    await svc.costsIn.run(c, { entity_ref: `supplier_invoice:${bill.supplier_invoice_id}` });
+    const { unaccounted } = await svc.sheet.sheetFor(c, file.step);
+    return unaccounted[0].cost_entry_id;
+  }
+
+  async function receiptOn(file, item) {
+    const { doc_id: docId } = await one(
+      "INSERT INTO document_vault (storage_path, doc_type, status, dossier_id) VALUES ('test://receipt', 'RECEIPT', 'VERIFIED', $1) RETURNING doc_id", [file.dossierId]);
+    return svc.sheet.attachDocument(c, { ...file.step, costingLineId: file.lineOf(item).costing_line_id, docId });
+  }
+  const settle = async (file, returned = {}) => {
+    await svc.sheet.submit(c, file.step);
+    return svc.sheet.settle(c, { ...file.step, returned: Object.fromEntries(Object.entries(returned).map(([item, n]) => [file.lineOf(item).costing_line_id, n])) });
+  };
+  /** What went out on a request, was spent and came back, its instalments together. */
+  const figures = async (id) => {
+    const r = await one(
+      `SELECT SUM(ra.amount) AS paid, SUM(ra.justified_amount) AS spent, SUM(ra.returned_amount) AS back
+         FROM cash_request_payment p JOIN regie_advance ra USING (regie_advance_id) WHERE p.cash_request_id = $1`, [id]);
+    return [r.paid, r.spent, r.back].map(Number);
+  };
+
+  const [REQUEST, COST] = ["dictionary.proof_missing.cash_request", "dictionary.proof_missing.cost_entry"];
+  const needsReceipt = (item) => c.query("UPDATE dictionary_item SET receipt_requirement = 'ALWAYS_REQUIRED' WHERE dictionary_item_id = $1", [item]);
+  /** The open reminders about a charge. */
+  const flagsOn = async (item) => (await c.query(
+    "SELECT rule_key, message, subject_user_id FROM compliance_flag WHERE dictionary_item_id = $1 AND resolved_at IS NULL ORDER BY rule_key", [item])).rows;
+  /** What the morning check would raise about it. */
+  const missingOn = async (item, rule) =>
+    (await require("../../src/modules/vault/compliance_flag/compliance_flag.repo").scan(c, rule)).filter((f) => f.dictionary_item_id === item).map((f) => f.message);
+
+  const type = (file, item, actual_ttc) =>
+    svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(item).costing_line_id, fields: { actual_ttc } });
+  const putOn = (file, item, costEntryId) =>
+    svc.sheet.mapUnaccounted(c, { ...file.step, costEntryId, costingLineId: file.lineOf(item).costing_line_id });
+  const balance = async (code) =>
+    Number((await one("SELECT COALESCE(SUM(debit - credit), 0) AS n FROM journal_line WHERE account_code = $1", [code])).n);
+  const statusOf = async (id) => (await one("SELECT status FROM cash_request WHERE cash_request_id = $1", [id])).status;
+
+  beforeAll(async () => {
+    const { Pool } = require("pg");
+    require("../../src/shared/db/pg-date-types").applyDateTypeParsers();
+    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+    raw = await pool.connect();
+    await raw.query("BEGIN");
+    c = nested(raw);
+    const at = (p) => require(`../../src/modules/${p}`);
+    svc = {
+      requests: at("costing/cash_request/cash_request.service"), costings: at("costing/costing/costing.service"),
+      sheet: at("costing/dossier_reconciliation/dossier_reconciliation.service"), bills: at("procurement/supplier_invoice/supplier_invoice.service"),
+      costs: at("costing/cost_tracking/cost_tracking.service"), treasury: at("master/treasury_account/treasury_account.service"),
+      advances: at("costing/regie/regie.service"),
+      costsIn: require("../../src/orchestration/handlers/supplier-invoice-posted-cost-entry"),
+    };
+    // Approving is signing (28 Sep 2026): pinned by its own suite, as the chains are by theirs.
+    jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
+      .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
+    await raw.query("UPDATE workflow SET is_active = false");
+
+    const { user_id: custodian } = await one(
+      "INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Till custodian', 'x') RETURNING user_id", [`recon-cash-${Date.now()}@example.test`],
+    );
+    const account = async (code, label, extra = {}) => svc.treasury.create(c, {
+      entityId: ENTITY, categoryId: (await one("SELECT treasury_category_id FROM treasury_category WHERE code = $1", [code])).treasury_category_id,
+      actor, label: `${label} ${tag}`, currency: "XAF", opening_balance: 5000000, opening_date: today, ...extra,
+    });
+    Object.assign(bank, await account("BANK", "Reconciliation bank"));
+    Object.assign(till, await account("PETTY_CASH", "Reconciliation till", { opening_balance: 500000, float_limit: 200000, custodian_user_id: custodian }));
+
+    pass = await charge("Pass", "EXPENSE", ["6051", null]);
+    port = await charge("Port", "DISBURSEMENT", ["4731", null]);
+    truck = await charge("Truck", "DISBURSEMENT", ["4731", null]);
+  }, 60000);
+
+  afterAll(async () => {
+    if (raw) {
+      await raw.query("ROLLBACK");
+      raw.release();
+    }
+    if (pool) await pool.end();
+  });
+
+  test("the holder answers for the cash alone, and what comes back is in the till", () => isolated(async () => {
+    const file = await newFile();
+    const advance = await paid(file, pass, [20000, 10000], { isCashAdvance: true, from: till });
+    const transfer = await paid(file, truck, [40000], { isCashAdvance: false, from: bank });
+    await putOn(file, port, await portBill(file));
+
+    // Nobody has typed anything: what is known, and the cash offered as spent.
+    const offered = await svc.sheet.sheetFor(c, file.step);
+    expect(offered.lines.map((l) => [l.label, l.actual_ttc, l.advanced, l.recorded_ttc, l.outstanding, l.spent_on])).toEqual([
+      ["Gate pass", 30000, 30000, 0, 0, today],
+      ["Port", 59625, 0, 59625, 0, null],
+      ["Truck", 40000, 0, 0, 0, today],
+    ]);
+
+    // 8,000 of the cash was not spent. A bill of 59,625 does not hide it.
+    const typed = await type(file, pass, 22000);
+    expect(typed.totals.outstanding).toBe(8000);
+    expect(typed.grades.accountability).toMatchObject({ key: "OUTSTANDING", amount: 8000 });
+
+    const [tillBefore, heldBefore, passedOnBefore, expenseBefore] = [await balance(till.coa_code), await balance("5811"), await balance("4731"), await balance("6051")];
+    expect(typed.receipt_missing).toBe(true);
+    await expect(svc.sheet.submit(c, file.step)).rejects.toMatchObject({ code: "SUBMISSION_BLOCKED", message: "Attach at least one receipt for the cash that was spent." });
+    expect((await receiptOn(file, pass)).receipt_missing).toBe(false);
+    const settled = await settle(file, { [pass]: 8000 });
+    expect(settled.status).toBe("SETTLED");
+    expect(settled.totals.outstanding).toBe(0);
+
+    expect((await balance(till.coa_code)) - tillBefore).toBe(8000);
+    expect((await balance("6051")) - expenseBefore).toBe(22000);
+    // The advance paid for the gate pass: nothing of it is a disbursement.
+    expect((await balance("4731")) - passedOnBefore).toBe(0);
+    // Both instalments are closed: 30,000 went out, 22,000 spent and 8,000 back.
+    expect((await balance("5811")) - heldBefore).toBe(-30000);
+    expect(await figures(advance)).toEqual([30000, 22000, 8000]);
+    expect([await statusOf(advance), await statusOf(transfer)]).toEqual(["JUSTIFIED", "JUSTIFIED"]);
+
+    // The file carries each cost once.
+    const costs = await svc.costs.listByDossier(c, file.dossierId, {});
+    expect(costs.map((r) => Number(r.amount)).sort((a, b) => b - a)).toEqual([59625, 40000, 22000]);
+  }));
+
+  test("a request paid in two parts waits while one of them is not accounted for", () => isolated(async () => {
+    const file = await newFile();
+    const advance = await paid(file, pass, [20000, 10000], { isCashAdvance: true, from: till });
+    await type(file, pass, 22000);
+    await receiptOn(file, pass);
+    // Finance settles without the 8,000 back: the holder still owes it.
+    await settle(file);
+    expect(await statusOf(advance)).toBe("DISBURSED");
+    expect(await figures(advance)).toEqual([30000, 22000, 0]);
+  }));
+
+  test("two people held cash: the one who spent theirs is not asked for the other's", () => isolated(async () => {
+    const file = await newFile();
+    const early = await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    const late = await paid(file, truck, [40000], { isCashAdvance: true, from: till });
+    await type(file, pass, 24000); // 6,000 not brought back
+    await receiptOn(file, pass);
+    const before = await balance("4731");
+    await settle(file);
+    expect([await figures(early), await figures(late)]).toEqual([[30000, 24000, 0], [40000, 40000, 0]]);
+    expect([await statusOf(early), await statusOf(late)]).toEqual(["DISBURSED", "JUSTIFIED"]);
+    expect((await balance("4731")) - before).toBe(40000);
+  }));
+
+  test("cash a holder already brought back is not taken in twice, and settling again adds only what is new", () => isolated(async () => {
+    const file = await newFile();
+    const id = await paid(file, pass, [20000], { isCashAdvance: true, from: till });
+    const { regie_advance_id: advanceId } = await one("SELECT regie_advance_id FROM cash_request_payment WHERE cash_request_id = $1", [id]);
+    await svc.advances.returnCash(c, { advanceId, amount: 5000, treasuryAccountId: till.treasury_account_id, entryDate: today, actor });
+    await type(file, pass, 12000);
+    await receiptOn(file, pass);
+    const before = await balance(till.coa_code);
+    // Less than what is already in the till: said, and nothing is written.
+    await svc.sheet.submit(c, file.step);
+    const refused = await svc.sheet.settle(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: 3000 } }).catch((e) => e);
+    expect(refused).toMatchObject({ code: "REGIE_OVER_RETIRED", details: { returned_amount: 5000, return_target: 3000 } });
+    await svc.sheet.settle(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: 8000 } });
+    expect((await balance(till.coa_code)) - before).toBe(3000);
+    expect(await figures(id)).toEqual([20000, 12000, 8000]);
+
+    // A second person takes cash for the same line, after the file is opened again.
+    await svc.sheet.reopen(c, { ...file.step, reason: "One more pass" });
+    const second = await paid(file, pass, [10000], { isCashAdvance: true, from: till });
+    await type(file, pass, 18000);
+    await settle(file, { [pass]: 12000 });
+    expect([await figures(id), await figures(second)]).toEqual([[20000, 12000, 8000], [10000, 6000, 4000]]);
+  }));
+
+  test("more cash handed back than there was is said, not dropped", () => isolated(async () => {
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    await receiptOn(file, pass);
+    await svc.sheet.submit(c, file.step);
+    await expect(svc.sheet.settle(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: 31000 } }))
+      .rejects.toMatchObject({ code: "RETURN_TOO_HIGH", details: { too_much: 1000 } });
+  }));
+
+  test("a receipt on the sheet closes the payment request's reminder, and nothing asks for it again", () => isolated(async () => {
+    await needsReceipt(pass);
+    const reminders = async () => (await flagsOn(pass)).map(({ rule_key, message }) => ({ rule_key, message }));
+    const missing = (rule) => missingOn(pass, rule);
+    const asked = `Pass ${tag} (30,000\u00a0XAF) always requires a receipt, and none is attached yet.`;
+
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    expect(await reminders()).toEqual([{ rule_key: REQUEST, message: asked }]);
+    expect(await missing(REQUEST)).toEqual([asked]);
+
+    const attached = await receiptOn(file, pass);
+    expect([await reminders(), await missing(REQUEST)]).toEqual([[], []]);
+    await settle(file);
+    expect([await reminders(), await missing(REQUEST), await missing(COST)]).toEqual([[], [], []]);
+    const cost = await one("SELECT proof_vault_id FROM cost_entry WHERE dossier_id = $1 AND dictionary_item_id = $2", [file.dossierId, pass]);
+    expect(cost.proof_vault_id).toBe(attached.documents[0].doc_id);
+  }));
+
+  test("a cost nobody asked money for, settled without its paper, is on the compliance list, and Finance is not asked for it", () => isolated(async () => {
+    await needsReceipt(truck);
+    const finance = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Finance', 'x') RETURNING user_id", [`recon-finance-${Date.now()}@example.test`]);
+    const file = await newFile();
+    const settleAt = async (amount) => {
+      await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(truck).costing_line_id, fields: { actual_ttc: amount, spent_on: today } });
+      await svc.sheet.submit(c, file.step);
+      await svc.sheet.settle(c, { ...file.step, actor: finance });
+    };
+    await settleAt(40000);
+    expect((await flagsOn(truck)).map((f) => [f.rule_key, f.subject_user_id])).toEqual([[COST, null]]);
+
+    // Settled lower afterwards: what is taken back is not a second cost to prove.
+    await svc.sheet.reopen(c, { ...file.step, reason: "Typed too high" });
+    await settleAt(35000);
+    expect(await missingOn(truck, COST)).toHaveLength(1);
+  }));
+
+  test("a receipt attached first does not empty the line", () => isolated(async () => {
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    const sheet = await receiptOn(file, pass);
+    const line = sheet.lines.find((l) => l.dictionary_item_id === pass);
+    expect([line.actual_ttc, line.actual_source, line.document_count]).toEqual([30000, "DERIVED", 1]);
+  }));
+
+  test("a bill put on a line somebody filled in: added when it was not counted, left when it can be", () => isolated(async () => {
+    const actualOf = (sheet) => sheet.lines.find((l) => l.dictionary_item_id === port).actual_ttc;
+    const counted = await newFile();
+    const known = await portBill(counted);
+    await type(counted, port, 59625);
+    expect(actualOf(await putOn(counted, port, known))).toBe(59625);
+
+    const cashOnly = await newFile();
+    const late = await portBill(cashOnly);
+    await type(cashOnly, port, 5000);
+    expect(actualOf(await putOn(cashOnly, port, late))).toBe(64625);
+  }));
+
+  test("a day nobody knows is asked for before the sheet leaves Operations", () => isolated(async () => {
+    const file = await newFile();
+    await type(file, pass, 5000);
+    const refused = await svc.sheet.submit(c, file.step).catch((e) => e);
+    expect(refused).toMatchObject({ code: "SUBMISSION_BLOCKED", message: "1 line needs the day its money left." });
+  }));
+});

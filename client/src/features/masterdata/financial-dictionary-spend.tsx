@@ -42,6 +42,7 @@ import {
 } from "@/components/kpi-details-modal";
 import { money, num, dateFmt, monthFmt, enumLabel, percentFmt } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
+import { recordedBy } from "@/features/costing/cost-words";
 import { OperationsFilePicker, type PickedFile } from "@/components/operations/file-picker";
 import {
   CASH_REQUEST_ROUTE,
@@ -329,6 +330,21 @@ const docHref = (d: api.SpendDocument) =>
 const docLabel = (d: api.SpendDocument) =>
   tr(DOC_LABEL.get(String(d.doc_type)) ?? "Document");
 
+/** What stands under a document's name: a cost says what recorded it. */
+const docWords = (d: api.SpendDocument) =>
+  d.doc_type === "cost_entry" ? recordedBy({ category: d.label }) : d.label;
+
+const LENS_NAME: Record<api.SpendLens, string> = {
+  actual: "Actual",
+  committed: "Committed",
+  estimated: "Estimated",
+};
+const lensName = (l: api.SpendLens) => tr(LENS_NAME[l]);
+
+/** Where the document stands. A recorded cost has no status of its own. */
+const docState = (d: api.SpendDocument) =>
+  (d.doc_type === "cost_entry" ? "" : d.status) || lensName(d.lens);
+
 /** A document's amount in its own currency, and in the base when it differs
  *  (services audit FD-10: the totals are in the base, so the rows say so). */
 function DocAmount({ doc, base }: { doc: api.SpendDocument; base: string }) {
@@ -423,11 +439,11 @@ function SpendDocsDrill({
         <span className="num whitespace-nowrap font-medium">
           {doc.doc_number || docLabel(doc)}
         </span>
-        {doc.label ? (
+        {docWords(doc) ? (
           <>
             <br />
             <span className="inline-block text-xs font-normal text-muted-foreground">
-              {doc.label}
+              {docWords(doc)}
             </span>
           </>
         ) : null}
@@ -439,7 +455,7 @@ function SpendDocsDrill({
         {doc.dossier_ref || "—"}
       </span>,
       <Pill key="s" tone={lensTone(doc.lens)}>
-        {doc.status || doc.lens}
+        {docState(doc)}
       </Pill>,
       <span key="a" className="num whitespace-nowrap">
         <DocAmount doc={doc} base={currency} />
@@ -516,8 +532,6 @@ export function SpendTab({ id }: { id: string }) {
   // the server converts each document before it adds them up.
   const cur = d.currency || d.item.currency || "XAF";
   const hidden = new Set(d.hidden ?? []);
-  const lensName = (l: api.SpendLens) =>
-    tr(l === "actual" ? "Actual" : l === "committed" ? "Committed" : "Estimated");
   const docs = lensFilter
     ? d.documents.filter((x) => x.lens === lensFilter)
     : d.documents;
@@ -591,8 +605,9 @@ export function SpendTab({ id }: { id: string }) {
           <KpiTile
             label={tr("Committed")}
             value={money(d.totals.committed, cur)}
+            // Below zero, more was posted than ever promised (a bill with no purchase order).
             hint={
-              hidden.has("actual")
+              hidden.has("actual") || d.totals.variance_committed_actual <= 0
                 ? undefined
                 : tv("{{amount}} not yet posted", {
                     amount: money(d.totals.variance_committed_actual, cur),
@@ -779,9 +794,9 @@ export function SpendTab({ id }: { id: string }) {
                         ) : (
                           <span className="font-medium">{name}</span>
                         )}
-                        {doc.label ? (
+                        {docWords(doc) ? (
                           <span className="block text-muted-foreground">
-                            {doc.label}
+                            {docWords(doc)}
                           </span>
                         ) : null}
                       </td>
@@ -798,7 +813,7 @@ export function SpendTab({ id }: { id: string }) {
                                 : "mute"
                           }
                         >
-                          {doc.status || doc.lens}
+                          {docState(doc)}
                         </Pill>
                       </td>
                       <td className="px-3 py-1.5 num text-right text-xs">

@@ -8,19 +8,24 @@
 import { screenLang, tr, trc, tv } from "./i18n";
 
 // @french:keep the first of each pair is what the server wrote, looked for and never shown
-const DRAFT_FOR: [string, string][] = [
+const NAMED: [string, string][] = [
   ["Draft quotation for ", "Draft quotation for {{who}}"],
   ["Draft costing for ", "Draft costing for {{who}}"],
   ["Draft transit order for ", "Draft transit order for {{who}}"],
   ["Draft delivery note for ", "Draft delivery note for {{who}}"],
+  ["Draft invoice for ", "Draft invoice for {{who}}"],
+  ["Draft credit note for ", "Draft credit note for {{who}}"],
+  ["Draft supplier invoice from ", "Draft supplier invoice from {{who}}"],
+  ["Budget reconciliation of ", "Budget reconciliation of {{who}}"],
 ];
+const namedBy = (label: string) => NAMED.find(([start]) => label.startsWith(start));
 
 /** Does the label already say what the record is? "Costing Draft costing for…" says it twice. */
-export const saysItsKind = (label: string) => label.startsWith("Draft ");
+export const saysItsKind = (label: string) => label.startsWith("Draft ") || !!namedBy(label);
 
 export function recordLabel(label: string): string {
-  const draft = DRAFT_FOR.find(([start]) => label.startsWith(start));
-  return draft ? tv(draft[1], { who: label.slice(draft[0].length) }) : tr(label);
+  const named = namedBy(label);
+  return named ? tv(named[1], { who: label.slice(named[0].length) }) : tr(label);
 }
 
 /** What a reference points at: "transit_order:7a…" is "Transit order". A costing

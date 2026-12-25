@@ -1,7 +1,8 @@
 /**
- * receipt.posted → dossier.fully_collected (Plan A, Phase 3).
+ * receipt.posted, receipt.allocated → dossier.fully_collected (Plan A, Phase 3).
  *
- * A posted receipt FIFO-allocates across a client's open invoices. This resolves
+ * A posted receipt FIFO-allocates across a client's open invoices, and what is
+ * left of it can go to one made afterwards. This resolves
  * the dossiers those allocations touched (payment_allocation → invoice → dossier)
  * and, for any whose posted FINAL invoices now have ZERO outstanding, emits a
  * one-time `dossier.fully_collected` signal — the "ready to close" cue a UI/prompt

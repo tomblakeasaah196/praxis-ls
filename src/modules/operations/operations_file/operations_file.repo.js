@@ -2,9 +2,10 @@
 "use strict";
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { normaliseReference } = require("../../../services/documents/operation-reference");
-// Actual cost is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
+// Actual cost is NET of what was taken back: see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
-const { POSTED_SQL, owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { POSTED_SQL, owedSql, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
+const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { nameSql } = require("./operations_file.in_charge");
 
 /**
@@ -213,7 +214,7 @@ async function listPaged(client, q = {}) {
     "st.key AS service_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, st.territory AS service_territory, " +
     "rp.name AS rate_provider_name, rp.kind AS rate_provider_kind, " +
     IN_CHARGE_COLS +
-    "(SELECT COALESCE(SUM(cl.qty * cl.unit_cost), 0) FROM costing_line cl JOIN costing c ON c.costing_id = cl.costing_id WHERE c.dossier_id = d.dossier_id) AS costing_total, " +
+    `(SELECT ${plannedCostSql()} FROM costing_line cl JOIN costing c ON c.costing_id = cl.costing_id ${currencyJoin("c")} WHERE c.dossier_id = d.dossier_id AND c.status <> 'REJECTED') AS costing_total, ` +
     MILESTONE_COLS +
     "FROM dossier_visible d " +
     "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
@@ -258,20 +259,24 @@ async function overview(client, dossierId) {
    */
   const [costing] = await q(
     "SELECT COUNT(DISTINCT c.costing_id)::int AS count, " +
-      "COALESCE(SUM(cl.qty * cl.unit_cost * c.exchange_rate_to_xaf), 0) AS planned_cost, " +
-      "COALESCE(SUM(cl.qty * cl.unit_cost * c.exchange_rate_to_xaf) FILTER (WHERE NOT cl.is_disbursement), 0) AS planned_service_cost, " +
-      "COALESCE(SUM(cl.qty * cl.unit_cost * c.exchange_rate_to_xaf) FILTER (WHERE cl.is_disbursement), 0) AS planned_disbursement " +
-      "FROM costing c LEFT JOIN costing_line cl ON cl.costing_id = c.costing_id " +
+      `${plannedCostSql()} AS planned_cost, ` +
+      `${plannedCostSql("NOT cl.is_disbursement")} AS planned_service_cost, ` +
+      `${plannedCostSql("cl.is_disbursement")} AS planned_disbursement ` +
+      `FROM costing c ${currencyJoin("c")} LEFT JOIN costing_line cl ON cl.costing_id = c.costing_id ` +
       "WHERE c.dossier_id = $1 AND c.status <> 'REJECTED'",
   );
   const [actual] = await q(`SELECT COUNT(*)::int AS entries, COALESCE(${netAmountSql()}, 0) AS actual_cost FROM cost_entry WHERE dossier_id = $1`);
+  // What the file billed is its posted invoices less the credit notes posted
+  // since: a service credited in full went on earning its margin here (INV-07).
   const [invoices] = await q(
-    "SELECT COUNT(*)::int AS count, COALESCE(SUM(total_ttc), 0) AS invoiced_ttc, " +
-      "COALESCE(SUM(total_ttc) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) AS billed_ttc, " +
-      "COALESCE(SUM(service_ht) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) AS billed_service_ht, " +
-      "COALESCE(SUM(disbursement_total) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) AS billed_disbursement, " +
-      "COALESCE(SUM(vat_total) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) AS billed_vat " +
-      "FROM invoice WHERE dossier_id = $1 AND type = 'FINAL'",
+    "SELECT COUNT(*) FILTER (WHERE i.type = 'FINAL')::int AS count, " +
+      "COALESCE(SUM(i.total_ttc) FILTER (WHERE i.type = 'FINAL'), 0) AS invoiced_ttc, " +
+      `COUNT(*) FILTER (WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL})::int AS posted, ` +
+      `${netBilledSql("i", "total_ttc")} AS billed_ttc, ` +
+      `${netBilledSql("i", "service_ht")} AS billed_service_ht, ` +
+      `${netBilledSql("i", "disbursement_total")} AS billed_disbursement, ` +
+      `${netBilledSql("i", "vat_total")} AS billed_vat ` +
+      "FROM invoice i WHERE i.dossier_id = $1 AND i.type IN ('FINAL','CREDIT_NOTE')",
   );
   const [outstanding] = await q(
     `SELECT COALESCE(SUM(${owedSql("i")}), 0) AS outstanding ` +

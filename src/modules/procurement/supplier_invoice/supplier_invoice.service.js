@@ -1,17 +1,22 @@
 /**
  * Supplier invoice (MOD-61, KB §8.5) — the finance end of procurement.
- * Lifecycle: createDraft → match (three-way PR/PO/GRN/invoice) → post
- * (Dr expense + input-VAT, Cr the supplier's own account net of WHT + Cr WHT
- * payable) → capture. Each line's VAT goes where its charge says
- * (shared/finance/input-vat), and stays with a charge paid for the client.
- * Match tolerance is a tenant business rule (settings). All SQL is in the repo.
+ * Lifecycle: createDraft, updateDraft → submit → post (Dr expense + input-VAT,
+ * Cr the supplier's own account net of WHT + Cr WHT payable) → capture. Each
+ * line's VAT goes where its charge says (shared/finance/input-vat), and stays
+ * with a charge paid for the client.
+ *
+ * One the tenant's approval chain decides is posted by its last approval, and by
+ * nothing else (INV-04). With no chain, Post is the decision. `match` compares
+ * one that names its purchase order with the order and what was received (three
+ * ways, within a tolerance set in the settings), then asks for the same approval.
+ * All SQL is in the repo.
  */
 "use strict";
 
 const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
-const { matchThreeWay, lineHt, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
+const { matchThreeWay, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -23,6 +28,8 @@ const decisions = require("../../../services/workflow/decisions");
 const POST_ACTION = "approve";
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { lockDocument, lockForPost } = require("../../../services/documents/lock-document");
+const { atomically } = require("../../../shared/db/tx");
 const { getRule } = require("../../../shared/config/settings");
 const { financeAccounts } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
@@ -32,14 +39,16 @@ const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
 const ref = (id) => "supplier_invoice:" + id;
+/** Not in the books yet: entered, or matched with its order as well. */
+const DRAFTS = ["DRAFT", "MATCHED"];
+const ALREADY_POSTED = "This invoice has already been posted.";
 
 async function replaceLines(client, id, lines, decimals) {
   await repo.deleteLines(client, id);
-  for (const ln of lines) {
-     
+  for (const [i, ln] of lines.entries()) {
     // container_type_ref_id (0663) is what makes a carrier invoice reconcilable
     // line-by-line against the rate card it was priced from.
-    await repo.insertLine(client, { supplier_invoice_id: id, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount === null || ln.vat_amount === undefined ? null : round(ln.vat_amount, decimals), tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
+    await repo.insertLine(client, { supplier_invoice_id: id, line_no: i + 1, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount === null || ln.vat_amount === undefined ? null : round(ln.vat_amount, decimals), tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
   }
 }
 
@@ -76,7 +85,7 @@ async function assertFileNamed(client, { dossierId, lines, then }) {
   if (!account) return;
   throw new AppError(
     "DOSSIER_REQUIRED",
-    `This bill needs its operations file: account ${account.code} (${account.label_en || account.label_fr}) is followed file by file. ${then}`,
+    `This bill needs its operations file: account ${account.code} is followed file by file. ${then}`,
     422,
     { dossier_id: ["required"] },
   );
@@ -97,8 +106,74 @@ async function createDraft(client, { entityId, supplierId = null, poId = null, g
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-/** The day its entry takes when nobody chooses another: the date on the invoice, else the company's day (DN-06). */
-const entryDay = async (client, si) => si.invoice_date || numbering.companyToday(client, si.entity_id);
+/**
+ * Correct one that is not in the books yet: entered wrongly, or sent back by its
+ * approver. `patch` holds what changes, by column, null clearing it; `lines` left
+ * out stay as they are.
+ *
+ * What an approver is reading never changes under their eyes, so one in the
+ * approval chain is refused. A request that waits for whoever may post it is
+ * closed instead: it is made again once the invoice is right.
+ */
+async function updateDraft(client, { supplierInvoiceId, patch = {}, lines: asked = null, actor = {} }) {
+  return atomically(client, async () => {
+    const si = await lockDocument(client, "supplier_invoice", supplierInvoiceId);
+    if (!DRAFTS.includes(si.status)) {
+      throw new AppError("LOCKED", "This invoice is in the books, so it can no longer be changed. Reverse it, then enter it again.", 422);
+    }
+    const request = (await repo.approvalsOf(client, [supplierInvoiceId])).get(supplierInvoiceId);
+    if (request && request.waiting && request.in_chain) {
+      throw new AppError("APPROVAL_PENDING", "This invoice is waiting for approval, so it cannot be changed. Its approver can send it back.", 422);
+    }
+    const next = { ...si, ...patch };
+    await assertSupplierUsable(client, next.supplier_id, { required: true, lock: true, notBlocked: next.supplier_id !== si.supplier_id });
+    const lines = asked ? await withAccounts(client, asked) : await repo.listLines(client, supplierInvoiceId);
+    await assertFileNamed(client, { dossierId: next.dossier_id, lines, then: "Choose the file, then save again." });
+    const decimals = await decimalsOf(client, si.currency);
+    const byLine = lines.some((l) => l.vat_amount !== null && l.vat_amount !== undefined);
+    const updated = await repo.update(client, supplierInvoiceId, {
+      ...patch,
+      status: "DRAFT",
+      vat_total: billVat(lines, patch.vat_total ?? (byLine ? null : si.vat_total), decimals),
+      wht_total: round(next.wht_total, decimals),
+      // The day chosen for its entry went with the date it had.
+      entry_on: next.invoice_date === si.invoice_date ? si.entry_on : null,
+    });
+    if (asked) await replaceLines(client, supplierInvoiceId, lines, decimals);
+    await decisions.cancel(client, ref(supplierInvoiceId), "Closed because the invoice was changed.");
+    await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), before: si, after: updated });
+    return get(client, supplierInvoiceId);
+  });
+}
+
+/**
+ * The day its entry takes when nobody says otherwise: the one it was sent for
+ * approval with, else the date on the invoice, else the company's day (DN-06).
+ */
+const entryDay = async (client, si) => si.entry_on || si.invoice_date || numbering.companyToday(client, si.entity_id);
+
+/**
+ * What the approval chain weighs it by: its total with VAT, in francs. In
+ * another currency it is unknown, and every step of the chain then applies.
+ */
+const amountXaf = (si, total) => ((si.currency || "XAF") === "XAF" ? total : null);
+
+/** Ask for its approval: from the tenant's chain, else from whoever may post it, on the Approvals list. */
+const askApproval = (client, si, { total, actor }) => executor.start(client, {
+  eventTypeKey: events.MATCHED, entityRef: ref(si.supplier_invoice_id), amountXaf: amountXaf(si, total), actorUserId: actor.user_id || null,
+  fallback: { moduleKey: events.MODULE, action: POST_ACTION, label: "Supplier invoice approval" },
+});
+
+/**
+ * Where one that is not posted yet stands with its approval. `waiting`: somebody
+ * has been asked. `by_chain`: the tenant's chain decides it, so it is never
+ * posted directly. `refused_because`: why it last came back.
+ */
+const standing = (request, chainDecides) => ({
+  waiting: Boolean(request && request.waiting),
+  by_chain: request && request.waiting ? request.in_chain : chainDecides,
+  refused_because: request && !request.waiting ? request.note : null,
+});
 
 async function computeMatch(client, si, lineRows) {
   const decimals = await decimalsOf(client, si.currency);
@@ -140,14 +215,10 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
       await repo.update(client, supplierInvoiceId, { status: "MATCHED" });
       const grns = si.po_id ? await grnService.list(client, { po_id: si.po_id }) : [];
       for (const g of grns) {   await grnService.markMatched(client, g.grn_id, true); }
-      // Open the tenant's configurable approval chain on a clean match (bound to
-      // supplier_invoice.matched). No workflow bound → autoApproved and the
-      // explicit Post step stays available (see the note on W8 below).
-      const started = await executor.start(client, {
-        eventTypeKey: "supplier_invoice.matched", entityRef: ref(supplierInvoiceId), amountXaf: result.invoice_total === null || result.invoice_total === undefined ? null : Number(result.invoice_total), actorUserId: actor.user_id || null,
-        // No chain: Post on the invoice decides it, on the list meanwhile.
-        fallback: { moduleKey: events.MODULE, action: POST_ACTION, label: "Supplier invoice approval" },
-      });
+      // A clean match asks for its approval, by the whole of it. It used to
+      // pass an amount the match never gave, so a chain with limits sent every
+      // invoice through all of its steps.
+      const started = await askApproval(client, si, { total: result.invoice_total_ht + Number(si.vat_total || 0), actor });
       // Its approval will post it on its own date: if the books cannot take that
       // day, the person who sends it is told, not the one who approves it (E2E-88).
       if (!started.autoApproved) await journalEntry.openPeriodFor(client, { entityId: si.entity_id, entryDate: await entryDay(client, si) });
@@ -158,50 +229,104 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-/** Post a MATCHED supplier invoice to the GL and capture the document. `entryDate` left out is the invoice's own date. */
-async function post(client, { supplierInvoiceId, entryDate: chosen = null, sourceDocRef, actor = {}, ip = null, viaChain = false }) {
-  const si = await repo.getSI(client, supplierInvoiceId);
-  if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
-  if (!["MATCHED", "DRAFT"].includes(si.status)) throw new AppError("BAD_STATE", "Supplier invoice must be MATCHED to post", 422);
-  // Posting IS the approval outcome here, so posting directly while a chain is
-  // live would skip it (W4). Before BEGIN so the refusal doesn't open and roll
-  // back a transaction.
-  await assertNoPendingChain(client, ref(supplierInvoiceId), { viaChain, what: "supplier invoice" });
-  const lineRows = await repo.listLines(client, supplierInvoiceId);
-  const entryDate = chosen || (await entryDay(client, si));
+/**
+ * The entry it makes on that day, with its totals. Refuses what the books would
+ * refuse: a supplier no longer approved, an account that needs a file, a line
+ * that names none. Asked when it is sent for approval, and again when it is
+ * posted: a verification can be revoked in between, so the supplier is locked
+ * just before the first payable and ledger effect.
+ */
+async function entryOf(client, si, entryDate) {
+  await assertSupplierUsable(client, si.supplier_id, { required: true, lock: true });
+  const lines = await repo.listLines(client, si.supplier_invoice_id);
+  await assertFileNamed(client, { dossierId: si.dossier_id, lines, then: "Edit the bill and choose its file." });
+  const supplierAccount = await partyAccounting.ownAccount(client, { kind: "supplier", partyId: si.supplier_id });
+  const accounts = await financeAccounts(client);
+  return buildPostingLines({
+    lines, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount,
+    vatAccounts: await inputVatAccounts(client, lines, { onDate: entryDate }),
+    whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement, decimals: await decimalsOf(client, si.currency),
+  });
+}
 
-  await client.query("BEGIN");
-  try {
-    // Re-check under lock immediately before the first payable/GL side effect.
-    // Verification can be revoked after capture or matching.
-    await assertSupplierUsable(client, si.supplier_id, { required: true, lock: true });
-    await assertFileNamed(client, { dossierId: si.dossier_id, lines: lineRows, then: "Enter the bill again with its file." });
-    const supplierAccount = await partyAccounting.ownAccount(client, { kind: "supplier", partyId: si.supplier_id });
-    const accounts = await financeAccounts(client);
-    const built = buildPostingLines({
-      lines: lineRows, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount,
-      vatAccounts: await inputVatAccounts(client, lineRows, { onDate: entryDate }),
-      whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement, decimals: await decimalsOf(client, si.currency),
-    });
-    const { entry } = await journalEntry.buildAndInsert(client, {
-      journalCode: "AC", entityId: si.entity_id, entryDate,
-      description: "Supplier invoice " + (si.supplier_ref || si.supplier_invoice_id), sourceDocRef: sourceDocRef || ref(supplierInvoiceId), source: "SYSTEM_RULE",
-      lines: built.lines, validate: true, actor, ip,
-    });
-    const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: si.entity_id, date: entryDate });
-    const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, ...built.totals });
-    // What we owe them starts here. It was only worked out at the first payment,
-    // so their page said nothing was owed until part of it had been paid.
-    await repo.refreshSupplierCache(client, si.supplier_id);
-    await documents.capture(client, { entityRef: ref(supplierInvoiceId), docType: "SUPPLIER_INVOICE", status: "VERIFIED" });
-    await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null });
-    // Posting is the approval outcome: off the list, and the requester told
-    // (by the chain already, when one decided it).
-    await decisions.settle(client, ref(supplierInvoiceId), { approved: true, actor, notifyRequester: !viaChain });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { doc_number: number, entry_id: entry.entry_id, totals: built } });
-    await client.query("COMMIT");
-    return { supplier_invoice: updated, entry, doc_number: number, totals: built };
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+/**
+ * Send it for approval (INV-04). The tenant's chain decides it when one applies
+ * to its amount; otherwise it waits on the Approvals list for whoever may post
+ * it. The last approval posts it, on `entryDate` (left out, the date on the
+ * invoice). Everything posting would refuse is said here, to the person who can
+ * put it right, and not to its approver.
+ */
+async function submit(client, { supplierInvoiceId, entryDate: chosen = null, actor = {} }) {
+  return atomically(client, async () => {
+    const si = await lockForPost(client, "supplier_invoice", supplierInvoiceId, DRAFTS, ALREADY_POSTED);
+    const request = (await repo.approvalsOf(client, [supplierInvoiceId])).get(supplierInvoiceId);
+    if (request && request.waiting) throw new AppError("APPROVAL_PENDING", "This invoice is already waiting for approval.", 422);
+    const entryDate = chosen || (await entryDay(client, si));
+    await journalEntry.openPeriodFor(client, { entityId: si.entity_id, entryDate });
+    const { totals } = await entryOf(client, si, entryDate);
+    const updated = await repo.update(client, supplierInvoiceId, { entry_on: entryDate });
+    const approval = await askApproval(client, si, { total: totals.amount_ttc, actor });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { entry_on: entryDate, amount_ttc: totals.amount_ttc } });
+    return { supplier_invoice: updated, approval };
+  });
+}
+
+/** One the tenant's chain decides goes there first: posting it directly would skip the chain (INV-04). */
+async function assertNoChainDecides(client, si, total) {
+  const id = si.supplier_invoice_id;
+  const decides = await executor.chainDecides(client, events.MATCHED);
+  const request = (await repo.approvalsOf(client, [id])).get(id);
+  if (!standing(request, decides(amountXaf(si, total))).by_chain) return;
+  throw new AppError("APPROVAL_NEEDED", "This invoice is approved before it is posted. Submit it for approval.", 422);
+}
+
+/**
+ * Post it to the GL and capture the document. With no chain that decides it,
+ * posting is the approval. `entryDate` left out is the day it was sent for
+ * approval with, else the date on the invoice.
+ */
+const post = (client, opts) => atomically(client, () => postCore(client, opts));
+
+async function postCore(client, { supplierInvoiceId, entryDate: chosen = null, sourceDocRef, actor = {}, ip = null, viaChain = false }) {
+  // DN-05: posted twice at once, it took two numbers and made two entries.
+  const si = await lockForPost(client, "supplier_invoice", supplierInvoiceId, DRAFTS, ALREADY_POSTED);
+  // Posting IS the approval outcome here, so posting directly while a chain is
+  // live would skip it (W4).
+  await assertNoPendingChain(client, ref(supplierInvoiceId), { viaChain, what: "supplier invoice" });
+  const entryDate = chosen || (await entryDay(client, si));
+  const built = await entryOf(client, si, entryDate);
+  if (!viaChain) await assertNoChainDecides(client, si, built.totals.amount_ttc);
+
+  const { entry } = await journalEntry.buildAndInsert(client, {
+    journalCode: "AC", entityId: si.entity_id, entryDate,
+    description: "Supplier invoice " + (si.supplier_ref || si.supplier_invoice_id), sourceDocRef: sourceDocRef || ref(supplierInvoiceId), source: "SYSTEM_RULE",
+    lines: built.lines, validate: true, actor, ip,
+  });
+  const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: si.entity_id, date: entryDate });
+  const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, ...built.totals });
+  // What we owe them starts here. It was only worked out at the first payment,
+  // so their page said nothing was owed until part of it had been paid.
+  await repo.refreshSupplierCache(client, si.supplier_id);
+  await documents.capture(client, { entityRef: ref(supplierInvoiceId), docType: "SUPPLIER_INVOICE", status: "VERIFIED" });
+  await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null });
+  // Posting is the approval outcome: off the list, and the requester told
+  // (by the chain already, when one decided it).
+  await decisions.settle(client, ref(supplierInvoiceId), { approved: true, actor, notifyRequester: !viaChain });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { doc_number: number, entry_id: entry.entry_id, totals: built } });
+  return { supplier_invoice: updated, entry, doc_number: number, totals: built };
+}
+
+/**
+ * Refused by its approver: a draft again, to be corrected and sent again. The
+ * reason reaches whoever sent it (notify-approvals.onOutcome) and stays on its
+ * row until then. It keeps the day it was sent with, offered again.
+ */
+async function sentBack(client, { id, actor = {} }) {
+  const si = await lockDocument(client, "supplier_invoice", id);
+  if (!DRAFTS.includes(si.status)) return null;
+  const updated = await repo.update(client, id, { status: "DRAFT" });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.REJECTED, moduleKey: events.MODULE, entityRef: ref(id), before: { status: si.status }, after: { status: "DRAFT" } });
+  return updated;
 }
 
 /**
@@ -308,14 +433,32 @@ async function reverse(client, { supplierInvoiceId, reason = null, entryDate = n
 async function get(client, id) {
   const si = await repo.getSI(client, id);
   if (!si) return null;
-  si.lines = await repo.listLines(client, id);
+  // One entered before its lines carried their VAT has a single total: each line
+  // shows the share it is posted with.
+  const lines = await repo.listLines(client, id);
+  const vats = vatByLine(lines, si.vat_total, await decimalsOf(client, si.currency));
+  si.lines = lines.map((l, i) => ({ ...l, vat_amount: vats[i] }));
   si.payments = await repo.listPayments(client, id);
   return si;
 }
-const list = (client, q) => repo.listSI(client, q);
 
-// A cleared approval chain posts the matched supplier invoice, on its own date (BUILD_CONVENTIONS §2/§5).
+/** The list, each draft with where it stands with its approval: the screen offers Submit or Post by it. */
+async function list(client, q) {
+  const bills = await repo.listSI(client, q);
+  const drafts = bills.filter((b) => DRAFTS.includes(b.status));
+  if (!drafts.length) return bills;
+  const decides = await executor.chainDecides(client, events.MATCHED);
+  const requests = await repo.approvalsOf(client, drafts.map((b) => b.supplier_invoice_id));
+  for (const b of drafts) b.approval = standing(requests.get(b.supplier_invoice_id), decides(amountXaf(b, Number(b.draft_ttc))));
+  return bills;
+}
+
+// The last approval posts it (BUILD_CONVENTIONS §2/§5). `atomic`: a posting the
+// books refuse (its month closed meanwhile) leaves it waiting, with the reason
+// on the approver's screen. It used to be approved, never posted, and off
+// everybody's list.
 onApproved.register("supplier_invoice", (client, { id, actor }) =>
-  post(client, { supplierInvoiceId: id, sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }));
+  post(client, { supplierInvoiceId: id, sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }), { atomic: true });
+onApproved.registerReject("supplier_invoice", (client, { id, actor }) => sentBack(client, { id, actor: actor || {} }));
 
-module.exports = { createDraft, match, post, recordPayment, reverse, get, list, chargeBooking };
+module.exports = { createDraft, updateDraft, match, submit, post, recordPayment, reverse, get, list, chargeBooking };

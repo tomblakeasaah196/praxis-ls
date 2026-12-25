@@ -20,7 +20,8 @@ type Size = "default" | "sm" | "lg" | "icon";
 // finished without every call site passing one. Matches the first word only, in
 // the language the label is written in; an explicit `icon` prop always wins, and
 // `icon={null}` opts out. "Enregistrer" is both Save and Record: with "un" or
-// "une" after it something is being added, otherwise it saves.
+// "une" after it something is being added, otherwise it saves. "Saisir" adds what
+// it names, except when it only types a figure ("Saisir le montant").
 type IconCmp = React.ComponentType<React.SVGProps<SVGSVGElement>>;
 const verbs = (en: string, fr: string) => new RegExp(`^(${en}|${fr})(?![\\p{L}\\p{N}])`, "iu");
 const ACTION_ICONS: { re: RegExp; Icon: IconCmp }[] = [
@@ -28,7 +29,7 @@ const ACTION_ICONS: { re: RegExp; Icon: IconCmp }[] = [
     re: verbs(
       "new|add|create|grant|register|invite|generate|issue|assign|record",
       // @french:keep these are the French verbs
-      "nouveau|nouvel|nouvelle|ajouter|créer|accorder|inviter|générer|émettre|attribuer|enregistrer une?",
+      "nouveau|nouvel|nouvelle|ajouter|créer|accorder|inviter|générer|émettre|attribuer|enregistrer une?|saisir (?:une?|la|les)",
     ),
     Icon: PlusIcon,
   },

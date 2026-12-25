@@ -24,7 +24,8 @@ function approvalsClient(rows, numbers = {}) {
     query: async (sql, params = []) => {
       calls.push({ sql, params });
       if (/FROM approval_task at/i.test(sql)) return { rows, rowCount: rows.length };
-      const m = sql.match(/FROM (\w+) WHERE/);
+      // A record that may still be a draft is read with its joins, as `t`.
+      const m = sql.match(/FROM (\w+) (?:t\b[\s\S]*)?WHERE/);
       if (m) {
         const ids = params[0] || [];
         const out = ids.filter((id) => numbers[`${m[1]}:${id}`]).map((id) => ({ id, label: numbers[`${m[1]}:${id}`] }));
@@ -52,7 +53,7 @@ describe("Awaiting Me names what is waiting", () => {
     expect(read.sql).toMatch(/LEFT JOIN workflow/);
     expect(read.sql).toMatch(/LEFT JOIN leave_request/);
     // The number is read by a bound id, never interpolated.
-    const lookup = client.calls.find((c) => /FROM invoice WHERE/.test(c.sql));
+    const lookup = client.calls.find((c) => /FROM invoice t\b/.test(c.sql));
     expect(lookup.params[0]).toEqual([INVOICE]);
     expect(lookup.sql).not.toContain(INVOICE);
   });
@@ -64,7 +65,7 @@ describe("Awaiting Me names what is waiting", () => {
     );
     const out = await workspaceService.approvals(client, null, { userId: ME, roleIds: [], moduleKeys: [], isCeo: false });
     expect(out[0].entity_label).toBeNull();
-    expect(client.calls.some((c) => /FROM invoice WHERE/.test(c.sql))).toBe(false);
+    expect(client.calls.some((c) => /FROM invoice t\b/.test(c.sql))).toBe(false);
   });
 
   it("keeps the panel answering when a number cannot be read", async () => {

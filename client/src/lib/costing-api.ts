@@ -501,22 +501,35 @@ export const unlockCosting = (
   });
 
 /* ── Cost tracking(/cost-tracking) — actuals per dossier ── */
-export type CostEntry = {
+/** Where a recorded cost comes from: the charge it paid for, the supplier's
+ *  invoice that brought it, or the paper a person named. `cost-words` says it. */
+export type CostOrigin = {
+  category?: string | null;
+  dictionary_item_id?: string | null;
+  item_code?: string | null;
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
+  supplier_invoice_id?: string | null;
+  bill_number?: string | null;
+  supplier_name?: string | null;
+  document_ref?: string | null;
+};
+export type CostEntry = CostOrigin & {
   cost_entry_id?: string;
   dossier_id: string;
-  label?: string;
+  /** In francs; below zero when it takes an earlier cost back. */
   amount: number;
-  category?: string;
-  entry_date?: string;
-  is_disbursement?: boolean;
+  spent_on?: string | null;
+  created_at?: string;
 };
 export type CostEntryInput = {
   dossier_id: string;
   entity_id: string;
   dictionary_item_id?: string;
+  /** What the company really paid: with the supplier's VAT for a charge paid for
+   *  the client, before VAT for one of our own. */
   amount: number;
   category?: string;
-  is_disbursement?: boolean;
   /** Analytic only since 15530: recording a cost posts nothing to the ledger.
    *  The money leaves, and is posted, through a payment request. */
   entry_date: string;
@@ -597,7 +610,6 @@ export type BulkCostLine = {
   dictionary_item_id?: string | null;
   category?: string | null;
   amount: number;
-  is_disbursement?: boolean;
 };
 /** The whole sheet in one transaction — never 15 round trips. */
 export const bulkRecordCosts = (body: {
@@ -665,8 +677,11 @@ export type ReconLine = {
   line_no: number;
   label: string;
   item_code?: string | null;
-  item_label?: string | null;
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
   container_type_code?: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
   dictionary_item_id?: string | null;
   is_disbursement: boolean;
   qty: number;
@@ -677,6 +692,11 @@ export type ReconLine = {
   committed: number;
   pending: number;
   disbursed: number;
+  /** The part of it a person took as a cash advance, and answers for. */
+  advanced?: number;
+  /** The part of the actual a supplier's bill, or another recorded cost, holds:
+   *  the file's cash did not pay for it. */
+  recorded_ttc?: number;
   actual_ttc: number;
   /** DERIVED = nobody has looked; the grid is showing what was disbursed as a
    *  hypothesis. CONFIRMED = a person agreed with it. OVERRIDDEN = replaced. */
@@ -709,6 +729,8 @@ export type ReconDocument = {
   line_id: string;
   doc_id: string;
   costing_line_id: string;
+  /** The file's own name, when it was uploaded from a device. */
+  original_name?: string | null;
   note?: string | null;
   doc_type?: string | null;
   doc_status?: string | null;
@@ -729,6 +751,8 @@ export type ReconTotals = {
   lines_over_budget: number;
   reasons_missing: number;
   proofs_missing: number;
+  /** Lines the books have no day for. */
+  days_missing?: number;
   /** The one HT figure in the module — service costs, débours excluded,
    *  derived at read. A management indicator, not the number that settles. */
   actual_ht: number;
@@ -745,9 +769,10 @@ export type ReconGrades = {
 };
 
 export type ReconBlocker = {
-  costing_line_id: string;
-  label: string;
-  kind: "REASON" | "PROOF";
+  /** Null for what the whole sheet lacks (RECEIPT). */
+  costing_line_id: string | null;
+  label: string | null;
+  kind: "REASON" | "PROOF" | "DAY" | "RECEIPT";
   detail: string;
 };
 
@@ -756,20 +781,15 @@ export type ReconStatus = "OPEN" | "SUBMITTED" | "SETTLED";
 /**
  * One row of the "Unaccounted spend" tray (guide §8.1, owner decision B).
  *
- * A cost posted on the file that the approved costing does not carry — the
- * five orchestration handlers' population. `source_hint` is derived server-side
- * from the entry's category, its idempotency source_ref and its journal link;
- * there is no such column. No currency per row on purpose: `cost_entry` has
- * none, and the sheet's single currency is `currency` on the header.
- * The amount is SIGNED — a settlement reversal reads negative.
+ * A cost posted on the file that the approved costing does not carry. The amount
+ * is in francs, as every recorded cost is, and SIGNED: one that takes an earlier
+ * cost back reads below zero.
  */
-export type ReconUnaccounted = {
+export type ReconUnaccounted = CostOrigin & {
   cost_entry_id: string;
   amount: number;
-  category: string | null;
   spent_on?: string | null;
   created_at: string;
-  source_hint: string;
 };
 
 /** The tray row's journal link, fetched lazily when a row is expanded. */
@@ -809,6 +829,8 @@ export type ReconSheet = {
   /** §8.1 (owner decision B): spend the approved costing does not carry.
    *  Submission is blocked until the list is empty. */
   unaccounted?: ReconUnaccounted[];
+  /** Cash was spent, and no document on the sheet shows it. */
+  receipt_missing?: boolean;
   allowance: { amount: number; percent: number };
   blockers?: ReconBlocker[];
   totals: ReconTotals;

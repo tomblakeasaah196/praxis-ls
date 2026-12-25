@@ -648,6 +648,17 @@ async function closeForEntity(client, entityRef, { note = "Closed because the re
   return (res && res.rowCount) || 0;
 }
 
+/**
+ * Whether the tenant's chain decides a record of this event, by its amount in
+ * francs: what a screen offers (send it, or post it) is asked before anybody
+ * sends it. The chain is read once, for one record or a whole list.
+ */
+async function chainDecides(client, eventTypeKey) {
+  const wf = await getWorkflowForEvent(client, eventTypeKey);
+  const steps = wf ? await getSteps(client, wf.workflow_id) : [];
+  return (amountXaf) => applicableSteps(steps, amountXaf).length > 0;
+}
+
 async function pendingForEntity(client, entityRef) {
   const { rows } = await client.query(
     "SELECT * FROM approval_task WHERE entity_ref = $1 ORDER BY created_at ASC",
@@ -657,7 +668,7 @@ async function pendingForEntity(client, entityRef) {
 }
 
 module.exports = {
-  stepApplies, applicableSteps, nextStep, start, act, pendingForEntity, closeForEntity, lineManagerFor,
+  stepApplies, applicableSteps, nextStep, start, act, chainDecides, pendingForEntity, closeForEntity, lineManagerFor,
   // Whether a chain is bound to an event: lets a module prefer a specific
   // event over its generic one (cash_request's per-kind chains, TRX-36).
   workflowFor: getWorkflowForEvent,

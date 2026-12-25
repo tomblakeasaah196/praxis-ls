@@ -5,6 +5,8 @@ const { insertOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/q
 // One sentence for the flag and the notification, shared with the inline hook so
 // a user never sees two differently-worded versions of the same warning.
 const { proofMessage } = require("../../master/financial_dictionary/financial_dictionary.rules");
+const { costNeedsPaperSql, paperOnSheetSql } = require("../../../shared/finance/cost-entry-sql");
+const { moneyText } = require("../../../shared/text/figures");
 
 async function signatureWetUnreconciled(client) {
   const wet = require("../signature_wet/signature_wet.service");
@@ -14,9 +16,9 @@ async function signatureWetUnreconciled(client) {
 const SCANS = {
   "cost_entry.missing_proof": async (client) => {
     const { rows } = await client.query(
-      "SELECT cost_entry_id, dossier_id, amount FROM cost_entry WHERE proof_vault_id IS NULL AND amount > 0",
+      `SELECT ce.cost_entry_id, ce.amount FROM cost_entry ce WHERE ce.amount > 0 AND ${costNeedsPaperSql("ce")}`,
     );
-    return rows.map((r) => ({ entity_ref: "cost_entry:" + r.cost_entry_id, message: `No proof for cost entry (${r.amount}) on dossier ${r.dossier_id}` }));
+    return rows.map((r) => ({ entity_ref: "cost_entry:" + r.cost_entry_id, message: `A cost of ${moneyText(r.amount)} has no supporting document.` }));
   },
   "procurement.unmatched": async (client) => {
     const { rows } = await client.query(
@@ -27,12 +29,14 @@ const SCANS = {
     return rows.map((r) => ({ entity_ref: "supplier_invoice:" + r.supplier_invoice_id, message: "Posted supplier invoice without a matched GRN" }));
   },
   "regie.aged_unjustified": async (client) => {
-    const { rows } = await client.query("SELECT regie_advance_id, amount FROM regie_advance WHERE state = 'AGED_UNJUSTIFIED'");
-    return rows.map((r) => ({ entity_ref: "regie_advance:" + r.regie_advance_id, message: `Aged unjustified advance (${r.amount})` }));
+    const { rows } = await client.query("SELECT regie_advance_id, doc_number, amount, currency FROM regie_advance WHERE state = 'AGED_UNJUSTIFIED'");
+    return rows.map((r) => ({ entity_ref: "regie_advance:" + r.regie_advance_id, message: `Cash advance ${r.doc_number} of ${moneyText(r.amount, r.currency)} is past its deadline and not accounted for.` }));
   },
   "disbursement.tax_violation": async (client) => {
-    const { rows } = await client.query("SELECT line_id, entry_id FROM journal_line WHERE is_disbursement = true AND tax_code_id IS NOT NULL");
-    return rows.map((r) => ({ entity_ref: "journal_line:" + r.line_id, message: `Disbursement line carries a tax code (entry ${r.entry_id})` }));
+    const { rows } = await client.query(
+      "SELECT jl.line_id, je.entry_no FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE jl.is_disbursement = true AND jl.tax_code_id IS NOT NULL",
+    );
+    return rows.map((r) => ({ entity_ref: "journal_line:" + r.line_id, message: `Journal entry ${r.entry_no} puts VAT on a disbursement.` }));
   },
 
   "signature.wet_unreconciled": signatureWetUnreconciled,
@@ -52,34 +56,34 @@ const SCANS = {
    * row and a flag raised on a maybe is noise. */
   "dictionary.proof_missing.cash_request": async (client) => {
     const { rows } = await client.query(
-      `SELECT crl.cash_request_line_id, crl.budget_amount, cr.requested_by, cr.doc_number,
+      `SELECT crl.cash_request_line_id, crl.budget_amount, cr.requested_by, cr.currency,
               di.dictionary_item_id, di.code, di.label_fr, di.label_en, di.receipt_requirement, di.proof_source
          FROM cash_request_line crl
          JOIN cash_request cr   ON cr.cash_request_id = crl.cash_request_id
          JOIN dictionary_item di ON di.dictionary_item_id = crl.dictionary_item_id
-        WHERE crl.proof_vault_id IS NULL
+        WHERE crl.proof_vault_id IS NULL AND NOT ${paperOnSheetSql("crl.costing_line_id")}
           AND cr.status IN ('SUBMITTED','APPROVED','DISBURSED','JUSTIFIED')
           AND (di.receipt_requirement = 'ALWAYS_REQUIRED' OR di.requires_justification = true)`,
     );
     return rows.map((r) => ({
       entity_ref: "cash_request_line:" + r.cash_request_line_id,
-      message: proofMessage(r, { docLabel: "cash request " + (r.doc_number || "(draft)"), amount: r.budget_amount }), // @french:keep the card says it in French: flagDetail(), compliance-words.ts
+      message: proofMessage(r, { amount: r.budget_amount, currency: r.currency }),
       dictionary_item_id: r.dictionary_item_id,
       subject_user_id: r.requested_by || null,
     }));
   },
   "dictionary.proof_missing.cost_entry": async (client) => {
     const { rows } = await client.query(
-      `SELECT ce.cost_entry_id, ce.amount, ce.dossier_id,
+      `SELECT ce.cost_entry_id, ce.amount,
               di.dictionary_item_id, di.code, di.label_fr, di.label_en, di.receipt_requirement, di.proof_source
          FROM cost_entry ce
          JOIN dictionary_item di ON di.dictionary_item_id = ce.dictionary_item_id
-        WHERE ce.proof_vault_id IS NULL
+        WHERE ${costNeedsPaperSql("ce")}
           AND (di.receipt_requirement = 'ALWAYS_REQUIRED' OR di.requires_justification = true)`,
     );
     return rows.map((r) => ({
       entity_ref: "cost_entry:" + r.cost_entry_id,
-      message: proofMessage(r, { docLabel: "cost entry on dossier " + r.dossier_id, amount: r.amount }), // @french:keep the card says it in French: flagDetail(), compliance-words.ts
+      message: proofMessage(r, { amount: r.amount }),
       dictionary_item_id: r.dictionary_item_id,
       subject_user_id: null, // cost_entry names no requester; the dossier owner is MOD-47's to resolve
     }));
@@ -225,7 +229,9 @@ async function boardFlags(client, entityRefs, filters = {}) {
   const params = [entityRefs];
   const where = boardWhere(params, filters);
   const { rows } = await client.query(
-    `SELECT f.flag_id, f.rule_key, f.entity_ref, f.severity, f.message, f.document_type_id, f.created_at, f.source
+    `SELECT f.flag_id, f.rule_key, f.entity_ref, f.severity, f.message, f.document_type_id, f.created_at, f.source,
+            (SELECT json_build_object('label_en', di.label_en, 'label_fr', di.label_fr)
+               FROM dictionary_item di WHERE di.dictionary_item_id = f.dictionary_item_id) AS charge
        FROM compliance_flag f ${where} AND f.entity_ref = ANY($1::text[])
       ORDER BY ${RANK_SQL.replace(/severity/g, "f.severity")} DESC, f.created_at ASC`,
     params,

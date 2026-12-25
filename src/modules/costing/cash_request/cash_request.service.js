@@ -472,7 +472,7 @@ async function checkProof(client, cr, lines) {
       proofVaultId: l.proof_vault_id || null,
       amount: l.budget_amount,
     })),
-    { kind: "cash_request_line", requesterUserId: cr.requested_by || null, docLabel: "cash request " + (cr.doc_number || "(draft)"), docLabelFr: "la demande de fonds " + (cr.doc_number || "(brouillon)") },
+    { kind: "cash_request_line", requesterUserId: cr.requested_by || null, currency: cr.currency || "XAF" },
   );
 }
 
@@ -1024,7 +1024,7 @@ async function disburse(client, opts) {
   if (cr && cr.dossier_id) {
     try {
       const recon = require("../dossier_reconciliation/dossier_reconciliation.service");
-      await recon.reopen(client, { dossierId: cr.dossier_id, reason: "Further cash disbursed against the file", actor: opts.actor || {} });
+      await recon.reopen(client, { dossierId: cr.dossier_id, reason: "More cash was paid out on this file.", actor: opts.actor || {} });
     } catch (err) {
       logger.warn(
         { err: err && err.message, dossier_id: cr.dossier_id, cash_request_id: cr.cash_request_id },

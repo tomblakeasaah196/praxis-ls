@@ -24,7 +24,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Chart, SeriesBars, Waterfall, Trend, ConsumptionTrack } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,6 +32,7 @@ import { ErrorState } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { getReconTimeline, type ReconGrades, type ReconLine, type ReconSheet } from "@/lib/costing-api";
 import { money } from "@/lib/format";
+import { budgetLineName } from "./cost-words";
 
 /* ── The three grades, THREE labelled verdicts (Q17) ─────────────────────── */
 
@@ -53,7 +54,7 @@ function GradeCell({
 }) {
   return (
     <div className="rounded-md border border-border px-3 py-2">
-      <div className="text-micro">{question}</div>
+      <div className="micro">{question}</div>
       <div
         className={
           tone === "ok"
@@ -79,11 +80,12 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
   // Null for a role that does not see margins (Field Visibility): the question
   // is then not asked, rather than shown with a blank for an answer.
   const com = grades.margin;
+  const paidOut = totals.disbursed > 0;
   return (
     <div className={com ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
       <GradeCell
         question={tr("Did we execute to plan?")}
-        label={exec.label}
+        label={tr(exec.label)}
         tone={
           exec.key === "PENDING" ? "mute"
             : exec.key === "WITHIN_BUDGET" ? "ok"
@@ -91,36 +93,42 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
         }
         detail={
           exec.key === "PENDING"
-            ? tr("No actuals recorded yet")
+            ? tr("Nobody has confirmed the amounts yet.")
             : exec.key === "WITHIN_BUDGET"
-              ? `${money(totals.variance)} ${tr("under the allowance")}`
-              : `${money(-totals.variance)} ${tr("past the allowance")}`
+              ? tv("{{amount}} left of the budget.", { amount: money(totals.variance) })
+              : tv("{{amount}} over the budget.", { amount: money(-totals.variance) })
         }
       />
       <GradeCell
         question={tr("Is the cash accounted for?")}
-        label={acc.label}
-        tone={acc.key === "ACCOUNTED" ? "ok" : "warn"}
+        label={paidOut ? tr(acc.label) : tr("Nothing paid out")}
+        tone={!paidOut ? "mute" : acc.key === "ACCOUNTED" ? "ok" : "warn"}
         detail={
-          acc.key === "ACCOUNTED"
-            ? tr("Everything not spent came back to the vault.")
-            : `${money(acc.amount)} ${tr("still to account for")}`
+          !paidOut
+            ? tr("No cash has left for this file yet.")
+            : acc.key === "ACCOUNTED"
+              ? tr("What was not spent was handed back.")
+              : acc.key === "UNCONFIRMED"
+                ? tv("{{amount}} was paid out in cash. Say what was spent.", { amount: money(acc.amount) })
+                : tv("{{amount}} still to account for.", { amount: money(acc.amount) })
         }
       />
       {com && <GradeCell
         question={tr("Did the file make money?")}
-        label={com.label}
+        label={trc(com.label, "margin")}
         tone={
-          com.key === "NO_QUOTE" ? "mute"
-            : com.key === "PROFITABLE" ? "ok"
-            : "bad"
+          com.key === "PROFITABLE" ? "ok"
+            : com.key === "LOSS" ? "bad"
+            : "mute"
         }
         detail={
           com.key === "NO_QUOTE"
-            ? tr("No accepted quotation on file — the margin question does not arise.")
+            ? tr("The client has accepted no quotation for this file.")
             : totals.margin_ht === null || totals.margin_ht === undefined
-              ? "—"
-              : `${totals.margin_ht >= 0 ? "+" : ""}${money(totals.margin_ht)} HT ${com.key === "PROFITABLE" ? tr("earned over the actual cost") : tr("below the quoted price")}`
+              ? tr("Nobody has confirmed the amounts yet.")
+              : com.key === "PROFITABLE"
+                ? tv("Our services were quoted {{amount}} above their real cost, before VAT.", { amount: money(totals.margin_ht) })
+                : tv("Our services were quoted {{amount}} below their real cost, before VAT.", { amount: money(-totals.margin_ht) })
         }
       />}
     </div>
@@ -143,7 +151,7 @@ function spendByLine(lines: ReconLine[]) {
       { key: "actual", label: tr("Actual"), tone: "ok" as const },
     ],
     data: lines.map((l) => ({
-      label: l.item_code ? `${l.item_code} · ${l.label}` : l.label,
+      label: budgetLineName(l),
       values: { budget: l.budget_ttc, disbursed: l.disbursed, actual: l.actual_ttc },
       // Emphasis in place of the narrative: over-budget actuals say so in bad.
       tones: { actual: l.over_budget ? ("bad" as const) : ("ok" as const) },
@@ -160,7 +168,7 @@ function waterfallOf(sheet: ReconSheet) {
   const deltas = sheet.lines
     .filter((l) => Math.abs((l.actual_ttc || 0) - (l.budget_ttc || 0)) > 0.005)
     .map((l) => ({
-      label: l.label,
+      label: budgetLineName(l),
       kind: "delta" as const,
       value: Math.round(((l.actual_ttc || 0) - (l.budget_ttc || 0)) * 100) / 100,
     }));
@@ -210,13 +218,13 @@ export function FullViewDrawer({
       onClose={onClose}
       placement="right"
       size="xl"
-      title={tr("Full view — the picture of the file")}
-      description={dossierLabel ? `${tr("File")} ${dossierLabel}` : undefined}
+      title={tr("Full View of the File")}
+      description={dossierLabel || undefined}
     >
       <div className="space-y-6">
         {/* The track, bigger here — this is the summary again, at the drawer's
             size, so a person grabbing one screenshot takes the one they mean. */}
-        <section aria-label={tr("Consumption summary")}>
+        <section aria-label={tr("Budget, disbursed and actual")}>
           <ConsumptionTrack
             budget={sheet.totals.budget_ttc}
             disbursed={sheet.totals.disbursed}
@@ -230,37 +238,37 @@ export function FullViewDrawer({
           />
         </section>
 
-        <section aria-label={tr("Spend by line")}>
+        <section aria-label={tr("Spend by Line")}>
           <Chart
-            title={tr("Spend by line")}
-            description={tr("Budget against disbursed against actual — every line says its own three.")}
+            title={tr("Spend by Line")}
+            description={tr("The budget, the cash paid out and the real cost of every line.")}
             height={Math.min(360, 56 + bars.data.length * 30)}
-            ariaLabel={tr("Budget against disbursed against actual, per budget line")}>
+            ariaLabel={tr("The budget, the cash paid out and the real cost of every line.")}>
             <SeriesBars data={bars.data} series={bars.series} height={Math.min(320, 32 + bars.data.length * 28)} formatValue={money} />
           </Chart>
         </section>
 
-        <section aria-label={tr("Where the variance went")}>
+        <section aria-label={tr("Where the Difference Comes From")}>
           <Chart
-            title={tr("Where the variance went")}
-            description={tr("From the budget down to what actually went out, line by line.")}
+            title={tr("Where the Difference Comes From")}
+            description={tr("From the budget to the real cost, line by line.")}
             height={320}
-            ariaLabel={tr("Waterfall from the budget to the actual, per line")}>
+            ariaLabel={tr("From the budget to the real cost, line by line.")}>
             <Waterfall
               data={fall}
               height={280}
               formatValue={money}
               seriesTone={{ positive: "bad", negative: "ok", total: "neutral" }}
-              legendLabels={{ positive: tr("Overspent line"), negative: tr("Under budget"), total: tr("Totals") }}
+              legendLabels={{ positive: tr("Over the budget"), negative: tr("Under the budget"), total: tr("Totals") }}
             />
           </Chart>
         </section>
 
         <Chart
-          title={timeline.data ? tr("Spend across the life of the file") : tr("Spend across the life of the file")}
-          description={tr("The cumulative curve against the flat budget — the day the money actually left (spent_on).")}
+          title={tr("Spend Over Time")}
+          description={tr("What was spent, added up day by day, against the budget.")}
           height={300}
-          ariaLabel={tr("Cumulative spend against budget over the life of the file")}
+          ariaLabel={tr("What was spent, added up day by day, against the budget.")}
         >
           {timeline.error ? (
             <ErrorState message={tr("The spend history could not be loaded.")} />
@@ -271,11 +279,11 @@ export function FullViewDrawer({
               data={trend}
               height={260}
               formatValue={money}
-              valueLabel={tr("Cumulative spend")}
+              valueLabel={tr("Total spent")}
               benchmarkLabel={tr("Budget")}
             />
           ) : (
-            <p className="micro">{tr("No posted spend yet — the curve starts with the first settled entry.")}</p>
+            <p className="micro">{tr("Nothing spent yet. The curve starts with the first recorded cost.")}</p>
           )}
         </Chart>
       </div>

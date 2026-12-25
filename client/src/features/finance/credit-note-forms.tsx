@@ -13,9 +13,10 @@ import { tr, tv } from "@/lib/i18n";
 import { boxName } from "@/lib/container-types";
 import { lineName } from "@/lib/dict-label";
 import { dateFmt, money } from "@/lib/format";
-import { creditRefusal } from "@/lib/charge-refusal";
+import { creditAbove, creditRefusal } from "@/lib/charge-refusal";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { errMsg } from "@/lib/use-resource";
+import { BooksDayNotice } from "@/components/books-day";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ import * as fin from "@/lib/finance-api";
 import type { CreditNote, CreditNoteLineInput } from "@/lib/finance-api";
 import { expandInvLines, type InvLine, blankInvLine, useOptions } from "./shared";
 import { DictLineCell } from "./line-picker";
+import { Figure, NotReady, PostingFigures } from "./before-posting";
+import { stillNeeds } from "./still-needs";
 import { useCan } from "@/lib/route-access";
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -545,37 +548,68 @@ export function CreditNoteEditForm({
 
 /* ── post ───────────────────────────────────────────────────────────────── */
 
+/** What a draft note still needs, one sentence each, in the order the edit form asks for it. */
+const STILL_NEEDS: Record<"client_id" | "dossier_id", string> = {
+  client_id: "It has no client. Choose who it is for.",
+  dossier_id: "It has no operations file. Every credit note is recorded on the file it is for.",
+};
+
+/** The same window as an invoice's: what it comes to, and what would stop it, before anybody posts it (E2E-100). */
 export function CreditNotePostForm({
   creditNote,
   onClose,
   onPosted,
+  onEdit,
 }: {
   creditNote: CreditNote | null;
   onClose: () => void;
   onPosted: () => void;
+  /** Opens the draft to be completed, when it cannot be posted as it stands. */
+  onEdit: (id: string) => void;
 }) {
   const can = useCan("MOD-51");
   const [entryDate, setEntryDate] = React.useState(fin.today());
-  const [sourceRef, setSourceRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [before, setBefore] = React.useState<fin.CreditNoteTotals | null>(null);
+  const id = creditNote?.invoice_id ?? "";
+  const books = before?.books ?? null;
+  const credit = before?.credit ?? null;
+  const needs = [...stillNeeds(before, STILL_NEEDS), ...(credit?.above ? [creditAbove(credit)] : [])];
 
   React.useEffect(() => {
     if (!creditNote) return;
     setEntryDate(fin.today());
-    setSourceRef("");
     setError(null);
   }, [creditNote]);
 
+  React.useEffect(() => {
+    if (!id) {
+      setBefore(null);
+      return;
+    }
+    let live = true;
+    setError(null);
+    fin
+      .getCreditNoteTotals(id, entryDate)
+      .then((found) => live && setBefore(found))
+      .catch((e) => {
+        if (!live) return;
+        // Why there are no figures is why it would be refused.
+        setBefore(null);
+        setError(creditRefusal(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, entryDate]);
+
   async function submit() {
-    if (!creditNote) return;
+    if (!id) return;
     setBusy(true);
     setError(null);
     try {
-      await fin.postCreditNote(creditNote.invoice_id, {
-        entry_date: entryDate,
-        source_doc_ref: sourceRef || undefined,
-      });
+      await fin.postCreditNote(id, { entry_date: entryDate });
       onPosted();
       onClose();
     } catch (e) {
@@ -595,26 +629,31 @@ export function CreditNotePostForm({
       description={tr("It is numbered and posted, and comes off what the client owes. A posted credit note can no longer be changed.")}
     >
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Credit Note Date")} required>
-            <DateField
-              value={entryDate}
-              onChange={setEntryDate}
-            />
-          </Field>
-          <Field label={tr("Source Document Ref")}>
-            <Input
-              value={sourceRef}
-              onChange={(e) => setSourceRef(e.target.value)}
-            />
-          </Field>
-        </div>
+        <Field
+          label={tr("Credit Note Date")}
+          about={tr("It dates the credit note and its entry in the books.")}
+          required
+          className="sm:max-w-xs"
+        >
+          <DateField value={entryDate} onChange={setEntryDate} />
+        </Field>
+        {books && <BooksDayNotice books={books} onUse={setEntryDate} />}
+        <NotReady
+          title={tr("This credit note is not ready to post")}
+          needs={needs}
+          onEdit={can("edit") ? () => onEdit(id) : undefined}
+        />
+        {before?.totals && (
+          <PostingFigures totals={before.totals}>
+            {credit && <Figure label={tv("Left to credit on {{invoice}}", { invoice: credit.number ?? "" })} value={credit.open} />}
+          </PostingFigures>
+        )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button onClick={submit} loading={busy} disabled={busy || !entryDate}>
+          <Button onClick={submit} loading={busy} disabled={busy || !entryDate || !!books || needs.length > 0}>
             {tr("Post Credit Note")}
           </Button>
         </div>

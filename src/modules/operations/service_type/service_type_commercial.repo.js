@@ -61,8 +61,9 @@
  * the LEDGER, which is denominated in XAF by construction.
  */
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
-// Actual spend is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
+// Actual spend is NET of what was taken back: see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { COSTING_LINE, currencyJoin } = require("../../../shared/finance/line-money.sql");
 
 /**
  * The invoice statuses that count as real money, and what an invoice still owes.
@@ -210,9 +211,9 @@ const BLOCK_SQL = {
       JOIN dossier_visible d ON d.dossier_id = co.dossier_id
       LEFT JOIN client_master cm ON cm.client_id = d.client_id
       LEFT JOIN LATERAL (
-        SELECT SUM(cl.qty * cl.unit_cost) AS planned_total,
-               SUM(CASE WHEN cl.is_disbursement THEN cl.qty * cl.unit_cost ELSE 0 END) AS planned_disbursement
-          FROM costing_line cl WHERE cl.costing_id = co.costing_id
+        SELECT SUM(${COSTING_LINE.cost}) AS planned_total,
+               SUM(CASE WHEN cl.is_disbursement THEN ${COSTING_LINE.cost} ELSE 0 END) AS planned_disbursement
+          FROM costing_line cl ${currencyJoin("co")} WHERE cl.costing_id = co.costing_id
       ) l ON TRUE
      WHERE d.service_type_id = $1
      ORDER BY co.created_at DESC, co.costing_id
@@ -330,14 +331,18 @@ const SUMMARY_SQL = `
            COUNT(*) FILTER (WHERE i.status IN ${LOCKED})::int AS invoice_count,
            COUNT(*)::int AS raised_count,
            COALESCE(SUM(i.total_ttc) FILTER (WHERE i.status IN ${LOCKED}), 0) AS billed_ttc,
-           COALESCE(SUM(i.service_ht) FILTER (WHERE i.status IN ${LOCKED}), 0) AS revenue_ht
+           COALESCE(SUM(i.service_ht) FILTER (WHERE i.status IN ${LOCKED}), 0) AS revenue_ht,
+           -- Before our VAT, what was paid for the client included: the part a
+           -- margin is read from (KB §6.7).
+           COALESCE(SUM(i.service_ht + i.disbursement_total) FILTER (WHERE i.status IN ${LOCKED}), 0) AS billed_ht
       FROM invoice i JOIN dossier_visible d ON d.dossier_id = i.dossier_id
      WHERE d.service_type_id = $1 AND i.type = 'FINAL' GROUP BY i.currency
   ),
   credit_notes AS (
     SELECT i.currency,
            COUNT(*) FILTER (WHERE i.status IN ${LOCKED})::int AS doc_count,
-           COALESCE(SUM(i.total_ttc) FILTER (WHERE i.status IN ${LOCKED}), 0) AS credit_ttc
+           COALESCE(SUM(i.total_ttc) FILTER (WHERE i.status IN ${LOCKED}), 0) AS credit_ttc,
+           COALESCE(SUM(i.service_ht + i.disbursement_total) FILTER (WHERE i.status IN ${LOCKED}), 0) AS credit_ht
       FROM invoice i JOIN dossier_visible d ON d.dossier_id = i.dossier_id
      WHERE d.service_type_id = $1 AND i.type = 'CREDIT_NOTE' GROUP BY i.currency
   ),
@@ -360,9 +365,9 @@ const SUMMARY_SQL = `
   planned AS (
     SELECT c.currency,
            COUNT(DISTINCT c.costing_id)::int AS doc_count,
-           COALESCE(SUM(cl.qty * cl.unit_cost), 0) AS planned_total,
-           COALESCE(SUM(CASE WHEN cl.is_disbursement THEN cl.qty * cl.unit_cost ELSE 0 END), 0) AS planned_disbursement
-      FROM costing c
+           COALESCE(SUM(${COSTING_LINE.cost}), 0) AS planned_total,
+           COALESCE(SUM(CASE WHEN cl.is_disbursement THEN ${COSTING_LINE.cost} ELSE 0 END), 0) AS planned_disbursement
+      FROM costing c ${currencyJoin("c")}
       JOIN dossier_visible d ON d.dossier_id = c.dossier_id
       LEFT JOIN costing_line cl ON cl.costing_id = c.costing_id
      WHERE d.service_type_id = $1 GROUP BY c.currency

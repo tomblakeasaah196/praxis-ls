@@ -288,13 +288,10 @@ describe("proof obligations", () => {
         receipt_requirement: "ALWAYS_REQUIRED",
         proof_source: "PORT_TERMINAL",
       },
-      { docLabel: "cash request CR-1", amount: 85000 },
+      { amount: 85000 },
     );
-    expect(msg).toContain("#D263");
-    expect(msg).toContain("always requires a receipt");
-    expect(msg).toContain("cash request CR-1");
-    expect(msg).toContain("85,000");
-    expect(msg).toContain("PORT_TERMINAL");
+    // Words a person reads: no code of the charge nor of the source, and an amount with its currency.
+    expect(msg).toBe("Port charges (85,000\u00a0XAF) always requires a receipt, and none is attached yet. Expected source: port or terminal.");
   });
 });
 

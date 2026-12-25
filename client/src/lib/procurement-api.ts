@@ -232,6 +232,7 @@ export type SupplierInvoiceLine = {
   qty?: number;
   unit_price: number;
   tax_code_id?: string | null;
+  container_type_ref_id?: string | null;
   /** The VAT the bill shows on this line. */
   vat_amount?: number;
   /** Left out, it is the account the charge is booked on. */
@@ -250,6 +251,15 @@ export type ChargeBooking = {
 };
 export const chargeBooking = (dictionaryItemId: string) =>
   tenant<ChargeBooking>(`/supplier-invoices/charges/${dictionaryItemId}`);
+/** Where a bill that is not in the books yet stands with its approval. */
+export type BillApproval = {
+  /** Somebody has been asked for it. */
+  waiting: boolean;
+  /** The approval chain decides it: it is sent there, and its last approval posts it. */
+  by_chain: boolean;
+  /** Why it last came back. */
+  refused_because: string | null;
+};
 export type SupplierInvoice = {
   supplier_invoice_id: string;
   ref?: string | null;
@@ -260,14 +270,42 @@ export type SupplierInvoice = {
   /** Written when the bill is posted; until then, `draft_ttc` says what its lines come to. */
   amount_ttc?: number | null;
   draft_ttc?: number | string | null;
+  vat_total?: number | string | null;
+  /** The tax kept back from the supplier. */
+  wht_total?: number | string | null;
+  currency?: string | null;
   amount_paid?: number | null;
   /** What is left to pay the supplier once posted: the total less the tax withheld and what was paid. */
   owed?: number | string | null;
   status: string;
   /** The date on the bill. Empty on one entered before it was asked. */
   invoice_date?: string | null;
+  /** The day chosen for its entry when it was sent for approval. */
+  entry_on?: string | null;
   due_on?: string | null;
   created_at?: string;
+  /** Only while it is not in the books. */
+  approval?: BillApproval;
+};
+/** A line as it is stored, its account with its name. */
+export type StoredBillLine = {
+  dictionary_item_id: string | null;
+  label: string;
+  qty: number | string;
+  unit_price: number | string;
+  vat_amount: number | string;
+  tax_code_id: string | null;
+  container_type_ref_id: string | null;
+  expense_account: string | null;
+  account_label_en: string | null;
+  account_label_fr: string | null;
+  requires_analytic: boolean | null;
+};
+export type StoredSupplierInvoice = SupplierInvoice & {
+  entity_id: string;
+  currency: string;
+  wht_total: number | string;
+  lines: StoredBillLine[];
 };
 export type SupplierInvoiceInput = {
   entity_id: string;
@@ -287,6 +325,20 @@ export const listSupplierInvoices = () =>
   tenant<SupplierInvoice[]>("/supplier-invoices");
 export const createSupplierInvoice = (body: SupplierInvoiceInput) =>
   tenant<SupplierInvoice>("/supplier-invoices", { method: "POST", body });
+export const getSupplierInvoice = (id: string) =>
+  tenant<StoredSupplierInvoice>(`/supplier-invoices/${id}`);
+/** Correct one that is not in the books yet. Null clears a field. */
+export const updateSupplierInvoice = (
+  id: string,
+  body: Omit<SupplierInvoiceInput, "dossier_id" | "supplier_ref" | "due_on"> & {
+    dossier_id: string | null;
+    supplier_ref: string | null;
+    due_on: string | null;
+  },
+) => tenant<StoredSupplierInvoice>(`/supplier-invoices/${id}`, { method: "PATCH", body });
+/** Its last approval posts it on `entry_date`. */
+export const submitSupplierInvoice = (id: string, body: { entry_date: string }) =>
+  tenant<{ supplier_invoice: SupplierInvoice }>(`/supplier-invoices/${id}/submit`, { method: "POST", body });
 export const matchSupplierInvoice = (id: string) =>
   tenant<Record<string, unknown>>(`/supplier-invoices/${id}/match`, {
     method: "POST",

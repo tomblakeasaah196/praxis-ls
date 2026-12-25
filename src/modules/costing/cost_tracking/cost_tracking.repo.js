@@ -1,13 +1,61 @@
 /** Cost tracking repository (MOD-47). cost_entry + budget/actual SQL lives here. */
 "use strict";
 const { insertOne, page } = require("../../../shared/db/query-helpers");
-// Net of reconciliation reversals — see shared/finance/cost-entry-sql. Every
-// "actual spend" read here subtracts `reconciliation_reversal` rows, which
-// settlement (MOD-76) posts as positive-amount credits.
-const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+// Net of what was taken back: see shared/finance/cost-entry-sql. Every "actual
+// spend" read here subtracts those rows, which are written as positive amounts.
+const {
+  signedAmountSql, netAmountSql, BILL_REVERSAL_CATEGORY, COST_ORIGIN_COLUMNS, COST_ORIGIN_JOIN,
+} = require("../../../shared/finance/cost-entry-sql");
+const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertCostEntry = (client, data) => insertOne(client, "cost_entry", data);
+
+/**
+ * A posted supplier bill's costs, one per line, read from its journal entry:
+ * the entry holds one debit per line of the bill with its file and its charge
+ * (`supplier_invoice.rules.buildPostingLines`), so the file and the ledger
+ * cannot disagree. The debits with no file are the VAT we deduct.
+ *
+ * One statement, so a bill is on the file whole or not at all. Its proof is the
+ * bill itself, as the vault holds it.
+ */
+async function insertBillCosts(client, { entryId, billRef }) {
+  const { rows } = await client.query(
+    `INSERT INTO cost_entry (dossier_id, dictionary_item_id, category, amount, entry_id, proof_vault_id, spent_on)
+     SELECT jl.dossier_id, jl.dictionary_item_id, 'procurement', jl.debit_base, jl.entry_id,
+            (SELECT dv.doc_id FROM document_vault dv WHERE dv.entity_ref = $2 ORDER BY dv.created_at LIMIT 1),
+            je.entry_date
+       FROM journal_line jl
+       JOIN journal_entry je ON je.entry_id = jl.entry_id
+      WHERE jl.entry_id = $1 AND jl.dossier_id IS NOT NULL AND jl.debit > 0
+      ORDER BY jl.line_no
+     RETURNING cost_entry_id, amount`,
+    [entryId, billRef],
+  );
+  return rows;
+}
+
+/**
+ * The same costs taken back when the bill is reversed: one credit per cost, on
+ * the same charge and the same budget line, dated and linked to the reversing
+ * entry. `source_ref` names the cost it takes back, which is what makes a
+ * second run add nothing.
+ */
+async function reverseBillCosts(client, { entryId }) {
+  const { rows } = await client.query(
+    `INSERT INTO cost_entry (dossier_id, dictionary_item_id, category, amount, entry_id, proof_vault_id, spent_on, costing_line_id, source_ref)
+     SELECT ce.dossier_id, ce.dictionary_item_id, '${BILL_REVERSAL_CATEGORY}', ce.amount, back.entry_id, ce.proof_vault_id,
+            back.entry_date, ce.costing_line_id, 'cost_entry:' || ce.cost_entry_id || ':reversal'
+       FROM cost_entry ce
+       JOIN journal_entry back ON back.corrects_entry_id = ce.entry_id AND back.status = 'validated'
+      WHERE ce.entry_id = $1 AND ce.category = 'procurement'
+     ON CONFLICT (source_ref) WHERE source_ref IS NOT NULL DO NOTHING
+     RETURNING cost_entry_id, amount`,
+    [entryId],
+  );
+  return rows;
+}
 
 /** The account a charge's cost goes to; a service we resell answers with its own-cost line's (purchase-rule.sql). */
 async function purchaseRuleAccount(client, dictionaryItemId) {
@@ -26,17 +74,29 @@ async function actualTotal(client, dossierId) {
 
 async function approvedBudgetTotal(client, dossierId) {
   const { rows } = await client.query(
-    "SELECT COALESCE(SUM(cl.qty * cl.unit_cost), 0) AS total FROM costing_line cl " +
-      "JOIN costing c ON c.costing_id = cl.costing_id WHERE c.dossier_id = $1 AND c.status = 'APPROVED_LOCKED'",
+    `SELECT ${plannedCostSql()} AS total FROM costing_line cl
+       JOIN costing c ON c.costing_id = cl.costing_id ${currencyJoin("c")}
+      WHERE c.dossier_id = $1 AND c.status = 'APPROVED_LOCKED'`,
     [dossierId],
   );
   return Number(rows[0].total);
 }
 
+/**
+ * A file's costs, newest first: each with its charge, the supplier bill it comes
+ * from, the day it was spent and its amount, below zero when it takes one back.
+ */
 async function listByDossier(client, dossierId, q = {}) {
   const { limit, offset } = page(q);
   const { rows } = await client.query(
-    "SELECT * FROM cost_entry WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
+    `SELECT ce.cost_entry_id, ce.dossier_id, ce.dictionary_item_id, ce.costing_line_id, ce.category,
+            ${signedAmountSql("ce")} AS amount,
+            ce.document_ref, ce.source_ref, ce.entry_id, ce.proof_vault_id, ce.spent_on, ce.created_at,
+            ${COST_ORIGIN_COLUMNS}
+       FROM cost_entry ce ${COST_ORIGIN_JOIN}
+      WHERE ce.dossier_id = $1
+      ORDER BY COALESCE(ce.spent_on, ce.created_at::date) DESC, ce.created_at DESC, charge.code, ce.cost_entry_id
+      LIMIT $2 OFFSET $3`,
     [dossierId, limit, offset],
   );
   return rows;
@@ -111,9 +171,10 @@ async function portfolio(client, q = {}) {
        LEFT JOIN client_master c ON c.client_id = d.client_id
        LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
        LEFT JOIN LATERAL (
-         SELECT SUM(cl.qty * cl.unit_cost) AS total
-           FROM costing_line cl JOIN costing cg ON cg.costing_id = cl.costing_id
-          WHERE cg.dossier_id = d.dossier_id AND cg.status = 'APPROVED_LOCKED'
+         -- No approved line is no budget, which is not a budget of 0.
+         SELECT CASE WHEN COUNT(*) > 0 THEN ${plannedCostSql()} END AS total
+           FROM costing_line cl JOIN costing c ON c.costing_id = cl.costing_id ${currencyJoin("c")}
+          WHERE c.dossier_id = d.dossier_id AND c.status = 'APPROVED_LOCKED'
        ) b ON true
        LEFT JOIN LATERAL (
          SELECT ${netAmountSql("ce")} AS total FROM cost_entry ce WHERE ce.dossier_id = d.dossier_id
@@ -207,6 +268,6 @@ async function deleteAllocation(client, allocationId) {
 }
 
 module.exports = {
-  insertCostEntry, purchaseRuleAccount, actualTotal, approvedBudgetTotal, advanceTotals, portfolio, listByDossier,
+  insertCostEntry, insertBillCosts, reverseBillCosts, purchaseRuleAccount, actualTotal, approvedBudgetTotal, advanceTotals, portfolio, listByDossier,
   matrixCells, advancesForDossier, getAdvance, allocatedTotal, insertAllocation, deleteAllocation,
 };

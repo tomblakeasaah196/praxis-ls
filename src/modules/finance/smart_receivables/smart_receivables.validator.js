@@ -11,17 +11,28 @@ const schemas = {
     amount: z.number().positive(),
     received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),
+  // The account the money landed in says the company, and the receipt the day.
   post: z.object({
-    entity_id: z.string().guid(),
-    entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    entity_id: z.string().guid().optional(),
+    entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     source_doc_ref: z.string().min(1).optional(),
+  }),
+  // What a posted receipt has left, on an invoice of the same client. No amount: as much as both can take.
+  allocate: z.object({
+    invoice_id: z.string().guid(),
+    amount: z.number().positive().optional(),
   }),
   // AI-facing: receipt_id in the payload → list_receipts picker.
   aiPost: z.object({
     receipt_id: z.string().guid(),
-    entity_id: z.string().guid(),
-    entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    entity_id: z.string().guid().optional(),
+    entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     source_doc_ref: z.string().min(1).optional(),
+  }),
+  aiAllocate: z.object({
+    receipt_id: z.string().guid(),
+    invoice_id: z.string().guid(),
+    amount: z.number().positive().optional(),
   }),
 };
 
@@ -32,4 +43,4 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { create: mw("create"), post: mw("post"), schemas };
+module.exports = { create: mw("create"), post: mw("post"), allocate: mw("allocate"), schemas };

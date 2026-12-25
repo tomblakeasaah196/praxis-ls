@@ -17,5 +17,6 @@ router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.post("/:id/post", requirePermission(MODULE, "approve"), validator.post, controller.post);
+router.post("/:id/allocations", requirePermission(MODULE, "approve"), validator.allocate, controller.allocate);
 
 module.exports = { basePath: "/receivables", feature: "accounting.core", router };

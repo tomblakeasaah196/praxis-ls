@@ -774,6 +774,9 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // G2: the family order the client accepted on the quotation. Render
         // only — canonical.js hashes `lines`, so the order never moves a hash.
         family_order: Array.isArray(i.family_order) ? i.family_order : null,
+        // Beside the totals, which a signature covers: the advance deducted when
+        // it was posted, so the paper says what is left to pay (INV-08).
+        advance_received: Number(i.advance_applied) || 0,
         totals: totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency)),
         currency: i.currency,
       },
@@ -891,23 +894,26 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const lr = await client.query(
       `SELECT sil.*, tc.rate_percent AS tax_rate_percent
          FROM supplier_invoice_line sil LEFT JOIN tax_code tc ON tc.tax_code_id = sil.tax_code_id
-        WHERE sil.supplier_invoice_id = $1 ORDER BY sil.supplier_invoice_line_id`,
+        WHERE sil.supplier_invoice_id = $1 ORDER BY sil.line_no, sil.supplier_invoice_line_id`,
       [recordId],
     );
     const ttc = Number(si.amount_ttc || 0);
     const decimals = await decimalsSettling(client, si.currency, ttc);
-    // The supplier's VAT is typed once, for the whole invoice. A line's own is
-    // known only when the lines name their codes; otherwise no VAT column.
+    // Each line's VAT as the bill was entered and posted (15781), and what the
+    // supplier receives: the same rules as the ledger, so the paper adds up.
+    const billRules = require("../../procurement/supplier_invoice/supplier_invoice.rules");
+    const vats = billRules.vatByLine(lr.rows, si.vat_total, decimals);
     const coded = lr.rows.some((l) => l.tax_rate_percent !== null && l.tax_rate_percent !== undefined);
+    const toPay = billRules.netPayable(si);
     return {
       entity_id: si.entity_id,
       data: {
         number: si.doc_number || null, draft: !si.doc_number, date: si.invoice_date || si.created_at, status: si.status, supplier_ref: si.supplier_ref,
         due: si.due_on, po_ref: si.po_doc_number,
         party: { name: si.supplier_name || "—", lines: [si.supplier_address, si.supplier_city, si.supplier_niu && `NIU ${si.supplier_niu}`].filter(Boolean) },
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: round(Number(l.qty) * Number(l.unit_price), decimals), ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
-        totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc },
-        amount_in_words: ttc,
+        lines: lr.rows.map((l, i) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: billRules.lineHt(l, decimals), vat_amount: vats[i], ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
+        totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc, net_payable: toPay },
+        amount_in_words: toPay,
         currency: si.currency || "XAF",
         posted_by_name: si.posted_by_name || null,
         posted_by_title: si.posted_by_title || null,

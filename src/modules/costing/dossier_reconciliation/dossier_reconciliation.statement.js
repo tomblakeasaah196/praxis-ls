@@ -25,7 +25,6 @@
  */
 
 const repo = require("./dossier_reconciliation.repo");
-const rules = require("./dossier_reconciliation.rules");
 const events = require("./dossier_reconciliation.events");
 const service = require("./dossier_reconciliation.service");
 const registry = require("../../../services/documents/templates/registry");
@@ -104,7 +103,9 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     grade_sentences.push(
       g.accountability.key === "ACCOUNTED"
         ? "Is the cash accounted for? Yes — everything not spent came back to the vault."
-        : `Is the cash accounted for? ${money(g.accountability.amount)} is still to account for.`,
+        : g.accountability.key === "UNCONFIRMED"
+          ? `Is the cash accounted for? ${money(g.accountability.amount)} was paid out in cash, and nobody has confirmed what it was spent on.`
+          : `Is the cash accounted for? ${money(g.accountability.amount)} is still to account for.`,
     );
   }
   /*
@@ -143,7 +144,8 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
       actual_ttc: sheet.totals.actual_ttc,
       variance: sheet.totals.variance,
       returned: sheet.totals.returned,
-      outstanding: sheet.totals.outstanding,
+      // Spent beyond the cash paid out: nothing is left to account for.
+      outstanding: Math.max(0, sheet.totals.outstanding),
     },
     grade_sentences,
     prepared_by_name: sheet.submitted_by ? names.get(sheet.submitted_by) || null : null,
@@ -340,10 +342,10 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
   // paperwork, and the real chat cannot point at a file in the TEST vault.
   // Said before anything is rendered, so a refused send leaves nothing behind.
   if (isSandboxClient(client)) {
-    throw new AppError("COMMS_LIVE_ONLY", "In TEST, a statement is not sent to chat. Chat is real in both modes", 409);
+    throw new AppError("COMMS_LIVE_ONLY", "In TEST, a statement is not posted in Smart Comms: its conversations are real in both modes", 409);
   }
   const header = await repo.forDossier(client, dossierId);
-  if (!header) throw new AppError("NOT_FOUND", "No reconciliation exists for this file yet. Open the sheet to create one", 404);
+  if (!header) throw new AppError("NOT_FOUND", "Nothing has been recorded on this file yet", 404);
   const dossierHead = await repo.dossierHeader(client, dossierId);
 
   // Render — reuses the settled render when one is on the record, mints

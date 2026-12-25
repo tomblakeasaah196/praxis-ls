@@ -25,6 +25,12 @@ module.exports = {
     }));
     res.json({ data });
   }),
+  allocate: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.allocate(c, {
+      receiptId: req.params.id, invoiceId: req.body.invoice_id, amount: req.body.amount, actor: actor(req), ip: req.ip,
+    }));
+    res.json({ data });
+  }),
   ageing: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.ageing(c, { clientId: req.query.client_id, asOf: req.query.as_of })) })),
   overdue: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.overdue(c, { clientId: req.query.client_id, asOf: req.query.as_of })) })),
   reminders: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.reminders(c, { asOf: req.query.as_of })) })),

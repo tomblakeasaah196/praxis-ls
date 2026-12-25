@@ -22,7 +22,7 @@ corrections were — so the next reader is not arguing with a plan nobody follow
 | Guide said | Shipped | Why |
 | --- | --- | --- |
 | §7.2 "Flagged for confirmation" — régie legs *might* move | **Both legs move. Confirmed by owner.** | Owner decision Q6+Q7+Q14: proof and actual both live on the reconciliation line now; `cash_request.justify` has nothing to retire against. Both RECEIPT (actual) and CASH_RETURN (refund) post inside `settle()`. `justify` is a thin transition for OPS advances; overhead advances keep their régie legs (KB §6.8) because they have no costing. |
-| §4.4 step 2 — "one cost_entry per line" | **DELTA, never gross, with HT/TTC resolved explicitly** | Settling at the number the ledger already holds posts 0, not a double-post. Negative deltas post as reversing entries (Cr expense / Dr treasury) because `chk_cost_entry_amount_nonneg` (0497) forbids negatives. `cost_entry.amount` is HT while the grid is TTC — the join grosses HT back to TTC using the line's own net/(net+VAT) ratio, so the two bases never share a column (Q4). |
+| §4.4 step 2 — "one cost_entry per line" | **DELTA, never gross, with HT/TTC resolved explicitly** | Settling at the number the ledger already holds posts 0, not a double-post. Negative deltas post as reversing entries (Cr expense / Dr treasury) because `chk_cost_entry_amount_nonneg` (0497) forbids negatives. `cost_entry.amount` is what the cost takes out of the company (KB §6.7: a service of ours before VAT, a charge paid for the client with its VAT) while the grid is TTC — `rules.carriedFor` goes one way and the grid's join the other, so the two bases never share a column (Q4). |
 | §4.4 step 3 implied one retirement per advance, one shot | **DELTA retirements, same discipline as cost_entry** | Two safeguards called out explicitly by the owner: (1) the advance UI still offers a standalone CASH_RETURN, so settlement reads current `justified_amount`/`returned_amount` and posts only the difference; (2) a second settlement after re-open must not double-retire (the 581=0 invariant). Pro-rata apportioned across multiple funding advances, with rounding absorbed by the last one (same shape as `cash_request.closeBalance`). |
 | §7.2 did not decide whether standalone CASH_RETURN stays | **Removed for OPS, kept for overhead** | One writer per path: settlement owns OPS cash returns; the régie module's standalone action continues to serve overhead advances. Both routes go through `regie.retireCore`, which does not open its own transaction — that discipline is what makes a refusal roll the caller. |
 | §4.3 did not name a concrete refusal shape | **`PERIOD_CLOSED` names the period, the line, and offers the earliest open date** | `spent_on` is typed reality and stays as typed even when the period is closed; the error carries `earliest_open_date` so the UI can offer a concrete alternative rather than a bare "no".
@@ -80,7 +80,7 @@ what makes "real time" (Q16) nearly free.
 | **Actual** | what was really spent, typed or confirmed by a person | `dossier_reconciliation_line.actual_ttc` ← **stored** |
 | **Variance** | Budget − Actual. Negative = overspend | derived |
 | **Returned** | cash disbursed and handed back to the vault | `dossier_reconciliation_line.returned_amount` ← **stored** |
-| **Outstanding** | Disbursed − Actual − Returned. What the holder still owes | derived |
+| **Outstanding** | Disbursed − (Actual less what a bill or another recorded cost already covers) − Returned. What the holder still owes | derived |
 
 All amounts are **TTC** (Q4). There is exactly one HT number in the whole module — the header's
 margin figure — and §4.5 says how it is derived and why it is not a column.
@@ -317,8 +317,9 @@ Three things to notice:
 Q2 = C. A line with no stored row reads:
 
 ```
-actual_ttc     = COALESCE(posted_for_this_line, disbursed)
+actual_ttc     = recorded_for_this_line + COALESCE(settled_for_this_line, disbursed)
 actual_source  = 'DERIVED'
+spent_on       = the day the cash was paid out
 ```
 
 where `posted_for_this_line` is `Σ cost_entry.amount` already tagged with this `costing_line_id`, and
@@ -328,7 +329,9 @@ where `posted_for_this_line` is `Σ cost_entry.amount` already tagged with this 
 > If the answer is yes, you show it there and we see. If the answer is no you input the reason."*
 
 So the grid opens with the answer already filled in as **"all of it"**, and the human's job is to
-confirm or correct. Confirming without changing the number sets `actual_source = 'CONFIRMED'`;
+confirm or correct. Until a person has done one or the other, "Is the cash accounted for?" answers
+**"Not confirmed yet"**, never "Fully accounted for"; sending the sheet to Finance confirms every
+line. Confirming without changing the number sets `actual_source = 'CONFIRMED'`;
 changing it sets `'OVERRIDDEN'`. Both are a real act and both are stamped with `updated_by`.
 
 A line with `disbursed = 0` (budgeted, never funded) pre-fills `0` — it is not a variance to explain,
@@ -368,7 +371,10 @@ This is the transaction that makes the module load-bearing. In one `BEGIN`:
 
 1. **Guard.** Status is `SUBMITTED`. The settler is not the submitter (maker-checker — keep the
    existing `SELF_VALIDATE` rule). Every overspend line past the allowance has a reason; every line
-   with `justification_required` and `actual_ttc > 0` has at least one document.
+   with `justification_required` and `actual_ttc > 0` has at least one document. All of it is asked
+   **before the sheet leaves Operations**, in one list: the reasons, the documents, the day the money
+   left, and at least one receipt when cash was spent (a 4731 line never stands without a document,
+   KB §6.8). Finance never meets a refusal that only Operations can lift.
 2. **Post the actuals.** For each line where `actual_ttc <> already_posted_for_this_line`, write one
    `cost_entry` for the **delta** — never the gross — tagged `costing_line_id`, `dictionary_item_id`,
    `spent_on`, through `cost_tracking.recordCostInner` so the journal entry, the proof-obligation
@@ -705,10 +711,21 @@ uses exactly this discipline today; PR 2 copies it rather than reinventing it.
 2. A second settlement after re-open (§4.7) posts only the delta since the last one. The re-open
    safeguard: a naive re-post would double-retire and break the `581 = 0` invariant.
 
-When there are multiple funding advances against a file (cash went out in tranches), the actual
-spend and returned cash are apportioned pro-rata to each advance's share of the total issued; the
-last advance absorbs rounding so the sum of shares equals the sheet's totals exactly (same shape as
-`cash_request.closeBalance`'s `settled_amount` split).
+**Whose cash paid for what (`rules.cashByRequest`).** Cash usually leaves a file in several requests,
+held by several people, and each instalment of a request is an advance of its own. A person answers
+for the lines **their own** cash paid for, never for a colleague's, so nothing is shared pro-rata:
+
+1. What the books already hold (receipts declared, cash brought back at the window) stays with the
+   request it was recorded on.
+2. The cash spent on a line goes to the requests that paid that line, oldest first; the cash handed
+   back to the newest of them first, before the spending is placed.
+3. What a line spent above its own cash is taken from cash left over on the file's other lines.
+4. A request is closed (`JUSTIFIED`) when its advances are at zero.
+
+Only the cash **a person held** is settled here. A supplier's bill and a payment made straight from an
+account are costs of the file too, but nobody has to account for them: `spentFromAdvance` takes them
+out first. Settlement refuses, in plain words, a sheet that says less was spent than the books already
+hold (`REGIE_OVER_RETIRED`) or more was handed back than was left (`RETURN_TOO_HIGH`).
 
 `cash_request.justify` is now a thin transition:
 
@@ -787,12 +804,13 @@ between — as shipped, and recorded in the correction table above. What that me
 - The five handlers **keep posting**. That is the premise, not a gap: the ledger records what
   happened, and each entry arrives with `costing_line_id` NULL, which is exactly what the tray
   reads.
-- `GET /:dossierId` gains `unaccounted: [{ cost_entry_id, amount, category, spent_on, created_at,
-  source_hint }]` — one indexed read anchored on `dossier_id` (partial index
+- `GET /:dossierId` gains `unaccounted: [{ cost_entry_id, amount, category, spent_on, created_at, … }]`
+  with what the cost is (its charge in both languages, the supplier's bill and name, the paper a person
+  named) — one indexed read anchored on `dossier_id` (partial index
   `ix_cost_entry_unaccounted`, 13830 — the existing `ix_cost_entry_costing_line` is the opposite
   partial and cannot serve it). `cost_entry` has no currency column, so the amount is booked in the
-  ledger's currency and the sheet's single currency stays on the header; `source_hint` is derived
-  from the real columns (category, `source_ref` from 0463, the `entry_id` journal link) — the
+  ledger's currency and the sheet's single currency stays on the header. The screen writes the words,
+  in the reader's language, and proposes the budget line of the same charge; a person confirms it. The
   journal entry's own details are fetched lazily, on tray expand, at
   `GET /:dossierId/unaccounted/:costEntryId`, so the common empty-tray case costs ~nothing on the
   sheet's hot path.

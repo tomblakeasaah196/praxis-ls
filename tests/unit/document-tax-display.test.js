@@ -61,8 +61,8 @@ describe("every document that has a VAT column", () => {
 describe("an invoice and a credit note", () => {
   const FEE = { label: "File Opening", qty: 1, unit: 10000, amount: 10000, tax: 19.25, tax_rate: 19.25 };
   const PAID = { label: "Port Charges", qty: 1, unit: 20000, amount: 20000, tax: 0, tax_rate: null, is_disbursement: true };
-  const WHOLE = { lines: [FEE, PAID], totals: { service_ht: 10000, disbursement_total: 20000, vat_total: 1925, total_ttc: 31925 } };
-  const NO_COST = { lines: [FEE], totals: { service_ht: 10000, disbursement_total: 0, vat_total: 1925, total_ttc: 11925 } };
+  const WHOLE = { advance_received: 0, lines: [FEE, PAID], totals: { service_ht: 10000, disbursement_total: 20000, vat_total: 1925, total_ttc: 31925 } };
+  const NO_COST = { advance_received: 0, lines: [FEE], totals: { service_ht: 10000, disbursement_total: 0, vat_total: 1925, total_ttc: 11925 } };
   /** The rows under the lines, as [words, amount]. */
   const totals = (docType, language, over) => {
     const html = print(registry.get(docType), language, { ...registry.get(docType).sampleData, ...over });

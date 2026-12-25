@@ -10,6 +10,8 @@ module.exports = {
     if (!r) throw new AppError("NOT_FOUND", "Credit note not found", 404);
     res.json({ data: r });
   }),
+  totals: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.previewTotals(c, { creditNoteId: req.params.id, entryDate: req.query.entry_date })) })),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, { entityId: b.entity_id, clientId: b.client_id, dossierId: b.dossier_id, reversesInvoiceId: b.reverses_invoice_id, lines: b.lines, actor: actor(req) }));

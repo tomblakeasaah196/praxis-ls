@@ -163,7 +163,7 @@ function billVat(lines, vatTotal, decimals) {
  * ours to deduct: it stays with the charge, and the client is billed both.
  */
 function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null, supplierAccount, vatAccounts = [], whtAccount, disbursementAccount = null, decimals }) {
-  if (!Array.isArray(lines) || lines.length === 0) throw new AppError("NO_LINES", "supplier invoice needs at least one line", 422);
+  if (!Array.isArray(lines) || lines.length === 0) throw new AppError("NO_LINES", "This invoice has no line. Edit it and add one.", 422);
   const legs = [];
   const vats = vatByLine(lines, vatTotal, decimals);
   const deducted = new Map();
@@ -171,9 +171,9 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   let vat = 0;
   lines.forEach((ln, i) => {
     const acct = ln.expense_account;
-    if (!acct) throw new AppError("NO_EXPENSE_ACCOUNT", `line ${i + 1}: expense_account (6xx) is required`, 422);
+    if (!acct) throw new AppError("NO_EXPENSE_ACCOUNT", `Line ${i + 1} has no account. Edit the invoice and choose it.`, 422);
     const amount = lineHt(ln, decimals);
-    if (amount <= 0) throw new AppError("ZERO_LINE", `line ${i + 1}: amount must be > 0`, 422);
+    if (amount <= 0) throw new AppError("ZERO_LINE", `Line ${i + 1} has no amount. Edit the invoice and enter it.`, 422);
     const forClient = disbursementAccount !== null && acct === disbursementAccount;
     ht = round2(ht + amount);
     vat = round2(vat + vats[i]);
@@ -186,7 +186,7 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   const wht = round(whtTotal, decimals);
   if (wht > 0 && !whtAccount) throw new Error("buildPostingLines: the account for tax withheld is required");
   const supplierCredit = round2(ht + vat - wht);
-  if (supplierCredit <= 0) throw new AppError("BAD_TOTALS", "supplier net payable must be > 0", 422);
+  if (supplierCredit <= 0) throw new AppError("BAD_TOTALS", "Nothing is left to pay the supplier once the tax is withheld. Correct the tax withheld.", 422);
   if (!supplierAccount) throw new Error("buildPostingLines: the supplier's own account is required");
   legs.push({ account_code: supplierAccount, debit: 0, credit: supplierCredit, dossier_id: null });
   if (wht > 0) legs.push({ account_code: whtAccount, debit: 0, credit: wht, dossier_id: null });

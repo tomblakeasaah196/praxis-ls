@@ -330,6 +330,14 @@ export const updateCreditNote = (
   },
 ) => tenant<CreditNote>(`/credit-notes/${id}`, { method: "PATCH", body });
 
+/** What posting a draft credit note would write, and why it cannot be posted yet. */
+export type CreditNoteTotals = Pick<InvoiceTotals, "totals" | "line_count" | "missing" | "unnamed" | "books"> & {
+  /** What is left to credit on its invoice; null for a note against none. */
+  credit: { number: string | null; currency: string; total: number; open: number; above: boolean } | null;
+};
+export const getCreditNoteTotals = (id: string, entryDate?: string) =>
+  tenant<CreditNoteTotals>(`/credit-notes/${id}/totals${entryDate ? `?entry_date=${entryDate}` : ""}`);
+
 export const postCreditNote = (
   id: string,
   body: { entry_date?: string; source_doc_ref?: string },
@@ -359,12 +367,26 @@ export type Receipt = {
   received_on: string;
   status: string;
   doc_number?: string | null;
+  client_name?: string | null;
+  /** The account the money landed in, and the company that holds it. */
+  account_label?: string | null;
+  entity_name?: string | null;
+  /** What a posted receipt has left once the invoices it paid are taken off. */
+  left_to_use?: number;
 };
 export type ReceiptDetail = Receipt & {
   allocations?: {
     allocation_id?: string;
     invoice_id?: string;
+    doc_number?: string | null;
     amount: number | string;
+  }[];
+  /** The client's unpaid invoices that what is left can go to. */
+  open_invoices?: {
+    invoice_id: string;
+    doc_number: string | null;
+    invoice_date: string;
+    outstanding: number | string;
   }[];
 };
 export type Reminder = {
@@ -399,11 +421,15 @@ export const createReceipt = (body: {
 export const postReceipt = (
   id: string,
   body: {
+    /** Asked only for cash that names no till: an account says whose it is. */
     entity_id?: string;
     entry_date: string;
     source_doc_ref?: string;
   },
 ) => tenant<Receipt>(`/receivables/${id}/post`, { method: "POST", body });
+/** Money received before its invoice: what a posted receipt has left goes on one of the client's invoices. */
+export const allocateReceipt = (id: string, body: { invoice_id: string; amount?: number }) =>
+  tenant<ReceiptDetail>(`/receivables/${id}/allocations`, { method: "POST", body });
 
 /* ══════════════ Debt / financing (MOD-53) — engagements, drawdown, repay ══════════════ */
 export type DebtEngagement = {

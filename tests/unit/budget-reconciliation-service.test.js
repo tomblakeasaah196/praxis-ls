@@ -42,6 +42,8 @@ const gridRow = (over = {}) => ({
   committed: 119250,
   pending: 0,
   disbursed: 119250,
+  advanced: 119250,
+  paid_on: "2026-09-10",
   justification_required: false,
   document_count: 0,
   line_id: null,
@@ -94,8 +96,8 @@ function fakeClient({
       if (/FROM dossier_reconciliation_settlement/.test(sql)) return { rows: [] };
       if (/FROM dossier_reconciliation_line\s+WHERE reconciliation_id = \$1 AND costing_line_id/.test(sql))
         return { rows: storedLine ? [storedLine] : [] };
-      // §8.1 — the tray's lazy journal detail (LEFT JOIN journal_entry).
-      if (/FROM cost_entry ce/.test(sql) && /LEFT JOIN journal_entry je/.test(sql))
+      // §8.1: one row of the tray with its journal entry, asked by its id.
+      if (/FROM cost_entry ce/.test(sql) && /ce\.cost_entry_id = \$2/.test(sql))
         return { rows: unaccountedDetail ? [unaccountedDetail] : [] };
       // §8.1 — the tray itself: one indexed read, the NOT NULL index's opposite.
       if (/FROM cost_entry ce/.test(sql) && /costing_line_id IS NULL/.test(sql)) return { rows: unaccounted };
@@ -159,7 +161,7 @@ describe("reads never write", () => {
     const c = fakeClient({ costing: { costing_id: UUID(5), doc_number: "CST-1", status: "DRAFT" } });
     const sheet = await service.sheetFor(c, { dossierId: DOSSIER });
     expect(sheet.can_reconcile).toBe(false);
-    expect(sheet.blocked_reason).toMatch(/DRAFT/);
+    expect(sheet.blocked_reason).toMatch(/not approved yet/);
     expect(sheet.lines).toEqual([]);
   });
 
@@ -485,11 +487,14 @@ const unaccountedRow = (over = {}) => ({
 });
 
 describe("the unaccounted spend tray (guide §8.1, option B)", () => {
-  test("the sheet carries the tray: one row per unmapped entry, no per-row currency, a derived source_hint", async () => {
+  test("the sheet carries the tray: one row per unmapped entry, no per-row currency, and what the cost is", async () => {
     const c = fakeClient({
       header: openHeader(),
       unaccounted: [
-        unaccountedRow(),
+        unaccountedRow({
+          dictionary_item_id: UUID(80), item_code: "#D114", item_label_en: "Port Charges", item_label_fr: "Frais portuaires",
+          supplier_invoice_id: UUID(81), bill_number: "SIN-2026-0007", supplier_name: "Example Port Services",
+        }),
         unaccountedRow({ cost_entry_id: UUID(61), amount: 4250, category: "fuel", source_ref: "fuel_log:" + UUID(71), entry_id: null }),
       ],
     });
@@ -500,12 +505,16 @@ describe("the unaccounted spend tray (guide §8.1, option B)", () => {
     expect(a.amount).toBe(198000);
     expect(a).toHaveProperty("spent_on");
     expect(a).toHaveProperty("created_at");
-    // Derived from the columns that exist — category, source_ref, the journal
-    // link. There is no source_hint column, and no currency column on the row.
-    expect(a.source_hint).toMatch(/journal/);
-    expect(a.source_hint).not.toMatch(/currency/i);
-    expect(b.source_hint).toMatch(/Fuel/);
-    expect(b.source_hint).not.toContain("null");
+    // Facts, never a sentence: the screen names the charge and the bill in the
+    // reader's own language. A cost recorded without either still says what
+    // recorded it, and no internal id is offered as a name.
+    expect(a).toMatchObject({
+      item_label_en: "Port Charges", item_label_fr: "Frais portuaires", dictionary_item_id: UUID(80),
+      supplier_invoice_id: UUID(81), bill_number: "SIN-2026-0007", supplier_name: "Example Port Services",
+    });
+    expect(b).toMatchObject({ category: "fuel", item_label_en: null, bill_number: null, document_ref: null });
+    expect(b).not.toHaveProperty("source_ref");
+    expect(b).not.toHaveProperty("source_hint");
     // The currency lives on the header, once — never per row.
     expect(sheet).toHaveProperty("currency");
     expect(a).not.toHaveProperty("currency");
@@ -574,7 +583,7 @@ describe("submit — unaccounted spend is a gate, with the ONE-list rule", () =>
       .rejects.toMatchObject({ code: "UNACCOUNTED_SPEND" });
     // The message carries the two ways out, so a 422 is not a dead end.
     const err = await service.submit(c, { dossierId: DOSSIER, actor: ops }).catch((e) => e);
-    expect(err.message).toMatch(/map each one to a budget line/i);
+    expect(err.message).toMatch(/put on a budget line/i);
     expect(err.message).toMatch(/costing/i);
   });
 });
@@ -653,7 +662,7 @@ describe("the tray row's journal link — fetched lazily, never on the sheet", (
     });
     const row = await service.unaccountedEntryFor(c, { dossierId: DOSSIER, costEntryId: UUID(60) });
     expect(row.journal).toBeNull();
-    expect(row.source_hint).toMatch(/Fuel|journal|Warehouse handling|Supplier invoice|Maintenance|Driver labour|cost/);
+    expect(row.category).toBe("procurement");
   });
 
   test("an entry that is not unaccounted on this file 404s honestly", async () => {

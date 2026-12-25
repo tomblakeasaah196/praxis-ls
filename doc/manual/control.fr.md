@@ -138,6 +138,10 @@ deux.
 
 Les autres événements ne demandent aucune approbation tant que votre entreprise n'en configure pas.
 
+La dernière approbation d'une facture client ou d'une facture fournisseur la comptabilise aussi, à la date
+choisie lors de l'envoi. Une facture fournisseur rejetée revient dans [Payables](/payments/payables)
+(« Dettes fournisseurs ») avec le motif : corrigez-la, puis soumettez-la de nouveau.
+
 [Vidéo : lire un circuit](video:ctl2-decisions-and-the-record@01:39)
 
 ### Modifier un circuit {#ctl-chain-edit needs="MOD-67 edit"}

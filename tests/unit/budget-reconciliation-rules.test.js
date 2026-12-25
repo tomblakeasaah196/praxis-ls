@@ -27,6 +27,8 @@ const row = (over = {}) => ({
   committed: 119250,
   pending: 0,
   disbursed: 119250,
+  advanced: 119250,
+  paid_on: "2026-09-10",
   justification_required: false,
   document_count: 0,
   line_id: null,
@@ -63,6 +65,119 @@ describe("the pre-fill — 'we gave you 119 250, is that what you spent?'", () =
     const v = rules.lineView(row({ line_id: "rl-1", actual_ttc: 0, actual_source: "OVERRIDDEN" }));
     expect(v.actual_ttc).toBe(0);
     expect(v.outstanding).toBe(119250);
+  });
+});
+
+/* A receipt attached before the amount is typed, or a day, or a reason, stores a
+   row whose amount is 0 and whose source is DERIVED. It read as "0 spent". */
+describe("a line somebody touched without saying what was spent", () => {
+  test("keeps the amount offered, and still waits for somebody to confirm it", () => {
+    const v = rules.lineView(row({ line_id: "rl-1", actual_ttc: 0, actual_source: "DERIVED", document_count: 1 }));
+    expect(v.actual_ttc).toBe(119250);
+    expect(v.actual_source).toBe("DERIVED");
+    expect(v.outstanding).toBe(0);
+  });
+});
+
+describe("what a supplier's bill recorded is not cash somebody held", () => {
+  const billed = { posted_ttc: 59625, recorded_ttc: 59625 };
+
+  test("a line with a bill alone: its cost is known, and no cash is asked back", () => {
+    const v = rules.lineView(row({ ...billed, committed: 0, disbursed: 0, advanced: 0, paid_on: null }));
+    expect(v.actual_ttc).toBe(59625);
+    expect(v.outstanding).toBe(0);
+    expect(v.day_missing).toBe(false);
+  });
+
+  test("a bill and cash on one line add up", () => {
+    const v = rules.lineView(row({ ...billed, disbursed: 30000, advanced: 30000 }));
+    expect(v.actual_ttc).toBe(89625);
+    expect(v.outstanding).toBe(0);
+  });
+
+  test("a bill on one line does not hide cash missing on another", () => {
+    const lines = [
+      rules.lineView(row({ ...billed, committed: 0, disbursed: 0, advanced: 0, paid_on: null })),
+      rules.lineView(row({ line_id: "b", actual_ttc: 60000, actual_source: "OVERRIDDEN" })),
+    ];
+    const { totals, grades } = rules.summarise(lines);
+    expect(totals.outstanding).toBe(59250);
+    expect(grades.accountability.key).toBe("OUTSTANDING");
+  });
+
+  test("an advance answers for the cash alone, not for a bill nor for what an account paid", () => {
+    const spent = (over) => rules.spentFromAdvance(rules.lineView(row({ line_id: "x", actual_source: "OVERRIDDEN", ...over })));
+    expect(spent({ actual_ttc: 100000 })).toBe(100000);
+    expect(spent({ ...billed, disbursed: 0, advanced: 0, actual_ttc: 59625 })).toBe(0);
+    expect(spent({ disbursed: 200000, advanced: 0, actual_ttc: 200000 })).toBe(0);
+    // 200,000 by transfer, 30,000 more out of the holder's pocket money.
+    expect(spent({ disbursed: 200000, advanced: 0, actual_ttc: 230000 })).toBe(30000);
+    expect(spent({ disbursed: 200000, advanced: 0, actual_ttc: 190000 })).toBe(0);
+  });
+
+  test("once the sheet was settled, what it recorded replaces the cash paid out", () => {
+    const v = rules.lineView(row({ posted_ttc: 159625, recorded_ttc: 59625 }));
+    expect(v.actual_ttc).toBe(159625);
+  });
+});
+
+describe("whose cash paid for what", () => {
+  const on = (id, over) => rules.lineView(row({ costing_line_id: id, line_id: id, actual_source: "OVERRIDDEN", disbursed: 0, advanced: 0, ...over }));
+  const cash = (paid, over = {}) => {
+    const total = Object.values(paid).reduce((a, n) => a + n, 0);
+    const { justified = 0, returned = 0 } = over;
+    return {
+      cash_request_id: over.id || "q1", justified, returned, open: total - justified - returned,
+      paid: Object.entries(paid).map(([costing_line_id, n]) => ({ costing_line_id, paid: n })),
+    };
+  };
+  const told = (lines, requests) => {
+    const out = rules.cashByRequest(lines, requests);
+    return { ...out, requests: out.requests.map((r) => [Object.fromEntries(r.spent), r.back, r.open]) };
+  };
+
+  test("each request answers for the lines it paid for", () => {
+    const lines = [on("a", { actual_ttc: 24000, disbursed: 30000, advanced: 30000 }), on("b", { actual_ttc: 40000, disbursed: 40000, advanced: 40000 })];
+    expect(told(lines, [cash({ a: 30000 }), cash({ b: 40000 }, { id: "q2" })]).requests).toEqual([[{ a: 24000 }, 0, 6000], [{ b: 40000 }, 0, 0]]);
+  });
+
+  test("cash left on one line may have paid for another", () => {
+    const lines = [on("a", { actual_ttc: 35000, disbursed: 30000, advanced: 30000 }), on("b", { actual_ttc: 5000, disbursed: 10000, advanced: 10000 })];
+    expect(told(lines, [cash({ a: 30000, b: 10000 })]).requests).toEqual([[{ a: 35000, b: 5000 }, 0, 0]]);
+  });
+
+  test("cash handed back reaches the till before a receipt above the advance is counted", () => {
+    const lines = [on("a", { actual_ttc: 25000, disbursed: 30000, advanced: 30000, returned_amount: 8000 })];
+    const out = told(lines, [cash({ a: 30000 })]);
+    expect(out.requests).toEqual([[{ a: 22000 }, 8000, 0]]);
+    expect(out.too_much_back).toBe(0);
+    expect(told([on("a", { actual_ttc: 0, disbursed: 30000, advanced: 30000, returned_amount: 31000 })], [cash({ a: 30000 })]).too_much_back).toBe(1000);
+  });
+
+  test("what the books hold comes off first, and a sheet that says less is found", () => {
+    const line = (actual_ttc, returned_amount) => [on("a", { actual_ttc, returned_amount, disbursed: 30000, advanced: 30000 })];
+    const known = [cash({ a: 30000 }, { justified: 10000, returned: 5000 })];
+    expect(told(line(22000, 8000), known).requests).toEqual([[{ a: 12000 }, 3000, 0]]);
+    expect(rules.cashByRequest(line(9000, 5000), known).requests[0].missing).toEqual({ spent: 1000, back: 0 });
+    expect(rules.cashByRequest(line(22000, 3000), known).requests[0].missing).toEqual({ spent: 0, back: 2000 });
+  });
+
+  test("money a supplier paid by transfer gives back is not cash of the holder's", () => {
+    const lines = [on("a", { actual_ttc: 190000, disbursed: 200000, advanced: 0, returned_amount: 10000 }), on("b", { actual_ttc: 30000, disbursed: 30000, advanced: 30000 })];
+    expect(told(lines, [cash({ b: 30000 })])).toMatchObject({ too_much_back: 0, requests: [[{ b: 30000 }, 0, 0]] });
+  });
+});
+
+describe("the day the money left", () => {
+  test("is the day it was paid, until somebody gives another", () => {
+    expect(rules.lineView(row()).spent_on).toBe("2026-09-10");
+    expect(rules.lineView(row({ line_id: "rl", spent_on: "2026-09-08" })).spent_on).toBe("2026-09-08");
+  });
+
+  test("is asked for before the sheet leaves Operations, not by a refusal at settlement", () => {
+    const line = rules.lineView(row({ line_id: "rl", actual_ttc: 5000, disbursed: 0, advanced: 0, paid_on: null }));
+    expect(line.day_missing).toBe(true);
+    expect(rules.submissionBlockers([line]).map((b) => b.kind)).toEqual(["DAY"]);
   });
 });
 
@@ -217,6 +332,21 @@ describe("the footer and the three grades (Q17)", () => {
   test("no accepted quotation → no commercial verdict rather than a fake red", () => {
     const { grades, totals } = rules.summarise(lines());
     expect(grades.margin.key).toBe("NO_QUOTE");
+    expect(totals.margin_ht).toBeNull();
+  });
+
+  test("a supplier's bill says what was spent: nobody has to confirm it", () => {
+    const { grades } = rules.summarise(
+      [rules.lineView(row({ posted_ttc: 119250, recorded_ttc: 119250, disbursed: 0, advanced: 0 }))], { quotedHt: 150000 },
+    );
+    expect(grades.execution.key).toBe("WITHIN_BUDGET");
+    expect(grades.margin).toMatchObject({ key: "PROFITABLE" });
+  });
+
+  test("nobody has confirmed a cost: the margin waits, it is not the whole quoted price", () => {
+    // It read "Margin earned" against a cost of nothing.
+    const { grades, totals } = rules.summarise([rules.lineView(row({ disbursed: 0, committed: 0 }))], { quotedHt: 787500 });
+    expect(grades.margin).toEqual({ key: "PENDING", label: "Awaiting inputs", percent: null });
     expect(totals.margin_ht).toBeNull();
   });
 

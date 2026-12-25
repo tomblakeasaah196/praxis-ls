@@ -3,18 +3,18 @@
 /**
  * `cost_entry` net-of-reversals read rule (MOD-76 PR 2 follow-up).
  *
- * Settlement posts a downward correction as a `reconciliation_reversal`
- * cost_entry with a POSITIVE amount (the journal moves the money the other
- * way). Every "net actual spend" read must SUBTRACT those rows, or a file whose
- * actual was corrected from 100k to 80k reports 120k. `netAmountSql` is the one
- * definition; these tests pin it and pin that two representative consumers use
- * the signed form.
+ * A cost taken back is a cost_entry with a POSITIVE amount: a line settled
+ * lower (`reconciliation_reversal`), a supplier bill reversed
+ * (`procurement_reversal`). Every "net actual spend" read must SUBTRACT those
+ * rows, or a file whose actual was corrected from 100k to 80k reports 120k.
+ * `netAmountSql` is the one definition; these tests pin it and pin that two
+ * representative consumers use the signed form.
  */
 
-const { netAmountSql, REVERSAL_CATEGORY } = require("../../src/shared/finance/cost-entry-sql");
+const { netAmountSql, signedAmountSql, REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY } = require("../../src/shared/finance/cost-entry-sql");
 
 const SIGNED = (p) =>
-  new RegExp(`WHEN ${p}category = '${REVERSAL_CATEGORY}' THEN -${p}amount ELSE ${p}amount END`);
+  new RegExp(`WHEN ${p}category IN \\('${REVERSAL_CATEGORY}', '${BILL_REVERSAL_CATEGORY}'\\) THEN -${p}amount ELSE ${p}amount END`);
 
 function sqlCapturingClient(rows = []) {
   const seen = [];
@@ -30,8 +30,13 @@ describe("netAmountSql", () => {
     expect(netAmountSql()).toMatch(SIGNED(""));
     expect(netAmountSql("")).toMatch(SIGNED(""));
   });
-  test("REVERSAL_CATEGORY is the string settle() stamps", () => {
+  test("one row is signed the same way, outside a sum", () => {
+    expect(signedAmountSql("ce")).toMatch(SIGNED("ce\\."));
+    expect(signedAmountSql("ce")).not.toMatch(/SUM/);
+  });
+  test("the categories are the strings settle() and the reversed bill stamp", () => {
     expect(REVERSAL_CATEGORY).toBe("reconciliation_reversal");
+    expect(BILL_REVERSAL_CATEGORY).toBe("procurement_reversal");
   });
 });
 
