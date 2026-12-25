@@ -64,14 +64,16 @@ async function vatOn(client, lines, { entityId = null, onDate = null } = {}) {
     [ids(lines.map((l) => l.tax_code_id)), day],
   );
   const ruleOf = new Map(rules.map((r) => [String(r.dictionary_item_id), r]));
-  const codeOf = new Map(named.flatMap((r) => [[String(r.named_id), r], [String(r.tax_code_id), r]]));
   const rule = (l) => ruleOf.get(String(l.dictionary_item_id)) || null;
   /** What a line starts with: its charge's own VAT, else the company's. */
   const start = (l) => vatOf(rule(l), company);
-  const rateOf = (l) => {
-    const code = codeOf.get(String(l.tax_code_id)) || start(l);
-    return l.tax_code_id && code ? Number(code.rate_percent) : null;
-  };
+  // Every code a line can hold once it has said its VAT, under the name it was given and the one in force.
+  const codeOf = new Map([
+    ...rules.filter((r) => r.sale_tax_code_id).map((r) => ({ tax_code_id: r.sale_tax_code_id, rate_percent: r.sale_tax_rate_percent })),
+    ...(company.tax_code_id ? [company] : []), ...named,
+  ].flatMap((c) => [[String(c.named_id || c.tax_code_id), c], [String(c.tax_code_id), c]]));
+  const code = (l) => (l.tax_code_id ? codeOf.get(String(l.tax_code_id)) || l : null);
+  const rateOf = (l) => (l.tax_code_id ? Number(code(l).rate_percent) : null);
 
   return {
     /**
@@ -86,8 +88,7 @@ async function vatOn(client, lines, { entityId = null, onDate = null } = {}) {
         const from = codeSaid(l) !== undefined ? l : follows.find((f) => same(f) && codeSaid(f) !== undefined) || start(l) || { vat_reason: "" };
         const reason = String(from.vat_reason || "").trim();
         if (!from.tax_code_id) return { ...l, tax_code_id: null, vat_reason: reason };
-        const code = codeOf.get(String(from.tax_code_id)) || from;
-        return { ...l, tax_code_id: code.tax_code_id, vat_reason: Number(code.rate_percent) > 0 ? null : reason || null };
+        return { ...l, tax_code_id: code(from).tax_code_id, vat_reason: rateOf(from) > 0 ? null : reason || null };
       });
     },
 

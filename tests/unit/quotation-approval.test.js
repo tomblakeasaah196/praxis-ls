@@ -59,8 +59,14 @@ const onApproved = require("../../src/services/workflow/on-approved");
 const ID = "00000000-0000-4000-8000-000000000042";
 const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
 const draft = (over = {}) => ({ quotation_id: ID, status: "DRAFT", client_id: "c1", lead_id: null, currency: "XAF", total_ttc: "1193000", approval_state: null, ...over });
-/** Answers with the charges given, all of them still offered. */
-const db = (rows = []) => ({ query: jest.fn(async (sql) => ({ rows: String(sql).includes("NOT di.is_active") ? [] : rows })) });
+/** Answers with the charges given, all of them still offered, and with the VAT code the lines name. */
+const db = (rows = []) => ({
+  query: jest.fn(async (sql) => {
+    if (String(sql).includes("NOT di.is_active")) return { rows: [] };
+    if (String(sql).includes("FROM tax_code t")) return { rows: [{ named_id: "vat", tax_code_id: "vat", rate_percent: "19.2500" }] };
+    return { rows };
+  }),
+});
 
 beforeEach(() => {
   mockRow = draft();
@@ -129,7 +135,7 @@ describe("Send for Approval", () => {
 
 describe("a price at or below its cost", () => {
   const REASON = "First job for this client, agreed with the MD";
-  const priced = (price, cost) => [{ quotation_line_id: "l1", label: "Clearance", qty: 2, unit_price: price, unit_cost: cost }];
+  const priced = (price, cost) => [{ quotation_line_id: "l1", label: "Clearance", qty: 2, unit_price: price, unit_cost: cost, tax_code_id: "vat" }];
   const submit = (lossReason) => quotation.submitForApproval(db(), { id: ID, lossReason, actor: ACTOR });
 
   test.each([["below", 90000], ["exactly at", 100000]])("%s cost: refused without a reason, with the figures, and nothing is started", async (_n, price) => {
