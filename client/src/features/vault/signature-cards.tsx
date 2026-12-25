@@ -121,7 +121,7 @@ export function SignatureCard({
           ? (disabledReason ?? tr("Not available"))
           : (assuranceWords
             ?? card.assurance_words
-            ?? look(ASSURANCE_WORDS, card.assurance_level, card.assurance_level))}
+            ?? tr(look(ASSURANCE_WORDS, card.assurance_level, card.assurance_level)))}
       </span>
     </button>
   );
@@ -178,7 +178,7 @@ export function SignatureCardGrid({
                 }}
                 disabled
                 disabledReason={
-                  b.reason_words ?? look(BLOCKED_REASON, b.reason, "Not available")
+                  b.reason_words ?? tr(look(BLOCKED_REASON, b.reason, "Not available"))
                 }
               />
             ))}

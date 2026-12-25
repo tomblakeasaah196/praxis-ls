@@ -5,7 +5,7 @@
  * server writes for "Work" and `requirePermission` reads back.
  */
 import { access, moduleNames, type AccessFamily, type AccessLevel, type AccessFlags } from "@praxis/shared";
-import { currentLocale, tr } from "./i18n";
+import { currentLocale, tr, trc, tv } from "./i18n";
 import { tenant } from "./api-client";
 import { FAMILY_LABEL } from "@/app/layout/ribbon-model";
 import { fetchModules, fetchPermissions, type Grant, type Module } from "./rbac";
@@ -63,7 +63,7 @@ export const FLAG_WORD: Record<keyof AccessFlags, string> = {
 export function flagWords(flags: Partial<AccessFlags> | null | undefined): string {
   if (!flags) return "";
   return access.FLAGS.filter((f) => flags[f] === true)
-    .map((f) => FLAG_WORD[f])
+    .map((f) => trc(FLAG_WORD[f], "action"))
     .join(", ");
 }
 
@@ -189,7 +189,7 @@ export function moduleAbout(key: string): string {
   const lines = LEVELS.filter((l) => l !== "none").map((l) => {
     const own = text?.levels[l];
     const words = own ? (fr ? own.fr : own.en) : tr(LEVEL_ABOUT[l]);
-    return `${tr(LEVEL_LABEL[l])}: ${words}`;
+    return tv("{{label}}: {{value}}", { label: tr(LEVEL_LABEL[l]), value: words });
   });
   return [opens, ...lines].filter(Boolean).join(" ");
 }

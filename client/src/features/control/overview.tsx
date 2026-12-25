@@ -17,7 +17,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { num, dateFmt } from "@/lib/format";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -114,7 +114,7 @@ export function ControlOverview() {
             value={shown(tiles.error, tiles.data?.all)}
             hint={
               tiles.data
-                ? `${num(tiles.data.this_month)} ${tr("this month")}`
+                ? tv("{{n}} this month", { n: num(tiles.data.this_month) })
                 : undefined
             }
             onClick={() => navigate("/library/documents")}
@@ -128,7 +128,7 @@ export function ControlOverview() {
               budget
                 ? budget.cap_xaf === null
                   ? tr("No limit")
-                  : `${tr("of")} ${cfa(budget.cap_xaf)}`
+                  : tv("of {{amount}}", { amount: cfa(budget.cap_xaf) })
                 : undefined
             }
             tone={budget?.state === "BLOCK" ? "bad" : budget?.state === "WARN" ? "warn" : "accent"}
@@ -169,7 +169,7 @@ export function ControlOverview() {
                         setPreview({ doc_id: d.doc_id, title: name, filename: d.download_name })
                       }
                     >
-                      <StatusPill status={tr(d.status || "PENDING")} tone={docTone(d.status)} />
+                      <StatusPill status={d.status || "PENDING"} tone={docTone(d.status)} />
                       <span className="min-w-0 truncate text-foreground">{name}</span>
                     </button>
                     <span className="num shrink-0 text-muted-foreground">

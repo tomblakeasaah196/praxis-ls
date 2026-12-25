@@ -121,11 +121,11 @@ function RoleForm({
     <Modal
       open
       onClose={onClose}
-      title={editing ? "Edit Role" : "New Role"}
+      title={editing ? tr("Edit Role") : tr("New Role")}
       description={
         editing
-          ? "A role is a job area. Everyone who holds it gets its access."
-          : "A role is a job area. Everyone who holds it gets its access. A new role does not see salaries: you can show them under Hidden Fields, on the role's page."
+          ? tr("A role is a job area. Everyone who holds it gets its access.")
+          : tr("A role is a job area. Everyone who holds it gets its access. A new role does not see salaries: you can show them under Hidden Fields, on the role's page.")
       }
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -133,14 +133,14 @@ function RoleForm({
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Finance & treasury"
+            placeholder={tr("Finance & treasury")}
           />
         </Field>
         <Field label={tr("Description")}>
           <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="What this role is responsible for"
+            placeholder={tr("What this role is responsible for")}
           />
         </Field>
         {/* Copying a role's access is a grant write, which the API gates on
@@ -148,7 +148,7 @@ function RoleForm({
         {!editing && can("approve") && (
           <Field
             label={tr("Start From")}
-            about="Copies that role's access and hidden fields. Salaries start hidden, unless that role has a rule that shows them. Change anything afterwards."
+            about={tr("Copies that role's access and hidden fields. Salaries start hidden, unless that role has a rule that shows them. Change anything afterwards.")}
           >
             <Select value={fromRoleId} onChange={(e) => setFromRoleId(e.target.value)}>
               <option value="">{tr("An empty role")}</option>
@@ -364,17 +364,17 @@ export function RolesPage() {
   const columns: Column<Role>[] = [
     {
       key: "name",
-      label: "Role",
+      label: tr("Role"),
       render: (r) => <span className="font-medium text-foreground">{roleName(r.name)}</span>,
     },
     {
       key: "description",
-      label: "Description",
+      label: tr("Description"),
       render: (r) => <span className="text-muted-foreground">{r.description || ""}</span>,
     },
     {
       key: "is_system",
-      label: "Origin",
+      label: tr("Origin"),
       render: (r) =>
         r.is_system ? <Pill tone="mute">{tr("Starter")}</Pill> : <Pill tone="ok">{tr("Yours")}</Pill>,
     },
@@ -401,7 +401,7 @@ export function RolesPage() {
       <PageHeader
         eyebrow={CRUMB}
         title={tr("Roles")}
-        description="A role holds access; people get roles. Starter roles can be copied but not deleted."
+        description={tr("A role holds access; people get roles. Starter roles can be copied but not deleted.")}
         action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Role")}</Button>}
       />
       <HubTabs />
@@ -428,8 +428,8 @@ export function RolesPage() {
       )}
       {del && (
         <ConfirmDelete
-          title="Delete Role"
-          what={del.name}
+          title={tr("Delete Role")}
+          what={roleName(del.name)}
           path={`/roles/${del.role_id}`}
           onClose={() => setDel(null)}
           onDone={reload}

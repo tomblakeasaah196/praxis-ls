@@ -23,7 +23,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT, tr } from "@/lib/i18n";
+import { navT, tn, tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fuzzyMatches } from "@/lib/fuzzy-match";
@@ -244,7 +244,7 @@ export function AccessEditor({
       </div>
 
       {view === "families" ? (
-        <ul className="divide-y rounded-xl border" aria-label={`${subject}: ${tr("Families")}`}>
+        <ul className="divide-y rounded-xl border" aria-label={tv("{{label}}: {{value}}", { label: subject, value: tr("Families") })}>
           {byFamily.map((f) => {
             const level = familyLevel(f.rows);
             const effective = person ? familyLevel(f.rows, (r) => r.effective ?? "none") : null;
@@ -253,11 +253,11 @@ export function AccessEditor({
                 <div className="min-w-0">
                   <div className="font-medium">{f.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {f.rows.length} {f.rows.length === 1 ? tr("module") : tr("modules")}
+                    {tn(f.rows.length, "{{n}} module", "{{n}} modules")}
                     {person && effective && effective !== "none" && (
                       <>
                         {" · "}
-                        {tr("Can now")}: {effective === "mixed" ? tr("Mixed") : tr(LEVEL_LABEL[effective])}
+                        {tv("Can now: {{level}}", { level: effective === "mixed" ? tr("Mixed") : tr(LEVEL_LABEL[effective]) })}
                       </>
                     )}
                   </div>
@@ -268,9 +268,9 @@ export function AccessEditor({
                   <LevelSelect
                     value={level}
                     disabled={busy || !f.rows.length}
-                    label={`${f.name}: ${person ? tr("Extra Access") : tr("Access")}`}
+                    label={tv("{{label}}: {{value}}", { label: f.name, value: person ? tr("Extra Access") : tr("Access") })}
                     onChange={(l) =>
-                      write({ family: f.key }, l, `${f.name}: ${tr(LEVEL_LABEL[l])}`)
+                      write({ family: f.key }, l, tv("{{label}}: {{value}}", { label: f.name, value: tr(LEVEL_LABEL[l]) }))
                     }
                   />
                 )}
@@ -288,20 +288,20 @@ export function AccessEditor({
               )}
             >
               <span className="text-sm font-medium">
-                {picked.size} {tr("selected")}
+                {tv("{{n}} selected", { n: picked.size })}
               </span>
               <LevelSelect value={bulk} onChange={setBulk} label={tr("Level for the selected modules")} />
               <Button
                 size="sm"
                 disabled={!picked.size || busy}
                 onClick={() =>
-                  write({ modules: [...picked] }, bulk, `${picked.size} ${tr("modules")}: ${tr(LEVEL_LABEL[bulk])}`)
+                  write({ modules: [...picked] }, bulk, tv("{{label}}: {{value}}", { label: tn(picked.size, "{{n}} module", "{{n}} modules"), value: tr(LEVEL_LABEL[bulk]) }))
                 }
               >
                 {tr("Set Selected")}
               </Button>
               <InfoHint label={tr("About levels")}>
-                {LEVELS.map((l) => `${tr(LEVEL_LABEL[l])}: ${tr(LEVEL_ABOUT[l])}`).join(" ")}
+                {LEVELS.map((l) => tv("{{label}}: {{value}}", { label: tr(LEVEL_LABEL[l]), value: tr(LEVEL_ABOUT[l]) })).join(" ")}
               </InfoHint>
             </div>
           )}
@@ -340,7 +340,7 @@ export function AccessEditor({
                       />
                     )}
                     <span className="text-xs text-muted-foreground">
-                      {f.rows.length} {tr("modules")}
+                      {tn(f.rows.length, "{{n}} module", "{{n}} modules")}
                     </span>
                   </div>
                   <ul className="divide-y">
@@ -361,17 +361,17 @@ export function AccessEditor({
                               label={name}
                             />
                           )}
-                          <InfoHint label={`${tr("About")} ${name}`}>{moduleAbout(r.module_key)}</InfoHint>
+                          <InfoHint label={tv("About {{name}}", { name })}>{moduleAbout(r.module_key)}</InfoHint>
                         </span>
                         <span className="flex items-center gap-2">
                           {person && r.fromRoles && r.fromRoles !== "none" && (
                             <span className="text-xs text-muted-foreground">
-                              {tr("Roles")}: {tr(LEVEL_LABEL[r.fromRoles])}
+                              {tv("{{label}}: {{value}}", { label: tr("Roles"), value: tr(LEVEL_LABEL[r.fromRoles]) })}
                             </span>
                           )}
                           <LevelPill level={r.level} />
                           {r.level === "custom" && (
-                            <InfoHint label={`${tr("Custom")}: ${name}`}>{flagWords(r.flags)}</InfoHint>
+                            <InfoHint label={tv("{{label}}: {{value}}", { label: tr("Custom"), value: name })}>{flagWords(r.flags)}</InfoHint>
                           )}
                         </span>
                       </li>

@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import i18n, { screenLang, tr } from "@/lib/i18n";
+import i18n, { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { useAuth } from "@/app/auth/auth-context";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -268,8 +268,8 @@ export function DocumentPanel({
                   aria-current={v.doc_id === row.doc_id ? "true" : undefined}
                 >
                   <span className="font-medium">
-                    {tr("Version")} {v.version_no}
-                    {v.doc_id === row.doc_id ? ` · ${tr("Open")}` : ""}
+                    {tv("Version {{n}}", { n: v.version_no })}
+                    {v.doc_id === row.doc_id ? ` · ${trc("Open", "version")}` : ""}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {dateFmt(v.created_at)}

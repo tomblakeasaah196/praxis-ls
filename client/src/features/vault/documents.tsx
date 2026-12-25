@@ -298,8 +298,12 @@ function MoreFilters({
             aria-label={tr("Expiry")}
             value={value.expiry}
             onValueChange={(v) => set({ expiry: v as Filters["expiry"] })}
-            options={[any, { value: "soon", label: tr("Expiring Soon") }, { value: "expired", label: tr("Expired") }]}
-            placeholder={tr("Any")}
+            options={[
+              { value: "", label: trc("Any", "feminine") },
+              { value: "soon", label: tr("Expiring Soon") },
+              { value: "expired", label: tr("Expired") },
+            ]}
+            placeholder={trc("Any", "feminine")}
           />
         </Field>
         <Field label={tr("Format")}>
@@ -552,7 +556,7 @@ export function DocumentsPage() {
               className="lg:w-80"
             />
             <Button variant="outline" onClick={() => setMoreOpen(true)}>
-              {more ? `${tr("More Filters")} (${more})` : tr("More Filters")}
+              {more ? tv("More Filters ({{n}})", { n: more }) : tr("More Filters")}
             </Button>
           </div>
         )}

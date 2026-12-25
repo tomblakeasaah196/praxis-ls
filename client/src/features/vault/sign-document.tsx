@@ -21,7 +21,7 @@
  */
 
 import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { currentLocale, screenLang, tr, tv } from "@/lib/i18n";
+import { currentLocale, screenLang, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { tenant } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -330,7 +330,7 @@ export function SignaturesOnRecord({
                 </span>
               ) : null}
               <Pill tone={statusTone(status)}>
-                {tr(look(STATUS_LABEL, status, status))}
+                {trc(look(STATUS_LABEL, status, status), "signature")}
               </Pill>
             </div>
             <div className="mt-0.5 text-sm text-muted-foreground">

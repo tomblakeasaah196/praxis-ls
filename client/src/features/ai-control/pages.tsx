@@ -17,7 +17,7 @@
  * one figure. Server-side gate: MOD-70 view to read, approve to change.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ import { SettingsCard, Field, Toggle } from "@/components/settings/controls";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateDmy, dateTimeFmt, num } from "@/lib/format";
+import { dateDmy, dateTimeFmt, num, percentFmt } from "@/lib/format";
 import * as api from "@/lib/ai-governance-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
@@ -94,10 +94,9 @@ export function BudgetMeter({ budget }: { budget: api.BudgetStatus }) {
           {cfa(spent)}
         </span>
         <span className="num text-sm tabular-nums text-muted-foreground">
-          {tr("of")} {cfa(cap)}
           {budget.pct_used !== null && budget.pct_used !== undefined
-            ? ` (${num(budget.pct_used)}%)`
-            : ""}
+            ? tv("of {{amount}} ({{pct}})", { amount: cfa(cap), pct: percentFmt(budget.pct_used) })
+            : tv("of {{amount}}", { amount: cfa(cap) })}
         </span>
       </div>
       {/* The tick stands proud of the bar, above and below, so the 80% line
@@ -109,7 +108,7 @@ export function BudgetMeter({ budget }: { budget: api.BudgetStatus }) {
           aria-valuemin={0}
           aria-valuemax={cap}
           aria-valuenow={Math.min(spent, cap)}
-          aria-valuetext={`${cfa(spent)} ${tr("of")} ${cfa(cap)}`}
+          aria-valuetext={tv("{{spent}} of {{cap}}", { spent: cfa(spent), cap: cfa(cap) })}
           className="h-3 overflow-hidden rounded-full bg-[rgb(var(--ink-3)/0.18)]"
         >
           <div
@@ -124,8 +123,8 @@ export function BudgetMeter({ budget }: { budget: api.BudgetStatus }) {
         />
       </div>
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{tr("Warning at 80%")}: {cfa(budget.warn_at_xaf)}</span>
-        <span>{tr("Stops at")} {cfa(cap)}</span>
+        <span>{tv("Warning at 80%: {{amount}}", { amount: cfa(budget.warn_at_xaf) })}</span>
+        <span>{tv("Stops at {{amount}}", { amount: cfa(cap) })}</span>
       </div>
     </div>
   );
@@ -167,7 +166,7 @@ export function AiControlPage() {
   const people: Column<PersonRow>[] = [
     {
       key: "name",
-      label: "Person",
+      label: tr("Person"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.name || tr("System")}
@@ -176,39 +175,39 @@ export function AiControlPage() {
     },
     {
       key: "questions",
-      label: "Questions",
+      label: tr("Questions"),
       className: "num text-right",
       render: (r) => num(r.questions),
     },
     {
       key: "spent_xaf",
-      label: "Spent",
+      label: tr("Spent"),
       className: "num text-right",
       render: (r) => cfa(r.spent_xaf),
     },
     {
       key: "share",
-      label: "Share",
+      label: trc("Share", "portion"),
       className: "num text-right",
       render: (r) =>
-        spent > 0 ? `${num(Math.round((r.spent_xaf / spent) * 100))}%` : "-",
+        spent > 0 ? percentFmt(Math.round((r.spent_xaf / spent) * 100)) : "-",
     },
   ];
 
   const questions: Column<QuestionRow>[] = [
     {
       key: "asked_at",
-      label: "When",
+      label: tr("When"),
       render: (r) => <span className="num">{dateTimeFmt(r.asked_at)}</span>,
     },
     {
       key: "name",
-      label: "Person",
+      label: tr("Person"),
       render: (r) => r.name || tr("System"),
     },
     {
       key: "question",
-      label: "Question",
+      label: tr("Question"),
       render: (r) =>
         r.question ? (
           <span className="line-clamp-2 text-foreground" title={r.question}>
@@ -222,7 +221,7 @@ export function AiControlPage() {
     },
     {
       key: "cost_xaf",
-      label: "Cost",
+      label: tr("Cost"),
       className: "num text-right",
       render: (r) => cfa(r.cost_xaf),
     },
@@ -233,7 +232,7 @@ export function AiControlPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("AI Control")}
-        description="What Praxis AI cost this month against the monthly budget. Test and Live count together. Administrators are told at 80%, and Praxis AI stops at 100% until next month or until the budget is raised. Who may use Praxis AI is set in role permissions, on the Praxis AI line."
+        description={tr("What Praxis AI cost this month against the monthly budget. Test and Live count together. Administrators are told at 80%, and Praxis AI stops at 100% until next month or until the budget is raised. Who may use Praxis AI is set in role permissions, on the Praxis AI line.")}
         action={
           can("approve") && (
             <Button variant="outline" onClick={() => setSettingsOpen(true)}>
@@ -257,9 +256,9 @@ export function AiControlPage() {
         <div className="space-y-4">
           {b.state === "BLOCK" && (
             <Callout tone="bad" title={tr("Praxis AI has stopped for everyone")}>
-              {tr("This month's AI budget is used up. It starts again on")}{" "}
-              {again ? dateDmy(again) : tr("the 1st of next month")}
-              {tr(", or raise the budget in Settings.")}
+              {again
+                ? tv("This month's AI budget is used up. It starts again on {{date}}, or raise the budget in Settings.", { date: dateDmy(again) })
+                : tr("This month's AI budget is used up. It starts again on the 1st of next month, or raise the budget in Settings.")}
             </Callout>
           )}
           {b.state === "WARN" && (
@@ -274,29 +273,29 @@ export function AiControlPage() {
           )}
 
           <KpiRow>
-            <KpiTile label="Spent This Month" value={cfa(spent)} />
+            <KpiTile label={tr("Spent This Month")} value={cfa(spent)} />
             <KpiTile
-              label="Monthly Budget"
+              label={tr("Monthly Budget")}
               value={b.cap_xaf === null ? tr("No limit") : cfa(b.cap_xaf)}
             />
-            <KpiTile label="Questions" value={num(d.questions)} />
+            <KpiTile label={tr("Questions")} value={num(d.questions)} />
             <KpiTile
-              label="Average per Question"
+              label={tr("Average per Question")}
               value={cfa(d.avg_cost_per_question_xaf)}
             />
           </KpiRow>
 
           {b.cap_xaf !== null && (
             <Panel
-              title="This Month"
-              subtitle={`${dateDmy(b.month_start)} to ${dateDmy(b.month_end)}`}
+              title={tr("This Month")}
+              subtitle={tv("From {{from}} to {{to}}", { from: dateDmy(b.month_start), to: dateDmy(b.month_end) })}
               action={<StatePill state={b.state} />}
             >
               <BudgetMeter budget={b} />
             </Panel>
           )}
 
-          <Panel title="Spend per Person">
+          <Panel title={tr("Spend per Person")}>
             <DataList
               columns={people}
               rows={d.people as PersonRow[]}
@@ -307,7 +306,7 @@ export function AiControlPage() {
             />
           </Panel>
 
-          <Panel title="Latest Questions">
+          <Panel title={tr("Latest Questions")}>
             <DataList
               columns={questions}
               rows={d.recent as QuestionRow[]}
@@ -349,7 +348,7 @@ function AiSettingsDialog({
       open={open}
       onClose={onClose}
       title={tr("AI Settings")}
-      description="One monthly AI budget for the whole organisation, Test and Live together. Who may use Praxis AI is set in role permissions, on the Praxis AI line."
+      description={tr("One monthly AI budget for the whole organisation, Test and Live together. Who may use Praxis AI is set in role permissions, on the Praxis AI line.")}
       size="lg"
     >
       {open && <AiSettingsBody onSaved={onSaved} />}
@@ -388,7 +387,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
     } else if (parsed <= spent) {
       const ok = await confirm({
         title: tr("Stop Praxis AI for this month?"),
-        body: `${cfa(spent)} ${tr("is already spent this month, so a budget of")} ${cfa(parsed)} ${tr("stops Praxis AI for everyone now, until next month or until the budget is raised.")}`,
+        body: tv("{{spent}} is already spent this month, so a budget of {{budget}} stops Praxis AI for everyone now, until next month or until the budget is raised.", { spent: cfa(spent), budget: cfa(parsed) }),
         confirmLabel: tr("Set Budget and Stop"),
         destructive: true,
       });
@@ -428,8 +427,8 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
       {confirmDialog}
       <div className="grid gap-4">
         <SettingsCard
-          title="Monthly AI Budget"
-          desc="Administrators are told when this month's spend reaches 80% of the budget. At 100% Praxis AI stops for everyone until the 1st of next month, or until the budget is raised here. Leave it empty for no limit."
+          title={tr("Monthly AI Budget")}
+          desc={tr("Administrators are told when this month's spend reaches 80% of the budget. At 100% Praxis AI stops for everyone until the 1st of next month, or until the budget is raised here. Leave it empty for no limit.")}
         >
           {b.error ? (
             <ErrorState message={errMsg(b.error)} />
@@ -437,7 +436,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
             <LoadingRow label={tr("Loading…")} />
           ) : (
             <form className="space-y-4" onSubmit={save}>
-              <Field label="Monthly Budget (CFA)">
+              <Field label={tr("Monthly Budget (CFA)")}>
                 <Input
                   type="number"
                   inputMode="numeric"
@@ -453,7 +452,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
               </Field>
               {parsed !== null && !invalid && (
                 <p className="text-sm text-muted-foreground">
-                  {tr("Warning at")} {cfa(Math.round(parsed * 0.8))}
+                  {tv("Warning at {{amount}}", { amount: cfa(Math.round(parsed * 0.8)) })}
                 </p>
               )}
               {invalid && (
@@ -473,7 +472,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
         </SettingsCard>
 
         {switches.length > 0 && (
-          <SettingsCard title="AI Features">
+          <SettingsCard title={tr("AI Features")}>
             <div className="space-y-2">
               {switches.map((f) => (
                 <Toggle

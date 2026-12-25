@@ -12,7 +12,7 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { errMsg, useListPaged } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
@@ -131,7 +131,7 @@ export function TrashPage() {
 
   const columns: Column<LibraryRow>[] = [
     { key: "name", label: tr("Document"), render: (r) => <span className="font-medium text-foreground">{r.name}</span> },
-    { key: "belongs_to", label: tr("From"), render: (r) => r.belongs_to || "-" },
+    { key: "belongs_to", label: trc("From", "record"), render: (r) => r.belongs_to || "-" },
     { key: "trashed_by_name", label: tr("Removed By"), render: (r) => r.trashed_by_name || tr("Someone") },
     { key: "trashed_at", label: tr("Removed"), render: (r) => <span className="num">{dateFmt(r.trashed_at)}</span> },
     {
@@ -141,7 +141,7 @@ export function TrashPage() {
         const left = daysLeft(r);
         return (
           <Pill tone={left <= 3 ? "bad" : left <= 7 ? "warn" : "mute"}>
-            {left === 0 ? tr("Today") : tv("{{n}} days", { n: left })}
+            {left === 0 ? tr("Today") : tn(left, "{{n}} day", "{{n}} days")}
           </Pill>
         );
       },

@@ -11,6 +11,7 @@ import { useParams } from "react-router-dom";
 import { TabbedHub } from "@/components/tabbed-hub";
 import { KeepQueryRedirect } from "@/app/keep-query-redirect";
 import { hubTabs } from "@/app/layout/areas";
+import { menuName } from "@/lib/i18n";
 import { DocumentsPage } from "@/features/vault/documents";
 import { TrashPage } from "./trash";
 
@@ -27,7 +28,7 @@ export function LibraryHub() {
   // (Library audit X-05, owner decision D5).
   const { section } = useParams();
   if (!section) return <KeepQueryRedirect to="/library/documents" />;
-  return <TabbedHub eyebrow="Library" basePath="/library" tabs={TABS} />;
+  return <TabbedHub eyebrow={menuName("Library")} basePath="/library" tabs={TABS} />;
 }
 
 export default LibraryHub;

@@ -24,7 +24,10 @@ import { VaultPreviewDialog } from "@/components/vault-preview-dialog";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { fmtRelative } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
+import { serverWords } from "@/lib/server-words";
+import { flagTitle, recordTitle } from "./compliance-words";
 import { cn } from "@/lib/cn";
 import {
   approveReceived,
@@ -120,19 +123,17 @@ export function ComplianceCard({
                 whenDenied="text"
                 className="hover:underline underline-offset-2"
               >
-                {card.name}
+                {recordTitle(card)}
               </AccessLink>
             ) : (
-              card.name
+              recordTitle(card)
             )}
           </h3>
           <p className="truncate text-xs text-muted-foreground">
             {[
               tr(KIND_LABEL[card.kind] ?? card.kind),
               card.sub,
-              card.flag_count === 1
-                ? tr("1 issue")
-                : tv("{{n}} issues", { n: card.flag_count }),
+              tn(card.flag_count, "{{n}} issue", "{{n}} issues"),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -160,15 +161,13 @@ export function ComplianceCard({
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <PaperclipIcon width={13} height={13} aria-hidden />
               <span>
-                {card.portal_submitted === 1
-                  ? tr("1 file sent through the portal.")
-                  : tv("{{n}} files sent through the portal.", { n: card.portal_submitted })}
+                {tn(card.portal_submitted, "{{n}} file sent through the portal.", "{{n}} files sent through the portal.")}
               </span>
               <AccessLink
                 to={withTab(card.url, "Documents")}
                 className="font-medium text-primary-ink underline-offset-2 hover:underline"
               >
-                {tr("Review")}
+                {trc("Review", "verb")}
               </AccessLink>
             </p>
           )}
@@ -227,7 +226,7 @@ function FlagRow({
 
   async function onWaive() {
     const reason = await prompt({
-      title: tv("Waive {{what}}?", { what: flag.title }),
+      title: trc("Waive {{what}}?", "flag", { what: flagTitle(flag) }),
       description: tr(
         "The flag closes for this record and stays closed until someone revokes the waiver. The reason is kept in the audit log.",
       ),
@@ -242,7 +241,7 @@ function FlagRow({
     if (reason === null) return;
     try {
       await waive(flag.flag_id, reason);
-      toast.success(tv("{{what}} waived.", { what: flag.title }));
+      toast.success(tv("{{what}} waived.", { what: flagTitle(flag) }));
       onChanged();
     } catch (e) {
       toast.error(errMsg(e));
@@ -254,14 +253,14 @@ function FlagRow({
       <SeverityDot severity={flag.severity} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 text-sm">
-          <span className="font-medium text-foreground">{flag.title}</span>
+          <span className="font-medium text-foreground">{flagTitle(flag)}</span>
           {flag.problem && (
-            <span className="text-muted-foreground">{flag.problem}</span>
+            <span className="text-muted-foreground">{serverWords(flag.problem)}</span>
           )}
           {flag.requested && <Pill tone="blue">{tr("Requested")}</Pill>}
         </p>
         {flag.detail && (
-          <p className="truncate text-xs text-muted-foreground">{flag.detail}</p>
+          <p className="truncate text-xs text-muted-foreground">{serverWords(flag.detail)}</p>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -279,7 +278,7 @@ function FlagRow({
           </AccessLink>
         )}
         {may.edit && (
-          <MoreMenu label={tv("Actions for {{what}}", { what: flag.title })}>
+          <MoreMenu label={tv("Actions for {{what}}", { what: flagTitle(flag) })}>
             {isDoc && flag.document_type_id && (
               <DropdownItem onSelect={() => onRequest(card, flag.document_type_id ?? undefined)}>
                 {flag.requested ? tr("Request Again") : tr("Request by Email")}
@@ -341,7 +340,7 @@ function RequestLine({
               to,
             })}
         {request.chase_count > 0 &&
-          ` ${request.chase_count === 1 ? tr("Chased once.") : tv("Chased {{n}} times.", { n: request.chase_count })}`}
+          ` ${tn(request.chase_count, "Chased once.", "Chased {{n}} times.")}`}
       </span>
       {canChase && !answered && (
         <Button size="sm" variant="ghost" loading={busy} onClick={onChase}>
@@ -390,7 +389,7 @@ function ReceivedRow({
         document_type_id: chosen.document_type_id,
         document: document ?? null,
       });
-      toast.success(tv("{{doc}} filed and verified.", { doc: res.document_name || chosen.name }));
+      toast.success(tv("{{doc}} filed and verified.", { doc: documentTypeName(res.document_name || chosen.name) }));
       setAsking(null);
       onDecided();
     } catch (e) {
@@ -450,7 +449,7 @@ function ReceivedRow({
             onValueChange={setTypeId}
             placeholder={tr("Which document is it?")}
             className="h-9 w-56"
-            options={types.map((t) => ({ value: t.document_type_id, label: t.name }))}
+            options={types.map((t) => ({ value: t.document_type_id, label: documentTypeName(t.name) }))}
           />
           <Button size="sm" variant="confirm" disabled={!chosen} loading={busy === "approve"} onClick={onApprove}>
             {tr("Approve")}
@@ -510,7 +509,7 @@ function ApproveDetailsDialog({
     <Dialog
       open
       onClose={onClose}
-      title={tv("Approve {{doc}}", { doc: type.name })}
+      title={tv("Approve {{doc}}", { doc: documentTypeName(type.name) })}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>

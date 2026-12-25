@@ -304,7 +304,7 @@ function ReviewDetail({
                     {e.note && <div className="micro italic">{e.note}</div>}
                   </div>
                   {e.decision ? (
-                    <Pill tone={decisionTone(e.decision)}>{labelOf(DECISION_LABEL, e.decision)}</Pill>
+                    <Pill tone={decisionTone(e.decision)}>{labelOf(DECISION_LABEL, e.decision, "access")}</Pill>
                   ) : done ? (
                     <Pill tone="mute">{tr("Not Decided")}</Pill>
                   ) : (
@@ -467,12 +467,12 @@ export function AuditPage() {
   const ledgerCols: Column<LedgerEntry>[] = [
     {
       key: "created_at",
-      label: "When",
+      label: tr("When"),
       render: (r) => <span className="num whitespace-nowrap">{dateTimeFmt(r.created_at)}</span>,
     },
     {
       key: "actor_name",
-      label: "Who",
+      label: tr("Who"),
       render: (r) => {
         const who = auditWho(r);
         return who === "System" ? tr("System") : who === "Someone" ? tr("Someone") : who;
@@ -480,7 +480,7 @@ export function AuditPage() {
     },
     {
       key: "action",
-      label: "Action",
+      label: tr("Action"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {auditAction(r, lang)}
@@ -494,19 +494,19 @@ export function AuditPage() {
     },
     {
       key: "entity_label",
-      label: "Record",
+      label: tr("Record"),
       render: (r) => r.entity_label || auditRecordNoun(r.entity_ref, lang) || "—",
     },
     {
       key: "module_key",
-      label: "Module",
+      label: tr("Module"),
       render: (r) => <span className="text-muted-foreground">{moduleLabel(r.module_key, r.action, lang)}</span>,
     },
   ];
   const eventCols: Column<SecurityEvent>[] = [
     {
       key: "priority",
-      label: "Priority",
+      label: tr("Priority"),
       render: (r) => (
         <Pill
           tone={String(r.priority).toUpperCase() === "HIGH" ? "bad" : "mute"}
@@ -517,7 +517,7 @@ export function AuditPage() {
     },
     {
       key: "event_type_key",
-      label: "Event",
+      label: tr("Event"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {/* Words, as the Log says them: it read "role.changed" (16/12/2026). */}
@@ -530,12 +530,12 @@ export function AuditPage() {
     // Words, not keys (Control audit L-02): the module's name and the record's noun.
     {
       key: "module_key",
-      label: "Module",
+      label: tr("Module"),
       render: (r) => (r.module_key ? moduleLabel(r.module_key, r.event_type_key || "", lang) : "-"),
     },
     {
       key: "entity_ref",
-      label: "Record",
+      label: tr("Record"),
       render: (r) => (
         <span className="text-muted-foreground">
           {r.entity_label || auditRecordNoun(r.entity_ref, lang) || "-"}
@@ -544,39 +544,39 @@ export function AuditPage() {
     },
     {
       key: "actor_user_id",
-      label: "Actor",
+      label: tr("Actor"),
       render: (r) => actor(r.actor_user_id),
     },
     {
       key: "created_at",
-      label: "When",
+      label: tr("When"),
       render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
     },
   ];
   const reviewCols: Column<Review>[] = [
     {
       key: "name",
-      label: "Review",
+      label: trc("Review", "event"),
       render: (r) => (
         <span className="font-medium text-foreground">{r.name}</span>
       ),
     },
     {
       key: "created_by",
-      label: "Opened By",
+      label: tr("Opened By"),
       render: (r) => actor(r.created_by),
     },
     {
       key: "created_at",
-      label: "Opened",
+      label: trc("Opened", "date"),
       render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
     },
     {
       key: "state",
-      label: "State",
+      label: tr("State"),
       render: (r) =>
         r.completed_at ? (
-          <Pill tone="ok">{tr("Completed")}</Pill>
+          <Pill tone="ok">{trc("Completed", "review")}</Pill>
         ) : (
           <Pill tone="warn">{tr("In Progress")}</Pill>
         ),
@@ -587,7 +587,7 @@ export function AuditPage() {
       render: (r) => (
         <RowActions>
           <Button size="sm" variant="outline" onClick={() => setOpenReview(r)}>
-            Open
+            {tr("Open")}
           </Button>
         </RowActions>
       ),
@@ -596,7 +596,7 @@ export function AuditPage() {
   const restoreCols: Column<SoftDelete>[] = [
     {
       key: "entity_ref",
-      label: "Record",
+      label: tr("Record"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {auditRecordNoun(r.entity_ref, lang) || tr("Record")}
@@ -606,17 +606,17 @@ export function AuditPage() {
     },
     {
       key: "deleted_by",
-      label: "Deleted By",
+      label: tr("Deleted By"),
       render: (r) => actor(r.deleted_by),
     },
     {
       key: "deleted_at",
-      label: "Deleted",
+      label: trc("Deleted", "date"),
       render: (r) => <span className="num">{dateFmt(r.deleted_at)}</span>,
     },
     {
       key: "state",
-      label: "State",
+      label: tr("State"),
       render: (r) =>
         r.restore_requested_by ? (
           <Pill tone="warn">{tr("Restore Requested")}</Pill>
@@ -654,7 +654,7 @@ export function AuditPage() {
               disabled={busy === r.soft_delete_id}
               onClick={() => softDeleteAction(r.soft_delete_id, "restore")}
             >
-              Restore
+              {tr("Restore")}
             </Button>
           )}
         </RowActions>
@@ -678,7 +678,7 @@ export function AuditPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Audit Log")}
-        description="Append-only trail of every create, lock, post, reverse, permission change and AI action. Writes are blocked at the database, not just the API."
+        description={tr("Append-only trail of every create, lock, post, reverse, permission change and AI action. Writes are blocked at the database, not just the API.")}
         action={
           tab === "reviews" && can("create") ? (
             <Button onClick={() => setNewReview(true)}>{tr("New Review")}</Button>
@@ -687,16 +687,16 @@ export function AuditPage() {
       />
       <HubTabs />
       <Segmented
-        label="Audit section"
+        label={tr("Audit section")}
         variant="solid"
         className="mb-4"
         value={tab}
         onChange={setTab}
         options={[
-          { value: "ledger", label: "Log" },
-          { value: "events", label: "Security Events" },
-          { value: "reviews", label: "Access Reviews" },
-          { value: "restores", label: "Restore Queue" },
+          { value: "ledger", label: tr("Log") },
+          { value: "events", label: tr("Security Events") },
+          { value: "reviews", label: tr("Access Reviews") },
+          { value: "restores", label: tr("Restore Queue") },
         ]}
       />
       {error && (
@@ -750,7 +750,7 @@ export function AuditPage() {
                 : {
                     title: tr("Nothing logged yet"),
                     /* @prose:keep the Log tab's empty state, and all it then shows. */
-                    hint: "Entries appear as documents are locked, posted or reversed.",
+                    hint: tr("Entries appear as documents are locked, posted or reversed."),
                   }
             }
           />
@@ -773,17 +773,17 @@ export function AuditPage() {
           <KpiRow>
             <KpiTile label={tr("Events")} value={num((events.rows || []).length)} />
             <KpiTile
-              label="High Priority"
+              label={tr("High Priority")}
               value={num(highEvents)}
               /* @prose:keep says which alerts the number counts. */
-              hint="Watch-the-Watcher alerts"
+              hint={tr("Watch-the-Watcher alerts")}
             />
           </KpiRow>
           <div className="mb-3 flex justify-end">
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search event or entity…"
+              placeholder={tr("Search event or entity…")}
               className="w-full max-w-xs"
             />
           </div>
@@ -794,9 +794,9 @@ export function AuditPage() {
             loading={events.loading}
             rowKey={(r) => String(r.event_id)}
             empty={{
-              title: "No security events",
+              title: tr("No security events"),
               /* @prose:keep the audit ledger is LIVE even in Test mode. */
-              hint: "These read from LIVE, so Test mode shows the same rows.",
+              hint: tr("These read from LIVE, so Test mode shows the same rows."),
             }}
           />
         </>
@@ -811,9 +811,9 @@ export function AuditPage() {
           rowKey={(r) => r.review_id}
           onRowClick={(r) => setOpenReview(r)}
           empty={{
-            title: "No access reviews",
+            title: tr("No access reviews"),
             /* @prose:keep the Reviews tab's empty state, and all it then shows. */
-            hint: "Start one to snapshot every user's roles and recertify them.",
+            hint: tr("Start one to snapshot every user's roles and recertify them."),
           }}
         />
       )}
@@ -834,9 +834,9 @@ export function AuditPage() {
             loading={softDeletes.loading}
             rowKey={(r) => r.soft_delete_id}
             empty={{
-              title: "Nothing soft-deleted",
+              title: tr("Nothing soft-deleted"),
               /* @prose:keep where a deleted record goes, and who can destroy it. */
-              hint: "Deleted records wait here until restored. Only Praxis can delete one for good.",
+              hint: tr("Deleted records wait here until restored. Only Praxis can delete one for good."),
             }}
           />
         </>

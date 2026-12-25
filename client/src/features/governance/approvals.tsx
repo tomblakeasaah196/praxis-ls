@@ -7,7 +7,9 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { localName, tr, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
+import { chainName } from "@/lib/names";
+import { serverWords } from "@/lib/server-words";
 import { recordKind, recordLabel } from "@/lib/record-label";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +37,7 @@ type ApprovalTask = {
   step_kind?: string | null;
   step_seq?: number | null;
   amount_xaf?: number | string | null;
+  /** The chain's name, or the decision's own words when it is decided on the record. */
   workflow_name?: string | null;
   created_at?: string | null;
   leave_kind?: string | null;
@@ -169,7 +172,7 @@ export function ApprovalsPage() {
       key: "workflow",
       label: tr("Approval Chain"),
       render: (r) => (
-        <span className="text-muted-foreground">{r.workflow_name ? tr(r.workflow_name) : ""}</span>
+        <span className="text-muted-foreground">{r.decided_on_record ? serverWords(r.workflow_name) : chainName(r.workflow_name)}</span>
       ),
     },
     {
@@ -181,7 +184,7 @@ export function ApprovalsPage() {
         ) : r.step_kind ? (
           <span className="flex flex-wrap items-center gap-1.5">
             <Pill tone="blue">
-              {enumLabel(r.step_kind)}
+              {enumLabel(r.step_kind, "step")}
               {r.step_seq ? ` · ${r.step_seq}` : ""}
             </Pill>
             {r.approver_kind === "LINE_MANAGER" && (
@@ -194,7 +197,7 @@ export function ApprovalsPage() {
     },
     {
       key: "raised_by",
-      label: tr("Raised By"),
+      label: trc("Raised By", "approval"),
       render: (r) =>
         r.raised_by_me ? (
           <Pill tone="warn">{tr("You")}</Pill>

@@ -76,8 +76,8 @@ function FieldVisForm({
     <Modal
       open
       onClose={onClose}
-      title={editing ? "Edit Hidden Field" : "Hide a Field"}
-      description="People with this role see the field empty, in LIVE and in TEST. If someone holds several roles, the strictest one applies."
+      title={editing ? tr("Edit Hidden Field") : tr("Hide a Field")}
+      description={tr("People with this role see the field empty, in LIVE and in TEST. If someone holds several roles, the strictest one applies.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Field")} required>
@@ -91,7 +91,7 @@ function FieldVisForm({
           </Select>
         </Field>
         <Field
-          label="Visibility"
+          label={tr("Visibility")}
           required
         >
           <Select
@@ -113,14 +113,14 @@ function FieldVisForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={busy || !fieldKey}
           >
-            {editing ? "Save Changes" : "Hide Field"}
+            {editing ? tr("Save Changes") : tr("Hide Field")}
           </Button>
         </div>
       </form>
@@ -145,14 +145,14 @@ export function RoleHiddenFields({ role }: { role: Role }) {
   const columns: Column<FieldVis>[] = [
     {
       key: "field_key",
-      label: "Field",
+      label: tr("Field"),
       render: (r) => (
         <span className="font-medium text-foreground">{fieldName(r.field_key)}</span>
       ),
     },
     {
       key: "visibility",
-      label: "Visibility",
+      label: tr("Visibility"),
       render: (r) => <Pill tone={visTone(r.visibility)}>{tr(VIS_LABEL[r.visibility] || r.visibility)}</Pill>,
     },
     {
@@ -201,7 +201,7 @@ export function RoleHiddenFields({ role }: { role: Role }) {
       )}
       {del && (
         <ConfirmDelete
-          title="Show This Field Again"
+          title={tr("Show This Field Again")}
           what={`${fieldName(del.field_key)} · ${tr(VIS_LABEL[del.visibility] || del.visibility)}`}
           path={`/field-visibility/${del.field_visibility_id}`}
           onClose={() => setDel(null)}

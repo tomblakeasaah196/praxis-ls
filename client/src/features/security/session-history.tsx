@@ -13,7 +13,7 @@
  * count stays visible. The count says what the search matched, not what is
  * drawn: "Showing 25 of 212".
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -50,8 +50,8 @@ export function SessionHistory({
           value={history.state}
           onChange={history.setState}
           options={[
-            { value: "all", label: tr("All") },
-            { value: "active", label: tr("Active") },
+            { value: "all", label: trc("All", "sessions") },
+            { value: "active", label: trc("Active", "sessions") },
             { value: "ended", label: labels.ended },
             { value: "revoked", label: labels.revoked },
           ]}

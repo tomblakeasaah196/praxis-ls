@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -18,7 +18,7 @@ import { useList, errMsg } from "@/lib/use-resource";
 import { useSearchParams } from "react-router-dom";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
-import { num, dateFmt } from "@/lib/format";
+import { num, dateFmt, enumLabel, percentFmt } from "@/lib/format";
 import { tenant, ApiError } from "@/lib/api-client";
 import { tokenStore } from "@/lib/token-store";
 import { EmployeeSelect } from "@/components/employee-select";
@@ -198,7 +198,7 @@ function UserForm({
         if (invite && created?.invitation && created.invitation.sent === false) {
           setError(
             created.invitation.error ||
-              "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their row.",
+              tr("The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their row."),
           );
           // The account EXISTS, so the list has to refresh — but the dialog
           // stays open, because closing it would take the only notice that the
@@ -228,13 +228,13 @@ function UserForm({
       open
       onClose={onClose}
       size="lg"
-      title={editing ? "Edit User" : "New User"}
+      title={editing ? tr("Edit User") : tr("New User")}
       description={
         editing
-          ? "Who this person is and their roles. Extra access, branches and signing authorities are on their page."
+          ? tr("Who this person is and their roles. Extra access, branches and signing authorities are on their page.")
           : invite
-            ? "They get an email to choose their own password. Roles decide what they can reach."
-            : "They sign in with this email and the password you set. Roles decide what they can reach."
+            ? tr("They get an email to choose their own password. Roles decide what they can reach.")
+            : tr("They sign in with this email and the password you set. Roles decide what they can reach.")
       }
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -243,6 +243,7 @@ function UserForm({
             <Input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
+              // @french:keep a sample name
               placeholder="Amina Ndoumbe"
             />
           </Field>
@@ -257,7 +258,7 @@ function UserForm({
           </Field>
           <Field
             label={tr("Username")}
-            about="Email is the sign-in identifier, not this."
+            about={tr("Email is the sign-in identifier, not this.")}
           >
             <Input
               value={username}
@@ -277,7 +278,7 @@ function UserForm({
           </Field>
           <Field
             label={tr("Employee")}
-            about="Linking a staff record picks up their name and work email."
+            about={tr("Linking a staff record picks up their name and work email.")}
             className="sm:col-span-2"
             // The picker renders a trigger AND a note, so `Field` cannot label
             // it by cloning; it is told the id the trigger carries instead.
@@ -288,7 +289,7 @@ function UserForm({
               value={employeeId}
               label={tr("Linked employee")}
               emptyLabel={tr("No Linked Employee")}
-              searchPlaceholder="Search name, matricule or email…"
+              searchPlaceholder={tr("Search name, matricule or email…")}
               employees={employees.rows || []}
               loading={employees.loading}
               error={employees.error}
@@ -341,7 +342,7 @@ function UserForm({
                   <Field
                     label={tr("Password")}
                     required
-                    about="The user should change it after their first sign-in."
+                    about={tr("The user should change it after their first sign-in.")}
                   >
                     <Input
                       type="password"
@@ -364,12 +365,12 @@ function UserForm({
           label={tr("Roles")}
           /* @prose:keep roles ADD UP; reading this as an intersection grants
              more than was meant. It is the one thing the chip row cannot show. */
-          hint="Access is the union of every assigned role's grants."
+          hint={tr("Access is the union of every assigned role's grants.")}
         >
           {roles.length === 0 ? (
-            <p className="micro">No roles defined yet. Create one on the Roles tab.</p>
+            <p className="micro">{tr("No roles defined yet. Create one on the Roles tab.")}</p>
           ) : editing && heldRoleIds === null ? (
-            <p className="micro" role="status">{tr("Loading roles…")}</p>
+            <p className="micro" role="status">{trc("Loading roles…", "access")}</p>
           ) : (
             <RoleChips
               roles={roles}
@@ -402,7 +403,7 @@ function UserForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
@@ -455,13 +456,13 @@ function PasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
     <Modal
       open
       onClose={onClose}
-      title="Set Password"
-      description={`Replaces the password for ${user.email}.`}
+      title={tr("Set Password")}
+      description={tv("Replaces the password for {{name}}.", { name: user.email })}
     >
       {done ? (
         <div className="space-y-4">
           <div className="rounded-lg border border-ok/40 bg-ok-fill/10 px-3 py-2 text-sm">
-            Password updated.
+            {tr("Password updated.")}
           </div>
           {/* WHAT SETTING A PASSWORD DOES NOT DO.
             *
@@ -471,9 +472,8 @@ function PasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
             * attacker's existing session is still live, and that is the one
             * sentence they must not have to hover for. It is printed, after
             * the act, next to what to do about it. @prose:keep */}
-          <Callout tone="warn" title="Existing Sessions Stay Valid">
-            A new password does not sign anyone out. If this is a compromise,
-            revoke the account's sessions as well.
+          <Callout tone="warn" title={tr("Existing Sessions Stay Valid")}>
+            {tr("A new password does not sign anyone out. If this is a compromise, revoke the account's sessions as well.")}
           </Callout>
           <div className="flex justify-end">
             <Button onClick={onClose}>{tr("Close")}</Button>
@@ -482,7 +482,7 @@ function PasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
       ) : (
         <form className="space-y-4" onSubmit={submit}>
           <div>
-            <Field label="New Password" required>
+            <Field label={tr("New Password")} required>
               <Input
                 type="password"
                 value={pw}
@@ -502,7 +502,7 @@ function PasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
               onClick={onClose}
               disabled={busy}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="submit"
@@ -569,7 +569,7 @@ export function UsersPage() {
         if (acc.suggested) setForm({ user: null, seed: acc.suggested });
         else
           setNotice(
-            "That employee already has a login. It is in the list below.",
+            tr("That employee already has a login. It is in the list below."),
           );
       })
       .catch((err) => {
@@ -597,7 +597,7 @@ export function UsersPage() {
     setNotice(null);
     try {
       await tenant(`/users/${u.user_id}/invite`, { method: "POST", body: {} });
-      setNotice(`Invitation sent to ${u.email}.`);
+      setNotice(tv("Invitation sent to {{name}}.", { name: u.email }));
     } catch (err) {
       setNotice(errMsg(err));
     } finally {
@@ -615,16 +615,16 @@ export function UsersPage() {
    */
   async function resetMfa(u: User) {
     const ok = await confirmReset({
-      title: "Reset this authenticator?",
-      body: `${u.full_name || u.email} will sign in with their password alone until they set a new one up. Their recovery codes stop working.`,
-      confirmLabel: "Reset Authenticator",
+      title: tr("Reset this authenticator?"),
+      body: tv("{{name}} will sign in with their password alone until they set a new one up. Their recovery codes stop working.", { name: u.full_name || u.email }),
+      confirmLabel: tr("Reset Authenticator"),
       destructive: true,
     });
     if (!ok) return;
     setNotice(null);
     try {
       await tenant(`/users/${u.user_id}/2fa/reset`, { method: "POST", body: {} });
-      setNotice(`Authenticator reset for ${u.email}.`);
+      setNotice(tv("Authenticator reset for {{name}}.", { name: u.email }));
       reload();
     } catch (err) {
       setNotice(errMsg(err));
@@ -639,10 +639,10 @@ export function UsersPage() {
   async function removeUser(u: User) {
     const name = u.full_name || u.email;
     const ok = await confirmReset({
-      title: `${tr("Remove")} ${name}?`,
+      title: tv("Remove {{name}}?", { name }),
       body: u.last_login_at
-        ? `${name} ${tr("is signed out and archived: hidden from lists and pickers, with their name kept on everything they did. Restore brings them back from Archived.")}`
-        : `${name} ${tr("has never signed in, so the account is deleted.")}`,
+        ? tv("{{name}} is signed out and archived: hidden from lists and pickers, with their name kept on everything they did. Restore brings them back from Archived.", { name })
+        : tv("{{name}} has never signed in, so the account is deleted.", { name }),
       confirmLabel: tr("Remove User"),
       destructive: true,
     });
@@ -650,7 +650,7 @@ export function UsersPage() {
     setNotice(null);
     try {
       const out = await tenant<{ removed: "deleted" | "archived" }>(`/users/${u.user_id}`, { method: "DELETE" });
-      setNotice(out.removed === "deleted" ? `${name} ${tr("was deleted.")}` : `${name} ${tr("was archived.")}`);
+      setNotice(out.removed === "deleted" ? tv("{{name}} was deleted.", { name }) : tv("{{name}} was archived.", { name }));
       reload();
     } catch (err) {
       setNotice(errMsg(err));
@@ -661,7 +661,7 @@ export function UsersPage() {
     setNotice(null);
     try {
       await tenant(`/users/${u.user_id}/restore`, { method: "POST", body: {} });
-      setNotice(`${u.full_name || u.email} ${tr("is back, with the roles they had.")}`);
+      setNotice(tv("{{name}} is back, with the roles they had.", { name: u.full_name || u.email }));
       archivedQ.reload();
       reload();
     } catch (err) {
@@ -690,21 +690,21 @@ export function UsersPage() {
   const columns: Column<User>[] = [
     {
       key: "full_name",
-      label: "Name",
+      label: tr("Name"),
       render: (r) => (
         <span className="font-medium text-foreground">{r.full_name}</span>
       ),
     },
     {
       key: "email",
-      label: "Email",
+      label: tr("Email"),
       render: (r) => (
         <span className="num text-muted-foreground">{r.email}</span>
       ),
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       // Removing someone who had signed in suspends and archives them; on
       // Archived their status read "Suspended", which is how it is stored,
       // not what happened to them (filmed 16/12/2026).
@@ -712,22 +712,22 @@ export function UsersPage() {
         r.archived_at ? (
           <Pill tone="mute">{tr("Archived")}</Pill>
         ) : (
-          <Pill tone={statusTone(r.status)}>{r.status || "—"}</Pill>
+          <Pill tone={statusTone(r.status)}>{r.status ? enumLabel(r.status) : "—"}</Pill>
         ),
     },
     {
       key: "is_2fa_enabled",
-      label: "2FA",
+      label: tr("2FA"),
       render: (r) =>
         r.is_2fa_enabled ? (
-          <Pill tone="ok">On</Pill>
+          <Pill tone="ok">{trc("On", "twofa")}</Pill>
         ) : (
-          <Pill tone="mute">{tr("Off")}</Pill>
+          <Pill tone="mute">{trc("Off", "twofa")}</Pill>
         ),
     },
     {
       key: "last_login_at",
-      label: "Last Sign-in",
+      label: tr("Last Sign-in"),
       render: (r) => dateFmt(r.last_login_at),
     },
     {
@@ -756,7 +756,7 @@ export function UsersPage() {
                 {tr("Access")}
               </Button>
               {can("edit") && !(r.is_ceo && !shellAccess.isCeo) && (
-                <MoreMenu label={`${tr("User Actions")}: ${r.full_name || r.email}`} disabled={Boolean(inviting)}>
+                <MoreMenu label={tv("User Actions: {{name}}", { name: r.full_name || r.email })} disabled={Boolean(inviting)}>
                   {/* Safer than handing out a password: they set their own,
                       and an expired invitation and a forgotten password are
                       the same errand, so it is offered to everyone. */}
@@ -804,7 +804,7 @@ export function UsersPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Users")}
-        description="Tenant user accounts. Open a person to see and change everything they can do."
+        description={tr("Tenant user accounts. Open a person to see and change everything they can do.")}
         action={
           can("create") && <Button onClick={() => setForm({ user: null })}>{tr("New User")}</Button>
         }
@@ -816,7 +816,7 @@ export function UsersPage() {
           className="mb-4"
           action={
             <Button size="sm" variant="ghost" onClick={() => setNotice(null)}>
-              Dismiss
+              {tr("Dismiss")}
             </Button>
           }
         >
@@ -825,14 +825,14 @@ export function UsersPage() {
       )}
       <KpiRow>
         <KpiTile label={tr("Users")} value={num(all.length)} />
-        <KpiTile label={tr("Active")} value={num(active)} />
-        <KpiTile label="Suspended / Locked" value={num(all.length - active)} />
+        <KpiTile label={trc("Active", "count")} value={num(active)} />
+        <KpiTile label={tr("Suspended / Locked")} value={num(all.length - active)} />
         <KpiTile
-          label="2FA Enrolled"
+          label={tr("2FA Enrolled")}
           value={
-            all.length ? `${Math.round((twofa / all.length) * 100)}%` : "—"
+            all.length ? percentFmt(Math.round((twofa / all.length) * 100)) : "—"
           }
-          hint={`${twofa} of ${all.length}`}
+          hint={tv("{{n}} of {{total}}", { n: num(twofa), total: num(all.length) })}
         />
       </KpiRow>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -847,14 +847,14 @@ export function UsersPage() {
                   : "rounded-full border border-border px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               }
             >
-              {tr(k === "ALL" ? "All" : k.charAt(0) + k.slice(1).toLowerCase())}
+              {trc(k === "ALL" ? "All" : k.charAt(0) + k.slice(1).toLowerCase(), "count")}
             </button>
           ))}
         </div>
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search name or email…"
+          placeholder={tr("Search name or email…")}
           className="w-full max-w-xs"
         />
       </div>
