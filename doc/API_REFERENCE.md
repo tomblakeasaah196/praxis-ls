@@ -1427,8 +1427,6 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/leads/:id/reopen` | — |
 | POST | `/api/tenant/leads/clients/:clientId/row` | — |
 | GET | `/api/tenant/leads/duplicates` | — |
-| GET | `/api/tenant/leads/settings` | — |
-| PUT | `/api/tenant/leads/settings` | — |
 
 ### `tenant/leave`
 
@@ -3132,6 +3130,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/workspace/tasks/:id/subtasks` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/subtasks/:subtaskId` | — |
 | PATCH | `/api/tenant/workspace/tasks/:id/subtasks/:subtaskId` | — |
+| POST | `/api/tenant/workspace/tasks/:id/take` | — |
 | POST | `/api/tenant/workspace/tasks/:id/watchers` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/watchers/:userId` | — |
 | GET | `/api/tenant/workspace/tasks/assignees` | — |

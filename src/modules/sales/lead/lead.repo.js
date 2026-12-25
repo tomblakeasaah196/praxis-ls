@@ -141,6 +141,14 @@ async function openRequests(client, leadId) {
   return rows;
 }
 
+/** The row's open requests nobody owns become this person's (LED-09). */
+async function ownOpenRequests(client, leadId, userId) {
+  await client.query(
+    "UPDATE quote_request SET owner_user_id = $2, updated_at = now() WHERE lead_id = $1 AND owner_user_id IS NULL AND stage = ANY($3::text[])",
+    [leadId, userId, OPEN_STAGES],
+  );
+}
+
 /* ─── activities (14513) ──────────────────────────────────────────────────── */
 
 async function insertActivity(client, data) {
@@ -327,7 +335,7 @@ async function clientTypeIdByCode(client, code) {
 
 module.exports = {
   insert, get, getForUpdate, update, duplicates, forClient, clientFacts,
-  openRequestCount, openRequests, insertActivity, requestOnLead,
+  openRequestCount, openRequests, ownOpenRequests, insertActivity, requestOnLead,
   list, buildWhere, activeUser, userCard, firstCeo, defaultEntityId, clientTypeIdByCode,
   WRITABLE, OPEN_STAGES,
 };

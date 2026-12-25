@@ -179,9 +179,9 @@ async function storeDocuments(client, data) {
  * requester's email, then phone, then the folded company name. A company that
  * sends three requests is one row with three requests, where it used to be
  * three leads (gap 4). A new company gets a new prospect row. Either way the
- * request arrives at New, its owner (the row's, else the default sales owner)
- * gets "Answer website request" on their desk, due within four working hours,
- * and is told. All of that is `quote.create`'s, in this transaction.
+ * request arrives at New and is due an answer within four working hours: whoever
+ * looks after the company is asked, else everybody who may work on leads, for
+ * the first of them to take (LED-09). All of that is `quote.create`'s, in this transaction.
  */
 /**
  * A request through a WEBSITE SERVICE (14640): the quote engine, run here on

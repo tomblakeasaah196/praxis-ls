@@ -75,7 +75,7 @@ async function justOverdue(client, { now, limit = 100 }) {
         AND t.status NOT IN ('DONE', 'CANCELLED')
         AND t.due_at <= $1 AND t.due_at > t.created_at
         AND COALESCE(t.overdue_told_for <> t.due_at, true)
-        AND COALESCE(t.assigned_by, t.created_by) <> t.assigned_to
+        AND COALESCE(COALESCE(t.assigned_by, CASE WHEN t.auto_kind IS NULL THEN t.created_by END) <> t.assigned_to, true)
         AND NOT EXISTS (SELECT 1 FROM task_blockage b WHERE b.task_id = t.task_id AND b.resolved_at IS NULL)
       ORDER BY t.due_at LIMIT $2`,
     [now, limit],

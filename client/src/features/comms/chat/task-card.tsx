@@ -7,17 +7,24 @@
  * it is done. Somebody it was taken from keeps the title they were told and
  * sees nothing else.
  *
+ * A task Praxis asked of a whole team carries Take It, and the two things worth
+ * knowing before calling somebody back: what they want, and who they are. The
+ * first to press has it; everyone's card then says who.
+ *
  * Its own words come from the workspace labels, so a status reads the same here
  * as on the board, in the same colour.
  */
+import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/cn";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { dateDmy, isoDayIn, timeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ClipboardIcon } from "@/components/ui/icons";
 import { Pill } from "@/components/ui/pill";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useToast } from "@/components/ui/toast";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { takeRefused, takenBy, useTakeTask, type Taker } from "@/lib/task-take";
 import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "@/lib/task-words";
 import type { TaskCard } from "@/lib/smartcomm-api";
 
@@ -44,12 +51,32 @@ export function TaskCardView({
 }) {
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
-  const live = card && !card.redacted ? card : null;
+  const can = useCan("MOD-00A");
+  const toast = useToast();
+  const take = useTakeTask();
+  // Who has it since the button was pressed, until the conversation is read again.
+  const [taker, setTaker] = React.useState<Taker | null>(null);
+  const read = card && !card.redacted ? card : null;
+  const live = read && read.can_take && taker
+    ? { ...read, can_take: false, assignee_id: taker.assigned_to, assignee_name: taker.assigned_to_name }
+    : read;
   const due = live ? dueLine(live) : null;
   const about = live ? [live.file, live.client].filter(Boolean).join(" · ") : "";
+  const wanted = live?.facts ? [live.facts.service?.[screenLang()], live.facts.route].filter(Boolean).join(" · ") : "";
+  const reach = live?.facts ? [live.facts.contact, live.facts.phone].filter(Boolean).join(" · ") : "";
   const url = live?.url && canOpen(live.url) ? live.url : null;
   // On this screen's clock: a conversation left open says so the next time it is drawn.
   const overdue = Boolean(live?.due_at && live.status !== "DONE" && live.status !== "CANCELLED" && Date.parse(live.due_at) < Date.now());
+
+  async function takeIt(id: string) {
+    try {
+      setTaker(await take.mutateAsync({ id }));
+      toast.success(tr("This task is yours"));
+    } catch (err) {
+      setTaker(takenBy(err));
+      toast.error(takeRefused(err));
+    }
+  }
 
   return (
     <div className={cn("chat-linkcard block max-w-[320px] px-3.5 py-3", !live && "opacity-80", className)}>
@@ -83,15 +110,28 @@ export function TaskCardView({
               </span>
             )}
           </div>
-          {about && <div className="mt-1 break-words text-micro text-muted-foreground">{about}</div>}
+          {[wanted, reach, about].filter(Boolean).map((line) => (
+            <div key={line} className="mt-1 break-words text-micro text-muted-foreground">{line}</div>
+          ))}
           <div className="mt-0.5 text-micro text-muted-foreground">
-            {live.assignee_name ? tv("With {{name}}", { name: live.assignee_name }) : trc("Nobody yet", "task")}
+            {live.assignee_name
+              ? tv("With {{name}}", { name: live.assignee_name })
+              : (live.asked ?? 0) > 1
+                ? tv("Sent to {{n}} people, nobody has it yet", { n: live.asked ?? 0 })
+                : trc("Nobody yet", "task")}
           </div>
-          {url && (
-            <div className="mt-2.5">
-              <Button size="sm" variant="outline" onClick={() => navigate(url)}>
-                {tr("Open Task")}
-              </Button>
+          {(url || live.can_take) && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {live.can_take && live.task_id && can("edit") && (
+                <Button size="sm" loading={take.isPending} onClick={() => void takeIt(live.task_id as string)}>
+                  {tr("Take It")}
+                </Button>
+              )}
+              {url && (
+                <Button size="sm" variant="outline" onClick={() => navigate(url)}>
+                  {tr("Open Task")}
+                </Button>
+              )}
             </div>
           )}
         </>

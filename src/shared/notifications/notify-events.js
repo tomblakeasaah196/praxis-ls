@@ -363,6 +363,8 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
   const told = new Set(await clientTeam.onEvent(client, { eventTypeKey, entityRef, actorUserId, payload }));
   const cfg = NOTIFIABLE[eventTypeKey];
   if (!cfg || !moduleKey) return told.size;
+  // Whoever was given a task about this very thing (LED-09) heard it from the task.
+  for (const u of await require("../../modules/dashboard/workspace/team-task.service").toldByTask(client, entityRef)) told.add(u);
   // A website quote enquiry is one alert — the quote request's, above — not a
   // second "New lead" for the lead created in the same transaction.
   if (eventTypeKey === "lead.created" && (await clientTeam.isWebsiteQuoteLead(client, entityRef))) return 0;

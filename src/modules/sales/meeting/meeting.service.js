@@ -122,6 +122,8 @@ async function create(client, { data, actor = {} }) {
       });
       out = await repo.update(client, m.meeting_id, { calendar_event_id: calendar.event.calendar_event_id });
     }
+    // A meeting booked with them is an answer (LED-09); the follow-up waits for it.
+    if (leadId) await require("../lead/lead.service").answered(client, { leadId, how: "MEETING", by: actor.user_id, from: m.scheduled_at });
     if (m.quote_request_id) {
       await requests().moveStage(client, { id: m.quote_request_id, stage: "MEETING", actor, auto: true });
     }

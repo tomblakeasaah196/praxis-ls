@@ -3562,12 +3562,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/leads/settings": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/leave/": {
       "auth": true,
       "rbac": true,
@@ -13505,6 +13499,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/workspace/tasks/:id/take": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/workspace/tasks/:id/watchers": {
       "auth": true,
       "rbac": true,
@@ -13734,12 +13734,6 @@
       "tier": "gated"
     },
     "PUT /api/tenant/leads/:id/next-step": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "PUT /api/tenant/leads/settings": {
       "auth": true,
       "rbac": true,
       "validated": false,

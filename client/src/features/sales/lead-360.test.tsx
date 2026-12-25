@@ -105,6 +105,33 @@ beforeEach(() => {
   refuse.current = {};
 });
 
+/* ═════════════════════════ a lead nobody has yet ═════════════════════════ */
+
+describe("a new lead sent to the team (LED-09)", () => {
+  const record = (over: Partial<LeadDossier>) => {
+    routes.current = { "/leads/l1": { ...DOSSIER, ...over }, "/workspace/tasks/t1/take": { assigned_to: "u-test", assigned_to_name: "Test Operator" } };
+    return renderScreen(<LeadRecordView leadId="l1" />, { path: "/sales/leads/l1" });
+  };
+  const step = { task_id: "t1", action: "Answer the website request from Cimencam", due_at: "2026-07-03T08:00:00Z" };
+
+  it("says it has no owner, and Take It takes the task and reads the lead again", async () => {
+    record({ next_step: { ...step, offered_to: ["u-test", "u-2"] } });
+    expect(await screen.findByText("No Owner Yet")).toBeInTheDocument();
+    const reads = () => calls.filter((c) => c.method === "GET" && c.path.startsWith("/leads/l1")).length;
+    const before = reads();
+    fireEvent.click(screen.getByRole("button", { name: "Take It" }));
+    await waitFor(() => expect(writes("/workspace/tasks/t1/take")).toHaveLength(1));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+
+  it("offers it to nobody it was not sent to", async () => {
+    record({ next_step: { ...step, offered_to: ["u-2"] }, lead: { ...LEAD, owner_name: "Bruno Next" } });
+    expect(await screen.findByText("Bruno Next")).toBeInTheDocument();
+    expect(screen.queryByText("No Owner Yet")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+  });
+});
+
 /* ═══════════════════════════════ the loop ═══════════════════════════════ */
 
 describe("Done: what happened and what is next, in one write", () => {

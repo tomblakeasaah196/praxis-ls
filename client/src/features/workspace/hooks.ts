@@ -28,6 +28,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import type { TaskSettingsInput } from "@shared";
 import { TENANT_KEY } from "@/lib/query-client";
 import * as api from "./api";
 import type {
@@ -250,7 +251,7 @@ export const useTaskSettings = (open: boolean) =>
     staleTime: 0,
   });
 export const useSaveTaskSettings = () =>
-  useWorkspaceMutation((input: { senders: string[] }) => api.saveTaskSettings(input));
+  useWorkspaceMutation((input: TaskSettingsInput) => api.saveTaskSettings(input));
 
 export const useCreateTask = () => useWorkspaceMutation((input: TaskInput) => api.createTask(input));
 export const useUpdateTask = () =>

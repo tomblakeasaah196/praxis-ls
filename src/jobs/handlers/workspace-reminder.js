@@ -69,6 +69,7 @@ const repo = require("../../modules/dashboard/workspace/tasks.repo");
 const events = require("../../modules/dashboard/workspace/workspace.events");
 const service = require("../../modules/dashboard/workspace/tasks.service");
 const notices = require("../../modules/dashboard/workspace/task-notice.service");
+const teamTasks = require("../../modules/dashboard/workspace/team-task.service");
 const { isOver } = require("../../modules/dashboard/workspace/reminder-time");
 const { entityRoute } = require("@praxis/shared");
 const { logger } = require("../../config/logger");
@@ -217,14 +218,19 @@ module.exports = async function workspaceReminderSweep(job) {
     // for the occurrence that is here, then the series materialises its next one
     // (13840). One connection, one tick, both halves of "recurring".
     const spawned = await service.spawnDue(c, { limit });
+    // Then the tasks Praxis gives a team (LED-09): a lead somebody has written to
+    // closes its own (mail is in LIVE only), and one nobody took in time is said
+    // again, in that order, so nobody is reminded of what was just answered.
+    const answered = env === "live" ? await require("../../modules/sales/lead/lead.answers").sweepMail(c, { limit }) : 0;
+    const waiting = await teamTasks.sweepWaiting(c, { limit });
     // Third half: the doer of a task that has just gone past its date hears it
     // once, from whoever gave it, and a task message that could not be sent when
     // it was written goes now (task-notice.service.js).
     const overdue = await notices.sweepOverdue(c, { limit });
     const messages = await notices.flush(c, { limit });
-    return { ...reminders, spawnedTasks: spawned.tasks, spawnedEvents: spawned.events, overdue, messages };
+    return { ...reminders, spawnedTasks: spawned.tasks, spawnedEvents: spawned.events, answered, waiting, overdue, messages };
   });
-  if (out.tasks || out.events || out.failures || out.spawnedTasks || out.spawnedEvents || out.overdue || out.messages) {
+  if (out.tasks || out.events || out.failures || out.spawnedTasks || out.spawnedEvents || out.answered || out.waiting || out.overdue || out.messages) {
     logger.info({ tenant: tenantMeta.slug, env, ...out }, "[workspace] reminders swept, occurrences spawned");
   }
   return out;
