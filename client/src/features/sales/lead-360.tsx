@@ -41,7 +41,7 @@ import { takeRefused, useTakeTask } from "@/lib/task-take";
 import { cell, dateFmt, dateTimeFmt, money } from "@/lib/format";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NoteBox, NoteText } from "@/components/note-box";
 import { Pill, statusTone } from "@/components/ui/pill";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { MoreMenu } from "@/components/ui/more-menu";
@@ -384,7 +384,7 @@ function ActivityTab({
     <div className="space-y-3">
       {canEdit && d.lead.status !== "ARCHIVED" ? (
         <form onSubmit={(e) => void addNote(e)} className="flex gap-2">
-          <Input aria-label={tr("Add a note")} placeholder={tr("Add a note")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+          <NoteBox on="lead" aria-label={tr("Add a note")} value={note} onValueChange={setNote} maxLength={2000} />
           <Button type="submit" variant="outline" loading={busy} disabled={!note.trim()}>
             {tr("Add")}
           </Button>
@@ -415,7 +415,7 @@ function ActivityTab({
                       headline
                     )}
                   </p>
-                  {i.type === "activity" && i.body ? <p className="whitespace-pre-wrap text-sm text-foreground">{i.body}</p> : null}
+                  {i.type === "activity" && i.body ? <p className="whitespace-pre-wrap text-sm text-foreground"><NoteText on="lead" text={i.body} /></p> : null}
                   {i.type === "costing" ? (
                     <CostingLine i={i} request={req || null} canEdit={canEdit && d.lead.status !== "ARCHIVED"} onReminded={onLogged} />
                   ) : (
@@ -709,6 +709,21 @@ export function LeadRecordView({
       { replace: true },
     );
   }, [doneParam, d, setParams]);
+
+  // An alert about a note on a meeting opens the meeting: `?meeting=<id>`, once.
+  const meetingParam = params.get("meeting");
+  React.useEffect(() => {
+    if (!meetingParam) return;
+    setMeetingId(meetingParam);
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.delete("meeting");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [meetingParam, setParams]);
 
   const openRequest = (id: string | null) =>
     setParams(

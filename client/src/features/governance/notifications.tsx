@@ -95,6 +95,8 @@ const FALLBACK_CATEGORIES: Category[] = [
   { key: "operations", label: "Operations", security: false },
   { key: "files", label: "Files & Deadlines", security: false },
   { key: "tasks", label: "Tasks", security: false },
+  { key: "notes", label: "Notes & Activity", security: false },
+  { key: "mentions", label: "Mentions in Notes", security: false },
   { key: "sales", label: "Sales & CRM", security: false },
   { key: "compliance", label: "Compliance", security: false },
   { key: "system", label: "System", security: false },

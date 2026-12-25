@@ -206,21 +206,21 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "813b94ece3cb134d",
+    "source": "99f6966688310a2d",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "e9ebe1dd360e67ae",
+    "source": "5abc371e64ba8e69",
     "devices": [
       "phone"
     ]
   },
   "ws-notifications-preferences": {
-    "spec": "84ae33cdb64cd1dd",
-    "source": "7e21899097b55ccd",
+    "spec": "66ac550a16f63bd9",
+    "source": "fea95de0f64376e3",
     "devices": [
       "desktop"
     ]
@@ -283,7 +283,7 @@
   },
   "ws-task": {
     "spec": "ce04c1ccebfb6b4d",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -291,7 +291,7 @@
   },
   "ws-task-blockage": {
     "spec": "e7512ce64545d354",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -299,7 +299,7 @@
   },
   "ws-task-blockage-add": {
     "spec": "c1548b969f80fa30",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -307,7 +307,7 @@
   },
   "ws-task-children": {
     "spec": "c6ea077abdd930ab",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -315,7 +315,7 @@
   },
   "ws-task-delete": {
     "spec": "307ba16767574804",
-    "source": "aa070c4c75bbaf9b",
+    "source": "7d2ca82b2bdc2575",
     "devices": [
       "desktop",
       "phone"
@@ -323,7 +323,7 @@
   },
   "ws-task-dependency": {
     "spec": "fcecfecfb8ff3a51",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -339,14 +339,14 @@
   },
   "ws-task-new": {
     "spec": "6d9336f2b111e8af",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop"
     ]
   },
   "ws-task-ping": {
     "spec": "4345bd76903618f2",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -354,7 +354,7 @@
   },
   "ws-task-repeat": {
     "spec": "a791fba020f631f4",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop",
       "phone"
@@ -362,21 +362,21 @@
   },
   "ws-task-settings": {
     "spec": "a3d72c50b7dd173f",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop"
     ]
   },
   "ws-tasks": {
     "spec": "8aa6c81d35ad5425",
-    "source": "779196f8b968474c",
+    "source": "dada2be8c3efca36",
     "devices": [
       "desktop"
     ]
   },
   "ws-tasks-list": {
     "spec": "140709a18f6818f1",
-    "source": "107b473def809637",
+    "source": "f43ecd1f3517c9ab",
     "devices": [
       "desktop",
       "phone"

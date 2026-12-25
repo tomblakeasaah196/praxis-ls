@@ -50,7 +50,7 @@ function NoteComposer({
       ref.current?.clear();
       setPinned(false);
       setHasText(false);
-      const n = note.reached?.length || 0;
+      const n = note.told || 0;
       toast.success(n ? tv("Note saved. {{n}} people notified.", { n: String(n) }) : tr("Note saved."));
       onSaved();
     } catch (e) {

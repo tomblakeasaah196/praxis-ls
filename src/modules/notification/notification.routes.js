@@ -33,6 +33,10 @@ router.post("/push/rotate", rotateLimiter, validator.pushRotate, controller.rota
 
 router.use(authMiddleware);
 router.get("/", controller.mine);
+// Who an @ in a note may name (?on=task|lead|meeting|training|q_ticket): the
+// people who can open that kind of record, for somebody who can open it too.
+// Checked per kind in the controller: the module depends on the parameter.
+router.get("/note-people", validator.notePeople, controller.notePeople);
 router.get("/unread-count", controller.unreadCount);
 // Whole-inbox figures for the KPI cards (never narrowed by the list filters).
 router.get("/summary", controller.summary);

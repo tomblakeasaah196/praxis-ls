@@ -579,6 +579,17 @@ const REGISTRY = {
     }),
   },
 
+  // A client's question on their file (MOD-31), from the portal or by phone.
+  q_ticket: {
+    a: ["a client's query", "une question de client", "la question du client"], f: true, go: ["Open the Query", "Ouvrir la question"],
+    from: `q_ticket t ${FILE} LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id`, pk: "t.q_ticket_id",
+    cols: { title: "t.subject", file: "d.ref", client: "c.name", stage: "mi.label_en", stage_fr: "mi.label" },
+    card: (r, k) => ({
+      title: r.title, client: r.client, reference: r.file,
+      facts: [[["Subject", "Objet"], r.title], [["Client", "Client"], r.client], [["Stage", "Étape"], (k.lang === "en" && r.stage) || r.stage_fr]],
+    }),
+  },
+
   /* ── people ─────────────────────────────────────────────────────────────── */
   leave_allowance: {
     a: ["a leave request", "une demande de congé", "la demande de congé"], f: true,
@@ -683,6 +694,19 @@ const REGISTRY = {
         [["Due", "Échéance"], k.moment(r.due)], [["Priority", "Priorité"], words(PRIORITY, r.priority, k)], [["What to do", "À faire"], r.note],
         FILE_FACT(r), [["Done by", "Confiée à"], r.assignee], [["Created by", "Créée par"], r.author],
       ],
+    }),
+  },
+  meeting: {
+    a: ["a meeting", "une réunion", "la réunion"], f: true,
+    from:
+      "meeting t LEFT JOIN lead l ON l.lead_id = t.lead_id LEFT JOIN client_master c ON c.client_id = t.client_id " +
+      "LEFT JOIN app_user u ON u.user_id = t.organiser_id",
+    pk: "t.meeting_id",
+    cols: { title: "t.subject", start: instant("t.scheduled_at"), place: "NULLIF(t.location, '')", company: "COALESCE(c.name, NULLIF(l.company_name, ''), l.contact_name)", organiser: "u.full_name" },
+    card: (r, k) => ({
+      title: r.title, client: r.company, start: r.start,
+      hero: when(r.start, null, r.place, k),
+      facts: [[["With", "Avec"], r.company], [["Organised by", "Organisé par"], r.organiser]],
     }),
   },
   calendar_event: {

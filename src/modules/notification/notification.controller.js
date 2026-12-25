@@ -3,9 +3,19 @@
 const service = require("./notification.service");
 // A row about a module the reader cannot open is not theirs to see (08/12/2026).
 const { readerGate } = require("./notification.access");
-const { asyncHandler } = require("../../utils/errors");
+const { asyncHandler, AppError } = require("../../utils/errors");
+const { readPermissions } = require("../../middleware/rbac");
+const { readersOf, NOTE_MODULES } = require("../../shared/people/readers");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
+  notePeople: asyncHandler(async (req, res) => {
+    const modules = NOTE_MODULES[req.noteOn];
+    const held = await readPermissions(req, modules.map((m) => [m, "view"]));
+    if (!held.every(Boolean)) throw new AppError("PERMISSION_DENIED", "You do not have permission to see this.", 403);
+    const people = await req.identityDb((c) => readersOf(c, modules));
+    // Nobody can type a person who has no name on file.
+    res.json({ data: people.filter((p) => p.name) });
+  }),
   mine: asyncHandler(async (req, res) => {
     const gate = await readerGate(req);
     const rows = await req.tenantDb((c) => service.mine(c, actor(req), req.query, gate));

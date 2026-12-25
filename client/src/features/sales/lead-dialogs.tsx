@@ -19,6 +19,7 @@ import { useAuth } from "@/app/auth/auth-context";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { NoteBox } from "@/components/note-box";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
@@ -181,7 +182,7 @@ export function DoneDialog({
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{tr("What Happened?")}</legend>
           <Segmented label={tr("What Happened?")} value={kind} options={kindOptions()} onChange={setKind} />
-          <Input aria-label={tr("What happened, in one line")} value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
+          <NoteBox on="lead" aria-label={tr("What happened, in one line")} placeholder={tr("Type @ to mention a colleague.")} value={body} onValueChange={setBody} maxLength={2000} />
         </fieldset>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{tr("What's Next?")}</legend>
@@ -267,7 +268,7 @@ export function LogActivityDialog({
       <div className="space-y-4">
         <Segmented label={tr("Kind")} value={kind} options={kindOptions()} onChange={setKind} />
         <Field label={tr("What Happened")} required>
-          <Input value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
+          <NoteBox on="lead" placeholder={tr("Type @ to mention a colleague.")} value={body} onValueChange={setBody} maxLength={2000} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("When")}>

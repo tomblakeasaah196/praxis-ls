@@ -230,6 +230,23 @@ module.exports = {
       .then((r) => r.rows[0] || null);
   },
   insertNote: (client, row) => insertOne(client, "candidate_note", row),
+  /** Who is on this candidate already: the panel of every interview, and whoever wrote a note or was named in one. */
+  peopleOn(client, applicantId) {
+    return client
+      .query(
+        `SELECT unnest(panel_user_ids) AS user_id FROM candidate_interview WHERE applicant_id = $1
+          UNION SELECT author_user_id FROM candidate_note WHERE applicant_id = $1
+          UNION SELECT unnest(mentions) FROM candidate_note WHERE applicant_id = $1`,
+        [applicantId],
+      )
+      .then((r) => r.rows.map((x) => x.user_id).filter(Boolean));
+  },
+  /** Who may open this candidate today without the recruitment grant. */
+  admitted(client, applicantId) {
+    return client
+      .query("SELECT DISTINCT user_id FROM candidate_view_grant WHERE applicant_id = $1 AND revoked_at IS NULL AND expires_at > now()", [applicantId])
+      .then((r) => r.rows.map((x) => x.user_id));
+  },
   updateNote: (client, id, patch) => updateOne(client, "candidate_note", "candidate_note_id", id, { ...patch, updated_at: new Date() }),
   deleteNote(client, applicantId, noteId) {
     return client
@@ -267,6 +284,11 @@ module.exports = {
     return client
       .query("SELECT * FROM candidate_interview_feedback WHERE applicant_id = $1 ORDER BY updated_at DESC", [applicantId])
       .then((r) => r.rows);
+  },
+  getFeedback(client, interviewId, userId) {
+    return client
+      .query("SELECT * FROM candidate_interview_feedback WHERE candidate_interview_id = $1 AND user_id = $2", [interviewId, userId])
+      .then((r) => r.rows[0] || null);
   },
   upsertFeedback(client, row) {
     return client

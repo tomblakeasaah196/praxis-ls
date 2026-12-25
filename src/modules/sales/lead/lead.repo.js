@@ -156,6 +156,17 @@ async function insertActivity(client, data) {
     ["lead_id", "quote_request_id", "kind", "body", "occurred_at", "author_user_id"]);
 }
 
+/** The people on a row: its owner, whoever has its next step, and everybody who wrote in its activity. */
+async function peopleOn(client, leadId) {
+  const { rows } = await client.query(
+    `SELECT l.owner_user_id AS user_id FROM lead l WHERE l.lead_id = $1
+      UNION SELECT t.assigned_to FROM lead l JOIN task t ON t.task_id = l.next_step_task_id WHERE l.lead_id = $1
+      UNION SELECT a.author_user_id FROM lead_activity a WHERE a.lead_id = $1`,
+    [leadId],
+  );
+  return rows.map((r) => r.user_id).filter(Boolean);
+}
+
 /** Does this request sit on this row? An activity may only name one of its own. */
 async function requestOnLead(client, { leadId, quoteRequestId }) {
   const { rows } = await client.query(
@@ -335,7 +346,7 @@ async function clientTypeIdByCode(client, code) {
 
 module.exports = {
   insert, get, getForUpdate, update, duplicates, forClient, clientFacts,
-  openRequestCount, openRequests, ownOpenRequests, insertActivity, requestOnLead,
+  openRequestCount, openRequests, ownOpenRequests, insertActivity, peopleOn, requestOnLead,
   list, buildWhere, activeUser, userCard, firstCeo, defaultEntityId, clientTypeIdByCode,
   WRITABLE, OPEN_STAGES,
 };

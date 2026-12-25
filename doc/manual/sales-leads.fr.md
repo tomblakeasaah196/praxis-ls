@@ -271,6 +271,14 @@ commence un devis vide.
    et la prochaine étape avec sa date.
 3. Enregistrez. La prochaine étape arrive dans votre **Today** (« Aujourd'hui ») de My Workspace.
 
+Pour une simple note, écrivez-la en haut de l'**Activity** (« Activité ») de la société et appuyez sur **Add**
+(« Ajouter »).
+
+Le responsable de la société, la personne chargée de la prochaine étape et celles qui ont déjà écrit dans son
+activité reçoivent une notification avec vos mots. Pour joindre un autre collègue, tapez `@` dans la note et
+choisissez son nom : il reçoit aussi un e-mail. Il en va de même pour les notes d'une réunion, qui préviennent
+la personne qui l'a organisée et les collègues invités.
+
 ### Quand un client refuse {#sales-lead-refused needs="MOD-20 edit"}
 
 Un client peut refuser un devis en ligne. Une personne qui peut approuver les devis peut aussi le noter pour

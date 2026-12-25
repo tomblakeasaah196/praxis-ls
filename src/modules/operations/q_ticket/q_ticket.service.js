@@ -14,6 +14,7 @@
 "use strict";
 const repo = require("./q_ticket.repo");
 const events = require("./q_ticket.events");
+const notices = require("./q_ticket.notices");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -63,6 +64,7 @@ async function raise(client, { dossierId, milestoneInstanceId = null, subject, b
     entityRef: "q_ticket:" + row.q_ticket_id,
     after: row,
   });
+  await notices.tellClientWrote(client, { ticket: row, eventTypeKey: events.RAISED, body, actor });
   return row;
 }
 
@@ -97,6 +99,8 @@ async function reply(client, { ticketId, body, fromClient = false, internal = fa
     actorUserId: actor.user_id || null,
     payload: { q_ticket_id: ticketId, from_client: !!fromClient, internal: isInternal },
   });
+  if (fromClient) await notices.tellClientWrote(client, { ticket, eventTypeKey: events.REPLIED, body });
+  else await notices.tellReply(client, { ticket, body, internal: isInternal, actor });
   return row;
 }
 

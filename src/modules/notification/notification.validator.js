@@ -3,6 +3,7 @@
 // a batch of per-channel/category opt-outs the caller sets for themselves.
 const { z } = require("zod");
 const { AppError } = require("../../utils/errors");
+const { NOTE_MODULES } = require("../../shared/people/readers");
 
 // INTERRUPT is a pseudo-channel: not somewhere a notification is SENT, but
 // whether one the user already receives may sound, persist and vibrate. It
@@ -12,6 +13,8 @@ const { AppError } = require("../../utils/errors");
 const CHANNELS = ["IN_APP", "EMAIL", "SMS", "WHATSAPP", "INTERRUPT"];
 
 const schemas = {
+  // What a note can be written on.
+  notePeople: z.object({ on: z.enum(Object.keys(NOTE_MODULES)) }),
   preferences: z.object({
     preferences: z.array(
       z.object({
@@ -47,7 +50,16 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
+/** `?on=`: read from the query, not the body. */
+const notePeople = (req, _res, next) => {
+  const p = schemas.notePeople.safeParse(req.query);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
+  req.noteOn = p.data.on;
+  return next();
+};
+
 module.exports = {
+  notePeople,
   preferences: mw("preferences"),
   pushSubscribe: mw("pushSubscribe"),
   pushUnsubscribe: mw("pushUnsubscribe"),
