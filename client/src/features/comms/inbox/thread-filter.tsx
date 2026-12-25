@@ -25,7 +25,7 @@ import {
   DropdownRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { FilterIcon } from "@/components/ui/icons";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import type { ThreadView } from "./folder-rail";
 
 export type ThreadFilterValue = { view?: ThreadView };
@@ -54,7 +54,7 @@ export function ThreadFilter({
   className?: string;
 }) {
   const active = value.view
-    ? tr(VIEWS.find((v) => v.key === value.view)?.label || value.view)
+    ? trc(VIEWS.find((v) => v.key === value.view)?.label || value.view, "mail")
     : null;
 
   return (
@@ -82,7 +82,7 @@ export function ThreadFilter({
         <DropdownRadioItem value="ALL">{tr("All Mail")}</DropdownRadioItem>
         {VIEWS.map((v) => (
           <DropdownRadioItem key={v.key} value={v.key}>
-            {tr(v.label)}
+            {trc(v.label, "mail")}
           </DropdownRadioItem>
         ))}
       </DropdownRadioGroup>

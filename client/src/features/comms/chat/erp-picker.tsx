@@ -183,7 +183,7 @@ export function ErpPicker({
                       </span>
                       <span className="block truncate text-micro text-muted-foreground">
                         {/* The status in words, translated (audit K10). */}
-                        {[c.subtitle, c.status ? tr(enumLabel(c.status)) : null]
+                        {[c.subtitle, c.status ? enumLabel(c.status) : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

@@ -1382,7 +1382,7 @@ export function CashRequestsPage() {
     {
       key: "category",
       label: tr("Type"),
-      render: (r) => (r.category ? <Pill tone="mute">{tr(enumLabel(r.category))}</Pill> : null),
+      render: (r) => (r.category ? <Pill tone="mute">{enumLabel(r.category)}</Pill> : null),
     },
     {
       key: "total_budget",
@@ -1607,7 +1607,7 @@ export function RegiePage() {
         const waiting = Number(r.pending_claims) > 0;
         return (
           <span className="flex flex-wrap items-center gap-1.5">
-            {st ? <Pill tone={regieTone(st)}>{tr(enumLabel(st))}</Pill> : null}
+            {st ? <Pill tone={regieTone(st)}>{enumLabel(st)}</Pill> : null}
             {waiting && <Pill tone="warn">{tr("To Check")}</Pill>}
           </span>
         );

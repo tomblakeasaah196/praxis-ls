@@ -354,7 +354,7 @@ export function TasksPage() {
       )}
 
       {q.error ? (
-        <ScreenError message={tr(q.error.message)} what={tr("Your tasks")} onRetry={() => void q.refetch()} />
+        <ScreenError message={q.error.message} what={tr("Your tasks")} onRetry={() => void q.refetch()} />
       ) : (
         /*
           `items-start` so the detail column is its natural height and can stick

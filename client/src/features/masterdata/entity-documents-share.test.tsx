@@ -205,7 +205,7 @@ describe("Corporate entities · Documents — sharing a selection", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("checkbox", { name: "Select ACF 2026" }));
-    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByText("1 document selected")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
   });
 
@@ -222,7 +222,7 @@ describe("Corporate entities · Documents — sharing a selection", () => {
     expect(all.checked).toBe(false);
 
     await user.click(all);
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    expect(screen.getByText("2 documents selected")).toBeInTheDocument();
     expect(all.checked).toBe(true);
     expect(all.indeterminate).toBe(false);
   });
@@ -265,7 +265,7 @@ describe("Corporate entities · Documents — sharing a selection", () => {
     await user.click(screen.getByRole("button", { name: "Share" }));
 
     expect(
-      await screen.findByText(/have no scan and cannot be sent/i),
+      await screen.findByText(/1 of 2 has no scan and cannot be sent/i),
     ).toBeInTheDocument();
   });
 

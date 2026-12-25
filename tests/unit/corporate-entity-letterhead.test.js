@@ -30,7 +30,7 @@ describe("letterhead assembly", () => {
   it("composes the company line from stored facts, not typed text", () => {
     const r = lh.render({ entity: ENTITY });
     expect(r.header.company_line).toBe(
-      "Smart Logistics and Services Ltd SARL au capital de 100,000,000 XAF",
+      "Smart Logistics and Services Ltd SARL au capital de 100\u00a0000\u00a0000 XAF",
     );
   });
 

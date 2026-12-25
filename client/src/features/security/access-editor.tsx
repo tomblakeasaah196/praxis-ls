@@ -22,7 +22,8 @@
  * `approve` itself; `readOnly` just stops offering what would be refused.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { useTranslation } from "react-i18next";
+import { navT, tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fuzzyMatches } from "@/lib/fuzzy-match";
@@ -128,10 +129,12 @@ export function AccessEditor({
   const [query, setQuery] = React.useState("");
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
+  const { t } = useTranslation();
 
   const byFamily = React.useMemo(
-    () => FAMILIES.map((f) => ({ ...f, rows: rows.filter((r) => r.group_key === f.key) })),
-    [rows],
+    () =>
+      FAMILIES.map((f) => ({ ...f, name: navT(t, f.label), rows: rows.filter((r) => r.group_key === f.key) })),
+    [rows, t],
   );
 
   // The Modules view, narrowed by the search: a module is found by its name
@@ -143,7 +146,7 @@ export function AccessEditor({
         .map((f) => ({
           ...f,
           rows: f.rows.filter((r) =>
-            fuzzyMatches(query, [moduleName(r.module_key, r.name), r.name, f.label, moduleAbout(r.module_key)]),
+            fuzzyMatches(query, [moduleName(r.module_key, r.name), r.name, f.name, f.label, moduleAbout(r.module_key)]),
           ),
         }))
         .filter((f) => f.rows.length),
@@ -248,7 +251,7 @@ export function AccessEditor({
             return (
               <li key={f.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <div className="font-medium">{f.label}</div>
+                  <div className="font-medium">{f.name}</div>
                   <div className="text-xs text-muted-foreground">
                     {f.rows.length} {f.rows.length === 1 ? tr("module") : tr("modules")}
                     {person && effective && effective !== "none" && (
@@ -265,9 +268,9 @@ export function AccessEditor({
                   <LevelSelect
                     value={level}
                     disabled={busy || !f.rows.length}
-                    label={`${f.label}: ${person ? tr("Extra Access") : tr("Access")}`}
+                    label={`${f.name}: ${person ? tr("Extra Access") : tr("Access")}`}
                     onChange={(l) =>
-                      write({ family: f.key }, l, `${f.label}: ${tr(LEVEL_LABEL[l])}`)
+                      write({ family: f.key }, l, `${f.name}: ${tr(LEVEL_LABEL[l])}`)
                     }
                   />
                 )}
@@ -319,7 +322,7 @@ export function AccessEditor({
                 <section key={f.key} className="rounded-xl border">
                   <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2">
                     {readOnly ? (
-                      <span className="text-sm font-semibold">{f.label}</span>
+                      <span className="text-sm font-semibold">{f.name}</span>
                     ) : (
                       <Checkbox
                         checked={all ? true : some ? "indeterminate" : false}
@@ -333,7 +336,7 @@ export function AccessEditor({
                             return n;
                           })
                         }
-                        label={<span className="font-semibold">{f.label}</span>}
+                        label={<span className="font-semibold">{f.name}</span>}
                       />
                     )}
                     <span className="text-xs text-muted-foreground">

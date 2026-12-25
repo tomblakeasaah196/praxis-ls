@@ -42,7 +42,7 @@ import { useCan } from "@/lib/route-access";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import {
   LOGIN_LAYOUT_DEFAULT,
-  DEFAULT_LOGIN_SUBTEXT,
+  defaultLoginSubtext,
   defaultLoginHeadline,
   type LoginLayout,
 } from "@/lib/login-defaults";
@@ -244,7 +244,7 @@ export function LoginEditor() {
                   rows={2}
                   value={form.subtext}
                   onChange={(e) => set("subtext", e.target.value)}
-                  placeholder={DEFAULT_LOGIN_SUBTEXT}
+                  placeholder={defaultLoginSubtext()}
                   disabled={readOnly}
                 />
               </Field>

@@ -23,6 +23,7 @@
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -667,7 +668,7 @@ function StepCard({
             <optgroup label={tr("A role")}>
               {names.roles.map((r) => (
                 <option key={r.role_id} value={r.role_id}>
-                  {r.name}
+                  {roleName(r.name)}
                 </option>
               ))}
             </optgroup>

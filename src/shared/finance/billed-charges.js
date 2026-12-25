@@ -60,7 +60,7 @@ const naturesOf = (lines) =>
 /**
  * Refuse a charge no client is billed. `agreed(line)` lets through one the
  * client has already accepted: turning Billable off changes what is offered
- * next, not what was agreed. `what` is how a person calls the document.
+ * next, not what was agreed. `what` is the document: "quotation" or "invoice".
  */
 function assertBilled(lines, items, { what = "quotation", agreed = () => false } = {}) {
   const at = [];
@@ -72,15 +72,18 @@ function assertBilled(lines, items, { what = "quotation", agreed = () => false }
   });
   if (!at.length) return;
   const names = listed([...new Set(at.map((x) => x.label))]);
+  const one = at.length === 1;
+  // Whole sentences: French says « de ce devis » but « de cette facture ».
+  const quoted = one
+    ? `${names} is not billed to clients. Remove it from this quotation. The costing still counts it as our cost.`
+    : `${names} are not billed to clients. Remove them from this quotation. The costing still counts them as our cost.`;
+  const invoiced = one
+    ? `${names} is not billed to clients. Remove it from this invoice. The costing still counts it as our cost.`
+    : `${names} are not billed to clients. Remove them from this invoice. The costing still counts them as our cost.`;
   // "Gate-Pass Fee" is what we pay ourselves; the client is billed "Gate-Pass Fee (Client Account)".
   const instead = [...new Set(at.filter((x) => x.billed_as.length)
     .map((x) => ` To bill ${x.label}, use ${x.billed_as.map((t) => t.label_en || t.label_fr).join(" or ")}.`))].join("");
-  throw new AppError(
-    "CHARGE_NEVER_BILLED",
-    `${names} ${at.length === 1 ? "is" : "are"} not billed to clients. Remove ${at.length === 1 ? "it" : "them"} from this ${what}. The costing still counts ${at.length === 1 ? "it" : "them"} as our cost.${instead}`,
-    422,
-    { lines: at },
-  );
+  throw new AppError("CHARGE_NEVER_BILLED", (what === "invoice" ? invoiced : quoted) + instead, 422, { lines: at });
 }
 
 /** Refuse a charge paid for the client whose price is not its cost. */
@@ -90,10 +93,11 @@ function assertAtCost(lines, { currency = "XAF" } = {}) {
     if (lineMoney.pricedOffCost(l)) at.push({ line_no: i + 1, label: nameOf(l, null, i), cost: Number(l.unit_cost), price: Number(l.unit_price) });
   });
   if (!at.length) return;
-  const said = at.map((x) => `${x.label} costs ${moneyText(x.cost, currency)} and is priced at ${moneyText(x.price, currency)}`).join("; ");
+  // One sentence for each line at fault: French finds them one by one.
+  const said = at.map((x) => `${x.label} costs ${moneyText(x.cost, currency)} and is priced at ${moneyText(x.price, currency)}.`).join(" ");
   throw new AppError(
     "PRICE_NOT_AT_COST",
-    `A charge we pay for the client is billed at what it cost us: ${said}. Set the price to the cost, or put your margin on a service.`,
+    `A charge we pay for the client is billed at what it cost us. ${said} Set the price to the cost, or put your margin on a service.`,
     422,
     { lines: at },
   );

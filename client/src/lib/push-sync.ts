@@ -239,13 +239,13 @@ export async function sendPushTest(): Promise<PushTestResult> {
  */
 export function explainPushFailure(r: PushTestResult): string {
   if (r.reason === "push not configured") {
-    return tr("Push delivery isn't set up on this deployment yet. Your administrator needs to generate a VAPID keypair in the Platform Console.");
+    return tr("Push delivery isn't set up on this deployment yet. Your administrator needs to ask Praxis to turn it on.");
   }
   if (r.reason === "no push_subscription table") {
-    return tr("This workspace is missing the push tables. Your administrator needs to run the outstanding database migrations.");
+    return tr("This workspace isn't ready for push notifications yet. Your administrator needs to ask Praxis to finish its update.");
   }
   if (r.reason === "devices registered under a superseded key") {
-    return tr("This device was registered against an older signing key and has been reconnected. Send the test again.");
+    return tr("This device was registered with an older key and has been reconnected. Send the test again.");
   }
   if (r.reason === "no registered devices" || r.devices === 0) {
     return tr("No device is registered for your account. Turn notifications on above. On iPhone, install the app to the Home Screen first.");

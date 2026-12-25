@@ -776,7 +776,7 @@ function RateDossier({
   // not the stored "disbursement".
   const facts = [
     item.category ? categoryLabel(item.category) : null,
-    item.subcategory ? tr(enumLabel(item.subcategory)) : null,
+    item.subcategory ? enumLabel(item.subcategory) : null,
   ].filter((v): v is string => !!v);
   const editingSeries = editing
     ? seriesMap.get(

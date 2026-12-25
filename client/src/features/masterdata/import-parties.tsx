@@ -46,6 +46,7 @@ import { errMsg } from "@/lib/use-resource";
 import { num, enumLabel } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/party-import-api";
+import { serverWords } from "@/lib/server-words";
 
 const PAGE_SIZE = 50;
 const XLSX = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -520,7 +521,7 @@ function ResultPanel({
               {look.map((x) => (
                 <li key={x.row}>
                   {tr("Row")} {x.row}
-                  {x.name ? `, ${x.name}` : ""}: {x.message}
+                  {x.name ? `, ${x.name}` : ""}: {serverWords(x.message)}
                 </li>
               ))}
             </ul>

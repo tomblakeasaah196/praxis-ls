@@ -116,7 +116,7 @@ async function assertDocPrefixFree(client, prefix, exceptId = null) {
       "DOC_PREFIX_IN_USE",
       `The Document Prefix ${p} is already used by ${owner}. Each company needs its own, or their document numbers would be the same.`,
       409,
-      { doc_prefix: ["Already used by " + owner + "."] },
+      { doc_prefix: [`Already used by ${owner}.`] },
     );
   }
 }
@@ -135,7 +135,7 @@ async function create(client, input = {}, actorArg = null) {
 
   const code = entityBody.code;
   const existing = await repo.getByCode(client, code);
-  if (existing) throw new AppError("DUPLICATE_CODE", "An entity with code " + code + " already exists", 409);
+  if (existing) throw new AppError("DUPLICATE_CODE", `An entity with code ${code} already exists`, 409);
   rules.assertFiscalMonth(entityBody.fiscal_year_start_month);
   await assertNewDocPrefix(client, { prefix: entityBody.doc_prefix, code });
 
@@ -595,7 +595,7 @@ async function letterhead(client, id, lang = null, { tax = false } = {}) {
     // dossier tab and field fixes it — the deep link is a property of the
     // catalogue, so the editor never hardcodes a route.
     catalogue: letterheadBlocks.catalogue(lang === "fr" ? "fr" : "en"),
-    tokens: letterheadBlocks.tokens(lang === "fr" ? "fr" : "en"),
+    tokens: letterheadBlocks.tokens(),
     language: lang || entity.default_language || "en",
   };
 }

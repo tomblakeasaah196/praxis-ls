@@ -34,12 +34,12 @@ import { useAuth } from "@/app/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
-import { tr } from "@/lib/i18n";
 import { passkeyOfferStore } from "@/lib/passkey-offer";
 import { passkeyDeviceStore } from "@/lib/passkey-devices";
 import { isPasskeySupported, platformAuthenticatorAvailable } from "@/lib/webauthn";
+import { tr, trx } from "@/lib/i18n";
 
-/** Where the setting lives, spelled the way the navigation spells it. */
+/** Where the setting lives, spelled the way the navigation spells it. Drawn through tr(). */
 export const PASSKEY_SETTING_PATH = "My Workspace › My Security";
 
 /** The deep link the button follows; my-security reads `highlight`. */
@@ -81,8 +81,9 @@ export function PasskeyNudge() {
       <Callout tone="info" title={tr("Unlock with one touch instead")}>
         <div className="flex flex-col gap-3">
           <p>
-            {tr("This device has no passkey yet. Your session locks every two hours. Set one up and getting back in is a single touch of Face ID, Touch ID or Windows Hello. Nothing to type, so nothing to phish.")}{" "}
-            {tr("It lives under")} <strong>{tr(PASSKEY_SETTING_PATH)}</strong>.
+            {trx("This device has no passkey yet. Your session locks every two hours. Set one up and getting back in is a single touch of Face ID, Touch ID or Windows Hello. Nothing to type, so nothing to phish. It lives under {{place}}.", {
+              place: <strong>{tr(PASSKEY_SETTING_PATH)}</strong>,
+            })}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" onClick={() => navigate(PASSKEY_SETTING_LINK)}>

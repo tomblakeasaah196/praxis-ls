@@ -227,21 +227,21 @@ export function CalendarPage() {
 
       {contextQ.error && (
         <ScreenError
-          message={tr(contextQ.error.message)}
+          message={contextQ.error.message}
           what={tr("Workspace timezone")}
           onRetry={() => void contextQ.refetch()}
         />
       )}
       {q.error && (
         <ScreenError
-          message={tr(q.error.message)}
+          message={q.error.message}
           what={tr("Your calendar")}
           onRetry={() => void q.refetch()}
         />
       )}
       {dq.error && (
         <ScreenError
-          message={tr(dq.error.message)}
+          message={dq.error.message}
           what={tr("Calendar deadlines")}
           onRetry={() => void dq.refetch()}
         />

@@ -11,7 +11,7 @@
  * side by side so disagreement is visible, which is the point of a panel.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
@@ -294,7 +294,7 @@ function InterviewCard({
             <Pill tone="mute">{tr(FORMAT_LABEL[interview.format])}</Pill>
             {interview.status !== "SCHEDULED" && (
               <Pill tone={interview.status === "DONE" ? "ok" : "bad"}>
-                {interview.status === "DONE" ? tr("Held") : tr("Cancelled")}
+                {interview.status === "DONE" ? trc("Held", "interview") : tr("Cancelled")}
               </Pill>
             )}
             {interview.invite_sent && <Pill tone="blue">{tr("Invite Sent")}</Pill>}

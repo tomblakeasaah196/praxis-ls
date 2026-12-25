@@ -45,6 +45,7 @@ import { errMsg } from "@/lib/use-resource";
 import { num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
+import { serverWords } from "@/lib/server-words";
 
 const PAGE_SIZE = 50;
 const XLSX =
@@ -495,7 +496,7 @@ function ResultPanel({
                     {tr("Row")} {x.row}
                     {x.full_name ? `, ${x.full_name}` : ""}:
                   </span>{" "}
-                  {x.message || tr("Not loaded")}
+                  {serverWords(x.message) || tr("Not loaded")}
                 </li>
               ))}
             </ul>

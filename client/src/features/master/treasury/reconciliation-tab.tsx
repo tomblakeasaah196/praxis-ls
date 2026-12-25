@@ -39,6 +39,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { Select } from "@/components/ui/select";
 import { CashCountSheet } from "./cash-count-sheet";
 import { matchStrength } from "./treasury-helpers";
+import { serverWords } from "@/lib/server-words";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm,.pdf,.xml,.sta,.mt940";
 const num = (v: unknown) => Number(v ?? 0);
@@ -190,7 +191,7 @@ function MappingPane({
     <div className="space-y-4">
       <div className="rounded-lg border bg-muted/30 p-3">
         <p className="text-sm font-medium">{tr("New Statement Layout")}</p>
-        <p className="micro text-muted-foreground">{result.message}</p>
+        <p className="micro text-muted-foreground">{serverWords(result.message)}</p>
         {result.proposal.model_used && (
           <p className="micro mt-1 text-muted-foreground">
             {tr("The mapping below was drafted by AI and checked against the file's own data. Confirm it before anything is imported.")}

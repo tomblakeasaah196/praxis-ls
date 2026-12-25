@@ -180,6 +180,12 @@ async function ensureCast({ invite: toInvite = [], log = console.warn } = {}) {
       }
       made[key] = { employee_id: emp.employee_id, user_id: user.user_id };
     }
+    // The pictures and the films are in English: whoever pressed FR by hand on this copy is put back. (Nobody
+    // is given a choice they never made: an invitation is still written in the company's language.)
+    await client.query(
+      `UPDATE user_preference SET value = '"en"'::jsonb WHERE section = 'language' AND key = 'code' AND user_id = ANY($1::uuid[])`,
+      [Object.values(made).map((m) => m.user_id)],
+    );
     // Who reports to whom, once everyone has a record.
     for (const [key, p] of Object.entries(CAST))
       if (p.reports_to) await client.query("UPDATE employee SET reports_to = $1 WHERE employee_id = $2", [made[p.reports_to].employee_id, made[key].employee_id]);
@@ -800,7 +806,8 @@ async function invite(key, out, { reset = false } = {}) {
     await client.end();
   }
   if (!caught) throw new Error("The invitation was not captured.");
-  const link = /href="([^"]+)"/.exec(caught.html)[1];
+  // The letterhead of an email links to the site first: the invitation is the link that carries a token.
+  const link = /href="([^"]+[?&]token=[^"]+)"/.exec(caught.html)[1];
   const mail = { to: caught.to, subject: caught.subject, html: caught.html, link };
   if (out) {
     fs.mkdirSync(path.join(out, "mail"), { recursive: true });

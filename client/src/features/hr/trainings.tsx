@@ -47,7 +47,7 @@ import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { dateTimeFmt, dateFmt, enumLabel } from "@/lib/format";
+import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { fromLocalInput, toLocalInput } from "@/lib/local-input";
 import * as api from "@/lib/hr-api";
@@ -775,7 +775,7 @@ export function TrainingsPage() {
         <div className="min-w-0">
           <p className="truncate font-medium text-foreground">{t.title || ""}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {t.mode ? tr(MODE_LABEL[t.mode] || enumLabel(t.mode)) : ""}
+            {t.mode ? labelOf(MODE_LABEL, t.mode) : ""}
             {t.location ? ` · ${t.location}` : ""}
             {t.requirement_title ? ` · ${t.requirement_title}` : ""}
           </p>
@@ -810,7 +810,7 @@ export function TrainingsPage() {
     {
       key: "status",
       label: tr("Status"),
-      render: (t) => <Pill tone={STATUS_TONE[t.status] || "mute"}>{trc(enumLabel(t.status), "session")}</Pill>,
+      render: (t) => <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status, "session")}</Pill>,
     },
     {
       key: "_a",

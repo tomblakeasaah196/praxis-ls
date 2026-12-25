@@ -178,7 +178,7 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <div className="micro uppercase tracking-wide">{trc("Area", "app")}</div>
-            <span>{tr(friendlyModule(row.module_key, row.action))}</span>
+            <span>{friendlyModule(row.module_key, row.action)}</span>
           </div>
           <div>
             <div className="micro uppercase tracking-wide">{trc("Entity", "log")}</div>

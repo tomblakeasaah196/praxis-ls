@@ -29,6 +29,7 @@ import { tenant, tenantPaged, ApiError } from "./api-client";
 import { TENANT_KEY, tenantKey } from "./query-client";
 import { booksDayOf, booksDayText } from "./books-day";
 import { tr } from "./i18n";
+import { FRAGMENT, fieldSentence, serverWords } from "./server-words";
 import { tokenStore } from "./token-store";
 import {
   SERVICE_PAUSED_MESSAGE,
@@ -77,36 +78,6 @@ function asList<T>(path: string | null, d: unknown): T[] {
  */
 export type Row = Record<string, unknown>;
 
-/** "must be positive" → "Must be positive." */
-function asSentence(message: string): string {
-  const text = message.trim();
-  if (!text) return text;
-  const first = text.charAt(0).toUpperCase() + text.slice(1);
-  return /[.!?]$/.test(first) ? first : `${first}.`;
-}
-
-/** `lines.0.unit_price` → "Unit price"; `client_id` → "Client". */
-function fieldName(key: string): string {
-  const segment =
-    key
-      .split(".")
-      .filter((s) => s && !/^\d+$/.test(s))
-      .pop() ?? key;
-  const words = segment
-    .replace(/_id$/, "")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[_-]+/g, " ")
-    .trim()
-    .toLowerCase();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
-}
-
-/** Predicates that need their subject in front: "Amount must be positive." */
-const PREDICATE = /^(must|should|cannot|can't|is|are|has|have)\b/i;
-/** Validator fragments that name no subject: "Base salary: expected number." */
-const FRAGMENT =
-  /^(required|invalid|expected|string must|number must|array must|too (small|big|long|short)|not a valid)\b/i;
-
 /**
  * The sentences a refusal carries for one field. It also carries plain facts
  * for the screen to use: a status, an id, what is still missing, a line's name.
@@ -120,18 +91,6 @@ export function fieldMessages(key: string, value: unknown): string[] {
     const text = m.trim();
     return FRAGMENT.test(text) || (/\s/.test(text) && (listed || !/^(label|name)$/.test(key)));
   });
-}
-
-/** One field message, read as a sentence without its API key. */
-function fieldSentence(key: string, message: string): string {
-  const text = message.trim();
-  if (!text) return "";
-  const name = fieldName(key);
-  if (name && /^required\.?$/i.test(text)) return `${name} is required.`;
-  const lower = text.charAt(0).toLowerCase() + text.slice(1);
-  if (name && PREDICATE.test(text)) return asSentence(`${name} ${lower}`);
-  if (name && FRAGMENT.test(text)) return asSentence(`${name}: ${lower}`);
-  return asSentence(text);
 }
 
 /**
@@ -216,10 +175,10 @@ export function errMsg(e: unknown): string {
 export function errText(e: unknown): string {
   // A paused paid service (owner's decision 4): a calm sentence on that
   // feature, never a red "Could not". The server raised the fault itself.
-  if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
+  if (isServicePaused(e)) return tr(SERVICE_PAUSED_MESSAGE);
   if (e instanceof ApiError) {
     if (e.status === 403)
-      return tr(e.message || "You don't have permission to do this.");
+      return serverWords(e.message) || tr("You don't have permission to do this.");
     const books = booksDayOf(e.fields);
     if (books) return booksDayText(books);
     if (e.status === 422 && e.fields && typeof e.fields === "object") {
@@ -230,11 +189,9 @@ export function errText(e: unknown): string {
           if (text && !parts.includes(text)) parts.push(text);
         }
       }
-      if (parts.length) return parts.map((p) => tr(p)).join(" ");
+      if (parts.length) return parts.join(" ");
     }
-    // The server writes English. A sentence the dictionary knows is said in the
-    // reader's language, and any other is shown as it came.
-    return tr(e.message || "Something went wrong.");
+    return serverWords(e.message) || tr("Something went wrong.");
   }
   return tr("Something went wrong.");
 }

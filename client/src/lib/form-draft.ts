@@ -343,6 +343,9 @@ export function useFormDraft<T>({
   const [tooLarge, setTooLarge] = React.useState(false);
   const seeded = React.useRef<string | null>(null);
   const typed = React.useRef(false);
+  // Read when a draft is written, never watched: EN/FR pressed over an open form renames it, and is not typing.
+  const named = React.useRef(label);
+  named.current = label;
 
   React.useEffect(() => {
     if (!enabled) return;
@@ -357,12 +360,12 @@ export function useFormDraft<T>({
     if (changed === false) return;
     typed.current = true;
     const t = setTimeout(() => {
-      const ok = saveDraft(key, values, { label, maxBytes });
+      const ok = saveDraft(key, values, { label: named.current, maxBytes });
       setTooLarge(!ok);
       if (ok) setSavedAt(Date.now());
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [key, values, label, enabled, changed, maxBytes]);
+  }, [key, values, enabled, changed, maxBytes]);
 
   // A tab being closed or hidden is the last chance to write, and it can happen
   // inside the debounce window — which is exactly the crash case this exists
@@ -372,11 +375,11 @@ export function useFormDraft<T>({
     if (!enabled || typeof document === "undefined") return;
     const flush = () => {
       if (document.visibilityState === "hidden" && typed.current && changed !== false)
-        saveDraft(key, values, { label, maxBytes });
+        saveDraft(key, values, { label: named.current, maxBytes });
     };
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
-  }, [key, values, label, enabled, changed, maxBytes]);
+  }, [key, values, enabled, changed, maxBytes]);
 
   const clear = React.useCallback(() => {
     clearDraft(key);

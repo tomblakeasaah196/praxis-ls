@@ -74,9 +74,10 @@ describe("every permission is named and explained, once", () => {
       expect(typeof s).toBe("string");
       expect(s.trim().length).toBeGreaterThan(0);
       expect(s).not.toMatch(/[—–]|--/);
-      // House style is "Area: screen", never "Area : screen".
-      expect(s).not.toMatch(/ :/);
     }
+    // "Area: screen" in English, "Zone : écran" in French, as everywhere in the app.
+    for (const s of [t.name, t.about]) expect(s).not.toMatch(/ :/);
+    for (const s of [t.name_fr, t.about_fr]) expect(s).not.toMatch(/\S:(\s|$)/);
     for (const level of Object.values(t.levels || {})) {
       expect(level.en.trim()).not.toBe("");
       expect(level.fr.trim()).not.toBe("");

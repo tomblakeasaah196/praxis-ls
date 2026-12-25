@@ -19,13 +19,16 @@ const {
   validateShell,
   validateLanguage,
 } = require("../../src/modules/preference/preference.validator");
+const { appLanguage } = require("../../src/shared/notifications/mail/language");
 
-/** Minimal in-memory stand-in for the `user_preference` table. */
-function fakeClient() {
+/** Minimal in-memory stand-in for the `user_preference` table, in a company whose Default Language is given. */
+function fakeClient(companyLanguage = "fr") {
   const rows = new Map(); // `${user}|${section}|${key}` -> value
   return {
     rows,
     query: jest.fn(async (sql, params) => {
+      if (/^(ROLLBACK TO |RELEASE )?SAVEPOINT/.test(sql.trim())) return { rows: [] };
+      if (/FROM corporate_entity/.test(sql)) return { rows: [{ default_language: companyLanguage }] };
       if (/^SELECT/.test(sql.trim())) {
         const [userId, section] = params;
         const out = [];
@@ -526,17 +529,76 @@ describe("the language a person picked", () => {
 
   it("is null until they pick, then what they picked, then null again", async () => {
     const c = fakeClient();
-    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null });
-    await expect(service.setLanguage(c, { userId: USER, language: "fr" })).resolves.toEqual({ language: "fr" });
-    await expect(service.setLanguage(c, { userId: USER, language: undefined })).resolves.toEqual({ language: "fr" });
-    await expect(service.setLanguage(c, { userId: USER, language: null })).resolves.toEqual({ language: null });
+    await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: null });
+    await expect(service.setLanguage(c, { userId: USER, language: "fr" })).resolves.toMatchObject({ language: "fr" });
+    await expect(service.setLanguage(c, { userId: USER, language: undefined })).resolves.toMatchObject({ language: "fr" });
+    await expect(service.setLanguage(c, { userId: USER, language: null })).resolves.toMatchObject({ language: null });
     expect(c.rows.size).toBe(0);
   });
 
   it("reads a value it does not know as never chosen", async () => {
     const c = fakeClient();
     c.rows.set(`${USER}|language|code`, "de");
-    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null });
+    await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: null });
+  });
+
+  it("starts somebody who never picked in the company's Default Language", async () => {
+    await expect(service.getLanguage(fakeClient("fr"), USER)).resolves.toEqual({ language: null, start: "fr" });
+    await expect(service.getLanguage(fakeClient("en"), USER)).resolves.toEqual({ language: null, start: "en" });
+    // A company with no language set is a French one, as its emails already assume.
+    await expect(service.getLanguage(fakeClient(null), USER)).resolves.toEqual({ language: null, start: "fr" });
+  });
+
+  it("leaves in English whoever was using Praxis before it followed the company", async () => {
+    const c = fakeClient("fr");
+    c.rows.set(`${USER}|language|${service.LANGUAGE_BEFORE_KEY}`, "en");
+    // `language` stays null: their emails go on following the company.
+    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null, start: "en" });
+    await service.setLanguage(c, { userId: USER, language: "fr" });
+    await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: "fr" });
+  });
+
+  it("comes with the sign-in, so the first page is already in it, and keeps nobody out when it cannot be read", async () => {
+    const c = fakeClient("fr");
+    await service.setLanguage(c, { userId: USER, language: "en" });
+    await expect(service.languageForSignIn(c, USER)).resolves.toEqual({ language: "en", language_start: "fr" });
+    const down = { query: jest.fn(async () => { throw new Error("down"); }) };
+    await expect(service.languageForSignIn(down, USER)).resolves.toEqual({});
+    // The company's alone could not be read: nothing is said about it, and the page stays as it is.
+    const half = fakeClient("fr");
+    const plain = half.query;
+    half.query = jest.fn(async (sql, params) => {
+      if (/FROM corporate_entity/.test(sql)) throw new Error("down");
+      return plain(sql, params);
+    });
+    await expect(service.languageForSignIn(half, USER)).resolves.toEqual({ language: null, language_start: null });
+  });
+
+  it("is the language of a bell and of a chat message Praxis writes for them (LED-09)", async () => {
+    // The screen's own answer, whatever it is: a message in another language would be a mistake to its reader.
+    for (const company of ["fr", "en"]) {
+      for (const before of [undefined, "en"]) {
+        for (const picked of [undefined, "en", "fr"]) {
+          const c = fakeClient(company);
+          if (before) c.rows.set(`${USER}|language|${service.LANGUAGE_BEFORE_KEY}`, before);
+          if (picked) await service.setLanguage(c, { userId: USER, language: picked });
+          const { language, start } = await service.getLanguage(c, USER);
+          await expect(appLanguage(c, USER)).resolves.toBe(language || start);
+        }
+      }
+    }
+    await expect(appLanguage({ query: jest.fn(async () => { throw new Error("down"); }) }, USER)).resolves.toBe("en");
+  });
+
+  it("is read where the person's account is, from TEST too", async () => {
+    const asked = [];
+    const inTest = { query: jest.fn(async (sql) => {
+      asked.push(sql);
+      if (/current_schema/.test(sql)) return { rows: [{ s: "sandbox" }] };
+      return { rows: /live\.user_preference/.test(sql) ? [{ key: "code", value: "en" }] : [{ default_language: "fr" }] };
+    }) };
+    await expect(appLanguage(inTest, USER)).resolves.toBe("en");
+    expect(asked.some((sql) => /FROM user_preference/.test(sql))).toBe(false);
   });
 
   it("accepts English, French and null, and refuses the rest", () => {

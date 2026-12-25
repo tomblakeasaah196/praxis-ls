@@ -3,7 +3,7 @@
  * locked", and in English on a French screen (E2E-80).
  */
 import { enumLabel } from "./format";
-import { tr, trc } from "./i18n";
+import { tr } from "./i18n";
 
 /** Codes whose own words would not say it. */
 const WORDS: Record<string, string> = {
@@ -22,7 +22,7 @@ const OF_TYPE: Record<string, Record<string, string>> = {
 
 export function statusWords(status: string, docType = ""): string {
   const code = status.toUpperCase();
+  const words = OF_TYPE[docType]?.[code] ?? WORDS[code];
   // The lock is how a decided record is kept, not where it stands.
-  const words = OF_TYPE[docType]?.[code] ?? WORDS[code] ?? enumLabel(code.replace(/_LOCKED$/, ""));
-  return words === "Open" ? trc("Open", "state") : tr(words);
+  return words ? tr(words) : enumLabel(code.replace(/_LOCKED$/, ""), "state");
 }

@@ -15,7 +15,7 @@ import { useBranding } from "@/app/branding/branding-context";
 import { useBrandLogo } from "@/app/branding/brand-logo";
 import {
   LOGIN_LAYOUT_DEFAULT,
-  DEFAULT_LOGIN_SUBTEXT,
+  defaultLoginSubtext,
   defaultLoginHeadline,
   accentOverrideStyle,
 } from "@/lib/login-defaults";
@@ -32,6 +32,8 @@ import { fetchLogin, type LoginConfig } from "@/lib/branding";
 import { lastSessionStore } from "@/lib/last-session";
 import { recallDevice } from "@/lib/device-memory";
 import { InAppBrowserNotice } from "@/components/pwa/in-app-browser-notice";
+import { SignInLangToggle } from "@/components/lang-toggle";
+import { tr, tv } from "@/lib/i18n";
 
 const NEXT: Record<ThemeMode, ThemeMode> = {
   light: "dark",
@@ -39,6 +41,7 @@ const NEXT: Record<ThemeMode, ThemeMode> = {
   system: "light",
 };
 const ICON = { light: SunIcon, dark: MoonIcon, system: MonitorIcon };
+const MODE_NAME: Record<ThemeMode, string> = { light: "Light", dark: "Dark", system: "System" };
 
 function ThemeCycle() {
   const [mode, setLocal] = React.useState<ThemeMode>(() => getMode());
@@ -46,8 +49,8 @@ function ThemeCycle() {
   return (
     <button
       className="landing-ghost-btn"
-      title={`Theme: ${mode}`}
-      aria-label={`Theme: ${mode}. Click to change.`}
+      title={tv("Theme: {{mode}}", { mode: tr(MODE_NAME[mode]) })}
+      aria-label={tv("Theme: {{mode}}. Click to change.", { mode: tr(MODE_NAME[mode]) })}
       onClick={() => {
         const next = NEXT[mode];
         setMode(next);
@@ -118,11 +121,11 @@ export function LandingPage() {
   const hero = branding.hero || {};
 
   // Precedence: saved login config → legacy hero → generic copy.
-  const eyebrow = hero.eyebrow || "Welcome to your operational command center";
+  const eyebrow = hero.eyebrow || tr("Welcome to your operational command center");
   const kicker = brandName.toUpperCase();
   const headline =
     login?.headline || hero.headline || defaultLoginHeadline(brandName);
-  const subheadline = login?.subtext || hero.subheadline || DEFAULT_LOGIN_SUBTEXT;
+  const subheadline = login?.subtext || hero.subheadline || defaultLoginSubtext();
   const body = hero.body || null;
   const pills = hero.pills || [];
   const backgroundUrl = login?.backgroundUrl || hero.imageUrl || null;
@@ -176,7 +179,10 @@ export function LandingPage() {
               </>
             ))}
         </div>
-        <ThemeCycle />
+        <div className="flex items-center gap-2">
+          <SignInLangToggle className="landing-ghost-btn landing-lang" />
+          <ThemeCycle />
+        </div>
       </header>
 
       <main className="landing-content">
@@ -202,7 +208,7 @@ export function LandingPage() {
           </div>
         )}
         <button className="landing-enter" onClick={() => setOpen(true)}>
-          Enter workspace
+          {tr("Enter workspace")}
           <span className="arrow">
             <ArrowRightIcon width={15} height={15} />
           </span>
@@ -212,15 +218,15 @@ export function LandingPage() {
       {/* G4 — the PRD §5.4 [RULE] line, on the pre-auth marketing surface.
           Same placement and styling as the client portal's footer. */}
       <footer className="px-6 pb-8 pt-2 text-center text-xs text-muted-foreground">
-        Powered by JBS Praxis LLC
+        {tr("Powered by JBS Praxis LLC")}
         {/* Google's OAuth verification requires the home page — which is this
             page on praxisls.com — to link to the privacy policy. */}
-        <nav aria-label="Legal" className="mt-2 flex justify-center gap-4">
+        <nav aria-label={tr("Legal")} className="mt-2 flex justify-center gap-4">
           <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">
-            Privacy Policy
+            {tr("Privacy Policy")}
           </Link>
           <Link to="/terms" className="underline underline-offset-2 hover:text-foreground">
-            Terms of Service
+            {tr("Terms of Service")}
           </Link>
         </nav>
       </footer>

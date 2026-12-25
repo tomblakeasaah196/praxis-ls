@@ -83,7 +83,7 @@ const REGISTRY = {
     noun: "Payment",
     from: "payment_receipt t LEFT JOIN client_master c ON c.client_id = t.client_id",
     pk: "t.receipt_id",
-    label: "COALESCE(t.doc_number, to_char(t.received_on, 'DD Mon YYYY'))",
+    label: "COALESCE(t.doc_number, to_char(t.received_on, 'DD/MM/YYYY'))",
     party: "c.name",
   },
   journal_entry: {

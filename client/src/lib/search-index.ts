@@ -74,7 +74,7 @@ export const TYPE_LABEL: Record<string, { en: string; fr: string; one: string; o
   applicant: { en: "Candidates", fr: "Candidats", one: "candidate", oneFr: "candidat", route: "/hr/recruitment" },
   treasury_account: { en: "Treasury accounts", fr: "Comptes de trésorerie", one: "account", oneFr: "compte", route: "/master/treasury-accounts" },
   treasury_transfer: { en: "Transfers", fr: "Virements", one: "transfer", oneFr: "virement", route: "/treasury/transfers" },
-  corporate_entity: { en: "Corporate entities", fr: "Entités", one: "entity", oneFr: "entité", route: "/master/corporate-entities" },
+  corporate_entity: { en: "Corporate entities", fr: "Entités juridiques", one: "entity", oneFr: "entité", route: "/master/corporate-entities" },
   dictionary_item: { en: "Dictionary lines", fr: "Lignes du dictionnaire", one: "dictionary line", oneFr: "ligne du dictionnaire", route: "/master/financial-dictionary" },
   service_type: { en: "Service types", fr: "Types de service", one: "service type", oneFr: "type de service", route: "/master/service-types" },
   file: { en: "Operations files", fr: "Dossiers", one: "file", oneFr: "dossier", route: "/operations/files" },

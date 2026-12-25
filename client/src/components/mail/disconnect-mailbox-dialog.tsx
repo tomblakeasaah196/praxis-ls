@@ -21,7 +21,7 @@
  * rather than one paragraph a person skims.
  */
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { tr } from "@/lib/i18n";
+import { tr, trx } from "@/lib/i18n";
 
 export function DisconnectMailboxDialog({
   open,
@@ -51,8 +51,9 @@ export function DisconnectMailboxDialog({
       body={
         <div className="space-y-4">
           <p className="text-sm text-foreground">
-            {tr("You are about to disconnect")}{" "}
-            <span className="num font-medium">{address}</span>.
+            {trx("You are about to disconnect {{address}}.", {
+              address: <span className="num font-medium">{address}</span>,
+            })}
           </p>
           <ul className="space-y-2 text-sm text-muted-foreground">
             <li className="flex gap-2">

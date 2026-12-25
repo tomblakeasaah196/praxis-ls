@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readDraft, saveDraft, useFormDraft } from "./form-draft";
 
 type V = { lines: string[] };
-type P = { key?: string; values: V; enabled?: boolean; changed?: boolean };
+type P = { key?: string; values: V; enabled?: boolean; changed?: boolean; label?: string };
 const hook = (initialProps: P) =>
   renderHook((p: P) => useFormDraft<V>({ key: "costing:1", ...p }), { initialProps });
 const later = () => act(() => void vi.advanceTimersByTime(1000));
@@ -60,6 +60,18 @@ describe("useFormDraft", () => {
     h.rerender({ values: { lines: ["Typed"] }, enabled: true });
     act(hide);
     expect(readDraft<V>("costing:1")?.values).toEqual({ lines: ["Typed"] });
+  });
+
+  it("pressing EN/FR over an open form renames its draft, and is not typing", () => {
+    const values = { lines: ["Stored"] };
+    const h = hook({ values, label: "Corporate entity" });
+    h.rerender({ values, label: "Entité juridique" });
+    later();
+    act(hide);
+    expect(readDraft("costing:1")).toBeNull();
+    h.rerender({ values: { lines: ["Typed"] }, label: "Entité juridique" });
+    later();
+    expect(readDraft("costing:1")?.label).toBe("Entité juridique");
   });
 
   it("a save drops the draft, and putting the tab away afterwards does not bring it back", () => {

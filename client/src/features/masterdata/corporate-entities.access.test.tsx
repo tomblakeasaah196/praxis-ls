@@ -182,4 +182,20 @@ describe("Corporate entities · a role that holds create and edit sees what it s
       expect(screen.getByRole("dialog", { name: /edit corporate entity/i })).toBeInTheDocument(),
     );
   });
+
+  // The record is a sheet of its own there, and the sheet that opens last covers the other.
+  // On a real phone a frame can come before React has drawn the record: here it always does.
+  it.each([["a frame at its usual time", null], ["a frame before anything is drawn", (run: FrameRequestCallback) => (run(0), 0)]])("on a phone, ?edit=<id> opens the form over the record, not under it: %s", async (_when, frame) => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
+    );
+    const frames = frame && vi.spyOn(window, "requestAnimationFrame").mockImplementation(frame);
+    mount(["create", "edit"], "/?edit=e1");
+    await screen.findByRole("dialog", { name: /edit corporate entity/i });
+    const open = [...document.querySelectorAll("[role=dialog]")].map((d) => document.getElementById(d.getAttribute("aria-labelledby") ?? "")?.textContent);
+    expect(open).toHaveLength(2);
+    expect(open[1]).toMatch(/edit corporate entity/i);
+    media.mockRestore();
+    frames?.mockRestore();
+  });
 });

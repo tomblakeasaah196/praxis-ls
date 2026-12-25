@@ -75,8 +75,8 @@ const PAGE = 15;
 export function EmployeePicker({
   onPick,
   exclude,
-  label = "Add employee",
-  placeholder = "Search by name or job title…",
+  label = tr("Add employee"),
+  placeholder = tr("Search by name or job title…"),
   disabled,
   requireAccount = false,
   id = "employee-picker",

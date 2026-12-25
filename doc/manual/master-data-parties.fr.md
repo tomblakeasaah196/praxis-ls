@@ -51,7 +51,7 @@ liste.
 | Le champ de recherche | Trouve un client par son nom, sa raison sociale, son nom commercial, sa référence, son NIU ou son adresse e-mail, et par un code qu'il avait avant une renumérotation. Il cherche parmi tous les clients, pas seulement ceux qui sont affichés |
 | La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
 | **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
-| La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de référence ») ([Paramètres de Master Data](#mdp-settings)) |
+| La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de base ») ([Paramètres de Master Data](#mdp-settings)) |
 | Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importer ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
 | La page | La page du client sélectionné ([La page d'un client ou d'un fournisseur](#mdp-party-360)) |
 
@@ -97,7 +97,7 @@ Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
    | **Currency** (« Devise ») | La devise dans laquelle il est facturé quand un document ne la précise pas | Non |
    | **Billing Email** (« E-mail de facturation ») | L'adresse e-mail où sont envoyés les factures et les reçus | Non |
    | **Phone** (« Téléphone ») | Le numéro de la société elle-même. Le numéro d'un contact va avec ce contact | Oui |
-   | **Withholding Agent** (« Agent de retenue ») | Cochez-le si le client pratique une retenue à la source sur ce qu'il vous paie | Non |
+   | **Withholding Agent** (« Habilité à la retenue à la source ») | Cochez-le si le client pratique une retenue à la source sur ce qu'il vous paie | Non |
 
 4. Appuyez sur **Create Client** (« Créer le client »). Le client est enregistré en **Draft** et sa page
    s'ouvre. Sa liste **Required to Activate** (« Requis pour activer ») indique ce qui lui manque encore
@@ -174,7 +174,7 @@ contient.
 | **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« E-mail »), **Call** (« Appel ») et **WhatsApp** sur chacune |
 | **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
 | **Banks** | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
-| **Registrations** (« Enregistrements ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
+| **Registrations** (« Immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
 | **Owners** | Ses bénéficiaires effectifs |
 | **Operations** (« Opérations ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
 | **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
@@ -187,7 +187,7 @@ exemple, ne voit ni l'onglet **Operations**, ni **Financial**, ni **Portal**, ni
 
 Dans **Contacts**, **Addresses**, **Banks**, **Registrations** et **Owners**, appuyez sur **+ Add** pour
 ajouter une ligne. Chaque ligne propose **Edit**, **Set as Primary** (« Définir comme principal ») quand
-c'est pertinent, et **Remove** (« Supprimer »), qui demande d'abord confirmation.
+c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation.
 
 [Vidéo : la page d'un client et ses onglets](video:mdp1-clients-and-suppliers@02:40)
 [Vidéo : la page d'un client sur un téléphone](video:mdp1-clients-and-suppliers@04:05)
@@ -196,7 +196,7 @@ c'est pertinent, et **Remove** (« Supprimer »), qui demande d'abord confirmati
 
 | Carte | Ce qu'elle montre |
 |---|---|
-| **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Supprimer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
+| **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
 | **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
 | Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
 | **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour activer ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
@@ -227,10 +227,10 @@ carte de contribuable, son attestation de conformité fiscale et les autres que 
 |---|---|
 | **Type** | Le type de document, par exemple *Business Licence / RCCM* |
 | **Number** (« Numéro ») | Le numéro qui y est inscrit |
-| **Expires** (« Expire ») | Sa date d'expiration, s'il en a une. Il est signalé dans **Overview** (« Vue d'ensemble ») à l'approche de cette date |
+| **Expires** (« Expire le ») | Sa date d'expiration, s'il en a une. Il est signalé dans **Overview** (« Vue d'ensemble ») à l'approche de cette date |
 | **Scan** | Si un scan est enregistré |
 | **Verification** (« Vérification ») | Si quelqu'un a contrôlé le scan par rapport à l'original |
-| **File** (« Fichier ») | **View** (« Voir ») ouvre le scan ; **Replace** le remplace par un nouveau |
+| **File** (« Fichier ») | **View** (« Voir ») ouvre le scan ; **Replace** (« Remplacer ») le remplace par un nouveau |
 
 Un document ne compte pour l'activation qu'une fois son scan enregistré et vérifié. Vous pouvez enregistrer
 un document d'abord et joindre le scan plus tard.
@@ -242,7 +242,7 @@ un document d'abord et joindre le scan plus tard.
 1. Ouvrez le client ou le fournisseur et appuyez sur **Documents**.
 2. Appuyez sur **+ Add**.
 3. Choisissez le **Type**, et indiquez quand il a été délivré, **Issued** (« Émis »), et quand il expire,
-   **Expires** (« Expire »), s'il expire. Son **Number** (« Numéro ») est attribué à l'enregistrement.
+   **Expires** (« Expire le »), s'il expire. Son **Number** (« Numéro ») est attribué à l'enregistrement.
 4. Joignez le scan, un PDF ou une photo nette, sous **Document File**, et appuyez sur **Add Document**
    (« Ajouter un document »). La ligne indique **Scanned**.
 5. Une fois le scan contrôlé par rapport à l'original, appuyez sur **Verify** (« Vérifier ») sur sa ligne. La
@@ -252,7 +252,7 @@ Vérifier un document est l'étape de l'approbateur : elle exige le droit d'appr
 nouvelle entreprise ne donne qu'au CEO. Une personne qui ajoute des documents ne voit **Verify** que si son
 rôle détient ce droit.
 
-Appuyez sur **Remove** (« Supprimer ») sur une ligne pour retirer un document. Une confirmation vous est
+Appuyez sur **Remove** (« Retirer ») sur une ligne pour retirer un document. Une confirmation vous est
 demandée, et son fichier part dans [Library · Trash](/library/trash) pour 30 jours.
 
 #### Messages que vous pouvez voir
@@ -345,7 +345,7 @@ Un brouillon ajouté par erreur et jamais utilisé peut être supprimé.
 
 1. Appuyez sur le ⋮ puis sur **Discard Draft** (« Supprimer le brouillon »).
 2. Lisez ce qui part avec lui : ses contacts, ses adresses, ses immatriculations, ses documents et ses accès
-   au portail. Une copie complète est conservée dans la piste d'audit.
+   au portail. Une copie complète est conservée dans le journal d'audit.
 3. Appuyez sur **Discard Draft Client** (« Supprimer le brouillon de client ») ou sur **Discard Draft
    Supplier** (« Supprimer le brouillon de fournisseur »).
 
@@ -429,7 +429,7 @@ successives.
 Vous n'approuvez jamais votre propre modification : la carte indique **You raised this, so someone else
 decides it.** (« Vous l'avez demandée : quelqu'un d'autre en décide. »). Le CEO peut trancher les siennes
 avec **Approve as CEO** (« Approuver en tant que DG ») ou **Reject as CEO** (« Rejeter en tant que DG »), et
-c'est enregistré comme tel dans la piste d'audit.
+c'est enregistré comme tel dans le journal d'audit.
 
 [Vidéo : une modification qui attend dans LIVE](video:mdp1-clients-and-suppliers@07:44)
 [Vidéo : où le circuit d'approbation est défini](video:mdp1-clients-and-suppliers@08:38)
@@ -467,7 +467,7 @@ actions. Ce qui diffère, c'est ce dont un fournisseur a besoin pour que vous pu
 ![La liste Suppliers et la page d'un fournisseur](shot:mdp-suppliers)
 
 La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documents**, **Contacts**,
-**Addresses** (« Adresses »), **Banks**, **Registrations** (« Enregistrements »), **Owners** et
+**Addresses** (« Adresses »), **Banks**, **Registrations** (« Immatriculations »), **Owners** et
 **Financial**. Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
 **AVL Scorecard** (« Fiche d'évaluation AVL ») et **Supplier Terms** (« Conditions fournisseur »).
@@ -509,7 +509,7 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
 
 Une société qui souhaite ouvrir un compte remplit en ligne votre fiche d'ouverture de compte, en anglais, en
 français ou en allemand, et la signe avec un code envoyé à son adresse e-mail. Elle devient un client de la
-société dont elle a utilisé le lien, au statut **Pending Review** (« En attente de vérification »), et attend
+société dont elle a utilisé le lien, au statut **Pending Review** (« À vérifier »), et attend
 sa décision dans **To Review**. Le signataire reçoit aussitôt la copie signée par e-mail, avec un lien pour
 suivre la demande.
 
@@ -590,7 +590,7 @@ Sous **Settings** (« Paramètres ») dans la même fenêtre :
 | **SEPA Creditor ID** (« Identifiant créancier SEPA ») | Avec un identifiant, la fiche propose le prélèvement SEPA et le mandat est signé avec lui |
 | **Terms** (« Conditions ») | La page légale du site qu'ouvrent les conditions de la déclaration |
 | **Payment Terms Line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
-| **Declaration, EU Companies** et **Declaration, Other Companies** (« Déclaration ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
+| **Declaration, EU Companies** (« Déclaration, sociétés de l'UE ») et **Declaration, Other Companies** (« Déclaration, autres sociétés ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
 
 Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Demandes
 acceptées ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
@@ -697,8 +697,7 @@ aussi des fiches existantes.
 
 ## Paramètres de Master Data {#mdp-settings screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
-La roue dentée de Clients ou de Suppliers ouvre **Master Data Settings** (« Paramètres des données de
-référence ») : la façon dont votre entreprise veut que les clients et les fournisseurs soient tenus.
+La roue dentée de Clients ou de Suppliers ouvre **Master Data Settings** (« Paramètres des données de base ») : la façon dont votre entreprise veut que les clients et les fournisseurs soient tenus.
 Choisissez **Clients** ou **Suppliers** (« Fournisseurs ») en haut, puis un onglet.
 
 | Onglet | Ce que vous réglez |
@@ -730,18 +729,18 @@ chaque document qu'elles émettent.
 
 | Onglet | Ce qu'il contient |
 |---|---|
-| **Overview** | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête |
-| **Identity & Registrations** | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
+| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête |
+| **Identity & Registrations** (« Identité et immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
 | **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
-| **Tax & Jurisdiction** | Ses immatriculations fiscales et son **Filing Calendar** ([Son calendrier des déclarations](#mdp-filing)) |
-| **People & Shareholding** | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
-| **Contacts & Addresses** | Ses adresses, le **Registered Office** en premier, et ses contacts par service, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
+| **Tax & Jurisdiction** (« Fiscalité et juridiction ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |
+| **People & Shareholding** (« Personnes et actionnariat ») | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
+| **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par service, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
 | **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
-| **Banking & Treasury** | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir la trésorerie ») permet de les gérer |
-| **Letterhead** | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer le texte et la marque ») |
-| **Renewals** | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À rendre maintenant ») et **Approaching** (« Proche ») |
-| **Working Calendar** | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
-| **Public Story** | Si votre site web public la présente, et ce qu'il en dit |
+| **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir la trésorerie ») permet de les gérer |
+| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête ») |
+| **Renewals** (« Renouvellements ») | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À renouveler maintenant ») et **Approaching** (« Bientôt à renouveler ») |
+| **Working Calendar** (« Calendrier de travail ») | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
+| **Public Story** (« Présentation publique ») | Si votre site web public la présente, et ce qu'il en dit |
 
 [Vidéo : la page d'une société, ses chiffres et ses onglets](video:mdp2-your-companies@00:25)
 [Vidéo : modifier ses informations](video:mdp2-your-companies@01:39)
@@ -750,31 +749,31 @@ chaque document qu'elles émettent.
 
 ### Ajouter une entité juridique {#mdp-entity-new needs="MOD-01 create"}
 
-1. Ouvrez [Master Data · Corporate Entities](/master/corporate-entities).
+1. Ouvrez [Master Data · Corporate Entities](/master/corporate-entities) (« Données de base · Entités juridiques »).
 2. Appuyez sur **New Entity** (« Nouvelle entité »).
 3. Remplissez au moins le **Code**, une clé courte placée en tête de ses références (elle ne peut pas être modifiée
    plus tard), et la **Legal Name** (« Raison sociale »). Le reste peut suivre : son pays et sa **Legal
-   Form**, son contact, son **Registered Office**, sa constitution et son capital, son **Document Prefix**
-   (« Préfixe de document »), son **Accounting Framework**, sa **Default Currency**, son **Payroll Country**,
-   **VAT Registered** et sa **Parent Entity** dans votre groupe. Le **Document Prefix** ouvre les numéros propres
+   Form** (« Forme juridique »), son contact, son **Registered Office** (« Siège social »), sa constitution et son capital, son **Document Prefix**
+   (« Préfixe de document »), son **Accounting Framework** (« Référentiel comptable »), sa **Default Currency** (« Devise par défaut »), son **Payroll Country** (« Pays de paie »),
+   **VAT Registered** (« Assujettie à la TVA ») et sa **Parent Entity** (« Société mère ») dans votre groupe. Le **Document Prefix** ouvre les numéros propres
    à la société, donc chaque société a le sien : `SLAS` et `SLAS-DE`, par exemple.
-4. Choisissez l'**Opening Status** : **Draft** pour la compléter plus tard, **Pending Review** ou **Active**.
-5. Appuyez sur **Create Entity**. Sa page s'ouvre.
+4. Choisissez l'**Opening Status** (« Statut initial ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active**.
+5. Appuyez sur **Create Entity** (« Créer l'entité »). Sa page s'ouvre.
 
 ### Changer le statut d'une entité {#mdp-entity-status needs="MOD-01 edit"}
 
 1. Ouvrez l'entité, appuyez sur le ⋮ puis sur **Change Status** (« Changer le statut »).
 2. Choisissez le **New Status** (« Nouveau statut »). Seuls les passages autorisés depuis son statut actuel
-   sont proposés. **Archived** est marqué **Permanent**.
-3. Écrivez le **Reason** (« Motif »). Il est enregistré dans la piste d'audit.
+   sont proposés. **Archived** (« Archivée ») est marqué **Permanent**.
+3. Écrivez le **Reason** (« Motif »). Il est enregistré dans le journal d'audit.
 4. Appuyez sur **Update Status** (« Mettre à jour le statut »). Dans LIVE, l'écran affiche **Sent for
-   approval** et le changement attend votre approbateur.
+   approval** (« Envoyé pour approbation ») et le changement attend votre approbateur.
 
 [Vidéo : changer le statut d'une entité](video:mdp2-your-companies@01:57)
 
 ### Son calendrier des déclarations {#mdp-filing}
 
-Le **Filing Calendar**, dans **Tax & Jurisdiction**, liste les déclarations obligatoires que doit la société,
+Le **Filing Calendar** (« Calendrier des déclarations »), dans **Tax & Jurisdiction** (« Fiscalité et juridiction »), liste les déclarations obligatoires que doit la société,
 établies à partir de ses immatriculations fiscales : une *VAT Return* chaque mois, par exemple, due le jour
 indiqué par son immatriculation.
 
@@ -786,7 +785,7 @@ indiqué par son immatriculation.
 | **Period** (« Période ») | Le mois ou le trimestre concerné |
 | **Due** (« Échéance ») | Le jour où elle doit être déposée |
 | **Responsible** (« Responsable ») | Le collègue qui la dépose |
-| **Status** (« Statut ») | **Pending**, **Done** ou **Waived** |
+| **Status** (« Statut ») | **Pending** (« À faire »), **Done** (« Faite ») ou **Waived** (« Dispense accordée ») |
 
 [Vidéo : une immatriculation fiscale et son calendrier des déclarations](video:mdp2-your-companies@02:23)
 [Vidéo : le calendrier des déclarations sur un téléphone](video:mdp2-your-companies@03:25)
@@ -794,12 +793,12 @@ indiqué par son immatriculation.
 ### Tenir le calendrier des déclarations {#mdp-filing-keep needs="MOD-01 edit"}
 
 1. Ajoutez d'abord l'immatriculation fiscale de la société : **Add Tax Registration** (« Ajouter une
-   immatriculation fiscale ») dans **Tax & Jurisdiction**, avec son impôt, son numéro, son régime et sa
+   immatriculation ») dans **Tax & Jurisdiction** (« Fiscalité et juridiction »), avec son impôt, son numéro, son régime et sa
    périodicité de déclaration.
 2. Appuyez sur **Generate Now** (« Générer maintenant ») pour mettre le calendrier à jour immédiatement. Il se
    met aussi à jour chaque nuit.
 3. Sur une ligne, appuyez sur **Assign** (« Attribuer ») pour désigner qui la dépose, sur **Mark Done**
-   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Dispenser ») avec la
+   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Dispenser du dépôt ») avec la
    raison quand elle n'est pas due.
 
 [Vidéo : Assign, Mark Done et Waive](video:mdp2-your-companies@03:02)

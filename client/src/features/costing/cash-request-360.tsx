@@ -231,6 +231,7 @@ function PaymentsPanel({
    * Two payments released on one day would otherwise order arbitrarily here and
    * deterministically there, and the two would disagree.
    */
+  const unnumbered = tr("Cash request");
   const rows = React.useMemo(() => {
     const ordered = [...(payments || [])].sort(
       (a, b) =>
@@ -243,10 +244,10 @@ function PaymentsPanel({
       return {
         ...p,
         balance: Math.round((requested - running) * 100) / 100,
-        receipt_number: `${request.doc_number || tr("Cash request")} / R${i + 1}`,
+        receipt_number: `${request.doc_number || unnumbered} / R${i + 1}`,
       };
     });
-  }, [payments, requested, request.doc_number]);
+  }, [payments, requested, request.doc_number, unnumbered]);
 
   return (
     <Panel title={trc("Disbursement", "payment")}>
@@ -605,7 +606,7 @@ export function CashRequest360({
     return (
       <ScreenError
         message={res.error}
-        what="Cash request"
+        what={tr("Cash request")}
         onRetry={res.reload}
       />
     );
@@ -759,7 +760,7 @@ export function CashRequest360({
 
   const body = (
     <div className="space-y-4">
-      {error && <ScreenError message={error} what="This action" />}
+      {error && <ScreenError message={error} what={tr("This action")} />}
 
       {/* Why the request came back, and what to fix. */}
       {cr.rejection_reason && cr.status !== "REJECTED" && (

@@ -31,6 +31,7 @@ import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
+import { regimeLabel } from "@/features/masterdata/entity-labels";
 import { cn } from "@/lib/cn";
 import { defaultVat, type CompanyVat } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
@@ -572,7 +573,7 @@ export function SuggestDialog({
               {!defaultVat(vatCodes, companyVat) && (
                 <p>
                   {d.defaults.vat_regime
-                    ? tv("No VAT: this company is on the {{regime}} regime.", { regime: d.defaults.vat_regime })
+                    ? tv("No VAT: this company is on the {{regime}} regime.", { regime: regimeLabel(d.defaults.vat_regime) })
                     : tr("No VAT: no sales VAT is in force for this company.")}
                 </p>
               )}

@@ -44,6 +44,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { num } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
 import { DeductionsTab, type RecordMode } from "./payroll-deductions";
@@ -53,7 +54,6 @@ import {
   RUN_STATUS_LABEL,
   runStatus,
   RUN_STATUS_TONE,
-  countryText,
   entityName,
   entityPlans,
   foreignPayroll,
@@ -122,7 +122,7 @@ function EntityCard({
           </Button>
         ) : abroad ? (
           <p className="text-sm text-muted-foreground">
-            {tv("In {{country}}. Praxis prepares payroll only for companies in Cameroon.", { country: countryText(abroad) })}
+            {tv("In {{country}}. Praxis prepares payroll only for companies in Cameroon.", { country: countryName(abroad) })}
           </p>
         ) : (
           can("create") && (

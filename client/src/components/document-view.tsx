@@ -32,7 +32,7 @@ import { tr, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
-import { dateFmt, enumLabel, money, num } from "@/lib/format";
+import { dateFmt, enumLabel, money, num, labelOf } from "@/lib/format";
 import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
@@ -503,7 +503,7 @@ export function DocumentPage() {
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
                 {info.facts.map((f) => (
                   <React.Fragment key={f.key}>
-                    <dt className="text-muted-foreground">{localName(f.label?.en, f.label?.fr) || tr(FACT_LABEL[f.key] || enumLabel(f.key))}</dt>
+                    <dt className="text-muted-foreground">{localName(f.label?.en, f.label?.fr) || labelOf(FACT_LABEL, f.key)}</dt>
                     <dd className={cn("min-w-0 break-words text-right text-foreground", (f.kind === "money" || f.kind === "date") && "num")}>
                       {factValue(f)}
                     </dd>

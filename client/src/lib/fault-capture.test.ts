@@ -27,6 +27,7 @@ import {
   reportReachable,
   reportUnreachable,
 } from "./connection";
+import i18n from "./i18n";
 import { errMsg } from "./use-resource";
 import { makeQueryClient } from "./query-client";
 
@@ -116,6 +117,15 @@ describe("whose fault is it", () => {
     expect(faultSeverity(new DOMException("aborted", "AbortError"))).toBeNull();
     // A gateway status belongs to the unreachable spell's one report.
     expect(faultSeverity(new ApiError("ERROR", "bad gateway", 502))).toBeNull();
+  });
+
+  it("reports what the server wrote, whatever language its reader saw it in", async () => {
+    await i18n.changeLanguage("fr");
+    fetchMock.mockResolvedValue(response(500, JSON.stringify({ error: { code: "INTERNAL", message: "Entity not found." } })));
+    const e = await failure(tenant("/entities/e-1"));
+    await i18n.changeLanguage("en");
+    expect(e.message).toBe("Entité introuvable.");
+    expect((await sent())[0].detail.server_message).toBe("Entity not found.");
   });
 
   it("sends one report per error object, however many places see it", async () => {

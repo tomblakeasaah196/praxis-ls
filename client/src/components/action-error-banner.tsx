@@ -13,6 +13,7 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { useActionError, clearActionError } from "@/lib/action-error";
+import { tr } from "@/lib/i18n";
 
 export function ActionErrorBanner() {
   const message = useActionError();
@@ -47,7 +48,7 @@ export function ActionErrorBanner() {
       <button
         type="button"
         onClick={clearActionError}
-        aria-label="Dismiss"
+        aria-label={tr("Dismiss")}
         className="shrink-0 rounded px-2 text-muted-foreground hover:text-foreground"
       >
         ✕

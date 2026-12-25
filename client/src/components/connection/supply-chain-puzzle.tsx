@@ -43,6 +43,7 @@ import {
   connectedFromSource,
   isSolved,
 } from "./puzzle-grid";
+import { tr, tv, tn } from "@/lib/i18n";
 
 /* ── Tile art ──────────────────────────────────────────────────────────────*/
 
@@ -208,15 +209,14 @@ function WinBanner({
         <TrophyGlyph />
       </span>
       <p className="text-title font-semibold text-ok">
-        Delivered — you beat the downtime!
+        {tr("Delivered. You beat the downtime!")}
       </p>
       <p className="text-sm text-muted-foreground">
-        You linked the warehouse to the truck in {moves}{" "}
-        {moves === 1 ? "move" : "moves"}.
+        {tn(moves, "You linked the warehouse to the truck in {{n}} move.", "You linked the warehouse to the truck in {{n}} moves.")}
       </p>
       {newBest && best !== null && (
         <span className="mt-0.5 rounded-full border border-ok/40 bg-ok/15 px-2 py-0.5 text-micro font-medium uppercase tracking-wide text-ok">
-          New best · {best} {best === 1 ? "move" : "moves"}
+          {tn(best, "New best · {{n}} move", "New best · {{n}} moves")}
         </span>
       )}
       <Button
@@ -226,7 +226,7 @@ function WinBanner({
         onClick={onNext}
         className="mt-2"
       >
-        Next route →
+        {tr("Next route →")}
       </Button>
     </div>
   );
@@ -300,7 +300,7 @@ export function SupplyChainPuzzle({ className }: { className?: string }) {
     <div className={cn("select-none", className)}>
       <div
         role="grid"
-        aria-label="Supply chain connection puzzle. Rotate the tiles to link the warehouse to the truck."
+        aria-label={tr("Supply chain connection puzzle. Rotate the tiles to link the warehouse to the truck.")}
         className="mx-auto grid w-fit grid-cols-4 gap-1.5 rounded-xl border bg-muted/30 p-2"
       >
         {grid.map((row, r) => (
@@ -336,10 +336,10 @@ export function SupplyChainPuzzle({ className }: { className?: string }) {
                   onClick={() => rotate(r, c)}
                   aria-label={
                     isSource
-                      ? "Warehouse"
+                      ? tr("Warehouse")
                       : isSink
-                        ? "Delivery truck"
-                        : `Tile row ${r + 1}, column ${c + 1}. ${live ? "Connected." : "Not connected."} Press Enter to rotate.`
+                        ? tr("Delivery truck")
+                        : (live ? tv("Tile row {{r}}, column {{c}}. Connected. Press Enter to rotate.", { r: r + 1, c: c + 1 }) : tv("Tile row {{r}}, column {{c}}. Not connected. Press Enter to rotate.", { r: r + 1, c: c + 1 }))
                   }
                   className={cn(
                     "relative grid h-12 w-12 place-items-center rounded-lg border transition-colors sm:h-14 sm:w-14",
@@ -392,13 +392,13 @@ export function SupplyChainPuzzle({ className }: { className?: string }) {
             aria-live="polite"
             className="font-medium text-muted-foreground"
           >
-            {moves} {moves === 1 ? "move" : "moves"}
+            {tn(moves, "{{n}} move", "{{n}} moves")}
           </p>
           {best !== null && (
-            <p className="text-micro text-muted-foreground">Best: {best}</p>
+            <p className="text-micro text-muted-foreground">{tv("Best: {{best}}", { best })}</p>
           )}
           <Button size="sm" variant="outline" icon={null} onClick={reset}>
-            New route
+            {tr("New route")}
           </Button>
         </div>
       )}

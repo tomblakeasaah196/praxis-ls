@@ -63,10 +63,10 @@ export const PERM_TITLE: Record<PermKey, string> = {
   can_update: "Update / edit",
   can_delete: "Delete",
   can_approve: "Approve",
-  can_validate: "Validate — the finance visa, not a signature",
-  can_disburse: "Disburse — hand over the cash",
-  can_export: "Export — take this module's data out of the building",
-  can_test: "Test — run live checks that spend provider credit",
+  can_validate: "Validate: the finance visa, not a signature",
+  can_disburse: "Disburse: hand over the cash",
+  can_export: "Export: take this module's data out of the building",
+  can_test: "Test: run live checks that spend provider credit",
 };
 
 export const emptyGrant = (role_id: string, module_key: string): Grant => ({
