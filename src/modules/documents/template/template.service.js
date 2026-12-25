@@ -2167,6 +2167,18 @@ async function reportFile(client, { layout, format, fonts = {} }) {
 }
 
 /**
+ * One person's private note on the company's letterhead (My Notes). Only its
+ * HTML: the caller prints it once the connection is back, and nothing is
+ * vaulted, because the vault is read by others and a note is not.
+ */
+async function noteHtml(client, { note, lang }) {
+  const { resolveContext } = require("../../../services/spreadsheet");
+  const { cfg, entity } = await resolveCfg(client, "my_note", null, null, { language: lang });
+  const { tenant } = await resolveContext(client);
+  return require("../../../services/documents/templates/note").toHtml(note, cfg, entity, { body: tenant.fontBody, display: tenant.fontDisplay });
+}
+
+/**
  * The email a document travels in: the wording the composer opens with
  * (registry.emailCopy), in the letterhead every email wears, with the document's
  * own number on it. A type with no wording of its own says only what is attached.
@@ -2394,7 +2406,7 @@ function contractArticles(bodyMd) {
 
 module.exports = {
   // Exported for the test that pins it — see tests/unit/contract-draft.
-  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, documentSheet, generate, studioSheet, renderPdfFromData, reportFile, send, composePrefill,
+  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, documentSheet, generate, studioSheet, renderPdfFromData, reportFile, noteHtml, send, composePrefill,
   // resolveCfg + watermark: the documents everything-on-the-letterhead seam.
   // renderPdfFromData stamps a timestamped entity_ref, built for one-shot
   // contract PDFs; the reconciliation statement (MOD-76) vaults under a

@@ -2744,6 +2744,17 @@
     background: rgb(var(--ink) / 0.06);
     color: var(--primary-ink);
   }
+  /* The record on screen has a note: small, with the bar's own colour round it. */
+  .rail-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--background);
+    border-radius: 999px;
+    background: var(--primary);
+  }
   /* My Notes: the glyph alone in the brand's accent, no tile (owner,
      25/12/2026), so it is found at a glance among the grey ones. */
   .rail-btn.rail-accent,

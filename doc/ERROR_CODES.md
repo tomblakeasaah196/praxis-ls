@@ -533,6 +533,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTE_CHANGED` | 409 | — |
 | `NOTE_LIMIT` | 409 | — |
 | `NOTE_NOT_FOUND` | 404 | — |
+| `NOTE_ORIGINAL_GONE` | 404 | — |
+| `NOTE_TOO_LONG` | — | — |
 | `NOTHING_DUE` | 422 | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
@@ -900,6 +902,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REJECTION_REASON_REQUIRED` | 422 | — |
 | `RELATED_IS_SELF` | 422 | — |
 | `REMINDED_RECENTLY` | — | — |
+| `REMINDER_IN_THE_PAST` | 422 | — |
 | `RENUMBER_CHANGED` | — | — |
 | `REPORTING_CYCLE` | 422 | — |
 | `REQUEST_CLOSED` | 409 | — |
@@ -1035,6 +1038,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TENANT_NOT_READY` | 423 | — |
 | `TENANT_REQUIRED` | 500 | — |
 | `TENANT_SUSPENDED` | 403 | — |
+| `TIDY_UP_FAILED` | 422 | — |
 | `TOKEN_EXPIRED` | 401 | — |
 | `TOO_FEW_STAGES` | 422 | — |
 | `TOO_MANY` | 422 | — |

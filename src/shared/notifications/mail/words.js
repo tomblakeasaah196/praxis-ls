@@ -801,6 +801,13 @@ const WORDS = {
     lead: [["It is due on {due}.", "Elle est attendue le {due}."], ["You asked to be reminded of it.", "Vous avez demandé ce rappel."]],
     go: ["Open the Task", "Ouvrir la tâche"],
   },
+  // The note is private, from the mail system too: what it says is in the app.
+  "note.reminder_due": {
+    head: [["A reminder from My Notes", "Un rappel de Mes notes"]],
+    lead: [["You asked to be reminded of a note. Open it to read it.", "Vous avez demandé un rappel pour une note. Ouvrez-la pour la lire."]],
+    go: ["Open the Note", "Ouvrir la note"],
+    private: true,
+  },
   "calendar_event.participant_invited": {
     head: [["You are invited: {title}", "Invitation\u00a0: {title}"], ["You are invited to an event", "Vous avez une invitation"]],
     lead: [["{actor} invites you. Say whether you are coming.", "Invitation {de actor}. Dites si vous venez."], ["Say whether you are coming.", "Dites si vous venez."]],

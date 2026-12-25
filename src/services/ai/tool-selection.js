@@ -90,6 +90,8 @@ const AREA_WEIGHT = 0.6;
 const CORE_TOOLS = new Set([
   // The Help Center's search: the first read for any how-to question (doc/HELP_CENTER.md §10).
   "search_help",
+  // Their own notes: "what did we agree with the transporter?" names no module at all.
+  "search_my_notes",
   "create_client", "open_dossier", "list_dossiers", "list_clients", "list_leads",
   "list_quote_requests", "list_quotations", "list_final_invoices", "receivables_ageing", "get_trial_balance",
   "list_suppliers", "list_purchase_orders", "list_employees", "list_vehicles", "list_inventory", "list_costings",

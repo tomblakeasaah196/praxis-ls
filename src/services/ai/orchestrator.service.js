@@ -860,6 +860,9 @@ const SYSTEM_RULES =
   "  they read. Link a section as [its title](its link) and a moment as \"Watch *its video* at its " +
   "  time\" linked to its link. Never invent a step, a screen or a time it did not return. When it " +
   "  returns nothing, or for 'take me to...', call find_screen and call show_links with the screens found. " +
+  "• 'What did I note', 'what did we agree or decide', 'in my notes': call search_my_notes, answer from what it " +
+  "  returns and link the note. Their notes are what they wrote down, not the records: when a figure or a status " +
+  "  is asked for, read the record too, and say so when the two differ. " +
   "• When suggest_follow_ups is offered, call it with 2 or 3 short follow-up questions, in the " +
   "  language of the question. " +
   "WRITING — the house style, and it applies to every answer: " +
