@@ -1,7 +1,8 @@
 /**
- * Clean Up and Send (owner decisions, 24 Dec 2026), through the REAL editor:
- * the button is there only while there are words, asks before it acts, allows
- * one press per message, and sends nothing when the correction fails.
+ * Clean Up and Send (owner decisions, 24 and 25 Dec 2026), through the REAL
+ * editor: the button is there only while there are words, asks before it acts
+ * and allows one press per message. A correction is sent, or it waits in the
+ * box with what to look at; it is never lost, and never sent in doubt.
  */
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   saveChannelDraft: vi.fn(),
   clearChannelDraft: vi.fn(),
   toastError: vi.fn(),
+  toastInfo: vi.fn(),
   upload: { busy: false, items: [] as unknown[] },
 }));
 
@@ -38,7 +40,7 @@ vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
   editMessage: mocks.editMessage,
 }));
 vi.mock("@/components/ui/toast", () => ({
-  useToast: () => ({ success: vi.fn(), error: mocks.toastError, info: vi.fn() }),
+  useToast: () => ({ success: vi.fn(), error: mocks.toastError, info: mocks.toastInfo }),
 }));
 vi.mock("./composer-actions", () => ({ ComposerActions: () => null }));
 vi.mock("./voice-recorder", () => ({ VoiceRecorder: () => null }));
@@ -72,6 +74,7 @@ beforeEach(() => {
   mocks.getChannelDraft.mockReset().mockResolvedValue(null);
   mocks.clearChannelDraft.mockReset().mockResolvedValue(undefined);
   mocks.toastError.mockReset();
+  mocks.toastInfo.mockReset();
   mocks.upload = { busy: false, items: [] };
 });
 afterEach(() => vi.useRealTimers());
@@ -224,13 +227,161 @@ describe("one press corrects the message and sends it", () => {
   });
 });
 
+describe("a correction that needs a look waits in the box", () => {
+  const typed = "il reste 2 conteneurs et 3 camions, voir jbspraxis";
+  const corrected = "Il reste 2 conteneurs et des camions, voir JBS Praxis.";
+  const doubtful = { text: null, draft: corrected, changed: true, check: [{ kind: "number", value: "3" }] };
+  const putBack = () => screen.queryByRole("button", { name: "Put Back My Words" });
+  beforeEach(() => mocks.cleanUpMessage.mockResolvedValue(doubtful));
+
+  it("shows the corrected message and what to check, and sends nothing by itself", async () => {
+    open();
+    type(typed);
+    await confirmCleanUp();
+    const note = await screen.findByRole("alert");
+    expect(note).toHaveTextContent("Corrected, but not sent yet. Check the number: 3.");
+    expect(editorOf().getText()).toBe(corrected);
+    expect(queue).not.toHaveBeenCalled();
+    // Paid for once: it is not offered a second time on the same message.
+    expect(pencil()).toBeNull();
+    // Kept as the draft, like anything else in the box.
+    await waitFor(() => expect(mocks.saveChannelDraft).toHaveBeenLastCalledWith("g-1", corrected));
+    // The note stays while it is being put right, and goes with the message.
+    type("Il reste 2 conteneurs et 3 camions.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Check the number: 3.");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(queue.mock.calls[0][0].body).toBe("Il reste 2 conteneurs et 3 camions.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    type("merci");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pencil()).not.toBeNull();
+  });
+
+  it("Put Back My Words brings back exactly what was typed", async () => {
+    open();
+    type(typed);
+    await confirmCleanUp();
+    await waitFor(() => expect(putBack()).not.toBeNull());
+    fireEvent.click(putBack() as HTMLElement);
+    expect(editorOf().getText()).toBe(typed);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(queue).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(queue.mock.calls[0][0].body).toBe(typed);
+  });
+
+  it("clearing the box drops it", async () => {
+    open();
+    type(typed);
+    await confirmCleanUp();
+    await waitFor(() => expect(putBack()).not.toBeNull());
+    type("");
+    expect(putBack()).toBeNull();
+    type("autre chose");
+    expect(putBack()).toBeNull();
+  });
+
+  it("says what to look at for each kind, and says to read it again when there are many", async () => {
+    mocks.cleanUpMessage.mockResolvedValue({
+      ...doubtful,
+      check: [{ kind: "link", value: "https://jbspraxis.com" }, { kind: "name", value: "Daniel" }, { kind: "reference", value: "FOB" }],
+    });
+    const { unmount } = open();
+    type(typed);
+    await confirmCleanUp();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Check the link: https://jbspraxis.com Check the name: Daniel. Check the reference: FOB.",
+    );
+    type("");
+    unmount();
+    mocks.cleanUpMessage.mockResolvedValue({ ...doubtful, check: ["1", "2", "3", "4"].map((value) => ({ kind: "number", value })) });
+    open();
+    type(typed);
+    await confirmCleanUp();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Corrected, but not sent yet. Read it again: the wording changed a lot.");
+    type("");
+  });
+
+  it("is still there, note and all, for a person who left before it came", async () => {
+    let answer: (v: typeof doubtful) => void = () => {};
+    mocks.cleanUpMessage.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    let draft: string | null = null;
+    mocks.saveChannelDraft.mockImplementation(async (_id: string, body: string) => { draft = body; });
+    mocks.getChannelDraft.mockImplementation(async () => ({ body: draft }));
+    const first = open();
+    await act(async () => {});
+    type(typed);
+    await confirmCleanUp();
+    first.unmount();
+    await act(async () => answer(doubtful));
+    // They believe it sent, so they are told.
+    expect(mocks.toastInfo).toHaveBeenCalledTimes(1);
+    expect(mocks.toastInfo.mock.calls[0][0]).toMatch(/corrected but not sent/);
+    await waitFor(() => expect(draft).toBe(corrected));
+    const second = open();
+    await waitFor(() => expect(editorOf().getText()).toBe(corrected));
+    expect(screen.getByRole("alert")).toHaveTextContent("Check the number: 3.");
+    // Put right a little, left, and come back to: the same.
+    type("Il reste 2 conteneurs et 3 cam");
+    second.unmount();
+    await act(async () => {});
+    open();
+    await waitFor(() => expect(editorOf().getText()).toBe("Il reste 2 conteneurs et 3 cam"));
+    fireEvent.click(putBack() as HTMLElement);
+    expect(editorOf().getText()).toBe(typed);
+    type("");
+  });
+
+  it("is not shown over a draft that is not that message", async () => {
+    const first = open();
+    type(typed);
+    await confirmCleanUp();
+    await waitFor(() => expect(putBack()).not.toBeNull());
+    first.unmount();
+    mocks.getChannelDraft.mockResolvedValue({ body: "un autre brouillon" });
+    open();
+    await waitFor(() => expect(editorOf().getText()).toBe("un autre brouillon"));
+    expect(putBack()).toBeNull();
+  });
+
+  it("an edit is not saved until it has been looked at", async () => {
+    const onCancelEdit = vi.fn();
+    open({ editingMessage: { message_id: "m-1", body: typed } as CommMessage, onCancelEdit });
+    await waitFor(() => expect(editorOf().view.dom).toHaveFocus());
+    await confirmCleanUp("Clean Up and Save");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Corrected, but not saved yet. Check the number: 3.");
+    expect(mocks.editMessage).not.toHaveBeenCalled();
+    expect(editorOf().getText()).toBe(corrected);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocks.editMessage).toHaveBeenCalledWith("m-1", corrected));
+    expect(onCancelEdit).toHaveBeenCalled();
+  });
+
+  it("an edit left before the answer is there when the message is edited again", async () => {
+    let answer: (v: typeof doubtful) => void = () => {};
+    mocks.cleanUpMessage.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const editingMessage = { message_id: "m-2", body: typed } as CommMessage;
+    const { unmount } = open({ editingMessage });
+    await waitFor(() => expect(editorOf().view.dom).toHaveFocus());
+    await confirmCleanUp("Clean Up and Save");
+    unmount();
+    await act(async () => answer(doubtful));
+    expect(mocks.toastInfo.mock.calls[0][0]).toMatch(/corrected but not saved/);
+    expect(mocks.saveChannelDraft).not.toHaveBeenCalled();
+    open({ editingMessage });
+    await waitFor(() => expect(editorOf().getText()).toBe(corrected));
+    fireEvent.click(putBack() as HTMLElement);
+    expect(editorOf().getText()).toBe(typed);
+  });
+});
+
 describe("when the clean-up fails", () => {
   it.each([
-    ["CLEAN_UP_UNSAFE", 422, /would have changed what your message says/],
+    ["CLEAN_UP_FAILED", 422, /did not work/],
     ["AI_BUDGET_USED_UP", 403, /AI budget is used up/],
     ["RATE_LIMITED", 429, /many messages in the last minute/],
     ["AI_UNAVAILABLE", 503, /did not work/],
-  ])("%s: nothing is sent, the words stay, and it is not offered again", async (code, status, said) => {
+  ])("%s: nothing is sent, the words stay, and it can be asked for again", async (code, status, said) => {
     mocks.cleanUpMessage.mockRejectedValue(new ApiError(code, "no", status));
     open();
     type("je vous envoi 15000");
@@ -242,7 +393,8 @@ describe("when the clean-up fails", () => {
     expect(mocks.toastError).not.toHaveBeenCalled();
     expect(queue).not.toHaveBeenCalled();
     expect(editorOf().getText()).toBe("je vous envoi 15000");
-    expect(pencil()).toBeNull();
+    // Nothing was delivered, so the message still has its clean-up.
+    expect(pencil()).not.toBeNull();
     // Send still works, with the words as typed.
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(queue.mock.calls[0][0].body).toBe("je vous envoi 15000");

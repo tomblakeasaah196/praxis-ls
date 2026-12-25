@@ -218,7 +218,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLAIM_DECIDED` | 409 | — |
 | `CLASH_DETECTED` | 409 | — |
 | `CLASS_MISMATCH` | 422 | — |
-| `CLEAN_UP_UNSAFE` | 422 | — |
+| `CLEAN_UP_FAILED` | 422 | — |
 | `CLIENT_CLOSED_REQUEST` | 499 | — |
 | `CLIENT_HAS_HISTORY` | — | — |
 | `CLIENT_HEADING_RETIRED` | — | — |
