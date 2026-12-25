@@ -295,6 +295,14 @@ describe("the packages of an air request (E2E-19)", () => {
     await stepRoute();
     expect(screen.queryByText(pkg.hint)).toBeNull();
     expect(screen.getByText(en.site.quote.cargoHint)).toBeInTheDocument();
+    expect(screen.getByText(en.site.quote.projectCargoHint)).toBeInTheDocument();
+    expect(screen.queryByText(steps.projectCargoHintAIR)).toBeNull();
+  });
+
+  it("come with an aircraft hold, never a container, beside project cargo (LED-11)", async () => {
+    await airCargo();
+    expect(screen.getByText(steps.projectCargoHintAIR)).toBeInTheDocument();
+    expect(screen.queryByText(/container/i)).toBeNull();
   });
 });
 
