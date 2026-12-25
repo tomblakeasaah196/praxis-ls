@@ -665,6 +665,7 @@
   "fields": {
     "acceptance": "Acceptation",
     "access_scope": "Ce que la personne voit",
+    "account_amount": "Montant sur le compte",
     "account_code": "Numéro de compte",
     "acquired_on": "Date d'acquisition",
     "acquisition_cost": "Coût d'acquisition",

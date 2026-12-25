@@ -1866,7 +1866,6 @@
  ],
  "src/modules/finance/debt/debt.rules.js": [
   "a repayment must be > 0",
-  "principal must be > 0",
   "repayment parts must be >= 0"
  ],
  "src/modules/finance/debt/debt.service.js": [
@@ -2744,7 +2743,6 @@
   "Rejected in the approval chain",
   "Say why this transfer is rejected",
   "The {{end}} account was not found",
-  "There is no {{c}} rate for {{date}}. Add it in Master Data ›… #72d1385b",
   "This transfer is cancelled",
   "You raised this transfer, so someone else must approve it.",
   "{{label}} has no ledger account. Set one in Master Data first."

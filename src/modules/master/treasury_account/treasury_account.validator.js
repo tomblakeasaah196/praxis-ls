@@ -142,7 +142,7 @@ const schemas = {
     currency: z.string().length(3).optional(),
     amount: z.coerce.number().positive().optional(),
     account_amount: z.coerce.number().positive().optional(),
-    on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-31").optional(),
+    on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in the form YYYY-MM-DD").optional(),
   }).refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter an amount.", path: ["amount"] }),
   linesQuery: z.object({
     side: z.enum(["debit", "credit"]).optional(),
