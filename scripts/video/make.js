@@ -11,6 +11,8 @@
  *   node scripts/video/make.js <scene> assemble             cards, subtitles, chapters, sound: the MP4 and its two .srt files,
  *                                                           and the Help Center's manifest, two .vtt files and poster
  *                                                           (the manifest is also written to doc/manual/videos/<scene>.json)
+ *   node scripts/video/make.js <scene> replace --chapter=9 --from=<folder>   put that chapter, filmed again, into the finished
+ *                                                           film whose files are in <folder> (replace-chapter.js)
  *   node scripts/video/make.js <scene> all                  narrate, film and assemble
  *
  * <scene> is a file in scripts/video/scenes/ (with or without .js). Needs the API running on a
@@ -146,6 +148,24 @@ async function main() {
       audioDir,
       rehearse,
     });
+  }
+
+  if (step === "replace") {
+    const arg = (k) => (rest.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3);
+    const n = Number(arg("chapter"));
+    const committed = path.resolve(__dirname, "../../doc/manual/videos", `${plan.id}.json`);
+    const old = JSON.parse(fs.readFileSync(committed, "utf8"));
+    if (old.chapters.length !== plan.chapters) throw new Error(`${plan.id} has ${plan.chapters} chapters and its film ${old.chapters.length}: film it whole.`);
+    if (!arg("from")) throw new Error("--from names the folder the finished film is in.");
+    // The part has the film's name too, so it is made in a folder of its own.
+    const partOut = path.join(out, "part");
+    fs.mkdirSync(partOut, { recursive: true });
+    const shots = plan.shots.filter((s) => s.chapter === n);
+    const part = await require("./assemble").assemble({ ...plan, shots }, partOut, { audioDir, python, part: true, takes: out });
+    fs.mkdirSync(path.join(out, "work"), { recursive: true });
+    const { final, manifest, delta } = require("./replace-chapter").replaceChapter({ old, n, part, dir: arg("from"), out });
+    fs.writeFileSync(committed, JSON.stringify(manifest, null, 2) + "\n");
+    console.warn(`\n${final}\n${(manifest.duration / 60).toFixed(1)} minutes; everything after chapter ${n} moved by ${delta}s: move its moments in the guide too`);
   }
 
   if (steps.includes("assemble")) {

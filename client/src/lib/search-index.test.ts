@@ -46,6 +46,15 @@ describe("the matcher", () => {
 });
 
 describe("the index", () => {
+  it("finds My HR first by what a person wants from it, in either language", () => {
+    const first = (q: string) =>
+      pageEntries()
+        .map((p) => ({ to: p.to, s: score(q, p, conceptsTyped(q)) }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s)[0]?.to;
+    for (const q of ["congé", "conge", "demander un congé", "request leave", "bulletin de paie", "payslip"]) expect([q, first(q)]).toEqual([q, "/workspace/my-hr"]);
+  });
+
   it("offers no public surface and no route that needs a record id", () => {
     for (const p of pageEntries()) {
       expect(p.to.includes(":")).toBe(false);

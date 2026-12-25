@@ -869,3 +869,97 @@ describe("the My Notes video", () => {
     for (const s of scene.shots.filter((x) => x.kind !== "card")) expect([s.id, typeof s.ground]).toEqual([s.id, "function"]);
   });
 });
+
+describe("the video about getting help", () => {
+  const help = require("../../scripts/video/help-ai");
+  const { planOf: plan } = require("../../scripts/video/make");
+  const { filesUnder, filesOf } = require("../../scripts/video/help-video-ground");
+  const answers = require("../../src/modules/help/help-answer");
+  const scene = plan(require("../../scripts/video/scenes/hc1-getting-help"));
+  const ask = (q, sources) => [{ role: "system", content: answers.INSTRUCTION }, { role: "user", content: answers.promptOf(q, sources) }];
+  const SOURCES = [
+    { n: 1, kind: "section", title: "Leave", detail: "My Workspace", body: "Leave has two views." },
+    { n: 2, kind: "task", title: "Request Leave", detail: "My Workspace · Leave", body: "4. Press Send Request." },
+    { n: 3, kind: "moment", title: "My Workspace, Part 2", detail: "On your phone · 08:25", body: "He taps." },
+  ];
+
+  it("answers the question typed on camera within the product's own rules, every sentence on a result that says it", () => {
+    const messages = ask(help.HOW.question, SOURCES);
+    expect(help.isHelp(messages)).toBe(true);
+    const said = answers.parseReply(help.reply(messages), SOURCES.length);
+    expect(said.map((s) => s.cites)).toEqual([[2], [2], [3]]);
+    for (const s of said) expect(s.text).not.toMatch(/[–—]|--|\[/);
+  });
+
+  it("has no answer to any other question, and stops the take when the guide no longer says it", () => {
+    expect(help.reply(ask("Où est mon camion ?", SOURCES))).toBe("NONE");
+    expect(() => help.reply(ask(help.HOW.question, SOURCES.slice(0, 1)))).toThrow(/no longer finds Request Leave/);
+  });
+
+  it("names the late tasks that were read, oldest first, and never makes one up", () => {
+    const { call, say } = require("../../scripts/video/ai-ground");
+    const rows = [{ title: "B", due_at: "2026-12-20T09:00:00Z" }, { title: "A", due_at: "2026-12-18T09:00:00Z" }];
+    const { text } = help.LATE.brain(2, [{ sample: rows }], { call, say });
+    expect(text.replace(/\*/g, "")).toMatch(help.LATE.opens);
+    expect(text.indexOf("**A**, prévue le 18/12/2026")).toBeLessThan(text.indexOf("**B**, prévue le 20/12/2026"));
+    expect(() => help.LATE.brain(2, [{ sample: [] }], { call, say })).toThrow(/No late task/);
+  });
+
+  it("finds a video's four files under the library's folders, and says what is missing", () => {
+    const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "library-"));
+    fs.mkdirSync(path.join(dir, "Part-1"));
+    for (const f of ["a.mp4", "a.en.vtt", "a.fr.vtt"]) fs.writeFileSync(path.join(dir, "Part-1", `Praxis-LS-${f}`), "");
+    const m = { file: "Praxis-LS-a.mp4", captions: { en: "Praxis-LS-a.en.vtt", fr: "Praxis-LS-a.fr.vtt" }, poster: "Praxis-LS-a.jpg" };
+    expect(filesOf(m, filesUnder([dir, path.join(dir, "not-there")]))).toEqual({ missing: ["Praxis-LS-a.jpg"] });
+    fs.writeFileSync(path.join(dir, "Praxis-LS-a.jpg"), "");
+    expect(Object.keys(filesOf(m, filesUnder([dir])).files)).toEqual(["video", "captions_en", "captions_fr", "poster"]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("writes the five choices on the closing card, in the order the voice says them, by the names the screens show", () => {
+    // The rows alone: the whole card inlines the client's fonts, which the backend job does not install.
+    const { choiceRows } = require("../../scripts/video/style");
+    const { closing } = require("../../scripts/video/scenes/hc1-getting-help");
+    const dict = fs.readFileSync(path.join(__dirname, "../../client/src/lib/i18n-dict.ts"), "utf8");
+    const said = scene.shots[scene.shots.length - 1].lines.map((l) => l.fr).join(" ");
+    const at = closing.choices.map((c) => said.indexOf(c.keys === "Ctrl + K" ? "Contrôle et K" : c.name === "ⓘ" ? "“i”" : c.name));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at).not.toContain(-1);
+    for (const c of closing.choices.slice(1)) expect(dict).toContain(`"${c.name}": "${c.other}"`);
+    const rows = choiceRows(closing.choices).split("</li>").filter(Boolean);
+    expect(rows).toHaveLength(5);
+    closing.choices.forEach((c, i) => { for (const t of [c.need, c.name, c.other, c.keys || ""]) expect(rows[i]).toContain(t); });
+  });
+
+  it("lays its own ground before every shot that opens the product, and shows nobody else's viewing", () => {
+    for (const s of scene.shots.filter((x) => x.kind !== "card")) expect([s.id, typeof s.ground]).toEqual([s.id, "function"]);
+    expect(JSON.stringify(scene.shots.map((s) => s.lines.map((l) => [l.fr, l.en])))).not.toMatch(/Viewers|Not Watched/);
+  });
+});
+
+describe("one chapter filmed again in a finished film", () => {
+  const { splice, readVtt } = require("../../scripts/video/replace-chapter");
+  const old = require("../../doc/manual/videos/p1-first-steps.json");
+  const chapter = old.chapters[8];
+  const part = { length: 70, cues: [{ start: 0.4, end: 5, route: "/help", fr: "Une | question", en: "A question" }, { start: 60, end: 69, route: null, fr: "Fin", en: "End" }] };
+  const { manifest, delta } = splice(old, 9, part);
+
+  it("keeps what comes before to the hundredth and moves what comes after by one amount", () => {
+    expect(delta).toBeCloseTo(70 - (chapter.end - chapter.start), 2);
+    expect(manifest.duration).toBeCloseTo(old.duration + delta, 2);
+    expect(manifest.cues.filter((c) => c.chapter < 9)).toEqual(old.cues.filter((c) => c.chapter < 9));
+    const after = old.cues.filter((c) => c.chapter > 9);
+    manifest.cues.filter((c) => c.chapter > 9).forEach((c, i) => {
+      expect(c.start).toBeCloseTo(after[i].start + delta, 2);
+      expect([c.fr, c.en, c.route]).toEqual([after[i].fr, after[i].en, after[i].route]);
+    });
+    expect(manifest.cues.find((c) => c.chapter === 9)).toMatchObject({ start: Math.round((chapter.start + 0.4) * 100) / 100, fr: "Une question" });
+    expect([manifest.slug, manifest.file]).toEqual([old.slug, old.file]);
+  });
+
+  it("reads a caption file as it was written", () => {
+    const { vtt } = require("../../scripts/video/manifest");
+    const rows = [{ from: 1.5, to: 3.25, text: "One" }, { from: 61, to: 62.75, text: "Two" }];
+    expect(readVtt(vtt(rows))).toEqual(rows);
+  });
+});

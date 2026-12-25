@@ -359,25 +359,26 @@ module.exports = {
       name: "Trouver de l'aide",
       en: "Getting help",
       shots: [{
-        kind: "desktop", as: "nadege", start: "/", env: "sandbox",
+        kind: "desktop", as: "nadege", start: "/workspace/tasks", env: "sandbox",
         lines: [
           { fr: "Une question sur un écran ? L'aide de Praxis LS est toujours à portée de main.",
             en: "A question about a screen? Praxis LS help is always within reach." },
-          { fr: "Appuyez sur «Help», en bas de la colonne de gauche. La touche point d'interrogation l'ouvre aussi.",
+          { fr: "Appuyez sur «Help», “Aide” en français, en bas de la colonne de gauche. La touche point d'interrogation l'ouvre aussi.",
             en: "Press “Help” at the bottom of the left column. The question mark key opens it too.",
             do: (s) => s.click("Help") },
           { fr: "L'aide s'ouvre à côté de l'écran, pour lire une étape et la faire en même temps.",
             en: "Help opens beside the screen, so you can read a step and do it at the same time.",
             before: (s) => s.page.getByRole("dialog", { name: /^help$/i }).last().waitFor({ state: "visible", timeout: 15000 }) },
-          { fr: "«For This Screen» montre le guide de l'écran où vous êtes.",
+          { fr: "«For This Screen», “Pour cet écran”, montre le guide de l'écran où vous êtes.",
             en: "“For This Screen” shows the guide for the screen you are on.",
             do: (s) => soft(s, s.page.getByRole("region", { name: /^for this screen$/i }).first()) },
-          { fr: "Pour chercher autre chose, tapez dans «Search Help». Par exemple, «password».",
+          { fr: "Pour chercher autre chose, tapez dans «Search Help», “Rechercher dans l'aide”. Par exemple, «password».",
             en: "To look for something else, type in “Search Help”. For example, “password”.",
             do: async (s) => { await s.type("Search Help", "password", { delay: 90 }); await s.wait(1.2); } },
-          { fr: "Appuyez sur «Open Help Center» pour voir tout le guide.",
+          { fr: "Appuyez sur «Open Help Center», “Ouvrir le centre d'aide”, pour voir tout le guide.",
             en: "Press “Open Help Center” to see the whole guide.",
-            do: (s) => s.click(s.page.getByRole("link", { name: /^open help center$/i }).first()) },
+            do: (s) => s.click(s.page.getByRole("link", { name: /^open help center$/i }).first()),
+            after: (s) => s.click(s.page.getByRole("button", { name: /^close help$/i }).first()) },
           { fr: "Le «Help Center» range chaque article dans un dossier, comme la barre du haut. Vous n'y voyez que les écrans que vous pouvez ouvrir.",
             en: "The Help Center keeps every article in a folder, as the top bar does. You see only the screens you can open.",
             before: (s) => heading(s, /^help center$/i).waitFor({ state: "visible", timeout: 15000 }) },
@@ -392,10 +393,10 @@ module.exports = {
         ],
       }, {
         kind: "phone", as: "serge", start: "/",
-        label: { eyebrow: "Sur téléphone · On the phone", title: "Serge Ndzana", subtitle: "L'aide, depuis le bouton flottant" },
+        label: { eyebrow: "Sur téléphone · On the phone", title: "Serge Ndzana", subtitle: "L'aide, depuis le bouton rond" },
         lines: [
-          { fr: "Sur téléphone, l'aide est dans le bouton flottant. Appuyez sur «Quick actions», puis sur «Help».",
-            en: "On a phone, help is in the floating button. Tap “Quick actions”, then “Help”.",
+          { fr: "Sur téléphone, l'aide est dans le bouton rond, en bas à droite. Touchez-le, puis touchez «Help».",
+            en: "On a phone, help is in the round button, bottom right. Tap it, then tap “Help”.",
             do: async (s) => {
               await s.click(s.page.getByRole("button", { name: /^quick actions/i }).first());
               await s.wait(0.6);
@@ -404,6 +405,21 @@ module.exports = {
           { fr: "Le même guide s'ouvre, à la partie qui parle de l'écran où vous êtes.",
             en: "The same guide opens, at the part about the screen you are on.",
             before: (s) => s.page.getByRole("dialog", { name: /^help$/i }).last().waitFor({ state: "visible", timeout: 15000 }) },
+          { fr: "Il y a d'autres façons d'obtenir une réponse. Une vidéo les montre toutes : «Getting Help», “Trouver de l'aide” en français.",
+            en: "There are other ways to get an answer. One video shows them all: “Getting Help”." },
+          { fr: "Vous la trouverez dans le «Help Center», à l'onglet «Videos», dans le dossier «Getting Started».",
+            en: "You will find it in the Help Center, on the “Videos” tab, in the “Getting Started” folder.",
+            // The new video is on the filming copy by then: published there before this shot is filmed.
+            do: async (s) => {
+              await s.click(s.page.getByRole("link", { name: /^open help center$/i }).first());
+              await s.wait(0.8);
+              await s.click(s.page.getByRole("navigation", { name: /^help center$/i }).getByRole("link", { name: /^videos$/i }));
+              await s.wait(0.8);
+              await s.click(s.page.getByRole("list", { name: /^folders$/i }).getByRole("link", { name: /^getting started/i }).first());
+              await s.wait(0.8);
+              await soft(s, s.page.getByRole("link", { name: /getting help/i }).first());
+            },
+            hold: 1.5 },
         ],
       }],
     },
