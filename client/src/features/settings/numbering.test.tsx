@@ -157,6 +157,16 @@ describe("the year (NUM-01)", () => {
     const put = tenant.mock.calls.find((c) => c[1]?.method === "PUT");
     expect(put?.[1].body.scheme).toMatchObject({ year_digits: 2, year_joined: true });
     expect(screen.getByLabelText(/^Year/)).toHaveAttribute("value", "2+");
+    // Past codes did not move: where to do that is said at once (NUM-04).
+    expect(screen.getByText(/Past ones stay as they are until you press Renumber Past Codes/)).toBeInTheDocument();
+  });
+
+  it("an empty Separator reads None, never a dash that looks typed (NUM-04)", async () => {
+    render(<NumberingEditor moduleKey="MOD-03" label="Client Code" />);
+    const box = await screen.findByLabelText(/^Separator/);
+    fireEvent.change(box, { target: { value: "" } });
+    expect(box).toHaveAttribute("placeholder", "None");
+    expect(screen.getByTestId("next-SLTR")).toHaveTextContent("SLTRCL2026001");
   });
 
   it("offers only what reads differently: no code to join, no year printed", async () => {

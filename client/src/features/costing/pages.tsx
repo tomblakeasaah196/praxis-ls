@@ -173,7 +173,8 @@ function CostingForm({
           }
         }}
       >
-        <Field label={tr("Operations File")} required>
+        {/* The picker has its own label: a Field around it said it twice. */}
+        <div>
           <OperationsFilePicker
             label={tr("Operations File")}
             required
@@ -198,7 +199,7 @@ function CostingForm({
               )}
             </p>
           )}
-        </Field>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Currency")}
