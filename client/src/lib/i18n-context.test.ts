@@ -71,6 +71,13 @@ describe("French labels the Help Center quotes", () => {
     expect(trc("File", "upload")).toBe("Fichier");
   });
 
+  it("says « d'octobre », and never « de octobre »", () => {
+    setLang("fr");
+    const run = (month: string) => tv("Start {{month}} Run", { month });
+    expect(run("octobre 2026")).toBe("Lancer la paie d'octobre 2026");
+    expect(run("mars 2026")).toBe("Lancer la paie de mars 2026");
+  });
+
   it("uses the words a French reader expects", () => {
     setLang("fr");
     expect(tr("To")).toBe("À");
@@ -127,7 +134,7 @@ describe("trx, a sentence with an element in it", () => {
     setLang("en");
     expect(sentence()).toBe("<p>Ask about <b>Clients</b>, or anything else on your desk.</p>");
     setLang("fr");
-    expect(sentence()).toBe("<p>Posez une question sur l&#x27;écran « <b>Clients</b> », ou sur tout autre sujet de votre travail.</p>");
+    expect(sentence()).toBe("<p>Posez une question sur l&#x27;écran «\u202f<b>Clients</b>\u202f», ou sur tout autre sujet de votre travail.</p>");
     void i18n.changeLanguage("en");
   });
 });

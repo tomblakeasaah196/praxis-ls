@@ -161,7 +161,8 @@ export function CommsHub() {
       <ScrollStrip
         as="nav"
         label={tr("Comms sections")}
-        activeKey={tabOf(pathname)}
+        // Calls joins the strip once the server says calls are on, and moves the open tab along.
+        activeKey={`${tabOf(pathname)} ${tabs.length}`}
         wrapperClassName={cn("mb-4 shrink-0", immersive && "max-md:hidden")}
         className="items-end border-border whitespace-nowrap"
       >

@@ -151,12 +151,15 @@ export function frenchSpaces(text: string): string {
   return text.replace(/ (?=[:;!?»%])/g, "\u202f").replace(/« /g, "«\u202f");
 }
 
+/** « la paie d'octobre 2026 », and never « de octobre »: the dictionary writes "de {{month}}" for the other nine. */
+const monthElided = (text: string) => text.replace(/\bde (?=(?:avril|août|octobre) \d)/g, "d'");
+
 i18n.use({
   type: "postProcessor",
   name: "frenchSpaces",
   process(value: string, _key: string[], options: { lng?: string }, translator: { language?: string }) {
     const lang = options?.lng || translator?.language || i18n.language;
-    return typeof value === "string" && lang?.startsWith("fr") ? frenchSpaces(value) : value;
+    return typeof value === "string" && lang?.startsWith("fr") ? monthElided(frenchSpaces(value)) : value;
   },
 });
 

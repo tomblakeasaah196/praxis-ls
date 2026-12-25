@@ -39,7 +39,8 @@ function DrillTable({ drill }: { drill: Drill }) {
               <TH
                 key={c.label}
                 scope="col"
-                className={c.align === "right" ? "text-right" : undefined}
+                // On a phone a heading in capitals pushes the last column off the edge.
+                className={cn("max-sm:whitespace-normal max-sm:px-1.5 max-sm:normal-case", c.align === "right" && "text-right")}
               >
                 {c.label}
               </TH>
@@ -55,6 +56,7 @@ function DrillTable({ drill }: { drill: Drill }) {
                   <TD
                     key={drill.columns[i]?.label ?? i}
                     className={cn(
+                      "max-sm:px-1.5",
                       align === "right" && "num text-right",
                       i === 0 && "font-medium text-foreground",
                     )}

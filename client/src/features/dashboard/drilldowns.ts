@@ -17,9 +17,10 @@ import type { Tone } from "@/components/ui/pill";
 import { approvalRecord } from "@/features/governance/approval-words";
 import { runStatus } from "@/features/hr/payroll-shared";
 import { SEVERITY_LABEL, severityTone } from "@/features/vault/compliance-severity";
-import { dateFmt, friendlyModule, percentFmt } from "@/lib/format";
+import { dateFmt, friendlyModule, percentFmt, timeFmt } from "@/lib/format";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { stageLabel as leadStage } from "@/lib/lead-api";
+import { monthYear } from "@/lib/months";
 import { ownerLabelFrom } from "@/lib/operations-api";
 import { serverWords } from "@/lib/server-words";
 import { stageLabel } from "@/lib/stage-name";
@@ -772,8 +773,8 @@ export function buildAttendanceDrill(punches: Row[] | null): Drill {
       cells: [
         str(p.employee_name) || str(p.employee_id).slice(0, 8) || "—",
         str(p.department) || "—",
-        p.clock_in_at ? dateFmt(p.clock_in_at) : "—",
-        p.clock_out_at ? dateFmt(p.clock_out_at) : { text: trc("In", "present"), tone: "ok" as Tone },
+        p.clock_in_at ? timeFmt(str(p.clock_in_at), str(p.timezone)) : "—",
+        p.clock_out_at ? timeFmt(str(p.clock_out_at), str(p.timezone)) : { text: trc("In", "present"), tone: "ok" as Tone },
       ],
     })),
     note:
@@ -1046,7 +1047,7 @@ export function buildPayrollDrill(
     },
     meta: [
       { label: tr("In Flight"), value: String(inFlight.length) },
-      { label: tr("Latest Period"), value: str(all[0]?.period_code) || "—" },
+      { label: tr("Latest Period"), value: monthYear(str(all[0]?.period_code)) || "—" },
       { label: tr("Payslips (in Flight)"), value: items.length ? String(items.length) : "—" },
       {
         label: tv("Net (In Flight), {{currency}}", { currency }),
@@ -1063,7 +1064,7 @@ export function buildPayrollDrill(
       return {
         key: str(r.payroll_run_id) || str(r.period_code),
         cells: [
-          str(r.period_code) || str(r.payroll_run_id).slice(0, 8) || "—",
+          monthYear(str(r.period_code)) || str(r.payroll_run_id).slice(0, 8) || "—",
           { text: runStatus(status), tone: payrollStatusTone(status) },
           dateFmt(r.updated_at ?? r.created_at),
         ],
@@ -1232,7 +1233,7 @@ export function buildCashRequestsDrill(rows: Row[] | null, currency: string): Dr
     rows: waiting.slice(0, 8).map((r) => ({
       key: str(r.cash_request_id) || str(r.doc_number),
       cells: [
-        str(r.doc_number) || str(r.cash_request_id).slice(0, 8),
+        str(r.doc_number) || tr("No number yet"),
         // SUBMITTED waits on a validator, VALIDATED on an approver — naming
         // which desk it sits at is the point of opening this modal.
         str(r.status) === "SUBMITTED" ? tr("Awaiting validation") : tr("Awaiting approval"),
@@ -1357,10 +1358,10 @@ export function buildPipelineWonDrill(rows: Row[] | null, currency: string): Dri
     title: tr("Won This Month"),
     badge: { tone: "ok", text: `${grouped(total)} ${currency}` },
     meta: [
-      { label: tr("Requests"), value: String(won.length) },
+      { label: trc("Requests", "won"), value: String(won.length) },
       { label: tv("Value ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: tr("Request") }, { label: trc("Settled", "won") }, { label: currency, align: "right" }],
+    columns: [{ label: trc("Request", "won") }, { label: trc("Settled", "won") }, { label: currency, align: "right" }],
     rows: won.slice(0, 8).map((r) => ({
       key: str(r.quote_request_id) || str(r.public_ref),
       cells: [
