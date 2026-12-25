@@ -1,14 +1,28 @@
 import { ApiError } from "@/lib/api-client";
+import { dictLabel, readerName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
 import { tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { dictLabel } from "@/lib/dict-label";
 
 type Named = { label?: string; label_fr?: string; label_en?: string; code?: string };
-type At = Named & { instead?: Named | null };
+
+/** A line the server refused, as it comes beside its words. */
+type Refused = Named & {
+  line_no?: number;
+  /** What a client is billed in the place of our own cost. */
+  billed_as?: { label_en?: string | null; label_fr?: string | null }[];
+  /** What takes the place of a charge no longer offered. */
+  instead?: Named | null;
+};
 
 /** "Ocean Freight (#R003)": the charge it replaces has the same name, so the code tells them apart. */
 const withCode = (c: Named) => `${dictLabel({ label_en: c.label_en ?? c.label, label_fr: c.label_fr })} (${c.code})`;
+
+/** What to do about a line that names no charge: a quotation lets one be typed by hand. */
+export const pickCharge = ({ line_no: n, label }: { line_no?: number; label?: string }) =>
+  label
+    ? tv("Pick the charge for “{{line}}”, or remove that line.", { line: label })
+    : tv("Pick the charge for line {{n}}, or remove that line.", { n: n ?? "" });
 
 /**
  * Why a charge may not be on a costing, a quotation or an invoice, in the
@@ -17,7 +31,8 @@ const withCode = (c: Named) => `${dictLabel({ label_en: c.label_en ?? c.label, l
  * sentence is written here from those. Any other failure reads as usual.
  */
 export function chargeRefusal(e: unknown): string {
-  const at = e instanceof ApiError ? (e.fields as unknown as { lines?: At[] } | undefined)?.lines : null;
+  const at = e instanceof ApiError ? (e.fields as unknown as { lines?: Refused[] } | undefined)?.lines : null;
+  if (Array.isArray(at) && at.length && (e as ApiError).code === "LINE_NEEDS_CHARGE") return at.map(pickCharge).join(" ");
   if (Array.isArray(at) && at.length && (e as ApiError).code === "CHARGE_RETIRED") {
     return at.map((l) => (l.instead
       ? tv("{{charge}} is no longer offered. Use {{instead}}.", { charge: withCode(l), instead: withCode(l.instead) })
@@ -25,7 +40,14 @@ export function chargeRefusal(e: unknown): string {
   }
   // One charge on two lines, a box of each size, is named once.
   const names = Array.isArray(at) ? [...new Set(at.map((l) => l.label).filter(Boolean))].join(", ") : "";
-  if (names && (e as ApiError).code === "CHARGE_NEVER_BILLED") return tv("Not billed to clients: {{names}}. Remove it, then save again.", { names });
+  if (names && (e as ApiError).code === "CHARGE_NEVER_BILLED") {
+    return [
+      tv("Not billed to clients: {{names}}. Remove it, then save again.", { names }),
+      // The same thing under the name a client is billed: our own gate pass, and theirs.
+      ...new Set((at || []).filter((l) => l.billed_as?.length).map((l) =>
+        tv("To bill {{name}}, use {{twin}}.", { name: l.label ?? "", twin: l.billed_as!.map((t) => readerName(t.label_en, t.label_fr)).join(" / ") }))),
+    ].join(" ");
+  }
   if (names && (e as ApiError).code === "PRICE_NOT_AT_COST") return tv("What we pay for the client is billed at what it cost us: {{names}}. Set the price to the cost.", { names });
   return errMsg(e);
 }
@@ -36,7 +58,7 @@ export function creditRefusal(e: unknown): string {
     e instanceof ApiError && e.code === "CREDIT_ABOVE_INVOICE"
       ? (e.fields as unknown as { credit?: { number?: string; currency?: string; total: number; open: number } } | undefined)?.credit
       : null;
-  if (!credit?.number) return errMsg(e);
+  if (!credit?.number) return chargeRefusal(e);
   const { number: invoice, currency = "XAF", total, open } = credit;
   if (!(open > 0)) return tv("{{invoice}} is already credited in full, so nothing is left to credit.", { invoice });
   return tv("This credit note comes to {{total}} with its VAT, and only {{open}} of {{invoice}} is left to credit. Lower its lines, then post it again.", {

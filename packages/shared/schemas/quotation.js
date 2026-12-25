@@ -207,18 +207,20 @@ function marginOf(price, cost) {
  * loses nothing. `ownCost` is what the costing counted and the client is not
  * billed (`own_cost_total`): we pay it, so it comes off the margin. A line with
  * no cost (null, or an emptied box) counts at 0 and is counted in `uncosted`,
- * so a reader can be told the margin reads too high.
+ * so a reader can be told the margin reads too high. `passed_on` says that every
+ * charge is one we pay for the client.
  */
 function figuresOf(lines, { ownCost = 0 } = {}) {
   let price = 0;
   let cost = Number(ownCost) || 0;
   let uncosted = 0;
-  for (const l of Array.isArray(lines) ? lines : []) {
+  const all = Array.isArray(lines) ? lines : [];
+  for (const l of all) {
     price += lineAmount({ ...l, qty: l.qty ?? 0 });
     cost += lineCost({ ...l, qty: l.qty ?? 0 });
     if (String(l.unit_cost ?? "").trim() === "" && String(l.label ?? "").trim() !== "") uncosted += 1;
   }
-  return { ...marginOf(price, cost), uncosted };
+  return { ...marginOf(price, cost), uncosted, passed_on: all.length > 0 && all.every((l) => l.is_disbursement === true) };
 }
 
 /**
@@ -226,8 +228,12 @@ function figuresOf(lines, { ownCost = 0 } = {}) {
  * it does (owner, 23/12/2026). It is the one thing between "we priced this thin
  * on purpose" and "nobody noticed the prices were still the costs", which is
  * what every quotation made from a costing starts as.
+ *
+ * One made only of what we pay for the client is at cost by rule, so there is
+ * nothing to explain (owner, 24/12/2026). It still is when it loses money: our
+ * own costs on the file are then paid by nobody.
  */
-const needsLossReason = (figures) => figures.margin <= 0;
+const needsLossReason = (figures) => figures.margin < 0 || (figures.margin === 0 && !figures.passed_on);
 
 /**
  * Send for Approval. `loss_reason` is asked for only when the quotation is

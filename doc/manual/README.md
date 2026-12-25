@@ -20,7 +20,7 @@ they are stuck **right now**, so the answer comes first and the background after
 
 - **"You"**, present tense. Steps are commands: "Press **Post entry**." One action per step.
 - **Short sentences** (twenty words is a lot). Plain words: "send", not "transmit"; "pick", not "select
-  from the dropdown". A term the product uses (proforma, débours, dossier) is used as the product uses it.
+  from the dropdown". A term the product uses (proforma, disbursement, dossier) is used as the product uses it.
 - **Name the thing exactly as the screen does**, in bold: **Post entry**, **Reverse**. Never paraphrase a
   button. The gate looks every bold name up in the client's source (§4.6).
 - **Say what happens next**: what the screen shows after the press, where the record went, who is told.

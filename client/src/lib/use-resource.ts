@@ -27,8 +27,9 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant, tenantPaged, ApiError } from "./api-client";
 import { TENANT_KEY, tenantKey } from "./query-client";
+import { booksDayOf, booksDayText } from "./books-day";
 import { tr } from "./i18n";
-import { fieldSentence, serverWords } from "./server-words";
+import { FRAGMENT, fieldSentence, serverWords } from "./server-words";
 import { tokenStore } from "./token-store";
 import {
   SERVICE_PAUSED_MESSAGE,
@@ -76,6 +77,21 @@ function asList<T>(path: string | null, d: unknown): T[] {
  * known — `Row` is for genuinely dynamic payloads, not a shortcut past typing.
  */
 export type Row = Record<string, unknown>;
+
+/**
+ * The sentences a refusal carries for one field. It also carries plain facts
+ * for the screen to use: a status, an id, what is still missing, a line's name.
+ * Printed, they hid the refusal itself: "3f2a… . Sale." for a charge with no
+ * Sale rule, "Client_id." for an invoice with no client.
+ */
+export function fieldMessages(key: string, value: unknown): string[] {
+  const listed = Array.isArray(value);
+  return (listed ? value : [value]).filter((m): m is string => {
+    if (typeof m !== "string") return false;
+    const text = m.trim();
+    return FRAGMENT.test(text) || (/\s/.test(text) && (listed || !/^(label|name)$/.test(key)));
+  });
+}
 
 /**
  * Turn a caught exception into a sentence for the user.
@@ -163,16 +179,13 @@ export function errText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 403)
       return serverWords(e.message) || tr("You don't have permission to do this.");
+    const books = booksDayOf(e.fields);
+    if (books) return booksDayText(books);
     if (e.status === 422 && e.fields && typeof e.fields === "object") {
       const parts: string[] = [];
-      for (const [k, v] of Object.entries(
-        e.fields as Record<string, string[] | string>,
-      )) {
-        for (const m of Array.isArray(v) ? v : [v]) {
-          // Details a screen reads (the people a payroll cannot pay) are not
-          // sentences: printed, they were "[object Object]".
-          if (m !== null && typeof m === "object") continue;
-          const text = fieldSentence(k, String(m ?? ""));
+      for (const [k, v] of Object.entries(e.fields)) {
+        for (const m of fieldMessages(k, v)) {
+          const text = fieldSentence(k, m);
           if (text && !parts.includes(text)) parts.push(text);
         }
       }

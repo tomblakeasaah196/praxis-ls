@@ -165,10 +165,13 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
  * client accepted on the file's quotation is billed as agreed, whatever the
  * dictionary says since. Unlike the price above, no reason releases either.
  *
+ * `refuse: false` only gives each line its nature: a draft's figures can be
+ * looked at while it still names something nobody is billed.
+ *
  * `had` is the lines the invoice holds already, when somebody is changing them:
  * a charge retired since stays on it, and goes on no new line (QUO-03).
  */
-async function checkedLines(client, { dossierId, lines, had = null }) {
+async function checkedLines(client, { dossierId, lines, refuse = true, had = null }) {
   const items = await catalogueItems(client, lines);
   if (!items.size) return lines;
   const quotation = await repo.acceptedQuotationFor(client, dossierId);
@@ -176,7 +179,7 @@ async function checkedLines(client, { dossierId, lines, had = null }) {
   if (had) await assertOffered(client, lines, { kept: [...had, ...quoted] });
   const accepted = naturesOf(quoted);
   const agreed = (l) => accepted.get(String(l.dictionary_item_id));
-  assertBilled(lines, items, { what: "invoice", agreed: (l) => agreed(l) !== undefined });
+  if (refuse) assertBilled(lines, items, { what: "invoice", agreed: (l) => agreed(l) !== undefined });
   return withNature(lines, items, agreed);
 }
 
@@ -231,7 +234,7 @@ async function replaceLines(client, invoiceId, lines) {
 }
 
 const econLinesFrom = (lineRows, dossierId) =>
-  lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
+  lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, label: l.label, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
 
 /**
  * What an invoice or a credit note still needs before the ledger can take it
@@ -335,21 +338,31 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+/**
+ * Send it for approval, or post it at once when no chain is set. `entryDate` is
+ * the invoice's own date: it stays on the invoice while somebody approves it,
+ * and it is the day of its entry, its number and its due date (E2E-88). It used
+ * to be the day of the approval, so an invoice dated for the new year was
+ * refused by a month that did not exist, after its approver had said yes.
+ */
 async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoiceId), actor = {}, ip = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
   if (inv.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a DRAFT invoice can be submitted", 422);
-  const lineRows = await repo.listLines(client, invoiceId);
-  if (lineRows.length === 0) throw new AppError("NO_LINES", "Invoice has no lines", 422);
-  // Again: a draft can wait while the dictionary changes.
-  await checkedLines(client, { dossierId: inv.dossier_id, lines: lineRows });
+  const saved = await repo.listLines(client, invoiceId);
+  if (saved.length === 0) throw new AppError("NO_LINES", "Invoice has no lines", 422);
+  // Again: a draft can wait while the dictionary changes, and one saved before
+  // its charges said what they are can hold a disbursement as a service (E2E-89).
+  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, lines: saved });
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
+  await journalEntry.openPeriodFor(client, { entityId: inv.entity_id, entryDate });
 
   await client.query("BEGIN");
   try {
     // DN-05: a second submit of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", invoiceId, ["DRAFT"], "This invoice has already been submitted.");
-    await repo.updateInvoice(client, invoiceId, { status: "SUBMITTED_FOR_APPROVAL" });
+    if (lineRows.some((l, i) => l.is_disbursement !== saved[i].is_disbursement)) await replaceLines(client, invoiceId, lineRows);
+    await repo.updateInvoice(client, invoiceId, { status: "SUBMITTED_FOR_APPROVAL", issued_on: entryDate });
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate, lines: econLines });
     await assertPostable(client, inv, determined.lines);
     const started = await executor.start(client, { eventTypeKey: events.ISSUED, entityRef: ref(invoiceId), amountXaf: determined.totals.total, actorUserId: actor.user_id || null });
@@ -454,8 +467,9 @@ async function postApprovedCore(client, { id, actor = {} }) {
   const invoice = await lockDocument(client, "invoice", id);
   if (invoice.status === "POSTED_LOCKED" || invoice.doc_number) return null;
   const lineRows = await repo.listLines(client, id);
-  // DN-06: the company's day, which is also the journal date.
-  const entryDate = await numbering.companyToday(client, invoice.entity_id);
+  // The date chosen when it was submitted (E2E-88). One submitted before the
+  // date was kept takes the company's day (DN-06).
+  const entryDate = invoice.issued_on || (await numbering.companyToday(client, invoice.entity_id));
   return postCore(client, { invoice, econLines: econLinesFrom(lineRows, invoice.dossier_id), entryDate, sourceDocRef: "approval:" + id, actor });
 }
 
@@ -483,7 +497,8 @@ async function get(client, id) {
  * The chain refused it: back to its author as a draft, to be corrected and
  * submitted again, as a quotation or a costing is. It stayed "submitted" for
  * good, so nobody could edit it, submit it or bill the file again. The reason
- * reaches the author with the refusal (notify-approvals.onOutcome).
+ * reaches the author with the refusal (notify-approvals.onOutcome). It keeps
+ * the date it was given, offered again at the next Submit.
  */
 async function rejectedByChain(client, { id, actor = {} }) {
   const invoice = await lockDocument(client, "invoice", id);
@@ -505,20 +520,24 @@ onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(
  * posting so the UI can show HT / disbursement / TVA / TTC before the user records
  * the invoice, the advance it will deduct and what is then left to pay, and
  * `missing`: what it still needs before it can be submitted (missingToPost).
+ * `books` says why the books cannot take its date, null when they can (E2E-88).
  */
 async function previewTotals(client, { invoiceId, entryDate = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
-  const lineRows = await repo.listLines(client, invoiceId);
-  const at = entryDate || new Date().toISOString().slice(0, 10);
+  const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, lines: await repo.listLines(client, invoiceId), refuse: false });
+  const at = entryDate || (await numbering.companyToday(client, inv.entity_id));
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
-  const determined = econLines.length
+  // A line typed by hand has no VAT and no account until its charge is chosen: no figures before that.
+  const unnamed = determination.withoutCharge(econLines);
+  const determined = econLines.length && !unnamed.length
     ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
     : { lines: [], totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
   const deducted = await advancesFor(client, inv, determined.totals.total);
   return {
-    totals: determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
-    line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines),
+    totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
+    line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed,
+    books: await journalEntry.dayNotOpen(client, { entityId: inv.entity_id, entryDate: at }),
   };
 }
 

@@ -71,6 +71,7 @@ d("what quotations earn", () => {
   test("the row, the totals, the report and the Margin tab's rule agree", async () => {
     const id = await quote(HAULAGE);
     const expected = shared.figuresOf(HAULAGE);
+    delete expected.passed_on; // what a reason depends on, asked on one quotation alone
     expect(expected).toMatchObject({ price: 350000, cost: 250000, margin: 100000, percent: 28.6 });
     const page = await list();
     expect(page.rows.find((r) => r.quotation_id === id).figures).toEqual(expected);
@@ -119,5 +120,16 @@ d("what quotations earn", () => {
     const reason = "First job for this client, agreed with the MD";
     await service.submitForApproval(c, { id, lossReason: reason, actor: {} });
     expect(await one("SELECT loss_reason FROM quotation WHERE quotation_id = $1", [id])).toEqual({ loss_reason: reason });
+  });
+
+  test("made only of costs passed on at cost, it needs none (E2E-94)", async () => {
+    const passedOn = { unit_price: 100000, unit_cost: 100000, is_disbursement: true };
+    const id = await quote([passedOn, passedOn], { status: "DRAFT", sent_at: null });
+    await service.submitForApproval(c, { id, actor: {} });
+    expect(await one("SELECT loss_reason FROM quotation WHERE quotation_id = $1", [id])).toEqual({ loss_reason: null });
+
+    // One service of our own sold at its cost: the reason is asked as before.
+    const mixed = await quote([passedOn, { unit_price: 5000, unit_cost: 5000 }], { status: "DRAFT", sent_at: null });
+    await expect(service.submitForApproval(c, { id: mixed, actor: {} })).rejects.toMatchObject({ code: "LOSS_REASON_REQUIRED" });
   });
 });

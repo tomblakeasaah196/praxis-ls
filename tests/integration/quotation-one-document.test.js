@@ -92,7 +92,8 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
     }
     jest.restoreAllMocks();
     if (pool) await pool.end();
-  });
+    // What the suites before it left is drained too: more than 15 seconds of work at times.
+  }, 60000);
 
   /* ═══════════════════ 1. the proposal migration ════════════════════════ */
 

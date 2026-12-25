@@ -121,7 +121,7 @@ export function CashLineGrid({
                     />
                   )}
                   <p className="micro mt-0.5 flex flex-wrap items-center gap-1.5">
-                    {l.is_disbursement && <Pill tone="mute">{tr("Débours")}</Pill>}
+                    {l.is_disbursement && <Pill tone="mute">{tr("Disbursement")}</Pill>}
                     {l.costing_line_id && <Pill tone="blue">{tr("From the budget")}</Pill>}
                     {over && <Pill tone="bad">{tr("Over budget")}</Pill>}
                   </p>

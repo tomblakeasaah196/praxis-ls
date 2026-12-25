@@ -366,7 +366,7 @@ function LineRow({
     const label = (
       <>
         {l.label}
-        {l.is_disbursement ? <span className="ml-1 text-xs text-muted-foreground">({tr("débours")})</span> : null}
+        {l.is_disbursement ? <span className="ml-1 text-xs text-muted-foreground">({tr("disbursement")})</span> : null}
         {box ? <span className="ml-2">{box}</span> : null}
         {supplierVat > 0 ? (
           <span className="block text-xs text-muted-foreground">
@@ -460,12 +460,12 @@ function LineRow({
   // A catalogue charge keeps the catalogue's nature, as on the costing sheet
   // (E2E-09); only a line typed freely chooses.
   const nature = l.dictionary_item_id ? (
-    <span className="text-xs text-muted-foreground">{l.is_disbursement ? tr("Débours") : tr("Service")}</span>
+    <span className="text-xs text-muted-foreground">{l.is_disbursement ? tr("Disbursement") : tr("Service")}</span>
   ) : (
     <Checkbox
       checked={l.is_disbursement}
       onCheckedChange={(v) => onPatch({ is_disbursement: v, tax_code_id: v ? null : (l.tax_code_id ?? standardVat) })}
-      label={<span className="text-xs text-muted-foreground">{tr("Débours")}</span>}
+      label={<span className="text-xs text-muted-foreground">{tr("Disbursement")}</span>}
     />
   );
   const family = <FamilyPicker line={l} index={i} registry={registry} customs={customs} onNew={onNew} onPick={(heading) => onPatch({ client_heading: heading })} />;
@@ -596,7 +596,11 @@ export function Totals({ lines, currency, taxCodes, ownCost = 0, large = false }
         <p className="text-xs text-muted-foreground">{tv("The cost counts {{amount}} of our own costs, not billed.", { amount: money(ownCost, currency) })}</p>
       ) : null}
       {f.uncosted > 0 ? (
-        <p className="text-xs text-muted-foreground">{tv("{{count}} lines have no cost yet; they count as costing nothing.", { count: f.uncosted })}</p>
+        <p className="text-xs text-muted-foreground">
+          {f.uncosted === 1
+            ? tr("1 line has no cost yet; it counts as costing nothing.")
+            : tv("{{count}} lines have no cost yet; they count as costing nothing.", { count: f.uncosted })}
+        </p>
       ) : null}
     </div>
   );

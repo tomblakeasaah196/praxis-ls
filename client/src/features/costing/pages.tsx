@@ -900,7 +900,7 @@ function BulkCostSheet({
                     setRow(i, { is_disbursement: e.target.checked })
                   }
                 />
-                {tr("Débours")}
+                {tr("Disbursement")}
               </label>
               <Button
                 type="button"

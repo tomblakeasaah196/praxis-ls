@@ -138,7 +138,8 @@ async function summary(client, { docType, recordId, language = null }) {
 
   const extras = {};
   if (docType === "FINAL_INVOICE") {
-    if (data.status && data.status !== "DRAFT") extras.owed = await invoiceOwed(client, recordId);
+    // Nothing is owed on an invoice that still waits for its approval: no figure, not "0".
+    if (!data.draft) extras.owed = await invoiceOwed(client, recordId);
     extras.off_quotation = await offQuotation(client, recordId);
   }
 
@@ -189,7 +190,8 @@ async function summary(client, { docType, recordId, language = null }) {
     title: tpl.title,
     number: documentFacts.docNumber(data),
     status: data.status || null,
-    // A payslip of a payroll nobody validated: printed with a mark, never sent (PAY-42).
+    // A payslip of a payroll nobody validated, an invoice not posted yet: printed
+    // with a mark, never sent (PAY-42, E2E-92).
     draft: data.draft === true,
     // A contract prints in the language it was drafted in, whatever is picked.
     language: lang,

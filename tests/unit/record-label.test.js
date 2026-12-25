@@ -95,6 +95,25 @@ describe("the registry matches the schema", () => {
   });
 });
 
+/**
+ * An approver is asked about a record before it has its number. "Quotation
+ * 15a1cf6b is awaiting your approval" told them nothing (25 Dec 2026). The rows
+ * themselves are read in tests/integration/record-label.test.js.
+ */
+describe("a record that has no number yet", () => {
+  it.each(["invoice", "quotation", "costing", "transit_order", "delivery_note", "supplier_invoice"])("%s is called by who it is for", (type) => {
+    const entry = rl.REGISTRY[type];
+    expect(entry.draft).toMatch(/^'(for|from) ' \|\| /);
+    // The number alone, as soon as there is one.
+    expect(rl.buildSql(entry)).toContain(`COALESCE((${entry.label})::text, ${entry.draft})::text AS label`);
+  });
+
+  it.each(["quotation", "costing"])("%s for a prospect is named by the company that asked, then by the lead", (type) => {
+    const order = [...rl.REGISTRY[type].draft.matchAll(/NULLIF\((\w+\.\w+), ''\)/g)].map((m) => m[1]);
+    expect(order.slice(-4)).toEqual(["c.name", "q.requester_company", "l.company_name", "l.contact_name"]);
+  });
+});
+
 describe("parsing a reference", () => {
   it("splits a type and an id", () => {
     expect(rl.parseRef(`hr_query:${ID}`)).toEqual({ type: "hr_query", id: ID });

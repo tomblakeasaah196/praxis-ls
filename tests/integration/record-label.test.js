@@ -1,0 +1,92 @@
+"use strict";
+
+/**
+ * An alert names a record that has no number yet, against a real Postgres.
+ *
+ * "Quotation 15a1cf6b is awaiting your approval: 37,295,838 XAF." (found on the
+ * launch review, 25/12/2026): a quotation, an invoice and a costing are numbered
+ * late, so the person asked to approve one was given eight characters of an id.
+ * The unit suite checks that the registry's columns exist; this one reads real
+ * rows through its joins, because a wrong join answers with the wrong company
+ * and no error.
+ *
+ *   1. A CLIENT'S: the client's name and the file; its number once it has one.
+ *   2. A PROSPECT'S: the company that asked, else the lead, and the request.
+ *   3. NOBODY NAMED: nothing to say, so the caller keeps the short id.
+ *
+ * Everything happens inside one transaction that is rolled back. Needs
+ * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
+ * `migrations` job sets them; skipped otherwise, like this whole directory.
+ */
+const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
+const d = hasDb ? describe : describe.skip;
+
+d("a record with no number yet is named by who it is for (real Postgres)", () => {
+  const ENTITY = process.env.TEST_ENTITY_ID;
+  const labels = require("../../src/shared/notifications/record-label");
+  const tag = `${Date.now()}`.slice(-7);
+  let pool;
+  let c;
+  let client;
+  let file;
+  let lead;
+
+  const one = async (sql, params = []) => (await c.query(sql, params)).rows[0];
+  const says = async (type, id) => labels.describe(await labels.resolve(c, `${type}:${id}`));
+  const COSTING = "INSERT INTO costing (dossier_id, quote_request_id) VALUES ($1, $2) RETURNING costing_id";
+  const costing = async ({ on = null, asking = null }) => (await one(COSTING, [on, asking])).costing_id;
+  const numbered = (id, number) => c.query("UPDATE costing SET doc_number = $2 WHERE costing_id = $1", [id, number]);
+  const REQUEST = "INSERT INTO quote_request (lead_id, requester_company, public_ref) VALUES ($1, $2, $3) RETURNING quote_request_id";
+  const request = async (company, ref) => (await one(REQUEST, [lead, company, ref])).quote_request_id;
+
+  beforeAll(async () => {
+    const { Pool } = require("pg");
+    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+    c = await pool.connect();
+    await c.query("SET search_path = live, public");
+    await c.query("BEGIN");
+    client = (await one("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", [`Baobab ${tag}`])).client_id;
+    file = (
+      await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1, $2, $3, 'OPEN') RETURNING dossier_id", [`F-${tag}`, ENTITY, client])
+    ).dossier_id;
+    lead = (await one("INSERT INTO lead (company_name, contact_name, entity_id) VALUES ($1, 'Awa', $2) RETURNING lead_id", [`Lead ${tag}`, ENTITY])).lead_id;
+  });
+  afterAll(async () => {
+    if (c) {
+      await c.query("ROLLBACK");
+      c.release();
+    }
+    if (pool) await pool.end();
+  });
+
+  test("a client's costing, quotation and invoice say the client", async () => {
+    const priced = await costing({ on: file });
+    expect(await says("costing", priced)).toBe(`for Baobab ${tag}, F-${tag}`);
+    await numbered(priced, `CST-${tag}`);
+    expect(await says("costing", priced)).toBe(`CST-${tag}, Baobab ${tag}`);
+    const quoted = await one("INSERT INTO quotation (entity_id, client_id, status) VALUES ($1, $2, 'DRAFT') RETURNING quotation_id", [ENTITY, client]);
+    expect(await says("quotation", quoted.quotation_id)).toBe(`for Baobab ${tag}`);
+    const billed = await one("INSERT INTO invoice (entity_id, client_id, dossier_id, type) VALUES ($1, $2, $3, 'FINAL') RETURNING invoice_id", [
+      ENTITY,
+      client,
+      file,
+    ]);
+    expect(await says("invoice", billed.invoice_id)).toBe(`for Baobab ${tag}, F-${tag}`);
+  });
+
+  test("a prospect's say the company that asked, else the lead", async () => {
+    const asked = await request(`Asked ${tag}`, `SQ-${tag}`);
+    const priced = await costing({ asking: asked });
+    expect(await says("costing", priced)).toBe(`for Asked ${tag}, SQ-${tag}`);
+    await numbered(priced, `CST2-${tag}`);
+    expect(await says("costing", priced)).toBe(`CST2-${tag}, Asked ${tag}`);
+    expect(await says("costing", await costing({ asking: await request(null, `SQ2-${tag}`) }))).toBe(`for Lead ${tag}, SQ2-${tag}`);
+    const quote = "INSERT INTO quotation (entity_id, lead_id, quote_request_id, status) VALUES ($1, $2, $3, 'DRAFT') RETURNING quotation_id";
+    expect(await says("quotation", (await one(quote, [ENTITY, lead, asked])).quotation_id)).toBe(`for Asked ${tag}, SQ-${tag}`);
+    expect(await says("quotation", (await one(quote, [ENTITY, lead, null])).quotation_id)).toBe(`for Lead ${tag}`);
+  });
+
+  test("nobody named: nothing to say, and the alert keeps the short id", async () => {
+    expect(await labels.resolve(c, `costing:${await costing({})}`)).toBeNull();
+  });
+});
