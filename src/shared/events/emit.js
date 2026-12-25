@@ -264,7 +264,7 @@ async function emitEvent(client, e) {
          JOIN role r       ON r.role_id  = ur.role_id
         WHERE r.code = ANY($5::text[])
           AND u.status = 'ACTIVE'`,
-      [key, title, body, e.entityRef || null, WATCHER_ROLE_CODES, category, fr.title, fr.body],
+      [key, title, body, e.entityRef || null, WATCHER_ROLE_CODES, category, fr.title_fr, fr.body_fr],
     );
   }
 

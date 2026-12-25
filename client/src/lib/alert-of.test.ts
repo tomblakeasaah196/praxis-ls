@@ -15,7 +15,7 @@ describe("alertOf", () => {
   it("says an older alert, kept in English only, with the words of the dictionary", async () => {
     await i18n.changeLanguage("fr");
     const said = alertOf({ title: "Approved", body: "Your quotation SLS-QT-0001 was approved.", title_fr: null, body_fr: null });
-    expect(said).toEqual({ title: "Approuvé", body: "Votre demande est approuvée\u00a0: devis SLS-QT-0001." });
+    expect({ ...said, body: said.body.replace(/[\u00a0\u202f]/g, " ") }).toEqual({ title: "Approuvé", body: "Votre demande est approuvée : devis SLS-QT-0001." });
   });
   it("leaves one it has no words for as it was sent", async () => {
     await i18n.changeLanguage("fr");

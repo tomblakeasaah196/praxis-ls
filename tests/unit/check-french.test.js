@@ -340,6 +340,12 @@ describe("what an alert says", () => {
   const server = (source, file = "src/modules/x/x.service.js") => scanServer({ root: ROOT, french, sources: { [path.join(ROOT, file)]: source } }).map((f) => f.text);
   const alert = (title, body) => server(`notify(client, { eventTypeKey: "x.y", title: ${title}, body: ${body} });`);
 
+  it("leaves alone the French it is kept with, and still reads the English beside it", () => {
+    const kept = (fr) => server(`notify(client, { eventTypeKey: "x.y", title: "New enquiry", body: "It is late.", fr: ${fr} });`);
+    expect(kept(`{ title: "Nouvelle demande", body: "Elle est en retard." }`)).toEqual(["New enquiry"]);
+    expect(kept(`words || (late ? { title: "Nouvelle demande", body: "Elle est en retard." } : null)`)).toEqual(["New enquiry"]);
+  });
+
   it("needs the French of its title and of its line", () => {
     expect(alert(`"New lead"`, "`From ${row.name}`")).toEqual([]);
     expect(alert(`"New enquiry"`, "`Sent by ${row.name}`")).toEqual(["New enquiry", "Sent by {{name}}"]);

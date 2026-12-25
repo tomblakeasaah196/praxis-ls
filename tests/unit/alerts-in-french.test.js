@@ -184,10 +184,10 @@ describe("a security-critical change, told to the watchers", () => {
 
   it("says what, who and which", () => {
     expect(criticalFrench("role.changed", { ref: "f64ba62b", by: "Awa Ndiaye" })).toEqual({
-      title: "Changement de sécurité important\u00a0: rôle modifié",
-      body: "Rôle modifié par Awa Ndiaye (réf. f64ba62b)",
+      title_fr: "Changement de sécurité important\u00a0: rôle modifié",
+      body_fr: "Rôle modifié par Awa Ndiaye (réf. f64ba62b)",
     });
-    expect(criticalFrench("no.such.event")).toEqual({ title: null, body: null });
+    expect(criticalFrench("no.such.event")).toEqual({ title_fr: null, body_fr: null });
   });
 });
 

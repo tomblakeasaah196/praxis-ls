@@ -25,14 +25,14 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 /**
  * @param {string} key          the event
  * @param {{ ref?: string|null, by?: string|null }} [facts]  the record's short id, and who did it
- * @returns {{ title: string|null, body: string|null }}
+ * @returns {{ title_fr: string|null, body_fr: string|null }}
  */
 function criticalFrench(key, { ref = null, by = null } = {}) {
   const words = CRITICAL_FR[key];
-  if (!words) return { title: null, body: null };
+  if (!words) return { title_fr: null, body_fr: null };
   return {
-    title: `Changement de sécurité important\u00a0: ${words}`,
-    body: `${capital(words)}${by ? ` par ${by}` : ""}${ref ? ` (réf. ${ref})` : ""}`,
+    title_fr: `Changement de sécurité important\u00a0: ${words}`,
+    body_fr: `${capital(words)}${by ? ` par ${by}` : ""}${ref ? ` (réf. ${ref})` : ""}`,
   };
 }
 
