@@ -255,14 +255,14 @@ function wordsWithUnit(body, unit, lang) {
   return `${body} ${body === body.toUpperCase() ? de.toUpperCase() : de}${unit}`;
 }
 
-/** Section block rendering the amount in words, e.g. "ARRÊTÉE … À LA SOMME DE". */
-function wordsBlock(amount, ccy, cfg = {}, decimals = 2) {
+/** Section block rendering the amount in words, e.g. "ARRÊTÉE … À LA SOMME DE". `title` names the paper, in both languages. */
+function wordsBlock(amount, ccy, cfg = {}, decimals = 2, title = { fr: "Arrêtée la présente à la somme de :", en: "Amount in words" }) {
   const lang = cfg.language === "fr" ? "fr" : "en";
   const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
   const unit = (cur && cur.symbol) || ccy || "XAF";
   const text = wordsWithUnit(words(amount, lang, decimals), unit, lang);
   return section(
-    { fr: "Arrêtée la présente à la somme de :", en: "Amount in words" },
+    title,
     `<div class="box"><strong>${esc(text)}</strong></div>`,
     cfg,
   );

@@ -72,13 +72,19 @@ describe("an invoice and a credit note", () => {
   };
 
   test.each([
-    ["FINAL_INVOICE", "en", 1, ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total"]],
-    ["FINAL_INVOICE", "fr", 1, ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC"]],
-    ["CREDIT_NOTE", "en", -1, ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit total"]],
-    ["CREDIT_NOTE", "fr", -1, ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC"]],
-  ])("%s (%s) shows every part of its total", (docType, language, sign, words) => {
+    ["FINAL_INVOICE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total"]],
+    ["FINAL_INVOICE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC"]],
+    ["CREDIT_NOTE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit total"]],
+    ["CREDIT_NOTE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC"]],
+  ])("%s (%s) shows every part of its total", (docType, language, words) => {
     const rows = totals(docType, language, WHOLE);
-    expect(rows).toEqual(words.map((w, i) => [w, sign * [10000, 1925, 20000, 31925][i]]));
+    expect(rows).toEqual(words.map((w, i) => [w, [10000, 1925, 20000, 31925][i]]));
+  });
+
+  /** Its lines read 50,000 and its totals -50,000: one sign, the one the screen and the email use. */
+  test.each(["en", "fr"])("a credit note prints no minus sign, in its lines or its totals (%s)", (language) => {
+    const { sampleData } = registry.get("CREDIT_NOTE");
+    expect(text(print(registry.get("CREDIT_NOTE"), language, { ...sampleData, ...WHOLE }))).not.toMatch(/[-−]\s?\d[\d ]*XAF/);
   });
 
   test("with nothing paid for the client there is no such row", () => {
@@ -95,17 +101,13 @@ describe("an invoice and a credit note", () => {
   });
 });
 
-/** A credit note lists its charges one by one: each is worded in the sheet's language, whatever language Finance typed it in. */
-describe("a charge from the catalogue", () => {
-  const { sampleData, build } = registry.get("CREDIT_NOTE");
-  const names = { dictionary_label_en: "File Opening", dictionary_label_fr: "Ouverture de Dossier" };
-  const lines = ["File Opening", "Weekend release"].map((label) => ({ ...sampleData.lines[0], label, ...names }));
-
-  test.each([["en", "File Opening"], ["fr", "Ouverture de Dossier"]])("is named in the language of the page (%s), and words typed by hand stay as typed", (language, name) => {
-    const page = text(build({ ...sampleData, lines }, cfg(language), ENTITY, null));
-    expect(page.split(name).length - 1).toBe(1);
-    expect(page).toContain("Weekend release");
-  });
+/** The client reads one family on the invoice and must find it, by the same name, on the note that corrects it. */
+test.each([["en", "Freight & Carrier Charges"], ["fr", "Fret et Frais du Transporteur"]])("a credit note names the family of its charge, as the invoice does (%s)", (language, family) => {
+  for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) {
+    const { sampleData, build } = registry.get(docType);
+    const page = text(build(sampleData, cfg(language), ENTITY, null));
+    expect([docType, page.includes(family), page.includes(sampleData.lines[0].label)]).toEqual([docType, true, false]);
+  }
 });
 
 describe("the amounts", () => {
