@@ -1048,7 +1048,7 @@ n'apparaît jamais dans le journal d'audit.
 | **New Note** (« Nouvelle note ») | Commence une note vierge, curseur dedans |
 | **All Notes** (« Toutes les notes ») / **Starred Lines** (« Lignes étoilées ») | Vos notes, ou toutes les lignes que vous avez étoilées dans vos notes |
 | **Search your notes** (« Rechercher dans vos notes ») | Trouve une note par n'importe quel mot |
-| La liste | Elle se classe toute seule : vos notes étoilées d'abord, puis **Today** (« Aujourd'hui »), **This Week** (« Cette semaine »), et un groupe par mois. Une note avec des cases à cocher indique combien sont faites, par exemple *1 of 3 done* |
+| La liste | Elle se classe toute seule : vos notes étoilées d'abord, puis **Today** (« Aujourd'hui »), **This Week** (« Cette semaine »), et un groupe par mois. Une note avec des cases à cocher indique combien sont faites, par exemple *1 of 3 done*. Une horloge signale une note avec un rappel |
 | **Recently Deleted** (« Supprimées récemment ») | Ce que vous avez supprimé ces 30 derniers jours |
 | La note | Son titre et son texte |
 | La ligne sous la note | **Star This Line** (« Marquer cette ligne d'une étoile »), **Tick Box** (« Case à cocher »), **Bullets** (« Puces »), **Heading** (« Intertitre »), **Bold** (« Gras ») et **Highlight** (« Surligner »), puis ce que Praxis peut faire de votre texte : **Make a Task** (« Créer une tâche »), **Speak** (« Dicter ») et **Tidy Up** (« Mettre au propre ») |
@@ -1057,6 +1057,8 @@ n'apparaît jamais dans le journal d'audit.
 | **Saved** (« Enregistré ») | Votre note est en sécurité. Il n'y a pas de bouton pour enregistrer : elle s'enregistre toute seule pendant que vous écrivez |
 
 Vos notes sont les mêmes sur votre ordinateur et votre téléphone, et les mêmes en LIVE et en TEST.
+
+[Vidéo : My Notes du début à la fin](video:nt1-my-notes@00:00)
 
 ### Écrire une note {#ws-notes-write}
 
@@ -1071,7 +1073,12 @@ Rouvrez My Notes dans les 30 minutes et la note que vous écriviez est là : un 
 premier. Passé ce délai, il s'ouvre sur une note vierge. Une note sans rien dedans n'est pas conservée.
 
 Pour que la fenêtre ne vous gêne pas, faites-la glisser par sa barre du haut, ou redimensionnez-la par son coin en
-bas à droite. Elle s'ouvre là où vous l'avez laissée. **Open Full Page** (« Ouvrir en pleine page ») affiche My Notes dans [My Workspace](/workspace/notes), avec plus de place.
+bas à droite. Elle s'ouvre là où vous l'avez laissée. Au clavier, appuyez sur `Tab` jusqu'à ce que son nom soit
+encadré, puis utilisez les flèches. **Open Full Page** (« Ouvrir en pleine page ») affiche My Notes dans [My Workspace](/workspace/notes), avec plus de place.
+
+[Vidéo : ouvrir My Notes et écrire](video:nt1-my-notes@00:38)
+
+[Vidéo : déplacer la fenêtre et changer sa taille](video:nt1-my-notes@01:05)
 
 ### Marquer l'essentiel d'une étoile {#ws-notes-star}
 
@@ -1086,12 +1093,24 @@ Appuyez de nouveau sur l'étoile pour la retirer.
 
 ![Les lignes que vous avez étoilées, dans toutes vos notes](shot:ws-notes-starred)
 
+[Vidéo : marquer une ligne d'une étoile](video:nt1-my-notes@02:14)
+
+[Vidéo : toutes vos lignes étoilées](video:nt1-my-notes@08:08)
+
 ### Faire une liste de choses à faire {#ws-notes-tick}
 
 1. Appuyez sur **Tick Box** (« Case à cocher »), ou tapez `[ ]` et une espace en début de ligne.
 2. Écrivez ce qu'il faut faire, puis appuyez sur `Enter` pour la suivante. Appuyez sur `Enter` dans une case vide
    pour arrêter.
 3. Appuyez sur une case pour la cocher. La ligne est barrée.
+
+En début de ligne, quelques signes et une espace la mettent en forme pendant que vous écrivez : `-` commence une
+liste, `1.` une liste numérotée et `##` un intertitre. Dans une liste, `Tab` place une ligne sous la précédente, et
+`Shift+Tab` la ramène.
+
+[Vidéo : une liste avec des cases à cocher](video:nt1-my-notes@02:28)
+
+[Vidéo : des listes avec un signe et un espace](video:nt1-my-notes@09:46)
 
 ### Prendre des notes sur une réunion ou un dossier {#ws-notes-link}
 
@@ -1114,6 +1133,10 @@ Un lien ne partage pas la note. Les liens ne sont proposés qu'en LIVE, car les 
 
 ![Une note sur un appel et un dossier d'opérations](shot:ws-notes-link)
 
+[Vidéo : les notes d'une réunion](video:nt1-my-notes@01:46)
+
+[Vidéo : une note sur un dossier](video:nt1-my-notes@06:33)
+
 ### Transformer une ligne en tâche {#ws-notes-task needs="MOD-00A create"}
 
 1. Placez le curseur sur la ligne, puis appuyez sur **Make a Task** (« Créer une tâche »).
@@ -1124,6 +1147,8 @@ Un lien ne partage pas la note. Les liens ne sont proposés qu'en LIVE, car les 
 La ligne indique alors où en est la tâche, par exemple *To Do* (« À faire »), et elle change en même temps qu'elle.
 Appuyez dessus pour ouvrir la tâche. La personne qui fait la tâche voit la tâche, jamais votre note.
 
+[Vidéo : d'une ligne à une tâche](video:nt1-my-notes@04:44)
+
 ### Recevoir un rappel {#ws-notes-remind}
 
 1. Appuyez sur **Note Actions**, puis sur **Remind Me…** (« Me le rappeler… »).
@@ -1131,9 +1156,12 @@ Appuyez dessus pour ouvrir la tâche. La personne qui fait la tâche voit la tâ
    (« Lundi à 8:00 »). Pour un autre moment, remplissez **Another Time** (« À un autre moment ») et appuyez sur **Set
    Reminder**.
 
-À l'heure dite, la cloche et votre téléphone affichent le nom de la note ; appuyez dessus pour l'ouvrir. L'e-mail
+L'heure s'affiche sous le titre de la note. À l'heure dite, la cloche affiche le nom de la note, et votre téléphone
+aussi si vous y avez autorisé les notifications ; appuyez dessus pour l'ouvrir. L'e-mail
 envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, rouvrez **Remind Me…** et appuyez sur
 **Remove Reminder** (« Supprimer le rappel »).
+
+[Vidéo : se faire rappeler une note](video:nt1-my-notes@07:21)
 
 ### Envoyer une note ou la télécharger {#ws-notes-send}
 
@@ -1149,6 +1177,10 @@ parvient pas.
 **Download as PDF** (« Télécharger en PDF ») produit une page à l'en-tête de votre entreprise, à classer ou à
 imprimer.
 
+[Vidéo : envoyer une note](video:nt1-my-notes@05:35)
+
+[Vidéo : une note en PDF](video:nt1-my-notes@06:14)
+
 ### Dicter au lieu d'écrire {#ws-notes-speak}
 
 1. Placez le curseur là où le texte doit aller, et appuyez sur **Speak** (« Dicter »). La première fois, autorisez le
@@ -1158,6 +1190,8 @@ imprimer.
 
 L'enregistrement est transformé en texte et n'est pas conservé. **Speak** et **Tidy Up** ne s'affichent que si votre
 entreprise a activé l'IA Praxis.
+
+[Vidéo : dicter une note](video:nt1-my-notes@02:55)
 
 ### Laisser l'IA Praxis mettre une note au propre {#ws-notes-tidy}
 
@@ -1176,6 +1210,8 @@ Après **Keep**, votre texte reste disponible 30 jours : appuyez sur **Note Acti
 
 ![Une note mise au propre par l'IA Praxis](shot:ws-notes-tidy)
 
+[Vidéo : mettre une note au propre](video:nt1-my-notes@03:56)
+
 ### Interroger l'IA Praxis sur vos notes {#ws-notes-ask}
 
 Appuyez sur **Ask Praxis AI About My Notes** (« Interroger l'IA Praxis sur mes notes ») sous la liste, terminez la
@@ -1185,12 +1221,18 @@ celles de personne d'autre, et dit de quelle note vient la réponse.
 > **Important:** Vos notes et les réponses restent à vous. La question elle-même peut être lue par les
 > administrateurs qui suivent l'utilisation de l'IA Praxis, comme toute question que vous lui posez.
 
+[Vidéo : interroger l'IA Praxis sur vos notes](video:nt1-my-notes@08:18)
+
 ### Sur un téléphone {#ws-notes-phone}
 
 My Notes prend tout l'écran. Appuyez sur la flèche en haut à gauche pour voir la liste de vos notes, et sur la croix
 en haut à droite pour revenir à ce que vous faisiez.
 
 ![My Notes sur un téléphone](shot:ws-notes-phone)
+
+[Vidéo : My Notes sur un téléphone](video:nt1-my-notes@08:42)
+
+[Vidéo : écrire sans connexion](video:nt1-my-notes@09:11)
 
 ### Supprimer une note ou la récupérer {#ws-notes-delete}
 
@@ -1205,6 +1247,8 @@ en haut à droite pour revenir à ce que vous faisiez.
 
 Quand quelqu'un quitte l'entreprise, ses notes sont verrouillées avec son compte et effacées 90 jours plus tard.
 Personne ne les lit entre-temps.
+
+[Vidéo : supprimer une note et la récupérer](video:nt1-my-notes@09:53)
 
 #### Messages que vous pouvez voir
 
@@ -2843,7 +2887,6 @@ fonction est désactivée.
 - [Verrouiller l'écran](#gs-lock-screen) : déverrouiller avec votre clé d'accès, votre PIN ou votre mot de
   passe.
 - [Notifications](#ws-notifications) : là où un changement de votre sécurité est signalé.
-
 
 ```legend ws-monitor
 1: Le flux de travail Pilotage

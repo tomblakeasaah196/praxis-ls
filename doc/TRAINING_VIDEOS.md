@@ -32,6 +32,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Empower, part 2: Recruter et former (New Vacancy, the Board, a candidate's page, Schedule Interview, Hire, Talent Pool, Training & SOPs with a session marked on a phone, Who Is Current, Procedures, Onboarding and Succession Plans) | `emp2-hiring-and-training.js` | Filmed 23/12/2026, 5:57, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Hiring and Training chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Empower, part 3: Temps et discipline (Attendance this morning, Clock-In Rules, the history and a day corrected, House Rules, a leave request and Leave Settings, the same on the Managing Director's phone, a query, its answer and the decision) | `emp3-time-and-conduct.js` | Filmed 23/12/2026, one shot again on 24/12/2026, 6:20, 11 chapters; manifest in `doc/manual/videos/`, 19 moments in the Time and Conduct chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Empower, part 4: Paie et évaluations (Payroll, its Rates, a month prepared, checked and submitted, the Pay List and Request Payment, a paid payslip corrected, Deductions with an approval on a phone, a round of appraisals, a review rated, a disagreement and a reward) | `emp4-pay-and-performance.js` | Filmed 23/12/2026, four shots again on 24/12/2026, 5:34, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Pay and Performance chapter; for JBS Praxis to upload in Help Videos (§5) |
+| My Notes: Mes notes (the notebook over any screen, a meeting's note, stars and boxes to tick, Speak with a man's voice dictating, Tidy Up, a line made into a task and seen by the colleague who does it, Send Note and the PDF, a note about a file, Remind Me and the bell, Starred Lines, search and Ask Praxis AI, the phone with no network, Recently Deleted) | `nt1-my-notes.js` | Filmed 25/12/2026, 10:50, 13 chapters; manifest in `doc/manual/videos/`, 19 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -96,12 +97,23 @@ phone segment** (about 40 seconds), showing what its chapter pictures on a phone
 bottom bar, part 2 his sign-in with a code.
 
 **The voice.** The narrator is French: Kokoro's `ff_siwis`, the only French voice Kokoro has (a
-woman), at speed 0.95 (about 155 words a minute). **The application stays in English on purpose**, so
+woman), at speed 0.95 (about 155 words a minute). **The screens of a video are in English on purpose** (Praxis
+itself is in French for whoever chooses it, since #1065: never say that it "stays in English"), so
 every name a viewer must find on the screen is spoken in English: anything between « and » in a line's
 `fr` is read by the English voice (`bf_emma`), joined to the French with a breath, so a viewer hears
 "Appuyez sur *Sign In*" with Sign In pronounced as the screen spells it. `SAID` in `make.js` says how
 an English name is read (initials spelled, TEST read as a word, LIVE as the adjective). The words in
 « » are shown in the French transcript with their guillemets and in the English subtitle in quotes.
+
+**The main buttons are named in French too**, the first time each is pressed, as the French guide does: "«Speak»,
+“Dicter” en français". The French name comes from `client/src/lib/i18n-dict.ts`, in curly quotes so that the French
+voice reads it. Only the few buttons the video is about: naming every one twice would slow it down. Welcome says
+that the screens are in English and that everything is in the same place in French.
+
+**A second voice.** A line with `voice: { lang, name }` is said by a person in the scene, whole, in that voice:
+somebody dictating. Brice's is Kokoro's `bm_george`; a voice file kept outside the project is found through
+`VIDEO_VOICES=<its folder>` (`narrate.py`), and no voice file is ever committed. A shot with `microphone: true` has a microphone that hears that line, and `microphone: "ask"`
+shows the browser's question first, drawn by `film.js`, because a headless browser has none.
 
 **The script.** Present tense, plain words, one fact a sentence, about 20 words at most, "vous". It
 follows a named person doing real work. Buttons, tabs and fields are named exactly as the screen reads
@@ -213,6 +225,8 @@ a line that only points never costs a take), `tour` and `mailPage` (the invitati
 ```bash
 export PRAXIS_CHROMIUM=/opt/pw-browsers/chromium VIDEO_PYTHON=~/.video-venv/bin/python VIDEO_OUT=/tmp/video/<scene>
 node scripts/video/make.js <scene> script      # read it: French and English, with a word count
+node scripts/ai/sync-actions.js --tenant=<slug>    # a fresh copy only: without it Praxis AI cannot use what the code gained since
+node scripts/video/make.js <scene> rehearse     # every move with no voice and no film, one picture a line: do it before the first filming
 node scripts/video/make.js <scene> narrate     # cached by text: only changed lines are spoken again
 node scripts/video/make.js <scene> film        # or --only=c03s01,c04s02 to refilm some shots
 node scripts/video/make.js <scene> assemble    # the MP4, two .srt, two .vtt, the poster and the manifest
@@ -796,7 +810,7 @@ Asked for a training or introduction video ("make the finance video", "make the 
 the tooling in `scripts/video/`, the invented cast, how to stand up a throwaway filming copy, the
 pitfalls met and where the work stands. The short version:
 
-- **French narration, English subtitles, and the application stays in English.** The voice says every
+- **French narration, English subtitles, and the screens in English.** The voice says every
   button and menu name in English (between « » in a line's `fr`), exactly as the screen reads it.
 - **Never film a deployed site or a real tenant**, and never put a real person on screen: the cast is
   invented (`scripts/video/cast.js`). `scripts/video/ground.js` refuses anything but a development

@@ -171,35 +171,35 @@
   },
   "ws-notes-link": {
     "spec": "ed4c291cb4a009b3",
-    "source": "dcc329de35cc52fd",
+    "source": "3a0b095406b8d822",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-phone": {
     "spec": "c266b2c0e1eb13ab",
-    "source": "38615ee1b1645eaa",
+    "source": "963967618cbe07b3",
     "devices": [
       "phone"
     ]
   },
   "ws-notes-starred": {
     "spec": "a7e0044ceb10d35e",
-    "source": "dcc329de35cc52fd",
+    "source": "3a0b095406b8d822",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-tidy": {
     "spec": "7fe35c51050d082e",
-    "source": "dcc329de35cc52fd",
+    "source": "3a0b095406b8d822",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-window": {
     "spec": "ec757bb650908a71",
-    "source": "706755e6352b287a",
+    "source": "28f8fdc2eac189da",
     "devices": [
       "desktop"
     ]

@@ -830,3 +830,42 @@ describe("the Settings & Admin video's ground", () => {
     expect(scene).toMatch(/ground\.resetSettingsTakes\(/);
   });
 });
+
+describe("the My Notes video", () => {
+  const notes = require("../../scripts/video/notes-ai");
+  const { planOf: plan } = require("../../scripts/video/make");
+  const { microphoneArgs } = require("../../scripts/video/film");
+  const scene = plan(require("../../scripts/video/scenes/nt1-my-notes"));
+
+  it("hands back, from the microphone, exactly the words the viewer heard", () => {
+    const said = scene.shots.flatMap((s) => s.lines.filter((l) => l.voice).map((l) => l.speech));
+    expect(said).toEqual([notes.SPOKEN.meeting, notes.SPOKEN.visit]);
+    for (const s of scene.shots.filter((x) => x.microphone)) expect(s.lines.filter((l) => l.voice)).toHaveLength(1);
+  });
+
+  it("gives a shot with a microphone a browser that hears its own spoken line", () => {
+    const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "voice-"));
+    const shot = { id: "c01s01", lines: [{ id: "c01s01l01" }, { id: "c01s01l02", voice: { lang: "en", name: "x" } }] };
+    expect(() => microphoneArgs(shot, dir)).toThrow(/run the narrate step/);
+    fs.writeFileSync(path.join(dir, "c01s01l02.wav"), "");
+    expect(microphoneArgs(shot, dir).join(" ")).toContain("c01s01l02.wav%noloop");
+    expect(() => microphoneArgs({ id: "c01s02", lines: [{ id: "a" }] }, dir)).toThrow(/exactly one of its lines/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("tidies the note typed on camera within the product's own rules: nothing left out, nothing added", () => {
+    const rules = require("../../src/modules/dashboard/notes/notes.tidy.rules");
+    const { myNote } = require("../../packages/shared");
+    const doc = myNote.cleanDoc({ type: "doc", content: notes.HURRIED.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) });
+    const lines = rules.linesOf(doc);
+    const messages = [{ role: "system", content: rules.systemPrompt("en") }, { role: "user", content: rules.userPrompt({ title: "", lines }) }];
+    expect(notes.isTidy(messages)).toBe(true);
+    const out = JSON.stringify(rules.apply({ title: "", doc }, notes.tidy(messages)));
+    for (const s of notes.TIDIED.sections) for (const l of s.lines) expect(out).toContain(l.text);
+    for (const typed of notes.HURRIED) expect(out).not.toContain(typed);
+  });
+
+  it("lays its own point of the story before every shot that opens the product", () => {
+    for (const s of scene.shots.filter((x) => x.kind !== "card")) expect([s.id, typeof s.ground]).toEqual([s.id, "function"]);
+  });
+});

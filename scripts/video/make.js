@@ -5,6 +5,7 @@
  *
  *   node scripts/video/make.js <scene> script               print the narration, chapter by chapter, in French and English
  *   node scripts/video/make.js <scene> prepare              the ground a scene films on: branding, company, cast (its `prepare`)
+ *   node scripts/video/make.js <scene> rehearse [--only=...]   every shot's moves with no voice and no film, one picture a line in <out>/rehearsal
  *   node scripts/video/make.js <scene> narrate              the French voice for every line (cached by text)
  *   node scripts/video/make.js <scene> film [--only=c03s01,c04s02]   record the shots
  *   node scripts/video/make.js <scene> assemble             cards, subtitles, chapters, sound: the MP4 and its two .srt files,
@@ -85,7 +86,7 @@ function printScript(plan) {
     console.warn(`\n[${shot.id} · ${where}]`);
     for (const l of shot.lines) {
       words += l.speech.replace(/[«»]/g, "").split(/\s+/).length;
-      console.warn(`- ${l.fr.replace(/\|/g, "")}\n    ${l.en.replace(/\|/g, "")}`);
+      console.warn(`- ${l.fr.replace(/\|/g, " ")}\n    ${l.en.replace(/\| ?/g, " ")}`);
     }
   }
   console.warn(`\n${words} French words, about ${(words / 150).toFixed(1)} minutes at 150 words a minute (measure it with the narrate step).`);
@@ -113,17 +114,18 @@ async function main() {
     const lines = path.join(out, "lines.json");
     fs.writeFileSync(lines, JSON.stringify({
       voices: { fr: "ff_siwis", en: "bf_emma", ...(plan.voices || {}) }, speed: plan.speed || 0.95,
-      lines: plan.shots.flatMap((s) => s.lines.map((l) => ({ id: l.id, speech: l.speech }))),
+      lines: plan.shots.flatMap((s) => s.lines.map((l) => ({ id: l.id, speech: l.speech, ...(l.voice ? { voice: l.voice } : {}) }))),
     }, null, 1));
     execFileSync(python, [path.join(__dirname, "narrate.py"), "speak", lines, audioDir], { stdio: "inherit" });
   }
-  const durations = JSON.parse(fs.readFileSync(path.join(audioDir, "durations.json"), "utf8"));
+  const rehearse = step === "rehearse";
+  const durations = rehearse ? Object.fromEntries(plan.shots.flatMap((s) => s.lines.map((l) => [l.id, 5]))) : JSON.parse(fs.readFileSync(path.join(audioDir, "durations.json"), "utf8"));
   for (const s of plan.shots) for (const l of s.lines) {
     if (!(l.id in durations)) throw new Error(`No narration for ${l.id}: run the narrate step.`);
     l.duration = durations[l.id];
   }
 
-  if (steps.includes("film")) {
+  if (rehearse || steps.includes("film")) {
     const { config } = require("../../src/config/env");
     const cast = require("./cast");
     const ground = require("./ground");
@@ -141,6 +143,8 @@ async function main() {
       password: ground.PASSWORD,
       emailOf: (key) => emails[key],
       only: only ? new Set(only.slice(7).split(",")) : null,
+      audioDir,
+      rehearse,
     });
   }
 
@@ -156,4 +160,4 @@ async function main() {
 
 module.exports = { speechOf, planOf, SAID };
 
-if (require.main === module) main().then(() => process.exit(0), (err) => { console.error(err.stack || err.message); process.exit(1); });
+if (require.main === module) main().then(() => process.exit(process.exitCode || 0), (err) => { console.error(err.stack || err.message); process.exit(1); });

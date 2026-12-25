@@ -71,6 +71,33 @@ const TOUCH_GATE = `(() => {
 })();`;
 
 /**
+ * The browser's own question before a page may use the microphone. It belongs to the browser and not to the page,
+ * so a headless one never draws it, and it is where a person stops the first time. For a shot with
+ * `microphone: "ask"` it is drawn where Chrome puts it, in Chrome's words, and the microphone waits for its answer.
+ */
+const MIC_QUESTION = `(() => {
+  const media = navigator.mediaDevices;
+  if (!media) return;
+  const real = media.getUserMedia.bind(media);
+  let asked = false;
+  media.getUserMedia = async (want) => {
+    if (!asked) await new Promise((yes) => {
+      asked = true;
+      const box = document.createElement("div");
+      box.setAttribute("role", "group");
+      Object.assign(box.style, { position: "fixed", left: "96px", top: "8px", width: "330px", zIndex: "2147483000", background: "#fff", color: "#1f1f1f",
+        borderRadius: "14px", padding: "18px", boxShadow: "0 8px 34px rgba(0,0,0,.34)", font: "14px/1.45 'Segoe UI', system-ui, sans-serif", pointerEvents: "auto" });
+      box.innerHTML = '<div style="font-size:15px;font-weight:600;margin-bottom:12px">' + location.hostname + ' wants to</div>'
+        + '<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#444" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Use your microphones</div>'
+        + ["Allow while visiting the site", "Allow this time", "Never allow"].map((t) => '<button type="button" style="display:block;width:100%;height:38px;margin-top:8px;border:0;border-radius:19px;background:#d3e3fd;color:#041e49;font:inherit;font-weight:600">' + t + '</button>').join("");
+      box.querySelector("button").addEventListener("click", () => { box.remove(); yes(); });
+      document.body.appendChild(box);
+    });
+    return real(want);
+  };
+})();`;
+
+/**
  * The browser's clock moved to `iso` when the shot opens, and running from there: a scene filmed over a dated
  * sample (the morning of 1 December, a punch still open) reads the day the sample was written for, however late
  * it is filmed. Only the browser's Date moves; timers and the camera keep real time, and the server keeps its own
@@ -163,8 +190,22 @@ function hands(page, { phone, origin }) {
  * Chromium for filming. The app runs on this machine, but every address on screen must read as the
  * tenant's own (smartls.praxisls.com), never localhost: Chromium sends that host to the local server.
  */
-async function browserFor(origin, port) {
-  return launch({ args: localArgs(origin, port) });
+async function browserFor(origin, port, args = []) {
+  return launch({ args: [...localArgs(origin, port), ...args] });
+}
+
+const FAKE_MICROPHONE = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"];
+/**
+ * A shot in which a person speaks into the microphone (`microphone: true`) gets a browser of its own whose
+ * microphone hears that person: the recording of the shot's one line in another voice than the narrator's
+ * (narrate.py). What the app records is then what the viewer hears. Played once, and silence after it.
+ */
+function microphoneArgs(shot, audioDir) {
+  const said = shot.lines.filter((l) => l.voice);
+  if (said.length !== 1) throw new Error(`${shot.id} has a microphone: exactly one of its lines needs a \`voice\`, the one spoken into it.`);
+  const wav = path.join(audioDir, `${said[0].id}.wav`);
+  if (!fs.existsSync(wav)) throw new Error(`${wav} is missing: run the narrate step.`);
+  return [...FAKE_MICROPHONE, `--use-file-for-fake-audio-capture=${wav}%noloop`];
 }
 
 /** Answer what opens by itself over a first screen, as a person would before a demonstration. */
@@ -239,9 +280,11 @@ async function quietApi(page, { still = 1500, max = 8000 } = {}) {
  * { id, duration, before, do, after, hold }. A shot with no `as` is filmed signed out (a sign-in
  * shown on camera). `env: "sandbox"` starts it in TEST. `still` asks for reduced motion. `authenticator: true`
  * gives the browser a built-in reader and the hand a `touch()`, for a shot about passkeys. `clock` moves the
- * browser's clock to a day and time (`clockFrom`). `ground` runs before the sign-in, `setup` after it.
+ * browser's clock to a day and time (`clockFrom`). `microphone: true` gives it a microphone that hears the
+ * shot's own spoken line (`microphoneArgs`), and `"ask"` the browser's question first (`MIC_QUESTION`). `ground` runs before the sign-in, `setup` after it.
  */
-async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
+async function filmShot(browser, shot, dir, opts) {
+  const { origin, password, emailOf } = opts;
   const phone = shot.kind === "phone";
   const context = await browser.newContext({
     ...(phone ? { viewport: PHONE.viewport, deviceScaleFactor: PHONE.deviceScaleFactor, isMobile: true, hasTouch: true }
@@ -256,7 +299,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
     serviceWorkers: "block",
     // The browser's location is allowed and fixed on Douala, as a person's is after answering the clock once:
     // left unanswered, a tap on Clock In opens the location step of the clock-in dialog before the punch.
-    permissions: ["geolocation", ...(phone ? [] : ["clipboard-read", "clipboard-write"])],
+    permissions: ["geolocation", ...(phone ? [] : ["clipboard-read", "clipboard-write"]), ...(shot.microphone ? ["microphone"] : [])],
     geolocation: { latitude: 4.0511, longitude: 9.7679 },
     ...(shot.still ? { reducedMotion: "reduce" } : {}),
   });
@@ -266,6 +309,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   await inEnglish(context);
   if (!phone) await context.addInitScript(CURSOR);
   if (shot.authenticator) await context.addInitScript(TOUCH_GATE);
+  if (shot.microphone === "ask") await context.addInitScript(MIC_QUESTION);
   if (shot.clock) await context.addInitScript(clockFrom(shot.clock));
   // No red underline under words the dictionary lacks as a person types.
   await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
@@ -321,7 +365,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   const vp = phone ? PHONE.viewport : DESKTOP.viewport;
   const scale = phone ? PHONE.deviceScaleFactor : DESKTOP.deviceScaleFactor;
   let n = 0;
-  let rolling = true;
+  let rolling = !opts.rehearse;
   const camera = (async () => {
     while (rolling) {
       const t0 = now();
@@ -350,6 +394,10 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   try {
     await sleep(LEAD);
     for (const [i, line] of shot.lines.entries()) {
+      if (opts.rehearse) {
+        await rehearseLine(line, s, dir);
+        continue;
+      }
       if (line.before) await line.before(s);
       const at = now();
       take.lines.push({ id: line.id, at });
@@ -368,6 +416,21 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   return take;
 }
 
+/** One line without its voice: its moves, then one picture. A move that fails is reported with a picture of where it stopped. */
+async function rehearseLine(line, s, dir) {
+  const snap = (name) => s.page.screenshot({ path: path.join(dir, `${name}.jpg`), type: "jpeg", quality: 70, scale: "css" }).catch(() => null);
+  try {
+    if (line.before) await line.before(s);
+    if (line.do) await line.do(s);
+    await sleep(0.5);
+    await snap(line.id);
+    if (line.after) await line.after(s);
+  } catch (err) {
+    await snap(`${line.id}-stopped`);
+    throw new Error(`${line.id}: ${err.message.split("\n").slice(0, 4).join(" ")}`);
+  }
+}
+
 /** Film every shot of `plan` that is not a card, or only those in `only` (a Set of shot ids). */
 async function film(plan, out, opts) {
   const browser = await browserFor(opts.origin, opts.port);
@@ -377,7 +440,15 @@ async function film(plan, out, opts) {
       process.stdout.write(`filming ${shot.id} (${shot.kind}, ${shot.lines.length} lines) ... `);
       // A shot takes about as long as its narration; far longer means it is stuck, and the run stops there.
       const limit = shot.lines.reduce((n, l) => n + l.duration + 2, 0) * 1.6 + 120;
-      const take = await within(filmShot(browser, shot, path.join(out, "shots", shot.id), opts), limit, `shot ${shot.id}`);
+      const own = shot.microphone ? await browserFor(opts.origin, opts.port, opts.rehearse ? FAKE_MICROPHONE : microphoneArgs(shot, opts.audioDir)) : null;
+      const dir = path.join(out, opts.rehearse ? "rehearsal" : "shots", shot.id);
+      const filming = within(filmShot(own || browser, shot, dir, opts), limit, `shot ${shot.id}`).finally(() => own && own.close());
+      if (opts.rehearse) {
+        // One shot that stops does not hold the others back: a rehearsal is there to find every one.
+        console.warn(await filming.then(() => "ok", (err) => { process.exitCode = 1; return `STOPPED at ${err.message}`; }));
+        continue;
+      }
+      const take = await filming;
       console.warn(`${(take.end - take.start).toFixed(1)}s, ${take.frames.length} frames`);
     }
   } finally {
@@ -385,4 +456,4 @@ async function film(plan, out, opts) {
   }
 }
 
-module.exports = { film, settle, clearOffers, named, quietApi, clockFrom, GAP, LEAD, TAIL };
+module.exports = { film, settle, clearOffers, named, quietApi, clockFrom, microphoneArgs, GAP, LEAD, TAIL };

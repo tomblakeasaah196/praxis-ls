@@ -17,6 +17,7 @@ import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/cn";
+import { useConnection } from "@/lib/connection";
 import { tr } from "@/lib/i18n";
 import { useImmersive } from "@/lib/immersive";
 import { useIsCompact } from "@/lib/use-media-query";
@@ -68,6 +69,7 @@ const MOVES: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRigh
 
 export default function NotesWindow() {
   const compact = useIsCompact();
+  const { status: connection } = useConnection();
   const navigate = useNavigate();
   const panel = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState(loadBox);
@@ -159,6 +161,9 @@ export default function NotesWindow() {
           style={compact ? undefined : { left: box.x, top: box.y, width: box.w, height: box.h }}
           className={cn(
             "fixed z-50 flex flex-col overflow-hidden bg-background text-foreground focus:outline-none",
+            // On a phone, room for the "You're offline" pill (offline-indicator.tsx): it covered the bar, and
+            // with it the words that say the note is kept, and the note's own buttons.
+            compact && connection === "unreachable" && "[&>*]:mt-11",
             compact
               ? "inset-x-0 top-[max(var(--titlebar-h),var(--immersive-top,0px))] h-[calc(var(--immersive-h,100dvh)-var(--titlebar-h))] pb-[var(--immersive-safe-bottom,env(safe-area-inset-bottom))]"
               : "min-h-[320px] min-w-[340px] resize rounded-xl border border-border shadow-[var(--shadow-l)] animate-fade-in",
