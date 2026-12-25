@@ -5,7 +5,7 @@
  * shape as master-data-settings.tsx.
  */
 import * as React from "react";
-import { localName, tr, trx, tv, tn } from "@/lib/i18n";
+import { localName, screenLang, tr, trx, tv, tn } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { CONFIDENCE } from "./posting-confidence";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -553,7 +553,7 @@ function reviewSuggestion(
     ),
     confidence: l.confidence ?? "low",
     check_needed: (l.confidence ?? "low") === "low",
-    rationale: l.reasons.join("; "),
+    rationale: l.reasons.map(serverWords).join(screenLang() === "fr" ? " ; " : "; "),
     sources: [],
     search_suggestion_html: null,
     matched_label: null,

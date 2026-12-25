@@ -1510,6 +1510,7 @@ export declare namespace dictionaryPosting {
     direction?: Direction | null;
     fresh?: boolean;
     is_billable?: boolean;
+    language?: "en" | "fr";
   };
   type RuleInput = {
     applies_context: Context;

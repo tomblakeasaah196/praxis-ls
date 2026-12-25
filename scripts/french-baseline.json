@@ -371,14 +371,6 @@
  "client/src/features/commercial/quotation-dialogs.tsx": [
   "name@example.com, …"
  ],
- "client/src/features/comms/call/test-calls-runner.ts": [
-  "A test call through the relay did not connect within {{s}} s… #1edbc975",
-  "Tell support the relay (TURN) is refusing calls; this report… #11b92e95",
-  "Tell support: copy this report, it names the request.",
-  "The server refused this step ({{status}} {{code}}): {{msg}}",
-  "This network did not let a test call reach the relay within… #94d51feb",
-  "Try another network (mobile data instead of this Wi-Fi). If… #8d16effe"
- ],
  "client/src/features/comms/call/test-calls.tsx": [
   "· ${…} ms"
  ],
@@ -401,14 +393,6 @@
   "Watch on Loom",
   "Watch on Vimeo",
   "Watch on YouTube"
- ],
- "client/src/features/comms/chat/message-editor.tsx": [
-  "Write a message",
-  "Write a message…"
- ],
- "client/src/features/comms/chat/quick-phrases.tsx": [
-  "Phrase Name",
-  "Phrase Text"
  ],
  "client/src/features/comms/chat/voice-note.tsx": [
   "· blocked by ${…}",
@@ -458,10 +442,6 @@
   "The card's border, its background tint and the middle of the top bar.",
   "The dash beside the job title, and the phone and website icons.",
   "The person's name, the website, the motto and the divider rule."
- ],
- "client/src/features/comms/signatures/card-preview.tsx": [
-  "Email signature preview",
-  "No signature to preview yet."
  ],
  "client/src/features/comms/signatures/delivery-tab.tsx": [
   "Signatures are switched on",

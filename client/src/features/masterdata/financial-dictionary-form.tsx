@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { readerName } from "@/lib/dict-label";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -579,6 +579,7 @@ export function DictForm({
         // A billable line is suggested its Sale rule too (decision D4).
         is_billable: f.is_billable,
         fresh: fresh || undefined,
+        language: screenLang(),
       });
       if (!question.success) return;
       setSuggesting(true);

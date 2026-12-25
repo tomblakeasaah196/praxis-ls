@@ -89,23 +89,40 @@ const accountName = (accounts, code) => {
   return a ? `${a.code} ${a.label_fr || ""}`.trim() : String(code || "—");
 };
 
+/** Our own words of an explanation, in the two languages a person reads Praxis in. */
+const SAYS = {
+  en: {
+    posting: (context, debit, credit) => `${context}: debit ${debit}, credit ${credit}`,
+    DISBURSEMENT: "A débours: re-billed at cost, no VAT of ours.",
+    EXEMPT: "No VAT.",
+    STANDARD: "Standard VAT applies.",
+    saleAdded: "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a débours).",
+    likeLine: (label, code) => `Posted like your line “${label}” (${code}).`,
+    byDefault: (ref) => `The SYSCOHADA default for this direction (${ref}).`,
+  },
+  fr: {
+    posting: (context, debit, credit) => `${CONTEXT_FR[context] || context}\u00a0: débit ${debit}, crédit ${credit}`,
+    DISBURSEMENT: "Débours\u00a0: refacturé au coût, sans TVA de notre part.",
+    EXEMPT: "Pas de TVA.",
+    STANDARD: "TVA au taux normal.",
+    saleAdded: "La ligne est facturable\u00a0: une règle Vente est donc ajoutée, au débit du client et au crédit du produit (ou du 4731 pour un débours).",
+    likeLine: (label, code) => `Imputation reprise de votre ligne «\u00a0${label}\u00a0» (${code}).`,
+    byDefault: () => "Imputation SYSCOHADA habituelle pour cette nature de ligne.",
+  },
+};
+const CONTEXT_FR = { sale: "vente", purchase: "achat", disbursement: "débours" };
+const saysIn = (language) => SAYS[language] || SAYS.en;
+
 /** A short rationale written from OUR structured answer and the tenant chart. */
-function ourRationale(answer, accounts) {
-  const lines = answer.postings.map(
-    (p) => `${p.context}: debit ${accountName(accounts, p.debit)}, credit ${accountName(accounts, p.credit)}`,
-  );
-  const vat =
-    answer.vat_treatment === "DISBURSEMENT"
-      ? "A débours: re-billed at cost, no VAT of ours."
-      : answer.vat_treatment === "EXEMPT"
-        ? "No VAT."
-        : "Standard VAT applies.";
-  return `${lines.join("; ")}. ${vat}`;
+function ourRationale(answer, accounts, language) {
+  const says = saysIn(language);
+  const lines = answer.postings.map((p) => says.posting(p.context, accountName(accounts, p.debit), accountName(accounts, p.credit)));
+  return `${lines.join(language === "fr" ? "\u00a0; " : "; ")}. ${says[answer.vat_treatment] || says.STANDARD}`;
 }
 
 /* ── The result shape ────────────────────────────────────────────────────── */
 
-function shape({ source, answer: asked, ctx, model = null, entry = null, extra = {}, billable = false }) {
+function shape({ source, answer: asked, ctx, model = null, entry = null, extra = {}, billable = false, language = "en" }) {
   // A billable line is posted on an invoice through its Sale rule, and the
   // form will not save one without it (services audit FD-01, D4), so the
   // suggestion proposes it when the answer has none. The cache keeps the
@@ -127,7 +144,7 @@ function shape({ source, answer: asked, ctx, model = null, entry = null, extra =
     confidence: mapped.confidence,
     // "Check this one" stays on a low-confidence posting until a person confirms it.
     check_needed: mapped.confidence === "low",
-    rationale: [extra.rationale || ourRationale(answer, ctx.accounts), addedSale ? SALE_ADDED : ""].filter(Boolean).join(" "),
+    rationale: [extra.rationale || ourRationale(answer, ctx.accounts, language), addedSale ? saysIn(language).saleAdded : ""].filter(Boolean).join(" "),
     sources: extra.sources || [],
     search_suggestion_html: extra.search_suggestion_html || null,
     matched_label: extra.matched_label || null,
@@ -138,21 +155,18 @@ function shape({ source, answer: asked, ctx, model = null, entry = null, extra =
   };
 }
 
-const SALE_ADDED = "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a débours).";
-
 function local(ctx, q, similar, reason) {
   const { answer, basis } = rules.localSuggestion({ category: q.category, direction: q.direction, similar });
-  const why =
-    basis.kind === "tenant_line"
-      ? `Posted like your line “${basis.label}” (${basis.code}).`
-      : `The SYSCOHADA default for this direction (${basis.ref}).`;
+  const says = saysIn(q.language);
+  const why = basis.kind === "tenant_line" ? says.likeLine(basis.label, basis.code) : says.byDefault(basis.ref);
   return shape({
     source: "local",
     answer,
     ctx,
     billable: q.is_billable === true,
+    language: q.language,
     extra: {
-      rationale: `${why} ${ourRationale(answer, ctx.accounts)}`,
+      rationale: `${why} ${ourRationale(answer, ctx.accounts, q.language)}`,
       sources: basis.kind === "ohada_kb" ? [{ title: basis.ref, uri: null }] : [],
       fallback_reason: reason,
       basis,
@@ -216,7 +230,7 @@ async function meter(client, { userId, model, parsed, latencyMs, ok = true, erro
 
 /**
  * suggest(client, q, opts) → the suggestion (see `shape`).
- *   q     { label_fr, label_en?, category, direction?, fresh? }
+ *   q     { label_fr, label_en?, category, direction?, fresh?, language? }
  *   opts  { userId, excludeId?, allowCall = true, callBudget? }
  *         `allowCall: false` skips step 3 (an import past its cap of fresh
  *         calls) and says so; `callBudget` is a { left } counter the caller
@@ -232,6 +246,8 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
   // Not part of the question (the cache key and the prompt never see it): it
   // only decides whether the answer gets a Sale rule on the way out.
   const billable = q.is_billable === true;
+  // Nor is this: the explanation is written in it, for the person who asked.
+  const language = q.language === "fr" ? "fr" : "en";
   const key = rules.cacheKey(query);
   const keyAny = rules.cacheKey({ ...query, direction: null });
   const normalised = rules.normaliseLabel(rules.questionLabel(query));
@@ -245,14 +261,14 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
       const hit = await cache.exact({ key, keyAny, direction: query.direction, model });
       if (hit) {
         await cache.touch(hit.cache_entry_id);
-        return shape({ billable, source: "cache", answer: hit.answer, ctx, entry: hit, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
+        return shape({ billable, language, source: "cache", answer: hit.answer, ctx, entry: hit, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
       }
       const vector = await embeddings.embedOne(client, normalised);
       const nearHit = await cache.near({ vector, category: query.category, direction: query.direction, model, threshold: NEAR_THRESHOLD });
       if (nearHit) {
         await cache.touch(nearHit.cache_entry_id);
         return shape({
-          billable,
+          billable, language,
           source: "near_cache", answer: nearHit.answer, ctx, entry: nearHit,
           extra: {
             matched_label: nearHit.normalised_label,
@@ -271,16 +287,16 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
 
   // 3. The grounded call — gated, keyed, single-flight.
   if (!allowCall || (callBudget && callBudget.left <= 0)) {
-    return local(ctx, { ...query, is_billable: billable }, await similarOnce(), "the fresh-search allowance for this run is used up");
+    return local(ctx, { ...query, is_billable: billable, language }, await similarOnce(), "the fresh-search allowance for this run is used up");
   }
   const gate = await governance.canUseFeature(client, { userId, featureKey: FEATURE_KEY });
-  if (!gate.allowed) return local(ctx, { ...query, is_billable: billable }, await similarOnce(), gate.reason);
+  if (!gate.allowed) return local(ctx, { ...query, is_billable: billable, language }, await similarOnce(), gate.reason);
   const vendor = await resolveVendor(null, "gemini").catch(() => null);
-  if (!vendor || !vendor.api_key || !model) return local(ctx, { ...query, is_billable: billable }, await similarOnce(), "no Gemini key is configured on the platform");
+  if (!vendor || !vendor.api_key || !model) return local(ctx, { ...query, is_billable: billable, language }, await similarOnce(), "no Gemini key is configured on the platform");
 
   if (inflight.has(key)) {
     const peer = await inflight.get(key).catch(() => null);
-    if (peer && peer.answer) return shape({ billable, source: "cache", answer: peer.answer, ctx, entry: peer.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
+    if (peer && peer.answer) return shape({ billable, language, source: "cache", answer: peer.answer, ctx, entry: peer.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
   }
 
   const run = (async () => {
@@ -298,7 +314,7 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
       if (callBudget) callBudget.left -= 1;
       let response;
       try {
-        response = await groundedCall({ vendor, model, q: query });
+        response = await groundedCall({ vendor, model, q: { ...query, language } });
       } catch (err) {
         const status = err.response && err.response.status;
         const message = (err.response && err.response.data && err.response.data.error && err.response.data.error.message) || err.message;
@@ -339,10 +355,10 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
   try {
     const out = await run;
     if (out.fromPeer) {
-      return shape({ billable, source: "cache", answer: out.answer, ctx, entry: out.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
+      return shape({ billable, language, source: "cache", answer: out.answer, ctx, entry: out.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
     }
     return shape({
-      billable,
+      billable, language,
       source: "search",
       answer: out.answer,
       ctx,
@@ -363,7 +379,7 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
         : err.code === "BLOCKED" ? "the web search refused the question"
           : "Google could not be reached";
     logger.warn({ err: err.message, code: err.code }, "dictionary posting: falling back to the local suggestion");
-    return local(ctx, { ...query, is_billable: billable }, await similarOnce(), reason);
+    return local(ctx, { ...query, is_billable: billable, language }, await similarOnce(), reason);
   } finally {
     inflight.delete(key);
   }

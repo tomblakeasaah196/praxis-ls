@@ -223,12 +223,21 @@ function paperWords(text: string): string {
   return type ? [documentTypeName(type) + what.slice(type.length), ...whose].join(PARTS) : text;
 }
 
+/** "Bank Name: Ecobank to UBA; IBAN: None to ending 0142": each part of what a change asks for, or null when one has no French. */
+function changeParts(change: string): string[] | null {
+  const said = change.split(/; (?=\p{Lu})/u).map((part) => inDictionary(part));
+  return said.every((s): s is string => s !== null) ? said : null;
+}
+
 /** "Client · Cimencam · Credit limit: 0 to 5,000,000": a change waiting for its approval (change-request.service.js). */
 function changeWords(kind: string, name: string, change: string): string | null {
   const whose = french[`${kind}_change`];
-  const said = change.split(/; (?=\p{Lu})/u).map((part) => inDictionary(part));
-  return whose && said.every((s) => s !== null) ? `${whose} ${name} (${said.map((s) => small(s ?? "")).join(" ; ")})` : null;
+  const said = changeParts(change);
+  return whose && said ? `${whose} ${name} (${said.map(small).join(" ; ")})` : null;
 }
+
+/** The same change on its own record, which needs no name: "Status: Draft to Active". One nobody translated is shown as it came. */
+export const changeSentence = (change: string): string => (inFrench() && changeParts(plain(change))?.join(" ; ")) || change;
 
 /**
  * A record as an alert names it, its kind and then what a person knows it by: "Quotation QT-2026-0042, Acme"

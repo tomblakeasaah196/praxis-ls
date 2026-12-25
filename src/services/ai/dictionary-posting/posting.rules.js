@@ -63,7 +63,7 @@ const SYSTEM = [
  * The user turn. The label, category and direction are the WHOLE question —
  * no amounts, no client or supplier, no file, no tenant account label.
  */
-function buildPrompt({ label_en, label_fr, category, direction }) {
+function buildPrompt({ label_en, label_fr, category, direction, language }) {
   const label = questionLabel({ label_en, label_fr });
   const fr = label_en && label_fr && String(label_fr).trim() !== label ? ` (French: "${String(label_fr).trim()}")` : "";
   return [
@@ -75,7 +75,7 @@ function buildPrompt({ label_en, label_fr, category, direction }) {
     '{"direction":"REVENUE|EXPENSE|DISBURSEMENT|ASSET","is_disbursement":true|false,',
     '"vat_treatment":"STANDARD|EXEMPT|DISBURSEMENT",',
     '"postings":[{"context":"sale|purchase|disbursement","debit":"<SYSCOHADA account number>","credit":"<SYSCOHADA account number>"}],',
-    '"confidence":"high|medium|low","sources_agree":true|false,"rationale":"<two sentences>"}',
+    '"confidence":"high|medium|low","sources_agree":true|false,"rationale":"<two sentences' + (language === "fr" ? " in French" : "") + '>"}',
     "Use the most specific standard SYSCOHADA account numbers (4 digits where the plan has them).",
     "A REVENUE line posts in context sale (debit 4111, credit 706x). An EXPENSE or ASSET line posts in context purchase (credit 4011).",
     "A DISBURSEMENT line posts twice: purchase (debit 4731, credit 4011) and sale (debit 4111, credit 4731).",

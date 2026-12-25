@@ -84,6 +84,8 @@ const request = z.object({
    * line is given the Sale rule it needs on top of it (`withSaleRule`).
    */
   is_billable: z.boolean().optional(),
+  /** What the person reads Praxis in: the explanation is written in it, the question is the same. */
+  language: z.enum(["en", "fr"]).optional(),
 });
 
 /* ── A line's posting rules, as every writer must send them ────────────────

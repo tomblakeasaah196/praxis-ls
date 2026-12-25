@@ -4,12 +4,13 @@
  * it, never to the person who raised it (the CEO excepted, asked first); a
  * rejection always says why.
  */
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PendingChangesCard } from "./pending-changes-card";
 import { mayDecide } from "./pending-changes";
 import type { PendingChange } from "@/lib/masterdata-api";
+import i18n from "@/lib/i18n";
 
 const row = (over: Partial<PendingChange> = {}): PendingChange => ({
   change_request_id: "cr1",
@@ -42,11 +43,41 @@ describe("mayDecide", () => {
 });
 
 describe("PendingChangesCard", () => {
+  afterEach(() => void i18n.changeLanguage("en"));
+
   it("names the change from and to, who raised it and who decides", () => {
     render(<PendingChangesCard items={[row()]} approveGrant={false} onDecide={vi.fn()} onDone={vi.fn()} />);
     expect(screen.getByText("Status: Draft to Active")).toBeInTheDocument();
     expect(screen.getByText(/Raised by Serge Mbarga/)).toBeInTheDocument();
     expect(screen.getByText(/Decided by CEO/)).toBeInTheDocument();
+  });
+
+  it("says the change in French, and whose decision it is", async () => {
+    await i18n.changeLanguage("fr");
+    const said = (change: string) => row({ change_request_id: change, change, decider_role: "Accountant" });
+    render(
+      <PendingChangesCard
+        items={[
+          said("Status: Draft to Active"),
+          said("Bank Name: Ecobank to UBA; IBAN: None to ending 0142"),
+          said("NIU: None to M012300012345X"),
+          said("Block: Unpaid since June"),
+          said("Something nobody translated"),
+        ]}
+        approveGrant={false}
+        onDecide={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const lines = screen.getAllByRole("listitem").map((li) => (li.querySelector("p")?.textContent ?? "").replace(/\s/g, " "));
+    expect(lines).toEqual([
+      "Statut : Brouillon → Actif",
+      "Nom de la banque : Ecobank → UBA ; IBAN : Aucun → se terminant par 0142",
+      "NIU : Aucun → M012300012345X",
+      "Blocage : Unpaid since June",
+      "Something nobody translated",
+    ]);
+    expect(screen.getAllByText(/Comptable/)).toHaveLength(5);
   });
 
   it("offers no Approve to the person who raised it", () => {

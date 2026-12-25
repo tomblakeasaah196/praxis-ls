@@ -963,7 +963,7 @@ function DuplicatesPanel({
                 {c.name || c.ref || c.id.slice(0, 8)}
               </button>
               <span className="ml-2 micro">
-                {[c.ref, c.reasons.join(", "), `score ${c.score}`]
+                {[c.ref, c.reasons.map(serverWords).join(", "), tv("score {{score}}", { score: c.score })]
                   .filter(Boolean)
                   .join(" · ")}
               </span>

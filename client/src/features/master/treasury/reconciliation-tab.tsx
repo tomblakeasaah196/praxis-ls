@@ -24,7 +24,7 @@
  *   arithmetic is spelled out instead.
  */
 import * as React from "react";
-import { tn, tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tn, tr, trc, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,8 @@ import { matchStrength } from "./treasury-helpers";
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm,.pdf,.xml,.sta,.mt940";
 /** The three ways a statement writes a day; the layout keeps the code. */
 const DATE_ORDERS = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];
+/** The same letters as a French reader writes them: JJ for the day, AAAA for the year. */
+const dateOrder = (code: string) => (screenLang() === "fr" ? code.replace(/D/g, "J").replace(/Y/g, "A") : code);
 const num = (v: unknown) => Number(v ?? 0);
 
 /** Match status → the pill tone that reads correctly at a glance. */
@@ -246,7 +248,7 @@ function MappingPane({
                 onClick={() => setDateFormat(f)}
                 className={`rounded-md border px-2 py-1 text-xs ${dateFormat === f ? "border-primary bg-primary/10 text-primary-ink" : "text-muted-foreground"}`}
               >
-                {tr(f)}
+                {dateOrder(f)}
               </button>
             ))}
           </div>
