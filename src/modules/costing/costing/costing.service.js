@@ -30,6 +30,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
+const { moneyText } = require("../../../shared/text/figures");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
 
@@ -1249,7 +1250,7 @@ async function nudge(client, { id, actor = {} }) {
       // decides what to open by what it costs, and a reminder that makes them
       // open the sheet to find out has spent its one chance at their attention.
       body: costing.total_ttc
-        ? `${Number(costing.total_ttc).toLocaleString("fr-FR")} ${costing.currency || "XAF"}. A cash request for this file cannot be funded until it is approved.`
+        ? `${moneyText(costing.total_ttc, costing.currency)}. A cash request for this file cannot be funded until it is approved.`
         : "A cash request for this file cannot be funded until it is approved.",
       about: { actorUserId: actor.user_id || null, variant: stage },
       // A decision somebody is chasing by hand: it is an approval, whoever's list

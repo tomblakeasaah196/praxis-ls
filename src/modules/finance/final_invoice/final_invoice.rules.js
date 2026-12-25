@@ -16,7 +16,10 @@
  *
  * WHAT IS COMPARED, AND WHAT IS NOT
  *
- *   unit_price      MUST match the accepted quotation. This is the contract.
+ *   unit_price      MUST match the accepted quotation. This is the contract. On
+ *                   a charge passed on it is what one unit costs with the
+ *                   supplier's VAT (15775), so neither part can hide a change
+ *                   in the other.
  *   is_disbursement MUST match. A charge quoted as pass-through cannot be
  *                   re-billed as taxable revenue (it changes what the client
  *                   owes, and the DB forbids tax on it either way).
@@ -30,6 +33,7 @@
  */
 "use strict";
 
+const { lineMoney } = require("@praxis/shared");
 const { moneyText } = require("../../../shared/text/figures");
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
@@ -37,6 +41,13 @@ const round2 = (n) => Math.round(Number(n) * 100) / 100;
 /** The unit price a line is actually asking for, in either payload shape. */
 function unitPriceOf(ln) {
   return ln.unit_price !== undefined ? Number(ln.unit_price) : Number(ln.amount);
+}
+
+/** What one unit of the line asks the client for: its price, and the supplier's VAT on a charge passed on. */
+function unitAskedOf(ln) {
+  const price = unitPriceOf(ln);
+  if (!Number.isFinite(price) || ln.is_disbursement !== true) return price;
+  return lineMoney.unitBilled({ ...ln, unit_price: price, qty: ln.unit_price !== undefined ? ln.qty : 1 });
 }
 
 const cents = (n) => Math.round(round2(n) * 100);
@@ -62,9 +73,9 @@ const prefer = (rows, test) => {
  */
 function findQuoted(quoted, ln) {
   const words = wordsOf(ln.label);
-  const price = cents(unitPriceOf(ln));
+  const price = cents(unitAskedOf(ln));
   const sameWords = (q) => wordsOf(q.label) === words;
-  const samePrice = (q) => cents(Number(q.unit_price)) === price;
+  const samePrice = (q) => cents(unitAskedOf(q)) === price;
   const item = ln.dictionary_item_id || null;
   const sameItem = item ? quoted.filter((q) => q.dictionary_item_id === item) : [];
   if (sameItem.length) {
@@ -97,8 +108,8 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
       });
       return;
     }
-    const billed = round2(unitPriceOf(ln));
-    const agreed = round2(Number(q.unit_price));
+    const billed = round2(unitAskedOf(ln));
+    const agreed = round2(unitAskedOf(q));
     if (!Number.isFinite(billed)) {
       violations.push({ line_no: i + 1, label: at, code: "NO_PRICE", message: `"${at}" states no price` });
       return;
@@ -108,9 +119,11 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
     // which a 0.01 tolerance then rejects — a rounding difference reported as
     // a repricing.
     if (Math.abs(cents(billed) - cents(agreed)) > Math.round(tolerance * 100)) {
+      // Neither figure is the price in the box when a supplier's VAT is in them.
+      const vatIncluded = lineMoney.supplierVatOf(ln) > 0 || lineMoney.supplierVatOf(q) > 0;
       violations.push({
-        line_no: i + 1, label: at, code: "PRICE_MISMATCH", quoted: agreed, billed,
-        message: `"${at}" was quoted at ${moneyText(agreed)} and is being billed at ${moneyText(billed)}`,
+        line_no: i + 1, label: at, code: "PRICE_MISMATCH", quoted: agreed, billed, vat_included: vatIncluded,
+        message: `"${at}" was quoted at ${moneyText(agreed)} and is being billed at ${moneyText(billed)}${vatIncluded ? ", supplier VAT included" : ""}`,
       });
     }
     const billedNature = ln.is_disbursement === true;

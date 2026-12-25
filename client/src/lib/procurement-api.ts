@@ -232,8 +232,24 @@ export type SupplierInvoiceLine = {
   qty?: number;
   unit_price: number;
   tax_code_id?: string | null;
-  expense_account: string;
+  /** The VAT the bill shows on this line. */
+  vat_amount?: number;
+  /** Left out, it is the account the charge is booked on. */
+  expense_account?: string;
 };
+/** Where a charge is booked when a supplier bills it to us. */
+export type ChargeBooking = {
+  dictionary_item_id: string;
+  expense_account: string | null;
+  account_label_en?: string | null;
+  account_label_fr?: string | null;
+  /** Its account is followed file by file: the bill needs its operations file. */
+  requires_analytic?: boolean | null;
+  /** The rate of the VAT its purchase deducts. Null when it deducts none. */
+  vat_rate_percent?: number | string | null;
+};
+export const chargeBooking = (dictionaryItemId: string) =>
+  tenant<ChargeBooking>(`/supplier-invoices/charges/${dictionaryItemId}`);
 export type SupplierInvoice = {
   supplier_invoice_id: string;
   ref?: string | null;

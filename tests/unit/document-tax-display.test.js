@@ -57,6 +57,19 @@ describe("every document that has a VAT column", () => {
   });
 });
 
+/** A credit note lists its charges one by one: each is worded in the sheet's language, whatever language Finance typed it in. */
+describe("a charge from the catalogue", () => {
+  const { sampleData, build } = registry.get("CREDIT_NOTE");
+  const names = { dictionary_label_en: "File Opening", dictionary_label_fr: "Ouverture de Dossier" };
+  const lines = ["File Opening", "Weekend release"].map((label) => ({ ...sampleData.lines[0], label, ...names }));
+
+  test.each([["en", "File Opening"], ["fr", "Ouverture de Dossier"]])("is named in the language of the page (%s), and words typed by hand stay as typed", (language, name) => {
+    const page = text(build({ ...sampleData, lines }, cfg(language), ENTITY, null));
+    expect(page.split(name).length - 1).toBe(1);
+    expect(page).toContain("Weekend release");
+  });
+});
+
 describe("the amounts", () => {
   const line = (amount, tax_rate, extra = {}) => ({ label: "Line", qty: 1, unit: amount, amount, tax: 19.25, tax_rate, ...extra });
 

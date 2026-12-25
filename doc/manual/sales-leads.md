@@ -237,7 +237,8 @@ whoever sends it, so **Remind** waits until then. It goes once the costing is pr
 1. Open the company's record. The main button says **Create Quotation** once the costing is approved.
 2. Press it. The quotation opens on its worksheet with the costing's lines, each at its cost, addressed
    to the company the request came from. If the client writes to you in French, the draft says so: press
-   **Switch to French** and its lines, terms and page change language.
+   **Switch to French** and its lines, terms and page change language. A cost nobody is billed for is left
+   out, and the **Margin** tab names it.
 3. Type your prices, send it for approval, then send it: see [Quotations](#sales-quotations).
 
 Without a costing, **New Quotation** in **Company Actions** starts an empty one.
@@ -307,7 +308,7 @@ type, it is approved, and then it goes to the client with a link they answer on.
 | Tab | What it shows |
 |---|---|
 | **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, its **VAT** as a rate and an amount, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
-| **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. |
+| **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. The costs the costing counted and the client is not billed are named there and count against the margin. |
 | **Preview** | The pages the client receives, as they print, in the quotation's language. |
 
 The list of quotations shows each one's company, request, total and status. If your role sees margins, it also
@@ -318,7 +319,8 @@ search and the status you pick, and count one currency at a time.
 
 1. Open the quotation. Lines from a costing come in at their cost: nothing is marked up for you.
 2. Type each **Unit Price**. The margin of the line, of its family and of the quotation change as you
-   type. A line with no cost counts as costing nothing.
+   type. A line with no cost counts as costing nothing. A disbursement has no price to type: it is billed
+   **At Cost**, which is its unit cost plus the **Supplier VAT** beside it.
 3. Choose how each family prints, beside its name:
 
    | Choice | What the client sees |
@@ -332,7 +334,8 @@ search and the status you pick, and count one currency at a time.
 
 Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
 VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
-billed at cost, and a sentence under the total says so.
+billed at cost, the supplier's VAT included, and a sentence under the total says so. The total then shows
+your services, their VAT and what you pay on the client's behalf, each on its own row.
 
 Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
@@ -377,6 +380,8 @@ In TEST, nothing is emailed and no client link is made.
 | Add at least one line before sending this quotation for approval | The worksheet is empty. | Add a line or import a costing. |
 | Choose the client or the prospect this quotation is for | Nobody is named on it. | Pick the company under **Details**. |
 | The price cannot be below the family's disbursements, and the family needs at least one service line. | The **One Price** typed is too low. | Type a price above the family's disbursements. |
+| Not billed to clients: Facility Payment. Remove it, then save again. | It is one of your own costs, a deposit, or a line whose **Billable** is off in the [Financial Dictionary](/master/financial-dictionary). | Remove the line. The costing still counts it. |
+| Set back to cost. | This draft was started before disbursements were billed at cost, and one was priced otherwise. | Check it, then press **Save Worksheet**. |
 
 ## Margins {#sales-margins screen=/sales/margins}
 
@@ -390,7 +395,7 @@ What your quotations earn, added up. It shows totals only: to see one quotation'
 | 3, 6, 12 or 24 months | How far back to look. A quotation counts in the month it was sent, or started when it is still a draft. |
 | **All**, **Draft**, **Sent** and the other statuses | Only the quotations in that status. |
 | **Currency** | Appears when you quoted in more than one. Two currencies are never added together. |
-| **Price**, **Cost**, **Margin** and **Margin %** | Before VAT, over every line. The percentage is the margin on the price. |
+| **Price**, **Cost**, **Margin** and **Margin %** | Before your VAT, over every line. The cost counts what the client is not billed. The percentage is the margin on the price. |
 | **By Status**, **By Month**, **By Service** and **By Client** | The same totals, split. Services and clients start with the lowest margin. |
 
 Each offer counts once, at the version last sent. A quotation with a line that has no cost reads too high, so the

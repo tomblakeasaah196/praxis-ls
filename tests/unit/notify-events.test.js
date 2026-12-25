@@ -49,7 +49,7 @@ test("allowlisted finance event notifies module permission-holders (view), exclu
     category: "finance",
     title: "Payment received",
   });
-  expect(service.notifyMany.mock.calls[0][2].body).toMatch(/250,000 XAF/);
+  expect(service.notifyMany.mock.calls[0][2].body).toMatch(/250,000\sXAF/);
 });
 
 test("non-allowlisted event is a no-op (no query, no notify)", async () => {

@@ -1,9 +1,10 @@
 /**
  * Quotation (MOD-27) — pure lifecycle + totals.
  * DRAFT→SENT→ACCEPTED/REJECTED/EXPIRED ; ACCEPTED→CONVERTED (to a final invoice).
- * total_ht = Σ qty·unit_price; total_ttc adds VAT on taxed, non-débours lines,
- * each at its own tax code's rate (débours are pass-through, never taxed — KB
- * §6/§23.5).
+ * total_ht = Σ what each line bills before our VAT (a charge passed on: its cost
+ * and the supplier's VAT, @praxis/shared lineMoney); total_ttc adds VAT on taxed,
+ * non-débours lines, each at its own tax code's rate (débours are pass-through,
+ * never taxed: KB §6/§23.5).
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
@@ -19,8 +20,11 @@ function assertTransition(from, to) {
   return true;
 }
 
+const { lineMoney } = require("@praxis/shared");
+
 const round2 = (n) => Math.round(n * 100) / 100;
-const cents = (v) => Math.round(Number(v || 0) * 100);
+/** What a line bills, in cents. */
+const lineCents = (l) => Math.round(lineMoney.lineAmount({ ...l, qty: l.qty || 1 }) * 100);
 
 /**
  * computeTotals(lines, vatRatePercent) → { total_ht, vat_total, total_ttc }.
@@ -35,7 +39,7 @@ function computeTotals(lines, vatRatePercent = 19.25) {
   let htC = 0;
   const taxableC = new Map();
   (lines || []).forEach((l) => {
-    const lineC = Math.round(cents(l.unit_price) * Number(l.qty || 1));
+    const lineC = lineCents(l);
     htC += lineC;
     if (l.is_disbursement === true || !l.tax_code_id) return;
     const own = l.tax_rate_percent;
@@ -44,6 +48,21 @@ function computeTotals(lines, vatRatePercent = 19.25) {
   });
   const vatC = [...taxableC].reduce((sum, [rate, base]) => sum + Math.round(base * (rate / 100)), 0);
   return { total_ht: round2(htC / 100), vat_total: round2(vatC / 100), total_ttc: round2((htC + vatC) / 100) };
+}
+
+/**
+ * The two halves of `total_ht`: our own services, and what we pay for the
+ * client. They are kept apart to the foot of every paper because the first is
+ * our revenue and carries VAT, and the second is neither.
+ */
+function splitOf(lines) {
+  const sum = (keep) => round2((lines || []).filter(keep).reduce((a, l) => a + lineCents(l), 0) / 100);
+  const passedOn = (l) => l.is_disbursement === true;
+  return {
+    service_ht: sum((l) => !passedOn(l)),
+    disbursement_total: sum(passedOn),
+    supplier_vat_total: round2((lines || []).reduce((a, l) => a + lineMoney.supplierVatOf(l), 0)),
+  };
 }
 
 /**
@@ -246,7 +265,7 @@ function assertApprovedToSend(row) {
 module.exports = {
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, normaliseFamilyBilling, familyModeOf, assertEditable, assertApprovedToSend,
   marginSettingOf, appliedMargin,
-  NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,
+  NEXT, assertTransition, computeTotals, splitOf, COSTING_QUOTABLE, normaliseFamilyOrder,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, languageOf,
   assertLanguage, assertOutput, assertParty, languagesOf, pickLanguage, printedKeys, linkState, answerable,
   shareExpiry, workingDaysFrom, isoDay,

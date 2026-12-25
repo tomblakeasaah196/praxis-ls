@@ -13,7 +13,7 @@ const { PARTY } = require("../party-accounting.service");
 const { partyOwnSql } = require("../chart_of_accounts/rule-accounts.sql");
 const { page } = require("../../../shared/db/query-helpers");
 const crypto = require("crypto");
-const { dictionarySibling, dictionaryPosting } = require("@praxis/shared");
+const { dictionarySibling, dictionaryPosting, lineMoney } = require("@praxis/shared");
 const postingEngine = require("../../../services/ai/dictionary-posting/engine.service");
 const { AppError } = require("../../../utils/errors");
 const currencyService = require("../currency/currency.service");
@@ -67,7 +67,10 @@ function byGroup(rows) {
 async function searchItems(c, q = {}) {
   const rows = await repo.searchItems(c, q);
   const groups = [...new Set(rows.map((r) => r.sibling_group).filter(Boolean))];
-  const members = byGroup(await repo.siblingsOfGroups(c, groups, { includeInactive: q.include_inactive === true }));
+  const siblings = await repo.siblingsOfGroups(c, groups, { includeInactive: q.include_inactive === true });
+  // A service with one mode left to bill, or to buy, asks no question about the others.
+  const offered = (r) => (q.billed !== true || !lineMoney.neverBilled(r)) && (q.bought !== true || r.direction !== "REVENUE");
+  const members = byGroup(siblings.filter(offered));
   const collapse = q.group !== false && !q.direction;
   const seen = new Set();
   const out = [];

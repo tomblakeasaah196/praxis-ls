@@ -111,6 +111,37 @@ async function accountsNeedingFile(client, codes) {
 }
 
 /**
+ * How a charge is booked on a supplier's bill: the account of its purchase
+ * rule, whether that account is followed file by file, and the VAT it is bought
+ * at when the rule names one. The day's version of the tax code is the one that
+ * counts, as in posting.
+ */
+async function chargeBooking(client, dictionaryItemId) {
+  const { rows } = await client.query(
+    `SELECT di.dictionary_item_id, di.label_fr, di.label_en, di.is_disbursement,
+            coa.code AS expense_account, coa.label_fr AS account_label_fr, coa.label_en AS account_label_en,
+            coa.requires_analytic, vat.rate_percent AS vat_rate_percent
+       FROM dictionary_item di
+       LEFT JOIN LATERAL (
+         SELECT pr.debit_account, pr.tax_code_id FROM posting_rule pr
+          WHERE pr.dictionary_item_id = di.dictionary_item_id AND pr.applies_context = 'purchase'
+          ORDER BY pr.created_at ASC LIMIT 1
+       ) rule ON true
+       LEFT JOIN chart_of_accounts coa ON coa.code = rule.debit_account AND coa.is_postable
+       LEFT JOIN tax_code named ON named.tax_code_id = rule.tax_code_id AND named.kind = 'VAT'
+       LEFT JOIN LATERAL (
+         SELECT tc.rate_percent FROM tax_code tc
+          WHERE tc.jurisdiction_id = named.jurisdiction_id AND tc.code = named.code
+            AND tc.effective_from <= CURRENT_DATE AND (tc.effective_to IS NULL OR tc.effective_to >= CURRENT_DATE)
+          ORDER BY tc.effective_from DESC LIMIT 1
+       ) vat ON true
+      WHERE di.dictionary_item_id = $1`,
+    [dictionaryItemId],
+  );
+  return rows[0] || null;
+}
+
+/**
  * `owed` is what a POSTED bill still owes the supplier, and null before that:
  * its totals are written at posting. `draft_ttc` is what the lines and the VAT
  * of one not posted yet add up to, so the list does not show it at 0.
@@ -131,4 +162,4 @@ async function listSI(client, q = {}) {
   );
   return rows;
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, listSI };
+module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, listSI };

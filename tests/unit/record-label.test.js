@@ -187,7 +187,8 @@ describe("the words", () => {
         payload: { amount_xaf: 1250000, by: { name: "Paul Atiock", email: "paul@goum.cm" } },
         resolved: { noun: "Quotation", label: "QT-2026-0042", party: null },
       }),
-    ).toBe("Quotation accepted: QT-2026-0042 (1,250,000 XAF). From Paul Atiock (paul@goum.cm).");
+      // The space before the currency never breaks onto the next line.
+    ).toBe("Quotation accepted: QT-2026-0042 (1,250,000\u00a0XAF). From Paul Atiock (paul@goum.cm).");
   });
 
   it("does not double a full stop a subject already ends on", () => {

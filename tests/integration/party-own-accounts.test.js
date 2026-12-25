@@ -104,6 +104,25 @@ d("each party's own account (real Postgres)", () => {
     return id;
   }
 
+  /** A charge we buy, with the rule its purchase posts under: its account, and the VAT code of it. */
+  async function bought(label, { debit, vat = null, disbursement = false }) {
+    const { dictionary_item_id: id } = await one(
+      `INSERT INTO dictionary_item (code, label_en, label_fr, direction, category, subcategory, unit_of_measure, is_disbursement, is_billable, is_active, currency)
+       VALUES ($1, $2, $2, $3, 'service', 'DOCUMENTATION', 'UNIT', $4, $4, true, 'XAF') RETURNING dictionary_item_id`,
+      [`#B${label.slice(0, 2)}${tag}`, `${label} ${tag}`, disbursement ? "DISBURSEMENT" : "EXPENSE", disbursement],
+    );
+    await c.query(
+      `INSERT INTO posting_rule (dictionary_item_id, applies_context, debit_account, credit_account, tax_code_id, is_disbursement)
+       SELECT $1, 'purchase', $2, '4011', (SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id
+         WHERE j.country_code = 'CM' AND tc.code = $3 AND tc.effective_to IS NULL), $4`,
+      [id, debit, vat, disbursement],
+    );
+    if (disbursement) {
+      await c.query("INSERT INTO posting_rule (dictionary_item_id, applies_context, debit_account, credit_account, is_disbursement) VALUES ($1, 'sale', '4111', '4731', true)", [id]);
+    }
+    return id;
+  }
+
   /** A client as a won quotation leaves it: a draft, with no account of its own. */
   async function newClient(name, { days = null } = {}) {
     const row = await one(
@@ -249,6 +268,72 @@ d("each party's own account (real Postgres)", () => {
     expect(Number((await one("SELECT applied_amount FROM advance WHERE advance_id = $1", [advance.advance_id])).applied_amount)).toBe(60000);
   }));
 
+  /** Record an advance on a file, as the form and Praxis AI do. */
+  const advanceOn = (clientId, dossierId, amount, over = {}) => advances.recordPayment(c, {
+    entityId: ENTITY, clientId, dossierId, amount, entryDate: today, sourceDocRef: "slip", actor, ...over,
+  });
+
+  /** Another company of the group, with the books an entry needs. */
+  async function sisterCompany() {
+    const { entity_id: id } = await one("INSERT INTO corporate_entity (code, legal_name) VALUES ($1, $2) RETURNING entity_id", [`SIS${tag}`, `Sister ${tag}`]);
+    await c.query(
+      "INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) SELECT $1, code, starts_on, ends_on, status FROM accounting_period WHERE entity_id = $2 AND $3::date BETWEEN starts_on AND ends_on",
+      [id, ENTITY, today],
+    );
+    return id;
+  }
+
+  test("an advance names the client's own file, run by the company that received it (E2E-79)", () => isolated(async () => {
+    const client = await newClient("Holder");
+    const other = await newClient("Other");
+    const sister = await sisterCompany();
+    const { n: before } = await one("SELECT count(*)::int AS n FROM advance");
+    await expect(advanceOn(client.id, null, 500)).rejects.toMatchObject({
+      code: "DOSSIER_REQUIRED", status: 422, message: "Choose the client's file. If there is none yet, open it first.",
+    });
+    await expect(advanceOn(client.id, other.file, 500)).rejects.toMatchObject({ code: "CLIENT_MISMATCH", status: 422 });
+    await expect(advanceOn(client.id, client.file, 500, { entityId: sister })).rejects.toMatchObject({ code: "ENTITY_MISMATCH", status: 422 });
+    // A file somebody is still filling in is not open yet.
+    await c.query("UPDATE dossier SET status = 'DRAFT', ref = 'DRAFT-' || dossier_id WHERE dossier_id = $1", [other.file]);
+    await expect(advanceOn(other.id, other.file, 500)).rejects.toMatchObject({ code: "DOSSIER_REQUIRED" });
+    expect((await one("SELECT count(*)::int AS n FROM advance")).n).toBe(before);
+  }));
+
+  test("an invoice deducts only its own file's advances, and the preview shows exactly what is deducted (E2E-79)", () => isolated(async () => {
+    const client = await newClient("Exact");
+    const { dossier_id: second } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`F2-${tag}`, ENTITY, client.id]);
+    await advanceOn(client.id, client.file, 200000); // more than the invoice below
+    await advanceOn(client.id, second, 7000);
+    // What the books held before a file and a company were asked for: nobody's to deduct.
+    const sister = await sisterCompany();
+    const { entry_id: theirs } = await one(
+      "INSERT INTO journal_entry (entity_id, journal_id, period_id, entry_no, entry_date, description) SELECT $1, (SELECT journal_id FROM journal LIMIT 1), period_id, 1, $2, 'Received by the sister company' FROM accounting_period WHERE entity_id = $1 LIMIT 1 RETURNING entry_id",
+      [sister, today],
+    );
+    await c.query(
+      "INSERT INTO advance (client_id, dossier_id, amount, received_on, entry_id) VALUES ($1, NULL, 9000, $3::date - 9, NULL), (NULL, $2, 9000, $3::date - 9, NULL), ($1, $2, 9000, $3::date - 9, $4)",
+      [client.id, client.file, today, theirs],
+    );
+
+    const draft = await invoices.createDraft(c, {
+      entityId: ENTITY, clientId: client.id, dossierId: client.file, actor, lines: [{ dictionary_item_id: service, qty: 1, unit_price: 100000 }],
+    });
+    const shown = await invoices.previewTotals(c, { invoiceId: draft.invoice_id, entryDate: today });
+    expect(shown).toMatchObject({ advance_applied: 119250, net_due: 0 });
+    const { posted } = await invoices.submit(c, { invoiceId: draft.invoice_id, entryDate: today, actor });
+    await checkLedger();
+    expect(Number(posted.invoice.advance_applied)).toBe(shown.advance_applied);
+
+    // What is left goes to the file's next invoice, never the second file's 7,000.
+    const next = await invoices.createDraft(c, {
+      entityId: ENTITY, clientId: client.id, dossierId: client.file, actor, lines: [{ dictionary_item_id: service, qty: 1, unit_price: 100000 }],
+    });
+    expect(await invoices.previewTotals(c, { invoiceId: next.invoice_id, entryDate: today })).toMatchObject({ advance_applied: 80750, net_due: 38500 });
+    // With no file, an invoice has no advance to show: it used to show them all.
+    const unfiled = await invoices.createDraft(c, { entityId: ENTITY, clientId: client.id, actor, lines: [{ dictionary_item_id: service, qty: 1, unit_price: 100000 }] });
+    expect(await invoices.previewTotals(c, { invoiceId: unfiled.invoice_id, entryDate: today })).toMatchObject({ advance_applied: 0, net_due: 119250 });
+  }));
+
   test("a payment, a credit note and its refund land where the invoice did, and the client ends at zero", () => isolated(async () => {
     const client = await newClient("Settled");
     const inv = await invoice(client);
@@ -270,6 +355,29 @@ d("each party's own account (real Postgres)", () => {
     expect(refund.amount).toBe(23850);
     expect(await legs(refund.entryId)).toEqual([[own, 23850, 0], [bank.coa_code, 0, 23850]]);
     expect(await balance(own)).toBe(0);
+  }));
+
+  test("an invoice is never credited above what it was issued for, earlier credit notes counted", () => isolated(async () => {
+    const client = await newClient("Capped");
+    const inv = await invoice(client); // 119,250
+    await credit(inv, 60000); // 71,550 with its VAT, so 47,700 is left
+    const over = await credits.createDraft(c, {
+      entityId: ENTITY, reversesInvoiceId: inv.invoice_id, actor, lines: [{ dictionary_item_id: service, label: "Too much", amount: 50000 }],
+    });
+    await raw.query("SAVEPOINT refused");
+    await expect(credits.post(c, { creditNoteId: over.invoice_id, entryDate: today, actor })).rejects.toMatchObject({
+      code: "CREDIT_ABOVE_INVOICE", status: 422, message: expect.stringMatching(/59,625\sXAF with its VAT, and only 47,700\sXAF of .+ is left to credit/),
+      details: { credit: { total: 59625, open: 47700 } },
+    });
+    await raw.query("ROLLBACK TO SAVEPOINT refused");
+    expect(await credits.get(c, over.invoice_id)).toMatchObject({ status: "DRAFT", original_total: "119250.00", original_credited: "71550.00" });
+
+    // Down to the last franc it is accepted, and then nothing is left.
+    await credits.updateDraft(c, { creditNoteId: over.invoice_id, lines: [{ dictionary_item_id: service, label: "The rest", amount: 40000 }], actor });
+    await credits.post(c, { creditNoteId: over.invoice_id, entryDate: today, actor });
+    await checkLedger();
+    expect(await balance((await account("client", client.id)).own)).toBe(0);
+    await expect(credit(inv, 1)).rejects.toMatchObject({ code: "CREDIT_ABOVE_INVOICE", message: expect.stringContaining("already credited in full") });
   }));
 
   test("a client merged into another settles their old invoice on the account it was posted to", () => isolated(async () => {
@@ -316,7 +424,7 @@ d("each party's own account (real Postgres)", () => {
       const si = await bill(supplier);
       const { own } = await account("supplier", supplier);
       expect(own).toMatch(/^4011\d{4}$/);
-      expect(await legs(si.entry_id)).toEqual([["4452", 19250, 0], ["6051", 100000, 0], ["4471", 0, 5500], [own, 0, 113750]]);
+      expect(await legs(si.entry_id)).toEqual([["4452", 19250, 0], ["6051", 100000, 0], ["4474", 0, 5500], [own, 0, 113750]]);
       expect(Number((await one("SELECT cached_payables FROM supplier_master WHERE supplier_id = $1", [supplier])).cached_payables)).toBe(113750);
 
       const paid = await pay("SUPPLIER_INVOICE", si.supplier_invoice_id);
@@ -347,6 +455,68 @@ d("each party's own account (real Postgres)", () => {
       const { own } = await account("supplier", supplier);
       expect(await legs(out.supplier_invoice.entry_id)).toEqual([["4452", 57750, 0], ["6131", 300000, 0], [own, 0, 357750]]);
       expect(await listed()).toMatchObject({ draft_ttc: null, owed: "357750.00" });
+    }));
+
+    test("a bill that names its charges books each on that charge's account, with its VAT where the charge says", () => isolated(async () => {
+      const supplier = await newSupplier("Forwarder");
+      const { file, id: clientId } = await newClient("Served");
+      const haulage = await bought("Haulage", { debit: "6131", vat: "TVA_INPUT_TRANSPORT" });
+      const paper = await bought("Paper", { debit: "6051", vat: "TVA_INPUT_PURCH" });
+      const port = await bought("Port", { debit: "4731", disbursement: true });
+
+      // What the form is told when a charge is picked.
+      expect(await bills.chargeBooking(c, haulage)).toMatchObject({ expense_account: "6131", requires_analytic: true, vat_rate_percent: "19.2500" });
+      expect(await bills.chargeBooking(c, port)).toMatchObject({ expense_account: "4731", requires_analytic: true, vat_rate_percent: null, is_disbursement: true });
+
+      const lines = [
+        { dictionary_item_id: haulage, label: "Haulage", qty: 1, unit_price: 300000, vat_amount: 57750 },
+        { dictionary_item_id: paper, label: "Paper", qty: 2, unit_price: 50000, vat_amount: 19250 },
+        { dictionary_item_id: port, label: "Port", qty: 1, unit_price: 200000, vat_amount: 38500 },
+      ];
+      const draft = await bills.createDraft(c, { entityId: ENTITY, supplierId: supplier, dossierId: file, whtTotal: 5500, lines, actor });
+      expect(Number(draft.vat_total)).toBe(115500);
+      expect(draft.lines.map((l) => l.expense_account).sort()).toEqual(["4731", "6051", "6131"]);
+      const { supplier_invoice: si } = await bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });
+      await checkLedger();
+      const { own } = await account("supplier", supplier);
+      expect(await legs(si.entry_id)).toEqual([
+        ["4452", 19250, 0], ["4453", 57750, 0], ["4731", 238500, 0], ["6051", 100000, 0], ["6131", 300000, 0],
+        ["4474", 0, 5500], [own, 0, 710000],
+      ]);
+      expect(Number(si.amount_ttc)).toBe(715500);
+
+      // The client is billed what was paid for them, the supplier's VAT included: 4731 closes on that file.
+      const billed = await invoices.createDraft(c, {
+        entityId: ENTITY, clientId, dossierId: file, actor,
+        lines: [{ dictionary_item_id: port, qty: 1, unit_price: 200000, supplier_vat_amount: 38500, is_disbursement: true }],
+      });
+      await invoices.submit(c, { invoiceId: billed.invoice_id, entryDate: today, actor });
+      await checkLedger();
+      const { left } = await one("SELECT COALESCE(SUM(debit - credit), 0) AS left FROM journal_line WHERE dossier_id = $1 AND account_code = '4731'", [file]);
+      expect(Number(left)).toBe(0);
+    }));
+
+    test("the tax withheld from suppliers and the tax on salaries are remitted together, each from its own account", () => isolated(async () => {
+      const taxes = require("../../src/modules/finance/tax_declaration/tax_declaration.service");
+      const journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
+      await bill(await newSupplier("Taxed"));
+      await journal.buildAndInsert(c, {
+        journalCode: "OD", entityId: ENTITY, entryDate: today, description: "Tax on salaries", sourceDocRef: `pay-${tag}`, source: "SYSTEM_RULE", validate: true, actor,
+        lines: [{ account_code: "422", debit: 120000, credit: 0 }, { account_code: "4471", debit: 0, credit: 120000 }],
+      });
+      const month = { from: `${today.slice(0, 7)}-01`, to: today };
+      const filed = await taxes.fileDeclaration(c, { entityId: ENTITY, kind: "WHT", periodCode: today.slice(0, 7), ...month, actor });
+      const held = Object.fromEntries(filed.computed_dataset.by_account.map((a) => [a.account_code, a.amount]));
+      expect(held["4471"]).toBeGreaterThanOrEqual(120000);
+      expect(held["4474"]).toBeGreaterThanOrEqual(5500);
+      await taxes.approveDeclaration(c, { id: filed.tax_declaration_id, actor });
+
+      const paid = await pay("TAX", filed.tax_declaration_id);
+      expect(paid.amount).toBe(Number(filed.amount_due));
+      expect(await legs(paid.entryId)).toEqual([
+        ["4471", held["4471"], 0], ["4474", held["4474"], 0], [bank.coa_code, 0, held["4471"] + held["4474"]],
+      ]);
+      expect((await taxes.withholdingReturn(c, { entity_id: ENTITY, ...month })).net_remittance).toBe(0);
     }));
 
     test("a paid bill reversed after a merge is unwound on the account it used", () => isolated(async () => {

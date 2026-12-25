@@ -1,14 +1,6 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 143,
-  "route_count": 2344,
-  "tiers": {
-    "public": 113,
-    "self-scoped": 212,
-    "pick-list": 15,
-    "gated": 2004
-  },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
       "auth": true,
@@ -6431,6 +6423,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/supplier-invoices/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/supplier-invoices/charges/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,

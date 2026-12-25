@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { LeftOut } from "@/components/left-out";
 import { money } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { quotationFromCostingPreview, type FromCostingPreview } from "@/lib/quotation-api";
@@ -98,6 +99,7 @@ export function ImportCostingDialog({
             </p>
           </div>
         ) : null}
+        {preview ? <LeftOut own={preview.own_costs} currency={ccy} /> : null}
       </div>
     </Dialog>
   );

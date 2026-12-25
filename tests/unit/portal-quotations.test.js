@@ -179,6 +179,11 @@ describe("cards and the offer page", () => {
     ]);
     // The payment days are the quotation's own, as printed, never the client's account's.
     expect(out.quotation).toMatchObject({ incoterm: "CIF", payment_terms_days: 15, totals: { ht: 900000, vat: 86625, ttc: 986625 } });
+    // What the total is made of, and why some of it has no VAT, as on the PDF.
+    expect(out.quotation.totals.made_of).toEqual([
+      { label: "Services, taxed", amount: 450000 }, { label: "VAT 19.25%", amount: 86625 }, { label: "Paid on your behalf, no VAT", amount: 450000 },
+    ]);
+    expect(out.quotation.at_cost_why).toMatch(/^Amounts we pay to third parties on your behalf\./);
     expect(out.signing).toMatchObject({ available: true });
     expect(out.decline_reasons).toEqual([{ reason_code: "PRICE", label: "The price" }]);
     // The menu is the QUOTATION type's own.

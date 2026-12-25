@@ -10,6 +10,8 @@ const MODULE = "MOD-61";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+// How a charge is booked on a bill: its account and its VAT, for the bill's form.
+router.get("/charges/:id", requirePermission(MODULE, "view"), controller.chargeBooking);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.post("/:id/match", requirePermission(MODULE, "edit"), controller.match);
