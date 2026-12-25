@@ -1048,7 +1048,7 @@ n'apparaît jamais dans le journal d'audit.
 | **New Note** (« Nouvelle note ») | Commence une note vierge, curseur dedans |
 | **All Notes** (« Toutes les notes ») / **Starred Lines** (« Lignes étoilées ») | Vos notes, ou toutes les lignes que vous avez étoilées dans vos notes |
 | **Search your notes** (« Rechercher dans vos notes ») | Trouve une note par n'importe quel mot |
-| La liste | Elle se classe toute seule : vos notes étoilées d'abord, puis **Today** (« Aujourd'hui »), **This Week** (« Cette semaine »), et un groupe par mois. Une note avec des cases à cocher indique combien sont faites, par exemple *1 of 3 done* |
+| La liste | Elle se classe toute seule : vos notes étoilées d'abord, puis **Today** (« Aujourd'hui »), **This Week** (« Cette semaine »), et un groupe par mois. Une note avec des cases à cocher indique combien sont faites, par exemple *1 of 3 done*. Une horloge signale une note avec un rappel |
 | **Recently Deleted** (« Supprimées récemment ») | Ce que vous avez supprimé ces 30 derniers jours |
 | La note | Son titre et son texte |
 | La ligne sous la note | **Star This Line** (« Marquer cette ligne d'une étoile »), **Tick Box** (« Case à cocher »), **Bullets** (« Puces »), **Heading** (« Intertitre »), **Bold** (« Gras ») et **Highlight** (« Surligner »), puis ce que Praxis peut faire de votre texte : **Make a Task** (« Créer une tâche »), **Speak** (« Dicter ») et **Tidy Up** (« Mettre au propre ») |
@@ -1071,7 +1071,8 @@ Rouvrez My Notes dans les 30 minutes et la note que vous écriviez est là : un 
 premier. Passé ce délai, il s'ouvre sur une note vierge. Une note sans rien dedans n'est pas conservée.
 
 Pour que la fenêtre ne vous gêne pas, faites-la glisser par sa barre du haut, ou redimensionnez-la par son coin en
-bas à droite. Elle s'ouvre là où vous l'avez laissée. **Open Full Page** (« Ouvrir en pleine page ») affiche My Notes dans [My Workspace](/workspace/notes), avec plus de place.
+bas à droite. Elle s'ouvre là où vous l'avez laissée. Au clavier, appuyez sur `Tab` jusqu'à ce que son nom soit
+encadré, puis utilisez les flèches. **Open Full Page** (« Ouvrir en pleine page ») affiche My Notes dans [My Workspace](/workspace/notes), avec plus de place.
 
 ### Marquer l'essentiel d'une étoile {#ws-notes-star}
 
@@ -1092,6 +1093,10 @@ Appuyez de nouveau sur l'étoile pour la retirer.
 2. Écrivez ce qu'il faut faire, puis appuyez sur `Enter` pour la suivante. Appuyez sur `Enter` dans une case vide
    pour arrêter.
 3. Appuyez sur une case pour la cocher. La ligne est barrée.
+
+En début de ligne, quelques signes et une espace la mettent en forme pendant que vous écrivez : `-` commence une
+liste, `1.` une liste numérotée et `##` un intertitre. Dans une liste, `Tab` place une ligne sous la précédente, et
+`Shift+Tab` la ramène.
 
 ### Prendre des notes sur une réunion ou un dossier {#ws-notes-link}
 
@@ -1131,7 +1136,8 @@ Appuyez dessus pour ouvrir la tâche. La personne qui fait la tâche voit la tâ
    (« Lundi à 8:00 »). Pour un autre moment, remplissez **Another Time** (« À un autre moment ») et appuyez sur **Set
    Reminder**.
 
-À l'heure dite, la cloche et votre téléphone affichent le nom de la note ; appuyez dessus pour l'ouvrir. L'e-mail
+L'heure s'affiche sous le titre de la note. À l'heure dite, la cloche affiche le nom de la note, et votre téléphone
+aussi si vous y avez autorisé les notifications ; appuyez dessus pour l'ouvrir. L'e-mail
 envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, rouvrez **Remind Me…** et appuyez sur
 **Remove Reminder** (« Supprimer le rappel »).
 

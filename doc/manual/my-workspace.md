@@ -927,7 +927,7 @@ the audit log.
 | **New Note** | Starts a blank note, with the cursor in it |
 | **All Notes** / **Starred Lines** | Your notes, or every line you starred in any of them |
 | **Search your notes** | Finds a note by any word in it |
-| The list | It sorts itself: your starred notes first, then **Today**, **This Week**, and one group for each month. A note with tick boxes shows how many are done, such as *1 of 3 done* |
+| The list | It sorts itself: your starred notes first, then **Today**, **This Week**, and one group for each month. A note with tick boxes shows how many are done, such as *1 of 3 done*. A clock marks a note with a reminder |
 | **Recently Deleted** | What you deleted in the last 30 days |
 | The note | Its title and its words |
 | The row under the note | **Star This Line**, **Tick Box**, **Bullets**, **Heading**, **Bold** and **Highlight**, then what Praxis can do with your words: **Make a Task**, **Speak** and **Tidy Up** |
@@ -948,7 +948,8 @@ Open My Notes again within 30 minutes and the note you were writing is there, so
 the first. After that it opens on a blank note. A note with nothing in it is not kept.
 
 To keep the window out of your way, drag it by its top bar, or resize it from its bottom right corner. It
-opens where you left it. **Open Full Page** shows My Notes in [My Workspace](/workspace/notes), with more room.
+opens where you left it. With the keyboard, press `Tab` until its name is outlined, then use the arrow keys.
+**Open Full Page** shows My Notes in [My Workspace](/workspace/notes), with more room.
 
 ### Star What Matters {#ws-notes-star}
 
@@ -966,6 +967,9 @@ Press the star again to take it off.
 1. Press **Tick Box**, or type `[ ]` and a space at the start of a line.
 2. Write what is to be done, and press `Enter` for the next one. Press `Enter` on an empty box to stop.
 3. Press a box to tick it. The line is struck through.
+
+At the start of a line, a few signs and a space shape it as you type: `-` begins a list, `1.` a numbered list and
+`##` a heading. In a list, `Tab` moves a line under the one above, and `Shift+Tab` moves it back.
 
 ### Take Notes of a Meeting or About a File {#ws-notes-link}
 
@@ -1003,7 +1007,8 @@ the task. The person who does the task sees the task, never your note.
 2. Press **In 1 Hour**, **Tomorrow at 8:00** or **Monday at 8:00**. For any other moment, fill in **Another Time**
    and press **Set Reminder**.
 
-At that time the bell and your phone show the note's name; press it to open the note. An email about it says only
+The time shows under the note's title. At that time the bell shows the note's name, and so does your phone if you
+allowed notifications on it; press it to open the note. An email about it says only
 that you have a reminder. To take it off, open **Remind Me…** again and press **Remove Reminder**.
 
 ### Send a Note or Download It {#ws-notes-send}

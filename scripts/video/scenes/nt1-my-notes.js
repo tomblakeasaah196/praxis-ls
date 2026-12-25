@@ -12,6 +12,7 @@
  * TWO LINES ARE SPOKEN BY BRICE and not by the narrator: he dictates into the microphone of the filming browser,
  * which hears the same recording the viewer does, and the words that arrive are the ones he said (notes-ai.js).
  * He dictates in English because his notes are in English, like the screen; the narrator says that French works too.
+ * No desktop shot starts on the Control Tower: its map never stops moving, and the film drops to half its pictures.
  * What Praxis AI answers is written beforehand; everything it goes through is the product's own.
  */
 const ground = require("../ground");
@@ -184,7 +185,7 @@ module.exports = {
       name: "En réunion",
       en: "In a meeting",
       shots: [{
-        kind: "desktop", as: "brice", start: "/", ground: at("meeting"),
+        kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("meeting"),
         lines: [
           { fr: "Brice s'assoit pour la réunion hebdomadaire des opérations. «Alt» et «N» : une page blanche.",
             en: "Brice sits down for the weekly operations meeting. “Alt” and “N”: a blank page.",
@@ -249,7 +250,7 @@ module.exports = {
       name: "Parler au lieu de taper",
       en: "Speaking instead of typing",
       shots: [{
-        kind: "desktop", as: "brice", start: "/", microphone: "ask", ground: at("met"),
+        kind: "desktop", as: "brice", start: "/workspace/calendar", microphone: "ask", ground: at("met"),
         async setup(s) {
           willHear("meeting");
           await open(s);
@@ -294,7 +295,7 @@ module.exports = {
       name: "Remettre une note au propre",
       en: "Tidying a note",
       shots: [{
-        kind: "desktop", as: "brice", start: "/", ground: at("spoken"), setup: open,
+        kind: "desktop", as: "brice", start: "/workspace", ground: at("spoken"), setup: open,
         lines: [
           { fr: "Un client appelle. Brice note au vol, vite et mal, comme tout le monde.",
             en: "A client calls. Brice takes it down in a hurry, fast and untidy, as everyone does.",
@@ -330,7 +331,7 @@ module.exports = {
       en: "From a line to a task",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("spoken"),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("spoken"),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, TASK_TITLE).waitFor({ state: "visible" }); },
           lines: [
             { fr: "Revenons à la réunion. «Appeler le transporteur» : cette ligne, c'est Carine qui doit s'en charger.",
@@ -376,7 +377,7 @@ module.exports = {
           ],
         },
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("task", { status: "IN_PROGRESS" }),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("task", { status: "IN_PROGRESS" }),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await words(s).locator(".note-task").first().waitFor({ state: "visible" }); },
           lines: [
             { fr: "Et la note de Brice le sait déjà : «In Progress». Il suit le travail sans déranger personne.",
@@ -395,7 +396,7 @@ module.exports = {
       en: "Sending the note",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("spoken"),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("spoken"),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, WRITTEN.starred).waitFor({ state: "visible" }); },
           lines: [
             { fr: "Votre note est privée, jusqu'à ce que vous l'envoyiez vous-même. Dans «Note Actions», les trois points, choisissez «Send Note», “Envoyer la note”.",
@@ -497,7 +498,7 @@ module.exports = {
       en: "Being reminded",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("spoken"),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("spoken"),
           async setup(s) { await open(s); await row(s, MEETING.title).click(); await line(s, WRITTEN.starred).waitFor({ state: "visible" }); },
           lines: [
             { fr: "Cette note, Brice veut la relire au bon moment. «Note Actions», puis «Remind Me», “Me le rappeler” en français.",
@@ -515,7 +516,7 @@ module.exports = {
           ],
         },
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("rung"),
+          kind: "desktop", as: "brice", start: "/workspace/calendar", ground: at("rung"),
           lines: [
             { fr: "À l'heure dite, la cloche prévient Brice, en haut de l'écran. Son téléphone sonne aussi, s'il y a autorisé les notifications.",
               en: "When the time comes, the bell tells Brice, at the top of the screen. His phone rings too, if he has allowed notifications on it.",
@@ -610,7 +611,7 @@ module.exports = {
       en: "A list for yourself, and deleting",
       shots: [
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("spoken"), setup: open,
+          kind: "desktop", as: "brice", start: "/workspace", ground: at("spoken"), setup: open,
           lines: [
             { fr: "Un carnet sert aussi aux petites choses de la vie. Tapez deux crochets, puis un espace : une case apparaît.",
               en: "A notebook is also for the small things in life. Type two square brackets, then a space: a box appears.",
@@ -638,7 +639,7 @@ module.exports = {
           ],
         },
         {
-          kind: "desktop", as: "brice", start: "/", ground: at("own"),
+          kind: "desktop", as: "brice", start: "/workspace", ground: at("own"),
           async setup(s) { await open(s); await row(s, "This week, for me").click(); await line(s, "Book the dentist").waitFor({ state: "visible" }); },
           lines: [
             { fr: "Tout est fait ? «Note Actions», puis «Delete Note».",
