@@ -5,6 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { isOwnAsset, isOwnFont, isOwnImage } from "./config/sw-routes";
 import { splitPrecache, entryScript, buildListPath, type ManifestEntry } from "./config/precache";
+import { leanDictionary } from "./config/dictionary-size";
 import {
   sharedAlias,
   SHARED_COMMONJS_INCLUDE,
@@ -108,6 +109,7 @@ const isFontPackage = (id: string) =>
 export default defineConfig({
   plugins: [
     react(),
+    leanDictionary(),
     VitePWA({
       // "prompt" (was "autoUpdate"): an ERP shouldn't reload itself out from
       // under a user mid-task. The service worker installs the new build in the
@@ -199,6 +201,8 @@ export default defineConfig({
         // it out of the entry chunk; when that lands this can come back down.
         // 17/12/2026: People & HR in French (744 strings) took the entry chunk
         // to 3.23 MB, over 3 MiB, so the same reasoning moved it to 4 MiB.
+        // 24/12/2026: the build leaves out the English half's repeats, which
+        // took about 900 kB off it (config/dictionary-size.ts).
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Fonts are cached on first use instead. A family is written to the
         // cache the first time text is actually rendered in it, so the offline

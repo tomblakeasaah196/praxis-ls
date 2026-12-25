@@ -154,6 +154,7 @@ export function ZohoConnectForm({
             <Input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
+              // @french:keep a sample name
               placeholder={shared ? tr("Operations") : "Ada Lovelace"}
               disabled={retrying}
             />

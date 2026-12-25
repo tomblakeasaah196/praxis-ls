@@ -12,7 +12,9 @@
  */
 import { AccessLink } from "@/components/ui/access-link";
 import { pageShell } from "@/lib/layout";
-import { currentLocale, tr } from "@/lib/i18n";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { currentLocale, navT, tr } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -36,14 +38,11 @@ type ModuleStatus = {
 
 const fetchModuleStatus = () => tenant<ModuleStatus[]>("/catalogue/status");
 
-/**
- * A family under the ribbon's own name ("Fulfil", not "Fulfill"), which the
- * ribbon keeps in English in both languages, so this does too.
- */
-function groupLabel(key: string): string {
+/** A family under the menu's own name ("Fulfil", not "Fulfill"), in the reader's language. */
+function groupLabel(key: string, t: TFunction): string {
   const k = String(key || "").trim();
   if (!k) return "";
-  return FAMILY_LABEL[k] ?? k.charAt(0).toUpperCase() + k.slice(1).replace(/[_-]+/g, " ");
+  return navT(t, FAMILY_LABEL[k] ?? k.charAt(0).toUpperCase() + k.slice(1).replace(/[_-]+/g, " "));
 }
 
 /** The module's name in the reader's language. */
@@ -52,6 +51,7 @@ function moduleName(row: ModuleStatus): string {
 }
 
 export function ModuleCataloguePage() {
+  const { t } = useTranslation();
   const [rows, setRows] = React.useState<ModuleStatus[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [q, setQ] = React.useState("");
@@ -70,13 +70,13 @@ export function ModuleCataloguePage() {
   const groups = React.useMemo(() => {
     const seen = new Set((rows || []).map((r) => String(r.group_key || "")));
     return [
-      { value: "", label: tr("All Groups") },
+      { value: "", label: navT(t, "All Groups") },
       ...Array.from(seen)
         .filter(Boolean)
         .sort()
-        .map((g) => ({ value: g, label: groupLabel(g) })),
+        .map((g) => ({ value: g, label: groupLabel(g, t) })),
     ];
-  }, [rows]);
+  }, [rows, t]);
 
   // The server sends the catalogue's own order; this only filters it.
   const shown = React.useMemo(() => {
@@ -85,14 +85,14 @@ export function ModuleCataloguePage() {
       .filter((r) => (group ? String(r.group_key) === group : true))
       .filter((r) =>
         term
-          ? [r.module_key, r.name, r.name_fr, groupLabel(r.group_key)].some((v) =>
+          ? [r.module_key, r.name, r.name_fr, groupLabel(r.group_key, t)].some((v) =>
               String(v ?? "")
                 .toLowerCase()
                 .includes(term),
             )
           : true,
       );
-  }, [rows, q, group]);
+  }, [rows, q, group, t]);
 
   const offCount = (rows || []).filter((r) => r.state === "off").length;
 
@@ -107,7 +107,7 @@ export function ModuleCataloguePage() {
     {
       key: "group_key",
       label: tr("Group"),
-      render: (r) => groupLabel(String(r.group_key)),
+      render: (r) => groupLabel(String(r.group_key), t),
     },
     {
       key: "state",

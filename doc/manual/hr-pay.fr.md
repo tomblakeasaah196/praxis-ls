@@ -266,7 +266,7 @@ Ce que vous pouvez faire dépend d'une question : quelqu'un a-t-il déjà été 
 3. Écrivez le **Reason** (« Motif »). Il reste sur la paie.
 4. Appuyez sur **Cancel This Payroll**.
 
-L'écriture comptable est contre-passée, la demande de paiement est rejetée, les bulletins sont retirés, et
+L'écriture comptable est contre-passée, la demande de décaissement est rejetée, les bulletins sont retirés, et
 ce qui avait été pris pour les avances est de nouveau dû. Le mois est **Open** : corrigez ce qui était faux,
 puis calculez-le.
 
@@ -298,7 +298,7 @@ montant dû peut être retiré avec **Take Back** (« Retirer ») sur le même b
 | This payroll is already paid. Correct it on the employee's next payslip instead. | L'argent est parti | [Corrigez le bulletin suivant](#pay-correct) |
 | This payroll is not paid yet. Cancel it and run it again instead. | Personne n'a été payé | [Annulez-la](#pay-cancel) |
 | You cannot correct your own pay. Ask somebody else who approves payroll. | C'est votre bulletin | Demandez à un collègue |
-| *Name* left before *month*, so no payroll will pay this. | La personne n'aura pas de prochain bulletin | Payez-la avec une demande de paiement |
+| *Name* left before *month*, so no payroll will pay this. | La personne n'aura pas de prochain bulletin | Payez-la avec une demande de décaissement |
 
 ## Retenues {#pay-deductions screen=/hr/payroll?tab=deductions}
 

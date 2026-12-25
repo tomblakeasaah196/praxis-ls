@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { Dialog } from "@/components/ui/dialog";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { tr, tv } from "@/lib/i18n";
+import { frenchSpaces, screenLang, tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { formatMoment } from "./help-format";
@@ -222,16 +222,19 @@ function Inlines({ nodes }: { nodes: HelpInline[] }) {
   );
 }
 
+/** A chapter is typed with ordinary spaces, as the dictionary is: « and » stay on the line of the words they hold. */
+const spaced = (text: string) => (screenLang() === "fr" ? frenchSpaces(text) : text);
+
 function Inline({ node: n }: { node: HelpInline }) {
   const ctx = React.useContext(Ctx);
   const step = React.useContext(StepCtx);
   switch (n.t) {
     case "text":
-      return <>{n.v}</>;
+      return <>{spaced(n.v)}</>;
     case "b":
-      return <strong className="font-semibold">{n.v}</strong>;
+      return <strong className="font-semibold">{spaced(n.v)}</strong>;
     case "i":
-      return <em>{n.v}</em>;
+      return <em>{spaced(n.v)}</em>;
     case "code":
       return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.92em]">{n.v}</code>;
     case "link":

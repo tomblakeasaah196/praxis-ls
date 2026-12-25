@@ -35,7 +35,7 @@ export function InAppBrowserNotice({ className }: { className?: string }) {
       data-testid="in-app-browser-notice"
       className={cn("rounded-xl border bg-popover p-3 text-sm text-foreground", className)}
     >
-      <p className="font-medium">{tv("You are in {{app}}'s browser — it cannot install the app.", { app })}</p>
+      <p className="font-medium">{tv("You are in {{app}}'s browser, which cannot install the app.", { app })}</p>
       {android ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={openChrome}>

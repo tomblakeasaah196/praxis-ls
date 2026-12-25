@@ -40,26 +40,26 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
 
    | Type | À utiliser pour |
    |---|---|
-   | **Support: I need help** | Une question, ou quelque chose que vous ne savez pas faire |
-   | **Bug: something's broken** | Quelque chose qui ne fonctionne pas comme il le devrait |
-   | **Feature: I'd like an improvement** | Une idée qui faciliterait votre travail |
-   | **Urgent: this is blocking us now** | Quelque chose qui bloque votre travail en ce moment |
-   | **Billing & Account** | Votre abonnement, vos factures Praxis, le compte de votre entreprise |
-   | **Security & Access** | La connexion, les mots de passe, qui peut voir quoi |
-   | **Data & Import** | Des données qui semblent fausses, ou un import qui échoue |
-   | **Communication & Notifications** | Les e-mails, le chat, les appels, les alertes |
-   | **Something Else** | Tout le reste |
+   | **Support: I need help** (« Assistance : j'ai besoin d'aide ») | Une question, ou quelque chose que vous ne savez pas faire |
+   | **Bug: something's broken** (« Anomalie : quelque chose ne marche pas ») | Quelque chose qui ne fonctionne pas comme il le devrait |
+   | **Feature: I'd like an improvement** (« Amélioration : j'ai une suggestion ») | Une idée qui faciliterait votre travail |
+   | **Urgent: this is blocking us now** (« Urgent : nous sommes bloqués ») | Quelque chose qui bloque votre travail en ce moment |
+   | **Billing & Account** (« Facturation et compte ») | Votre abonnement, vos factures Praxis, le compte de votre entreprise |
+   | **Security & Access** (« Sécurité et accès ») | La connexion, les mots de passe, qui peut voir quoi |
+   | **Data & Import** (« Données et import ») | Des données qui semblent fausses, ou un import qui échoue |
+   | **Communication & Notifications** (« Communication et notifications ») | Les e-mails, le chat, les appels, les alertes |
+   | **Something Else** (« Autre ») | Tout le reste |
 
 3. Saisissez un **Summary** (« Résumé ») : une ligne qui dit ce qui ne va pas, par exemple `Le PDF de la
    proforma imprime une mauvaise date d'échéance`. Il faut au moins trois caractères.
 4. Dans **Details** (« Détails »), dites ce qui s'est passé, ce que vous attendiez, et la fiche concernée,
    par exemple un numéro de dossier.
-5. Ajoutez des **Screenshots** : faites glisser des images sur le cadre, appuyez sur **Choose a file**, ou
+5. Ajoutez des **Screenshots** (« Captures d'écran ») : faites glisser des images sur le cadre, appuyez sur **Choose a file** (« Choisir un fichier »), ou
    copiez une image de votre écran et appuyez sur le bouton presse-papiers sous le cadre, **Paste an image**
    (« Coller une image »), puis sur `Ctrl+V` quand il affiche **Press Ctrl+V now** (« Appuyez sur Ctrl+V
    maintenant »). Jusqu'à 5 images, de 10 Mo chacune. Chacune affiche son pourcentage, puis **Upload
-   complete**.
-6. Appuyez sur **Send to Praxis**. **Ticket sent. Praxis answers in the ticket and in your notifications.**
+   complete** (« Envoi terminé »).
+6. Appuyez sur **Send to Praxis** (« Envoyer à Praxis »). **Ticket sent. Praxis answers in the ticket and in your notifications.**
    (« Ticket envoyé. Praxis répond dans le ticket et dans vos notifications. ») s'affiche quelques secondes.
    Appuyez sur **Open** (« Ouvrir ») dans ce message pour aller directement à votre ticket.
 
@@ -74,7 +74,7 @@ n'avez pas besoin d'expliquer où vous étiez.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Ticket sent. Praxis answers in the ticket and in your notifications. | Votre ticket est parvenu à l'équipe Praxis. | Rien. Appuyez sur **Open** pour le voir. |
-| That file is 12.4 MB. The limit here is 10.0 MB. | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
+| That file is 12.4 MB. The limit here is 10 MB. | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
 | That file type isn't accepted here: choose a file instead. | Seules les images peuvent être envoyées : PNG, JPEG, WebP ou GIF. | Envoyez plutôt une capture d'écran du document. |
 | No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | Il n'y avait aucune image à coller. | Copiez d'abord une image de l'écran, puis appuyez à nouveau sur **Paste an image**. |
 | **Send to Praxis** cannot be pressed | Le résumé fait moins de trois caractères, ou une capture est encore en cours d'envoi. | Complétez le résumé, ou attendez **Upload complete**. |
@@ -84,8 +84,8 @@ n'avez pas besoin d'expliquer où vous étiez.
 ## Les tickets de votre entreprise {#sf-tickets screen=/support}
 
 [Support & Feedback](/support) liste tous les tickets envoyés par votre entreprise, les plus récents
-d'abord, avec la personne qui les a ouverts. Ouvrez-le depuis **Monitor**, puis **Support & Feedback**
-(« Support & retours »).
+d'abord, avec la personne qui les a ouverts. Ouvrez-le depuis **Monitor** (« Pilotage »), puis **Support &
+Feedback** (« Support & retours »).
 
 ![La page Support & Feedback](shot:sf-list)
 
@@ -99,7 +99,7 @@ d'abord, avec la personne qui les a ouverts. Ouvrez-le depuis **Monitor**, puis 
 | **Rating** | La note que votre entreprise a donnée à la résolution, en étoiles, ou **Rate the Fix** (« Noter la résolution ») une fois le ticket résolu |
 
 Les quatre chiffres au-dessus de la liste comptent les tickets : **Total Tickets** (« Total des tickets »),
-**Open** (tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolu ») et **Declined**
+**Open** (« Ouvert », tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolu ») et **Declined**
 (« Refusé »). Appuyez sur un chiffre pour n'afficher que ces tickets, et appuyez à nouveau dessus pour les
 afficher tous. **Search tickets** (« Rechercher un ticket ») trouve un ticket par son résumé, ses détails,
 son type ou la personne qui l'a ouvert.

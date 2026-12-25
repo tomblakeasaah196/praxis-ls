@@ -129,7 +129,7 @@ describe("Letterhead studio · the 'Edit in X →' link", () => {
 
     // Select the identifiers block on the canvas, then follow its deep link.
     await user.click(
-      screen.getByRole("button", { name: /Identifiants fiscaux/ }),
+      screen.getByRole("button", { name: /Tax & trade identifiers/ }),
     );
     await user.click(
       screen.getByRole("button", { name: /Edit in Identity & Registrations/ }),

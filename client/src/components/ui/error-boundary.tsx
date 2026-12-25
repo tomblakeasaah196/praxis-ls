@@ -35,6 +35,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { reportClientError } from "@/lib/error-reporting";
+import { tr, tv } from "@/lib/i18n";
 
 type Props = {
   children: React.ReactNode;
@@ -101,13 +102,11 @@ export class ErrorBoundary extends React.Component<Props, State> {
       >
         <h2 className="text-title font-semibold text-foreground">
           {this.props.name
-            ? `${this.props.name} couldn't be displayed`
-            : "Something went wrong on this screen"}
+            ? tv("{{name}} couldn't be displayed", { name: this.props.name })
+            : tr("Something went wrong on this screen")}
         </h2>
         <p className="mt-1 max-w-reading text-sm text-muted-foreground">
-          The rest of the app is still working. Try again, and if it keeps
-          happening tell support what you were doing — the details have been
-          logged.
+          {tr("The rest of the app is still working. Try again, and if it keeps happening tell support what you were doing. The details have been logged.")}
         </p>
         {/* The message is shown but not dressed up as guidance: it is for the
             person reporting the bug, not instructions the user can act on. */}
@@ -115,9 +114,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
           {this.state.error.message}
         </p>
         <div className="mt-4 flex gap-2">
-          <Button onClick={this.reset}>Try again</Button>
+          <Button onClick={this.reset}>{tr("Try again")}</Button>
           <Button variant="outline" onClick={() => window.location.reload()}>
-            Reload the page
+            {tr("Reload the page")}
           </Button>
         </div>
       </div>

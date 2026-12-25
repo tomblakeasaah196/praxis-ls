@@ -120,8 +120,10 @@ export function SearchField({
           type="button"
           onClick={clear}
           aria-label={tr("Clear search")}
+          // Centred by its margins: `animate-pop-in` ends on its own transform,
+          // which would undo a translate and leave the cross half a line low.
           className={cn(
-            "absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md",
+            "absolute inset-y-0 right-1.5 my-auto inline-flex h-7 w-7 items-center justify-center rounded-md",
             "text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             "animate-pop-in",

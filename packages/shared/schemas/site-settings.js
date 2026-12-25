@@ -300,7 +300,7 @@ const entityPublicStory = z.object({
             .string()
             .trim()
             .toUpperCase()
-            .refine(coverage.isCountryCode, "Pick the country from the list — this is not an ISO country code."),
+            .refine(coverage.isCountryCode, "Pick the country from the list: this is not an ISO country code."),
           label_fr: text(TITLE),
           label_en: text(TITLE),
         })
@@ -336,7 +336,7 @@ const entityPublicStory = z.object({
           .max(60)
           .regex(
             /^[A-Z][A-Z0-9_]*$/,
-            "A service type key is SCREAMING_SNAKE_CASE, e.g. SEA_FREIGHT_IMPORT — pick one from the catalogue.",
+            "Pick a service type from the catalogue. Its key reads like SEA_FREIGHT_IMPORT.",
           )
           .nullable()
           .optional(),

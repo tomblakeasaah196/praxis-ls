@@ -20,6 +20,7 @@ import { lastSessionStore } from "./last-session";
 import { PASSKEY_DEVICES_KEY } from "./passkey-devices";
 import { DEVICE_ID_KEY } from "./device-id";
 import { PASSKEY_OFFER_KEYS } from "./passkey-offer";
+import { COMPANY_LANG_KEY } from "./i18n";
 
 export const DEVICE_KEYS: readonly string[] = [
   // Whose device this is (the greeting) and whether their Quick PIN is set.
@@ -30,6 +31,8 @@ export const DEVICE_KEYS: readonly string[] = [
   DEVICE_ID_KEY,
   // "Not now" on the passkey offer and a dismissed nudge — answers about this device.
   ...PASSKEY_OFFER_KEYS,
+  // The company's Default Language: what the sign-in page is in for whoever comes next.
+  COMPANY_LANG_KEY,
 ];
 
 /**

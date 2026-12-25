@@ -31,7 +31,7 @@
  */
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useListPaged } from "@/lib/use-resource";
 import { dateFmt, enumLabel, money, num } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
@@ -293,7 +293,7 @@ export function DictUsageDrill({
       <KpiDetailsModal
         open
         onClose={onClose}
-        title={`${tr("Rates")} · ${item.code}`}
+        title={`${trc("Rates", "price")} · ${item.code}`}
         description={tv(
           "Every rate recorded for {{name}}, the ones in force first. Click a row to change it in Expense rates.",
           { name },

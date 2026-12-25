@@ -72,7 +72,7 @@ to explain where you were.
 | Message | What it means | What to do |
 |---|---|---|
 | Ticket sent. Praxis answers in the ticket and in your notifications. | Your ticket reached the Praxis team. | Nothing. Press **Open** to see it. |
-| That file is 12.4 MB. The limit here is 10.0 MB. | The image is too large. | Take a smaller screenshot, or crop it. |
+| That file is 12.4 MB. The limit here is 10 MB. | The image is too large. | Take a smaller screenshot, or crop it. |
 | That file type isn't accepted here: choose a file instead. | Only images can be sent: PNG, JPEG, WebP or GIF. | Send a screenshot of the document instead. |
 | No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | There was no picture to paste. | Copy a picture of the screen first, then press **Paste an image** again. |
 | **Send to Praxis** cannot be pressed | The summary is shorter than three characters, or a screenshot is still uploading. | Finish the summary, or wait for **Upload complete**. |

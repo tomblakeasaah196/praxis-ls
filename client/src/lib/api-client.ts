@@ -11,6 +11,8 @@
 import { tokenStore } from "./token-store";
 import { sessionClock } from "./session-clock";
 import { activity } from "./activity";
+import { tr, tv } from "./i18n";
+import { serverWords } from "./server-words";
 import { GATEWAY_DOWN, reportReachable, reportUnreachable } from "./connection";
 import {
   BAD_RESPONSE,
@@ -54,6 +56,8 @@ export class ApiError extends Error {
   path?: string;
   /** The server's X-Request-Id, which joins this report to its own log line. */
   requestId?: string;
+  /** What the server wrote, in English. `message` is in the reader's language. */
+  said?: string;
   constructor(
     code: string,
     message: string,
@@ -227,7 +231,7 @@ async function refreshOnce(): Promise<boolean> {
 
 function offlineError() {
   reportUnreachable();
-  return new ApiError(NETWORK_DOWN, "Can't reach the server — you appear to be offline.", 0);
+  return new ApiError(NETWORK_DOWN, tr("Can't reach the server: you appear to be offline."), 0);
 }
 
 export async function tryRefresh(): Promise<boolean> {
@@ -253,7 +257,7 @@ export async function tryRefresh(): Promise<boolean> {
 export const SESSION_LOCKED = "SESSION_LOCKED";
 
 function lockedError() {
-  return new ApiError(SESSION_LOCKED, "Your session is locked. Sign in to continue.", 401);
+  return new ApiError(SESSION_LOCKED, tr("Your session is locked. Sign in to continue."), 401);
 }
 
 /**
@@ -327,8 +331,8 @@ function parseBody(text: string, status: number, method: string, path: string, r
     const err = new ApiError(
       BAD_RESPONSE,
       GATEWAY_DOWN.has(status)
-        ? `The server did not answer (status ${status}). Try again in a moment.`
-        : `The server sent an answer this screen could not read (status ${status}).`,
+        ? tv("The server did not answer (status {{status}}). Try again in a moment.", { status })
+        : tv("The server sent an answer this screen could not read (status {{status}}).", { status }),
       status,
     );
     err.method = method;
@@ -390,7 +394,7 @@ export async function send(url: string, init: RequestInit): Promise<Response> {
     reportUnreachable();
     throw new ApiError(
       NETWORK_DOWN,
-      "Can't reach the server — you appear to be offline.",
+      tr("Can't reach the server: you appear to be offline."),
       0,
     );
   }
@@ -479,13 +483,14 @@ export async function apiPaged<T = unknown>(
     const err = (json && json.error) || {};
     const e = new ApiError(
       err.code || "ERROR",
-      err.message || res.statusText || `Request failed (status ${res.status})`,
+      serverWords(err.message) || res.statusText || tv("Request failed (status {{status}})", { status: res.status }),
       res.status,
       err.fields ?? err.details,
     );
     e.method = method;
     e.path = path;
     e.requestId = requestId;
+    e.said = err.message;
     // A 5xx the server answered: recorded at `notice` (the server has its own
     // fault). Refusals and input mistakes (4xx) are filtered out inside.
     reportFailure(e, { where: "api-client" });
@@ -555,10 +560,10 @@ export const UPLOAD_STALL_MS = 90_000;
 
 /** A sentence for an upload the server refused without our JSON. */
 function uploadFailureMessage(status: number): string {
-  if (status === 413) return "That file is too large for the server to accept.";
+  if (status === 413) return tr("That file is too large for the server to accept.");
   if (GATEWAY_DOWN.has(status))
-    return `The server did not answer in time (status ${status}). Try the upload again.`;
-  return `The upload did not go through (status ${status}). Try again.`;
+    return tv("The server did not answer in time (status {{status}}). Try the upload again.", { status });
+  return tv("The upload did not go through (status {{status}}). Try again.", { status });
 }
 
 /**
@@ -616,7 +621,7 @@ export async function apiWithProgress<T = unknown>(
       reject(
         new ApiError(
           NETWORK_DOWN,
-          "Can't reach the server — you appear to be offline.",
+          tr("Can't reach the server: you appear to be offline."),
           0,
         ),
       );
@@ -624,12 +629,12 @@ export async function apiWithProgress<T = unknown>(
     xhr.onabort = () => {
       clearTimeout(stall);
       if (!timedOut) {
-        reject(new ApiError("UPLOAD_ABORTED", "The upload was cancelled.", 0));
+        reject(new ApiError("UPLOAD_ABORTED", tr("The upload was cancelled."), 0));
         return;
       }
       const err = new ApiError(
         TIMEOUT,
-        "The upload stopped making progress, so it was stopped. Check the connection and try again.",
+        tr("The upload stopped making progress, so it was stopped. Check the connection and try again."),
         0,
       );
       err.method = method;
@@ -716,13 +721,14 @@ export async function apiWithProgress<T = unknown>(
           : {};
       const failure = new ApiError(
         err.code || "ERROR",
-        err.message || xhr.statusText || uploadFailureMessage(xhr.status),
+        serverWords(err.message) || xhr.statusText || uploadFailureMessage(xhr.status),
         xhr.status,
         err.fields,
       );
       failure.method = method;
       failure.path = path;
       failure.requestId = requestId;
+      failure.said = err.message;
       reportFailure(failure, { where: "upload", kind: "upload" });
       reject(failure);
     };
@@ -809,7 +815,7 @@ export const platform = <T = unknown>(p: string, o?: Opts) =>
 
 /** A failed file request, named and reported like any other call (5xx only). */
 function fileFailure(code: string, message: string, res: Response, method: string, path: string): ApiError {
-  const e = new ApiError(code, message || `Request failed (status ${res.status})`, res.status);
+  const e = new ApiError(code, message || tv("Request failed (status {{status}})", { status: res.status }), res.status);
   e.method = method;
   e.path = path;
   e.requestId = res.headers.get("X-Request-Id") || undefined;
@@ -842,7 +848,7 @@ export async function download(path: string, filename: string): Promise<void> {
     let message = res.statusText;
     try {
       const j = body ? JSON.parse(body) : null;
-      message = (j && j.error && j.error.message) || message;
+      message = serverWords(j?.error?.message) || message;
     } catch {
       /* @silent:parse — non-JSON body */
     }
@@ -909,7 +915,7 @@ export async function fetchBlob(path: string, signal?: AbortSignal, body?: unkno
   if (t) h.set("Authorization", `Bearer ${t}`);
   const res = await send(`/api${path}`, { method, headers: h, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!res.ok) {
-    throw fileFailure("FETCH_FAILED", res.statusText || "Could not load that file", res, method, path);
+    throw fileFailure("FETCH_FAILED", res.statusText || tr("Could not load that file"), res, method, path);
   }
   return readBody(() => res.blob());
 }
@@ -951,7 +957,7 @@ export async function downloadPost(
     let message = res.statusText;
     try {
       const j = raw ? JSON.parse(raw) : null;
-      message = (j && j.error && j.error.message) || message;
+      message = serverWords(j?.error?.message) || message;
     } catch {
       /* @silent:parse — non-JSON body; keep the status text */
     }

@@ -43,6 +43,7 @@ import * as React from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { insideRecord, recordSheetPath } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
@@ -216,7 +217,7 @@ export function Record360Card({
 
 /** The rail itself — what else this record touches, as a titled grid of cards. */
 export function Record360Rail({
-  title = "Related",
+  title = tr("Related"),
   children,
 }: {
   title?: string;

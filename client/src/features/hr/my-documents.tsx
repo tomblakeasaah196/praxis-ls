@@ -22,6 +22,7 @@
  */
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
 import { errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
@@ -85,7 +86,7 @@ export function MyDocumentsTab({ res, canWrite }: { res: PapersRes; canWrite: bo
   const types = data?.types || [];
 
   const open = (d: hrApi.MyPaper) =>
-    setPreview({ doc_id: d.document_id, title: d.name, filename: d.filename, base: hrApi.myPaperBase(d.document_id) });
+    setPreview({ doc_id: d.document_id, title: documentTypeName(d.name), filename: d.filename, base: hrApi.myPaperBase(d.document_id) });
 
   let body: React.ReactNode;
   if (res.error) {
@@ -108,7 +109,7 @@ export function MyDocumentsTab({ res, canWrite }: { res: PapersRes; canWrite: bo
           <li key={r.request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-foreground">{r.name}</span>
+                <span className="text-sm font-semibold text-foreground">{documentTypeName(r.name)}</span>
                 {r.status === "REJECTED" ? (
                   <Pill tone="bad">{tr("Sent Back")}</Pill>
                 ) : (
@@ -134,7 +135,7 @@ export function MyDocumentsTab({ res, canWrite }: { res: PapersRes; canWrite: bo
           <li key={d.document_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-foreground">{d.name}</span>
+                <span className="text-sm font-semibold text-foreground">{documentTypeName(d.name)}</span>
                 <Pill tone={PAPER_TONE[d.status]}>{tr(PAPER_STATUS_LABEL[d.status])}</Pill>
               </div>
               {d.sent_back_reason && (
@@ -164,7 +165,7 @@ export function MyDocumentsTab({ res, canWrite }: { res: PapersRes; canWrite: bo
         ))}
         {withdrawn.map((r) => (
           <li key={r.request_id} className="flex flex-wrap items-center gap-2 py-3">
-            <span className="text-sm text-muted-foreground">{r.name}</span>
+            <span className="text-sm text-muted-foreground">{documentTypeName(r.name)}</span>
             <Pill tone="mute">{tr("No Longer Needed")}</Pill>
           </li>
         ))}
@@ -228,7 +229,7 @@ export function SendPaperModal({
   const [busy, setBusy] = React.useState(false);
   const type = types.find((t) => t.document_type_id === typeId);
   const asksExpiry = request ? request.asks_expiry : Boolean(type?.asks_expiry);
-  const name = request ? request.name : type?.name || "";
+  const name = documentTypeName(request ? request.name : type?.name);
 
   // The fields ride with the file; a ref so the upload reads them as they are on Send.
   const fields = React.useRef<{ request_id?: string; document_type_id?: string; expires_on?: string | null }>({});
@@ -288,7 +289,7 @@ export function SendPaperModal({
               <option value="">{tr("Choose…")}</option>
               {types.map((t) => (
                 <option key={t.document_type_id} value={t.document_type_id}>
-                  {t.name}
+                  {documentTypeName(t.name)}
                 </option>
               ))}
             </Select>

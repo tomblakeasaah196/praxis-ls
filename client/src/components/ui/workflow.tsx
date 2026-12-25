@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { enumLabel } from "@/lib/format";
+import { tr } from "@/lib/i18n";
 
 type Step = string | { key: string; label: string };
 
@@ -153,7 +154,7 @@ export function LineTable<T>({
   columns,
   rows,
   loading,
-  empty = "No lines yet.",
+  empty = tr("No lines yet."),
   rowKey,
 }: {
   columns: LineColumn<T>[];
@@ -187,7 +188,7 @@ export function LineTable<T>({
                 colSpan={columns.length}
                 className="px-3 py-4 text-center micro"
               >
-                Loading…
+                {tr("Loading…")}
               </td>
             </tr>
           ) : rows.length === 0 ? (

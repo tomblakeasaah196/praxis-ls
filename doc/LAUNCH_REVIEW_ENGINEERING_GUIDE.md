@@ -162,7 +162,7 @@ The Quote and Ports chats cut their own.
 - Attach past mail to leads and clients (LED-04), after a counted run in TEST.
 - Renumber the existing client codes (NUM-03), from the new button.
 - Link the new staff transport charge to every service (CST-10). Agreed on 23/12/2026; runs once CST-09 is live.
-- Freight charges moved from disbursement to sale (QUO-03), once the VAT rates are confirmed (QUO-08).
+- Freight charges moved from disbursement to sale (QUO-03), once the VAT rates are confirmed (QUO-08): `node scripts/ops/freight-own-sale.js --slug=<tenant>` counts, and writes only with `--apply` and the VAT code of each freight.
 - Role grants (ACC-01, ACC-02), as each training is published.
 
 Done before this guide: the two test companies created during the review were removed from LIVE on 23/12/2026, after a rehearsal on a copy.

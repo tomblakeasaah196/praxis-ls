@@ -14,7 +14,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { launch, localArgs } = require("./browser");
+const { inEnglish, launch, localArgs } = require("./browser");
 const { dropClockReminder } = require("./quiet-reminder");
 const { DESKTOP, PHONE } = require("./style");
 
@@ -191,7 +191,7 @@ async function signIn(page, origin, email, password) {
   await page.getByRole("button", { name: /^sign in$/i }).last().click();
   // On a browser with a built-in reader, the sign-in window offers a passkey before the app opens: a person who
   // is not setting one up answers "Not now", as filming does here.
-  const account = page.getByRole("button", { name: /^Account:/ });
+  const account = page.getByRole("button", { name: /^(Account|Compte\s?):/ });
   const offer = page.getByRole("button", { name: /^not now$/i });
   const until = now() + 30;
   while (now() < until && !(await account.isVisible().catch(() => false))) {
@@ -263,6 +263,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   // The clock reminder window follows the REAL time of day on the server, so a video filmed after
   // the start time showed "Time to Clock In" over every scene. Dropped in this browser only.
   await dropClockReminder(context);
+  await inEnglish(context);
   if (!phone) await context.addInitScript(CURSOR);
   if (shot.authenticator) await context.addInitScript(TOUCH_GATE);
   if (shot.clock) await context.addInitScript(clockFrom(shot.clock));

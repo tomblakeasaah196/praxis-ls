@@ -1,6 +1,6 @@
 ---
 title: Personnel et RH
-summary: Le flux de travail Empower et ses neuf sections, de l'embauche à la paie : à quoi sert chacune, où elle est expliquée, et comment elles travaillent ensemble.
+summary: Le flux de travail Empower (« Équipes ») et ses neuf sections, de l'embauche à la paie : à quoi sert chacune, où elle est expliquée, et comment elles travaillent ensemble.
 ---
 
 Personnel et RH est l'endroit où votre entreprise s'occupe des personnes qu'elle emploie : qui elles sont,
@@ -10,8 +10,8 @@ progressent. Votre équipe RH y travaille chaque jour. Les autres la rencontrent
 
 ## Le flux de travail Empower {#hr-empower}
 
-**Empower** est un flux de travail du ruban. Il contient un seul domaine, **People & HR** (« Personnel &
-RH »). Il n'est là que pour les personnes à qui votre entreprise l'a donné.
+**Empower** (« Équipes ») est un flux de travail du ruban. Il contient un seul domaine, **People & HR**
+(« Personnel & RH »). Il n'est là que pour les personnes à qui votre entreprise l'a donné.
 
 ![Le flux de travail Empower et ses sections](shot:hr-empower)
 

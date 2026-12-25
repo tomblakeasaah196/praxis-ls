@@ -122,7 +122,7 @@ function DocCell({ href, number }: { href: string; number?: string | null; id: s
 }
 
 /** A document's status in words, not `ISSUED_LOCKED` (ST-13). */
-const docStatus = (v?: string | null) => (v ? tr(enumLabel(v)) : "—");
+const docStatus = (v?: string | null) => (v ? enumLabel(v) : "—");
 
 const pct = (v: unknown) =>
   v === null || v === undefined || v === "" || !Number.isFinite(Number(v))
@@ -174,7 +174,7 @@ type BlockSpec<T> = {
   link: { href: string; label: string };
   /** A message, so sentence case. Says what is absent, in the reader's words. */
   empty: string;
-  head: React.ReactNode;
+  head: () => React.ReactNode;
   row: (r: T) => React.ReactNode;
   /**
    * The PHONE rendering of one row (FRONTEND_GUIDE §3.16, and the note at the
@@ -262,7 +262,7 @@ function CommercialBlockTable({
               renderItem={(r) => s.card(r)}
               itemClassName="list-none"
             >
-              <MiniTable empty={false} head={s.head}>
+              <MiniTable empty={false} head={s.head()}>
                 {list.rows.map((r) => (
                   <tr key={(r as { row_id: string }).row_id}>{s.row(r)}</tr>
                 ))}
@@ -294,7 +294,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "total_ttc", label: "Quoted", money: true },
       { key: "won_ttc", label: "Won", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>
@@ -341,7 +341,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "doc_count", label: "Proforma", money: false },
       { key: "total_ttc", label: "Issued", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>
@@ -385,7 +385,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "doc_count", label: "Sims", money: false },
       { key: "total_amount", label: "Charges", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("File")}</Th>
         <Th>{tr("Shipping Line")}</Th>
@@ -429,7 +429,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "billed_ttc", label: "Billed", money: true },
       { key: "revenue_ht", label: "Revenue HT", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>
@@ -478,7 +478,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "doc_count", label: "Credit Notes", money: false },
       { key: "credit_ttc", label: "Credited", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>
@@ -522,7 +522,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "receipt_count", label: "Receipts", money: false },
       { key: "collected", label: "Collected", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Invoice")}</Th>
         <Th>{tr("File")}</Th>
@@ -568,7 +568,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "planned_total", label: "Planned", money: true },
       { key: "planned_disbursement", label: "Débours", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>
@@ -614,7 +614,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "disbursed", label: "Disbursed", money: true },
       { key: "justified", label: "Justified", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>
@@ -659,7 +659,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       { key: "amount_ttc", label: "Purchased", money: true },
       { key: "wht_total", label: "Withheld", money: true },
     ],
-    head: (
+    head: () => (
       <>
         <Th>{tr("Number")}</Th>
         <Th>{tr("File")}</Th>

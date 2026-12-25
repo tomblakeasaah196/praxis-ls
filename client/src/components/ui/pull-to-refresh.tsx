@@ -35,6 +35,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { tr } from "@/lib/i18n";
 
 const THRESHOLD = 72;
 const MAX_PULL = 96;
@@ -188,12 +189,12 @@ export function PullToRefresh({
   const progress = Math.min(pull / threshold, 1);
   const showIndicator = pull > 4 || refreshing;
   const label = refreshing
-    ? "Refreshing…"
+    ? tr("Refreshing…")
     : pull >= threshold
-      ? "Release to refresh"
+      ? tr("Release to refresh")
       : pull > 28
-        ? "Keep pulling…"
-        : "Pull to refresh";
+        ? tr("Keep pulling…")
+        : tr("Pull to refresh");
 
   return (
     // h-full, and the content below is h-full too, so this wrapper is

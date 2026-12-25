@@ -58,7 +58,7 @@ export function JobTitleSelect({
           id={id}
           value={value}
           aria-label={tr("Role")}
-          placeholder="Warehouse Supervisor"
+          placeholder={tr("Warehouse Supervisor")}
           onChange={(e) => onChange(e.target.value)}
         />
         {titles.length > 0 && (

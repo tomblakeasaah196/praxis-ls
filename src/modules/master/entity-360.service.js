@@ -282,8 +282,9 @@ function letterheadSource(entity, { addresses, registrations, config = null }) {
   const registered = letterheadService.registeredAddressRow(addresses, config);
   const postal = letterheadService.postalAddressRow(addresses, config);
 
+  const box = registered ? letterheadService.poBoxLine(registered.po_box, entity.default_language) : null;
   const composed = registered
-    ? [registered.line1, registered.line2, registered.po_box ? `PO Box ${registered.po_box}` : null, [registered.postal_code, registered.city].filter(Boolean).join(" "),
+    ? [registered.line1, registered.line2, box, [registered.postal_code, registered.city].filter(Boolean).join(" "),
        registered.region, registered.country_code].filter((s) => s && String(s).trim()).join(", ")
     : null;
 
@@ -306,7 +307,7 @@ function letterheadSource(entity, { addresses, registrations, config = null }) {
     address_lines: registered
       ? [
           [registered.line1, registered.line2].filter(Boolean).join(", ") || null,
-          [registered.po_box ? `PO Box ${registered.po_box}` : null, [registered.postal_code, registered.city].filter(Boolean).join(" "), registered.region, registered.country_code].filter(Boolean).join(", ") || null,
+          [box, [registered.postal_code, registered.city].filter(Boolean).join(" "), registered.region, registered.country_code].filter(Boolean).join(", ") || null,
         ].filter(Boolean)
       : [],
     country_code: entity.country_code,

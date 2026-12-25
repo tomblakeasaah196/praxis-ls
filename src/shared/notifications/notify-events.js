@@ -336,6 +336,7 @@ function describeEvent(cfg, { entityRef, payload, resolved }) {
       logger.warn({ err: err && err.message }, "[notify-events] compose failed, using the standard line");
     }
   }
+  // @french:keep the title has its French, and the bell puts this line together from it (alertWords, client/src/lib/server-words.ts)
   return { title: cfg.title, body: composeBody({ title: cfg.title, entityRef, payload, resolved }) };
 }
 

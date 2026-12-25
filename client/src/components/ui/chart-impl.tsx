@@ -32,6 +32,7 @@ import {
 } from "recharts";
 import { CHART_INK, SERIES, type AnswerChartData, type BarsPoint, type BarsSeries, type SeriesTone, type TrendPoint, type WaterfallPoint } from "@/components/ui/chart";
 import { useIsCompact } from "@/lib/use-media-query";
+import { tr, trc } from "@/lib/i18n";
 
 /* ─── shared bits ───────────────────────────────────────────────────────── */
 
@@ -252,9 +253,9 @@ export function WaterfallChart({
       </ResponsiveContainer>
       <ChartLegend
         items={[
-          { label: legendLabels?.positive ?? "Up", color: SERIES[tones.positive] },
-          { label: legendLabels?.negative ?? "Down", color: SERIES[tones.negative] },
-          { label: legendLabels?.total ?? "Totals", color: SERIES[tones.total] },
+          { label: legendLabels?.positive ?? trc("Up", "trend"), color: SERIES[tones.positive] },
+          { label: legendLabels?.negative ?? trc("Down", "trend"), color: SERIES[tones.negative] },
+          { label: legendLabels?.total ?? tr("Totals"), color: SERIES[tones.total] },
         ]}
       />
     </div>
@@ -293,8 +294,8 @@ export function TrendChart({
   data,
   height = 240,
   formatValue,
-  valueLabel = "Cumulative",
-  benchmarkLabel = "Budget",
+  valueLabel = tr("Cumulative"),
+  benchmarkLabel = tr("Budget"),
 }: {
   data: TrendPoint[];
   height?: number;

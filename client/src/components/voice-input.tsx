@@ -30,6 +30,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import * as hr from "@/lib/hr-api";
+import { tr } from "@/lib/i18n";
 
 /** Below this, the clip is a mis-click rather than an answer. */
 const MIN_MS = 400;
@@ -93,7 +94,7 @@ export function VoiceInput({
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       // Denied, dismissed, or no device. All three are the same recovery.
-      setError("No microphone access — type your answer instead.");
+      setError(tr("No microphone access. Type your answer instead."));
       return;
     }
     const rec = new MediaRecorder(stream);
@@ -107,7 +108,7 @@ export function VoiceInput({
       const ms = Date.now() - startedAt.current;
       if (ms < MIN_MS || !chunks.current.length) {
         setState("idle");
-        setError("That was too short to hear — hold the button while you speak.");
+        setError(tr("That was too short to hear. Hold the button while you speak."));
         return;
       }
       setState("working");
@@ -127,9 +128,9 @@ export function VoiceInput({
         // An empty transcript is a real outcome — silence, or background noise
         // Whisper found no words in — and saying so beats appending nothing and
         // leaving the person wondering whether it worked.
-        else setError("Nothing was picked up. Try again, closer to the mic.");
+        else setError(tr("Nothing was picked up. Try again, closer to the mic."));
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't transcribe that. Type your answer instead.");
+        setError(e instanceof Error ? e.message : tr("Couldn't transcribe that. Type your answer instead."));
       } finally {
         setState("idle");
       }
@@ -165,9 +166,9 @@ export function VoiceInput({
           e.preventDefault();
           if (recording) stop(); else void start();
         }}
-        aria-label={recording ? "Stop recording" : label}
+        aria-label={recording ? tr("Stop recording") : label}
         aria-pressed={recording}
-        title={recording ? "Release to transcribe" : label}
+        title={recording ? tr("Release to transcribe") : label}
         className={cn(
           "grid h-9 w-9 shrink-0 place-items-center rounded-lg border transition-colors",
           recording
@@ -185,11 +186,11 @@ export function VoiceInput({
       {/* Live region: the state changes without focus moving, so a screen-reader
           user would otherwise get no signal that recording started or ended. */}
       <span role="status" aria-live="polite" className="sr-only">
-        {recording ? "Recording" : busy ? "Transcribing" : ""}
+        {recording ? tr("Recording") : busy ? tr("Transcribing") : ""}
       </span>
       {(recording || busy || error) && (
         <span className={cn("text-right text-xs", error ? "text-[rgb(var(--bad))]" : "text-muted-foreground")}>
-          {error || (recording ? "Listening — release when done" : "Transcribing…")}
+          {error || (recording ? tr("Listening. Release when you are done.") : tr("Transcribing…"))}
         </span>
       )}
     </div>

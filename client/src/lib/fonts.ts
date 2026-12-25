@@ -111,7 +111,7 @@ export const FONTS: FontDef[] = [
     name: "Noto Sans",
     stack: variableStack("Noto Sans", "sans"),
     role: "sans",
-    note: "Widest glyph coverage here — built for global scripts.",
+    note: "Widest glyph coverage here, built for global scripts.",
     load: () => import("@fontsource-variable/noto-sans"),
   },
   {
@@ -302,7 +302,7 @@ export function fontGroups(
   return SLOT_ORDER[slot]
     .map((role) => ({
       role,
-      label: ROLE_LABEL[role],
+      label: ROLE_LABEL[role], // @french:keep font-picker.tsx translates it
       fonts: FONTS.filter((f) => f.role === role),
     }))
     .filter((g) => g.fonts.length > 0);

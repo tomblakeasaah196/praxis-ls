@@ -17,7 +17,7 @@ module.exports = recordProvider({
   route: "/hr/recruitment",
   from: "job_applicant a LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id",
   columns: ["a.full_name", "a.email", "a.phone"],
-  select: "a.applicant_id AS id, NULL::text AS ref, a.full_name AS title, NULLIF(concat_ws(' · ', v.title, initcap(replace(a.status, '_', ' '))), '') AS sub, a.status AS status, a.applied_at AS date",
+  select: "a.applicant_id AS id, NULL::text AS ref, a.full_name AS title, v.title AS sub, a.status AS status, a.applied_at AS date",
   order: "a.applied_at DESC NULLS LAST",
   url: (r) => `/hr/candidates/${encodeURIComponent(r.id)}`,
 });

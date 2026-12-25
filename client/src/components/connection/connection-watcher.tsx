@@ -36,6 +36,8 @@ import {
   subscribeOutbox,
   installOutbox,
 } from "@/lib/outbox";
+import { tr, tn } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 
 export function ConnectionWatcher() {
   const toast = useToast();
@@ -72,14 +74,14 @@ export function ConnectionWatcher() {
         void flushOutbox().then(({ sent, rejected }) => {
           if (sent > 0) {
             toast.success(
-              `Connection restored — ${sent} ${sent === 1 ? "change was" : "changes were"} sent and your data is up to date.`,
+              tn(sent, "Connection restored: {{n}} change was sent and your data is up to date.", "Connection restored: {{n}} changes were sent and your data is up to date."),
             );
           } else if (queuedCount() === 0) {
-            toast.info("Connection restored.");
+            toast.info(tr("Connection restored."));
           }
           if (rejected > 0) {
             toast.error(
-              `${rejected} ${rejected === 1 ? "change couldn't be saved" : "changes couldn't be saved"} — see “Not sent” below.`,
+              tn(rejected, "{{n}} change couldn't be saved. See the list below.", "{{n}} changes couldn't be saved. See the list below."),
             );
           }
         });
@@ -110,9 +112,7 @@ function RejectedChanges() {
   return (
     <div data-transient="" className="pointer-events-auto fixed bottom-4 left-4 z-[59] w-full max-w-sm rounded-lg border border-bad/40 bg-card p-3 shadow-[var(--shadow-l)]">
       <p role="alert" className="text-sm font-medium text-bad">
-        {rejected.length === 1
-          ? "1 change wasn't saved"
-          : `${rejected.length} changes weren't saved`}
+        {tn(rejected.length, "{{n}} change wasn't saved", "{{n}} changes weren't saved")}
       </p>
       <ul className="mt-2 space-y-2">
         {rejected.map((e) => (
@@ -120,7 +120,7 @@ function RejectedChanges() {
             <p className="truncate text-sm text-foreground">{e.label}</p>
             {e.lastError && (
               <p className="mt-0.5 text-micro text-muted-foreground">
-                {e.lastError}
+                {serverWords(e.lastError)}
               </p>
             )}
             <div className="mt-2 flex gap-2">
@@ -130,7 +130,7 @@ function RejectedChanges() {
                 icon={null}
                 onClick={() => retryEntry(e.id)}
               >
-                Try again
+                {tr("Try again")}
               </Button>
               {/* Discarding is explicit and per-entry. There is no "clear all",
                   because the only safe way to throw away a write someone
@@ -141,7 +141,7 @@ function RejectedChanges() {
                 icon={null}
                 onClick={() => discardEntry(e.id)}
               >
-                Discard
+                {tr("Discard")}
               </Button>
             </div>
           </li>

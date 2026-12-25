@@ -29,7 +29,7 @@ import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, num } from "@/lib/format";
 import { currentLocale, localName, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useResource } from "@/lib/use-resource";
@@ -108,7 +108,7 @@ export function ContainerSummary({ block }: { block: api.ContainerBlock }) {
           <span className="micro text-muted-foreground">
             {[
               tv("Boxes: {{n}}", { n: s.boxes }),
-              `TEU: ${s.teu}`,
+              tv("TEU: {{n}}", { n: num(s.teu) }),
               s.identified ? tv("Numbered: {{n}}", { n: s.identified }) : "",
             ]
               .filter(Boolean)

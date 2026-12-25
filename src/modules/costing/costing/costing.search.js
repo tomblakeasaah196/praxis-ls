@@ -11,7 +11,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 module.exports = recordProvider({
   type: "costing",
   module: "MOD-46",
-  label: { en: "Costings", fr: "Prix de revient" },
+  label: { en: "Costings", fr: "Chiffrages" },
   route: "/costing/costing",
   // ENG-04: a sheet priced for a request before any file is found by the
   // request's reference and its company, a prospect included.

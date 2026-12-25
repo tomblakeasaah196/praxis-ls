@@ -25,7 +25,7 @@
  * what to hide — it renders what it was given and explains the gap.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, trx, tv, tn } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useNavigate, useParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
@@ -67,31 +67,30 @@ import { useCan, useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
 import { WorkingCalendarTab } from "./working-calendar-tab";
 import { EntityPublicStoryTab } from "./entity-public-story-tab";
 import { FilingCalendar } from "./entity-filing-calendar";
+import { ACCOUNT_KIND } from "@/features/master/treasury/treasury-helpers";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { EntityPicker } from "@/components/entity-picker";
-import {
-  money,
-  num,
-  dateDmy,
-  dateTimeFmt,
-  enumLabel,
-  toDateInput,
-} from "@/lib/format";
+import { money, num, percentFmt, dateDmy, dateTimeFmt, enumLabel, toDateInput, labelOf } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
+import { serverWords } from "@/lib/server-words";
+import { countryName, documentTypeName } from "@/lib/names";
+import { monthName } from "@/lib/months";
 import { pageShell } from "@/lib/layout";
 import { entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
 import {
-  ADDRESS_TYPE_LABEL,
-  ENTITY_TAB_LABEL,
   addressTypeLabel,
   allowedMoves,
-  countryName,
+  contactTagLabel,
+  entityTabLabel,
   frameworkLabel,
   isFinal,
   lifecycleLabel,
   needsReason,
+  poBoxLine,
   regimeLabel,
+  RENEWAL_STATE,
+  renewalLabel,
   taxKindLabel,
   TAX_KIND_LABEL,
   type Lifecycle,
@@ -121,6 +120,7 @@ const ROLE_TONE: Record<string, Tone> = {
   SECRETARY: "mute",
 };
 
+// @french:keep each tab's address (?tab=); its name is ENTITY_TAB_LABEL
 const TABS = [
   "Overview",
   "Identity & registrations",
@@ -382,6 +382,8 @@ type FieldSpec = {
      */
     | "search";
   options?: { value: string; label: string }[];
+  /** The empty choice of a select, when "None" has to agree with a feminine label. */
+  none?: string;
   placeholder?: string;
   /**
    * What the field is for, rendered behind an ⓘ beside the label (audit E-16,
@@ -493,7 +495,7 @@ function LinkSearchField({
         readOnly
         disabled
         aria-label={label}
-        placeholder={tv("Needs access to {{module}}", { module: spec.moduleName })}
+        placeholder={tv("Needs access to {{module}}", { module: tr(spec.moduleName) })}
       />
     );
   }
@@ -520,7 +522,7 @@ function LinkSearchField({
           aria-label={tv("Clear {{field}}", { field: label })}
           onClick={() => onChange("", "")}
         >
-          {tr("Clear")}
+          {trc("Clear", "selection")}
         </Button>
       ) : null}
     </div>
@@ -530,6 +532,7 @@ function LinkSearchField({
 /** Generic "add / edit a nested item" modal — one implementation for every collection. */
 function ChildModal({
   title,
+  editTitle,
   fields,
   initial,
   onClose,
@@ -539,6 +542,8 @@ function ChildModal({
   allowAddAnother = false,
 }: {
   title: string;
+  /** The title once a create has become an edit of the row it made (E-11). */
+  editTitle?: string;
   fields: FieldSpec[];
   initial?: Record<string, unknown> | null;
   onClose: () => void;
@@ -573,7 +578,7 @@ function ChildModal({
          */
         seed[f.key] = f.type === "date" ? toDateInput(row[f.key]) : row[f.key];
       } else if (!row && f.systemGenerated) {
-        seed[f.key] = "Assigned on save";
+        seed[f.key] = tr("Assigned on save");
       } else if (!row && f.defaultValue !== undefined)
         seed[f.key] = f.defaultValue;
     }
@@ -633,7 +638,7 @@ function ChildModal({
       if (keepOpen) {
         const next: Record<string, unknown> = {};
         for (const f of fields) {
-          if (f.systemGenerated) next[f.key] = "Assigned on save";
+          if (f.systemGenerated) next[f.key] = tr("Assigned on save");
           else if (f.defaultValue !== undefined) next[f.key] = f.defaultValue;
         }
         setValues(next);
@@ -669,7 +674,7 @@ function ChildModal({
   // Fields keep their declared order; the headings are inserted where a group
   // first appears, so a spec stays a flat list and reads top to bottom.
   const seenGroups = new Set<string>();
-  const shownTitle = saved && !initial ? title.replace(/^Add /, "Edit ") : title;
+  const shownTitle = saved && !initial ? (editTitle ?? title) : title;
   const groupHeading = (h: string | null) =>
     h ? (
       <h4 className="mt-1 border-b pb-1 text-sm font-semibold text-foreground sm:col-span-2">
@@ -834,7 +839,7 @@ function ChildModal({
                   value={(values[f.key] as string) || ""}
                   onChange={(e) => set(f.key, e.target.value)}
                 >
-                  <option value="">{tr("None")}</option>
+                  <option value="">{f.none || tr("None")}</option>
                   {(f.options || []).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -963,8 +968,9 @@ function childBody(
   return body;
 }
 
-const opts = (xs: readonly string[]) =>
-  xs.map((v) => ({ value: v, label: enumLabel(v) }));
+/** A list of codes as a select's options; `context` is `trc()`'s, for a code whose French differs here. */
+const opts = (xs: readonly string[], context?: string) =>
+  xs.map((v) => ({ value: v, label: enumLabel(v, context) }));
 
 /* ── Field specs per collection ────────────────────────────────────────────── */
 
@@ -1035,10 +1041,10 @@ type CompanyMoney = {
 const personFields = ({ entityId, currency, capitalCurrency }: CompanyMoney): FieldSpec[] => [
   {
     key: "role",
-    label: "Role",
+    label: tr("Role"),
     type: "select",
-    options: opts(entityCommon.PERSON_ROLES),
-    group: "Who",
+    options: opts(entityCommon.PERSON_ROLES, "role"),
+    group: tr("Who"),
   },
   {
     /*
@@ -1056,122 +1062,122 @@ const personFields = ({ entityId, currency, capitalCurrency }: CompanyMoney): Fi
      * as the select above is used.
      */
     key: "role_tags",
-    label: "Also Acts As",
+    label: tr("Also Acts As"),
     type: "multiselect",
-    options: opts(entityCommon.PERSON_ROLES),
-    about: "One person can hold several roles. Tick the others here. The Role above stays their primary one.",
+    options: opts(entityCommon.PERSON_ROLES, "role"),
+    about: tr("One person can hold several roles. Tick the others here. The Role above stays their primary one."),
   },
   {
     key: "holder_type",
-    label: "Holder Type",
+    label: tr("Holder Type"),
     type: "select",
-    options: opts(entityCommon.HOLDER_TYPES),
-    about: "A shareholder can be a company.",
+    options: opts(entityCommon.HOLDER_TYPES, "holder"),
+    about: tr("A shareholder can be a company."),
   },
-  { key: "full_name", label: "Full Name" },
-  { key: "title", label: "Title", placeholder: "Directeur Général" },
-  { key: "email", label: "Email", type: "email" },
-  { key: "phone", label: "Phone", placeholder: "+237 6 90 00 00 00" },
+  { key: "full_name", label: tr("Full Name") },
+  { key: "title", label: trc("Title", "person"), placeholder: tr("Managing Director") },
+  { key: "email", label: tr("Email"), type: "email" },
+  { key: "phone", label: tr("Phone"), placeholder: "+237 6 90 00 00 00" },
 
   {
     key: "date_of_birth",
-    label: "Date of Birth",
+    label: tr("Date of Birth"),
     type: "date",
-    about: "Natural persons only.",
-    group: "Identity (AML/KYC)",
+    about: tr("Natural persons only."),
+    group: tr("Identity (AML/KYC)"),
   },
-  { key: "nationality", label: "Nationality", type: "country" },
+  { key: "nationality", label: tr("Nationality"), type: "country" },
   {
     key: "country_of_residence",
-    label: "Country of Residence",
+    label: tr("Country of Residence"),
     type: "country",
-    about: "Drives which sanctions and tax-residency checks apply.",
+    about: tr("Drives which sanctions and tax-residency checks apply."),
   },
   {
     key: "id_type",
-    label: "ID Type",
+    label: tr("ID Type"),
     type: "select",
     options: [
-      { value: "PASSPORT", label: "Passport" },
-      { value: "CNI", label: "National ID Card (CNI)" },
-      { value: "RESIDENCE_PERMIT", label: "Residence Permit" },
-      { value: "DRIVING_LICENCE", label: "Driving Licence" },
-      { value: "OTHER", label: "Other" },
+      { value: "PASSPORT", label: tr("Passport") },
+      { value: "CNI", label: tr("National ID Card (CNI)") },
+      { value: "RESIDENCE_PERMIT", label: tr("Residence Permit") },
+      { value: "DRIVING_LICENCE", label: tr("Driving Licence") },
+      { value: "OTHER", label: tr("Other") },
     ],
   },
-  { key: "id_number", label: "ID Number" },
-  { key: "is_pep", label: "Politically Exposed", type: "checkbox" },
+  { key: "id_number", label: tr("ID Number") },
+  { key: "is_pep", label: tr("Politically Exposed"), type: "checkbox" },
 
   {
     key: "company_registration_number",
-    label: "Company Reg. Number",
-    about: "Corporate holders only.",
-    group: "Corporate Holder",
+    label: tr("Company Reg. Number"),
+    about: tr("Corporate holders only."),
+    group: tr("Corporate Holder"),
   },
-  { key: "company_country", label: "Company Country", type: "country" },
+  { key: "company_country", label: tr("Company Country"), type: "country" },
   {
     key: "holder_entity_id",
-    label: "Held by One of Our Entities",
+    label: tr("Held by One of Our Entities"),
     type: "entity",
-    about: "For an intra-group holding. The cap table shows this as a code beside the holder. Only active entities are offered for a new holding.",
+    about: tr("For an intra-group holding. The cap table shows this as a code beside the holder. Only active entities are offered for a new holding."),
     // A company does not hold its own shares (E2E-66); the server refuses it too.
     excludeIds: [entityId],
   },
 
   {
     key: "share_class",
-    label: "Share Class",
-    placeholder: "Ordinary",
-    group: "Shareholding",
+    label: tr("Share Class"),
+    placeholder: tr("Ordinary"),
+    group: tr("Shareholding"),
   },
-  { key: "share_count", label: "Number of Shares", type: "number" },
+  { key: "share_count", label: tr("Number of Shares"), type: "number" },
   {
     key: "share_nominal_value",
-    label: "Nominal Value per Share",
+    label: tr("Nominal Value per Share"),
     type: "number",
     unit: () => capitalCurrency,
     about: tr("In the currency of the company's share capital. To change it, press Edit on the company and set Capital Currency."),
   },
-  { key: "ownership_percent", label: "Ownership %", type: "number" },
+  { key: "ownership_percent", label: tr("Ownership %"), type: "number" },
   {
     key: "voting_percent",
-    label: "Voting %",
+    label: tr("Voting %"),
     type: "number",
-    about: "Differs from ownership where a class carries extra votes.",
+    about: tr("Differs from ownership where a class carries extra votes."),
   },
 
   {
     key: "signature_limit_amount",
-    label: "Signature Limit",
+    label: tr("Signature Limit"),
     type: "number",
     unit: (v) => String(v.signature_limit_currency || "") || currency,
-    about: "The most this person may commit alone.",
-    group: "Authority and Term",
+    about: tr("The most this person may commit alone."),
+    group: tr("Authority and Term"),
   },
   {
     key: "signature_limit_currency",
-    label: "Limit Currency",
+    label: tr("Limit Currency"),
     type: "currency",
     about: tr("Left empty, the limit is in the company's own currency."),
   },
-  { key: "effective_from", label: "Held / Appointed From", type: "date" },
+  { key: "effective_from", label: tr("Held / Appointed From"), type: "date" },
   {
     key: "effective_to",
-    label: "Until",
+    label: tr("Until"),
     type: "date",
-    about: "Leave blank for a current holding or mandate.",
+    about: tr("Leave blank for a current holding or mandate."),
   },
 
   {
     key: "employee_id",
-    label: "Is Also an Employee",
+    label: tr("Is Also an Employee"),
     type: "search",
     search: EMPLOYEE_SEARCH,
-    group: "Also on File As",
+    group: tr("Also on File As"),
   },
   {
     key: "client_id",
-    label: "Is Also a Client",
+    label: tr("Is Also a Client"),
     type: "search",
     search: {
       path: "/clients",
@@ -1181,11 +1187,11 @@ const personFields = ({ entityId, currency, capitalCurrency }: CompanyMoney): Fi
       labelKey: "name",
       nameKey: "client_name",
     },
-    about: "A director who is also a counterparty: a related-party disclosure.",
+    about: tr("A director who is also a counterparty: a related-party disclosure."),
   },
   {
     key: "supplier_id",
-    label: "Is Also a Supplier",
+    label: tr("Is Also a Supplier"),
     type: "search",
     search: {
       path: "/suppliers",
@@ -1198,218 +1204,219 @@ const personFields = ({ entityId, currency, capitalCurrency }: CompanyMoney): Fi
   },
   {
     key: "is_primary_contact",
-    label: "Primary Contact for the Entity",
+    label: tr("Primary Contact for the Entity"),
     type: "checkbox",
   },
   {
     key: "is_active",
-    label: "Active",
+    label: tr("Active"),
     type: "checkbox",
     defaultValue: true,
-    about: "Clear this to retire a mandate without deleting its history.",
+    about: tr("Clear this to retire a mandate without deleting its history."),
   },
-  { key: "notes", label: "Notes", type: "textarea" },
+  { key: "notes", label: tr("Notes"), type: "textarea" },
 ];
 
 const contactFields = (): FieldSpec[] => [
-  { key: "name", label: "Name" },
-  { key: "title", label: "Title" },
-  { key: "email", label: "Email", type: "email" },
-  { key: "phone", label: "Phone", placeholder: "+237 6 90 00 00 00" },
+  { key: "name", label: tr("Name") },
+  { key: "title", label: trc("Title", "person") },
+  { key: "email", label: tr("Email"), type: "email" },
+  { key: "phone", label: tr("Phone"), placeholder: "+237 6 90 00 00 00" },
   {
     key: "role_tags",
-    label: "Departments",
+    label: tr("Departments"),
     type: "multiselect",
-    options: opts(entityCommon.CONTACT_ROLE_TAGS),
-    about: 'What this contact is for. Nothing else made this section\'s "departmental contact points" real.',
+    options: entityCommon.CONTACT_ROLE_TAGS.map((t: string) => ({ value: t, label: contactTagLabel(t) })),
+    about: tr("What to write to this person about."),
   },
   {
     key: "language",
-    label: "Language",
+    label: tr("Language"),
     placeholder: "fr",
-    about: "Two-letter code: what to write to them in.",
+    about: tr("Two-letter code: what to write to them in."),
   },
   {
     key: "timezone",
-    label: "Timezone",
+    label: tr("Timezone"),
     type: "timezone",
-    about: "So a call is not scheduled at 3 a.m. their time.",
+    about: tr("So a call is not scheduled at 3 a.m. their time."),
   },
-  { key: "is_primary", label: "Primary Contact", type: "checkbox" },
-  { key: "is_active", label: "Active", type: "checkbox", defaultValue: true },
+  { key: "is_primary", label: tr("Primary Contact"), type: "checkbox" },
+  { key: "is_active", label: tr("Active"), type: "checkbox", defaultValue: true },
 ];
 
 const addressFields = (): FieldSpec[] => [
   {
     key: "type",
-    label: "Type",
+    label: tr("Type"),
     type: "select",
     options: entityCommon.ADDRESS_TYPES.map((t) => ({
       value: t,
-      label: ADDRESS_TYPE_LABEL[t] ?? enumLabel(t),
+      label: addressTypeLabel(t),
     })),
-    about: "The Registered Office is the address the letterhead prints.",
+    about: tr("The Registered Office is the address the letterhead prints."),
   },
-  { key: "line1", label: "Address Line 1" },
-  { key: "line2", label: "Address Line 2" },
-  { key: "city", label: "City" },
-  { key: "region", label: "Region" },
-  { key: "postal_code", label: "Postal Code" },
-  { key: "country_code", label: "Country", type: "country" },
-  { key: "po_box", label: "PO Box" },
-  { key: "is_primary", label: "Primary", type: "checkbox" },
+  { key: "line1", label: tr("Address Line 1") },
+  { key: "line2", label: tr("Address Line 2") },
+  { key: "city", label: tr("City") },
+  { key: "region", label: tr("Region") },
+  { key: "postal_code", label: tr("Postal Code") },
+  { key: "country_code", label: tr("Country"), type: "country" },
+  { key: "po_box", label: tr("PO Box") },
+  { key: "is_primary", label: trc("Primary", "feminine"), type: "checkbox" },
   {
     key: "is_public",
-    label: "Public on the Website",
+    label: tr("Public on the Website"),
     type: "checkbox",
-    about: "Publishes this address on the public entity card beside the registered one: only with a public label.",
+    about: tr("Publishes this address on the public entity card beside the registered one: only with a public label."),
   },
-  { key: "public_label_fr", label: "Public Label (FR)", placeholder: "Bureau opérationnel de Douala" },
-  { key: "public_label_en", label: "Public Label (EN)", placeholder: "Douala operations desk" },
+  // @french:keep one sample in each language
+  { key: "public_label_fr", label: tr("Public Label (FR)"), placeholder: "Bureau opérationnel de Douala" },
+  // @french:keep one sample in each language
+  { key: "public_label_en", label: tr("Public Label (EN)"), placeholder: "Douala operations desk" },
   {
     key: "is_active",
-    label: "Active",
+    label: trc("Active", "feminine"),
     type: "checkbox",
     defaultValue: true,
-    about: "An old office stays on file rather than being deleted.",
+    about: tr("An old office stays on file rather than being deleted."),
   },
 ];
 
 const registrationFields = (): FieldSpec[] => [
-  { key: "country_code", label: "Country", type: "country" },
+  { key: "country_code", label: tr("Country"), type: "country" },
   {
     key: "kind",
-    label: "Type",
-    placeholder: "NIU, RCCM, VAT, EORI",
-    about: "The identifier's short name as the jurisdiction issues it, for example NIU or RCCM.",
+    label: tr("Type"),
+    placeholder: tr("NIU, RCCM, VAT, EORI"),
+    about: tr("The identifier's short name as the jurisdiction issues it, for example NIU or RCCM."),
   },
-  { key: "number", label: "Number" },
-  { key: "issuing_authority", label: "Issuing Authority" },
-  { key: "issued_on", label: "Issued On", type: "date" },
-  { key: "expires_on", label: "Expires On", type: "date" },
-  { key: "is_primary", label: "Primary for This Country", type: "checkbox" },
+  { key: "number", label: tr("Number") },
+  { key: "issuing_authority", label: tr("Issuing Authority") },
+  { key: "issued_on", label: tr("Issued On"), type: "date" },
+  { key: "expires_on", label: tr("Expires On"), type: "date" },
+  { key: "is_primary", label: tr("Primary for This Country"), type: "checkbox" },
   {
     key: "notes",
-    label: "Notes",
+    label: tr("Notes"),
     type: "textarea",
-    about: "Where the original is filed, what the renewal needs.",
+    about: tr("Where the original is filed, what the renewal needs."),
   },
 ];
 
 const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
   {
     key: "country_code",
-    label: "Country",
+    label: tr("Country"),
     type: "country",
-    about: "Where this registration was issued.",
+    about: tr("Where this registration was issued."),
   },
   {
     key: "jurisdiction_id",
-    label: "Tax Jurisdiction",
+    label: tr("Tax Jurisdiction"),
     type: "select",
+    none: trc("None", "feminine"),
     options: nameOpts(
       lk.jurisdictions,
       (j) => j.jurisdiction_id,
       (j) => `${j.name}${j.country_code ? ` (${j.country_code})` : ""}`,
     ),
-    about: "Links this registration to its rate card. The table's jurisdiction column reads from it.",
+    about: tr("Links this registration to its rate card. Its name shows beside the country in the table."),
   },
   {
     key: "tax_kind",
-    label: "Tax",
+    label: trc("Tax", "kind"),
     type: "select",
-    options: Object.entries(TAX_KIND_LABEL).map(([value, label]) => ({
-      value,
-      label,
-    })),
+    options: Object.keys(TAX_KIND_LABEL).map((value) => ({ value, label: taxKindLabel(value) })),
   },
-  { key: "tax_number", label: "Tax Number", placeholder: "FR12345678901" },
-  { key: "regime", label: "Regime", type: "regime", about: "Search by name or code. Type a new code to add a regime of your own." },
+  { key: "tax_number", label: tr("Tax Number"), placeholder: "FR12345678901" },
+  { key: "regime", label: tr("Regime"), type: "regime", about: tr("Search by name or code. Type a new code to add a regime of your own.") },
   {
     key: "filing_frequency",
-    label: "Filing Frequency",
+    label: tr("Filing Frequency"),
     type: "select",
-    options: opts(["MONTHLY", "QUARTERLY", "BIMONTHLY", "ANNUAL", "ON_EVENT"]),
+    none: trc("None", "feminine"),
+    options: opts(["MONTHLY", "QUARTERLY", "BIMONTHLY", "ANNUAL", "ON_EVENT"], "filing"),
   },
   {
     key: "filing_due_day",
-    label: "Filing Due Day",
+    label: tr("Filing Due Day"),
     type: "number",
-    about: "Day of the month, 1 to 31. Needs a frequency to attach to.",
+    about: tr("Day of the month, 1 to 31. Needs a frequency to attach to."),
   },
-  { key: "currency", label: "Filing Currency", type: "currency" },
-  { key: "registered_on", label: "Registered On", type: "date" },
+  { key: "currency", label: tr("Filing Currency"), type: "currency" },
+  { key: "registered_on", label: tr("Registered On"), type: "date" },
   {
     key: "deregistered_on",
-    label: "Deregistered On",
+    label: tr("Deregistered On"),
     type: "date",
-    about: "Leave blank while it is live.",
+    about: tr("Leave blank while it is live."),
   },
   {
     key: "filing_portal_url",
-    label: "Filing Portal",
+    label: tr("Filing Portal"),
     placeholder: "https://…",
   },
   {
     key: "responsible_user_id",
-    label: "Responsible",
+    label: tr("Responsible"),
     type: "select",
     options: nameOpts(
       lk.users,
       (u) => u.user_id,
       (u) => u.full_name || u.email || u.user_id,
     ),
-    about: "Who chases this filing. Without a name, a missed deadline belongs to nobody.",
+    about: tr("Who chases this filing. Without a name, a missed deadline belongs to nobody."),
   },
   {
     key: "is_withholding_agent",
-    label: "We Withhold Tax Here",
+    label: tr("We Withhold Tax Here"),
     type: "checkbox",
   },
   {
     key: "reverse_charge_applies",
-    label: "Reverse Charge Applies",
+    label: tr("Reverse Charge Applies"),
     type: "checkbox",
   },
-  { key: "is_primary", label: "Primary for This Country", type: "checkbox" },
-  { key: "is_active", label: "Active", type: "checkbox", defaultValue: true },
-  { key: "notes", label: "Notes", type: "textarea" },
+  { key: "is_primary", label: tr("Primary for This Country"), type: "checkbox" },
+  { key: "is_active", label: trc("Active", "feminine"), type: "checkbox", defaultValue: true },
+  { key: "notes", label: tr("Notes"), type: "textarea" },
 ];
 
 const establishmentFields = (): FieldSpec[] => [
-  { key: "name", label: "Name" },
-  { key: "code", label: "Code" },
+  { key: "name", label: tr("Name") },
+  { key: "code", label: tr("Code") },
   {
     key: "kind",
-    label: "Kind",
+    label: tr("Kind"),
     type: "select",
-    options: opts(entityCommon.ESTABLISHMENT_KINDS),
+    options: opts(entityCommon.ESTABLISHMENT_KINDS, "site"),
   },
-  { key: "country_code", label: "Country", type: "country" },
-  { key: "city", label: "City" },
-  { key: "address_line", label: "Address" },
+  { key: "country_code", label: tr("Country"), type: "country" },
+  { key: "city", label: tr("City") },
+  { key: "address_line", label: tr("Address") },
   {
     key: "tax_office_ref",
-    label: "Tax Office Reference",
-    about: "SIRET, centre des impôts…",
+    label: tr("Tax Office Reference"),
+    about: tr("SIRET, centre des impôts…"),
   },
-  { key: "registration_ref", label: "Registration Reference" },
-  { key: "customs_office", label: "Customs Office" },
+  { key: "registration_ref", label: tr("Registration Reference") },
+  { key: "customs_office", label: tr("Customs Office") },
   {
     key: "manager_employee_id",
-    label: "Site Manager",
+    label: tr("Site Manager"),
     type: "search",
     search: { ...EMPLOYEE_SEARCH, nameKey: "manager_name" },
-    about: "Who runs it. A site with no named manager is a site nobody is answerable for.",
+    about: tr("Who runs it. A site with no named manager is a site nobody is answerable for."),
   },
-  { key: "opened_on", label: "Opened On", type: "date" },
-  { key: "closed_on", label: "Closed On", type: "date" },
+  { key: "opened_on", label: tr("Opened On"), type: "date" },
+  { key: "closed_on", label: tr("Closed On"), type: "date" },
   {
     key: "is_active",
-    label: "Active",
+    label: tr("Active"),
     type: "checkbox",
     defaultValue: true,
-    about: "A closed site stays on file: old documents still reference it.",
+    about: tr("A closed site stays on file: old documents still reference it."),
   },
 ];
 
@@ -1439,46 +1446,37 @@ function useChildFields(
     needs("tax-registrations") ? "/tax-jurisdictions" : null,
   );
 
-  return React.useMemo(() => {
-    const lk: Lookups = {
-      ...EMPTY_LOOKUPS,
-      users: users.rows || [],
-      jurisdictions: jurisdictions.rows || [],
-      establishments,
-    };
-    switch (seg) {
-      case "people":
-        return personFields({ entityId, currency, capitalCurrency });
-      case "contacts":
-        return contactFields();
-      case "addresses":
-        return addressFields();
-      case "registrations":
-        return registrationFields();
-      case "tax-registrations":
-        return taxRegistrationFields(lk);
-      case "establishments":
-        return establishmentFields();
-      // Documents build their own list: it depends on the chosen document TYPE,
-      // which has to be loaded before the modal can be assembled. See DocumentsTab.
-      default:
-        return [];
-    }
-  }, [
-    seg,
-    establishments,
-    users.rows,
-    jurisdictions.rows,
-    entityId,
-    currency,
-    capitalCurrency,
-  ]);
+  // Not a memo: the labels are the reader's, who may press EN or FR with the window open.
+  switch (seg) {
+    case "people":
+      return personFields({ entityId, currency, capitalCurrency });
+    case "contacts":
+      return contactFields();
+    case "addresses":
+      return addressFields();
+    case "registrations":
+      return registrationFields();
+    case "tax-registrations":
+      return taxRegistrationFields({
+        ...EMPTY_LOOKUPS,
+        users: users.rows || [],
+        jurisdictions: jurisdictions.rows || [],
+        establishments,
+      });
+    case "establishments":
+      return establishmentFields();
+    // Documents build their own list: it depends on the chosen document TYPE,
+    // which has to be loaded before the modal can be assembled. See DocumentsTab.
+    default:
+      return [];
+  }
 }
 
 /** A nested add/edit modal that has loaded whatever pickers its collection needs. */
 function EntityChildModal({
   seg,
   title,
+  editTitle,
   row,
   establishments,
   company,
@@ -1487,6 +1485,7 @@ function EntityChildModal({
 }: {
   seg: api.EntityCollection;
   title: string;
+  editTitle?: string;
   row?: Record<string, unknown> | null;
   establishments: api.EntityEstablishment[];
   company: CompanyMoney;
@@ -1497,6 +1496,7 @@ function EntityChildModal({
   return (
     <ChildModal
       title={title}
+      editTitle={editTitle}
       fields={fields}
       initial={row}
       onClose={onClose}
@@ -1689,6 +1689,7 @@ export function EntityDossier({
   const [editing, setEditing] = React.useState<null | {
     seg: api.EntityCollection;
     title: string;
+    editTitle?: string;
     row?: Record<string, unknown> | null;
   }>(null);
   // `editing` is a dependency, not just `tab`: half these anchors are on inputs
@@ -1737,7 +1738,7 @@ export function EntityDossier({
     const body = childBody(values, Boolean(childId));
     if (childId) await api.updateEntityChild(entityId, seg, childId, body);
     else await api.addEntityChild(entityId, seg, body);
-    toast.success("Saved.");
+    toast.success(tr("Saved."));
     reload();
   }
 
@@ -1758,7 +1759,7 @@ export function EntityDossier({
       title: tv("Remove {{what}}?", { what }),
       body: opts.trashed
         ? tr("It goes to the Library Trash with its file, where it can be restored.")
-        : REMOVE_CONSEQUENCE[seg],
+        : tr(REMOVE_CONSEQUENCE[seg]),
       confirmLabel: opts.trashed ? tr("Move to Trash") : tr("Remove"),
       cancelLabel: tr("Keep It"),
       destructive: true,
@@ -1807,10 +1808,10 @@ export function EntityDossier({
     try {
       if (verified) {
         await api.verifyEntityRegistration(entityId, registration.registration_id);
-        toast.success("Registration verified.");
+        toast.success(tr("Registration verified."));
       } else {
         await api.unverifyEntityRegistration(entityId, registration.registration_id);
-        toast.success("Registration marked unverified.");
+        toast.success(tr("Registration marked unverified."));
       }
       reload();
     } catch (e) {
@@ -1860,18 +1861,19 @@ export function EntityDossier({
       : null;
     setEditing({
       seg: "addresses",
-      title: found ? "Edit Address" : "Add Address",
+      title: found ? tr("Edit Address") : tr("Add Address"),
+      editTitle: tr("Edit Address"),
       row: found
         ? (found as unknown as Record<string, unknown>)
-        : { type: "REGISTERED" },
+        : { type: "REGISTERED", is_active: true },
     });
     deepEdit.clear();
   }, [deepEdit, loadedAddresses, loadedCapabilities]);
 
-  if (d.loading) return <LoadingRow label="Loading entity…" />;
+  if (d.loading) return <LoadingRow label={tr("Loading entity…")} />;
   if (d.error || !d.data || !d.data.entity) {
     return (
-      <ErrorState message={d.error ? errMsg(d.error) : "Entity not found."} />
+      <ErrorState message={d.error ? errMsg(d.error) : tr("Entity not found.")} />
     );
   }
 
@@ -1996,16 +1998,14 @@ export function EntityDossier({
       {/* The readiness checklist IS the empty state: a new entity opens here and
           is told what to fill in, rather than showing six blank tabs. */}
       {!readiness.ready && (
-        <Callout tone="warn" title="Not yet complete for statutory documents">
+        <Callout tone="warn" title={tr("Not yet complete for statutory documents")}>
           <p className="text-muted-foreground">
-            These are missing before this entity can print a compliant
-            letterhead. Nothing is blocked: you can trade and invoice
-            meanwhile.
+            {tr("These are missing before this entity can print a compliant letterhead. Nothing is blocked: you can trade and invoice meanwhile.")}
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {readiness.missing.map((m) => (
               <li key={m.field}>
-                <Pill tone="warn">{m.label}</Pill>
+                <Pill tone="warn">{serverWords(m.label)}</Pill>
               </li>
             ))}
           </ul>
@@ -2013,12 +2013,12 @@ export function EntityDossier({
       )}
 
       {expiring.length > 0 && (
-        <Callout tone="bad" title="Registrations needing attention">
+        <Callout tone="bad" title={tr("Registrations needing attention")}>
           <ul className="mt-1 space-y-1">
             {expiring.map((x) => (
               <li key={x.registration_id}>
                 <Pill tone={x.expired ? "bad" : "orange"}>
-                  {x.expired ? "Expired" : "Expiring"}
+                  {x.expired ? tr("Expired") : tr("Expiring")}
                 </Pill>{" "}
                 {x.kind}{" "}
                 {x.number ? <span className="num">{x.number}</span> : null} ·{" "}
@@ -2044,7 +2044,7 @@ export function EntityDossier({
         />
         <KpiTile
           label={tr("Ownership Recorded")}
-          value={`${num(cap.total_percent)}%`}
+          value={percentFmt(cap.total_percent)}
           hint={cap.balanced ? tr("Balanced") : tr("Check the cap table")}
         />
         <KpiTile
@@ -2074,31 +2074,31 @@ export function EntityDossier({
           section centred, fading at whichever edge has more. `sticky` because
           every section under it is long enough to scroll past the strip. */}
       <SectionTabs
-        label="Entity sections"
+        label={tr("Entity sections")}
         value={tab}
         onChange={setTab}
         sticky
         // Said here and not left to the split pane: the dossier is also a page.
         record={{ kind: tr("Corporate entity"), name: e.legal_name || e.code }}
         className="mb-4"
-        tabs={tabs.map((t) => ({ value: t, label: ENTITY_TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
+        tabs={tabs.map((t) => ({ value: t, label: entityTabLabel(t), shortLabel: SHORT_LABEL[t] && trc(SHORT_LABEL[t], "tab") }))}
       />
 
       {tab === "Overview" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Section
-            title="Profile"
+            title={tr("Profile")}
             field="contact"
-            description="Shown on the entity picker and internal directories."
+            description={tr("Shown on the entity picker and internal directories.")}
           >
             <p className="text-sm text-muted-foreground">
-              {e.description || "No description yet."}
+              {e.description || tr("No description yet.")}
             </p>
             <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              <Detail label="Trading Name">{e.trading_name}</Detail>
-              <Detail label="Industry">{e.industry}</Detail>
+              <Detail label={tr("Trading Name")}>{e.trading_name}</Detail>
+              <Detail label={tr("Industry")}>{e.industry}</Detail>
               <Detail label={tr("Website")}>{e.website}</Detail>
-              <Detail label="Headcount">
+              <Detail label={tr("Headcount")}>
                 {e.headcount != null ? num(e.headcount) : null}
               </Detail>
               <Detail label={tr("Email")}>{e.email}</Detail>
@@ -2107,25 +2107,25 @@ export function EntityDossier({
           </Section>
 
           <Section
-            title="Incorporation"
+            title={tr("Incorporation")}
             field="legal_form"
-            description="The statutory facts printed on documents."
+            description={tr("The statutory facts printed on documents.")}
           >
             <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              <Detail label="Legal Form">{e.legal_form}</Detail>
-              <Detail label="Incorporated">
+              <Detail label={tr("Legal Form")}>{e.legal_form}</Detail>
+              <Detail label={tr("Incorporated")}>
                 {e.incorporation_date ? dateDmy(e.incorporation_date) : null}
               </Detail>
-              <Detail label="Place">{e.incorporation_place}</Detail>
+              <Detail label={tr("Place")}>{e.incorporation_place}</Detail>
               <Detail label={tr("Country")}>
                 {e.incorporation_country ? countryName(e.incorporation_country) : null}
               </Detail>
-              <Detail label="Share Capital">
+              <Detail label={tr("Share Capital")}>
                 {e.share_capital != null
                   ? money(e.share_capital, e.share_capital_currency || currency)
                   : null}
               </Detail>
-              <Detail label="Paid Up">
+              <Detail label={tr("Paid Up")}>
                 {e.share_capital_paid_up != null
                   ? money(
                       e.share_capital_paid_up,
@@ -2134,17 +2134,17 @@ export function EntityDossier({
                   : null}
               </Detail>
               {e.dissolution_date && (
-                <Detail label="Dissolved">{dateDmy(e.dissolution_date)}</Detail>
+                <Detail label={tr("Dissolved")}>{dateDmy(e.dissolution_date)}</Detail>
               )}
             </dl>
           </Section>
 
           <Section
-            title="Defaults Carried into Other Modules"
-            description="What HR, payroll and billing inherit when someone picks this entity."
+            title={tr("Defaults Carried into Other Modules")}
+            description={tr("What HR, payroll and billing inherit when someone picks this entity.")}
           >
             <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              <Detail label="Accounting Framework">
+              <Detail label={tr("Accounting Framework")}>
                 {e.accounting_framework
                   ? frameworkLabel(e.accounting_framework)
                   : null}
@@ -2153,20 +2153,16 @@ export function EntityDossier({
               <Detail label={tr("Payroll Country")}>
                 {e.payroll_country ? countryName(e.payroll_country) : null}
               </Detail>
-              <Detail label="Default Language">
+              <Detail label={tr("Default Language")}>
                 {e.default_language === "fr"
-                  ? "Français"
+                  ? tr("French")
                   : e.default_language === "en"
-                    ? "English"
+                    ? tr("English")
                     : null}
               </Detail>
-              <Detail label="Fiscal Year Starts">
+              <Detail label={tr("Fiscal Year Starts")}>
                 {e.fiscal_year_start_month
-                  ? new Date(
-                      2000,
-                      e.fiscal_year_start_month - 1,
-                      1,
-                    ).toLocaleString("en-GB", { month: "long" })
+                  ? monthName(e.fiscal_year_start_month)
                   : null}
               </Detail>
               <Detail label={tr("Document Prefix")}>{e.doc_prefix}</Detail>
@@ -2177,7 +2173,7 @@ export function EntityDossier({
                 nobody edits one believing it is the other — the mistake the
                 single-prefix version of this screen invited.
               */}
-              <Detail label="Operation Reference Prefix">
+              <Detail label={tr("Operation Reference Prefix")}>
                 {e.ops_reference_prefix ? (
                   <span className="inline-flex items-center gap-2">
                     <span className="font-mono">{e.ops_reference_prefix}</span>
@@ -2187,25 +2183,25 @@ export function EntityDossier({
                         className="micro underline underline-offset-2 hover:text-foreground"
                         onClick={() => setOpsPrefixOpen(true)}
                       >
-                        Change
+                        {tr("Change")}
                       </button>
                     )}
                   </span>
                 ) : null}
               </Detail>
-              <Detail label="VAT Registered">
+              <Detail label={tr("VAT Registered")}>
                 {e.vat_registered == null
                   ? null
                   : e.vat_registered
-                    ? "Yes"
-                    : "No"}
+                    ? tr("Yes")
+                    : tr("No")}
               </Detail>
             </dl>
           </Section>
 
           <Section
-            title="Letterhead"
-            description="What a document header prints today: the same lines the invoice renderer composes, so this summary cannot disagree with the paper."
+            title={tr("Letterhead")}
+            description={tr("What a document header prints today: the same lines the invoice renderer composes, so this summary cannot disagree with the paper.")}
           >
             {/* E-18: this summary used to assemble its own header from the
                 entity row (the first address, the first four registrations),
@@ -2264,13 +2260,13 @@ export function EntityDossier({
         <Section
           title={tr("Registrations")}
           field="registrations"
-          description="Tax and trade identifiers, one row per country. This is what keeps a multi-country group compliant in each system."
+          description={tr("Tax and trade identifiers, one row per country. This is what keeps a multi-country group compliant in each system.")}
           action={
             mayAdd ? (
               <Button
                 size="sm"
                 onClick={() =>
-                  setEditing({ seg: "registrations", title: "Add Registration" })
+                  setEditing({ seg: "registrations", title: tr("Add Registration"), editTitle: tr("Edit Registration") })
                 }
               >
                 {tr("Add Registration")}
@@ -2289,7 +2285,7 @@ export function EntityDossier({
                 loading: registrationVerifyBusy === r.registration_id,
                 onSelect: () => void setRegistrationVerified(r, !r.verified),
               },
-              editAction("registrations", "Edit Registration", r),
+              editAction("registrations", tr("Edit Registration"), r),
               caps.edit &&
                 removeAction(
                   "registrations",
@@ -2299,7 +2295,7 @@ export function EntityDossier({
             ];
             const verification = (r: api.EntityRegistration) => (
               <Pill tone={r.verified ? "ok" : "warn"}>
-                {r.verified ? tr("Verified") : tr("Not verified")}
+                {r.verified ? trc("Verified", "registration") : trc("Not verified", "registration")}
               </Pill>
             );
             return (
@@ -2316,13 +2312,13 @@ export function EntityDossier({
                     subtitle={r.country_code ? countryName(r.country_code) : undefined}
                     pills={
                       <>
-                        {r.is_primary ? <Pill tone="ok">{tr("Primary")}</Pill> : null}
+                        {r.is_primary ? <Pill tone="ok">{trc("Primary", "feminine")}</Pill> : null}
                         {verification(r)}
                       </>
                     }
                     meta={[
-                      [tr("Authority"), r.issuing_authority || "—"],
-                      [tr("Issued"), r.issued_on ? dateDmy(r.issued_on) : "—"],
+                      [trc("Authority", "issuing"), r.issuing_authority || "—"],
+                      [tr("Issued On"), r.issued_on ? dateDmy(r.issued_on) : "—"],
                       [tr("Expires"), r.expires_on ? dateDmy(r.expires_on) : "—"],
                     ]}
                     actions={
@@ -2338,8 +2334,8 @@ export function EntityDossier({
                     <Th>{tr("Country")}</Th>
                     <Th>{tr("Type")}</Th>
                     <Th>{tr("Number")}</Th>
-                    <Th>{tr("Authority")}</Th>
-                    <Th>{tr("Issued")}</Th>
+                    <Th>{trc("Authority", "issuing")}</Th>
+                    <Th>{tr("Issued On")}</Th>
                     <Th>{tr("Expires")}</Th>
                     <Th>{tr("Verification")}</Th>
                     <Th><span className="sr-only">{tr("Actions")}</span></Th>
@@ -2354,7 +2350,7 @@ export function EntityDossier({
                       {r.is_primary ? (
                         <>
                           {" "}
-                          <Pill tone="ok">{tr("Primary")}</Pill>
+                          <Pill tone="ok">{trc("Primary", "feminine")}</Pill>
                         </>
                       ) : null}
                     </Td>
@@ -2421,10 +2417,10 @@ export function EntityDossier({
       {tab === "Tax & jurisdiction" && (
         <div className="space-y-4">
           <Section
-            title="Tax Registrations"
-            description="One row per jurisdiction this entity is registered in. Rate cards stay in the Tax module and are shared across entities: what lives here is this entity's own number, regime and filing rhythm."
+            title={tr("Tax Registrations")}
+            description={tr("One row per jurisdiction this entity is registered in. Rate cards stay in the Tax module and are shared across entities: what lives here is this entity's own number, regime and filing rhythm.")}
             action={
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {canOpen("/master/tax-jurisdictions") && (
                   <Button
                     size="sm"
@@ -2440,12 +2436,13 @@ export function EntityDossier({
                     onClick={() =>
                       setEditing({
                         seg: "tax-registrations",
-                        title: "Add Tax Registration",
-                        row: { country_code: e.country_code, tax_kind: "VAT" },
+                        title: tr("Add Tax Registration"),
+                        editTitle: tr("Edit Tax Registration"),
+                        row: { country_code: e.country_code, tax_kind: "VAT", is_active: true },
                       })
                     }
                   >
-                    {tr("Add Tax Registration")}
+                    {trc("Add Tax Registration", "button")}
                   </Button>
                 )}
               </div>
@@ -2454,7 +2451,7 @@ export function EntityDossier({
             {(() => {
               const regs = d.data.tax_registrations;
               const actionsFor = (t: api.EntityTaxRegistration): MaybeAction[] => [
-                editAction("tax-registrations", "Edit Tax Registration", t),
+                editAction("tax-registrations", tr("Edit Tax Registration"), t),
                 caps.edit &&
                   removeAction(
                     "tax-registrations",
@@ -2463,20 +2460,21 @@ export function EntityDossier({
                   ),
               ];
               const where = (t: api.EntityTaxRegistration) =>
-                [t.country_code ? countryName(t.country_code) : null, t.jurisdiction_name]
+                // A jurisdiction named after its country is said once.
+                [...new Set([t.country_code ? countryName(t.country_code) : null, t.jurisdiction_name])]
                   .filter(Boolean)
                   .join(" · ");
               const filing = (t: api.EntityTaxRegistration) =>
                 [
-                  t.filing_frequency ? enumLabel(t.filing_frequency) : null,
-                  t.filing_due_day ? tv("day {{n}}", { n: t.filing_due_day }) : null,
+                  t.filing_frequency ? enumLabel(t.filing_frequency, "filing") : null,
+                  t.filing_due_day ? tn(t.filing_due_day, "day 1", "day {{n}}") : null,
                 ]
                   .filter(Boolean)
                   .join(" · ");
               const flags = (t: api.EntityTaxRegistration) => (
                 <>
                   {t.is_withholding_agent ? (
-                    <Pill tone="orange">{tr("Withholding Agent")}</Pill>
+                    <Pill tone="orange">{trc("Withholding Agent", "feminine")}</Pill>
                   ) : null}
                   {t.reverse_charge_applies ? (
                     <Pill tone="blue">{tr("Reverse Charge")}</Pill>
@@ -2490,7 +2488,7 @@ export function EntityDossier({
                   </Pill>
                 ) : (
                   <Pill tone={t.is_active === false ? "mute" : "ok"}>
-                    {t.is_active === false ? tr("Inactive") : tr("Active")}
+                    {t.is_active === false ? trc("Inactive", "feminine") : trc("Active", "feminine")}
                   </Pill>
                 );
               return (
@@ -2528,7 +2526,7 @@ export function EntityDossier({
                   head={
                     <>
                       <Th>{tr("Country")}</Th>
-                      <Th>{tr("Tax")}</Th>
+                      <Th>{trc("Tax", "kind")}</Th>
                       <Th>{tr("Number")}</Th>
                       <Th>{tr("Regime")}</Th>
                       <Th>{tr("Filing")}</Th>
@@ -2570,11 +2568,8 @@ export function EntityDossier({
               );
             })()}
             {d.data.tax_registrations.length === 0 && (
-              <Callout tone="info" title="No tax registrations yet">
-                This is what lets one group stay compliant in several countries
-                at once: a Cameroon entity filing TVA monthly and a France
-                subsidiary filing under its own VAT number, each with its own
-                number on its own invoices.
+              <Callout tone="info" title={tr("No tax registrations yet")}>
+                {tr("This is what lets one group stay compliant in several countries at once: a Cameroon entity filing TVA monthly and a France subsidiary filing under its own VAT number, each with its own number on its own invoices.")}
               </Callout>
             )}
           </Section>
@@ -2582,8 +2577,8 @@ export function EntityDossier({
           {/* D8: the calendar was a read-only table while the API offered
               Generate, Done, Waive and Assign under MOD-01 edit. */}
           <Section
-            title="Filing Calendar"
-            description="Statutory filings this entity owes, generated nightly from its tax registrations. Generate Now brings it up to date at once."
+            title={tr("Filing Calendar")}
+            description={tr("Statutory filings this entity owes, generated nightly from its tax registrations. Generate Now brings it up to date at once.")}
           >
             <FilingCalendar
               entityId={entityId}
@@ -2615,8 +2610,8 @@ export function EntityDossier({
 
       {tab === "Renewals" && (
         <Section
-          title="Renewals"
-          description={`Everything on this entity that has expired or is approaching expiry, as of ${dateDmy(renewalsView.as_of)}. Nothing here blocks anything. These are recommendations for a person to act on.`}
+          title={tr("Renewals")}
+          description={tv("Everything on this entity that has expired or is approaching expiry, as of {{date}}. Nothing here blocks anything. These are recommendations for a person to act on.", { date: dateDmy(renewalsView.as_of) })}
           action={
             <div className="flex flex-wrap items-end gap-2">
               {/* Forward, to plan a renewal run; back, to answer "what had already
@@ -2653,7 +2648,7 @@ export function EntityDossier({
           )}
           <KpiRow stack>
             <KpiTile
-              label={tr("Expired")}
+              label={trc("Expired", "count")}
               value={num(renewalsView.counts.expired)}
               onClick={() => setRenewalDrill("EXPIRED")}
             />
@@ -2672,7 +2667,7 @@ export function EntityDossier({
             <RenewalsDrill
               state={renewalDrill}
               entityName={
-                d.data.entity.legal_name || d.data.entity.code || "Entity"
+                d.data.entity.legal_name || d.data.entity.code || tr("Entity")
               }
               renewals={renewalsView}
               onClose={() => setRenewalDrill(null)}
@@ -2683,12 +2678,12 @@ export function EntityDossier({
             items={renewalsView.items}
             card={(i) => (
               <RecordCard
-                title={i.label}
-                subtitle={enumLabel(i.kind)}
+                title={renewalLabel(i)}
+                subtitle={enumLabel(i.kind, "renewal")}
                 pills={
                   <>
                     <Pill tone={RENEWAL_TONE[i.state] || "mute"}>
-                      {enumLabel(i.state)}
+                      {labelOf(RENEWAL_STATE, i.state)}
                     </Pill>
                     {i.severity === "SOFT_BLOCK_RECOMMENDATION" && (
                       <Pill tone="bad">{tr("Act Now")}</Pill>
@@ -2698,17 +2693,17 @@ export function EntityDossier({
                 meta={[
                   [tr("Country"), i.country_code ? countryName(i.country_code) : "—"],
                   [tr("Expires"), dateDmy(i.expires_on)],
-                  [tr("Days"), i.days_remaining != null ? num(i.days_remaining) : "—"],
+                  [trc("Days", "left"), i.days_remaining != null ? num(i.days_remaining) : "—"],
                 ]}
               />
             )}
             head={
               <>
-                <Th>{tr("Item")}</Th>
+                <Th>{trc("Item", "renewal")}</Th>
                 <Th>{tr("Kind")}</Th>
                 <Th>{tr("Country")}</Th>
                 <Th>{tr("Expires")}</Th>
-                <Th r>{tr("Days")}</Th>
+                <Th r>{trc("Days", "left")}</Th>
                 <Th>{tr("State")}</Th>
               </>
             }
@@ -2716,9 +2711,9 @@ export function EntityDossier({
             {renewalsView.items.map((i) => (
               <tr key={`${i.kind}-${i.id}`}>
                 <Td>
-                  <span className="font-medium text-foreground">{i.label}</span>
+                  <span className="font-medium text-foreground">{renewalLabel(i)}</span>
                 </Td>
-                <Td>{enumLabel(i.kind)}</Td>
+                <Td>{enumLabel(i.kind, "renewal")}</Td>
                 <Td>{i.country_code ? countryName(i.country_code) : "—"}</Td>
                 <Td>{dateDmy(i.expires_on)}</Td>
                 <Td r>
@@ -2726,7 +2721,7 @@ export function EntityDossier({
                 </Td>
                 <Td>
                   <Pill tone={RENEWAL_TONE[i.state] || "mute"}>
-                    {enumLabel(i.state)}
+                    {labelOf(RENEWAL_STATE, i.state)}
                   </Pill>
                   {i.severity === "SOFT_BLOCK_RECOMMENDATION" && (
                     <>
@@ -2740,8 +2735,8 @@ export function EntityDossier({
           </MiniTable>
           {renewalsView.items.length === 0 && (
             <EmptyState
-              title="Nothing expiring"
-              hint="Anything with an expiry date appears here as its deadline approaches."
+              title={tr("Nothing expiring")}
+              hint={tr("Anything with an expiry date appears here as its deadline approaches.")}
             />
           )}
         </Section>
@@ -2763,8 +2758,8 @@ export function EntityDossier({
           )}
 
           <Section
-            title="Shareholding"
-            description={`Reconciled as of ${dateDmy(capView.as_of)}. Warnings never block saving. A partly-recorded cap table is normal during onboarding.`}
+            title={tr("Shareholding")}
+            description={tv("Reconciled as of {{date}}. Warnings never block saving. A partly-recorded cap table is normal during onboarding.", { date: dateDmy(capView.as_of) })}
             action={
               <div className="flex flex-wrap items-end gap-2">
                 {/* GET /cap-table?as_of= has always existed and the assistant's
@@ -2805,8 +2800,9 @@ export function EntityDossier({
                     onClick={() =>
                       setEditing({
                         seg: "people",
-                        title: "Add Shareholder",
-                        row: { role: "SHAREHOLDER" },
+                        title: tr("Add Shareholder"),
+                        editTitle: tr("Edit Shareholder"),
+                        row: { role: "SHAREHOLDER", is_active: true },
                       })
                     }
                   >
@@ -2822,9 +2818,9 @@ export function EntityDossier({
                 {capView.findings.map((f, i) => (
                   <li key={i} className="text-sm">
                     <Pill tone={f.severity === "WARN" ? "warn" : "mute"}>
-                      {enumLabel(f.code)}
+                      {enumLabel(f.code, "finding")}
                     </Pill>{" "}
-                    <span className="text-muted-foreground">{f.message}</span>
+                    <span className="text-muted-foreground">{serverWords(f.message)}</span>
                   </li>
                 ))}
               </ul>
@@ -2844,7 +2840,7 @@ export function EntityDossier({
                       row: p as unknown as Record<string, unknown>,
                     }),
                 },
-                editAction("people", "Edit Shareholder", p),
+                editAction("people", tr("Edit Shareholder"), p),
                 caps.edit && removeAction("people", p.person_id, p.full_name),
               ];
               const pillsFor = (p: api.EntityPerson, current: boolean) => (
@@ -2861,12 +2857,11 @@ export function EntityDossier({
                     .filter((r) => r !== "SHAREHOLDER")
                     .map((r) => (
                       <Pill key={r} tone={ROLE_TONE[r] || "mute"}>
-                        {enumLabel(r)}
+                        {enumLabel(r, "role")}
                       </Pill>
                     ))}
                 </>
               );
-              const pct = (v?: number | string | null) => (v != null ? `${num(v)}%` : "—");
               const held = (p: api.EntityPerson) =>
                 (p.effective_from ? dateDmy(p.effective_from) : "—") +
                 (p.effective_to ? ` → ${dateDmy(p.effective_to)}` : "");
@@ -2886,8 +2881,8 @@ export function EntityDossier({
                       pills={pillsFor(p, heldOn(p, capView.as_of))}
                       meta={[
                         [tr("Shares"), p.share_count != null ? num(p.share_count) : "—"],
-                        [tr("Ownership"), pct(p.ownership_percent)],
-                        [tr("Voting"), pct(p.voting_percent)],
+                        [tr("Ownership"), percentFmt(p.ownership_percent)],
+                        [tr("Voting"), percentFmt(p.voting_percent)],
                         [tr("Held From"), held(p)],
                       ]}
                       actions={
@@ -2897,8 +2892,8 @@ export function EntityDossier({
                   )}
                   head={
                     <>
-                      <Th>{tr("Holder")}</Th>
-                      <Th>{tr("Class")}</Th>
+                      <Th>{trc("Holder", "shares")}</Th>
+                      <Th>{trc("Class", "shares")}</Th>
                       <Th r>{tr("Shares")}</Th>
                       <Th r>{tr("Ownership")}</Th>
                       <Th r>{tr("Voting")}</Th>
@@ -2930,8 +2925,8 @@ export function EntityDossier({
                         </Td>
                         <Td>{p.share_class || "—"}</Td>
                         <Td r>{p.share_count != null ? num(p.share_count) : "—"}</Td>
-                        <Td r>{pct(p.ownership_percent)}</Td>
-                        <Td r>{pct(p.voting_percent)}</Td>
+                        <Td r>{percentFmt(p.ownership_percent)}</Td>
+                        <Td r>{percentFmt(p.voting_percent)}</Td>
                         <Td>{held(p)}</Td>
                         <Td r>
                           <RowActionButtons actions={actionsFor(p)} />
@@ -2944,20 +2939,19 @@ export function EntityDossier({
             })()}
             {shareholders.length > 0 && (
               <p className="micro text-muted-foreground">
-                {num(capView.holder_count)} holder
-                {capView.holder_count === 1 ? "" : "s"} ·{" "}
-                {num(capView.total_shares)} shares recorded ·{" "}
-                {num(capView.total_percent)}% allocated
-                {capView.issued_capital > 0
-                  ? ` · issued capital ${money(capView.issued_capital, e.share_capital_currency || currency)}`
-                  : ""}
+                {[
+                  tn(capView.holder_count, "{{n}} holder", "{{n}} holders"),
+                  tn(capView.total_shares, "{{n}} share recorded", "{{n}} shares recorded"),
+                  tv("{{percent}}% allocated", { percent: num(capView.total_percent) }),
+                  capView.issued_capital > 0 && tv("issued capital {{amount}}", { amount: money(capView.issued_capital, e.share_capital_currency || currency) }),
+                ].filter(Boolean).join(" · ")}
               </p>
             )}
           </Section>
 
           <Section
-            title="Directors, Officers and Signatories"
-            description="One person can hold several roles: add them once and tick every role they hold, rather than adding a row per role."
+            title={tr("Directors, Officers and Signatories")}
+            description={tr("One person can hold several roles: add them once and tick every role they hold, rather than adding a row per role.")}
             action={
               mayAdd ? (
                 <Button
@@ -2965,8 +2959,9 @@ export function EntityDossier({
                   onClick={() =>
                     setEditing({
                       seg: "people",
-                      title: "Add Person",
-                      row: { role: "DIRECTOR" },
+                      title: tr("Add Person"),
+                      editTitle: tr("Edit Person"),
+                      row: { role: "DIRECTOR", is_active: true },
                     })
                   }
                 >
@@ -2987,7 +2982,7 @@ export function EntityDossier({
                       row: p as unknown as Record<string, unknown>,
                     }),
                 },
-                editAction("people", "Edit Person", p),
+                editAction("people", tr("Edit Person"), p),
                 caps.edit && removeAction("people", p.person_id, p.full_name),
               ];
               // EVERY role, not just the primary one (13850): a person filed as
@@ -2997,7 +2992,7 @@ export function EntityDossier({
               const roles = (p: api.EntityPerson) =>
                 rolesOf(p).map((r) => (
                   <Pill key={r} tone={ROLE_TONE[r] || "mute"}>
-                    {enumLabel(r)}
+                    {enumLabel(r, "role")}
                   </Pill>
                 ));
               // A signing limit is the whole point of an AUTHORISED_SIGNATORY
@@ -3042,7 +3037,7 @@ export function EntityDossier({
                     <>
                       <Th>{tr("Name")}</Th>
                       <Th>{tr("Role")}</Th>
-                      <Th>{tr("Title")}</Th>
+                      <Th>{trc("Title", "person")}</Th>
                       <Th>{tr("Appointed")}</Th>
                       <Th>{tr("Until")}</Th>
                       <Th><span className="sr-only">{tr("Actions")}</span></Th>
@@ -3091,9 +3086,9 @@ export function EntityDossier({
       {tab === "Contacts & addresses" && (
         <div className="space-y-4">
           <Section
-            title="Addresses"
+            title={tr("Addresses")}
             field="address_registered"
-            description="The Registered Office is the statutory address the letterhead prints: often not where people actually work."
+            description={tr("The Registered Office is the statutory address the letterhead prints: often not where people actually work.")}
             action={
               mayAdd ? (
                 <Button
@@ -3101,8 +3096,9 @@ export function EntityDossier({
                   onClick={() =>
                     setEditing({
                       seg: "addresses",
-                      title: "Add Address",
-                      row: { type: "REGISTERED" },
+                      title: tr("Add Address"),
+                      editTitle: tr("Edit Address"),
+                      row: { type: "REGISTERED", is_active: true },
                     })
                   }
                 >
@@ -3113,13 +3109,13 @@ export function EntityDossier({
           >
             {(() => {
               const lineOf = (a: api.EntityAddress) =>
-                [a.line1, a.line2, a.po_box ? tv("PO Box {{box}}", { box: a.po_box }) : null]
+                [a.line1, a.line2, poBoxLine(a.po_box)]
                   .filter(Boolean)
                   .join(", ");
               const cityOf = (a: api.EntityAddress) =>
                 [a.postal_code, a.city].filter(Boolean).join(" ");
               const actionsFor = (a: api.EntityAddress): MaybeAction[] => [
-                editAction("addresses", "Edit Address", a),
+                editAction("addresses", tr("Edit Address"), a),
                 caps.edit &&
                   removeAction(
                     "addresses",
@@ -3187,14 +3183,14 @@ export function EntityDossier({
           </Section>
 
           <Section
-            title="Contacts"
-            description="Departmental contact points for this entity: the AP inbox, the legal contact on a tender."
+            title={tr("Contacts")}
+            description={tr("Departmental contact points for this entity: the AP inbox, the legal contact on a tender.")}
             action={
               mayAdd ? (
                 <Button
                   size="sm"
                   onClick={() =>
-                    setEditing({ seg: "contacts", title: "Add Contact" })
+                    setEditing({ seg: "contacts", title: tr("Add Contact"), editTitle: tr("Edit Contact") })
                   }
                 >
                   {tr("Add Contact")}
@@ -3207,13 +3203,13 @@ export function EntityDossier({
                 without them every row reads as an undifferentiated person. */}
             {(() => {
               const actionsFor = (c: api.EntityContact): MaybeAction[] => [
-                editAction("contacts", "Edit Contact", c),
+                editAction("contacts", tr("Edit Contact"), c),
                 caps.edit && removeAction("contacts", c.contact_id, c.name),
               ];
               const tags = (c: api.EntityContact) =>
                 (c.role_tags || []).map((t) => (
                   <Pill key={t} tone="blue">
-                    {enumLabel(t)}
+                    {contactTagLabel(t)}
                   </Pill>
                 ));
               const phone = (c: api.EntityContact) =>
@@ -3251,7 +3247,7 @@ export function EntityDossier({
                     <>
                       <Th>{tr("Name")}</Th>
                       <Th>{tr("Departments")}</Th>
-                      <Th>{tr("Title")}</Th>
+                      <Th>{trc("Title", "person")}</Th>
                       <Th>{tr("Email")}</Th>
                       <Th>{tr("Phone")}</Th>
                       <Th><span className="sr-only">{tr("Actions")}</span></Th>
@@ -3303,8 +3299,8 @@ export function EntityDossier({
       {tab === "Structure" && (
         <div className="space-y-4">
           <Section
-            title="Position in the Group"
-            description="A subsidiary is its own entity with its own books. This records how it relates to the parent."
+            title={tr("Position in the Group")}
+            description={tr("A subsidiary is its own entity with its own books. This records how it relates to the parent.")}
             action={
               caps.edit ? (
                 <Button size="sm" onClick={() => setStructureOpen(true)}>
@@ -3314,7 +3310,7 @@ export function EntityDossier({
             }
           >
             <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
-              <Detail label="Parent">
+              <Detail label={trc("Parent", "entity")}>
                 {structure.ancestors.length ? (
                   <AccessLink whenDenied="text"
                     className="underline"
@@ -3325,33 +3321,33 @@ export function EntityDossier({
                   </AccessLink>
                 ) : null}
               </Detail>
-              <Detail label="Relationship">
+              <Detail label={trc("Relationship", "group")}>
                 {structure.relationship_type
-                  ? enumLabel(structure.relationship_type)
+                  ? enumLabel(structure.relationship_type, "group")
                   : null}
               </Detail>
-              <Detail label="Owned">
+              <Detail label={tr("Owned")}>
                 {structure.ownership_percent != null
-                  ? `${num(structure.ownership_percent)}%`
+                  ? percentFmt(structure.ownership_percent)
                   : null}
               </Detail>
-              <Detail label="Consolidates into Parent">
+              <Detail label={tr("Consolidates into Parent")}>
                 {structure.consolidates ? tr("Yes") : tr("No")}
               </Detail>
-              <Detail label="Group Parent">
+              <Detail label={tr("Group Parent")}>
                 {structure.is_group_parent ? tr("Yes") : tr("No")}
               </Detail>
             </dl>
             {structure.ancestors.length > 1 && (
               <p className="micro text-muted-foreground">
-                Chain: {structure.ancestors.map((a) => a.code).join(" → ")}
+                {tv("Chain: {{ancestors}}", { ancestors: structure.ancestors.map((a) => a.code).join(" → ") })}
               </p>
             )}
           </Section>
 
           <Section
-            title="Subsidiaries"
-            description="Entities whose parent is this one."
+            title={tr("Subsidiaries")}
+            description={tr("Entities whose parent is this one.")}
           >
             <MiniTable
               empty={structure.children.length === 0}
@@ -3369,8 +3365,8 @@ export function EntityDossier({
                   }
                   subtitle={c.country_code ? countryName(c.country_code) : undefined}
                   meta={[
-                    [tr("Relationship"), c.relationship_type ? enumLabel(c.relationship_type) : "—"],
-                    [tr("Owned"), c.ownership_percent != null ? `${num(c.ownership_percent)}%` : "—"],
+                    [trc("Relationship", "group"), c.relationship_type ? enumLabel(c.relationship_type, "group") : "—"],
+                    [tr("Owned"), percentFmt(c.ownership_percent)],
                     [tr("Framework"), c.accounting_framework ? frameworkLabel(c.accounting_framework) : "—"],
                   ]}
                 />
@@ -3380,7 +3376,7 @@ export function EntityDossier({
                   <Th>{tr("Code")}</Th>
                   <Th>{tr("Legal Name")}</Th>
                   <Th>{tr("Country")}</Th>
-                  <Th>{tr("Relationship")}</Th>
+                  <Th>{trc("Relationship", "group")}</Th>
                   <Th r>{tr("Owned")}</Th>
                   <Th>{tr("Framework")}</Th>
                 </>
@@ -3399,12 +3395,10 @@ export function EntityDossier({
                   <Td>{c.legal_name}</Td>
                   <Td>{c.country_code ? countryName(c.country_code) : "—"}</Td>
                   <Td>
-                    {c.relationship_type ? enumLabel(c.relationship_type) : "—"}
+                    {c.relationship_type ? enumLabel(c.relationship_type, "group") : "—"}
                   </Td>
                   <Td r>
-                    {c.ownership_percent != null
-                      ? `${num(c.ownership_percent)}%`
-                      : "—"}
+                    {percentFmt(c.ownership_percent)}
                   </Td>
                   <Td>
                     {c.accounting_framework
@@ -3417,9 +3411,9 @@ export function EntityDossier({
           </Section>
 
           <Section
-            title="Establishments"
+            title={tr("Establishments")}
             field="establishments"
-            description="Sites that are not separate legal persons: a warehouse or branch office with its own tax-office reference but no separate books."
+            description={tr("Sites that are not separate legal persons: a warehouse or branch office with its own tax-office reference but no separate books.")}
             action={
               mayAdd ? (
                 <Button
@@ -3427,7 +3421,8 @@ export function EntityDossier({
                   onClick={() =>
                     setEditing({
                       seg: "establishments",
-                      title: "Add Establishment",
+                      title: tr("Add Establishment"),
+                      editTitle: tr("Edit Establishment"),
                     })
                   }
                 >
@@ -3438,7 +3433,7 @@ export function EntityDossier({
           >
             {(() => {
               const actionsFor = (s: api.EntityEstablishment): MaybeAction[] => [
-                editAction("establishments", "Edit Establishment", s),
+                editAction("establishments", tr("Edit Establishment"), s),
                 caps.edit && removeAction("establishments", s.establishment_id, s.name),
               ];
               const state = (s: api.EntityEstablishment) =>
@@ -3460,14 +3455,14 @@ export function EntityDossier({
                       className={dim(s)}
                       title={s.name}
                       subtitle={
-                        [s.kind ? enumLabel(s.kind) : null, s.city, s.country_code ? countryName(s.country_code) : null]
+                        [s.kind ? enumLabel(s.kind, "site") : null, s.city, s.country_code ? countryName(s.country_code) : null]
                           .filter(Boolean)
                           .join(" · ") || undefined
                       }
                       pills={state(s)}
                       meta={[
-                        [tr("Manager"), s.manager_name || "—"],
-                        [tr("Tax Office"), s.tax_office_ref || "—"],
+                        [trc("Manager", "site"), s.manager_name || "—"],
+                        [trc("Tax Office", "site"), s.tax_office_ref || "—"],
                       ]}
                       actions={
                         <CardActions label={tr("Establishment actions")} actions={actionsFor(s)} />
@@ -3480,8 +3475,8 @@ export function EntityDossier({
                       <Th>{tr("Kind")}</Th>
                       <Th>{tr("City")}</Th>
                       <Th>{tr("Country")}</Th>
-                      <Th>{tr("Manager")}</Th>
-                      <Th>{tr("Tax Office")}</Th>
+                      <Th>{trc("Manager", "site")}</Th>
+                      <Th>{trc("Tax Office", "site")}</Th>
                       <Th><span className="sr-only">{tr("Actions")}</span></Th>
                     </>
                   }
@@ -3492,7 +3487,7 @@ export function EntityDossier({
                         <span className="font-medium text-foreground">{s.name}</span>{" "}
                         {state(s)}
                       </Td>
-                      <Td>{s.kind ? enumLabel(s.kind) : "—"}</Td>
+                      <Td>{s.kind ? enumLabel(s.kind, "site") : "—"}</Td>
                       <Td>{s.city || "—"}</Td>
                       <Td>{s.country_code ? countryName(s.country_code) : "—"}</Td>
                       <Td>{s.manager_name || "—"}</Td>
@@ -3531,9 +3526,9 @@ export function EntityDossier({
         ).length;
         return (
           <Section
-            title="Banking & Treasury"
+            title={tr("Banking & Treasury")}
             field="treasury_accounts"
-            description="Read-only here. The primary account is the one this entity's documents print in their payment block; accounts themselves are owned by Treasury so the GL mapping and the invoice can never disagree."
+            description={tr("Read-only here. The primary account is the one this entity's documents print in their payment block; accounts themselves are owned by Treasury so the GL mapping and the invoice can never disagree.")}
             action={openTreasury ?? undefined}
           >
             {/*
@@ -3550,7 +3545,7 @@ export function EntityDossier({
                 card={(a) => (
                   <RecordCard
                     title={a.label}
-                    subtitle={[enumLabel(a.kind), a.momo_network].filter(Boolean).join(" · ")}
+                    subtitle={[labelOf(ACCOUNT_KIND, a.kind), a.momo_network].filter(Boolean).join(" · ")}
                     pills={
                       <>
                         <Pill tone="blue">{tr("Primary")}</Pill>
@@ -3587,7 +3582,7 @@ export function EntityDossier({
                     <Pill tone="blue">{tr("Primary")}</Pill>
                   </Td>
                   <Td>
-                    {enumLabel(primary.kind)}
+                    {labelOf(ACCOUNT_KIND, primary.kind)}
                     {primary.momo_network ? ` · ${primary.momo_network}` : ""}
                   </Td>
                   <Td>
@@ -3614,10 +3609,10 @@ export function EntityDossier({
              * fix instead of guessing an account or printing them all.
              */}
             {!primary && (
-              <Callout tone="warn" title="No primary account selected">
+              <Callout tone="warn" title={tr("No primary account selected")}>
                 {treasuryPrimary?.state === "ambiguous"
-                  ? "Several accounts are flagged primary for this entity, so no payment block prints and no single account is shown here. Set one primary account in Treasury: setting it clears the others."
-                  : "This entity has no primary account, so its documents print no payment block. Set a primary account in Treasury. It is the one the letterhead and this tab will show."}
+                  ? tr("Several accounts are flagged primary for this entity, so no payment block prints and no single account is shown here. Set one primary account in Treasury: setting it clears the others.")
+                  : tr("This entity has no primary account, so its documents print no payment block. Set a primary account in Treasury. It is the one the letterhead and this tab will show.")}
               </Callout>
             )}
             {others > 0 && (
@@ -3627,8 +3622,8 @@ export function EntityDossier({
             )}
             {treasury.length === 0 && (
               <EmptyState
-                title="No treasury accounts for this entity"
-                hint="Add them in Treasury. They carry the GL mapping this entity's payments post to."
+                title={tr("No treasury accounts for this entity")}
+                hint={tr("Add them in Treasury. They carry the GL mapping this entity's payments post to.")}
               />
             )}
           </Section>
@@ -3639,6 +3634,7 @@ export function EntityDossier({
         <EntityChildModal
           seg={editing.seg}
           title={editing.title}
+          editTitle={editing.editTitle}
           row={editing.row}
           establishments={establishments}
           company={{ entityId: e.entity_id, currency, capitalCurrency: e.share_capital_currency || currency }}
@@ -3751,7 +3747,7 @@ export function EntityDossierPage() {
  * saved — a file called "Document" is the outcome that proves the ordering.
  */
 const docLabel = (d: api.EntityDocument) =>
-  d.title || d.document_type_name || d.document_number || "Document";
+  d.title || documentTypeName(d.document_type_name) || d.document_number || tr("Document");
 
 /**
  * One administrative document on a phone — the card `ResponsiveList` renders
@@ -3807,12 +3803,13 @@ function EntityDocumentCard({
           onChange={onToggle}
         />
       }
-      title={doc.title || doc.document_type_name || tr("Untitled")}
+      title={doc.title || documentTypeName(doc.document_type_name) || tr("Untitled")}
       subtitle={doc.establishment_name || undefined}
       pills={
         <>
+          {/* Side by side, two statuses that both read "Pending" say nothing. */}
           <Pill tone={SCAN_TONE[doc.scan_status] || "mute"}>
-            {enumLabel(doc.scan_status)}
+            {doc.scan_status === "PENDING" ? tr("Scan Pending") : enumLabel(doc.scan_status)}
           </Pill>
           {!doc.vault_id && doc.physical_ref ? (
             <Pill tone="mute">{tr("Paper")}</Pill>
@@ -3826,14 +3823,14 @@ function EntityDocumentCard({
                   : "warn"
             }
           >
-            {enumLabel(doc.verification_status)}
+            {doc.verification_status === "PENDING" ? tr("Verification Pending") : enumLabel(doc.verification_status)}
           </Pill>
         </>
       }
       meta={[
-        [tr("Type"), doc.document_type_name || "—"],
+        [tr("Type"), documentTypeName(doc.document_type_name) || "—"],
         [tr("Number"), doc.document_number || "—"],
-        [tr("Country"), doc.country_code || "—"],
+        [tr("Country"), doc.country_code ? countryName(doc.country_code) : "—"],
         [tr("Expires"), doc.expires_on ? dateDmy(doc.expires_on) : "—"],
       ]}
       actions={
@@ -3956,6 +3953,7 @@ function ShareDocumentsDialog({
   const [zipping, setZipping] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const shareable = documents.filter((d) => d.vault_id);
+  // @french:keep a file's name
   const archiveName = `${entityCode || "entity"}-documents.zip`;
 
   async function downloadZip() {
@@ -3980,7 +3978,7 @@ function ShareDocumentsDialog({
       }
       saveZip(await buildZip(entries), archiveName);
       toast.success(
-        `${entries.length} document${entries.length === 1 ? "" : "s"} downloaded as ${archiveName}.`,
+        tn(entries.length, "{{n}} document downloaded as {{archiveName}}.", "{{n}} documents downloaded as {{archiveName}}.", { archiveName }),
       );
       onClose();
     } catch (e) {
@@ -3995,7 +3993,7 @@ function ShareDocumentsDialog({
       open
       onClose={onClose}
       title={tr("Share documents")}
-      description={`${documents.length} selected: send them by email, or download them together as a ZIP folder.`}
+      description={tn(documents.length, "{{n}} document selected: send it by email, or download it as a ZIP folder.", "{{n}} documents selected: send them by email, or download them together as a ZIP folder.")}
     >
       <div className="space-y-4">
         {error && <ErrorState message={error} />}
@@ -4010,7 +4008,7 @@ function ShareDocumentsDialog({
                   {docLabel(d)}
                 </span>
                 <span className="block truncate micro">
-                  {[d.document_type_name, d.document_number]
+                  {[documentTypeName(d.document_type_name), d.document_number]
                     .filter(Boolean)
                     .join(" · ") || "—"}
                 </span>
@@ -4021,8 +4019,7 @@ function ShareDocumentsDialog({
         </ul>
         {shareable.length < documents.length && (
           <p className="micro">
-            {documents.length - shareable.length} of {documents.length} have no
-            scan and cannot be sent.
+            {tn(documents.length - shareable.length, "{{n}} of {{total}} has no scan and cannot be sent.", "{{n}} of {{total}} have no scan and cannot be sent.", { total: documents.length })}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-2">
@@ -4035,11 +4032,11 @@ function ShareDocumentsDialog({
             disabled={shareable.length === 0}
             onClick={() => void downloadZip()}
           >
-            Download ZIP
+            {tr("Download ZIP")}
           </Button>
           {onEmail && (
             <Button disabled={shareable.length === 0} onClick={onEmail}>
-              Send by email
+              {tr("Send by email")}
             </Button>
           )}
         </div>
@@ -4098,86 +4095,79 @@ function DocumentsTab({
   );
   const [uploadSuccess, setUploadSuccess] = React.useState(false);
   const [verifyBusy, setVerifyBusy] = React.useState<string | null>(null);
-  // `types.data || []` is a fresh array each render, so it cannot be a useMemo
-  // dependency — the memo would rebuild the field list on every keystroke.
-  const typeList = React.useMemo(() => types.data || [], [types.data]);
+  const typeList = types.data || [];
 
-  const fields = React.useMemo<FieldSpec[]>(
-    () => [
-      {
-        key: "document_type_id",
-        label: "Document Type",
-        type: "select",
-        options: typeList.map((t) => ({
-          value: t.document_type_id,
-          label: t.name,
-        })),
-      },
-      { key: "title", label: "Title", placeholder: "Customs bond 2026" },
-      {
-        key: "document_number",
-        label: "Reference Number",
-        systemGenerated: true,
-      },
-      {
-        key: "issuing_authority",
-        label: "Issuing Authority",
-        placeholder: "Direction Générale des Douanes",
-      },
-      { key: "country_code", label: "Country", type: "country" },
-      {
-        key: "establishment_id",
-        label: "Belongs to Establishment",
-        type: "select",
-        options: establishments.map((s) => ({
-          value: s.establishment_id,
-          label: s.name,
-        })),
-        about: "For a licence issued to one branch rather than the company as a whole.",
-      },
-      { key: "issued_on", label: "Issued On", type: "date" },
-      {
-        key: "expires_on",
-        label: "Expires On",
-        type: "date",
-        about: "Drives the renewals list.",
-      },
-      {
-        key: "renewal_lead_days",
-        label: "Warn This Many Days Ahead",
-        type: "number",
-        about: "Blank uses the document type's own lead time.",
-      },
-      {
-        key: "physical_ref",
-        label: "Paper Original Filed At",
-        placeholder: "Box A-12",
-        about: "Only for paper originals: where the hard copy is filed.",
-      },
-      {
-        key: "scan_file",
-        label: "Document File",
-        type: "file",
-        hint: "PDF, PNG, JPEG or WebP, up to 25 MB.",
-        about: "Optional: a document can be recorded paper-only and its file attached from the row later.",
-      },
-      {
-        key: "is_active",
-        label: "Active",
-        type: "checkbox",
-        defaultValue: true,
-        about: "A superseded certificate stays on file rather than being deleted.",
-      },
-      { key: "notes", label: "Notes", type: "textarea" },
-    ],
-    [typeList, establishments],
-  );
+  // Not a memo: the words are the reader's, who may press EN or FR with this tab open.
+  const fields: FieldSpec[] = [
+    {
+      key: "document_type_id",
+      label: tr("Document Type"),
+      type: "select",
+      options: typeList.map((t) => ({
+        value: t.document_type_id,
+        label: documentTypeName(t.name),
+      })),
+    },
+    { key: "title", label: tr("Title"), placeholder: tr("Customs bond 2026") },
+    {
+      key: "document_number",
+      label: tr("Reference Number"),
+      systemGenerated: true,
+    },
+    {
+      key: "issuing_authority",
+      label: tr("Issuing Authority"),
+      placeholder: "Direction Générale des Douanes", // @french:keep the authority's own name
+    },
+    { key: "country_code", label: tr("Country"), type: "country" },
+    {
+      key: "establishment_id",
+      label: tr("Belongs to Establishment"),
+      type: "select",
+      options: establishments.map((s) => ({
+        value: s.establishment_id,
+        label: s.name,
+      })),
+      about: tr("For a licence issued to one branch rather than the company as a whole."),
+    },
+    { key: "issued_on", label: tr("Issued On"), type: "date" },
+    {
+      key: "expires_on",
+      label: tr("Expires On"),
+      type: "date",
+      about: tr("Drives the renewals list."),
+    },
+    {
+      key: "renewal_lead_days",
+      label: tr("Warn This Many Days Ahead"),
+      type: "number",
+      about: tr("Blank uses the document type's own lead time."),
+    },
+    {
+      key: "physical_ref",
+      label: tr("Paper Original Filed At"),
+      placeholder: tr("Box A-12"),
+      about: tr("Only for paper originals: where the hard copy is filed."),
+    },
+    {
+      key: "scan_file",
+      label: tr("Document File"),
+      type: "file",
+      hint: tr("PDF, PNG, JPEG or WebP, up to 25 MB."),
+      about: tr("Optional: a document can be recorded paper-only and its file attached from the row later."),
+    },
+    {
+      key: "is_active",
+      label: tr("Active"),
+      type: "checkbox",
+      defaultValue: true,
+      about: tr("A superseded certificate stays on file rather than being deleted."),
+    },
+    { key: "notes", label: tr("Notes"), type: "textarea" },
+  ];
   // The file field is an upload to the vault: a reader who may not upload is
   // not offered it.
-  const formFields = React.useMemo(
-    () => (mayUpload ? fields : fields.filter((f) => f.key !== "scan_file")),
-    [fields, mayUpload],
-  );
+  const formFields = mayUpload ? fields : fields.filter((f) => f.key !== "scan_file");
 
   async function save(values: Record<string, unknown>, id?: string) {
     // `scan_file` is a picked File, not a column — pull it out before writing the
@@ -4272,7 +4262,7 @@ function DocumentsTab({
     });
     // The API moves PENDING → SCANNED on its own once vault_id lands; saying so
     // explains why the pill changed without the operator touching it.
-    toast.success("Scan attached: the document is now marked scanned.");
+    toast.success(tr("Scan attached: the document is now marked scanned."));
     onSaved();
   }
 
@@ -4281,7 +4271,7 @@ function DocumentsTab({
     setAttachError(null);
     try {
       await api.verifyEntityDocument(entityId, doc.document_id);
-      toast.success("Document verified.");
+      toast.success(tr("Document verified."));
       onSaved();
     } catch (e) {
       setAttachError(errMsg(e));
@@ -4301,8 +4291,8 @@ function DocumentsTab({
 
   return (
     <Section
-      title="Administrative Documents"
-      description="Statutes, tax clearances, licences and insurance. Add each one and upload its file. Anything with an expiry date feeds the Renewals tab. Uploading marks the scan as scanned; use Verify after checking the file against the original. Tick documents to share them by email or download them together as a ZIP."
+      title={tr("Administrative Documents")}
+      description={tr("Statutes, tax clearances, licences and insurance. Add each one and upload its file. Anything with an expiry date feeds the Renewals tab. Uploading marks the scan as scanned; use Verify after checking the file against the original. Tick documents to share them by email or download them together as a ZIP.")}
       action={
         mayAddDoc && (
           <Button size="sm" onClick={() => setAdding("new")}>
@@ -4320,13 +4310,13 @@ function DocumentsTab({
            anyone who cannot see it appear. */
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
           <span className="text-sm text-foreground">
-            {selected.length} selected
+            {tn(selected.length, "{{n}} document selected", "{{n}} documents selected")}
           </span>
           <Button size="sm" onClick={() => setSharing("options")}>
-            Share
+            {tr("Share")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
-            {tr("Clear")}
+            {trc("Clear", "selection")}
           </Button>
         </div>
       )}
@@ -4374,12 +4364,12 @@ function DocumentsTab({
                 onChange={toggleAll}
               />
             </Th>
-            <Th>Document</Th>
+            <Th>{tr("Document")}</Th>
             <Th>{tr("Type")}</Th>
             <Th>{tr("Number")}</Th>
             <Th>{tr("Country")}</Th>
             <Th>{tr("Expires")}</Th>
-            <Th>Scan</Th>
+            <Th>{tr("Scan")}</Th>
             <Th>{tr("Verification")}</Th>
             <Th><span className="sr-only">{tr("Actions")}</span></Th>
           </>
@@ -4401,7 +4391,7 @@ function DocumentsTab({
             </Td>
             <Td>
               <span className="font-medium text-foreground">
-                {doc.title || doc.document_type_name || "Untitled"}
+                {doc.title || documentTypeName(doc.document_type_name) || tr("Untitled")}
               </span>
               {doc.establishment_name ? (
                 <div className="micro text-muted-foreground">
@@ -4409,11 +4399,11 @@ function DocumentsTab({
                 </div>
               ) : null}
             </Td>
-            <Td>{doc.document_type_name || "—"}</Td>
+            <Td>{documentTypeName(doc.document_type_name) || "—"}</Td>
             <Td>
               <span className="num">{doc.document_number || "—"}</span>
             </Td>
-            <Td>{doc.country_code || "—"}</Td>
+            <Td>{doc.country_code ? countryName(doc.country_code) : "—"}</Td>
             <Td>{doc.expires_on ? dateDmy(doc.expires_on) : "—"}</Td>
             <Td>
               <Pill tone={SCAN_TONE[doc.scan_status] || "mute"}>
@@ -4422,7 +4412,7 @@ function DocumentsTab({
               {!doc.vault_id && doc.physical_ref ? (
                 <>
                   {" "}
-                  <Pill tone="mute">Paper</Pill>
+                  <Pill tone="mute">{tr("Paper")}</Pill>
                 </>
               ) : null}
               {/*
@@ -4524,14 +4514,15 @@ function DocumentsTab({
 
       {documents.length === 0 && (
         <EmptyState
-          title="No documents recorded"
-          hint="Start with the certificate of incorporation. Attach it later from the row."
+          title={tr("No documents recorded")}
+          hint={tr("Start with the certificate of incorporation. Attach it later from the row.")}
         />
       )}
 
       {adding && (
         <ChildModal
-          title={adding === "new" ? "Add Document" : "Edit Document"}
+          title={adding === "new" ? tr("Add Document") : tr("Edit Document")}
+          editTitle={tr("Edit Document")}
           fields={formFields}
           initial={
             adding === "new"
@@ -4578,19 +4569,19 @@ function DocumentsTab({
           onClose={() => setSharing(null)}
           onSent={() =>
             toast.success(
-              "Sent. It is in your Sent folder and on the entity's thread.",
+              tr("Sent. It is in your Sent folder and on the entity's thread."),
             )
           }
           subject={
             entityCode
-              ? `${entityCode}: ${selectedDocs.length} document${selectedDocs.length === 1 ? "" : "s"}`
+              ? tn(selectedDocs.length, "{{entityCode}}: {{n}} document", "{{entityCode}}: {{n}} documents", { entityCode })
               : undefined
           }
           vaultAttachments={selectedDocs
             .filter((d) => d.vault_id)
             .map((d) => ({ vault_id: d.vault_id as string, filename: docLabel(d) }))}
           entityRef={`corporate_entity:${entityId}`}
-          languageNote={`${selectedDocs.length} document${selectedDocs.length === 1 ? "" : "s"} attached from the entity's file.`}
+          languageNote={tn(selectedDocs.length, "{{n}} document attached from the entity's file.", "{{n}} documents attached from the entity's file.")}
         />
       )}
     </Section>
@@ -4684,14 +4675,14 @@ function LetterheadTab({
       ]),
     );
     await patch(body);
-    toast.success("Letterhead saved.");
+    toast.success(tr("Letterhead saved."));
   }
 
-  if (lh.loading) return <LoadingRow label="Loading letterhead…" />;
+  if (lh.loading) return <LoadingRow label={tr("Loading letterhead…")} />;
   if (lh.error || !lh.data)
     return (
       <ErrorState
-        message={lh.error ? errMsg(lh.error) : "Could not load the letterhead."}
+        message={lh.error ? errMsg(lh.error) : tr("Could not load the letterhead.")}
       />
     );
 
@@ -4730,13 +4721,14 @@ function LetterheadTab({
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
         <Section
-          title="Wording"
+          title={tr("Wording")}
           field="wording"
-          description="What cannot be derived: a strapline, payment terms, a jurisdiction clause. Per language, so a French document never falls back to English small print."
+          description={tr("What cannot be derived: a strapline, payment terms, a jurisdiction clause. Per language, so a French document never falls back to English small print.")}
         >
           <p className="micro text-muted-foreground">
-            {tr("Editing")} {lang === "fr" ? tr("Français") : tr("English")}.{" "}
-            {tr("Switch language on the page above.")}
+            {lang === "fr"
+              ? tr("Editing the French text. Switch language on the page above.")
+              : tr("Editing the English text. Switch language on the page above.")}
           </p>
           {(["header_note", "footer_note", "legal_mentions"] as const).map(
             (base) => {
@@ -4779,7 +4771,7 @@ function LetterheadTab({
             },
           )}
           <p className="micro text-muted-foreground">
-            Saved with the brand settings below.
+            {tr("Saved with the brand settings below.")}
           </p>
         </Section>
 
@@ -4787,22 +4779,22 @@ function LetterheadTab({
             toggles above — a discrete choice has nothing to draft. The colours
             and heights are typed, so they ride the same draft as the wording. */}
         <Section
-          title="Page and Brand"
+          title={tr("Page and Brand")}
           field="brand_color"
-          description="How the sheet is laid out and coloured. The preview is drawn from these, so a change here is visible immediately."
+          description={tr("How the sheet is laid out and coloured. The preview is drawn from these, so a change here is visible immediately.")}
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Paper Size" about="A4 outside North America.">
+            <Field label={tr("Paper Size")} about={tr("A4 outside North America.")}>
               <Select
                 value={c.paper_size ?? "A4"}
                 disabled={busy || !canEdit}
                 onChange={(ev) => patch({ paper_size: ev.target.value })}
               >
-                <option value="A4">A4 (210 × 297 mm)</option>
-                <option value="LETTER">US Letter (216 × 279 mm)</option>
+                <option value="A4">{tr("A4 (210 × 297 mm)")}</option>
+                <option value="LETTER">{tr("US Letter (216 × 279 mm)")}</option>
               </Select>
             </Field>
-            <Field label="Logo Position">
+            <Field label={tr("Logo Position")}>
               <Select
                 value={c.logo_position ?? "LEFT"}
                 disabled={busy || !canEdit}
@@ -4810,12 +4802,12 @@ function LetterheadTab({
               >
                 {(["LEFT", "CENTER", "RIGHT"] as const).map((p) => (
                   <option key={p} value={p}>
-                    {enumLabel(p)}
+                    {enumLabel(p, "alignment")}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="Brand Colour" about="The rule under the header. Any colour: black included.">
+            <Field label={tr("Brand Colour")} about={tr("The rule under the header. Any colour: black included.")}>
               <BrandColourField
                 ariaLabel={tr("Brand colour")}
                 value={draft.brand_color ?? ""}
@@ -4828,8 +4820,8 @@ function LetterheadTab({
               />
             </Field>
             <Field
-              label="Accent Colour"
-              about="Secondary rules and table headings."
+              label={tr("Accent Colour")}
+              about={tr("Secondary rules and table headings.")}
             >
               <BrandColourField
                 ariaLabel={tr("Accent colour")}
@@ -4843,8 +4835,8 @@ function LetterheadTab({
               />
             </Field>
             <Field
-              label="Header Height"
-              about="In millimetres, 10 to 120. Blank uses the renderer's default."
+              label={tr("Header Height")}
+              about={tr("In millimetres, 10 to 120. Blank uses the renderer's default.")}
             >
               <Input
                 type="number"
@@ -4864,8 +4856,8 @@ function LetterheadTab({
               />
             </Field>
             <Field
-              label="Footer Height"
-              about="In millimetres, 10 to 120. Reserve enough for the legal mentions, or they are clipped."
+              label={tr("Footer Height")}
+              about={tr("In millimetres, 10 to 120. Reserve enough for the legal mentions, or they are clipped.")}
             >
               <Input
                 type="number"
@@ -4896,21 +4888,19 @@ function LetterheadTab({
         </Section>
 
         <Section
-          title="Payment Block"
-          description="The primary account: the ONE account this entity's documents print. Accounts themselves live in Treasury."
+          title={tr("Payment Block")}
+          description={tr("The primary account: the ONE account this entity's documents print. Accounts themselves live in Treasury.")}
         >
           {p.payment_block.source === "bank_block_legacy" && (
-            <Callout tone="warn" title="Still using the old bank block">
-              These details come from the entity&apos;s legacy bank block, not a
-              treasury account. Activate the migrated account in Treasury and
-              set it as the entity&apos;s primary so the payment block and the
-              ledger agree.
+            <Callout tone="warn" title={tr("Still using the old bank block")}>
+              {tr("These details come from the entity's legacy bank block, not a treasury account. Activate the migrated account in Treasury and set it as the entity's primary so the payment block and the ledger agree.")}
             </Callout>
           )}
           {p.payment_block.source === "no_primary" && (
-            <Callout tone="warn" title="No primary account selected">
-              No payment block prints until Treasury has one primary account
-              for this entity{remittance ? ": the selected remittance account is inactive or ambiguous" : ""}.
+            <Callout tone="warn" title={tr("No primary account selected")}>
+              {remittance
+                ? tr("No payment block prints until Treasury has one primary account for this entity: the selected remittance account is inactive or ambiguous.")
+                : tr("No payment block prints until Treasury has one primary account for this entity.")}
               {canTreasury && (
                 <>
                   {" "}
@@ -4938,7 +4928,7 @@ function LetterheadTab({
             </option>
             {accounts.map((a) => (
               <option key={a.treasury_account_id} value={a.treasury_account_id}>
-                {a.label} ({a.currency}){a.is_primary ? tr(" · primary") : ""}
+                {a.label} ({a.currency}){a.is_primary ? ` · ${tr("primary")}` : ""}
               </option>
             ))}
           </Select>
@@ -5035,7 +5025,7 @@ function StructureModal({
         consolidates,
         is_group_parent: isGroupParent,
       });
-      toast.success("Structure updated.");
+      toast.success(tr("Structure updated."));
       onSaved();
       onClose();
     } catch (err) {
@@ -5050,25 +5040,25 @@ function StructureModal({
       open
       onClose={onClose}
       title={tr("Group Structure")}
-      description="How this entity sits in the group. Changing it is recorded on the audit trail."
+      description={tr("How this entity sits in the group. Changing it is recorded on the audit trail.")}
     >
       <div className="space-y-3">
         <Field
-          label="Parent Entity"
-          about="Leave blank for a standalone or top-level company. Only active entities can be a new parent."
+          label={tr("Parent Entity")}
+          about={tr("Leave blank for a standalone or top-level company. Only active entities can be a new parent.")}
         >
           <EntityPicker
-            label="Parent entity"
+            label={tr("Parent entity")}
             value={parentId || null}
             onChange={(id) => setParentId(id ?? "")}
             excludeIds={excludeIds}
-            emptyLabel={tr("None")}
+            emptyLabel={trc("None", "feminine")}
           />
         </Field>
 
         {parentId && (
           <>
-            <Field label="Relationship to Parent">
+            <Field label={tr("Relationship to Parent")}>
               <Select
                 value={relationship}
                 onChange={(ev) => setRelationship(ev.target.value)}
@@ -5078,14 +5068,14 @@ function StructureModal({
                   (r) => r !== "HEADQUARTERS",
                 ).map((r) => (
                   <option key={r} value={r}>
-                    {enumLabel(r)}
+                    {enumLabel(r, "group")}
                   </option>
                 ))}
               </Select>
             </Field>
             <Field
-              label="Owned by the Parent (%)"
-              about="What the parent holds. The cap table records who holds what in detail."
+              label={tr("Owned by the Parent (%)")}
+              about={tr("What the parent holds. The cap table records who holds what in detail.")}
             >
               <Input
                 type="number"
@@ -5103,20 +5093,19 @@ function StructureModal({
         <Checkbox
           checked={consolidates}
           onCheckedChange={setConsolidates}
-          label="Consolidates into the parent"
-          about="Its results are included in the parent's consolidated accounts."
+          label={tr("Consolidates into the parent")}
+          about={tr("Its results are included in the parent's consolidated accounts.")}
         />
         <Checkbox
           checked={isGroupParent}
           onCheckedChange={setIsGroupParent}
-          label="This is the group parent"
-          about="The top of the tree: the entity consolidated reporting is produced for."
+          label={tr("This is the group parent")}
+          about={tr("The top of the tree: the entity consolidated reporting is produced for.")}
         />
 
         {parentId && isGroupParent && (
           <Callout tone="warn">
-            An entity with a parent is not usually the group parent. Leave this
-            off unless it heads a sub-group with its own consolidated accounts.
+            {tr("An entity with a parent is not usually the group parent. Leave this off unless it heads a sub-group with its own consolidated accounts.")}
           </Callout>
         )}
 
@@ -5164,7 +5153,7 @@ function OpsReferencePrefixModal({ entityId, current, onClose, onSaved }: {
     setBusy(true); setError(null);
     try {
       await api.setEntityOpsReferencePrefix(entityId, prefix);
-      toast.success("Operation reference prefix updated.");
+      toast.success(tr("Operation reference prefix updated."));
       onSaved(); onClose();
     } catch (err) { setError(errMsg(err)); } finally { setBusy(false); }
   }
@@ -5174,10 +5163,10 @@ function OpsReferencePrefixModal({ entityId, current, onClose, onSaved }: {
       open
       onClose={onClose}
       title={tr("Operation Reference Prefix")}
-      description="The two characters every operations file of this entity starts with. Fixed once a file has used it."
+      description={tr("The two characters every operations file of this entity starts with. Fixed once a file has used it.")}
     >
       <div className="space-y-3">
-        <Field label="Prefix" about="Two characters, letters A to Z or digits 0 to 9. Unique across this tenant's entities.">
+        <Field label={tr("Prefix")} about={tr("Two characters, letters A to Z or digits 0 to 9. Unique across this tenant's entities.")}>
           <Input
             value={prefix}
             onChange={(ev) => setPrefix(ev.target.value.toUpperCase().slice(0, 2))}
@@ -5187,9 +5176,10 @@ function OpsReferencePrefixModal({ entityId, current, onClose, onSaved }: {
           />
         </Field>
         <p className="micro text-muted-foreground">
-          A file would read <span className="font-mono">{(prefix || "SL")}7Z3K9QW2M4XBSM</span>. This is not the
-          invoice prefix: that is <span className="font-mono">{tr("Document Prefix")}</span>, and it leads a different
-          set of numbers.
+          {trx("A file would read {{sample}}. This is not the invoice prefix: that is {{field}}, and it leads a different set of numbers.", {
+            sample: <span className="font-mono">{`${prefix || "SL"}7Z3K9QW2M4XBSM`}</span>, // @french:keep a sample reference
+            field: <span className="font-mono">{tr("Document Prefix")}</span>,
+          })}
         </p>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
@@ -5312,11 +5302,11 @@ function StatusModal({
           </div>
         )}
         {reasonNeeded && (
-          <Field label={tr("Reason")} required about="Recorded on the audit trail.">
+          <Field label={tr("Reason")} required about={tr("Recorded on the audit trail.")}>
             <Input
               value={reason}
               onChange={(ev) => setReason(ev.target.value)}
-              placeholder="Dormant since the 2026 restructuring"
+              placeholder={tr("Dormant since the 2026 restructuring")}
             />
           </Field>
         )}

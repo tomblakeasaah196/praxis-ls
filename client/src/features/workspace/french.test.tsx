@@ -1,15 +1,12 @@
 /**
  * My Workspace in French (WSP-02).
  *
- * `i18n-coverage.test.ts` holds that every phrase handed to `tr` HAS its
- * French. This holds what that cannot see: a phrase nobody handed to `tr`. Each
- * screen is drawn in English and in French, and a text that reads the same in
- * both is a phrase left in English. Everything a person typed below carries a
- * digit, so it is known for what it is.
+ * Each screen is drawn in English and in French, and a text that reads the same
+ * in both is a phrase left in English (`@/test/two-languages`). Everything a
+ * person typed below carries a digit, so it is known for what it is.
  */
-import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -24,7 +21,7 @@ vi.mock("@/lib/route-access", async () => {
   return { ...actual, useCan: () => () => true };
 });
 
-import { renderScreen } from "@/test/screen-harness";
+import { leftInEnglish, leftInFrench, type TwoLanguageScreen } from "@/test/two-languages";
 import i18n from "@/lib/i18n";
 import type { CalendarEvent, Deadline, TaskBoard as Board } from "./api";
 import { CalendarPage } from "./calendar/calendar-page";
@@ -35,6 +32,7 @@ import { EVENT_TYPE_OPTIONS, humanizeType, recordType } from "./labels";
 import { tenantDateFmt, tenantDateTimeFmt } from "./time";
 import { TaskBoard } from "./tasks/task-board";
 import { TaskDialog } from "./tasks/task-dialog";
+import { TaskSettingsDialog } from "./tasks/task-settings";
 import { TaskPanel } from "./tasks/task-panel";
 import { TodayPage } from "./today";
 
@@ -106,7 +104,16 @@ const CALENDAR = {
 };
 const CLOCK = { "/workspace/context": { timeZone: "Africa/Douala" } };
 
-const SCREENS: Record<string, { ui: React.ReactElement; path?: string; routes?: Record<string, unknown>; ready: () => Promise<unknown> }> = {
+// The tasks Praxis gives out: to the team, to nobody yet, to somebody who left, and one switched off.
+const auto = (over = {}) => ({ on: true, receivers: "TEAM", people: [], priority: "HIGH", ...over });
+const KINDS = {
+  LEAD_NEW: auto(), ENQUIRY: auto({ receivers: "PEOPLE" }), QUOTATION_ACCEPTED: auto({ priority: "URGENT" }),
+  PAYMENT_PROOF: auto({ receivers: "PEOPLE", people: [{ user_id: "u-3", name: "P3", active: false }], priority: "LOW" }),
+  CLIENT_DOCUMENT: auto({ on: false, priority: "NORMAL" }),
+};
+const TEAM = ["u-test", "u-2", "u-3", "u-4", "u-5", "u-6", "u-7", "u-8"].map((user_id, i) => ({ user_id, name: i ? `P${i + 1}` : null }));
+
+const SCREENS: Record<string, TwoLanguageScreen> = {
   "the board": {
     ui: <TaskBoard board={BOARD} loading={false} selectedId={null} onOpen={() => {}} onCreate={() => {}} />,
     ready: () => screen.findByText("T1"),
@@ -116,9 +123,34 @@ const SCREENS: Record<string, { ui: React.ReactElement; path?: string; routes?: 
     routes: { "/workspace/tasks/t-1": TASK },
     ready: () => screen.findByText("S2"),
   },
+  "a task asked of a team": {
+    ui: <TaskPanel taskId="t-1" onClose={() => {}} />,
+    routes: { "/workspace/tasks/t-1": { ...TASK, auto_kind: "LEAD_NEW", created_by: null, created_by_name: null, assigned_to: null, assigned_to_name: null, asked: TEAM } },
+    ready: () => screen.findByText(/Nobody has this task yet|Personne n'a encore cette tâche/),
+  },
   "the new task window": {
     ui: <TaskDialog open onClose={() => {}} />,
     ready: () => screen.findByRole("dialog"),
+  },
+  "a task with notes": {
+    ui: <TaskPanel taskId="t-1" onClose={() => {}} />,
+    routes: { "/workspace/tasks/t-1": { ...TASK, notes: [{ task_note_id: "n-1", body: "N1", auto: false, created_at: at(-2), created_by_name: "P2" }, { task_note_id: "n-2", body: "N2", auto: true, created_at: at(-1), created_by_name: null }] } },
+    ready: () => screen.findByText("N2"),
+  },
+  "task settings, nobody chosen": {
+    ui: <TaskSettingsDialog open onClose={() => {}} />,
+    routes: { "/workspace/task-settings": { senders: [], default_senders: [{ user_id: "u-2", name: "P2", active: true }], kinds: KINDS } },
+    ready: () => screen.findByText(/P2/),
+  },
+  "task settings, nobody to fall back on": {
+    ui: <TaskSettingsDialog open onClose={() => {}} />,
+    routes: { "/workspace/task-settings": { senders: [], default_senders: [], kinds: KINDS } },
+    ready: () => screen.findByText(/Nobody here has|Personne n'a le rôle/),
+  },
+  "task settings, somebody who left": {
+    ui: <TaskSettingsDialog open onClose={() => {}} />,
+    routes: { "/workspace/task-settings": { senders: [{ user_id: "u-2", name: "P2", active: false }], default_senders: [], kinds: KINDS } },
+    ready: () => screen.findAllByText(/P2/),
   },
   "the calendar's month": {
     ui: <CalendarPage />,
@@ -179,33 +211,6 @@ const SCREENS: Record<string, { ui: React.ReactElement; path?: string; routes?: 
 
 /** Words both languages spell the same way. */
 const SAME = new Set(["Notes", "Notifications", "Type", "XAF", "Hub"]);
-const words = (s: string) => (s.replace(/\S*\d\S*/g, " ").match(/\p{L}{2,}/gu) ?? []).filter((w) => !SAME.has(w));
-
-/** What a reader reads or hears: the text, and the names and hints of the controls. */
-function said(): string[] {
-  const out: string[] = [];
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) {
-    const parent = walk.currentNode.parentElement;
-    if (!parent?.closest("style,script")) out.push(walk.currentNode.textContent ?? "");
-  }
-  for (const el of document.body.querySelectorAll("*")) {
-    for (const name of ["aria-label", "aria-roledescription", "aria-description", "placeholder", "title", "alt"]) out.push(el.getAttribute(name) ?? "");
-  }
-  return [...new Set(out.map((s) => s.trim()))].filter((s) => words(s).length > 0);
-}
-
-async function drawn(name: string, language: string) {
-  await act(async () => {
-    await i18n.changeLanguage(language);
-  });
-  const { ui, routes, path, ready } = SCREENS[name];
-  renderScreen(ui, { routes, path });
-  await ready();
-  const out = said();
-  cleanup();
-  return out;
-}
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
@@ -217,10 +222,13 @@ afterEach(async () => {
 
 describe("the screens, in French", () => {
   it.each(Object.keys(SCREENS))("%s", async (name) => {
-    const en = new Set(await drawn(name, "en"));
-    const fr = await drawn(name, "fr");
-    expect(en.size).toBeGreaterThan(5);
-    expect(fr.filter((s) => en.has(s))).toEqual([]);
+    const { read, left } = await leftInEnglish(SCREENS[name], SAME);
+    expect(read).toBeGreaterThan(5);
+    expect(left.join("\n")).toBe("");
+  });
+
+  it.each(Object.keys(SCREENS))("%s follows the language button", async (name) => {
+    expect((await leftInFrench(SCREENS[name], SAME)).join("\n")).toBe("");
   });
 });
 

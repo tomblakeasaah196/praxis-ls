@@ -1,6 +1,6 @@
 ---
 title: Données de base
-summary: Le flux de travail Configure, et les fiches que tous les autres écrans lisent : clients, fournisseurs, vos propres sociétés, trésorerie, devises, taux, dictionnaire financier, fiscalité et types de service.
+summary: Le flux de travail Configure (« Configuration »), et les fiches que tous les autres écrans lisent : clients, fournisseurs, vos propres sociétés, trésorerie, devises, taux, dictionnaire financier, fiscalité et types de service.
 ---
 
 Master Data contient les fiches que le reste de Praxis lit : qui sont vos clients et vos fournisseurs,
@@ -11,8 +11,9 @@ un devis ou facture utilise ces fiches. Un groupe plus restreint les tient à jo
 
 ## Le flux de travail Configure {#md-configure}
 
-**Configure** est un flux de travail du ruban. Il regroupe les domaines où votre entreprise est paramétrée
-et gouvernée, plutôt que le travail quotidien d'un service. Master Data est le premier d'entre eux.
+**Configure** (« Configuration ») est un flux de travail du ruban. Il regroupe les domaines où votre
+entreprise est paramétrée et gouvernée, plutôt que le travail quotidien d'un service. Master Data est le
+premier d'entre eux.
 
 ![Le flux de travail Configure et ses domaines](shot:md-configure)
 
@@ -32,7 +33,8 @@ liste. Sur un téléphone, appuyez sur **Configure** dans la barre en bas, puis 
 
 ### Ouvrir Master Data {#md-open}
 
-1. Appuyez sur **Configure** dans le ruban. Master Data s'ouvre sur sa vue d'ensemble de toutes les sections.
+1. Appuyez sur **Configure** (« Configuration ») dans le ruban. Master Data s'ouvre sur sa vue d'ensemble de
+   toutes les sections.
 2. Appuyez sur une section dans la ligne sous le ruban, par exemple **Clients**.
 3. Pour revenir à la vue d'ensemble, appuyez sur Master Data Overview à la fin de cette ligne.
 
@@ -49,7 +51,7 @@ Master Data compte neuf sections. Chacune s'ouvre depuis la ligne sous le ruban,
 | [Treasury](/master/treasury-accounts) (« Trésorerie ») | Vos comptes bancaires, de caisse et de mobile money, leurs signataires et leur rapprochement | [Trésorerie](#mdm-treasury) |
 | [Currencies](/master/currencies) (« Devises ») | Les devises dans lesquelles vous travaillez et leurs taux de change | [Devises](#mdm-currencies) |
 | [Expense Rates](/master/expense-rates) (« Taux de frais ») | Les tarifs de vos prestataires, par exemple les tarifs du port, des compagnies maritimes et du transport | [Taux de frais](#mds-rates) |
-| [Financial Dictionary](/master/financial-dictionary) (« Dictionnaire financier ») | Les lignes de coût et de revenu avec lesquelles sont rédigés les devis, les fiches de coût et les factures | [Dictionnaire financier](#mds-dictionary) |
+| [Financial Dictionary](/master/financial-dictionary) (« Dictionnaire financier ») | Les lignes de coût et de revenu avec lesquelles sont rédigés les devis, les chiffrages et les factures | [Dictionnaire financier](#mds-dictionary) |
 | [Tax](/master/tax-jurisdictions) (« Fiscalité ») | Les taux d'impôt par pays : TVA, retenues, impôt sur les sociétés et impôts sur les salaires, chacun daté du jour où il s'applique | [Fiscalité](#mdm-tax), [Mettre à jour les taux après une nouvelle loi de finances](#rates-where) |
 | [Service Types](/master/service-types) (« Types de service ») | Les services que vous vendez, leurs jalons, leurs documents et leurs conditions commerciales | [Types de service](#mds-service-types) |
 

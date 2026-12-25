@@ -857,7 +857,7 @@ function Pipeline({
               {vacancy.title || tr("Vacancy")}
             </h3>
             <Pill tone={VAC_TONE[vacancy.status] || "mute"}>
-              {trc(enumLabel(vacancy.status), "state")}
+              {enumLabel(vacancy.status)}
             </Pill>
             {applicationsClosed && <Pill tone="warn">{tr("Closed to Applications")}</Pill>}
           </div>
@@ -1303,7 +1303,7 @@ export function VacanciesPage() {
                       {v.title || v.vacancy_id.slice(0, 8)}
                     </span>
                     <Pill tone={VAC_TONE[v.status] || "mute"}>
-                      {trc(enumLabel(v.status), "state")}
+                      {enumLabel(v.status)}
                     </Pill>
                   </IndexRow>
                 ))

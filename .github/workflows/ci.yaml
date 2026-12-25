@@ -606,6 +606,24 @@ jobs:
           fi
           node scripts/check-guide.js
 
+      - name: Every text has its French
+        # doc/TRANSLATION_GUIDE.md. `tr()` shows the English when a sentence has
+        # no French, silently, so no test ever went red over it. This fails on a
+        # new or changed text without its French: drawn past tr(), missing from
+        # the dictionary, said by the API, or French that lost a value, a space
+        # or a word the glossary settled. The gaps from before the gate are in
+        # scripts/french-baseline.json, and that list may only get shorter: on a
+        # pull request it is compared with the base, found as the guide's is.
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [ "$IS_PR" = "true" ]; then
+            # The guide's step above has fetched it; this is for a job that has not.
+            git rev-parse --quiet --verify HEAD^1 > /dev/null || git fetch --no-tags --quiet --depth=2 origin "$GITHUB_SHA"
+            export GUIDE_BASE=HEAD^1
+          fi
+          node scripts/check-french.js
+
   # ---------------------------------------------------------------------------
   # TC-CI6 — migrations are never executed in CI; the first run is production.
   #

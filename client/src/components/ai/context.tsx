@@ -137,8 +137,10 @@ export type AiMode = (typeof AI_MODES)[number]["value"];
 
 export type ScreenContext = {
   route: string;
-  /** Screen title from the registry, e.g. "Receivables". */
+  /** Screen title from the registry, e.g. "Receivables": what the assistant is told. */
   label: string;
+  /** Its French, for the reader (localName). */
+  title_fr?: string;
   purpose?: string;
   /** Action keys the registry says are reachable from this screen. */
   actions: string[];
@@ -173,6 +175,7 @@ export function useScreenContext(): ScreenContext | null {
     return {
       route: screen.route,
       label: screen.title,
+      title_fr: screen.title_fr,
       purpose: screen.purpose,
       actions: screen.actions ?? [],
       area: screen.area,
@@ -183,10 +186,10 @@ export function useScreenContext(): ScreenContext | null {
 /** A hub's own page as a screen: the hub's title, and the area whose base it is. */
 function hubScreen(pathname: string): Screen | undefined {
   const path = pathname.replace(/\/+$/, "") || "/";
-  const hub = (registry.hubs as { route: string; title: string }[]).find((h) => h.route === path);
+  const hub = (registry.hubs as { route: string; title: string; title_fr: string }[]).find((h) => h.route === path);
   const area = AREAS.find((a) => a.basePath === path);
   if (!hub || !area) return undefined;
-  return { id: `hub:${hub.route}`, title: hub.title, route: hub.route, area: area.key, module_key: null, purpose: "", actions: [] };
+  return { id: `hub:${hub.route}`, title: hub.title, title_fr: hub.title_fr, route: hub.route, area: area.key, module_key: null, purpose: "", actions: [] };
 }
 
 /* ───────────────────────── suggestions ───────────────────────── */

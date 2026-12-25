@@ -54,6 +54,7 @@ import * as hrApi from "@/lib/hr-api";
 import { nextPeriodCode, periodLabel, thisMonth } from "./payroll-shared";
 import { AgreementViewer } from "./advance-agreement-viewer";
 import { screenLanguage } from "./agreement-language";
+import { serverWords } from "@/lib/server-words";
 
 /* ── labels ──────────────────────────────────────────────────────────────── */
 
@@ -477,7 +478,7 @@ export function AdvanceRequestQueue({
       const out = await hrApi.approveAdvanceRequest(r.salary_advance_request_id);
       // Approving also asks Finance to pay it out (PAY-06). Say which happened.
       const pay = out.payment;
-      if (pay?.error) toast.error(tv("Approved, but the payment was not requested: {{why}}", { why: tr(pay.error) }));
+      if (pay?.error) toast.error(tv("Approved, but the payment was not requested: {{why}}", { why: serverWords(pay.error) }));
       else if (pay?.doc_number) toast.success(tv("Approved. Finance is asked to pay it: {{number}}.", { number: pay.doc_number }));
       else toast.success(tr("Approved. The deduction is on the list below."));
       onChanged();

@@ -29,6 +29,7 @@ import {
   type FontSlot,
 } from "@/lib/fonts";
 import { cn } from "@/lib/cn";
+import { screenLang, tr, trIn } from "@/lib/i18n";
 
 /** Sentinel for a stack that matches no library entry. Not a persisted value. */
 const CUSTOM = "__custom__";
@@ -64,13 +65,14 @@ export function FontPicker({
   const isCustom = Boolean(value) && !selected;
   const [showAdvanced, setShowAdvanced] = React.useState(isCustom);
 
+  const lang = screenLang();
   const options: SelectOption[] = React.useMemo(() => {
     const out: SelectOption[] = [];
     for (const group of fontGroups(slot)) {
       for (const font of group.fonts) {
         out.push({
           value: font.id,
-          group: group.label,
+          group: trIn(lang, group.label),
           // 15px: the names are the preview, and several of these families
           // (Montserrat, Merriweather) only show their character above the 13px
           // the shell runs at.
@@ -86,28 +88,28 @@ export function FontPicker({
           // back to the option's value, so typing "mer" would not find
           // Merriweather in a fifteen-item list.
           text: font.name,
-          hint: font.note,
+          hint: trIn(lang, font.note),
         });
       }
     }
     if (isCustom) {
       out.push({
         value: CUSTOM,
-        group: "Custom",
+        group: trIn(lang, "Custom"),
         label: (
           <span
             style={{ fontFamily: value, fontSize: 15 }}
             className="truncate"
           >
-            Custom
+            {trIn(lang, "Custom")}
           </span>
         ),
-        text: "Custom",
+        text: trIn(lang, "Custom"),
         hint: value,
       });
     }
     return out;
-  }, [slot, isCustom, value]);
+  }, [slot, isCustom, value, lang]);
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -116,7 +118,7 @@ export function FontPicker({
         disabled={disabled}
         aria-label={ariaLabel}
         value={selected ? selected.id : isCustom ? CUSTOM : ""}
-        placeholder="Use the default"
+        placeholder={tr("Use the default")}
         options={options}
         onValueChange={(id) => {
           if (id === CUSTOM) return; // display-only; edited through the field below
@@ -136,16 +138,16 @@ export function FontPicker({
       {showAdvanced ? (
         <div className="flex flex-col gap-1">
           <Input
-            aria-label="Custom CSS font-family"
+            aria-label={tr("Custom CSS font-family")}
             value={value}
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
-            placeholder='"Acme Grotesk", system-ui, sans-serif'
+            // @french:keep a sample font stack, the same in any language
+            placeholder={'"Acme Grotesk", system-ui, sans-serif'}
             className="font-mono text-xs"
           />
           <p className="text-[11px] text-muted-foreground">
-            A raw CSS font-family. Only renders where the font is installed or
-            self-hosted — the library above is guaranteed on every device.
+            {tr("A raw CSS font-family. It only shows where the font is installed or self-hosted. The library above works on every device.")}
           </p>
         </div>
       ) : disabled ? null : (
@@ -154,7 +156,7 @@ export function FontPicker({
           onClick={() => setShowAdvanced(true)}
           className="self-start text-[11px] text-muted-foreground underline-offset-2 hover:underline"
         >
-          Use a custom font stack
+          {tr("Use a custom font stack")}
         </button>
       )}
     </div>

@@ -234,6 +234,12 @@ function titleOf(id, lang = "en") {
   return hit.task ? hit.task.title : hit.section.title;
 }
 
+/** The title of the chapter a section or a task is in, or null where that chapter is not in French. */
+function chapterTitleOf(id, lang = "en") {
+  const hit = guideOf(lang).byId.get(id);
+  return hit && (langOf(lang) !== "fr" || hit.chapter.lang === "fr") ? hit.chapter.title : null;
+}
+
 /** The file of a picture the reader may see, or null (missing and refused look alike). */
 function picture(chapterSlug, file, reader) {
   if (!engine.pictureAllowed(load().guide, chapterSlug, file, reader)) return null;
@@ -282,6 +288,7 @@ module.exports = {
   search,
   searchWords,
   titleOf,
+  chapterTitleOf,
   picture,
   units,
   videoModules,

@@ -7,14 +7,15 @@
  * the seed use), priority-ordered so CEMAC/OHADA and the main trade lanes lead,
  * and filters as you type. Reused anywhere a country is chosen.
  *
- * It also exports `flagOf` and `dialCodeOf` so a phone field can compose an E.164
- * number from the selected country's calling code.
+ * It also exports `flagOf`, for the pickers that show a flag beside their own names.
  */
 import * as React from "react";
 import { countries } from "@shared";
 import { Popover, PopoverClose } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
-import { currentLocale, tr, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { countryName, countryTerms } from "@/lib/names";
+import { fold } from "@/lib/search-match";
 
 const CATALOGUE = countries.CATALOGUE;
 
@@ -24,21 +25,6 @@ export function flagOf(code?: string | null): string {
   if (!/^[A-Z]{2}$/.test(c)) return "";
   return String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)));
 }
-
-/** The country in the reader's language: "Cameroun", not "Cameroon", in French. */
-function nameIn(locale: string, c: { code: string; name: string }): string {
-  if (!locale.startsWith("fr")) return c.name;
-  try {
-    return new Intl.DisplayNames([locale], { type: "region" }).of(c.code) || c.name;
-  } catch {
-    // class D, best-effort: a code the browser does not know keeps its English name.
-    return c.name;
-  }
-}
-
-/** The E.164 calling code (bare digits) for a country, or "". */
-export const dialCodeOf = (code?: string | null): string =>
-  countries.phoneCodeFor(code || "");
 
 export function SmartCountryPicker({
   value,
@@ -66,13 +52,10 @@ export function SmartCountryPicker({
   }, [open]);
 
   const filtered = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = fold(q.trim());
     if (!needle) return CATALOGUE;
-    return CATALOGUE.filter(
-      (c) =>
-        c.name.toLowerCase().includes(needle) ||
-        c.code.toLowerCase() === needle,
-    );
+    // In either language: "Allemagne" and "Germany" both find DE.
+    return CATALOGUE.filter((c) => countryTerms(c.code).slice(3).includes(needle) || fold(c.code) === needle);
   }, [q]);
 
   const pick = (code: string) => {
@@ -102,11 +85,11 @@ export function SmartCountryPicker({
             {selected ? (
               <>
                 <span aria-hidden>{flagOf(selected.code)}</span>
-                <span className="truncate">{nameIn(currentLocale(), selected)}</span>
+                <span className="truncate">{countryName(selected.code)}</span>
                 <span className="text-muted-foreground">+{selected.phone}</span>
               </>
             ) : (
-              <span className="text-muted-foreground">{tr("Select a country…")}</span>
+              <span className="truncate text-muted-foreground">{tr("Select a country…")}</span>
             )}
           </span>
           <span aria-hidden className="text-muted-foreground">
@@ -174,7 +157,7 @@ export function SmartCountryPicker({
               <span aria-hidden className="w-5 text-center">
                 {flagOf(c.code)}
               </span>
-              <span className="min-w-0 flex-1 truncate">{nameIn(currentLocale(), c)}</span>
+              <span className="min-w-0 flex-1 truncate">{countryName(c.code)}</span>
               <span className="text-muted-foreground">+{c.phone}</span>
               {c.code === current && (
                 <span aria-hidden className="text-primary-ink">

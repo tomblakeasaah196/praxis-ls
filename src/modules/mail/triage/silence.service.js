@@ -89,27 +89,30 @@ const SILENT = `
    ORDER BY last.received_at
    LIMIT 200`;
 
-const quoted = (s) => (String(s || "").trim() ? `«${String(s).trim().slice(0, 120)}»` : "an email with no subject");
 const waitingOnThem = (r) => r.direction === "OUT";
 
 /** What one silence says. The company is named; an unnamed one is "The client". */
 function words(r, hours) {
   const who = r.company || "The client";
+  const subject = String(r.subject || "").trim().slice(0, 120);
   return waitingOnThem(r)
-    ? { title: `${who} has not answered for ${hours} hours`, body: `Your email ${quoted(r.subject)} has no answer yet. Open it to send a follow-up.` }
-    : { title: `${who} is waiting for an answer`, body: `Nobody has answered ${quoted(r.subject)} for ${hours} hours.` };
+    ? { title: `${who} has not answered for ${hours} hours`, body: `Your email ${subject ? `«${subject}»` : "with no subject"} has no answer yet. Open it to send a follow-up.` }
+    : { title: `${who} is waiting for an answer`, body: `Nobody has answered ${subject ? `«${subject}»` : "an email with no subject"} for ${hours} hours.` };
 }
 
 /** Several at once: how many of each, and who. */
 function summary(rows) {
   const names = [...new Set(rows.map((r) => r.company).filter(Boolean))];
   const theirs = rows.filter(waitingOnThem).length;
-  const parts = [];
-  if (theirs) parts.push(`${theirs} ${theirs === 1 ? "email of yours has" : "emails of yours have"} no answer`);
-  if (rows.length - theirs) parts.push(`${rows.length - theirs} ${rows.length - theirs === 1 ? "client email waits" : "client emails wait"} for yours`);
+  const ours = rows.length - theirs;
+  const more = names.length - 6;
   return {
     title: `${rows.length} client conversations are waiting`,
-    body: `${parts.join(", ")}${names.length ? `: ${names.slice(0, 6).join(", ")}${names.length > 6 ? " and more" : ""}` : ""}.`,
+    body: [
+      theirs === 1 ? "1 email of yours has no answer." : theirs ? `${theirs} emails of yours have no answer.` : null,
+      ours === 1 ? "1 client email waits for your answer." : ours ? `${ours} client emails wait for your answer.` : null,
+      names.length ? `Clients: ${names.slice(0, 6).join(", ")}${more > 0 ? `, and ${more} more` : ""}.` : null,
+    ].filter(Boolean).join(" "),
   };
 }
 

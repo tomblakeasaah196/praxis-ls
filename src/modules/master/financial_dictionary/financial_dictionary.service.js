@@ -94,7 +94,8 @@ async function searchItems(c, q = {}) {
 /**
  * For each dictionary line, its mode and its siblings — what the line guard
  * reads to say "this is our own cost on a client-billed line" and to offer the
- * one-tap switch. `{ [id]: { mode, sibling_group, siblings } }`.
+ * one-tap switch. `{ [id]: { mode, is_active, sibling_group, siblings } }`. A
+ * retired line has the ones still offered, even when only one is left.
  */
 async function siblingsFor(c, ids = []) {
   const uniq = [...new Set(ids.filter(Boolean))].slice(0, 200);
@@ -108,8 +109,9 @@ async function siblingsFor(c, ids = []) {
       dictionary_item_id: i.dictionary_item_id,
       direction: i.direction,
       mode: dictionarySibling.modeOf(i.direction),
+      is_active: i.is_active !== false,
       sibling_group: i.sibling_group || null,
-      siblings: sibs.length > 1 ? sibs : [],
+      siblings: sibs.length > 1 || i.is_active === false ? sibs : [],
     };
   }
   return out;

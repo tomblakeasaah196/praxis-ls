@@ -22,6 +22,7 @@
 import { Link } from "react-router-dom";
 import { Callout } from "@/components/ui/callout";
 import { ApiError } from "@/lib/api-client";
+import { tr, tv } from "@/lib/i18n";
 
 type ConfigMissingFields = {
   setting_key?: string;
@@ -52,13 +53,13 @@ export function ConfigMissingCallout({
   const fields = readFields(error);
   if (!fields) return null;
   const err = error as ApiError;
-  const feature = fields.feature || "This feature";
+  const feature = tr(fields.feature || "This feature");
   const route = fields.settings_route;
 
   return (
     <Callout
       tone="warn"
-      title={`${feature} needs setup`}
+      title={tv("{{feature}} needs setup", { feature })}
       className={className}
       action={
         route ? (
@@ -66,7 +67,7 @@ export function ConfigMissingCallout({
             to={route}
             className="text-xs font-semibold underline underline-offset-2"
           >
-            Open settings →
+            {tr("Open settings →")}
           </Link>
         ) : undefined
       }

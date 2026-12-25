@@ -27,7 +27,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -254,7 +254,7 @@ function Editor({
             value={(form.kind as api.DocumentKind) || "POLICY"}
             options={[
               { value: "POLICY", label: tr("Policy") },
-              { value: "LEGAL", label: tr("Legal") },
+              { value: "LEGAL", label: trc("Legal", "kind") },
             ]}
             onChange={(v) => set("kind", v)}
           />
@@ -443,7 +443,7 @@ export function WebsiteDocumentsPage() {
                   {titleOf(d)}
                 </button>
                 <span className="text-xs text-muted-foreground">
-                  {d.kind === "LEGAL" ? tr("Legal") : tr("Policy")}
+                  {d.kind === "LEGAL" ? trc("Legal", "kind") : tr("Policy")}
                   {d.version_label ? ` · v${d.version_label}` : ""}
                   {d.published_at ? ` · ${dateFmt(d.published_at)}` : ""}
                 </span>

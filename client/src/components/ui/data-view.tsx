@@ -42,6 +42,7 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { fieldLabel, smartCell } from "@/lib/format";
 import { EmptyState } from "@/components/ui/states";
+import { tr } from "@/lib/i18n";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -49,7 +50,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 export function DataView({
   data,
-  emptyTitle = "No data",
+  emptyTitle = tr("No data"),
   emptyHint,
   className,
 }: {
@@ -58,83 +59,85 @@ export function DataView({
   emptyHint?: string;
   className?: string;
 }) {
-  const body = React.useMemo(() => {
-    if (data === null || data === undefined || data === "") return null;
-
-    if (Array.isArray(data)) {
-      if (data.length === 0) return null;
-
-      if (data.every(isRecord)) {
-        const rows = data as Record<string, unknown>[];
-        // Union of keys, not just the first row's: reports frequently omit null
-        // columns per row, and keying off row 0 silently drops them.
-        const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
-        return (
-          <div className="max-h-96 overflow-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted/60">
-                <tr>
-                  {cols.map((c) => (
-                    <th
-                      key={c}
-                      scope="col"
-                      className="px-3 py-2 text-left text-label font-medium text-muted-foreground"
-                    >
-                      {fieldLabel(c)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-t">
-                    {cols.map((c) => (
-                      <td key={c} className="px-3 py-row">
-                        {smartCell(r[c])}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      }
-
-      return (
-        <p className="text-sm">{data.map((v) => smartCell(v)).join(", ")}</p>
-      );
-    }
-
-    if (isRecord(data)) {
-      const pairs = Object.entries(data);
-      if (!pairs.length) return null;
-      return (
-        <dl className="divide-y rounded-lg border">
-          {pairs.map(([k, v]) => (
-            <div
-              key={k}
-              className="flex items-baseline justify-between gap-4 px-3 py-2"
-            >
-              <dt className="shrink-0 text-label text-muted-foreground">
-                {fieldLabel(k)}
-              </dt>
-              <dd className="min-w-0 break-words text-right text-sm">
-                {Array.isArray(v) && v.every(isRecord) && v.length ? (
-                  <DataView data={v} />
-                ) : (
-                  smartCell(v)
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      );
-    }
-
-    return <p className="text-sm">{smartCell(data)}</p>;
-  }, [data]);
-
+  const body = bodyOf(data);
   if (body === null) return <EmptyState title={emptyTitle} hint={emptyHint} />;
   return <div className={cn(className)}>{body}</div>;
+}
+
+/** The value as a table, a list or a line; null when there is nothing in it. */
+function bodyOf(data: unknown): React.JSX.Element | null {
+  if (data === null || data === undefined || data === "") return null;
+
+  if (Array.isArray(data)) {
+    if (data.length === 0) return null;
+
+    if (data.every(isRecord)) {
+      const rows = data as Record<string, unknown>[];
+      // Union of keys, not just the first row's: reports frequently omit null
+      // columns per row, and keying off row 0 silently drops them.
+      const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+      return (
+        <div className="max-h-96 overflow-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-muted/60">
+              <tr>
+                {cols.map((c) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    className="px-3 py-2 text-left text-label font-medium text-muted-foreground"
+                  >
+                    {fieldLabel(c)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="border-t">
+                  {cols.map((c) => (
+                    <td key={c} className="px-3 py-row">
+                      {smartCell(r[c])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    return (
+      <p className="text-sm">{data.map((v) => smartCell(v)).join(", ")}</p>
+    );
+  }
+
+  if (isRecord(data)) {
+    const pairs = Object.entries(data);
+    if (!pairs.length) return null;
+    return (
+      <dl className="divide-y rounded-lg border">
+        {pairs.map(([k, v]) => (
+          <div
+            key={k}
+            className="flex items-baseline justify-between gap-4 px-3 py-2"
+          >
+            <dt className="shrink-0 text-label text-muted-foreground">
+              {fieldLabel(k)}
+            </dt>
+            <dd className="min-w-0 break-words text-right text-sm">
+              {Array.isArray(v) && v.every(isRecord) && v.length ? (
+                <DataView data={v} />
+              ) : (
+                smartCell(v)
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+
+  return <p className="text-sm">{smartCell(data)}</p>;
 }

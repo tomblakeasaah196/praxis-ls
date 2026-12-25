@@ -21,10 +21,12 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/app/auth/auth-context";
 import { DropdownSegments } from "@/components/ui/dropdown-menu";
 import { RoundFlag, type FlagCode } from "@/components/ui/flag";
+import { pickSignInLang, type Lang } from "@/lib/i18n";
 import { chooseLanguage } from "@/lib/language-sync";
 import { cn } from "@/lib/cn";
 
-type Lang = "en" | "fr";
+/** Each language is named in itself, and the switch in the one it leads to. */
+// @french:keep read by the person who knows only that language
 const LANGS: { value: Lang; label: string; name: string; flag: FlagCode; switchTo: string }[] = [
   { value: "en", label: "EN", name: "English", flag: "gb", switchTo: "Switch to English" },
   { value: "fr", label: "FR", name: "Français", flag: "fr", switchTo: "Passer en français" },
@@ -71,6 +73,7 @@ export function LangToggle() {
           type="button"
           data-lang-toggle
           onClick={() => choose(other.value)}
+          // @french:keep each half in its own language
           aria-label={`${now.label}, ${now.name}. ${other.switchTo}`}
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-[11px] font-semibold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           {...hover}
@@ -136,6 +139,30 @@ export function LangToggle() {
         </RadixPopover.Content>
       </RadixPopover.Portal>
     </RadixPopover.Root>
+  );
+}
+
+/**
+ * The switch before anybody has signed in, on the landing page and on the sign-in
+ * window. The page opens in the company's language; what is pressed here becomes
+ * the choice of whoever signs in and never made one (lib/language-sync.ts).
+ */
+export function SignInLangToggle({ className }: { className: string }) {
+  const { i18n } = useTranslation();
+  const fr = i18n.language?.startsWith("fr");
+  const [other, now] = fr ? LANGS : [...LANGS].reverse();
+  return (
+    <button
+      type="button"
+      onClick={() => pickSignInLang(other.value)}
+      // @french:keep each half in its own language
+      aria-label={`${now.label}, ${now.name}. ${other.switchTo}`}
+      title={other.switchTo}
+      className={cn("inline-flex items-center gap-1.5", className)}
+    >
+      <RoundFlag code={now.flag} size={17} />
+      {now.label}
+    </button>
   );
 }
 
