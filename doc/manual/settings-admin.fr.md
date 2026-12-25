@@ -268,7 +268,7 @@ côté : deux sociétés de votre groupe n'impriment jamais le même numéro.
 | **Year** (« Année ») | La forme de l'année après le code. Chaque choix se présente tel qu'il s'imprime : `CL-2026`, `CL-26`, `CL2026` ou `CL26` |
 | **Padding** (« Nombre de chiffres ») | Le nombre de chiffres du compteur : `4` imprime `0042` |
 | **Reset** (« Réinitialiser ») | **Every Year** (« Chaque année »), le compteur repart de 1 chaque année, ou **Never** (« Jamais ») |
-| **Separator** (« Séparateur ») | Le caractère entre les parties, par exemple `-` ou `/` |
+| **Separator** (« Séparateur ») | Le caractère entre les parties, par exemple `-` ou `/`. Laissez-le vide pour les coller : la case affiche alors **None** (« Aucun ») |
 | Le tableau des sociétés | Chacune de vos sociétés, son **Next Number** (« Prochain numéro ») et son **Starting Number** (« Numéro de départ ») |
 
 Le **Document Prefix** lui-même appartient à chaque société, dans

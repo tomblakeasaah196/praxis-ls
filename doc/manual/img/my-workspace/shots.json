@@ -248,7 +248,7 @@
   },
   "ws-task": {
     "spec": "ce04c1ccebfb6b4d",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -256,7 +256,7 @@
   },
   "ws-task-blockage": {
     "spec": "e7512ce64545d354",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -264,7 +264,7 @@
   },
   "ws-task-blockage-add": {
     "spec": "c1548b969f80fa30",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -272,7 +272,7 @@
   },
   "ws-task-children": {
     "spec": "c6ea077abdd930ab",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -280,7 +280,7 @@
   },
   "ws-task-delete": {
     "spec": "307ba16767574804",
-    "source": "589a52aebda7b08b",
+    "source": "fcfd477606f364e1",
     "devices": [
       "desktop",
       "phone"
@@ -288,7 +288,7 @@
   },
   "ws-task-dependency": {
     "spec": "fcecfecfb8ff3a51",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -296,7 +296,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "a22078a6e83bc51a",
+    "source": "49aa221b8147b5c8",
     "devices": [
       "desktop",
       "phone"
@@ -304,14 +304,14 @@
   },
   "ws-task-new": {
     "spec": "6d9336f2b111e8af",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop"
     ]
   },
   "ws-task-ping": {
     "spec": "4345bd76903618f2",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -319,7 +319,7 @@
   },
   "ws-task-repeat": {
     "spec": "a791fba020f631f4",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop",
       "phone"
@@ -327,21 +327,21 @@
   },
   "ws-task-settings": {
     "spec": "a3d72c50b7dd173f",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop"
     ]
   },
   "ws-tasks": {
     "spec": "8aa6c81d35ad5425",
-    "source": "1644e288a132ca3e",
+    "source": "2306019d3de75a81",
     "devices": [
       "desktop"
     ]
   },
   "ws-tasks-list": {
     "spec": "140709a18f6818f1",
-    "source": "7d2822eb695557ef",
+    "source": "65712959809a2430",
     "devices": [
       "desktop",
       "phone"

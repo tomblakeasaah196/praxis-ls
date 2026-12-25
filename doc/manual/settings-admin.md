@@ -248,7 +248,7 @@ print the same number.
 | **Year** | How the year reads after the code. Each choice is shown as it prints: `CL-2026`, `CL-26`, `CL2026` or `CL26` |
 | **Padding** | How many digits the counter shows: `4` prints `0042` |
 | **Reset** | **Every Year**, the counter starts again from 1 each year, or **Never** |
-| **Separator** | The character between the parts, such as `-` or `/` |
+| **Separator** | The character between the parts, such as `-` or `/`. Leave it empty to join them: the box then reads **None** |
 | The companies table | Each of your companies, its **Next Number** and its **Starting Number** |
 
 The **Document Prefix** itself belongs to each company, on

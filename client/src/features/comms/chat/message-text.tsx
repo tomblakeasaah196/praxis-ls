@@ -2,10 +2,10 @@ import * as React from "react";
 import type { JSONContent } from "@tiptap/react";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCanOpenRoute } from "@/lib/route-access";
-import { linkDetect } from "@praxis/shared";
 import { tr } from "@/lib/i18n";
 import { parseMessage } from "./message-format";
 import { MentionText } from "./mention-text";
+import { messageLinks, type DetectedLink } from "./page-links";
 
 /**
  * The words of a message, with the links in them made real.
@@ -55,8 +55,6 @@ import { MentionText } from "./mention-text";
  * what is INSIDE an element and leaves the element where it is, so React only
  * ever adds and removes elements here, and those are still in place.
  */
-
-type DetectedLink = ReturnType<typeof linkDetect.extractLinks>[number];
 
 /** The bubble's own ground shows through, so a link is not allowed to be a colour
  *  the tenant's theme happens not to contrast with: on the primary bubble the
@@ -143,7 +141,7 @@ function AppLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
 
 /** One text node, with its links turned into elements. */
 function renderText(text: string, mine: boolean): React.ReactNode {
-  const found = linkDetect.extractLinks(text);
+  const found = messageLinks(text);
   // Words always in an element of their own: see "NO BARE TEXT" above.
   if (!found.length) return <span>{text}</span>;
   const out: React.ReactNode[] = [];
