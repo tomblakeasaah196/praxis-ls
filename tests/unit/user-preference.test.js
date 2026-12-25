@@ -251,7 +251,14 @@ describe("shell preferences", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: null,
+      quotationView: null,
     });
+  });
+
+  it("keeps how a person reads a quotation, by family or by line", async () => {
+    const c = fakeClient();
+    await service.setShell(c, { userId: USER, quotationView: "LINE" });
+    await expect(service.getShell(c, USER)).resolves.toMatchObject({ quotationView: "LINE", ribbonPinned: null });
   });
 
   it("round-trips the ribbon's pinned state", async () => {
@@ -321,6 +328,7 @@ describe("shell preferences", () => {
       towerPins: null,
       kpiPins: null,
       railHintSeen: true,
+      quotationView: null,
     });
   });
 
@@ -370,6 +378,13 @@ describe("shell validator", () => {
     const { req, next } = run({ railPins: [] });
     expect(next).toHaveBeenCalled();
     expect(req.body).toEqual({ railPins: [] });
+  });
+
+  it("takes the two ways to read a quotation, and no other", () => {
+    expect(run({ quotationView: "FAMILY" }).req.body).toEqual({ quotationView: "FAMILY" });
+    const { res, next } = run({ quotationView: "TILES" });
+    expect(res.status).toHaveBeenCalledWith(422);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it("keeps an explicit null apart from an absent key", () => {

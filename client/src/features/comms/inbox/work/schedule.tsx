@@ -81,7 +81,9 @@ export function SchedulePicker({
         {value.kind !== "NOW" && (
           <span className="text-xs text-muted-foreground">
             {value.kind === "MORNING"
-              ? tv("Going out at 09:00 in {{zone}}", { zone: recipientTimezone || tr("their timezone") })
+              ? recipientTimezone
+                ? tv("Going out at 09:00 in {{zone}}", { zone: recipientTimezone })
+                : tr("Going out at 09:00 in their timezone")
               : tv("Going out {{when}}", { when: dateTimeFmt(value.iso) })}
           </span>
         )}

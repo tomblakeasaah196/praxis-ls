@@ -8,7 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
@@ -399,8 +399,8 @@ function NewVehicleForm({
             onChange={(e) => set("category", e.target.value)}
           >
             <option value="truck">{tr("Truck")}</option>
-            <option value="low-bed">Low-bed</option>
-            <option value="company_car">Company car</option>
+            <option value="low-bed">{trc("Low-bed", "vehicle")}</option>
+            <option value="company_car">{tr("Company car")}</option>
           </Select>
         </Field>
         {error && <ErrorState message={error} />}

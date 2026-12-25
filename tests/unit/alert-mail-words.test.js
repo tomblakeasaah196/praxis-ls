@@ -28,6 +28,7 @@ const CHOSEN = {
   "src/modules/hr/hr_sanction/hr_sanction.service.js: key": ["hr_sanction.approved", "hr_sanction.rejected"],
   "src/modules/mail/mail/mail-notify.service.js: row.is_new_thread": ["email.thread.created", "email.thread.replied"],
   "src/modules/operations/milestone/milestone.late.js: promise": ["milestone.sla_breach_forecast", "milestone.overdue"],
+  "src/shared/notifications/notify-note.js: key": ["record_note.added", "record_note.mentioned"],
   "src/services/workflow/notify-approvals.js: reminder": ["approval.reminder", "approval.pending"],
   "src/services/workflow/notify-approvals.js: approved": ["approval.approved", "approval.rejected"],
   "src/services/workflow/notify-approvals.js: escalation": ["approval.overdue", "approval.reminder"],
@@ -116,7 +117,8 @@ describe("private events", () => {
 });
 
 describe("email on by default", () => {
-  it("is tasks, client activity, approvals and one's own files, and nothing else", () => {
-    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "files", "tasks"]);
+  // A note emails whoever it names, and nobody else (owner, 25/12/2026).
+  it("is tasks, client activity, approvals, one's own files and being named in a note, and nothing else", () => {
+    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "files", "mentions", "tasks"]);
   });
 });

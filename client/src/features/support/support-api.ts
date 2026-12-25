@@ -14,6 +14,7 @@
  * to an object URL that the caller revokes.
  */
 import { tenant, uploadFile, tenantObjectUrl } from "@/lib/api-client";
+import { tr, trc } from "@/lib/i18n";
 
 export type TicketKind =
   | "SUPPORT"
@@ -94,15 +95,22 @@ export const KIND_OPTIONS: { value: TicketKind; label: string }[] = [
 
 export const KIND_LABEL: Record<TicketKind, string> = {
   SUPPORT: "Support",
+  // @french:keep a ticket's type, drawn by kindWords() with its own French
   BUG: "Bug",
+  // @french:keep a ticket's type, drawn by kindWords() with its own French
   FEATURE: "Feature",
   URGENT: "Urgent",
   BILLING: "Billing",
   SECURITY: "Security",
+  // @french:keep a ticket's type, drawn by kindWords() with its own French
   DATA: "Data",
   COMMS: "Comms",
   REQUEST: "Request",
 };
+
+/** A ticket's type and status in the reader's language. A ticket is masculine in French, a type is a name of its own. */
+export const kindWords = (kind: TicketKind): string => (KIND_LABEL[kind] ? trc(KIND_LABEL[kind], "ticket") : kind);
+export const statusWords = (status: TicketStatus): string => (STATUS_LABEL[status] ? tr(STATUS_LABEL[status]) : status);
 
 export const KIND_TONE: Record<TicketKind, "ok" | "warn" | "bad" | "blue" | "orange" | "mute"> = {
   SUPPORT: "blue",

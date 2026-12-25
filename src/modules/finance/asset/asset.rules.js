@@ -4,10 +4,13 @@
  * useful life and method. Depreciable base = acquisition_cost − residual_value.
  * LINEAR: equal instalments. DECLINING: a fixed rate on the reducing net book
  * value, never taking NBV below residual, with the final period absorbing rounding.
+ * Every amount is rounded to the `decimals` of the company's currency.
  */
 "use strict";
 
-const round = (n) => Math.round(Number(n) * 100) / 100;
+const { rounding } = require("@praxis/shared");
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 /** 'YYYY-MM' for the month `offset` months after a start date. */
 function periodOf(startDate, offset) {
@@ -24,7 +27,7 @@ function buildSchedule(asset = {}, opts = {}) {
   const life = parseInt(asset.useful_life_months, 10);
   const method = asset.method || "LINEAR";
   const start = String(asset.acquired_on || "").slice(0, 10);
-  const base = round(cost - residual);
+  const base = round2(cost - residual);
   if (!life || life <= 0 || base <= 0 || !start) return [];
 
   const rows = [];
@@ -34,21 +37,21 @@ function buildSchedule(asset = {}, opts = {}) {
     const rate = (factor * 1) / life; // monthly rate
     let nbv = cost;
     for (let i = 0; i < life; i += 1) {
-      let amount = round(nbv * rate);
+      let amount = rounding.round(nbv * rate, opts.decimals);
       // Don't depreciate below residual; last period takes the remainder.
-      if (i === life - 1 || nbv - amount < residual) amount = round(nbv - residual);
+      if (i === life - 1 || nbv - amount < residual) amount = round2(nbv - residual);
       if (amount < 0) amount = 0;
       rows.push({ period_code: periodOf(start, i), amount });
-      nbv = round(nbv - amount);
+      nbv = round2(nbv - amount);
       if (nbv <= residual) break;
     }
   } else {
-    const monthly = round(base / life);
+    const monthly = rounding.round(base / life, opts.decimals);
     let accumulated = 0;
     for (let i = 0; i < life; i += 1) {
       let amount = monthly;
-      if (i === life - 1) amount = round(base - accumulated); // absorb rounding
-      accumulated = round(accumulated + amount);
+      if (i === life - 1) amount = round2(base - accumulated); // absorb rounding
+      accumulated = round2(accumulated + amount);
       rows.push({ period_code: periodOf(start, i), amount });
     }
   }
@@ -57,7 +60,7 @@ function buildSchedule(asset = {}, opts = {}) {
 
 /** Sum of a schedule (should equal the depreciable base). */
 function scheduleTotal(rows) {
-  return round((rows || []).reduce((s, r) => s + Number(r.amount || 0), 0));
+  return round2((rows || []).reduce((s, r) => s + Number(r.amount || 0), 0));
 }
 
 module.exports = { buildSchedule, scheduleTotal, periodOf };

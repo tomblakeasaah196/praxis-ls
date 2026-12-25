@@ -719,7 +719,12 @@ async function twoDevices(browser: import("@playwright/test").Browser) {
 
 async function connectTwo(d: Awaited<ReturnType<typeof twoDevices>>) {
   await d.caller.goto("/comms?channel=ch-e2e-1");
+  // A tab reads the ringing calls as soon as its call handlers exist. The
+  // fake server answers that read with none, so a ring told any earlier is
+  // lost: on a slow machine the callee was still starting when it rang.
+  const listening = d.callee.waitForRequest((r) => r.url().endsWith("/smartcomm/calls/ringing"));
   await d.callee.goto("/comms");
+  await listening;
   await d.caller.getByRole("button", { name: "Start a voice call" }).first().click();
   await expect(d.caller.getByText("Calling…")).toBeVisible();
   await d.caller.getByRole("button", { name: "Open the Call" }).click();

@@ -3,6 +3,7 @@ import { Select } from "@/components/ui/modal";
 import { amount } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { followSupplierVat, supplierVatOn, type Net, type SupplierVat } from "@/lib/supplier-vat";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { rateOf, rateText, vatChoices, type VatCode } from "@/lib/vat";
 
 const NONE = "none";
@@ -27,6 +28,7 @@ export function SupplierVatField({ name, vat, net, codes, prefer, currency, onCh
   /** In a table's row, where every control is small. */
   compact?: boolean;
 }) {
+  const decimals = useDecimalsOf()(currency);
   const typed = vat.supplier_vat_rate === null;
   const rate = vat.supplier_vat_rate ?? 0;
   const rates = vatChoices(codes, { prefer, zero: false });
@@ -44,8 +46,8 @@ export function SupplierVatField({ name, vat, net, codes, prefer, currency, onCh
           className={compact ? "h-8 py-0 text-xs" : ""}
           onChange={(e) => {
             const picked = e.target.value;
-            if (picked === TYPED) return onChange({ supplier_vat_amount: followSupplierVat(vat, net).supplier_vat_amount, supplier_vat_rate: null });
-            onChange(supplierVatOn(net, picked === NONE ? 0 : picked.startsWith("rate:") ? rate : rateOfCode(picked)));
+            if (picked === TYPED) return onChange({ supplier_vat_amount: followSupplierVat(vat, net, decimals).supplier_vat_amount, supplier_vat_rate: null });
+            onChange(supplierVatOn(net, picked === NONE ? 0 : picked.startsWith("rate:") ? rate : rateOfCode(picked), decimals));
           }}
         >
           <option value={NONE}>{tr("No VAT")}</option>

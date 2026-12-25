@@ -30,6 +30,7 @@ const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { entityRoute } = require("@praxis/shared");
 const { atomically } = require("../../../shared/db/tx");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
 const repo = require("./tasks.repo");
 const notices = require("./task-notice.service");
 const noticeRepo = require("./task-notice.repo");
@@ -492,6 +493,19 @@ function canSeeTask(task, ctx, audience) {
   return true; // "all"
 }
 
+/**
+ * Somebody watching the task, or who wrote in its notes, may open it, whoever it
+ * is with. Watchers were pinged about it, told each time it moved and, since
+ * 25/12/2026, named in its notes with an @, and the button in every one of those
+ * answered "Task not found" unless they could already see everybody's tasks.
+ * Both are explicit acts, written on the task. A personal task stays with its
+ * creator and its doer.
+ */
+async function follows(client, ctx, task) {
+  if (task.is_personal) return false;
+  return repo.isFollowing(client, task.task_id, ctx.user.user_id);
+}
+
 /** Does the caller have a visible relationship with this event? */
 function canSeeEvent(event, ctx, audience, participants = []) {
   if (!event || !ctx || !ctx.user) return false;
@@ -752,7 +766,7 @@ async function getTask(client, ctx, id, audience) {
   const task = await repo.findTask(client, id);
   // Same answer for "missing" and "not yours". Distinguishing them tells a
   // caller which ids exist, which is information they did not ask for.
-  if (!task || !canSeeTask(task, ctx, resolved)) {
+  if (!task || !(canSeeTask(task, ctx, resolved) || (await follows(client, ctx, task)))) {
     throw new AppError("NOT_FOUND", "Task not found", 404);
   }
   const [subtasks, watchers, dependencyRows, children, parent, reminders, activeBlockage, blockageHistory, notes] = await Promise.all([
@@ -1123,19 +1137,27 @@ async function changeStatus(client, ctx, id, status, audience, { note = null } =
     if (status !== "DONE") return [];
     return notices.writeDone(client, { task: before, actorId: ctx.user.user_id, note });
   });
+  const heard = told.map((n) => n.to_user_id);
+  if (note) heard.push(...await tellTaskNote(client, ctx, before, note, { status: true, told: heard }));
   const after = await getTask(client, ctx, id, resolved);
   // Whoever was told by a message of their own does not get the follower's bell too.
   await notifyStatusWatchers(client, ctx, after, after.watchers || [], {
-    from: before.status, to: status, told: told.map((n) => n.to_user_id),
+    from: before.status, to: status, told: heard,
   });
   return after;
 }
 
 /* ── notes ──────────────────────────────────────────────────────────────── */
 
-/** Say something on a task. Anyone who may work on it, for everyone who can open it. */
+/**
+ * Say something on a task. Anyone who may work on it, for everyone who can open it.
+ *
+ * Whoever is on it hears (its creator, its doer, the people watching it, and
+ * anybody who wrote on it before), and a colleague named with an @ is put on it
+ * as a watcher first, so that they can open it and hear the answer.
+ */
 async function addNote(client, ctx, id, { body }, audience) {
-  await getTask(client, ctx, id, audience);
+  const task = await getTask(client, ctx, id, audience);
   const row = await noticeRepo.insertNote(client, { taskId: id, body, createdBy: ctx.user.user_id });
   await emitEvent(client, {
     eventTypeKey: events.TASK_NOTE_ADDED, moduleKey: events.MODULE,
@@ -1145,7 +1167,49 @@ async function addNote(client, ctx, id, { body }, audience) {
     ...actorOf(ctx), action: events.TASK_NOTE_ADDED, moduleKey: events.MODULE,
     entityRef: `task:${id}`, after: { note: body },
   });
+  await tellTaskNote(client, ctx, task, body);
   return getTask(client, ctx, id, audience);
+}
+
+/**
+ * Bring the people a note names onto the task, then tell. Never throws: the note
+ * is saved.
+ *
+ * `status`: the note came with a change of status, which everybody on the task
+ * hears of as such, and its giver with the note quoted (`told`). Only the people
+ * it names are told here.
+ *
+ * @returns {Promise<string[]>} the people told that they were named
+ */
+async function tellTaskNote(client, ctx, task, body, { status = false, told = [] } = {}) {
+  const { tellNote, namedIn } = require("../../../shared/notifications/notify-note");
+  const { guarded } = require("../../../shared/notifications/record-label");
+  const { identityPrefix } = require("../../../shared/db/identity-schema");
+  const { mirrorUserBestEffort } = require("../../../shared/db/sandbox-user-mirror");
+  const me = ctx.user.user_id;
+  const onIt = recipientsOf(task, task.watchers || []);
+  // Nobody can be brought onto a personal task: a name in its notes is only a name.
+  const named = task.is_personal ? [] : (await namedIn(client, { moduleKey: events.MODULE, text: body })).filter((u) => u !== me && !told.includes(u));
+  for (const userId of named) {
+    if (onIt.includes(userId)) continue;
+    await guarded(client, async () => {
+      // TEST names people from the live list: its copy of them may lack this one.
+      if (await identityPrefix(client)) await mirrorUserBestEffort(client, userId);
+      await repo.addWatcher(client, task.task_id, userId);
+      await audit(client, {
+        ...actorOf(ctx), action: events.TASK_WATCHER_ADDED, moduleKey: events.MODULE,
+        entityRef: `task:${task.task_id}`, after: { watcher_user_id: userId, named_in_note: true },
+      });
+    });
+  }
+  const writers = (task.notes || []).map((n) => n.created_by);
+  // Only its creator and its doer can open a personal task.
+  const people = task.is_personal ? recipientsOf(task) : [...onIt, ...writers];
+  const out = await tellNote(client, {
+    moduleKey: events.MODULE, entityRef: `task:${task.task_id}`, url: entityRouteFor(task.task_id),
+    title: task.title, text: body, actorId: me, on: status ? [] : people, named,
+  });
+  return out.named;
 }
 
 /**
@@ -1869,6 +1933,12 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   // TEST task tells people through its TEST notification only, and posts no
   // DM or channel message into the real chat (smartcomm/smartcomm.env.js).
   const chatInTest = isSandboxClient(client);
+  // The chat message is stored once and reads as the raiser saying it, so it is
+  // in the language the raiser uses the app in.
+  const inFrench = (await personLanguage(client, ctx.user.user_id)) === "fr";
+  const chatMessage = inFrench
+    ? `Blocage sur « ${task.title} » : ${body.note}${etaDay ? ` (levée prévue le ${etaDay})` : ""}`
+    : message;
 
   if (targets.length) {
     await notifyEach(client, targets, (userId) => ({
@@ -1897,7 +1967,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
         });
         await comms.postMessage(client, {
           groupId: dm.group_id,
-          body: `${message}\n${entityRouteFor(taskId)}`,
+          body: `${chatMessage}\n${entityRouteFor(taskId)}`,
           actor: ctx.user,
           notifyMembers: false,
         });
@@ -1914,7 +1984,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   const postedChannels = [];
   for (const groupId of chatInTest ? [] : body.channel_ids || []) {
     try {
-      await commsForGroups.postMessage(client, { groupId, body: message, actor: ctx.user, notifyMembers: true });
+      await commsForGroups.postMessage(client, { groupId, body: chatMessage, actor: ctx.user, notifyMembers: true });
       postedChannels.push(groupId);
     } catch (err) {
       logger.error({ err, groupId, taskId }, "blockage SmartComm channel post failed");

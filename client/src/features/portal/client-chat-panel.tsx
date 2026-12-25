@@ -36,7 +36,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { tr, tv } from "@/lib/i18n";
+import { tr, tv, trc } from "@/lib/i18n";
 import { tenant, tenantObjectUrl, tenantDownload, uploadFile } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useUpload } from "@/lib/use-upload";
@@ -373,7 +373,7 @@ export function Bubble({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {m.location.label || tr("Location")} ({m.location.lat.toFixed(5)}, {m.location.lng.toFixed(5)})
+            {m.location.label || trc("Location", "message")} ({m.location.lat.toFixed(5)}, {m.location.lng.toFixed(5)})
           </a>
         ) : null}
         {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}

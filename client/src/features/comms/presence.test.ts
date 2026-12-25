@@ -39,10 +39,10 @@ describe("lastSeenText", () => {
 
   it("FR: the same three shapes, in French", async () => {
     await i18n.changeLanguage("fr");
-    expect(lastSeenText(atUtcDaysAgo(0))).toBe("Vu aujourd'hui à 12:00");
-    expect(lastSeenText(atUtcDaysAgo(1))).toBe("Vu hier à 12:00");
+    expect(lastSeenText(atUtcDaysAgo(0))).toBe("Dernière connexion aujourd'hui à 12:00");
+    expect(lastSeenText(atUtcDaysAgo(1))).toBe("Dernière connexion hier à 12:00");
     const older = atUtcDaysAgo(4);
-    expect(lastSeenText(older)).toBe(`Vu le ${dmyUtc(older)} à 12:00`);
+    expect(lastSeenText(older)).toBe(`Dernière connexion le ${dmyUtc(older)} à 12:00`);
     await i18n.changeLanguage("en");
   });
 

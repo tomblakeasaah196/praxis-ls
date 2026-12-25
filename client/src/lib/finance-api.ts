@@ -729,6 +729,16 @@ export type InvoiceTotals = {
   unnamed?: { line_no: number; label: string }[];
   /** Set when the books have no open month for the date asked: it cannot be submitted on that day. */
   books?: BooksDay | null;
+  /** The client has no tax number (NIU) on record. It is said, and the invoice can still be submitted. */
+  tax_number_missing?: {
+    client_id: string;
+    client: string;
+    country: string;
+    /** They are recorded as having none. */
+    declared_none: boolean;
+    /** One was typed already, and waits for its approval. */
+    waiting: boolean;
+  } | null;
 };
 export const getInvoiceTotals = (id: string, entryDate?: string) =>
   tenant<InvoiceTotals>(
@@ -803,7 +813,7 @@ export const updateAsset = (
   >,
 ) => tenant<Asset>(`/assets/${id}`, { method: "PATCH", body });
 export const depreciateAsset = (id: string, period_code: string) =>
-  tenant<{ depreciation: AssetScheduleRow; posted_to_gl: boolean }>(
+  tenant<{ depreciation: AssetScheduleRow; posted_to_gl?: boolean; already_posted?: boolean }>(
     `/assets/${id}/depreciate`,
     { method: "POST", body: { period_code } },
   );

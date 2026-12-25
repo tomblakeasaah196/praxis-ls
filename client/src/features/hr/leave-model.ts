@@ -4,7 +4,7 @@
  * step it is). The three used to spell the status, the days and the balance
  * each in their own way, and two of them in English only.
  */
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { dateFmt, num } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
 import type { LeaveApproval, LeaveQuote, LeaveRequest, LeaveStanding } from "@/lib/hr-api";
@@ -31,7 +31,7 @@ export const isLeave = (r: { kind?: string | null }) => (r.kind || "leave") === 
 /** "1 day", "4.5 days". */
 export const daysText = (n: number | string | null | undefined): string => {
   const v = Math.round((Number(n) || 0) * 100) / 100;
-  return tv(v === 1 ? "{{n}} day" : "{{n}} days", { n: num(v) });
+  return tn(v, "{{n}} day", "{{n}} days");
 };
 
 /** "04 Jan 2027 to 08 Jan 2027", or the one day when it is one day. */

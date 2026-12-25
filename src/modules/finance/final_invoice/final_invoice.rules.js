@@ -33,10 +33,9 @@
  */
 "use strict";
 
-const { lineMoney } = require("@praxis/shared");
+const { lineMoney, rounding: { round, units } } = require("@praxis/shared");
+const { expectedRegistrations } = require("@praxis/shared/data/registrations");
 const { moneyText } = require("../../../shared/text/figures");
-
-const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 /** The unit price a line is actually asking for, in either payload shape. */
 function unitPriceOf(ln) {
@@ -47,10 +46,19 @@ function unitPriceOf(ln) {
 function unitAskedOf(ln) {
   const price = unitPriceOf(ln);
   if (!Number.isFinite(price) || ln.is_disbursement !== true) return price;
-  return lineMoney.unitBilled({ ...ln, unit_price: price, qty: ln.unit_price !== undefined ? ln.qty : 1 });
+  const line = { ...ln, line_ht: null, unit_price: price, qty: ln.unit_price !== undefined ? ln.qty : 1 };
+  return lineMoney.unitBilled(line, lineMoney.lineAmount(line, 2));
 }
 
-const cents = (n) => Math.round(round2(n) * 100);
+const cents = (n) => units(n, 2);
+
+/**
+ * How far rounding alone can move the price of one. The supplier's VAT is a
+ * whole number of francs for the line, so for 2 boxes it is not always twice
+ * what it was for 1.
+ */
+const roundingOf = (ln, decimals) => 0.5 / 10 ** decimals / (Number(ln.qty) || 1);
+
 const wordsOf = (label) => String(label || "").trim().replace(/\s+/g, " ").toLowerCase();
 
 /** `rows` narrowed by `test`, unless that leaves none: a hint, never a refusal. */
@@ -93,10 +101,11 @@ function findQuoted(quoted, ln) {
  *
  * Pure. `opts.tolerance` is an absolute money tolerance on unit price
  * (default 0.01 — one centime, so rounding never trips it, but a real
- * repricing does).
+ * repricing does). `opts.decimals` are those of the quotation's currency.
  */
 function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
   const tolerance = Number.isFinite(Number(opts.tolerance)) ? Number(opts.tolerance) : 0.01;
+  const { decimals = 2 } = opts;
   const violations = [];
   lines.forEach((ln, i) => {
     const at = ln.label || `line ${i + 1}`;
@@ -108,19 +117,20 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
       });
       return;
     }
-    const billed = round2(unitAskedOf(ln));
-    const agreed = round2(unitAskedOf(q));
-    if (!Number.isFinite(billed)) {
+    if (!Number.isFinite(unitAskedOf(ln))) {
       violations.push({ line_no: i + 1, label: at, code: "NO_PRICE", message: `"${at}" states no price` });
       return;
     }
+    const billed = round(unitAskedOf(ln), 2);
+    const agreed = round(unitAskedOf(q), 2);
     // Compared in integer centimes, as the margin rules do. Subtracting the
     // majors instead makes 210000.01 - 210000 come out as 0.010000000009313,
     // which a 0.01 tolerance then rejects — a rounding difference reported as
     // a repricing.
-    if (Math.abs(cents(billed) - cents(agreed)) > Math.round(tolerance * 100)) {
+    const vatIncluded = lineMoney.supplierVatOf(ln, 2) > 0 || lineMoney.supplierVatOf(q, 2) > 0;
+    const allowed = tolerance + (vatIncluded ? roundingOf(ln, decimals) + roundingOf(q, decimals) : 0);
+    if (Math.abs(cents(billed) - cents(agreed)) > cents(allowed)) {
       // Neither figure is the price in the box when a supplier's VAT is in them.
-      const vatIncluded = lineMoney.supplierVatOf(ln) > 0 || lineMoney.supplierVatOf(q) > 0;
       violations.push({
         line_no: i + 1, label: at, code: "PRICE_MISMATCH", quoted: agreed, billed, vat_included: vatIncluded,
         message: `"${at}" was quoted at ${moneyText(agreed)} and is being billed at ${moneyText(billed)}${vatIncluded ? ", supplier VAT included" : ""}`,
@@ -140,4 +150,24 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
   return { ok: violations.length === 0, violations };
 }
 
-module.exports = { reconcileAgainstQuotation, unitPriceOf };
+/**
+ * The client this invoice bills without a tax number (NIU), or null when there
+ * is nothing to say (E2E-84). The person is told, may add it, and may go on
+ * without it: never a refusal (owner, 24/12/2026). A client who pays tax abroad
+ * has no NIU to give, nor has one in a country that issues none.
+ *
+ * @param {object} known  repo.clientTaxNumber
+ */
+function missingTaxNumber(known) {
+  if (!known || known.niu) return null;
+  const home = String(known.company_country || "").toUpperCase();
+  const country = String(known.country || "").toUpperCase() || home;
+  if (country !== home) return null;
+  if (!expectedRegistrations({ country, kind: "client" }).some((r) => r.kind === "NIU")) return null;
+  return {
+    client_id: known.client_id, client: known.client, country,
+    declared_none: known.declared_none === true, waiting: known.waiting === true,
+  };
+}
+
+module.exports = { reconcileAgainstQuotation, unitPriceOf, missingTaxNumber };

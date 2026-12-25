@@ -1745,9 +1745,17 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/my-notes/:id` | — |
 | PUT | `/api/tenant/my-notes/:id` | — |
 | DELETE | `/api/tenant/my-notes/:id/for-good` | — |
+| GET | `/api/tenant/my-notes/:id/pdf` | — |
+| PUT | `/api/tenant/my-notes/:id/reminder` | — |
 | POST | `/api/tenant/my-notes/:id/restore` | — |
 | PUT | `/api/tenant/my-notes/:id/star` | — |
+| GET | `/api/tenant/my-notes/:id/tasks` | — |
+| POST | `/api/tenant/my-notes/:id/tidy` | — |
+| POST | `/api/tenant/my-notes/:id/tidy/keep` | — |
+| POST | `/api/tenant/my-notes/:id/tidy/undo` | — |
+| GET | `/api/tenant/my-notes/around` | — |
 | GET | `/api/tenant/my-notes/starred-lines` | — |
+| POST | `/api/tenant/my-notes/transcribe` | — |
 
 ### `tenant/my-signature`
 
@@ -1771,6 +1779,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/notifications/` | — |
 | POST | `/api/tenant/notifications/:id/read` | — |
 | GET | `/api/tenant/notifications/categories` | — |
+| GET | `/api/tenant/notifications/note-people` | — |
 | GET | `/api/tenant/notifications/preferences` | — |
 | PUT | `/api/tenant/notifications/preferences` | — |
 | GET | `/api/tenant/notifications/push/devices` | — |
@@ -2121,6 +2130,7 @@ Every mounted route, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
+| GET | `/api/tenant/proformas/` | — |
 | GET | `/api/tenant/proformas/advances` | — |
 | GET | `/api/tenant/proformas/advances/:id` | — |
 | POST | `/api/tenant/proformas/pay` | — |

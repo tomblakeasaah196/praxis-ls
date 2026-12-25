@@ -313,8 +313,9 @@ A link to a currency from ⌘K opens this screen on it.
    them if you write them differently. **Preview** shows how an amount will look.
 3. Press **Add Currency**.
 
-**Decimals** is marked **Permanent** once the currency is used anywhere: changing it would change every
-amount already stored.
+**Decimals** also says how amounts are rounded. The CFA franc has none, so an invoice, a payment and their
+entries in the books are in whole francs; the euro and the dollar keep their cents. It is marked
+**Permanent** once the currency is used anywhere: changing it would change every amount already stored.
 
 ### Exchange Rates {#mdm-currency-rates needs="MOD-08 edit"}
 

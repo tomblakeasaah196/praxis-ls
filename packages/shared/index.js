@@ -37,9 +37,11 @@ const notificationInterrupt = require("./rules/notification-interrupt");
 const notificationEmailDefault = require("./rules/notification-email-default");
 const workSchedule = require("./rules/work-schedule");
 const quickPin = require("./rules/quick-pin");
+const kpiRoles = require("./rules/kpi-roles");
 const dictionarySibling = require("./rules/dictionary-sibling");
 const previewLinks = require("./rules/preview-links");
 const packageSizes = require("./rules/packages");
+const rounding = require("./rules/rounding");
 const lineMoney = require("./rules/line-money");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
@@ -166,6 +168,9 @@ exports.notificationEmailDefault = notificationEmailDefault;
 // a weak PIN at registration and My security says so as the user types — two
 // lists disagree, and the visible failure is a 422 after pressing Save.
 exports.quickPin = quickPin;
+// The KPIs Praxis ships, by role. Shared because the API proposes them and the
+// client must know which names are Praxis's own, to say them in French.
+exports.kpiRoles = kpiRoles;
 // One service, several fulfilment modes (débours / own cost / deposit / own
 // service): the mode each direction stands for, the one question a picker asks,
 // the preset for a context and the mismatch guard. Shared because the API
@@ -174,6 +179,10 @@ exports.quickPin = quickPin;
 exports.dictionarySibling = dictionarySibling;
 exports.previewLinks = previewLinks;
 exports.packageSizes = packageSizes;
+// An amount, whole in its currency: francs, or cents (E2E-83). Shared because
+// the screen shows the total the server stores, the paper prints and the ledger
+// posts, and one of them rounding another way is one franc nobody can explain.
+exports.rounding = rounding;
 exports.lineMoney = lineMoney;
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).

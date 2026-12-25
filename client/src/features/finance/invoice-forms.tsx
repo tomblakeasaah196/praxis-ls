@@ -17,14 +17,16 @@ import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/amount-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { chargeRefusal, pickCharge } from "@/lib/charge-refusal";
 import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
 import { NO_SUPPLIER_VAT, storedSupplierVat, supplierVatToSave } from "@/lib/supplier-vat";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import {
   useOptions,
@@ -36,6 +38,8 @@ import {
   type InvLine,
   blankInvLine,
 } from "./shared";
+import { saveTaxNumber, taxNumberError } from "./client-tax-number";
+import { ClientTaxNumberField } from "./client-tax-number-field";
 import { DictLineCell } from "./line-picker";
 import { useCan } from "@/lib/route-access";
 
@@ -66,6 +70,9 @@ function lineWithoutCharge(lines: InvLine[]): string | null {
   const at = lines.findIndex((l) => !l.dictionary_item_id && Number(l.amount) > 0);
   return at < 0 ? null : pickCharge({ line_no: at + 1, label: lines[at].label.trim() });
 }
+
+/** An invoice is in the currency of the books. */
+const CCY = "XAF";
 
 /** One line the accepted quotation does not cover, as the server reports it. */
 type Difference = { line_no?: number; label?: string; code?: string; quoted?: number | string; billed?: number | string; vat_included?: boolean };
@@ -160,8 +167,9 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
   /** What pre-fills the finder's equipment step, from the file's own boxes. */
   dossierId: string | null;
 }) {
+  const decimals = useDecimalsOf()(CCY);
   const setLine = (i: number, patch: Partial<InvLine>) =>
-    setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch) : l)));
+    setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch, decimals) : l)));
   const tax = useSalesTaxCodes(lines.some((l) => l.is_disbursement));
   return (
     <div className="space-y-2">
@@ -195,28 +203,24 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
                   ...NO_SUPPLIER_VAT,
                 })
               }
-              onPickMulti={(id, label, hit, picks) => setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true))}
+              onPickMulti={(id, label, hit, picks) => setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true, decimals))}
             />
           </div>
-          <Input
-            type="number"
-            min="0"
-            step="any"
+          <AmountInput
+            measure
             className="num order-3 text-right sm:order-none"
             placeholder={tr("Qty")}
             aria-label={tv("Quantity, line {{n}}", { n: i + 1 })}
             value={l.qty ?? "1"}
-            onChange={(e) => setLine(i, { qty: e.target.value })}
+            onChange={(qty) => setLine(i, { qty })}
           />
-          <Input
-            type="number"
-            min="0"
-            step="0.01"
+          {/* The price of one keeps its cents, even in francs: it is the line that is rounded. */}
+          <AmountInput
             className="num order-3 col-span-2 text-right sm:order-none sm:col-span-1"
             placeholder={tr("Unit price")}
             aria-label={tv("Unit price, line {{n}}", { n: i + 1 })}
             value={l.amount}
-            onChange={(e) => setLine(i, { amount: e.target.value })}
+            onChange={(amount) => setLine(i, { amount })}
           />
           <Button
             type="button"
@@ -237,13 +241,13 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
                 vat={l}
                 net={netOf(l)}
                 codes={tax.codes}
-                currency="XAF"
+                currency={CCY}
                 onChange={(vat) => setLine(i, vat)}
                 compact
               />
               <span className="ml-auto whitespace-nowrap">
                 {tr("Amount")}{" "}
-                <span className="num font-medium text-foreground">{amount(lineMoney.lineAmount({ ...l, qty: l.qty ?? "1", unit_price: l.amount }), "XAF")}</span>
+                <span className="num font-medium text-foreground">{amount(lineMoney.lineAmount({ ...l, qty: l.qty ?? "1", unit_price: l.amount }, decimals), CCY)}</span>
               </span>
             </div>
           )}
@@ -403,15 +407,21 @@ export function InvoiceSubmitForm({
   onEdit: (id: string) => void;
 }) {
   const can = useCan("MOD-51");
+  const toast = useToast();
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** The client's tax number, typed here because it is not on record. */
+  const [niu, setNiu] = React.useState("");
+  const [niuRead, setNiuRead] = React.useState(false);
 
   React.useEffect(() => {
     if (!invoice) return;
     // Sent back by its approver, it keeps the date it was submitted with.
     setEntryDate(String(invoice.issued_on || "") || fin.today());
     setError(null);
+    setNiu("");
+    setNiuRead(false);
   }, [invoice]);
 
   const id = invoice
@@ -425,6 +435,8 @@ export function InvoiceSubmitForm({
   const needs = [...new Set([...(totals?.missing ?? []).map((what) => tr(STILL_NEEDS[what])), ...(totals?.unnamed ?? []).map((l) => pickCharge(l))])];
   const figures = totals?.totals;
   const books = totals?.books ?? null;
+  const noTaxNumber = totals?.tax_number_missing ?? null;
+  const niuError = noTaxNumber && taxNumberError(noTaxNumber, niu);
   const canSubmit = !!id && !!entryDate && needs.length === 0 && !books && !busy;
   React.useEffect(() => {
     if (!id) {
@@ -450,9 +462,17 @@ export function InvoiceSubmitForm({
   }, [id, entryDate]);
 
   async function submit() {
+    setNiuRead(true);
+    if (niuError) return;
     setBusy(true);
     setError(null);
     try {
+      if (noTaxNumber && niu.trim()) {
+        toast.success(await saveTaxNumber(noTaxNumber, niu));
+        // Given now: it is not asked for again if the invoice itself is refused.
+        setNiu("");
+        setTotals((shown) => shown && { ...shown, tax_number_missing: null });
+      }
       await fin.submitInvoice(id, { entry_date: entryDate });
       onSubmitted();
       onClose();
@@ -499,6 +519,18 @@ export function InvoiceSubmitForm({
               <p key={what}>{what}</p>
             ))}
           </Callout>
+        )}
+        {noTaxNumber && (
+          <ClientTaxNumberField
+            missing={noTaxNumber}
+            value={niu}
+            error={(niuRead && niuError) || undefined}
+            onChange={(typed) => {
+              setNiu(typed);
+              setNiuRead(false);
+            }}
+            onLeave={() => setNiuRead(true)}
+          />
         )}
         {totals && figures && (
           <div className="rounded-lg border border-border bg-card/40 p-3 text-sm">
@@ -569,6 +601,10 @@ export function InvoiceEditForm({
   const { opts: clients } = useOptions(fin.loadClients, open);
   const check = useQuotationCheck();
   const { clear } = check;
+  const decimals = useDecimalsOf()(CCY);
+  // Read when the draft arrives, so that a table of currencies arriving later does not undo what was typed.
+  const decimalsRef = React.useRef(decimals);
+  decimalsRef.current = decimals;
 
   const [clientId, setClientId] = React.useState("");
   /** The draft held a client when it opened. A client can then be swapped for
@@ -615,7 +651,7 @@ export function InvoiceEditForm({
                 ? String(l.line_ht)
                 : "",
           is_disbursement: !!l.is_disbursement,
-          ...(l.is_disbursement ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty ?? 1, unit_cost: l.unit_price }) : NO_SUPPLIER_VAT),
+          ...(l.is_disbursement ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty ?? 1, unit_cost: l.unit_price }, decimalsRef.current) : NO_SUPPLIER_VAT),
           // In the reader's language, as the quotation shows it.
           label: lineName(l),
           // Read back so a re-save does not silently strip the equipment tag

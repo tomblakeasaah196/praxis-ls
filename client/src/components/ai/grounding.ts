@@ -29,6 +29,7 @@
  * Everything here is pure and string-in/data-out, so it is testable without a
  * render and cheap enough to run inside a `useMemo` on every turn.
  */
+import { tr, tv } from "@/lib/i18n";
 
 export type AiSourceKind = "record" | "external" | "report";
 
@@ -208,7 +209,7 @@ export function extractTables(text: string): AiTable[] {
       rows.push(row.slice(0, header.length));
     }
     if (rows.length) {
-      out.push({ title: heading || `Table ${out.length + 1}`, header, rows });
+      out.push({ title: heading || tv("Table {{n}}", { n: out.length + 1 }), header, rows });
       heading = "";
     }
     i = j - 1; // resume after this table rather than rescanning its rows
@@ -242,7 +243,7 @@ export function artifactTitle(text: string): string {
   const raw = (
     heading?.[1] ??
     text.split("\n").find((l) => l.trim()) ??
-    "Draft"
+    tr("Draft")
   ).trim();
   const clean = raw
     .replace(LINK, "$1")
@@ -256,7 +257,7 @@ export function artifactTitle(text: string): string {
   if (colon > 0 && colon <= 60) {
     return clean.slice(0, colon).replace(/,\s*\d{1,2}\s+\p{L}+\s+\d{4}$/u, "").trim();
   }
-  if (clean.length <= 60) return clean || "Draft";
+  if (clean.length <= 60) return clean || tr("Draft");
   const cut = clean.slice(0, 57);
   const space = cut.lastIndexOf(" ");
   return (space > 30 ? cut.slice(0, space) : cut).trimEnd() + "…";
@@ -299,9 +300,13 @@ export function artifactTitle(text: string): string {
  * when this proves unreliable in practice, not before.
  */
 
-/** Openers a model uses to hand over a draft, before the draft starts. */
+/**
+ * Openers a model uses to hand over a draft, before the draft starts, in the two
+ * languages it answers in. The end is spelled out rather than left to \b, which
+ * does not see an accent as part of a word.
+ */
 const LEAD_IN =
-  /^\s*(here('?s| is)|i'?ve (drafted|prepared|written)|below is|this is)\b/i;
+  /^\s*(here['’]?s|here is|i['’]?ve (drafted|prepared|written)|below is|this is|voici|voilà|ci-dessous|ci-après|j['’]ai (rédigé|préparé|écrit))(?=[\s,:.]|$)/i;
 
 /**
  * The wrap-up offer. Anchored to a line START and to phrasings that are
@@ -309,7 +314,7 @@ const LEAD_IN =
  * contain the word "would" mid-sentence is untouched.
  */
 const OFFER =
-  /^\s{0,3}(#{1,6}\s*)?(\*\*)?(would you like me to|want me to|shall i|do you want me to|let me know if|just let me know|would you like)\b/i;
+  /^\s{0,3}(#{1,6}\s*)?(\*\*)?(would you like me to|want me to|shall i|do you want me to|let me know if|just let me know|would you like|(souhaitez|voulez|aimeriez|désirez)-vous|dois-je|puis-je|dites-moi|n['’]hésitez pas|faites-moi savoir|si vous (le souhaitez|voulez))(?=[\s,:?.]|$)/i;
 
 export function documentBody(text: string): string {
   const lines = text.split("\n");

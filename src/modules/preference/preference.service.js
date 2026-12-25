@@ -5,7 +5,8 @@
  *
  *   appearance  the three typography tokens
  *   shell       how this user has arranged the application chrome — whether the
- *               ribbon is pinned open, and what they pinned to the icon rail
+ *               ribbon is pinned open, what they pinned to the icon rail, and
+ *               whether a quotation opens on them by family or by line
  *   calls       the per-user half of the noise-filter switch (PR-3, guide
  *               §4.4/§7.2): the tenant sets the default for the yard, the person
  *               standing in the yard decides whether their own mic is filtered
@@ -143,6 +144,7 @@ const SHELL_KEYS = {
   towerPins: "tower_pins",
   kpiPins: "kpi_pins",
   railHintSeen: "rail_hint_seen",
+  quotationView: "quotation_view",
 };
 
 /**

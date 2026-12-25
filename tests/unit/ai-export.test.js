@@ -49,6 +49,15 @@ describe("coerce — markdown cell to spreadsheet value", () => {
     expect(coerce("5,940,000 XAF")).toBe(5940000);
   });
 
+  it("reads the French comma as the decimal mark it is", () => {
+    // "1 250,50" was exported as 125050 and "19,25 %" as 1925 % (24/12/2026).
+    expect(coerce("1 250,50")).toBe(1250.5);
+    expect(coerce("1\u202f250\u202f000,75 XAF")).toBe(1250000.75);
+    expect(coerce("0,5")).toBe(0.5);
+    expect(coerce("(5,25)")).toBe(-5.25);
+    expect(coerce("19,25 %")).toBeCloseTo(0.1925);
+  });
+
   it("NEVER turns a document reference into arithmetic", () => {
     // The failure worth a test of its own: SBX-2026-0001 parsed as a number is
     // a corrupted reference in an exported ledger.
@@ -153,6 +162,64 @@ describe("buildTablesWorkbook: the Table pane's download", () => {
     // 03/07 is the 3rd of July: the product writes dates day-first.
     expect(t.rows[0]).toEqual({ c0: "411000", c1: 19.25, c2: "2026-07-03", c3: "2026", c4: 4 });
     expect(t.rows[1].c1).toBe(-5);
+  });
+
+  it("lets the column say what its comma is, and the language when it cannot", () => {
+    const amounts = (rows, lang) =>
+      answerFromTables([{ title: "T", header: ["Client", "Montant"], rows: rows.map((r) => ["A", r]) }], { lang }).tables[0].rows.map((r) => r.c1);
+    // One cell that can only be French settles "12,500" for the whole column.
+    expect(amounts(["12,500", "1 250,50"], "en")).toEqual([12.5, 1250.5]);
+    // And one that can only be English does too, whatever the screen is in.
+    expect(amounts(["12,500", "1,250,000"], "fr")).toEqual([12500, 1250000]);
+    expect(amounts(["12,500", "8,000"], "en")).toEqual([12500, 8000]);
+    expect(amounts(["12,500", "8,000"], "fr")).toEqual([12.5, 8]);
+  });
+
+  it.each(["Montant total", "Reste à payer", "Solde dû", "Solde restant dû", "Totaux", "Sous total", "Sous-total", "Ensemble", "Cumul", "Total général", "Balance due", "Invoice total", "Net à payer"])(
+    "takes a last row called « %s » for the total it is", (label) => {
+      const [t] = answerFromTables([{ title: "T", header: ["Facture", "Montant (XAF)"], rows: [["A", "1 000"], ["B", "2 000"], [label, "3 000"]] }], { lang: "fr" }).tables;
+      expect(t.totals).toBe(false);
+      expect(t.emphasis).toEqual([2]);
+    });
+
+  it.each(["N° de facture", "Facture n°", "Réf. facture", "Matricule", "Tél.", "Mobile", "Contact", "Numéro de facture", "Compte"])(
+    "never adds up the codes under « %s »", (label) => {
+      const [t] = answerFromTables([{ title: "T", header: ["Client", label], rows: [["A", "677 12 34 56"], ["B", "2045"]] }], { lang: "fr" }).tables;
+      expect(t.columns[1].type).toBe("text");
+      expect(t.rows[0].c1).toBe("677 12 34 56");
+    });
+
+  it("adds up a French answer's amounts, percentages and FCFA as they read", async () => {
+    const answer = answerFromTables([{
+      title: "Encours par client",
+      header: ["Client", "Encours", "Part"],
+      rows: [["Kribi Imports", "1 250 000,50 FCFA", "19,25 %"], ["Ndongo", "749 999,50 FCFA", "80,75 %"]],
+    }], { lang: "fr" }, { baseCurrency: "XAF", currencies: {} });
+    const [t] = answer.tables;
+    expect(t.columns.map((c) => [c.type, c.currency])).toEqual([["text", undefined], ["money", "XAF"], ["percent", undefined]]);
+    expect(t.rows).toEqual([
+      { c0: "Kribi Imports", c1: 1250000.5, c2: 19.25 },
+      { c0: "Ndongo", c1: 749999.5, c2: 80.75 },
+    ]);
+  });
+
+  it("writes a French file in French, from the sheet names to the page foot", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await buildTablesWorkbook(
+      [{ title: "Encours par client", header: ["Client", "Encours (XAF)"], rows: [["Kribi Imports", "1 250 000"], ["Ndongo", "750 000"]] }],
+      null,
+      { lang: "fr", question: "Qui nous doit de l'argent ?", askedBy: "Carine Fokou", env: "sandbox" },
+    ));
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Encours par client", "À propos de ce fichier"]);
+    const read = [];
+    for (const ws of wb.worksheets) {
+      read.push(ws.headerFooter.oddFooter);
+      ws.eachRow((row) => row.eachCell((cell) => { if (typeof cell.value === "string") read.push(cell.value); }));
+    }
+    expect(read.join(" ")).toMatch(/2 lignes/);
+    expect(read).toEqual(expect.arrayContaining(["La question", "Question posée par", "Tableau de la réponse", "Masqué pour vous", "Total"]));
+    // No English of the file's own is left in it.
+    expect(read.join(" ")).not.toMatch(/\b(rows|Asked|Sheet|Filters|Notes? This|None|Page \S+ of|Generated|sample data|Powered)\b/);
   });
 
   it("passes the question and the asker through to About This File", async () => {

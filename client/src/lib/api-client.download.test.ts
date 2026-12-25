@@ -8,7 +8,7 @@
  *     download, which Firefox and Safari can turn into no file at all.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { download, resetSessionEnded } from "./api-client";
+import { download, resetSessionEnded, tenantBlobPost } from "./api-client";
 import { tokenStore } from "./token-store";
 import { __resetConnectionForTests } from "./connection";
 
@@ -67,5 +67,32 @@ describe("download", () => {
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     vi.advanceTimersByTime(60_000);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:agreement");
+  });
+});
+
+/** A preview of unsaved work (QUO-06): asked for after a long spell of typing, and refused as the save would be. */
+describe("a page made from what is on the screen", () => {
+  it("refreshes an expired token and sends the same work again", async () => {
+    tokenStore.setAccess("expired");
+    tokenStore.setRefresh("r1");
+    fetchMock
+      .mockResolvedValueOnce(res(401, { error: { message: "jwt expired" } }))
+      .mockResolvedValueOnce(res(200, { data: { access_token: "fresh", refresh_token: "r2" } }))
+      .mockResolvedValueOnce(res(200, {}));
+
+    await tenantBlobPost("/quotations/q1/preview", { lines: [1] });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const [, again] = fetchMock.mock.calls[2];
+    expect((again.headers as Headers).get("Authorization")).toBe("Bearer fresh");
+    expect(again.body).toBe(JSON.stringify({ lines: [1] }));
+  });
+
+  it("carries the server's reason and what it concerns", async () => {
+    tokenStore.setAccess("fresh");
+    fetchMock.mockResolvedValueOnce(res(422, { error: { code: "PRICE_NOT_AT_COST", message: "Not at cost", fields: { lines: [{ label: "Port dues" }] } } }));
+    await expect(tenantBlobPost("/quotations/q1/preview", {})).rejects.toMatchObject({
+      code: "PRICE_NOT_AT_COST", message: "Not at cost", status: 422, fields: { lines: [{ label: "Port dues" }] },
+    });
   });
 });

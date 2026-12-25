@@ -339,4 +339,4 @@ function filterPhrase(payload) {
   return parts.join(", ");
 }
 
-module.exports = { buildSources, buildTrace, screenFor, rowsOf, humanRef, resetIndex };
+module.exports = { buildSources, buildTrace, phrase, screenFor, rowsOf, humanRef, resetIndex };

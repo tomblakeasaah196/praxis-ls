@@ -57,6 +57,7 @@ import {
 import { useAiThread, type AiTurn } from "@/components/ai/thread";
 import {
   DESK_STARTERS,
+  starterWords,
   scopeByKey,
   useAiScopes,
   type AiMode,
@@ -75,6 +76,8 @@ import {
 } from "@/components/ai/icons";
 import { PlusIcon } from "@/components/ui/icons";
 import { visualTablesAsText } from "@/components/ai/answer-pages";
+import { scopeWords } from "@/components/ai/words";
+import { screenLang, tr } from "@/lib/i18n";
 import { AiHistoryRail } from "./history-rail";
 import { AiRightPane, EMPTY_PANE, type PaneState } from "./right-pane";
 
@@ -110,6 +113,7 @@ export function AiWorkspace() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const scopes = useAiScopes();
+  const lang = screenLang();
 
   // The drawer hands the thread over through `?c=`, and its composer state
   // through router state, so expanding preserves what you had pointed at.
@@ -200,7 +204,9 @@ export function AiWorkspace() {
       }
     }
     return out;
-  }, [thread.turns]);
+    // The language too: a table's headings and values are written in it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thread.turns, lang]);
 
   /**
    * THE PANE FILLS ITSELF. This is the behaviour that was missing.
@@ -429,7 +435,7 @@ export function AiWorkspace() {
               className="absolute inset-0 z-10 bg-black/20 lg:hidden"
             />
             <aside
-              aria-label="Spaces and conversations"
+              aria-label={tr("Spaces and conversations")}
               className="absolute inset-y-0 left-0 z-20 w-[17rem] shrink-0 border-r border-border lg:static lg:z-auto"
             >
               <AiHistoryRail
@@ -470,7 +476,7 @@ export function AiWorkspace() {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2 border-b border-border px-2 py-1.5">
             <PaneToggle
-              label={layout.left ? "Hide conversations" : "Show conversations"}
+              label={layout.left ? tr("Hide conversations") : tr("Show conversations")}
               on={layout.left}
               onClick={() => setLayout((l) => ({ ...l, left: !l.left }))}
             >
@@ -479,11 +485,11 @@ export function AiWorkspace() {
 
             <div className="min-w-0 flex-1 text-center">
               <span className="inline-block max-w-full truncate align-middle text-label font-medium text-muted-foreground">
-                {title || "New Conversation"}
+                {title || tr("New Conversation")}
               </span>
               {activeScope.key !== "all" && (
                 <span className="micro ml-2 rounded-full bg-primary/12 px-2 py-0.5 text-primary-ink">
-                  {activeScope.label}
+                  {scopeWords(activeScope)}
                 </span>
               )}
             </div>
@@ -500,7 +506,7 @@ export function AiWorkspace() {
               controls the user has already learned. A lone unlabelled `+` in a
               page header would be a guess.
             */}
-            <Tooltip content="New Conversation">
+            <Tooltip content={tr("New Conversation")}>
               <button
                 type="button"
                 onClick={() => {
@@ -509,7 +515,7 @@ export function AiWorkspace() {
                   setPinned(null);
                 }}
                 disabled={thread.busy}
-                aria-label="Start a new conversation"
+                aria-label={tr("Start a new conversation")}
                 className="tap-24 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary-ink disabled:opacity-40"
               >
                 <PlusIcon width={16} height={16} />
@@ -519,7 +525,7 @@ export function AiWorkspace() {
             <span aria-hidden className="h-4 w-px bg-border" />
 
             <PaneToggle
-              label={layout.right ? "Hide answer panel" : "Show answer panel"}
+              label={layout.right ? tr("Hide answer panel") : tr("Show answer panel")}
               on={layout.right}
               onClick={() => setLayout((l) => ({ ...l, right: !l.right }))}
             >
@@ -545,7 +551,7 @@ export function AiWorkspace() {
                 <div className="mx-auto flex max-w-reading flex-col gap-6">
                   {thread.loadingHistory && thread.turns.length === 0 && (
                     <p className="micro text-muted-foreground">
-                      Loading this conversation…
+                      {tr("Loading this conversation…")}
                     </p>
                   )}
                   {thread.turns.map((t, i) => (
@@ -602,7 +608,7 @@ export function AiWorkspace() {
               className="absolute inset-0 z-10 bg-black/20 xl:hidden"
             />
             <aside
-              aria-label="Answer panel"
+              aria-label={tr("Answer panel")}
               className="absolute inset-y-0 right-0 z-20 w-[min(26rem,92vw)] shrink-0 border-l border-border xl:static xl:z-auto"
             >
               <AiRightPane
@@ -680,14 +686,16 @@ function Landing({
 }) {
   const hour = new Date().getHours();
   const part =
-    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    hour < 12 ? tr("Good morning") : hour < 18 ? tr("Good afternoon") : tr("Good evening");
   // First name only. "Good afternoon, Blake" is a greeting; "Good afternoon,
   // Blake Asaah Tom" is a mail merge.
   const first = (name || "").trim().split(/\s+/)[0];
 
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-8">
-      <div className="w-full max-w-reading">
+    // `my-auto` on the child, not `items-center` here: centred content taller than
+    // a phone's screen is cut at the top, where no scrolling reaches it.
+    <div className="flex min-h-0 flex-1 justify-center overflow-y-auto px-4 py-8">
+      <div className="my-auto w-full max-w-reading">
         <div className="mb-5 flex flex-col items-center text-center">
           <span
             aria-hidden
@@ -700,7 +708,7 @@ function Landing({
             {first ? `, ${first}` : ""}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Ask about receivables, operations files, costing or procurement.
+            {tr("Ask about receivables, operations files, costing or procurement.")}
           </p>
         </div>
 
@@ -711,11 +719,11 @@ function Landing({
           onValueChange={onComposerChange}
           onSend={onSend}
           busy={busy}
-          placeholder="Ask Praxis anything…"
+          placeholder={tr("Ask Praxis anything…")}
         />
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {DESK_STARTERS.map((s) => (
+          {DESK_STARTERS.map(starterWords).map((s) => (
             <button
               key={s.prompt}
               type="button"
@@ -733,7 +741,7 @@ function Landing({
         </div>
 
         <p className="micro mt-5 text-center text-muted-foreground">
-          Praxis acts with your permissions only. Changes always ask first.
+          {tr("Praxis acts with your permissions only. Changes always ask first.")}
         </p>
       </div>
     </div>

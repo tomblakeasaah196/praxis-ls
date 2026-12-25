@@ -14,97 +14,77 @@
  * the sell fields are gone.
  */
 "use strict";
+const { rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
+
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
 
 /**
+ * One line's amounts, whole in the sheet's currency (`decimals`): its cost, its
+ * VAT and the cash it commits us to. Everything else on the sheet adds these
+ * up, so the lines, the VAT and the total agree on the page (E2E-83).
+ *
+ * VAT is the line's own tax code's (`tax_rate_percent`, joined by the repo). A
+ * line with no tax code carries none. A débours can never carry a code (DB
+ * rule): it carries the supplier's VAT, as an amount.
+ *
+ * The SQL twin is `costing.repo.lineAmountsSql`; the two must not drift.
+ */
+function lineAmounts(l = {}, decimals) {
+  const net = round(num(l.qty) * num(l.unit_cost), decimals);
+  const vat = l.is_disbursement
+    ? round(l.upstream_vat_amount, decimals)
+    : percentOf(net, l.tax_rate_percent, decimals);
+  return { net, vat, ttc: sumOf([net, vat], decimals) };
+}
+
+/**
  * lines → { service_cost, disbursement_total, total_ht, vat_total, total_ttc }.
  *
- * VAT is per line from the line's own tax code rate (`tax_rate_percent`,
- * joined by the repo). A line with no tax code carries no VAT; débours can
- * never carry one (DB rule). Nothing here reads a hardcoded rate.
+ * 12768: the supplier's VAT on a débours is BUDGETED, so it counts toward the
+ * sheet's VAT and TTC. A costing is a cash budget, not a fiscal invoice: the
+ * VAT we hand the carrier is money we will spend, and the budget says so.
  */
-function computeCosting(lines) {
-  let serviceCost = 0;
-  let disbursementTotal = 0;
-  let serviceVat = 0;
-  let debVat = 0;
-  for (const l of lines) {
-    const amt = num(l.qty) * num(l.unit_cost);
-    if (l.is_disbursement) {
-      disbursementTotal += amt;
-      // 12768: the supplier's VAT on a débours is now BUDGETED — it counts
-      // toward the sheet's VAT and TTC. A costing is a cash budget, not a
-      // fiscal invoice, so the VAT we hand the carrier is money we will spend,
-      // and the budget says so. It is stored as an amount (derived from the
-      // line's own rate on save, or typed for the rare bill that is not a clean
-      // rate) and the (PT) tag plus a remarks line keep it legible as a
-      // pass-through rather than our own output tax.
-      debVat += num(l.upstream_vat_amount);
-    } else {
-      serviceCost += amt;
-      serviceVat += amt * (num(l.tax_rate_percent) / 100);
-    }
-  }
-  serviceCost = round2(serviceCost);
-  disbursementTotal = round2(disbursementTotal);
-  const upstream = round2(debVat);
-  const vatTotal = round2(round2(serviceVat) + upstream);
-  const totalHt = round2(serviceCost + disbursementTotal);
+function computeCosting(lines, decimals) {
+  const priced = lines.map((l) => ({ ...lineAmounts(l, decimals), passedOn: Boolean(l.is_disbursement) }));
+  const sum = (key, keep = () => true) => sumOf(priced.filter(keep).map((l) => l[key]), decimals);
+  const passedOn = (l) => l.passedOn;
   return {
-    service_cost: serviceCost,
-    disbursement_total: disbursementTotal,
+    service_cost: sum("net", (l) => !l.passedOn),
+    disbursement_total: sum("net", passedOn),
     // The legacy footer, by its three names: Subtotal (HT) / VAT / Total Estimate.
-    total_ht: totalHt,
-    vat_total: vatTotal,
-    total_ttc: round2(totalHt + vatTotal),
+    total_ht: sum("net"),
+    vat_total: sum("vat"),
+    total_ttc: sum("ttc"),
     // Kept for readers that summed the old shape; same value as total_ht.
-    total_cost: totalHt,
+    total_cost: sum("net"),
     // A MEMO now, not an exclusion (12768): how much of vat_total is the
-    // supplier's VAT on débours (PT). It IS inside vat_total — this only names
-    // the part, so the sheet and the PDF can show "of which on débours".
-    upstream_vat_total: upstream,
+    // supplier's VAT on débours. It IS inside vat_total: this only names the
+    // part, so the sheet and the PDF can show "of which on débours".
+    upstream_vat_total: sum("vat", passedOn),
   };
 }
 
 /**
  * ONE line's TTC — the cash that line commits us to, and therefore the BUDGET a
- * cash request draws down against it (12771).
- *
- * TTC, not HT, and the reason is `computeCosting`'s own: a costing is a cash
- * budget, so the VAT we hand the carrier is money we will spend. A service
- * line's VAT comes from its tax code; a débours carries the supplier's own VAT
- * as a stored amount and can never carry a tax code (the DB refuses one).
- *
- * ROUNDED PER LINE, on purpose. `computeCosting` rounds the VAT of every
- * service line ONCE, at the foot; this rounds each line on its own, because a
- * budget line has to be a stable number that a claim can be compared against
- * and a person can read. On a sheet with many taxed service lines the two can
- * therefore differ by a sub-unit — never more — and the ledger says so rather
- * than pretending the footer and the line set are the same arithmetic.
- *
- * The SQL in `costing.repo.budgetForCosting` computes exactly this expression;
- * the two must not drift.
+ * cash request draws down against it (12771). TTC, not HT, for
+ * `computeCosting`'s own reason: the VAT we hand the carrier is money we will
+ * spend.
  */
-function lineTtc(l = {}) {
-  const net = num(l.qty) * num(l.unit_cost);
-  const vat = l.is_disbursement
-    ? num(l.upstream_vat_amount)
-    : net * (num(l.tax_rate_percent) / 100);
-  return round2(net + vat);
-}
+const lineTtc = (l, decimals) => lineAmounts(l, decimals).ttc;
 
 /**
- * total_ttc expressed in XAF at THIS sheet's own rate.
+ * total_ttc expressed in XAF at THIS sheet's own rate, as the franc is written
+ * (`decimals`).
  *
  * The only figure any cross-costing sum may use. Summing `total_ttc` across
  * sheets adds a USD number to an XAF one, which is what the 360 did before
  * 12766 while the service-type rollup grouped by currency and got a different
  * answer for the same money.
  */
-function toXaf(totalTtc, exchangeRateToXaf) {
+function toXaf(totalTtc, exchangeRateToXaf, decimals) {
   const rate = Number(exchangeRateToXaf);
-  return round2(num(totalTtc) * (Number.isFinite(rate) && rate > 0 ? rate : 1));
+  return round(num(totalTtc) * (Number.isFinite(rate) && rate > 0 ? rate : 1), decimals);
 }
 
 /** Budget (costing) vs actual (cost_entry sum) reconciliation for a dossier. */
@@ -130,7 +110,7 @@ function reconcile(budgetTotalCost, actualTotal) {
  * not survive `replaceLines` (delete + re-insert), so diffing on it would
  * report every line as removed-and-added on every save.
  */
-function snapshotLines(lines = []) {
+function snapshotLines(lines = [], decimals) {
   return lines.map((l) => ({
     key: lineKey(l),
     dictionary_item_id: l.dictionary_item_id || null,
@@ -139,7 +119,7 @@ function snapshotLines(lines = []) {
     qty: num(l.qty),
     unit_cost: num(l.unit_cost),
     is_disbursement: l.is_disbursement === true,
-    amount: round2(num(l.qty) * num(l.unit_cost)),
+    amount: lineAmounts(l, decimals).net,
   }));
 }
 
@@ -173,6 +153,7 @@ function lineKey(l = {}) {
  *
  * @param {Array} before snapshot lines (from `snapshotLines`)
  * @param {Array} after  the sheet's current lines
+ * @param {number} decimals the sheet's currency's own
  * @returns {{added, changed, removed, unchanged_count, delta_ht, before_ht, after_ht, has_changes}}
  */
 /**
@@ -217,9 +198,9 @@ function planLineWrites(prior = [], lines = []) {
   return { writes, keptIds, dropped: [...pool.values()].flat() };
 }
 
-function diffLines(before = [], after = []) {
+function diffLines(before = [], after = [], decimals) {
   const prior = new Map((before || []).map((l) => [l.key || lineKey(l), l]));
-  const now = snapshotLines(after || []);
+  const now = snapshotLines(after || [], decimals);
 
   const added = [];
   const changed = [];
@@ -232,7 +213,7 @@ function diffLines(before = [], after = []) {
       continue;
     }
     prior.delete(line.key);
-    const wasAmount = round2(num(was.amount));
+    const wasAmount = round(was.amount, decimals);
     // Quantity and unit cost are compared through the amount they produce: a
     // line re-keyed from 1 × 800,000 to 2 × 400,000 costs the same and is not
     // the change an approver is looking for.
@@ -253,11 +234,11 @@ function diffLines(before = [], after = []) {
   // this one.
   const removed = [...prior.values()].map((l) => ({
     ...l,
-    delta: round2(-num(l.amount)),
+    delta: round(-num(l.amount), decimals),
   }));
 
-  const beforeHt = round2((before || []).reduce((s, l) => s + num(l.amount), 0));
-  const afterHt = round2(now.reduce((s, l) => s + l.amount, 0));
+  const beforeHt = sumOf((before || []).map((l) => l.amount), decimals);
+  const afterHt = sumOf(now.map((l) => l.amount), decimals);
 
   return {
     added,
@@ -450,7 +431,7 @@ function approvalBoxes({ status, unlocked_at: unlockedAt = null, tasks = [], ste
 
 module.exports = {
   approvalBoxes, lastRun,
-  computeCosting, lineTtc, summariseBudget, reconcile, toXaf,
+  computeCosting, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
   snapshotLines, diffLines, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 };

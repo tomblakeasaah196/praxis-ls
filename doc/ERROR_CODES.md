@@ -272,6 +272,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COUNT_SHEET_DISAGREES` | 422 | — |
 | `CREDENTIAL_TAKEN` | 409 | — |
 | `CREDIT_ABOVE_INVOICE` | — | — |
+| `CSAT_RESOLVED_ONLY` | 422 | — |
 | `CURRENCY_DECIMALS_LOCKED` | 409 | — |
 | `CURRENCY_IN_USE` | — | — |
 | `CURRENCY_MISMATCH` | 422 | — |
@@ -355,6 +356,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EVIDENCE_REQUIRED` | — | — |
 | `EXISTS` | 409 | — |
 | `EXTERNAL_SIGNING_OFF` | — | — |
+| `FAMILY_PRICE_REFUSED` | 422 | — |
 | `FEATURE_DISABLED` | 403 | — |
 | `FIELD_NOT_WRITABLE` | — | — |
 | `FILES_TOO_LARGE` | 413 | — |
@@ -371,7 +373,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FX_RATE_MISSING` | 422 | — |
 | `GENERATION_UNAVAILABLE` | 502 | — |
 | `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
-| `GL_POST_FAILED` | 422, 500 | — |
+| `GL_POST_FAILED` | 422 | — |
 | `GONE` | 410 | — |
 | `GOOGLE_AUTH_FAILED` | 502 | — |
 | `GOOGLE_BAD_CLIENT` | 502 | — |
@@ -511,7 +513,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MEMBER_TAKEN` | 422 | — |
 | `MERGE_SAME_RECORD` | 422 | — |
 | `MESSAGE_NOT_FOUND` | 404 | — |
-| `METHOD_FIELDS_REQUIRED` | — | — |
+| `METHOD_FIELDS_REQUIRED` | 422 | — |
 | `METHOD_NOT_ALLOWED` | — | — |
 | `METHOD_REQUIRED` | — | — |
 | `MILESTONE_MISMATCH` | 422 | — |
@@ -731,7 +733,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_CLAIMED` | — | — |
 | `OVER_DISBURSED` | 422 | — |
 | `OVER_PAID` | 422 | — |
-| `OVER_PRINCIPAL` | 422 | — |
+| `OVER_PRINCIPAL` | — | — |
 | `OVER_REQUESTED` | 422 | — |
 | `OVER_RETIRED` | 422 | — |
 | `OVER_SPENT` | — | — |

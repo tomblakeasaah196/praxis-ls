@@ -3,9 +3,13 @@
  * Account-determination against the KB's own worked numbers:
  *  - §8.3/§24 ACME final invoice (services + 19.25% VAT + débours recovery)
  *  - §8.5 ordinary supplier invoice (expense + recoverable input VAT)
+ *  - E2E-83: every leg whole in the document's currency, francs for XAF
  * Pure, no DB.
  */
-const { compute } = require("../../src/services/accounting/determination");
+const determination = require("../../src/services/accounting/determination");
+
+/** Documents in francs, unless they say otherwise. */
+const compute = (doc) => determination.compute({ decimals: 0, ...doc });
 
 const sum = (lines, side) =>
   Math.round(lines.reduce((a, l) => a + l[side], 0) * 100) / 100;
@@ -194,5 +198,38 @@ describe("determination — resolve (DB wiring, mocked client)", () => {
       "Line #E002 Bank Charges has no Sale rule, so it cannot be posted on this document. Add a Sale rule to it in the Financial Dictionary.",
     );
     expect(err.message).not.toContain("x-uuid");
+  });
+});
+
+describe("determination: whole in the document's currency (E2E-83)", () => {
+  const sale = (amounts, over = {}) =>
+    compute({
+      context: "sale",
+      counterpartAccount: "4111",
+      resolvedLines: amounts.map((amount) => ({ amount, creditAccount: "7061", taxRate: 19.25, taxCreditAccount: "4432", taxCodeId: "tva" })),
+      ...over,
+    });
+
+  it("19.25% of 475,000 is 91,438 francs, in the entry as on the page (owner, 24/12/2026)", () => {
+    const { lines, totals } = sale([475000]);
+    expect(totals).toEqual({ subtotal_ht: 475000, tax_total: 91438, disbursement_total: 0, total: 566438 });
+    expect(lines.map((l) => l.debit || l.credit)).toEqual([566438, 475000, 91438]);
+  });
+
+  it("the VAT is rounded line by line, so the total is what the lines add up to", () => {
+    // 19.25% of 333,333 is 64,166.60: three times 64,167 is 192,501, where the VAT on the sum would be 192,500.
+    const { lines, totals } = sale([333333, 333333, 333333]);
+    expect(totals.tax_total).toBe(192501);
+    expect(totals.total).toBe(1192500);
+    expect(sum(lines, "debit")).toBe(sum(lines, "credit"));
+  });
+
+  it("a document in euros keeps its cents", () => {
+    const { totals } = sale([100.1, 0.33], { currency: "EUR", decimals: 2 });
+    expect(totals).toEqual({ subtotal_ht: 100.43, tax_total: 19.33, disbursement_total: 0, total: 119.76 });
+  });
+
+  it("the decimals are never guessed: a caller that forgets them is told, and nothing is posted in cents", () => {
+    expect(() => determination.compute({ context: "sale", counterpartAccount: "4111", resolvedLines: [{ amount: 1, creditAccount: "7061" }] })).toThrow(/decimals of its currency/);
   });
 });

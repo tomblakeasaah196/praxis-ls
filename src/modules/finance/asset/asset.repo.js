@@ -7,6 +7,12 @@ const { insertOne, getById, page, updateOne } = require("../../../shared/db/quer
 const insert = (client, data) => insertOne(client, "asset", data);
 const findById = (client, id) => getById(client, "asset", "asset_id", id);
 
+/** The asset, held until the caller's transaction ends. */
+async function lockById(client, id) {
+  const { rows } = await client.query("SELECT * FROM asset WHERE asset_id = $1 FOR UPDATE", [id]);
+  return rows[0] || null;
+}
+
 async function update(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
@@ -46,10 +52,10 @@ async function scheduleRow(client, assetId, periodCode) {
   return rows[0] || null;
 }
 
-async function markPosted(client, depreciationId, entryId) {
+async function markPosted(client, depreciationId, { entryId, amount }) {
   const { rows } = await client.query(
-    "UPDATE depreciation_schedule SET posted = true, entry_id = $2 WHERE depreciation_id = $1 RETURNING *",
-    [depreciationId, entryId],
+    "UPDATE depreciation_schedule SET posted = true, entry_id = $2, amount = $3 WHERE depreciation_id = $1 RETURNING *",
+    [depreciationId, entryId, amount],
   );
   return rows[0] || null;
 }
@@ -63,4 +69,4 @@ async function accumulatedPosted(client, assetId) {
   return Number(rows[0].acc || 0);
 }
 
-module.exports = { insert, findById, update, list, insertScheduleRow, listSchedule, scheduleRow, markPosted, accumulatedPosted };
+module.exports = { insert, findById, lockById, update, list, insertScheduleRow, listSchedule, scheduleRow, markPosted, accumulatedPosted };

@@ -5,7 +5,7 @@
 import * as React from "react";
 import { mentionDetect } from "@praxis/shared";
 import { cn } from "@/lib/cn";
-import { useMentionContext, type MentionContextValue, type MentionPerson } from "./mention-model";
+import { everyoneMention, useMentionContext, type MentionContextValue, type MentionPerson } from "./mention-model";
 
 /**
  * One run of text as plain pieces and name chips, against the conversation's
@@ -76,7 +76,7 @@ function MentionChip({
   }
   return (
     <span data-mention={marker} data-mention-me={me ? "true" : undefined} className={className}>
-      {mention.raw}
+      {mention.all ? everyoneMention() : mention.raw}
     </span>
   );
 }

@@ -6,6 +6,8 @@
  */
 import type { PayloadSchema } from "@praxis/shared/rules/ai-payload-check";
 import { tenant, downloadPost } from "./api-client";
+import { screenLang, tr } from "./i18n";
+import { serverWords } from "./server-words";
 
 /** One selectable option for a reference dropdown, sourced from a list-read. */
 export type AiOption = { value: unknown; label: string };
@@ -126,6 +128,8 @@ export type AiChart = {
   partial?: boolean;
 };
 export type AiColumnType = "text" | "number" | "date" | "datetime" | "boolean" | "json" | "id";
+/** What the page shows for a table's headings and statuses, so the file made from it says the same. */
+export type AiFileWords = { language?: "fr"; columns?: Record<string, string>; values?: Record<string, string> };
 export type AiVisualTable = {
   n: number;
   title: string;
@@ -371,16 +375,16 @@ export function classifyAiFailure(input: {
   if (input.error !== undefined && input.error !== null) {
     const message =
       input.error instanceof DOMException && input.error.name === "TimeoutError"
-        ? "The assistant took too long to answer."
+        ? tr("The assistant took too long to answer.")
         : input.error instanceof Error
-          ? input.error.message
-          : String(input.error);
+          ? serverWords(input.error.message)
+          : serverWords(String(input.error));
     return { kind: "transient", message };
   }
   // A governance refusal is a decision, not a fault: the answer already says so.
   if (input.blocked) return null;
   if (input.completed && !input.provider) {
-    return { kind: "provider", message: PROVIDER_ADVICE };
+    return { kind: "provider", message: tr(PROVIDER_ADVICE) };
   }
   return null;
 }
@@ -627,11 +631,12 @@ export const submitAiFeedback = (feedback: {
  * server reads the table again with the person's current rights (up to 25,000
  * rows), so the file can hold far more than the 200 the Table page shows.
  */
-export async function downloadAnswerTable(messageId: string, n: number, title?: string): Promise<void> {
-  const safe = (title || "praxis-ai").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "praxis-ai";
+export async function downloadAnswerTable(messageId: string, n: number, title?: string, words: AiFileWords = {}): Promise<void> {
+  // Accents come off before the rest: "Créances" is creances, not cr-ances.
+  const safe = (title || "praxis-ai").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "praxis-ai";
   await downloadPost(
     `/tenant/ai/answers/${encodeURIComponent(messageId)}/tables/${n}/export`,
-    {},
+    words.language === "fr" && title ? { ...words, title } : words,
     // @date-format:filename ISO day in a filename: "/" is not legal there, and ISO sorts.
     `${safe}-${new Date().toISOString().slice(0, 10)}.xlsx`,
   );
@@ -649,6 +654,7 @@ export async function downloadAiDocument(args: {
   messageId?: string | null;
   format: "docx" | "pdf";
   filename: string;
+  words?: AiFileWords;
 }): Promise<void> {
   await downloadPost(
     "/tenant/ai/export/document",
@@ -657,6 +663,7 @@ export async function downloadAiDocument(args: {
       markdown: args.markdown,
       format: args.format,
       ...(args.messageId ? { message_id: args.messageId } : {}),
+      ...args.words,
     },
     args.filename,
   );
@@ -668,7 +675,7 @@ export async function downloadAiTables(
 ): Promise<void> {
   await downloadPost(
     "/tenant/ai/export/tables",
-    { tables },
+    screenLang() === "fr" ? { tables, language: "fr" } : { tables },
     filename || `praxis-ai-${new Date().toISOString().slice(0, 10)}.xlsx`,
   );
 }

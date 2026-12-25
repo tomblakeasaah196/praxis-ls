@@ -50,6 +50,10 @@ const hrQueries = () => require("../hr_query/hr_query.service");
  * correction or a manager's waiver can still change it. Stating it as a fact at
  * 08:40 and then charging something different is how a system loses the benefit
  * of having asked early.
+ *
+ * Stored in English, and said in the reader's language on their screens, which
+ * recognise these sentences one by one: a change here is a change in
+ * client/src/features/hr/written-by-praxis.ts and its test.
  */
 function composeQuery({ rule, workDate, minutesLate = null, expectedStart = null, deduction = 0, absent = false, settled = false }) {
   const day = dayFirst(workDate);

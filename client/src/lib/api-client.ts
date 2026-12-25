@@ -814,8 +814,8 @@ export const platform = <T = unknown>(p: string, o?: Opts) =>
   api<T>(`/platform${p}`, o);
 
 /** A failed file request, named and reported like any other call (5xx only). */
-function fileFailure(code: string, message: string, res: Response, method: string, path: string): ApiError {
-  const e = new ApiError(code, message || tv("Request failed (status {{status}})", { status: res.status }), res.status);
+function fileFailure(code: string, message: string, res: Response, method: string, path: string, fields?: FieldErrors): ApiError {
+  const e = new ApiError(code, message || tv("Request failed (status {{status}})", { status: res.status }), res.status, fields);
   e.method = method;
   e.path = path;
   e.requestId = res.headers.get("X-Request-Id") || undefined;
@@ -907,15 +907,25 @@ export async function fetchObjectUrl(path: string, signal?: AbortSignal): Promis
  * See `features/comms/chat/clip-source.ts`, which sniffs the container.
  */
 export async function fetchBlob(path: string, signal?: AbortSignal, body?: unknown): Promise<Blob> {
-  const h = new Headers();
   const method = body === undefined ? "GET" : "POST";
-  if (body !== undefined) h.set("Content-Type", "application/json");
-  h.set("X-Praxis-Env", tokenStore.getEnv());
-  const t = tokenStore.getAccess();
-  if (t) h.set("Authorization", `Bearer ${t}`);
-  const res = await send(`/api${path}`, { method, headers: h, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const ask = () => {
+    const h = new Headers();
+    if (body !== undefined) h.set("Content-Type", "application/json");
+    h.set("X-Praxis-Env", tokenStore.getEnv());
+    const t = tokenStore.getAccess();
+    if (t) h.set("Authorization", `Bearer ${t}`);
+    return send(`/api${path}`, { method, headers: h, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  };
+  let res = await ask();
+  // As `download`: a preview opened after a long spell of typing has a token
+  // that ran out meanwhile.
+  if (res.status === 401 && (await tryRefresh())) res = await ask();
   if (!res.ok) {
-    throw fileFailure("FETCH_FAILED", res.statusText || tr("Could not load that file"), res, method, path);
+    // What the server says is wrong with a page made from unsaved work is the
+    // one thing its writer can act on.
+    const said = await res.json().catch(() => null /* @silent:parse, a file route may answer without words */);
+    const { code, message, fields } = (said && said.error) || {};
+    throw fileFailure(code || "FETCH_FAILED", message || res.statusText || tr("Could not load that file"), res, method, path, fields);
   }
   return readBody(() => res.blob());
 }

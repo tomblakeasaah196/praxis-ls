@@ -7,8 +7,8 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { localName, tr, tv } from "@/lib/i18n";
-import { recordKind, recordLabel } from "@/lib/record-label";
+import { tr } from "@/lib/i18n";
+import { approvalName } from "@/lib/record-label";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -17,15 +17,15 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt, enumLabel, humanizeRef } from "@/lib/format";
+import { money, num, dateFmt, enumLabel } from "@/lib/format";
 import { RowActions } from "@/components/ui/row-actions";
+import { approvalRecord } from "./approval-words";
 import { useDecideApproval, type DecideAction } from "./use-decide-approval";
 import { AccessLink } from "@/components/ui/access-link";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { useCan } from "@/lib/route-access";
 import { entityRoute } from "@praxis/shared";
 import { LeaveRequestDialog } from "@/features/hr/leave-request-dialog";
-import { daysText, leaveKindLabel, periodText } from "@/features/hr/leave-model";
 
 type ApprovalTask = {
   approval_task_id?: string;
@@ -64,39 +64,8 @@ type ApprovalTask = {
    *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
   entity_label?: string | null;
 };
-/** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). */
-function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
-  if (r.leave_employee) {
-    // The type and the number of days, not only the word Leave (TIM-18).
-    const kind = (r.leave_kind || "leave") === "leave" && r.leave_type ? tr(r.leave_type) : leaveKindLabel(r.leave_kind);
-    // "from 03/07/2026 to 05/07/2026": words, never a dash (Control audit A-08).
-    const dates = periodText(r.leave_starts, r.leave_ends);
-    const days = Number(r.leave_days) > 0 ? daysText(r.leave_days) : "";
-    return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
-  }
-  // A master-data change names the record and the change (audit A-05).
-  if (r.subject) return { title: localName(r.subject, r.subject_fr), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
-  const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
-  if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
-  return { title: refTitle(r.entity_ref), sub: raised };
-}
-
 /** A leave or mission request opens in its own dialog; an advance has a screen. */
 const opensHere = (r: ApprovalTask) => Boolean(r.leave_employee) && r.leave_kind !== "salary_advance" && !r.decided_on_record;
-
-/**
- * A record's type and its own reference, never a piece of its id (E2E-24):
- * "Costing b9ed1e9e" told nobody which costing. A reference that is a
- * number or code ("dossier:SLAS-OPS-2026-0001") is kept; an id is not, and the
- * row's link opens the record itself.
- */
-function refTitle(ref?: string | null): string {
-  if (!ref) return "";
-  const i = ref.indexOf(":");
-  const id = i === -1 ? "" : ref.slice(i + 1);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) return humanizeRef(ref);
-  return recordKind(ref);
-}
 
 export function ApprovalsPage() {
   const { rows, error, loading, reload } = useList<ApprovalTask>(
@@ -141,7 +110,7 @@ export function ApprovalsPage() {
       key: "entity_ref",
       label: tr("Item"),
       render: (r) => {
-        const { title, sub } = entityLabel(r);
+        const { title, sub } = approvalRecord(r);
         // The item's name opens the record being approved, for whoever may
         // open it; for anyone else the words stay and the link goes.
         const target = entityRoute.linkFor(r.entity_ref ?? null);
@@ -169,7 +138,7 @@ export function ApprovalsPage() {
       key: "workflow",
       label: tr("Approval Chain"),
       render: (r) => (
-        <span className="text-muted-foreground">{r.workflow_name ? tr(r.workflow_name) : ""}</span>
+        <span className="text-muted-foreground">{approvalName(r.workflow_name)}</span>
       ),
     },
     {

@@ -374,7 +374,7 @@ rule, or no invoice can carry it.
 Changing a line's **Direction** gives it a new code, and asks first: its old number is given back. Making a
 line an **Overhead / Admin** one takes it off the services that offer it, and asks first too. A deactivated
 line is no longer offered on new documents; documents that already carry it keep it. If a new line of a
-costing sheet or an invoice still names it, saving is refused and the message says which line to use instead.
+costing sheet, a quotation or an invoice still names it, saving is refused and the message says which line to use instead.
 
 #### Messages You May See
 

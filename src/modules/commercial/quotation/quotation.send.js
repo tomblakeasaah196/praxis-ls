@@ -289,17 +289,9 @@ async function revise(client, { id, actor = {} }) {
       // The worksheet travels; the approval does not: a revision is approved again.
       notes: before.notes || null, terms: before.terms || null, payment_terms_days: before.payment_terms_days ?? null,
       family_billing: JSON.stringify(before.family_billing || {}),
+      family_prices: JSON.stringify(before.family_prices || {}),
     });
-    const lines = await repo.listLines(client, id);
-    for (const l of lines) {
-      await repo.insertLine(client, {
-        quotation_id: copy.quotation_id, dictionary_item_id: l.dictionary_item_id || null, label: l.label, qty: l.qty,
-        unit_price: l.unit_price, unit_cost: l.unit_cost ?? null, supplier_vat_amount: l.supplier_vat_amount ?? null,
-        is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
-        container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading || null, line_no: l.line_no,
-      });
-    }
-    await repo.update(client, copy.quotation_id, { total_ht: before.total_ht, total_ttc: before.total_ttc });
+    await service().writeLines(client, copy.quotation_id, await repo.listLines(client, id), { currency: before.currency });
     await quotationSections.write(client, copy.quotation_id, await quotationSections.read(client, id));
     await emitEvent(client, {
       eventTypeKey: events.REVISED, moduleKey: events.MODULE, entityRef: ref(copy.quotation_id), actorUserId: actor.user_id || null,

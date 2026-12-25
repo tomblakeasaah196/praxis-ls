@@ -24,6 +24,7 @@ import * as React from "react";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { percentFmt } from "@/lib/format";
 import { openBlob, saveBlob } from "@/lib/save-blob";
 import { Button } from "@/components/ui/button";
 import { ChevronIcon, PlusIcon } from "@/components/ui/icons";
@@ -293,7 +294,7 @@ export const PdfPages = React.forwardRef<
           >
             <span aria-hidden className="text-base leading-none">−</span>
           </button>
-          <span className="num w-10 text-center text-[13px] text-muted-foreground">{doc ? `${percent}%` : ""}</span>
+          <span className="num w-12 text-center text-[13px] text-muted-foreground">{doc ? percentFmt(percent) : ""}</span>
           <button
             type="button"
             className={tool}

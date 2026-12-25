@@ -6,6 +6,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./smart_receivables.repo");
 const events = require("./smart_receivables.events");
 const { ageingBuckets, planAllocation, dunningFor, daysOverdue, round2 } = require("./smart_receivables.rules");
@@ -16,6 +17,7 @@ const { lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
 const { getSetting } = require("../../../shared/config/settings");
 const { accountFor } = require("../../../shared/config/finance-accounts");
+const { decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
@@ -31,9 +33,14 @@ const ref = (id) => "payment_receipt:" + id;
  */
 const CASH_ROLE = { CASH: "cash", MOBILE_MONEY: "treasury", BANK: "treasury", CHEQUE: "treasury" };
 
-async function createDraft(client, { clientId = null, method = "BANK", treasuryAccountId = null, amount, receivedOn, actor = {} }) {
-  if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
+const nothingPaid = () => new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
+
+async function createDraft(client, { clientId = null, method = "BANK", treasuryAccountId = null, amount: typed, receivedOn, actor = {} }) {
+  if (!(Number(typed) > 0)) throw nothingPaid();
   partyAccounting.assertParty("client", clientId);
+  const owed = await repo.openInvoices(client, { clientId });
+  const amount = round(typed, await decimalsSettling(client, null, owed.map((i) => i.outstanding)));
+  if (!(amount > 0)) throw nothingPaid();
   await client.query("BEGIN");
   try {
     const receipt = await repo.insertReceipt(client, {
@@ -203,7 +210,7 @@ async function get(client, id) {
 
 /** One page of receipts plus the filter total, for `X-Total-Count`. */
 const listPaged = (client, q) =>
-  repo.listReceipts(client, { clientId: q.client_id, limit: q.limit, offset: q.offset, q: q.q });
+  repo.listReceipts(client, { clientId: q.client_id, limit: q.limit, offset: q.offset, q: q.q, month: q.month });
 
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, q) => (await listPaged(client, q)).rows;

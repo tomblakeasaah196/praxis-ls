@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import { Input } from "@/components/ui/input";
-import { groupedAmount, plainAmount, plainMeasure } from "@/lib/amount";
+import { groupedAmount, plainAmount, plainMeasure, roundedAmount } from "@/lib/amount";
 import { useSelectOnEntry } from "@/lib/use-select-on-entry";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
@@ -14,9 +14,12 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChan
   /** It is a weight, a volume or a count, not money: three decimals, and a point
    *  is always a decimal point (12.345 m³). */
   measure?: boolean;
+  /** An amount of money, with its currency's decimals (`useDecimalsOf`): it is
+   *  rounded to them once the box is left, as the server rounds it. */
+  decimals?: number;
 };
 
-export function AmountInput({ value, onChange, onFocus, onBlur, measure, ...rest }: Props) {
+export function AmountInput({ value, onChange, onFocus, onBlur, measure, decimals, ...rest }: Props) {
   // What is on screen while the field has the caret. Null when it does not:
   // the grouped amount is drawn from the value then.
   const [typing, setTyping] = React.useState<string | null>(null);
@@ -39,6 +42,8 @@ export function AmountInput({ value, onChange, onFocus, onBlur, measure, ...rest
       }}
       onBlur={(e) => {
         setTyping(null);
+        const kept = decimals === undefined ? value : roundedAmount(value, decimals);
+        if (kept !== value) onChange(kept);
         onBlur?.(e);
       }}
     />

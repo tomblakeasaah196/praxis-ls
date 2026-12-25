@@ -31,7 +31,8 @@ function period(params, { from = null, to = null, entityId = null }) {
 /**
  * Direct payments: every instalment of a request that did not go out as a
  * cash advance (no régie advance on the payment row), with what the report
- * shows of its request.
+ * shows of its request. `decimals` is what disbursing split it with
+ * (shared/finance/currency-decimals decimalsSettling).
  */
 async function directPayments(client, q = {}) {
   const params = [];
@@ -40,11 +41,16 @@ async function directPayments(client, q = {}) {
     `SELECT p.cash_request_payment_id, p.amount::numeric AS amount, je.entry_date AS paid_on, p.entry_id,
             je.entity_id, p.treasury_account_id, ta.label AS treasury_account_label,
             c.cash_request_id, c.doc_number, c.source_kind, c.source_id, c.origin, c.beneficiary,
+            CASE WHEN c.amount = ROUND(c.amount, cur.decimals) THEN cur.decimals ELSE 2 END::int AS decimals,
+            (SELECT COALESCE(SUM(e.amount), 0) FROM cash_request_payment e
+              WHERE e.cash_request_id = p.cash_request_id
+                AND (e.created_at, e.cash_request_payment_id) < (p.created_at, p.cash_request_payment_id))::numeric AS paid_before,
             COALESCE(c.dossier_id, si.dossier_id, po.dossier_id) AS dossier_id,
             d.ref AS dossier_ref, oe.category AS legacy_category
        FROM cash_request_payment p
        JOIN journal_entry je ON je.entry_id = p.entry_id
        JOIN cash_request c ON c.cash_request_id = p.cash_request_id
+       LEFT JOIN currency cur ON cur.code = COALESCE(c.currency, 'XAF')
        LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
        -- A supplier invoice for a file's purchase order is the file's spend (§6.2).
        LEFT JOIN supplier_invoice si ON c.source_kind = 'SUPPLIER_INVOICE' AND si.supplier_invoice_id = c.source_id

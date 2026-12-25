@@ -2,7 +2,7 @@
   "schema": 1,
   "slug": "pa2-the-praxis-ai-page",
   "title": {
-    "fr": "Praxis AI, partie 2 : la page Praxis AI, les brouillons et les modifications",
+    "fr": "IA Praxis, partie 2 : la page de l'IA Praxis, les brouillons et les modifications",
     "en": "Praxis AI, Part 2: The Praxis AI Page"
   },
   "series": "Praxis AI",
@@ -32,7 +32,7 @@
     {
       "n": 2,
       "title": {
-        "fr": "La page Praxis AI",
+        "fr": "La page de l'IA Praxis",
         "en": "The Praxis AI page"
       },
       "start": 31.81,

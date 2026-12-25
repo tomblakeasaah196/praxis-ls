@@ -10,7 +10,7 @@
  * the strip steps aside in turn, so End call is never on screen twice
  * (call-view.ts). It sits in the thread's layout flow.
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import { useCall, answer, decline, hangup, setMuted } from "./call-session";
@@ -74,8 +74,8 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
     >
       <div className="flex items-center gap-2">
         {call.recordingEnabled && (
-          <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={tr("Recorded")}>
-            <span className="sr-only">{tr("Recorded")}</span>
+          <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={trc("Recorded", "call")}>
+            <span className="sr-only">{trc("Recorded", "call")}</span>
           </span>
         )}
         <p className="min-w-0 flex-1 truncate text-sm">

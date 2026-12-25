@@ -368,7 +368,7 @@ async function remindToCompleteDraft(c, { clientId, clientName = null, stillRequ
       body: `Still required: ${stillRequired.join(", ")}.${fileRef ? ` Operations file ${fileRef} is open.` : ""}`,
       about: {
         client: clientName, items: stillRequired.map(labelPair),
-        facts: [[["Operations file", "Dossier d'exploitation"], fileRef]],
+        facts: [[["Operations file", "Dossier d'opérations"], fileRef]],
       },
       entityRef: `client:${clientId}`,
       url: `/master/clients?focus=${clientId}`,

@@ -71,6 +71,7 @@ const storedPrefs = {
     towerPins: null,
     kpiPins: null,
     railHintSeen: true,
+    quotationView: null,
   } as ShellPrefs,
 };
 vi.mock("@/lib/preferences", async () => {
@@ -163,6 +164,7 @@ beforeEach(() => {
     towerPins: null,
     kpiPins: null,
     railHintSeen: true,
+    quotationView: null,
   };
   clock = 1_000_000;
   vi.spyOn(Date, "now").mockImplementation(() => clock);

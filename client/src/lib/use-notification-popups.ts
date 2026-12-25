@@ -25,9 +25,9 @@ import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { tenant } from "./api-client";
 import { tr, tv } from "./i18n";
-import { alertOf } from "./server-words";
 import { notificationLink } from "./notification-link";
 import { isConversationOnScreen } from "./open-conversation";
+import { alertOf } from "./server-words";
 import { useCanOpenRoute } from "./route-access";
 import { playOnce, tierFor } from "./notif-sound";
 import type { LiveNotification } from "./use-live-notifications";
@@ -80,7 +80,9 @@ export function useNotificationPopups(
       // colon, never a dash (CLAUDE.md rule six).
       // On one line there: a dot stands between the two an alert may have.
       const said = alertOf(n);
-      const preview = said.body ? tv("{{label}}: {{value}}", { label: said.title, value: said.body.replace(/\n/g, " · ") }) : said.title;
+      const line = said.body.replace(/\n/g, " · ");
+      // One colon to a line: a French headline may already have its own.
+      const preview = !line ? said.title : /\s: /.test(said.title) ? `${said.title}. ${line}` : tv("{{label}}: {{value}}", { label: said.title, value: line });
       toast.info(preview.length > 140 ? `${preview.slice(0, 139)}…` : preview, {
         open: target ? { label: tr("Open"), onOpen: () => openRef.current(target.url) } : undefined,
         duration: tier === "silent" ? 6_000 : 9_000,

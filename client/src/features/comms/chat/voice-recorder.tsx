@@ -221,7 +221,7 @@ export function VoiceRecorder({
   }
 
   return (
-    <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
+    <div data-recording className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
       <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-destructive" />
       <span className="shrink-0 text-sm tabular-nums text-foreground">{clock(elapsed)}</span>
       <LiveBars level={level} />

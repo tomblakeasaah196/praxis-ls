@@ -20,9 +20,12 @@ const OF_TYPE: Record<string, Record<string, string>> = {
   CASH_REQUEST: { SUBMITTED: "To validate", VALIDATED: "To approve", APPROVED: "To disburse" },
 };
 
+/** Requests: in French their status is feminine, « Approuvée », and a costing's is « Approuvé ». */
+const REQUESTS = new Set(["PURCHASE_REQUEST", "CASH_REQUEST"]);
+
 export function statusWords(status: string, docType = ""): string {
   const code = status.toUpperCase();
   const words = OF_TYPE[docType]?.[code] ?? WORDS[code];
   // The lock is how a decided record is kept, not where it stands.
-  return words ? tr(words) : enumLabel(code.replace(/_LOCKED$/, ""));
+  return words ? tr(words) : enumLabel(code.replace(/_LOCKED$/, ""), REQUESTS.has(docType) ? "request" : "state");
 }

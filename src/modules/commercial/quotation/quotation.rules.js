@@ -4,7 +4,8 @@
  * total_ht = Σ what each line bills before our VAT (a charge passed on: its cost
  * and the supplier's VAT, @praxis/shared lineMoney); total_ttc adds VAT on taxed,
  * non-débours lines, each at its own tax code's rate (débours are pass-through,
- * never taxed: KB §6/§23.5).
+ * never taxed: KB §6/§23.5). Every amount is whole in the quotation's currency,
+ * line by line, so the invoice made from it comes to the same total (E2E-83).
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
@@ -20,49 +21,30 @@ function assertTransition(from, to) {
   return true;
 }
 
-const { lineMoney } = require("@praxis/shared");
+const { lineMoney, rounding: { sumOf, percentOf } } = require("@praxis/shared");
 
-const round2 = (n) => Math.round(n * 100) / 100;
-/** What a line bills, in cents. */
-const lineCents = (l) => Math.round(lineMoney.lineAmount({ ...l, qty: l.qty || 1 }) * 100);
+/** What a line bills, before our VAT. */
+const amountOf = (l, decimals) => lineMoney.lineAmount({ ...l, qty: l.qty || 1 }, decimals);
 
 /**
- * computeTotals(lines, vatRatePercent) → { total_ht, vat_total, total_ttc }.
+ * computeTotals(lines, { vatRate, decimals }) → { total_ht, vat_total, total_ttc }.
  *
  * A line is taxed at its own code's rate (`tax_rate_percent`, read beside the
- * line), so an export at 0 % adds nothing. `vatRatePercent` is the company's
- * rate, for a line whose code carries none. It used to tax every coded line at
- * the company's rate: with a 0 % line on the quotation, the VAT printed under
- * the column was not the sum of the column (23/12/2026).
+ * line), so an export at 0 % adds nothing. `vatRate` is the company's, for a
+ * line whose code carries none. `decimals` is the quotation's currency's.
+ *
+ * The VAT is worked out line by line, as the ledger charges it: once on the
+ * sum, it could end a franc away from the invoice's.
  */
-function computeTotals(lines, vatRatePercent = 19.25) {
-  let htC = 0;
-  const taxableC = new Map();
-  (lines || []).forEach((l) => {
-    const lineC = lineCents(l);
-    htC += lineC;
-    if (l.is_disbursement === true || !l.tax_code_id) return;
-    const own = l.tax_rate_percent;
-    const rate = Number(own === null || own === undefined ? vatRatePercent : own) || 0;
-    taxableC.set(rate, (taxableC.get(rate) || 0) + lineC);
-  });
-  const vatC = [...taxableC].reduce((sum, [rate, base]) => sum + Math.round(base * (rate / 100)), 0);
-  return { total_ht: round2(htC / 100), vat_total: round2(vatC / 100), total_ttc: round2((htC + vatC) / 100) };
-}
-
-/**
- * The two halves of `total_ht`: our own services, and what we pay for the
- * client. They are kept apart to the foot of every paper because the first is
- * our revenue and carries VAT, and the second is neither.
- */
-function splitOf(lines) {
-  const sum = (keep) => round2((lines || []).filter(keep).reduce((a, l) => a + lineCents(l), 0) / 100);
-  const passedOn = (l) => l.is_disbursement === true;
-  return {
-    service_ht: sum((l) => !passedOn(l)),
-    disbursement_total: sum(passedOn),
-    supplier_vat_total: round2((lines || []).reduce((a, l) => a + lineMoney.supplierVatOf(l), 0)),
+function computeTotals(lines, { vatRate, decimals }) {
+  const list = lines || [];
+  const vatOf = (l) => {
+    if (l.is_disbursement === true || !l.tax_code_id) return 0;
+    return percentOf(amountOf(l, decimals), l.tax_rate_percent ?? vatRate, decimals);
   };
+  const ht = sumOf(list.map((l) => amountOf(l, decimals)), decimals);
+  const vat = sumOf(list.map(vatOf), decimals);
+  return { total_ht: ht, vat_total: vat, total_ttc: sumOf([ht, vat], decimals) };
 }
 
 /**
@@ -265,7 +247,7 @@ function assertApprovedToSend(row) {
 module.exports = {
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, normaliseFamilyBilling, familyModeOf, assertEditable, assertApprovedToSend,
   marginSettingOf, appliedMargin,
-  NEXT, assertTransition, computeTotals, splitOf, COSTING_QUOTABLE, normaliseFamilyOrder,
+  NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, languageOf,
   assertLanguage, assertOutput, assertParty, languagesOf, pickLanguage, printedKeys, linkState, answerable,
   shareExpiry, workingDaysFrom, isoDay,

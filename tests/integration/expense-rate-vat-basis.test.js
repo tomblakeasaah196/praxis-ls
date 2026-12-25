@@ -89,8 +89,9 @@ d("A rate says whether it includes VAT (14344)", () => {
     expect(unitCost).toBe(60964.36);
     // …so the sheet adds 19,25 % once and lands on the price typed, not 86 695.
     const { computeCosting } = require("../../src/modules/costing/costing/costing.rules");
-    const totals = computeCosting([{ qty: 1, unit_cost: unitCost, tax_rate_percent: 19.25, is_disbursement: false }]);
-    expect(totals.total_ht).toBe(60964.36);
+    const totals = computeCosting([{ qty: 1, unit_cost: unitCost, tax_rate_percent: 19.25, is_disbursement: false }], 0);
+    // In whole francs (E2E-83): 60,964 and 11,736 of VAT.
+    expect(totals.total_ht).toBe(60964);
     expect(totals.total_ttc).toBe(72700);
   });
 

@@ -127,7 +127,7 @@ describe("one language, the AI's own", () => {
   it("speaks French throughout when the answer is French", () => {
     expect(fr.lang).toBe("fr");
     const block = Object.fromEntries(role(fr, "block")[0].rows);
-    expect(block["Préparé par"]).toBe("Ada Okafor avec Praxis AI");
+    expect(block["Préparé par"]).toBe("Ada Okafor avec l'IA Praxis");
     expect(block.Période).toBe("Au 10/12/2026");
     expect(fr.foot.left).toBe("Confidentiel. Usage interne");
     expect(fr.foot.of).toBe("sur");
@@ -140,6 +140,19 @@ describe("one language, the AI's own", () => {
     expect(p).toContain("n’a pas");
     expect(text(role(fr, "para")[1])).toBe("Le taux est de 1,234 et la date 10/12/2026.");
     expect(role(fr, "kpis")[0].items[0].value).toBe("1 250 000,5");
+  });
+
+  it("keeps the apostrophes and the spaces French puts before : and ;", () => {
+    const { tidy } = report._internal;
+    expect(tidy("L'échéance est dépassée et l'écart augmente. Le solde s'élève à 5.", "fr")).toBe("L’échéance est dépassée et l’écart augmente. Le solde s’élève à 5.");
+    expect(tidy("Montant : 18 000 000 XAF ; merci .", "fr").replace(/[\u00a0\u202f]/g, " ")).toBe("Montant : 18 000 000 XAF ; merci.");
+    expect(tidy("Amount : 5 ; thanks", "en")).toBe("Amount: 5; thanks");
+  });
+
+  it("knows a short French text from an English one", () => {
+    const { languageOf } = report._internal;
+    for (const s of ["Relance de paiement", "Bonjour, merci", "Montant dû : 5 XAF", "Échéance dépassée"]) expect(languageOf(s)).toBe("fr");
+    for (const s of ["Payment reminder", "Invoice total: 5 XAF", ""]) expect(languageOf(s)).toBe("en");
   });
 
   it("leaves years, plain numbers and day-first dates untouched in English", () => {

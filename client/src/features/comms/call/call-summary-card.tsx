@@ -29,7 +29,7 @@
  * it must not carry forty transcripts into every thread read.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import * as api from "@/lib/smartcomm-api";
 import type { CallCard, CallTranscriptView } from "@/lib/smartcomm-api";
@@ -123,7 +123,7 @@ export function CallSummaryCardView({
   if (!card || !id) {
     return (
       <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-        {label || tr("Call Summary")}: {tr("this record is no longer available")}
+        {tv("{{label}}: {{value}}", { label: label || tr("Call Summary"), value: tr("this record is no longer available") })}
       </div>
     );
   }

@@ -86,7 +86,7 @@ function wrongWith(english, french) {
   const [asked, given] = [new Set(gapsIn(english)), new Set(gapsIn(french))];
   for (const name of given) if (!asked.has(name)) return `{{${name}}} is not in the English, so it would show as {{${name}}}`;
   // "Expected number, received {{got}}": what a program calls the value helps nobody.
-  if (!/^(Expected|Invalid (enum|literal) value|Unrecognized key)/.test(english)) for (const name of asked) if (!given.has(name)) return `the value {{${name}}} is lost`;
+  if (!/^(Expected|Invalid (enum|literal) value|Unrecognized key|No permission for)/.test(english)) for (const name of asked) if (!given.has(name)) return `the value {{${name}}} is lost`;
   const words = french.replace(/\{\{\w+\}\}/g, "{{}}");
   if (french === english && /\s/.test(english) && ENGLISH_WORDS.test(words)) return "the English copied over";
   const bare = french.replace(/\b\w+:\/\/\S*|\bmailto:|\b(from|to|subject|has|is|in):\S*|\d{1,2}:\d\d/g, "");

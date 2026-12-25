@@ -40,7 +40,7 @@ import { LoadingRow } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
 import { recordKind } from "../arrange";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 
@@ -172,13 +172,9 @@ export function BindingChip({
                     the operator how sure the machine is, not why — and "why"
                     is the only thing that lets them disagree with it. */}
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {tr("Matched on")} {signalText(s.signal)}
-                  {s.matched_text ? (
-                    <>
-                      {": "}
-                      <span className="num">{s.matched_text}</span>
-                    </>
-                  ) : null}
+                  {s.matched_text
+                    ? tv("Matched on {{signal}}: {{typed}}", { signal: signalText(s.signal), typed: s.matched_text })
+                    : tv("Matched on {{signal}}", { signal: signalText(s.signal) })}
                 </p>
                 <div className="mt-1.5 flex gap-2">
                   <Button
@@ -256,7 +252,7 @@ export function BindingChip({
             <Input
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="client:… or dossier:…"
+              placeholder={tr("client:… or dossier:…")}
               className="h-8 text-xs"
             />
           </Field>

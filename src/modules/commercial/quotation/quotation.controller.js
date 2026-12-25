@@ -10,6 +10,7 @@ const { canSeeFinancials } = require("../../master/_shared/confidential");
 const { isMasked } = require("../../../shared/rbac/field-mask");
 const { margins } = require("./quotation.margins");
 const { page } = require("../../../shared/db/query-helpers");
+const { sendPdf } = require("../../../shared/http/send-pdf");
 const actor = (req) => req.user || { user_id: null };
 /** The host a link falls back to when the tenant has no public site on file. */
 const originOf = (req) => `${req.protocol}://${req.get("host")}`;
@@ -85,6 +86,12 @@ module.exports = {
     const { output = null, language = "EN" } = req.validatedQuery || {};
     const out = await req.tenantDb((c) => document.render(c, { id: req.params.id, output, language, origin: originOf(req), env: envOf(req) }));
     res.json({ data: { html: out.html, language: out.language, output: out.data && out.data.output } });
+  }),
+  // The draft on the worksheet, before it is saved (QUO-06): its pages, kept nowhere.
+  unsavedPreview: asyncHandler(async (req, res) => {
+    const { lines, language, ...patch } = req.body;
+    const sheet = await req.tenantDb((c) => document.unsavedSheet(c, { id: req.params.id, lines, patch, language, origin: originOf(req), env: envOf(req), actor: actor(req) }));
+    await sendPdf(req, res, sheet);
   }),
   pdf: asyncHandler(async (req, res) => {
     const { output = null, language = "EN" } = req.validatedQuery || {};

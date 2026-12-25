@@ -38,8 +38,10 @@ describe("pickRate", () => {
 });
 
 describe("convert", () => {
-  it("multiplies and rounds to 2dp", () => {
-    expect(convert(1000, R("USD", "XAF", 615.5, "2026-01-15"))).toBe(615500);
+  it("multiplies, and rounds to the decimals of the currency it lands in (E2E-83)", () => {
+    expect(convert(1000, R("USD", "XAF", 615.5, "2026-01-15"), 0)).toBe(615500);
+    expect(convert(10.25, R("USD", "XAF", 615.55, "2026-01-15"), 0)).toBe(6309);
+    expect(convert(1000, R("XAF", "EUR", 0.0015245, "2026-01-15"), 2)).toBe(1.52);
   });
   it("null rate → null", () => {
     expect(convert(1000, null)).toBeNull();

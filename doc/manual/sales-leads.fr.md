@@ -47,7 +47,7 @@ du prospect.
 La tâche se ferme toute seule dès que vous avez répondu, avec une note qui dit comment et quand. Une relance
 est fixée deux jours ouvrés plus tard ; appuyez sur **Change** (« Modifier ») dans **Next Step** pour choisir
 un autre jour. Quand personne ne l'a prise dans les 4 heures ouvrées, tout le monde est prévenu une seconde
-fois, et la tête de votre entreprise aussi.
+fois, et le dirigeant de votre entreprise aussi.
 
 Une demande d'une société qui a déjà un responsable va à ce responsable seulement.
 
@@ -99,7 +99,7 @@ Les cinq onglets :
 | Onglet | Ce qu'il contient |
 |---|---|
 | **Activity** (« Activité ») | Chaque appel, note, réunion, e-mail, chiffrage et devis, du plus récent au plus ancien. |
-| **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes mail. |
+| **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes aux lettres. |
 | **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Chiffrage »). |
 | **Quotations** (« Devis ») | Les devis envoyés à la société, si votre rôle peut les voir. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
@@ -117,8 +117,8 @@ Les cinq onglets :
 
 1. Ouvrez la fiche de la société, puis son onglet **Emails** (« E-mails »).
 2. Appuyez sur une conversation : qui a écrit, à qui, le texte et les fichiers, du plus récent au plus
-   ancien. Vous pouvez la lire même si elle est dans une boîte mail que vous n'avez pas.
-3. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte mail,
+   ancien. Vous pouvez la lire même si elle est dans une boîte aux lettres que vous n'avez pas.
+3. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte,
    l'onglet indique laquelle c'est, pour savoir à qui demander une réponse.
 4. Pour ajouter un fichier à une demande, appuyez sur **File on** (« Classer sur ») à côté de lui. S'il y a plusieurs demandes, choisissez la bonne.
 
@@ -210,7 +210,7 @@ d'opérations n'est ouvert pour la chiffrer.
    (« Chiffrage demandé »).
 
 Ceux qui doivent la chiffrer et tous les collègues sous **Also Tell** reçoivent une notification et un
-message de votre part dans Smart Comms, avec la demande, la société, la date attendue, votre note et un
+message de votre part dans Smart Comms (« Communications »), avec la demande, la société, la date attendue, votre note et un
 lien. En TEST, seule la notification part : les messages sont toujours réels.
 
 La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les
@@ -259,7 +259,8 @@ quand le chiffrage est prêt ou retiré.
    signale : appuyez sur **Switch to French** (« Passer au français »), et ses lignes, ses conditions et sa
    page changent de langue. Un coût qui n'est facturé à personne est laissé de côté, et l'onglet **Margin**
    (« Marge ») le nomme.
-3. Saisissez vos prix, faites-le approuver, puis envoyez-le : voir [Devis](#sales-quotations).
+3. Saisissez un prix pour chaque famille, faites approuver le devis, puis envoyez-le au client : voir
+   [Devis](#sales-quotations).
 
 Sans chiffrage, **New Quotation** (« Nouveau devis ») dans **Company Actions** (« Actions sur la société »)
 commence un devis vide.
@@ -270,6 +271,14 @@ commence un devis vide.
 2. Appuyez sur **Log Activity** (« Noter une activité ») : ce qui s'est passé (un appel, une visite, une note)
    et la prochaine étape avec sa date.
 3. Enregistrez. La prochaine étape arrive dans votre **Today** (« Aujourd'hui ») de My Workspace.
+
+Pour une simple note, écrivez-la en haut de l'**Activity** (« Activité ») de la société et appuyez sur **Add**
+(« Ajouter »).
+
+Le responsable de la société, la personne chargée de la prochaine étape et celles qui ont déjà écrit dans son
+activité reçoivent une notification avec vos mots. Pour joindre un autre collègue, tapez `@` dans la note et
+choisissez son nom : il reçoit aussi un e-mail. Il en va de même pour les notes d'une réunion, qui préviennent
+la personne qui l'a organisée et les collègues invités.
 
 ### Quand un client refuse {#sales-lead-refused needs="MOD-20 edit"}
 
@@ -326,16 +335,16 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
 
 ## Devis {#sales-quotations screen=/sales/quotations}
 
-Un devis, c'est une feuille de calcul et un document. Vous le chiffrez ligne par ligne en voyant la marge à
+Un devis, c'est une feuille de calcul et un document. Vous le chiffrez par famille ou par ligne en voyant la marge à
 mesure que vous saisissez, il est approuvé, puis il part chez le client avec un lien auquel il répond.
 
 ![La feuille de calcul d'un devis](shot:sales-quotation-worksheet)
 
 | Onglet | Ce qu'il montre |
 |---|---|
-| **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), sa **VAT** (« TVA ») en taux et en montant, et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** et **Total (TTC)**. |
+| **Worksheet** (« Feuille de calcul ») | Une ligne pour chaque famille avec son coût, son prix et sa marge, ou toutes les lignes : choisissez **By Family** (« Par famille ») ou **By Line** (« Par ligne »). Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. Les coûts comptés dans le chiffrage et non facturés au client y sont nommés, et ils diminuent la marge. |
-| **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. |
+| **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. Il montre vos modifications avant l'enregistrement, et dit qu'elles ne sont pas encore enregistrées. |
 
 La liste des devis montre pour chacun sa société, sa demande, son total et son statut. Si votre rôle voit les
 marges, elle montre aussi **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** sur chaque ligne, et leurs
@@ -344,21 +353,38 @@ totaux au-dessus de la liste. Les totaux suivent la recherche et le statut chois
 ### Chiffrer la feuille de calcul {#sales-quotations-price needs="MOD-27 edit"}
 
 1. Ouvrez le devis. Les lignes venues d'un chiffrage arrivent à leur coût : rien n'est majoré à votre place.
-2. Saisissez chaque **Unit Price** (« Prix unitaire »). La marge de la ligne, de sa famille et du devis
-   change pendant la saisie. Une ligne sans coût compte comme ne coûtant rien. Un débours n'a pas de prix à
-   saisir : il est facturé **At Cost** (« Au coût réel »), c'est-à-dire son coût unitaire plus la **Supplier
-   VAT** (« TVA fournisseur ») indiquée à côté.
-3. Choisissez comment chaque famille s'imprime, à côté de son nom :
+2. Choisissez **By Family** (« Par famille ») ou **By Line** (« Par ligne »). La feuille s'ouvre comme vous
+   l'avez laissée, sur n'importe quel ordinateur.
+   - **By Family** : saisissez le prix de toute la famille sur sa ligne. Appuyez sur son nom pour voir ses lignes.
+   - **By Line** : saisissez chaque **Unit Price** (« Prix unitaire »).
+
+   Les marges changent pendant la saisie, et une marge négative prend la couleur d'alerte. Une ligne sans coût
+   compte comme ne coûtant rien. Ce que vous payez pour le client n'a pas de prix à saisir : il est facturé à
+   son coût unitaire plus la **Supplier VAT** (« TVA fournisseur »). Le ⓘ à côté de son prix le dit.
+3. Pour le reste d'une ligne, appuyez sur ses **Details** (« Détails ») : sa TVA, sa famille, ce qu'elle est, le
+   coût venu du chiffrage, et **Remove** (« Retirer »). Sur un téléphone, le coût de chaque ligne s'y trouve.
+4. Choisissez comment chaque famille s'imprime, sous **Prints As** (« Impression ») :
 
    | Choix | Ce que voit le client |
    |---|---|
    | **Show Lines** (« Afficher les lignes ») | Chaque ligne, avec sa quantité, son prix unitaire et son montant. |
    | **One Total** (« Un total ») | La famille sur une ligne avec son total. C'est le choix par défaut. |
-   | **One Price** (« Un prix ») | Vous saisissez le prix de la famille ; il est réparti sur ses lignes de service selon ce que chacune coûte, et les débours restent au coût. |
+   | **One Price** (« Un prix ») | La famille sur une ligne, au prix que vous avez saisi pour elle. |
 
    **Set All Families** (« Régler toutes les familles ») applique un même choix à toutes les familles. Les
    flèches à côté d'une famille la montent ou la descendent.
-4. Appuyez sur **Save Worksheet** (« Enregistrer la feuille de calcul »).
+5. Appuyez sur **Preview** (« Aperçu ») pour voir les pages, enregistrées ou non. Appuyez ensuite sur
+   **Save Worksheet** (« Enregistrer la feuille de calcul »), ou sur **Send for Approval** (« Envoyer pour
+   approbation »), qui enregistre d'abord.
+
+Un prix saisi sur une famille est conservé au franc près. Il est réparti sur les prestations de la famille selon ce
+que chacune coûte, et ne touche jamais ce que vous payez pour le client. Ajoutez une ligne, retirez-en une ou
+changez un coût : la famille reste à votre prix. Choisissez de nouveau **Show Lines** ou **One Total**, et chaque
+ligne garde sa part comme prix.
+
+Une nouvelle version garde les prix saisis pour ses familles. **Import From Costing** (« Importer depuis un
+chiffrage ») les garde pour les familles présentes dans le chiffrage, et nomme ceux qu'il efface avant l'import.
+Changer la **Currency** (« Devise ») ne convertit rien : chaque montant reste tel que vous l'avez saisi.
 
 Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
 devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
@@ -370,6 +396,9 @@ Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le de
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
 espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la langue du devis. **Payment Days**
 (« Délai de paiement (jours) ») reprend les conditions du client.
+
+**EN** et **FR**, en haut, fixent la langue dans laquelle le devis s'imprime. La langue ne change plus tant que le
+devis est en attente d'approbation, ni une fois qu'il est envoyé : le ⓘ à côté du bouton dit pourquoi.
 
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 
@@ -415,7 +444,9 @@ En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 | This quotation is waiting for approval. Withdraw it from approval to change it. | Il est verrouillé pendant l'attente. | Appuyez sur **Withdraw**, modifiez-le, puis renvoyez-le. |
 | Add at least one line before sending this quotation for approval | La feuille de calcul est vide. | Ajoutez une ligne ou importez un chiffrage. |
 | Choose the client or the prospect this quotation is for | Personne n'est désigné sur le devis. | Choisissez la société sous **Details** (« Détails »). |
-| The price cannot be below the family's disbursements, and the family needs at least one service line. | Le **One Price** saisi est trop bas. | Saisissez un prix supérieur aux débours de la famille. |
+| These services have different VAT. Type a price on each. | Un seul prix ne peut pas porter deux taux de TVA. | Ouvrez la famille et saisissez un **Unit Price** sur chaque prestation. |
+| This price does not cover what we pay for the client in this family. | Le prix saisi pour la famille est trop bas. | Saisissez un prix supérieur à ce que vous payez pour le client. |
+| Everything here is paid for the client, so it is billed at what it costs. | La famille n'a aucune prestation à laquelle donner un prix. | Pour changer ce qui est facturé, changez le coût de ses lignes. |
 | Not billed to clients: Facility Payment. Remove it, then save again. | C'est un de vos propres coûts, un dépôt, ou une ligne dont **Billable** (« Facturable ») est décoché dans le [dictionnaire financier](/master/financial-dictionary). | Retirez la ligne. Le chiffrage la compte toujours. |
 | Set back to cost. | Ce brouillon a été commencé avant que les débours soient facturés à leur coût réel, et l'un d'eux avait un autre prix. | Vérifiez-le, puis appuyez sur **Save Worksheet**. |
 

@@ -423,7 +423,7 @@ async function startRun(liveClient, envClient, { actor, env = "live", tenantMeta
     if (cap.used >= DAILY_CAP) {
       throw new AppError(
         "DIAGNOSTICS_DAILY_CAP",
-        `Test calls are limited to ${DAILY_CAP} runs a day for your company. The next run is available at ${cap.next_available_at}.`,
+        `Test calls are limited to ${DAILY_CAP} runs a day for your company. Try again tomorrow.`,
         429,
         { next_available_at: cap.next_available_at, limit: DAILY_CAP },
       );

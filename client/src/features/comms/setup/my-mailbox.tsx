@@ -76,7 +76,8 @@ import { PageHeader } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { DisconnectMailboxDialog } from "@/components/mail/disconnect-mailbox-dialog";
 import { SmtpSignInFields } from "@/components/mail/smtp-sign-in-fields";
@@ -96,7 +97,7 @@ import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { reportActionError } from "@/lib/action-error";
 import { EditMailboxSettings, MailboxOpsNote, MembersModal } from "./mailboxes";
-import { useMailboxOps } from "./use-mailbox-ops";
+import { catalogueName, useMailboxOps } from "./use-mailbox-ops";
 
 /* ── The three-step personal connect ─────────────────────────────────────── */
 
@@ -213,7 +214,7 @@ function ConnectWizard({
             <Input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@yourcompany.cm"
+              placeholder={tr("you@yourcompany.cm")}
               type="email"
             />
           </Field>
@@ -243,17 +244,17 @@ function ConnectWizard({
       {step === 2 && (
         <form className="space-y-3" onSubmit={connect}>
           {note && (
-            <div className="rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">{note}</div>
+            <div className="rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">{serverWords(note)}</div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={tr("Incoming Server (IMAP)")} required>
-              <Input value={f.imap_host} onChange={set("imap_host")} placeholder="mail.yourcompany.cm" />
+              <Input value={f.imap_host} onChange={set("imap_host")} placeholder={trc("mail.yourcompany.cm", "example")} />
             </Field>
             <Field label={tr("IMAP Port")} required>
               <Input value={String(f.imap_port)} onChange={set("imap_port")} inputMode="numeric" />
             </Field>
             <Field label={tr("Outgoing Server (SMTP)")} required>
-              <Input value={f.smtp_host} onChange={set("smtp_host")} placeholder="mail.yourcompany.cm" />
+              <Input value={f.smtp_host} onChange={set("smtp_host")} placeholder={trc("mail.yourcompany.cm", "example")} />
             </Field>
             <Field label={tr("SMTP Port")} required>
               <Input value={String(f.smtp_port)} onChange={set("smtp_port")} inputMode="numeric" />
@@ -349,9 +350,9 @@ function PersonalMailboxCard({
   return (
     <div className="rounded-xl border border-border p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="num text-base font-medium">{mailbox.email_address}</span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="num break-all text-base font-medium">{mailbox.email_address}</span>
             {/* One pill. A connected mailbox says how it is doing; one
                 that is not says what state it is in instead. */}
             {mailbox.status === "CONNECTED"
@@ -368,7 +369,7 @@ function PersonalMailboxCard({
               : tr("Not synced yet.")}
           </p>
           {mailbox.last_error && (
-            <p className="micro mt-1 text-[rgb(var(--danger))]">{mailbox.last_error}</p>
+            <p className="micro mt-1 text-[rgb(var(--danger))]">{serverWords(mailbox.last_error)}</p>
           )}
           {/* The last failure outlives the recovery (14420), so "why did it
               say no mailbox an hour ago?" has an answer after the fact. */}
@@ -376,7 +377,7 @@ function PersonalMailboxCard({
             <p className="micro mt-1 text-muted-foreground">
               {tv("Last failed sync {{time}}: {{reason}}", {
                 time: dateTimeFmt(mailbox.last_failure_at),
-                reason: mailbox.last_failure_reason,
+                reason: serverWords(mailbox.last_failure_reason),
               })}
             </p>
           )}
@@ -391,7 +392,7 @@ function PersonalMailboxCard({
               disabled={ops.busyId === mailbox.email_connection_id}
               onClick={() => void ops.test(mailbox.email_connection_id)}
             >
-              {tr("Test")}
+              {trc("Test", "connection")}
             </Button>
             <Button
               size="sm"
@@ -666,9 +667,9 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
             {shared.map((m) => (
               <li key={m.email_connection_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
                 <span className="num text-sm">{m.email_address}</span>
-                {m.catalogue_label && <Pill tone="mute">{m.catalogue_label}</Pill>}
+                {m.catalogue_label && <Pill tone="mute">{catalogueName(m)}</Pill>}
                 <Pill tone={m.access_role === "VIEWER" ? "mute" : "blue"}>
-                  {m.access_role === "VIEWER" ? tr("Read only") : m.access_role === "MANAGER" ? tr("Manager") : tr("Can send")}
+                  {m.access_role === "VIEWER" ? tr("Read only") : m.access_role === "MANAGER" ? trc("Manager", "access") : tr("Can send")}
                 </Pill>
                 <HealthPill health={m.health} showReason />
                 {m.is_default && <Pill tone="mute">{tr("Default")}</Pill>}

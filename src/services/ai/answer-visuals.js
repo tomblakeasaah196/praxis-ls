@@ -260,8 +260,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  * anyone uses for it.
  */
 const CODE_COLUMN = /(^|_)(status|state|stage|type|kind|method|priority|mode|category)$/;
+const isCodeColumn = (column) => CODE_COLUMN.test(String(column));
 function humanCode(column, v) {
-  if (typeof v !== "string" || !CODE_COLUMN.test(String(column))) return v;
+  if (typeof v !== "string" || !isCodeColumn(column)) return v;
   if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(v)) return v;
   const words = v.replace(/_LOCKED$/, "").toLowerCase().replace(/_/g, " ");
   return words[0].toUpperCase() + words.slice(1);
@@ -550,6 +551,8 @@ module.exports = {
   findScreens,
   resetScreens,
   humanX,
+  humanCode,
+  isCodeColumn,
   onlyPresentation,
   PRESENTATION,
   LOOKUP,

@@ -75,7 +75,8 @@ export function deliveryLines(people: DeliveryPerson[] | undefined | null): stri
   if (pending.length) lines.push(tv("Email on its way to {{who}} if still unread", { who: pending.map(nameOf).join(", ") }));
   for (const state of Object.keys(NOT_EMAILED) as DeliveryState[]) {
     const who = list.filter((p) => p.state === state);
-    if (who.length) lines.push(`${tr("Not emailed")}: ${tr(NOT_EMAILED[state] as string)} (${who.map(nameOf).join(", ")})`);
+    // @prose:keep a sentence about the people, not a name
+    if (who.length) lines.push(tv("{{label}}: {{value}}", { label: tr("Not emailed"), value: `${tr(NOT_EMAILED[state] as string)} (${who.map(nameOf).join(", ")})` }));
   }
   return lines;
 }

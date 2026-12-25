@@ -343,4 +343,28 @@ describe("My Requests: purchase", () => {
     expect(calls(spy).some((p) => p === "/purchase-requests" || p.startsWith("/purchase-requests?"))).toBe(false);
     spy.mockRestore();
   });
+
+  it("asks for the item and the reason, and saves nothing until it has them", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    const posts = () => spy.mock.calls.filter(([, o]) => (o as { method?: string })?.method === "POST");
+    renderScreen(<MyRequestsPage />, {
+      path: "/workspace/my-requests?tab=purchase",
+      routes: { "/purchase-requests/mine": [] },
+    });
+    await user.click((await screen.findAllByRole("button", { name: "New Purchase Request" }))[0]);
+    const dialog = await screen.findByRole("dialog");
+    // Nothing is held against a form nobody has tried to save.
+    expect(within(dialog).queryByText("Say why this is needed.")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create request" }));
+    expect(await within(dialog).findByText("Say why this is needed.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Choose at least one item to buy.")).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    // A reason alone is not enough: there is still nothing to buy.
+    await user.type(within(dialog).getByLabelText(/^justification/i), "New printer toner");
+    await user.click(within(dialog).getByRole("button", { name: "Create request" }));
+    expect(within(dialog).queryByText("Say why this is needed.")).not.toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    spy.mockRestore();
+  });
 });

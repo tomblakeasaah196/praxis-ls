@@ -104,11 +104,11 @@ describe("buildMarginDrill", () => {
 
   it("shows the TILE's average, not one recomputed off the page", () => {
     const d = buildMarginDrill(rows, 24, 12);
-    expect(d.badge.text).toBe("24 %");
+    expect(d.badge.text).toBe("24%");
     expect(d.meta[0]).toEqual({ label: "Closed Files Measured", value: "12" });
     // One with a charge nobody costed is not in the average, so it is not
     // listed as if it earned 100 %: it is said to be left out.
-    expect(d.rows.map((r) => r.cells)).toEqual([["DEV-1", "Acme", "31 %"]]);
+    expect(d.rows.map((r) => r.cells)).toEqual([["DEV-1", "Acme", "31%"]]);
     expect(d.note).toMatch(/no cost are left out/i);
   });
 
@@ -123,7 +123,7 @@ describe("buildMarginDrill", () => {
     expect(d.rows[0].cells[2]).toBe("—");
     expect(d.note).toMatch(/not shown for your role/i);
     // The aggregate the reader IS allowed still shows.
-    expect(d.meta[1].value).toBe("18 %");
+    expect(d.meta[1].value).toBe("18%");
   });
 });
 

@@ -46,7 +46,6 @@ import { tenant } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
 import { notificationLink } from "@/lib/notification-link";
-import { alertOf } from "@/lib/server-words";
 import { RecentActivity } from "@/features/dashboard/components/recent-activity";
 import {
   useApprovals,
@@ -70,8 +69,9 @@ import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
-import { localName, tn, tr, trc, tv } from "@/lib/i18n";
-import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
+import { tn, tr, trc, tv } from "@/lib/i18n";
+import { approvalName, recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
+import { alertOf, subjectOf } from "@/lib/server-words";
 import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
@@ -111,12 +111,12 @@ function approvalLabel(a: WorkspaceApproval): string {
     return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
-  if (a.subject) return localName(a.subject, a.subject_fr);
+  if (a.subject) return subjectOf(a);
   if (a.entity_label) {
     const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
     return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
   }
-  if (a.workflow_name) return tr(a.workflow_name);
+  if (a.workflow_name) return approvalName(a.workflow_name);
   return humanizeRef(a.entity_ref) || tr("Approval");
 }
 
@@ -356,7 +356,8 @@ export function TodayPage() {
                       const id = a.approval_task_id || a.id || "";
                       const row = (
                         <>
-                          <span className="min-w-0 flex-1 truncate">
+                          {/* Two lines: the new limit or the new account number, which is what is approved, comes last. */}
+                          <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
                             {approvalLabel(a)}
                           </span>
                           <span className="num shrink-0 text-muted-foreground">
@@ -374,8 +375,9 @@ export function TodayPage() {
                             key={id}
                             className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
                           >
-                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">{row}</span>
-                            <span className="flex shrink-0 gap-1.5">
+                            {/* A line of its own on a phone: whose leave it is must be readable before deciding. */}
+                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3 max-sm:basis-full">{row}</span>
+                            <span className="ml-auto flex shrink-0 gap-1.5">
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -441,10 +443,11 @@ export function TodayPage() {
                       deadlines: q.data.deadlines ?? 0,
                     };
                     return [
-                      tn(counts.tasks, "1 task deadline", "{{n}} task deadlines"),
-                      tn(counts.deadlines, "1 step deadline", "{{n}} step deadlines"),
-                      tn(counts.events, "1 event", "{{n}} events"),
-                    ].join(" · ");
+                      tn(counts.tasks, "{{n}} task deadline", "{{n}} task deadlines"),
+                      tn(counts.deadlines, "{{n}} step deadline", "{{n}} step deadlines"),
+                      tn(counts.events, "{{n}} event", "{{n}} events"),
+                      // A number stays with its word when the line wraps.
+                    ].map((part) => part.replace(/ /g, "\u00a0")).join(" · ");
                   })()
                 : undefined
             }
@@ -620,22 +623,17 @@ function AlertRow({
   const id = n.notification_id || n.id || "";
   const linked = notificationLink(n);
   const target = linked && canOpen(linked.url) ? linked : null;
+  const title = alertOf(n).title || tr("Notification");
   const shell =
     "flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const content = (
     <>
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Pill tone={prioTone(n.priority)}>{tr(alertPriority(n.priority))}</Pill>
-        {/* `min-w-0` beside `truncate`, because `truncate` is
-            `white-space: nowrap` — which makes this span's min-content width
-            the WHOLE title, and a flex item's default minimum is its
-            min-content width. Without it the title cannot shrink, the
-            ellipsis never appears, and the text is laid out past the panel's
-            right edge and clipped by the shell. A long subject line is the
-            normal case here, not an edge case. */}
-        <span className="min-w-0 truncate">
-          {alertOf(n).title || n.event_type_key || tr("Notification")}
-        </span>
+        {/* `min-w-0`, or one long word (a reference, an address) makes this span
+            wider than the row and is clipped by the shell. Two lines: on a
+            phone one line held "A task you…" and not what had happened. */}
+        <span className="line-clamp-2 min-w-0 break-words">{title}</span>
       </span>
       <span className="micro num shrink-0">{dateFmt(n.created_at)}</span>
     </>
@@ -651,7 +649,7 @@ function AlertRow({
     <button
       type="button"
       onClick={() => id && onRead(id)}
-      aria-label={tv("Mark read: {{title}}", { title: alertOf(n).title || tr("Notification") })}
+      aria-label={tv("Mark read: {{title}}", { title })}
       className={shell}
     >
       {content}
@@ -718,7 +716,8 @@ function TimelineRow({
           {time}
         </span>
 
-        <span className="min-w-0 flex-1 truncate text-sm">
+        {/* On a phone the title has a line of its own, under the time and the state: beside them nothing of it was left. */}
+        <span className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">
           {item.kind === "event" ? (
             <>
               <Pill tone={eventTypeTone(item.event_type)}>
@@ -747,7 +746,7 @@ function TimelineRow({
         </span>
 
         {item.kind === "task" ? (
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {item.is_overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
             <Pill tone={item.status === "DONE" ? "ok" : "mute"}>
               {tr(STATUS_LABEL[item.status])}
@@ -764,12 +763,12 @@ function TimelineRow({
             )}
           </span>
         ) : item.kind === "subtask" ? (
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {item.is_overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
             <Pill tone="mute">{trc("Open", "step")}</Pill>
           </span>
         ) : (
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {item.location && (
               <span className="hidden truncate text-xs text-muted-foreground sm:inline">
                 {item.location}

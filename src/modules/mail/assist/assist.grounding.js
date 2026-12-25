@@ -261,7 +261,7 @@ async function collect(client, ctx = {}, user = null) {
   for (const source of SOURCES) {
     if (!source.applies(ctx)) continue;
     if (!(await mayRead(client, user, source))) {
-      withheld.push({ key: source.key, label: source.label, reason: `requires ${source.module_key} view` });
+      withheld.push({ key: source.key, label: source.label, reason: "you do not have access to it" });
       continue;
     }
     let lines = [];

@@ -42,8 +42,8 @@ import { Panel } from "@/components/ui/panel";
 import { ChevronIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { localLabel } from "./use-mailbox-ops";
-import { tr, tv } from "@/lib/i18n";
+import { catalogueName, localLabel } from "./use-mailbox-ops";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -70,9 +70,11 @@ function sectionAddress(lines: api.SendPoint[]): { address: string | null; mixed
 }
 
 /** The address a row sends from, or what stands in for it. */
-function Address({ address, mixed, fallback }: { address: string | null; mixed?: boolean; fallback: boolean }) {
+function Address({ address, mixed, fallback, indent }: { address: string | null; mixed?: boolean; fallback: boolean; indent?: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    // On a phone, on its own line under the name: beside it, a French name and
+    // « Adresse par défaut » were drawn over each other.
+    <span className={cn("order-last flex w-full min-w-0 items-center gap-2 sm:order-none sm:w-auto sm:pl-0", indent && "pl-[1.375rem]")}>
       <span className="num truncate text-sm text-muted-foreground">
         {mixed ? tr("Several addresses") : address || tr("Default address")}
       </span>
@@ -193,7 +195,7 @@ function BindModal({
               <optgroup label={tr("Shared Mailboxes")}>
                 {sendable.map((m) => (
                   <option key={m.email_connection_id} value={`mailbox:${m.email_connection_id}`}>
-                    {m.catalogue_label ? `${m.email_address} (${m.catalogue_label})` : m.email_address}
+                    {m.catalogue_label ? `${m.email_address} (${catalogueName(m)})` : m.email_address}
                   </option>
                 ))}
               </optgroup>
@@ -241,13 +243,13 @@ export function SendPointsSection() {
           // What a person can see being sent. A section with no line in use
           // yet still gets its row, so it can be set ahead of time.
           const lines = all.filter((r) => r.is_wired);
-          const label = GROUP_LABEL[g] ? tr(GROUP_LABEL[g]) : g;
+          const label = GROUP_LABEL[g] ? trc(GROUP_LABEL[g], "section") : g;
           const summary = sectionAddress(lines.length ? lines : all);
           const isOpen = open === g;
           const panelId = `send-points-${g}`;
           return (
             <li key={g}>
-              <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setOpen(isOpen ? null : g)}
@@ -267,7 +269,7 @@ export function SendPointsSection() {
                   />
                   <span className="text-sm font-medium">{label}</span>
                 </button>
-                <Address address={summary.address} mixed={summary.mixed} fallback={summary.isDefault} />
+                <Address address={summary.address} mixed={summary.mixed} fallback={summary.isDefault} indent />
                 <Button
                   type="button"
                   size="sm"
@@ -281,8 +283,8 @@ export function SendPointsSection() {
               {isOpen && (
                 <ul id={panelId} className="border-t border-border bg-card/40">
                   {lines.map((r) => (
-                    <li key={r.send_point_key} className="flex flex-wrap items-center gap-3 py-2 pl-9 pr-3">
-                      <span className="min-w-0 flex-1 truncate text-sm">{localLabel(r)}</span>
+                    <li key={r.send_point_key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-9 pr-3 sm:gap-3">
+                      <span className="min-w-0 flex-1 text-sm sm:truncate">{localLabel(r)}</span>
                       <Address address={r.resolved.from_address || null} fallback={isDefault(r)} />
                       <Button
                         type="button"

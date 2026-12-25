@@ -31,12 +31,14 @@
  */
 
 const costingRules = require("../../src/modules/costing/costing/costing.rules");
-const {
-  lineClaim,
-  budgetBreaches,
-  apportionSettlement,
-  budgetControl,
-} = require("../../src/modules/costing/cash_request/cash_request.rules");
+const requestRules = require("../../src/modules/costing/cash_request/cash_request.rules");
+
+// The owner's file is in francs, which have no cents (E2E-83).
+const lineTtc = (l) => costingRules.lineTtc(l, 0);
+const lineClaim = (l) => requestRules.lineClaim(l, 0);
+const budgetBreaches = (lines, ledger) => requestRules.budgetBreaches(lines, ledger, 0);
+const apportionSettlement = (lines, paid, decimals = 0) => requestRules.apportionSettlement(lines, paid, decimals);
+const budgetControl = (input) => requestRules.budgetControl({ decimals: 0, ...input });
 
 const PORT = "11111111-1111-1111-1111-111111111111";
 const DUTIES = "22222222-2222-2222-2222-222222222222";
@@ -46,14 +48,14 @@ const THC = "33333333-3333-3333-3333-333333333333";
 
 describe("lineTtc — the budget a claim draws down", () => {
   test("a service line carries its own tax code's VAT", () => {
-    expect(costingRules.lineTtc({ qty: 2, unit_cost: 100000, tax_rate_percent: 19.25 })).toBe(238500);
+    expect(lineTtc({ qty: 2, unit_cost: 100000, tax_rate_percent: 19.25 })).toBe(238500);
   });
 
   test("a débours carries the SUPPLIER's VAT, never a tax code's", () => {
     // 12768: the VAT we hand the carrier is cash we will spend, so it is
     // budgeted. A rate riding on the row is ignored — the DB refuses one.
     expect(
-      costingRules.lineTtc({
+      lineTtc({
         qty: 2, unit_cost: 99000, is_disbursement: true,
         upstream_vat_amount: 38115, tax_rate_percent: 19.25,
       }),
@@ -61,12 +63,12 @@ describe("lineTtc — the budget a claim draws down", () => {
   });
 
   test("customs duties and port charges advance no VAT of ours", () => {
-    expect(costingRules.lineTtc({ qty: 1, unit_cost: 2500000, is_disbursement: true })).toBe(2500000);
-    expect(costingRules.lineTtc({ qty: 1, unit_cost: 150000, is_disbursement: true })).toBe(150000);
+    expect(lineTtc({ qty: 1, unit_cost: 2500000, is_disbursement: true })).toBe(2500000);
+    expect(lineTtc({ qty: 1, unit_cost: 150000, is_disbursement: true })).toBe(150000);
   });
 
   test("an empty line is 0, not NaN", () => {
-    expect(costingRules.lineTtc({})).toBe(0);
+    expect(lineTtc({})).toBe(0);
   });
 });
 
@@ -215,17 +217,61 @@ describe("apportionSettlement", () => {
   test("a partial settlement sums to the cash actually paid, to the franc", () => {
     const shares = apportionSettlement(lines, 1000000);
     expect(shares.reduce((a, b) => a + b, 0)).toBe(1000000);
-    expect(shares[0]).toBeCloseTo(56603.77, 2);
+    // 150,000 of 2,650,000 is 56,603.77: whole francs, and the other line takes the rest.
+    expect(shares).toEqual([56604, 943396]);
   });
 
-  test("an awkward ratio still sums exactly", () => {
+  test("an awkward ratio still sums exactly, to the cent in a currency that has them", () => {
     const odd = [{ budget_amount: 33.33 }, { budget_amount: 33.33 }, { budget_amount: 33.34 }];
-    const shares = apportionSettlement(odd, 10);
+    const shares = apportionSettlement(odd, 10, 2);
     expect(Math.round(shares.reduce((a, b) => a + b, 0) * 100) / 100).toBe(10);
   });
 
   test("a request that claimed nothing settles at nothing", () => {
     expect(apportionSettlement([{ budget_amount: 0 }], 500)).toEqual([0]);
+  });
+
+  test("half of many odd amounts never leaves the last, small line below zero", () => {
+    const many = [...Array(9).fill({ budget_amount: 333 }), { budget_amount: 1 }];
+    const shares = apportionSettlement(many, 1499);
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(1499);
+    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+/* ── One payment of several ── */
+
+describe("paymentShares: the instalments of a request add up to its lines", () => {
+  const { paymentShares } = requestRules;
+  /** Every instalment in turn, and what each line got in all. */
+  const all = (lines, parts, decimals = 0) => {
+    let before = 0;
+    const got = lines.map(() => 0);
+    for (const pay of parts) {
+      const { shares } = paymentShares(lines, { before, pay, decimals });
+      expect(Math.round(shares.reduce((a, b) => a + b, 0) * 100) / 100).toBe(pay);
+      expect(Math.min(...shares)).toBeGreaterThanOrEqual(0);
+      shares.forEach((s, i) => { got[i] = Math.round((got[i] + s) * 100) / 100; });
+      before = Math.round((before + pay) * 100) / 100;
+    }
+    return got;
+  };
+
+  test("a loan instalment paid in three parts repays exactly its principal", () => {
+    const loan = [{ label: "Principal", budget_amount: 333333 }, { label: "Interest", budget_amount: 6250 }];
+    expect(all(loan, [100001, 100001, 139581])).toEqual([333333, 6250]);
+    expect(all(loan, [1, 1, 339581])).toEqual([333333, 6250]);
+  });
+
+  test("shared one at a time, the same parts would miss it: this is why the running total counts", () => {
+    const loan = [{ budget_amount: 333333 }, { budget_amount: 6250 }];
+    const alone = [100001, 100001, 139581].map((p) => apportionSettlement(loan, p)[0]).reduce((a, b) => a + b, 0);
+    expect(alone).not.toBe(333333);
+  });
+
+  test("a currency with cents keeps them", () => {
+    const odd = [{ budget_amount: 33.33 }, { budget_amount: 33.33 }, { budget_amount: 33.34 }];
+    expect(all(odd, [10, 20.05, 69.95], 2)).toEqual([33.33, 33.33, 33.34]);
   });
 });
 
@@ -494,7 +540,7 @@ describe("the permission vocabulary", () => {
  * zero francs and no error anywhere.
  */
 describe("computeTotals across both line shapes", () => {
-  const { computeTotals } = require("../../src/modules/costing/cash_request/cash_request.rules");
+  const computeTotals = (lines) => requestRules.computeTotals(lines, 0);
 
   test("the shapes agree, to the franc", () => {
     const flat = computeTotals([{ budget_amount: 198000, vat_percent: 19.25 }]);

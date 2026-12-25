@@ -28,7 +28,7 @@ module.exports = {
   file: "Praxis-LS-15-Temps-Discipline-FR-EN",
   clock: CLOCK,
   meta: { title: "Praxis LS · Empower, partie 3 : temps et discipline / Empower, Part 3: Time and Conduct", artist: "JBS Praxis" },
-  help: { title: { fr: "Empower, partie 3 : temps et discipline", en: "Empower, Part 3: Time and Conduct" }, series: "Empower", part: 3, parts: 4 },
+  help: { title: { fr: "Équipes, partie 3 : temps et discipline", en: "Empower, Part 3: Time and Conduct" }, series: "Empower", part: 3, parts: 4 },
   opening: {
     eyebrow: "Formation Praxis LS · Empower · Partie 3",
     title: "Temps et discipline",

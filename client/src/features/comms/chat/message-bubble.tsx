@@ -41,7 +41,8 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { messageWords } from "./message-words";
 import { DropdownMenu, DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ReactionBar, ReactionChips } from "@/components/ui/emoji-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -83,7 +84,7 @@ const TICK = "M1.5 8.5l3 3L11 5";
  */
 export function DeliveryTicks({ state }: { state?: TickState | null }) {
   if (!state) return null;
-  const label = tr(TICK_LABEL[state]);
+  const label = trc(TICK_LABEL[state], "message");
   const common = "ml-0.5 inline-block shrink-0";
   if (state === "SENDING") {
     return (
@@ -196,7 +197,7 @@ export function MessageBubble({
   const cardSaysIt = attachments.some((a) => a.attachment_kind === "CALL" && !!a.call_card);
   // A message about a task reads as its words, then the task under them.
   const wordsFirst = attachments.some((a) => a.attachment_kind === "TASK");
-  const words = message.body && !cardSaysIt ? <MessageText body={message.body} mine={false} /> : null;
+  const words = message.body && !cardSaysIt ? <MessageText body={messageWords(message.body)} mine={false} /> : null;
   const deleted = !!message.deleted_at;
   const tick: TickState | null = pending
     ? pending.state
@@ -569,7 +570,7 @@ function quoteOf(repliedTo: CommMessage | null | undefined, message: CommMessage
  * quotes: the whole block is the target, the way every messaging app has it.
  */
 function QuoteBlock({ quote, onOpen }: { quote: Quote; onOpen?: () => void }) {
-  const text = quote.deleted ? tr("This message was deleted") : quote.body || tr("Attachment");
+  const text = quote.deleted ? tr("This message was deleted") : quote.body ? messageWords(quote.body) : tr("Attachment");
   const inner = (
     <>
       {quote.sender_name && <span className="block truncate font-semibold text-primary-ink">{quote.sender_name}</span>}

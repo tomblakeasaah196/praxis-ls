@@ -56,7 +56,7 @@ test("the rules block exists in exactly ONE place (no duplicated string)", () =>
 });
 
 test("both ask() and askStream() build from the shared builder", () => {
-  const callSites = SRC.split("buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone })").length - 1;
+  const callSites = SRC.split("buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone, lang: await appLanguage(client, user.user_id) })").length - 1;
   expect(callSites).toBe(2);
 });
 

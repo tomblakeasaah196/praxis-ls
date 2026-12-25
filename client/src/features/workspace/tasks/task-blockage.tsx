@@ -58,9 +58,9 @@ const explainer = (onFile: boolean) =>
 
 /** "2 days 4 hours", "3 hours", "20 minutes": how long a hold moved the due date. */
 function humanDuration(seconds: number): string {
-  const inDays = (n: number) => tn(n, "1 day", "{{n}} days");
-  const inHours = (n: number) => tn(n, "1 hour", "{{n}} hours");
-  const inMinutes = (n: number) => tn(n, "1 minute", "{{n}} minutes");
+  const inDays = (n: number) => tn(n, "{{n}} day", "{{n}} days");
+  const inHours = (n: number) => tn(n, "{{n}} hour", "{{n}} hours");
+  const inMinutes = (n: number) => tn(n, "{{n}} minute", "{{n}} minutes");
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.round((seconds % 3600) / 60);
@@ -235,7 +235,7 @@ export function BlockageSection({
             className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-left"
           >
             <Pill tone="warn" className="shrink-0">
-              {tr("Blocked")}
+              {trc("Blocked", "task")}
             </Pill>
             {!expanded && <span className="min-w-0 grow basis-40 truncate text-sm">{active.note}</span>}
             <span className={cn("micro shrink-0 text-muted-foreground", expanded && "ml-auto")}>
@@ -374,7 +374,7 @@ export function BlockageSection({
               ))}
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={submitRaise} disabled={raise.isPending}>
               {tr("Register Blockage")}
             </Button>

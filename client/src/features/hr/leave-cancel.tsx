@@ -28,7 +28,7 @@ type Stopping = Pick<
 /** The buttons and the question, for the state the request is in. */
 function wording(r: Stopping, mine: boolean): { title: string; confirm: string; keep: string; reason?: string } {
   if (r.status === "REQUESTED") {
-    return { title: tr("Withdraw this request?"), confirm: tr("Withdraw Request"), keep: tr("Keep Request") };
+    return { title: tr("Withdraw this request?"), confirm: tr("Withdraw Request"), keep: tr("Keep Request"), reason: tr("Reason for Withdrawing") };
   }
   if (!isLeave(r)) return { title: tr("Cancel this mission?"), confirm: tr("Cancel Mission"), keep: tr("Keep Mission") };
   // Leave under way ends: "cancel" promised every day back (TIM-07).

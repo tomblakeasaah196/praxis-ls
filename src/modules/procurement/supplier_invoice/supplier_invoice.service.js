@@ -8,9 +8,10 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
-const { matchThreeWay, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
+const { matchThreeWay, lineHt, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -25,19 +26,20 @@ const { assertNoPendingChain } = require("../../../services/workflow/pending-gua
 const { getRule } = require("../../../shared/config/settings");
 const { financeAccounts } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
 const ref = (id) => "supplier_invoice:" + id;
 
-async function replaceLines(client, id, lines) {
+async function replaceLines(client, id, lines, decimals) {
   await repo.deleteLines(client, id);
   for (const ln of lines) {
      
     // container_type_ref_id (0663) is what makes a carrier invoice reconcilable
     // line-by-line against the rate card it was priced from.
-    await repo.insertLine(client, { supplier_invoice_id: id, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount ?? null, tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
+    await repo.insertLine(client, { supplier_invoice_id: id, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount === null || ln.vat_amount === undefined ? null : round(ln.vat_amount, decimals), tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
   }
 }
 
@@ -86,8 +88,9 @@ async function createDraft(client, { entityId, supplierId = null, poId = null, g
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
     const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
-    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: billVat(lines, vatTotal), wht_total: whtTotal, invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
-    if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines);
+    const decimals = await decimalsOf(client, currency);
+    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(whtTotal, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
+    if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines, decimals);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
     await client.query("COMMIT");
     return get(client, si.supplier_invoice_id);
@@ -98,7 +101,8 @@ async function createDraft(client, { entityId, supplierId = null, poId = null, g
 const entryDay = async (client, si) => si.invoice_date || numbering.companyToday(client, si.entity_id);
 
 async function computeMatch(client, si, lineRows) {
-  const invoiceHt = lineRows.reduce((s, l) => s + Number(l.unit_price) * Number(l.qty || 1), 0);
+  const decimals = await decimalsOf(client, si.currency);
+  const invoiceHt = lineRows.reduce((s, l) => s + lineHt(l, decimals), 0);
   const tolerance = await getRule(client, "procurement", "three_way_match", "tolerance_percent", 0);
   const po = si.po_id ? await repo.poFacts(client, si.po_id) : null;
   const grnExists = si.po_id ? (await repo.grnCountForPO(client, si.po_id)) > 0 : Boolean(si.grn_id);
@@ -177,7 +181,7 @@ async function post(client, { supplierInvoiceId, entryDate: chosen = null, sourc
     const built = buildPostingLines({
       lines: lineRows, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount,
       vatAccounts: await inputVatAccounts(client, lineRows, { onDate: entryDate }),
-      whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement,
+      whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement, decimals: await decimalsOf(client, si.currency),
     });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "AC", entityId: si.entity_id, entryDate,
@@ -185,7 +189,7 @@ async function post(client, { supplierInvoiceId, entryDate: chosen = null, sourc
       lines: built.lines, validate: true, actor, ip,
     });
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: si.entity_id, date: entryDate });
-    const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, amount_ht: built.amount_ht, amount_ttc: built.amount_ttc });
+    const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, ...built.totals });
     // What we owe them starts here. It was only worked out at the first payment,
     // so their page said nothing was owed until part of it had been paid.
     await repo.refreshSupplierCache(client, si.supplier_id);

@@ -5,7 +5,7 @@
  * are none, so the page is unchanged for most people most days. Each one is
  * named in the language its reader was asked in (platform 0150).
  */
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { dateFmt } from "@/lib/format";
@@ -29,12 +29,12 @@ export function SurveyStrip({ surveys, onOpen }: { surveys: SurveySummary[] | nu
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-foreground">{titleOf(s, lang)}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {featureOf(s, lang)} · {tv("{{n}} questions", { n: s.question_count })}
+                  {featureOf(s, lang)} · {tn(s.question_count || 0, "{{n}} question", "{{n}} questions")}
                   {s.closes_on && s.state === "OPEN" ? ` · ${tv("Open until {{date}}", { date: dateFmt(s.closes_on) })}` : ""}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {s.answered_at ? <Pill tone="ok">{tr("Answered")}</Pill> : null}
+                {s.answered_at ? <Pill tone="ok">{trc("Answered", "survey")}</Pill> : null}
                 {s.state === "CLOSED" ? <Pill tone="mute">{tr("Closed")}</Pill> : null}
                 <Button size="sm" variant={waiting ? "default" : "outline"} onClick={() => onOpen(s.survey_id)}>
                   {waiting ? tr("Answer") : tr("View")}

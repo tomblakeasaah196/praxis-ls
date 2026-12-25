@@ -48,7 +48,8 @@ import * as React from "react";
 import { IndexRow } from "@/components/ui/index-row";
 import { Pill } from "@/components/ui/pill";
 import { Field, Select } from "@/components/ui/modal";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import type { Folder, MailFolder, MailStream, Mailbox } from "@/lib/mail-api";
 
 /** What the Filter control narrows a folder to; its five choices are Outlook's. */
@@ -86,9 +87,12 @@ const FOLDER_LABEL: Record<MailFolder, string> = {
   TRASH: "Trash",
 };
 
-/** The canonical name, translated; anything else is the server's own text. */
+/** The canonical name, translated as the name of a folder; anything else is the server's own text. */
 function folderLabel(f: Folder): string {
   const canonical = FOLDER_LABEL[f.canonical as MailFolder];
+  // "Archive" and "Sent" are a button and a status elsewhere.
+  if (canonical === "Archive") return trc("Archive", "folder");
+  if (canonical === "Sent") return trc("Sent", "folder");
   return canonical ? tr(canonical) : (f.display_name ?? f.provider_path);
 }
 
@@ -234,8 +238,7 @@ export function FolderRail({
               .filter((f) => f.last_error)
               .map((f) => (
                 <li key={f.email_folder_id} className="break-words">
-                  <span className="font-medium text-foreground">{folderLabel(f)}</span>
-                  <span>{`: ${f.last_error}`}</span>
+                  {tv("{{label}}: {{value}}", { label: folderLabel(f), value: serverWords(f.last_error || "") })}
                 </li>
               ))}
           </ul>

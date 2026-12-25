@@ -8,22 +8,29 @@
  * the controller.
  */
 "use strict";
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./asset.repo");
 const events = require("./asset.events");
 const { buildSchedule, scheduleTotal } = require("./asset.rules");
 const journal = require("../journal_entry/journal_entry.service");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
 const ref = (id) => "asset:" + id;
-const round = (n) => Math.round(Number(n) * 100) / 100;
+/** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 async function create(client, { data, actor = {} }) {
+  const decimals = await decimalsOf(client);
+  const money = { acquisition_cost: round(data.acquisition_cost, decimals) };
+  if (data.residual_value !== undefined) money.residual_value = round(data.residual_value, decimals);
   await client.query("BEGIN");
   try {
-    const asset = await repo.insert(client, { ...data, status: "ACTIVE" });
-    const rows = buildSchedule(asset);
+    const asset = await repo.insert(client, { ...data, ...money, status: "ACTIVE" });
+    const rows = buildSchedule(asset, { decimals });
     for (const r of rows) {
       await repo.insertScheduleRow(client, { asset_id: asset.asset_id, period_code: r.period_code, amount: r.amount, posted: false });
     }
@@ -39,7 +46,7 @@ async function get(client, id) {
   if (!asset) return null;
   const schedule = await repo.listSchedule(client, id);
   const accumulated = await repo.accumulatedPosted(client, id);
-  const nbv = round(Number(asset.acquisition_cost) - accumulated);
+  const nbv = round2(Number(asset.acquisition_cost) - accumulated);
   return { ...asset, schedule, accumulated_depreciation: accumulated, net_book_value: nbv };
 }
 
@@ -54,16 +61,44 @@ async function update(client, { id, patch, actor = {} }) {
   return row;
 }
 
+/**
+ * What a period books. A schedule drawn up before whole francs holds cents: its
+ * periods book the rounded amount, and the last one still open takes the rest.
+ */
+async function amountToPost(client, asset, row) {
+  const decimals = await decimalsOf(client);
+  const open = (await repo.listSchedule(client, asset.asset_id)).filter((r) => !r.posted);
+  if (open.length > 1) return round(row.amount, decimals);
+  const base = round(Number(asset.acquisition_cost) - Number(asset.residual_value || 0), decimals);
+  return round2(base - (await repo.accumulatedPosted(client, asset.asset_id)));
+}
+
 /** Post one period's depreciation. Debit 6813 (dotation), credit the asset's
  *  accumulated-depreciation account (coa_depr_code). Idempotent per period. */
 async function depreciate(client, { id, period_code, actor = {} }) {
-  const asset = await repo.findById(client, id);
-  if (!asset) throw new AppError("NOT_FOUND", "Asset not found", 404);
-  if (asset.status !== "ACTIVE") throw new AppError("ASSET_DISPOSED", "Asset is disposed", 422);
-  const row = await repo.scheduleRow(client, id, period_code);
-  if (!row) throw new AppError("NO_SCHEDULE", `No depreciation scheduled for ${period_code}`, 422);
-  if (row.posted) return { already_posted: true, depreciation: row };
+  // One transaction, on a locked asset: the entry and the month it writes down
+  // stand or fall together, and two people posting at once take turns. The entry
+  // used to commit first and its answer was then misread: the month stayed open,
+  // and every new try posted it once more.
+  return atomically(client, async () => {
+    const asset = await repo.lockById(client, id);
+    if (!asset) throw new AppError("NOT_FOUND", "Asset not found", 404);
+    if (asset.status !== "ACTIVE") throw new AppError("ASSET_DISPOSED", "Asset is disposed", 422);
+    const row = await repo.scheduleRow(client, id, period_code);
+    if (!row) throw new AppError("NO_SCHEDULE", `No depreciation scheduled for ${period_code}`, 422);
+    if (row.posted) return { already_posted: true, depreciation: row };
 
+    const amount = await amountToPost(client, asset, row);
+    const entry = await postMonth(client, { asset, period_code, amount, actor });
+    const updated = await repo.markPosted(client, row.depreciation_id, { entryId: entry.entry_id, amount });
+    await emitEvent(client, { eventTypeKey: events.DEPRECIATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { period_code, amount, posted_to_gl: true } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.DEPRECIATED, moduleKey: events.MODULE, entityRef: ref(id), after: updated });
+    return { depreciation: updated, posted_to_gl: true };
+  });
+}
+
+/** The month's entry, inside the caller's transaction. The ledger's own refusal keeps its facts. */
+async function postMonth(client, { asset, period_code, amount, actor }) {
   // ---------------------------------------------------------------------
   // Audit DATA 5.5 (Critical) — this never reached the general ledger.
   //
@@ -92,48 +127,34 @@ async function depreciate(client, { id, period_code, actor = {} }) {
   // about. Recording "posted" for an entry that does not exist is the worse
   // outcome by a wide margin, and it is what made this invisible for so long.
   // ---------------------------------------------------------------------
-  let entryId = null;
   try {
-    const entry = await journal.post(client, {
+    const { entry } = await journal.postWithin(client, {
       entityId: asset.entity_id,
       entryDate: lastDayOf(period_code),
       journalCode: "OD",
       description: `Depreciation ${asset.label} ${period_code}`,
-      sourceDocRef: ref(id),
+      sourceDocRef: ref(asset.asset_id),
       source: "SYSTEM_AUTO",
       lines: [
-        { account_code: "6813", debit: round(row.amount), credit: 0, label: "Dotation aux amortissements" },
-        { account_code: asset.coa_depr_code || "2845", debit: 0, credit: round(row.amount), label: "Amortissements cumulés" },
+        { account_code: "6813", debit: amount, credit: 0, label: "Dotation aux amortissements" },
+        { account_code: asset.coa_depr_code || "2845", debit: 0, credit: amount, label: "Amortissements cumulés" },
       ],
       actor,
     });
-    entryId = entry ? entry.entry_id || entry.entryId || null : null;
+    if (!entry || !entry.entry_id) throw new Error("the ledger gave back no entry");
+    return entry;
   } catch (err) {
     logger.error(
-      { err, asset_id: id, period_code, amount: row.amount },
+      { err, asset_id: asset.asset_id, period_code, amount },
       "asset depreciation could not be posted to the GL — NOT marking it posted",
     );
     throw new AppError(
       "GL_POST_FAILED",
       `Depreciation for ${period_code} could not be posted to the general ledger: ${err.message}`,
       422,
+      err.details,
     );
   }
-
-  if (!entryId) {
-    // Defensive: journal.post resolved without giving back an id. Marking this
-    // posted would recreate the exact divergence above.
-    throw new AppError(
-      "GL_POST_FAILED",
-      `Depreciation for ${period_code} returned no journal entry id; refusing to mark it posted.`,
-      500,
-    );
-  }
-
-  const updated = await repo.markPosted(client, row.depreciation_id, entryId);
-  await emitEvent(client, { eventTypeKey: events.DEPRECIATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { period_code, amount: row.amount, posted_to_gl: Boolean(entryId) } });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.DEPRECIATED, moduleKey: events.MODULE, entityRef: ref(id), after: updated });
-  return { depreciation: updated, posted_to_gl: Boolean(entryId) };
 }
 
 /** Dispose an asset: mark DISPOSED and report the gain/loss vs net book value. */
@@ -142,12 +163,13 @@ async function dispose(client, { id, disposed_on, proceeds = 0, actor = {} }) {
   if (!asset) throw new AppError("NOT_FOUND", "Asset not found", 404);
   if (asset.status === "DISPOSED") throw new AppError("ALREADY_DISPOSED", "Asset already disposed", 422);
   const accumulated = await repo.accumulatedPosted(client, id);
-  const nbv = round(Number(asset.acquisition_cost) - accumulated);
-  const gainLoss = round(Number(proceeds) - nbv); // + gain, − loss
+  const nbv = round2(Number(asset.acquisition_cost) - accumulated);
+  const sold = round(proceeds, await decimalsOf(client));
+  const gainLoss = round2(sold - nbv); // + gain, − loss
   const row = await repo.update(client, id, { status: "DISPOSED", disposed_on: disposed_on || new Date().toISOString().slice(0, 10) });
-  await emitEvent(client, { eventTypeKey: events.DISPOSED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { nbv, proceeds: round(proceeds), gain_loss: gainLoss } });
+  await emitEvent(client, { eventTypeKey: events.DISPOSED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { nbv, proceeds: sold, gain_loss: gainLoss } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.DISPOSED, moduleKey: events.MODULE, entityRef: ref(id), before: asset, after: row });
-  return { asset: row, net_book_value: nbv, proceeds: round(proceeds), gain_loss: gainLoss };
+  return { asset: row, net_book_value: nbv, proceeds: sold, gain_loss: gainLoss };
 }
 
 function lastDayOf(periodCode) {

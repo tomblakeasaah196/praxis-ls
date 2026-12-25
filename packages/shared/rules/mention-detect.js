@@ -31,13 +31,15 @@
  *     is not itself followed by a letter or digit. `@Anne` does not match
  *     inside `@Annette`, and with both an "Anne" and an "Anne Marie" in the
  *     group, `@Anne Marie` is the second one.
- *   · `@all` names every member except the writer. A member whose name starts
+ *   · `@all`, or `@tous`, names every member except the writer. A member whose name starts
  *     with "All" still wins on length.
  *   · two members who share a name are both named: the picker cannot tell
  *     them apart either, and notifying neither is worse than notifying both.
  */
 
 const ALL = "all";
+/** The same mention as a reader of French types it. Both are understood in every company: a team can write in both languages. */
+const ALL_WORDS = Object.freeze([ALL, "tous"]);
 
 /** A character before `@` that makes it part of an address, not a mention. */
 const ADDRESS_CHAR = /[\p{L}\p{N}_.\-+@/:=&?#%~]/u;
@@ -64,7 +66,9 @@ function candidates(people, { allowAll = true } = {}) {
     if (!c.ids.includes(p.user_id)) c.ids.push(p.user_id);
   }
   const list = [...byKey.values()];
-  if (allowAll && !byKey.has(ALL)) list.push({ name: ALL, len: ALL.length, key: ALL, all: true, ids: [] });
+  for (const word of allowAll ? ALL_WORDS : []) {
+    if (!byKey.has(word)) list.push({ name: word, len: word.length, key: word, all: true, ids: [] });
+  }
   return list.sort((a, b) => b.len - a.len);
 }
 
@@ -133,4 +137,4 @@ function activeQuery(beforeCursor) {
   return { start: at, query };
 }
 
-module.exports = { ALL, MAX_QUERY, findMentions, mentionTargets, activeQuery };
+module.exports = { ALL, ALL_WORDS, MAX_QUERY, findMentions, mentionTargets, activeQuery };

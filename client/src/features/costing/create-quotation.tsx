@@ -35,6 +35,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCanUseModule } from "@/lib/route-access";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { amount, money, num, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { boxName } from "@/lib/container-types";
@@ -181,10 +182,12 @@ function PreviewBody({
   drafts: { quotation_id: string; doc_number: string | null; status: string }[];
 }) {
   const ccy = p.costing.currency || "XAF";
+  const decimals = useDecimalsOf()(ccy);
   // On a phone each line is a row of its own: the table hid its prices.
   const wide = useMediaQuery("(min-width: 640px)", true);
   const nameOf = (l: Parameters<typeof lineName>[0] & Parameters<typeof boxName>[0]) => [lineName(l), boxName(l)].filter(Boolean).join(", ");
-  const supplierVat = p.lines.reduce((sum, l) => sum + lineMoney.supplierVatOf(l), 0);
+  const vatOf = (l: (typeof p.lines)[number]) => lineMoney.supplierVatOf(l, decimals);
+  const supplierVat = p.lines.reduce((sum, l) => sum + vatOf(l), 0);
   return (
     <div className="space-y-4">
       {drafts.length > 0 && (
@@ -247,14 +250,14 @@ function PreviewBody({
                 <span className="flex flex-wrap items-center gap-2">
                   {natureOf(l)}
                   <span className="num micro">{`${num(l.qty)} × ${amount(l.unit_cost, ccy)}`}</span>
-                  {lineMoney.supplierVatOf(l) > 0 ? (
+                  {vatOf(l) > 0 ? (
                     <span className="micro">
-                      {tr("Supplier VAT")} <span className="num">{amount(lineMoney.supplierVatOf(l), ccy)}</span>
+                      {tr("Supplier VAT")} <span className="num">{amount(vatOf(l), ccy)}</span>
                     </span>
                   ) : null}
                 </span>
               </span>
-              <span className="num whitespace-nowrap font-medium text-foreground">{amount(lineMoney.lineAmount(l), ccy)}</span>
+              <span className="num whitespace-nowrap font-medium text-foreground">{amount(lineMoney.lineAmount(l, decimals), ccy)}</span>
             </li>
           ))}
         </ul>
@@ -279,9 +282,9 @@ function PreviewBody({
                 <TD className="num text-right">{num(l.qty)}</TD>
                 <TD className="num text-right">{amount(l.unit_cost, ccy)}</TD>
                 {supplierVat > 0 ? (
-                  <TD className="num text-right">{lineMoney.supplierVatOf(l) > 0 ? amount(lineMoney.supplierVatOf(l), ccy) : ""}</TD>
+                  <TD className="num text-right">{vatOf(l) > 0 ? amount(vatOf(l), ccy) : ""}</TD>
                 ) : null}
-                <TD className="num text-right">{amount(lineMoney.lineAmount(l), ccy)}</TD>
+                <TD className="num text-right">{amount(lineMoney.lineAmount(l, decimals), ccy)}</TD>
               </TR>
             ))}
           </TBody>

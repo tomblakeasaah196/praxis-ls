@@ -27,8 +27,8 @@
         "go_live_checklist",
         "control_tower"
       ],
-      "title_fr": "Tableau de bord",
-      "synonyms": ["control tower", "home", "map", "live shipments", "tour de contrôle", "accueil", "carte"]
+      "title_fr": "Tour de contrôle",
+      "synonyms": ["control tower", "home", "map", "live shipments", "tableau de bord", "accueil", "carte"]
     },
     {
       "id": "security_users",
@@ -1104,7 +1104,7 @@
         "create_debt",
         "drawdown_debt"
       ],
-      "title_fr": "Financements"
+      "title_fr": "Financement"
     },
     {
       "id": "treasury_transfers",
@@ -2126,7 +2126,7 @@
         "certifier une conversation",
         "preuve"
       ],
-      "title_fr": "Comms intelligentes"
+      "title_fr": "Communications"
     },
     {
       "id": "comms_setup",

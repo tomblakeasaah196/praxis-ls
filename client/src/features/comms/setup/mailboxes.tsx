@@ -47,7 +47,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { EmployeePicker } from "@/components/employee-picker";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { SmtpSignInFields } from "@/components/mail/smtp-sign-in-fields";
 import { ConnectMethodModal } from "@/components/mail/connect-method-modal";
@@ -62,7 +63,15 @@ import {
 } from "@/lib/smtp-sign-in";
 import * as api from "@/lib/mail-api";
 import { HealthPill, StatusPill } from "./health-pill";
-import { localLabel, useMailboxOps } from "./use-mailbox-ops";
+import { catalogueName, localDescription, localLabel, useMailboxOps } from "./use-mailbox-ops";
+
+/** Where Autodiscover got the settings it filled in, by the code it answers. */
+const FOUND_HOW: Record<string, string> = {
+  known: "Settings of a mail service Praxis knows.",
+  "mx:zoho": "This domain's mail is on Zoho. Its settings are filled in.",
+  "mx:google": "This domain's mail is on Google. Its settings are filled in.",
+  "mx:microsoft": "This domain's mail is on Microsoft. Its settings are filled in.",
+};
 
 const ROLE_LABEL: Record<api.MemberRole, string> = {
   VIEWER: "Read only",
@@ -88,7 +97,7 @@ function CreateSharedModal({
 }) {
   const [f, setF] = React.useState({
     email_address: "",
-    display_name: slot?.label_en || "",
+    display_name: slot ? localLabel(slot) : "",
     imap_host: "", imap_port: 993,
     smtp_host: "", smtp_port: 465,
     auth_user: "", password: "",
@@ -149,7 +158,7 @@ function CreateSharedModal({
       onClose={onClose}
       size="lg"
       title={slot ? tv("Set Up {{name}}", { name: localLabel(slot) }) : tr("New Shared Mailbox")}
-      description={slot?.description_en || tr("A team address several people work together.")}
+      description={localDescription(slot) || tr("A team address several people work together.")}
     >
       <form className="space-y-3" onSubmit={submit}>
         <Field
@@ -160,7 +169,7 @@ function CreateSharedModal({
             <Input
               value={f.email_address}
               onChange={set("email_address")}
-              placeholder={`${slot?.suggested_local_part || "team"}@yourcompany.cm`}
+              placeholder={tv("{{mailbox}}@yourcompany.cm", { mailbox: slot?.suggested_local_part || tr("team") })}
               type="email"
             />
             <Button type="button" variant="outline" onClick={preset} disabled={!f.email_address || busy}>
@@ -168,7 +177,7 @@ function CreateSharedModal({
             </Button>
           </div>
         </Field>
-        {note && <div className="rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">{note}</div>}
+        {note && <div className="rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">{serverWords(note)}</div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr("Display Name")}><Input value={f.display_name} onChange={set("display_name")} /></Field>
           <Field label={tr("Department")}><Input value={f.department} onChange={set("department")} placeholder={tr("Finance")} /></Field>
@@ -239,6 +248,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
       onClose={onClose}
       size="lg"
       title={tv("People: {{address}}", { address: mailbox.email_address })}
+      wrapTitle
       description={tr("Reading a team's mail and sending as it are different rights.")}
     >
       {confirmDialog}
@@ -248,7 +258,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
             <Field label={tr("Access Level for the Next Person You Add")}>
               <Select value={role} onChange={(e) => setRole(e.target.value as api.MemberRole)}>
                 {(Object.keys(ROLE_LABEL) as api.MemberRole[]).map((r) => (
-                  <option key={r} value={r}>{tr(ROLE_LABEL[r])}: {tr(ROLE_HINT[r])}</option>
+                  <option key={r} value={r}>{tv("{{label}}: {{value}}", { label: trc(ROLE_LABEL[r], "access"), value: trc(ROLE_HINT[r], "after") })}</option>
                 ))}
               </Select>
             </Field>
@@ -283,7 +293,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{tr(ROLE_LABEL[m.member_role])}</Pill>
+                  <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{trc(ROLE_LABEL[m.member_role], "access")}</Pill>
                   {can("approve") && (
                     <Button type="button" variant="outline" onClick={() => void remove(m)} disabled={busy}>
                       {tr("Remove")}
@@ -337,6 +347,7 @@ function LimitsModal({ mailbox, onClose, onDone }: { mailbox: api.Mailbox; onClo
       open
       onClose={onClose}
       title={tv("Limits: {{address}}", { address: mailbox.email_address })}
+      wrapTitle
       description={tr("Leave a field empty to use the company default.")}
     >
       <form className="space-y-3" onSubmit={submit}>
@@ -393,6 +404,7 @@ function HandoverModal({
 
   return (
     <Modal open onClose={onClose} title={tv("Hand Over {{address}}", { address: mailbox.email_address })}
+      wrapTitle
       description={tr("Turns one person's mailbox into a team one.")}>
       <form className="space-y-3" onSubmit={submit}>
         <div className="rounded-lg border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn))]/5 px-3 py-2 text-sm">
@@ -406,7 +418,7 @@ function HandoverModal({
           aboutLabel={tr("About the team address")}
         >
           <Select value={key} onChange={(e) => setKey(e.target.value)}>
-            <option value="">{tr("None")}</option>
+            <option value="">{trc("None", "feminine")}</option>
             {free.map((c) => <option key={c.catalogue_key} value={c.catalogue_key}>{localLabel(c)}</option>)}
           </Select>
         </Field>
@@ -507,7 +519,7 @@ export function MailboxesTab({
         <div className="min-w-0">
           <div className="num truncate text-sm">{m.email_address}</div>
           <div className="micro truncate text-muted-foreground">
-            {m.kind === "PERSONAL" ? m.owner_name || tr("Personal") : m.catalogue_label || tr("Shared")}
+            {m.kind === "PERSONAL" ? m.owner_name || trc("Personal", "mailbox") : catalogueName(m) || trc("Shared", "mailbox")}
           </div>
           <MailboxOpsNote ops={ops} id={m.email_connection_id} />
         </div>
@@ -536,7 +548,7 @@ export function MailboxesTab({
                 refuses anybody else, so it is not offered to anybody else. */}
             {m.kind !== "PERSONAL" && mayEdit && (
               <>
-                <DropdownItem onSelect={() => void ops.test(m.email_connection_id)}>{tr("Test")}</DropdownItem>
+                <DropdownItem onSelect={() => void ops.test(m.email_connection_id)}>{trc("Test", "connection")}</DropdownItem>
                 <DropdownItem onSelect={() => void ops.sync(m.email_connection_id)}>{tr("Sync Now")}</DropdownItem>
               </>
             )}
@@ -586,7 +598,7 @@ export function MailboxesTab({
                   key={c.catalogue_key}
                   type="button"
                   onClick={() => setChoosing(c)}
-                  title={c.description_en || undefined}
+                  title={localDescription(c) || undefined}
                   className="rounded-lg border border-dashed border-border px-3 py-2 text-left text-sm transition-colors hover:border-primary hover:bg-accent"
                 >
                   <div className="font-medium">{localLabel(c)}</div>
@@ -621,10 +633,10 @@ export function MailboxesTab({
             kind: "shared",
             catalogue_key: choosing?.catalogue_key ?? null,
             department: choosing?.department ?? null,
-            label: choosing?.label_en ?? null,
+            label: choosing ? localLabel(choosing) : null,
           }}
           title={choosing ? tv("Set Up {{name}}", { name: localLabel(choosing) }) : tr("New Shared Mailbox")}
-          description={choosing?.description_en || tr("A team address several people work together. First: where does this company's email live?")}
+          description={localDescription(choosing) || tr("A team address several people work together. First: where does this company's email live?")}
           onClose={() => setChoosing(undefined)}
           onChooseSmtp={() => { setCreating(choosing ?? null); setChoosing(undefined); }}
           onChooseZoho={() => { setZoho({ slot: choosing ?? null, email: "", displayName: "" }); setChoosing(undefined); }}
@@ -644,7 +656,7 @@ export function MailboxesTab({
             kind: "shared",
             catalogue_key: zoho.slot?.catalogue_key ?? null,
             department: zoho.slot?.department ?? null,
-            label: zoho.slot?.label_en ?? null,
+            label: zoho.slot ? localLabel(zoho.slot) : null,
           }}
           title={zoho.slot ? tv("Set Up {{name}}", { name: localLabel(zoho.slot) }) : undefined}
           initialEmail={zoho.email}
@@ -762,7 +774,7 @@ function MailboxSettingsForm({
           ? cfg.oauth_hint === "google_gmail"
             ? tr("Google: this address signs in with Google, not a password.")
             : tr("Microsoft: this address signs in with Microsoft, not a password.")
-          : tv("Settings from {{source}}.", { source: cfg.source }),
+          : tr(FOUND_HOW[cfg.source] || "These settings are a usual guess. Check them with your provider."),
       );
     } catch (err) {
       setError(err);
@@ -809,21 +821,21 @@ function MailboxSettingsForm({
           <Input
             value={f.email_address}
             onChange={(e) => set("email_address", e.target.value)}
-            placeholder="info@company.cm"
+            placeholder={trc("info@company.cm", "example")}
           />
         </Field>
         <Field label={tr("Display Name")}>
           <Input
             value={f.display_name}
             onChange={(e) => set("display_name", e.target.value)}
-            placeholder="Company Info"
+            placeholder={trc("Company Info", "example")}
           />
         </Field>
         <Field label={tr("IMAP Host")} required>
           <Input
             value={f.imap_host}
             onChange={(e) => set("imap_host", e.target.value)}
-            placeholder="mail.company.cm"
+            placeholder={tr("mail.company.cm")}
           />
         </Field>
         <Field label={tr("IMAP Port")}>
@@ -838,7 +850,7 @@ function MailboxSettingsForm({
           <Input
             value={f.smtp_host}
             onChange={(e) => set("smtp_host", e.target.value)}
-            placeholder="mail.company.cm"
+            placeholder={tr("mail.company.cm")}
           />
         </Field>
         <Field label={tr("SMTP Port")}>
@@ -889,10 +901,10 @@ function MailboxSettingsForm({
       {result && (
         <div className="mt-2 micro">
           {result.ok ? (
-            <span className="text-[rgb(var(--ok))]">✓ {tr("Connected")}</span>
+            <span className="text-[rgb(var(--ok))]">✓ {trc("Connected", "mailbox")}</span>
           ) : (
             <span className="text-[rgb(var(--bad))]" role="alert">
-              ✗ {tr("Saved, but the test failed:")} {String(result.error || tr("no reason was given")).slice(0, 160)}
+              ✗ {tv("Saved, but the test failed: {{why}}", { why: serverWords(String(result.error || tr("no reason was given"))).slice(0, 160) })}
             </span>
           )}
         </div>

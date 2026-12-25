@@ -126,6 +126,8 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
       if (/^SELECT 1 FROM chart_of_accounts WHERE code = ANY\(\$1\) AND requires_analytic/.test(s))
         return { rows: params[0].some((code) => code.startsWith("70")) ? [{}] : [] };
       if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
+      // The client's tax number: on record (E2E-84 has its own suite).
+      if (/^SELECT cm\.client_id, .* AS niu, .* FROM client_master cm JOIN corporate_entity/.test(s)) return { rows: [{ client_id: params[0], niu: "M012345678901X" }] };
       if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
       // Which of the charges are retired: none (shared/finance/retired-charges).
       if (/^SELECT .* FROM dictionary_item di WHERE di.dictionary_item_id = ANY.* AND NOT di.is_active/.test(s)) return { rows: [] };
@@ -145,6 +147,8 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
        * than caught by the catch-all, as the note below asks.
        */
       if (/^SELECT value FROM setting/.test(s)) return { rows: [] };
+      // An invoice is in francs, which have no cents (E2E-83).
+      if (/^SELECT decimals FROM currency WHERE code = \$1$/.test(s)) return { rows: [{ decimals: 0 }] };
 
       /**
        * TC-Q3 — THROW on unrecognised SQL. Do not return `{ rows: [] }`.

@@ -219,6 +219,13 @@ function localClock(now, timeZone) {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** The bell's line for one mailbox: each count comes after its words, so neither language needs a plural. */
+const bellLine = (whose, first, resolution) => [
+  whose,
+  first ? `Waiting for a first reply: ${first}` : null,
+  resolution ? `Past the time to resolve: ${resolution}` : null,
+].filter(Boolean).join(" · ");
+
 /** "3 conversations wait for a first reply, 1 is past the time to resolve" */
 function counts(first, resolution) {
   const parts = [];
@@ -300,11 +307,11 @@ async function digest(client, { now = new Date(), ctx = null } = {}) {
     );
     for (const m of managers) {
       const box = byMailbox.get(m.email_connection_id);
-      add(m.user_id, `${box.address}: ${counts(box.first, box.resolution)}.`, [[box.address, box.address], { say: [counts(box.first, box.resolution), countsFr(box.first, box.resolution)] }]);
+      add(m.user_id, bellLine(box.address, box.first, box.resolution), [[box.address, box.address], { say: [counts(box.first, box.resolution), countsFr(box.first, box.resolution)] }]);
     }
   }
   for (const [userId, mine] of byAssignee) {
-    add(userId, `Assigned to you: ${counts(mine.first, mine.resolution)}.`,
+    add(userId, bellLine("Assigned to you", mine.first, mine.resolution),
       [["Yours to answer", "À vous de répondre"], { say: [counts(mine.first, mine.resolution), countsFr(mine.first, mine.resolution)] }]);
   }
 
@@ -314,7 +321,7 @@ async function digest(client, { now = new Date(), ctx = null } = {}) {
       userId,
       eventTypeKey: "mail.sla.breached",
       title: "Conversations waiting for a reply",
-      body: told.text.join(" "),
+      body: told.text.join(" · "),
       about: { facts: told.rows },
       url: "/comms/mail",
       entityRef: null,

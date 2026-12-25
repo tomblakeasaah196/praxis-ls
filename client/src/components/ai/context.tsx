@@ -32,6 +32,7 @@ import { buildRibbon, iconForArea } from "@/app/layout/ribbon-model";
 import { screenByRoute, type Screen } from "@/app/screen-registry";
 import registry from "@/app/screen-registry.json";
 import { AREAS } from "@/app/layout/areas";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import type { IP } from "./icons";
 
 /* ────────────────────────────── scopes ────────────────────────────── */
@@ -39,6 +40,7 @@ import type { IP } from "./icons";
 export type AiScope = {
   /** Area key, or `all` for the unscoped default. */
   key: string;
+  /** In English, as the areas are declared; drawn through `scopeWords()`. */
   label: string;
   Icon: (p: IP) => React.JSX.Element;
   /** Route prefix the scope covers. Empty for `all`. */
@@ -349,17 +351,27 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
  * Appraisals" and "What changed in Appraisals recently?".
  */
 function genericStarters(screen: ScreenContext): Suggestion[] {
+  const name = (screenLang() === "fr" && screen.title_fr) || screen.label;
   return [
     {
-      label: `Summarise ${screen.label}`,
-      prompt: `Summarise what I'm looking at on ${screen.label}.`,
+      label: tv("Summarise {{screen}}", { screen: name }),
+      prompt: tv("Summarise what I'm looking at on {{screen}}.", { screen: name }),
     },
     {
-      label: "What changed?",
-      prompt: `What changed in ${screen.label} recently, and what needs my attention?`,
+      label: tr("What changed?"),
+      prompt: tv("What changed in {{screen}} recently, and what needs my attention?", { screen: name }),
     },
   ];
 }
+
+/**
+ * A starter in the reader's language: the chip AND the question it sends, which
+ * is drawn in the thread as what the person asked, and answered in its language.
+ */
+export const starterWords = (s: Suggestion): Suggestion => ({
+  label: trc(s.label, "state"),
+  prompt: tr(s.prompt),
+});
 
 /**
  * Starter chips for the empty drawer, given the screen behind it.
@@ -369,9 +381,9 @@ function genericStarters(screen: ScreenContext): Suggestion[] {
  * still offer something, and the desk-level questions are never wrong.
  */
 export function suggestionsFor(screen: ScreenContext | null): Suggestion[] {
-  if (!screen) return DESK_STARTERS.slice(0, 3);
+  if (!screen) return DESK_STARTERS.slice(0, 3).map(starterWords);
   const byArea = AREA_STARTERS[screen.area];
-  if (byArea?.length) return byArea.slice(0, 3);
+  if (byArea?.length) return byArea.slice(0, 3).map(starterWords);
   return genericStarters(screen);
 }
 

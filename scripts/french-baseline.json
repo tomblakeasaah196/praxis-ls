@@ -1,143 +1,4 @@
 {
- "client/src/components/ai/answer-pages.tsx": [
-  "${…} of ${…} rows",
-  "Answer pages",
-  "Could not download the table: ${…}",
-  "Download Excel",
-  "Overview",
-  "Read from the first 5,000 records.",
-  "Suggested follow-up questions",
-  "Table",
-  "cellText(…)"
- ],
- "client/src/components/ai/composer.tsx": [
-  "Answer mode",
-  "Answer mode: ${…}. Tap to change.",
-  "Ask Praxis",
-  "Ask Praxis anything…",
-  "Dictate",
-  "Dictate a question",
-  "Every area you have access to",
-  "Listening…",
-  "Scope this question to",
-  "Scope: ${…}",
-  "Send",
-  "Stop dictating",
-  "Stop using ${…} as context",
-  "Viewing:",
-  "m.hint",
-  "m.label",
-  "mode.label"
- ],
- "client/src/components/ai/context.tsx": [
-  "Act",
-  "All My Work",
-  "Analyse",
-  "Answer from my records",
-  "Break down this month's committed spend by supplier.",
-  "Compliance Due",
-  "Contracts Expiring",
-  "Cost Overruns",
-  "Draft a Follow-Up",
-  "Draft a follow-up note for my oldest open quotation.",
-  "Expiring Documents",
-  "Explain a Variance",
-  "Figures, trends, variances",
-  "Files at Risk",
-  "How is the pipeline moving this month, and where is it stalling?",
-  "Inbound Today",
-  "Is the trial balance in balance, and what moved most this month?",
-  "Margin Check",
-  "Overdue Receivables",
-  "Pipeline Health",
-  "Propose an action to confirm",
-  "Spend by Supplier",
-  "Stale Requests",
-  "Stock Exceptions",
-  "Summarise ${…}",
-  "Summarise my open operations files and flag the ones at risk.",
-  "Summarise today's transit orders and delivery notes.",
-  "Summarise what I'm looking at on ${…}.",
-  "Today's Movements",
-  "Trial Balance",
-  "Waiting on My Approval",
-  "What across my desk needs my attention today, in priority order?",
-  "What cash requests are open, and what are they for?",
-  "What changed in ${…} recently, and what needs my attention?",
-  "What changed?",
-  "What in my inbox is still waiting on a reply from me?",
-  "What is due inbound today and what has been received against it?",
-  "What is waiting on my approval, and how long has each been waiting?",
-  "What maintenance work orders are open and how old are they?",
-  "What needs a reply?",
-  "What needs me today?",
-  "What's blocked?",
-  "What's my cash position this week against what's due out?",
-  "What's overdue in receivables, and who should I chase first?",
-  "What's overdue?",
-  "Where is stock short, over, or sitting in the wrong location?",
-  "Which compliance documents expire in the next 30 days?",
-  "Which employee contracts expire in the next 60 days?",
-  "Which files are running over their costing estimate?",
-  "Which invoices moved most against last month, and why?",
-  "Which open operations files are at risk of missing their mil… #c9c5128c",
-  "Which open quotations are priced at or below what they cost us?",
-  "Which open requests have had no activity in the last two weeks?",
-  "Which operations files are blocked, and what is blocking each one?",
-  "Which payment requests are approved and still waiting to be paid out?",
-  "Which purchase requests are waiting on me, and for how long?",
-  "Which supplier invoices are unmatched against goods received?",
-  "Which vehicles have compliance documents expiring soon?",
-  "Who is on leave or absent this week?",
-  "Who's out?"
- ],
- "client/src/components/ai/grounding.ts": [
-  "Table ${…}"
- ],
- "client/src/components/ai/speech.ts": [
-  "Dictation could not reach the browser's speech service. Chec… #db4a4ec8",
-  "Dictation could not start.",
-  "Dictation could not start. Try again in a moment.",
-  "No English voice was found on this device, so this may not s… #55d33330",
-  "No French voice was found on this device, so this may not so… #1a7d2fc8",
-  "No microphone was found on this device.",
-  "No speech was heard. Tap the microphone and speak again.",
-  "The browser stopped the speech feature (${…}).",
-  "The microphone is blocked for this site. Allow it in the bro… #8c322a2d",
-  "This browser cannot dictate or read aloud in that language.",
-  "This device could not read the answer aloud. Try again in a moment."
- ],
- "client/src/components/ai/thread.ts": [
-  "Could not open that conversation. ${…}",
-  "Older",
-  "Pinned",
-  "Previous 30 Days",
-  "Previous 7 Days",
-  "Some values need fixing. I have marked them on the card.",
-  "Today",
-  "Yesterday"
- ],
- "client/src/components/ai/turn.tsx": [
-  ": done",
-  "Ask again",
-  "Bad answer",
-  "Based on",
-  "Check the values, then confirm. It runs with your permissions, as you.",
-  "Copied",
-  "Copy",
-  "Could not record your feedback. ${…}",
-  "Good answer",
-  "Listen",
-  "Open in canvas",
-  "Open the tables",
-  "Praxis is working…",
-  "Praxis wants to",
-  "Stop",
-  "Trace ·",
-  "Try again",
-  "artifactTitle(…)",
-  "step"
- ],
  "client/src/features/ai-control/pages.tsx": [
   "${…} to ${…}",
   ", or raise the budget in Settings.",
@@ -193,100 +54,9 @@
   "stops Praxis AI for everyone now, until next month or until… #b85d674c",
   "the 1st of next month"
  ],
- "client/src/features/ai/history-rail.tsx": [
-  "About erasing it permanently",
-  "Actions for ${…}",
-  "Also erase it permanently",
-  "Archive",
-  "Archived",
-  "Cannot be undone.",
-  "Conversations",
-  "Could not archive this conversation.",
-  "Could not delete this conversation.",
-  "Could not pin this conversation.",
-  "Could not rename this conversation.",
-  "Could not restore this conversation.",
-  "Could not unpin this conversation.",
-  "Delete",
-  "Delete conversation",
-  "Delete this conversation?",
-  "Destroys the transcript and any action the assistant propose… #a8b1b537",
-  "Leave it empty to go back to the first thing you asked.",
-  "New Conversation",
-  "No conversation matches that.",
-  "No conversations yet. Ask something to start one.",
-  "Nothing archived.",
-  "Pin to Top",
-  "Rename",
-  "Rename This Conversation",
-  "Restore",
-  "Search conversations",
-  "Spaces",
-  "Title",
-  "Unpin",
-  "Untitled conversation",
-  "label(…)",
-  "message",
-  "” leaves your history and stops opening, including from a li… #8a140a22"
- ],
  "client/src/features/ai/right-pane.tsx": [
-  "A long draft opens here for room to read it: a proforma, a m… #afcac8c2",
-  "About these references",
-  "Answer views",
-  "Building…",
-  "Canvas",
-  "Click any source under an answer to preview the record it ca… #b5959fb1",
-  "Close panel",
-  "Close the answer panel",
-  "Copied",
-  "Copy",
-  "Copy the draft",
-  "Could not prepare the report. ${…}",
-  "Download",
-  "Download the report",
-  "Everything here was read under your own permissions.",
   "Excel",
-  "Export ${…} as CSV",
-  "Export all ${…} as one workbook",
-  "Export every table to Excel",
-  "Export this table as CSV",
-  "Export to Excel",
-  "Lives On",
-  "No record selected",
-  "No tables in this answer",
-  "Nothing cited yet",
-  "Nothing on the canvas",
-  "Open",
-  "Open reference",
-  "Preparing…",
-  "Record",
-  "Records, documents and reports Praxis reads to answer you ar… #a3c7eac5",
-  "Sources",
-  "When an answer comes back with rows in it, they open here: s… #cfba54d5",
-  "Word",
-  "across this conversation.",
-  "reference",
-  "row",
-  "table"
- ],
- "client/src/features/ai/workspace.tsx": [
-  "Answer panel",
-  "Ask Praxis anything…",
-  "Ask about receivables, operations files, costing or procurement.",
-  "Good afternoon",
-  "Good evening",
-  "Good morning",
-  "Hide answer panel",
-  "Hide conversations",
-  "Loading this conversation…",
-  "New Conversation",
-  "Praxis acts with your permissions only. Changes always ask first.",
-  "Show answer panel",
-  "Show conversations",
-  "Spaces and conversations",
-  "Start a new conversation",
-  "s.label",
-  "s.prompt"
+  "Word"
  ],
  "client/src/features/commercial/extra-charge-simulations.tsx": [
   "${…} free",
@@ -382,21 +152,10 @@
   "OggS",
   "no content type"
  ],
- "client/src/features/comms/chat/composer.tsx": [
-  "Replying to"
- ],
  "client/src/features/comms/chat/link-card.tsx": [
   "Google Maps",
   "Loom",
-  "Open in Google Maps",
-  "Vimeo",
-  "Watch on Loom",
-  "Watch on Vimeo",
-  "Watch on YouTube"
- ],
- "client/src/features/comms/chat/voice-note.tsx": [
-  "· blocked by ${…}",
-  "· media error ${…}"
+  "Vimeo"
  ],
  "client/src/features/comms/inbox/composer/erp-block.tsx": [
   "block"
@@ -408,9 +167,6 @@
   "<meta http-equiv=\"Content-Security-Policy\" content=\"${…}\">",
   "<meta name=\"color-scheme\" content=\"${…}\">"
  ],
- "client/src/features/comms/inbox/pending.tsx": [
-  "The mail server refused it and the queue has stopped trying.… #048f3a92"
- ],
  "client/src/features/comms/inbox/thread-arrange.tsx": [
   "A-Z"
  ],
@@ -418,167 +174,19 @@
   "Fwd: ${…}",
   "Re: ${…}"
  ],
- "client/src/features/comms/inbox/work/binding.tsx": [
-  "client:… or dossier:…"
- ],
- "client/src/features/comms/mail-setup-wizard.tsx": [
-  "YourCo Billing"
- ],
- "client/src/features/comms/setup.tsx": [
-  "apikey / user"
- ],
- "client/src/features/comms/setup/mailboxes.tsx": [
-  "Company Info"
- ],
  "client/src/features/comms/setup/my-mailbox.tsx": [
   "Ada Lovelace"
  ],
- "client/src/features/comms/signatures/accent-roles.tsx": [
-  "Accent Marks",
-  "Accent deep",
-  "Accent glow",
-  "Edges and Background",
-  "Name and Headline",
-  "The card's border, its background tint and the middle of the top bar.",
-  "The dash beside the job title, and the phone and website icons.",
-  "The person's name, the website, the motto and the divider rule."
- ],
- "client/src/features/comms/signatures/delivery-tab.tsx": [
-  "Signatures are switched on",
-  "The card image renders",
-  "The card layout is the active one",
-  "The card's fonts are loaded",
-  "The image address is publicly servable",
-  "The image renderer is installed",
-  "The image uploads and can be fetched"
- ],
- "client/src/features/comms/signatures/designer-tab.tsx": [
-  "Shown only if the template asks for it"
- ],
  "client/src/features/comms/signatures/templates-tab.tsx": [
   "Bureau européen",
-  "CONFIDENTIALITY NOTICE: This email is confidential.",
   "European Office",
   "Faire bouger le fret. Faire bouger l'Afrique.",
   "Head Office",
   "Moving cargo. Moving Africa.",
-  "New domain: we have moved to example.com.",
   "Siège social"
  ],
  "client/src/features/control/hub.tsx": [
   "Control"
- ],
- "client/src/features/costing/cash-request-360.tsx": [
-  "Acknowledge receipt",
-  "Available to this request",
-  "Budget approved",
-  "Budget lines loaded",
-  "Budget on this file",
-  "Budgetary Control",
-  "Claimed here",
-  "Committed by other requests",
-  "Every spend on an operations file goes through its costing.… #320e2e4a",
-  "How much of this request has been disbursed",
-  "I understand",
-  "It cannot be approved until the costing is unlocked and amen… #75d775a5",
-  "Load from budget",
-  "No cash can be raised against this file until its budget is approved.",
-  "No cash request id in the URL.",
-  "No lines yet",
-  "Not acknowledged",
-  "Nothing has been paid out yet.",
-  "Paid on",
-  "Press Load from budget to bring in this file's approved cost… #2d618927",
-  "Raised over budget",
-  "Receipt acknowledged",
-  "Reject this request",
-  "Remaining after this",
-  "Reopen and correct",
-  "Say why below — it can be submitted, but it cannot be approv… #85612246",
-  "Say why. It can be submitted with a reason, but it cannot be… #82848bab",
-  "Settle",
-  "Settle at what was paid",
-  "Settle this request at what was paid",
-  "Some lines are not drawn from the budget",
-  "Submit anyway",
-  "The balance will not be paid, and the unspent commitment ret… #496206e9",
-  "The budget could not be loaded",
-  "The requester needs to know what to fix — a rejection with n… #5b4ec218",
-  "This cash request could not be loaded.",
-  "This claims more than the budget has left",
-  "This file's budget is not approved",
-  "This request claims more than the budget has left",
-  "This request has no linked costing.",
-  "This request is over budget",
-  "This was rejected once",
-  "What should the next person know?",
-  "What the Money Is For",
-  "available on this file.",
-  "has available.",
-  "is",
-  "line(s) exceed what",
-  "or request an unlock and add it to the sheet first.",
-  "signed on paper",
-  "the costing"
- ],
- "client/src/features/costing/cash-request-actions.tsx": [
-  "${…} of ${…} has already been paid. ${…} is outstanding.",
-  "Records what was actually spent and retires the régie advanc… #a099b13f",
-  "This leaves unspent cash on the advance. A fully justified a… #10b631db"
- ],
- "client/src/features/costing/cash-request-form.tsx": [
-  "A cash request draws on an approved costing, so the file nee… #d77a06d9",
-  "Account Name",
-  "Bank transfer",
-  "Budget approved",
-  "Cash",
-  "Cheque",
-  "Cost Centre",
-  "Create & open worksheet",
-  "Create the costing for this file",
-  "Disbursement Method",
-  "Instructions that print on the request",
-  "It has to be validated and approved before this request can… #33138f21",
-  "It is waiting on",
-  "Its lines load into the worksheet.",
-  "Mobile money",
-  "New Cash Request",
-  "Operations",
-  "Overhead",
-  "Reading this file's budget…",
-  "Request an advance against an operations file budget.",
-  "Required before the request can be submitted",
-  "The costing has been submitted and is waiting to be validated.",
-  "The costing is still a draft",
-  "This file has no costing yet",
-  "This file's costing is approved for",
-  "Who is paid",
-  "You can raise the request now; it is paid once the costing is approved.",
-  "left today",
-  "max",
-  "reminder",
-  "reminders",
-  "the approver",
-  "the validator"
- ],
- "client/src/features/costing/cash-request-lines.tsx": [
-  "A receipt must come back for this line",
-  "Amount Requested",
-  "From the budget",
-  "Include this line in the request",
-  "Just.",
-  "Over budget",
-  "TOTAL PAYABLE",
-  "This request",
-  "Unit cost (TTC)",
-  "What the money is for",
-  "net"
- ],
- "client/src/features/costing/cash-request-model.ts": [
-  "Line"
- ],
- "client/src/features/costing/pages.tsx": [
-  "Cash request ${…}"
  ],
  "client/src/features/costing/reconciliation-full-view.tsx": [
   "Budget against disbursed against actual — every line says its own three.",
@@ -661,7 +269,6 @@
   "Send the statement",
   "Send this back to Operations",
   "Send…",
-  "Settle",
   "Settle this file",
   "Settled — it re-opens when the facts change.",
   "Statement downloaded",
@@ -700,49 +307,6 @@
   "rev ${…}",
   "unaccounted spend cost(s) must be mapped to a budget line, o… #b12dce0f"
  ],
- "client/src/features/costing/regie-detail.tsx": [
-  "${…} open · ${…} ${…}",
-  "4731 is analytical — a receipt must say which operations fil… #c4cca6ff",
-  "A hold, not a verdict: a queried advance can still be justif… #f6f9da49",
-  "Advance not found",
-  "Aged",
-  "Attach the receipt or invoice",
-  "Cannot retire more than the open balance (${…})",
-  "Cannot return more than the open balance (${…})",
-  "Cannot write off more than the open balance (${…})",
-  "Cash returned",
-  "File receipt",
-  "Fully justified and closed — 581 is flat for this advance.",
-  "Gives up on recovering the money: Dr 658 sundry charges / Cr… #52cc3cde",
-  "KIND_LABEL[…]",
-  "Leave blank to write off the whole open balance (${…}).",
-  "Memo",
-  "My Advances",
-  "Nothing retired yet",
-  "Open balance ${…}. A receipt posts Dr 4731 per operations fi… #1427f5a5",
-  "Open balance ${…}. The cash box you choose is debited and 58… #d34fef9e",
-  "PDF, image, Word or Excel — up to 15 MB. Uploaded when you r… #7355d75e",
-  "Place query",
-  "Proof Document",
-  "Query advance",
-  "Receipts, returned cash and write-offs appear here as they are recorded.",
-  "Retirement Ledger",
-  "Retirement proof",
-  "Régie d'avance · ${…}",
-  "The holder justified late: move the balance back out of the… #06cf615c",
-  "The receipt or invoice for this cash. Required unless the te… #07288239",
-  "Un-age",
-  "Un-age advance",
-  "Write off",
-  "Write off advance",
-  "days overdue",
-  "entries",
-  "entry",
-  "to justify"
- ],
- "client/src/features/dashboard/use-control-tower.ts": [
-  "buildRevenueDrill(…)"
- ],
  "client/src/features/finance/asset-forms.tsx": [
   "Accumulated depr.",
   "Acquired On",
@@ -772,9 +336,7 @@
   "Post depreciation",
   "Post one month's dotation for ${…}. Debit 6813, credit accum… #5a857c44",
   "Post period",
-  "Posted to the ledger.",
   "Proceeds (${…})",
-  "Recorded (ledger not configured — no GL entry).",
   "Residual value (${…})",
   "Sale proceeds; 0 if scrapped.",
   "Salvage value at end of life. Defaults to 0.",
@@ -1114,13 +676,11 @@
   "Add vehicle",
   "Cancel",
   "Choose a vehicle from the list.",
-  "Company car",
   "Deactivate",
   "Dispose",
   "Due soon",
   "Expired",
   "In",
-  "Low-bed",
   "New Vehicle",
   "New vehicle",
   "No vehicle selected",
@@ -1512,28 +1072,6 @@
   "WHT % (Air)",
   "columns.label in <DataList>"
  ],
- "client/src/features/procurement/purchase-requests.tsx": [
-  "Add item",
-  "Ask for a purchase to be raised.",
-  "Create request",
-  "Department",
-  "Items",
-  "Justification",
-  "New Purchase Request",
-  "New request",
-  "No purchase requests",
-  "Raise a request to start procurement.",
-  "Ref",
-  "Request ${…}",
-  "Requests",
-  "Requests to buy, before a PO is raised.",
-  "Status",
-  "Submit",
-  "Submitted",
-  "Unit (XAF)",
-  "Why this is needed",
-  "columns.label in <DataList>"
- ],
  "client/src/features/public/secure-link-page.tsx": [
   "Anyone holding the link can download this file until it expi… #b443e1a5",
   "Available until",
@@ -1733,7 +1271,6 @@
   "New entity",
   "New entry",
   "New quotation",
-  "New request",
   "New service type",
   "New supplier",
   "New template",
@@ -1883,56 +1420,14 @@
   "You are in Test mode, but logins are always live. This is yo… #3839679b",
   "columns.label in <DataList>"
  ],
- "client/src/features/support/support-api.ts": [
-  "Bug",
-  "Data",
-  "Feature"
- ],
- "client/src/features/support/support-page.tsx": [
-  "${…} star${…}",
-  "Cancel",
-  "How Satisfied Are You?",
-  "KIND_LABEL[…]",
-  "No ticket matches that",
-  "No tickets yet",
-  "Press Report a Problem to reach the Praxis team.",
-  "Raised",
-  "Raised By",
-  "Rating",
-  "Report a problem to the Praxis team with a screenshot, follo… #e3f293f2",
-  "STATUS_LABEL[…]",
-  "Status",
-  "Ticket",
-  "Type",
-  "columns.label in <DataList>"
- ],
  "client/src/features/support/survey-modal.tsx": [
   "survey-${…}-label",
   "survey-${…}-problem"
- ],
- "client/src/features/support/ticket-thread.tsx": [
-  "Add any detail that would help…",
-  "KIND_LABEL[…]",
-  "Loading image",
-  "No replies yet. When the Praxis team answers, it appears her… #f84c3051",
-  "Open image",
-  "STATUS_LABEL[…]",
-  "Screenshots (optional)",
-  "Show the Praxis team what you are seeing.",
-  "Ticket"
  ],
  "client/src/features/vault/compliance-flags.tsx": [
   "Compliance section",
   "Everything the compliance checks found, one card per client,… #b18286bd",
   "Filter by area"
- ],
- "client/src/features/vault/my-signature/my-signature-page.tsx": [
-  "As Uploaded",
-  "Signatures are not turned on for your company.",
-  "The background is not one plain colour, so it will be kept.… #43bdf67e",
-  "Will Be Saved As",
-  "Your name stamp is removed.",
-  "Your signature is removed."
  ],
  "client/src/features/wms/cycle-count.tsx": [
   "${…} line${…} off",
@@ -2143,7 +1638,6 @@
  ],
  "client/src/features/workspace/calendar/event-dialog.tsx": [
   "Africa/Douala",
-  "Check the fields below.",
   "description",
   "title"
  ],
@@ -2163,15 +1657,8 @@
  "client/src/features/workspace/tasks/task-list.tsx": [
   "describeRule(…)"
  ],
- "client/src/features/workspace/tasks/task-panel.tsx": [
-  "This task could not be loaded."
- ],
  "client/src/features/workspace/today.tsx": [
   "Africa/Douala"
- ],
- "client/src/lib/ai-api.ts": [
-  "PROVIDER_ADVICE",
-  "The assistant took too long to answer."
  ],
  "client/src/lib/audit-humanize.ts": [
   "A call ended",
@@ -2498,7 +1985,6 @@
   "an attendance record",
   "an email signature",
   "an email thread",
-  "an employee",
   "an enquiry",
   "an event type",
   "an exchange rate",
@@ -2546,7 +2032,6 @@
  "client/src/lib/emoji-data.ts": [
   "4x4",
   "8 ball",
-  "Animals & nature",
   "Belgium",
   "Benin",
   "Brazil",
@@ -2561,7 +2046,6 @@
   "DR Congo",
   "Egypt",
   "Equatorial Guinea",
-  "Food & drink",
   "France",
   "Gabon",
   "Germany",
@@ -2578,17 +2062,12 @@
   "Netherlands",
   "Niger",
   "Nigeria",
-  "Objects",
   "Portugal",
-  "Recently used",
   "Senegal",
   "Singapore",
-  "Smileys & people",
   "South Africa",
   "Spain",
-  "Symbols",
   "Togo",
-  "Travel & places",
   "Türkiye",
   "United Arab Emirates",
   "United Kingdom",
@@ -2946,25 +2425,15 @@
   "Supplier name"
  ],
  "src/middleware/auth.js": [
-  "Access token expired",
-  "Authorization header missing",
-  "Invalid access token",
-  "Not an access token",
-  "This session has been ended",
-  "User not found or inactive"
+  "Not an access token"
  ],
  "src/middleware/error-handler.js": [
   "No route for {{method}} {{path}}"
  ],
  "src/middleware/host-tenent-resolver.js": [
-  "Changes are paused while maintenance is in progress.",
-  "No tenant for {{label}}",
-  "This workspace is being provisioned.",
-  "This workspace is suspended.",
-  "{{title}}: changes are paused until maintenance finishes."
+  "No tenant for {{label}}"
  ],
  "src/middleware/idempotency.js": [
-  "An identical request is still being processed. Try again in a moment.",
   "Idempotency-Key must be 8-200 characters drawn from A-Z a-z… #635b4678",
   "This Idempotency-Key was already used for a different reques… #0e96bf3a"
  ],
@@ -2973,8 +2442,6 @@
   "A pick-list row was not an object"
  ],
  "src/middleware/platform-auth.js": [
-  "Access token expired",
-  "Authorization header missing",
   "Invalid token",
   "Not a platform token",
   "Platform user not found or inactive",
@@ -2982,39 +2449,11 @@
   "Requires role: {{allowed}}"
  ],
  "src/middleware/rbac.js": [
-  "No permission for {{label}}",
-  "No permission for {{moduleKey}}.{{action}}",
-  "Requires the {{code}} authority",
-  "This action is restricted to the CEO"
+  "Requires the {{code}} authority"
  ],
  "src/middleware/tenant-context.js": [
   "The request was closed before its database connection was ready",
   "This is the tenant API, and the request arrived on a platfor… #52b91070"
- ],
- "src/modules/ai/assistant/answer-workbook.js": [
-  "Each Total row is a live formula: filter a sheet and it adds… #f6e9b863",
-  "Your role does not see {{list}}, so it is not in {{sheet}}.",
-  "Your role does not see {{list}}, so they are not in {{sheet}}.",
-  "Your role does not see {{value}} and {{masked}}, so it is no… #a26f3d19",
-  "Your role does not see {{value}} and {{masked}}, so they are… #7b6a23d3",
-  "{{sheet}} holds the first {{exported}} rows of the answer, w… #5e41b002",
-  "{{sheet}} holds {{exported}} of the answer's {{total}} rows.",
-  "{{sheet}} stopped at {{exported}} rows, the most one file ho… #3065133a",
-  "{{sheet}} stopped at {{exported}} rows, the most one file ho… #9391dc22"
- ],
- "src/modules/ai/assistant/assistant.controller.js": [
-  "That is not an answer table."
- ],
- "src/modules/ai/assistant/assistant.service.js": [
-  "That answer is not one of yours.",
-  "That table is not part of one of your answers."
- ],
- "src/modules/ai/assistant/assistant.validator.js": [
-  "at least one of title, pinned or archived is required"
- ],
- "src/modules/ai/governance/governance.service.js": [
-  "Feature flag {{featureKey}} not found",
-  "The monthly AI budget must be zero or more"
  ],
  "src/modules/commercial/extra_charge_simulation/extra_charge_simulation.controller.js": [
   "Simulation not found"
@@ -3116,102 +2555,18 @@
   "one of {{WINDOWS}}"
  ],
  "src/modules/commercial/quotation_public/quotation_public.service.js": [
-  "A client opened a quotation",
-  "A client opened {{doc_number}}",
   "Accept the quotation first",
   "This link is not valid",
   "This quotation cannot be accepted online. Reply to the email… #82194621",
   "This quotation has already been answered",
   "This quotation is accepted by signing it",
-  "This quotation is no longer valid. Ask for an updated one.",
-  "{{company}} opened a quotation",
-  "{{company}} opened {{doc_number}}"
- ],
- "src/modules/costing/cash_request/cash_request.routes.js": [
-  "Unknown source"
- ],
- "src/modules/costing/cash_request/cash_request.rules.js": [
-  "Cannot move cash request {{from}} -> {{to}}",
-  "Line \"{{label}}\" has no account to settle. Pick one on the l… #35ecfa40",
-  "MoMo network must be MTN or ORANGE",
-  "Payments total {{out}} against a request of {{req}}: {{out2}… #d53f753e",
-  "The paying account has no ledger account",
-  "Whether this is a cash advance is fixed once the request is approved",
-  "{{m}} disbursement needs: {{missing}}"
- ],
- "src/modules/costing/cash_request/cash_request.service.js": [
-  "A cash request needs at least one line",
-  "A line draws on a budget line that is not on this request's costing",
-  "A loss to record must be more than zero",
-  "A payment request already records this line",
-  "A payment request needs at least one line",
-  "A receipt is not one attached to this request. Attach it her… #02f97516",
-  "An operations file is required for an OPS cash request",
-  "Attach the receipt for \"Line\". Finance checks each amount ag… #03fd4df5",
-  "Attach the receipt for \"{{label}}\". Finance checks each amou… #856ce11b",
-  "Choose the receipt to attach",
-  "Cost centre is required for an overhead cash request",
-  "Costing {{doc_number}} is {{status}}. No cash can be raised… #416de364",
-  "Costing {{doc_number}} is {{status}}. Only an approved costi… #86d3ee87",
-  "Every line of costing {{doc_number}} is fully claimed. Reque… #d7a0279f",
-  "Finance already has this justification. Wait for them to con… #256b4c6c",
-  "Further cash disbursed against the file",
-  "Justification is required for an overhead cash request",
-  "Line \"{{label}}\" has no account to charge. Pick the item it… #6cc36160",
-  "No justification is waiting on this request.",
-  "Only a DRAFT cash request can be edited",
-  "Only a DRAFT cash request can import costing lines",
-  "Only a transfer or a cash count records a loss after the fact",
-  "Only money that left the account can be recorded as a payment",
-  "Only {{left}} of {{label}} is left to request",
-  "Paying account not found",
-  "Payment not found on this cash request",
-  "Pick how the money is to be disbursed (cash, bank, cheque or… #7a85bc63",
-  "Pick the account the money leaves from",
-  "Say which account the loss is charged to",
-  "Say which record the payment is for",
-  "Say why the balance of this request is not being paid: it re… #38db74de",
-  "Say why this request is being rejected: the requester needs… #0f8fb7a0",
-  "Someone other than the person who asked for or spent this mo… #71cba90e",
-  "The holder also returned cash on this advance. Confirm it on… #bc4de60b",
-  "The lines add up to {{spent}}, more than the {{open}} left o… #2d9bdfff",
-  "This cash request has no linked costing",
-  "This instalment has already been acknowledged",
-  "This request claims more than costing {{doc_number}} has lef… #0375f104",
-  "This request claims more than costing {{doc_number}} has lef… #7ea483bb",
-  "This request draws on a régie advance for an operations file… #31f29d9d",
-  "This request has already been disbursed in full",
-  "This request has no costing, so a line cannot draw on a budget line",
-  "This request has {{n}} line(s); the justification carries {{… #bf8b9485",
-  "This request is against an operations file, so it must draw… #8ffa372a",
-  "This statement line is already accounted for",
-  "cash request amount must be > 0 to disburse",
-  "cash request category must be OPS or OVH",
-  "disbursement amount must be > 0",
-  "{{label}} has no ledger account. Set one on the account befo… #77dc327e",
-  "{{label}} holds {{balance}}. It cannot pay {{payXaf}}. Pick… #b780dcc5",
-  "{{label}} is already paid, or a payment request already asks… #aad62321",
-  "{{label}} is closed",
-  "{{left}} of this advance is not accounted for. Return the un… #1b91b2fb",
-  "{{n}} line(s) are not drawn from the costing. Every spend on… #d5aa73b2",
-  "{{open}} of this advance is still open. Record the unspent c… #51b02367"
+  "This quotation is no longer valid. Ask for an updated one."
  ],
  "src/modules/costing/cash_request/cash_request.sources.js": [
-  "\"{{kind}}\" cannot ask for a payment from its own screen",
-  "Approve or file the declaration before asking for its payment",
-  "Give the asset its account before paying for it",
-  "Only an active advance can be paid out",
-  "Only an active loan can be repaid",
-  "Only {{left}} of the principal is left to repay",
-  "Post the credit note before refunding it",
-  "Post the supplier invoice before asking for its payment",
-  "Say how much of this instalment is principal and how much is interest",
-  "This declaration has no amount due. Enter the amount to pay",
-  "Validate the payroll before asking for its payment"
+  "\"{{kind}}\" cannot ask for a payment from its own screen"
  ],
  "src/modules/costing/cost_tracking/cost_tracking.service.js": [
   "Allocating {{want}} would earmark {{already}} of a {{amount}… #62048e87",
-  "amount must be > 0",
   "an operations file id is required (§6.7 analytical)",
   "at least one line is required"
  ],
@@ -3299,132 +2654,8 @@
   "Invalid request",
   "one of {{WINDOWS}}"
  ],
- "src/modules/costing/my_payment_request/my_payment_request.service.js": [
-  "Choose the operations file this money is for",
-  "Finance validates, approves and pays a request. You can subm… #aee4a8eb",
-  "Sign in to raise a payment request",
-  "You can raise an operations request only on a file you work… #e9bc4f2b"
- ],
- "src/modules/costing/regie/regie.routes.js": [
-  "A holder now declares a receipt or returned cash for Finance to confirm."
- ],
  "src/modules/costing/regie/regie.rules.js": [
-  "A receipt must be tagged to an operations file",
-  "An advance must be queried before it can be written off (KB §6.8 step 5)",
-  "Cannot move régie advance {{from}} -> {{to}}",
-  "Cannot retire {{amount}} against an open balance of {{open}}",
-  "Every receipt line needs the account it settles",
-  "Never invent a 4731 line without a document (KB §6.8 step 5)… #6bdc8a79",
-  "No account configured for cash",
-  "Retirements total {{consumed}} against an advance of {{amoun… #9e4c6499",
-  "The receipt lines add up to {{sum}}, not {{total}}",
-  "This advance is fully justified and closed",
-  "Unknown retirement kind {{kind}}",
-  "amount must be > 0"
- ],
- "src/modules/costing/regie/regie.service.js": [
-  "A cash advance is paid through an approved payment request",
-  "Attach the receipt to this advance, then declare it.",
-  "Attach the receipt. Finance checks the amount against it.",
-  "Choose a file you work on. Ask Finance to record a receipt f… #15fe4872",
-  "Choose the operations file the receipt belongs to",
-  "Choose the receipt to attach",
-  "Only Finance can write off an advance. Declare a receipt, or… #ea2d1640",
-  "Only an aged advance can be un-aged",
-  "Only {{left}} of this advance is left to account for, once w… #eaab89ca",
-  "Pick the account the cash leaves from",
-  "Pick the cash box the money goes back into",
-  "Régie advance justified after aging",
-  "Someone other than the holder checks what they declared.",
-  "The amount must be more than zero",
-  "This advance was aged before its reclassification entry was… #bcaa6f95",
-  "This declaration has already been decided",
-  "amount must be > 0",
-  "{{label}} has no ledger account. Set one on the account first.",
-  "{{label}} is closed",
-  "{{label}} is not a cash box"
- ],
- "src/modules/costing/regie/regie.validator.js": [
-  "A receipt must be tagged to an operations file"
- ],
- "src/modules/dashboard/support/feature-survey.service.js": [
-  "Sign in to answer.",
-  "Some answers are missing or not valid.",
-  "This questionnaire is closed: it cannot be forwarded.",
-  "This questionnaire was not sent to your organisation."
- ],
- "src/modules/dashboard/support/feature-survey.validator.js": [
-  "This questionnaire was not sent to your organisation."
- ],
- "src/modules/dashboard/support/support.controller.js": [
-  "Only an administrator of your organisation can forward a questionnaire."
- ],
- "src/modules/dashboard/workspace/tasks.service.js": [
-  "A blockage on a task was resolved",
-  "A colleague cleared \"{{note}}\" after {{days}}d {{hours}}h.",
-  "A colleague cleared \"{{note}}\" after {{days}}d {{hours}}h. T… #2dd45859",
-  "A colleague cleared \"{{note}}\" after {{days}}d.",
-  "A colleague cleared \"{{note}}\" after {{days}}d. The due date… #9cf56bc1",
-  "A colleague cleared \"{{note}}\" after {{hours}}h {{minutes}}m.",
-  "A colleague cleared \"{{note}}\" after {{hours}}h {{minutes}}m… #5bdf74f0",
-  "A colleague cleared \"{{note}}\" after {{hours}}h.",
-  "A colleague cleared \"{{note}}\" after {{hours}}h. The due dat… #9438ecef",
-  "A colleague cleared \"{{note}}\" after {{minutes}}m.",
-  "A colleague cleared \"{{note}}\" after {{minutes}}m. The due d… #bb827c17",
-  "A colleague pinged you about a task",
-  "A colleague registered a blockage on a task",
-  "A finished task cannot be blocked. Reopen it first if the hold is real.",
-  "A reminder is relative OR at a time, never both.",
-  "A reminder needs minutes-before or a time; an empty one is not armed.",
-  "A repeating task needs a due date to repeat from. Set one, o… #a96a06ad",
-  "A task cannot wait for itself.",
-  "A task you follow moved",
-  "An invitee accepted “{{title}}”",
-  "An invitee answered maybe to “{{title}}”",
-  "An invitee declined “{{title}}”",
-  "Blockage on \"{{title}}\": {{note}}",
-  "Blockage on \"{{title}}\": {{note}} (expected to clear by {{etaDay}})",
-  "Minutes-before must be a whole number, zero or more.",
-  "No permission for {{MODULE}}.delete",
-  "Repeat rule: {{message}}",
-  "That task is already a child task. Work breaks down one leve… #9ab2c167",
-  "That would make the two tasks wait for each other, so neithe… #b4b39dc5",
-  "The reminder's exact time is not a readable moment.",
-  "There is nobody to ping. Assign the task or add a watcher first.",
-  "This task already has an active blockage. Resolve it before… #b98b308f",
-  "This task has an active blockage: \"{{note}}\". Resolve the bl… #6c7f311c",
-  "This task is still waiting on another task. Finish it, or ov… #29db1601",
-  "This task is still waiting on {{blocking_count}} other tasks… #d766b666",
-  "this dependency already exists",
-  "{{from}} cleared \"{{note}}\" after {{days}}d {{hours}}h.",
-  "{{from}} cleared \"{{note}}\" after {{days}}d {{hours}}h. The… #26cad999",
-  "{{from}} cleared \"{{note}}\" after {{days}}d.",
-  "{{from}} cleared \"{{note}}\" after {{days}}d. The due date mo… #2e799d55",
-  "{{from}} cleared \"{{note}}\" after {{hours}}h {{minutes}}m.",
-  "{{from}} cleared \"{{note}}\" after {{hours}}h {{minutes}}m. T… #ad0c4b87",
-  "{{from}} cleared \"{{note}}\" after {{hours}}h.",
-  "{{from}} cleared \"{{note}}\" after {{hours}}h. The due date m… #72ca23ed",
-  "{{from}} cleared \"{{note}}\" after {{minutes}}m.",
-  "{{from}} cleared \"{{note}}\" after {{minutes}}m. The due date… #d8497bd6",
-  "{{from}} pinged you about a task",
-  "{{from}} registered a blockage on a task",
-  "{{n}} event is already booked at {{location}} during this ti… #b27bbe5c",
-  "{{title}}: Cancelled → {{to}}",
-  "{{title}}: Done → {{to}}",
-  "{{title}}: In Progress → {{to}}",
-  "{{title}}: In Review → {{to}}",
-  "{{title}}: To Do → {{to}}",
-  "{{whoName}} accepted “{{title}}”",
-  "{{whoName}} answered maybe to “{{title}}”",
-  "{{whoName}} declined “{{title}}”",
-  "“{{label}}” is a milestone of another operations file. Pick… #5022541b"
- ],
- "src/modules/dashboard/workspace/tasks.validator.js": [
-  "a blockage needs an explanation",
-  "a reminder is minutes-before OR at a time, not both and not neither",
-  "expected YYYY-MM-DD, YYYY-MM-DDTHH:mm, or an ISO 8601 instant",
-  "invite a user OR name an external attendee, not both and not neither",
-  "nothing to update"
+  "Unknown retirement kind {{kind}}"
  ],
  "src/modules/documents/template/template.routes.js": [
   "No permission to generate {{docType}} documents (needs {{owningKey}})",
@@ -3434,7 +2665,6 @@
  "src/modules/documents/template/template.service.js": [
   "No template '{{docType}}'",
   "No {{docType}} {{recordId}}",
-  "This payslip is a draft until its payroll is validated. It c… #fe27587e",
   "recipient email 'to' is required"
  ],
  "src/modules/documents/template/template.validator.js": [
@@ -3450,7 +2680,6 @@
   "Asset already disposed",
   "Asset is disposed",
   "Depreciation for {{period_code}} could not be posted to the… #e52f07a6",
-  "Depreciation for {{period_code}} returned no journal entry i… #a90f5b9a",
   "No depreciation scheduled for {{period_code}}"
  ],
  "src/modules/finance/credit_note/credit_note.service.js": [
@@ -3521,16 +2750,12 @@
   "Outflow line not found",
   "That is not an outflow line"
  ],
- "src/modules/finance/proforma/proforma.service.js": [
-  "amount must be > 0"
- ],
  "src/modules/finance/smart_receivables/smart_receivables.rules.js": [
   "receipt amount must be > 0"
  ],
  "src/modules/finance/smart_receivables/smart_receivables.service.js": [
   "Only a DRAFT receipt can be posted",
-  "This receipt has already been posted.",
-  "amount must be > 0"
+  "This receipt has already been posted."
  ],
  "src/modules/finance/tax_declaration/tax_declaration.service.js": [
   "Only a COMPUTED declaration can be approved (was {{status}}{{value}}",
@@ -3555,199 +2780,6 @@
   "Cannot add parts to a {{status}} work order",
   "Cannot move work order {{status}} → {{status2}}"
  ],
- "src/modules/help/help-video-views.service.js": [
-  "There is no such video."
- ],
- "src/modules/help/help-video.controller.js": [
-  "There is no such video."
- ],
- "src/modules/help/help-video.files.js": [
-  "The poster must be a JPEG, PNG or WebP picture.",
-  "This is not a WebVTT file: it must start with WEBVTT. Use th… #a1064114"
- ],
- "src/modules/help/help-video.service.js": [
-  "Piece {{n}} is not one of the {{piece_count}} pieces of this file.",
-  "Piece {{n}} should be {{expected}} bytes and arrived as {{body}}.",
-  "Pieces {{value}} have not arrived.",
-  "Pieces {{value}}… have not arrived.",
-  "That file is already uploaded.",
-  "That file is {{bytes}} MB; the limit for this file is {{max}} MB.",
-  "That upload is already finished. Start a new one to replace the files.",
-  "That upload was not found. Start it again.",
-  "The file arrived incomplete. Upload it again.",
-  "The video's length does not match this release's manifest.",
-  "There is no such video.",
-  "This release changed the video's length. Upload the new file… #c2419bdc",
-  "This release ships no video by that name.",
-  "This video has no file yet.",
-  "This video is not part of your access.",
-  "This video is {{seconds}} ({{seconds2}} s) long; this releas… #f61848fd",
-  "This video link has expired. Open the video again.",
-  "Upload the video's files before publishing it."
- ],
- "src/modules/help/help-video.tickets.js": [
-  "This video link has expired. Open the video again."
- ],
- "src/modules/help/help-video.validator.js": [
-  "A piece is at most {{PIECE_BYTES}} bytes.",
-  "Send the piece as application/octet-stream."
- ],
- "src/modules/help/help.controller.js": [
-  "Help page not found"
- ],
- "src/modules/hr/appraisal/appraisal-notify.js": [
-  "1 person in your team is waiting for your ratings for this round.",
-  "1 person in your team is waiting for your ratings for {{round}}.",
-  "An employee acknowledged their review for this round.",
-  "An employee acknowledged their review for {{round}}.",
-  "An employee disputed their review for this round.",
-  "An employee disputed their review for this round. They said: {{why}}",
-  "An employee disputed their review for {{round}}.",
-  "An employee disputed their review for {{round}}. They said: {{why}}",
-  "Rate your team",
-  "Rate yourself on your KPIs for this round. Your manager rate… #15698930",
-  "Rate yourself on your KPIs for {{cycleName}}. Your manager r… #b7631174",
-  "Review acknowledged",
-  "Review disputed",
-  "Reviews released",
-  "Self-assessment is open",
-  "Your disagreement about your review for this round was answe… #1a998cb4",
-  "Your disagreement about your review for this round was answe… #c4b3b3fb",
-  "Your disagreement about your review for {{cycleName}} was an… #a99444ec",
-  "Your disagreement about your review for {{cycleName}} was an… #bd8b7c67",
-  "Your disagreement was answered",
-  "Your review for this round is ready. Read it, then acknowled… #540dffaf",
-  "Your review for {{cycleName}} is ready. Read it, then acknow… #9720cf4d",
-  "Your review is ready",
-  "{{count}} people in your team are waiting for your ratings f… #2f31e3ed",
-  "{{count}} people in your team are waiting for your ratings f… #364b5f90",
-  "{{n}} review was released for {{name}}.",
-  "{{n}} reviews were released for {{name}}.",
-  "{{who}} acknowledged their review for this round.",
-  "{{who}} acknowledged their review for {{round}}.",
-  "{{who}} disputed their review for this round.",
-  "{{who}} disputed their review for this round. They said: {{why}}",
-  "{{who}} disputed their review for {{round}}.",
-  "{{who}} disputed their review for {{round}}. They said: {{why}}"
- ],
- "src/modules/hr/appraisal/appraisal.controller.js": [
-  "Cycle not found"
- ],
- "src/modules/hr/appraisal/appraisal.review.js": [
-  "A dispute needs a reason: it is the part that gets read later.",
-  "A rating between 0 and {{scale}}.",
-  "Cycle not found",
-  "Give a short reason for rating differently from the evidence.",
-  "Rate every KPI before submitting. Still without a rating: {{… #1845554c",
-  "Rate every KPI before submitting. Still without a rating: {{… #9077d76b",
-  "Rating must be between 0 and {{scale}}",
-  "Submit every review before releasing the cycle.",
-  "The KPI weights must add up to 100 before scoring starts. Co… #410ef292",
-  "The KPI weights must add up to 100 before scoring starts. Co… #622a17a3",
-  "The KPI weights must add up to 100 before scoring starts. Co… #bd1953bc",
-  "This review is already {{status}}",
-  "This round is Closed and cannot move to {{word}}",
-  "This round is Open and cannot move to {{word}}",
-  "This round is Released and cannot move to {{word}}",
-  "This round is Scoring and cannot move to {{word}}",
-  "This round is {{word}} and cannot move to {{word2}}",
-  "You have already {{status}} this review"
- ],
- "src/modules/hr/appraisal/appraisal.round.js": [
-  "A rating between 0 and {{scale}}.",
-  "A round with code {{code}} already exists",
-  "Rating must be between 0 and {{scale}}",
-  "Round not found",
-  "That KPI was not found",
-  "This round would leave out {{names}} and {{n}} more: they ha… #c172517d",
-  "This round would leave out {{names}}: they have no KPI templ… #7266b057"
- ],
- "src/modules/hr/appraisal/appraisal.service.js": [
-  "This person left on {{leftOn}} and their last payroll is don… #d8ad5225",
-  "amount must be a non-negative number"
- ],
- "src/modules/hr/appraisal/appraisal.template.js": [
-  "Choose the job title this template is for, or tick Default.",
-  "Edit the default instead. It covers everyone with no templat… #77330bb2",
-  "Keep this the default. It covers everyone with no template of their own.",
-  "Make the weights add up to 100. They add up to {{total}} now.",
-  "The weights add up to {{total}}, not 100",
-  "There is already a default template",
-  "There is already a template for that job title"
- ],
- "src/modules/hr/appraisal/appraisal.validator.js": [
-  "Choose at least one department.",
-  "Letters, numbers, dashes and underscores only",
-  "Make the weights add up to 100. They add up to {{total}} now.",
-  "Say why you disagree. This is the part that gets read later.",
-  "The round must not end before it starts.",
-  "Use a date in the form YYYY-MM-DD"
- ],
- "src/modules/hr/attendance/attendance.controller.js": [
-  "Attendance day not found",
-  "Only your own shift can be clocked out here. Closing someone… #3adda702"
- ],
- "src/modules/hr/attendance/attendance.env.js": [
-  "Attendance is the same in Live and Test, and Test is read-on… #2b76c62a"
- ],
- "src/modules/hr/attendance/attendance.export.js": [
-  "Export format must be csv or xlsx (got '{{format}}')."
- ],
- "src/modules/hr/attendance/attendance.reconcile.js": [
-  "Choose a day that is over.",
-  "Today is not over yet. Praxis settles it tonight."
- ],
- "src/modules/hr/attendance/attendance.reminders.js": [
-  "They were still clocked in. It was closed at {{time}}, the e… #c522071b",
-  "They were still clocked in. It was closed at {{time}}, their… #d4421e61",
-  "You were still clocked in, so it was closed at {{time}}, the… #21114af3",
-  "You were still clocked in, so it was closed at {{time}}, you… #147d6dec",
-  "Your shift was closed automatically",
-  "{{full_name}}'s shift was closed automatically"
- ],
- "src/modules/hr/attendance/attendance.service.js": [
-  "A shift cannot last more than 24 hours.",
-  "Approve or reject the punch",
-  "Attendance already clocked out",
-  "Choose 30 minutes or 1 hour",
-  "Enter the time the shift ended.",
-  "It is too late to undo. Ask a manager to reopen the shift",
-  "No employee is linked to your user. Ask HR to link your profile",
-  "No open shift to clock out",
-  "Punch not found",
-  "Say why this punch is rejected",
-  "The shift cannot end in the future.",
-  "The shift must end after it began.",
-  "There is no clock-out to undo",
-  "This browser didn't provide a device id",
-  "This device is blocked. Approve it to let it clock in again.",
-  "This employee already has a shift running",
-  "This is your own punch, so someone else must decide it.",
-  "This is your own shift, so someone else must correct it.",
-  "This punch is not waiting for a decision",
-  "This shift is still running",
-  "This shift was on {{date}}. Give the time it ended.",
-  "You already have an open shift. Clock out first",
-  "You are already on the clock",
-  "You are not clocked in",
-  "You have already clocked out today"
- ],
- "src/modules/hr/attendance/attendance.validator.js": [
-  "Ask for at most a year at a time.",
-  "Choose a rule",
-  "Compare at most {{MAX_EMPLOYEE_IDS}} employees at a time.",
-  "Give the end of the week too, or neither.",
-  "Say which punch this reading belongs to.",
-  "Say why this day is being changed.",
-  "Say why this day is being waived.",
-  "Say why this punch is rejected.",
-  "The end of the week must not precede its start.",
-  "The end of the window must not precede its start.",
-  "Use a date in the form YYYY-MM-DD"
- ],
- "src/modules/hr/candidate/candidate.access.js": [
-  "No permission for MOD-11.{{action}}"
- ],
  "src/modules/hr/candidate/candidate.controller.js": [
   "No such language",
   "One of the people mentioned has no active account, so they c… #b4cd81fc"
@@ -3769,7 +2801,6 @@
   "Only the person who wrote a note can delete it.",
   "Only the person who wrote a note can edit it.",
   "That access has already ended",
-  "That request is no longer open",
   "This interview has already been held. Schedule a new one instead.",
   "This interview was cancelled. Reinstate it before you move it.",
   "required for a video interview",
@@ -3784,251 +2815,20 @@
  "src/modules/hr/careers/careers.validator.js": [
   "Please check the form"
  ],
- "src/modules/hr/hr_contract/hr_contract.controller.js": [
-  "A template is in English or French",
-  "No such contract for you",
-  "No such contract kind",
-  "This contract has been issued: its wording is what the parti… #10ecaee1",
-  "This kind of document has nothing to draft"
- ],
  "src/modules/hr/hr_contract/hr_contract.engine.js": [
-  "A template needs at least one clause",
   "This contract cannot be issued yet: {{e}}"
  ],
  "src/modules/hr/hr_contract/hr_contract.routes.js": [
   "The contract review is returned with the live preview since 14830."
  ],
  "src/modules/hr/hr_contract/hr_contract.send.js": [
-  "Only an issued contract can be sent to sign.",
-  "Sent again from the contract.",
-  "Signing from an emailed link is switched off for your compan… #1d1cdb8e",
-  "That address is not on the contract or on the employee's fil… #1f4c5778",
-  "The person has already signed this contract."
- ],
- "src/modules/hr/hr_contract/hr_contract.service.js": [
-  "A draft contract has no agreed term to renew",
-  "A new contract starts as a draft.",
-  "A new contract starts as a draft. Issue it, then record the signatures.",
-  "An edit cannot change the contract's status. Use Issue, Mark… #2a1fcc62",
-  "Cannot move contract {{status}} → {{status2}}",
-  "Choose a date within two years.",
-  "Choose one of this employee's contracts.",
-  "Choose the contract this amendment changes",
-  "Only a draft can be deleted. This contract was issued: end it instead.",
-  "Required for an amendment.",
-  "That contract is not one of this employee's",
-  "The contract has ended.",
-  "The contract is signed.",
-  "The contract was renewed.",
-  "The start date {{start}} is more than two years from now. Ch… #32a9eedb",
-  "The wording of a {{status}} contract cannot be changed. Supe… #41d3c1b3",
-  "This contract has been issued: its wording is what the parti… #10ecaee1",
-  "This contract has no employee on it. Raise a new contract instead",
-  "This is what the parties signed. Raise a renewal to change it.",
-  "Use Issue, Mark Signed or End."
+  "Sent again from the contract."
  ],
  "src/modules/hr/hr_contract/hr_contract.sign.js": [
-  "A {{status}} contract is not open for signature.",
-  "Issue the contract before it is signed: issuing fixes the te… #002e1249",
-  "No such contract for you",
-  "Signed in My HR.",
-  "This contract already carries your signature."
- ],
- "src/modules/hr/hr_contract/hr_contract.validator.js": [
-  "A clause key is lower case letters, digits and underscores",
-  "Use a date in the form YYYY-MM-DD"
+  "Signed in My HR."
  ],
  "src/modules/hr/hr_contract/library/index.js": [
-  "A non-compete longer than 12 months is unlikely to be enforced.",
-  "No classification. Notice and leave are both read off it.",
-  "No employer CNPS number. Add it to the company's Registratio… #3e93a9bb",
-  "No identity document for the employee. The parties block wil… #cf52cc1e",
-  "The probationary period exceeds 6 months, renewal included.",
-  "This agreement names working hours or a probation, which sug… #850c9e7f",
-  "This fixed term runs about {{months}} months. A fixed-term c… #e79a910a",
-  "{{label}} is empty.",
-  "{{text}} hours a week is above the statutory 40. The excess is overtime.",
-  "{{title}}: the wording differs from the standard. Have it re… #7557dae5",
   "{{{key}}} is not a field this contract knows. Correct the na… #dbc640dd"
- ],
- "src/modules/hr/hr_discipline/hr_discipline.exemption.js": [
-  "This person is at the top of the company and never gets a la… #f76de40f",
-  "You cannot exempt yourself. Ask someone else in HR."
- ],
- "src/modules/hr/hr_discipline/hr_discipline.validator.js": [
-  "Invalid employee"
- ],
- "src/modules/hr/hr_query/hr_query.service.js": [
-  "Query not found, not yours, or already answered",
-  "The day they answered cannot be in the future.",
-  "The query was sent on {{asked}}. They cannot have answered before.",
-  "This query already has an answer.",
-  "This query is already closed, or does not exist",
-  "This query is already closed.",
-  "You have a query to answer",
-  "Your account isn't linked to an employee record"
- ],
- "src/modules/hr/hr_sanction/hr_sanction.prepared.js": [
-  "A formal warning is ready for an employee",
-  "A formal warning is ready for {{rows}}",
-  "{{count}} lateness queries in {{REPEAT_MONTHS}} months. Issu… #547fa5a3"
- ],
- "src/modules/hr/hr_sanction/hr_sanction.service.js": [
-  "A demotion for An employee needs your approval",
-  "A demotion for {{who}} needs your approval",
-  "A demotion was recorded on your file",
-  "A dismissal for An employee needs your approval",
-  "A dismissal for {{who}} needs your approval",
-  "A dismissal was recorded on your file",
-  "A fine for An employee needs your approval",
-  "A fine for {{who}} needs your approval",
-  "A fine was recorded on your file",
-  "A reprimand for An employee needs your approval",
-  "A reprimand for {{who}} needs your approval",
-  "A reprimand was recorded on your file",
-  "A sanction already follows this query",
-  "A sanction was recorded on your file",
-  "A suspension for An employee needs your approval",
-  "A suspension for {{who}} needs your approval",
-  "A suspension was recorded on your file",
-  "A warning for An employee needs your approval",
-  "A warning for {{who}} needs your approval",
-  "A warning was recorded on your file",
-  "It ended on {{end_date}}. It stays on your file as lifted.",
-  "Its last day was {{end_date}}. You are expected back at work.",
-  "Sanction not found or already lifted",
-  "The demotion you recorded was approved",
-  "The demotion you recorded was declined",
-  "The dismissal you recorded was approved",
-  "The dismissal you recorded was declined",
-  "The employee can still answer until {{at}} at {{minutes}}:{{… #91f2b3a0",
-  "The fine you recorded was approved",
-  "The fine you recorded was declined",
-  "The query this sanction follows was not found",
-  "The reprimand you recorded was approved",
-  "The reprimand you recorded was declined",
-  "The suspension you recorded was approved",
-  "The suspension you recorded was declined",
-  "The warning you recorded was approved",
-  "The warning you recorded was declined",
-  "This query was raised to a different employee",
-  "This sanction is not waiting for approval",
-  "This warning has already been issued or dropped.",
-  "Your demotion was lifted",
-  "Your dismissal was lifted",
-  "Your fine was lifted",
-  "Your reprimand was lifted",
-  "Your sanction was lifted",
-  "Your suspension has ended",
-  "Your suspension was lifted",
-  "Your warning was lifted"
- ],
- "src/modules/hr/leave_allowance/leave-request-notify.js": [
-  "An employee asked for {{amount}}, on {{from}}.",
-  "An employee asked for {{amount}}, {{from}} to {{to}}.",
-  "An employee asked for {{amount}}.",
-  "An employee asked for {{span}} of {{what}}, on {{from}}.",
-  "An employee asked for {{span}} of {{what}}, {{from}} to {{to}}.",
-  "An employee asked for {{span}} of {{what}}.",
-  "An employee's leave on {{from}} {{endedOn}}.{{span}} Note: {{note}}",
-  "An employee's leave {{endedOn}}.{{span}} Note: {{note}}",
-  "An employee's leave, {{from}} to {{to}} {{endedOn}}.{{span}}… #e6f93b2d",
-  "An employee's {{typeName}} on {{from}} {{endedOn}}.{{span}}… #2d4e8ef3",
-  "An employee's {{typeName}} {{endedOn}}.{{span}} Note: {{note}}",
-  "An employee's {{typeName}}, {{from}} to {{to}} {{endedOn}}.{… #721a9005",
-  "New leave request",
-  "New mission request",
-  "Your leave ends early",
-  "Your leave was cancelled",
-  "Your leave{{when}} now ends on {{endedOn}}. {{back}} returned.{{note}}",
-  "Your leave{{when}} now ends on {{endedOn}}. {{back}} returne… #63c7827f",
-  "Your leave{{when}} now ends on {{endedOn}}.{{note}}",
-  "Your leave{{when}} was cancelled{{byName}}. {{back}} returned.{{note}}",
-  "Your leave{{when}} was cancelled{{byName}}. {{back}} returne… #e0ac7845",
-  "Your leave{{when}} was cancelled{{byName}}.{{note}}",
-  "Your {{typeName}}{{when}} now ends on {{endedOn}}. {{back}}… #076a14a5",
-  "Your {{typeName}}{{when}} now ends on {{endedOn}}. {{back}}… #8cf28f41",
-  "Your {{typeName}}{{when}} now ends on {{endedOn}}.{{note}}",
-  "Your {{typeName}}{{when}} was cancelled{{byName}}. {{back}}… #7f403b54",
-  "Your {{typeName}}{{when}} was cancelled{{byName}}. {{back}}… #9c7e3455",
-  "Your {{typeName}}{{when}} was cancelled{{byName}}.{{note}}",
-  "{{who}} asked for {{amount}}, on {{from}}.",
-  "{{who}} asked for {{amount}}, {{from}} to {{to}}.",
-  "{{who}} asked for {{amount}}.",
-  "{{who}} asked for {{span}} of {{what}}, on {{from}}.",
-  "{{who}} asked for {{span}} of {{what}}, {{from}} to {{to}}.",
-  "{{who}} asked for {{span}} of {{what}}.",
-  "{{who}}'s leave on {{from}} {{endedOn}}.{{span}} Note: {{note}}",
-  "{{who}}'s leave {{endedOn}}.{{span}} Note: {{note}}",
-  "{{who}}'s leave, {{from}} to {{to}} {{endedOn}}.{{span}} Note: {{note}}",
-  "{{who}}'s {{typeName}} on {{from}} {{endedOn}}.{{span}} Note: {{note}}",
-  "{{who}}'s {{typeName}} {{endedOn}}.{{span}} Note: {{note}}",
-  "{{who}}'s {{typeName}}, {{from}} to {{to}} {{endedOn}}.{{spa… #fa253850"
- ],
- "src/modules/hr/leave_allowance/leave_allowance.controller.js": [
-  "Personal allowance not found"
- ],
- "src/modules/hr/leave_allowance/leave_allowance.service.js": [
-  "A leave type with code {{code}} already exists",
-  "A mission needs its dates",
-  "A request needs an employee",
-  "A {{status}} request can no longer be edited",
-  "A {{status}} request cannot be cancelled",
-  "An adjustment needs a reason",
-  "Annual leave can be taken from {{when}}, one year after star… #f68cc6dc",
-  "Annual leave can be taken from {{when}}. Days are still earn… #515efcab",
-  "Attach the document again.",
-  "Attach the document {{name}} requires.",
-  "Check the dates on this request",
-  "Choose an active employee",
-  "Choose an active employee.",
-  "Choose an active leave type.",
-  "Choose the document to attach",
-  "Choose who this is for.",
-  "No document on this request",
-  "Not enough {{name}}: {{n}} day available, {{n2}} day requested",
-  "Not enough {{name}}: {{n}} day available, {{n2}} days requested",
-  "Not enough {{name}}: {{n}} days available, {{n2}} day requested",
-  "Not enough {{name}}: {{n}} days available, {{n2}} days requested",
-  "Only {{n}} day of {{name}} are left for {{year}}.",
-  "Only {{n}} day of {{name}} is left for {{year}}.",
-  "Only {{n}} day of {{name}} will be available by {{starts_on}}.",
-  "Only {{n}} days of {{name}} are left for {{year}}.",
-  "Only {{n}} days of {{name}} is left for {{year}}.",
-  "Only {{n}} days of {{name}} will be available by {{starts_on}}.",
-  "Overlaps leave already approved from {{starts_on}} to {{ends_on}}.",
-  "Overlaps leave already booked from {{starts_on}} to {{ends_on}}.",
-  "Overlaps leave already requested from {{starts_on}} to {{ends_on}}.",
-  "Overlaps leave already taken from {{starts_on}} to {{ends_on}}.",
-  "Request already {{status}}",
-  "Say why the balance is being changed.",
-  "Say why this leave is being cancelled",
-  "Say why this leave is being cancelled.",
-  "That document is not on this person's file",
-  "That leave has already ended. Ask HR to change it.",
-  "That leave is already over. Say that every day goes back, or keep it.",
-  "That leave is already over. To cancel it, say that every day… #34cd323a",
-  "That span contains no working days",
-  "This overlaps leave already booked for that person",
-  "This request has no day count. Reopen it and save it again.",
-  "This request is waiting on someone else.",
-  "You raised this leave request, so someone else must decide it.",
-  "{{name}} does not apply to this person",
-  "{{name}} does not apply to this person. Choose another type.",
-  "{{name}} has no allowance to change",
-  "{{name}} has no set number of days. Choose another type.",
-  "{{name}} is no longer offered",
-  "{{name}} needs supporting evidence"
- ],
- "src/modules/hr/leave_allowance/leave_allowance.validator.js": [
-  "An adjustment of zero days changes nothing",
-  "Check what was asked",
-  "Enter 0 or more days.",
-  "Letters, numbers and underscores only",
-  "Say why this is rejected, so the employee knows what to change.",
-  "Say why this leave is being cancelled.",
-  "That is more than a year.",
-  "Use a date in the form YYYY-MM-DD"
  ],
  "src/modules/hr/onboarding/onboarding.controller.js": [
   "Template item not found"
@@ -4043,19 +2843,6 @@
  ],
  "src/modules/hr/onboarding/onboarding.validator.js": [
   "Expected YYYY-MM-DD"
- ],
- "src/modules/hr/payroll/advance_request.service.js": [
-  "Advance request not found",
-  "No such advance request for you",
-  "Say why the advance is declined. The employee will read this.",
-  "This amount is too small to spread over that many months. Ch… #9e6dcf2c",
-  "You already have an advance request waiting for HR. Withdraw… #7bca0f49",
-  "You already have an advance request waiting for your signatu… #a938ad13",
-  "You cannot approve your own advance. Ask somebody else who a… #ddadc6cd",
-  "Your salary advance was declined"
- ],
- "src/modules/hr/payroll/payroll.controller.js": [
-  "Advance request not found"
  ],
  "src/modules/hr/payroll/payroll.prepare.js": [
   "Payroll is paid in XAF, and these salaries are in another cu… #2fe691b5",
@@ -4075,8 +2862,6 @@
   "Arrears for {{month}} were already paid to {{employee_name}}.",
   "Cannot move payroll {{status}} → {{status2}}",
   "Cannot recompute a {{status}} run",
-  "No such payslip",
-  "No such payslip for you",
   "Payroll {{month}} cancelled: {{why}}",
   "Something changed since this payroll was computed: . Recompu… #bb297437",
   "Something changed since this payroll was computed: {{value}}… #bab04546",
@@ -4088,28 +2873,12 @@
   "The payroll could not be posted: {{month}} is closed in the… #6735f967",
   "The payroll of {{month}} was cancelled: {{why}}",
   "unknown key \"{{k}}\"",
-  "{{employee_name}} left before {{payMonth}}, so no payroll wi… #f0cd9869",
   "{{month}} is before this company's books start on {{booksSta… #5ff3eb24"
- ],
- "src/modules/hr/payroll/payroll.validator.js": [
-  "Say what happened.",
-  "Use YYYY-MM",
-  "Whole francs"
- ],
- "src/modules/hr/payroll/payslip.seal.js": [
-  "No such payslip for you"
  ],
  "src/modules/hr/payroll/salary_advance.service.js": [
   "\"{{value}}\" is not one of {{allowed}}.",
-  "A payment request ({{number}}) already covers this advance.… #59694721",
-  "A payment request already covers this advance. Marking it as… #59de89c2",
   "Not a deduction payroll may take",
-  "Say why. It stays on the deduction.",
-  "Set an amount above zero.",
-  "The deduction was cancelled: {{why}}",
-  "Unknown legal basis",
-  "You cannot record an advance for yourself. Ask somebody else… #f5c6eea1",
-  "{{instalments}} × {{instalmentAmount}} does not reach {{amount}}."
+  "Unknown legal basis"
  ],
  "src/modules/hr/sop_onboarding/hr_rule.service.js": [
   "\"{{name}}\" is already on, and only one absence rule applies… #1870937f",
@@ -4133,7 +2902,6 @@
  ],
  "src/modules/hr/sop_onboarding/sop_onboarding.validator.js": [
   "Expected YYYY-MM-DD",
-  "Letters, numbers and underscores only",
   "This effect needs an amount or a percentage above zero."
  ],
  "src/modules/hr/succession/succession.service.js": [
@@ -4142,52 +2910,21 @@
  "src/modules/hr/training/training.controller.js": [
   "Attendee not found"
  ],
- "src/modules/hr/training/training.diary.js": [
-  "A training session has changed",
-  "A training session has moved",
-  "A training session was cancelled",
-  "You are booked on a training session",
-  "You are leading a training session",
-  "You are no longer booked on a training session"
- ],
  "src/modules/hr/training/training.rules.js": [
-  "A hybrid session needs a join link.",
-  "A hybrid session needs a location.",
   "An in-person session needs a join link.",
-  "An in-person session needs a location.",
-  "An online session needs a join link.",
   "An online session needs a location.",
   "Choose how the session is held: In Person, Online or Hybrid.",
-  "Joinable.",
   "Must be after the start",
   "Must be in the past",
-  "No join link has been set.",
-  "Opens {{JOIN_LEAD_MINUTES}} minutes before the start.",
-  "Starting now.",
-  "Starts in {{minutesUntil}} min.",
-  "This session has finished.",
-  "This session is already cancelled.",
-  "This session is already finished.",
-  "This session is already in progress.",
-  "This session is already scheduled.",
-  "This session is cancelled, so it cannot be {{STATUS_VERB}}.",
-  "This session is finished, so it cannot be {{STATUS_VERB}}.",
-  "This session is in a state that cannot be changed.",
-  "This session is in person.",
-  "This session is in progress, so it cannot be {{STATUS_VERB}}.",
-  "This session is scheduled, so it cannot be {{STATUS_VERB}}.",
-  "This session was cancelled."
+  "This session is in a state that cannot be changed."
  ],
  "src/modules/hr/training/training.service.js": [
   "An attendee needs an employee",
   "Couldn't transcribe that clip. Try again.",
-  "Expected a base64 audio data URL",
   "No notes or recording have been captured for this session yet.",
   "Not on this session's roster",
   "Nothing was recorded. Hold the mic a little longer",
   "This person is marked attended. Untick attended first if tha… #2e356f9c",
-  "This session is full ({{capacity}} places).",
-  "This session is over, so its roster is a record and cannot be changed.",
   "Voice capture isn't set up on this workspace. Ask your admin… #deff16e4"
  ],
  "src/modules/hr/training/training.validator.js": [
@@ -4203,7 +2940,6 @@
   "Bench candidate not found",
   "Choose the company that is hiring.",
   "Couldn't transcribe that recording. Try again, or type your answer.",
-  "Expected a base64 audio data URL",
   "Nothing was recorded. Try holding the button a little longer",
   "Open the vacancy before publishing it to the careers page",
   "The AI didn't return a usable assessment. The previous score… #9939e410",
@@ -4224,356 +2960,24 @@
  "src/modules/hr/vacancy/vacancy.validator.js": [
   "The top of the salary band must not be below the bottom"
  ],
- "src/modules/mail/assist/assist.guardrails.js": [
-  "A financial document to a domain that is not verified. Type… #a4838709",
-  "Drafting in {{draftLanguage}} to a party whose preferred lan… #9d8925e6",
-  "More than 10 recipients on this send.",
-  "The body says something is attached, but nothing is.",
-  "This looks like a bank-detail change from an unverified sender.",
-  "Unresolved placeholder in the draft."
- ],
- "src/modules/mail/assist/assist.service.js": [
-  "Expected a base64 audio data URL.",
-  "Expected audio, got an unlabelled file.",
-  "Expected audio, got {{mimeType}}.",
-  "Mail AI is off for this tenant.",
-  "Mail AI is unavailable: not enabled.",
-  "Mail AI is unavailable: {{reason}}.",
-  "No such assist action: {{action}}",
-  "Nothing was dictated.",
-  "Nothing was recorded. Hold the button while you speak.",
-  "That recording could not be transcribed. Try again, or type… #b006961c",
-  "There is nothing to rewrite.",
-  "There is nothing to translate.",
-  "Thread not found",
-  "Translate to 'en' or 'fr'.",
-  "Voice input is not set up on this workspace. Type your messa… #b145f8b3"
- ],
- "src/modules/mail/assist/ocr.service.js": [
-  "Attachment extraction is off for this tenant.",
-  "OCR is unavailable: not enabled.",
-  "OCR is unavailable: {{reason}}.",
-  "That extraction is not awaiting review.",
-  "That extraction is not open.",
-  "This attachment has no stored bytes to read.",
-  "extraction not found"
- ],
- "src/modules/mail/binding/intake.service.js": [
-  "\"{{code}}\" is not a document type in this tenant.",
-  "This attachment has already been dealt with.",
-  "a document type is required to file this"
- ],
- "src/modules/mail/binding/mention.service.js": [
-  "Someone mentioned you on a mail thread",
-  "Someone mentioned you on a mail thread — “{{excerpt}}”",
-  "Someone mentioned you on «{{subject}}»",
-  "Someone mentioned you on «{{subject}}» — “{{excerpt}}”",
-  "That employee has no user account, so they cannot be mentioned.",
-  "You were mentioned on a mail thread",
-  "{{who}} mentioned you on a mail thread",
-  "{{who}} mentioned you on a mail thread — “{{excerpt}}”",
-  "{{who}} mentioned you on «{{subject}}»",
-  "{{who}} mentioned you on «{{subject}}» — “{{excerpt}}”"
- ],
- "src/modules/mail/binding/notes.service.js": [
-  "a note needs an author"
- ],
- "src/modules/mail/deliverability/deliverability.service.js": [
-  "DMARC check could not complete right now.",
-  "No DMARC record at _dmarc.{{domain}}. Add a TXT record start… #0f636ff6",
-  "No DMARC record at _dmarc.{{domain}}. Add a TXT record start… #93f45588"
- ],
- "src/modules/mail/deliverability/ptr.js": [
-  "No PTR record for {{ip}}. Ask the host to publish reverse DN… #a055731c"
- ],
- "src/modules/mail/deliverability/rbl.js": [
-  "RBL checks need an IPv4 sending address.",
-  "This IP is listed on {{l}}. Mail from it will be refused or… #2cc152e0"
- ],
- "src/modules/mail/deliverability/route-check.js": [
-  "The recipient domain could not be resolved to an IP.",
-  "The recipient domain publishes no MX record.",
-  "The recipient's MX hosts could not be resolved to IPs.",
-  "The relay does not host this domain, so it will route by MX.",
-  "The relay host could not be resolved to an IP.",
-  "The relay hosts this domain but its mail is delivered elsewh… #3516784f",
-  "The relay is this domain's own mail server."
- ],
- "src/modules/mail/mail/access.js": [
-  "A personal mailbox cannot be shared. Hand it over to a team… #015acd26",
-  "That is a company mailbox. Only a company mail administrator… #c6ff66f9",
-  "That is somebody else's personal mailbox. Only the person it… #6c6907f4",
-  "You do not have permission to {{what}} on this mailbox.",
-  "manage members or settings",
-  "read mail",
-  "send mail"
- ],
- "src/modules/mail/mail/attachment.service.js": [
-  "Choose a file to attach",
-  "The attachment filename must be between 1 and 255 characters",
-  "attachment not found on that draft"
- ],
- "src/modules/mail/mail/autodiscover.js": [
-  "A full email address is needed to check whether its mail is on Zoho.",
-  "A full email address is needed to work out the cPanel settings.",
-  "a full email address is required"
- ],
  "src/modules/mail/mail/commands.service.js": [
   "Introuvable.",
-  "That command is not enabled yet.",
-  "There is no /{{key}} command.",
-  "Vous n'avez pas accès aux données de /{{key}}.",
-  "You do not have access to the data behind /{{key}}."
- ],
- "src/modules/mail/mail/dns-check.js": [
-  "Add a TXT record on {{domain}} with one of the suggested val… #0034e3f3",
-  "DKIM check couldn't complete right now — tick the box below… #768439fd",
-  "MX check couldn't complete right now — tick the box below on… #b680eb14",
-  "No DKIM key found under {{n}} known selectors ({{value}} and… #13bbc8b8",
-  "No MX records on {{domain}}. Sending via a relay can work wi… #c31f589a",
-  "SPF check couldn't complete right now — tick the box below o… #e5a2f6c2",
-  "SPF on {{parent}} could not be read right now. Verify again in a moment.",
-  "The domain has no MX records. Add MX records at your DNS hos… #5417c155"
- ],
- "src/modules/mail/mail/image-trust.service.js": [
-  "sender must be an email address",
-  "trusted sender not found"
+  "Vous n'avez pas accès aux données de /{{key}}."
  ],
  "src/modules/mail/mail/limits.js": [
-  "Connected. The first sync is on its way.",
-  "Failed to connect {{failures}} times in a row.",
-  "Failed to connect {{failures}} times in a row. Trying again… #202c96c6",
-  "Failed to connect {{failures}} times in a row. Trying again… #29edff24",
-  "Failed to connect {{failures}} times in a row. Trying again… #7292e875",
-  "Failed to connect {{failures}} times in a row. Trying again… #9052e7ad",
   "Failed to connect {{failures}} times in a row.. Trying again… #12da886e",
   "Failed to connect {{failures}} times in a row.. Trying again… #40264bd0",
   "Failed to connect {{failures}} times in a row.. Trying again… #bed387fe",
-  "Failed to connect {{failures}} times in a row.. Trying again… #ffbd99ed",
-  "Failing to connect: {{last_error}}",
-  "Failing to connect: {{last_error}} Trying again in about {{hours}} hour.",
-  "Failing to connect: {{last_error}} Trying again in about {{h… #466aea05",
-  "Failing to connect: {{last_error}} Trying again in about {{m… #606ea9df",
-  "Failing to connect: {{last_error}} Trying again in about {{m… #f48b31e1",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #08688cf5",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #2f45501e",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #3418b5bf",
-  "Failing to connect: {{last_error}}. Trying again in about {{… #dde9e904",
-  "Last attempt failed; still retrying.",
-  "Last {{failures}} attempts failed; still retrying.",
-  "No successful sync for {{hours}} hours.",
-  "Not verified yet — run a test to finish setting it up.",
-  "Paused: the mail server refused this mailbox's password, so… #2ab10854",
-  "Syncing is switched off for this mailbox.",
-  "This mailbox was retired."
- ],
- "src/modules/mail/mail/mail-notify.service.js": [
-  "An email was assigned to you",
-  "Open the conversation to review and treat it.",
-  "Open the mailbox to read them.",
-  "Review and treat: {{subject}}",
-  "{{assignedBy}} assigned you an email",
-  "{{n}} more new message",
-  "{{n}} more new message in {{label}}",
-  "{{n}} more new messages",
-  "{{n}} more new messages in {{label}}"
- ],
- "src/modules/mail/mail/mail.commands.js": [
-  "Signatures are not enabled yet."
- ],
- "src/modules/mail/mail/mail.controller.js": [
-  "image not available"
+  "Failed to connect {{failures}} times in a row.. Trying again… #ffbd99ed"
  ],
  "src/modules/mail/mail/mail.service.js": [
   "/oauth/microsoft/admin-consent/callback",
-  "Login to {{addr}} was rejected by its mail server ({{raw}}).… #269d3e1b",
-  "Login to {{addr}} was rejected by its mail server. Edit this… #ccfc43f8",
-  "Microsoft 365 and Google mailboxes are not switched on for t… #bd3e5fbb",
-  "OAuth state is for a different tenant",
-  "Only IMAP/SMTP mailboxes can be edited; Microsoft/Google mai… #b8e656c6",
-  "Provider '{{provider}}' not available yet",
-  "Reconnect this mailbox before testing it",
-  "Required when sending uses different credentials",
-  "The sign-in return address configured for {{provider}} is \"{… #c33d1c5c",
-  "This address is hosted on Google Workspace / Gmail, which ca… #19209881",
   "This address is hosted on Google Workspace / Gmail, which ca… #200ada8c",
   "This address is hosted on Google Workspace / Gmail, which ca… #2451dfda",
   "This address is hosted on Google Workspace / Gmail, which ca… #637d337e",
-  "This address is hosted on Microsoft 365, which cannot be con… #0a45f347",
   "This address is hosted on Microsoft 365, which cannot be con… #1b9d7be7",
   "This address is hosted on Microsoft 365, which cannot be con… #301d3cca",
-  "This address is hosted on Microsoft 365, which cannot be con… #bd1f54ce",
-  "Unknown OAuth provider '{{provider}}'",
-  "You can only edit your own mailboxes",
-  "Your mailbox {{addr}} isn't an authorised sender on its own… #1471234c",
-  "Your mailbox {{addr}} isn't an authorised sender on its own… #fa0af555",
-  "corrupt token bundle",
-  "could not read mailbox",
-  "invalid or expired OAuth state",
-  "no OAuth token bundle for this mailbox",
-  "this mailbox's mail server rejected the message. This came f… #fa81dead",
-  "this mailbox's mail server rejected the message: {{raw}}. Th… #0fd5f013",
-  "wrong state purpose/provider",
-  "{{addr}}'s mail server could not take the message just now.… #bb895859",
-  "{{addr}}'s mail server could not take the message just now:… #4b26473e",
-  "{{addr}}'s mail server refused a recipient ({{raw}}). Check… #75b7c866",
-  "{{addr}}'s mail server refused a recipient. Check the To/Cc addresses.",
-  "{{addr}}'s mail server rejected the message outright. It wil… #545e0912",
-  "{{addr}}'s mail server rejected the message outright: {{raw}… #3696df14",
-  "{{addr}}'s mail server rejected the message. This came from… #ea8638a7",
-  "{{addr}}'s mail server rejected the message: {{raw}}. This c… #0d6ee139",
-  "{{email_address}} has reached its daily send limit of {{limi… #e518f9fa",
-  "{{email_address}} has reached its hourly send limit of {{lim… #2180537c",
-  "{{email_address}} is already connected to this company. Open… #9be50747",
-  "{{provider}} OAuth is not configured"
- ],
- "src/modules/mail/mail/mail.validator.js": [
-  "Choose a file to attach",
-  "Choose either a sender identity or a mailbox to send from —… #0b068fe1",
-  "Choose either an exact time or the recipient's morning, not both.",
-  "No more than {{max}} recipients at a time.",
-  "required when sending uses different credentials",
-  "seconds must be 0, 5, 10, 20 or 30",
-  "the Zoho password is required"
- ],
- "src/modules/mail/mail/mailbox.service.js": [
-  "A shared mailbox type '{{key}}' already exists.",
-  "Only a personal mailbox can be handed over.",
-  "shared mailbox type not found",
-  "{{label_en}} is already fulfilled by {{email_address}}."
- ],
- "src/modules/mail/mail/outbox.service.js": [
-  "Held by the mailbox's send limit; will try again at {{toISOString}}.",
-  "That message is already on its way. Only a message that did… #b3287862",
-  "That message was already cancelled.",
-  "That would make {{total}} MB of attachments. The limit is 25… #e347c149",
-  "The undo window must be one of {{UNDO_CHOICES}} seconds",
-  "the mailbox this was queued from no longer exists",
-  "{{email_address}} has been retired and cannot send.",
-  "{{email_address}} has reached its daily send limit of {{limi… #9b74e19a",
-  "{{email_address}} has reached its hourly send limit of {{lim… #1f513f71"
- ],
- "src/modules/mail/mail/presend.js": [
-  "The override reason is written to the permanent ledger. Plea… #7bf3d081"
- ],
- "src/modules/mail/mail/providers/googleOAuth.js": [
-  "Google no longer accepts this sign-in. Sign in again to reco… #342a12c4",
-  "Google no longer accepts this sign-in. Sign in again to reco… #7f29fb87",
-  "Google refused the sign-in",
-  "Google refused the sign-in ({{e}})",
-  "Google refused the sign-in ({{e}}): {{short}}",
-  "Google refused the sign-in: {{short}}",
-  "Google rejected the platform's OAuth client credentials (HTT… #c1f3f421",
-  "Google rejected the platform's OAuth client credentials: {{s… #6da99adc",
-  "Google rejected the redirect URI",
-  "Google rejected the redirect URI: {{short}}",
-  "The connection was cancelled at Google's sign-in screen."
- ],
- "src/modules/mail/mail/providers/microsoftOAuth.js": [
-  "Microsoft refused the sign-in",
-  "Microsoft refused the sign-in ({{e}})",
-  "Microsoft refused the sign-in ({{e}}): {{short}}",
-  "Microsoft refused the sign-in: {{short}}",
-  "Microsoft rejected the platform's app credentials (HTTP {{httpStatus}})",
-  "Microsoft rejected the platform's app credentials: {{short}}… #51d3b1f0",
-  "Microsoft rejected the redirect URI",
-  "Microsoft rejected the redirect URI: {{short}}",
-  "Microsoft requires an administrator's consent for this organisation",
-  "Microsoft requires an administrator's consent for this organ… #19aa3752",
-  "The connection was cancelled at Microsoft's sign-in screen."
- ],
- "src/modules/mail/mail/schedule.js": [
-  "A message can be scheduled up to {{MAX_DAYS}} days ahead. Be… #56a9fec0",
-  "We do not know this recipient's timezone, so we cannot sched… #d6f11080"
- ],
- "src/modules/mail/mail/sendpoint.service.js": [
-  "A send point sends from one place: choose either a sender id… #80bf4a32",
-  "Choose a sender identity or a connected mailbox to send from.",
-  "send point not found",
-  "{{email_address}} has been retired and cannot send."
- ],
- "src/modules/mail/mail/smtp-error.map.js": [
-  "Could not reach {{host}} on port {{port}} from this server (… #985cf760",
-  "Could not send the message through the mail server.",
-  "Receiving (IMAP) was refused: the mail server rejected this… #18df8323",
-  "Sending (SMTP) was refused: the mail server rejected the SEP… #dbca7a7d",
-  "Sending (SMTP) was refused: the mail server rejected this ma… #82fb3986",
-  "The mail server deferred the message. This is usually tempor… #c8c0e577",
-  "The mail server refused one or more recipients. Check the To… #b034bb97",
-  "The mail server rejected the message ({{code}}).",
-  "The mail server rejected the message.",
-  "The mail server rejected the sender address. The \"From\" addr… #e95d9359",
-  "The mail server wants this password changed before any mail… #efd951fa",
-  "Zoho has IMAP switched off for this address: switch it on in… #beee1c36"
- ],
- "src/modules/mail/mail/stream.js": [
-  "From {{name}}: a {{kind}} on record, so it stays in the Inbox."
- ],
- "src/modules/mail/mail/thread.service.js": [
-  "Every message on this conversation is sealed into the compli… #e0314dd7",
-  "Only Trash and Spam can be emptied.",
-  "The messages on this conversation are sealed into the compli… #7a6bdf5d",
-  "Up to 500 conversations at a time.",
-  "unknown bulk op '{{op}}'"
- ],
- "src/modules/mail/mail/visible.js": [
-  "extraction not found"
- ],
- "src/modules/mail/public_secure/public_secure.routes.js": [
-  "This link has expired or been revoked."
- ],
- "src/modules/mail/signature/signature.gaps.js": [
-  "Authored on the signature template, per language.",
-  "Opens the entity's details with the name focused.",
-  "Opens the entity's details with the website focused.",
-  "Opens the registered address with the P.O. Box focused.",
-  "Opens the registered address with the street line focused.",
-  "Opens your staff record with the job title focused.",
-  "Opens your staff record with the name field focused.",
-  "Taken from the mailbox you send from, or your staff record.",
-  "The card is using the oldest company on file. Link your reco… #b5d32a99",
-  "You can set this yourself, right here.",
-  "Your brand logo, used across the product."
- ],
- "src/modules/mail/signature/signature.service.js": [
-  "A seeded template can be edited but not deactivated or deleted.",
-  "Batch is limited to 200 people at a time",
-  "Connect your own mailbox under My Mailbox to send from it",
-  "No company entity to take addresses from",
-  "No signature could be rendered for the selected staff",
-  "No signature template to colour",
-  "No signature to preview",
-  "No signature to render",
-  "None of those addresses belong to this entity",
-  "Select at least one member of staff",
-  "There is no signature for this person yet",
-  "This person has no email address to send to"
- ],
- "src/modules/mail/signature/signature.validator.js": [
-  "A colour is #rrggbb",
-  "Name at least one role to change",
-  "Provide a motto for at least one language",
-  "Provide a notice or a confidentiality text",
-  "scale must be 1, 2 or 3"
- ],
- "src/modules/mail/triage/secure-link.service.js": [
-  "This link has expired or been revoked."
- ],
- "src/modules/mail/triage/sla.service.js": [
-  "Conversations waiting for a reply"
- ],
- "src/modules/mail/triage/triage.routes.js": [
-  "Mail in a shared mailbox is seen by everyone who has access… #38f80c33",
-  "Someone else already claimed this thread.",
-  "That colleague has no active app account and cannot receive… #104150c9",
-  "link not found, or already revoked"
- ],
- "src/modules/mail/triage/workflow.service.js": [
-  "a lock needs a holder",
-  "follow-up not found, or not yours",
-  "holidays must be a list",
-  "hours must be a list",
-  "nothing to update"
+  "This address is hosted on Microsoft 365, which cannot be con… #bd1f54ce"
  ],
  "src/modules/master/_shared/party.import.service.js": [
   "The address",
@@ -4581,16 +2985,7 @@
   "The contact"
  ],
  "src/modules/master/employees/employees.avatar.js": [
-  "Accept this Passport photograph first, then use it as the avatar.",
-  "Cannot tell which company this record belongs to",
-  "Only a Passport photograph can become the avatar.",
-  "This Passport photograph has no scan on file. Add the photo… #3e5b52e4",
-  "This Passport photograph is a PDF with no photo we can take… #668c02d3",
-  "This Passport photograph is larger than 5 MB. Add a smaller… #0ac53b8c",
-  "This Passport photograph is not a picture file. Add the phot… #bf74f83c"
- ],
- "src/modules/master/employees/employees.controller.js": [
-  "That document is not on your record"
+  "Cannot tell which company this record belongs to"
  ],
  "src/modules/master/employees/employees.import.rules.js": [
   "A driver needs {{k}}",
@@ -4637,44 +3032,11 @@
   "This is the last CEO who can sign in. Give the CEO role to s… #3a5ce793",
   "You cannot end your own employment. Ask a colleague in HR"
  ],
- "src/modules/master/employees/employees.papers.public.js": [
-  "This link is no longer active. Please ask HR for a new one."
- ],
- "src/modules/master/employees/employees.papers.rules.js": [
-  "{{name}} awaiting check",
-  "{{name}} requested",
-  "{{name}} sent back"
- ],
- "src/modules/master/employees/employees.papers.self.js": [
-  "Choose a document from the list",
-  "Choose the document you are sending",
-  "Enter the expiry date as a day, month and year",
-  "Required for this document",
-  "That document is not on your record",
-  "That request is no longer open",
-  "This document has an expiry date. Enter it",
-  "Unknown type",
-  "Your record is closed. Send papers to HR directly"
- ],
  "src/modules/master/employees/employees.papers.service.js": [
-  "Nothing is waiting on this person. Request a document first",
-  "Required for this document",
-  "That request is no longer open",
-  "They have sent it. Accept or reject it instead",
-  "This document is filed with its expiry date. Add it to accept",
-  "This document is not waiting for a check",
-  "This person has left; papers are not asked of them",
-  "This request is already closed",
-  "Unknown type",
-  "decision must be ACCEPT or REJECT",
-  "{{document_type_name}} is filed with its expiry date. Add it to accept",
-  "{{name}} has already been requested from this person"
+  "decision must be ACCEPT or REJECT"
  ],
  "src/modules/master/employees/employees.rules.js": [
   "A driver needs a driving licence on file: its number, and th… #c9edd7f6"
- ],
- "src/modules/master/employees/employees.self.js": [
-  "Nothing to update"
  ],
  "src/modules/master/employees/employees.service.js": [
   "Employee is deactivated",
@@ -4690,19 +3052,7 @@
  ],
  "src/modules/master/employees/employees.validator.js": [
   "That file is too large — 6 MB is the limit",
-  "Use a date",
-  "Use a date in the form YYYY-MM-DD"
- ],
- "src/modules/notification/notification.service.js": [
-  "A rotation token and a valid PushSubscription are required",
-  "A valid PushSubscription (endpoint + keys) is required",
-  "Not a real date",
-  "Notification not found or not yours",
-  "Open the app once to turn them back on.",
-  "That rotation token is not valid",
-  "Your phone or browser no longer gets notifications",
-  "{{field}} is not a real date",
-  "{{field}} must be a date (YYYY-MM-DD)"
+  "Use a date"
  ],
  "src/modules/operations/_shared/live-service-types.js": [
   "Service types are the same in Live and Test, and are changed… #1aea7f13"
@@ -4767,19 +3117,13 @@
   "Invalid itinerary"
  ],
  "src/modules/operations/operations_file/operations_file.closing.js": [
-  "File {{ref}} was cancelled",
-  "File {{ref}} was completed",
-  "Nothing more can be changed on it.",
   "Only the CEO, or somebody given that right, can cancel a file.",
   "Say why this file is being cancelled.",
   "Some milestones are not done. Only the CEO, or somebody give… #23b4dad2",
-  "This file still has something open. Say why it is being completed.",
-  "{{parts}} closed with it."
+  "This file still has something open. Say why it is being completed."
  ],
  "src/modules/operations/operations_file/operations_file.in_charge.js": [
-  "Choose somebody with an active login to be in charge of this… #07248b6d",
-  "Its late milestones and its client's messages now reach you.",
-  "You are in charge of file {{ref}}"
+  "Choose somebody with an active login to be in charge of this… #07248b6d"
  ],
  "src/modules/operations/operations_file/operations_file.service.js": [
   "An operations file's reference is permanent and cannot be changed",
@@ -4880,15 +3224,10 @@
   "That person was not found."
  ],
  "src/modules/portal/portal_chat.service.js": [
-  "A client",
   "A stage belongs to a shipment's conversation",
   "No such file for this client",
   "No such shipment",
   "Send a photo, a PDF or a voice note",
-  "Sent a file",
-  "Sent a photo",
-  "Sent a voice note",
-  "Shared a location",
   "That document is not one of yours",
   "That reference is not one a message can carry",
   "That step is not on this shipment",
@@ -4896,8 +3235,7 @@
   "This voice note is too long",
   "Voice notes can be up to five minutes",
   "Write something, or attach a photo, a file or a location",
-  "Your access does not include shipments",
-  "{{who}}: New message"
+  "Your access does not include shipments"
  ],
  "src/modules/portal/portal_client.controller.js": [
   "A CLIENT portal grant with a client scope is required",
@@ -4937,7 +3275,6 @@
   "This payment was already reviewed",
   "This person already has portal access for another company. A… #44694a63",
   "This person is already in your team",
-  "This request is already closed",
   "You cannot narrow your own access",
   "You cannot remove yourself",
   "Your team needs at least one admin",
@@ -4984,7 +3321,6 @@
  ],
  "src/modules/portal_auth/portal_auth.service.js": [
   "A portal user with that email already exists",
-  "Invalid email or password",
   "Invalid portal token",
   "Not a portal token",
   "Portal user not found",
@@ -5003,9 +3339,6 @@
   "Not a reference a message can carry"
  ],
  "src/modules/portal_auth/portal_passkey.service.js": [
-  "Missing assertion",
-  "Missing attestation",
-  "Missing credential id",
   "Sign in again to turn this on.",
   "That device belongs to a different account.",
   "That device is not set up",
@@ -5040,12 +3373,6 @@
   "unknown unlock action",
   "{{action}} needs a purchase order in {{from}}; this one is {{status}}"
  ],
- "src/modules/procurement/purchase_request/purchase_request.rules.js": [
-  "Cannot move purchase request {{from}} -> {{to}}"
- ],
- "src/modules/procurement/purchase_request/purchase_request.service.js": [
-  "Sign in to ask for a purchase"
- ],
  "src/modules/procurement/supplier_invoice/supplier_invoice.rules.js": [
   "Payments total {{out}} against an invoice of {{ttc}}: {{out2… #f86599a8",
   "amount variance {{variancePct}}% exceeds tolerance {{tolerancePercent}}%",
@@ -5076,7 +3403,6 @@
   "15 MB in all",
   "A file on this reply is no longer available. Remove it and a… #249337b3",
   "At most {{REPLY_FILES_MAX}} files on one reply",
-  "Choose a file to attach",
   "Only PDF, images, Word and Excel files can be attached",
   "PDF, JPG, PNG, WEBP, HEIC, DOCX or XLSX only",
   "Reopen this enquiry before editing it",
@@ -5122,7 +3448,6 @@
   "Unknown discovery section \"{{value}}\": expected one of {{SECTION_KEYS}}"
  ],
  "src/modules/sales/meeting/meeting.service.js": [
-  "Expected a base64 audio data URL",
   "Only {{AUDIO_MIME}} are accepted",
   "Prompt not found",
   "Recording exceeds {{MAX_AUDIO_BYTES}} MB",
@@ -5211,12 +3536,9 @@
   "{{st}} is not quoted on {{t}}"
  ],
  "src/modules/sales/quote_request/quote_request.win.js": [
-  "A client: request won",
   "Only a won request has an operations file. Mark it won first.",
-  "Request won.",
   "Say which corporate entity the file belongs to.",
-  "This request is already lost",
-  "{{company}}: request won"
+  "This request is already lost"
  ],
  "src/modules/sales/success_story/success_story.controller.js": [
   "Success story not found"
@@ -5240,85 +3562,15 @@
  "src/modules/search/search.validator.js": [
   "Invalid search"
  ],
- "src/modules/security/app_user/app_user.access.js": [
-  "Pick a different person to copy from.",
-  "The CEO already has full access to everything.",
-  "User not found",
-  "You cannot change your own access. Ask another administrator."
- ],
  "src/modules/security/app_user/app_user.routes.js": [
   "The Quick PIN is one per person, valid on any device, since 14230."
  ],
  "src/modules/security/app_user/app_user.service.js": [
-  "2FA is not enabled",
-  "2FA is not enabled for this account",
-  "Account is suspended or locked",
-  "An invitation needs an email address to send to",
-  "Cannot remove the CEO role from the last active CEO",
-  "Cannot remove the last active CEO",
-  "Cannot suspend/lock the last active CEO",
-  "Invalid authentication code",
-  "Invalid email or password",
-  "Invalid or expired 2FA challenge",
-  "Invalid or expired refresh token",
-  "No Quick PIN is set up",
   "Not a 2FA challenge token",
   "Not a refresh token",
-  "One of these roles no longer exists. Reload and pick again.",
-  "Only a CEO can change a CEO's roles.",
-  "Only a CEO can give the CEO role.",
-  "Only a CEO can set a CEO's password. Use the password-reset… #993a1c66",
   "Only a CEO can {{what}} a CEO.",
-  "Quick PIN isn't set up for this account. Sign in with your password.",
-  "Refresh token reuse detected; session revoked",
-  "Run 2FA setup before enabling",
-  "Session no longer active",
-  "Set a password, or send an invitation instead",
-  "That PIN isn't right. {{left}} attempt left before your Quic… #660f086e",
-  "That PIN isn't right. {{left}} attempts left before your Qui… #cb4ac6fc",
-  "That employee record isn't in your LIVE staff list. Logins a… #aaab3500",
-  "That employee record no longer exists. Pick another or clear the link.",
-  "The invitation email could not be sent. Any link sent before… #6b00e846",
-  "This account is not active",
-  "This account is suspended or locked. Make it Active before s… #5d35be85",
-  "This is one person's own access. Change it on that person.",
-  "This person has not been removed.",
-  "This reset link is invalid or has expired. Please request a new one.",
-  "Too many failed attempts. Try again in {{wait}} second.",
-  "Too many failed attempts. Try again in {{wait}} seconds.",
-  "Too many wrong PINs: your Quick PIN is now off. Sign in with… #9a74177d",
   "Unknown verification frequency",
-  "User not found",
-  "You cannot change your own roles. Ask another administrator.",
-  "You cannot remove yourself. Ask another administrator.",
   "status must be ACTIVE/SUSPENDED/LOCKED"
- ],
- "src/modules/security/app_user/session-policy.js": [
-  "For your security, confirm your password to add a new way to sign in.",
-  "Session expired due to inactivity",
-  "This session has been open for a full day. Sign in again to continue.",
-  "You have been signed in for {{min}} hours. Sign in again to continue.",
-  "You have been signed in for {{min}} minutes. Sign in again to continue."
- ],
- "src/modules/security/app_user/webauthn.service.js": [
-  "Account is suspended",
-  "Account is suspended or locked",
-  "Missing assertion",
-  "Missing attestation",
-  "Missing credential id",
-  "Missing passkey challenge",
-  "Passkey support is not installed on this server",
-  "Passkeys need a secure connection to this workspace.",
-  "That passkey belongs to a different account.",
-  "That passkey request is not a sign-in. Try again.",
-  "That passkey request was not issued here. Try again.",
-  "That passkey request was not issued to you. Try again.",
-  "This device's passkey is no longer registered to your accoun… #3f9b1d5d",
-  "This passkey is already registered to another account",
-  "This passkey request did not come from this workspace.",
-  "User not found",
-  "You already have {{MAX_PASSKEYS_PER_USER}} passkeys. Remove… #5dea0812",
-  "Your passkey could not be verified. Try again."
  ],
  "src/modules/security/audit_ledger/audit_ledger.controller.js": [
   "Audit entry not found"
@@ -5341,8 +3593,7 @@
  ],
  "src/modules/security/iam_role/iam_role.service.js": [
   "A role's code is made from its first name and cannot change.",
-  "System/CEO roles cannot be deleted",
-  "This is one person's own access. Change it on that person."
+  "System/CEO roles cannot be deleted"
  ],
  "src/modules/security/numbering_setting/numbering_setting.renumber.js": [
   "Clients or the numbering changed while you were reading the… #2aa42610",
@@ -5365,11 +3616,7 @@
  "src/modules/security/permission/permission.access.js": [
   "Not a module: {{unknown}}",
   "Pick a different role to copy from.",
-  "The CEO role always has full access and cannot be changed.",
-  "This is one person's own access. Change it on that person."
- ],
- "src/modules/security/permission/permission.service.js": [
-  "This is one person's own access. Change it on that person."
+  "The CEO role always has full access and cannot be changed."
  ],
  "src/modules/security/role_kpi/role_kpi.service.js": [
   "A band is four tiles: the layout promise. Got {{n}}.",
@@ -5383,8 +3630,7 @@
  ],
  "src/modules/security/scope/scope.members.js": [
   "That unit is not in Live. Access is given in Live's units on… #fc757e6f",
-  "That user is not assigned to this scope",
-  "User not found"
+  "That user is not assigned to this scope"
  ],
  "src/modules/security/scope/scope.service.js": [
   "A scope cannot be its own parent",
@@ -5394,8 +3640,6 @@
   "This department still has {{held}}. Move them first, then remove it."
  ],
  "src/modules/security/session/session.service.js": [
-  "No permission to kill another user's session",
-  "Session was already revoked",
   "Sessions aren't deleted. Revoke it with POST /sessions/:id/k… #38169ec6"
  ],
  "src/modules/security/setting/setting.rules.js": [
@@ -5408,147 +3652,12 @@
  "src/modules/security/setting/setting.service.js": [
   "No setting {{s}}{{value}}{{key}}"
  ],
- "src/modules/smartcomm/smartcomm.call.pipeline.service.js": [
-  "A draft can be rewritten {{REGENERATE_MAX}} times",
-  "A part can be re-run {{PART_MAX_MANUAL_RUNS}} times",
-  "A recording part exceeds {{MAX_PART_BYTES}} MB",
-  "Call recording is switched off for this company",
-  "Call summary ready",
-  "No audio in this upload",
-  "Only a draft that has not been sent can be regenerated",
-  "Only a part that failed can be re-run",
-  "Only the caller can send this summary",
-  "Part {{maxPart}} was already uploaded for this side",
-  "That draft was discarded",
-  "That language is not supported",
-  "That part of the recording does not exist",
-  "That recording part could not be read as audio.",
-  "That recording part is too large to upload. The rest of the… #8855adfa",
-  "That summary has already been sent",
-  "The audio for that part has been deleted",
-  "The draft is already in that language",
-  "The part is not a complete WebM, MP4 or Ogg audio file",
-  "The summary could not be rewritten right now. Try again.",
-  "There is no draft waiting to be discarded",
-  "There is no summary for this call yet",
-  "There is nothing recorded yet",
-  "This call ended too long ago to add its recording.",
-  "This call is not being recorded.",
-  "This call no longer accepts recordings",
-  "This call was answered without recording",
-  "This call's recording has reached its size limit",
-  "This call's recording is too large to store any more of it.",
-  "This side already declared a different number of parts",
-  "This side declared {{declared}} parts",
-  "You can only complete your own side of a call",
-  "You can only upload your own side of a call",
-  "Your call on {{date}} at {{time}} ({{minutes}} min). Review… #eef43c54",
-  "Your call with {{peer}} on {{date}} at {{time}} ({{minutes}}… #39f250a5"
- ],
- "src/modules/smartcomm/smartcomm.call.service.js": [
-  "Calls are available on direct conversations",
-  "That person has calls on do not disturb",
-  "That person is not taking calls right now. Send them a message instead.",
-  "That person's account is not active",
-  "The caller cannot answer their own call",
-  "This call has already ended",
-  "Too many calls just now. Try again in a minute."
- ],
- "src/modules/smartcomm/smartcomm.controller.js": [
-  "No file in this upload",
-  "No preview image for that link",
-  "Test run not found",
-  "The live transcript upload has been retired"
- ],
- "src/modules/smartcomm/smartcomm.diagnostics.service.js": [
-  "Recording passes on the server's check of the uploaded parts",
-  "Step \"{{key}}\" is not reported by the device",
-  "Test calls are limited to {{DAILY_CAP}} runs a day for your… #7368197d",
-  "Test run not found",
-  "That signal does not belong to this run",
-  "The part is empty",
-  "The part is too large",
-  "This test run has finished"
- ],
- "src/modules/smartcomm/smartcomm.env.js": [
-  "Chat is real in both modes, so work done in TEST is not posted to it"
- ],
- "src/modules/smartcomm/smartcomm.erp.service.js": [
-  "Type at least two characters"
- ],
- "src/modules/smartcomm/smartcomm.media.service.js": [
-  "A voice note is capped at two minutes",
-  "Media exceeds {{MAX_MEDIA_BYTES}} MB",
-  "That attachment is not a voice note",
-  "That file is larger than {{MAX_MEDIA_BYTES}} MB. Send it as… #058fd96a",
-  "That recording is longer than two minutes. Send it in parts,… #1dbe24b1"
- ],
- "src/modules/smartcomm/smartcomm.repo.js": [
-  "This list position is not one the server gave out"
- ],
- "src/modules/smartcomm/smartcomm.routes.js": [
-  "Chat no longer has Mute: everyone is told of every message."
- ],
- "src/modules/smartcomm/smartcomm.schedule.service.js": [
-  "A message needs text or attachments",
-  "Call summaries are shared from the call, not attached",
-  "Choose a future time within one year",
-  "Choose a valid timezone",
-  "File must belong to this conversation",
-  "Media must belong to this conversation",
-  "Pending scheduled message not found",
-  "Record reference is incomplete",
-  "Reply must belong to this conversation",
-  "Scheduled delivery is not available in this environment",
-  "This conversation is not available for sending",
-  "This request key was already used for another schedule"
- ],
- "src/modules/smartcomm/smartcomm.service.js": [
-  "A direct conversation has only its two people and no name of its own.",
-  "A member is an admin or a member.",
-  "An auditor's conversation cannot be left.",
-  "Choose a PNG, JPG, WEBP or GIF picture.",
-  "Message info is for messages you sent",
-  "Message was deleted",
-  "New message in Smart Comms",
-  "No file in this upload",
-  "Only the group's admins can change it.",
-  "Only the person who owns this group can make or remove admins.",
-  "Only the person who owns this group can remove an admin.",
-  "Quick phrase not found",
-  "Sent a file",
-  "Sent a photo",
-  "Sent a video",
-  "Sent a voice note",
-  "Sent an attachment",
-  "Sent {{n}} files",
-  "Sent {{n}} photos",
-  "Shared a call summary",
-  "That person is not in this group.",
-  "The group's owner cannot be removed.",
-  "The group's owner is always its admin.",
-  "The picture must be 5 MB or smaller.",
-  "You can only delete your own message",
-  "You can only edit your own message"
- ],
- "src/modules/smartcomm/smartcomm.turn.secret.service.js": [
-  "rotation needs TURN_SECRET_SOURCE=vault on the host",
-  "there is no secret to rotate — set one first"
- ],
- "src/modules/smartcomm/smartcomm.validator.js": [
-  "Call summaries are shared from the call, not attached",
-  "Keep the description under 500 characters.",
-  "at most 20 details",
-  "not a domain name",
-  "send exactly one of archived, pinned"
- ],
  "src/modules/treasury/treasury_transfer/treasury_transfer.rules.js": [
   "A {{value}} transfer cannot become {{value2}}",
   "Both accounts hold the same currency, so the same amount arrives",
   "Count the cash that arrived before confirming it",
   "Send and Receive in one step is for a transfer between two b… #309926b6",
   "The accounts hold {{currency}} and {{targetCurrency}}. Give… #433d30bd",
-  "The amount must be more than zero",
   "The count ({{c}}) is more than was sent ({{expected}}). Coun… #4f858ec7",
   "The count is short by {{shortfall}}. Say what happened befor… #102e0944",
   "{{label}} holds {{balance}}. It cannot send {{need}}. Move m… #8efa4837"
@@ -5564,36 +3673,12 @@
   "There is no {{c}} rate for {{date}}. Add it in Master Data ›… #72d1385b",
   "This transfer is cancelled",
   "You raised this transfer, so someone else must approve it.",
-  "{{label}} has no ledger account. Set one in Master Data first.",
-  "{{label}} is closed"
- ],
- "src/modules/vault/compliance_flag/compliance_flag.repo.js": [
-  "Aged unjustified advance ({{amount}}{{value}}",
-  "Disbursement line carries a tax code (entry {{entry_id}}{{value}}",
-  "No proof for cost entry ({{amount}}) on dossier {{dossier_id}}",
-  "Posted supplier invoice without a matched GRN",
-  "This line always requires a receipt, but the {{docLabel}} ({… #7dfdf51f",
-  "This line always requires a receipt, but the {{docLabel}} ({… #952a5fa4",
-  "This line always requires a receipt, but the {{docLabel}} ha… #5d7ad970",
-  "This line always requires a receipt, but the {{docLabel}} ha… #62c319ee",
-  "This line requires a written justification, but the {{docLab… #c84ead29",
-  "This line requires a written justification, but the {{docLab… #ccdc7cf5",
-  "This line requires a written justification, but the {{docLab… #e4d98ff3",
-  "This line requires a written justification, but the {{docLab… #ef821f86",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #375d1536",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #9e100da0",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #aac49205",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #f897db49",
-  "{{code}} {{label_en}} requires a written justification, but… #7aa42706",
-  "{{code}} {{label_en}} requires a written justification, but… #82afb279",
-  "{{code}} {{label_en}} requires a written justification, but… #b0ca5c3c",
-  "{{code}} {{label_en}} requires a written justification, but… #f97bb0f6"
+  "{{label}} has no ledger account. Set one in Master Data first."
  ],
  "src/modules/vault/compliance_flag/compliance_flag.routes.js": [
   "Resolve is now Waive, and a reason is required."
  ],
  "src/modules/vault/compliance_flag/compliance_flag.service.js": [
-  "This flag is already closed",
   "Waiver not found",
   "kind must be client or supplier"
  ],
@@ -5610,54 +3695,17 @@
   "{{name}} is filed with its {{k}}"
  ],
  "src/modules/vault/document_signature/document_signature.service.js": [
-  "'{{signReason}}' is not a configured signing reason.",
-  "A revocation reason is required",
-  "An authenticated user is required to sign",
   "Cannot load '{{docType}}' for signing. Pass the document exp… #6ebc72a1",
-  "Confirm with your fingerprint or face to sign.",
-  "Only you can apply your own signature.",
-  "Signing user not found",
-  "Superseded: this step was signed again",
-  "The signer reported that they did not make this signature.",
-  "This document is above the amount that requires an emailed c… #238bcf30",
-  "This document must carry the company seal, and you have not… #762a02dd",
-  "This signature is already revoked",
   "Unknown assurance level",
-  "You have already reported this signature.",
-  "You have not been given this company's seal.",
-  "You have not uploaded a name stamp. Add it on My Signature.",
   "{{doc_type}} was signed by {{signer_name}} on {{value}} and… #5571bf98",
   "{{doc_type}} was signed by {{signer_name}} on {{value}} and… #d9f1ff87"
  ],
  "src/modules/vault/document_signature/document_signature.validator.js": [
-  "Choose a signature card, or apply your signature.",
   "Unexpected field(s): {{keys}}. A signer's identity is resolv… #820c58cb"
  ],
- "src/modules/vault/document_signature/signing-proof.service.js": [
-  "A signing window is only usable from the signed-in session t… #449007a3",
-  "Confirm it's you to change your signature.",
-  "Confirm with your fingerprint or face to sign.",
-  "Confirm with your password again.",
-  "Only you can change your own signature.",
-  "Sign in to sign",
-  "Signing is paused after repeated wrong passwords. Try again… #a287e6c2",
-  "Signing is paused after repeated wrong passwords. Try again… #af3e02f5",
-  "That confirmation was for a different document.",
-  "That confirmation was not issued to you for signing. Try again.",
-  "That passkey is not registered to you.",
-  "That's not your password.",
-  "The confirmation could not be read. Try again.",
-  "This document changed while you were confirming. Check it and try again.",
-  "Too many wrong passwords. Signing is paused for {{PAUSE_MINU… #b3da0dd8",
-  "Your account has no email address for a code",
-  "Your fingerprint or face confirmation was incomplete. Try again.",
-  "Your passkey could not be verified. Try again."
- ],
  "src/modules/vault/document_signature/signing-window.service.js": [
-  "Confirm with your fingerprint or face to sign.",
   "Unknown signing proof method",
-  "Unknown signing-window close reason",
-  "Your signing window has ended. Confirm again to sign."
+  "Unknown signing-window close reason"
  ],
  "src/modules/vault/document_vault/attachment_outbox.service.js": [
   "SITE_MEDIA object created before an owner-pointer commit tha… #947fd372"
@@ -5679,20 +3727,6 @@
  "src/modules/vault/document_verification/document_verification.validator.js": [
   "No verification matches that code."
  ],
- "src/modules/vault/my_signature/my_signature.controller.js": [
-  "Choose an image to upload."
- ],
- "src/modules/vault/my_signature/my_signature.service.js": [
-  "A signature is drawn or uploaded.",
-  "Choose an image to upload.",
-  "Choose your signature or your name stamp.",
-  "That image is too large to print on a document. Crop it to t… #68c665ef",
-  "There is nothing to remove.",
-  "Upload a PNG, JPEG or WebP image."
- ],
- "src/modules/vault/my_signature/my_signature.validator.js": [
-  "Unexpected field(s): {{keys}}. Only you can change your own signature."
- ],
  "src/modules/vault/report/report-export.js": [
   "Export format must be csv or xlsx (got '{{format}}'). PDF is… #7b88a16c"
  ],
@@ -5707,7 +3741,6 @@
   "The document could not be opened. Reply to the email this ca… #49e983b7"
  ],
  "src/modules/vault/signature_public/signature_public.service.js": [
-  "'{{signReason}}' is not a configured signing reason.",
   "Choose a reason from the list.",
   "Enter the code we emailed you before signing.",
   "Nous ne trouvons pas de signature sur cette image. Signez su… #31eef05a",
@@ -5829,8 +3862,6 @@
   "Line {{code}} {{label}} has no Sale rule, so it cannot be po… #8c35a800",
   "Line {{code}} {{label}} has no {{ctx}} rule, so it cannot be… #c40622db",
   "a line amount must be > 0",
-  "amount may have at most 2 decimals",
-  "amount must be a non-negative number",
   "at least one line is required",
   "context must be 'sale' or 'purchase'",
   "débours line needs a credit account (e.g. 4731)",
@@ -5844,51 +3875,7 @@
   "{{code}} {{label}} has no {{ctx}} rule, so it cannot be post… #2bcd2443"
  ],
  "src/services/accounting/invoicing.rules.js": [
-  "amount may have at most 2 decimals",
-  "amount must be a non-negative number",
   "at least one line is required"
- ],
- "src/services/ai/action-authz.js": [
-  "Your role does not allow this. Ask your administrator if you need it."
- ],
- "src/services/ai/action-registrar.js": [
-  "must be a valid {{format}}",
-  "must contain \"{{includes}}\"",
-  "must end with \"{{suffix}}\"",
-  "must start with \"{{prefix}}\""
- ],
- "src/services/ai/answer-replay.js": [
-  "The list this table was read from is no longer available.",
-  "This table cannot be downloaded again: it has no record of h… #2276927e"
- ],
- "src/services/ai/llm.service.js": [
-  "declined the request (refusal)",
-  "declined the request (refusal{{value}}{{category}})"
- ],
- "src/services/ai/orchestrator.service.js": [
-  "Praxis AI is unavailable: {{reason}}.",
-  "The previous action was just executed successfully. If there… #d54bde4d",
-  "invalid payload: {{pr}}"
- ],
- "src/services/compliance/proof-obligation.service.js": [
-  "Supporting document needed: dictionary line",
-  "Supporting document needed: {{code}}",
-  "This line always requires a receipt, but the {{docLabel}} ({… #7dfdf51f",
-  "This line always requires a receipt, but the {{docLabel}} ({… #952a5fa4",
-  "This line always requires a receipt, but the {{docLabel}} ha… #5d7ad970",
-  "This line always requires a receipt, but the {{docLabel}} ha… #62c319ee",
-  "This line requires a written justification, but the {{docLab… #c84ead29",
-  "This line requires a written justification, but the {{docLab… #ccdc7cf5",
-  "This line requires a written justification, but the {{docLab… #e4d98ff3",
-  "This line requires a written justification, but the {{docLab… #ef821f86",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #375d1536",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #9e100da0",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #aac49205",
-  "{{code}} {{label_en}} always requires a receipt, but the {{d… #f897db49",
-  "{{code}} {{label_en}} requires a written justification, but… #7aa42706",
-  "{{code}} {{label_en}} requires a written justification, but… #82afb279",
-  "{{code}} {{label_en}} requires a written justification, but… #b0ca5c3c",
-  "{{code}} {{label_en}} requires a written justification, but… #f97bb0f6"
  ],
  "src/services/documents/lock-document.js": [
   "This document has already been posted (it is {{status}}{{value}}"
@@ -5906,10 +3893,6 @@
  "src/services/email.service.js": [
   "Your own mail server is set up but has no From address, and… #adf78126"
  ],
- "src/services/media-compression.service.js": [
-  "Could not read that HEIC image",
-  "We couldn't process that HEIC photo. Try exporting it as JPE… #93e477a9"
- ],
  "src/services/office-preview/fallback.js": [
   "This {{what}} could not be read.",
   "Word file",
@@ -5921,26 +3904,14 @@
  ],
  "src/services/platform/entitlement.service.js": [
   "No such metric \"{{metric}}\"",
-  "Plan limits cannot be verified right now, so this action was… #e396afa5",
   "{{value}} Upgrade the plan or free some up to continue."
  ],
  "src/services/signatures/canonical.js": [
   "'{{docType}}' has no canonical signature payload. Register o… #dcef52a3",
   "Signature payload version {{version}} is not implemented for… #de64f90f"
  ],
- "src/services/signatures/mark-normalize.js": [
-  "We could not find a seal in that image. Scan the stamp on plain paper.",
-  "We could not find a signature in that image. Sign on plain p… #47198ea7"
- ],
  "src/services/signatures/otp.js": [
-  "An OTP belongs to exactly one party or one user",
-  "An address is required",
-  "Request a code before entering one.",
-  "That code has expired. Request a new one.",
-  "That code is not correct.",
-  "That code is not valid for this document.",
-  "Too many codes have been sent. Please wait before requesting another.",
-  "Too many incorrect attempts. Request a new code."
+  "An OTP belongs to exactly one party or one user"
  ],
  "src/services/signatures/presets.js": [
   "'{{docType}}' is not a signable document type.",
@@ -5984,9 +3955,6 @@
   "Sorting is not available on this resource.",
   "unsupported sort field \"{{col}}\""
  ],
- "src/shared/crud/with-result.js": [
-  "No change — the record was already in this state."
- ],
  "src/shared/db/query-helpers.js": [
   "\"{{value}}\" is not a valid column name",
   "Field {{b}} cannot be written on {{table}}",
@@ -5995,20 +3963,11 @@
   "unrecognised field \"{{value}}\"",
   "{{label}} returned more than {{ceiling}} rows. This endpoint… #f8b4c874"
  ],
- "src/shared/http/drain.js": [
-  "The server is restarting. Please try again in a moment."
- ],
- "src/shared/http/human-check.js": [
-  "Complete the check that you are not a robot, then send again",
-  "The check that you are not a robot did not pass. Please try again"
- ],
  "src/shared/http/platform-host.js": [
   "This address serves the API only."
  ],
  "src/shared/http/upload.middleware.js": [
-  "Expected a base64 data URL",
-  "That file is larger than {{MAX_UPLOAD_BYTES}} MB. Choose a s… #45c427da",
-  "Unexpected file in this upload"
+  "Expected a base64 data URL"
  ],
  "src/shared/http/validate.js": [
   "Invalid path parameters",
@@ -6026,13 +3985,5 @@
  ],
  "src/shared/observability/error-store.js": [
   "Fault reports were dropped because the fault store was full… #8e200cb9"
- ],
- "src/shared/rbac/department-scope.js": [
-  "That department doesn't exist. Pick one from the list: depar… #a31e0c2c"
- ],
- "src/shared/security/password-policy.js": [
-  "Password must contain {{missing}}{{value}}",
-  "a lowercase letter",
-  "an uppercase letter"
  ]
 }

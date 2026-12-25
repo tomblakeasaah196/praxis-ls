@@ -57,6 +57,14 @@ const CATEGORIES = [
   // task forgets it" is the module's whole promise, and it cannot be kept
   // through a bell somebody does not keep open.
   { key: "tasks", label: "Tasks", security: false },
+  // What colleagues write on the records you are on: a task, a lead, a meeting, a
+  // training, a candidate, a client's query (owner, 25/12/2026). TWO switches,
+  // because the owner chose two answers: a note rings the bell and the phone, and
+  // only being named in one with an @ is emailed as well. Neither belongs under
+  // "tasks" or "clients", whose email defaults ON and would send every note.
+  // (shared/notifications/notify-note.js)
+  { key: "notes", label: "Notes & Activity", security: false },
+  { key: "mentions", label: "Mentions in Notes", security: false },
   { key: "sales", label: "Sales & CRM", security: false },
   { key: "compliance", label: "Compliance", security: false },
   { key: "system", label: "System", security: false },
@@ -106,6 +114,9 @@ const DOMAIN_TO_CATEGORY = {
   task: "tasks",
   // My Notes: a reminder somebody put on their own note.
   note: "tasks",
+  // Notes on any record (notify-note.js, its only producer). Being named in one is
+  // passed as "mentions".
+  record_note: "notes",
 
   // sales & CRM
   client: "sales", lead: "sales", contact_enquiry: "sales",

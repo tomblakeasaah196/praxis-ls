@@ -97,9 +97,9 @@ export type InvLine = Partial<SupplierVat> & {
 export const netOf = (l: InvLine) => ({ qty: l.qty ?? "1", unit_cost: l.amount });
 
 /** An invoice's line once something on it has changed: the supplier's VAT follows its figures. */
-export function editInvLine(l: InvLine, patch: Partial<InvLine>): InvLine {
+export function editInvLine(l: InvLine, patch: Partial<InvLine>, decimals: number): InvLine {
   const next = { ...l, ...patch };
-  return { ...next, ...followSupplierVat(next.is_disbursement ? next : {}, netOf(next)) };
+  return { ...next, ...followSupplierVat(next.is_disbursement ? next : {}, netOf(next), decimals) };
 }
 
 export const blankInvLine = (): InvLine => ({
@@ -126,9 +126,10 @@ export function expandInvLines(
   label: string,
   picks: { container_type_ref_id: string; label: string }[],
   isDisbursement: boolean,
+  decimals: number,
 ): InvLine[] {
   if (!picks.length) return lines;
-  const base = editInvLine(lines[at], { is_disbursement: isDisbursement });
+  const base = editInvLine(lines[at], { is_disbursement: isDisbursement }, decimals);
   const made: InvLine[] = picks.map((p) => ({
     ...base,
     dictionary_item_id: id,

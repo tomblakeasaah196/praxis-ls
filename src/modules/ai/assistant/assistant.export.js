@@ -30,11 +30,13 @@
 
 const { sheetName: safeSheetName } = require("../../../services/spreadsheet");
 const { currencies } = require("@praxis/shared");
+const { readColumn } = require("@praxis/shared/text/number-text");
 const {
   buildAnswerWorkbook,
   undash,
   EXPORT_ROW_CEILING,
 } = require("./answer-workbook");
+const { WORDS } = require("./answer-workbook.words");
 
 /** Payload ceilings. Generous for an answer, far below a denial-of-service. */
 const MAX_SHEETS = 25;
@@ -49,42 +51,33 @@ const MAX_COLS = 60;
  * gives a spreadsheet that cannot sum its own totals, which defeats the point of
  * exporting to a spreadsheet at all.
  *
- * The separator class covers U+00A0 and U+202F as well as ASCII space: OHADA
- * and French formatting group thousands with a (narrow) no-break space, so
- * "1\u00A0250\u00A0000" is the normal way an amount reaches this function, not an
- * edge case. They are written as escapes because a literal no-break space in a
- * regex is invisible to the next reader and to `no-irregular-whitespace`.
+ * THE COMMA IS THE DECIMAL MARK IN FRENCH. "1 250,50" was read as 125 050 and
+ * "19,25 %" as 1 925 %, so a French answer's file carried wrong amounts that
+ * looked right (24/12/2026). `comma` says which it is here; the column decides
+ * (`inferColumn`), because "12,500" alone could be either. The reading itself is
+ * `@praxis/shared/text/number-text`, which the panel sorts by too.
  *
  * Deliberately conservative. It coerces only when the cell is a number with
  * grouping and an optional currency-ish suffix or leading sign; anything with
  * other letters in it stays text. A document reference like "SBX-2026-0001" must
  * never become -20260001, and a date must not silently become a serial.
  */
-function coerce(raw) {
+function coerce(raw, reader) {
   const v = String(raw ?? "").trim();
   if (!v) return "";
   // Strip markdown emphasis the model uses on total rows.
   const bare = v.replace(/^\*\*(.*)\*\*$/, "$1").trim();
-  // Optional sign / parenthesised negative, digits with , . or space grouping,
-  // optional trailing % or a short currency code.
-  const m = bare.match(/^\(?\s*([-+]?)\s*([\d][\d.,\s\u00A0\u202F]*)\s*\)?\s*(%|[A-Z]{3})?$/);
-  if (!m) return bare;
-  const negative = /^\(.*\)$/.test(bare) || m[1] === "-";
-  const digits = m[2].replace(/[\s\u00A0\u202F,]/g, "");
-  // A second decimal point means it was never a number (a version, an id).
-  if ((digits.match(/\./g) || []).length > 1) return bare;
-  const n = Number(digits);
-  if (!Number.isFinite(n)) return bare;
-  if (m[3] === "%") return (negative ? -n : n) / 100;
-  return negative ? -n : n;
+  const read = (reader || readColumn([bare]))(bare);
+  if (!read) return bare;
+  return read.unit === "%" ? read.value / 100 : read.value;
 }
 
 /**
  * Excel-safe sheet title: the ONE shared sanitizer (illegal characters
  * stripped, 31 characters at most) with this module's positional fallback.
  */
-function sheetName(title, index) {
-  return safeSheetName(title, { fallback: `Table ${index + 1}` });
+function sheetName(title, index, lang = "en") {
+  return safeSheetName(title, { fallback: WORDS[lang].table(index + 1) });
 }
 
 /* ── Markdown tables to a typed answer ───────────────────────────────────── */
@@ -96,12 +89,13 @@ function cleanCell(raw) {
   return /^[-\u2012-\u2015]$/.test(v) ? "" : v;
 }
 
-/** A row the model already totals: its first cell is bold or says so. */
-const TOTAL_ROW = /^(?:grand\s+)?(?:sub-?\s*)?totals?\b|^sous-total|^net\b/i;
+/** A row the model already totals: its first cell is bold or says so. Adding a
+ *  Total under « Montant total » or « Reste à payer » would count it twice. */
+const TOTAL_ROW = /^(?:grand\s+)?(?:sub-?\s*)?totals?\b|^sous[-\s]total|^totaux\b|\btotal$|^net\b|^balance due\b|^solde\b|^reste\s+(?:[àa]\s+payer|d[ûu])|^(?:ensemble|cumul)$/i;
 
 /** A column that holds codes, not quantities: an account number or a year
  *  summed is nonsense, and "411000" printed "411,000" is a corrupted code. */
-const CODE_HEADER = /\b(?:account|compte|code|ref|reference|r[ée]f[ée]rence|no|number|num[ée]ro|n°|id|phone|t[ée]l[ée]phone|rib|iban|niu|rccm|year|ann[ée]e|exercice|fy)\b/i;
+const CODE_HEADER = /(?<![\p{L}\p{N}])(?:account|compte|code|r[ée]f(?:[ée]rence)?|no|number|num[ée]ro|n[°º]|id|phone|t[ée]l(?:[ée]phone)?|mobile|contact|matricule|rib|iban|niu|rccm|year|ann[ée]e|exercice|fy)(?![\p{L}\p{N}])/iu;
 
 /** dd/mm/yyyy (the way this product writes a date) or ISO, to ISO. */
 function isoDay(v) {
@@ -118,13 +112,10 @@ function isoDay(v) {
   return m ? v : null;
 }
 
-/** "19.25%" or "(5%)" in percentage POINTS, which is what the builder takes. */
-function percentPoints(v) {
-  const m = /^\(?\s*([-+]?)\s*(\d[\d.,\s\u00A0\u202F]*)\s*%\s*\)?$/.exec(v);
-  if (!m) return null;
-  const n = Number(m[2].replace(/[\s\u00A0\u202F,]/g, ""));
-  if (!Number.isFinite(n)) return null;
-  return /^\(.*\)$/.test(v) || m[1] === "-" ? -n : n;
+/** "19.25%", « 19,25 % » or "(5%)" in percentage POINTS, which is what the builder takes. */
+function percentPoints(v, reader) {
+  const read = reader(v);
+  return read && read.unit === "%" ? read.value : null;
 }
 
 /** A currency named in a header ("Amount (XAF)", "Montant FCFA") or carried
@@ -134,39 +125,49 @@ function percentPoints(v) {
 function currencyOf(header, cells, context) {
   const known = (code) =>
     !!((context && context.currencies && context.currencies[code]) || currencies.byCode(code));
+  const cfa = () => {
+    const base = context && context.baseCurrency;
+    return base === "XAF" || base === "XOF" ? base : "XAF";
+  };
+  if (/\u20ac/.test(String(header))) return "EUR";
   for (const word of String(header).toUpperCase().split(/[^A-Z]+/)) {
     if (word.length === 3 && known(word)) return word;
-    if (word === "FCFA" || word === "CFA") {
-      const base = context && context.baseCurrency;
-      return base === "XAF" || base === "XOF" ? base : "XAF";
-    }
+    if (word === "FCFA" || word === "CFA") return cfa();
   }
   const suffixes = new Set(
-    cells.map((c) => (/\s([A-Z]{3})$/.exec(c) || [])[1]).filter(Boolean),
+    cells.map((c) => (readColumn([c])(c) || {}).unit).filter((u) => u && u !== "%"),
   );
   if (suffixes.size === 1) {
     const [code] = suffixes;
+    if (code === "FCFA") return cfa();
     if (known(code)) return code;
   }
   return null;
 }
 
-/** coerce() as a reader: the number, or null when the cell is not one. */
-const asNumber = (v) => {
-  const n = coerce(v);
-  return typeof n === "number" ? n : null;
-};
-
-/** What one markdown column holds, from every non-empty cell in it. Each type
- *  comes with its reader, which returns null for a cell that does not fit. */
-function inferColumn(header, cells, context) {
+/**
+ * What one markdown column holds, from every non-empty cell in it. Each type
+ * comes with its reader, which returns null for a cell that does not fit.
+ *
+ * The column says what its comma is: one "1 250,50" or "19,25 %" makes it the
+ * decimal mark for all of them, one "1,250,000" makes it the grouping, and so
+ * does an amount of money ("950,000 XAF"). Where nothing settles it, `lang` does.
+ */
+function inferColumn(header, cells, context, lang) {
   const filled = cells.filter(Boolean);
   if (!filled.length) return { type: "text" };
-  if (filled.every((c) => percentPoints(c) !== null)) return { type: "percent", read: percentPoints };
+  const currency = currencyOf(header, filled, context);
+  const reader = readColumn(filled, { header, french: lang === "fr", money: !!currency });
+  const asPoints = (v) => percentPoints(v, reader);
+  /** coerce() as a reader: the number, or null when the cell is not one. */
+  const asNumber = (v) => {
+    const n = coerce(v, reader);
+    return typeof n === "number" ? n : null;
+  };
+  if (filled.every((c) => asPoints(c) !== null)) return { type: "percent", read: asPoints };
   if (filled.every((c) => isoDay(c) !== null)) return { type: "date", read: isoDay };
-  const numbers = filled.map(coerce);
+  const numbers = filled.map((c) => coerce(c, reader));
   if (numbers.every((n) => typeof n === "number")) {
-    const currency = currencyOf(header, filled, context);
     if (currency) return { type: "money", currency, read: asNumber };
     // A code column is text however numeric it looks; so is anything with a
     // leading zero, which a number would drop.
@@ -178,8 +179,9 @@ function inferColumn(header, cells, context) {
 }
 
 /** One markdown table, as a typed table of the answer shape. */
-function tableFromMarkdown(t, index, context) {
-  const header = (t.header || []).slice(0, MAX_COLS).map((h, c) => cleanCell(h) || `Column ${c + 1}`);
+function tableFromMarkdown(t, index, context, lang) {
+  const w = WORDS[lang];
+  const header = (t.header || []).slice(0, MAX_COLS).map((h, c) => cleanCell(h) || w.column(c + 1));
   const raw = (t.rows || []).slice(0, MAX_ROWS).map((r) => header.map((_, c) => cleanCell(r[c])));
   const emphasis = [];
   let carriesTotal = false;
@@ -195,7 +197,7 @@ function tableFromMarkdown(t, index, context) {
     // type from the rows around it, so "Total revenue" does not make an amount
     // column look like text.
     const cells = raw.filter((_, i) => !emphasis.includes(i)).map((r) => r[c]);
-    const spec = inferColumn(label, cells.length ? cells : raw.map((r) => r[c]), context);
+    const spec = inferColumn(label, cells.length ? cells : raw.map((r) => r[c]), context, lang);
     return { key: `c${c}`, label, ...spec };
   });
 
@@ -213,12 +215,12 @@ function tableFromMarkdown(t, index, context) {
   });
 
   return {
-    title: cleanCell(t.title) || `Table ${index + 1}`,
+    title: cleanCell(t.title) || w.table(index + 1),
     columns: columns.map(({ read: _read, ...c }) => c),
     rows,
     total: rows.length,
     complete: true,
-    source: { label: "Table in the answer", filters: [] },
+    source: { label: w.tableInAnswer, filters: [] },
     masked: [],
     // The model's own Total row stays, in bold; a second, computed one under
     // it would show the same figure twice, or a different one.
@@ -230,13 +232,15 @@ function tableFromMarkdown(t, index, context) {
 /**
  * The Table pane's markdown tables as an answer `buildAnswerWorkbook` takes.
  * @param {{title?: string, header: string[], rows: string[][]}[]} tables
- * @param {{title?, question?, askedBy?, askedAt?, env?}} [meta]
+ * @param {{title?, question?, askedBy?, askedAt?, env?, lang?}} [meta]
  * @param {object} [context] WorkbookContext: base currency for FCFA, decimals
  */
 function answerFromTables(tables, meta = {}, context = null) {
-  const list = (tables || []).slice(0, MAX_SHEETS).map((t, i) => tableFromMarkdown(t, i, context));
+  const lang = meta.lang === "fr" ? "fr" : "en";
+  const list = (tables || []).slice(0, MAX_SHEETS).map((t, i) => tableFromMarkdown(t, i, context, lang));
   return {
-    title: meta.title || (list.length === 1 ? list[0].title : "Praxis AI Answer"),
+    lang,
+    title: meta.title || (list.length === 1 ? list[0].title : WORDS[lang].answer),
     question: meta.question || "",
     askedBy: meta.askedBy || "",
     askedAt: meta.askedAt || null,

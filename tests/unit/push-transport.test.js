@@ -74,6 +74,36 @@ describe("the payload the service worker receives", () => {
     expect(typeof p.timestamp).toBe("number");
   });
 
+  // A phone shows what it is sent, so the words are chosen here: the reader's
+  // EN/FR switch, else the company's language.
+  describe("in the reader's language", () => {
+    const reads = (language) => {
+      const client = makeClient();
+      const plain = client.query;
+      client.query = jest.fn(async (sql, params) => (/user_preference/.test(sql) ? { rows: language ? [{ key: "code", value: language }] : [] } : plain(sql, params)));
+      return client;
+    };
+    const FR = { title: "Pointez votre arrivée", body: "Touchez pour pointer." };
+    const sent = () => JSON.parse(mockSendNotification.mock.calls[0][1]);
+
+    test("French for somebody who reads French, and the service worker is told", async () => {
+      await push.sendToUser(reads("fr"), { user_id: "u-1", title: "Time to Clock In", body: "Tap to clock in.", fr: FR });
+      expect(sent()).toMatchObject({ ...FR, lang: "fr" });
+    });
+
+    test("English for somebody who reads English, and the French is not even composed", async () => {
+      const fr = jest.fn();
+      await push.sendToUser(reads("en"), { user_id: "u-1", title: "Time to Clock In", body: "Tap to clock in.", fr });
+      expect(sent()).toMatchObject({ title: "Time to Clock In", body: "Tap to clock in.", lang: "en" });
+      expect(fr).not.toHaveBeenCalled();
+    });
+
+    test("the company's language for somebody who has not chosen", async () => {
+      await push.sendToUser(reads(null), { user_id: "u-1", title: "T", body: "B", fr: async () => FR });
+      expect(sent()).toMatchObject({ ...FR, lang: "fr" });
+    });
+  });
+
   test("at most two actions — more than that is not rendered by a shade anyway", () => {
     const p = JSON.parse(push.buildPayload({
       title: "T",

@@ -1,7 +1,8 @@
+import { quotation, type QuotationFamilyPriceRefusal } from "@shared";
 import { ApiError } from "@/lib/api-client";
 import { dictLabel, readerName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
-import { tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 
 type Named = { label?: string; label_fr?: string; label_en?: string; code?: string };
@@ -14,6 +15,9 @@ type Refused = Named & {
   /** What takes the place of a charge no longer offered. */
   instead?: Named | null;
 };
+
+/** A family that cannot be sold at the price typed for it (QUO-07). */
+type RefusedFamily = { family_en?: string; family_fr?: string; reason?: QuotationFamilyPriceRefusal };
 
 /** "Ocean Freight (#R003)": the charge it replaces has the same name, so the code tells them apart. */
 const withCode = (c: Named) => `${dictLabel({ label_en: c.label_en ?? c.label, label_fr: c.label_fr })} (${c.code})`;
@@ -38,6 +42,8 @@ export function chargeRefusal(e: unknown): string {
       ? tv("{{charge}} is no longer offered. Use {{instead}}.", { charge: withCode(l), instead: withCode(l.instead) })
       : tv("{{charge}} is no longer offered. Choose another charge.", { charge: withCode(l) }))).join(" ");
   }
+  const family = e instanceof ApiError && e.code === "FAMILY_PRICE_REFUSED" ? (e.fields as unknown as RefusedFamily | undefined) : null;
+  if (family?.reason) return tv("{{field}}: {{problem}}", { field: readerName(family.family_en, family.family_fr), problem: tr(quotation.FAMILY_PRICE_REFUSALS[family.reason]) });
   // One charge on two lines, a box of each size, is named once.
   const names = Array.isArray(at) ? [...new Set(at.map((l) => l.label).filter(Boolean))].join(", ") : "";
   if (names && (e as ApiError).code === "CHARGE_NEVER_BILLED") {

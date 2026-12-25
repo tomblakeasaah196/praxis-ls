@@ -126,6 +126,28 @@ async function paymentDays(client, { clientId, dossierId }) {
   const days = rows[0] ? rows[0].payment_terms_days : null;
   return days === null || days === undefined ? null : Number(days);
 }
+/**
+ * What is known of the client's tax number (NIU), as the company that bills them
+ * sees it. `waiting` is one typed already, that the approval chain of the
+ * clients has not passed yet, so it is not on the client.
+ */
+async function clientTaxNumber(client, { clientId, entityId }) {
+  if (!clientId || !entityId) return null;
+  const { rows } = await client.query(
+    `SELECT cm.client_id, COALESCE(NULLIF(btrim(cm.legal_name), ''), cm.name) AS client,
+            NULLIF(btrim(cm.niu), '') AS niu, cm.no_niu AS declared_none,
+            COALESCE(cm.tax_residency_country, cm.country_code)::text AS country,
+            ce.country_code::text AS company_country,
+            EXISTS (SELECT 1 FROM party_change_request pcr
+                     WHERE pcr.party_kind = 'client' AND pcr.party_id = cm.client_id AND pcr.status = 'PENDING'
+                       AND pcr.change_type = 'TAX_REGISTRATION' AND upper(pcr.payload->>'kind') = 'NIU') AS waiting
+       FROM client_master cm
+       JOIN corporate_entity ce ON ce.entity_id = $2
+      WHERE cm.client_id = $1`,
+    [clientId, entityId],
+  );
+  return rows[0] || null;
+}
 async function addAdvanceApplied(client, advanceId, amount) {
   await client.query("UPDATE advance SET applied_amount = applied_amount + $2 WHERE advance_id = $1", [advanceId, amount]);
 }
@@ -165,5 +187,5 @@ async function quotationLinesFor(client, quotationId) {
 module.exports = {
   insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines,
   listInvoices, openAdvances, addAdvanceApplied, needsOperationsFile, paymentDays,
-  acceptedQuotationFor, quotationLinesFor,
+  acceptedQuotationFor, quotationLinesFor, clientTaxNumber,
 };

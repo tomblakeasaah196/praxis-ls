@@ -22,7 +22,7 @@ import { Link, useParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NoteBox, NoteText } from "@/components/note-box";
 import { Field, Modal } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Pill } from "@/components/ui/pill";
@@ -493,7 +493,7 @@ function NotesAndMinutes({
                 <span className={cn("mr-2 text-xs", n.is_minutes ? "text-[rgb(var(--ok))]" : "text-muted-foreground")}>
                   {n.is_minutes ? tr("Minutes") : tr("Note")}
                 </span>
-                {n.body}
+                <NoteText on="training" text={n.body} />
                 {(n.author_name || n.created_at) && (
                   <span className="ml-2 text-xs text-muted-foreground">
                     {[n.author_name, n.created_at ? dateTimeFmt(n.created_at) : ""].filter(Boolean).join(" · ")}
@@ -505,12 +505,7 @@ function NotesAndMinutes({
         )}
         {canEdit && (
           <div className="flex gap-2">
-            <Input
-              value={note}
-              aria-label={tr("Add a note")}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={tr("What was covered…")}
-            />
+            <NoteBox on="training" value={note} aria-label={tr("Add a note")} onValueChange={setNote} />
             <Button
               size="sm"
               variant="outline"

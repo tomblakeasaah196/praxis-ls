@@ -72,10 +72,10 @@ describe("the daily summary", () => {
     expect(out.notified).toBe(2);
     const byUser = Object.fromEntries(notify.notify.mock.calls.map(([, n]) => [n.userId, n]));
     expect(byUser["u-owner"].body).toBe(
-      "info@smartlsgroup.com: 2 conversations wait for a first reply, 2 are past the time to resolve.",
+      "info@smartlsgroup.com · Waiting for a first reply: 2 · Past the time to resolve: 2",
     );
     expect(byUser["u-agent"].body).toBe(
-      "Assigned to you: 1 conversation waits for a first reply, 1 is past the time to resolve.",
+      "Assigned to you · Waiting for a first reply: 1 · Past the time to resolve: 1",
     );
     expect(byUser["u-owner"].dedupeKey).toBe("SLA_DIGEST:2026-11-25:u-owner");
     expect(byUser["u-owner"].priority).toBe("NORMAL");
@@ -89,7 +89,7 @@ describe("the daily summary", () => {
     const c = client({ threads: THREADS, managers: [{ email_connection_id: "info", user_id: "u-agent" }] });
     await sla.digest(c, { now: AT_0805, ctx: CTX });
     expect(notify.notify).toHaveBeenCalledTimes(1);
-    expect(notify.notify.mock.calls[0][1].body).toMatch(/^info@smartlsgroup\.com: .*\. Assigned to you: .*\.$/);
+    expect(notify.notify.mock.calls[0][1].body).toMatch(/^info@smartlsgroup\.com · .* · Assigned to you · .*\d$/);
   });
 
   it("only counts mail from people that arrived after the mailbox was connected", async () => {

@@ -27,7 +27,9 @@ import { useRefreshPaths } from "./my-hr-paged-state";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCan, useCanUseModule } from "@/lib/route-access";
-import { money, num, dateFmt } from "@/lib/format";
+import { money, num } from "@/lib/format";
+import { kpiName } from "./kpi-names";
+import { periodText } from "./leave-model";
 import * as api from "@/lib/hr-api";
 import { SuccessionPanel } from "./succession";
 import { reviewStatusLabel, roundErrMsg } from "./appraisal-sources";
@@ -318,10 +320,10 @@ function RoundsPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">{c.name}</span>
                 <Pill tone={c.status === "RELEASED" ? "ok" : c.status === "CLOSED" ? "mute" : "warn"}>
-                  {trc(STAGE_LABEL[c.status], "state")}
+                  {trc(STAGE_LABEL[c.status], "round")}
                 </Pill>
                 <span className="text-xs text-muted-foreground">
-                  {dateFmt(c.starts_on)} {tr("to")} {dateFmt(c.ends_on)}
+                  {periodText(c.starts_on, c.ends_on)}
                   {c.review_count
                     ? c.status === "OPEN"
                       ? ` · ${c.self_count ?? 0}/${c.review_count} ${tr("self-assessed")}`
@@ -415,7 +417,7 @@ function RatingsList({ canReward, onReward }: { canReward: boolean; onReward: (a
                 </span>
                 <span className="num text-xs text-muted-foreground">{a.cycle_name || a.period_code}</span>
               </div>
-              <div className="text-xs text-muted-foreground">{a.metric || ""}</div>
+              <div className="text-xs text-muted-foreground">{kpiName(a.metric)}</div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <span className="num text-sm">{onScale(a.rating, a.scale_max)}</span>

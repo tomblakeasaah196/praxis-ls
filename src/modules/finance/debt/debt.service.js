@@ -7,6 +7,7 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./debt.repo");
 const events = require("./debt.events");
 const { buildDrawdownLines, buildSchedule } = require("./debt.rules");
@@ -16,14 +17,16 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const { receivingAccount } = require("../../../shared/finance/treasury-account");
+const { decimalsOf, decimalsTable } = require("../../../shared/finance/currency-decimals");
 
 const ref = (id) => "debt_engagement:" + id;
 
 async function createEngagement(client, { entityId, dossierId = null, lenderKind, lenderName = null, principal, currency = "XAF", interestRate = null, coaCode = "162", startedOn = null, dueOn = null, actor = {} }) {
   if (!(Number(principal) > 0)) throw new AppError("BAD_PRINCIPAL", "principal must be > 0", 422);
+  const borrowed = round(principal, await decimalsOf(client, currency));
   await client.query("BEGIN");
   try {
-    const row = await repo.insertEngagement(client, { entity_id: entityId, dossier_id: dossierId, lender_kind: lenderKind, lender_name: lenderName, principal, currency, interest_rate: interestRate, coa_code: coaCode, status: "ACTIVE", started_on: startedOn, due_on: dueOn });
+    const row = await repo.insertEngagement(client, { entity_id: entityId, dossier_id: dossierId, lender_kind: lenderKind, lender_name: lenderName, principal: borrowed, currency, interest_rate: interestRate, coa_code: coaCode, status: "ACTIVE", started_on: startedOn, due_on: dueOn });
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.debt_engagement_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.debt_engagement_id), after: row });
     await client.query("COMMIT");
@@ -111,10 +114,10 @@ async function removeEngagement(client, { id, actor = {} }) {
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-function scheduleOf(eng, repaidPrincipal) {
+function scheduleOf(eng, repaidPrincipal, decimals) {
   return buildSchedule({
     principal: eng.principal, interestRate: eng.interest_rate,
-    startedOn: eng.started_on, dueOn: eng.due_on, repaidPrincipal, today: todayIso(),
+    startedOn: eng.started_on, dueOn: eng.due_on, repaidPrincipal, today: todayIso(), decimals,
   });
 }
 
@@ -124,7 +127,7 @@ async function get(client, id) {
   eng.repayments = await repo.listRepayments(client, id);
   eng.repaid = await repo.repaidTotals(client, id);
   eng.outstanding_principal = Math.max(0, Number(eng.principal) - eng.repaid.principal);
-  const plan = scheduleOf(eng, eng.repaid.principal);
+  const plan = scheduleOf(eng, eng.repaid.principal, await decimalsOf(client, eng.currency));
   eng.schedule = plan.lines;
   eng.schedule_reason = plan.reason;
   return eng;
@@ -155,6 +158,7 @@ async function toBase(client, code) {
  */
 async function summary(client) {
   const active = await repo.activeWithRepaid(client);
+  const decimals = await decimalsTable(client);
   let weOwe = 0;
   const unconverted = new Set();
   let next = null;
@@ -163,7 +167,7 @@ async function summary(client) {
     const left = Math.max(0, Number(eng.principal) - Number(eng.repaid_principal));
     if (rate === null) unconverted.add(String(eng.currency).toUpperCase());
     else weOwe += left * rate;
-    const due = scheduleOf(eng, Number(eng.repaid_principal)).lines.find((l) => l.status !== "PAID");
+    const due = scheduleOf(eng, Number(eng.repaid_principal), decimals(eng.currency)).lines.find((l) => l.status !== "PAID");
     if (due && (!next || due.due_on < next.due_on)) {
       next = {
         debt_engagement_id: eng.debt_engagement_id, lender_name: eng.lender_name, lender_kind: eng.lender_kind,
@@ -175,7 +179,7 @@ async function summary(client) {
   const owedToUs = await repo.lentBalance(client);
   const waiting = await repo.repaymentsAwaitingApproval(client);
   return {
-    we_owe: round2(weOwe),
+    we_owe: round(weOwe, decimals("XAF")),
     owed_to_us: round2(Math.max(0, owedToUs)),
     awaiting_approval: { count: waiting.count, amount: round2(waiting.amount) },
     next_instalment: next,

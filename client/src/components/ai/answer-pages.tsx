@@ -28,34 +28,43 @@ import { Button } from "@/components/ui/button";
 import { AccessLink } from "@/components/ui/access-link";
 import { ArrowRightIcon, ChevronIcon, DownloadIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
-import { amount, dateFmt, dateTimeFmt, moneyCompact, num } from "@/lib/format";
+import { amount, dateFmt, dateTimeFmt, moneyCompact, num, percentFmt } from "@/lib/format";
+import { currentLocale, screenLang, tn, tr, trc, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { errMsg } from "@/lib/use-resource";
 import { downloadAnswerTable, type AiChart, type AiVisuals, type AiVisualTable } from "@/lib/ai-api";
 import type { AiTable } from "@/components/ai/grounding";
+import { codeWords, columnWords, fileWords, linkWords, pointWords, titleWords } from "@/components/ai/words";
 
 const CURRENCY = /^[A-Z]{3}$/;
 
 /** A headline figure as a tile reads it: compact money, a percentage, or a count. */
 function figureText(value: number | null, unit?: string | null): string {
-  if (value === null || value === undefined) return "No data";
+  if (value === null || value === undefined) return tr("No data");
   if (unit && CURRENCY.test(unit)) return moneyCompact(value, unit);
-  if (unit === "%") return `${num(Math.round(value * 10) / 10)}%`;
+  if (unit === "%") return percentFmt(Math.round(value * 10) / 10);
   return unit ? `${num(value)} ${unit}` : num(value);
 }
 
 /** Axis and tooltip numbers: short enough for an axis, unit kept. */
 function compactNumber(v: number, unit?: string | null): string {
   const abs = Math.abs(v);
+  // French sets the letter apart and has its own: "1,2 Md", "43 M", "12 k".
+  const fr = screenLang() === "fr";
+  const said = (n: number, digits: number) => n.toLocaleString(fr ? "fr-FR" : "en-GB", { maximumFractionDigits: digits });
+  const in_ = (per: number, en: string, french: string) => (fr ? `${said(v / per, 1)}\u202f${french}` : `${said(v / per, 1)}${en}`);
   const short =
-    abs >= 1e9 ? `${(v / 1e9).toLocaleString("en-GB", { maximumFractionDigits: 1 })}B`
-      : abs >= 1e6 ? `${(v / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 1 })}M`
-        : abs >= 1e4 ? `${(v / 1e3).toLocaleString("en-GB", { maximumFractionDigits: 1 })}K`
-          : v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
-  return unit && unit !== "%" ? `${short} ${unit}` : unit === "%" ? `${short}%` : short;
+    // @french:keep "Md" is the French one
+    abs >= 1e9 ? in_(1e9, "B", "Md")
+      : abs >= 1e6 ? in_(1e6, "M", "M")
+        : abs >= 1e4 ? in_(1e3, "K", "k")
+          : said(v, 2);
+  if (unit === "%") return fr ? `${short}\u202f%` : `${short}%`;
+  return unit ? `${short} ${unit}` : short;
 }
 
 /** One table cell, by the column's type: day-first dates, grouped numbers. */
-function cellText(v: unknown, type: string): string {
+function cellText(v: unknown, type: string, column = ""): string {
   if (v === null || v === undefined || v === "") return "";
   if (type === "number") {
     const n = typeof v === "number" ? v : Number(v);
@@ -64,8 +73,8 @@ function cellText(v: unknown, type: string): string {
   }
   if (type === "date") return dateFmt(v);
   if (type === "datetime") return dateTimeFmt(String(v));
-  if (type === "boolean") return v === true || v === "true" ? "Yes" : "No";
-  return String(v);
+  if (type === "boolean") return v === true || v === "true" ? tr("Yes") : tr("No");
+  return codeWords(column, String(v));
 }
 
 /**
@@ -77,9 +86,9 @@ function cellText(v: unknown, type: string): string {
  */
 export function visualTablesAsText(tables: AiVisualTable[] | undefined): AiTable[] {
   return (tables ?? []).map((t) => ({
-    title: t.title,
-    header: t.columns.map((c) => c.label),
-    rows: t.rows.map((r) => t.columns.map((c) => cellText(r[c.key], c.type))),
+    title: titleWords(t.title),
+    header: t.columns.map(columnWords),
+    rows: t.rows.map((r) => t.columns.map((c) => cellText(r[c.key], c.type, c.key))),
   }));
 }
 
@@ -114,13 +123,23 @@ export function arrange(charts: AiChart[]): Placed[] {
   return out;
 }
 
+/** A chart with its categories, its fallback title and its note in the reader's language. */
+function chartWords(c: AiChart): AiChart {
+  return {
+    ...c,
+    note: c.note && serverWords(c.note),
+    series: c.series.map((s) => ({ ...s, label: columnWords({ key: "", label: s.label }) })),
+    points: c.points.map((p) => ({ ...p, x: pointWords(String(p.x), c.x_label) })),
+  };
+}
+
 const compareCells = (a: unknown, b: unknown, type: string) => {
   const blank = (x: unknown) => x === null || x === undefined || x === "";
   if (blank(a) && blank(b)) return 0;
   if (blank(a)) return 1;
   if (blank(b)) return -1;
   if (type === "number") return Number(a) - Number(b);
-  return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
+  return String(a).localeCompare(String(b), currentLocale(), { numeric: true, sensitivity: "base" });
 };
 
 export function AnswerPages({
@@ -156,7 +175,8 @@ export function AnswerPages({
       )}
       {charts.length > 0 && (
         <div className={cn("grid gap-4", !compact && charts.length > 1 && "sm:grid-cols-2")}>
-          {arrange(charts).map(({ chart: c, span }) => {
+          {arrange(charts).map(({ chart, span }) => {
+            const c = chartWords(chart);
             // A horizontal bar grows with its categories; everything else is one height.
             const height = c.kind === "horizontal_bar" ? Math.max(220, c.points.length * 26 + 32) : 220;
             return (
@@ -164,7 +184,7 @@ export function AnswerPages({
                 key={c.id}
                 title={c.title}
                 description={c.note}
-                ariaLabel={`${c.title}: ${c.points.length} ${c.points.length === 1 ? "point" : "points"}.`}
+                ariaLabel={tn(c.points.length, "{{title}}: {{n}} point.", "{{title}}: {{n}} points.", { title: c.title })}
                 height={height}
                 className={cn("rounded-[var(--radius)] border bg-card p-3", span && "sm:col-span-2")}
                 titleAs="h5"
@@ -187,15 +207,15 @@ export function AnswerPages({
   ) : null;
 
   const tabs = [
-    ...(overview ? [{ value: "overview", label: "Overview", content: overview }] : []),
-    ...(tablePage ? [{ value: "table", label: "Table", count: tables.length > 1 ? tables.length : undefined, content: tablePage }] : []),
+    ...(overview ? [{ value: "overview", label: tr("Overview"), content: overview }] : []),
+    ...(tablePage ? [{ value: "table", label: trc("Table", "pane"), count: tables.length > 1 ? tables.length : undefined, content: tablePage }] : []),
   ];
 
   return (
     <div className="mt-3 space-y-3">
       {tabs.length > 0 && (
         <div className="rounded-[var(--radius)] border bg-card/40 px-3 pb-3 pt-1">
-          <Tabs value={page} onValueChange={setPage} tabs={tabs} label="Answer pages" listClassName="mb-3" />
+          <Tabs value={page} onValueChange={setPage} tabs={tabs} label={tr("Answer pages")} listClassName="mb-3" />
         </div>
       )}
 
@@ -207,7 +227,7 @@ export function AnswerPages({
               to={l.route}
               className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-sm font-medium text-primary-ink hover:bg-accent"
             >
-              {l.label}
+              {linkWords(l)}
               <ArrowRightIcon width={14} height={14} aria-hidden />
             </AccessLink>
           ))}
@@ -215,7 +235,7 @@ export function AnswerPages({
       )}
 
       {isLast && onAsk && visuals.follow_ups && visuals.follow_ups.length > 0 && (
-        <ul aria-label="Suggested follow-up questions" className="flex flex-wrap gap-2">
+        <ul aria-label={tr("Suggested follow-up questions")} className="flex flex-wrap gap-2">
           {visuals.follow_ups.map((q) => (
             <li key={q}>
               <button
@@ -251,14 +271,15 @@ function AnswerTable({ table, messageId }: { table: AiVisualTable; messageId?: s
     return sort.desc ? out.reverse() : out;
   }, [table, sort]);
   const more = table.total > table.rows.length;
+  const title = titleWords(table.title);
 
   const download = async () => {
     if (!messageId) return;
     setDownloading(true);
     try {
-      await downloadAnswerTable(messageId, table.n, table.title);
+      await downloadAnswerTable(messageId, table.n, title, fileWords([table]));
     } catch (e) {
-      toast.error(`Could not download the table: ${errMsg(e)}`);
+      toast.error(tv("Could not download the table: {{reason}}", { reason: errMsg(e) }));
     } finally {
       setDownloading(false);
     }
@@ -267,15 +288,17 @@ function AnswerTable({ table, messageId }: { table: AiVisualTable; messageId?: s
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h5 className="text-sm font-medium text-foreground">{table.title}</h5>
+        <h5 className="text-sm font-medium text-foreground">{title}</h5>
         <div className="flex items-center gap-3">
           <span className="micro num tabular-nums text-muted-foreground">
-            {more ? `${num(table.rows.length)} of ${num(table.total)} rows` : `${num(table.total)} ${table.total === 1 ? "row" : "rows"}`}
+            {more
+              ? tv("{{n}} of {{total}} rows", { n: num(table.rows.length), total: num(table.total) })
+              : tn(table.total, "{{n}} row", "{{n}} rows")}
           </span>
           {messageId && (
             <Button variant="outline" size="sm" onClick={download} loading={downloading}>
               <DownloadIcon width={14} height={14} aria-hidden />
-              Download Excel
+              {tr("Download Excel")}
             </Button>
           )}
         </div>
@@ -296,7 +319,7 @@ function AnswerTable({ table, messageId }: { table: AiVisualTable; messageId?: s
                     className="inline-flex items-center gap-1 uppercase hover:text-foreground"
                     onClick={() => setSort((s) => (s && s.key === c.key ? { key: c.key, desc: !s.desc } : { key: c.key, desc: c.type === "number" }))}
                   >
-                    {c.label}
+                    {columnWords(c)}
                     {active && <ChevronIcon width={10} height={10} aria-hidden className={sort.desc ? "" : "rotate-180"} />}
                   </button>
                 </TH>
@@ -309,7 +332,7 @@ function AnswerTable({ table, messageId }: { table: AiVisualTable; messageId?: s
             <TR key={i}>
               {table.columns.map((c) => (
                 <TD key={c.key} className={c.type === "number" ? "num text-right tabular-nums" : undefined}>
-                  {cellText(r[c.key], c.type)}
+                  {cellText(r[c.key], c.type, c.key)}
                 </TD>
               ))}
             </TR>
@@ -317,7 +340,7 @@ function AnswerTable({ table, messageId }: { table: AiVisualTable; messageId?: s
         </TBody>
       </Table>
       {!table.complete && (
-        <p className="micro text-muted-foreground">Read from the first 5,000 records.</p>
+        <p className="micro text-muted-foreground">{tr("Read from the first 5,000 records.")}</p>
       )}
     </section>
   );

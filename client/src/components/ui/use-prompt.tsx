@@ -69,6 +69,8 @@ export type PromptOptions = {
   type?: "text" | "date" | "email" | "url" | "number" | "password";
   /** A textarea instead of an input, for anything longer than a few words. */
   multiline?: boolean;
+  /** The box itself, when the answer needs more than a plain one (names picked with an @). */
+  box?: (box: { value: string; onValueChange: (value: string) => void; onBlur: () => void }) => React.ReactElement;
   /** An empty answer is an answer: the field is not marked required. */
   optional?: boolean;
   /** Return an error string to block submission, or null when the value is fine. */
@@ -163,7 +165,9 @@ export function usePrompt(): [
           error={touched && error ? error : undefined}
           required={!state.optional}
         >
-          {state.multiline ? (
+          {state.box ? (
+            state.box({ value, onValueChange: setValue, onBlur: () => setTouched(true) })
+          ) : state.multiline ? (
             <textarea
               rows={4}
               value={value}

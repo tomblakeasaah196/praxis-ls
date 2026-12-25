@@ -319,7 +319,9 @@ Pour le modifier, ouvrez l'onglet **Interviews** :
 3. Écrivez ce qui vous a marqué.
 4. Appuyez sur **Save Feedback** (« Enregistrer l'avis »).
 
-Chaque membre du jury donne le sien. Le haut de la page les compte, par exemple `1 of 1 Hire`.
+Chaque membre du jury donne le sien. Le haut de la page les compte, par exemple `1 of 1 Hire`. Le jury et
+toutes les personnes qui peuvent ouvrir le recrutement sont prévenus qu'un avis a été donné, mais pas de ce
+qu'il dit, pour que les autres se fassent le leur.
 
 L'**Interview Scorecard** (« Grille d'entretien »), dans **Overview**, est autre chose : les mêmes questions
 pour chaque candidat du poste, chacune notée sur cinq, pour pouvoir comparer les notes. **Draft with AI**
@@ -369,10 +371,11 @@ Ce que vous avez envoyé et ce qu'il a répondu est dans l'onglet **Mail**.
 2. Écrivez votre note. Pour interroger quelqu'un, tapez `@` et choisissez la personne.
 3. Appuyez sur **Add Note**.
 
-La personne est prévenue, avec un lien vers le candidat. Si elle ne peut pas ouvrir le recrutement en temps
-normal, elle peut voir ce candidat, et aucun autre, pendant 14 jours. **Shared With** (« Partagé avec ») liste
-qui a cet accès, et **End Access** (« Mettre fin à l'accès ») l'arrête plus tôt. Le candidat ne voit jamais une
-note.
+Toutes les personnes qui peuvent ouvrir le recrutement reçoivent une notification avec vos mots, de même que le
+jury et celles qui ont déjà écrit une note. Le collègue que vous nommez reçoit aussi un e-mail, avec un lien
+vers le candidat. S'il ne peut pas ouvrir le recrutement en temps normal, il peut voir ce candidat, et aucun
+autre, pendant 14 jours. **Shared With** (« Partagé avec ») liste qui a cet accès, et **End Access** (« Mettre
+fin à l'accès ») l'arrête plus tôt. Le candidat ne voit jamais une note.
 
 ### Embaucher quelqu'un {#hiring-hire needs="MOD-11 edit"}
 
@@ -569,7 +572,9 @@ Terminer ou annuler une séance demande le droit d'approuver, que le CEO et Huma
 
 1. Ouvrez la séance.
 2. Sous **Notes & Minutes** (« Notes et compte rendu »), écrivez une note et appuyez sur **Add**
-   (« Ajouter »). Ou appuyez sur **Record Meeting** (« Enregistrer la réunion ») juste avant le début, et sur
+   (« Ajouter »). Le formateur, les personnes inscrites et celles qui ont déjà écrit une note sont prévenus,
+   s'ils peuvent ouvrir cette page. Pour joindre un autre collègue, tapez `@` et choisissez son nom. Ou
+   appuyez sur **Record Meeting** (« Enregistrer la réunion ») juste avant le début, et sur
    **Stop Recording** (« Arrêter l'enregistrement ») à la fin : ce qui se dit est écrit au fur et à mesure.
 3. Appuyez sur **Draft Minutes with AI** (« Rédiger le compte rendu avec l'IA »). À la fin de la séance, cela se
    fait tout seul.

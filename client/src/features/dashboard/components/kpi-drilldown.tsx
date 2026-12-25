@@ -39,7 +39,8 @@ function DrillTable({ drill }: { drill: Drill }) {
               <TH
                 key={c.label}
                 scope="col"
-                className={c.align === "right" ? "text-right" : undefined}
+                // On a phone a heading in capitals pushes the last column off the edge.
+                className={cn("max-sm:whitespace-normal max-sm:px-1.5 max-sm:normal-case", c.align === "right" && "text-right")}
               >
                 {c.label}
               </TH>
@@ -55,6 +56,7 @@ function DrillTable({ drill }: { drill: Drill }) {
                   <TD
                     key={drill.columns[i]?.label ?? i}
                     className={cn(
+                      "max-sm:px-1.5",
                       align === "right" && "num text-right",
                       i === 0 && "font-medium text-foreground",
                     )}
@@ -95,9 +97,10 @@ export function KpiDrilldown({
   const canOpen = useCanOpenRoute();
   const { drill, loading, error } = useKpiDrilldown(id, kpis, band);
 
-  // Title has to exist before the data does — Dialog labels itself from it, and
-  // an untitled dialog is an unnamed one for a screen reader.
-  const title = drill?.title ?? i18n.t("dash.loadingDetail");
+  // Title has to exist before the data does: Dialog labels itself from it. Until
+  // then, and when the list cannot be read, it is the name of the tile pressed.
+  const tile = band?.slots.find((s) => s.id === id);
+  const title = drill?.title ?? (tile ? i18n.t(tile.labelKey) : i18n.t("dash.loadingDetail"));
   // The drill-down itself is safe to show — every figure in it comes from a list
   // this user was already entitled to read, and a source that 403s yields an
   // empty table (see drilldowns.ts). Its "open the full list" button is a

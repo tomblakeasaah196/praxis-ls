@@ -13,10 +13,11 @@
  * `costing.approved` — are both gone.
  */
 "use strict";
+const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./costing.repo");
 const events = require("./costing.events");
 const {
-  computeCosting, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
+  computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
   statusWords, approvalBoxes, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 } = require("./costing.rules");
 const suggest = require("./costing.suggest");
@@ -31,6 +32,7 @@ const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
@@ -183,16 +185,16 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
  * not a clean rate. Both are NULL on a service line, whose VAT lives in its tax
  * code, and on a débours the user set to "No VAT".
  */
-function debours(l) {
+function debours(l, decimals) {
   if (l.is_disbursement !== true) {
     return { upstream_vat_rate_percent: null, upstream_vat_amount: null, upstream_vat_tax_code_id: null };
   }
   const rate = l.upstream_vat_rate_percent;
   if (rate !== undefined && rate !== null && Number.isFinite(Number(rate))) {
-    const net = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
+    const { net } = lineAmounts({ qty: l.qty || 1, unit_cost: l.unit_cost }, decimals);
     return {
       upstream_vat_rate_percent: Number(rate),
-      upstream_vat_amount: Math.round(net * (Number(rate) / 100) * 100) / 100,
+      upstream_vat_amount: percentOf(net, rate, decimals),
       // E2E-10 (15600): the code the rate was picked as, so the sheet shows
       // back exactly the code chosen. Null is "No VAT" (rate 0, no code).
       upstream_vat_tax_code_id: l.upstream_vat_tax_code_id || null,
@@ -201,13 +203,13 @@ function debours(l) {
   const amt = l.upstream_vat_amount;
   return {
     upstream_vat_rate_percent: null,
-    upstream_vat_amount: amt !== undefined && amt !== null ? Number(amt) : null,
+    upstream_vat_amount: amt !== undefined && amt !== null ? round(amt, decimals) : null,
     upstream_vat_tax_code_id: null,
   };
 }
 
 /** The columns one payload line writes, whether it is new or being amended. */
-function lineFields(l, lineNo) {
+function lineFields(l, lineNo, decimals) {
   return {
     dictionary_item_id: l.dictionary_item_id || null,
     label: l.label || "Line",
@@ -227,7 +229,7 @@ function lineFields(l, lineNo) {
     // 14130: the pricer's family for this line on this file; blank = the
     // catalogue's. Carried to the quotation and invoice.
     client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null,
-    ...debours(l),
+    ...debours(l, decimals),
   };
 }
 
@@ -283,7 +285,8 @@ async function assertNoClaims(client, dropping) {
  * The claims guard runs BEFORE any write, so a refused amendment leaves the
  * sheet exactly as it was rather than half-applied and rolled back.
  */
-async function replaceLines(client, costingId, lines) {
+async function replaceLines(client, { costing_id: costingId, currency }, lines) {
+  const decimals = await decimalsOf(client, currency);
   const prior = await repo.lineIdentities(client, costingId);
   const { writes, keptIds, dropped } = planLineWrites(prior, lines);
 
@@ -294,7 +297,7 @@ async function replaceLines(client, costingId, lines) {
 
   await repo.deleteLinesExcept(client, costingId, keptIds);
   for (const w of writes) {
-    const fields = lineFields(lines[w.index], w.index + 1);
+    const fields = lineFields(lines[w.index], w.index + 1, decimals);
      
     await (w.id
       ? repo.updateLine(client, w.id, fields)
@@ -310,14 +313,14 @@ async function replaceLines(client, costingId, lines) {
  * read `get` uses — so the number stored on the row and the number the
  * worksheet footer shows cannot diverge.
  */
-async function persistTotals(client, costingId, exchangeRateToXaf) {
+async function persistTotals(client, { costing_id: costingId, currency }, exchangeRateToXaf) {
   const lines = await repo.listLines(client, costingId);
-  const totals = computeCosting(lines);
+  const totals = computeCosting(lines, await decimalsOf(client, currency));
   await repo.update(client, costingId, {
     total_ht: totals.total_ht,
     total_vat: totals.vat_total,
     total_ttc: totals.total_ttc,
-    total_ttc_xaf: toXaf(totals.total_ttc, exchangeRateToXaf),
+    total_ttc_xaf: toXaf(totals.total_ttc, exchangeRateToXaf, await decimalsOf(client, "XAF")),
   });
   return totals;
 }
@@ -423,8 +426,8 @@ async function createDraft(client, { data, actor = {} }) {
       validator_id: data.validator_id || null,
       validator_assigned_at: data.validator_id ? new Date() : null,
     });
-    if (Array.isArray(data.lines) && data.lines.length) await replaceLines(client, costing.costing_id, data.lines);
-    await persistTotals(client, costing.costing_id, rate);
+    if (Array.isArray(data.lines) && data.lines.length) await replaceLines(client, costing, data.lines);
+    await persistTotals(client, costing, rate);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "costing:" + costing.costing_id, after: costing });
     await client.query("COMMIT");
     return get(client, costing.costing_id);
@@ -446,7 +449,7 @@ async function createForRequest(client, { quoteRequestId, actor = {} }) {
     dossier_id: null, quote_request_id: quoteRequestId, currency: "XAF",
     exchange_rate_to_xaf: rate, status: "DRAFT",
   });
-  await persistTotals(client, costing.costing_id, rate);
+  await persistTotals(client, costing, rate);
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE,
     entityRef: "costing:" + costing.costing_id, after: { ...costing, source: "costing_request" },
@@ -498,9 +501,10 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
       fields.validator_assigned_at = patch.validator_id ? new Date() : null;
     }
     if (Object.keys(fields).length) await repo.update(client, id, fields);
-    if (Array.isArray(lines)) await replaceLines(client, id, lines);
+    const sheet = { costing_id: id, currency: fields.currency || before.currency };
+    if (Array.isArray(lines)) await replaceLines(client, sheet, lines);
     await persistTotals(
-      client, id,
+      client, sheet,
       fields.exchange_rate_to_xaf !== undefined ? fields.exchange_rate_to_xaf : before.exchange_rate_to_xaf,
     );
     // Editing a costing was the one transition on this document that left no
@@ -885,7 +889,7 @@ async function snapshotApproval(client, { costing, actor = {} }) {
     await repo.insertSnapshot(client, {
       costing_id: costing.costing_id,
       revision,
-      lines: JSON.stringify(snapshotLines(lines)),
+      lines: JSON.stringify(snapshotLines(lines, await decimalsOf(client, costing.currency))),
       total_ht: costing.total_ht,
       total_vat: costing.total_vat,
       total_ttc: costing.total_ttc,
@@ -910,8 +914,14 @@ async function get(client, id, { lang = "en" } = {}) {
   if (!costing) return null;
   const lines = await repo.listLines(client, id);
   costing.lines = lines;
-  costing.totals = computeCosting(lines);
-  costing.totals.total_ttc_xaf = toXaf(costing.totals.total_ttc, costing.exchange_rate_to_xaf);
+  const decimals = await decimalsOf(client, costing.currency);
+  costing.totals = computeCosting(lines, decimals);
+  // A sheet out of its author's hands shows the totals it was submitted with:
+  // they are what was approved, and what its printed copy says.
+  if (costing.status !== "DRAFT" && costing.total_ttc !== null && costing.total_ttc !== undefined) {
+    Object.assign(costing.totals, { total_ht: Number(costing.total_ht), vat_total: Number(costing.total_vat), total_ttc: Number(costing.total_ttc) });
+  }
+  costing.totals.total_ttc_xaf = toXaf(costing.totals.total_ttc, costing.exchange_rate_to_xaf, await decimalsOf(client, "XAF"));
 
   // The file this sheet is costing — its reference, its client, its service and
   // its carrier. The worksheet needs all four to name what it is looking at,
@@ -975,7 +985,7 @@ async function get(client, id, { lang = "en" } = {}) {
 
   const snapshot = await repo.latestSnapshot(client, id);
   if (snapshot) {
-    const diff = diffLines(snapshot.lines || [], lines);
+    const diff = diffLines(snapshot.lines || [], lines, decimals);
     costing.amendment = diff.has_changes
       ? { ...diff, since_revision: snapshot.revision, approved_at: snapshot.approved_at }
       : null;

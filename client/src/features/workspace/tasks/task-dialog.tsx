@@ -49,7 +49,7 @@ import type { ReminderDraft } from "../reminder-drafts";
 import type { Audience, RepeatScope } from "../api";
 import { tenantWallInput } from "../time";
 import { useCanOpenRoute } from "@/lib/route-access";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 
 /** The most a title can be. Mirrors the CHECK on the column, so the user is
  *  told here rather than by a 23514 from Postgres. */
@@ -418,7 +418,7 @@ export function TaskDialog({
             is nobody else's. */}
         {!isPersonal &&
           (assignedTo ? (
-            <Field label={tr("Assigned To")} htmlFor="task-assignee">
+            <Field label={trc("Assigned To", "task")} htmlFor="task-assignee">
               <div
                 id="task-assignee"
                 className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
@@ -443,7 +443,7 @@ export function TaskDialog({
             // answered 403 and offered nobody to hand the work to.
             <AssigneePicker
               id="task-assignee"
-              label={tr("Assigned To")}
+              label={trc("Assigned To", "task")}
               placeholder={tr("Search by name…")}
               onPick={(a) => {
                 setAssignedTo(a.user_id);

@@ -8,6 +8,7 @@
 import type { KpiKind, KpiLineInput, KpiSource, KpiUnit } from "@/lib/hr-api";
 import { tr, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
+import { kpiName } from "./kpi-names";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 
@@ -97,7 +98,7 @@ export function targetOf(line: {
   target_unit?: string | null;
   target_text?: string | null;
 }): string | null {
-  if (line.kind === "text") return line.target_text ? line.target_text : null;
+  if (line.kind === "text") return kpiName(line.target_text) || null;
   return withUnit(line.target_value, line.target_unit);
 }
 

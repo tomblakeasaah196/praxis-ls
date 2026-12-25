@@ -25,7 +25,7 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ import { CashRequest360Modal } from "@/features/costing/cash-request-360";
 import { statusLabel, statusTone } from "@/features/costing/cash-request-model";
 import { RegieDetail, WindowPill } from "@/features/costing/regie-detail";
 import { PrForm } from "@/features/procurement/purchase-requests";
+import { prStatusLabel } from "@/features/procurement/purchase-request-model";
 
 /* ── the tabs ─────────────────────────────────────────────────────────────── */
 
@@ -60,14 +61,6 @@ type PaymentView = (typeof PAYMENT_TABS)[number];
 const VIEW_PARAM = "view";
 const VIEW_LABEL: Record<PaymentView, string> = { requests: "Requests", advances: "Cash Advances" };
 
-const PR_STATUS_LABEL: Record<string, string> = {
-  DRAFT: "Draft",
-  SUBMITTED: "Submitted",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-  ORDERED: "Ordered",
-  CANCELLED: "Cancelled",
-};
 const prTone = (s: string): Tone =>
   s === "APPROVED" || s === "ORDERED" ? "ok" : s === "REJECTED" ? "bad" : s === "SUBMITTED" ? "warn" : "mute";
 const n = (v: unknown) => (v == null ? 0 : Number(v));
@@ -117,7 +110,7 @@ function PaymentRequests() {
           <KpiTile label={tr("Drafts")} value={num(k.draft)} />
           <KpiTile label={tr("Waiting for Finance")} value={num(n(k.to_validate) + n(k.to_approve))} />
           <KpiTile label={tr("Approved, Not Paid")} value={num(n(k.to_disburse) + n(k.partially_disbursed))} />
-          <KpiTile label={tr("Paid")} value={num(n(k.disbursed) + n(k.justified))} />
+          <KpiTile label={trc("Paid", "requests")} value={num(n(k.disbursed) + n(k.justified))} />
         </KpiRow>
       )}
       <div className="mb-3 flex justify-end">
@@ -173,14 +166,14 @@ function CashAdvances() {
       label: tr("Reference"),
       render: (r) => <span className="num">{r.doc_number || r.ref || r.regie_advance_id.slice(0, 8)}</span>,
     },
-    { key: "issued", label: tr("Issued"), render: (r) => dateFmt(r.issued_on) },
+    { key: "issued", label: trc("Issued", "advancedate"), render: (r) => dateFmt(r.issued_on) },
     {
       key: "open",
       label: tr("To Justify"),
       className: "text-right",
       render: (r) => <span className="num tabular-nums">{money(r.open_balance, r.currency)}</span>,
     },
-    { key: "window", label: tr("Window"), render: (r) => <WindowPill days={r.days_to_window} aged={r.is_aged} /> },
+    { key: "window", label: trc("Window", "advance"), render: (r) => <WindowPill days={r.days_to_window} aged={r.is_aged} /> },
   ];
 
   return (
@@ -267,7 +260,7 @@ function PurchaseDetail({
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={prTone(pr.status)}>{tr(PR_STATUS_LABEL[pr.status] || pr.status)}</Pill>
+            <Pill tone={prTone(pr.status)}>{prStatusLabel(pr.status)}</Pill>
             {pr.department && <span className="text-sm text-muted-foreground">{pr.department}</span>}
           </div>
           {pr.justification && <p className="text-sm text-foreground">{pr.justification}</p>}
@@ -328,7 +321,7 @@ function PurchaseRequests() {
       render: (r) => <span className="num">{r.ref || tr("Not yet numbered")}</span>,
     },
     { key: "why", label: tr("Justification"), render: (r) => r.justification || "—" },
-    { key: "items", label: tr("Items"), className: "text-right", render: (r) => num(n(r.line_count)) },
+    { key: "items", label: trc("Items", "purchase"), className: "text-right", render: (r) => num(n(r.line_count)) },
     {
       key: "total",
       label: tr("Amount"),
@@ -338,7 +331,7 @@ function PurchaseRequests() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={prTone(r.status)}>{tr(PR_STATUS_LABEL[r.status] || r.status)}</Pill>,
+      render: (r) => <Pill tone={prTone(r.status)}>{prStatusLabel(r.status)}</Pill>,
     },
     { key: "created", label: tr("Raised"), render: (r) => dateFmt(r.created_at) },
   ];

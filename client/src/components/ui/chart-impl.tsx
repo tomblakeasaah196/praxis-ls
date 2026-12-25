@@ -32,6 +32,7 @@ import {
 } from "recharts";
 import { CHART_INK, SERIES, type AnswerChartData, type BarsPoint, type BarsSeries, type SeriesTone, type TrendPoint, type WaterfallPoint } from "@/components/ui/chart";
 import { useIsCompact } from "@/lib/use-media-query";
+import { percentFmt } from "@/lib/format";
 import { tr, trc } from "@/lib/i18n";
 
 /* ─── shared bits ───────────────────────────────────────────────────────── */
@@ -103,6 +104,7 @@ export function SeriesBarsChart({
   series,
   height = 240,
   formatValue,
+  counts,
   onPointClick,
   selectedLabel,
 }: {
@@ -110,6 +112,7 @@ export function SeriesBarsChart({
   series: BarsSeries[];
   height?: number;
   formatValue?: (v: number) => string;
+  counts?: boolean;
   onPointClick?: (point: BarsPoint, index: number) => void;
   selectedLabel?: string | null;
 }) {
@@ -140,6 +143,7 @@ export function SeriesBarsChart({
           />
           <YAxis
             tickFormatter={fmt(formatValue)}
+            allowDecimals={!counts}
             tick={AXIS_TICK}
             axisLine={false}
             tickLine={false}
@@ -294,12 +298,14 @@ export function TrendChart({
   data,
   height = 240,
   formatValue,
+  counts,
   valueLabel = tr("Cumulative"),
   benchmarkLabel = tr("Budget"),
 }: {
   data: TrendPoint[];
   height?: number;
   formatValue?: (v: number) => string;
+  counts?: boolean;
   valueLabel?: string;
   benchmarkLabel?: string;
 }) {
@@ -310,7 +316,7 @@ export function TrendChart({
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
           <CartesianGrid stroke={CHART_INK.grid} vertical={false} />
           <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-          <YAxis tickFormatter={fmt(formatValue)} tick={AXIS_TICK} axisLine={false} tickLine={false} width={84} />
+          <YAxis allowDecimals={!counts} tickFormatter={fmt(formatValue)} tick={AXIS_TICK} axisLine={false} tickLine={false} width={84} />
           <RTooltip cursor={{ fill: CHART_INK.cursor }} content={<ChartTip formatValue={formatValue} />} />
           <Area
             name={valueLabel}
@@ -413,7 +419,7 @@ export function AnswerChartImpl({
           items={rows.map((r, i) => {
             const v = Number(r[key]) || 0;
             const pct = total ? Math.round((v / total) * 100) : 0;
-            return { label: r.x, shade: shadeOf(i), neutral: r.x === "Other", value: `${f(v)} (${pct}%)` };
+            return { label: r.x, shade: shadeOf(i), neutral: r.x === "Other", value: `${f(v)} (${percentFmt(pct)})` };
           })}
         />
       </div>

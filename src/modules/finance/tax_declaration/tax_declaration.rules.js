@@ -5,6 +5,8 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
+/** A sum or a difference of amounts already in the ledger: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
 const bal = (r) => num(r.debit) - num(r.credit); // debit-positive
@@ -37,11 +39,12 @@ function turnoverFrom(rows) {
 /**
  * Corporate income tax + minimum tax, KB §15. IS on taxable profit vs a minimum
  * tax on TURNOVER (paid even at a loss); the greater is due. Rates configurable
- * (defaults: IS 33%, minimum 2.2% réel).
+ * (defaults: IS 33%, minimum 2.2% réel), the tax rounded to the `decimals` of the
+ * books' currency.
  */
-function corporateTax({ result, turnover, isRate = 0.33, minRate = 0.022 }) {
-  const isOnProfit = round2(Math.max(num(result), 0) * isRate);
-  const minimumTax = round2(num(turnover) * minRate);
+function corporateTax({ result, turnover, isRate = 0.33, minRate = 0.022, decimals }) {
+  const isOnProfit = round(Math.max(num(result), 0) * isRate, decimals);
+  const minimumTax = round(num(turnover) * minRate, decimals);
   return {
     taxable_profit: round2(Math.max(num(result), 0)),
     turnover: round2(num(turnover)),

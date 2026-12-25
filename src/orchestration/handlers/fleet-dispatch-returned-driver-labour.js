@@ -13,10 +13,11 @@
  */
 "use strict";
 
+const { rounding: { round } } = require("@praxis/shared");
 const costRepo = require("../../modules/costing/cost_tracking/cost_tracking.repo");
 const { getSetting } = require("../../shared/config/settings");
+const { decimalsOf } = require("../../shared/finance/currency-decimals");
 
-const round2 = (n) => Math.round(Number(n) * 100) / 100;
 function idFromRef(entityRef, prefix) {
   if (!entityRef || typeof entityRef !== "string") return null;
   return entityRef.startsWith(prefix + ":") ? entityRef.slice(prefix.length + 1) : null;
@@ -53,7 +54,7 @@ module.exports = {
       const ms = new Date(fd.check_in_at).getTime() - new Date(fd.check_out_at).getTime();
       if (ms > 0) days = Math.max(1, Math.ceil(ms / 86400000));
     }
-    const amount = round2(daily * days);
+    const amount = round(daily * days, await decimalsOf(client, "XAF"));
     if (!(amount > 0)) return { skipped: "computed cost is zero" };
 
     const sourceRef = "fleet_dispatch:" + id;

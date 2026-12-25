@@ -19,6 +19,7 @@ const repo = require("./quotation.repo");
 const rules = require("./quotation.rules");
 const { requested, subjectOf } = require("./quotation.mail");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { rehearse } = require("../../../shared/db/tx");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
@@ -194,4 +195,19 @@ async function pdf(client, { id, output = null, language = "EN", origin = null, 
   return { buffer: bytes.buffer, name: `${q.doc_number || "quotation"}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
 }
 
-module.exports = { extras, partyOf, asSent, paymentDays, render, fields, pdf, contact };
+/**
+ * A draft as it would print were it saved now, kept nowhere (QUO-06): what is on
+ * the worksheet goes through the save itself, the sheet is drawn from it, and all
+ * of it is taken back. So the page before saving and the page after are one, down
+ * to the refusal of a line that could not be saved.
+ */
+async function unsavedSheet(client, { id, lines, patch = {}, language = "EN", origin = null, env = "live", actor = {} }) {
+  const template = require("../../documents/template/template.service");
+  const service = require("./quotation.service");
+  return rehearse(client, async () => {
+    await service.updateDraft(client, { id, patch, lines, actor });
+    return template.documentSheet(client, { docType: "QUOTATION", recordId: id, origin, language: language.toLowerCase(), env });
+  });
+}
+
+module.exports = { extras, partyOf, asSent, paymentDays, render, unsavedSheet, fields, pdf, contact };

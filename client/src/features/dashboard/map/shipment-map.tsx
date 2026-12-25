@@ -361,16 +361,7 @@ export function ShipmentMap({
             nodes, over the CSS ocean above. Land arrives after first paint (see
             useLandRings) and sits at the bottom of the stack, so nothing above
             it moves when it lands. */}
-        {!model ? (
-          <text
-            x={MAP_W / 2}
-            y={MAP_H / 2}
-            textAnchor="middle"
-            className="fill-muted-foreground text-[11px]"
-          >
-            {tr("No plottable routes. A file needs a verified origin and destination to be drawn.")}
-          </text>
-        ) : (
+        {model && (
           <>
             {land && (
               <g
@@ -613,6 +604,13 @@ export function ShipmentMap({
         )}
       </svg>
 
+      {/* Over the drawing and not in it: the drawing's own text shrinks with it, to nothing on a phone. */}
+      {!model && (
+        <p className="absolute inset-0 flex items-center justify-center px-8 pt-12 text-center text-label text-muted-foreground">
+          {tr("No plottable routes. A file needs a verified origin and destination to be drawn.")}
+        </p>
+      )}
+
       {hover && (
         <MapTooltip
           target={hover}
@@ -627,7 +625,13 @@ export function ShipmentMap({
   );
 
   const header = (
-    <div className="pointer-events-none absolute inset-x-4 top-4 z-[2] flex items-start justify-between gap-4">
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-4 top-4 z-[2] flex items-start justify-between gap-4",
+        // Two buttons beside the title leave it one word a line on a phone.
+        selected !== null && "max-sm:flex-col max-sm:gap-2",
+      )}
+    >
       <div className="min-w-0">
         <h2 className="text-title font-semibold leading-tight tracking-tight">
           {tr("Live Shipment Map")}

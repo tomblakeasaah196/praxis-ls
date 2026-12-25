@@ -52,7 +52,7 @@ async function listAll(client, { kind = null, includeArchived = false } = {}) {
             c.send_limit_hourly, c.send_limit_daily, c.sync_depth_days, c.history_imported_at,
             c.created_at,
             u.full_name AS owner_name,
-            cat.label_en AS catalogue_label,
+            cat.label_en AS catalogue_label, cat.label_fr AS catalogue_label_fr,
             (SELECT count(*) FROM email_connection_member m
               WHERE m.email_connection_id = c.email_connection_id AND m.revoked_at IS NULL) AS member_count
        FROM email_connection c
@@ -76,7 +76,7 @@ async function listForUser(client, userId) {
     `SELECT c.email_connection_id, c.email_address, c.display_name, c.provider, c.kind,
             c.status, c.catalogue_key, c.is_default, c.last_sync_at, c.last_success_at,
             c.last_error, c.consecutive_failures, c.last_failure_at, c.last_failure_reason,
-            cat.label_en AS catalogue_label,
+            cat.label_en AS catalogue_label, cat.label_fr AS catalogue_label_fr,
             CASE WHEN c.kind = 'PERSONAL' THEN 'OWNER' ELSE m.member_role END AS access_role
        FROM email_connection c
        LEFT JOIN mail_shared_catalogue cat ON cat.catalogue_key = c.catalogue_key

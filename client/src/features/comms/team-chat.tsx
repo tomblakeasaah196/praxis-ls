@@ -43,7 +43,8 @@
  *   bottom, so mark-read is called only then. The composer keeps focus.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
+import { messageWords } from "./chat/message-words";
 import { Callout } from "@/components/ui/callout";
 import { dateFmt } from "@/lib/format";
 import { Link, useSearchParams } from "react-router-dom";
@@ -113,15 +114,15 @@ import { ColourAvatar as Avatar } from "./chat/colour-avatar";
 function fmtRelative(iso?: string | null) {
   if (!iso) return "";
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  // Through tv(), so French reads "5 min" and "3 j" rather than "5m" and "3d".
+  // French says how long ago, « il y a 16 h »: « 16 h » alone is four in the afternoon.
   if (mins < 1) return tr("now");
-  if (mins < 60) return tv("{{n}}m", { n: mins });
+  if (mins < 60) return trc("{{n}}m", "ago", { n: mins });
   const h = Math.floor(mins / 60);
-  if (h < 24) return tv("{{n}}h", { n: h });
+  if (h < 24) return trc("{{n}}h", "ago", { n: h });
   const d = Math.floor(h / 24);
-  if (d < 7) return tv("{{n}}d", { n: d });
-  // en-GB, not the workstation locale — "11 Sep", never "Sep 11".
-  return new Date(iso).toLocaleDateString("en-GB", {
+  if (d < 7) return trc("{{n}}d", "ago", { n: d });
+  // The reader's language, never the workstation's: "11 Sep", « 11 sept. ».
+  return new Date(iso).toLocaleDateString(screenLang() === "fr" ? "fr-FR" : "en-GB", {
     month: "short",
     day: "numeric",
   });
@@ -240,7 +241,7 @@ function PinIcon() {
 function channelPreview(c: api.Channel): string {
   const lm = c.last_message;
   if (!lm) return tr("No messages yet");
-  if (lm.body) return wordsOf(lm.body);
+  if (lm.body) return wordsOf(messageWords(lm.body));
   if (lm.has_voice_note) return tr("Voice note");
   if (lm.has_erp) return tr("Shared a record");
   if (lm.first_media_kind === "IMAGE") {
@@ -290,7 +291,7 @@ function ChannelRow({
   const preview = callLabel
     ? callLabel.text
     : showSender
-      ? `${senderName}: ${channelPreview(c)}`
+      ? tv("{{label}}: {{value}}", { label: senderName, value: channelPreview(c) })
       : offlineSince || channelPreview(c);
   return (
     <div className="relative">
@@ -658,7 +659,7 @@ export function TeamChatPage() {
                   className="chat-new-btn inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-3.5"
                 >
                   <PlusIcon width={16} height={16} />
-                  <span className={compact ? "hidden" : "hidden md:inline"}>{tr("New")}</span>
+                  <span className={compact ? "hidden" : "hidden md:inline"}>{trc("New", "conversation")}</span>
                 </button>
               </div>
             )}

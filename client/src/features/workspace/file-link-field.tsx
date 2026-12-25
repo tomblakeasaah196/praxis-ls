@@ -48,9 +48,10 @@ import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { EMPTY_LINK, toggleStage } from "./file-link";
 import type { FileLink } from "./file-link";
+import { stageName } from "./labels";
 
 const stageLabel = (m: MilestoneInstance) =>
-  m.label_en || m.label || m.label_fr || m.code || tr("Unnamed stage");
+  stageName(m.label_fr || m.label, m.label_en) || m.code || tr("Unnamed stage");
 
 export function FileLinkField({
   value,

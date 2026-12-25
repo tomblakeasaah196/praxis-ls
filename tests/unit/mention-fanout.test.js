@@ -51,6 +51,7 @@ const NOTE_ROWS = [
   { match: /INSERT INTO email_thread_note/, rows: [{ email_thread_note_id: "note-1", email_thread_id: "t-1" }] },
   { match: /AS subject/, rows: [{ subject: "Re: BL for SLAS-2026-0042", author_name: "Blake" }] },
   { match: /FROM app_user WHERE user_id/, rows: [{ user_id: "u-marie", full_name: "Marie" }] },
+  { match: /FROM user_preference/, rows: [{ language: "en" }] },
 ];
 
 beforeEach(() => {
@@ -85,6 +86,7 @@ describe("all three channels fire", () => {
     const card = chat.postMessage.mock.calls[0][1];
     expect(card.groupId).toBe("g-1");
     expect(card.body).toContain("Blake mentioned you");
+    expect(card.body).not.toMatch(/—|–|--/);
     expect(card.body).toContain("Re: BL for SLAS-2026-0042");
     expect(card.body).toContain("can we hold the demurrage?");
     expect(card.body).toContain("/comms/mail?thread=t-1&tab=notes");
@@ -180,9 +182,21 @@ describe("chat is best-effort, the mention is not", () => {
   });
 });
 
+describe("the card is written as its author writes", () => {
+  test("in French for a colleague who uses the app in French, and the alert stays the bell's to translate", async () => {
+    const client = fakeClient([{ match: /FROM user_preference/, rows: [{ language: "fr" }] }]);
+    await mention.fanOut(client, {
+      noteId: "note-1", threadId: "t-1", subject: "BL 4471", excerpt: "on attend ?",
+      author: { user_id: "u-blake", full_name: "Blake" }, target: { user_id: "u-marie", full_name: "Marie" },
+    });
+    expect(chat.postMessage.mock.calls[0][1].body).toMatch(/^Blake vous mentionne dans « BL 4471 » : « on attend \? »\n/);
+    expect(notify.notify.mock.calls[0][1].body).toBe("Blake mentioned you on «BL 4471»: “on attend ?”");
+  });
+});
+
 describe("the card reads like a sentence", () => {
   test.each([
-    [{ authorName: "Blake", subject: "Re: BL", excerpt: "hold it?" }, 'Blake mentioned you on «Re: BL» — “hold it?”'],
+    [{ authorName: "Blake", subject: "Re: BL", excerpt: "hold it?" }, 'Blake mentioned you on «Re: BL»: “hold it?”'],
     [{ authorName: "Blake", subject: null, excerpt: null }, "Blake mentioned you on a mail thread"],
     [{ authorName: null, subject: "S", excerpt: null }, "Someone mentioned you on «S»"],
   ])("%j", (input, expected) => {

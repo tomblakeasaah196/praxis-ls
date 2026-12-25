@@ -5,20 +5,21 @@
  */
 "use strict";
 
-const COLUMNS = new Set(["unit_price", "unit_cost"]);
+/** The supplier's VAT a charge passed on carries (15775); a service carries none. */
+const supplierVatSql = (alias) => `CASE WHEN ${alias}.is_disbursement THEN COALESCE(${alias}.supplier_vat_amount, 0) ELSE 0 END`;
 
 /**
- * `lineMoney.lineAmount` (by `unit_price`) or `lineMoney.lineCost` (by
- * `unit_cost`), rounded line by line as they are. A charge passed on carries
- * the supplier's VAT (15775); a service carries none.
+ * `lineMoney.lineAmount`: the amount the line was saved with. One saved before
+ * a line kept its amount (15810) is worked out as it was then, to the cent.
  */
-function lineAmountSql(alias, column) {
-  if (!COLUMNS.has(column)) throw new Error(`lineAmountSql: unknown column "${column}"`);
-  return `(ROUND(${alias}.qty * COALESCE(${alias}.${column}, 0), 2) + CASE WHEN ${alias}.is_disbursement THEN COALESCE(${alias}.supplier_vat_amount, 0) ELSE 0 END)`;
-}
+const lineAmountSql = (alias) => `COALESCE(${alias}.line_ht, ROUND(${alias}.qty * ${alias}.unit_price, 2) + ${supplierVatSql(alias)})`;
+
+/** `lineMoney.lineCost`, whole in the currency `currencyColumn` names. A line with no cost counts at 0. */
+const lineCostSql = (alias, currencyColumn) =>
+  `(ROUND(${alias}.qty * COALESCE(${alias}.unit_cost, 0), (SELECT cur.decimals FROM currency cur WHERE cur.code = ${currencyColumn})) + ${supplierVatSql(alias)})`;
 
 /** True for a catalogue charge a client may be billed: the opposite of `lineMoney.neverBilled`. */
 const billedSql = (alias) =>
   `(${alias}.is_billable IS NOT FALSE AND (${alias}.is_disbursement = true OR ${alias}.direction NOT IN ('EXPENSE', 'ASSET')))`;
 
-module.exports = { lineAmountSql, billedSql };
+module.exports = { lineAmountSql, lineCostSql, billedSql };

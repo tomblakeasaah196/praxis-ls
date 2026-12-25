@@ -2,11 +2,16 @@
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
-const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
+const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
+const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 
 const insert = (client, data) => insertOne(client, "quotation", data);
 const get = (client, id) => getById(client, "quotation", "quotation_id", id);
 const insertLine = (client, data) => insertOne(client, "quotation_line", data);
+const updateLine = (client, lineId, fields) => updateOne(client, "quotation_line", "quotation_line_id", lineId, fields);
+/** The client families of the Financial Dictionary, for the family each line is in. */
+const headingRegistry = async (client) =>
+  (await client.query("SELECT code, name_fr AS fr, name_en AS en, sort_order AS sort FROM dictionary_ref WHERE kind = 'CLIENT_HEADING'")).rows;
 
 async function deleteLines(client, id) { await client.query("DELETE FROM quotation_line WHERE quotation_id = $1", [id]); }
 // The container type is joined so a reader has the name to print and `extra` to
@@ -19,6 +24,11 @@ const LINE_SELECT =
   "tc.rate_percent AS tax_rate_percent, " +
   // The catalogue's names, for a reader in the other language.
   "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
+  // Its cost is the one the costing says, so the worksheet shows it as a figure
+  // and keeps the box for a cost somebody typed (QUO-06).
+  "EXISTS (SELECT 1 FROM quotation cq JOIN costing_line cl ON cl.costing_id = cq.costing_id " +
+  "WHERE cq.quotation_id = ql.quotation_id AND ROUND(cl.unit_cost, 2) = ql.unit_cost " +
+  "AND (cl.dictionary_item_id = ql.dictionary_item_id OR cl.label = ql.label)) AS cost_from_costing, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM quotation_line ql LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id " +
@@ -45,8 +55,8 @@ const FIGURES_JOIN = `
        LEFT JOIN LATERAL (
          SELECT COUNT(*)::int AS line_count,
                 COUNT(*) FILTER (WHERE ql.unit_cost IS NULL)::int AS uncosted,
-                COALESCE(SUM(${lineAmountSql("ql", "unit_price")}), 0) AS price,
-                COALESCE(SUM(${lineAmountSql("ql", "unit_cost")}), 0) + COALESCE(q.own_cost_total, 0) AS cost
+                COALESCE(SUM(${lineAmountSql("ql")}), 0) AS price,
+                COALESCE(SUM(${lineCostSql("ql", "q.currency")}), 0) + COALESCE(q.own_cost_total, 0) AS cost
            FROM quotation_line ql WHERE ql.quotation_id = q.quotation_id
        ) f ON TRUE`;
 
@@ -322,12 +332,23 @@ async function costingToQuote(client, costingId) {
  * so it is joined here and `quotation.pricing.classifyLine` decides. A LEFT
  * JOIN: an ad-hoc line has no catalogue item and must still cross.
  */
+/**
+ * A charge paid for the client that the company has retired since, and now sells
+ * as its own service (freight, QUO-03), is read as that service: a quotation is
+ * a new paper, and a new paper offers what is offered today. `sold_instead` says
+ * which lines, and their VAT is the one the service is sold at.
+ */
 async function costingLinesToQuote(client, costingId) {
   const { rows } = await client.query(
-    `SELECT cl.dictionary_item_id, cl.label, cl.qty, cl.unit_cost,
-            cl.is_disbursement, cl.tax_code_id, cl.client_heading, cl.container_type_ref_id,
+    `SELECT di.dictionary_item_id, cl.dictionary_item_id AS costing_item_id, cl.qty, cl.unit_cost,
+            CASE WHEN now_sold.dictionary_item_id IS NOT NULL AND cl.label IN (was.label_en, was.label_fr)
+                 THEN CASE WHEN cl.label = was.label_en THEN di.label_en ELSE di.label_fr END
+                 ELSE cl.label END AS label,
+            cl.is_disbursement, cl.client_heading, cl.container_type_ref_id,
             cl.upstream_vat_amount,
-            tc.rate_percent AS tax_rate_percent,
+            now_sold.dictionary_item_id IS NOT NULL AS sold_instead,
+            CASE WHEN now_sold.dictionary_item_id IS NOT NULL THEN svat.tax_code_id ELSE cl.tax_code_id END AS tax_code_id,
+            CASE WHEN now_sold.dictionary_item_id IS NOT NULL THEN svat.rate_percent ELSE tc.rate_percent END AS tax_rate_percent,
             di.direction   AS dict_direction,
             di.category    AS dict_category,
             di.is_disbursement AS dict_is_disbursement,
@@ -338,7 +359,17 @@ async function costingLinesToQuote(client, costingId) {
             dr.name_en     AS container_type_en,
             dr.name_fr     AS container_type_fr
        FROM costing_line cl
-       LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
+       LEFT JOIN dictionary_item was ON was.dictionary_item_id = cl.dictionary_item_id
+       LEFT JOIN LATERAL (
+         SELECT t.dictionary_item_id FROM dictionary_item t
+          WHERE NOT was.is_active AND was.direction = 'DISBURSEMENT'
+            AND t.sibling_group = was.sibling_group AND t.is_active AND t.direction = 'REVENUE'
+            AND NOT EXISTS (SELECT 1 FROM dictionary_item b
+                             WHERE b.sibling_group = was.sibling_group AND b.is_active AND b.direction = 'DISBURSEMENT')
+          ORDER BY t.code LIMIT 1
+       ) now_sold ON true
+       LEFT JOIN dictionary_item di ON di.dictionary_item_id = COALESCE(now_sold.dictionary_item_id, was.dictionary_item_id)
+       ${saleVatJoin("di")}
        LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
        LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id
       WHERE cl.costing_id = $1
@@ -532,7 +563,7 @@ async function templateFor(client, serviceTypeId) {
 const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 module.exports = {
-  insert, get, insertLine, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
+  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
   quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted,

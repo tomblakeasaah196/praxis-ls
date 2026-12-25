@@ -115,7 +115,21 @@ const WORDS = {
   "client_message.received": {
     head: [["{by} wrote to you", "{by} vous a écrit"], ["{client} wrote to you", "{client} vous a écrit"], ["A client wrote to you", "Un client vous a écrit"]],
     lead: [["{client}, in the client portal.", "{client}, dans le portail client."], ["In the client portal.", "Dans le portail client."]],
-    go: ["Answer in the Chat", "Répondre dans la messagerie"],
+    go: ["Answer in the Chat", "Répondre dans la discussion"],
+  },
+  "q_ticket.raised": {
+    head: [["{client} has a question: {title}", "{client} pose une question\u00a0: {title}"], ["A client has a question", "Un client pose une question"]],
+    lead: [["It came from the client portal. They see your answer there.", "Elle vient du portail client. Le client y verra votre réponse."]],
+    go: ["Read and Answer", "Lire et répondre"],
+    variants: {
+      // Asked by phone or in person: a colleague put it on the file for them.
+      STAFF: { lead: [["{actor} wrote it on the file for them.", "Notée sur le dossier par {actor}."], ["A colleague wrote it on the file for them.", "Notée sur le dossier par un collègue."]] },
+    },
+  },
+  "q_ticket.replied": {
+    head: [["{client} wrote back: {title}", "{client} vous a répondu\u00a0: {title}"], ["A client wrote back on their question", "Un client a répondu au sujet de sa question"]],
+    lead: [["It came from the client portal. They see your answer there.", "Le message vient du portail client. Le client y verra votre réponse."]],
+    go: ["Read and Answer", "Lire et répondre"],
   },
   "payment_proof.submitted": {
     contact: true,
@@ -686,11 +700,6 @@ const WORDS = {
       },
     },
   },
-  "candidate.mentioned": {
-    head: [["{actor} mentioned you about {person}", "{actor} vous mentionne au sujet {de person}"], ["{actor} mentioned you about a candidate", "{actor} vous mentionne au sujet d'une candidature"], ["You were mentioned about a candidate", "On vous mentionne au sujet d'une candidature"]],
-    lead: [["On the candidate's page.", "Sur la fiche de candidature."]],
-    go: ["Open the Candidate", "Ouvrir la candidature"],
-  },
   "candidate.documents_received": {
     head: [["{person} sent the documents you asked for", "{person} a envoyé les documents demandés"], ["A candidate sent the documents you asked for", "Les documents demandés sont arrivés"]],
     lead: [["Check them, then go on with the hire.", "Vérifiez-les, puis poursuivez le recrutement."]],
@@ -731,6 +740,35 @@ const WORDS = {
     go: ["See Your Trainings", "Voir vos formations"],
   },
 
+  /* ── notes on a record: notify-note.js ──────────────────────────────────── */
+  // To the people on the record. The note itself is the bell's second line and is
+  // quoted in the email, so these only say who wrote, and on what.
+  "record_note.added": {
+    head: [["{actor} added a note: {title}", "{actor} a ajouté une note\u00a0: {title}"], ["{actor} added a note", "{actor} a ajouté une note"], ["There is a new note", "Il y a une nouvelle note"]],
+    lead: [["Open it to answer with a note of your own.", "Ouvrez-la pour répondre par une note à votre tour."]],
+    variants: {
+      CALL: { head: [["{actor} logged a call: {title}", "{actor} a noté un appel\u00a0: {title}"], ["A call was logged", "Un appel a été noté"]] },
+      EMAIL: { head: [["{actor} logged an email: {title}", "{actor} a noté un e-mail\u00a0: {title}"], ["An email was logged", "Un e-mail a été noté"]] },
+      WHATSAPP: { head: [["{actor} logged a WhatsApp message: {title}", "{actor} a noté un message WhatsApp\u00a0: {title}"], ["A WhatsApp message was logged", "Un message WhatsApp a été noté"]] },
+      VISIT: { head: [["{actor} logged a visit: {title}", "{actor} a noté une visite\u00a0: {title}"], ["A visit was logged", "Une visite a été notée"]] },
+      MINUTES: { head: [["{actor} added the minutes: {title}", "{actor} a ajouté le compte rendu\u00a0: {title}"], ["The minutes were added", "Le compte rendu a été ajouté"]] },
+      ANSWER: {
+        head: [["{actor} answered a client's query: {title}", "{actor} a répondu à la question d'un client\u00a0: {title}"], ["A client's query was answered", "Une question de client a reçu une réponse"]],
+        lead: [["The client sees this answer in their portal.", "Le client voit cette réponse dans son portail."]],
+      },
+      // Says that there is a verdict and never what it is: the rest of the panel
+      // is told too, and may not have given theirs yet.
+      VERDICT: {
+        head: [["{actor} gave their interview feedback: {title}", "{actor} a donné son avis après l'entretien\u00a0: {title}"], ["There is new interview feedback", "Un nouvel avis d'entretien est arrivé"]],
+        lead: [["Open the candidate to read it.", "Ouvrez la candidature pour le lire."]],
+      },
+    },
+  },
+  "record_note.mentioned": {
+    head: [["{actor} mentioned you in a note: {title}", "{actor} vous mentionne dans une note\u00a0: {title}"], ["{actor} mentioned you in a note", "{actor} vous mentionne dans une note"], ["You were mentioned in a note", "On vous mentionne dans une note"]],
+    lead: [["It was written for you to read. Open it to answer.", "Cette note vous est adressée. Ouvrez-la pour répondre."]],
+  },
+
   /* ── tasks and calendar ─────────────────────────────────────────────────── */
   "task.assigned": {
     head: [["A task for you: {title}", "Une tâche pour vous\u00a0: {title}"], ["A task was given to you", "Une tâche vous est confiée"]],
@@ -753,7 +791,7 @@ const WORDS = {
     go: ["Open the Task", "Ouvrir la tâche"],
   },
   "task.status_changed": {
-    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez avance"]],
+    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez a changé de statut"]],
     lead: [["{actor} moved it from {was} to {state}.", "{actor} l'a fait passer de «\u00a0{was}\u00a0» à «\u00a0{state}\u00a0»."], ["You get this because you follow the task.", "Vous suivez cette tâche."]],
     go: ["Open the Task", "Ouvrir la tâche"],
     variants: {
@@ -891,12 +929,12 @@ const WORDS = {
   },
   "comms.message_posted": {
     head: [["{actor} wrote to you", "{actor} vous a écrit"], ["You have a new message", "Vous avez un nouveau message"]],
-    lead: [["In Smart Comms, in {group}.", "Dans Smart Comms, dans {group}."], ["In Smart Comms.", "Dans Smart Comms."]],
+    lead: [["In Smart Comms, in {group}.", "Dans Communications, dans {group}."], ["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
   "comms.mentioned": {
     head: [["{actor} mentioned you in {group}", "{actor} vous mentionne dans {group}"], ["{actor} mentioned you", "{actor} vous mentionne"], ["You were mentioned", "On vous mentionne"]],
-    lead: [["In Smart Comms.", "Dans Smart Comms."]],
+    lead: [["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
   "comms.call_summary_ready": {
@@ -962,12 +1000,12 @@ const WORDS = {
     go: ["Turn Them Back On", "Les réactiver"],
   },
   "ai.budget.warned": {
-    head: [["Praxis AI has used 80% of this month's budget", "L'IA de Praxis a utilisé 80\u00a0% du budget du mois"]],
+    head: [["Praxis AI has used 80% of this month's budget", "L'IA Praxis a utilisé 80\u00a0% du budget du mois"]],
     lead: [["At 100% it stops until {on}, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au {on}, ou jusqu'à ce que le budget soit augmenté."], ["At 100% it stops until next month, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au mois prochain, ou jusqu'à ce que le budget soit augmenté."]],
     go: ["Open AI Control", "Ouvrir le contrôle de l'IA"],
   },
   "ai.budget.reached": {
-    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA de Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
+    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
     lead: [["It starts again on {on}. Raise the budget to start it now.", "Elle redémarre le {on}. Augmentez le budget pour la relancer maintenant."], ["Raise the budget to start it now.", "Augmentez le budget pour la relancer maintenant."]],
     go: ["Raise the Budget", "Augmenter le budget"],
   },
@@ -984,6 +1022,8 @@ const CATEGORY_WORDS = {
   operations: ["Operations", "Opérations"],
   files: ["Files & Deadlines", "Dossiers et échéances"],
   tasks: ["Tasks", "Tâches"],
+  notes: ["Notes & Activity", "Notes et activité"],
+  mentions: ["Mentions in Notes", "Mentions dans les notes"],
   sales: ["Sales & CRM", "Ventes & CRM"],
   compliance: ["Compliance", "Conformité"],
   system: ["System", "Système"],

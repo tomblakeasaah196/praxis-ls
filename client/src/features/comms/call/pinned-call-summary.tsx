@@ -8,7 +8,7 @@
  * the summary once it is sent, as a message.
  */
 import { AccessLink } from "@/components/ui/access-link";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr } from "@/lib/i18n";
 import { dateTimeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon } from "@/components/ui/icons";
@@ -52,10 +52,10 @@ export function PinnedCallSummary({
         <PhoneIcon width={16} height={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-foreground">{tr("Call Summary: Review & Send")}</p>
-          <p className="truncate text-micro text-muted-foreground">
+          <p className="text-micro text-muted-foreground">
             {meta}
             {draft.provenance ? ` · ${provenanceLabel(draft.provenance)}` : ""}
-            {others > 0 ? ` · ${tv("{{n}} more waiting", { n: others })}` : ""}
+            {others > 0 ? ` · ${tn(others, "1 more waiting", "{{n}} more waiting")}` : ""}
           </p>
           {/* N4: a draft made from an incomplete transcript says so here too. */}
           {draft.transcription_state === "TRANSCRIPTION_FAILED" && (

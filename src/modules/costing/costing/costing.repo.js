@@ -70,7 +70,7 @@ async function claimsOnLines(client, lineIds = []) {
  * arithmetic done in SQL so the page does not fetch every cash request to add
  * them up.
  *
- * BUDGET is the line's TTC, and the expression below is `costing.rules.lineTtc`
+ * BUDGET is the line's TTC, and `lineAmountsSql` below is `costing.rules.lineAmounts`
  * transcribed — the two must not drift.
  *
  * COMMITTED counts a claim from the moment its request is APPROVED, not from
@@ -98,11 +98,20 @@ async function claimsOnLines(client, lineIds = []) {
 const COMMITTING_STATUSES = ["APPROVED", "PARTIALLY_DISBURSED", "DISBURSED", "CLOSED_SHORT", "JUSTIFIED"];
 const PENDING_STATUSES = ["SUBMITTED", "VALIDATED"];
 
-// The line's own VAT: a débours carries the supplier's as an amount, a service
-// line derives it from its tax code. Written once and used three times below.
-const LINE_VAT_SQL =
-  "CASE WHEN cl.is_disbursement THEN COALESCE(cl.upstream_vat_amount, 0) " +
-  "ELSE cl.qty * cl.unit_cost * COALESCE(tc.rate_percent, 0) / 100 END";
+/**
+ * A costing line's cost, VAT and TTC, each whole in the sheet's currency
+ * (`costing.rules.lineAmounts`). A débours carries the supplier's VAT as an
+ * amount, a service line derives it from its tax code.
+ *
+ * The calling query exposes the line as `cl`, its tax code as `tc` and the
+ * sheet's currency as `cur` (`currencyJoin`).
+ */
+const NET_SQL = "ROUND(cl.qty * cl.unit_cost, cur.decimals)";
+const VAT_SQL =
+  "ROUND(CASE WHEN cl.is_disbursement THEN COALESCE(cl.upstream_vat_amount, 0) " +
+  `ELSE ${NET_SQL} * COALESCE(tc.rate_percent, 0) / 100 END, cur.decimals)`;
+const LINE_AMOUNTS = Object.freeze({ net: NET_SQL, vat: VAT_SQL, ttc: `(${NET_SQL} + ${VAT_SQL})` });
+const currencyJoin = (costing) => `JOIN currency cur ON cur.code = ${costing}.currency`;
 
 /**
  * The claim arithmetic against one costing line, as a LATERAL — committed,
@@ -121,19 +130,19 @@ const LINE_VAT_SQL =
  * what happened rather than what a request may still claim.
  *
  * Correlates on `cl.costing_line_id`, so the calling query must expose the
- * costing line as `cl`.
+ * costing line as `cl`, and the sheet's currency as `cur` (`currencyJoin`).
  */
 function claimsLateral({ committing, pending, exclude = null }) {
   return `LEFT JOIN LATERAL (
          SELECT
            COALESCE(SUM(k.claim) FILTER (WHERE k.status = ANY(${committing}::text[])), 0) AS committed,
            COALESCE(SUM(k.claim) FILTER (WHERE k.status = ANY(${pending}::text[])), 0) AS pending,
-           COALESCE(SUM(ROUND(k.claim * k.paid_ratio, 2))
+           COALESCE(SUM(ROUND(k.claim * k.paid_ratio, cur.decimals))
                     FILTER (WHERE k.status = ANY(${committing}::text[])), 0)             AS disbursed
            FROM (
              SELECT cr.status,
                     COALESCE(crl.settled_amount,
-                             ROUND(crl.budget_amount * (1 + COALESCE(crl.vat_percent, 0) / 100), 2)) AS claim,
+                             ROUND(crl.budget_amount * (1 + COALESCE(crl.vat_percent, 0) / 100), cur.decimals)) AS claim,
                     CASE
                       -- A SETTLED line's claim IS its share of the cash that
                       -- moved (CLOSE_BALANCE wrote it that way), so scaling it
@@ -159,11 +168,13 @@ async function budgetForCosting(client, costingId, { excludeCashRequestId = null
             dr.code  AS container_type_code,
             dr.name_en AS container_type_en,
             dr.name_fr AS container_type_fr,
-            ROUND(cl.qty * cl.unit_cost, 2)                       AS net,
-            ROUND(${LINE_VAT_SQL}, 2)                             AS vat,
-            ROUND(cl.qty * cl.unit_cost + ${LINE_VAT_SQL}, 2)     AS budget,
+            ${LINE_AMOUNTS.net} AS net,
+            ${LINE_AMOUNTS.vat} AS vat,
+            ${LINE_AMOUNTS.ttc} AS budget,
             claims.committed, claims.pending, claims.disbursed
        FROM costing_line cl
+       JOIN costing c ON c.costing_id = cl.costing_id
+       ${currencyJoin("c")}
        LEFT JOIN tax_code       tc ON tc.tax_code_id = cl.tax_code_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
        LEFT JOIN dictionary_ref  dr ON dr.ref_id = cl.container_type_ref_id
@@ -807,7 +818,7 @@ module.exports = {
   claimsOnLines, budgetForCosting, lineIdentities, COMMITTING_STATUSES, PENDING_STATUSES,
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
-  LINE_VAT_SQL, claimsLateral,
+  LINE_AMOUNTS, currencyJoin, claimsLateral,
   liveForDossier, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,

@@ -8,17 +8,20 @@
  *   "Show only by family and then totals large and clearly visible. With a small
  *    dynamic chart as we change values it changes at the same second."
  *
- * Worksheet  the lines grouped by family, each with what it costs us, the price
- *            Sales types, the amount and the margin. Each family prints one of
- *            three ways: its lines, one total, or one price Sales types (spread
- *            over its service lines, disbursements kept at cost).
+ * Worksheet  by family, one row each and its lines on demand, or by line
+ *            (QUO-01; a person's choice is remembered). A line has what it costs
+ *            us, the price Sales types, the amount and the margin; the rest is
+ *            behind Details (QUO-06). Each family prints one of
+ *            three ways: its lines, one total, or one price Sales types. That
+ *            price is kept on the family and shared over its services; what we
+ *            pay for the client is not touched (QUO-07).
  * Margin     by family, large totals, and bars drawn from the lines on screen,
  *            so they move as a price is typed, before anything is saved.
  *
  * Everything here reads the page's lines in memory; nothing waits on the server.
  */
 import * as React from "react";
-import { lineMoney, quotation as shared, type QuotationFamilyMode } from "@shared";
+import { lineMoney, quotation as shared, rounding, type QuotationFamilyMode, type QuotationFamilyPriceRefusal } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/modal";
@@ -27,15 +30,20 @@ import { Pill } from "@/components/ui/pill";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Stat } from "@/components/ui/stat";
 import { MeterGroup } from "@/components/ui/meter";
+import { ChevronIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
+import { Segmented } from "@/components/ui/segmented";
 import { FamilyPicker } from "@/components/client-families";
 import { FigureBox } from "@/components/figure-box";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { customFamilies, useFamilyRegistry, useNewFamily } from "@/lib/client-families-state";
-import { headingLabel } from "@/lib/client-headings";
+import { headingLabel, resolveHeading, type HeadingRef } from "@/lib/client-headings";
+import type { WorksheetView } from "@/lib/preferences";
+import { useShell } from "@/app/layout/shell-context";
 import { type TaxCode } from "@/lib/masterdata-api";
 import { defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
 import { startingRate } from "@/lib/supplier-vat";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dictLabel } from "@/lib/dict-label";
 import { amount, money, num as figure } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -43,7 +51,24 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import type { OwnCost } from "@/lib/quotation-api";
 import { leftOutText } from "@/lib/left-out";
 import { blankLine, editLine, type QLine } from "./quotation-model";
-import { FAMILY_MODE_LABEL, familyBlocks, figuresOf, hasCost, modeOf, pct, round2, vatOf, type FamilyBlock } from "./quotation-worksheet-model";
+import { FamilyRows } from "./quotation-families";
+import {
+  FAMILY_MODE_LABEL,
+  familyBlocks,
+  figuresOf,
+  hasCost,
+  modeOf,
+  pct,
+  priceFamily,
+  printFamily,
+  refusedIn,
+  round2,
+  settle,
+  vatOf,
+  type FamilyBlock,
+  type Refusals,
+  type Sheet,
+} from "./quotation-worksheet-model";
 
 /* ── the worksheet ────────────────────────────────────────────────────────── */
 
@@ -51,38 +76,84 @@ import { FAMILY_MODE_LABEL, familyBlocks, figuresOf, hasCost, modeOf, pct, round
  *  as on the costing sheet: a price typed off-screen is a price nobody checks. */
 const COLUMNS_QUERY = "(min-width: 900px)";
 
+const VIEW_OPTIONS: { value: WorksheetView; label: string }[] = [
+  { value: "FAMILY", label: "By Family" },
+  { value: "LINE", label: "By Line" },
+];
+
+/** A loss reads in the warning colour: it may be meant, and nothing refuses it. */
+const LOSS = "text-warn-ink";
+
 export function Worksheet({
-  lines,
-  onChange,
+  sheet,
+  onSheet,
+  registry,
   currency,
   readOnly,
-  familyOrder,
-  onFamilyOrder,
-  billing,
-  onBilling,
   taxCodes,
   taxCodesDegraded,
   companyVat,
 }: {
-  lines: QLine[];
-  onChange: (next: QLine[] | ((prev: QLine[]) => QLine[])) => void;
+  sheet: Sheet;
+  onSheet: (change: (prev: Sheet) => Sheet) => void;
+  registry: HeadingRef[];
   currency: string;
   readOnly: boolean;
-  familyOrder: string[] | null;
-  onFamilyOrder: (order: string[] | null) => void;
-  billing: Record<string, QuotationFamilyMode>;
-  onBilling: (next: Record<string, QuotationFamilyMode>) => void;
   taxCodes: TaxCode[];
   taxCodesDegraded: boolean;
   /** What this company charges when a charge's own rule names no VAT. */
   companyVat?: CompanyVat | null;
 }) {
-  const registry = useFamilyRegistry();
+  const { lines, billing, prices } = sheet;
   const [askFamily, askFamilyDialog] = useNewFamily();
-  const blocks = familyBlocks(lines, registry, familyOrder);
+  const blocks = familyBlocks(lines, registry, sheet.familyOrder);
   const customs = customFamilies(lines, registry);
-  const supplierRate = startingRate(taxCodes, companyVat);
-  const setLine = (i: number, patch: Partial<QLine>) => onChange((rs) => rs.map((r, idx) => (idx === i ? editLine(r, patch, supplierRate) : r)));
+  const decimals = useDecimalsOf()(currency);
+  const starting = { vatRate: startingRate(taxCodes, companyVat), decimals };
+  const rules = { registry, taxCodes, decimals };
+  // Why a family's price cannot stand: with the lines as they are now, or as it was just asked.
+  const [asked, setAsked] = React.useState<Refusals>({});
+  const refused = readOnly ? {} : { ...asked, ...refusedIn(sheet, rules) };
+  /** Every change goes through here, so a family's price is shared again over what it now holds. */
+  function change(next: (prev: Sheet) => Sheet) {
+    setAsked({});
+    onSheet((prev) => settle(next(prev), rules));
+  }
+  const changeLines = (next: (prev: QLine[]) => QLine[]) => change((s) => ({ ...s, lines: next(s.lines) }));
+  const { prefs, setPrefs } = useShell();
+  const view = prefs.quotationView ?? "FAMILY";
+  const wide = useMediaQuery(COLUMNS_QUERY, true);
+  const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
+  const keyOf = (l: QLine) => resolveHeading(l, registry).key;
+  const show = (key: string) => setOpen((now) => new Set(now).add(key));
+
+  function setLine(i: number, patch: Partial<QLine>) {
+    // A line that changes family takes its reader along: it would vanish into a closed one.
+    const from = keyOf(lines[i]);
+    const to = keyOf(editLine(lines[i], patch, starting));
+    if (to !== from) show(to);
+    change((s) => ({
+      ...s,
+      // A price typed on a line of a family whose own price was refused: it is
+      // sold line by line now, and prints one total as it would have.
+      billing: patch.unit_price !== undefined && refused[from] && s.prices[from] !== undefined ? { ...s.billing, [from]: "TOTAL" } : s.billing,
+      lines: s.lines.map((r, idx) => (idx === i ? editLine(r, patch, starting) : r)),
+    }));
+  }
+
+  function addLine() {
+    const line = blankLine(defaultVat(taxCodes, companyVat)?.tax_code_id);
+    show(keyOf(line));
+    changeLines((l) => [...l, line]);
+  }
+
+  function toggle(key: string) {
+    setOpen((now) => {
+      const next = new Set(now);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
 
   function moveFamily(key: string, step: -1 | 1) {
     const keys = blocks.map((b) => b.heading.key);
@@ -90,194 +161,210 @@ export function Worksheet({
     const to = at + step;
     if (at < 0 || to < 0 || to >= keys.length) return;
     [keys[at], keys[to]] = [keys[to], keys[at]];
-    onFamilyOrder(keys);
+    change((s) => ({ ...s, familyOrder: keys }));
   }
 
-  function setAll(mode: QuotationFamilyMode) {
-    const next: Record<string, QuotationFamilyMode> = {};
-    for (const b of blocks) next[b.heading.key] = mode;
-    onBilling(next);
+  /** Take what a family was asked, or keep the sheet and say why it cannot be. */
+  function take(asks: { key: string; out: (s: Sheet) => { sheet: Sheet } | { refused: QuotationFamilyPriceRefusal } }[]) {
+    let next = sheet;
+    const no: Refusals = {};
+    for (const { key, out } of asks) {
+      const got = out(next);
+      if ("sheet" in got) next = got.sheet;
+      else no[key] = got.refused;
+    }
+    if (next !== sheet) onSheet(() => next);
+    setAsked(no);
   }
+  const setPrice = (key: string, price: number) => take([{ key, out: (s) => priceFamily(s, key, price, rules) }]);
+  const setMode = (key: string, mode: QuotationFamilyMode) => take([{ key, out: (s) => printFamily(s, key, mode, rules) }]);
+  // A family of what we pay for the client has no price of its own: its one total says the same.
+  const setAll = (mode: QuotationFamilyMode) =>
+    take(blocks.map((b) => ({ key: b.heading.key, out: (s) => printFamily(s, b.heading.key, mode === "PRICE" && !hasService(b) ? "TOTAL" : mode, rules) })));
+
+  const nameOf = (b: FamilyBlock) => headingLabel(b.heading);
+  const modeFor = (b: FamilyBlock) => modeOf(billing, b.heading.key);
+  const hasService = (b: FamilyBlock) => b.rows.some((r) => !r.line.is_disbursement);
+  /** Sold at the price typed for it: its lines have none of their own to show. */
+  const isHeld = (b: FamilyBlock) => modeFor(b) === "PRICE" && prices[b.heading.key] !== undefined && !refused[b.heading.key];
+
+  const prints = (b: FamilyBlock) => (
+    <FamilyPrints name={nameOf(b)} mode={modeFor(b)} priced={hasService(b)} readOnly={readOnly} onMode={(m) => setMode(b.heading.key, m)} />
+  );
+  const price = (b: FamilyBlock) =>
+    readOnly || !hasService(b) ? null : (
+      <FamilyPrice
+        name={nameOf(b)}
+        now={prices[b.heading.key] ?? figuresOf(b.rows.map((r) => r.line), decimals).price}
+        decimals={decimals}
+        refused={refused[b.heading.key] !== undefined}
+        onPrice={(typed) => setPrice(b.heading.key, typed)}
+      />
+    );
+  const note = (b: FamilyBlock) => {
+    const why = refused[b.heading.key];
+    return why ? <p role="alert" className="text-xs font-normal text-bad">{tr(shared.FAMILY_PRICE_REFUSALS[why])}</p> : null;
+  };
+  const move = (b: FamilyBlock) => {
+    const at = blocks.indexOf(b);
+    return readOnly || blocks.length < 2 ? null : <MoveFamily name={nameOf(b)} first={at === 0} last={at === blocks.length - 1} onMove={(step) => moveFamily(b.heading.key, step)} />;
+  };
+  const linesOf = (b: FamilyBlock, total: boolean) => (
+    <FamilyLines
+      block={b}
+      currency={currency}
+      wide={wide}
+      readOnly={readOnly}
+      total={total}
+      renderLine={(line, index) => (
+        <LineRow
+          key={index}
+          wide={wide}
+          line={line}
+          index={index}
+          currency={currency}
+          readOnly={readOnly}
+          held={isHeld(b)}
+          taxCodes={taxCodes}
+          companyVat={companyVat}
+          registry={registry}
+          customs={customs}
+          onNew={askFamily}
+          onPatch={(patch) => setLine(index, patch)}
+          onRemove={() => changeLines((rs) => rs.filter((_, idx) => idx !== index))}
+        />
+      )}
+    />
+  );
 
   return (
     <div className="space-y-3">
       {askFamilyDialog}
-      {!readOnly ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Select aria-label={tr("Set All Families")} value="" onChange={(e) => e.target.value && setAll(e.target.value as QuotationFamilyMode)} className="h-8 w-56 py-0 text-sm">
-              <option value="">{tr("Set All Families")}</option>
-              {shared.FAMILY_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {tr(FAMILY_MODE_LABEL[m])}
-                </option>
-              ))}
-            </Select>
-            <InfoHint label={tr("About how families print")}>
-              {tr("Show Lines prints each line. One Total prints the family as one line with its total. One Price lets you type the family's price: it is spread over its service lines, and disbursements stay at cost.")}
-            </InfoHint>
-          </div>
-          <Button size="sm" variant="ghost" onClick={() => onChange((l) => [...l, blankLine(defaultVat(taxCodes, companyVat)?.tax_code_id)])}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented label={tr("Worksheet View")} value={view} options={VIEW_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))} onChange={(v) => setPrefs({ quotationView: v })} />
+          {!readOnly ? (
+            <>
+              <Select aria-label={tr("Set All Families")} value="" onChange={(e) => e.target.value && setAll(e.target.value as QuotationFamilyMode)} className="h-8 w-56 py-0 text-sm">
+                <option value="">{tr("Set All Families")}</option>
+                {shared.FAMILY_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {tr(FAMILY_MODE_LABEL[m])}
+                  </option>
+                ))}
+              </Select>
+              <InfoHint label={tr("About how families print")}>
+                {tr("Show Lines prints each line. One Total prints the family as one line with its total. One Price lets you type the family's price: it is shared over its services, and what we pay for the client does not change.")}
+              </InfoHint>
+            </>
+          ) : null}
+        </div>
+        {!readOnly ? (
+          <Button size="sm" variant="ghost" onClick={addLine}>
             {tr("Add Line")}
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {blocks.length === 0 ? <p className="text-sm text-muted-foreground">{tr("No lines yet. Add a line or import a costing.")}</p> : null}
 
-      {blocks.map((b, bi) => (
-        <FamilySection
-          key={b.heading.key}
-          block={b}
-          first={bi === 0}
-          last={bi === blocks.length - 1}
-          mode={modeOf(billing, b.heading.key)}
-          onMode={(m) => onBilling({ ...billing, [b.heading.key]: m })}
-          onMove={(step) => moveFamily(b.heading.key, step)}
+      {view === "FAMILY" && blocks.length > 0 ? (
+        <FamilyRows
+          blocks={blocks}
           currency={currency}
-          readOnly={readOnly}
-          onSpread={(prices) => onChange((rs) => rs.map((r, idx) => {
-            const k = b.rows.findIndex((x) => x.index === idx);
-            return k >= 0 ? { ...r, unit_price: String(prices[k]) } : r;
-          }))}
-          renderLine={(line, index, priceLocked, wide) => (
-            <LineRow
-              key={index}
-              wide={wide}
-              line={line}
-              index={index}
-              currency={currency}
-              readOnly={readOnly}
-              priceLocked={priceLocked}
-              taxCodes={taxCodes}
-              companyVat={companyVat}
-              registry={registry}
-              customs={customs}
-              onNew={askFamily}
-              onPatch={(patch) => setLine(index, patch)}
-              onRemove={() => onChange((rs) => rs.filter((_, idx) => idx !== index))}
-            />
-          )}
+          wide={wide}
+          open={open}
+          onToggle={toggle}
+          price={price}
+          prints={prints}
+          note={note}
+          move={move}
+          body={(b) => linesOf(b, false)}
         />
-      ))}
+      ) : null}
+      {view === "LINE"
+        ? blocks.map((b) => (
+            <section key={b.heading.key} className="rounded-lg border" aria-label={nameOf(b)}>
+              <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
+                <h3 className="text-sm font-semibold">{nameOf(b)}</h3>
+                {move(b)}
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  {prints(b)}
+                  {modeFor(b) === "PRICE" ? price(b) : null}
+                </span>
+                {refused[b.heading.key] ? <div className="basis-full">{note(b)}</div> : null}
+              </div>
+              {linesOf(b, true)}
+            </section>
+          ))
+        : null}
       {taxCodesDegraded && !readOnly ? <p className="text-right text-xs text-warn-ink">{tr("Some VAT codes could not load; the picker is partial.")}</p> : null}
     </div>
   );
 }
 
-function FamilySection({
-  block,
-  first,
-  last,
-  mode,
-  onMode,
-  onMove,
-  currency,
-  readOnly,
-  onSpread,
-  renderLine,
-}: {
+/** How a family prints: its lines, one total, or one price where it has a service to price. */
+function FamilyPrints({ name, mode, priced, readOnly, onMode }: { name: string; mode: QuotationFamilyMode; priced: boolean; readOnly: boolean; onMode: (m: QuotationFamilyMode) => void }) {
+  return (
+    <Select aria-label={tv("How {{name}} prints", { name })} value={mode} disabled={readOnly} onChange={(e) => onMode(e.target.value as QuotationFamilyMode)} className="h-8 w-36 py-0 text-sm">
+      {shared.FAMILY_MODES.filter((m) => priced || m !== "PRICE" || m === mode).map((m) => (
+        <option key={m} value={m}>
+          {tr(FAMILY_MODE_LABEL[m])}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** The price of a family. Typing one sells the family at it, whatever it was sold at before. */
+function FamilyPrice({ name, now, decimals, refused, onPrice }: { name: string; now: number; decimals: number; refused: boolean; onPrice: (price: number) => void }) {
+  const [typed, setTyped] = React.useState(String(now));
+  // A refused price stays in the box, marked, until something else is changed.
+  React.useEffect(() => {
+    if (!refused) setTyped(String(now));
+  }, [now, refused]);
+
+  function apply() {
+    const target = typed.trim() === "" ? NaN : rounding.round(typed, decimals);
+    if (!Number.isFinite(target)) setTyped(String(now));
+    else if (target !== now) onPrice(target);
+  }
+  return <FigureBox ariaLabel={tv("Price of {{name}}", { name })} className="ml-auto h-8 w-36" value={typed} invalid={refused} onText={setTyped} onDone={apply} />;
+}
+
+function MoveFamily({ name, first, last, onMove }: { name: string; first: boolean; last: boolean; onMove: (step: -1 | 1) => void }) {
+  return (
+    <span className="flex items-center">
+      <Button size="sm" variant="ghost" disabled={first} aria-label={tv("Move {{name}} up", { name })} onClick={() => onMove(-1)}>
+        ↑
+      </Button>
+      <Button size="sm" variant="ghost" disabled={last} aria-label={tv("Move {{name}} down", { name })} onClick={() => onMove(1)}>
+        ↓
+      </Button>
+    </span>
+  );
+}
+
+/** A family's lines: a table where the columns fit, a card a line where they do not. `total` adds them up under it. */
+function FamilyLines({ block, currency, wide, readOnly, total, renderLine }: {
   block: FamilyBlock;
-  first: boolean;
-  last: boolean;
-  mode: QuotationFamilyMode;
-  onMode: (m: QuotationFamilyMode) => void;
-  onMove: (step: -1 | 1) => void;
   currency: string;
+  wide: boolean;
   readOnly: boolean;
-  onSpread: (prices: number[]) => void;
-  renderLine: (line: QLine, index: number, priceLocked: boolean, wide: boolean) => React.ReactNode;
+  total: boolean;
+  renderLine: (line: QLine, index: number) => React.ReactNode;
 }) {
-  const wide = useMediaQuery(COLUMNS_QUERY, true);
   // The sheet has one currency, said once: lines and sub-totals carry none.
   const fig = (v: unknown) => amount(v, currency);
   const name = headingLabel(block.heading);
-  const lines = block.rows.map((r) => r.line);
-  const f = figuresOf(lines);
-  const [typed, setTyped] = React.useState<string>("");
-  const [refused, setRefused] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setTyped(String(f.price));
-  }, [f.price]);
-
-  function applyPrice() {
-    const target = Number(typed);
-    if (!Number.isFinite(target) || target === f.price) return;
-    const out = shared.spreadFamilyPrice(lines, target);
-    if (!out) {
-      setRefused(tr("The price cannot be below the family's disbursements, and the family needs at least one service line."));
-      return;
-    }
-    setRefused(null);
-    onSpread(out);
-  }
-
-  return (
-    <section className="rounded-lg border" aria-label={name}>
-      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
-        <h3 className="text-sm font-semibold">{name}</h3>
-        {!readOnly ? (
-          <span className="flex items-center">
-            <Button size="sm" variant="ghost" disabled={first} aria-label={tv("Move {{name}} up", { name })} onClick={() => onMove(-1)}>
-              ↑
-            </Button>
-            <Button size="sm" variant="ghost" disabled={last} aria-label={tv("Move {{name}} down", { name })} onClick={() => onMove(1)}>
-              ↓
-            </Button>
-          </span>
-        ) : null}
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <Select aria-label={tv("How {{name}} prints", { name })} value={mode} disabled={readOnly} onChange={(e) => onMode(e.target.value as QuotationFamilyMode)} className="h-8 w-36 py-0 text-sm">
-            {shared.FAMILY_MODES.map((m) => (
-              <option key={m} value={m}>
-                {tr(FAMILY_MODE_LABEL[m])}
-              </option>
-            ))}
-          </Select>
-          {mode === "PRICE" ? (
-            <FigureBox
-              ariaLabel={tv("Price of {{name}}", { name })}
-              className="h-8 w-36"
-              value={typed}
-              readOnly={readOnly}
-              onText={setTyped}
-              onDone={applyPrice}
-            />
-          ) : null}
-        </span>
-      </div>
-      {refused ? <p className="px-3 pt-2 text-xs text-bad">{refused}</p> : null}
-      {wide ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-sm">
-            <thead>
-              <tr className="whitespace-nowrap text-xs text-muted-foreground">
-                <th scope="col" className="px-3 py-1.5 text-left font-medium">{tr("Description")}</th>
-                <th scope="col" className="w-20 px-2 py-1.5 text-right font-medium">{tr("Qty")}</th>
-                <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Unit Cost")}</th>
-                <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Unit Price")}</th>
-                <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{`${tr("Amount")} (${currency})`}</th>
-                <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Margin")}</th>
-                <th scope="col" className="w-16 px-2 py-1.5 text-right font-medium">%</th>
-              </tr>
-            </thead>
-            <tbody>{block.rows.map((r) => renderLine(r.line, r.index, mode === "PRICE", true))}</tbody>
-            <tfoot>
-              <tr className="whitespace-nowrap border-t font-semibold">
-                <th scope="row" className="px-3 py-1.5 text-left">{tv("{{name}} Total", { name })}</th>
-                <td />
-                <td className="num px-2 py-1.5 text-right">{fig(f.cost)}</td>
-                <td />
-                <td className="num px-2 py-1.5 text-right">{fig(f.price)}</td>
-                <td className={`num px-2 py-1.5 text-right ${f.margin < 0 ? "text-bad" : ""}`}>{fig(f.margin)}</td>
-                <td className="num px-2 py-1.5 text-right">{pct(f.percent)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      ) : (
-        <>
-          <ul className="divide-y">{block.rows.map((r) => renderLine(r.line, r.index, mode === "PRICE", false))}</ul>
+  const decimals = useDecimalsOf()(currency);
+  const f = figuresOf(block.rows.map((r) => r.line), decimals);
+  const rows = block.rows.map((r) => renderLine(r.line, r.index));
+  if (!wide)
+    return (
+      <>
+        <ul className="divide-y">{rows}</ul>
+        {total ? (
           <div className="border-t px-3 py-2 text-sm">
             <p className="flex items-baseline justify-between gap-3 font-semibold">
               <span>{tv("{{name}} Total", { name })}</span>
@@ -290,16 +377,48 @@ function FamilySection({
               <MarginWords margin={f.margin} percent={f.percent} fig={fig} />
             </p>
           </div>
-        </>
-      )}
-    </section>
+        ) : null}
+      </>
+    );
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[46rem] text-sm">
+        <thead>
+          <tr className="whitespace-nowrap text-xs text-muted-foreground">
+            <th scope="col" className="px-3 py-1.5 text-left font-medium">{tr("Description")}</th>
+            <th scope="col" className="w-20 px-2 py-1.5 text-right font-medium">{tr("Qty")}</th>
+            <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Unit Cost")}</th>
+            <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Unit Price")}</th>
+            <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{`${tr("Amount")} (${currency})`}</th>
+            <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Margin")}</th>
+            <th scope="col" className="w-16 px-2 py-1.5 text-right font-medium">%</th>
+            {readOnly ? null : <th scope="col" className="w-28 px-3 py-1.5"><span className="sr-only">{tr("Details")}</span></th>}
+          </tr>
+        </thead>
+        <tbody>{rows}</tbody>
+        {total ? (
+          <tfoot>
+            <tr className="whitespace-nowrap border-t font-semibold">
+              <th scope="row" className="px-3 py-1.5 text-left">{tv("{{name}} Total", { name })}</th>
+              <td />
+              <td className="num px-2 py-1.5 text-right">{fig(f.cost)}</td>
+              <td />
+              <td className="num px-2 py-1.5 text-right">{fig(f.price)}</td>
+              <td className={`num px-2 py-1.5 text-right ${f.margin < 0 ? LOSS : ""}`}>{fig(f.margin)}</td>
+              <td className="num px-2 py-1.5 text-right">{pct(f.percent)}</td>
+              {readOnly ? null : <td />}
+            </tr>
+          </tfoot>
+        ) : null}
+      </table>
+    </div>
   );
 }
 
-/** "Margin 457,000 (10.9%)", in red below zero. */
+/** "Margin 457,000 (10.9%)", in the warning colour below zero. */
 function MarginWords({ margin, percent, fig }: { margin: number; percent: number | null; fig: (v: unknown) => string }) {
   return (
-    <span className={`whitespace-nowrap ${margin < 0 ? "text-bad" : ""}`}>
+    <span className={`whitespace-nowrap ${margin < 0 ? LOSS : ""}`}>
       {tr("Margin")} <span className="num">{`${fig(margin)}${percent === null ? "" : ` (${pct(percent)})`}`}</span>
     </span>
   );
@@ -328,7 +447,7 @@ function LineRow({
   wide,
   currency,
   readOnly,
-  priceLocked,
+  held,
   taxCodes,
   companyVat,
   registry,
@@ -343,25 +462,31 @@ function LineRow({
   wide: boolean;
   currency: string;
   readOnly: boolean;
-  priceLocked: boolean;
+  /** In a family sold at one price: a service shows no price or margin of its own. */
+  held: boolean;
   taxCodes: TaxCode[];
   companyVat?: CompanyVat | null;
-  registry: ReturnType<typeof useFamilyRegistry>;
+  registry: HeadingRef[];
   customs: string[];
   onNew: () => Promise<string | null>;
   onPatch: (patch: Partial<QLine>) => void;
   onRemove: () => void;
 }) {
-  const f = figuresOf([l]);
+  const decimals = useDecimalsOf()(currency);
+  const f = figuresOf([l], decimals);
   const fig = (v: unknown) => amount(v, currency);
   const costed = hasCost(l);
+  // The family's row carries the price and the margin (QUO-07). What we pay for
+  // the client keeps its own.
+  const shares = held && !l.is_disbursement;
+  const earns = costed && !shares;
   const name = l.label || tv("line {{n}}", { n: i + 1 });
   const standardVat = defaultVat(taxCodes, companyVat)?.tax_code_id ?? null;
-  const marginCls = `num whitespace-nowrap px-2 py-1.5 text-right ${f.margin < 0 ? "text-bad" : "text-muted-foreground"}`;
+  const marginCls = `num whitespace-nowrap px-2 py-1.5 text-right ${f.margin < 0 ? LOSS : "text-muted-foreground"}`;
   const box = l.container ? <Pill tone="blue">{l.container}</Pill> : null;
-  const supplierVat = lineMoney.supplierVatOf(l);
-  // Billed at what it cost us: it has no margin to show, and none to type.
-  const atCost = l.is_disbursement && !lineMoney.pricedOffCost(l);
+  const supplierVat = lineMoney.supplierVatOf(l, decimals);
+  const [open, setOpen] = React.useState(false);
+  const detailsId = React.useId();
   if (readOnly) {
     const label = (
       <>
@@ -380,11 +505,11 @@ function LineRow({
         <li className="space-y-0.5 px-3 py-2 text-sm">
           <p className="flex items-baseline justify-between gap-3">
             <span className="min-w-0">{label}</span>
-            <span className="num whitespace-nowrap font-medium">{fig(f.price)}</span>
+            {shares ? null : <span className="num whitespace-nowrap font-medium">{fig(f.price)}</span>}
           </p>
           <p className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-            <span className="num">{`${figure(l.qty)} × ${fig(l.unit_price)}`}</span>
-            {atCost ? <span>{tr("At Cost")}</span> : costed ? <MarginWords margin={f.margin} percent={f.percent} fig={fig} /> : null}
+            <span className="num">{shares ? `${tr("Qty")} ${figure(l.qty)}` : `${figure(l.qty)} × ${fig(l.unit_price)}`}</span>
+            {earns ? <MarginWords margin={f.margin} percent={f.percent} fig={fig} /> : null}
           </p>
         </li>
       );
@@ -393,16 +518,10 @@ function LineRow({
         <td className="px-3 py-1.5">{label}</td>
         <td className="num whitespace-nowrap px-2 py-1.5 text-right">{figure(l.qty)}</td>
         <td className="num whitespace-nowrap px-2 py-1.5 text-right text-muted-foreground">{costed ? fig(l.unit_cost) : ""}</td>
-        <td className="num whitespace-nowrap px-2 py-1.5 text-right">{fig(l.unit_price)}</td>
-        <td className="num whitespace-nowrap px-2 py-1.5 text-right">{fig(f.price)}</td>
-        {atCost ? (
-          <td colSpan={2} className="whitespace-nowrap px-2 py-1.5 text-right text-xs text-muted-foreground">{tr("At Cost")}</td>
-        ) : (
-          <>
-            <td className={marginCls}>{costed ? fig(f.margin) : ""}</td>
-            <td className="num px-2 py-1.5 text-right text-muted-foreground">{costed ? pct(f.percent) : ""}</td>
-          </>
-        )}
+        <td className="num whitespace-nowrap px-2 py-1.5 text-right">{shares ? "" : fig(l.unit_price)}</td>
+        <td className="num whitespace-nowrap px-2 py-1.5 text-right">{shares ? "" : fig(f.price)}</td>
+        <td className={marginCls}>{earns ? fig(f.margin) : ""}</td>
+        <td className="num px-2 py-1.5 text-right text-muted-foreground">{earns ? pct(f.percent) : ""}</td>
       </tr>
     );
   }
@@ -416,8 +535,12 @@ function LineRow({
       placeholder={tr("Pick from the dictionary or type a description")}
       getLabel={(r) => [r.code, chargeName(r)].filter(Boolean).join(" · ")}
       getKey={(r) => String(r.dictionary_item_id)}
-      onSelect={(r) =>
+      onSelect={(r) => {
+        // Paid for the client, it is billed at its cost: that is the figure to type next.
+        if (r.is_disbursement === true && !costed && !wide) setOpen(true);
         onPatch({
+          // Another charge than the costing's: its cost is for Sales to say.
+          cost_from_costing: false,
           dictionary_item_id: String(r.dictionary_item_id),
           label: chargeName(r),
           // Another charge is not the one priced for that container.
@@ -434,28 +557,25 @@ function LineRow({
             r.is_disbursement === true
               ? null
               : (vatOfCharge({ sale_tax_code_id: r.sale_tax_code_id == null ? null : String(r.sale_tax_code_id) }, taxCodes, companyVat)?.tax_code_id ?? null),
-        })
-      }
+        });
+      }}
       allowFreeText
       onFreeText={(t) => onPatch({ label: t, dictionary_item_id: null })}
     />
   );
   const qty = <FigureBox ariaLabel={tv("Quantity of {{name}}", { name })} className={wide ? "w-20" : ""} value={l.qty} onText={(v) => onPatch({ qty: v })} />;
   const cost = <FigureBox ariaLabel={tv("Unit cost of {{name}}", { name })} className={wide ? "w-32" : ""} value={l.unit_cost} onText={(v) => onPatch({ unit_cost: v })} />;
+  // On a computer the costing's cost is read in its column and changed in
+  // Details; one the costing did not say is typed in the row.
+  const costBeside = wide && !l.cost_from_costing;
   const price = l.is_disbursement ? (
     // Its price is its cost, on screen as on the server (QUO-04).
-    <span className={`num ${BESIDE_BOX}`} title={tr("Billed at what it cost us")}>
+    <span className={`num gap-1 ${BESIDE_BOX}`}>
       {costed ? fig(l.unit_cost) : ""}
+      <InfoHint label={tv("About the price of {{name}}", { name })}>{tr("We pay this for the client, so it is billed at what it costs us. To change the price, change the cost.")}</InfoHint>
     </span>
-  ) : (
-    <FigureBox
-      ariaLabel={tv("Unit price of {{name}}", { name })}
-      className={wide ? "w-32" : ""}
-      value={l.unit_price}
-      readOnly={priceLocked}
-      title={priceLocked ? tr("Set by the family's price") : undefined}
-      onText={(v) => onPatch({ unit_price: v })}
-    />
+  ) : shares ? null : (
+    <FigureBox ariaLabel={tv("Unit price of {{name}}", { name })} className={wide ? "w-32" : ""} value={l.unit_price} onText={(v) => onPatch({ unit_price: v })} />
   );
   // A catalogue charge keeps the catalogue's nature, as on the costing sheet
   // (E2E-09); only a line typed freely chooses.
@@ -488,13 +608,32 @@ function LineRow({
   );
   // The rate is the choice; the VAT is an amount, as it prints. A charge paid
   // for the client carries its supplier's, which says its own amount.
-  const vatFigure = l.is_disbursement ? null : <span className="num whitespace-nowrap text-xs text-foreground">{fig(vatOf([l], taxCodes))}</span>;
+  const vatFigure = l.is_disbursement ? null : <span className="num whitespace-nowrap text-xs text-foreground">{fig(vatOf([l], taxCodes, decimals))}</span>;
   const vatLabel = l.is_disbursement ? tr("Supplier VAT") : tr("VAT");
   const remove = (
     <Button size="sm" variant="ghost" className={wide ? "ml-auto" : "-ml-2"} aria-label={tv("Remove {{name}}", { name })} onClick={onRemove}>
       {tr("Remove")}
     </Button>
   );
+  /* What a line rarely needs changed waits behind one button (QUO-06): its cost,
+     its VAT, the family it prints in, its nature, and taking it away. */
+  const details = (
+    <Button size="sm" variant="ghost" className={wide ? "" : "-ml-2"} aria-label={tv("Details of {{name}}", { name })} aria-expanded={open} aria-controls={open ? detailsId : undefined} onClick={() => setOpen(!open)}>
+      {tr("Details")}
+      <ChevronIcon className={cn("transition-transform motion-reduce:transition-none", open ? "" : "-rotate-90")} />
+    </Button>
+  );
+  const notes =
+    box || supplierVat > 0 ? (
+      <span className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+        {box}
+        {supplierVat > 0 ? (
+          <span>
+            {tr("Supplier VAT")} <span className="num">{fig(supplierVat)}</span>
+          </span>
+        ) : null}
+      </span>
+    ) : null;
 
   if (!wide)
     return (
@@ -502,67 +641,76 @@ function LineRow({
         {charge}
         <div className="grid grid-cols-2 gap-2">
           <Labelled label={tr("Qty")}>{qty}</Labelled>
-          <Labelled label={tr("Unit Cost")}>{cost}</Labelled>
-          {/* What is paid for the client is billed at its cost, just above. */}
-          {l.is_disbursement ? null : <Labelled label={tr("Unit Price")}>{price}</Labelled>}
-          <Labelled label={vatLabel} className={l.is_disbursement ? "col-span-2" : ""}>
-            {vat}
-            {vatFigure ? <span className="mt-1 block text-right">{vatFigure}</span> : null}
-          </Labelled>
+          {price ? <Labelled label={tr("Unit Price")}>{price}</Labelled> : null}
         </div>
-        <Labelled label={tr("Family")}>{family}</Labelled>
+        {notes}
         <div className="flex items-center justify-between gap-3">
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
-            {remove}
-            {nature}
-            {box}
-          </span>
+          {details}
           <span className="text-right">
-            <span className="num block font-semibold">{fig(f.price)}</span>
-            {atCost ? (
-              <span className="block text-xs text-muted-foreground">{tr("At Cost")}</span>
-            ) : costed ? (
+            {shares ? null : <span className="num block font-semibold">{fig(f.price)}</span>}
+            {earns ? (
               <span className="block text-xs text-muted-foreground"><MarginWords margin={f.margin} percent={f.percent} fig={fig} /></span>
             ) : null}
           </span>
         </div>
+        {open ? (
+          <div id={detailsId} className="space-y-2 border-t pt-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Labelled label={tr("Unit Cost")}>{cost}</Labelled>
+              <Labelled label={vatLabel}>
+                {vat}
+                {vatFigure ? <span className="mt-1 block text-right">{vatFigure}</span> : null}
+              </Labelled>
+            </div>
+            <Labelled label={tr("Family")}>{family}</Labelled>
+            <div className="flex items-center justify-between gap-3">
+              {remove}
+              {nature}
+            </div>
+          </div>
+        ) : null}
       </li>
     );
   return (
     <>
       <tr className="border-t align-top">
-        <td className="min-w-[14rem] px-3 pt-2">{charge}</td>
-        <td className="px-2 pt-2">{qty}</td>
-        <td className="px-2 pt-2">{cost}</td>
-        <td className="px-2 pt-2">{price}</td>
-        <td className="num px-2 pt-2"><span className={BESIDE_BOX}>{fig(f.price)}</span></td>
-        {atCost ? (
-          <td colSpan={2} className="px-2 pt-2 text-xs text-muted-foreground"><span className={BESIDE_BOX}>{tr("At Cost")}</span></td>
-        ) : (
-          <>
-            <td className={`${marginCls} pt-2`}><span className={BESIDE_BOX}>{costed ? fig(f.margin) : ""}</span></td>
-            <td className="num px-2 pt-2 text-muted-foreground"><span className={BESIDE_BOX}>{costed ? pct(f.percent) : ""}</span></td>
-          </>
-        )}
-      </tr>
-      <tr>
-        <td colSpan={7} className="px-3 pb-2 pt-1">
-          <div className="flex flex-wrap items-center gap-3">
-            {nature}
-            {box}
-            <span className="flex min-w-[14rem] items-center gap-1">
-              <span className="text-xs text-muted-foreground">{tr("Family")}</span>
-              {family}
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="whitespace-nowrap text-xs text-muted-foreground">{vatLabel}</span>
-              {vat}
-              {vatFigure}
-            </span>
-            {remove}
-          </div>
+        <td className="min-w-[14rem] px-3 py-2">
+          {charge}
+          {notes}
         </td>
+        <td className="px-2 py-2">{qty}</td>
+        <td className="num px-2 py-2 text-right text-muted-foreground">{costBeside ? cost : <span className={BESIDE_BOX}>{costed ? fig(l.unit_cost) : ""}</span>}</td>
+        <td className="px-2 py-2">{price}</td>
+        <td className="num px-2 py-2"><span className={BESIDE_BOX}>{shares ? "" : fig(f.price)}</span></td>
+        <td className={`${marginCls} py-2`}><span className={BESIDE_BOX}>{earns ? fig(f.margin) : ""}</span></td>
+        <td className="num px-2 py-2 text-muted-foreground"><span className={BESIDE_BOX}>{earns ? pct(f.percent) : ""}</span></td>
+        <td className="px-1 py-2">{details}</td>
       </tr>
+      {open ? (
+        <tr id={detailsId}>
+          <td colSpan={8} className="px-3 pb-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {costBeside ? null : (
+                <span className="flex items-center gap-1">
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">{tr("Unit Cost")}</span>
+                  {cost}
+                </span>
+              )}
+              <span className="flex items-center gap-1">
+                <span className="whitespace-nowrap text-xs text-muted-foreground">{vatLabel}</span>
+                {vat}
+                {vatFigure}
+              </span>
+              <span className="flex min-w-[14rem] items-center gap-1">
+                <span className="text-xs text-muted-foreground">{tr("Family")}</span>
+                {family}
+              </span>
+              {nature}
+              {remove}
+            </div>
+          </td>
+        </tr>
+      ) : null}
     </>
   );
 }
@@ -577,8 +725,9 @@ export function Totals({ lines, currency, taxCodes, ownCost = 0, large = false }
   ownCost?: number;
   large?: boolean;
 }) {
-  const f = figuresOf(lines, ownCost);
-  const vat = vatOf(lines, taxCodes);
+  const decimals = useDecimalsOf()(currency);
+  const f = figuresOf(lines, decimals, ownCost);
+  const vat = vatOf(lines, taxCodes, decimals);
   // Large is for reading across a desk; two on a phone, three on a laptop, so
   // an amount never breaks from its currency.
   const size = `whitespace-nowrap ${large ? "text-base sm:text-lg lg:text-2xl" : ""}`;
@@ -587,8 +736,8 @@ export function Totals({ lines, currency, taxCodes, ownCost = 0, large = false }
       <div className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${large ? "2xl:grid-cols-6" : "xl:grid-cols-6"}`}>
         <Stat label={tr("Cost")} value={<span className={size}>{money(f.cost, currency)}</span>} />
         <Stat label={tr("Price (HT)")} value={<span className={size}>{money(f.price, currency)}</span>} tone="accent" />
-        <Stat label={tr("Margin")} value={<span className={size}>{money(f.margin, currency)}</span>} tone={f.margin < 0 ? "bad" : "ok"} />
-        <Stat label={tr("Margin %")} value={<span className={size}>{pct(f.percent) || pct(0)}</span>} tone={f.margin < 0 ? "bad" : "ok"} />
+        <Stat label={tr("Margin")} value={<span className={size}>{money(f.margin, currency)}</span>} tone={f.margin < 0 ? "warn" : "ok"} />
+        <Stat label={tr("Margin %")} value={<span className={size}>{pct(f.percent) || pct(0)}</span>} tone={f.margin < 0 ? "warn" : "ok"} />
         <Stat label={tr("VAT")} value={<span className={size}>{money(vat, currency)}</span>} />
         <Stat label={tr("Total (TTC)")} value={<span className={size}>{money(round2(f.price + vat), currency)}</span>} />
       </div>
@@ -613,7 +762,7 @@ function FamilyFigures({ name, f, fig, total = false }: { name: string; f: Retur
       <th scope="row" className={`py-1.5 text-left ${total ? "" : "font-normal"}`}>{name}</th>
       <td className={cls}>{fig(f.cost)}</td>
       <td className={cls}>{fig(f.price)}</td>
-      <td className={`${cls} ${f.margin < 0 ? "text-bad" : ""}`}>{fig(f.margin)}</td>
+      <td className={`${cls} ${f.margin < 0 ? LOSS : ""}`}>{fig(f.margin)}</td>
       <td className={cls}>{pct(f.percent)}</td>
     </tr>
   );
@@ -630,9 +779,10 @@ export function MarginView({ lines, currency, taxCodes, familyOrder, ownCost = 0
   ownCosts?: OwnCost[] | null;
 }) {
   const registry = useFamilyRegistry();
-  const blocks = familyBlocks(lines, registry, familyOrder).map((b) => ({ name: headingLabel(b.heading), f: figuresOf(b.rows.map((r) => r.line)) }));
-  const all = figuresOf(lines, ownCost);
-  const rows = ownCost > 0 ? [...blocks, { name: tr("Our Own Costs, Not Billed"), f: figuresOf([], ownCost) }] : blocks;
+  const decimals = useDecimalsOf()(currency);
+  const blocks = familyBlocks(lines, registry, familyOrder).map((b) => ({ name: headingLabel(b.heading), f: figuresOf(b.rows.map((r) => r.line), decimals) }));
+  const all = figuresOf(lines, decimals, ownCost);
+  const rows = ownCost > 0 ? [...blocks, { name: tr("Our Own Costs, Not Billed"), f: figuresOf([], decimals, ownCost) }] : blocks;
   const wide = useMediaQuery("(min-width: 640px)", true);
   const fig = (v: unknown) => amount(v, currency);
   return (
@@ -683,13 +833,13 @@ export function MarginView({ lines, currency, taxCodes, familyOrder, ownCost = 0
             rows={[
               { label: tr("Cost"), value: all.cost, display: money(all.cost, currency), tone: "neutral" },
               { label: tr("Price"), value: all.price, display: money(all.price, currency), tone: "accent" },
-              { label: tr("Margin"), value: all.margin, display: money(all.margin, currency), tone: all.margin < 0 ? "bad" : "ok" },
+              { label: tr("Margin"), value: all.margin, display: money(all.margin, currency), tone: all.margin < 0 ? "warn" : "ok" },
             ]}
           />
           {blocks.length > 1 ? (
             <MeterGroup
               ariaLabel={tr("Margin of each family")}
-              rows={blocks.map((b) => ({ label: b.name, value: b.f.margin, display: `${money(b.f.margin, currency)}${b.f.percent === null ? "" : ` · ${pct(b.f.percent)}`}`, tone: b.f.margin < 0 ? "bad" : "ok" }))}
+              rows={blocks.map((b) => ({ label: b.name, value: b.f.margin, display: `${money(b.f.margin, currency)}${b.f.percent === null ? "" : ` · ${pct(b.f.percent)}`}`, tone: b.f.margin < 0 ? "warn" : "ok" }))}
             />
           ) : null}
         </section>

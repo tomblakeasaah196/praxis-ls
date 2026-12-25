@@ -33,6 +33,7 @@ import { Callout } from "@/components/ui/callout";
 import { useList, errMsg } from "@/lib/use-resource";
 import { dateDmy, money, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
@@ -190,7 +191,11 @@ export function DisburseForm({
       <form className="space-y-4" onSubmit={submit}>
         {paid > 0 && (
           <Callout tone="info">
-            {`${money(paid)} of ${money(requested)} has already been paid. ${money(outstanding)} is outstanding.`}
+            {tv("{{paid}} of {{requested}} has already been paid. {{outstanding}} is outstanding.", {
+              paid: money(paid),
+              requested: money(requested),
+              outstanding: money(outstanding),
+            })}
           </Callout>
         )}
         <div className="grid gap-4 lg:grid-cols-2">
@@ -382,18 +387,18 @@ export function JustifyForm({
       open
       size="wide"
       onClose={onClose}
-      title={self ? tr("Submit Justification") : tr("Justify cash request")}
+      title={self ? tr("Submit Justification") : tr("Justify payment request")}
       description={
         self
           ? tr("Say what each line actually spent. Finance checks it against your receipts before the advance is cleared; nothing is recorded until then.")
-          : "Records what was actually spent and retires the régie advance this request drew on."
+          : tr("Records what was actually spent and retires the régie advance this request drew on.")
       }
     >
       <form className="space-y-4" onSubmit={submit}>
         {unspent > 0 && (
           <Callout tone="warn">
             {tr(
-              "This leaves unspent cash on the advance. A fully justified advance must net to zero, so record the remainder as cash returned on the advance before justifying — otherwise the server will refuse.",
+              "This leaves unspent cash on the advance. Record the rest on the advance as returned cash first: an advance is cleared only when all of it is accounted for.",
             )}
           </Callout>
         )}
@@ -427,7 +432,7 @@ export function JustifyForm({
                         className="num ml-auto max-w-[10rem] text-right"
                         value={String(l.spent_amount ?? 0)}
                         onChange={(e) => setLine(i, Number(e.target.value))}
-                        aria-label={`${tr("Spent")} — ${l.label || i + 1}`}
+                        aria-label={lineField("Spent", l.label, i)}
                       />
                     </td>
                     {receipts && (

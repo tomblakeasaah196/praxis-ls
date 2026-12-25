@@ -54,7 +54,13 @@
  * waits on the person in charge and on the roles the company ticked to hear of
  * it, and each gets at most one message a scan, two a day.
  */
-const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals", "files"]);
+/*
+ * `mentions` is the fifth (owner, 25/12/2026: "bell and phone, email if named").
+ * A colleague typed the reader's name in a note and is waiting for them to read
+ * it. A note that names nobody is news to the people on the record: `notes`,
+ * which stays opt-in.
+ */
+const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals", "files", "mentions"]);
 
 /**
  * Does this category email by default, absent any preference from the user?

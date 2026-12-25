@@ -407,7 +407,7 @@ ligne facturable a besoin d'une règle Sale, sinon aucune facture ne peut la por
 Changer la **Direction** (« Nature ») d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
 numéro est libéré. Passer une ligne en **Overhead / Admin** (« Frais généraux / administration ») la retire des services qui la proposent, après
 confirmation aussi. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
-portent déjà la conservent. Si une nouvelle ligne d'une fiche de coût ou d'une facture la nomme encore,
+portent déjà la conservent. Si une nouvelle ligne d'une fiche de coût, d'un devis ou d'une facture la nomme encore,
 l'enregistrement est refusé et le message indique la ligne à utiliser à la place.
 
 #### Messages que vous pouvez voir

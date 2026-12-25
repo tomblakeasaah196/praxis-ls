@@ -311,6 +311,15 @@ async function accountsOn(client, trainingId) {
   return rows.map((r) => r.user_id);
 }
 
+/** Who hears of a note on the session: the trainer, the people booked, and everybody who wrote on it. */
+async function peopleOn(client, trainingId) {
+  const { rows } = await client.query(
+    `SELECT n.author_id AS user_id FROM training_note n WHERE n.training_id = $1`,
+    [trainingId],
+  );
+  return [...new Set([...(await accountsOn(client, trainingId)), ...rows.map((r) => r.user_id).filter(Boolean)])];
+}
+
 /** One person's own sessions, the next ones first: what My HR shows them. A
  *  named list of columns, never the row: the notes and the transcript belong to
  *  whoever ran it. */
@@ -341,5 +350,5 @@ module.exports = {
   insertAttendee, getAttendee, updateAttendee, deleteAttendee, listAttendees, findAttendee, presenceRows,
   insertNote, listNotes, appendTranscript,
   insertRequirement, getRequirement, updateRequirement, listRequirements,
-  complianceRows, expiringCertificates, accountsOf, accountsOn, mine,
+  complianceRows, expiringCertificates, accountsOf, accountsOn, peopleOn, mine,
 };

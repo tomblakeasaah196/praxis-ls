@@ -93,7 +93,7 @@ const LABEL: Record<Key, () => string> = {
   sectors: () => tr("Sectors"),
   areas_served: () => tr("Areas Served"),
   credentials: () => tr("Memberships and Credentials"),
-  leadership: () => tr("Leadership"),
+  leadership: () => trc("Leadership", "website"),
   not_offered: () => tr("What the Company Does Not Do"),
   contact: () => tr("Contact"),
   reviewed_on: () => tr("Last Reviewed"),

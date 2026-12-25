@@ -112,7 +112,7 @@ manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne
    |---|---|
    | **Employer Entity** (« Société employeur ») | La société qui l'emploie |
    | **Department** (« Département ») | Pris dans votre [organigramme](#people-organisation) |
-   | **Job Title** (« Intitulé du poste ») | Son poste, `Customs Declarant`. Les KPI de son évaluation en dépendent |
+   | **Job Title** (« Intitulé du poste ») | Son poste, `Customs Declarant`. Les indicateurs de son évaluation en dépendent |
    | **Contract Type** (« Type de contrat ») | **Permanent (CDI)**, **Fixed Term (CDD)**, **Internship** (« Stage »), **Agency Worker** (« Intérimaire »), **Consultant** ou **Temporary** (« Temporaire ») |
    | **Reports To** (« Rend compte à ») | Son responsable, qui décide en premier de ses congés |
    | **Start Date** (« Date de début ») | Son premier jour, `04/01/2027`. S'il est à venir, la personne reste **Pending** jusque-là |
@@ -591,7 +591,7 @@ Dans TEST, seul l'organigramme change. Ce que chacun peut voir et approuver se d
 
 - [My HR](#ws-my-hr) : ce que vos employés voient et font eux-mêmes.
 - [Utilisateurs](#ctl-users) : les accès, et ce que chacun peut faire.
-- [Évaluations](#hr-appraisals) : les KPI et les évaluations, qui suivent l'intitulé du poste.
+- [Évaluations](#hr-appraisals) : les indicateurs et les évaluations, qui suivent l'intitulé du poste.
 
 ```legend people-employees
 1: Ajoute une personne

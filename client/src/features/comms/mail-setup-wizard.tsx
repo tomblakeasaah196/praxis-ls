@@ -16,7 +16,8 @@
  * fix list the rest of the mail surfaces show.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trx, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Modal, Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,16 @@ const STEPS = [
   },
 ] as const;
 type StepId = (typeof STEPS)[number]["id"];
+
+/** The sections Praxis names itself; one a company typed is shown as typed. */
+const SECTION_NAME: Record<string, string> = {
+  default: "Default",
+  finance: "Finance",
+  BILLING: "Billing",
+  DOCUMENTS: "Documents",
+  NOTIFICATIONS: "Notifications",
+  SUPPORT: "Support",
+};
 
 /* Copyable record value — the thing the operator pastes into DNS. */
 function CopyRow({ value }: { value: string }) {
@@ -115,10 +126,10 @@ function DnsRow({
         {check.ok === true && check.record && <CopyRow value={check.record} />}
         {check.ok === true && check.selector && (
           <div>
-            {tr("Selector:")} <span className="num">{check.selector}</span>
+            {trx("Selector: {{selector}}", { selector: <span className="num">{check.selector}</span> })}
           </div>
         )}
-        {check.ok === true && check.note && <div>{check.note}</div>}
+        {check.ok === true && check.note && <div>{serverWords(check.note)}</div>}
         {check.ok === false && check.suggest && check.suggest.length > 0 && (
           <div className="space-y-1">
             <div className="text-foreground">
@@ -129,7 +140,7 @@ function DnsRow({
             ))}
           </div>
         )}
-        {check.hint && <div>{check.hint}</div>}
+        {check.hint && <div>{serverWords(check.hint)}</div>}
         {check.ok === null && (
           <div className="pt-1 text-foreground">
             <Checkbox
@@ -316,7 +327,7 @@ export function MailSetupWizard({
       {/* Step chips + progress */}
       {!summary && (
         <div className="mb-4">
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {STEPS.map((s, i) => {
               const done = passed[s.id];
               const current = i === step;
@@ -329,7 +340,7 @@ export function MailSetupWizard({
                   onClick={() => setStep(i)}
                   aria-current={current ? "step" : undefined}
                   className={cn(
-                    "flex flex-1 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[11px] leading-tight transition-colors",
+                    "flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[11px] leading-tight transition-colors",
                     current
                       ? "border-primary bg-primary/10 text-foreground"
                       : done
@@ -352,7 +363,7 @@ export function MailSetupWizard({
                   </span>
                   <span className="min-w-0">
                     <span className="block font-medium">{tr(s.title)}</span>
-                    <span className="block truncate text-muted-foreground">
+                    <span className="line-clamp-2 text-muted-foreground">
                       {tr(s.sub)}
                     </span>
                   </span>
@@ -384,7 +395,7 @@ export function MailSetupWizard({
                       {s.from_address}
                     </div>
                     <div className="micro">
-                      {s.purpose}
+                      {SECTION_NAME[s.purpose] ? tr(SECTION_NAME[s.purpose]) : s.purpose}
                       {s.from_name ? ` · ${s.from_name}` : ""}
                     </div>
                   </div>
@@ -502,14 +513,14 @@ export function MailSetupWizard({
             {tr("Send it to an inbox you can check.")}
           </p>
           {mayTest && (
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[13rem] flex-1">
               <Field label={tr("Send the Test To")} required>
                 <Input
                   type="email"
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
-                  placeholder="you@company.cm"
+                  placeholder={tr("you@yourcompany.cm")}
                 />
               </Field>
             </div>
@@ -629,14 +640,14 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
             type="email"
             value={f.from}
             onChange={(e) => setF((s) => ({ ...s, from: e.target.value }))}
-            placeholder="billing@yourco.cm"
+            placeholder={tr("billing@yourco.cm")}
           />
         </Field>
         <Field label={tr("From Name")} required>
           <Input
             value={f.name}
             onChange={(e) => setF((s) => ({ ...s, name: e.target.value }))}
-            placeholder="YourCo Billing"
+            placeholder={tr("YourCo Billing")}
           />
         </Field>
       </div>

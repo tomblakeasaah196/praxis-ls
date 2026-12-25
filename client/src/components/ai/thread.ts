@@ -45,7 +45,10 @@ import {
 } from "@/lib/ai-api";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
+import { tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { reportClientError } from "@/lib/error-reporting";
+import { answerWords, doneNote, isOwnPrompt } from "./words";
 import type { AiMode } from "./context";
 import type { AskScreen } from "@/lib/ai-api";
 
@@ -151,7 +154,7 @@ export type UseAiThread = {
  */
 function confirmFailText(e: unknown): string {
   if (e instanceof ApiError && e.status === 422 && e.fields && Object.keys(e.fields).length) {
-    return "Some values need fixing. I have marked them on the card.";
+    return tr("Some values need fixing. I have marked them on the card.");
   }
   return errMsg(e);
 }
@@ -213,12 +216,12 @@ export function useAiThread(
         // stored before the migration, and the renderers test presence.
         let asked: string | undefined;
         setTurns(
-          (h.messages || []).map((m) => {
+          (h.messages || []).filter((m) => !(m.role === "user" && isOwnPrompt(m.content))).map((m) => {
             if (m.role === "user") asked = m.content;
             return {
               id: m.ai_message_id || nextId(),
               role: m.role === "user" ? "user" : "assistant",
-              text: m.content,
+              text: m.role === "assistant" ? (doneNote(m.content) ?? answerWords(m.content)) : m.content,
               sources: m.sources ?? undefined,
               trace: m.trace ?? undefined,
               visuals: m.visuals ?? undefined,
@@ -245,7 +248,7 @@ export function useAiThread(
             {
               id: nextId(),
               role: "assistant",
-              text: `Could not open that conversation. ${errMsg(e)}`,
+              text: tv("Could not open that conversation. {{reason}}", { reason: errMsg(e) }),
               failed: true,
             },
           ]);
@@ -366,7 +369,7 @@ export function useAiThread(
               );
             } else if (event.type === "answer") {
               accText = event.text || accText;
-              const snap = accText;
+              const snap = answerWords(accText);
               setTurns((t) =>
                 t.map((x) =>
                   x.id === assistantTurnId
@@ -435,7 +438,7 @@ export function useAiThread(
                     x.id === assistantTurnId
                       ? {
                           ...x,
-                          text: accText || why.message,
+                          text: answerWords(accText) || why.message,
                           failed: true,
                           failureKind: why.kind,
                         }
@@ -448,7 +451,7 @@ export function useAiThread(
                   x.id === assistantTurnId
                     ? {
                         ...x,
-                        text: event.message,
+                        text: serverWords(event.message),
                         failed: true,
                         failureKind: "transient",
                       }
@@ -696,6 +699,16 @@ export function useAiThread(
  * here rather than trusting the arrival order is what keeps a locally-patched
  * row (a pin the user just pressed) in the right place without a refetch.
  */
+/** The headings of the list, in English: the rail draws them with `trc(heading, "conversations")`. */
+const WHEN = [
+  { label: "Today", days: 1 },
+  { label: "Yesterday", days: 2 },
+  { label: "Previous 7 Days", days: 7 },
+  { label: "Previous 30 Days", days: 30 },
+  { label: "Older", days: Infinity },
+];
+const PINNED = { label: "Pinned" };
+
 export function groupConversations(
   list: AiConversationMeta[],
 ): { heading: string; items: AiConversationMeta[] }[] {
@@ -707,29 +720,19 @@ export function groupConversations(
     .filter((c) => c.pinned_at != null)
     .sort((a, b) => at(b.pinned_at) - at(a.pinned_at));
 
-  const buckets: {
-    heading: string;
-    max: number;
-    items: AiConversationMeta[];
-  }[] = [
-    { heading: "Today", max: DAY, items: [] },
-    { heading: "Yesterday", max: 2 * DAY, items: [] },
-    { heading: "Previous 7 Days", max: 7 * DAY, items: [] },
-    { heading: "Previous 30 Days", max: 30 * DAY, items: [] },
-    { heading: "Older", max: Infinity, items: [] },
-  ];
+  const buckets = WHEN.map((b) => ({ ...b, items: [] as AiConversationMeta[] }));
   for (const c of list
     .filter((c) => c.pinned_at == null)
     .sort((a, b) => at(b.last_at) - at(a.last_at))) {
     const age = now - at(c.last_at);
     (
-      buckets.find((b) => age < b.max) ?? buckets[buckets.length - 1]
+      buckets.find((b) => age < b.days * DAY) ?? buckets[buckets.length - 1]
     ).items.push(c);
   }
   return [
-    ...(pinned.length ? [{ heading: "Pinned", items: pinned }] : []),
+    ...(pinned.length ? [{ heading: PINNED.label, items: pinned }] : []),
     ...buckets
       .filter((b) => b.items.length)
-      .map(({ heading, items }) => ({ heading, items })),
+      .map(({ label, items }) => ({ heading: label, items })),
   ];
 }

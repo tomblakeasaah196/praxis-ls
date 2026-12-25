@@ -21,7 +21,7 @@
  */
 import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import type { QuotationFamilyMode, QuotationLanguage } from "@shared";
+import type { QuotationLanguage } from "@shared";
 import { lineMoney, quotation as shared, transitionActions } from "@praxis/shared";
 import { tr, trc, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
@@ -32,6 +32,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Field, Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { Tabs } from "@/components/ui/tabs";
 import { MoreMenu } from "@/components/ui/more-menu";
@@ -47,6 +48,8 @@ import { HubCrumb } from "@/components/tabbed-hub";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
+import { useFamilyRegistry } from "@/lib/client-families-state";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { chargeRefusal } from "@/lib/charge-refusal";
 import { errMsg } from "@/lib/use-resource";
@@ -63,14 +66,17 @@ import {
   submitQuotationForApproval,
   updateQuotation,
   withdrawQuotationApproval,
+  type FromCostingPreview,
   type Quotation,
   type QuotationPatch,
 } from "@/lib/quotation-api";
+import { headingLabel, resolveHeading } from "@/lib/client-headings";
 import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
-import { cleanLines, linesAtCost, partyName, toQLine, useCopy, type QLine } from "./quotation-model";
+import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
+import { importLines, type Sheet } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
@@ -88,8 +94,18 @@ export function QuotationEditorPage() {
   return <QuotationEditor key={quotationId} id={quotationId} />;
 }
 
-const billingOf = (q: Quotation): Record<string, QuotationFamilyMode> =>
-  q.family_billing && typeof q.family_billing === "object" ? { ...q.family_billing } : {};
+const EMPTY_SHEET: Sheet = { lines: [], familyOrder: null, billing: {}, prices: {} };
+
+/** The stored quotation as the worksheet holds it. */
+const sheetOf = (q: Quotation, decimals: number): Sheet => ({
+  lines: (q.lines || []).map((l) => toQLine(l, decimals)),
+  familyOrder: Array.isArray(q.family_order) && q.family_order.length ? q.family_order : null,
+  billing: { ...q.family_billing },
+  prices: { ...q.family_prices },
+});
+
+/** What the worksheet saves, and Preview shows before it is saved. */
+const bodyOf = (s: Sheet) => ({ lines: cleanLines(s.lines), family_order: s.familyOrder, family_billing: s.billing, family_prices: s.prices });
 
 function QuotationEditor({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -99,19 +115,22 @@ function QuotationEditor({ id }: { id: string }) {
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const copy = useCopy();
+  const decimalsOf = useDecimalsOf();
+  // Read when a quotation arrives: the currency table arriving later loads nothing again.
+  const decimalsRef = React.useRef(decimalsOf);
+  decimalsRef.current = decimalsOf;
 
   const [q, setQ] = React.useState<Quotation | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [stored, setLines] = React.useState<QLine[]>([]);
-  const [familyOrder, setFamilyOrder] = React.useState<string[] | null>(null);
-  const [billing, setBilling] = React.useState<Record<string, QuotationFamilyMode>>({});
+  const [stored, setSheet] = React.useState<Sheet>(EMPTY_SHEET);
+  const registry = useFamilyRegistry();
   const [dirty, setDirty] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("worksheet");
   const [dialog, setDialog] = React.useState<DialogKind>(null);
   const [saving, setSaving] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const chain = React.useRef<Promise<void>>(Promise.resolve());
+  const chain = React.useRef<Promise<unknown>>(Promise.resolve());
 
   const status = q?.status || "DRAFT";
   const pending = q?.approval_state === "PENDING";
@@ -119,16 +138,15 @@ function QuotationEditor({ id }: { id: string }) {
   const tax = useSalesTaxCodes(Boolean(q));
   // A draft from before a charge paid for the client was locked at its cost is
   // shown, and saved, at that cost (QUO-04). A sent quotation stays as sent.
-  const lines = React.useMemo(() => (editable ? linesAtCost(stored) : stored), [editable, stored]);
-  const setBack = editable ? stored.filter(lineMoney.pricedOffCost) : [];
+  const sheet = React.useMemo(() => (editable ? { ...stored, lines: linesAtCost(stored.lines) } : stored), [editable, stored]);
+  const { lines, familyOrder } = sheet;
+  const setBack = editable ? stored.lines.filter(lineMoney.pricedOffCost) : [];
   const toSave = dirty || setBack.length > 0;
 
   /** Take the stored quotation as the truth: lines, families and how each prints. */
   const adopt = React.useCallback((next: Quotation) => {
     setQ(next);
-    setLines((next.lines || []).map(toQLine));
-    setFamilyOrder(Array.isArray(next.family_order) && next.family_order.length ? next.family_order : null);
-    setBilling(billingOf(next));
+    setSheet(sheetOf(next, decimalsRef.current(next.currency)));
     setDirty(false);
   }, []);
 
@@ -147,10 +165,9 @@ function QuotationEditor({ id }: { id: string }) {
   // The worksheet is saved by a button, so typed lines are kept in this browser
   // until then, and leaving asks first (E2E-51, the costing sheet's twin).
   const unsaved = editable && dirty;
-  const draftValues = React.useMemo(() => ({ lines, familyOrder, billing }), [lines, familyOrder, billing]);
   const draft = useFormDraft({
     key: `quotation:${id}`,
-    values: draftValues,
+    values: sheet,
     label: q?.doc_number || tr("Quotation"),
     enabled: Boolean(q) && editable,
     changed: unsaved,
@@ -175,13 +192,16 @@ function QuotationEditor({ id }: { id: string }) {
             dropDraft();
           } else setQ(out);
           setSaving("saved");
+          return true;
         } catch (e) {
           setSaving("error");
           setSaveError(chargeRefusal(e));
+          return false;
         }
       };
-      chain.current = chain.current.then(run, run);
-      return chain.current;
+      const saved = chain.current.then(run, run);
+      chain.current = saved;
+      return saved;
     },
     [id, adopt, dropDraft],
   );
@@ -200,7 +220,6 @@ function QuotationEditor({ id }: { id: string }) {
   const language = (q.language === "FR" ? "FR" : "EN") as Lang;
   const stamp = `${q.updated_at || ""}|${q.total_ttc}|${status}`;
   const superseded = Boolean(q.superseded_at);
-  const markDirty = () => setDirty(true);
 
   async function act(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -215,12 +234,24 @@ function QuotationEditor({ id }: { id: string }) {
     }
   }
 
+  /** The same figures in another currency: said, because the total looks like another price. */
+  async function onCurrency(currency: string) {
+    if (!(await save({ currency }))) return;
+    toast.info(
+      Object.keys(sheet.prices).length > 0
+        ? tv("Now in {{currency}}. Every figure stays as you typed it, family prices included. Nothing was converted.", { currency })
+        : tv("Now in {{currency}}. Every figure stays as you typed it. Nothing was converted.", { currency }),
+    );
+  }
+
   async function onSubmitForApproval() {
     if (!q) return;
     // Asked of the lines the server will hold: an empty one at the end is not a charge.
     const kept = cleanLines(lines);
-    if (toSave) await save({ lines: kept, family_order: familyOrder, family_billing: billing });
-    const figures = shared.figuresOf(kept, { ownCost: q.own_cost_total });
+    if (toSave && !(await save(bodyOf(sheet)))) return;
+    // A line of a family sold at one price comes to its share, not to its price for one.
+    const shares = lines.filter((l) => l.label.trim());
+    const figures = shared.figuresOf(kept.map((l, i) => ({ ...l, line_ht: shares[i].line_ht })), { ownCost: q.own_cost_total, decimals: decimalsOf(ccy) });
     if (shared.needsLossReason(figures)) {
       // At or below cost (owner, 23/12/2026): the approver must know it was meant.
       const reason = await prompt({
@@ -333,6 +364,12 @@ function QuotationEditor({ id }: { id: string }) {
     }
   }
 
+  /** The worksheet with a costing's lines in the place of its own, the prices typed for its families kept where they can be. */
+  const imported = (p: FromCostingPreview) => {
+    const decimals = decimalsOf(ccy);
+    return importLines(sheet, p.lines.map((l) => toQLine(l, decimals)), { registry, taxCodes: tax.codes, decimals });
+  };
+
   const answerable = status === "SENT" && !superseded;
   const approved = q.approval_state === "APPROVED";
   let primary: React.ReactNode = null;
@@ -386,6 +423,13 @@ function QuotationEditor({ id }: { id: string }) {
       ) : null}
     </MoreMenu>
   );
+
+  // Why the language cannot change, said beside the switch: it is never dead without a reason.
+  const languageLock =
+    editable ? null
+    : status !== "DRAFT" ? tr("The language is fixed once the quotation is sent.")
+    : pending ? tr("The language is fixed while the quotation waits for approval.")
+    : tr("Your role can read this quotation but not change its language.");
 
   const clientLanguage = q.client_language === "FR" || q.client_language === "EN" ? q.client_language : null;
 
@@ -444,6 +488,37 @@ function QuotationEditor({ id }: { id: string }) {
 
   const worksheet = (
     <div className="space-y-4">
+      {/* The prices first: the rest starts filled in, and a first quotation rarely changes it (QUO-06). */}
+      <section className="lux-card space-y-3 p-4" aria-labelledby="q-lines">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="q-lines" className="text-base font-semibold">{tr("Worksheet")}</h2>
+          {editable ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setDialog("import")}>
+                {tr("Import From Costing")}
+              </Button>
+              <Button size="sm" disabled={!toSave} onClick={() => void save(bodyOf(sheet))}>
+                {tr("Save Worksheet")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        <Worksheet
+          sheet={sheet}
+          onSheet={(change) => {
+            setSheet(change);
+            setDirty(true);
+          }}
+          registry={registry}
+          currency={ccy}
+          readOnly={!editable}
+          taxCodes={tax.codes}
+          taxCodesDegraded={tax.degraded}
+          companyVat={q.sales_vat}
+        />
+        <Totals lines={lines} currency={ccy} taxCodes={tax.codes} ownCost={Number(q.own_cost_total) || 0} />
+      </section>
+
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-details">
         <h2 id="q-details" className="text-base font-semibold">{tr("Details")}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -471,7 +546,7 @@ function QuotationEditor({ id }: { id: string }) {
             />
           </Field>
           <Field label={tr("Currency")}>
-            <Input defaultValue={ccy} readOnly={!editable} maxLength={3} onBlur={(e) => editable && e.target.value.trim().toUpperCase() !== ccy && void save({ currency: e.target.value.trim().toUpperCase() })} />
+            <Input defaultValue={ccy} readOnly={!editable} maxLength={3} onBlur={(e) => editable && e.target.value.trim().toUpperCase() !== ccy && void onCurrency(e.target.value.trim().toUpperCase())} />
           </Field>
           <Field label={tr("Quote Model")}>
             <Select value={q.quote_model || "HT_ON_TOP"} disabled={!editable} onChange={(e) => void save({ quote_model: e.target.value as "HT_ON_TOP" | "TTC" })}>
@@ -480,45 +555,6 @@ function QuotationEditor({ id }: { id: string }) {
             </Select>
           </Field>
         </div>
-      </section>
-
-      <section className="lux-card space-y-3 p-4" aria-labelledby="q-lines">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="q-lines" className="text-base font-semibold">{tr("Worksheet")}</h2>
-          {editable ? (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => setDialog("import")}>
-                {tr("Import From Costing")}
-              </Button>
-              <Button size="sm" disabled={!toSave} onClick={() => void save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing })}>
-                {tr("Save Worksheet")}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        <Worksheet
-          lines={lines}
-          onChange={(next) => {
-            setLines(next);
-            markDirty();
-          }}
-          currency={ccy}
-          readOnly={!editable}
-          familyOrder={familyOrder}
-          onFamilyOrder={(o) => {
-            setFamilyOrder(o);
-            markDirty();
-          }}
-          billing={billing}
-          onBilling={(b) => {
-            setBilling(b);
-            markDirty();
-          }}
-          taxCodes={tax.codes}
-          taxCodesDegraded={tax.degraded}
-          companyVat={q.sales_vat}
-        />
-        <Totals lines={lines} currency={ccy} taxCodes={tax.codes} ownCost={Number(q.own_cost_total) || 0} />
       </section>
 
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-notes">
@@ -554,9 +590,21 @@ function QuotationEditor({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>
             {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
-            <Segmented label={tr("Language")} value={language as QuotationLanguage} options={LANGUAGE_OPTIONS} onChange={(v) => editable && void save({ language: v })} />
-            {primary}
-            {menu}
+            <div className="flex items-center gap-1">
+              {/* Locked, the language it is in stays readable and the other one is greyed. */}
+              <Segmented
+                label={tr("Language")}
+                value={language as QuotationLanguage}
+                options={languageLock ? LANGUAGE_OPTIONS.map((o) => ({ ...o, disabled: o.value !== language })) : LANGUAGE_OPTIONS}
+                onChange={(v) => editable && void save({ language: v })}
+              />
+              {languageLock ? <InfoHint label={tr("About the language")}>{languageLock}</InfoHint> : null}
+            </div>
+            {/* One piece: on a phone the menu never falls to a line of its own. */}
+            <div className="flex items-center gap-2">
+              {primary}
+              {menu}
+            </div>
           </div>
         }
       />
@@ -594,9 +642,8 @@ function QuotationEditor({ id }: { id: string }) {
             onRestore={() => {
               const v = draft.restore();
               if (!v) return;
-              setLines(v.lines);
-              setFamilyOrder(v.familyOrder ?? null);
-              setBilling(v.billing || {});
+              // One kept before families had a price names none.
+              setSheet({ ...EMPTY_SHEET, ...v });
               setDirty(true);
               setTab("worksheet");
             }}
@@ -619,8 +666,8 @@ function QuotationEditor({ id }: { id: string }) {
             content:
               tab === "preview" ? (
                 <div className="space-y-2">
-                  {toSave ? <p className="text-sm text-muted-foreground">{tr("The preview shows the saved quotation. Save the worksheet to see your changes.")}</p> : null}
-                  <QuotationPreview id={id} language={language} stamp={stamp} />
+                  {toSave ? <p className="text-sm text-muted-foreground">{tr("Your changes are shown here and not saved yet.")}</p> : null}
+                  <QuotationPreview id={id} language={language} stamp={stamp} unsaved={toSave ? bodyOf(sheet) : null} />
                 </div>
               ) : null,
           },
@@ -642,15 +689,17 @@ function QuotationEditor({ id }: { id: string }) {
       <ImportCostingDialog
         open={dialog === "import"}
         onClose={() => setDialog(null)}
+        prices={(p) => {
+          const { kept, cleared } = imported(p);
+          const name = (key: string) => {
+            const heading = [...lines, ...p.lines].map((l) => resolveHeading(l, registry)).find((h) => h.key === key);
+            return heading ? headingLabel(heading) : key;
+          };
+          return { kept: kept.map(name), cleared: cleared.map(name) };
+        }}
         onImport={(p) => {
           setDialog(null);
-          void save({
-            lines: cleanLines(p.lines.map(toQLine)),
-            costing_id: p.costing.costing_id,
-            margin_percent: null,
-            family_order: familyOrder,
-            family_billing: billing,
-          });
+          void save({ ...bodyOf(imported(p).sheet), costing_id: p.costing.costing_id, margin_percent: null });
         }}
       />
       {confirmDialog}

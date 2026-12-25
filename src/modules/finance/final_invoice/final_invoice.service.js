@@ -9,11 +9,11 @@
  */
 "use strict";
 
-const { lineMoney } = require("@praxis/shared");
+const { lineMoney, rounding: { round } } = require("@praxis/shared");
 const repo = require("./final_invoice.repo");
 const reconciliation = require("../../costing/dossier_reconciliation/dossier_reconciliation.service");
 const events = require("./final_invoice.events");
-const { reconcileAgainstQuotation } = require("./final_invoice.rules");
+const { reconcileAgainstQuotation, missingTaxNumber } = require("./final_invoice.rules");
 const { getRule } = require("../../../shared/config/settings");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -29,10 +29,9 @@ const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../../shared/finance/billed-charges");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 
 const ref = (id) => "invoice:" + id;
-
-const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 /**
  * The heading every client's account hangs from. The figures of an invoice are
@@ -143,7 +142,7 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
   }
 
   const quoted = await repo.quotationLinesFor(client, quotation.quotation_id);
-  const { ok, violations } = reconcileAgainstQuotation(lines, quoted, { tolerance: policy.tolerance });
+  const { ok, violations } = reconcileAgainstQuotation(lines, quoted, { tolerance: policy.tolerance, decimals: await decimalsOf(client, quotation.currency) });
   if (!ok) {
     throw new AppError(
       "NOT_PRICED_BY_QUOTATION",
@@ -184,6 +183,24 @@ async function checkedLines(client, { dossierId, lines, refuse = true, had = nul
 }
 
 /**
+ * The amount a line keeps when it is saved again as it was. In a family the
+ * client accepted at one price, a line is billed at its exact share
+ * (`agreed_ht`, from `quotation.convertToInvoice`: no request can send it), and
+ * the price for one beside it has two decimals. Worked out again from that
+ * price, 12,500 of them would come to another total than the one accepted. A
+ * line whose quantity, price or nature changed is worked out like any other.
+ */
+function amountsAgreed(saved) {
+  const same = (money) => [Number(money.qty), round(money.unit_price, 2), money.is_disbursement === true, Number(money.supplier_vat_amount) || 0].join("|");
+  const left = new Map();
+  for (const l of saved) {
+    const key = `${l.dictionary_item_id}|${l.container_type_ref_id || ""}|${same(l)}`;
+    left.set(key, [...(left.get(key) || []), l.line_ht]);
+  }
+  return (ln, money) => (left.get(`${ln.dictionary_item_id}|${ln.container_type_ref_id || ""}|${same(money)}`) || []).shift() ?? null;
+}
+
+/**
  * §2.2 — qty and unit price are preserved, and the extension is OURS.
  *
  * This used to hardcode `qty: 1` and write the caller's `amount` into
@@ -195,7 +212,8 @@ async function checkedLines(client, { dossierId, lines, refuse = true, had = nul
  * A charge passed on also carries the supplier's VAT for the whole line (15775):
  * the client is billed what we really pay.
  *
- * `line_ht` is now computed here rather than taken from the payload. A caller
+ * `line_ht` is whole in the invoice's currency (E2E-83), and is computed here
+ * rather than taken from the payload (`amountsAgreed` is the one exception). A caller
  * that can state the total independently of qty × price is a caller that can
  * state a total which does not equal qty × price, and the printed document
  * would then contradict its own arithmetic.
@@ -204,20 +222,24 @@ async function checkedLines(client, { dossierId, lines, refuse = true, had = nul
  * TVA 0.00 on that invoice: `determination.resolve` (:143) only taxes a line
  * whose rule names a tax code and which is not a disbursement.
  */
-async function replaceLines(client, invoiceId, lines) {
-  await repo.deleteLines(client, invoiceId);
+async function replaceLines(client, invoice, lines) {
+  const decimals = await decimalsOf(client, invoice.currency);
+  const agreed = amountsAgreed(await repo.listLines(client, invoice.invoice_id));
+  await repo.deleteLines(client, invoice.invoice_id);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
-    // The deprecated `amount` form means one unit at that price.
-    const qty = ln.unit_price !== undefined ? Number(ln.qty ?? 1) : 1;
-    const unitPrice = ln.unit_price !== undefined ? Number(ln.unit_price) : Number(ln.amount);
     const isDisbursement = ln.is_disbursement === true;
     const vat = ln.supplier_vat_amount;
-    const supplierVat = isDisbursement && vat !== null && vat !== undefined ? lineMoney.supplierVatOf(ln) : null;
+    const money = {
+      // The deprecated `amount` form means one unit at that price.
+      qty: ln.unit_price !== undefined ? Number(ln.qty ?? 1) : 1,
+      unit_price: round(ln.unit_price !== undefined ? ln.unit_price : ln.amount, 2),
+      is_disbursement: isDisbursement,
+      supplier_vat_amount: isDisbursement && vat !== null && vat !== undefined ? lineMoney.supplierVatOf(ln, decimals) : null,
+    };
     await repo.insertLine(client, {
-      invoice_id: invoiceId, dictionary_item_id: ln.dictionary_item_id,
-      label: ln.label || "Line", qty, unit_price: unitPrice, is_disbursement: isDisbursement,
-      supplier_vat_amount: supplierVat,
+      invoice_id: invoice.invoice_id, dictionary_item_id: ln.dictionary_item_id,
+      label: ln.label || "Line", ...money,
       // Never on a disbursement: the DB CHECK and the ledger trigger both
       // refuse that pair, and a 422 from the schema is the first line of
       // defence — this is the second, for callers that bypass it.
@@ -227,7 +249,7 @@ async function replaceLines(client, invoiceId, lines) {
       container_type_ref_id: ln.container_type_ref_id || null,
       // 14130: the family this line prints under; null = the catalogue's.
       client_heading: ln.client_heading && String(ln.client_heading).trim() ? String(ln.client_heading).trim() : null,
-      line_ht: lineMoney.lineAmount({ qty, unit_price: unitPrice, is_disbursement: isDisbursement, supplier_vat_amount: supplierVat }),
+      line_ht: lineMoney.lineAmount({ ...money, line_ht: ln.agreed_ht ?? agreed(ln, money) }, decimals),
       line_no: i + 1,
     });
   }
@@ -296,7 +318,7 @@ async function createDraftCore(client, opts) {
     status: "DRAFT", issued_by: await resolveActorId(client, actor.user_id),
     pricing_override_reason: overrideReason,
   });
-  if (lines.length) await replaceLines(client, invoice.invoice_id, lines);
+  if (lines.length) await replaceLines(client, invoice, lines);
   await audit(client, { actorUserId: actor.user_id || null, action: events.DRAFTED, moduleKey: events.MODULE, entityRef: ref(invoice.invoice_id), after: invoice });
   return get(client, invoice.invoice_id);
 }
@@ -332,7 +354,7 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
     // that touches nothing else must not silently clear the recorded reason.
     if (Array.isArray(lines)) fields.pricing_override_reason = overrideReason;
     if (Object.keys(fields).length) await repo.updateInvoice(client, invoiceId, fields);
-    if (Array.isArray(lines)) await replaceLines(client, invoiceId, lines);
+    if (Array.isArray(lines)) await replaceLines(client, inv, lines);
     await client.query("COMMIT");
     return get(client, invoiceId);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -356,12 +378,13 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
   const lineRows = await checkedLines(client, { dossierId: inv.dossier_id, lines: saved });
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
   await journalEntry.openPeriodFor(client, { entityId: inv.entity_id, entryDate });
+  const noTaxNumber = await taxNumberMissing(client, inv);
 
   await client.query("BEGIN");
   try {
     // DN-05: a second submit of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", invoiceId, ["DRAFT"], "This invoice has already been submitted.");
-    if (lineRows.some((l, i) => l.is_disbursement !== saved[i].is_disbursement)) await replaceLines(client, invoiceId, lineRows);
+    if (lineRows.some((l, i) => l.is_disbursement !== saved[i].is_disbursement)) await replaceLines(client, inv, lineRows);
     await repo.updateInvoice(client, invoiceId, { status: "SUBMITTED_FOR_APPROVAL", issued_on: entryDate });
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate, lines: econLines });
     await assertPostable(client, inv, determined.lines);
@@ -370,9 +393,13 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
     let posted = null;
     if (started.autoApproved) posted = await postCore(client, { invoice: inv, econLines, entryDate, sourceDocRef, actor, ip });
     await client.query("COMMIT");
-    return { invoice: await get(client, invoiceId), approval: started, posted };
+    return { invoice: await get(client, invoiceId), approval: started, posted, tax_number_missing: noTaxNumber };
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
+
+/** The client billed without a NIU, said before the invoice is submitted and to whoever submits it (E2E-84). */
+const taxNumberMissing = async (client, inv) =>
+  missingTaxNumber(await repo.clientTaxNumber(client, { clientId: inv.client_id, entityId: inv.entity_id }));
 
 /**
  * What this invoice deducts of the client's advances, up to `total`. ONE rule
@@ -415,7 +442,7 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
     for (const alloc of advanceApplied.allocations) {
       const { entry_id: entryId } = advances.find((a) => a.advance_id === alloc.advance_id);
       const account = await partyAccounting.settlingAccount(client, { kind: "client", partyId: invoice.client_id, entryId, mirror: "ADVANCE" });
-      left.set(account, round2((left.get(account) || 0) + alloc.amount));
+      left.set(account, round((left.get(account) || 0) + alloc.amount, 2));
     }
     await journalEntry.buildAndInsert(client, {
       journalCode: "OD", entityId: invoice.entity_id, entryDate,
@@ -538,6 +565,7 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
     totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
     line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed,
     books: await journalEntry.dayNotOpen(client, { entityId: inv.entity_id, entryDate: at }),
+    tax_number_missing: await taxNumberMissing(client, inv),
   };
 }
 
