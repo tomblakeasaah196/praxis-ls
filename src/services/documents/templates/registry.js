@@ -12,6 +12,7 @@ const { rounding } = require("@praxis/shared");
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
 const { withVat, vatRows } = require("./vat-amounts");
+const { partsOf, rowsReaching } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
@@ -74,26 +75,28 @@ function displayLines(lines = []) {
 
 /**
  * The priced table and what its total is made of, from one reading of the lines
- * so they agree: `table` is the line table, `vat` one row for each rate
- * charged, `made` everything above the grand total of a paper a client reads
- * (client-totals.js). The VAT column goes when the document does not know each
- * line's VAT (vat-amounts.js).
+ * so they agree and add up (printed-amounts.js): `table` is the line table,
+ * `subtotal` the total before VAT, `vat` one row for each rate charged, `made`
+ * everything above the grand total of a paper a client reads (client-totals.js).
+ * The VAT column goes when the document does not know each line's VAT
+ * (vat-amounts.js).
  */
 function pricedLines(data, ccy, cfg, { grouped = false } = {}) {
   const t = data.totals || {};
-  const total = data.totals ? t.vat_total : null;
   const decimals = k.decimalsOf(ccy, cfg);
   const inMoney = (rows) => rows.map((r) => [r.label, k.money(r.amount, ccy, cfg)]);
-  const known = withVat(data.lines, { total, decimals });
+  const p = partsOf(data.lines, { services: t.service_ht, passedOn: t.disbursement_total, vat: t.vat_total, total: t.total_ttc }, decimals);
+  const known = withVat(data.lines, { total: p.vat, decimals });
   const lines = displayLines(known || data.lines);
   // `grouped`: one printed line per client heading (14130, QUO-02). The data,
   // and the signature over it, stays the detailed lines. `family_order`
   // (meeting 6, G2) is the order this document chose; absent, the registry's.
   const shown = grouped ? groupLines(lines, cfg.language, data.client_headings, data.family_order) : lines;
   return {
-    table: k.lineTable(known ? LINE_COLS : LINE_COLS.filter((c) => c.key !== "tax"), fmtLines(shown, ccy, cfg), cfg),
-    vat: inMoney(vatRows(known, total, { decimals })),
-    made: inMoney(madeOf({ lines: known || data.lines, services: t.service_ht, passedOn: t.disbursement_total, vatTotal: total, decimals })),
+    table: k.lineTable(known ? LINE_COLS : LINE_COLS.filter((c) => c.key !== "tax"), fmtLines(rowsReaching(shown, p.ht, decimals), ccy, cfg), cfg),
+    subtotal: k.money(p.ht, ccy, cfg),
+    vat: inMoney(vatRows(known, p.vat, { decimals })),
+    made: inMoney(madeOf({ lines: known || data.lines, services: p.services, passedOn: p.passedOn, vatTotal: p.vat, decimals })),
   };
 }
 
@@ -167,19 +170,26 @@ const sopProse = (html) => String(html || "")
 
 /**
  * The client's advance deducted when the invoice was posted, and what it leaves
- * to pay (INV-08). Under the total, which stays what was billed and what a
+ * to pay: `{ advance, left }`, or null without one. Each figure as it prints, so
+ * the total less the advance is what is left.
+ */
+function advanceOf(d, ccy, cfg) {
+  const [total, advance] = [(d.totals || {}).total_ttc, d.advance_received].map((v) => rounding.round(v, k.decimalsOf(ccy, cfg)));
+  return advance > 0 ? { advance, left: Math.max(total - advance, 0) } : null;
+}
+
+/**
+ * Both under the total (INV-08), which stays what was billed and what a
  * signature covers. Money received since is not here: the paper stays what was
  * issued, and the client's statement follows it.
  */
 function afterAdvance(d, ccy, cfg) {
-  const advance = Number(d.advance_received) || 0;
-  if (!(advance > 0)) return [];
-  return [
-    [{ fr: "Avance reçue", en: "Advance received" }, less(advance, ccy, cfg)],
-    [{ fr: "Reste à payer", en: "Left to pay" }, k.money(leftToPay(d), ccy, cfg), { grand: true }],
-  ];
+  const off = advanceOf(d, ccy, cfg);
+  return off ? [
+    [{ fr: "Avance reçue", en: "Advance received" }, less(off.advance, ccy, cfg)],
+    [{ fr: "Reste à payer", en: "Left to pay" }, k.money(off.left, ccy, cfg), { grand: true }],
+  ] : [];
 }
-const leftToPay = (d) => Math.max(rounding.round(Number(d.totals.total_ttc) - (Number(d.advance_received) || 0), 2), 0);
 
 const TEMPLATES = {
   FINAL_INVOICE: {
@@ -315,7 +325,7 @@ const TEMPLATES = {
         ], cfg),
         priced.table,
         k.totals([
-          [{ fr: "Total HT", en: "Subtotal" }, k.money(data.totals.service_ht, ccy, cfg)],
+          [{ fr: "Total HT", en: "Subtotal" }, priced.subtotal],
           ...priced.vat,
           [{ fr: "Total TTC", en: "Total" }, k.money(data.totals.total_ttc, ccy, cfg), { grand: true }],
           has(data.air_rate) && data.air_rate > 0 ? [{ fr: `Retenue à la source ${data.air_rate}%`, en: `Withholding ${data.air_rate}%` }, "- " + k.money(data.totals.withholding, ccy, cfg)] : null,
@@ -343,8 +353,8 @@ const TEMPLATES = {
     build: (data, cfg, entity, verify) => lineDoc({
       title: { fr: "Facture fournisseur", en: "Supplier invoice" }, partyLabel: { fr: "Fournisseur", en: "Supplier" }, received: true,
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "N° fournisseur", en: "Supplier ref" }, d.supplier_ref], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "PO", en: "PO" }, d.po_ref]],
-      totalsRows: (d, ccy, _cfg, { vat }) => [
-        [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
+      totalsRows: (d, ccy, _cfg, { subtotal, vat }) => [
+        [{ fr: "Total HT", en: "Subtotal" }, subtotal],
         ...vat,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
         ...(Number(d.totals.wht_total) > 0 ? [
@@ -1732,6 +1742,7 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
   const totals = data.totals || {};
   const ccy = data.currency || "XAF";
   const amount = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? "" : k.money(Number(v), ccy));
+  const off = advanceOf(data, ccy);
   return {
     number: data.number || "",
     // An invoice names its file beside what its signature covers (`file_ref`).
@@ -1745,7 +1756,7 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     total: amount(totals.total_ttc ?? data.total),
     amount: amount(data.amount),
     // Only when an advance was deducted: what is left to pay is then not the total.
-    ...(Number(data.advance_received) > 0 ? { advance: amount(data.advance_received), left: amount(leftToPay(data)) } : {}),
+    ...(off ? { advance: amount(off.advance), left: amount(off.left) } : {}),
     period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
     // Whoever the document is addressed to, by the same reading the file name
     // and the View page use: a contract's `party` is a label, not a name.

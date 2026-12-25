@@ -49,7 +49,8 @@
 const k = require("./kit");
 const s = require("./sheet");
 const { groupLines, resolveHeading, familyRank } = require("./client-headings");
-const { withVat } = require("./vat-amounts");
+const { withVat, amountOf } = require("./vat-amounts");
+const { partsOf, rowsReaching } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
 const { quotation: shared, dictionarySibling } = require("@praxis/shared");
 
@@ -99,12 +100,20 @@ function lineName(l, lang) {
 }
 
 const currencyOf = (data, cfg) => data.currency || cfg.base_currency || "XAF";
-const vatTotal = (data) => (data.totals ? data.totals.vat_total : null);
+const decimalsFor = (data, cfg) => k.decimalsOf(currencyOf(data, cfg), cfg);
 
-/** The lines with their VAT in money beside them, adding up to the VAT total (vat-amounts.js). */
-function taxedLines(data, cfg) {
+/**
+ * What the total is made of (printed-amounts.js), and the lines with their VAT
+ * in money beside them (vat-amounts.js). A quotation's own subtotal holds both
+ * kinds of charge: what was paid for the client comes off it.
+ */
+function printedParts(data, cfg) {
+  const t = data.totals || {};
   const all = data.lines || [];
-  return withVat(all, { total: vatTotal(data), decimals: k.decimalsOf(currencyOf(data, cfg), cfg) }) || all;
+  const decimals = decimalsFor(data, cfg);
+  const theirs = all.filter((l) => l && l.is_disbursement === true).reduce((n, l) => n + amountOf(l), 0);
+  const parts = partsOf(all, { services: has(t.service_ht) ? Number(t.service_ht) - theirs : null, passedOn: theirs, vat: t.vat_total, total: t.total_ttc }, decimals);
+  return { ...parts, lines: withVat(all, { total: parts.vat, decimals }) || all };
 }
 
 /**
@@ -113,7 +122,7 @@ function taxedLines(data, cfg) {
  * is_disbursement }`: `tax` the rate, `vat` the amount. The client portal lists
  * these very rows, so its page and the download cannot disagree.
  */
-function priceRows(data, cfg, lines = taxedLines(data, cfg)) {
+function priceRows(data, cfg, { lines, ht } = printedParts(data, cfg)) {
   const lang = lang2(cfg);
   const registry = data.client_headings || [];
   const rank = familyRank(data.family_order);
@@ -132,8 +141,7 @@ function priceRows(data, cfg, lines = taxedLines(data, cfg)) {
     if (modeOf(data.family_billing, f.heading.key) === "LINES") {
       rows.push({ kind: "family", label: name });
       for (const l of f.lines) {
-        const amount = l.amount !== undefined && l.amount !== null ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0);
-        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax, vat: l.vat ?? 0, is_disbursement: l.is_disbursement === true });
+        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount: amountOf(l), tax: l.is_disbursement ? null : l.tax, vat: l.vat ?? 0, is_disbursement: l.is_disbursement === true });
       }
     } else {
       for (const g of groupLines(f.lines, lang, registry, null)) {
@@ -141,19 +149,16 @@ function priceRows(data, cfg, lines = taxedLines(data, cfg)) {
       }
     }
   }
-  return rows;
+  const priced = rowsReaching(rows.filter((r) => r.kind !== "family"), ht, decimalsFor(data, cfg));
+  return rows.map((r) => (r.kind === "family" ? r : priced.shift()));
 }
 
 /**
  * What the total is made of, `[{ label, amount }]` in the order it adds up
- * (client-totals.js). A quotation's own subtotal holds both kinds of charge.
- * The client portal prints these very rows.
+ * (client-totals.js). The client portal prints these very rows.
  */
-function totalRows(data, cfg, lines = taxedLines(data, cfg)) {
-  const t = data.totals || {};
-  const theirs = lines.filter((l) => l && l.is_disbursement === true)
-    .reduce((n, l) => n + (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0)), 0);
-  return madeOf({ lines, services: Number(t.service_ht || 0) - theirs, passedOn: theirs, vatTotal: t.vat_total, decimals: k.decimalsOf(currencyOf(data, cfg), cfg) });
+function totalRows(data, cfg, { lines, services, passedOn, vat } = printedParts(data, cfg)) {
+  return madeOf({ lines, services, passedOn, vatTotal: vat, decimals: decimalsFor(data, cfg) });
 }
 
 /** What the tenant calls the currency: its symbol when it has one ("FCFA"), else the code. */
@@ -165,8 +170,8 @@ const unitOf = (ccy, cfg) => (cfg.currencies && cfg.currencies[ccy] && cfg.curre
  */
 function pricing(data, cfg) {
   const ccy = currencyOf(data, cfg);
-  const lines = taxedLines(data, cfg);
-  const rows = priceRows(data, cfg, lines).map((r) => (r.kind === "family"
+  const parts = printedParts(data, cfg);
+  const rows = priceRows(data, cfg, parts).map((r) => (r.kind === "family"
     ? { kind: "group", label: r.label }
     : {
       label: r.label,
@@ -176,15 +181,14 @@ function pricing(data, cfg) {
       amount: k.figure(r.amount, ccy, cfg),
       indent: r.kind === "line",
     }));
-  const t = data.totals || {};
   return {
     rows,
     ccy,
     itemised: rows.some((r) => r.qty || r.unit),
     totals: {
-      cells: totalRows(data, cfg, lines).map((r) => [r.label, k.figure(r.amount, ccy, cfg)]),
-      total: k.figure(t.total_ttc, ccy, cfg),
-      amount: Number(t.total_ttc || 0),
+      cells: totalRows(data, cfg, parts).map((r) => [r.label, k.figure(r.amount, ccy, cfg)]),
+      total: k.figure(parts.total, ccy, cfg),
+      amount: parts.total || 0,
     },
   };
 }
