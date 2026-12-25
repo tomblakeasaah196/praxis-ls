@@ -35,7 +35,7 @@ async function getEffective(client, appliesTo) {
 /** Replace/patch the tenant's config for one side (Admin/Manager; audited). */
 async function put(client, { appliesTo, fields, actor = {} }) {
   const a = normApplies(appliesTo);
-  if (!Array.isArray(fields)) throw new AppError("VALIDATION_ERROR", "fields must be an array", 422);
+  if (!Array.isArray(fields)) throw new AppError("VALIDATION_ERROR", "The required fields must be a list", 422);
   await client.query("BEGIN");
   try {
     for (const f of fields) {

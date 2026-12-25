@@ -269,7 +269,7 @@ async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = nu
   // dossier's number and current stage.
   const dossiers = (await c.query(
     "SELECT d.dossier_id, d.ref, d.title, d.status, d.created_at, " +
-      "st.name_en AS service_name, " +
+      "st.name_en AS service_name, st.name_fr AS service_name_fr, " +
       "(SELECT COALESCE(SUM(total_ttc) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) FROM invoice WHERE dossier_id = d.dossier_id AND type = 'FINAL') AS value, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS milestone_total, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +

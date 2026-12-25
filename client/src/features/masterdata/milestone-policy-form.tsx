@@ -39,6 +39,7 @@ import { ErrorState } from "@/components/ui/states";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { tr, tv } from "@/lib/i18n";
+import { roleName } from "@/lib/names";
 import { lateMilestones } from "@shared";
 
 /** Mirrors DEFAULT_POLICY in milestone.schedule.js. */
@@ -152,7 +153,7 @@ function AlsoTell({ value, onChange }: { value: string[]; onChange: (codes: stri
               onCheckedChange={(on) => tick(r.code.toUpperCase(), on)}
               label={
                 <>
-                  {r.name} <span className="micro">{heldBy(r.people)}</span>
+                  {roleName(r.name)} <span className="micro">{heldBy(r.people)}</span>
                 </>
               }
             />
@@ -182,7 +183,7 @@ function unwrap(raw: unknown): Stored {
 const optionsAbout = (
   lead: string,
   options: { label: string; means: string }[],
-) => [lead, ...options.map((o) => `${tr(o.label)}: ${tr(o.means)}`)].join(" ");
+) => [lead, ...options.map((o) => tv("{{label}}: {{value}}", { label: tr(o.label), value: tr(o.means) }))].join(" ");
 
 export function MilestonePolicyForm({
   serviceTypeId,

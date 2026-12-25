@@ -145,6 +145,18 @@ function computeReadiness({ profile, serviceType, site = null }) {
   };
 }
 
+/** What the Website tab calls each thing a page needs before it is published. */
+const NEEDED = {
+  name_en: "Name (EN)",
+  short_description_fr: "Short description (FR)",
+  short_description_en: "Short description (EN)",
+  long_description_fr: "Long description (FR)",
+  long_description_en: "Long description (EN)",
+  slug_fr: "Slug (FR)",
+  slug_en: "Slug (EN)",
+  cover_image: "Cover image",
+};
+
 /* ── ADMIN GET (always 200 for a known service type) ────────────────────── */
 
 async function getTab(client, serviceTypeId) {
@@ -240,7 +252,7 @@ async function upsertProfile(client, { serviceTypeId, patch, actor = {} }) {
       if (dup.rowCount) {
         throw new AppError(
           "SLUG_TAKEN",
-          `Another service already uses the slug "${fields[key]}" in language "${lang}"`,
+          `Another service already uses the slug "${fields[key]}" in ${lang === "fr" ? "French" : "English"}`,
           422,
           { [key]: ["already in use"] },
         );
@@ -288,7 +300,7 @@ async function publish(client, { serviceTypeId, actor = {} }) {
       throw new AppError("INACTIVE_SERVICE_TYPE", "Inactive service types cannot be published", 422);
     }
     if (!profile) {
-      throw new AppError("NOT_FOUND", "Web profile not found. Create one before publishing", 404);
+      throw new AppError("NOT_FOUND", "Web page not found. Create it before publishing", 404);
     }
     // cover_allowed is a server-side allowlist truth, not the FE checkbox.
     const enriched = { ...profile, cover_allowed: await isCoverAllowed(client, profile.cover_vault_id, serviceTypeId) };
@@ -296,7 +308,7 @@ async function publish(client, { serviceTypeId, actor = {} }) {
     if (!readiness.publishable) {
       throw new AppError(
         "INCOMPLETE_PROFILE",
-        `Cannot publish: missing ${readiness.missing.join(", ")}`,
+        `Cannot publish: missing ${readiness.missing.map((key) => NEEDED[key]).join(", ")}`,
         422,
         { missing: readiness.missing },
       );
@@ -329,7 +341,7 @@ async function unpublish(client, { serviceTypeId, actor = {} }) {
   let announced = null;
   const out = await atomically(client, async () => {
     const before = await repo.lockProfile(client, serviceTypeId);
-    if (!before) throw new AppError("NOT_FOUND", "No web profile to unpublish", 404);
+    if (!before) throw new AppError("NOT_FOUND", "No web page to unpublish", 404);
     if (!before.is_published) {
       // Idempotent — already unpublished is not an error.
       return getTab(client, serviceTypeId);
@@ -374,10 +386,10 @@ async function uploadMedia(client, { serviceTypeId, role, dataUrl, originalName,
         // is no row to bind the doc to, and allowing it would orphan a
         // vault document. 404 NOT_FOUND is the right code: the resource
         // (the profile) the caller wants to act on does not exist.
-        throw new AppError("NOT_FOUND", "Web profile not found. Create one before uploading media", 404);
+        throw new AppError("NOT_FOUND", "Web page not found. Create it before adding pictures", 404);
       }
       if (profile.is_published) {
-        throw new AppError("LOCKED", "Unpublish before changing web profile media", 422);
+        throw new AppError("LOCKED", "Unpublish before changing the pictures of the web page", 422);
       }
       created = await vault.createDocument(client, {
         entityRef: ref(serviceTypeId),
@@ -453,9 +465,9 @@ async function removeMedia(client, { serviceTypeId, documentId, actor = {} }) {
   if (!exists) throw new AppError("NOT_FOUND", "Service type not found", 404);
   return atomically(client, async () => {
     const profile = await repo.lockProfile(client, serviceTypeId);
-    if (!profile) throw new AppError("NOT_FOUND", "No web profile to remove media from", 404);
+    if (!profile) throw new AppError("NOT_FOUND", "No web page to remove pictures from", 404);
     if (profile.is_published) {
-      throw new AppError("LOCKED", "Unpublish before changing web profile media", 422);
+      throw new AppError("LOCKED", "Unpublish before changing the pictures of the web page", 422);
     }
     const bound = await client.query(
       `SELECT public_media_role FROM document_vault
@@ -464,7 +476,7 @@ async function removeMedia(client, { serviceTypeId, documentId, actor = {} }) {
       [documentId, ref(serviceTypeId)],
     );
     const role = bound.rows[0] && bound.rows[0].public_media_role;
-    if (!role) throw new AppError("NOT_FOUND", "Web profile media not found", 404);
+    if (!role) throw new AppError("NOT_FOUND", "Picture not found on this web page", 404);
     const fields = {};
     if (role === "COVER" && profile.cover_vault_id === documentId) fields.cover_vault_id = null;
     if (role === "ICON" && profile.icon_vault_id === documentId) fields.icon_vault_id = null;
@@ -574,7 +586,7 @@ async function replaceMembers(client, { serviceTypeId, memberIds, actor = {} }) 
   }
   return atomically(client, async () => {
     const profile = await repo.lockProfile(client, serviceTypeId);
-    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found: create one first", 404);
+    if (!profile) throw new AppError("NOT_FOUND", "Web page not found: create it first", 404);
     const before = await repo.listMembers(client, serviceTypeId);
     const after = await repo.replaceMembers(client, serviceTypeId, ids);
     // A rule naming a type that is no longer a member would send quotes to
@@ -643,7 +655,7 @@ async function replaceRules(client, { serviceTypeId = null, rows = [], actor = {
   return atomically(client, async () => {
     if (serviceTypeId) {
       const profile = await repo.lockProfile(client, serviceTypeId);
-      if (!profile) throw new AppError("NOT_FOUND", "Web profile not found: create one first", 404);
+      if (!profile) throw new AppError("NOT_FOUND", "Web page not found: create it first", 404);
     }
     const mine = (r) => (serviceTypeId ? Boolean(r.website_service_id) : !r.website_service_id);
     const before = await repo.routeRules(client, serviceTypeId ? [serviceTypeId] : []);
@@ -684,7 +696,7 @@ async function replaceFaq(client, { serviceTypeId, rows, actor = {} }) {
   }
   return atomically(client, async () => {
     const profile = await repo.lockProfile(client, serviceTypeId);
-    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found. Create one before adding FAQ", 404);
+    if (!profile) throw new AppError("NOT_FOUND", "Web page not found. Create it before adding FAQ", 404);
     const list = await repo.replaceFaq(client, serviceTypeId, rows);
     await audit(client, {
       actorUserId: actor.user_id || null,
@@ -717,12 +729,12 @@ async function replaceRelated(client, { serviceTypeId, relatedIds, actor = {} })
       [relatedIds],
     );
     if (found.length !== relatedIds.length) {
-      throw new AppError("NOT_FOUND", "One or more related service ids are unknown or inactive", 404);
+      throw new AppError("NOT_FOUND", "One or more related services are unknown or inactive", 404);
     }
   }
   return atomically(client, async () => {
     const profile = await repo.lockProfile(client, serviceTypeId);
-    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found. Create one before adding related services", 404);
+    if (!profile) throw new AppError("NOT_FOUND", "Web page not found. Create it before adding related services", 404);
     // Related is a metadata tweak, not a slug/media change — stays live
     // while published. Same reasoning as copy edits.
     const list = await repo.replaceRelated(client, serviceTypeId, relatedIds);

@@ -465,7 +465,7 @@ const OBJECT_FR: Record<string, string> = {
   entry: "une écriture",
   participant: "un participant",
   receipt: "un reçu",
-  account_manager: "le gestionnaire de compte",
+  account_manager: "le chargé de compte",
   also_notify: "les personnes à informer",
   change: "une modification",
   call: "un appel",

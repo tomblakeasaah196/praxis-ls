@@ -39,9 +39,11 @@ module.exports = {
 
   // ── G7: bulk Excel import ────────────────────────────────────────────────
   importTemplate: asyncHandler(async (req, res) => {
-    const buffer = await req.tenantDb((c) => service.importTemplate(c));
+    const lang = req.query.lang === "fr" ? "fr" : "en";
+    const base = lang === "fr" ? "modele-taux-de-frais" : "expense-rate-template";
+    const buffer = await req.tenantDb((c) => service.importTemplate(c, { lang }));
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: "expense-rate-template", env: req.env, extension: "xlsx" })}"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base, env: req.env, extension: "xlsx" })}"`);
     res.send(Buffer.from(buffer));
   }),
   importValidate: asyncHandler(async (req, res) =>
@@ -57,7 +59,7 @@ function decodeUpload(file) {
   const b64 = m ? m[2] : String(file || "");
   const buffer = Buffer.from(b64, "base64");
   if (buffer.length === 0) {
-    const e = new Error("Expected a base64-encoded .xlsx workbook");
+    const e = new Error("That file could not be read as an .xlsx workbook");
     e.status = 400;
     throw e;
   }

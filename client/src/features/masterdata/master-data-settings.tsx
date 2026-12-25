@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/masterdata-api";
+import { clientCategoryName, documentTypeName, supplierCategoryName } from "@/lib/names";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { partyConfig } from "@shared";
@@ -76,7 +77,7 @@ function FieldConfigEditor({ side }: { side: Side }) {
     }
   }
 
-  if (cfg.loading) return <LoadingRow label="Loading configuration…" />;
+  if (cfg.loading) return <LoadingRow label={tr("Loading configuration…")} />;
   if (cfg.error) return <ErrorState message={cfg.error} />;
 
   const groups = cfg.data?.groups ?? [];
@@ -164,6 +165,7 @@ type RegItem = {
 function RegistryManager({
   title,
   module,
+  nameOf,
   load,
   create,
   deactivate,
@@ -174,6 +176,8 @@ function RegistryManager({
   title: string;
   /** The module the registry's routes are guarded with: add is `create`, the rest are `edit`. */
   module: string;
+  /** Says a name Praxis ships in the reader's language (lib/names.ts). */
+  nameOf: (name: string) => string;
   load: () => Promise<RegItem[]>;
   create: (body: Record<string, string>) => Promise<unknown>;
   deactivate: (id: string, active: boolean) => Promise<unknown>;
@@ -192,6 +196,7 @@ function RegistryManager({
   const mayCreate = can("create");
   const mayEdit = can("edit");
   const list = useResource(load, []);
+  const items = (list.data || []).map((it) => ({ ...it, name: nameOf(it.name) }));
   const [adding, setAdding] = React.useState(false);
   const [form, setForm] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
@@ -329,10 +334,10 @@ function RegistryManager({
         <LoadingRow label={tr("Loading…")} />
       ) : list.error ? (
         <ErrorState message={list.error} />
-      ) : (list.data || []).length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           title={tr("Nothing yet")}
-          hint={mayCreate ? "Add your first item." : undefined}
+          hint={mayCreate ? tr("Add your first item.") : undefined}
         />
       ) : (
         /* overflow-x-auto, not overflow-hidden: the last column (Deactivate)
@@ -341,7 +346,7 @@ function RegistryManager({
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[560px] text-sm">
             <tbody className="divide-y divide-border">
-              {(list.data || []).map((it) => (
+              {items.map((it) => (
                 <tr key={it.id}>
                   <td className="px-3 py-1.5 font-medium text-foreground">
                     {it.code}
@@ -421,7 +426,7 @@ export function MasterDataSettings({
       open
       onClose={onClose}
       title={tr("Master Data Settings")}
-      description="Settings for every client or supplier: required fields, categories, KYC document types and the client portal."
+      description={tr("Settings for every client or supplier: required fields, categories, KYC document types and the client portal.")}
       // `xl` so the registry tables get real width on desktop; on narrow
       // windows the tables fall back to horizontal scroll (see wrappers below).
       size="xl"
@@ -457,6 +462,7 @@ export function MasterDataSettings({
             <RegistryManager
               title={tr("Client Categories")}
               module="MOD-03"
+              nameOf={clientCategoryName}
               load={async () =>
                 (await api.listClientTypes()).map((t) => ({
                   id: t.client_type_id,
@@ -477,6 +483,7 @@ export function MasterDataSettings({
             <RegistryManager
               title={tr("Supplier Categories")}
               module="MOD-04"
+              nameOf={supplierCategoryName}
               load={async () =>
                 (await api.listSupplierTypes()).map((t) => ({
                   id: t.supplier_type_id,
@@ -501,6 +508,7 @@ export function MasterDataSettings({
             title={tr("KYC Document Types")}
             // ST-01: the side's own grant. A type for both sides is listed on each.
             module={SIDE_MODULE[side]}
+            nameOf={documentTypeName}
             activation
             load={async () =>
               (await api.listDocumentTypes())
@@ -529,7 +537,7 @@ export function MasterDataSettings({
             addFields={[
               {
                 key: "applies_to",
-                label: "Applies To",
+                label: tr("Applies To"),
                 options: [side, "BOTH"],
               },
             ]}

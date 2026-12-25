@@ -113,6 +113,6 @@ export function validateRules(
 export function validateService(
   service: QeService,
   rules?: ReadonlyArray<QeRule>,
-): { code: string; message: string; member?: string; flow?: string }[];
+): { code: string; message: string; member?: string; members?: string[]; flow?: string }[];
 export function describeScope(scope: QeScope | null | undefined): ({ flag: QeScopeFlag } & QeText)[];
 export function enumerate(service: QeService, rules?: ReadonlyArray<QeRule>): { answers: QeAnswers; result: QeResult }[];

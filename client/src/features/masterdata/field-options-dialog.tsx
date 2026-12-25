@@ -50,6 +50,7 @@ import {
   toWireOptions,
   type DraftOption,
 } from "./field-options";
+import { tr, trx, tv, tn } from "@/lib/i18n";
 
 export function FieldOptionsDialog({
   open,
@@ -109,11 +110,11 @@ export function FieldOptionsDialog({
       open={open}
       onClose={onClose}
       size="lg"
-      title={`Options: ${fieldLabel}`}
+      title={tv("Options: {{fieldLabel}}", { fieldLabel })}
       description={
         editable
-          ? "The value is stored on every file and printed on every document. The labels are what people read."
-          : "This version is live, so the list is read-only. Create a new version to change it."
+          ? tr("The value is stored on every file and printed on every document. The labels are what people read.")
+          : tr("This version is live, so the list is read-only. Create a new version to change it.")
       }
       footer={
         editable ? (
@@ -124,7 +125,7 @@ export function FieldOptionsDialog({
               onClick={onClose}
               disabled={busy}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="button"
@@ -132,24 +133,25 @@ export function FieldOptionsDialog({
               disabled={problems.length > 0 || busy}
               onClick={() => onSave(wire)}
             >
-              Save {wire.length} option{wire.length === 1 ? "" : "s"}
+              {tn(wire.length, "Save {{n}} option", "Save {{n}} options")}
             </Button>
           </div>
         ) : (
           <Button type="button" variant="outline" onClick={onClose}>
-            Close
+            {tr("Close")}
           </Button>
         )
       }
     >
       <div className="space-y-3">
         <p className="micro text-muted-foreground">
-          Field key <span className="num font-semibold">{fieldKey}</span>. Order
-          is the order the dropdown shows them in.
+          {trx("Field key {{key}}. The dropdown shows the options in this order.", {
+            key: <span className="num font-semibold">{fieldKey}</span>,
+          })}
         </p>
 
         {!rows.length && (
-          <p className="text-sm text-muted-foreground">No options yet.</p>
+          <p className="text-sm text-muted-foreground">{tr("No options yet.")}</p>
         )}
 
         {rows.length > 0 && (
@@ -167,7 +169,7 @@ export function FieldOptionsDialog({
                 */}
                 <div
                   role="group"
-                  aria-label={`Option ${i + 1}${row.value ? `: ${row.value}` : ""}`}
+                  aria-label={(row.value ? tv("Option {{i}}: {{value}}", { i: i + 1, value: row.value }) : tv("Option {{i}}", { i: i + 1 }))}
                   className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-12"
                 >
                   <div className="sm:col-span-2">
@@ -175,7 +177,7 @@ export function FieldOptionsDialog({
                       className="micro block text-muted-foreground"
                       htmlFor={`${row._key}-value`}
                     >
-                      Value
+                      {tr("Value")}
                     </label>
                     <Input
                       id={`${row._key}-value`}
@@ -193,13 +195,13 @@ export function FieldOptionsDialog({
                       className="micro block text-muted-foreground"
                       htmlFor={`${row._key}-en`}
                     >
-                      Label (English)
+                      {tr("Label (English)")}
                     </label>
                     <Input
                       id={`${row._key}-en`}
                       value={row.label_en || ""}
                       disabled={!editable || busy}
-                      placeholder="FOB: Free On Board"
+                      placeholder="FOB: Free On Board" // @french:keep the sample for the English label
                       onChange={(e) => patch(i, { label_en: e.target.value })}
                     />
                   </div>
@@ -208,13 +210,13 @@ export function FieldOptionsDialog({
                       className="micro block text-muted-foreground"
                       htmlFor={`${row._key}-fr`}
                     >
-                      Label (French)
+                      {tr("Label (French)")}
                     </label>
                     <Input
                       id={`${row._key}-fr`}
                       value={row.label_fr || ""}
                       disabled={!editable || busy}
-                      placeholder="FOB: Franco à bord"
+                      placeholder="FOB: Franco à bord" // @french:keep the sample for the French label
                       onChange={(e) => patch(i, { label_fr: e.target.value })}
                     />
                   </div>
@@ -224,7 +226,7 @@ export function FieldOptionsDialog({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        aria-label={`Move ${row.value || `option ${i + 1}`} up`}
+                        aria-label={tv("Move {{value}} up", { value: row.value || tv("option {{i}}", { i: i + 1 }) })}
                         disabled={i === 0 || busy}
                         onClick={() => move(i, -1)}
                       >
@@ -234,7 +236,7 @@ export function FieldOptionsDialog({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        aria-label={`Move ${row.value || `option ${i + 1}`} down`}
+                        aria-label={tv("Move {{value}} down", { value: row.value || tv("option {{i}}", { i: i + 1 }) })}
                         disabled={i === rows.length - 1 || busy}
                         onClick={() => move(i, 1)}
                       >
@@ -244,7 +246,7 @@ export function FieldOptionsDialog({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        aria-label={`Remove ${row.value || `option ${i + 1}`}`}
+                        aria-label={tv("Remove {{value}}", { value: row.value || tv("option {{i}}", { i: i + 1 }) })}
                         disabled={busy}
                         onClick={() =>
                           setRows((s) => s.filter((_, j) => j !== i))
@@ -273,7 +275,7 @@ export function FieldOptionsDialog({
               ])
             }
           >
-            ＋ Add an option
+            {tr("＋ Add an option")}
           </Button>
         )}
 
@@ -284,21 +286,22 @@ export function FieldOptionsDialog({
           filed under the old code keeps it and stops matching this list.
         */}
         {editable && changedValues.length > 0 && (
-          <Callout tone="warn" title="You are changing a stored value">
-            Files already filed under{" "}
-            {changedValues.map((r) => (
-              <Pill key={r._key} tone="mute">
-                {r._original}
-              </Pill>
-            ))}{" "}
-            keep that code and will no longer match this list. Renaming a LABEL
-            is always safe; renaming a value is not. Add a new option and retire
-            the old one if both need to exist.
+          <Callout tone="warn" title={tr("You are changing a stored value")}>
+            {trx(
+              "Files already filed under {{codes}} keep that code and will no longer match this list. Renaming a label is always safe; renaming a value is not. Add a new option and retire the old one if both need to exist.",
+              {
+                codes: changedValues.map((r) => (
+                  <Pill key={r._key} tone="mute">
+                    {r._original}
+                  </Pill>
+                )),
+              },
+            )}
           </Callout>
         )}
 
         {editable && problems.length > 0 && (
-          <Callout tone="bad" title="Not saveable yet">
+          <Callout tone="bad" title={tr("Not saveable yet")}>
             <ul className="m-0 list-disc space-y-1 pl-4">
               {problems.map((p) => (
                 <li key={p}>{p}</li>

@@ -832,7 +832,7 @@ async function setStatus(client, taxCalendarId, { status, reason = null, actor =
   if (!MANUAL_STATUSES.includes(target)) {
     throw new AppError(
       "BAD_STATUS",
-      `A tax obligation cannot be set to ${status || "(nothing)"} by hand. Use ${MANUAL_STATUSES.join(" or ")}; SUPERSEDED is written by the generator.`,
+      "By hand, a filing can only be marked pending, done or waived.",
       422,
     );
   }

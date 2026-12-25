@@ -342,7 +342,7 @@ function evaluate({
 
   // Screening / sanctions.
   if (party.screen_status === "HIT" || party.screen_status === "SANCTIONS_HIT") {
-    flags.push({ rule_key: "party.sanctions_hit", severity: "ESCALATED", message: "Screening / sanctions hit — review required" });
+    flags.push({ rule_key: "party.sanctions_hit", severity: "ESCALATED", message: "Screening or sanctions hit: review required" });
   }
 
   // Credit exposure over the limit (client) — a recommendation, never a hard block.
@@ -352,7 +352,7 @@ function evaluate({
 
   // High-risk tier.
   if (party.risk_tier && upper(party.risk_tier) === "HIGH") {
-    flags.push({ rule_key: "party.high_risk", severity: "SOFT_BLOCK_RECOMMENDATION", message: "High-risk party — enhanced due diligence" });
+    flags.push({ rule_key: "party.high_risk", severity: "SOFT_BLOCK_RECOMMENDATION", message: "High-risk party: enhanced due diligence" });
   }
 
   // Data-quality INFO (never affects the state beyond OK).

@@ -133,6 +133,9 @@ describe("the screens: words kept in a constant", () => {
   it("follows them through a name they are given on the way", () => {
     const page = (label) => screen(`const STATUS = { PAID: "Paid" }; export const Page = (p) => { const label = ${label}; return <b>{label}</b>; };`);
     expect(page("STATUS[p.s]")).toEqual(["drawn STATUS[…]"]);
+    // What stands before the && decides, and is not drawn.
+    expect(page("STATUS[p.s] && tr(STATUS[p.s])")).toEqual([]);
+    expect(page("p.s && STATUS[p.s]")).toEqual(["drawn STATUS[…]"]);
     expect(page("tr(STATUS[p.s])")).toEqual([]);
   });
 
@@ -308,6 +311,19 @@ describe("what the server says", () => {
     expect(server(`throw Object.assign(new Error("The file is empty."), { status: 422 });`)).toEqual(["The file is empty."]);
     expect(server(`const e = new Error("The file is too big."); e.statusCode = 413; throw e;`)).toEqual(["The file is too big."]);
     expect(server(`throw Object.assign(new Error("The database is away."), { status: 503 });`)).toEqual([]);
+  });
+
+  it("puts a box's own mistake together from the box and the mistake", () => {
+    const words = { Email: "Adresse e-mail", "Invalid email address": "Adresse invalide", "Row {{n}} has no name": "La ligne {{n}} n'a pas de nom" };
+    const left = (message) => scanServer({
+      root: ROOT,
+      french: frenchOf(readDictionary(dictionary(words))),
+      sources: { [path.join(ROOT, "src/modules/x/x.service.js")]: `throw new AppError("X", ${message}, 422);` },
+    }).map((f) => f.text);
+    expect(left(`"Email: invalid email address"`)).toEqual([]);
+    // Neither a box nobody named nor a mistake nobody translated is taken for one.
+    expect(left(`"Phone: invalid email address"`)).toEqual(["Phone: invalid email address"]);
+    expect(left(`"Email: already in use"`)).toEqual(["Email: already in use"]);
   });
 
   it("tells a value from the words the server chose to put in its place", () => {

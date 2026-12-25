@@ -504,7 +504,7 @@ function detectDateFormat(samples = []) {
   if (dayFirst && monthFirst) {
     return {
       format: "DD/MM/YYYY", confidence: 0.3, ambiguous: true,
-      reason: `inconsistent column: ${dayFirst} sample(s) can only be day-first, ${monthFirst} can only be month-first`,
+      reason: `The dates of this column do not all follow the same order: day first for ${dayFirst}, month first for ${monthFirst}.`,
     };
   }
   if (dayFirst) {
@@ -516,7 +516,7 @@ function detectDateFormat(samples = []) {
   // Every sample fits both readings — the genuinely ambiguous case.
   return {
     format: "DD/MM/YYYY", confidence: 0.5, ambiguous: true,
-    reason: "every sample is valid read either way; defaulted to day-first (CEMAC convention) — confirm before importing",
+    reason: "Every date can be read either way. Day first was assumed (CEMAC convention): confirm before importing.",
   };
 }
 
@@ -630,6 +630,7 @@ function scoreMatch(line, candidate, opts = {}) {
   );
 
   const reasons = [];
+  const apart = gap === 1 ? "1 day apart" : `${gap} days apart`;
   const refs = [line.external_ref, line.cheque_no].filter(Boolean);
   const ledgerRefs = [candidate.external_ref, candidate.source_doc_ref, candidate.doc_number].filter(Boolean);
 
@@ -669,7 +670,7 @@ function scoreMatch(line, candidate, opts = {}) {
   if (exact && gap <= nearDays) {
     const decay = 0.92 - (gap - 1) * 0.04;               // 1d 0.92 · 2d 0.88 · 3d 0.84
     const bump = similarity >= nameFloor ? 0.03 : 0;
-    reasons.push("amount agrees exactly", `${gap} day(s) apart`);
+    reasons.push("amount agrees exactly", apart);
     if (bump) reasons.push(`narrative similarity ${similarity.toFixed(2)}`);
     return { tier: 4, confidence: Math.min(0.92, decay + bump), method: "AMOUNT_EXACT_DATE_NEAR", reasons };
   }
@@ -679,7 +680,7 @@ function scoreMatch(line, candidate, opts = {}) {
   //    fortnight", which is not evidence of anything.
   if (exact && gap <= farDays && similarity >= nameFloor) {
     const conf = 0.62 + Math.min(0.18, similarity * 0.25) - (gap - nearDays) * 0.01;
-    reasons.push("amount agrees exactly", `${gap} day(s) apart`, `narrative similarity ${similarity.toFixed(2)}`);
+    reasons.push("amount agrees exactly", apart, `narrative similarity ${similarity.toFixed(2)}`);
     return { tier: 5, confidence: Math.max(SUGGEST_FLOOR, conf), method: "AMOUNT_EXACT_NARRATIVE", reasons };
   }
 
@@ -692,7 +693,7 @@ function scoreMatch(line, candidate, opts = {}) {
     if (conf < SUGGEST_FLOOR) return null;
     reasons.push(
       `amount differs by ${delta.toFixed(2)} (within the ${Number(tolerance).toFixed(2)} tolerance)`,
-      `${gap} day(s) apart`,
+      apart,
     );
     if (similarity >= nameFloor) reasons.push(`narrative similarity ${similarity.toFixed(2)}`);
     return { tier: 6, confidence: conf, method: "AMOUNT_TOLERANCE", reasons };

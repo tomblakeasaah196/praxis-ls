@@ -15,7 +15,7 @@
  * a Cameroonian company's ACF gets on the form in one press.
  */
 import * as React from "react";
-import { tr, tv, currentLocale } from "@/lib/i18n";
+import { tr, tv, currentLocale, trc } from "@/lib/i18n";
 import { clientApplication, type AccountOpeningItem, type AccountOpeningQuestionLayout, type AccountOpeningQuestionType, type AccountOpeningStep, type ClientApplicationPaymentMethod } from "@shared";
 import * as api from "@/lib/client-applications-api";
 import { ApiError } from "@/lib/api-client";
@@ -291,7 +291,7 @@ function Editor({
         nameLabel={tr("Question")}
         actions={order(at > 0, at < among.length - 1, move, () => change((d) => ({ ...d, questions: d.questions.filter((x) => x.id !== q.id) })))}
       >
-        <Field label={tr("Answer")} className="max-w-xs">
+        <Field label={trc("Answer", "noun")} className="max-w-xs">
           <Select value={q.type} onChange={(e) => setQuestion(q.id, asType(q, e.target.value as AccountOpeningQuestionType))}>
             {standard.QUESTION_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -366,7 +366,7 @@ function Editor({
             { value: "edit", label: tr("Edit") },
             { value: "preview", label: tr("Preview") },
           ]}
-          label={tr("View")}
+          label={trc("View", "mode")}
         />
         <MoreMenu label={tr("Form actions")} disabled={busy}>
           {/* @access:open changes the form on screen; nothing is written until Publish Form, which asks */}

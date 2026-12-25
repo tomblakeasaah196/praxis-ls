@@ -44,6 +44,8 @@ const WEAK_MIN = 55;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CHILD_TARGETS = new Set(["contact", "address", "doc1", "doc2", "bank"]);
 
+/** A reason in the middle of a sentence: "same tax / legal ID", and never "id". */
+const inside = (reason) => reason.charAt(0).toLowerCase() + reason.slice(1);
 const stripTick = (s) => String(s).replace(/^'/, "");
 const blank = (v) => v === undefined || v === null || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && v.length === 0);
 
@@ -159,12 +161,15 @@ function sameValue(col, recorded, value) {
 
 /* ── References ───────────────────────────────────────────────────────── */
 
+/** What a sheet may call a country, a category or a document type: its name as recorded, or its French. */
+const NAMES = ["name", "name_fr"];
+
 function resolveCountry(countries, text) {
   const t = String(text).trim();
   if (!countries.length) return /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : null;
   const byCode = countries.find((c) => String(c.code).toUpperCase() === t.toUpperCase());
   if (byCode) return byCode.code;
-  const byName = countries.filter((c) => fold(c.name) === fold(t));
+  const byName = countries.filter((c) => NAMES.some((n) => c[n] && fold(c[n]) === fold(t)));
   return byName.length === 1 ? byName[0].code : null;
 }
 
@@ -179,7 +184,7 @@ function resolveRefs(kind, r, L) {
     else r.refs.entity = e;
   }
   if (v.category !== undefined) {
-    const t = findByCodeOrName(L.categories, v.category);
+    const t = findByCodeOrName(L.categories, v.category, { names: NAMES });
     if (t === "ambiguous") r.errors.push(`Category "${v.category}" fits more than one category. Use its code`);
     else if (!t) r.errors.push(`Category "${v.category}" is not a ${k.label} category. Add it in Master Data Settings first`);
     else r.refs.category = t;
@@ -192,7 +197,7 @@ function resolveRefs(kind, r, L) {
   for (const n of [1, 2]) {
     const t = v[`doc${n}_type`];
     if (t === undefined) continue;
-    const d = findByCodeOrName(L.docTypes, t);
+    const d = findByCodeOrName(L.docTypes, t, { names: NAMES });
     if (d === "ambiguous") r.errors.push(`Document ${n} type "${t}" fits more than one type. Use its code`);
     else if (!d) r.errors.push(`Document ${n} type "${t}" is not a ${k.label} document type`);
     else r.refs[`doc${n}`] = d;
@@ -326,7 +331,7 @@ function buildPlan({ kind, rows = [], existing = [], lookups = {}, decisions = {
         r.candidates = ranked;
         r.warnings.push(strong.length > 1
           ? `${strong.length} ${k.plural} on file could be this one. Pick one, or create a new ${k.label}`
-          : `This looks like ${ranked.length === 1 ? ranked[0].name : ranked.length + " " + k.plural + " on file"} (${ranked[0].reasons.join(", ").toLowerCase()}). Pick one, or create a new ${k.label}`);
+          : `This looks like ${ranked.length === 1 ? ranked[0].name : ranked.length + " " + k.plural + " on file"} (${ranked[0].reasons.map(inside).join(", ")}). Pick one, or create a new ${k.label}`);
       }
     }
     if (match) {
@@ -524,13 +529,17 @@ function missingRequired(kind, payload, config) {
   return partyConfig.checkRequired(masterData, rows).missing;
 }
 
+/** Where the schema keeps what the file writes beside the record: `primary_contact.email` is its "Contact email" column. */
+const NESTED = { primary_contact: "contact", primary_address: "address" };
+
 function zodErrors(kind, schema, payload) {
   const res = schema.safeParse(payload);
   if (res.success) return [];
   const C = columnsFor(kind);
   return res.error.issues.map((i) => {
-    const field = String(i.path[0] || "");
-    const col = C.find((c) => c.field === field && (c.target === "master" || field === "name"));
+    const beside = NESTED[i.path[0]];
+    const field = String((beside ? i.path[1] : i.path[0]) || "");
+    const col = C.find((c) => c.field === field && (beside ? c.target === beside : c.target === "master" || field === "name"));
     return `${col ? col.header : FIELD_LABELS[field] || field}: ${i.message}`;
   });
 }
@@ -612,7 +621,7 @@ function planFill(kind, r, p, L) {
   for (const col of columnsFor(kind)) {
     if (v[col.key] === undefined || CHILD_TARGETS.has(col.target)) continue;
     if (col.key === "no_niu" && recordedReg(p, "NIU")) {
-      if (v.no_niu === true) r.kept.push({ column: col.header, recorded: `NIU ${recordedReg(p, "NIU")}`, file: "Yes" });
+      if (v.no_niu === true) r.kept.push({ key: col.key, column: col.header, recorded: `NIU ${recordedReg(p, "NIU")}`, file: "Yes" });
       continue;
     }
     const recorded = recordedValue(kind, col, p);
@@ -624,7 +633,7 @@ function planFill(kind, r, p, L) {
         : col.key === "category" ? (r.refs.category && r.refs.category[k.typePk])
           : col.key === "country" ? r.refs.country : file;
       if (comparable === undefined || comparable === null || !sameValue(col, recorded, comparable)) {
-        r.kept.push({ column: col.header, recorded: recordedLabel(kind, col, p, L), file: display(col, file) });
+        r.kept.push({ key: col.key, column: col.header, recorded: recordedLabel(kind, col, p, L), file: display(col, file) });
       }
       continue;
     }

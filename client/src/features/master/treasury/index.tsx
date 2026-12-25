@@ -39,7 +39,8 @@ import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { cell, labelOf } from "@/lib/format";
+import { cell, labelOf, num } from "@/lib/format";
+import { accountCategoryName } from "@/lib/names";
 import { ACCOUNT_KIND } from "./treasury-helpers";
 import * as api from "@/lib/treasury-api";
 import { TreasuryDossier } from "./dossier";
@@ -199,7 +200,7 @@ export function TreasuryMasterPage() {
               onClick={() => { setCatFilter(c.treasury_category_id); setPage(0); }}
               className={chipClass(catFilter === c.treasury_category_id)}
             >
-              {c.label} ({countByCat[c.treasury_category_id] || 0})
+              {accountCategoryName(c.label)} ({countByCat[c.treasury_category_id] || 0})
             </button>
           ))}
         <div className="ml-auto flex items-center gap-2">
@@ -233,7 +234,7 @@ export function TreasuryMasterPage() {
       ) : (
         <SplitPane
           storageKey="master.treasury-accounts"
-          label={tr("Treasury list width")}
+          label={tr("Treasury List Width")}
           defaultSize={320}
           min={260}
           max={480}
@@ -310,7 +311,7 @@ export function TreasuryMasterPage() {
                               title={tr("Documents expired or expiring within 60 days")}
                             >
                               <Pill tone="bad">
-                                {`${a.docs_expiring} ${tr("to renew")}`}
+                                {tv("{{n}} to renew", { n: num(a.docs_expiring) })}
                               </Pill>
                             </span>
                           )}
@@ -321,14 +322,14 @@ export function TreasuryMasterPage() {
                           )}
                           {!a.category_label && (
                             <Pill tone={KIND_TONE[a.kind] || "mute"}>
-                              {labelOf(ACCOUNT_KIND, a.kind)}
+                              {labelOf(ACCOUNT_KIND, a.kind, "account")}
                             </Pill>
                           )}
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="micro text-muted-foreground truncate">
-                          {a.category_label ? <>{a.category_label} · </> : null}
+                          {a.category_label ? <>{accountCategoryName(a.category_label)} · </> : null}
                           <code className="rounded bg-muted px-1">
                             {cell(a.coa_code)}
                           </code>

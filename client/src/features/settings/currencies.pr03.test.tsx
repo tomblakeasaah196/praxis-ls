@@ -25,7 +25,8 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { CurrenciesPage } from "./currencies";
 
-// 20 countries so the preview (14) leaves 6 behind a "more" affordance.
+// 20 countries so the preview (14) leaves 6 behind a "more" affordance. The page
+// names each one from its code, in the reader's language; the server's name is unused.
 const COUNTRIES = Array.from({ length: 20 }, (_, i) => ({
   code: ["FR", "DE", "IT", "ES", "PT", "NL", "BE", "AT", "IE", "FI", "GR", "SK", "SI", "LT", "LV", "EE", "LU", "MT", "CY", "HR"][i],
   name: `Country ${i + 1}`,
@@ -81,8 +82,8 @@ describe("Currency 360 — C-PR-03 discovery & chart", () => {
     const user = userEvent.setup();
     await openEur(user);
     // Preview shows 14; a "+6 more" / "Show all 20" affordance exists and is a button.
-    expect(await screen.findByText(/Country 14/)).toBeInTheDocument();
-    expect(screen.queryByText(/Country 20/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Lithuania/)).toBeInTheDocument();
+    expect(screen.queryByText(/Croatia/)).not.toBeInTheDocument();
     // Both the header toggle ("Show all 20") and the inline chip ("+6 more") are
     // real buttons — neither is a dead-end label.
     expect(screen.getByRole("button", { name: /Show all 20/i })).toBeInTheDocument();
@@ -93,12 +94,12 @@ describe("Currency 360 — C-PR-03 discovery & chart", () => {
     const user = userEvent.setup();
     await openEur(user);
     await user.click(screen.getByRole("button", { name: /Show all 20/i }));
-    expect(await screen.findByText(/Country 20/)).toBeInTheDocument();
+    expect(await screen.findByText(/Croatia/)).toBeInTheDocument();
     // Search narrows the expanded list.
     const search = screen.getByLabelText(/Search countries/i);
-    await user.type(search, "Country 17");
-    await waitFor(() => expect(screen.queryByText("Country 1")).not.toBeInTheDocument());
-    expect(screen.getByText("Country 17")).toBeInTheDocument();
+    await user.type(search, "Luxem");
+    await waitFor(() => expect(screen.queryByText("France")).not.toBeInTheDocument());
+    expect(screen.getByText("Luxembourg")).toBeInTheDocument();
   });
 
   it("rate chart: is date-aware and announces its range", async () => {

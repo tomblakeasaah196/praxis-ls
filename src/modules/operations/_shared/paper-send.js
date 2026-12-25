@@ -77,7 +77,8 @@ async function externalSigningOn(client) {
  */
 function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data }) {
   const ref = (id) => `${prefix}:${id}`;
-  const notFound = () => new AppError("NOT_FOUND", `${name.charAt(0).toUpperCase()}${name.slice(1)} not found`, 404);
+  const noun = name.charAt(0).toUpperCase() + name.slice(1);
+  const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
   const record = (client, { id, actor, action, after }) =>
     audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: ref(id), after });
 

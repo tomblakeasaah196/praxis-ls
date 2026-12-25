@@ -24,7 +24,7 @@
  * <h3> under the dossier's <h2> (heading-order, WCAG 1.3.1).
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv, tn, trc } from "@/lib/i18n";
 import { AccessLink } from "@/components/ui/access-link";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ import {
   KPI_PAGE_SIZE,
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
-import { money, num, dateFmt } from "@/lib/format";
+import { money, num, dateFmt, monthFmt, enumLabel, percentFmt } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { OperationsFilePicker, type PickedFile } from "@/components/operations/file-picker";
 import {
@@ -108,7 +108,7 @@ function PeriodPicker({
         label={tr("Period")}
         value={preset}
         onChange={(v) => onPreset(v as PeriodPreset)}
-        options={PRESETS}
+        options={PRESETS.map((p) => ({ ...p, label: tr(p.label) }))}
       />
       {preset === "custom" && (
         <>
@@ -177,11 +177,15 @@ function SpendChart({
   const barW = Math.max(2, Math.min(14, (groupW - 6) / 3));
 
   const label =
-    `Spend by month, ${currency}. ` +
+    `${tv("Spend by month, {{currency}}.", { currency })} ` +
     months
-      .map(
-        (m) =>
-          `${m.month}: actual ${Math.round(m.actual)}, committed ${Math.round(m.committed)}, estimated ${Math.round(m.estimated)}`,
+      .map((m) =>
+        tv("{{month}}: actual {{actual}}, committed {{committed}}, estimated {{estimated}}", {
+          month: monthFmt(m.month),
+          actual: num(Math.round(m.actual)),
+          committed: num(Math.round(m.committed)),
+          estimated: num(Math.round(m.estimated)),
+        }),
       )
       .join("; ");
 
@@ -241,7 +245,7 @@ function SpendChart({
                 fontSize="9"
                 fill="var(--muted-foreground)"
               >
-                {m.month.slice(2)}
+                {monthFmt(m.month)}
               </text>
             )}
           </g>
@@ -264,7 +268,7 @@ function Legend() {
               opacity: l.key === "actual" ? 1 : 0.55,
             }}
           />
-          {l.label}
+          {tr(l.label)}
         </li>
       ))}
     </ul>
@@ -447,7 +451,7 @@ function SpendDocsDrill({
       open
       onClose={onClose}
       title={`${tr(spec.title)} · ${code}`}
-      description={`${tr(spec.description)} ${dateFmt(range.from)} ${tr("to")} ${dateFmt(range.to)}.`}
+      description={`${tr(spec.description)} ${tv("From {{from}} to {{to}}.", { from: dateFmt(range.from), to: dateFmt(range.to) })}`}
       headers={[
         { label: tr("Document") },
         { label: tr("Date") },
@@ -497,13 +501,13 @@ export function SpendTab({ id }: { id: string }) {
     [id, range.from, range.to, file?.dossier_id],
   );
 
-  if (spend.loading) return <LoadingRow label="Loading spend…" />;
+  if (spend.loading) return <LoadingRow label={tr("Loading spend…")} />;
   if (spend.error) return <ErrorState message={spend.error} />;
   if (!spend.data)
     return (
       <EmptyState
-        title="No spend data"
-        hint="This item has not been used on a document yet."
+        title={tr("No spend data")}
+        hint={tr("This item has not been used on a document yet.")}
       />
     );
 
@@ -680,7 +684,7 @@ export function SpendTab({ id }: { id: string }) {
                         : ""
                     }
                   >
-                    <td className="px-3 py-1.5 num text-xs">{m.month}</td>
+                    <td className="px-3 py-1.5 num text-xs">{monthFmt(m.month)}</td>
                     <td className="px-3 py-1.5 num text-right text-xs">
                       {money(m.estimated, cur)}
                     </td>
@@ -840,7 +844,7 @@ function RateStepLine({
     dPath += ` L ${x(i).toFixed(1)} ${y(vals[i - 1]).toFixed(1)} L ${x(i).toFixed(1)} ${y(vals[i]).toFixed(1)}`;
   }
   const up = vals[vals.length - 1] >= vals[0];
-  const label = `Rate history in ${currency}: ${points.map((p) => `${p.effective_from} ${p.rate}`).join(", ")}`;
+  const label = tv("Rate history in {{currency}}: {{points}}", { currency, points: points.map((p) => `${dateFmt(p.effective_from)} ${num(p.rate)}`).join(", ") });
 
   return (
     <svg
@@ -879,7 +883,7 @@ function TrendPill({
   trend: api.RateTrend;
   currency: string;
 }) {
-  if (trend.points < 2) return <Pill tone="mute">No movement yet</Pill>;
+  if (trend.points < 2) return <Pill tone="mute">{tr("No movement yet")}</Pill>;
   const tone =
     trend.direction === "up"
       ? "warn"
@@ -891,7 +895,7 @@ function TrendPill({
   const pct =
     trend.delta_pct === null
       ? ""
-      : ` ${trend.delta_pct > 0 ? "+" : ""}${trend.delta_pct}%`;
+      : ` ${trend.delta_pct > 0 ? "+" : ""}${percentFmt(trend.delta_pct)}`;
   return (
     <Pill tone={tone}>
       {arrow} {money(trend.delta ?? 0, currency)}
@@ -903,13 +907,13 @@ function TrendPill({
 export function CostEvolutionTab({ id }: { id: string }) {
   const hist = useResource(() => api.dictRateHistory(id), [id]);
 
-  if (hist.loading) return <LoadingRow label="Loading rate history…" />;
+  if (hist.loading) return <LoadingRow label={tr("Loading rate history…")} />;
   if (hist.error) return <ErrorState message={hist.error} />;
   if (!hist.data)
     return (
       <EmptyState
-        title="No rate history"
-        hint="This item has no rate cards yet."
+        title={tr("No rate history")}
+        hint={tr("This item has no rate cards yet.")}
       />
     );
 
@@ -917,8 +921,8 @@ export function CostEvolutionTab({ id }: { id: string }) {
   if (d.series.length === 0) {
     return (
       <EmptyState
-        title="No rate cards"
-        hint="Add an expense rate for this line and its history builds here."
+        title={tr("No rate cards")}
+        hint={tr("Add an expense rate for this line and its history builds here.")}
       />
     );
   }
@@ -936,8 +940,7 @@ export function CostEvolutionTab({ id }: { id: string }) {
         </InfoHint>
         <TrendPill trend={d.trend} currency={d.item.currency} />
         <span className="micro">
-          {d.trend.points} rate version{d.trend.points === 1 ? "" : "s"} across{" "}
-          {d.series.length} series
+          {tn(d.trend.points, "{{n}} rate version across {{series}} series", "{{n}} rate versions across {{series}} series", { series: d.series.length })}
         </span>
       </div>
 
@@ -947,18 +950,18 @@ export function CostEvolutionTab({ id }: { id: string }) {
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-foreground">
                 {s.provider_name ||
-                  s.provider_kind?.replace(/_/g, " ").toLowerCase() ||
-                  "Standard rate"}
+                  (s.provider_kind && enumLabel(s.provider_kind)) ||
+                  tr("Standard rate")}
                 {s.container_type_code ? (
                   <span className="ml-2 micro">
-                    {s.container_type_name || s.container_type_code}
+                    {localName(s.container_type_name, s.container_type_name_fr) || s.container_type_code}
                   </span>
                 ) : null}
               </h3>
               <p className="micro">
                 {s.current
-                  ? `Currently ${money(s.current.rate, s.currency)} since ${dateFmt(s.current.effective_from)}`
-                  : "No rate is in force today"}
+                  ? tv("Currently {{amount}} since {{date}}", { amount: money(s.current.rate, s.currency), date: dateFmt(s.current.effective_from) })
+                  : tr("No rate is in force today")}
               </p>
             </div>
             <TrendPill trend={s.trend} currency={s.currency} />
@@ -969,24 +972,24 @@ export function CostEvolutionTab({ id }: { id: string }) {
           <div className="mt-3 overflow-x-auto rounded-lg border">
             <table className="w-full text-sm">
               <caption className="sr-only">
-                Effective-dated rate versions
+                {tr("Effective-dated rate versions")}
               </caption>
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs uppercase text-muted-foreground">
                   <th scope="col" className="px-3 py-2">
-                    From
+                    {trc("From", "date")}
                   </th>
                   <th scope="col" className="px-3 py-2">
-                    To
+                    {trc("To", "date")}
                   </th>
                   <th scope="col" className="px-3 py-2 text-right">
-                    Rate
+                    {trc("Rate", "price")}
                   </th>
                   <th scope="col" className="px-3 py-2">
-                    State
+                    {tr("State")}
                   </th>
                   <th scope="col" className="px-3 py-2">
-                    Note
+                    {tr("Note")}
                   </th>
                 </tr>
               </thead>
@@ -1004,9 +1007,9 @@ export function CostEvolutionTab({ id }: { id: string }) {
                     </td>
                     <td className="px-3 py-1.5">
                       {p.in_force ? (
-                        <Pill tone="ok">In force</Pill>
+                        <Pill tone="ok">{tr("In force")}</Pill>
                       ) : p.superseded ? (
-                        <Pill tone="mute">Superseded</Pill>
+                        <Pill tone="mute">{trc("Superseded", "rate")}</Pill>
                       ) : (
                         <Pill tone="blue">{tr("Scheduled")}</Pill>
                       )}
@@ -1039,7 +1042,7 @@ export function ManageRatesLink() {
         window.location.href = "/master/expense-rates";
       }}
     >
-      Manage rates
+      {tr("Manage rates")}
     </Button>
   );
 }

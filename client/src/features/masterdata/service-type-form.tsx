@@ -389,14 +389,14 @@ export function ServiceTypeForm({
             <Input
               value={f.name_fr}
               onChange={(e) => set("name_fr", e.target.value)}
-              placeholder="Fret maritime import"
+              placeholder="Fret maritime import" // @french:keep the sample for the French name
             />
           </Field>
           <Field label={tr("Name (EN)")}>
             <Input
               value={f.name_en}
               onChange={(e) => set("name_en", e.target.value)}
-              placeholder="Sea freight import"
+              placeholder="Sea freight import" // @french:keep the sample for the English name
             />
           </Field>
           <DurationField
@@ -425,7 +425,7 @@ export function ServiceTypeForm({
             label={tr("Reference Code")}
             about={tv(
               "Closes this service's file references, like {{example}}. Blank generates one. Fixed once a file has used it.",
-              { example: `SL7Z3K9QW2M4XB${f.ops_reference_code || "SM"}` },
+              { example: `SL7Z3K9QW2M4XB${f.ops_reference_code || "SM"}` }, // @french:keep a sample number
             )}
             aboutLabel={tr("About the reference code")}
           >

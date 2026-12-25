@@ -847,7 +847,7 @@ function validateService(service, rules = DEFAULT_RULES) {
       byFlow.set(f, [...(byFlow.get(f) || []), m]);
     }
     for (const [flow, list] of byFlow) {
-      if (list.length > 1) out.push({ code: "SAME_FLOW", flow, message: `${list.map((m) => m.name).join(" and ")} share one flow, so the visitor is asked to choose between them.` });
+      if (list.length > 1) out.push({ code: "SAME_FLOW", flow, members: list.map((m) => String(m.id)), message: `${list.map((m) => m.name).join(" and ")} share one flow, so the visitor is asked to choose between them.` });
     }
     for (const r of validateRules(rules, { requireComplete: false })) {
       out.push({ code: "RULE", message: r.message });

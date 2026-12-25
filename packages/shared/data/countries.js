@@ -567,6 +567,19 @@ function byCode(code) {
   return BY_CODE.get(String(code || "").toUpperCase());
 }
 
+/** The runtime knows every country in French, so the list above keeps the English only. */
+let regions = null;
+/** A country's name in `lang`: "Cameroon", « Cameroun ». A code nobody knows is said as itself. */
+function nameIn(code, lang) {
+  const c = String(code || "").trim().toUpperCase();
+  const known = byCode(c);
+  if (lang === "fr" && known) {
+    regions ||= new Intl.DisplayNames(["fr"], { type: "region" });
+    return regions.of(c) || known.name;
+  }
+  return known ? known.name : c;
+}
+
 /** The calling code for a country (bare digits, no `+`), or "" when unknown. */
 function phoneCodeFor(code) {
   const c = byCode(code);
@@ -595,4 +608,5 @@ exports.REGISTRATION_REQUIREMENTS = REGISTRATION_REQUIREMENTS;
 exports.sortOrder = sortOrder;
 exports.requirementsFor = requirementsFor;
 exports.byCode = byCode;
+exports.nameIn = nameIn;
 exports.phoneCodeFor = phoneCodeFor;

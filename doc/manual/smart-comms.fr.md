@@ -446,7 +446,7 @@ jour ») en envoie un nouveau.
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **With** (« Avec ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
-| **When** (« Quand ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
+| **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
 | **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |

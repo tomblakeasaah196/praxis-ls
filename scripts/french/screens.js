@@ -32,13 +32,14 @@ const TRANSLATORS = new Map(Object.entries({ tr: [0], tv: [0], trc: [0], trx: [0
 const SPEAKS = new Set([
   "enumLabel", "labelOf", "friendlyModule", "humanizeEvent", "humanizeRef", "fmtRelative", "fieldLabel", "smartCell", "cell",
   "money", "money0", "moneyCompact", "amount", "num", "dateFmt", "dateDmy", "dateTimeFmt", "timeFmt", "fileSizeFmt", "distanceFmt",
-  "localName", "trWords", "countryName", "currencyName", "roleName",
+  "localName", "trWords", "countryName", "currencyName", "roleName", "documentTypeName", "clientCategoryName", "supplierCategoryName",
+  "accountCategoryName", "familyName", "typeLabel", "percentFmt", "invoiceStatus",
 ]);
 
 /** What is said in the reader's language without being told which: inside a useMemo that is the first one, for good. */
 const SAID_ONCE = new Set(
   `tr tv trc trx tn navT enumLabel labelOf friendlyModule fieldLabel localName trWords countryName currencyName roleName documentTypeName
-   monthName monthFmt monthYear fmtRelative`.split(/\s+/),
+   clientCategoryName supplierCategoryName accountCategoryName familyName typeLabel invoiceStatus monthName monthFmt monthYear fmtRelative`.split(/\s+/),
 );
 const LANGUAGE_DEP = /^(t|i18n|lang|language|locale|fr|isFr|french)$/;
 
@@ -70,6 +71,8 @@ const isCodeName = (name) =>
 
 /** `NOTES_FR`, `labelFr`, `body_en`: it says which language it holds, so both are written there. */
 const isOneLanguage = (name) => /(^|_)(FR|EN|DE)$|^(FR|EN|DE)_|[a-z](Fr|En|De)$|_(fr|en|de)$|^(fr|en|de)$/.test(name);
+/** `slug_en: "Slug (EN)"`: the name of a field that holds one language, read in the reader's own like any other. */
+const namesALanguage = (text) => /\((EN|FR|English|French)\)$|^(English|French) \p{Ll}/u.test((text || "").trim());
 
 /** On an HTML element, only these are read. */
 const HTML_READABLE = new Set(["title", "alt", "placeholder", ...READABLE_ARIA]);
@@ -378,7 +381,8 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
   const drawnConstant = (n, scope) => {
     const node = unwrap(n);
     if (!node) return null;
-    if (node.type === "LogicalExpression") return drawnConstant(node.left, scope) || (node.operator === "&&" ? drawnConstant(node.right, scope) : null);
+    // `WAITS[type] && tr(WAITS[type])` draws what is after the && only.
+    if (node.type === "LogicalExpression") return drawnConstant(node.operator === "&&" ? node.right : node.left, scope);
     if (node.type === "ConditionalExpression") return drawnConstant(node.consequent, scope) || drawnConstant(node.alternate, scope);
     if (node.type === "Identifier") return scope.has(node.name) ? (scope.get(node.name).said ?? null) : constant(node.name)?.text ? node.name : null;
     if (/CallExpression$/.test(node.type)) {
@@ -596,15 +600,18 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
       case "ObjectProperty": {
         const name = String(node.key.name || node.key.value || "");
         if (node.computed) visit(node.key, "code", node, scope);
-        if (isOneLanguage(name) || (parent && hasTwin(name, keysOf(parent)))) return;
         const text = textOf(node.value);
+        if (!namesALanguage(text) && (isOneLanguage(name) || (parent && hasTwin(name, keysOf(parent))))) return;
         // `{ value: "Bank transfer", label: … }` stores its value; one with no label is drawn by it.
         const names = parent ? keysOf(parent) : new Set();
         const stored = !/^(name|kind|type)$/.test(name) && [...names].some((other) => WORD_NAMES.test(other) || other === "name");
         const phrase = text !== null && MAY_BE_WORDS.has(name) && !stored && isPhrase(text);
         // `headers: { Accept: "…" }` is for a server, `headers: [{ label: "Holder" }]` heads a table's columns.
         const columns = name === "headers" && unwrap(node.value)?.type === "ArrayExpression";
-        if (key === "code" || (isCodeName(name) && !phrase && !columns)) {
+        // `{ fill: { label: "Fill Empty Fields" } }`: under a code, what has a label holds words.
+        const held = unwrap(node.value);
+        const labelled = held?.type === "ObjectExpression" && [...keysOf(held)].some((inner) => WORD_NAMES.test(inner));
+        if (key === "code" || (isCodeName(name) && !phrase && !columns && !labelled)) {
           if (text === null) visit(node.value, "code", node, scope);
           return;
         }

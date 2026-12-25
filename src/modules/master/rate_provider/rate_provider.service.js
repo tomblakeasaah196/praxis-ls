@@ -52,7 +52,7 @@ async function createFromFile(client, { data: { name, kind }, actor = {} }) {
 async function update(client, { id, patch, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Rate provider not found", 404);
-  if (before.is_system && patch.code) throw new AppError("SYSTEM_TYPE", "A seeded provider's code cannot be changed. Deactivate it and add a new one instead.", 422);
+  if (before.is_system && patch.code) throw new AppError("SYSTEM_TYPE", "The code of a carrier or authority Praxis ships cannot be changed. Deactivate it and add a new one instead.", 422);
   const row = await repo.update(client, id, patch);
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return row;

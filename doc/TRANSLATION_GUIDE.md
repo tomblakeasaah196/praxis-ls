@@ -38,6 +38,8 @@ and why a text that was never wrapped looks finished to everybody who reads Engl
 | A name kept in both languages in the database | `localName(row.name_en, row.name_fr)` |
 | A country, a currency | `countryName(code)`, `currencyName(code, row.name)` in `lib/names.ts`. The browser knows them in French |
 | The name of a role | `roleName(role.name)` in `lib/names.ts`: French for the ones Praxis ships, as typed for the others (§7) |
+| The name of a document type, a client or supplier category, an account category | `documentTypeName(name)`, `clientCategoryName(name)`, `supplierCategoryName(name)`, `accountCategoryName(name)` in `lib/names.ts`. The names Praxis ships are in `packages/shared/data/shipped-names.js`, because the Excel templates say them too |
+| A percentage | `percentFmt(rate)`: `19.25%`, and `19,25 %` in French |
 | A name the company typed itself | As it is. A role called "Finance" by its owner stays "Finance" |
 | A date, an amount, a number, a file size | The formatters in `lib/format.ts`. They write `12 500,50` for a French reader |
 | The name of a screen in a menu | `navT(t, label)`, its line in the `nav` part of the dictionary, and `title_fr` in `app/screen-registry.json`. `tr()` finds it there too, so the page's own title needs no second line |
@@ -198,6 +200,10 @@ gave arrives in the middle of the line, so these gaps have a meaning:
 | `{{charges}}` | the same, with the server's "and" before the last one: "Handling, Crane Hire and Storage" | each like `{{named}}` |
 | `{{paper}}` | a paper and whose it is: "Driving licence 1234 · Paul Ndongo" | its type like `{{named}}`, the rest as it is |
 | `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
+| `{{problem}}`, `{{problems}}` | what is wrong, a sentence of its own, or several with a comma between: "Missing Taxpayer Card, Unverified bank account" | each in French, or the whole sentence stays in English |
+| `{{cells}}` | the words a cell of a template takes: "BANK, MOBILE_MONEY" | the words of the French template, each on a line of its own: `"BANK_cell": "VIREMENT"` |
+| `{{category}}` | a category of treasury account, one Praxis ships or the company's own: "Petty Cash" | in French when Praxis ships it, otherwise as the company wrote it |
+| `{{module}}` | a permission, as the menu names it: "Billing: Invoices" | in French |
 
 ```json
 { "Your {{record}} was rejected. Reason: {{typed}}": "Votre demande est rejetée : {{record}}. Motif : {{typed}}" }
@@ -216,6 +222,10 @@ that says "Approved" reaches a French reader as « Approuvé ».
 kept. So never write French in `title` or `body`, even for a reader you know reads French: what is grouped, searched
 and "already told" is read there. When an alert's words come in two languages (a milestone's name), write it whole in
 both (`src/modules/operations/milestone/milestone.late.js`).
+
+**What a rule answers about an uploaded file** (`{ error: "…" }` in a `*.rules.js`) is read by the check like any
+other sentence. A box's own mistake comes back as "Email: Invalid email address", and is put together from the two:
+the box's name and the sentence.
 
 The email of the same alert has its own words in both languages (`src/shared/notifications/mail/words.js`),
 printed documents have their own templates, and Help has a French file beside each chapter

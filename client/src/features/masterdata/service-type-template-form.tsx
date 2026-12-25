@@ -375,14 +375,14 @@ export function TemplateForm({
                   <Input
                     value={r.label_fr}
                     onChange={(e) => setRow(i, { label_fr: e.target.value })}
-                    placeholder="Navire arrivé"
+                    placeholder="Navire arrivé" // @french:keep the sample for the French name
                     aria-label={tv("Stage {{n}} label (French)", { n: i + 1 })}
                   />
                   {/* Beside the French one, not behind the expander. */}
                   <Input
                     value={r.label_en}
                     onChange={(e) => setRow(i, { label_en: e.target.value })}
-                    placeholder="Vessel arrived"
+                    placeholder="Vessel arrived" // @french:keep the sample for the English name
                     aria-label={tv("Stage {{n}} label (English)", { n: i + 1 })}
                   />
                   <div className="flex items-center gap-1">

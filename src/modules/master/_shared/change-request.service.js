@@ -153,7 +153,7 @@ const mask = (v) => {
 const FR = {
   noun: { client: "Client", supplier: "Fournisseur", corporate_entity: "Entité", treasury_account: "Compte de trésorerie" },
   status: {
-    DRAFT: "Brouillon", PENDING_REVIEW: "En attente de revue", ACTIVE: "Actif", SUSPENDED: "Suspendu",
+    DRAFT: "Brouillon", PENDING_REVIEW: "À vérifier", ACTIVE: "Actif", SUSPENDED: "Suspendu",
     DEACTIVATED: "Désactivé", ARCHIVED: "Archivé", INACTIVE: "Inactif",
   },
   identity: {
@@ -184,7 +184,7 @@ function describeFr(changeType, payload = {}, previous = {}, extra = {}) {
     case "TAX_REGISTRATION":
       return move(p.kind || was.kind ? String(p.kind || was.kind).toUpperCase() : "Identifiant fiscal", was.number || "aucun", p.number || "aucun");
     case "MERGE":
-      return `Fusion ${extra.loser_name ? `de ${extra.loser_name}` : "d'un doublon"} avec cette fiche`;
+      return `Fusion ${extra.loser_name ? `de ${extra.loser_name}` : "d'un doublon"} dans cette fiche`;
     case "BLOCK":
       return p.reason ? `Blocage\u00a0: ${p.reason}` : "Blocage";
     case "UNBLOCK":
@@ -649,6 +649,7 @@ async function pendingFor(c, { kind, partyId, viewer = null }) {
       ...r,
       label: CHANGE_LABEL[r.change_type] || "Change",
       change: describe(r.change_type, payload, previous || {}),
+      change_fr: describeFr(r.change_type, payload, previous || {}),
       mine,
       can_override: mine && ceo,
       chain_decides: chainDecides,

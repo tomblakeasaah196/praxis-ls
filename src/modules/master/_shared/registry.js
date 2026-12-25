@@ -19,6 +19,9 @@ const { insertOne, updateOne, getById, page } = require("../../../shared/db/quer
 const { audit } = require("../../../shared/events/emit");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
+/** What a person calls a line of each of these lists, as its own screen does: "Client category", and never the name of its table. */
+const NOUN = { client_type: "Client category", supplier_type: "Supplier category", party_document_type: "Document type", milestone_owner: "Milestone owner" };
+
 const actorOf = (req) => req.user || { user_id: null };
 
 /**
@@ -26,7 +29,7 @@ const actorOf = (req) => req.user || { user_id: null };
  * @param {string} cfg.table      registry table name (code-provided literal)
  * @param {string} cfg.pk         primary-key column
  * @param {string} cfg.moduleKey  RBAC module for the audit trail
- * @param {string} cfg.label      entity label used in audit refs and errors
+ * @param {string} cfg.label      entity label used in audit refs
  * @param {string[]} cfg.writable body-writable columns (the allow-list)
  * @param {string} [cfg.orderBy] ORDER BY clause, code-provided literal. Defaults
  *   to `code`, which is right for a registry a person reads alphabetically. A
@@ -34,6 +37,7 @@ const actorOf = (req) => req.user || { user_id: null };
  *   "Internal ops" first and "Other party" last) passes its own.
  */
 function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
+  const noun = NOUN[label] || label;
   const repo = {
     writable,
     insert: (c, data) => insertOne(c, table, data, "*", writable),
@@ -66,20 +70,20 @@ function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
         return row;
       } catch (e) {
         await c.query("ROLLBACK");
-        if (e.code === "23505") throw new AppError("EXISTS", `${label} "${data.code}" already exists`, 409);
+        if (e.code === "23505") throw new AppError("EXISTS", `${noun} "${data.code}" already exists`, 409);
         throw e;
       }
     },
     async update(c, { id, patch, actor = {} }) {
       const before = await repo.get(c, id);
-      if (!before) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      if (!before) throw new AppError("NOT_FOUND", `${noun} not found`, 404);
       const row = await repo.update(c, id, patch);
       await audit(c, { actorUserId: actor.user_id || null, action: `${label}.updated`, moduleKey, entityRef: `${label}:${id}`, before, after: row });
       return row;
     },
     async remove(c, { id, actor = {} }) {
       const before = await repo.get(c, id);
-      if (!before) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      if (!before) throw new AppError("NOT_FOUND", `${noun} not found`, 404);
       // System rows deactivate, never delete (§6.2). A tenant row deletes unless
       // it is referenced, in which case the FK turns it into a deactivate too.
       if (before.is_system) throw new AppError("SYSTEM_TYPE", "A system type can be deactivated but not deleted.", 422);
@@ -91,7 +95,7 @@ function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
         return { deleted: true, id };
       } catch (e) {
         await c.query("ROLLBACK");
-        if (e.code === "23503") throw new AppError("REFERENCED", `${label} is in use. Deactivate it instead of deleting.`, 409);
+        if (e.code === "23503") throw new AppError("REFERENCED", `${noun} is in use. Deactivate it instead of deleting.`, 409);
         throw e;
       }
     },
@@ -101,7 +105,7 @@ function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
     list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
     get: asyncHandler(async (req, res) => {
       const r = await req.tenantDb((c) => service.get(c, req.params.id));
-      if (!r) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      if (!r) throw new AppError("NOT_FOUND", `${noun} not found`, 404);
       res.json({ data: r });
     }),
     create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actorOf(req) })) })),

@@ -9,7 +9,7 @@ juridiques »). Chaque dossier d'opérations, devis, facture et bon de commande 
 d'elles. Les commerciaux et les opérationnels ajoutent un client ; la finance et la comptabilité ajoutent un
 fournisseur et tiennent les banques et les conditions ; un administrateur tient vos propres sociétés.
 
-Un client ou un fournisseur commence en **Draft** et passe à **Active** une fois ses documents fournis. Dans
+Un client ou un fournisseur commence en **Draft** (« Brouillon ») et passe à **Active** (« Actif ») une fois ses documents fournis. Dans
 LIVE, les modifications importantes (son statut, sa raison sociale, son plafond de crédit, un compte bancaire,
 un numéro fiscal) attendent qu'une personne les approuve. Dans TEST, tout s'applique aussitôt : vous pouvez
 vous entraîner.
@@ -99,8 +99,8 @@ Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
    | **Phone** (« Téléphone ») | Le numéro de la société elle-même. Le numéro d'un contact va avec ce contact | Oui |
    | **Withholding Agent** (« Habilité à la retenue à la source ») | Cochez-le si le client pratique une retenue à la source sur ce qu'il vous paie | Non |
 
-4. Appuyez sur **Create Client** (« Créer le client »). Le client est enregistré en **Draft** et sa page
-   s'ouvre. Sa liste **Required to Activate** (« Requis pour activer ») indique ce qui lui manque encore
+4. Appuyez sur **Create Client** (« Créer le client »). Le client est enregistré en **Draft** (« Brouillon ») et sa page
+   s'ouvre. Sa liste **Required to Activate** (« Requis pour l'activation ») indique ce qui lui manque encore
    ([Activer un client ou un fournisseur](#mdp-activate)).
 
 Un client qui accepte un devis en ligne est créé pour vous, à partir de ce qu'il a saisi sur le site. S'il
@@ -112,8 +112,8 @@ Votre entreprise peut rendre d'autres champs obligatoires dans [Master Data Sett
 obligatoire affiche un `*`.
 
 Si un client avec le même nom, le même NIU ou la même adresse e-mail existe déjà, le formulaire affiche
-**Possible duplicates** avec les fiches qui se ressemblent. Ouvrez celle qui correspond à la même société
-plutôt que de l'ajouter deux fois. **Continue anyway** masque l'avertissement quand il s'agit d'une autre
+**Possible duplicates** (« Doublons possibles ») avec les fiches qui se ressemblent. Ouvrez celle qui correspond à la même société
+plutôt que de l'ajouter deux fois. **Continue anyway** (« Continuer quand même ») masque l'avertissement quand il s'agit d'une autre
 société.
 
 [Vidéo : ajouter un client](video:mdp1-clients-and-suppliers@01:38)
@@ -133,12 +133,12 @@ aussitôt.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Client created | Le client est enregistré en brouillon | Ajoutez ses documents, puis activez-le |
-| Sent for approval | La modification attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
-| Not an email address. | Un champ d'e-mail ne contient pas une adresse | Corrigez-le |
-| Enter a whole number of days. | **Payment Terms (Days)** n'est pas un nombre entier | Saisissez un nombre, par exemple `30` |
-| Cannot be negative. | Un montant est inférieur à zéro | Saisissez `0` ou plus |
-| Use a 3-letter currency code. | La devise n'est pas un code, par exemple `XAF` | Choisissez-en une dans la liste |
+| Client created (« Client créé ») | Le client est enregistré en brouillon | Ajoutez ses documents, puis activez-le |
+| Sent for approval (« Envoyé pour approbation ») | La modification attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
+| Not an email address. (« Ce n'est pas une adresse e-mail. ») | Un champ d'e-mail ne contient pas une adresse | Corrigez-le |
+| Enter a whole number of days. (« Saisissez un nombre entier de jours. ») | **Payment Terms (Days)** (« Délai de paiement (jours) ») n'est pas un nombre entier | Saisissez un nombre, par exemple `30` |
+| Cannot be negative. (« Ne peut pas être négatif. ») | Un montant est inférieur à zéro | Saisissez `0` ou plus |
+| Use a 3-letter currency code. (« Utilisez un code devise à 3 lettres. ») | La devise n'est pas un code, par exemple `XAF` | Choisissez-en une dans la liste |
 
 #### Voir aussi
 
@@ -155,7 +155,7 @@ argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
 | Élément | Ce qu'il montre |
 |---|---|
 | Le nom | Sa raison sociale, avec sa référence et son NIU en dessous, par exemple *SBX-CL-0001 · NIU M0100CL0001* |
-| La pastille de conformité | **OK**, **Warn**, **Escalated**, **Onboarding** pendant la mise en place d'un brouillon, ou **Documents Missing** (« Documents manquants ») quand il manque un document à une fiche active |
+| La pastille de conformité | **OK**, **Warn** (« Avertissement »), **Escalated** (« Escaladé »), **Onboarding** (« Intégration ») pendant la mise en place d'un brouillon, ou **Documents Missing** (« Documents manquants ») quand il manque un document à une fiche active |
 | La pastille de statut | Draft, Pending Review, Active, Suspended, Deactivated ou Archived |
 | **Verified** (« Vérifié ») | Quelqu'un a contrôlé ses documents par rapport aux originaux ([Vérifier un client ou un fournisseur](#mdp-verify)) |
 | AVL Approved | Un fournisseur de votre liste de fournisseurs agréés (fournisseurs seulement) |
@@ -173,19 +173,19 @@ contient.
 | **Documents** | Ses documents, leurs scans et si chacun est vérifié ([Documents et scans](#mdp-documents)) |
 | **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« E-mail »), **Call** (« Appel ») et **WhatsApp** sur chacune |
 | **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
-| **Banks** | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
+| **Banks** (« Banques ») | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
 | **Registrations** (« Immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
-| **Owners** | Ses bénéficiaires effectifs |
+| **Owners** (« Bénéficiaires ») | Ses bénéficiaires effectifs |
 | **Operations** (« Opérations ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
 | **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
-| **Financial** | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
+| **Financial** (« Financier ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
 | **Portal** (« Portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés (clients seulement, quand votre entreprise dispose du portail) |
 | **Messages** | Ce que le client a écrit depuis le portail (clients seulement) |
 
 Un onglet ou un chiffre d'un domaine que votre rôle ne peut pas ouvrir n'est pas affiché. Un commercial, par
 exemple, ne voit ni l'onglet **Operations**, ni **Financial**, ni **Portal**, ni **Files in Progress**.
 
-Dans **Contacts**, **Addresses**, **Banks**, **Registrations** et **Owners**, appuyez sur **+ Add** pour
+Dans **Contacts**, **Addresses**, **Banks**, **Registrations** et **Owners**, appuyez sur **+ Add** (« + Ajouter ») pour
 ajouter une ligne. Chaque ligne propose **Edit**, **Set as Primary** (« Définir comme principal ») quand
 c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation.
 
@@ -199,10 +199,10 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 | **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
 | **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
 | Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
-| **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour activer ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
-| **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current**, **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseur) »), ce que vous lui devez |
+| **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour l'activation ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
+| **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current** (« Non échu »), **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseurs) »), ce que vous lui devez |
 | **Possible Duplicates** (« Doublons possibles ») | D'autres fiches qui semblent correspondre à la même société, avec **Merge** (« Fusionner ») ([Fusionner un doublon](#mdp-merge)) |
-| **AVL Scorecard** (« Fiche d'évaluation AVL ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
+| **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
 | **Supplier Terms** (« Conditions fournisseur ») | Les **Payment Methods** (« Moyens de paiement »), **Rating** (« Évaluation »), **Withholding Rate** (« Taux de retenue ») et **Non-Resident** (« Non-résident ») d'un fournisseur (fournisseurs seulement) |
 
 [Vidéo : l'onglet Overview](video:mdp1-clients-and-suppliers@03:40)
@@ -240,11 +240,11 @@ un document d'abord et joindre le scan plus tard.
 ### Ajouter un document {#mdp-document-add needs="MOD-03 create or MOD-04 create"}
 
 1. Ouvrez le client ou le fournisseur et appuyez sur **Documents**.
-2. Appuyez sur **+ Add**.
+2. Appuyez sur **+ Add** (« + Ajouter »).
 3. Choisissez le **Type**, et indiquez quand il a été délivré, **Issued** (« Émis »), et quand il expire,
    **Expires** (« Expire le »), s'il expire. Son **Number** (« Numéro ») est attribué à l'enregistrement.
-4. Joignez le scan, un PDF ou une photo nette, sous **Document File**, et appuyez sur **Add Document**
-   (« Ajouter un document »). La ligne indique **Scanned**.
+4. Joignez le scan, un PDF ou une photo nette, sous **Document File** (« Fichier du document »), et appuyez sur **Add Document**
+   (« Ajouter un document »). La ligne indique **Scanned** (« Scanné »).
 5. Une fois le scan contrôlé par rapport à l'original, appuyez sur **Verify** (« Vérifier ») sur sa ligne. La
    ligne indique **Verified** (« Vérifié »).
 
@@ -259,9 +259,9 @@ demandée, et son fichier part dans [Library · Trash](/library/trash) pour 30 j
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Attach a scan before verifying this document. | Le document n'a pas encore de scan | Joignez le scan, puis appuyez sur **Verify** |
-| The attached scan is not ready yet. | Le scan est encore en cours d'enregistrement | Attendez un instant et appuyez de nouveau sur **Verify** |
-| Scan attached: the document is now marked scanned. | Le scan est enregistré | Appuyez sur **Verify** une fois que vous l'avez contrôlé |
+| Attach a scan before verifying this document. (« Joignez un scan avant de vérifier ce document. ») | Le document n'a pas encore de scan | Joignez le scan, puis appuyez sur **Verify** (« Vérifier ») |
+| The attached scan is not ready yet. (« Le scan joint n'est pas encore prêt. ») | Le scan est encore en cours d'enregistrement | Attendez un instant et appuyez de nouveau sur **Verify** |
+| Scan attached: the document is now marked scanned. (« Scan joint : le document est maintenant marqué comme scanné. ») | Le scan est enregistré | Appuyez sur **Verify** une fois que vous l'avez contrôlé |
 
 [Vidéo : ajouter un document et son scan](video:mdp1-clients-and-suppliers@05:29)
 [Vidéo : vérifier les documents](video:mdp1-clients-and-suppliers@06:13)
@@ -277,11 +277,11 @@ trouve dans le ⋮ en haut de sa page, **Client Actions** (« Actions sur le cli
 | Action | Ce qu'elle fait | Proposée quand |
 |---|---|---|
 | **Verify** (« Vérifier ») | Enregistre que ses documents ont été contrôlés par rapport aux originaux | Chaque document obligatoire a un scan vérifié, et la fiche n'est pas encore vérifiée |
-| **Activate** (« Activer ») | La rend utilisable sur les dossiers, les devis, les factures ou les bons de commande | Elle est en brouillon, en attente de revue, suspendue ou désactivée |
+| **Activate** (« Activer ») | La rend utilisable sur les dossiers, les devis, les factures ou les bons de commande | Elle est en brouillon, à vérifier, suspendue ou désactivée |
 | **Convert to Supplier** (« Convertir en fournisseur ») ou **Convert to Client** (« Convertir en client ») | Crée la même société dans l'autre registre | Elle n'a pas encore d'équivalent, et vous avez le droit d'ajouter des fiches dans l'autre registre |
 | **View Supplier** (« Voir le fournisseur ») ou **View Client** (« Voir le client ») | Ouvre son équivalent | Elle en a un, et vous pouvez ouvrir ce registre |
 | **Unblock** (« Débloquer ») | Lève un blocage | Elle est bloquée |
-| **Deactivate** (« Désactiver ») | Empêche de la choisir pour un nouveau travail. Elle peut être réactivée | Elle est active, suspendue ou en attente de revue |
+| **Deactivate** (« Désactiver ») | Empêche de la choisir pour un nouveau travail. Elle peut être réactivée | Elle est active, suspendue ou à vérifier |
 | **Deactivate Instead** (« Désactiver plutôt ») | Proposée à la place de la suppression d'un brouillon qui a déjà un historique | Un brouillon avec des dossiers, des devis ou des factures |
 | **Block** (« Bloquer ») | Arrête tout travail avec elle, avec une raison | Elle n'est pas bloquée |
 | **Discard Draft** (« Supprimer le brouillon ») | Supprime un brouillon qui n'a jamais servi | C'est un brouillon sans historique, et vous avez le droit de le supprimer |
@@ -293,8 +293,7 @@ d'abord confirmation.
 
 ### Activer un client ou un fournisseur {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
 
-1. Ouvrez la fiche. Dans **Overview** (« Vue d'ensemble »), lisez **Required to Activate** (« Requis pour
-   activer ») : chaque ligne est un document ou un champ qui lui manque encore, par exemple *Legal name not
+1. Ouvrez la fiche. Dans **Overview** (« Vue d'ensemble »), lisez **Required to Activate** (« Requis pour l'activation ») : chaque ligne est un document ou un champ qui lui manque encore, par exemple *Legal name not
    set* ou *Missing Business Licence / RCCM*.
 2. Ajoutez ce qui manque : la raison sociale avec **Edit** (« Modifier »), chaque document avec son scan dans
    **Documents** ([Ajouter un document](#mdp-document-add)).
@@ -386,18 +385,18 @@ archivé, jamais supprimé.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Client activated, Supplier activated | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
-| Sent for approval | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
-| Missing Business Licence / RCCM. Legal name not set. (for example) | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** |
-| Cannot verify yet: every required document needs a verified scan on file. | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
-| This client is blocked. Unblock it before verifying it. | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** |
-| A block reason is required. | **Block** exige une raison | Écrivez pourquoi |
-| Only a draft client can be discarded. Deactivate instead. | La fiche n'est plus un brouillon | Appuyez sur **Deactivate** |
-| This client already has 2 operations files. Deactivate instead. (for example) | Elle a un historique, elle ne peut donc pas être supprimée | Appuyez sur **Deactivate Instead** |
-| A record cannot be merged into itself. | La fiche conservée et le doublon sont la même fiche | Choisissez l'autre fiche |
-| That record has already been merged. | Le doublon a déjà été fusionné | Rien à faire |
-| Merge submitted for approval | La fusion attend votre approbateur (LIVE seulement) | Rien |
-| Records merged | Le doublon est fusionné et archivé | Rien |
+| Client activated (« Client activé »), Supplier activated (« Fournisseur activé ») | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
+| Sent for approval (« Envoyé pour approbation ») | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
+| Missing Business Licence / RCCM. Legal name not set. (« Registre du commerce (RCCM) : à fournir. Raison sociale non renseignée. »), par exemple | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** (« Activer ») |
+| Cannot verify yet: every required document needs a verified scan on file. (« Vérification impossible pour l'instant : chaque document obligatoire doit avoir un scan vérifié. ») | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
+| This client is blocked. Unblock it before verifying it. (« Ce client est bloqué. Débloquez-le avant de le vérifier. ») | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** (« Débloquer ») |
+| A block reason is required. (« Indiquez le motif du blocage. ») | **Block** (« Bloquer ») exige une raison | Écrivez pourquoi |
+| Only a draft client can be discarded. Deactivate instead. (« Seul un client à l'état de brouillon peut être supprimé. Désactivez-le plutôt. ») | La fiche n'est plus un brouillon | Appuyez sur **Deactivate** (« Désactiver ») |
+| This client already has operations files (2). Deactivate instead. (« Ce client a déjà : dossiers d'opérations (2). Désactivez-le plutôt. »), par exemple | Elle a un historique, elle ne peut donc pas être supprimée | Appuyez sur **Deactivate Instead** (« Désactiver plutôt ») |
+| A record cannot be merged into itself. (« Une fiche ne peut pas être fusionnée avec elle-même. ») | La fiche conservée et le doublon sont la même fiche | Choisissez l'autre fiche |
+| That record has already been merged. (« Cette fiche a déjà été fusionnée. ») | Le doublon a déjà été fusionné | Rien à faire |
+| Merge submitted for approval (« Fusion soumise pour approbation ») | La fusion attend votre approbateur (LIVE seulement) | Rien |
+| Records merged (« Fiches fusionnées ») | Le doublon est fusionné et archivé | Rien |
 
 ## Les modifications soumises à approbation {#mdp-approvals screen=/master/clients}
 
@@ -449,10 +448,10 @@ c'est enregistré comme tel dans le journal d'audit.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Change approved | Elle est appliquée | Rien |
-| Change rejected | Elle n'est pas appliquée ; la personne qui l'a demandée lit votre raison | Rien |
-| You raised this change, so someone else must approve it. | Vous avez essayé d'approuver votre propre modification | Laissez-la à votre approbateur |
-| This change was already approved. (or rejected) | Quelqu'un l'a tranchée avant vous | Rien |
+| Change approved (« Modification approuvée ») | Elle est appliquée | Rien |
+| Change rejected (« Modification rejetée ») | Elle n'est pas appliquée ; la personne qui l'a demandée lit votre raison | Rien |
+| You raised this change, so someone else must approve it. (« Vous avez demandé cette modification : une autre personne doit l'approuver. ») | Vous avez essayé d'approuver votre propre modification | Laissez-la à votre approbateur |
+| This change was already approved. (« Cette modification a déjà été approuvée. »), ou rejected (« rejetée ») | Quelqu'un l'a tranchée avant vous | Rien |
 
 #### Voir aussi
 
@@ -467,10 +466,10 @@ actions. Ce qui diffère, c'est ce dont un fournisseur a besoin pour que vous pu
 ![La liste Suppliers et la page d'un fournisseur](shot:mdp-suppliers)
 
 La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documents**, **Contacts**,
-**Addresses** (« Adresses »), **Banks**, **Registrations** (« Immatriculations »), **Owners** et
-**Financial**. Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
+**Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Immatriculations »), **Owners** (« Bénéficiaires ») et
+**Financial** (« Financier »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
-**AVL Scorecard** (« Fiche d'évaluation AVL ») et **Supplier Terms** (« Conditions fournisseur »).
+**AVL Scorecard** (« Fiche d'évaluation du fournisseur ») et **Supplier Terms** (« Conditions fournisseur »).
 
 [Vidéo : Suppliers et le compte bancaire d'un fournisseur](video:mdp1-clients-and-suppliers@09:06)
 
@@ -484,14 +483,14 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
    | Champ | Ce qu'il faut saisir |
    |---|---|
    | **Category** (« Catégorie ») | Le type de fournisseur, par exemple Shipping Line, Transporter ou Customs Broker. **+** ajoute une catégorie qui manque |
-   | **Payment Methods** | La façon dont vous le payez : **Bank Transfer**, **Cheque** (« Chèque »), **Cash** (« Espèces »), **Mobile Money**, un ou plusieurs |
-   | **Withholding Rate (%)** (« Taux de retenue (%) ») | La retenue à la source appliquée à ses factures, quand elle diffère de la règle de son pays de résidence |
+   | **Payment Methods** (« Moyens de paiement ») | La façon dont vous le payez : **Bank Transfer** (« Virement bancaire »), **Cheque** (« Chèque »), **Cash** (« Espèces »), **Mobile Money**, un ou plusieurs |
+   | **Withholding Rate (%)** (« Taux de retenue à la source (%) ») | La retenue à la source appliquée à ses factures, quand elle diffère de la règle de son pays de résidence |
    | **Email** (« E-mail ») | L'adresse e-mail où sont envoyés les bons de commande |
    | **Rating** (« Évaluation ») | Votre évaluation, de 1 à 5 |
-   | **Non-Resident for Withholding** (« Non-résident pour la retenue ») | Cochez-le pour un fournisseur imposé comme étranger |
+   | **Non-Resident for Withholding** (« Non-résident (retenue à la source) ») | Cochez-le pour un fournisseur imposé comme étranger |
 
-4. Appuyez sur **Create Supplier** (« Créer le fournisseur »). Il est enregistré en **Draft** : ajoutez ses
-   documents et son compte bancaire dans **Banks**, puis activez-le
+4. Appuyez sur **Create Supplier** (« Créer le fournisseur »). Il est enregistré en **Draft** (« Brouillon ») : ajoutez ses
+   documents et son compte bancaire dans **Banks** (« Banques »), puis activez-le
    ([Activer un client ou un fournisseur](#mdp-activate)).
 
 [Vidéo : ajouter un fournisseur](video:mdp1-clients-and-suppliers@09:12)
@@ -500,17 +499,17 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Rating is 1 to 5. | L'évaluation est hors limites | Choisissez entre 1 et 5 |
-| Enter a percentage between 0 and 100. | **Withholding Rate (%)** est hors limites | Corrigez-le |
-| Type the full number: a hidden value cannot be saved. | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
-| Bank account added | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
+| Rating is 1 to 5. (« La note va de 1 à 5. ») | L'évaluation est hors limites | Choisissez entre 1 et 5 |
+| Enter a percentage between 0 and 100. (« Saisissez un pourcentage entre 0 et 100. ») | **Withholding Rate (%)** (« Taux de retenue à la source (%) ») est hors limites | Corrigez-le |
+| Type the full number: a hidden value cannot be saved. (« Saisissez le numéro complet : une valeur masquée ne peut pas être enregistrée. ») | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
+| Bank account added (« Compte bancaire ajouté ») | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
 
 ## La fiche d'ouverture de compte {#mdp-account-opening screen=/master/clients needs="MOD-03 create or MOD-03 edit"}
 
 Une société qui souhaite ouvrir un compte remplit en ligne votre fiche d'ouverture de compte, en anglais, en
 français ou en allemand, et la signe avec un code envoyé à son adresse e-mail. Elle devient un client de la
 société dont elle a utilisé le lien, au statut **Pending Review** (« À vérifier »), et attend
-sa décision dans **To Review**. Le signataire reçoit aussitôt la copie signée par e-mail, avec un lien pour
+sa décision dans **To Review** (« À vérifier »). Le signataire reçoit aussitôt la copie signée par e-mail, avec un lien pour
 suivre la demande.
 
 Chacune de vos sociétés a son propre lien et sa propre fiche. La fiche standard demande les informations de la
@@ -526,7 +525,7 @@ votre étude de crédit.
 ### Envoyer la fiche à une société {#mdp-account-opening-share needs="MOD-03 create or MOD-03 edit"}
 
 1. Ouvrez [Master Data · Clients](/master/clients), appuyez sur le ⋮ à côté de la roue dentée puis sur
-   **Account Opening Form**.
+   **Account Opening Form** (« Fiche d'ouverture de compte »).
 2. Si vous avez plusieurs sociétés, choisissez-la sous **Company** (« Société »). La première fois, appuyez
    sur **Create Link** (« Créer le lien »).
 3. Choisissez la **Language** (« Langue ») de l'e-mail et appuyez sur **Share by Email** (« Partager par
@@ -545,8 +544,7 @@ Sous **Form** (« Formulaire ») dans la même fenêtre, pour la société chois
    nouveau pour la remettre.
 2. Cochez **Required** (« Obligatoire ») quand la fiche ne peut pas partir sans la réponse. **By Country**
    (« Selon le pays ») signifie que le pays du client décide, comme pour les numéros d'immatriculation.
-3. Appuyez sur le nom d'une ligne pour ouvrir le reste : son **Name** (« Nom ») et une **Help Line** (« Ligne
-   d'aide ») en anglais, en français et en allemand, les pays où elle est demandée, **Asked In** (« Demandé
+3. Appuyez sur le nom d'une ligne pour ouvrir le reste : son **Name** (« Nom ») et une **Help Line** (« Texte d'aide ») en anglais, en français et en allemand, les pays où elle est demandée, **Asked In** (« Demandé
    dans »), et **Name It Differently in Some Countries** (« Un autre nom dans certains pays »).
 4. Appuyez sur **Add a Question** (« Ajouter une question ») à la fin d'une section pour une réponse qui vous
    est propre : un texte, un nombre, une date, oui ou non, ou un choix parmi plusieurs.
@@ -569,8 +567,8 @@ l'écran, jusqu'à sa publication.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| This form was published by someone else | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger leur formulaire »), puis refaites vos modifications |
-| Leave without publishing? | Vos modifications ne sont pas encore sur la fiche | **Keep Editing** (« Continuer à modifier ») et publiez, ou **Discard Changes** |
+| This form was published by someone else (« Ce formulaire vient d'être publié par quelqu'un d'autre ») | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger la version publiée »), puis refaites vos modifications |
+| Leave without publishing? (« Quitter sans publier ? ») | Vos modifications ne sont pas encore sur la fiche | **Keep Editing** (« Continuer à modifier ») et publiez, ou **Discard Changes** (« Abandonner les modifications ») |
 
 ### Imprimer la fiche vierge {#mdp-account-opening-print}
 
@@ -592,15 +590,14 @@ Sous **Settings** (« Paramètres ») dans la même fenêtre :
 | **Payment Terms Line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
 | **Declaration, EU Companies** (« Déclaration, sociétés de l'UE ») et **Declaration, Other Companies** (« Déclaration, autres sociétés ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
 
-Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Demandes
-acceptées ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
+Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Accepter les demandes ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
 nouveau : l'ancien cesse aussitôt de fonctionner, et les demandes déjà commencées continuent.
 
 ### Qui est prévenu, et quand {#mdp-account-opening-told}
 
 | Quand | Qui est prévenu |
 |---|---|
-| Une demande est signée | La personne qui l'approuve, **Colleagues Told** et **Other Addresses** |
+| Une demande est signée | La personne qui l'approuve, **Colleagues Told** (« Collègues prévenus ») et **Other Addresses** (« Autres adresses ») |
 | Elle est approuvée ou refusée | La société par e-mail, et **Colleagues Told** |
 | Elle a été commencée et n'est pas signée après un jour | La société par e-mail, avec son lien pour terminer, et **Colleagues Told** |
 | Elle attend sa décision depuis plus de deux jours | La personne qui l'approuve, de nouveau, et **Colleagues Told** |
@@ -610,7 +607,7 @@ préférences de notification.
 
 ## Les demandes d'ouverture de compte {#mdp-applications screen=/master/clients needs="MOD-03 view"}
 
-Les fiches signées attendent dans **To Review** sur [Master Data · Clients](/master/clients) (le ⋮ à côté de
+Les fiches signées attendent dans **To Review** (« À vérifier ») sur [Master Data · Clients](/master/clients) (le ⋮ à côté de
 la roue dentée). Le circuit d'approbation des ouvertures de compte, dans
 [Control · Approval Chains](/control/approval-chains), désigne qui décide. Par défaut, c'est le CEO, qui voit
 aussi chaque demande dans [Control · Approvals](/control/approvals).
@@ -621,10 +618,10 @@ la copie signée »).
 
 ### Décider une demande {#mdp-applications-decide}
 
-1. Ouvrez **To Review** et appuyez sur la demande, ou ouvrez-la depuis son approbation ou son e-mail.
-2. Lisez-la, ouvrez les pièces et vérifiez tout **May already be a client**.
+1. Ouvrez **To Review** (« À vérifier ») et appuyez sur la demande, ou ouvrez-la depuis son approbation ou son e-mail.
+2. Lisez-la, ouvrez les pièces et vérifiez tout **May already be a client** (« Peut-être déjà client »).
 3. Appuyez sur l'un de ces boutons :
-   - **Approve** (« Approuver ») : le client devient **Active**, son compte bancaire est enregistré, son
+   - **Approve** (« Approuver ») : le client devient **Active** (« Actif »), son compte bancaire est enregistré, son
      contact principal est invité sur le portail client et la société est informée par e-mail.
    - **Decline** (« Refuser ») : indiquez le motif, conservé pour votre équipe. La société est informée que
      la demande n'a pas été acceptée, sans le motif.
@@ -639,9 +636,9 @@ sur la demande, et reste signalée sur le client jusqu'à son classement.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing on this application is waiting for a decision. | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** |
-| You raised this item. Confirm that you are deciding it as CEO. | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
-| This workspace has no public website address yet, so the form has no link to send | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
+| Nothing on this application is waiting for a decision. (« Rien n'attend de décision sur cette demande. ») | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** (« À vérifier ») |
+| You raised this item. Confirm that you are deciding it as CEO. (« Vous avez soumis cet élément. Confirmez que vous en décidez en tant que DG. ») | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
+| This workspace has no public website address yet, so the form has no link to send (« Cet espace de travail n'a pas encore d'adresse de site web : le formulaire n'a pas de lien à envoyer ») | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
 
 ## Importer des clients ou des fournisseurs {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
 
@@ -650,7 +647,7 @@ ligne est comparée aux fiches existantes avec le même contrôle des doublons q
 
 ![Importer des clients à partir du modèle](shot:mdp-import)
 
-- Une nouvelle société est ajoutée en **Draft**, comme si elle avait été saisie dans le formulaire.
+- Une nouvelle société est ajoutée en **Draft** (« Brouillon »), comme si elle avait été saisie dans le formulaire.
 - Une société déjà enregistrée reçoit seulement les champs qu'elle a laissés vides. Rien de ce qui est
   enregistré n'est modifié.
 - Une ligne qui ressemble à une fiche existante, sans certitude, attend que vous choisissiez de quelle fiche
@@ -661,19 +658,19 @@ ligne est comparée aux fiches existantes avec le même contrôle des doublons q
 1. Ouvrez [Master Data · Clients](/master/clients), appuyez sur le ⋮ à côté de la roue dentée puis sur
    **Import** (« Importer »). Pour les fournisseurs, faites de même dans
    [Master Data · Suppliers](/master/suppliers).
-2. Appuyez sur **Download Template**. Le fichier contient une feuille à remplir (**Clients** ou
+2. Appuyez sur **Download Template** (« Télécharger le modèle »). Le fichier contient une feuille à remplir (**Clients** ou
    **Suppliers**) et une feuille de référence avec vos sociétés, catégories, pays et types de document.
 3. Remplissez une société par ligne à partir de la ligne 2. Une ligne peut porter son contact principal et
    jusqu'à deux documents (leur type et leur numéro ; le scan s'ajoute plus tard dans **Documents**). Une
    ligne de fournisseur peut aussi porter un compte bancaire.
-4. Sous **Upload the Filled Template**, déposez le fichier ou choisissez-le. Rien n'est encore enregistré.
-5. Lisez **What Happens** : chaque ligne avec son **Outcome** (« Résultat »), **New** (« Nouveau »), **On File**
-   (« Enregistré ») (et les champs qu'elle remplit), **To Pick** ou **Problems**. Utilisez **Show rows** pour
+4. Sous **Upload the Filled Template** (« Importer le modèle rempli »), déposez le fichier ou choisissez-le. Rien n'est encore enregistré.
+5. Lisez **What Happens** (« Ce qui se passe ») : chaque ligne avec son **Outcome** (« Résultat »), **New** (« Nouveau »), **On File**
+   (« Déjà enregistré ») (et les champs qu'elle remplit), **To Pick** (« À identifier ») ou **Problems** (« Problèmes »). Utilisez **Show rows** (« Afficher les lignes ») pour
    n'afficher qu'un seul type.
 6. Pour chaque ligne **To Pick**, choisissez la fiche correspondante, ou **A different one: create a new**,
    ou laissez la ligne de côté.
 7. Appuyez sur **Load** (« Charger »), qui indique combien de lignes seront chargées, et confirmez avec
-   **Load Clients** (ou **Load Suppliers**). **Import Finished** indique combien de fiches ont été créées,
+   **Load Clients** (« Charger les clients ») (ou **Load Suppliers** (« Charger les fournisseurs »)). **Import Finished** (« Import terminé ») indique combien de fiches ont été créées,
    complétées, ignorées et non chargées.
 
 Les lignes qui ont des problèmes ne sont pas chargées. Corrigez-les dans le fichier et chargez-le de nouveau :
@@ -689,11 +686,11 @@ aussi des fiches existantes.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Upload the filled .xlsx template | Le fichier n'est pas le modèle, ou il est vide | Téléchargez le modèle et remplissez-le |
-| No clients found. Fill the Clients sheet from row 2 and upload it again | La feuille ne contient aucune ligne | Remplissez-la à partir de la ligne 2 |
-| This file has 2500 rows. Split it into files of 2000 or fewer (for example) | Trop de lignes dans un seul fichier | Divisez le fichier |
-| Some columns were not recognised | Un en-tête ne fait pas partie de ceux du modèle | Utilisez les en-têtes du modèle ; ces cellules ont été ignorées |
-| Ask an administrator to add both to your role. | L'import exige à la fois le droit d'ajouter et celui de modifier dans le registre | Adressez-vous à votre administrateur |
+| Upload the filled .xlsx template (« Importez le modèle .xlsx rempli ») | Le fichier n'est pas le modèle, ou il est vide | Téléchargez le modèle et remplissez-le |
+| No clients found. Fill the Clients sheet from row 2 and upload it again (« Pas de clients dans ce fichier. Remplissez la feuille “Clients” à partir de la ligne 2, puis importez-le à nouveau ») | La feuille ne contient aucune ligne | Remplissez-la à partir de la ligne 2 |
+| This file has 2500 rows. Split it into files of 2000 or fewer (« Ce fichier contient 2500 lignes. Divisez-le en fichiers de 2000 lignes au maximum »), par exemple | Trop de lignes dans un seul fichier | Divisez le fichier |
+| Some columns were not recognised (« Certaines colonnes n'ont pas été reconnues ») | Un en-tête ne fait pas partie de ceux du modèle | Utilisez les en-têtes du modèle ; ces cellules ont été ignorées |
+| Ask an administrator to add both to your role. (« Demandez à un administrateur d'ajouter les deux à votre rôle. ») | L'import exige à la fois le droit d'ajouter et celui de modifier dans le registre | Adressez-vous à votre administrateur |
 
 ## Paramètres de Master Data {#mdp-settings screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
@@ -702,10 +699,10 @@ Choisissez **Clients** ou **Suppliers** (« Fournisseurs ») en haut, puis un on
 
 | Onglet | Ce que vous réglez |
 |---|---|
-| **Required Fields** | Pour chaque champ du formulaire, **Required** (« Obligatoire ») : la fiche ne peut pas être enregistrée sans lui, et **Required to Activate** (« Requis pour activer ») : elle peut être enregistrée, mais pas activée sans lui. Appuyez sur **Save Configuration** (« Enregistrer la configuration ») |
+| **Required Fields** (« Champs obligatoires ») | Pour chaque champ du formulaire, **Required** (« Obligatoire ») : la fiche ne peut pas être enregistrée sans lui, et **Required to Activate** (« Requis pour l'activation ») : elle peut être enregistrée, mais pas activée sans lui. Appuyez sur **Save Configuration** (« Enregistrer la configuration ») |
 | **Categories** (« Catégories ») | Les catégories proposées dans le formulaire |
-| **Document Types** | Les documents que votre entreprise demande, à qui chacun s'applique, et lesquels sont requis pour activer |
-| **Client Portal** | Ce que vos clients peuvent faire dans le portail (clients seulement) |
+| **Document Types** (« Types de documents ») | Les documents que votre entreprise demande, à qui chacun s'applique, et lesquels sont requis pour activer |
+| **Client Portal** (« Portail client ») | Ce que vos clients peuvent faire dans le portail (clients seulement) |
 
 Un document ou un champ marqué requis pour activer apparaît dans la liste **Required to Activate** de chaque
 brouillon.
@@ -757,7 +754,7 @@ chaque document qu'elles émettent.
    (« Préfixe de document »), son **Accounting Framework** (« Référentiel comptable »), sa **Default Currency** (« Devise par défaut »), son **Payroll Country** (« Pays de paie »),
    **VAT Registered** (« Assujettie à la TVA ») et sa **Parent Entity** (« Société mère ») dans votre groupe. Le **Document Prefix** ouvre les numéros propres
    à la société, donc chaque société a le sien : `SLAS` et `SLAS-DE`, par exemple.
-4. Choisissez l'**Opening Status** (« Statut initial ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active**.
+4. Choisissez l'**Opening Status** (« Statut initial ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active** (« Actif »).
 5. Appuyez sur **Create Entity** (« Créer l'entité »). Sa page s'ouvre.
 
 ### Changer le statut d'une entité {#mdp-entity-status needs="MOD-01 edit"}
@@ -807,8 +804,8 @@ indiqué par son immatriculation.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Sent for approval | Le changement de statut attend votre approbateur (LIVE seulement) | Rien |
-| Removed. | Une ligne a été retirée après votre confirmation | Rien |
+| Sent for approval (« Envoyé pour approbation ») | Le changement de statut attend votre approbateur (LIVE seulement) | Rien |
+| Removed. (« Retiré. ») | Une ligne a été retirée après votre confirmation | Rien |
 
 #### Voir aussi
 

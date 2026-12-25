@@ -8,6 +8,7 @@
 import * as React from "react";
 import { clientPortal } from "@shared";
 import { tr, tv } from "@/lib/i18n";
+import { documentTypeName } from "@/lib/names";
 import { errMsg } from "@/lib/use-resource";
 import { todayISO } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ export function AcceptDocumentDialog({
     }
   }
 
-  const typeName = filesAs?.name || filesAs?.code || tr("Other");
+  const typeName = documentTypeName(filesAs?.name) || filesAs?.code || tr("Other");
   return (
     <Modal
       open
