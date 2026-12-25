@@ -8,9 +8,12 @@ import { alertWords } from "./server-words";
 
 vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
 
+/** An amount as the server sends it, kept on one line (src/shared/text/figures.js). */
+const sent = (text: string) => text.replace(/(?<=\d) (?=[A-Z]{3}\b)/g, "\u00a0");
+
 /** What a reader sees, with ordinary spaces where French writes narrow ones. */
 const seen = (title: string, body?: string | null, event?: string) => {
-  const said = alertWords(title, body, event);
+  const said = alertWords(sent(title), body && sent(body), event);
   return [said.title, said.body].map((t) => t?.replace(/[\u00a0\u202f]/g, " "));
 };
 
@@ -98,13 +101,26 @@ const REMINDERS: Line[] = [
   ["An interview was cancelled", "“Interview: Paul Ndongo”, Tue 5 Jan, 09:00. It is no longer in your calendar.", "Un entretien a été annulé", "« Interview: Paul Ndongo », mar. 5 janv., 09:00. Il n'est plus dans votre calendrier."],
   ["Kribi Foods has not answered for 48 hours", "Your email «Offer 1» has no answer yet. Open it to send a follow-up.", "Kribi Foods n'a pas répondu depuis 48 heures", "Votre e-mail « Offer 1 » est toujours sans réponse. Ouvrez-le pour envoyer une relance."],
   ["3 client conversations are waiting", "2 emails of yours have no answer. 1 client email waits for your answer. Clients: Acme, Kribi Foods.", "3 conversations avec des clients attendent une réponse", "2 de vos e-mails sont sans réponse. 1 e-mail de client attend votre réponse. Clients : Acme, Kribi Foods."],
+  ["Ets. Kamga & Fils has not answered for 48 hours", "Your email «Offer 1» has no answer yet. Open it to send a follow-up.", "Ets. Kamga & Fils n'a pas répondu depuis 48 heures", "Votre e-mail « Offer 1 » est toujours sans réponse. Ouvrez-le pour envoyer une relance."],
   ["Costing to price: SQ-2026-0012 · Acme", "Needed by 24/12/2026 17:00\nNote: Please try again", "Chiffrage à établir : SQ-2026-0012 · Acme", "Attendu pour le 24/12/2026 17:00\nNote : Please try again"],
+  // A note takes as many lines as somebody typed, up to the line the server ends with.
+  ["Costing to price: SQ-2026-0012 · Acme", "Needed by 24/12/2026 17:00\nNote: 2 x 40' HC\nDouala to Ndjamena. By road.", "Chiffrage à établir : SQ-2026-0012 · Acme", "Attendu pour le 24/12/2026 17:00\nNote : 2 x 40' HC\nDouala to Ndjamena. By road."],
+  ["Costing ready: SQ-2026-0012 · Acme", "Was needed by 24/12/2026 17:00\nNote: Voir Paul avant\nCreate the quotation from the request.", "Chiffrage prêt : SQ-2026-0012 · Acme", "Était attendu pour le 24/12/2026 17:00\nNote : Voir Paul avant\nCréez le devis à partir de la demande."],
+  ["Still no reply", "No reply yet on «Offer 1». Call Paul. He is back on Monday", "Toujours sans réponse", "« Offer 1 » est toujours sans réponse. Call Paul. He is back on Monday"],
 ];
 
 const LATE: Line[] = [
   ["Vessel arrived is late on file SM-1", "It was due on 22 December. In charge: Paul Ndi.", "Jalon en retard : Vessel arrived, dossier SM-1", "Il était prévu le 22 décembre. Responsable du dossier : Paul Ndi."],
   ["File SM-1 will miss the promised date", "It was promised for 28 December and is now expected on 4 January 2027. Nobody is in charge of the file.", "Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027. Personne n'est responsable du dossier."],
   ["1 file will miss the promised date, and 3 milestones are late", "File SM-1, Acme was promised for 28 December. Vessel arrived is late on file SM-2, Acme, due on 22 December. And 2 more.", "1 dossier ne tiendra pas la date promise, et 3 jalons sont en retard", "Le dossier SM-1, Acme était promis pour le 28 décembre. Jalon en retard : Vessel arrived, dossier SM-2, Acme, prévu le 22 décembre. Et 2 de plus."],
+  // A milestone goes by the name the server gave it, in the reader's language, and each piece of news is a sentence of its own.
+  ["2 milestones are late", "Bon à enlever délivré is late on file SLS-IMP-2026-0007, Acme, due on 22 December. Navire arrivé (ATA) is late on file SLS-IMP-2026-0008, Ets. Kamga & Fils, due on 23 December.", "2 jalons sont en retard", "Jalon en retard : Bon à enlever délivré, dossier SLS-IMP-2026-0007, Acme, prévu le 22 décembre. Jalon en retard : Navire arrivé (ATA), dossier SLS-IMP-2026-0008, Ets. Kamga & Fils, prévu le 23 décembre."],
+  ["2 milestones are late", "Vessel arrived is late on file SM-1, Acme. Cargo discharged is late on file SM-2, SOCATUR.", "2 jalons sont en retard", "Jalon en retard : Vessel arrived, dossier SM-1, Acme. Jalon en retard : Cargo discharged, dossier SM-2, SOCATUR."],
+  // A day with its year ends a sentence too.
+  ["File SM-1 will miss the promised date", "It was promised for 28 December and is now expected on 4 January 2027. In charge: Paul Ndi.", "Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027. Responsable du dossier : Paul Ndi."],
+  ["The promised date moved on file SM-1", "It was 28 December and is now 5 January 2027. In charge: Ama Koffi.", "La date promise a changé sur le dossier SM-1", "Elle passe du 28 décembre au 5 janvier 2027. Responsable du dossier : Ama Koffi."],
+  // The name of a field can hold a bracket of its own.
+  ["File to complete: IMP-2026-0007, Sahel Traders", "Opened from a won request. Still to fill in: Master Air Waybill (MAWB), Heaviest Piece (kg) and Volume (CBM).", "Dossier à compléter : IMP-2026-0007, Sahel Traders", "Ouvert à partir d'une demande gagnée. Reste à renseigner : LTA mère (MAWB), Colis le plus lourd (kg) et Volume (m³)."],
   // The company's own field is said as the company named it.
   ["File to complete: IMP-2026-0007, Sahel Traders", "Opened from a won request. Still to fill in: Commodity, Our own field and 2 more.", "Dossier à compléter : IMP-2026-0007, Sahel Traders", "Ouvert à partir d'une demande gagnée. Reste à renseigner : Marchandise, Our own field et 2 de plus."],
 ];
@@ -163,6 +179,11 @@ describe("an alert, in French", () => {
     expect(seen("Acme declined quotation SLS-QT-0003", "Too expensive for us this year · From Paul Ndongo", "quotation.declined_by_client")).toEqual([
       "Acme a refusé le devis SLS-QT-0003", "Too expensive for us this year · De Paul Ndongo",
     ]);
+    // The reason picked from the list Praxis ships, with or without a line beside it. One like a text of the app is still theirs.
+    const reason = (text: string) => seen("Acme declined quotation SLS-QT-0003", `${text} · From Paul Ndongo`, "quotation.declined_by_client")[1];
+    expect(reason("The figures are not what we agreed")).toBe("Les montants ne correspondent pas à ce qui a été convenu · De Paul Ndongo");
+    expect(reason("Another reason: Please try again")).toBe("Autre motif : Please try again · De Paul Ndongo");
+    expect(reason("Please try again")).toBe("Please try again · De Paul Ndongo");
     expect(seen("New quote request from the website", "SLS-RQ-0012 · None")[1]).toBe("SLS-RQ-0012 · None");
     expect(seen("New quote request from the website", "SLS-RQ-0012 · A website visitor")[1]).toBe("SLS-RQ-0012 · Un visiteur du site web");
   });

@@ -702,7 +702,7 @@ const WORDS = {
     variants: {
       moved: { head: [["The interview with {person} has moved", "L'entretien avec {person} est déplacé"], ["An interview has moved", "Un entretien est déplacé"]] },
       cancelled: { head: [["The interview with {person} is cancelled", "L'entretien avec {person} est annulé"], ["An interview is cancelled", "Un entretien est annulé"]], lead: [["It is no longer in your calendar.", "Il n'est plus dans votre agenda."]] },
-      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} est maintenu"], ["An interview is back on", "Un entretien est maintenu"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
+      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} est rétabli"], ["An interview is back on", "Un entretien est rétabli"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
     },
   },
   "training.attendee_added": {

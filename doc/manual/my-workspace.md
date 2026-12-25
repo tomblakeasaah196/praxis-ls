@@ -2339,7 +2339,7 @@ and a **Retry** button instead. It does not mean the feature is off.
 
 | Message | What it means | What to do |
 |---|---|---|
-| That file is 7.4 MB. The limit here is 5.0 MB. | The picture is too big. | Choose a smaller picture. |
+| That file is 7.4 MB. The limit here is 5 MB. | The picture is too big. | Choose a smaller picture. |
 | Upload failed | The picture did not reach Praxis. | Press **Change Picture** and choose it again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted is not a picture. | Copy a picture, or press **Change Picture**. |
 | No passkeys yet. | Your account has no passkey. | [Set Up a Passkey](#ws-security-passkey). |

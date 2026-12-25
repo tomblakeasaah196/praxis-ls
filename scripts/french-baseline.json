@@ -6267,10 +6267,6 @@
   "Provide a notice or a confidentiality text",
   "scale must be 1, 2 or 3"
  ],
- "src/modules/mail/triage/followup.service.js": [
-  "Snoozed conversation is back",
-  "Still no reply"
- ],
  "src/modules/mail/triage/secure-link.service.js": [
   "This link has expired or been revoked.",
   "document not found",

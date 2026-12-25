@@ -31,6 +31,7 @@ const { emitEvent } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const { atomically } = require("../../../shared/db/tx");
 const { kit } = require("../../../shared/notifications/mail/format");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const notificationRepo = require("../../notification/notification.repo");
 
@@ -39,6 +40,8 @@ const FILES = "MOD-29";
 const LISTED = 12;
 
 const nameOf = (s) => [s.label_en || s.label, s.label || s.label_en];
+/** In a sentence for the bell: the rest is English and said in French by the screen, a milestone's two names are data. */
+const nameIn = (s, lang) => nameOf(s)[lang === "fr" ? 1 : 0];
 const fileOf = (r) => ({
   dossier_id: r.dossier_id, ref: r.ref, client: r.client_name || null, inChargeName: r.in_charge_name || null,
   inCharge: r.in_charge_active ? r.owner_ops_id : null,
@@ -104,10 +107,10 @@ function line(item, en, fr) {
 }
 
 /** The same news as a sentence, for the bell: it says it in the reader's language (client/src/lib/server-words.ts). */
-function sentence(item, en) {
+function sentence(item, en, lang) {
   const file = [item.file.ref, item.file.client].filter(Boolean).join(", ");
   const from = en.day(item.from);
-  if (item.kind === "late") return `${nameOf(item.stage)[0]} is late on file ${file}${from ? `, due on ${from}` : ""}.`;
+  if (item.kind === "late") return `${nameIn(item.stage, lang)} is late on file ${file}${from ? `, due on ${from}` : ""}.`;
   if (item.kind === "moved") return `The promised date of file ${file} moved from ${from} to ${en.day(item.to)}.`;
   return `File ${file} was promised for ${from}${item.to ? ` and is now expected on ${en.day(item.to)}` : ""}.`;
 }
@@ -118,8 +121,8 @@ const milestones = (n) => (n === 1 ? "1 milestone is late" : `${n} milestones ar
 const lateToo = (n) =>
   n === 1 ? ["1 milestone is late too", "1 jalon est aussi en retard"] : [`${n} milestones are late too`, `${n} jalons sont aussi en retard`];
 
-/** The bell's two lines and the email's facts, for one person's news. */
-function telling(items, { userId, opens, en, fr }) {
+/** The bell's two lines and the email's facts, for one person's news. `lang` is the language they have the app in. */
+function telling(items, { userId, opens, en, fr, lang = "en" }) {
   if (items.length === 1) {
     const [item] = items;
     const { file, kind } = item;
@@ -127,7 +130,7 @@ function telling(items, { userId, opens, en, fr }) {
     const holder = mine ? "" : file.inChargeName;
     const who = mine ? "" : file.inChargeName ? ` In charge: ${file.inChargeName}.` : " Nobody is in charge of the file.";
     const words = {
-      late: () => ({ title: `${nameOf(item.stage)[0]} is late on file ${file.ref}`, body: `It was due on ${en.day(item.from)}.${who}` }),
+      late: () => ({ title: `${nameIn(item.stage, lang)} is late on file ${file.ref}`, body: `It was due on ${en.day(item.from)}.${who}` }),
       missed: () => ({
         title: `File ${file.ref} will miss the promised date`,
         body: `It was promised for ${en.day(item.from)}${item.to ? ` and is now expected on ${en.day(item.to)}` : ""}.${who}`,
@@ -151,7 +154,7 @@ function telling(items, { userId, opens, en, fr }) {
   const more = lines.length - LISTED;
   return {
     title: !promises ? milestones(late) : `${files(promises)} will miss the promised date${late ? `, and ${milestones(late)}` : ""}`,
-    body: [...items.slice(0, 3).map((i) => sentence(i, en)), lines.length > 3 ? `And ${lines.length - 3} more.` : null].filter(Boolean).join(" "),
+    body: [...items.slice(0, 3).map((i) => sentence(i, en, lang)), lines.length > 3 ? `And ${lines.length - 3} more.` : null].filter(Boolean).join(" "),
     entityRef: null,
     url: opens ? "/operations/files?late=1" : null,
     about: {
@@ -214,7 +217,7 @@ async function tell(client, { ctx = {}, now = new Date() } = {}) {
         priority: promise ? "HIGH" : "NORMAL",
         confirmCommitted: true,
         ctx,
-        ...telling(items, { userId, opens: readers.has(userId), en, fr }),
+        ...telling(items, { userId, opens: readers.has(userId), en, fr, lang: await appLanguage(client, userId) }),
       });
       items.forEach((i) => heard.add(i));
     }

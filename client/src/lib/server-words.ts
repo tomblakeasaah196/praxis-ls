@@ -66,6 +66,13 @@ function englishWords(): Set<string> {
 const VERBS = new Set("a an this that these those is are was were be been has have had can cannot could must should will would may not no if than then when your you it its only still already".split(" "));
 const LINKS = new Set("and or of the for to in on at by with from".split(" "));
 
+/** They end with a full stop and no sentence does: "Ets. Kamga", "Mrs. Ngo". */
+const SHORTENED = "(?<![\\p{L}\\d])(?:Ets|Éts|Sté|Ste|St|Cie|Mr|Mrs|Ms|Dr|Prof|Capt|No)";
+/** Two sentences where one name or one date is looked for: "Paul Ndi. Open it", "4 January 2027. In charge", and never "J. Mbarga". */
+const TWO = new RegExp(`(?:\\p{Ll}{2}|\\d{2})(?<!${SHORTENED})[.!?] \\p{Lu}`, "u");
+/** Between two sentences. */
+const NEXT = new RegExp(`(?<=[.!?])(?<!${SHORTENED}\\.) (?=[\\p{Lu}\\d"“])`, "u");
+
 /** Gaps the screens fill with a number: "{{n}} rejected" is a count, and never "Submission rejected".
  *  The same list as in scripts/french/server.js, which looks for the French of what the server says. */
 const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
@@ -78,7 +85,7 @@ const NUMBER = /^[+-]?\d[\d\s.,]*%?$/;
  */
 function isValue(text: string, gap: string, first: boolean): boolean {
   if (COUNTED.test(gap)) return NUMBER.test(text);
-  if (/\p{Ll}{2}[.!?] \p{Lu}/u.test(text)) return false;
+  if (TWO.test(text)) return false;
   if (trWords(text) !== text) return true;
   if (/^(An?|The|Your|This|Its|Their) \p{Ll}/u.test(text)) return false;
   const words = text.split(/\s+/).map((w) => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ""));
@@ -108,16 +115,19 @@ function moment(text: string): string | null {
   return name + said(date, { day: "numeric", month: rest.length > 1 ? "long" : "short", ...(year ? { year: "numeric" } : {}) }) + time;
 }
 
-/** "1,234,567.50 XAF" → "1 234 567,50 XAF", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
+/** The server keeps an amount on one line with no-break spaces ("1,250,000 XAF"), and the dictionary is typed with ordinary ones. */
+const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, " ");
+
+/** "1,234,567.50 XAF" → "1 234 567,50 XAF", "12.5 EUR", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
 function figure(text: string): string | null {
   const day = moment(text);
   if (day) return day;
   const [, hidden] = /^ending (\w{1,4})$/.exec(text) ?? [];
   if (hidden) return tv("ending {{digits}}", { digits: hidden });
-  const [, digits, currency = ""] = /^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?)( [A-Z]{3})?$/.exec(text) ?? [];
+  const [, digits, currency = ""] = /^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?(?= [A-Z]{3}$))( [A-Z]{3})?$/.exec(text) ?? [];
   if (!digits) return null;
   const decimals = digits.split(".")[1]?.length ?? 0;
-  return Number(digits.replace(/,/g, "")).toLocaleString(currentLocale(), { minimumFractionDigits: decimals }) + currency;
+  return Number(digits.replace(/,/g, "")).toLocaleString(currentLocale(), { minimumFractionDigits: decimals }) + currency.replace(" ", "\u00a0");
 }
 
 /** What keeps the parts of one line of an alert apart. */
@@ -130,12 +140,15 @@ const JOINTS: Record<string, string> = { ", ": ", ", " and ": " et ", " or ": " 
 
 /**
  * "Draft, Active or Archived", "Pick-up Address (Douala) and 2 more": the app's own words, one after the other, each
- * with what a person typed for it. A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
+ * with what a person typed for it. A name can hold a bracket of its own ("Volume (CBM)"), so it is looked for whole
+ * first. A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
  * Null when one of them has no French, unless it can be a name the company chose (`named`).
  */
 function listWords(text: string, named = false): string | null {
   const said = text.split(/(, | and | or )(?![^(]*\))/).map((part, i) => {
     if (i % 2) return JOINTS[part];
+    const whole = nameInFrench(part);
+    if (whole !== null) return whole;
     const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
     const [, more] = /^(\d+) more$/.exec(words) ?? [];
     const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? (!named && /\p{Ll}/u.test(words) ? null : words);
@@ -202,17 +215,20 @@ function recordWords(text: string): string | null {
 /** In an alert, whoever did it and whoever it is about. "Sunday answered a query" is a colleague, not a day. */
 const PEOPLE = /^(name|who|company|client|party|person|moved)\d*$/;
 
+/** A reason, a name: the words of whoever typed them, in the language they typed them in, on as many lines as they took. */
+const TYPED_IN = /^typed\d*$/;
+
 /** What goes in a gap of the French sentence, or null when the words found there are not what the gap stands for. */
 function filling(text: string, gap: string, first: boolean, alert: boolean): string | null {
+  if (TYPED_IN.test(gap)) return text;
+  if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
   if (gap === "fields") return listWords(text, true);
   if (gap === "field") return nameInFrench(text);
   // A name Praxis ships or the company chose: a milestone, a type of document. Never two sentences.
-  if (gap === "named") return nameInFrench(text) ?? (/\p{Ll}{2}[.!?] \p{Lu}/u.test(text) ? null : text);
+  if (gap === "named") return nameInFrench(text) ?? (TWO.test(text) ? null : text);
   if (gap === "paper") return paperWords(text);
-  // A reason, a name: the words of whoever typed them, in the language they typed them in.
-  if (/^typed\d*$/.test(gap)) return text;
   if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
   // Who has it now: a person, or whoever holds a role ("the CEO / Executive").
   if (gap === "holder" && text.startsWith("the ")) return roleName(text.slice(4));
@@ -224,6 +240,14 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   return figure(text) ?? (isValue(text, gap, first) ? trWords(text) : null);
 }
 
+/**
+ * Whether what was taken for typed runs into the server's next sentence: "SM-1, Acme. Vessel arrived is late on file
+ * SM-2". Only one with a gap in it counts: a person types "Please try again" too. A sentence that ends with what they
+ * typed takes it whole ("Note: {{typed}}").
+ */
+const goesOn = (key: string, gap: string, text: string, alert: boolean): boolean =>
+  TYPED_IN.test(gap) && !key.endsWith(`{{${gap}}}`) && text.split(NEXT).slice(1).some((next) => withGaps(next, alert) !== null);
+
 /** Few sentences are ever shown, and each is asked for again on every render. */
 const known = new Map<string, string>();
 
@@ -233,10 +257,17 @@ function inDictionary(text: string, alert = false): string | null {
   for (const form of [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`]) {
     if (Object.prototype.hasOwnProperty.call(french, form)) return tr(form);
   }
+  return withGaps(text, alert);
+}
+
+/** The same, through the sentences that have a gap. */
+function withGaps(text: string, alert: boolean): string | null {
+  const capital = text.charAt(0).toUpperCase() + text.slice(1);
   for (const pattern of allPatterns()) {
     const { key, names, words } = pattern;
     const found = pattern.text.exec(text) ?? pattern.text.exec(capital);
     if (!found || (words < SURE && !SHORT.test(key) && !found.slice(1).every((v) => /^[\p{Lu}\d]/u.test(v)))) continue;
+    if (names.some((gap, i) => goesOn(key, gap, found[i + 1], alert))) continue;
     const said = names.map((gap, i) => (french[key].includes(`{{${gap}}}`) ? filling(found[i + 1], gap, i === 0 && key.startsWith("{{"), alert) : ""));
     // « 24 déc. » ends with a full stop of its own.
     if (said.every((v) => v !== null)) return tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""]))).replace(/(?<!\.)\.\.(?!\.)/g, ".");
@@ -246,7 +277,7 @@ function inDictionary(text: string, alert = false): string | null {
 
 /** Several sentences, each found by itself. One that is not leaves them all in English. */
 function sentenceBySentence(text: string, alert: boolean): string | null {
-  const parts = text.split(/(?<=[.!?]) (?=[\p{Lu}\d"“])/u);
+  const parts = text.split(NEXT);
   if (parts.length < 2) return null;
   const said = parts.map((part) => inDictionary(part, alert));
   return said.every((s) => s !== null) ? said.map(stopped).join(" ") : null;
@@ -266,7 +297,8 @@ function inWords(message: string, alert: boolean): string {
   let words = known.get(asked);
   if (words === undefined) {
     if (known.size > 500) known.clear();
-    words = inDictionary(message.trim(), alert) ?? sentenceBySentence(message.trim(), alert) ?? message;
+    const text = plain(message.trim());
+    words = inDictionary(text, alert) ?? sentenceBySentence(text, alert) ?? message;
     known.set(asked, words);
   }
   return words;
@@ -301,10 +333,39 @@ const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$
 /** A word or two with no full stop is somebody's name, or what they typed: "Kribi Foods", and never « Aucun » for a company called "None". */
 const isSomebodys = (text: string): boolean => !/[.!?]$|^From \S/.test(text) && text.split(/\s+/).length < 3;
 
+/** The reasons to decline a quotation that Praxis ships (migrations/tenant/10784). One the company added is said as it wrote it. */
+const DECLINED = new Set([
+  "The figures are not what we agreed",
+  "I am not authorised to sign this",
+  "This is not the document I expected",
+  "I do not accept the terms",
+  "Another reason",
+]);
+/** "Another reason: we agreed 30 days": the reason picked from the list, then what was typed beside it. */
+function reasonWords(text: string): string {
+  const [, picked = text, typed] = /^([^:]+): ([^]+)$/.exec(text) ?? [];
+  if (!DECLINED.has(picked)) return text;
+  return typed ? tv("{{label}}: {{value}}", { label: tr(picked), value: typed }) : tr(picked);
+}
+
+/** The lines of an alert. A note takes as many as somebody typed, up to a last line of the server's own. */
+function linesOf(text: string): string[] {
+  const lines = text.split("\n");
+  const from = lines.findIndex((line) => line.startsWith("Note: "));
+  if (from < 0) return lines;
+  const last = lines.length - 1;
+  const to = last > from && Object.prototype.hasOwnProperty.call(french, lines[last]) ? last : last + 1;
+  return [...lines.slice(0, from), lines.slice(from, to).join("\n"), ...lines.slice(to)];
+}
+
 /** The parts of a line, each said by itself. One that is a sentence nobody translated leaves them all in English, unless a person wrote it. */
-function partByPart(line: string, by: string, reasoned: boolean): string {
-  const parts = line.split(by);
-  const said = parts.map((part) => figure(part) ?? (isSomebodys(part) ? part : inWords(part, true)));
+function partByPart(line: string, reasoned: boolean): string {
+  const by = line.includes("\n") ? "\n" : PARTS;
+  const parts = by === PARTS ? line.split(by) : linesOf(line);
+  const said = parts.map((part, i) => {
+    if (reasoned && i === 0) return reasonWords(part);
+    return figure(part) ?? (isSomebodys(part) ? part : inWords(part, true));
+  });
   const untold = said.some((s, i) => s === parts[i] && !(reasoned && i === 0) && !isSomebodys(s) && !isValue(s, "part", true));
   return untold ? line : said.join(by);
 }
@@ -318,8 +379,8 @@ function partByPart(line: string, by: string, reasoned: boolean): string {
 export function alertWords(title: string, body?: string | null, event?: string | null): { title: string; body: string | undefined } {
   const message = MESSAGE.test(event ?? "");
   const heading = message && !BY_ITSELF.test(title) ? title : inWords(title, true);
-  const line = body?.trim();
-  if (!line || !inFrench()) return { title: heading, body: line };
+  if (!body?.trim() || !inFrench()) return { title: heading, body: body?.trim() };
+  const line = plain(body.trim());
   if ((message || TYPED.test(event ?? "")) && !BY_ITSELF.test(line)) return { title: heading, body: line };
   const [, stated] = STATED.exec(title) ?? [];
   if (stated) {
@@ -329,7 +390,7 @@ export function alertWords(title: string, body?: string | null, event?: string |
   if (!line.includes(PARTS) && isSomebodys(line)) return { title: heading, body: line };
   const said = inWords(line, true);
   if (said !== line) return { title: heading, body: said };
-  return { title: heading, body: standardLine(title, heading, line) ?? partByPart(line, line.includes("\n") ? "\n" : PARTS, REASONED.test(event ?? "")) };
+  return { title: heading, body: standardLine(title, heading, line) ?? partByPart(line, REASONED.test(event ?? "")) };
 }
 
 /** "must be positive" → "Must be positive." */

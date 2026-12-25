@@ -38,6 +38,11 @@ describe("in French", () => {
     expect(said("String must contain at least 8 character(s)")).toMatch(/8 caractères/);
   });
 
+  it("writes an amount as the server sends it, kept on one line, and a small one too", () => {
+    const said = serverWords("This credit note comes to 59,625\u00a0XAF with its VAT, and only 500\u00a0XAF of INV-12 is left to credit. Lower its lines, then post it again.");
+    expect(said.replace(/\s/g, " ")).toMatch(/^Cet avoir s'élève à 59 625 XAF TVA comprise, et il ne reste que 500 XAF/);
+  });
+
   it("writes an amount as a French reader does, and leaves a name alone", () => {
     const key = "Number must be greater than {{n}}";
     expect((fr.strings as Record<string, string>)[key]).toContain("{{n}}");
