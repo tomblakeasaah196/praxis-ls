@@ -19,6 +19,8 @@ const repo = require("../../src/modules/operations/milestone/milestone.repo");
 const people = require("../../src/modules/notification/notification.repo");
 const late = require("../../src/modules/operations/milestone/milestone.late");
 const { compose } = require("../../src/shared/notifications/mail/compose");
+const mockLanguage = jest.fn();
+jest.mock("../../src/shared/notifications/mail/language", () => ({ ...jest.requireActual("../../src/shared/notifications/mail/language"), appLanguage: (...a) => mockLanguage(...a) }));
 
 const NOW = new Date("2026-12-24T17:00:00Z");
 const ROLES = { OPERATIONS: ["ama", "brice"], SALES: ["sam"], CEO: ["boss"], FLEET: ["fred"] };
@@ -42,6 +44,7 @@ beforeEach(() => {
   releases = [];
   policy = null;
   mockSetting.mockImplementation((_s, key) => (key === "milestone_policy" ? policy : undefined));
+  mockLanguage.mockResolvedValue("en");
   jest.spyOn(repo, "lateStages").mockImplementation(async () => stages);
   jest.spyOn(repo, "untoldReleases").mockImplementation(async () => releases);
   jest.spyOn(repo, "forgetTold").mockResolvedValue();
@@ -96,6 +99,39 @@ describe("who hears that a milestone is late", () => {
     people.recipientsWithPermission.mockResolvedValue([]);
     await run();
     expect(Object.keys(told())).toEqual(["boss"]);
+  });
+
+  // A phone shows what the server wrote as it is, so nothing is left for the screen to put into French.
+  test("the bell and the phone are written whole in the language each person has the app in", async () => {
+    mockLanguage.mockImplementation(async (_c, userId) => (userId === "sam" ? "en" : "fr"));
+    const seen = (userId) => [told()[userId].title, told()[userId].body].map((t) => t.replace(/\u00a0/g, " "));
+    const next = async (list, moves = []) => { mockNotify.mockClear(); stages = list; releases = moves; await run(); };
+
+    await next([stage()]);
+    expect(seen("ama")).toEqual(["Jalon en retard : Navire arrivé, dossier SM-1", "Il était prévu le 22 décembre."]);
+    expect(seen("brice")[1]).toBe("Il était prévu le 22 décembre. Responsable du dossier : Ama Koffi.");
+    expect(seen("sam")).toEqual(["Vessel arrived is late on file SM-1", "It was due on 22 December. In charge: Ama Koffi."]);
+
+    await next([stage({ owner_ops_id: null, in_charge_active: null, in_charge_name: null })]);
+    expect(seen("brice")[1]).toBe("Il était prévu le 22 décembre. Personne n'est responsable du dossier.");
+
+    const other = (n) => stage({ dossier_id: `d-${n}`, ref: `SM-${n}`, milestone_instance_id: `m-${n}` });
+    await next([stage(), other(2)]);
+    expect(seen("ama")).toEqual(["2 jalons sont en retard", "Jalon en retard : Navire arrivé, dossier SM-1, Acme, prévu le 22 décembre. Jalon en retard : Navire arrivé, dossier SM-2, Acme, prévu le 22 décembre."]);
+
+    const promise = { is_target_lock: true, planned_due: "2026-12-28", forecast_due: "2027-01-04" };
+    await next([breach(promise)]);
+    expect(seen("boss")).toEqual(["Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027. Responsable du dossier : Ama Koffi."]);
+
+    await next([breach(promise), other(2), other(3), other(4)]);
+    expect(seen("ama")[0]).toBe("1 dossier ne tiendra pas la date promise, et 3 jalons sont en retard");
+    expect(seen("ama")[1]).toMatch(/^Le dossier SM-1, Acme était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027\. .* Et 1 de plus\.$/);
+
+    const moved = (id) => ({ ...FILE, dossier_id: id, ref: id, milestone_rebaseline_log_id: `l-${id}`, old_due: "2026-12-28", new_due: "2027-01-05" });
+    await next([], [moved("SM-1")]);
+    expect(seen("boss").join(" ")).toBe("La date promise a changé sur le dossier SM-1 Elle passe du 28 décembre au 5 janvier 2027. Responsable du dossier : Ama Koffi.");
+    await next([], [moved("SM-1"), moved("SM-2")]);
+    expect(seen("boss")).toEqual(["2 dossiers ne tiendront pas la date promise", "La date promise du dossier SM-1, Acme passe du 28 décembre au 5 janvier 2027. La date promise du dossier SM-2, Acme passe du 28 décembre au 5 janvier 2027."]);
   });
 
   test("a person who can no longer sign in is not told; the others learn who it was", async () => {

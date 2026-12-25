@@ -24,7 +24,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT } from "@/lib/i18n";
+import { navT, tv } from "@/lib/i18n";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -85,7 +85,7 @@ function RailButton({
   children: React.ReactNode;
 }) {
   const cls = cn("rail-btn", active && "active", className);
-  const name = badge > 0 ? `${label}, ${badge} unread` : label;
+  const name = badge > 0 ? tv("{{label}}, {{badge}} unread", { label, badge }) : label;
   const content = (
     <>
       {children}

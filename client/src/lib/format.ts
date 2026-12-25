@@ -1,4 +1,4 @@
-import { currentLocale, tr, tv } from "./i18n";
+import { currentLocale, tn, tr, trc, trWords, tv } from "./i18n";
 /** Display formatters. Money is grouped, currency-suffixed, whole for XAF and XOF and 2dp otherwise (pair with the
  *  `.num` tabular class); dates are short + unambiguous. */
 
@@ -115,13 +115,23 @@ export function moneyCompact(
     return `${n.toLocaleString(currentLocale(), { maximumFractionDigits: 0 })} ${cur}`;
   // `maximumFractionDigits: 1` drops a trailing ".0" by itself, so 43M reads
   // "43M" while 43.2M keeps the digit that distinguishes it.
-  return `${(n / unit.d).toLocaleString("en-US", { maximumFractionDigits: 1 })}${unit.s} ${cur}`;
+  const short = (n / unit.d).toLocaleString(currentLocale(), { maximumFractionDigits: 1 });
+  // French sets the unit apart and has its own letters: "43,2 M", "1,5 Md", "12 k".
+  // @french:keep they are the French ones
+  if (currentLocale() === "fr-FR") return `${short}\u202f${{ B: "Md", M: "M", K: "k" }[unit.s]} ${cur}`;
+  return `${short}${unit.s} ${cur}`;
 }
 
 export function num(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = typeof value === "string" ? Number(value) : value;
   return Number.isFinite(n) ? n.toLocaleString(currentLocale()) : "—";
+}
+
+/** A share out of a hundred: "60%", and "60 %" in French, which sets the sign apart. */
+export function percentFmt(value: number | string | null | undefined): string {
+  const n = num(value);
+  return n === "—" ? n : `${n}${currentLocale() === "fr-FR" ? "\u202f" : ""}%`;
 }
 
 /**
@@ -310,12 +320,12 @@ export function distanceFmt(metres: unknown): string {
   return `${Math.round(m / 1000).toLocaleString(currentLocale())} km`;
 }
 
-/** A file's size in the units of the screen's language: "412 KB", "412 Ko". */
+/** A file's size in the units of the screen's language: "412 KB", "1.4 MB", "412 Ko". A round limit stays round: "10 MB". */
 export function fileSizeFmt(bytes: number): string {
   const byte = currentLocale() === "fr-FR" ? "o" : "B";
   if (bytes < 1024) return `${bytes} ${byte}`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} K${byte}`;
-  const megas = (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const megas = (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { maximumFractionDigits: 1 });
   return `${megas} M${byte}`;
 }
 
@@ -507,6 +517,9 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-83": "Treasury Reconciliation",
 };
 
+/** Names whose English word has another French elsewhere: a tax is « taxe », the Tax screen « Fiscalité ». */
+const MODULE_CONTEXT: Record<string, string> = { "MOD-07": "screen", "MOD-42": "fleet" };
+
 /**
  * Domain (the leading segment of `action`, e.g. "auth" in
  * "auth.login_succeeded") → Area label, for the handful of module codes one
@@ -549,26 +562,27 @@ export function friendlyModule(
   moduleKey?: string | null,
   action?: string | null,
 ): string {
-  if (!moduleKey) return "Activity";
+  if (!moduleKey) return tr("Activity");
   const s = String(moduleKey).trim();
-  if (!s) return "Activity";
+  if (!s) return tr("Activity");
 
   const domain = action
     ? String(action).split(".")[0]?.trim().toLowerCase()
     : "";
-  if (domain && DOMAIN_LABEL[domain]) return DOMAIN_LABEL[domain];
+  if (domain && DOMAIN_LABEL[domain]) return tr(DOMAIN_LABEL[domain]);
 
   const upper = s.toUpperCase();
-  if (MODULE_LABEL[upper]) return MODULE_LABEL[upper];
+  if (MODULE_CONTEXT[upper]) return trc(MODULE_LABEL[upper], MODULE_CONTEXT[upper]);
+  if (MODULE_LABEL[upper]) return tr(MODULE_LABEL[upper]);
 
   // Legacy rows that stored a bare domain instead of a MOD-xx code — same
   // table, keyed on the module_key itself this time, so those still read
   // sensibly.
   const lower = s.toLowerCase();
-  if (DOMAIN_LABEL[lower]) return DOMAIN_LABEL[lower];
-  if (lower.startsWith("auth")) return "Your account";
-  if (lower.startsWith("comms")) return "Messaging";
-  if (lower.startsWith("attendance")) return "Attendance";
+  if (DOMAIN_LABEL[lower]) return tr(DOMAIN_LABEL[lower]);
+  if (lower.startsWith("auth")) return tr("Your account");
+  if (lower.startsWith("comms")) return tr("Messaging");
+  if (lower.startsWith("attendance")) return tr("Attendance");
   // Anything else stays as-is — better a raw code the operator can google
   // than a wrong label the humaniser fabricated.
   return s;
@@ -582,7 +596,7 @@ export function humanizeRef(ref?: string | null): string {
   if (i === -1) return ref;
   const type = ref.slice(0, i).replace(/[._]+/g, " ");
   const id = ref.slice(i + 1);
-  const typeLabel = type.charAt(0).toUpperCase() + type.slice(1);
+  const typeLabel = trWords(type.charAt(0).toUpperCase() + type.slice(1));
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
   const shownId = isUuid ? id.slice(0, 8) : id;
   return `${typeLabel} ${shownId}`;
@@ -607,17 +621,41 @@ export function todayISO(): string {
 
 /** Humanize a SCREAMING_SNAKE enum token: "SUBMITTED_FOR_VALIDATION" →
  *  "Submitted for validation", "OPEN" → "Open". Short all-caps tokens (≤3
- *  chars: XAF, TVA, RED…) keep their case — they're codes, not words. */
-export function enumLabel(v?: string | null): string {
+ *  chars: XAF, TVA, RED…) keep their case — they're codes, not words.
+ *
+ *  IN THE READER'S LANGUAGE ALREADY: never `tr(enumLabel(x))`, which would
+ *  translate French a second time ("Internship" is "Stage", and the English
+ *  word "Stage" is "Étape"). Only a code is translated. Words come back as they
+ *  are, so `<Pill>`, which passes its text through here, changes nothing it was
+ *  given in French. `context` is `trc()`'s, for a code that is not a status or
+ *  whose French differs on this screen. */
+export function enumLabel(v?: string | null, context = "state"): string {
   if (!v) return "—";
   const s = String(v);
   if (s.includes("_")) {
     const spaced = s.replace(/_/g, " ").toLowerCase();
-    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+    return trWords(spaced.charAt(0).toUpperCase() + spaced.slice(1), context);
   }
   if (/^[A-Z][A-Z0-9]{3,}$/.test(s))
-    return s.charAt(0) + s.slice(1).toLowerCase();
+    return trWords(s.charAt(0) + s.slice(1).toLowerCase(), context);
   return s;
+}
+
+/**
+ * A code through its label map, or through a select's options, in the reader's
+ * language. A code neither knows yet is spelled out by `enumLabel` rather than
+ * shown as nothing.
+ */
+export function labelOf(
+  labels: Record<string, string> | readonly { value: string; label: string }[],
+  code?: string | null,
+  context?: string,
+): string {
+  const label = Array.isArray(labels)
+    ? labels.find((o) => o.value === code)?.label
+    : (labels as Record<string, string>)[code ?? ""];
+  if (label) return context ? trc(label, context) : tr(label);
+  return enumLabel(code, context);
 }
 
 /**
@@ -682,7 +720,7 @@ export function fieldLabel(key: string): string {
     ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w.toLowerCase(),
   );
   out[0] = out[0].charAt(0).toUpperCase() + out[0].slice(1);
-  return out.join(" ");
+  return trWords(out.join(" "));
 }
 
 const UUID_RE =
@@ -700,16 +738,16 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export function smartCell(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "boolean") return tr(v ? "Yes" : "No");
   if (typeof v === "number")
     return Number.isInteger(v)
-      ? v.toLocaleString("en-US")
-      : v.toLocaleString("en-US", {
+      ? v.toLocaleString(currentLocale())
+      : v.toLocaleString(currentLocale(), {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
   if (Array.isArray(v))
-    return v.length ? `${v.length} item${v.length === 1 ? "" : "s"}` : "—";
+    return v.length ? tn(v.length, "{{n}} item", "{{n}} items") : "—";
   if (typeof v === "object") {
     const pairs = Object.entries(v as Record<string, unknown>).filter(
       ([, x]) => x !== null && x !== undefined && x !== "",
@@ -754,7 +792,7 @@ export function smartCell(v: unknown): string {
  */
 export function cell(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "boolean") return tr(v ? "Yes" : "No");
   // Arrays render as their members, not as JSON. The fourth copy of this helper
   // (settings/config-pages.tsx:26, now deleted) had this and the canonical one
   // did not, so a `recipients` or `formats` column showed `["a@b.com"]` with the

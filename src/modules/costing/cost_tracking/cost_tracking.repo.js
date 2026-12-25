@@ -5,13 +5,15 @@ const { insertOne, page } = require("../../../shared/db/query-helpers");
 // "actual spend" read here subtracts `reconciliation_reversal` rows, which
 // settlement (MOD-76) posts as positive-amount credits.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertCostEntry = (client, data) => insertOne(client, "cost_entry", data);
 
+/** The account a charge's cost goes to; a service we resell answers with its own-cost line's (purchase-rule.sql). */
 async function purchaseRuleAccount(client, dictionaryItemId) {
   if (!dictionaryItemId) return null;
   const { rows } = await client.query(
-    "SELECT debit_account FROM posting_rule WHERE dictionary_item_id = $1 AND applies_context = 'purchase' ORDER BY created_at ASC LIMIT 1",
+    `SELECT bought.debit_account FROM (SELECT $1::uuid AS id) charge ${purchaseRuleJoin("charge.id")}`,
     [dictionaryItemId],
   );
   return rows[0] ? rows[0].debit_account : null;

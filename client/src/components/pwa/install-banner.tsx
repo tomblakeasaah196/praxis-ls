@@ -13,7 +13,7 @@ import { usePwaInstall } from "@/lib/pwa-install";
 import { useBranding } from "@/app/branding/branding-context";
 import { XIcon } from "@/components/ui/icons";
 import { InAppBrowserNotice } from "./in-app-browser-notice";
-import { tr } from "@/lib/i18n";
+import { tr, tv, trx } from "@/lib/i18n";
 import { inAppBrowser } from "@/lib/in-app-browser";
 
 const DISMISS_KEY_ANDROID = "pwa-install-dismissed";
@@ -92,7 +92,7 @@ export function InstallBanner() {
     return (
       <div
         role="dialog"
-        aria-label={`Install ${brandName}`}
+        aria-label={tv("Install {{brandName}}", { brandName })}
         data-above-windows=""
         className="fixed inset-x-0 bottom-0 z-[60] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]"
       >
@@ -141,7 +141,7 @@ export function InstallBanner() {
   return (
     <div
       role="dialog"
-      aria-label={`Install ${brandName}`}
+      aria-label={tv("Install {{brandName}}", { brandName })}
       data-above-windows=""
       className="fixed inset-x-0 bottom-0 z-[60] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]"
     >
@@ -162,27 +162,23 @@ export function InstallBanner() {
         )}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">
-            {pwa.installTitle || `Install ${brandName}`}
+            {pwa.installTitle || tv("Install {{brandName}}", { brandName })}
           </p>
           {iosMode ? (
             <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
               {pwa.installIosBody || (
-                <>
-                  Tap <ShareGlyph />{" "}
-                  <span className="font-medium text-foreground">Share</span>,
-                  then{" "}
-                  <span className="font-medium text-foreground">
-                    Add to Home Screen
-                  </span>{" "}
-                  to use {brandName} like an app: full screen, on your home
-                  screen.
-                </>
+                trx("Tap {{icon}} {{share}}, then {{add}} to use {{app}} like an app: full screen, on your home screen.", {
+                  icon: <ShareGlyph />,
+                  share: <span className="font-medium text-foreground">{tr("Share")}</span>,
+                  add: <span className="font-medium text-foreground">{tr("Add to Home Screen")}</span>,
+                  app: brandName,
+                })
               )}
             </p>
           ) : (
             <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
               {pwa.installBody ||
-                `Add ${brandName} to your device for a faster, full-screen app that works offline.`}
+                tv("Add {{brandName}} to your device for a faster, full-screen app that works offline.", { brandName })}
             </p>
           )}
 
@@ -194,21 +190,21 @@ export function InstallBanner() {
                 disabled={busy || !canInstall}
                 className="rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                {busy ? "Installing…" : pwa.installButton || "Install"}
+                {busy ? tr("Installing…") : pwa.installButton || tr("Install")}
               </button>
               <button
                 type="button"
                 onClick={close}
                 className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
-                Not now
+                {tr("Not now")}
               </button>
             </div>
           )}
         </div>
         <button
           type="button"
-          aria-label="Dismiss"
+          aria-label={tr("Dismiss")}
           onClick={close}
           className="flex-none rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
         >

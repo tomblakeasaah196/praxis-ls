@@ -28,7 +28,8 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, moneyCompact, num, dateFmt, enumLabel } from "@/lib/format";
+import { money, moneyCompact, num, dateFmt, enumLabel, labelOf } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import { useIsCompact } from "@/lib/use-media-query";
 import { cn } from "@/lib/cn";
 import { SmartCountryPicker } from "@/components/smart-country-picker";
@@ -50,7 +51,6 @@ import {
 import { EyeIcon } from "@/components/ui/icons";
 import * as api from "@/lib/masterdata-api";
 import { useDiscardDraft } from "./party-discard";
-import { countryName } from "./entity-labels";
 import { PendingChangesCard } from "./pending-changes-card";
 import { sentForApproval } from "./pending-changes";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -178,6 +178,8 @@ type FieldSpec = {
     | "checkbox"
     | "select";
   options?: { value: string; label: string }[];
+  /** Says an option's code in the reader's language, when its label is only the code. */
+  say?: (code: string) => string;
   placeholder?: string;
 };
 
@@ -258,7 +260,7 @@ function AddModal({
                 <option value="">—</option>
                 {(f.options || []).map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {f.say ? f.say(o.value) : o.label}
                   </option>
                 ))}
               </Select>
@@ -326,10 +328,8 @@ const ADDRESS_FIELDS: FieldSpec[] = [
     key: "type",
     label: "Type",
     type: "select",
-    options: ADDRESS_TYPES.map((t) => ({
-      value: t,
-      label: enumLabel(t),
-    })),
+    options: ADDRESS_TYPES.map((t) => ({ value: t, label: t })),
+    say: enumLabel,
   },
 ];
 const BANK_FIELDS: FieldSpec[] = [
@@ -787,7 +787,7 @@ export function AddDocumentModal({
             about="Generated automatically when the document is added."
           >
             <Input
-              value="Assigned on save"
+              value={tr("Assigned on save")}
               readOnly
               className="bg-muted text-muted-foreground"
             />
@@ -1497,7 +1497,7 @@ function SupplierTermsCard({
       : party.payment_method
         ? [party.payment_method]
         : []
-  ).map((m) => tr(PAYMENT_METHOD_LABEL[m] || enumLabel(m)));
+  ).map((m) => labelOf(PAYMENT_METHOD_LABEL, m));
   const momo =
     party.momo_number && (party.payment_methods || []).includes("MOBILE_MONEY")
       ? `${party.momo_network ? `${party.momo_network} ` : ""}${party.momo_number}`
@@ -1798,7 +1798,7 @@ function KpiDetails({
 
   // The 360 caps at 25 recent rows per collection; when the modal actually
   // holds that many, remind the user the KPI figure includes older records.
-  const moreHint = rows.length >= 25 ? RECENT_CAP_HINT : undefined;
+  const moreHint = rows.length >= 25 ? tr(RECENT_CAP_HINT) : undefined;
 
   return (
     <KpiDetailsModal

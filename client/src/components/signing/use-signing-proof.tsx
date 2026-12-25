@@ -43,7 +43,7 @@ import { Field } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useAuth } from "@/app/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import {
   biometricName,
   isPasskeyCancel,
@@ -188,7 +188,7 @@ export function useSigningProof(): [
       const run = (pw: string | null) =>
         registerPasskey({
           email: user?.email,
-          label: phone.current ? tr("Phone") : deviceLabel(),
+          label: phone.current ? "Phone" : deviceLabel(), // @french:keep stored in English: passkeyLabel() says it in the reader's language
           currentPassword: pw,
           // No fingerprint here: the passkey is made ON the phone, by QR (F6).
           fromPhone: phone.current,
@@ -230,7 +230,7 @@ export function useSigningProof(): [
       <Dialog
         open={step === "setup"}
         onClose={() => finish(null)}
-        title={onPhone ? tr("Sign with your phone") : `${tr("Sign with")} ${bio}`}
+        title={onPhone ? tr("Sign with your phone") : tv("Sign with {{bio}}", { bio })}
         description={
           onPhone
             ? tr("This computer has no fingerprint or face. Scan a QR code with your phone and confirm there. Set it up once.")
@@ -255,7 +255,7 @@ export function useSigningProof(): [
               loading={busy}
               disabled={!canPasskey}
             >
-              {onPhone ? tr("Use my phone") : `${tr("Set up")} ${bio}`}
+              {onPhone ? tr("Use my phone") : tv("Set up {{bio}}", { bio })}
             </Button>
           </>
         }
@@ -317,7 +317,7 @@ export function useSigningProof(): [
         title={tr("Enter the code")}
         description={
           sentTo
-            ? `${tr("Sent to")} ${sentTo}`
+            ? tv("Sent to {{email}}", { email: sentTo })
             : tr("We emailed you a 6-digit code.")
         }
         footer={

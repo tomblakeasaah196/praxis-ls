@@ -19,13 +19,14 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 
 /** The exported mark's width in CSS pixels. Height follows the aspect ratio. */
 const EXPORT_WIDTH = 600;
 
 export function SignaturePad({
   onChange,
-  clearLabel = "Clear",
+  clearLabel = tr("Clear"),
 }: {
   onChange: (dataUrl: string | null) => void;
   clearLabel?: string;

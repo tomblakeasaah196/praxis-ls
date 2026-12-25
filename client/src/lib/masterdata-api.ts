@@ -732,7 +732,7 @@ export type LetterheadBundle = {
   resolved_address_id?: string | null;
   resolved_postal_address_id?: string | null;
   catalogue: LetterheadCatalogueItem[];
-  tokens: { token: string; label: string }[];
+  tokens: { token: string; label_en: string; label_fr: string }[];
   language: string;
 };
 
@@ -1615,6 +1615,8 @@ export type DictSiblingInfo = {
   dictionary_item_id: string;
   direction: Direction;
   mode: SiblingMode | null;
+  /** false: retired. A new line cannot use it; `siblings` holds what is offered today. */
+  is_active?: boolean;
   sibling_group: string | null;
   siblings: DictSearchHit[];
 };

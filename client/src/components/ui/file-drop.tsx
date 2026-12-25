@@ -82,18 +82,15 @@ export function FileDrop({
   const isImage = !!file && isImageFile(file);
   const isPdf = !!file && isPdfFile(file);
   const imageOnly = acceptsOnlyImages(accept);
-  const pasteCopy = React.useMemo(
-    () => ({
-      button: tr(imageOnly ? "Paste an image" : "Paste a file"),
-      idle: tr(imageOnly ? "or paste an image" : "or paste a file"),
-      empty: tr(
-        imageOnly
-          ? "No image on the clipboard. Copy one with Ctrl+C first, or choose a file."
-          : "No file on the clipboard. Copy one with Ctrl+C first, or choose a file.",
-      ),
-    }),
-    [imageOnly],
-  );
+  const pasteCopy = {
+    button: tr(imageOnly ? "Paste an image" : "Paste a file"),
+    idle: tr(imageOnly ? "or paste an image" : "or paste a file"),
+    empty: tr(
+      imageOnly
+        ? "No image on the clipboard. Copy one with Ctrl+C first, or choose a file."
+        : "No file on the clipboard. Copy one with Ctrl+C first, or choose a file.",
+    ),
+  };
 
   React.useEffect(() => {
     setPreviewOpen(false);

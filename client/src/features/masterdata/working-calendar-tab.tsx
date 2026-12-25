@@ -19,7 +19,7 @@
  * wrong in the expensive direction.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
@@ -119,7 +119,7 @@ export function WorkingCalendarTab({
   }, [loaded.data]);
 
   if (loaded.error) return <ErrorState message={loaded.error} />;
-  if (!draft) return <p className="micro">Loading the calendar…</p>;
+  if (!draft) return <p className="micro">{tr("Loading the calendar…")}</p>;
 
   const openOn = (weekday: number) =>
     draft.days.find((d) => d.weekday === weekday);
@@ -245,12 +245,12 @@ export function WorkingCalendarTab({
         value={h.holiday_date}
         onChange={(iso) => setHoliday(i, { holiday_date: iso })}
         className="w-40"
-        aria-label={`Holiday ${i + 1} date`}
+        aria-label={tv("Date of holiday {{n}}", { n: i + 1 })}
         disabled={!canEdit}
       />
       {h.is_recurring && h.holiday_date && (
         <span className="micro block">
-          every {dateDmy(h.holiday_date).slice(0, 5)}
+          {tv("every {{date}}", { date: dateDmy(h.holiday_date).slice(0, 5) })}
         </span>
       )}
     </>
@@ -261,7 +261,7 @@ export function WorkingCalendarTab({
       onChange={(e) =>
         setHoliday(i, lang === "fr" ? { name_fr: e.target.value } : { name_en: e.target.value })
       }
-      aria-label={`Holiday ${i + 1} ${lang === "fr" ? "French" : "English"} name`}
+      aria-label={lang === "fr" ? tv("French name of holiday {{n}}", { n: i + 1 }) : tv("English name of holiday {{n}}", { n: i + 1 })}
       disabled={!canEdit}
     />
   );
@@ -270,7 +270,7 @@ export function WorkingCalendarTab({
       checked={!!h.is_recurring}
       disabled={!canEdit}
       onCheckedChange={(v) => setHoliday(i, { is_recurring: v })}
-      label={h.is_recurring ? "Fixed date" : "Moves each year"}
+      label={tr("Fixed date")}
     />
   );
   const holidayRemove = (h: Holiday, i: number) =>
@@ -278,7 +278,7 @@ export function WorkingCalendarTab({
       <button
         type="button"
         onClick={() => removeHoliday(i)}
-        aria-label={`Remove ${h.name_fr || `holiday ${i + 1}`}`}
+        aria-label={tv("Remove {{name}}", { name: localName(h.name_en, h.name_fr) || tv("holiday {{n}}", { n: i + 1 }) })}
         className="px-2 text-muted-foreground hover:text-foreground"
       >
         ×
@@ -289,10 +289,8 @@ export function WorkingCalendarTab({
   return (
     <div className="space-y-4">
       {draft.inherited ? (
-        <Callout tone="info" title="Following the tenant default">
-          This entity has no calendar of its own, so the milestone engine
-          schedules it against the tenant-wide hours below. Saving here gives it
-          its own. The default is left alone for everyone still following it.
+        <Callout tone="info" title={tr("Following the tenant default")}>
+          {tr("This entity has no calendar of its own, so the milestone engine schedules it against the tenant-wide hours below. Saving here gives it its own. The default is left alone for everyone still following it.")}
         </Callout>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -312,22 +310,22 @@ export function WorkingCalendarTab({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
-          label="Timezone"
-          about="Opening hours below are wall-clock time in this zone."
+          label={tr("Timezone")}
+          about={tr("Opening hours below are wall-clock time in this zone.")}
         >
           <TimezonePicker
             value={draft.timezone}
             onChange={(timezone) => setDraft({ ...draft, timezone })}
-            label="Timezone"
+            label={tr("Timezone")}
             allowEmpty={false}
             disabled={!canEdit}
           />
         </Field>
-        <Field label="Calendar Name">
+        <Field label={tr("Calendar Name")}>
           <Input
             value={draft.name || ""}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            placeholder="Douala branch"
+            placeholder={tr("Douala branch")}
             disabled={!canEdit}
           />
         </Field>
@@ -347,7 +345,7 @@ export function WorkingCalendarTab({
                   checked={!!day}
                   disabled={!canEdit}
                   onCheckedChange={(on) => toggleDay(weekday, on)}
-                  label={label}
+                  label={tr(label)}
                 />
                 {day ? (
                   <>
@@ -362,7 +360,7 @@ export function WorkingCalendarTab({
                         setHours(weekday, { opens_at: e.target.value })
                       }
                       className="num w-32"
-                      aria-label={`${label} opening time`}
+                      aria-label={tv("{{day}} opening time", { day: tr(label) })}
                       disabled={!canEdit}
                     />
                     <Input
@@ -373,17 +371,17 @@ export function WorkingCalendarTab({
                         setHours(weekday, { closes_at: e.target.value })
                       }
                       className="num w-32"
-                      aria-label={`${label} closing time`}
+                      aria-label={tv("{{day}} closing time", { day: tr(label) })}
                       disabled={!canEdit}
                     />
                     {!closesAfterOpening(day) && (
                       <span className="text-sm text-[rgb(var(--bad))]">
-                        Closing must be after opening.
+                        {tr("Closing must be after opening.")}
                       </span>
                     )}
                   </>
                 ) : (
-                  <span className="micro sm:col-span-3">{tr("Closed")}</span>
+                  <span className="micro sm:col-span-3">{trc("Closed", "hours")}</span>
                 )}
               </div>
             );
@@ -404,28 +402,26 @@ export function WorkingCalendarTab({
         </div>
 
         {movable.length > 0 && (
-          <Callout tone="warn" title="Confirm the movable feasts each year">
-            {movable.length === 1
-              ? "One date moves"
-              : `${movable.length} dates move`}{" "}
-            with the lunar or Easter calendar and the Islamic ones are fixed
-            locally by moon sighting. The values shipped are published estimates:
-            a holiday the calendar believes in but the port does not is a due
-            date that is wrong in the expensive direction.
+          <Callout tone="warn" title={tr("Confirm the movable feasts each year")}>
+            {tn(
+              movable.length,
+              "{{n}} date moves with the lunar or Easter calendar, and the Islamic feasts are fixed locally by moon sighting. The dates shipped are published estimates: count a holiday the port does not keep, and a due date falls too late.",
+              "{{n}} dates move with the lunar or Easter calendar, and the Islamic feasts are fixed locally by moon sighting. The dates shipped are published estimates: count a holiday the port does not keep, and a due date falls too late.",
+            )}
           </Callout>
         )}
 
         {draft.holidays.length === 0 ? (
           <EmptyState
-            title="No holidays"
-            hint="Without them the engine will schedule work on 20 May."
+            title={tr("No holidays")}
+            hint={tr("Without them the engine will schedule work on 20 May.")}
           />
         ) : (
           <ResponsiveList
             items={draft.holidays}
             renderItem={(h, i) => (
               <RecordCard
-                title={h.name_fr || tv("Holiday {{n}}", { n: i + 1 })}
+                title={localName(h.name_en, h.name_fr) || tv("Holiday {{n}}", { n: i + 1 })}
                 actions={holidayRemove(h, i)}
               >
                 <div className="mt-2 space-y-2">

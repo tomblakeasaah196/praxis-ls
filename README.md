@@ -104,6 +104,7 @@ The rules that most often catch people, each enforced by a gate:
 | Supporting text sits behind an ⓘ; chrome is Title Case; no em dashes | `npm run check:prose`, `npm run check:dashes` |
 | A link or button is only offered to a role that can use it | `npm run check:access` |
 | A screen the Help Center covers does not change without its chapter | `npm run check:guide` |
+| Whoever adds a text adds its French (`doc/TRANSLATION_GUIDE.md`) | `npm run check:french` |
 | Colours come from tokens, never raw palette classes | `npm run check:palette` |
 
 Every module with records is wired to Praxis AI through its `<module>.ai.js`
@@ -126,4 +127,4 @@ manifest (`doc/AI_ARCHITECTURE.md`).
 | Standby copy and takeover | `STANDBY.md`, `STANDBY_RUNBOOK.md` |
 | Help Center | `HELP_CENTER.md`, chapters in `manual/` |
 | Training videos | `TRAINING_VIDEOS.md` |
-| Brand | `BRAND_GUIDELINES.md`, `BRAND_GLOSSARY_FR_EN.md` |
+| Brand | `BRAND_GUIDELINES.md`, `BRAND_GLOSSARY_FR_EN.md`, `TRANSLATION_GUIDE.md` |

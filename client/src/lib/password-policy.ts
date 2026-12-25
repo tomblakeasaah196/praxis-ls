@@ -1,3 +1,4 @@
+import { tr, tv } from "@/lib/i18n";
 /**
  * The password policy, as the client can check it.
  *
@@ -31,15 +32,16 @@ export const PASSWORD_MIN_LENGTH = 8;
 export function passwordRules(pw: string) {
   return [
     {
-      label: `At least ${PASSWORD_MIN_LENGTH} characters`,
+      // @prose:keep one rule of a list, read as the end of "A password needs"
+      label: tv("At least {{n}} characters", { n: PASSWORD_MIN_LENGTH }),
       ok: pw.length >= PASSWORD_MIN_LENGTH,
     },
     {
-      label: "An uppercase and a lowercase letter",
+      label: tr("An uppercase and a lowercase letter"),
       ok: /[A-Z]/.test(pw) && /[a-z]/.test(pw),
     },
-    { label: "A number", ok: /[0-9]/.test(pw) },
-    { label: "A symbol", ok: /[^A-Za-z0-9]/.test(pw) },
+    { label: tr("A number"), ok: /[0-9]/.test(pw) },
+    { label: tr("A symbol"), ok: /[^A-Za-z0-9]/.test(pw) },
   ];
 }
 

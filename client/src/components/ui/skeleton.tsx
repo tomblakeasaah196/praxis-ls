@@ -68,7 +68,7 @@ export function PageSkeleton({
     <section
       className="animate-fade-in"
       role="status"
-      aria-label="Loading page"
+      aria-label={tr("Loading page")}
     >
       <header className="mb-4">
         <Skeleton className="h-7 w-64" />
@@ -90,7 +90,7 @@ export function PageSkeleton({
       )}
 
       <SkeletonTable rows={rows} cols={cols} />
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{tr("Loading…")}</span>
     </section>
   );
 }

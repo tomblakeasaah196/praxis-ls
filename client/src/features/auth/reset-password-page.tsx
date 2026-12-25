@@ -14,6 +14,7 @@ import { fetchLogin } from "@/lib/branding";
 import { reportClientError } from "@/lib/error-reporting";
 import { passwordMeetsPolicy, passwordRules } from "@/lib/password-policy";
 import { useBranding } from "@/app/branding/branding-context";
+import { SignInLangToggle } from "@/components/lang-toggle";
 import {
   LockIcon,
   EyeIcon,
@@ -21,8 +22,10 @@ import {
   ArrowRightIcon,
   CheckIcon,
 } from "@/components/ui/icons";
+import { tr, useLang } from "@/lib/i18n";
 
 export function ResetPasswordPage() {
+  useLang();
   const [params] = useSearchParams();
   const token = params.get("token") || "";
   const navigate = useNavigate();
@@ -67,22 +70,22 @@ export function ResetPasswordPage() {
   function friendly(err: unknown): string {
     if (err instanceof ApiError) {
       if (err.code === "INVALID_RESET_TOKEN")
-        return "This reset link is invalid or has expired. Request a new one from the sign-in screen.";
+        return tr("This reset link is invalid or has expired. Request a new one from the sign-in screen.");
       if (err.code === "WEAK_PASSWORD" || err.code === "BREACHED_PASSWORD")
         return err.message;
       if (err.code === "RATE_LIMITED")
-        return "Too many attempts. Please wait a few minutes and try again.";
+        return tr("Too many attempts. Please wait a few minutes and try again.");
       if (err.code === "ERROR")
-        return "Can't reach the server. Check your connection.";
+        return tr("Can't reach the server. Check your connection.");
       return err.message;
     }
-    return "Something went wrong. Please try again.";
+    return tr("Something went wrong. Please try again.");
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (password !== confirm) {
-      setError("Passwords don't match.");
+      setError(tr("Passwords don't match."));
       return;
     }
     setBusy(true);
@@ -113,47 +116,46 @@ export function ResetPasswordPage() {
       }}
     >
       <div className="login-card">
+        {/* An invitation opens here first: a new colleague chooses their language before anything else. */}
+        <SignInLangToggle className="login-lang login-lang-alone" />
         <p className="login-card-kicker">{brandName}</p>
 
         {!token ? (
           <>
-            <h2 className="login-card-title">Reset link needed</h2>
+            <h2 className="login-card-title">{tr("Reset link needed")}</h2>
             <p className="login-card-sub">
-              This page opens from the link in your reset email.
+              {tr("This page opens from the link in your reset email.")}
             </p>
             <p className="login-note mt-5">
-              We couldn't find a reset token in this link. Please open the most
-              recent link from your email, or request a new one from the sign-in
-              screen.
+              {tr("We couldn't find a reset token in this link. Please open the most recent link from your email, or request a new one from the sign-in screen.")}
             </p>
             <button
               type="button"
               className="login-submit mt-5"
               onClick={() => navigate("/login")}
             >
-              Back to sign in
+              {tr("Back to sign in")}
             </button>
           </>
         ) : done ? (
           <>
-            <h2 className="login-card-title">Password updated</h2>
-            <p className="login-card-sub">You're all set</p>
+            <h2 className="login-card-title">{tr("Password updated")}</h2>
+            <p className="login-card-sub">{tr("You're all set")}</p>
             <p className="login-note mt-5">
-              Your password has been changed and you've been signed out
-              everywhere. Sign in with your new password to continue.
+              {tr("Your password has been changed and you've been signed out everywhere. Sign in with your new password to continue.")}
             </p>
             <button
               type="button"
               className="login-submit mt-5"
               onClick={() => navigate("/login")}
             >
-              Go to sign in
+              {tr("Go to sign in")}
               <ArrowRightIcon width={16} height={16} />
             </button>
           </>
         ) : (
           <>
-            <h2 className="login-card-title">Choose a new password</h2>
+            <h2 className="login-card-title">{tr("Choose a new password")}</h2>
 
             <form
               onSubmit={onSubmit}
@@ -162,7 +164,7 @@ export function ResetPasswordPage() {
             >
               <div className="flex flex-col gap-1.5">
                 <label className="login-label" htmlFor="rp-pw">
-                  New password
+                  {tr("New password")}
                 </label>
                 <div className="login-field">
                   <LockIcon width={17} height={17} />
@@ -178,7 +180,7 @@ export function ResetPasswordPage() {
                   <button
                     type="button"
                     onClick={() => setShowPw((s) => !s)}
-                    aria-label={showPw ? "Hide password" : "Show password"}
+                    aria-label={showPw ? tr("Hide password") : tr("Show password")}
                   >
                     {showPw ? (
                       <EyeOffIcon width={17} height={17} />
@@ -191,7 +193,7 @@ export function ResetPasswordPage() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="login-label" htmlFor="rp-confirm">
-                  Confirm password
+                  {tr("Confirm password")}
                 </label>
                 <div className="login-field">
                   <LockIcon width={17} height={17} />
@@ -216,7 +218,7 @@ export function ResetPasswordPage() {
                     text: r.label,
                     ok: r.ok,
                   })),
-                  { text: "Passwords match", ok: matches },
+                  { text: tr("Passwords match"), ok: matches },
                 ].map((r) => (
                   <li
                     key={r.text}
@@ -232,7 +234,7 @@ export function ResetPasswordPage() {
                     </span>
                     {r.text}
                     <span className="sr-only">
-                      {r.ok ? " (met)" : " (not yet)"}
+                      {r.ok ? tr("(met)") : tr("(not yet)")}
                     </span>
                   </li>
                 ))}
@@ -245,7 +247,7 @@ export function ResetPasswordPage() {
                 className="login-submit"
                 disabled={!canSubmit}
               >
-                {busy ? "Updating…" : "Update password"}
+                {busy ? tr("Updating…") : tr("Update password")}
                 {!busy && <ArrowRightIcon width={16} height={16} />}
               </button>
               <button
@@ -253,7 +255,7 @@ export function ResetPasswordPage() {
                 className="login-note"
                 onClick={() => navigate("/login")}
               >
-                ← Back to sign in
+                {tr("← Back to sign in")}
               </button>
             </form>
           </>

@@ -175,7 +175,7 @@ function EditorWindow({
         footer={
           <>
             <p className="num mr-auto basis-full text-sm text-foreground sm:basis-auto" aria-live="polite">
-              {[tv("Boxes: {{n}}", { n: num(boxes) }), `TEU: ${num(Math.round(teu * 100) / 100)}`].join(" · ")}
+              {[tv("Boxes: {{n}}", { n: num(boxes) }), tv("TEU: {{n}}", { n: num(Math.round(teu * 100) / 100) })].join(" · ")}
             </p>
             <Button type="button" variant="outline" onClick={close} disabled={busy}>
               {tr("Cancel")}

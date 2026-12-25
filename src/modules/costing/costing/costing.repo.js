@@ -769,6 +769,10 @@ async function containerTypesOnRequest(client, quoteRequestId) {
  * per line is 30 queries against the same small table; the cascade itself is
  * pure (`expense_rate.rules.pickRate`), so the rows are fetched once and the
  * cascade applied in memory.
+ *
+ * A service we resell with no price of its own answers with its own-cost
+ * line's (15815): what the carrier charges is one price, and both lines carry
+ * the name of the service, so it can be entered on either.
  */
 async function ratesForItems(client, itemIds) {
   if (!itemIds || !itemIds.length) return new Map();
@@ -776,11 +780,17 @@ async function ratesForItems(client, itemIds) {
   // left out here, so the cascade falls through to the carrier-free rate. A
   // costing already made stored its own unit_cost and is not re-read.
   const { rows } = await client.query(
-    `SELECT er.expense_rate_id, er.dictionary_item_id, er.rate_provider_id, er.container_type_ref_id,
+    `SELECT er.expense_rate_id, asked.dictionary_item_id, er.rate_provider_id, er.container_type_ref_id,
             er.rate, er.currency, er.effective_from, er.effective_to, er.note
-       FROM expense_rate er
+       FROM dictionary_item asked
+       JOIN expense_rate er
+         ON er.dictionary_item_id = asked.dictionary_item_id
+         OR (asked.direction = 'REVENUE'
+             AND er.dictionary_item_id IN (SELECT own.dictionary_item_id FROM dictionary_item own
+                                            WHERE own.sibling_group = asked.sibling_group AND own.direction = 'EXPENSE')
+             AND NOT EXISTS (SELECT 1 FROM expense_rate mine WHERE mine.dictionary_item_id = asked.dictionary_item_id))
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
-      WHERE er.dictionary_item_id = ANY($1::uuid[])
+      WHERE asked.dictionary_item_id = ANY($1::uuid[])
         AND (er.rate_provider_id IS NULL OR rp.is_active IS NOT FALSE)`,
     [itemIds],
   );

@@ -4,12 +4,13 @@
  */
 import { useNavigate } from "react-router-dom";
 import { Button, type ButtonProps } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 
 export function DocButton({
   docType,
   id,
   title,
-  label = "View document",
+  label = tr("View document"),
   size = "sm",
   variant = "outline",
   beforeOpen,

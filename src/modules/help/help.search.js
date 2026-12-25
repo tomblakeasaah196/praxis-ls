@@ -43,6 +43,8 @@ module.exports = {
     const en = service.searchWords({ q: term, limit }, context, { moments: 3 });
     const fr = service.searchWords({ q: term, limit, lang: "fr" }, context, { moments: 0 });
     const seen = new Set(en.results.map((r) => r.id));
+    const inFrench = new Map(fr.results.map((r) => [r.id, r]));
+    const second = (r, step) => [r.chapterTitle, r.step ? `${step} ${r.step}` : null, r.text].filter(Boolean).join(" · ");
     const results = [...en.results, ...fr.results.filter((r) => !seen.has(r.id))].slice(0, limit || undefined);
     const { moments } = en;
     const sections = results.map((r) => ({
@@ -51,7 +53,8 @@ module.exports = {
       ref: null,
       title: service.titleOf(r.id, "en") || r.title,
       title_fr: service.titleOf(r.id, "fr"),
-      sub: [r.chapterTitle, r.step ? `Step ${r.step}` : null, r.text].filter(Boolean).join(" · "),
+      sub: second(r, "Step"),
+      sub_fr: inFrench.has(r.id) ? second(inFrench.get(r.id), "Étape") : service.chapterTitleOf(r.id, "fr"),
       status: null,
       amount: null,
       currency: null,

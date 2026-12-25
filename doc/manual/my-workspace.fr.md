@@ -10,8 +10,9 @@ lui est propre.
 
 ## Le flux de travail Monitor {#ws-monitor}
 
-**Monitor** est le premier flux de travail du ruban. Il regroupe les domaines que vous suivez et utilisez
-chaque jour, quel que soit votre métier, plutôt que le travail d'un service. My Workspace est l'un d'eux.
+**Monitor** (« Pilotage ») est le premier flux de travail du ruban. Il regroupe les domaines que vous suivez
+et utilisez chaque jour, quel que soit votre métier, plutôt que le travail d'un service. My Workspace est
+l'un d'eux.
 
 ![Le flux de travail Monitor et ses domaines](shot:ws-monitor)
 
@@ -30,7 +31,7 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
 
 ### Ouvrir My Workspace {#ws-open}
 
-1. Appuyez sur **Monitor** dans le ruban.
+1. Appuyez sur **Monitor** (« Pilotage ») dans le ruban.
 2. Appuyez sur **My Workspace** (« Mon espace de travail ») dans la ligne en dessous. Il s'ouvre sur
    [Aujourd'hui](#ws-today).
 3. Appuyez sur un onglet pour changer de section : **Today**, **Tasks**, **Calendar**, **Analytics**,
@@ -108,7 +109,7 @@ pour que le titre reste lisible.
    cette approbation, avec ses boutons d'approbation et de refus à côté. Une demande qui vous attend en tant
    que responsable hiérarchique du demandeur porte ses propres boutons **Approve** (« Approuver ») et
    **Reject** (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une
-   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, ouvre
+   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage en attente, ouvre
    cet écran, où se trouvent ses propres boutons.
 3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more, pour
    voir le reste.
@@ -166,7 +167,7 @@ simple.
 | No activity yet | Vous n'avez encore rien fait qui soit enregistré. | Rien. Vos actions apparaissent ici au fil de votre travail. |
 | Open Tasks or Calendar for the complete set. | Votre journée contient plus que cette liste ne peut afficher. | Appuyez sur **Tasks** ou **Calendar** dans cette phrase. |
 | Couldn't load recent activity. | Vos actions récentes n'ont pas pu être lues. | Appuyez sur **Retry** (« Réessayer »). |
-| Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Le panneau se recharge de lui-même quand vous êtes de retour. |
+| Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Le panneau se recharge de lui-même quand vous êtes de retour. |
 
 Quand un panneau ne peut pas être lu, il affiche la raison et un bouton **Retry** : appuyez dessus. Les autres
 panneaux continuent de fonctionner.
@@ -194,7 +195,7 @@ Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert
 | **Board** (« Tableau ») et **List** (« Liste ») | La disposition des tâches. **Board** est la disposition par défaut |
 | **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Les tâches de qui vous voyez ([Voir le travail de qui](#ws-tasks-audience)). Affiché seulement quand vous avez plus d'un choix |
 | Recherche, **Search title, notes, file or client…** (« Rechercher dans le titre, les notes, le dossier ou le client… ») | Trouve des tâches par un mot de leur titre, de leurs notes, de la référence du dossier d'opérations, de son client ou du titre d'une étape. Fonctionne dans les deux dispositions. Appuyez sur la croix, ou sur `Esc`, pour l'effacer |
-| Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** (« Dossier d’opérations ») et sa référence, ou **Assigned To** (« Attribué à ») et un nom. Appuyez sur **Clear** (« Effacer ») sur une pastille pour la retirer |
+| Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** (« Dossier d'opérations ») et sa référence, ou **Assigned To** (« Attribué à ») et un nom. Appuyez sur **Clear** (« Effacer ») sur une pastille pour la retirer |
 
 ### Voir le travail de qui {#ws-tasks-audience}
 
@@ -282,7 +283,7 @@ page.
    |---|---|
    | **Status** (« Statut ») | **All statuses** (« Tous les statuts »), ou l'un de **To Do** (« À faire »), **In Progress** (« En cours »), **In Review** (« En revue »), **Done** (« Terminé »), **Cancelled** (« Annulé ») |
    | **Priority** (« Priorité ») | **All priorities** (« Toutes les priorités »), ou l'une de **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute »), **Urgent** (« Urgente ») |
-   | **Operations File** (« Dossier d’opérations ») | Seulement les tâches d'un dossier. Tapez une référence, un client ou un B/L et choisissez le dossier ; appuyez sur **Change** (« Modifier ») pour en choisir un autre. Affiché si vous pouvez ouvrir Operations |
+   | **Operations File** (« Dossier d'opérations ») | Seulement les tâches d'un dossier. Tapez une référence, un client ou un B/L et choisissez le dossier ; appuyez sur **Change** (« Modifier ») pour en choisir un autre. Affiché si vous pouvez ouvrir Operations |
    | **Sort** (« Trier ») | **Soonest Due First** (« Échéance la plus proche d'abord »), **Latest Due First** (« Échéance la plus lointaine d'abord »), **Most Urgent First** (« Les plus urgentes d'abord ») ou **Newest First** (« Les plus récentes d'abord ») |
 
 4. Appuyez sur le titre d'une ligne pour ouvrir la tâche. Un titre long affiche ses deux premières lignes :
@@ -380,7 +381,7 @@ Quand une demande vient d'une société qui a déjà un responsable, la tâche v
 | This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
 | Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Actualisez la page. |
 | No permission for MOD-00A.edit | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
-| Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again** (« Réessayer »), ou attendez : la page se recharge d'elle-même. |
+| Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again** (« Réessayer »), ou attendez : la page se recharge d'elle-même. |
 
 #### Voir aussi
 
@@ -405,7 +406,7 @@ changer. Sur un téléphone ou un écran plus petit, elle s'ouvre en feuille par
 | Une note orange | Pourquoi elle est bloquée : un blocage, des tâches qu'elle attend, ou les deux, et ce qui la débloque |
 | **Part of** (« Fait partie de ») | Pour une tâche enfant : la tâche à laquelle elle appartient. Appuyez dessus pour ouvrir cette tâche |
 | Un bouton Open, par exemple Open Lead | Ouvre la fiche dont parle la tâche, si vous pouvez l'ouvrir |
-| **Operations File** (« Dossier d’opérations ») | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** (« Ouvrir le dossier ») ouvre l'onglet Tasks du dossier |
+| **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** (« Ouvrir le dossier ») ouvre l'onglet Tasks du dossier |
 | **Status** (« Statut ») | Le statut, que vous pouvez changer ici ([Changer le statut d'une tâche](#ws-task-status)) |
 | **Due** (« Échéance ») | Le moment où elle est due, avec l'heure, ou **No deadline** (« Sans échéance »). En rouge quand elle est en retard |
 | **Assigned** (« Attribuée à ») | La personne à qui elle est attribuée, ou **Nobody yet** (« Personne pour l'instant ») |
@@ -437,7 +438,7 @@ affichés.
    | **Status** (« Statut ») | **To Do** (« À faire »), **In Progress** (« En cours »), **In Review** (« En revue »), **Done** (« Terminé ») ou **Cancelled** (« Annulé »). **To Do** au départ | Non |
    | **Priority** (« Priorité ») | **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute ») ou **Urgent** (« Urgente »). **Normal** au départ | Non |
    | **Due** (« Échéance ») | Le jour et l'heure d'échéance, par exemple `01/12/2026 11:30`. Laissez-le vide pour ne fixer aucune échéance | Non |
-   | **Operations File** (« Dossier d’opérations ») | Le dossier sur lequel porte le travail : tapez une référence, un client ou un B/L et choisissez-le. Le lier affiche la tâche sur le dossier ; cela ne la confie à personne. Affiché si vous pouvez ouvrir Operations | Non |
+   | **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail : tapez une référence, un client ou un B/L et choisissez-le. Le lier affiche la tâche sur le dossier ; cela ne la confie à personne. Affiché si vous pouvez ouvrir Operations | Non |
    | **Milestones** (« Jalons ») | Une fois un dossier choisi : cochez chaque jalon du dossier auquel ce travail appartient, ou aucune quand il concerne tout le dossier. **Clear milestones** (« Retirer les jalons ») les décoche | Non |
    | **Reminders** (« Rappels ») | Jusqu'à trois ([Programmer des rappels](#ws-task-reminders)) | Non |
    | **Repeats** (« Se répète ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle elle revient ([Répéter une tâche](#ws-task-repeat)) | Non |
@@ -537,7 +538,7 @@ l'ajoutez ou la modifiez.
 4. Pour une tâche qui se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every occurrence**
    (« Chaque fois ») sur la ligne.
 5. Appuyez sur **Add another reminder** (« Ajouter un autre rappel ») pour un deuxième ou un troisième,
-   jusqu'à trois. Appuyez sur **Remove** (« Supprimer ») sur une ligne pour le retirer.
+   jusqu'à trois. Appuyez sur **Remove** (« Retirer ») sur une ligne pour le retirer.
 6. Appuyez sur **Add Task** (« Ajouter la tâche ») ou **Save Changes** (« Enregistrer les modifications »).
 
 Un rappel réglé avant l'heure d'échéance se déplace avec l'échéance quand vous la changez. Un rappel réglé à
@@ -558,7 +559,7 @@ Une tâche qui se répète revient d'elle-même, par exemple un rapport chaque l
    toutes les deux semaines.
 4. Pour **Weekly**, choisissez le jour dans **On** (« Le »). Pour **Monthly**, tapez le jour du mois dans **On
    Day** (« Le jour ») : les mois sans ce jour sont sautés.
-5. Pour l'arrêter à une date, réglez **Until** (« Jusqu’au »). Laissez-le vide pour la répéter jusqu'à ce que
+5. Pour l'arrêter à une date, réglez **Until** (« Jusqu'au »). Laissez-le vide pour la répéter jusqu'à ce que
    vous l'arrêtiez.
 6. Appuyez sur **Add Task** (« Ajouter la tâche ») ou **Save Changes** (« Enregistrer les modifications »).
 
@@ -900,7 +901,7 @@ si vous le demandez.
 4. Quand l'événement se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every
    occurrence** (« Chaque fois ») pour le rappel.
 5. Pour en ajouter un autre, appuyez sur **Add another reminder** (« Ajouter un autre rappel »). Pour en
-   retirer un, appuyez sur **Remove** (« Supprimer ») sur sa ligne.
+   retirer un, appuyez sur **Remove** (« Retirer ») sur sa ligne.
 6. Enregistrez l'événement.
 
 Un rappel déjà arrivé affiche **Already sent for this date** (« Déjà envoyé pour cette date »). Quand
@@ -916,7 +917,7 @@ enregistrez n'arrive pas.
    semaine sur deux.
 3. Pour un événement hebdomadaire, choisissez le jour dans **On** (« Le »). Pour un événement mensuel, tapez
    le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.
-4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu’au »). Laissez-le vide pour continuer à
+4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu'au »). Laissez-le vide pour continuer à
    répéter.
 5. Enregistrez l'événement. L'occurrence suivante apparaît dans le calendrier au fur et à mesure.
 
@@ -1020,7 +1021,7 @@ pour les personnes qui peuvent l'utiliser.
 - [My Workspace · Tasks](/workspace/tasks), où s'ouvre une échéance
 - [My Workspace · Notifications](/workspace/notifications), où arrivent les invitations, les réponses et les rappels
 
-## Analytique {#ws-analytics screen=/workspace/analytics}
+## Analyses {#ws-analytics screen=/workspace/analytics}
 
 Analytics compte le travail sur vos tâches : ce qui est ouvert, ce qui est en retard, combien de temps prennent
 les choses et ce qui attend autre chose. Chaque chiffre compte les mêmes tâches que celles listées dans
@@ -1037,9 +1038,9 @@ rend compte du travail qui avance. Ce n'est pas une note des personnes qui le fo
 | **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Le travail de qui est compté : le vôtre, celui de votre équipe, ou celui de toute l'entreprise. Seul ce que votre accès permet est proposé, et quand il ne permet que votre propre travail, le sélecteur n'est pas affiché |
 | **Charts** (« Graphiques ») / **Tables** (« Tableaux ») | Chaque chiffre sous forme de graphique, ou de tableau des nombres exacts |
 | **Employee** (« Employé ») | Ne compte que le travail d'une personne. Tapez un nom et choisissez-la. Affiché quand vous pouvez voir plus que votre propre travail. Appuyez sur **Clear** (« Effacer ») pour compter de nouveau tout le monde |
-| **Operations File** (« Dossier d’opérations ») | Ne compte que le travail sur un dossier d'opérations. Tapez une référence, un client, un B/L ou une AWB, et choisissez le dossier. Appuyez sur **Change** (« Modifier ») pour en choisir un autre ou compter de nouveau tous les dossiers |
+| **Operations File** (« Dossier d'opérations ») | Ne compte que le travail sur un dossier d'opérations. Tapez une référence, un client, un B/L ou une AWB, et choisissez le dossier. Appuyez sur **Change** (« Modifier ») pour en choisir un autre ou compter de nouveau tous les dossiers |
 | **Headline Figures** (« Chiffres clés ») | Quatre chiffres ; voir le tableau suivant. Appuyez sur l'un d'eux pour ouvrir les tâches qu'il a comptées |
-| Les panneaux | Sept chiffres : **Throughput** (« Débit »), **Overdue Aging** (« Ancienneté des retards »), **Workload** (« Charge de travail »), **Work by Operations File** (« Travail par dossier d’opérations »), **Cycle Time** (« Temps de cycle »), **Burn-down** (« Résorption ») et **Blocked Work** (« Travail bloqué »), plus **Work by Milestone** (« Travail par jalon ») quand un dossier est choisi |
+| Les panneaux | Sept chiffres : **Throughput** (« Débit »), **Overdue Aging** (« Ancienneté des retards »), **Workload** (« Charge de travail »), **Work by Operations File** (« Travail par dossier d'opérations »), **Cycle Time** (« Temps de cycle »), **Burn-down** (« Résorption ») et **Blocked Work** (« Travail bloqué »), plus **Work by Milestone** (« Travail par jalon ») quand un dossier est choisi |
 | ⓘ | À côté de chaque panneau : ce qu'il montre, pourquoi c'est important et comment s'en servir |
 | Le pied de page | Les jours comptés, et sur quelle horloge, par exemple `Counted on Douala time, 02/11/2026 to 01/12/2026.` |
 
@@ -1056,9 +1057,9 @@ personne qui le reçoit, comptés sur ce qu'elle peut voir.
 | Panneau | Ce qu'il montre |
 |---|---|
 | **Throughput** | **Completed per Day** (« Terminées par jour ») : le nombre de tâches terminées chaque jour de la période, les jours calmes à zéro |
-| **Overdue Aging** | **Overdue by Age** (« Retards par ancienneté ») : les tâches ouvertes en retard selon leur retard, **Under a Day** (« Moins d’un jour »), **1 to 2 Days** (« 1 à 2 jours »), **3 to 7 Days** (« 3 à 7 jours »), **8 to 30 Days** (« 8 à 30 jours ») et **Over 30 Days** (« Plus de 30 jours »). **Open the List** (« Ouvrir la liste ») les ouvre, l'échéance la plus ancienne en premier |
+| **Overdue Aging** | **Overdue by Age** (« Retards par ancienneté ») : les tâches ouvertes en retard selon leur retard, **Under a Day** (« Moins d'un jour »), **1 to 2 Days** (« 1 à 2 jours »), **3 to 7 Days** (« 3 à 7 jours »), **8 to 30 Days** (« 8 à 30 jours ») et **Over 30 Days** (« Plus de 30 jours »). **Open the List** (« Ouvrir la liste ») les ouvre, l'échéance la plus ancienne en premier |
 | **Workload** | **Open Work by Assignee** (« Travail ouvert par responsable ») : les tâches ouvertes, en retard et bloquées sur le bureau de chaque personne, la plus chargée en premier. Le travail que personne ne détient s'affiche comme *Unassigned*. Dans **Tables**, **Open** sur une ligne ouvre les tâches ouvertes de cette personne |
-| **Work by Operations File** | **Open Work by Operations File** (« Travail ouvert par dossier d’opérations ») : les tâches ouvertes, en retard et bloquées par dossier, les dossiers qui ont le plus de travail en retard en premier. Les tâches sans dossier ne sont pas comptées ici, les nombres sont donc plus petits que le chiffre clé. Dans **Tables**, aussi les colonnes **File** (« Dossier »), **Client** et **Done**, et **Open** sur une ligne ouvre les tâches ouvertes de ce dossier. Un dossier que vous ne pouvez plus ouvrir s'affiche comme *A file you cannot view* |
+| **Work by Operations File** | **Open Work by Operations File** (« Travail ouvert par dossier d'opérations ») : les tâches ouvertes, en retard et bloquées par dossier, les dossiers qui ont le plus de travail en retard en premier. Les tâches sans dossier ne sont pas comptées ici, les nombres sont donc plus petits que le chiffre clé. Dans **Tables**, aussi les colonnes **File** (« Dossier »), **Client** et **Done**, et **Open** sur une ligne ouvre les tâches ouvertes de ce dossier. Un dossier que vous ne pouvez plus ouvrir s'affiche comme *A file you cannot view* |
 | **Cycle Time** | **Time to Complete** (« Temps pour terminer ») : les tâches terminées pendant la période, selon le temps qu'elles ont pris depuis leur création, dans les mêmes tranches que **Overdue Aging**. Le temps habituel s'affiche sous le titre, par exemple `Median 2.5 days`. Dans **Tables**, aussi les **Average Days** (« Jours en moyenne ») de chaque tranche |
 | **Burn-down** | **Open Work over Time** (« Travail ouvert dans le temps ») : le nombre de tâches encore ouvertes à la fin de chaque jour. Dans **Tables**, ce qui a été **Created** (« Créé »), **Completed** et **Still Open** (« Encore ouvertes ») chaque jour |
 | **Blocked Work** | **Blocked by Assignee** (« Blocages par responsable ») : les tâches bloquées par personne, l'attente la plus longue en premier. Dans **Tables**, chaque **Task** (« Tâche »), son **Assignee** (« Responsable »), ce qu'elle attend et sa note de blocage, et **Since** (« Depuis ») quand |
@@ -1128,7 +1129,7 @@ Chart 1 of 7 nomme celui qui est à l'écran. Appuyez sur **Next** (« Suivant �
 | No movement in this period | Rien n'a été créé ni terminé pendant la période. | Choisissez une **Period** plus longue. |
 | Nothing is blocked | Aucune tâche ouverte n'attend une autre tâche ni n'est retenue par un blocage. | Rien à faire. |
 | No work on this file | Aucune tâche correspondant aux filtres n'est sur le dossier choisi. | Élargissez les filtres, ou appuyez sur **Change** pour choisir un autre dossier. |
-| You are measuring your own work, so <name>’s tasks are counted only where they overlap with yours. Switch to <Everyone> to see all of them. | **My work** est sélectionné avec une autre personne dans **Employee**. | Appuyez sur le choix que nomme le message. |
+| You are measuring your own work, so <name>'s tasks are counted only where they overlap with yours. Switch to <Everyone> to see all of them. | **My work** est sélectionné avec une autre personne dans **Employee**. | Appuyez sur le choix que nomme le message. |
 | That period is wider than this report will cover, so it has been narrowed to the last 370 days. | L'adresse demandait plus d'un an. | Choisissez une **Period** dans la liste. |
 | Counting your work… | Les chiffres sont en cours de calcul. | Patientez un instant. |
 | Your analytics couldn't load | Votre appareil a perdu sa connexion. | Vérifiez votre connexion. Les chiffres reviennent d'eux-mêmes quand elle revient. |
@@ -1407,7 +1408,7 @@ mois, son PDF, et l'endroit où vous confirmez l'avoir reçue.
 |---|---|
 | **Search** (« Rechercher ») et **All Years** (« Toutes les années ») | Trouver un bulletin de paie, ou afficher une seule année |
 | Le mois | Le mois payé, par exemple *November 2026* |
-| Le statut | **Validated** (« Validée »), puis **Paid** (« Payé ») une fois que la finance a payé le mois par une demande de paiement. Un bulletin de paie s'affiche ici dès que la paie est validée |
+| Le statut | **Validated** (« Validée »), puis **Paid** (« Payé ») une fois que la finance a payé le mois par une demande de décaissement. Un bulletin de paie s'affiche ici dès que la paie est validée |
 | **Gross** (« Brut ») et **Net** | Votre paie avant et après retenues, par exemple *850,000 XAF* et *702,400 XAF* |
 | **Confirm Receipt** (« Confirmer la réception ») (l'icône de signature) | Signe votre bulletin de paie comme reçu, une fois qu'il est validé ou payé |
 | **Receipt Confirmed** (« Réception confirmée ») | Vous l'avez déjà confirmé |
@@ -1711,7 +1712,7 @@ Ce que les RH attendent vient en premier, puis chaque papier au dossier, du plus
 | **Sent Back** (« Renvoyé ») | Les RH n'ont pas pu accepter ce que vous avez envoyé. La raison s'affiche en dessous. Appuyez sur **Send Again** (« Renvoyer ») |
 | **To Check** (« À vérifier ») | Vous l'avez envoyé et les RH ne l'ont pas encore vérifié |
 | **Accepted** (« Accepté ») | Sur votre fiche et vérifié |
-| **Expiring** (« Expirant ») | Sur votre fiche, et il expire dans les 30 jours. Envoyez le nouveau quand vous l'avez |
+| **Expiring** (« Expire bientôt ») | Sur votre fiche, et il expire dans les 30 jours. Envoyez le nouveau quand vous l'avez |
 | **Expired** (« Expiré ») | Sa date d'expiration est passée. Envoyez le nouveau |
 | **No Longer Needed** (« Plus nécessaire ») | Les RH l'ont demandé, puis ont retiré la demande |
 | **Open** (« Ouvrir ») | Affiche le fichier, avec **Download** pour en garder une copie |
@@ -1728,7 +1729,7 @@ renvoient quelque chose, vous en êtes aussi prévenu dans vos notifications.
    (« Envoyer ») ou **Send Again** (« Renvoyer »).
    **Send Document** (« Envoyer le document ») s'ouvre. ![Envoyer un document demandé par les RH](shot:ws-send-document)
 3. Si le document a une date d'expiration, par exemple une carte d'identité ou un permis de conduire, tapez-la
-   sous **Expiry Date** (« Date d’expiration »), au format `31/05/2031`.
+   sous **Expiry Date** (« Date d'expiration »), au format `31/05/2031`.
 4. Appuyez sur **Choose a file** et choisissez une photo ou un scan net : un PDF, une image ou un fichier
    Word, jusqu'à 8 Mo. Un aperçu s'affiche.
 5. Appuyez sur **Send to HR** (« Envoyer aux RH »). La barre montre la part déjà envoyée. **Sent to HR. It is
@@ -1836,7 +1837,7 @@ La rangée d'onglets sous le titre contient **Payment** (« Paiement ») et **Pu
 | **Waiting for Finance** (« En attente des Finances ») | Vos demandes que les Finances doivent encore valider ou approuver |
 | **Approved, Not Paid** (« Approuvées, non payées ») | Vos demandes approuvées pas encore payées, ou payées en partie |
 | **Paid** (« Payé ») | Vos demandes payées en totalité |
-| **New Payment Request** (« Nouvelle demande de paiement ») | Demande aux Finances de payer quelque chose ([Demander un paiement](#ws-my-requests-new)) |
+| **New Payment Request** (« Nouvelle demande de décaissement ») | Demande aux Finances de payer quelque chose ([Demander un paiement](#ws-my-requests-new)) |
 | **Reference** (« Référence »), **For** (« Pour »), **Amount** (« Montant »), **Status** (« Statut ») et **Raised** (« Émise le ») | Une ligne par demande, la plus récente en premier. Une demande reçoit son numéro quand vous l'envoyez |
 
 Appuyez sur une ligne pour ouvrir la feuille de la demande : ses lignes, ce qui a été payé, et les étapes
@@ -1845,10 +1846,10 @@ que vous pouvez faire.
 ### Demander un paiement {#ws-my-requests-new}
 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur **New Payment Request**
-   (« Nouvelle demande de paiement »).
+   (« Nouvelle demande de décaissement »).
 2. Dans **Category** (« Catégorie »), choisissez **Overhead** pour une dépense de bureau, ou **Operations**
    pour de l'argent sur un dossier d'opérations.
-3. Pour **Operations**, choisissez le dossier dans **Operations File** (« Dossier d’opérations »). La liste
+3. Pour **Operations**, choisissez le dossier dans **Operations File** (« Dossier d'opérations »). La liste
    contient les dossiers dont vous êtes responsable et ceux où vous avez une tâche ouverte. Le budget du
    dossier s'affiche en dessous : l'argent d'un dossier est payé sur son budget approuvé.
 4. Remplissez **Beneficiary** (« Bénéficiaire »), et pour une demande de frais généraux **Cost Centre** et
@@ -1899,8 +1900,7 @@ justifier : sa **Reference** (« Référence »), la date où il a été **Issue
 ligne pour ouvrir l'avance : ce qui a été remis, justifié et rendu, et chaque reçu ou retour enregistré.
 
 Un reçu ou un retour que vous déclarez est vérifié par les Finances avant d'être enregistré. En attendant, il
-s'affiche sous **Declarations** (« Déclarations ») comme **Waiting for Finance** (« En attente de la
-Finance »), et vous ne pouvez déclarer que ce qui reste après lui. Les Finances le confirment, et il passe
+s'affiche sous **Declarations** (« Déclarations ») comme **Waiting for Finance** (« En attente des Finances »), et vous ne pouvez déclarer que ce qui reste après lui. Les Finances le confirment, et il passe
 dans le **Retirement Ledger**, ou le renvoient comme **Sent Back** (« Renvoyé ») avec leur motif.
 
 ### Enregistrer un reçu {#ws-my-requests-receipt}
@@ -1908,7 +1908,7 @@ dans le **Retirement Ledger**, ou le renvoient comme **Sent Back** (« Renvoyé 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests), appuyez sur **Payment** (« Paiement »), puis
    sur **Cash Advances** (« Avances à justifier »), et appuyez sur l'avance.
 2. Appuyez sur **Justify** (« Justifier »). Saisissez le **Amount** (« Montant ») que couvre le reçu.
-3. Dans **Operations File** (« Dossier d’opérations »), choisissez le dossier sur lequel l'argent a été
+3. Dans **Operations File** (« Dossier d'opérations »), choisissez le dossier sur lequel l'argent a été
    dépensé. La liste contient les dossiers sur lesquels vous travaillez.
 4. Sous **Proof Document**, appuyez sur **Attach the receipt or invoice** et choisissez le fichier : un PDF,
    une image, un Word ou un Excel, jusqu'à 15 Mo.
@@ -1997,7 +1997,7 @@ Sur un téléphone, les cartes s'empilent les unes sous les autres.
 4. Appuyez sur **Save Signature** (« Enregistrer la signature »).
 5. Confirmez que c'est vous ([Confirmer que c'est vous](#ws-confirm-its-you)). Praxis le demande chaque fois
    que vous modifiez une marque.
-6. L'image montre l'envoi jusqu'à **Upload complete**, puis **Your signature is saved.** (« Votre signature est
+6. L'image montre l'envoi jusqu'à **Upload complete** (« Envoi terminé »), puis **Your signature is saved.** (« Votre signature est
    enregistrée. ») s'affiche. Un e-mail vous signale la modification.
 
 Appuyez sur **Cancel** (« Annuler ») pour quitter sans enregistrer.
@@ -2017,7 +2017,7 @@ la marque. Elle s'imprime exactement telle qu'elle apparaît.
 3. Vérifiez l'aperçu. Appuyez sur **Cancel** (« Annuler ») pour en choisir une autre.
 4. Appuyez sur **Save Signature** (« Enregistrer la signature ») ou **Save Name Stamp** (« Enregistrer le
    tampon »), et confirmez que c'est vous ([Confirmer que c'est vous](#ws-confirm-its-you)).
-5. L'envoi monte jusqu'à **Upload complete**, puis **Your signature is saved.** ou **Your name stamp is
+5. L'envoi monte jusqu'à **Upload complete** (« Envoi terminé »), puis **Your signature is saved.** ou **Your name stamp is
    saved.** s'affiche. Un e-mail vous signale la modification.
 
 [Vidéo : envoyer votre tampon nominatif](video:ws2-your-hr@05:25)
@@ -2025,7 +2025,7 @@ la marque. Elle s'imprime exactement telle qu'elle apparaît.
 ### Retirer votre signature ou votre tampon nominatif {#ws-remove-mark}
 
 1. Ouvrez [My Workspace · My Signature](/workspace/my-signature).
-2. Sur **Signature** ou **Name Stamp** (« Tampon nominatif »), appuyez sur **Remove** (« Supprimer »).
+2. Sur **Signature** ou **Name Stamp** (« Tampon nominatif »), appuyez sur **Remove** (« Retirer »).
 3. **Remove your signature?** (« Supprimer votre signature ? ») ou **Remove your name stamp?** (« Supprimer
    votre tampon nominatif ? ») vous demande de confirmer. Appuyez sur **Remove**.
 4. Confirmez que c'est vous ([Confirmer que c'est vous](#ws-confirm-its-you)).
@@ -2048,7 +2048,7 @@ que c'est vous. Sur un document, une confirmation couvre vos signatures suivante
 3. Si vous ne pouvez pas, appuyez sur **Use My Password** (« Utiliser mon mot de passe »). **Confirm With
    Your Password** (« Confirmez avec votre mot de passe ») s'ouvre. Tapez votre **Password** (« Mot de
    passe ») et appuyez sur **Confirm** (« Confirmer »).
-4. Sans votre mot de passe, appuyez sur **Email me a code** (« M'envoyer un code »). **Enter the code**
+4. Sans votre mot de passe, appuyez sur **Email me a code** (« Recevoir un code par e-mail »). **Enter the code**
    (« Saisissez le code ») s'ouvre. Tapez le code à six chiffres reçu par e-mail et appuyez sur **Sign**
    (« Signer »). Appuyez sur **Resend** (« Renvoyer ») pour recevoir un nouveau code.
 
@@ -2179,28 +2179,29 @@ chaque type de notification vous parvient. La cloche en haut affiche les derniè
 
 ![Vos notifications](shot:ws-notifications)
 
-La page a deux parties. Appuyez sur **Inbox** ou **Preferences** sous le titre pour passer de l'une à
-l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que vous n'avez pas encore lues.
+La page a deux parties. Appuyez sur **Inbox** (« Boîte de réception ») ou **Preferences** (« Préférences »)
+sous le titre pour passer de l'une à l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que
+vous n'avez pas encore lues.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| **Mark All Read** | En haut à droite, quand vous êtes dans la boîte de réception et que quelque chose n'est pas lu. Marque toutes les notifications comme lues |
-| **Unread** (« Non lu »), **Total**, **High Priority** | Trois chiffres pour toute votre boîte de réception. Ils ne changent pas avec les filtres. Chacun est aussi un filtre : appuyez sur **Unread** ou **High Priority** pour n'afficher que celles-là, et appuyez de nouveau pour arrêter. **Total** retire tous les filtres |
-| **All** et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
+| **Mark All Read** (« Tout marquer comme lu ») | En haut à droite, quand vous êtes dans la boîte de réception et que quelque chose n'est pas lu. Marque toutes les notifications comme lues |
+| **Unread** (« Non lues »), **Total**, **High Priority** (« Haute priorité ») | Trois chiffres pour toute votre boîte de réception. Ils ne changent pas avec les filtres. Chacun est aussi un filtre : appuyez sur **Unread** ou **High Priority** pour n'afficher que celles-là, et appuyez de nouveau pour arrêter. **Total** retire tous les filtres |
+| **All** (« Toutes ») et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Sales & CRM (« Ventes et CRM »), Compliance (« Conformité ») ou System (« Système ») |
 | **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Notification** | Le titre, et le message en dessous. En gras quand elle n'est pas lue. Un titre sur lequel vous pouvez appuyer ouvre ce que la notification concerne. **Opens the list** en dessous signifie qu'il ouvre la liste qui contient la fiche, pas la fiche elle-même |
+| **Notification** | Le titre, et le message en dessous. En gras quand elle n'est pas lue. Un titre sur lequel vous pouvez appuyer ouvre ce que la notification concerne. **Opens the list** (« Ouvre la liste ») en dessous signifie qu'il ouvre la liste qui contient la fiche, pas la fiche elle-même |
 | **Priority** | **High** (en rouge) ou **Normal**. Un changement de la sécurité de votre propre compte arrive toujours en **High** |
 | **Category** | Le type de notification |
-| **When** | Le jour où elle est arrivée |
-| La dernière colonne | **Mark Read** tant qu'elle n'est pas lue, **Read** (« Lu ») une fois lue |
+| **When** (« Quand ») | Le jour où elle est arrivée |
+| La dernière colonne | **Mark Read** (« Marquer comme lu ») tant qu'elle n'est pas lue, **Read** (« Lu ») une fois lue |
 
 Les plus récentes en premier, 25 à la fois. Sous la liste, Showing 25 of 60 compte ce que vos filtres ont
 trouvé. Appuyez sur **Load More** (« Afficher plus ») pour les suivantes.
@@ -2218,7 +2219,7 @@ des filtres pour les atteindre.
 ### Ouvrir une notification {#ws-notifications-open}
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications), ou appuyez sur **View all
-   notifications** sous la cloche.
+   notifications** (« Voir toutes les notifications ») sous la cloche.
 2. Appuyez sur le titre de la notification. Ce qu'elle concerne s'ouvre, par exemple la tâche pour laquelle
    vous avez reçu un ping, et la notification est marquée comme lue.
 
@@ -2230,9 +2231,10 @@ texte simple quand il concerne un écran que votre accès n'inclut pas.
 ### Marquer des notifications comme lues {#ws-notifications-mark-read}
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications).
-2. Pour en marquer une, appuyez sur **Mark Read** sur sa ligne. **Read** (« Lu ») prend la place du bouton.
-3. Pour toutes les marquer, appuyez sur **Mark All Read** en haut à droite. Le bouton disparaît quand plus rien
-   n'est non lu, et le compteur de la cloche s'efface.
+2. Pour en marquer une, appuyez sur **Mark Read** (« Marquer comme lu ») sur sa ligne. **Read** (« Lu ») prend
+   la place du bouton.
+3. Pour toutes les marquer, appuyez sur **Mark All Read** (« Tout marquer comme lu ») en haut à droite. Le
+   bouton disparaît quand plus rien n'est non lu, et le compteur de la cloche s'efface.
 
 [Vidéo : marquer des notifications comme lues](video:ws2-your-hr@07:30)
 
@@ -2255,25 +2257,28 @@ interrompre ou attendre discrètement. Ces réglages ne concernent que vous : il
 d'autre.
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications).
-2. Appuyez sur **Preferences**. ![Vos préférences de notification](shot:ws-notifications-preferences)
-3. Pour recevoir des alertes sur cet appareil même quand Praxis est fermé, appuyez sur **Enable** à côté de
-   **Push notifications on this device**, puis autorisez les notifications quand votre navigateur le demande.
-   Appuyez sur **Send a test** pour vérifier qu'une notification arrive. Sur un iPhone, ajoutez d'abord Praxis
-   à votre écran d'accueil.
+2. Appuyez sur **Preferences** (« Préférences »).
+   ![Vos préférences de notification](shot:ws-notifications-preferences)
+3. Pour recevoir des alertes sur cet appareil même quand Praxis est fermé, appuyez sur **Enable**
+   (« Activer ») à côté de **Push notifications on this device** (« Notifications push sur cet appareil »),
+   puis autorisez les notifications quand votre navigateur le demande. Appuyez sur **Send a test** (« Envoyer
+   un test ») pour vérifier qu'une notification arrive. Sur un iPhone, ajoutez d'abord Praxis à votre écran
+   d'accueil.
 4. Cochez ou décochez les cases. Une ligne par catégorie, une colonne par moyen :
 
    | Colonne | Ce que fait une case cochée |
    |---|---|
-   | **In-app** | La notification arrive dans la cloche et sur cette page |
-   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals, Client activity, Files & Deadlines et Tasks seulement, car quelqu'un vous attend ou un travail est en retard |
-   | **Interrupt** | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** interrompt quoi que dise cette case |
+   | **In-app** (« Dans l'application ») | La notification arrive dans la cloche et sur cette page |
+   | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances ») et Tasks (« Tâches ») seulement, car quelqu'un vous attend ou un travail est en retard |
+   | **Interrupt** (« Interrompre ») | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** (« Haute ») interrompt quoi que dise cette case |
 
-5. Appuyez sur **Save Preferences**. **Preferences saved.** s'affiche à côté. Appuyez plutôt sur **Discard**
-   pour remettre les cases comme elles étaient.
+5. Appuyez sur **Save Preferences** (« Enregistrer les préférences »). **Preferences saved.** (« Préférences
+   enregistrées. ») s'affiche à côté. Appuyez plutôt sur **Discard** (« Écarter ») pour remettre les cases
+   comme elles étaient.
 
-La ligne Security est **Always On** : ses cases ne peuvent pas être décochées, pour que vous soyez toujours
-prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau défile sur le côté
-pour afficher chaque colonne.
+La ligne Security (« Sécurité ») est **Always On** (« Toujours activé ») : ses cases ne peuvent pas être décochées, pour que
+vous soyez toujours prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau
+défile sur le côté pour afficher chaque colonne.
 
 Un e-mail dit ce qui s'est passé, avec l'essentiel et un bouton qui ouvre la fiche dans Praxis. Il est écrit
 dans la langue où vous utilisez Praxis : appuyez sur **FR** ou **EN** en haut pour en changer, ou dans le menu de
@@ -2282,8 +2287,8 @@ demande d'explication ou une évaluation n'affiche jamais le montant ni la raiso
 une fois connecté. La dernière ligne d'un e-mail ouvre ces réglages, pour que vous puissiez choisir ce que
 vous recevez.
 
-Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off**. Si cet appareil a cessé de les
-recevoir de lui-même, appuyez sur **Reconnect**.
+Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off** (« Désactiver »). Si cet appareil a
+cessé de les recevoir de lui-même, appuyez sur **Reconnect** (« Reconnecter »).
 
 [Vidéo : choisir ce que vous recevez](video:ws2-your-hr@07:51)
 
@@ -2294,12 +2299,12 @@ recevoir de lui-même, appuyez sur **Reconnect**.
 | No notifications | Rien ne vous a encore été envoyé. Les alertes arrivent ici au fil des événements. | Rien. |
 | No matching notifications | Rien ne correspond à votre recherche ou à vos filtres. | Appuyez sur **Clear Filters**. |
 | Notification not found or not yours | La notification n'existe plus. | Rechargez la page. |
-| Notifications are blocked in your browser settings. | Votre navigateur refuse les notifications de Praxis. | Autorisez les notifications pour ce site dans les réglages de votre navigateur, puis appuyez de nouveau sur **Enable**. |
-| Permission wasn't granted. | Vous avez fermé la question du navigateur sans l'autoriser. | Appuyez sur **Enable** et autorisez les notifications. |
-| Couldn't register this device. Try again in a moment. | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
-| Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | Ce navigateur ne peut pas recevoir d'alertes push. | Ajoutez Praxis à votre écran d'accueil, ou utilisez un autre navigateur. |
-| This device was registered against an older signing key and has been reconnected. Send the test again. | Le test a réparé cet appareil. | Appuyez de nouveau sur **Send a test**. |
-| Nothing was sent. Turn notifications off and on again on this device. | Le test n'est pas arrivé jusqu'à cet appareil. | Appuyez sur **Turn off**, puis sur **Enable**. |
+| Notifications are blocked in your browser settings. (« Les notifications sont bloquées dans les réglages de votre navigateur. ») | Votre navigateur refuse les notifications de Praxis. | Autorisez les notifications pour ce site dans les réglages de votre navigateur, puis appuyez de nouveau sur **Enable**. |
+| Permission wasn't granted. (« L'autorisation n'a pas été accordée. ») | Vous avez fermé la question du navigateur sans l'autoriser. | Appuyez sur **Enable** et autorisez les notifications. |
+| Couldn't register this device. Try again in a moment. (« Impossible d'enregistrer cet appareil. Réessayez dans un instant. ») | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
+| Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. (« Ce navigateur ne prend pas en charge les notifications push. Installez l'application ou utilisez un navigateur récent pour les activer. ») | Ce navigateur ne peut pas recevoir d'alertes push. | Ajoutez Praxis à votre écran d'accueil, ou utilisez un autre navigateur. |
+| This device was registered with an older key and has been reconnected. Send the test again. (« Cet appareil était enregistré avec une ancienne clé : il vient d'être reconnecté. Renvoyez le test. ») | Le test a réparé cet appareil. | Appuyez de nouveau sur **Send a test**. |
+| Nothing was sent. Turn notifications off and on again on this device. (« Rien n'a été envoyé. Désactivez puis réactivez les notifications sur cet appareil. ») | Le test n'est pas arrivé jusqu'à cet appareil. | Appuyez sur **Turn off**, puis sur **Enable**. |
 
 #### Voir aussi
 
@@ -2316,15 +2321,15 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 | Carte | À quoi elle sert |
 |---|---|
-| **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** |
-| **Typography** | La **Display Font**, la **Body Font** et la **Mono Font** dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
+| **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** (« Très grand ») |
+| **Typography** (« Polices ») | La **Display Font** (« Police des titres »), la **Body Font** (« Police du texte ») et la **Mono Font** (« Police à chasse fixe ») dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
 | **Preview** (« Aperçu ») | L'effet de vos choix, avant de les enregistrer |
 
 ### Changer l'apparence de Praxis pour vous {#ws-my-appearance-change}
 
 1. Appuyez sur **Monitor**, puis sur **My Workspace** (« Mon espace de travail »), puis sur **My Appearance**
    (« Mon apparence »).
-2. Choisissez une taille de texte, ou une police dans **Typography**.
+2. Choisissez une taille de texte, ou une police dans **Typography** (« Polices »).
 3. Vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
    La taille du texte est enregistrée dès que vous la choisissez.
 
@@ -2332,16 +2337,16 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 La façon dont vous entrez dans votre compte : votre photo de profil, vos clés d'accès, votre mot de passe, une
 application d'authentification, votre Quick PIN, et chaque endroit où vous êtes connecté. Tout ici ne concerne
-que vous. Cette page se trouve aussi sous votre nom, en haut à droite, **My security**.
+que vous. Cette page se trouve aussi sous votre nom, en haut à droite, **My security** (« Ma sécurité »).
 
 ![My Security](shot:ws-my-security)
 
 | Carte | À quoi elle sert |
 |---|---|
-| **Profile Picture** | L'image du menu de votre compte |
-| La carte des clés d'accès | Son titre indique comment cet appareil vous connecte, par exemple Windows Hello, Face ID, Touch ID ou **One-Touch Sign-In**. **Your passkeys** liste chaque clé d'accès de votre compte |
+| **Profile Picture** (« Photo de profil ») | L'image du menu de votre compte |
+| La carte des clés d'accès | Son titre indique comment cet appareil vous connecte, par exemple Windows Hello, Face ID, Touch ID ou **One-Touch Sign-In** (« Connexion d'une seule touche »). **Your passkeys** (« Vos clés d'accès ») liste chaque clé d'accès de votre compte |
 | **Password** (« Mot de passe ») | Changer votre mot de passe |
-| **Authenticator App** | Un code de votre téléphone, demandé après votre mot de passe ([Vérification en deux étapes](#gs-two-step)) |
+| **Authenticator App** (« Application d'authentification ») | Un code de votre téléphone, demandé après votre mot de passe ([Vérification en deux étapes](#gs-two-step)) |
 | **Quick PIN** | Quatre chiffres qui vous connectent sur n'importe quel appareil ([Quick PIN](#gs-quicker-ways)) |
 | **My Sessions** (« Mes sessions ») | Chaque endroit où votre compte est connecté, et un moyen d'y mettre fin |
 
@@ -2349,8 +2354,9 @@ Une clé d'accès et un Quick PIN sont les moyens les plus rapides d'entrer : vo
 [Se connecter plus vite](#gs-quicker-ways). Votre mot de passe fonctionne toujours, lui aussi.
 
 Si vous vous êtes connecté il y a un moment, ajouter ou retirer un moyen d'entrer demande d'abord votre mot de
-passe : **Confirm it's you** s'ouvre. Tapez-le dans **Current Password** et appuyez sur **Confirm**. Cela
-empêche quelqu'un, devant un poste que vous avez laissé ouvert, de changer la façon d'accéder à votre compte.
+passe : **Confirm it's you** (« Confirmez que c'est vous ») s'ouvre. Tapez-le dans **Current Password** (« Mot
+de passe actuel ») et appuyez sur **Confirm** (« Confirmer »). Cela empêche quelqu'un, devant un poste que
+vous avez laissé ouvert, de changer la façon d'accéder à votre compte.
 
 Sur un téléphone, les onglets des sections sont en haut de la page et les cartes se suivent les unes sous les
 autres.
@@ -2360,18 +2366,20 @@ autres.
 ### Changer votre photo de profil {#ws-security-picture}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Profile Picture**, appuyez sur **Change Picture** et choisissez une image : PNG, JPG, WEBP ou GIF,
-   jusqu'à 5 Mo. Pour utiliser une image que vous avez copiée, appuyez sur **Paste an image** (« Coller une
-   image ») (le presse-papiers) et appuyez sur `Ctrl+V`.
-3. La nouvelle image s'affiche aussitôt, avec sa progression : **Optimising…**, **Uploading…**, puis **Upload
-   complete**. **Profile picture updated.** s'affiche en dessous, et le menu de votre compte affiche la
-   nouvelle image.
+2. Dans **Profile Picture** (« Photo de profil »), appuyez sur **Change Picture** (« Changer la photo ») et
+   choisissez une image : PNG, JPG, WEBP ou GIF, jusqu'à 5 Mo. Pour utiliser une image que vous avez copiée,
+   appuyez sur **Paste an image** (« Coller une image ») (le presse-papiers) et appuyez sur `Ctrl+V`.
+3. La nouvelle image s'affiche aussitôt, avec sa progression : **Optimising…** (« Optimisation… »),
+   **Uploading…** (« Envoi… »), puis **Upload complete** (« Envoi terminé »). **Profile picture updated.**
+   (« Photo de profil mise à jour. ») s'affiche en dessous, et le menu de votre compte affiche la nouvelle
+   image.
 
 Votre image est recadrée en carré autour de votre visage.
 
-Pour revenir en arrière, appuyez sur **Remove Picture** (« Retirer la photo »). Vous apparaissez alors avec
-la photo que les RH conservent sur votre dossier, ou avec vos initiales s'ils n'en ont pas. **Picture
-removed. You now show with the photo on your HR record.** s'affiche en dessous.
+Pour revenir en arrière, appuyez sur **Remove Picture** (« Retirer la photo »). Vous apparaissez alors avec la
+photo que les RH conservent sur votre dossier, ou avec vos initiales s'ils n'en ont pas. **Picture removed.
+You now show with the photo on your HR record.** (« Photo retirée. Vous apparaissez désormais avec la photo de
+votre dossier RH. ») s'affiche en dessous.
 
 Les RH peuvent faire de la photo d'identité de votre dossier votre photo. Elle s'affiche partout où vous
 n'avez pas choisi la vôtre : une image choisie ici passe toujours en premier, et la photo RH revient si
@@ -2383,28 +2391,31 @@ Une clé d'accès appartient à un seul appareil : votre ordinateur portable a l
 sienne. Configurez-en une sur chaque appareil que vous utilisez.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) sur l'appareil que vous voulez utiliser.
-2. Dans la carte des clés d'accès, appuyez sur son bouton de configuration. Il nomme la façon dont cet appareil
-   vous connecte, par exemple Set Up Windows Hello ou Set Up Face ID, ou indique **Set Up a Passkey**.
+2. Dans la carte des clés d'accès, appuyez sur son bouton de configuration. Il nomme la façon dont cet
+   appareil vous connecte, par exemple Set Up Windows Hello (« Configurer Windows Hello »), ou indique **Set Up a Passkey**
+   (« Configurer une clé d'accès »).
 3. Touchez le lecteur d'empreintes, regardez la caméra, ou tapez le code de verrouillage d'écran de votre
-   appareil, selon ce que demande votre appareil. **Done.** indique que cet appareil vous connecte désormais.
+   appareil, selon ce que demande votre appareil. **Done.** (« C'est fait. ») indique que cet appareil vous
+   connecte désormais.
 
-Ensuite, la carte indique **This device signs you in with** votre empreinte digitale ou votre visage, et
-l'appareil apparaît dans **Your passkeys**, marqué **This Device**. Si la carte indique que cet appareil n'a ni
-empreinte digitale, ni visage, ni Windows Hello, il ne peut pas contenir de clé d'accès : utilisez votre
-Quick PIN ou votre mot de passe sur cet appareil.
+Ensuite, la carte indique **This device signs you in with** (« Cet appareil vous connecte avec ») votre
+empreinte digitale ou votre visage, et l'appareil apparaît dans **Your passkeys** (« Vos clés d'accès »),
+marqué **This Device** (« Cet appareil »). Si la carte indique que cet appareil n'a ni empreinte digitale, ni
+visage, ni Windows Hello, il ne peut pas contenir de clé d'accès : utilisez votre Quick PIN ou votre mot de
+passe sur cet appareil.
 
 [Vidéo : configurer une clé d'accès à la connexion](video:p2-secure-sign-in@00:58)
 
 ### Retirer une clé d'accès {#ws-security-remove-passkey}
 
-**Your passkeys** liste chacune avec le jour où elle a été ajoutée et sa dernière utilisation. **This Device**
-marque celle de l'appareil que vous avez en main. **Synced** marque celle que votre téléphone ou votre
-ordinateur copie sur vos autres appareils.
+**Your passkeys** (« Vos clés d'accès ») liste chacune avec le jour où elle a été ajoutée et sa dernière
+utilisation. **This Device** (« Cet appareil ») marque celle de l'appareil que vous avez en main. **Synced**
+(« Synchronisé ») marque celle que votre téléphone ou votre ordinateur copie sur vos autres appareils.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Sous **Your passkeys**, appuyez sur **Remove** à côté de la clé d'accès.
+2. Sous **Your passkeys**, appuyez sur **Remove** (« Retirer ») à côté de la clé d'accès.
 3. Une fenêtre vous demande de confirmer et indique ce qui cesse de fonctionner. Appuyez sur **Remove
-   Passkey**. **Passkey removed.** s'affiche.
+   Passkey** (« Retirer la clé d'accès »). **Passkey removed.** (« Clé d'accès retirée. ») s'affiche.
 
 > **Important:** Se déconnecter ne retire jamais une clé d'accès. Retirez ici la clé d'accès d'un appareil
 > perdu ou que vous n'utilisez plus, et elle ne pourra plus vous connecter.
@@ -2414,16 +2425,19 @@ ordinateur copie sur vos autres appareils.
 ### Changer votre mot de passe {#ws-security-password}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Password** (« Mot de passe »), tapez votre **Current Password**. ![Changer votre mot de passe](shot:ws-security-password)
-3. Tapez le nouveau dans **New Password**. Les règles sous les champs se cochent au fur et à mesure que vous
-   les respectez : au moins 8 caractères, une majuscule et une minuscule, un chiffre et un symbole.
-4. Tapez-le de nouveau dans **Confirm New Password**.
-5. Appuyez sur **Change Password**. **Password changed. You're still signed in here.** s'affiche.
+2. Dans **Password** (« Mot de passe »), tapez votre **Current Password** (« Mot de passe actuel »).
+   ![Changer votre mot de passe](shot:ws-security-password)
+3. Tapez le nouveau dans **New Password** (« Nouveau mot de passe »). Les règles sous les champs se cochent au
+   fur et à mesure que vous les respectez : au moins 8 caractères, une majuscule et une minuscule, un chiffre
+   et un symbole.
+4. Tapez-le de nouveau dans **Confirm New Password** (« Confirmer le nouveau mot de passe »).
+5. Appuyez sur **Change Password** (« Changer le mot de passe »). **Password changed. You're still signed in
+   here.** (« Mot de passe changé. Vous restez connecté ici. ») s'affiche.
 
 > **Important:** Un nouveau mot de passe déconnecte toutes les autres sessions de votre compte, sur tous vos
 > appareils. Celle-ci reste ouverte.
 
-Vous avez oublié votre mot de passe actuel ? Déconnectez-vous et appuyez sur **Forgot password?** dans la
+Vous avez oublié votre mot de passe actuel ? Déconnectez-vous et appuyez sur **Forgot password?** (« Mot de passe oublié ? ») dans la
 fenêtre de connexion ([Mot de passe oublié](#gs-forgotten-password)).
 
 ### Activer l'application d'authentification {#ws-security-authenticator}
@@ -2432,20 +2446,23 @@ Vous avez besoin d'une application d'authentification sur votre téléphone, par
 Authy ou 1Password.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Authenticator App**, appuyez sur **Set Up** (« Configurer »). Un code carré apparaît.
+2. Dans **Authenticator App** (« Application d'authentification »), appuyez sur **Set Up** (« Configurer »).
+   Un code carré apparaît.
    ![Configurer l'application d'authentification](shot:ws-security-authenticator)
 3. Dans l'application de votre téléphone, ajoutez un compte et scannez le carré avec l'appareil photo du
    téléphone. Pas d'appareil photo ? Appuyez sur **No camera?** (« Pas de caméra ? ») : la clé de
    configuration s'affiche sous les boutons. Tapez-la dans l'application.
-4. Sous **Ask for a Code** (« Demander un code »), choisissez à quelle fréquence Praxis la demande :
-   **Every Sign-In**, **Daily** ou **Monthly**. Daily et Monthly comptent par appareil.
+4. Sous **Ask for a Code** (« Demander un code »), choisissez à quelle fréquence Praxis la demande : **Every
+   Sign-In** (« À chaque connexion »), **Daily** (« Chaque jour ») ou **Monthly** (« Chaque mois »). Daily et
+   Monthly comptent par appareil.
 5. Tapez le code à six chiffres affiché par l'application. Il est vérifié dès que le sixième chiffre est saisi.
    Vous pouvez aussi appuyer sur **Turn On** (« Activer »). Appuyez sur **Cancel** (« Annuler ») pour arrêter
    sans l'activer.
 6. Dix codes de secours apparaissent. Chacun vous connecte une fois si vous perdez votre téléphone. Appuyez
    sur **Copy** (« Copier ») ou **Download** (« Télécharger ») et gardez-les en lieu sûr.
-7. Appuyez sur **Done** (« Terminé »). **Saved your recovery codes?** vous le demande. Appuyez sur **Yes,
-   Saved**, ou sur **Not Yet** pour y revenir.
+7. Appuyez sur **Done** (« Terminé »). **Saved your recovery codes?** (« Avez-vous gardé vos codes de
+   secours ? ») vous le demande. Appuyez sur **Yes, Saved** (« Oui, c'est fait »), ou sur **Not Yet** (« Pas
+   encore ») pour y revenir.
 
 > **Important:** Les codes de secours ne sont affichés qu'une seule fois. Sans eux, un téléphone perdu
 > demande à votre administrateur de réinitialiser votre authentification.
@@ -2459,8 +2476,9 @@ codes de secours restants. Désormais, la connexion demande un code après votre
 ### Changer la fréquence de demande du code {#ws-security-code-frequency}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Authenticator App**, sous **Ask for a Code** (« Demander un code »), appuyez sur **Every Sign-In**,
-   **Daily** ou **Monthly**. C'est enregistré aussitôt.
+2. Dans **Authenticator App** (« Application d'authentification »), sous **Ask for a Code** (« Demander un
+   code »), appuyez sur **Every Sign-In** (« À chaque connexion »), **Daily** (« Chaque jour ») ou **Monthly**
+   (« Chaque mois »). C'est enregistré aussitôt.
 
 Chaque appareil tient son propre compte : un code saisi sur votre ordinateur portable n'empêche pas votre
 téléphone de le demander.
@@ -2470,9 +2488,10 @@ téléphone de le demander.
 ### Désactiver l'application d'authentification {#ws-security-authenticator-off}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Authenticator App**, appuyez sur **Turn Off** (« Désactiver »).
-3. **Turn off the authenticator?** indique que votre mot de passe seul vous connectera et que vos codes de
-   secours cesseront de fonctionner. Appuyez sur **Turn Off**. **Authenticator turned off.** s'affiche.
+2. Dans **Authenticator App** (« Application d'authentification »), appuyez sur **Turn Off** (« Désactiver »).
+3. **Turn off the authenticator?** (« Désactiver l'application d'authentification ? ») indique que votre mot
+   de passe seul vous connectera et que vos codes de secours cesseront de fonctionner. Appuyez sur **Turn
+   Off**. **Authenticator turned off.** (« Application d'authentification désactivée. ») s'affiche.
 
 Aucun code n'est demandé, vous pouvez donc la désactiver même après avoir perdu votre téléphone.
 
@@ -2483,33 +2502,35 @@ téléphone, votre ordinateur portable, partout. Si vous utilisez une applicatio
 demande toujours son code après le PIN.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Dans **Quick PIN**, tapez quatre chiffres dans PIN (4 digits).
+2. Dans **Quick PIN**, tapez quatre chiffres dans PIN (4 digits) (« PIN (4 chiffres) »).
    ![Configurer votre Quick PIN](shot:ws-security-quick-pin)
-3. Tapez-les de nouveau dans **Confirm PIN**.
-4. Appuyez sur **Set Up Quick PIN**. Le PIN fonctionne aussitôt sur tous vos appareils. Dans la fenêtre de
-   connexion, appuyez sur **Quick PIN** pour l'utiliser.
+3. Tapez-les de nouveau dans **Confirm PIN** (« Confirmer le PIN »).
+4. Appuyez sur **Set Up Quick PIN** (« Configurer le Quick PIN »). Le PIN fonctionne aussitôt sur tous vos
+   appareils. Dans la fenêtre de connexion, appuyez sur **Quick PIN** pour l'utiliser.
 
 Les PIN trop simples sont refusés pendant la saisie : un seul chiffre répété, une suite comme 1234, une paire
 répétée comme 1212, deux doublons comme 1122, et quelques-uns des PIN les plus courants.
 
 > **Important:** Cinq essais incorrects d'affilée désactivent le PIN partout, sur tous vos appareils. Vous
 > vous connectez alors avec votre mot de passe et définissez un nouveau PIN. Une notification Security
-> **High** vous prévient que c'est arrivé.
+> **High** (« Haute ») vous prévient que c'est arrivé.
 
 [Vidéo : configurer le Quick PIN](video:p2-secure-sign-in@02:14)
 
 ### Changer ou désactiver votre Quick PIN {#ws-security-quick-pin-change}
 
-Une fois un PIN défini, la carte affiche **Your Quick PIN** avec **On Every Device**, le jour où il a été
-défini et sa dernière utilisation.
+Une fois un PIN défini, la carte affiche **Your Quick PIN** (« Votre Quick PIN ») avec **On Every Device**
+(« Sur tous les appareils »), le jour où il a été défini et sa dernière utilisation.
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security).
-2. Pour le changer, tapez les quatre nouveaux chiffres dans New PIN (4 digits) puis de nouveau dans
-   **Confirm PIN**, puis appuyez sur **Change Quick PIN**. L'ancien PIN cesse de fonctionner sur tous vos
-   appareils.
+2. Pour le changer, tapez les quatre nouveaux chiffres dans New PIN (4 digits)
+   (« Nouveau PIN (4 chiffres) ») puis de nouveau dans **Confirm
+   PIN** (« Confirmer le PIN »), puis appuyez sur **Change Quick PIN** (« Changer le Quick PIN »). L'ancien
+   PIN cesse de fonctionner sur tous vos appareils.
 3. Pour le désactiver, appuyez sur **Turn Off** (« Désactiver ») à côté de **Your Quick PIN**. **Turn off your
-   Quick PIN?** vous le demande. Appuyez sur **Turn Off Quick PIN**. **Quick PIN is off on every device.**
-   s'affiche.
+   Quick PIN?** (« Désactiver votre Quick PIN ? ») vous le demande. Appuyez sur **Turn Off Quick PIN**
+   (« Désactiver le Quick PIN »). **Quick PIN is off on every device.** (« Le Quick PIN est désactivé sur tous
+   les appareils. ») s'affiche.
 
 Vos clés d'accès et votre mot de passe fonctionnent toujours une fois le PIN désactivé.
 
@@ -2524,18 +2545,18 @@ derniers mois, celles qui fonctionnent encore en premier.
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Started** | Le moment où la connexion a commencé, jour et heure |
-| **Last Seen** | Sa dernière utilisation |
+| **Started** (« Début ») | Le moment où la connexion a commencé, jour et heure |
+| **Last Seen** (« Dernière activité ») | Sa dernière utilisation |
 | **IP** | L'adresse réseau d'où elle venait |
-| **Device** | Le nom de l'appareil, ou le navigateur et le système, par exemple Chrome on Windows. **This Device** (« Cet appareil ») marque celui que vous utilisez |
-| **State** | **Active** (« Actif ») (fonctionne encore), **Ended** (« Terminé ») (expirée au bout de deux heures, ou laissée inactive) ou **Revoked** (« Révoqué ») (déconnectée, ou révoquée ici) |
+| **Device** (« Appareil ») | Le nom de l'appareil, ou le navigateur et le système, par exemple Chrome on Windows (« Chrome sur Windows »). **This Device** (« Cet appareil ») marque celui que vous utilisez |
+| **State** (« État ») | **Active** (« Actif ») (fonctionne encore), **Ended** (« Terminé ») (expirée au bout de deux heures, ou laissée inactive) ou **Revoked** (« Révoqué ») (déconnectée, ou révoquée ici) |
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) et faites défiler jusqu'à **My Sessions**.
 2. Pour en trouver une, tapez une IP, un appareil ou une date (`01/12/2026`) dans le champ de recherche.
 3. Pour n'en afficher que certaines, appuyez sur **Active**, **Ended** ou **Revoked**. **All** (« Tous »)
    les affiche de nouveau toutes.
-4. Appuyez sur **Load More** (« Afficher plus ») pour les connexions plus anciennes. Showing 25 of 40 indique
-   combien correspondent.
+4. Appuyez sur **Load More** (« Afficher plus ») pour les connexions plus anciennes. Showing 25 of 40
+   (« 25 sur 40 affichées ») indique combien correspondent.
 
 Sur un téléphone, chaque session est une carte.
 
@@ -2545,19 +2566,21 @@ Révoquez une connexion que vous ne reconnaissez pas, ou une connexion sur un ap
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) et faites défiler jusqu'à **My Sessions**
    (« Mes sessions »).
-2. Appuyez sur **Revoke** sur la ligne de la session. La session que vous utilisez n'a pas de **Revoke** :
-   déconnectez-vous pour y mettre fin ([Se déconnecter](#gs-sign-out)).
-3. **Revoke this session?** vous le demande. Appuyez sur **Revoke Session**. **Session revoked** s'affiche,
-   et la ligne indique **Revoked** (« Révoqué »). La personne qui l'utilisait doit se reconnecter.
+2. Appuyez sur **Revoke** (« Révoquer ») sur la ligne de la session. La session que vous utilisez n'a pas de
+   **Revoke** : déconnectez-vous pour y mettre fin ([Se déconnecter](#gs-sign-out)).
+3. **Revoke this session?** (« Révoquer cette session ? ») vous le demande. Appuyez sur **Revoke Session**
+   (« Révoquer la session »). **Session revoked** (« Session révoquée ») s'affiche, et la ligne indique
+   **Revoked** (« Révoqué »). La personne qui l'utilisait doit se reconnecter.
 
 ### Révoquer toutes les autres sessions {#ws-security-revoke-all}
 
 1. Ouvrez [My Workspace · My Security](/workspace/my-security) et faites défiler jusqu'à **My Sessions**
    (« Mes sessions »).
 2. Appuyez sur **Revoke All Others** (« Révoquer toutes les autres »).
-3. **Revoke all other sessions?** vous le demande. Appuyez sur **Revoke All Others**. **All other sessions
-   revoked** s'affiche. Toutes les autres connexions à votre compte cessent aussitôt de fonctionner, sur tous
-   vos appareils. Celle-ci reste ouverte.
+3. **Revoke all other sessions?** (« Révoquer toutes les autres sessions ? ») vous le demande. Appuyez sur
+   **Revoke All Others**. **All other sessions revoked** (« Toutes les autres sessions sont révoquées »)
+   s'affiche. Toutes les autres connexions à votre compte cessent aussitôt de fonctionner, sur tous vos
+   appareils. Celle-ci reste ouverte.
 
 Si vous pensez que quelqu'un connaît votre mot de passe, changez-le aussi
 ([Changer votre mot de passe](#ws-security-password)).
@@ -2575,7 +2598,7 @@ fonction est désactivée.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| That file is 7.4 MB. The limit here is 5.0 MB. | L'image est trop grande. | Choisissez une image plus petite. |
+| That file is 7.4 MB. The limit here is 5 MB. | L'image est trop grande. | Choisissez une image plus petite. |
 | Upload failed | L'image n'est pas arrivée jusqu'à Praxis. | Appuyez sur **Change Picture** et choisissez-la de nouveau. |
 | That file type isn't accepted here: choose a file instead. | Ce que vous avez collé n'est pas une image. | Copiez une image, ou appuyez sur **Change Picture**. |
 | No passkeys yet. | Votre compte n'a aucune clé d'accès. | [Configurer une clé d'accès](#ws-security-passkey). |

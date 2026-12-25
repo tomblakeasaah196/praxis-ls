@@ -13,6 +13,8 @@
  */
 "use strict";
 
+const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
+
 const NOT_REVERSED =
   "je.status = 'validated' AND je.corrects_entry_id IS NULL "
   + "AND NOT EXISTS (SELECT 1 FROM journal_entry rv WHERE rv.corrects_entry_id = je.entry_id AND rv.status = 'validated')";
@@ -69,11 +71,10 @@ async function linesOf(client, requestIds = []) {
     `SELECT l.cash_request_id, l.cash_request_line_id, l.label, l.budget_amount, l.vat_percent,
             l.is_disbursement, l.settle_account, l.dictionary_item_id,
             di.direction, di.disbursement_vat_transparent,
-            (SELECT pr.debit_account FROM posting_rule pr
-              WHERE pr.dictionary_item_id = l.dictionary_item_id AND pr.applies_context = 'purchase'
-              ORDER BY pr.created_at ASC LIMIT 1) AS purchase_account
+            bought.debit_account AS purchase_account
        FROM cash_request_line l
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = l.dictionary_item_id
+       ${purchaseRuleJoin("l.dictionary_item_id")}
       WHERE l.cash_request_id = ANY($1::uuid[])
       ORDER BY l.cash_request_id, l.line_no, l.cash_request_line_id`,
     [requestIds],

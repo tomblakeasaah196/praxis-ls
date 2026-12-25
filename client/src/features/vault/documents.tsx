@@ -71,14 +71,14 @@ import { DocumentUploadDialog } from "./document-upload";
 const PAGE_SIZE = 25;
 
 type View = "documents" | "recent" | "mail" | "activity";
-const VIEWS = [
+const views = () => [
   { value: "documents", label: tr("Documents") },
   { value: "recent", label: tr("Recent") },
   { value: "mail", label: tr("Mail Attachments") },
 ];
 /** The vault administrators' view: who opened, downloaded, uploaded or archived what. */
-const ACTIVITY_VIEW = { value: "activity", label: tr("Activity") };
-const ACTION_CHIPS = [
+const activityView = () => ({ value: "activity", label: tr("Activity") });
+const actionChips = () => [
   { value: "", label: tr("All") },
   ...(Object.keys(ACTIVITY_LABEL) as ActivityAction[]).map((a) => ({ value: a, label: tr(ACTIVITY_LABEL[a]) })),
 ];
@@ -90,7 +90,7 @@ const AREA_LABEL: Record<Area, string> = {
   hr: "HR",
   company: "Company",
 };
-const AREA_CHIPS = [{ value: "", label: tr("All") }, ...AREAS.map((a) => ({ value: a, label: tr(AREA_LABEL[a]) }))];
+const areaChips = () => [{ value: "", label: tr("All") }, ...AREAS.map((a) => ({ value: a, label: tr(AREA_LABEL[a]) }))];
 
 type BelongsFilter = "client" | "supplier" | "entity" | "employee" | "dossier";
 const BELONGS_LABEL: Record<BelongsFilter, string> = {
@@ -534,14 +534,14 @@ export function DocumentsPage() {
         <Chips
           label={tr("Document View")}
           value={view}
-          options={can("approve") ? [...VIEWS, ACTIVITY_VIEW] : VIEWS}
+          options={can("approve") ? [...views(), activityView()] : views()}
           onChange={(v) => {
             setView(v as View);
             setSelected(null);
           }}
         />
         {activity ? (
-          <Chips label={tr("Activity")} value={action} options={ACTION_CHIPS} onChange={setAction} />
+          <Chips label={tr("Activity")} value={action} options={actionChips()} onChange={setAction} />
         ) : (
           <div className="flex items-center gap-2">
             <Input
@@ -588,7 +588,7 @@ export function DocumentsPage() {
             />
           </KpiRow>
           <div className="mt-3">
-            <Chips label={trc("Area", "document")} value={area} options={AREA_CHIPS} onChange={setArea} />
+            <Chips label={trc("Area", "document")} value={area} options={areaChips()} onChange={setArea} />
           </div>
         </>
       )}

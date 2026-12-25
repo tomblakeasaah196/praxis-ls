@@ -83,7 +83,7 @@ export const EMPLOYMENT_TYPES = [
 export function employmentTypeName(value?: string | null): string {
   if (!value) return "";
   const known = EMPLOYMENT_TYPES.find((t) => t.value === value.toUpperCase());
-  return known ? tr(known.label) : tr(enumLabel(value));
+  return known ? tr(known.label) : enumLabel(value);
 }
 export const ALLOWANCE_KINDS = [
   { value: "ALLOWANCE", label: "Allowance / prime" },
@@ -103,7 +103,7 @@ export function withCurrent<T extends { value: string; label: string }>(options:
 /** Where somebody stands with us, in words. "Terminated" was right for a
  *  contract and read, of a person, as a verdict. */
 export const personStatus = (status?: string | null): string =>
-  status === "TERMINATED" ? tr("Has Left") : tr(enumLabel(status || "ACTIVE"));
+  status === "TERMINATED" ? tr("Has Left") : enumLabel(status || "ACTIVE");
 
 /** A stored reason in words: ours translated, an older record's as it was typed. */
 export function leavingReason(value?: string | null): string | null {

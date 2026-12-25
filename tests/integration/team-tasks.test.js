@@ -89,7 +89,9 @@ d("team tasks (real Postgres)", () => {
     }
     for (const u of [ALICE, BRUNO]) await c.query("INSERT INTO user_role (user_id, role_id) VALUES ($1, $2)", [u, TEAM]);
     await c.query("INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = 'CEO'", [CHIEF]);
-    await c.query("INSERT INTO user_preference (user_id, section, key, value) VALUES ($1,'language','code','\"fr\"'::jsonb)", [ALICE]);
+    for (const [id, lang] of [[ALICE, "fr"], [BRUNO, "en"]]) {
+      await c.query("INSERT INTO user_preference (user_id, section, key, value) VALUES ($1,'language','code',$2::jsonb)", [id, JSON.stringify(lang)]);
+    }
     const [row] = await only("SELECT value FROM setting WHERE section = 'workspace' AND key = 'auto_tasks'");
     kept = row ? row.value : null;
     // The rest of the database's people are not this test's: it names its own.

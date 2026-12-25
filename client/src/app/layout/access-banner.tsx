@@ -29,6 +29,7 @@
  */
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
+import { tr } from "@/lib/i18n";
 import { useShell } from "./shell-context";
 
 export function AccessBanner() {
@@ -47,12 +48,12 @@ export function AccessBanner() {
               onClick={() => window.location.reload()}
               className="rounded-md px-2 py-1 text-xs font-semibold text-brand-blue-ink hover:underline"
             >
-              Reload
+              {tr("Reload")}
             </button>
             <button
               type="button"
               onClick={dismissGrantNotice}
-              aria-label="Dismiss"
+              aria-label={tr("Dismiss")}
               className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <XIcon width={14} height={14} />
@@ -60,7 +61,7 @@ export function AccessBanner() {
           </div>
         }
       >
-        Your access permissions have been updated. Reload to apply changes.
+        {tr("Your access permissions have been updated. Reload to apply changes.")}
       </Callout>
     </div>
   );

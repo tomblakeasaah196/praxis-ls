@@ -211,6 +211,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CERTIFICATE_NOT_KEPT` | 500 | 1× | — |
 | `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
 | `CHARGE_NEVER_BILLED` | 422 | 1× | — |
+| `CHARGE_RETIRED` | 422 | 1× | — |
 | `CHECKLIST_CANCELLED` | — | 1× | — |
 | `CHECKLIST_CLOSED` | — | 1× | — |
 | `CHECKLIST_HAS_WORK` | — | 1× | — |
@@ -218,7 +219,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLAIM_DECIDED` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
-| `CLEAN_UP_UNSAFE` | 422 | 1× | — |
+| `CLEAN_UP_FAILED` | 422 | 1× | — |
 | `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
 | `CLIENT_HAS_HISTORY` | — | 1× | — |
 | `CLIENT_HEADING_RETIRED` | — | 1× | — |

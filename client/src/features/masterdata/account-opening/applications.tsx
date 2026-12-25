@@ -22,6 +22,7 @@ import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
+import { countryName } from "@/lib/names";
 import * as api from "@/lib/client-applications-api";
 import { standard, standardDocument } from "./form-layout";
 import { openPdf } from "./open-pdf";
@@ -37,19 +38,6 @@ const STATUS: Record<api.ApplicationStatus, { label: string; tone: Tone }> = {
 export function StatusPill({ status }: { status: api.ApplicationStatus }) {
   const s = STATUS[status];
   return <Pill tone={s.tone}>{tr(s.label)}</Pill>;
-}
-
-function countryName(code?: string | null): string {
-  if (!code) return "";
-  try {
-    return (
-      new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) ||
-      code
-    );
-  } catch {
-    /* @silent:parse — an unknown code is shown as itself */
-    return code;
-  }
 }
 
 /* ── The list (Clients › To Review) ───────────────────────────────────────── */

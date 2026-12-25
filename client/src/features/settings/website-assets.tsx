@@ -50,7 +50,8 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/settings/controls";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { fileSizeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
 import { FilePicker } from "@/components/ui/image-upload";
@@ -70,7 +71,7 @@ import { useCan } from "@/lib/route-access";
 const SLOT_LABEL: Record<api.AssetSlot, () => string> = {
   "leader-portrait": () => tr("Portrait"),
   "partner-mark": () => tr("Logo"),
-  "credential-mark": () => tr("Mark"),
+  "credential-mark": () => trc("Mark", "logo"),
   "entity-cover": () => tr("Cover image"),
 };
 
@@ -97,8 +98,6 @@ export function uploadProfileForSlot(slot: api.AssetSlot): UploadProfile {
     : "brand";
 }
 
-const kb = (bytes: number) => Math.round(bytes / 1024);
-
 /** The constraint line, assembled from the shared register. */
 function constraintHint(slot: api.AssetSlot): string {
   const spec = api.ASSET_SLOTS[slot];
@@ -106,9 +105,9 @@ function constraintHint(slot: api.AssetSlot): string {
   // Bug #16: slots with minWidth <= 1 accept any size (cover photos). The
   // "at least N px wide" hint only makes sense for slots that genuinely enforce
   // a minimum (partner-mark / credential-mark).
-  if (spec.minWidth > 1) parts.push(`${tr("at least")} ${spec.minWidth} px ${tr("wide")}`);
-  parts.push(`${tr("around")} ${spec.aspect}`);
-  parts.push(`${tr("up to")} ${kb(spec.maxBytes)} KB`);
+  if (spec.minWidth > 1) parts.push(tv("at least {{n}} px wide", { n: spec.minWidth }));
+  parts.push(tv("around {{ratio}}", { ratio: spec.aspect }));
+  parts.push(tv("up to {{size}}", { size: fileSizeFmt(spec.maxBytes) }));
   return parts.join(" · ");
 }
 
@@ -202,9 +201,7 @@ export function AssetSlotField({
     // refused on arrival costs the tenant the whole upload before it tells them
     // anything.
     if (file.size > spec.maxBytes) {
-      setErr(
-        `${tr("That file is too large for this slot. The limit is")} ${kb(spec.maxBytes)} KB.`,
-      );
+      setErr(tv("That file is too large. The limit is {{size}}.", { size: fileSizeFmt(spec.maxBytes) }));
       return;
     }
     void upload.pick([file]);
@@ -238,7 +235,7 @@ export function AssetSlotField({
           />
         ) : (
           <div className="flex h-14 w-[140px] items-center justify-center rounded border border-dashed border-[var(--border)] text-xs text-muted-foreground">
-            {tr("None")}
+            {trc("None", "feminine") /* an image: « Aucune » */}
           </div>
         )}
 

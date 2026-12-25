@@ -1050,7 +1050,7 @@ export function ServiceTypeWebTab({
       {formDraft.pending && (
         <DraftBanner
           savedAt={formDraft.pending.savedAt}
-          what="website copy"
+          what={tr("website copy")}
           onRestore={() => {
             const restored = formDraft.restore();
             // Merged over the current field set rather than replacing it, so a

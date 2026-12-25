@@ -45,9 +45,9 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
 import { tenant } from "@/lib/api-client";
-import i18n, { navT, tr, tv } from "@/lib/i18n";
 import { describeModule, describeScreen } from "./describe-module";
 import { SecurityIcon } from "@/app/layout/nav-icons";
+import { tr, tv } from "@/lib/i18n";
 
 export function NoAccessPage({
   moduleKey,
@@ -60,7 +60,6 @@ export function NoAccessPage({
   hiddenFigure?: boolean;
 }) {
   const { title, about, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
-  const name = navT((k, o) => String(i18n.t(k, o)), title);
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");
@@ -72,12 +71,14 @@ export function NoAccessPage({
         method: "POST",
         body: {
           kind: "SUPPORT",
-          title: `Access request: ${title} (${moduleKey})`,
+          // @prose:keep the ticket's summary, a line like any other in the support queue
+          title: tv("Access request: {{title}} ({{moduleKey}})", { title, moduleKey }),
           body:
-            `I tried to open ${pathname} and do not have access to ${title} (${moduleKey}).\n` +
+            tv("I tried to open {{pathname}} and do not have access to {{title}} ({{moduleKey}}).", { pathname, title, moduleKey }) +
+            "\n" +
             (hiddenFigure
-              ? `My role has the module, but this page's figures are hidden from it (Control, Roles, Hidden Fields).`
-              : `Please review my role's grant for this module.`),
+              ? tr("My role has the module, but this page's figures are hidden from it (Control, Roles, Hidden Fields).")
+              : tr("Please review my role's grant for this module.")),
           // The breadcrumb the API's `context` field exists for. Whoever triages
           // this needs the module key, not a prose paraphrase of it.
           context: {
@@ -106,20 +107,13 @@ export function NoAccessPage({
         </span>
 
         <h1 className="mt-5 font-display text-2xl tracking-tight">
-          {tv("{{name}} is not part of your access", { name })}
+          {tv("{{name}} is not part of your access", { name: title })}
         </h1>
-        {about && (
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {about}
-          </p>
-        )}
+        {about && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{about}</p>}
 
         {screens.length > 1 && (
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            {tv("It covers {{screens}} and {{last}}.", {
-              screens: screens.slice(0, -1).join(", "),
-              last: screens[screens.length - 1],
-            })}
+            {tv("It covers {{screens}} and {{last}}.", { screens: screens.slice(0, -1).join(", "), last: screens[screens.length - 1] })}
           </p>
         )}
 
@@ -154,7 +148,7 @@ export function NoAccessPage({
 
         {state === "sent" && (
           <Callout tone="ok" className="mt-5" title={tr("Request Sent")}>
-            {tv("It is on the support queue as an access request for {{name}}. You can follow it in Support & Feedback.", { name })}
+            {tv("It is on the support queue as an access request for {{name}}. You can follow it in Support & Feedback.", { name: title })}
           </Callout>
         )}
         {state === "failed" && (
@@ -163,7 +157,7 @@ export function NoAccessPage({
             className="mt-5"
             title={tr("That request did not send")}
           >
-            {tv("Ask an administrator for {{name}} directly, or try again from Support & Feedback.", { name })}
+            {tv("Ask an administrator for {{name}} directly, or try again from Support & Feedback.", { name: title })}
           </Callout>
         )}
       </div>

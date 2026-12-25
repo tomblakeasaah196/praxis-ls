@@ -95,9 +95,13 @@ descendre en bas de la conversation.
 
 ### Corriger un message avant son envoi {#sc-chat-clean-up needs="MOD-64T create"}
 
-Praxis AI peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. C'est fait
-pour un clavier sans accents : tapez *je vous envoi le document demain apres midi*, et votre collègue lit
-*Je vous envoie le document demain après-midi.*
+Praxis AI peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. Écrivez dans
+votre langue ou dans une langue que vous apprenez encore, sans vous soucier des accents ni de l'orthographe :
+
+- *je vous envoi le document demain apres midi* part sous la forme *Je vous envoie le document demain
+  après-midi.*
+- *I am agree with you, I have send the facture yesterday* part sous la forme *I agree with you. I sent the
+  invoice yesterday.*
 
 1. Écrivez votre message jusqu'au bout. Un crayon avec une coche apparaît au bout de la zone de saisie.
 2. Appuyez sur **Clean Up and Send** (« Corriger et envoyer »). Une question s'affiche : **Finished writing?**
@@ -105,11 +109,18 @@ pour un clavier sans accents : tapez *je vous envoi le document demain apres mid
 3. Appuyez de nouveau sur **Clean Up and Send**. Le message est corrigé et envoyé. Pour continuer à écrire,
    appuyez sur **Keep Typing** (« Continuer à écrire »).
 
-Praxis AI remet les accents, corrige l'orthographe, la grammaire et la ponctuation, et remplace un mot
-maladroit, dans la langue où vous avez écrit. Les nombres, les noms, les références et les liens restent tels
-que vous les avez saisis.
+Praxis AI remet les accents et les majuscules, corrige l'orthographe, la grammaire et la ponctuation, écrit en
+entier les abréviations comme *stp* ou *pls*, et rend naturelle une phrase maladroite, dans la langue où vous
+avez écrit. Un mot emprunté à l'autre langue est mis dans la langue de votre message ; un message à moitié en
+français et à moitié en anglais garde les deux. Les nombres, les noms, les références et les liens restent tels que vous les avez saisis : si Praxis AI en
+change un, Praxis remet le vôtre avant le départ du message.
 
-Vous ne voyez pas le message corrigé avant son départ. S'il ne dit pas ce que vous vouliez, modifiez-le. Quand
+Parfois, Praxis ne peut pas être sûr, par exemple quand un montant manque dans la correction. Le message
+corrigé attend alors dans la zone de saisie et n'est pas envoyé. Une note sous la zone dit quoi regarder, par
+exemple *Check the number: 15000* (« Vérifiez le nombre : 15000 »). Corrigez-le et appuyez sur **Send**
+(« Envoyer »), ou appuyez sur **Put Back My Words** (« Remettre mon texte ») pour retrouver votre message.
+
+Sinon, vous ne voyez pas le message corrigé avant son départ. S'il ne dit pas ce que vous vouliez, modifiez-le. Quand
 vous modifiez un message, le bouton est **Clean Up and Save** (« Corriger et enregistrer »). Chaque message
 peut être corrigé une fois : le bouton disparaît quand vous l'utilisez, et revient avec votre message suivant.
 Si votre entreprise n'utilise pas Praxis AI, il n'y a pas de bouton.
@@ -313,7 +324,7 @@ admins. Le propriétaire et les admins gèrent le groupe ; les autres membres y 
 
 | Choix | Qui l'a | Ce qu'il fait |
 |---|---|---|
-| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Supprimer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
+| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Retirer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
 | Le nom du groupe | Le propriétaire et les admins | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
 | **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les admins | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
 | **Add People** (« Ajouter des personnes ») | Le propriétaire et les admins | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
@@ -352,8 +363,9 @@ conversation reste dans votre liste, en lecture seule.
 | You can read this conversation but not write in it. | Votre rôle vous permet de lire Chat, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
 | Couldn't send that message. Your draft is still here. | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
 | Couldn't save your edit. Your words are still here. | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
-| The clean-up would have changed what your message says. | Praxis AI a rendu un autre nombre, un autre nom ou un autre sens : sa correction a été refusée. Rien n'a été envoyé. | Envoyez votre message tel quel, ou corrigez-le vous-même. |
-| The clean-up did not work. | Praxis AI n'a pas répondu. Rien n'a été envoyé. | Envoyez votre message tel quel. |
+| Corrected, but not sent yet. | Votre message corrigé est dans la zone de saisie. Praxis veut que vous y regardiez d'abord quelque chose, et la note dit quoi. | Corrigez-le et appuyez sur **Send** (« Envoyer »), ou appuyez sur **Put Back My Words** (« Remettre mon texte »). |
+| Your message was corrected but not sent. Go back to the conversation to check it. | Vous avez ouvert un autre écran pendant la correction du message, et quelque chose y est à regarder. | Ouvrez la conversation : le message est dans la zone de saisie, avec la note. |
+| The clean-up did not work. | Praxis AI n'a pas répondu, ou n'a pas rendu votre message. Rien n'a été envoyé. | Envoyez votre message tel quel, ou appuyez de nouveau sur **Clean Up and Send** (« Corriger et envoyer »). |
 | This month's AI budget is used up. | Votre entreprise a dépensé ce qu'elle avait prévu pour Praxis AI ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
 | Couldn't delete that message. | La suppression n'a pas abouti. | Réessayez. |
 | That file type isn't accepted here: choose a file instead. | Ce que vous avez collé ou déposé n'est pas un fichier que Chat accepte. | Utilisez **Attach File** (« Joindre un fichier »). |

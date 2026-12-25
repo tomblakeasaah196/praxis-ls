@@ -5,8 +5,7 @@
  * form, its review step and the import preview say the same thing.
  */
 import { readerName } from "@/lib/dict-label";
-import { tr } from "@/lib/i18n";
-import { enumLabel } from "@/lib/format";
+import { enumLabel, labelOf } from "@/lib/format";
 import { dictionaryPosting } from "@shared";
 import type * as api from "@/lib/masterdata-api";
 
@@ -39,7 +38,7 @@ export const RECEIPT_LABEL: Record<api.ReceiptRequirement, string> = {
 
 /** A stored code in the reader's words; an unknown one humanised. */
 const fromMap = (map: Record<string, string>, v?: string | null) =>
-  v ? tr(map[v] ?? enumLabel(v)) : "—";
+  v ? labelOf(map, v) : "—";
 
 export const directionLabel = (v?: string | null) => fromMap(DIRECTION_LABEL, v);
 export const categoryLabel = (v?: string | null) => fromMap(CATEGORY_LABEL, v);
@@ -48,12 +47,7 @@ export const receiptLabel = (v?: string | null) => fromMap(RECEIPT_LABEL, v);
 
 /** A posting context: "Sale", "Purchase", "Disbursement" (the shared words). */
 export const contextLabel = (c?: string | null) =>
-  c
-    ? tr(
-        (dictionaryPosting.CONTEXT_LABEL as Record<string, string>)[c] ??
-          enumLabel(c),
-      )
-    : "—";
+  c ? labelOf(dictionaryPosting.CONTEXT_LABEL as Record<string, string>, c) : "—";
 
 /** "19.25% (TVA_STD)": the rate a person reads first, the code after it. */
 export function taxCodeLabel(t: {

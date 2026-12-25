@@ -47,6 +47,8 @@ import { ErpCardView } from "./erp-card";
 import { ComposerActions } from "./composer-actions";
 import { CleanUpButton } from "./clean-up-button";
 import { cleanUpFailure } from "./clean-up-failure";
+import { CleanUpWaitingNote } from "./clean-up-waiting";
+import { waitingCleanUps, type WaitingCleanUp } from "./waiting-clean-ups";
 import { MessageEditor, type MentionQuery, type MentionWiring } from "./message-editor";
 import { MentionPicker } from "./mentions";
 import { mentionOptions, mentionOptionText, type MentionOption, type MentionPerson } from "./mention-model";
@@ -182,9 +184,9 @@ export function Composer({
   const unsaved = React.useRef<string | null>(null);
   const [draftReady, setDraftReady] = React.useState(false);
   const [pasteMessage, setPasteMessage] = React.useState<string | null>(null);
-  /* One clean-up per message: spent when it is confirmed, whatever comes of it,
-   * and given back with the next message (an empty box, or another message
-   * opened for editing). */
+  /* One clean-up per message: spent when it is confirmed, and given back with
+   * the next message (an empty box, or another message opened for editing), or
+   * when it came to nothing. */
   const [cleanUpSpent, setCleanUpSpent] = React.useState(false);
   const [cleaning, setCleaning] = React.useState(false);
   /* Why the clean-up sent nothing: under the box, because a toast lands on Send,
@@ -204,6 +206,15 @@ export function Composer({
     if (boxEmpty) setCleanUpSpent(false);
   }, [boxEmpty]);
   React.useEffect(() => setCleanUpSpent(false), [editingId]);
+  /* Corrected, and kept back to be looked at: there until it is sent, put back
+   * or cleared. Typing does not take it away, since putting something right is
+   * what it asks for. */
+  const waitingKey = editingId ?? channelId;
+  const [, redrawWaiting] = React.useReducer((n: number) => n + 1, 0);
+  const waiting = boxEmpty ? null : waitingCleanUps.get(waitingKey);
+  function dropWaiting() {
+    if (waitingCleanUps.drop(waitingKey)) redrawWaiting();
+  }
 
   /* ── @MENTIONS ────────────────────────────────────────────────────────────
    * The editor reports the name being typed after `@`; the list of who it
@@ -321,6 +332,7 @@ export function Composer({
     (cleanUps.has(channelId) || draftWrites.has(channelId) ? settled() : api.getChannelDraft(channelId))
       .then((d) => {
         if (!alive) return;
+        waitingCleanUps.keepIf(channelId, (untouched.current && d?.body) || "");
         if (untouched.current && d?.body) {
           if (editRef.current) savedDraft.current = d.body;
           else replaceText(d.body);
@@ -335,6 +347,9 @@ export function Composer({
     return () => {
       alive = false;
       stopDraftTimer();
+      // Put right as far as it goes: this is what the box holds on return.
+      const left = editRef.current ? null : waitingCleanUps.get(channelId);
+      if (left) waitingCleanUps.set(channelId, { ...left, text: textRef.current });
       // Leaving before the pause that saves (the drawer shrinks the moment the
       // page is clicked): write the last words now, or they are lost.
       if (!untouched.current) writeDraft();
@@ -397,7 +412,9 @@ export function Composer({
     if (editingMessage) {
       stopDraftTimer();
       if (savedDraft.current === null) savedDraft.current = textRef.current;
-      replaceText(editingMessage.body || "");
+      // Corrected before the person left, and still not saved: that, not the old words.
+      const left = waitingCleanUps.get(editingMessage.message_id);
+      replaceText(left?.text || editingMessage.body || "");
       requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
     } else if (savedDraft.current !== null) {
       replaceText(savedDraft.current);
@@ -433,6 +450,7 @@ export function Composer({
     if (!editRef.current) untouched.current = false;
     setPasteMessage(null);
     setText(value);
+    if (!value.trim()) dropWaiting();
     onTyping?.();
   }
   function insertText(value: string) {
@@ -459,6 +477,7 @@ export function Composer({
     if (!canSend || busyRef.current) return false;
     const body = words.trim();
     if (!editingMessage && onQueue) {
+      dropWaiting();
       const send: QueuedSend = {
         client_ref: newClientRef(),
         body,
@@ -493,6 +512,7 @@ export function Composer({
       if (editingMessage) {
         if (body !== editingMessage.body)
           await api.editMessage(editingMessage.message_id, body);
+        dropWaiting();
         onCancelEdit?.();
       } else {
           await api.postMessage(channelId, body, {
@@ -500,6 +520,7 @@ export function Composer({
             reply_to: replyTo?.message_id || null,
           });
         await clearDraft();
+        dropWaiting();
         replaceText("");
         setRecords([]);
         upload.reset();
@@ -528,7 +549,8 @@ export function Composer({
    * writes, so what is corrected is what is on screen, and everything read
    * below (the reply, the files, the conversation) is as it was at the press.
    * A person who opens another conversation meanwhile still has it sent: they
-   * asked for that. A clean-up that fails sends nothing.
+   * asked for that. A correction that needs a look first goes in the box
+   * instead, and one that never came sends nothing and can be asked for again.
    */
   function cleanUpAndSend() {
     if (!canSend || busyRef.current || cleanUpSpent) return;
@@ -546,9 +568,16 @@ export function Composer({
     // The box may be gone before the answer comes: the words are kept first.
     stopDraftTimer();
     writeDraft();
+    const original = text.trim();
     let corrected: string | null = null;
+    let kept = false;
     try {
-      corrected = (await api.cleanUpMessage(channelId, text.trim())).text;
+      const answer = await api.cleanUpMessage(channelId, original);
+      corrected = answer.text;
+      if (!corrected && answer.draft) {
+        keepBack({ text: answer.draft, original, check: answer.check || [] });
+        kept = true;
+      }
     } catch (e) {
       const why = cleanUpFailure(e, !!editingMessage);
       // Said where they are now, if they have opened another conversation.
@@ -560,12 +589,42 @@ export function Composer({
       setCleaning(false);
     }
     if (!corrected) {
+      // Nothing was delivered, so the message still has its clean-up.
+      if (!kept) setCleanUpSpent(false);
       refocus();
       return;
     }
     // An edit that then fails to save keeps the corrected words in the box.
     if (editingMessage) replaceText(corrected);
     await submit(corrected);
+  }
+  /** The corrected message, in the box and not sent, with what to look at. */
+  function keepBack(waitingNow: WaitingCleanUp) {
+    waitingCleanUps.set(waitingKey, waitingNow);
+    if (mounted.current) {
+      untouched.current = false;
+      replaceText(waitingNow.text);
+      return;
+    }
+    // They have gone elsewhere believing it sent: say so, and leave it ready.
+    if (!editingMessage) {
+      unsaved.current = waitingNow.text;
+      writeDraft();
+    }
+    toast.info(
+      tr(
+        editingMessage
+          ? "Your message was corrected but not saved. Edit it again to check it."
+          : "Your message was corrected but not sent. Go back to the conversation to check it.",
+      ),
+    );
+  }
+  function putBackMyWords() {
+    if (!waiting || busyRef.current) return;
+    dropWaiting();
+    if (!editingMessage) untouched.current = false;
+    replaceText(waiting.original);
+    refocus();
   }
   async function sendVoiceNote(rec: Recording) {
     if (busyRef.current) return;
@@ -596,7 +655,9 @@ export function Composer({
     }
   }
   const cancelEdit = () => {
-    if (!busyRef.current) onCancelEdit?.();
+    if (busyRef.current) return;
+    if (editingMessage) dropWaiting();
+    onCancelEdit?.();
   };
 
   /*
@@ -793,6 +854,7 @@ export function Composer({
             cleanUp &&
             canSend &&
             !cleanUpSpent &&
+            !waiting &&
             chatCleanUp.canCleanUp(text) && (
               <CleanUpButton
                 editing={!!editingMessage}
@@ -837,6 +899,14 @@ export function Composer({
         <p className="px-14 pb-2 text-[10px] text-destructive" role="status">
           {pasteMessage}
         </p>
+      )}
+      {waiting && !cleaning && (
+        <CleanUpWaitingNote
+          check={waiting.check}
+          editing={!!editingMessage}
+          disabled={busy}
+          onPutBack={putBackMyWords}
+        />
       )}
       {cleanUpNote && (
         <p className="px-14 pb-2 text-xs text-bad" role="alert">

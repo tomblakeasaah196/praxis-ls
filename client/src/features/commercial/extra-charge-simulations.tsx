@@ -34,7 +34,7 @@
 
 import * as React from "react";
 import { tenant } from "@/lib/api-client";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -59,7 +59,7 @@ import {
 } from "@/lib/use-resource";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useDebounced } from "@/lib/use-debounced";
-import { cell, dateFmt, money, money0 } from "@/lib/format";
+import { cell, dateFmt, money, money0, num } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { Modal } from "@/components/ui/modal";
@@ -972,7 +972,7 @@ export function ExtraChargeSimulationsPage() {
             <Metric
               label="Boxes"
               value={computed ? String(computed.container_count) : "—"}
-              sub={computed ? `${computed.teu} TEU` : undefined}
+              sub={computed ? tv("{{n}} TEU", { n: num(computed.teu) }) : undefined}
             />
             <Metric
               label="Total HT"

@@ -25,6 +25,7 @@
  */
 import type { EffectivePwa } from "@/lib/pwa-config";
 import { contrast, parseHex } from "@/lib/theme";
+import { tr } from "@/lib/i18n";
 
 /**
  * Ink that clears AA on whatever background the tenant chose. The splash paints
@@ -202,7 +203,7 @@ export function SplashScreen({
             padding: "0 1rem",
           }}
         >
-          {cfg.splashTagline}
+          {tr(cfg.splashTagline)}
         </div>
       )}
 

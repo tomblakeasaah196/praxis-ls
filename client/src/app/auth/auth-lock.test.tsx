@@ -317,6 +317,37 @@ describe("the next person starts from nothing", () => {
     expect(queryClient.clear).toHaveBeenCalled();
   });
 
+  it("a slow answer about the person before never becomes the person here", async () => {
+    const answers: ((user: typeof AMA) => void)[] = [];
+    tenant.mockImplementation((path: string, options?: { body?: { email?: string } }) => {
+      if (path === "/auth/login")
+        return Promise.resolve({ access_token: "a", refresh_token: "r", user: options?.body?.email === AMA.email ? AMA : KOFI });
+      if (path === "/auth/me") return new Promise((resolve) => answers.push(resolve));
+      return Promise.resolve({});
+    });
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(status()).toBe("anon"));
+    await act(async () => {
+      await api?.login(AMA.email, "secret");
+      await api?.logout();
+      await api?.login(KOFI.email, "secret");
+    });
+    await act(async () => answers[0](AMA));
+    expect(api?.user?.user_id).toBe(KOFI.user_id);
+    expect(JSON.parse(localStorage.getItem("praxis.user") ?? "{}").user_id).toBe(KOFI.user_id);
+  });
+
+  it("a page that opens on the wrong person's name is put right by the server", async () => {
+    tenant.mockImplementation(async (path: string) => (path === "/auth/me" ? KOFI : {}));
+    await bootSignedIn();
+    await waitFor(() => expect(api?.user?.user_id).toBe(KOFI.user_id));
+    expect(JSON.parse(localStorage.getItem("praxis.user") ?? "{}").user_id).toBe(KOFI.user_id);
+  });
+
   it("a lock keeps it, for the same person to come back to", async () => {
     await bootSignedIn();
     act(() => {

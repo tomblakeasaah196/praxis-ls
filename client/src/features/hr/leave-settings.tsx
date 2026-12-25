@@ -86,7 +86,7 @@ export function LeaveSettingsPage() {
     const ok = await confirm({
       title: tv("Remove {{name}}'s allowance?", { name: o.employee_name || tr("this person") }),
       body: tv("{{type}} goes back to the company default. Days added since {{date}} this year are taken back.", {
-        type: o.leave_type_name || tr("This leave"),
+        type: tr(o.leave_type_name || "This leave"),
         date: dateFmt(o.effective_from),
       }),
       confirmLabel: tr("Remove Allowance"),

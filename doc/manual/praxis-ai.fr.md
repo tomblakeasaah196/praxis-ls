@@ -1,5 +1,5 @@
 ---
-title: Praxis AI
+title: IA Praxis
 summary: Interrogez Praxis AI sur votre travail depuis n'importe quel écran, faites rédiger lettres et notes, et laissez-le préparer des modifications que vous vérifiez et confirmez.
 ---
 
@@ -7,7 +7,7 @@ Praxis AI répond aux questions sur le travail de votre entreprise à partir des
 clients doivent, quels dossiers sont en retard, qui est en congé. Il peut rédiger une lettre ou une note pour
 vous, et préparer une modification, par exemple une demande d'achat, que vous vérifiez et confirmez. Il ne
 voit que ce que votre rôle vous permet d'ouvrir, et ne modifie jamais rien avant que vous appuyiez sur
-**Confirm**.
+**Confirm** (« Confirmer »).
 
 Vous pouvez l'interroger depuis n'importe quel écran, dans un panneau qui s'ouvre à côté de votre travail,
 ou sur sa propre page, où vos conversations passées sont conservées. Praxis AI n'est disponible que si votre
@@ -31,18 +31,18 @@ se trouvent sur la page [Praxis AI](/ai).
 | Les suggestions | Des questions souvent posées sur ce type d'écran. Appuyez sur l'une d'elles pour la poser |
 | **Ask Praxis anything…** | Le champ où vous tapez votre question |
 | L'espace et le mode de réponse | Le domaine où Praxis cherche d'abord, ici **Billing**, et **Ask**, **Draft**, **Analyse** ou **Act** : voir [Choisir ce que fait Praxis](#ai-modes). Sur un téléphone, le mode est un seul bouton : appuyez dessus pour en changer |
-| **Open full page** | Emmène cette conversation sur la page [Praxis AI](/ai), où il y a plus de place |
-| **New Conversation** | Vide le panneau et recommence |
+| **Open full page** (« Ouvrir en pleine page ») | Emmène cette conversation sur la page [Praxis AI](/ai), où il y a plus de place |
+| **New Conversation** (« Nouvelle conversation ») | Vide le panneau et recommence |
 
 ### Ouvrir le panneau {#ai-drawer-open}
 
 1. Sur un ordinateur, appuyez sur **Praxis AI** dans la barre à gauche de l'écran.
    Sur un téléphone, appuyez sur **Quick actions**, le bouton rond au-dessus de la barre, puis sur **Praxis AI**.
 2. Vous pouvez aussi appuyer sur `Ctrl` `K` (`⌘` `K` sur Mac) et taper votre question. Quand ce que vous
-   tapez est une question, **Ask Praxis AI about** (« Demander à Praxis AI ») vient en premier dans la liste :
+   tapez est une question, **Ask Praxis AI about** (« Demander à l'IA Praxis ») vient en premier dans la liste :
    appuyez sur `Enter`, et le panneau s'ouvre avec votre question déjà posée.
 
-Le panneau se ferme avec **Close** ou la touche `Esc`. Ouvrir l'aide le ferme, et inversement : un seul
+Le panneau se ferme avec **Close** (« Fermer ») ou la touche `Esc`. Ouvrir l'aide le ferme, et inversement : un seul
 panneau est ouvert à la fois.
 
 [Vidéo : ouvrir le panneau](video:pa1-ask-from-any-screen@00:33)
@@ -73,7 +73,8 @@ panneau est ouvert à la fois.
 
 La page Praxis AI conserve toutes vos conversations avec Praxis, classées par espace, avec la place de lire
 une longue réponse, ses tableaux et ses brouillons côte à côte. Ouvrez-la depuis **Praxis AI**
-(« IA Praxis ») sous **Monitor** dans la navigation, ou avec **Open full page** dans le panneau.
+(« IA Praxis ») sous **Monitor** (« Pilotage ») dans la navigation, ou avec **Open full page** (« Ouvrir en pleine page ») dans le
+panneau.
 
 ![La page Praxis AI, avec une conversation ouverte](shot:ai-page)
 
@@ -206,7 +207,7 @@ Un onglet encore vide l'indique. **Close panel** masque le panneau ; **Open in c
 
 Praxis peut préparer une modification pour vous, par exemple une tâche, un événement d'agenda ou un brouillon
 de facture. Il ne fait jamais la modification lui-même : il remplit une carte que vous vérifiez, et rien
-n'est enregistré avant que vous appuyiez sur **Confirm**. La modification est faite en votre nom, avec vos
+n'est enregistré avant que vous appuyiez sur **Confirm** (« Confirmer »). La modification est faite en votre nom, avec vos
 permissions, et elle est enregistrée sous votre nom.
 
 1. Choisissez **Act** comme mode de réponse, et dites ce que vous voulez faire, par exemple
@@ -214,18 +215,18 @@ permissions, et elle est enregistrée sous votre nom.
 2. Praxis répond par une carte, **Praxis wants to** suivi de la modification préparée, avec les valeurs
    remplies. ![Une modification qui attend d'être confirmée](shot:ai-confirm)
 3. Vérifiez chaque valeur. Corrigez celles qui sont fausses, et remplissez celles que Praxis n'a pas pu
-   remplir : la carte compte les champs obligatoires restants, et indique **Ready** quand il n'y en a plus.
+   remplir : la carte compte les champs obligatoires restants, et indique **Ready** (« Prêt ») quand il n'y en a plus.
    Une date se lit le jour en premier, comme partout dans Praxis. Un choix dans une liste est une liste
    déroulante, où le choix de Praxis est déjà sélectionné. Pour choisir une personne, un client ou une autre
    fiche, tapez quelques lettres de son nom et choisissez-la.
    Quand vous quittez un champ, la carte le vérifie. Une valeur qui ne sera pas acceptée est signalée en
-   rouge sous son champ, la carte indique **Fix the marked fields**, et **Confirm** reste inactif tant
+   rouge sous son champ, la carte indique **Fix the marked fields** (« Corrigez les champs signalés »), et **Confirm** reste inactif tant
    qu'elle n'est pas corrigée. Si Praxis a rempli une valeur qui ne sera pas acceptée, la carte la signale
    dès son ouverture.
 4. Appuyez sur **Confirm**. La modification est enregistrée, et la carte l'indique.
 
 Pour une réunion, **Repeats** propose les mêmes choix que l'agenda. Si le lieu est déjà réservé à cette
-heure, la carte le signale : appuyez sur **Book it anyway** pour garder les deux, ou changez l'heure ou le
+heure, la carte le signale : appuyez sur **Book it anyway** (« Prévoir malgré tout ») pour garder les deux, ou changez l'heure ou le
 lieu et appuyez à nouveau sur **Confirm**.
 
 Pour ne pas faire la modification, ne faites rien : une carte non confirmée ne change rien, et elle reste

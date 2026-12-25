@@ -61,9 +61,9 @@ d("task messages (real Postgres)", () => {
     for (const [id, name] of [[BOSS, "Marie Boss"], [ALICE, "Alice Doer"], [BRUNO, "Bruno Next"], [CEO1, "First Chief"], [CEO2, "Second Chief"]]) {
       await c.query("INSERT INTO app_user (user_id, email, full_name, password_hash, status) VALUES ($1,$2,$3,'not-a-hash','ACTIVE')", [id, `${id}@task.test`, name]);
     }
-    // Alice reads French, Bruno English.
-    for (const [id, lang] of [[ALICE, "fr"], [BRUNO, "en"], [BOSS, "en"]]) {
-      await c.query("INSERT INTO user_preference (user_id, section, key, value) VALUES ($1,'language','code',$2::jsonb)", [id, JSON.stringify(lang)]);
+    // Alice reads French, Bruno English. The first chief used Praxis before it followed the company's language (15765).
+    for (const [id, key, lang] of [[ALICE, "code", "fr"], [BRUNO, "code", "en"], [BOSS, "code", "en"], [CEO1, "before", "en"]]) {
+      await c.query("INSERT INTO user_preference (user_id, section, key, value) VALUES ($1,'language',$2,$3::jsonb)", [id, key, JSON.stringify(lang)]);
     }
     const { rows } = await c.query("SELECT value FROM setting WHERE section = 'workspace' AND key = 'auto_tasks'");
     previous = rows[0] ? rows[0].value : null;
@@ -92,10 +92,19 @@ d("task messages (real Postgres)", () => {
     expect(await about(BOSS, ALICE, t.task_id)).toHaveLength(1);
   });
 
-  it("speaks English to somebody who never picked a language, as the app does, whatever the company's own is", async () => {
+  it("speaks the company's language to somebody who never picked one, and English to whoever had Praxis in English before", async () => {
+    const { organisationLanguage } = require("../../src/shared/notifications/mail/language");
+    const said = {
+      fr: ["Bonjour Second, merci de vous occuper de cette tâche.", "Marie Boss vous a confié une tâche"],
+      en: ["Hello Second, please take care of this task. Thank you.", "Marie Boss gave you a task"],
+    }[await organisationLanguage(c)];
     const t = await tasks().createTask(c, ctx(BOSS), { title: `Weigh the crates ${run}`, assigned_to: CEO2 });
-    expect((await about(BOSS, CEO2, t.task_id))[0].body).toBe("Hello Second, please take care of this task. Thank you.");
-    expect((await bells(CEO2, t.task_id))[0].title).toBe("Marie Boss gave you a task");
+    expect((await about(BOSS, CEO2, t.task_id))[0].body).toBe(said[0]);
+    expect((await bells(CEO2, t.task_id))[0].title).toBe(said[1]);
+
+    const kept = await tasks().createTask(c, ctx(BOSS), { title: `Count the crates ${run}`, assigned_to: CEO1 });
+    expect((await about(BOSS, CEO1, kept.task_id))[0].body).toBe("Hello First, please take care of this task. Thank you.");
+    expect((await bells(CEO1, kept.task_id))[0].title).toBe("Marie Boss gave you a task");
   });
 
   it("says nothing to somebody who gave it to themself, or when it was not saved", async () => {

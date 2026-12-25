@@ -148,11 +148,13 @@ export function ConnectionLost({
         <p className="mx-auto mt-1.5 text-sm text-muted-foreground">
           {status === "online" ? (
             tv("Reloading {{what}}…", { what: what ? what.toLowerCase() : tr("your data") })
-          ) : (
+          ) : what ? (
             tv(
               "{{what}} couldn't load because your device isn't reaching Praxis: offline for {{time}}. We're checking for you.",
-              { what: what ?? tr("This screen"), time: elapsed },
+              { what, time: elapsed },
             )
+          ) : (
+            tv("This screen couldn't load because your device isn't reaching Praxis: offline for {{time}}. We're checking for you.", { time: elapsed })
           )}
         </p>
 

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { enumLabel } from "@/lib/format";
+import { tr } from "@/lib/i18n";
 
 export type Tone = "ok" | "warn" | "bad" | "blue" | "orange" | "mute";
 
@@ -133,6 +134,6 @@ export function Pill({
 /** Active/Inactive convenience for the `is_active` flag most master-data rows carry. */
 export function ActivePill({ active }: { active: boolean }) {
   return (
-    <Pill tone={active ? "ok" : "mute"}>{active ? "Active" : "Inactive"}</Pill>
+    <Pill tone={active ? "ok" : "mute"}>{tr(active ? "Active" : "Inactive")}</Pill>
   );
 }

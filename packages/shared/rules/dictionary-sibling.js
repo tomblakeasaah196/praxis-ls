@@ -125,18 +125,42 @@ function presetFor(context, siblings) {
  * The guard (F2): a sibling that contradicts its context, flagged before a
  * save with one sentence and the sibling a one-tap switch moves to.
  *
- *   own-cost row on a client-billed document → switch to the débours row
+ *   own-cost row on a client-billed document → switch to the débours row, or
+ *                                              to our own service without one
  *   débours row on an internal cost          → switch to the own-cost row
+ *   a row the company has retired            → switch to what it offers today
  *
  * Null when the line agrees with its context, when there is no context, or
  * when the group has no row to switch to (the line is then simply what the
  * catalogue says it is).
  */
-function mismatch(context, direction, siblings) {
+function mismatch(context, direction, siblings, { retired = false } = {}) {
   const mode = modeOf(direction);
-  if (context === "billed" && mode === "own") {
-    const to = (siblings || []).find((s) => modeOf(s.direction) === "billed");
+  if (retired) {
+    const to = presetFor(context, siblings);
     if (!to) return null;
+    return {
+      to,
+      to_mode: modeOf(to.direction),
+      reason: {
+        en: "This charge is no longer offered. The line keeps it until you switch to the one that takes its place.",
+        fr: "Cette charge n'est plus proposée. La ligne la garde jusqu'à ce que vous passiez à celle qui la remplace.",
+      },
+    };
+  }
+  if (context === "billed" && mode === "own") {
+    const to = presetFor("billed", siblings);
+    if (!to) return null;
+    if (modeOf(to.direction) === "service") {
+      return {
+        to,
+        to_mode: "service",
+        reason: {
+          en: "This is our own cost, so it will not be billed to the client and it posts to an expense account. If the client pays for it, bill it as our own service.",
+          fr: "C'est notre propre coût : il ne sera pas facturé au client et il est comptabilisé en charge. Si le client le paie, facturez-le comme notre propre prestation.",
+        },
+      };
+    }
     return {
       to,
       to_mode: "billed",

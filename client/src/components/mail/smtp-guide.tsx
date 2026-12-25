@@ -12,6 +12,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { smtpCodeFor, smtpGuideFor } from "@/lib/smtp-errors";
+import { tr, tv } from "@/lib/i18n";
 
 /* Collapsible "How to fix this" panel — render directly UNDER the error state. */
 export function SmtpErrorGuide({
@@ -43,7 +44,7 @@ export function SmtpErrorGuide({
       )}
     >
       <summary className="flex cursor-pointer select-none items-center gap-2 px-2.5 py-2 font-medium text-foreground">
-        <span aria-hidden>🛠</span> How to fix this: {guide.title}
+        <span aria-hidden>🛠</span> {tv("How to fix this: {{title}}", { title: tr(guide.title) })}
         <span
           className={cn(
             "ml-auto text-muted-foreground transition-transform",
@@ -55,10 +56,10 @@ export function SmtpErrorGuide({
         </span>
       </summary>
       <div className="border-t border-border/60 px-3 py-2.5">
-        <p className="mb-2">{guide.intro}</p>
+        <p className="mb-2">{tr(guide.intro)}</p>
         <ol className="list-decimal space-y-1 pl-4">
           {guide.steps.map((s) => (
-            <li key={s}>{s}</li>
+            <li key={s}>{tr(s)}</li>
           ))}
         </ol>
       </div>

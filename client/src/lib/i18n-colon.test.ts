@@ -19,7 +19,7 @@ afterEach(() => {
 describe("a sentence with a colon in it", () => {
   it("is French in French", () => {
     setLang("fr");
-    expect(tr("Nothing waiting: every client has an answer")).toBe("Rien en attente: chaque client a une réponse");
+    expect(tr("Nothing waiting: every client has an answer")).toBe("Rien en attente\u202f: chaque client a une réponse");
   });
 
   it("is itself in English", () => {
@@ -54,7 +54,7 @@ describe("what a colon in a key must not have changed", () => {
   it("a sentence with full stops in it is still found", () => {
     setLang("fr");
     expect(tr("Transcripts are long; open it when you need it.")).toBe(
-      "Les transcriptions sont longues ; ouvrez-la quand vous en avez besoin.",
+      "Les transcriptions sont longues\u202f; ouvrez-la quand vous en avez besoin.",
     );
   });
 

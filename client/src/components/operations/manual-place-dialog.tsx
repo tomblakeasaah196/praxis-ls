@@ -154,6 +154,7 @@ export function ManualPlaceDialog({
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={160}
+            // @french:keep a sample name
             placeholder="Entrepôt Bonabéri, Douala"
           />
         </Field>
