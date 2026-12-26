@@ -455,6 +455,7 @@ async function issue(client, { before, entityId = null, actor = {} }) {
   // sandbox send by a live-only user stores nobody rather than a dangling id.
   const fields = {
     status: "SENT", sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
+    valid_until: rules.lapsesOn(before.valid_until),
     ...(await quotationDoc.asSent(client, before)), ...(await inFrancs.fixRate(client, before)),
   };
   if (!before.doc_number) {

@@ -62,7 +62,6 @@ async function linkBase(client, origin) {
 const linkUrl = (base, token) => (base ? `${base}/q/${encodeURIComponent(token)}` : `/q/${encodeURIComponent(token)}`);
 
 const today = () => new Date().toISOString().slice(0, 10);
-const plusDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Mint (or replace) the link. Inside the caller's transaction. */
 async function mint(client, q, { expiresOn = null } = {}) {
@@ -144,13 +143,10 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
   if (firstSend) rules.assertApprovedToSend(before);
 
   const { token, row } = await atomically(client, async () => {
-    let q = before;
-    // A quotation goes out with a date it lapses on: 30 days unless one was set.
-    if (!q.valid_until || rules.isoDay(q.valid_until) < today()) {
-      if (!firstSend && q.valid_until) throw new AppError("QUOTATION_EXPIRED", "This quotation is past its validity. Revise it to send a new offer.", 409);
-      q = await repo.update(client, id, { valid_until: plusDays(30) });
+    if (!firstSend && before.valid_until && rules.isoDay(before.valid_until) < today()) {
+      throw new AppError("QUOTATION_EXPIRED", "This quotation is past its validity. Revise it to send a new offer.", 409);
     }
-    if (firstSend) q = await service().issue(client, { before: q, entityId: input.entity_id || null, actor });
+    let q = firstSend ? await service().issue(client, { before, entityId: input.entity_id || null, actor }) : before;
     // The subject names the quotation (E2E-25): a draft has no number until
     // this send gives it one, so the number joins the subject here.
     const subject = subjectWithNumber(input.subject, q.doc_number);
@@ -161,6 +157,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       sent_subject: subject,
       // Sent again, it goes out as the records read today (`issue` did it the first time).
       ...(firstSend ? {} : {
+        valid_until: rules.lapsesOn(q.valid_until),
         sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
         ...(await require("./quotation.document").asSent(client, q)), ...(await fixRate(client, q)),
       }),

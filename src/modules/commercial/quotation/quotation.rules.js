@@ -165,6 +165,12 @@ function answerable(row, now = new Date()) {
   return !(until && until < now.toISOString().slice(0, 10));
 }
 
+/** The last day of an offer going out today: the day set, else 30 days from now. */
+function lapsesOn(validUntil, now = new Date()) {
+  const past = !validUntil || isoDay(validUntil) < isoDay(now);
+  return past ? isoDay(new Date(now.getTime() + 30 * 86_400_000)) : validUntil;
+}
+
 /** When the link stops opening: the end of the offer's last valid day, or 30 days with no date. */
 function shareExpiry(validUntil, now = new Date()) {
   const day = isoDay(validUntil);
@@ -250,5 +256,5 @@ module.exports = {
   NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, languageOf,
   assertLanguage, assertOutput, assertParty, languagesOf, pickLanguage, printedKeys, linkState, answerable,
-  shareExpiry, workingDaysFrom, isoDay,
+  lapsesOn, shareExpiry, workingDaysFrom, isoDay,
 };

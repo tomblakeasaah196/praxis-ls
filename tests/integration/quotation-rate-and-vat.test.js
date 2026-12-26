@@ -198,6 +198,14 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       expect(Number((await rowOf(q.id)).fx_rate)).toBe(600);
     }));
 
+    test("marked as sent with no end date, it lapses in thirty days like one that was emailed", isolated(async () => {
+      const q = await quote([clearing(1000)], { currency: "EUR", valid_until: null });
+      await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1", [q.id]);
+      await quotations.transition(c, { id: q.id, to: "SENT", actor });
+      const sent = await one("SELECT status, fx_rate::float AS rate, valid_until::text AS until FROM quotation WHERE quotation_id = $1", [q.id]);
+      expect(sent).toEqual({ status: "SENT", rate: 655.957, until: day(30) });
+    }));
+
     test("with no rate on file it is not sent, and stays a draft with no number", isolated(async () => {
       const q = await quote([clearing(1000)], { currency: "USD" });
       expect((await quotations.get(c, q.id)).exchange).toBeNull();
