@@ -2956,6 +2956,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/transit-orders/:id/sign` | — |
 | POST | `/api/tenant/transit-orders/:id/submit-for-approval` | — |
 | POST | `/api/tenant/transit-orders/:id/transition` | — |
+| POST | `/api/tenant/transit-orders/:id/unlock` | — |
 | POST | `/api/tenant/transit-orders/:id/withdraw-approval` | — |
 | GET | `/api/tenant/transit-orders/currencies` | — |
 | GET | `/api/tenant/transit-orders/document-types` | — |

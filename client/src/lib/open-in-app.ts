@@ -21,7 +21,7 @@
  *     the link IS the page already open — refresh that page's data.
  *   · `refreshFor` — what a live `notification:new` invalidates on the screen
  *     that is open: just the queries of that screen (Client 360, the Client
- *     inbox, Quote requests), never a global refetch.
+ *     inbox, Quote requests, the record itself), never a global refetch.
  *
  * Screens that fetch by hand rather than through TanStack Query (the client
  * chat panel, the 360's dossier) listen for `REFRESH_EVENT` with
@@ -138,6 +138,13 @@ export function refreshFor(n: LiveArrival, at: { pathname: string; search: strin
   if (/quote-requests/.test(at.pathname)) {
     if (!isQuote) return null;
     return { needles: [/quote[-_]?request/i], detail: { scope: "quotes" } };
+  }
+  // The record on screen, or the list it is on: an approval, a signature or a
+  // refusal arrives while somebody is looking at it (TRO-03, DEL-04).
+  const record = /:([0-9a-f]{8}-[0-9a-f-]{27})$/i.exec(n.entity_ref || "")?.[1];
+  if (record && `${at.pathname}${at.search}`.includes(record)) return { needles: [record], detail: { scope: "screen" } };
+  if (link && record && link.pathname === `${at.pathname}/${record}`) {
+    return { needles: [at.pathname.slice(at.pathname.lastIndexOf("/"))], detail: { scope: "screen" } };
   }
   return null;
 }

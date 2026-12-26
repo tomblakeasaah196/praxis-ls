@@ -131,6 +131,7 @@ const schemas = {
 
   // Send for Approval, Withdraw and Send to Client: the rules both papers share.
   approval: filePaper.approval,
+  unlock: filePaper.unlock,
   send: filePaper.send,
 
   /**
@@ -159,6 +160,7 @@ const schemas = {
   }).superRefine(oneRegime),
   aiIssue: z.object({ transit_order_id: uuid, date: isoDate.optional() }),
   aiApproval: z.object({ transit_order_id: uuid }),
+  aiUnlock: filePaper.unlock.extend({ transit_order_id: uuid }),
   // Asking for a signature online is the page's: its link belongs to one host.
   aiSend: filePaper.send.omit({ sign_online: true }).extend({ transit_order_id: uuid }),
   aiLodge: z.object({
@@ -183,6 +185,7 @@ module.exports = {
   cancel: mw("cancel"),
   transition: mw("transition"),
   approval: mw("approval"),
+  unlock: mw("unlock"),
   send: mw("send"),
   schemas,
 };

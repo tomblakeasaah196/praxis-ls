@@ -13337,6 +13337,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/transit-orders/:id/unlock": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/transit-orders/:id/withdraw-approval": {
       "auth": true,
       "rbac": true,

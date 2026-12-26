@@ -236,6 +236,7 @@ const SPECIALS_FR: Record<string, string> = {
   "quotation.accepted_on_link": "Acceptation d'un devis depuis son lien",
   "quotation.created_from_costing": "Création d'un devis depuis un chiffrage",
   "quotation.declined_by_client": "Refus d'un devis par le client",
+  "transit_order.refused": "Refus de signer un ordre de transit, par le client",
   "quotation.shipment_answers": "Réponses du client aux questions d'expédition d'un devis",
   "dossier.in_charge": "Désignation du responsable d'un dossier",
   "dossier.shipment_start": "Report des réponses d'expédition du client sur un dossier",
