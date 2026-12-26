@@ -339,7 +339,7 @@ function Stage({
             </p>
           ) : null}
           {milestone.progress_note ? (
-            <p className="mt-1.5 text-sm text-muted-foreground">
+            <p className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">
               {milestone.progress_note}
             </p>
           ) : null}

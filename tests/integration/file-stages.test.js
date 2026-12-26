@@ -7,6 +7,8 @@
  * four tables point at it. Whether everything it had returns with it depends on
  * columns and foreign keys a list in memory does not have.
  *
+ * And 15921: which of a stage's two notes the client's portal answers with.
+ *
  * Runs only with DATABASE_URL pointing at a provisioned tenant (CI sets it after
  * `provision-tenant`); self-skips otherwise, like every suite in this directory.
  */
@@ -19,6 +21,7 @@ const d = hasDb ? describe : describe.skip;
 
 const files = require("../../src/modules/operations/operations_file/operations_file.service");
 const milestones = require("../../src/modules/operations/milestone/milestone.service");
+const portal = require("../../src/modules/portal/portal.service");
 
 const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
 
@@ -57,6 +60,7 @@ d("one file's own stages (15920)", () => {
     if (!pool) return;
     if (c) {
       await c.query("DELETE FROM dossier WHERE title = $1", [`Stages ${tag}`]);
+      await c.query("DELETE FROM client_master WHERE name = $1", [`Stages client ${tag}`]);
       await c.query("UPDATE service_type SET is_active = false WHERE key = $1", [`STAGES_${tag}`]);
       await c.query("UPDATE app_user SET status = 'SUSPENDED' WHERE email = $1", [`stages.${tag}@example.test`]);
       c.release();
@@ -106,6 +110,22 @@ d("one file's own stages (15920)", () => {
     expect(await total()).toBe(100);
     const published = await one("SELECT label_fr, weight FROM milestone_template_stage s JOIN milestone_template t USING (milestone_template_id) JOIN service_type st USING (service_type_id) WHERE st.key = $1 AND s.code = 'CLEARED'", [`STAGES_${tag}`]);
     expect(published).toEqual({ label_fr: "CLEARED fr", weight: 20 });
+  });
+
+  test("a note reaches the client's portal only while it is shown to them", async () => {
+    const { client_id: clientId } = await one("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", [`Stages client ${tag}`]);
+    await c.query("UPDATE dossier SET client_id = $2 WHERE dossier_id = $1", [file.dossier_id, clientId]);
+    const stage = await byCode("CLEARED");
+    expect(stage.status).not.toBe("DONE");
+    const note = "Terminal closed until Monday.\nWe go back on Tuesday.";
+    const save = (showToClient) => milestones.saveNote(c, { instanceId: stage.milestone_instance_id, note, showToClient, actor });
+    const seen = async () => (await portal.clientChain(c, { clientId, dossierId: file.dossier_id })).milestones.find((s) => s.code === "CLEARED");
+    await save(true);
+    expect(await seen()).toMatchObject({ progress_note: note });
+    await save(false);
+    expect(await seen()).toMatchObject({ progress_note: null });
+    expect(JSON.stringify(await seen())).not.toMatch(/Terminal closed|team_note/);
+    expect((await byCode("CLEARED")).team_note).toBe(note);
   });
 
   test("a file given another service forgets the stages taken off it", async () => {
