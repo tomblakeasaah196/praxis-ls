@@ -2,8 +2,9 @@ import * as React from "react";
 import type { DocumentKind } from "@/lib/quote-scope";
 
 /**
- * The documents a quote request is sent with — the state both quote wizards
- * share (meeting 6, PR 2, owner decisions Q4 and Q6).
+ * The documents a quote request is sent with — the state the quote form keeps on
+ * the website and in the client portal, and "Add a document" on a request
+ * already sent (meeting 6, PR 2; POR-01).
  *
  * Every file gets the three things CLAUDE.md requires of an upload:
  *
@@ -17,7 +18,7 @@ import type { DocumentKind } from "@/lib/quote-scope";
  *
  * WHEN the bytes go up is the caller's: the portal passes `upload`, and each
  * file goes up the moment it is picked (staged against the client, linked when
- * the request is sent — so a request can never exist without its document);
+ * the request is sent);
  * the website passes none, and the prepared files travel inside the request
  * itself, with the request's own progress (`setAllProgress`).
  */
@@ -40,6 +41,9 @@ export type QuoteDoc = {
   docId: string | null;
 };
 
+/** Put one prepared file up now; resolves to what the server called it. */
+export type StageDocument = (file: File, onProgress: (pct: number) => void, kind: DocumentKind) => Promise<{ doc_id: string }>;
+
 export const QUOTE_DOC_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp";
 const TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 
@@ -55,7 +59,7 @@ export function useQuoteDocuments(opts: {
   /** The types a server accepts; PDF and images by default. */
   types?: string[];
   /** Upload one prepared file now (portal); resolves to the staged id. */
-  upload?: (file: File, onProgress: (pct: number) => void, kind: DocumentKind) => Promise<{ doc_id: string }>;
+  upload?: StageDocument;
   /** Error sentences, already translated: the caller owns its dictionary. */
   messages: { badType: string; tooBig: string; tooMany: string; totalTooBig: string; unreadable: string };
 }) {
@@ -195,6 +199,10 @@ export function useQuoteDocuments(opts: {
     /** Every kept file is ready to send: picked, compressed — and, on the portal, staged. */
     settled: usable.every((it) => (opts.upload ? it.state === "done" : it.state === "ready" || it.state === "done")),
     busy: items.some((it) => it.state === "preparing" || it.state === "uploading"),
+    /** Files go up as they are picked, so another can be added meanwhile. */
+    stages: Boolean(opts.upload),
+    /** A good file whose upload did not finish: it can be tried again (`retry`). */
+    failed: items.some((it) => it.state === "error" && it.file),
     count: usable.length,
   };
 }

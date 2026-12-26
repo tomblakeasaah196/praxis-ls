@@ -243,7 +243,7 @@ function Detail({
         ) : (
           <p className="text-sm text-muted-foreground">{t("portal.quote.detail.noDocuments")}</p>
         )}
-        {adding ? <QuoteDocumentsStep docs={docs} required={false} variant="portal" idPrefix={`pt-add-${d.quote_request_id}`} /> : null}
+        {adding ? <QuoteDocumentsStep docs={docs} variant="portal" idPrefix={`pt-add-${d.quote_request_id}`} /> : null}
       </section>
 
       {/* ── where it stands ── */}

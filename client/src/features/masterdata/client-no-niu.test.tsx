@@ -25,7 +25,7 @@ vi.mock("@/lib/api-client", async () => {
     tenant: async (path: string, opts?: { method?: string; body?: unknown }) => {
       if (opts?.method === "POST" && path === "/clients") {
         sent.push({ path, body: opts.body });
-        return { client_id: "c-new", name: "FMA Services SA" };
+        return { client_id: "c-new", name: "Example Services SA" };
       }
       return base.tenant(path);
     },
@@ -44,7 +44,7 @@ describe("New Client · No NIU", () => {
     const user = userEvent.setup();
     renderScreen(<ClientForm row={null} onClose={() => {}} onSaved={() => {}} />);
 
-    await user.type(await screen.findByPlaceholderText("Acme SA"), "FMA Services SA");
+    await user.type(await screen.findByPlaceholderText("Acme SA"), "Example Services SA");
     const niu = document.getElementById("reg-NIU") as HTMLInputElement;
     await user.type(niu, "NIL");
     await user.click(screen.getByRole("checkbox", { name: "No NIU" }));

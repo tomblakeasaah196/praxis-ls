@@ -7,7 +7,7 @@ import { answered, EMPTY_PACKAGES, EMPTY_ROW, readPackages, type PackageAnswer, 
 import "@/components/quote/package-sizes-i18n";
 
 /**
- * How many packages and how big (E2E-19), shared by both quote forms. Air
+ * How many packages and how big (E2E-19), asked by the quote form. Air
  * freight is priced on the larger of its weight and its volume, so an air
  * request asks for both; everything here may be left blank.
  *
@@ -17,14 +17,12 @@ import "@/components/quote/package-sizes-i18n";
 export function PackageSizes({
   value = EMPTY_PACKAGES,
   onChange,
-  variant,
   idPrefix = "quote",
   wrong,
 }: {
   /** Nothing until the question is answered. */
   value: PackageDraft | undefined;
   onChange: (next: PackageAnswer) => void;
-  variant: "site" | "portal";
   idPrefix?: string;
   /** The visitor tried to go on: only then is a half-said row marked. */
   wrong?: boolean;
@@ -33,12 +31,10 @@ export function PackageSizes({
   const { rows } = value;
   const { sum, bad } = readPackages(value);
   const give = (next: PackageDraft) => onChange(answered(next));
-  const portal = variant === "portal";
-  const label = portal ? "pt-label" : "field-label";
-  const control = portal ? "pt-field pt-num" : "field aria-[invalid=true]:border-[rgb(var(--bad))]";
-  const button = portal
-    ? "pt-btn pt-btn-soft pt-btn-sm"
-    : "inline-flex min-h-[44px] items-center rounded-[calc(var(--radius)-2px)] border px-4 text-sm font-medium hover:bg-[var(--secondary)]";
+  const label = "field-label";
+  const control = "field aria-[invalid=true]:border-[rgb(var(--bad))]";
+  const button =
+    "inline-flex min-h-[44px] items-center rounded-[calc(var(--radius)-2px)] border px-4 text-sm font-medium hover:bg-[var(--secondary)]";
   const setRow = (at: number, patch: Partial<PackageRow>) =>
     give({ ...value, rows: rows.map((r, i) => (i === at ? { ...r, ...patch } : r)) });
 

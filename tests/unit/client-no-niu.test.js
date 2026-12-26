@@ -19,7 +19,7 @@ const NIU_REQUIRED = [
 
 describe("No NIU (OUT-4a)", () => {
   it("is part of the client schema, on create and on edit", () => {
-    expect(clientMaster.create.parse({ name: "FMA Services", no_niu: true }).no_niu).toBe(true);
+    expect(clientMaster.create.parse({ name: "Example Services", no_niu: true }).no_niu).toBe(true);
     expect(clientMaster.update.parse({ no_niu: false }).no_niu).toBe(false);
   });
 

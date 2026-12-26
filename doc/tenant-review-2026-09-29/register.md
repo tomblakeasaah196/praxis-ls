@@ -19,7 +19,7 @@ and QC of each PR is done against this file and that PR's Definition of done.
 | "code request", "smart code request", "edit smart code request" | **Quote request** (`SQ-2026-000n`), Engage › Sales & CRM › Quote requests |
 | "petit papa", "pip papa" | Timothée Massomba (tenant) |
 | "Goom", "Boom International", "Elisha forum international" | GOUM INTERNATIONAL COMPANY SARL; its portal user is Elisha Godwin |
-| "Resotel" | RESOTEL SARL (real client) |
+| (a client, by name) | A real client; the name is left out here |
 | "Cement Cam" | **CINECAM** — a DRAFT test client sitting in LIVE |
 | "bank rip", "bankrupt" | Bank **RIB** uploaded on the treasury account |
 | "C", "C rate", "C import" | Sea freight (import) |

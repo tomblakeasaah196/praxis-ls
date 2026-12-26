@@ -61,16 +61,8 @@ const {
 // flood of code requests lock out a real password reset from the same office.
 const codeLimiter = makeLimiter({ name: "portal-code", max: 8 });
 // Signing a quotation emails a code (the signature programme's OTP, which caps
-// its own resends too); the AI fill spends the tenant's AI budget.
+// its own resends too).
 const signLimiter = makeLimiter({ name: "portal-sign", max: 12 });
-const fillLimiter = makeLimiter({ name: "portal-quote-fill", max: 20 });
-// The quote sheet's place search. Two budgets: the catalogue half is a cheap
-// indexed read that a person typing four places fires a few dozen times; the
-// worldwide half spends a provider key we pay for, so it gets the public
-// wizard's own ceiling (geo_place_public.routes) and counts only when asked.
-const placesLimiter = makeLimiter({ name: "portal-places", max: 300, windowMs: 15 * 60 * 1000 });
-const worldLimiter = makeLimiter({ name: "portal-places-world", max: 60, windowMs: 15 * 60 * 1000 });
-const worldBudget = (req, res, next) => (req.query.provider === "true" ? worldLimiter(req, res, next) : next());
 
 const router = express.Router();
 
@@ -192,26 +184,18 @@ router.post("/client/chat/messages", portalAuth("CLIENT"), singleFile("file"), v
 router.post("/client/chat/read", portalAuth("CLIENT"), v.chatRead, pc.chatRead);
 router.get("/client/chat/attachments/:attachmentId", portalAuth("CLIENT"), pc.chatAttachment);
 router.get("/client/quote-requests", portalAuth("CLIENT"), controller.clientQuoteRequests);
-router.post("/client/quote-requests", portalAuth("CLIENT"), v.portalQuote, controller.createClientQuote);
-// What the quote wizard offers (meeting 6, PR 2): every ACTIVE service type,
-// each with its card, flow and Incoterms — an existing client may need a
-// service the tenant does not market, so this is not the website's list.
-router.get("/client/quote-services", portalAuth("CLIENT"), controller.clientQuoteServices);
-// A document uploaded BEFORE the request is sent (owner decision Q4: at least
-// one is required). MULTIPART — `singleFile` before the validator. Declared
-// before the `:id` routes so "documents" is never read as an id.
-router.post("/client/quote-requests/documents", portalAuth("CLIENT"), singleFile("file"), v.quoteDocument, controller.stageQuoteDocument);
+router.post("/client/quote-requests", portalAuth("CLIENT"), OPS, v.portalQuote, controller.createClientQuote);
+// What New Quote is drawn from (POR-01): the website's services and every other
+// active one, and the details the sign-in already gives.
+router.get("/client/quote-form", portalAuth("CLIENT"), OPS, controller.clientQuoteForm);
+// A document uploaded BEFORE the request is sent. MULTIPART — `singleFile`
+// before the validator. Declared before the `:id` routes so "documents" is
+// never read as an id.
+router.post("/client/quote-requests/documents", portalAuth("CLIENT"), OPS, singleFile("file"), v.quoteDocument, controller.stageQuoteDocument);
 // One request as its client reads it, and "Add a document" on it at any time.
 router.get("/client/quote-requests/:id", portalAuth("CLIENT"), controller.clientQuoteRequest);
 router.post("/client/quote-requests/:id/documents", portalAuth("CLIENT"), singleFile("file"), v.quoteDocument, controller.addQuoteDocument);
 router.get("/client/quote-requests/:id/documents/:attachmentId", portalAuth("CLIENT"), controller.quoteDocumentDownload);
-// "Describe it in your own words" — reads a description into the quote
-// wizard's fields. Limited per caller: it may spend the tenant's AI budget.
-router.post("/client/quote-requests/fill", portalAuth("CLIENT"), fillLimiter, v.quoteFill, pc.quoteFill);
-// Places for the quote sheet's route: shared ports and airports, the client's
-// own past places, and — when they ask — a worldwide search for an address.
-// Never another client's door (portal_places.service).
-router.get("/client/places", portalAuth("CLIENT"), placesLimiter, worldBudget, v.places, pc.places);
 // Commercial quotations (meeting 6, PR 4 — G3/G4), every offer the client was
 // sent since the lean revamp folded proposals in: on a tenant that offers a
 // digital card, accepting IS signing, through the signature programme

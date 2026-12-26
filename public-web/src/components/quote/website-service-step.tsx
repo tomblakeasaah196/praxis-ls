@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { getLang } from "@/lib/i18n";
-import { pickText, type ServiceCard } from "@/lib/services-api";
+import { pickText, type QuoteFormService } from "@/lib/services-api";
 import "@/components/quote/quote-steps-i18n";
 
 /**
@@ -28,7 +28,7 @@ export function WebsiteServiceStep({
   error,
   idPrefix = "quote",
 }: {
-  groups: { key: string | null; name_en: string | null; name_fr: string | null; services: ServiceCard[] }[];
+  groups: { key: string | null; name_en: string | null; name_fr: string | null; services: QuoteFormService[] }[];
   value: string;
   onChange: (websiteServiceId: string) => void;
   /** Pressed with a mouse or a finger, the one already chosen included. */
