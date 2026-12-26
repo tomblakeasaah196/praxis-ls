@@ -347,7 +347,7 @@ export function GroupInfoDialog({
   async function call(m: api.ChannelMember) {
     try {
       const groupId = await direct(m);
-      void dial(groupId, m.full_name || null);
+      void dial(groupId, m.full_name || null, m.avatar_ref ?? null);
     } catch (e) {
       toast.error(errMsg(e));
     }

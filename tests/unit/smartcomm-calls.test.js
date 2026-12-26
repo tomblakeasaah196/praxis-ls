@@ -1186,11 +1186,42 @@ describe("how calls are processed (audit G2)", () => {
     const spy = jest.spyOn(vendors, "getConfig").mockImplementation(async (v) =>
       (v === "anthropic" ? null : { vendor: v, api_key: "k", is_active: true }));
     // The test environment sets no vendor keys, so the platform credentials decide.
-    const out = await service.processingDisclosure({ query: async () => ({ rows: [{ state: "on", tenant_enabled: true }] }) });
+    const client = { query: async () => ({ rows: [{ state: "on", tenant_enabled: true }] }) };
+    const out = await service.processingDisclosure(client, { named: true });
+    const unnamed = await service.processingDisclosure(client);
     spy.mockRestore();
+    // Everyone else: that outside services are used, and not one name (owner, 26/12/2026).
+    expect(unnamed).toMatchObject({ recording_enabled: true, named: false, outside_services: true, transcription: [], summary: [], network: [] });
+    expect(JSON.stringify(unnamed)).not.toMatch(/groq|gemini|google|anthropic|claude/i);
     expect(out.recording_enabled).toBe(true);
+    expect(out.named).toBe(true);
     expect(out.transcription.map((p) => [p.vendor, p.role])).toEqual([["groq", "first"], ["gemini", "when_first_fails"]]);
     expect(out.summary.map((p) => [p.vendor, p.role])).toEqual([["gemini", "first"]]);
     expect(out.transcription[1].name).toBe("Google (Gemini)");
+  });
+});
+
+describe("the company's call screen (owner, 26/12/2026)", () => {
+  const stored = (rows) => ({ query: async () => ({ rows }) });
+
+  test("the stored design, or the default when nothing usable is stored", async () => {
+    expect(await service.callScreen(stored([{ design: "portrait" }]))).toBe("portrait");
+    expect(await service.callScreen(stored([{ design: "route" }]))).toBe("route");
+    expect(await service.callScreen(stored([]))).toBe("route");
+    expect(await service.callScreen(stored([{ design: "hologram" }]))).toBe("route");
+  });
+
+  test("a failed read never stops a call being shown", async () => {
+    expect(await service.callScreen({ query: async () => { throw new Error("down"); } })).toBe("route");
+  });
+
+  test("saving goes through the settings service, which versions and audits it", async () => {
+    const settings = require("../../src/modules/security/setting/setting.service");
+    const spy = jest.spyOn(settings, "put").mockResolvedValue({});
+    const client = {};
+    const actor = { user_id: U1 };
+    expect(await service.setCallScreen(client, { design: "portrait", actor })).toEqual({ design: "portrait" });
+    expect(spy).toHaveBeenCalledWith(client, { section: "comms", key: "call_screen", value: { design: "portrait" }, actor });
+    spy.mockRestore();
   });
 });

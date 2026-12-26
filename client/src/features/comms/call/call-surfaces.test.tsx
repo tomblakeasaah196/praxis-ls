@@ -2,9 +2,9 @@
  * The call screens (calls audit PR-6; O4, F1–F6, F9, G2, G5).
  *
  * Solid surfaces that never block the app on a desktop, token colours, banners
- * in the flow, a static timer name, the recording notice and its processors on
- * the ring, Answer without recording, and a docked bar with its own controls.
- * Each screen is also run through axe.
+ * in the flow, a static timer name, a recording notice that names no company,
+ * Answer without recording, and a docked bar with its own controls. Each
+ * screen is also run through axe, in both of the company's designs.
  */
 import type * as React from "react";
 import { describe, it, expect, vi } from "vitest";
@@ -15,21 +15,13 @@ import { axe } from "jest-axe";
 import { IncomingRing } from "./incoming-ring";
 import { CallOverlay } from "./call-overlay";
 import { ActiveCallBar } from "./active-call-bar";
-import { processorsSentence } from "./call-capabilities";
+import type { CallScreen } from "@/lib/smartcomm-api";
 
-const PROCESSING = {
-  recording_enabled: true,
-  transcription: [
-    { vendor: "groq", role: "first", name: "Groq", country: "United States" },
-    { vendor: "gemini", role: "when_first_fails", name: "Google (Gemini)", country: "United States" },
-  ],
-  summary: [
-    { vendor: "gemini", role: "first", name: "Google (Gemini)", country: "United States" },
-    { vendor: "deepseek", role: "last_resort", name: "DeepSeek", country: "China" },
-  ],
-  network: [],
-  relay_configured: true,
-};
+const DESIGNS: CallScreen[] = ["route", "portrait"];
+const ME = { name: "Paul Etoa", photo: null };
+
+/** Nobody on a call is told which companies process it (owner, 26/12/2026). */
+const VENDORS = /groq|gemini|google|anthropic|claude|deepseek/i;
 
 /** No glass (F1): no blur, no translucent grounds. */
 function expectSolid(el: HTMLElement) {
@@ -42,7 +34,7 @@ function expectSolid(el: HTMLElement) {
 describe("the incoming call card", () => {
   const ring = (over = {}) => {
     const h = { onAccept: vi.fn(), onAcceptWithoutRecording: vi.fn(), onDecline: vi.fn() };
-    const view = render(<IncomingRing name="Aïcha Ndongo" secondsLeft={48} recordingEnabled processing={PROCESSING} {...h} {...over} />);
+    const view = render(<IncomingRing design="route" me={ME} name="Aïcha Ndongo" recordingEnabled {...h} {...over} />);
     return { ...h, view };
   };
 
@@ -56,13 +48,31 @@ describe("the incoming call card", () => {
     expectSolid(card);
   });
 
-  it("names the caller, how long it has rung, and that the call will be recorded, by whom (F6, G2)", () => {
-    ring();
-    expect(screen.getByRole("heading", { name: "Aïcha Ndongo" })).toBeInTheDocument();
-    expect(screen.getByText(/ringing 0:12/)).toBeInTheDocument();
-    expect(screen.getByText(/will be recorded and summarised/)).toBeInTheDocument();
-    expect(screen.getByText(/Audio: Groq, or Google \(Gemini\) if Groq fails\./)).toBeInTheDocument();
-    expect(screen.getByText(/Summary: Google \(Gemini\), or DeepSeek as a last resort\./)).toBeInTheDocument();
+  it.each(DESIGNS)("%s: names the caller and says the call will be recorded, with the rest behind the ⓘ (F6, G2)", async (design) => {
+    const { view } = ring({ design });
+    expect(screen.getByRole("alertdialog", { name: "Aïcha Ndongo" })).toBeInTheDocument();
+    expect(screen.getByText("Incoming voice call")).toBeInTheDocument();
+    expect(screen.getByText("Will be recorded").closest("[role='status']")).not.toBeNull();
+    expect(view.container.textContent).not.toMatch(VENDORS);
+    // Off the card, and still told to a screen reader without opening it.
+    const inView = () => screen.queryAllByText(/turned into a transcript and a summary/).filter((el) => !el.closest(".sr-only"));
+    expect(inView()).toHaveLength(0);
+    const about = screen.getByRole("button", { name: "About Recording" });
+    expect(about).toHaveAccessibleDescription(/turned into a transcript and a summary/);
+    await userEvent.click(about);
+    expect(inView()).toHaveLength(1);
+  });
+
+  it.each(DESIGNS)("%s: moves while it rings, and the movement is hidden from a screen reader", (design) => {
+    const { view } = ring({ design });
+    const moving = view.container.querySelectorAll("[class*='call-ring-']");
+    expect(moving.length).toBeGreaterThan(0);
+    for (const el of moving) expect(el.closest("[aria-hidden]")).not.toBeNull();
+  });
+
+  it("route: the dot comes FROM the caller, who is on the right", () => {
+    const { view } = ring({ design: "route" });
+    expect(view.container.querySelector(".call-ring-line")!.className).toMatch(/-scale-x-100/);
   });
 
   it("offers Answer without recording when the call would be recorded (G5)", async () => {
@@ -101,8 +111,8 @@ describe("the incoming call card", () => {
     expect(card.getAttribute("aria-modal")).toBe("true");
   });
 
-  it("passes axe", async () => {
-    const { view } = ring();
+  it.each(DESIGNS)("%s: passes axe", async (design) => {
+    const { view } = ring({ design });
     expect(await axe(view.container)).toHaveNoViolations();
   });
 });
@@ -112,8 +122,9 @@ describe("the call screen", () => {
     const h = { onHangup: vi.fn(), onMute: vi.fn(), onMinimise: vi.fn(), onToggleNoise: vi.fn() };
     const view = render(
       <CallOverlay
+        design="route" me={ME}
         name="Bruno" phase="in_call" elapsedS={1745} warning muted={false}
-        recordingEnabled processors="Audio: Groq." recordingLost={1}
+        recordingEnabled recordingLost={1}
         quality={{ state: "fair", rttMs: 200, jitterMs: 30, lossPct: 2 }}
         noise={{ enabled: true, status: "unavailable", reason: "wasm_load_failed" }}
         {...h} {...over}
@@ -122,8 +133,8 @@ describe("the call screen", () => {
     return { ...h, view };
   };
 
-  it("is a card at the bottom right on a desktop and solid everywhere (F1, F4)", () => {
-    const { view } = screenFor();
+  it.each(DESIGNS)("%s: is a card at the bottom right on a desktop and solid everywhere (F1, F4)", (design) => {
+    const { view } = screenFor({ design });
     const s = view.container.querySelector("[data-call-surface='screen']") as HTMLElement;
     expect(s.className).toMatch(/md:bottom-4/);
     expect(s.className).toMatch(/md:w-\[380px\]/);
@@ -135,7 +146,8 @@ describe("the call screen", () => {
     expect(view.container.innerHTML).not.toMatch(/absolute top-/);
     expect(screen.getByText("1 minute left")).toBeInTheDocument();
     expect(screen.getByText(/could not be uploaded/)).toBeInTheDocument();
-    expect(screen.getByText(/is recorded and summarised/)).toBeInTheDocument();
+    expect(screen.getByText("Recorded")).toBeInTheDocument();
+    expect(view.container.textContent).not.toMatch(VENDORS);
   });
 
   it("names its timer once, not every second (F9)", () => {
@@ -143,26 +155,75 @@ describe("the call screen", () => {
     const timer = screen.getByRole("timer");
     expect(timer).toHaveAccessibleName("Call duration");
     expect(timer).toHaveTextContent("29:05");
-    view.rerender(<CallOverlay name="Bruno" phase="in_call" elapsedS={1746} warning={false} muted={false} onHangup={() => {}} onMute={() => {}} />);
+    view.rerender(<CallOverlay design="route" me={ME} name="Bruno" phase="in_call" elapsedS={1746} warning={false} muted={false} onHangup={() => {}} onMute={() => {}} />);
     expect(screen.getByRole("timer")).toHaveAccessibleName("Call duration");
   });
 
-  it("minimises, mutes and hangs up; the noise switch is the house checkbox (F5)", async () => {
-    const h = screenFor();
+  it.each(DESIGNS)("%s: minimises, mutes, hangs up and turns the noise filter off (F5)", async (design) => {
+    const h = screenFor({ design });
     await userEvent.click(screen.getByRole("button", { name: "Minimise Call" }));
     expect(h.onMinimise).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Mute" }));
     expect(h.onMute).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "End Call" }));
     expect(h.onHangup).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Yard noise filter" }));
+    const filter = screen.getByRole("button", { name: "Noise Filter" });
+    expect(filter).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(filter);
     expect(h.onToggleNoise).toHaveBeenCalledWith(false);
     expect(screen.getByRole("button", { name: "End Call" }).className).toMatch(/bg-destructive/);
   });
 
-  it("passes axe", async () => {
-    const { view } = screenFor();
+  it.each(DESIGNS)("%s: passes axe, in the call and while calling", async (design) => {
+    const { view } = screenFor({ design });
     expect(await axe(view.container)).toHaveNoViolations();
+    view.unmount();
+    const calling = screenFor({ design, phase: "outgoing", awayLine: "Last seen today at 19:59" });
+    expect(await axe(calling.view.container)).toHaveNoViolations();
+  });
+
+  it.each(DESIGNS)("%s: moves only until it is answered", (design) => {
+    const { view } = screenFor({ design, phase: "outgoing" });
+    expect(screen.getByText("Calling…")).toBeInTheDocument();
+    expect(view.container.querySelector("[class*='call-ring-']")).not.toBeNull();
+    view.unmount();
+    const { view: up } = screenFor({ design, phase: "in_call" });
+    expect(up.container.querySelector("[class*='call-ring-']")).toBeNull();
+  });
+
+  it("when they are not online it says when they were last seen, in one line", () => {
+    screenFor({ phase: "outgoing", awayLine: "Last seen today at 19:59" });
+    expect(screen.getByText("Last seen today at 19:59")).toBeInTheDocument();
+    expect(screen.queryByText(/looks offline/)).not.toBeInTheDocument();
+  });
+
+  it.each(DESIGNS)("%s: shows who is speaking, around their photo", (design) => {
+    const { view } = screenFor({ design, voices: { me: 0, peer: 3 } });
+    const faces = [...view.container.querySelectorAll("[data-voice]")].map((f) => f.getAttribute("data-voice"));
+    // Route shows both people, me first; portrait shows only the other one.
+    expect(faces).toEqual(design === "route" ? ["0", "3"] : ["3"]);
+  });
+
+  it("in French the buttons keep to one short word: the row has no room for more", async () => {
+    const i18n = (await import("@/lib/i18n")).default;
+    await i18n.changeLanguage("fr");
+    try {
+      const { view } = screenFor({ design: "route" });
+      expect(screen.getByRole("button", { name: "Muet" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Antibruit" })).toBeInTheDocument();
+      view.unmount();
+      screenFor({ design: "route", muted: true });
+      expect(screen.getByRole("button", { name: "Réactiver" })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
+
+  it("a dropped line is drawn broken, and said in words", () => {
+    const { view } = screenFor({ design: "route", recovering: true });
+    expect(screen.getByText("Reconnecting…")).toBeInTheDocument();
+    expect(view.container.querySelector(".call-ring-dash")).not.toBeNull();
+    expect(view.container.querySelector(".call-ring-dot")).toBeNull();
   });
 });
 
@@ -171,7 +232,7 @@ const peerRegion = (root: HTMLElement) => root.querySelector("[data-call-peer-mu
 
 describe("the other person's microphone on the call screen", () => {
   const overlay = (over: Partial<React.ComponentProps<typeof CallOverlay>> = {}) => (
-    <CallOverlay name="Amina" phase="in_call" elapsedS={12} warning={false} muted={false}
+    <CallOverlay design="route" me={ME} name="Amina" phase="in_call" elapsedS={12} warning={false} muted={false}
       onHangup={() => {}} onMute={() => {}} {...over} />
   );
 
@@ -266,22 +327,38 @@ describe("where the call's sound plays", () => {
     failed: false,
   };
   const overlay = (over: Partial<React.ComponentProps<typeof CallOverlay>> = {}) => (
-    <CallOverlay name="Amina" phase="in_call" elapsedS={12} warning={false} muted={false}
+    <CallOverlay design="route" me={ME} name="Amina" phase="in_call" elapsedS={12} warning={false} muted={false}
       onHangup={() => {}} onMute={() => {}} {...over} />
   );
 
   it("a device with nothing to choose shows no control at all (an iPhone, most desktops)", () => {
     const view = render(overlay({ audio: { kind: "none", busy: false, failed: false } }));
     expect(view.container.querySelector("[data-call-sound]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sound" })).not.toBeInTheDocument();
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     view.rerender(overlay({}));
     expect(view.container.querySelector("[data-call-sound]")).toBeNull();
   });
 
+  const openSound = () => userEvent.click(screen.getByRole("button", { name: "Sound" }));
+
+  it("the choice is behind one Sound button, which says whether it is open", async () => {
+    render(overlay({ audio: ROUTE }));
+    const button = screen.getByRole("button", { name: "Sound" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    await openSound();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(button.getAttribute("aria-controls")!)).toContainElement(screen.getByRole("radiogroup"));
+    await openSound();
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+  });
+
   it("the phone's switch names both routes, marks the one in use, and asks for the other", async () => {
     const onAudioRoute = vi.fn();
     render(overlay({ audio: ROUTE, onAudioRoute }));
+    await openSound();
     const group = screen.getByRole("radiogroup", { name: "Call Sound" });
     expect(group).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Speaker" })).toHaveAttribute("aria-checked", "true");
@@ -291,16 +368,18 @@ describe("where the call's sound plays", () => {
     expect(onAudioRoute).toHaveBeenCalledWith("earpiece");
   });
 
-  it("a connected headset is a third choice", () => {
+  it("a connected headset is a third choice", async () => {
     render(overlay({
       audio: { ...ROUTE, routes: [...ROUTE.routes, { route: "headset", deviceId: "bt" }], current: "headset" },
     }));
+    await openSound();
     expect(screen.getByRole("radio", { name: "Headset" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("while a change is in flight the switch cannot be tapped again", async () => {
     const onAudioRoute = vi.fn();
     render(overlay({ audio: { ...ROUTE, busy: true }, onAudioRoute }));
+    await openSound();
     expect(screen.getByRole("radio", { name: "Earpiece" })).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: "Earpiece" }));
     expect(onAudioRoute).not.toHaveBeenCalled();
@@ -309,6 +388,7 @@ describe("where the call's sound plays", () => {
   it("the desktop's chooser lists the system default and each device, and asks for the one picked", async () => {
     const onAudioOutput = vi.fn();
     render(overlay({ audio: OUTPUT, onAudioOutput }));
+    await openSound();
     const select = screen.getByRole("combobox", { name: "Sound Output" });
     expect(select).toHaveAttribute("value", "");
     expect(optionsOf(select)).toEqual([
@@ -332,6 +412,7 @@ describe("where the call's sound plays", () => {
 
   it("is only offered once the call is up", () => {
     render(overlay({ phase: "connecting", audio: ROUTE }));
+    expect(screen.queryByRole("button", { name: "Sound" })).not.toBeInTheDocument();
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
   });
 
@@ -345,6 +426,7 @@ describe("where the call's sound plays", () => {
       expect(screen.getByRole("radio", { name: "Écouteur" })).toBeInTheDocument();
       expect(screen.getByText("La sortie audio n'a pas pu être changée. Le son sort toujours au même endroit.")).toBeInTheDocument();
       view.rerender(overlay({ audio: OUTPUT }));
+      await userEvent.click(screen.getByRole("button", { name: "Son" }));
       expect(optionsOf(screen.getByRole("combobox", { name: "Sortie audio" }))).toEqual([
         "Sortie par défaut du système", "Speakers (Realtek)", "Sortie 2",
       ]);
@@ -357,13 +439,15 @@ describe("where the call's sound plays", () => {
     const view = render(overlay({ audio: { ...ROUTE, failed: true } }));
     expect(await axe(view.container)).toHaveNoViolations();
     view.rerender(overlay({ audio: OUTPUT }));
+    await openSound();
+    expect(screen.getByRole("combobox", { name: "Sound Output" })).toBeInTheDocument();
     expect(await axe(view.container)).toHaveNoViolations();
   });
 });
 
 describe("the other person's microphone on the docked bar", () => {
   const bar = (over: Partial<React.ComponentProps<typeof ActiveCallBar>> = {}) => (
-    <ActiveCallBar name="Amina" phase="in_call" elapsedS={65} muted={false}
+    <ActiveCallBar design="route" name="Amina" phase="in_call" elapsedS={65} muted={false}
       onMute={() => {}} onHangup={() => {}} onExpand={() => {}} {...over} />
   );
 
@@ -407,7 +491,7 @@ describe("the other person's microphone on the docked bar", () => {
 describe("the docked in-call bar (F4)", () => {
   it("has the clock, mute, open conversation, expand and hang up", async () => {
     const h = { onMute: vi.fn(), onHangup: vi.fn(), onExpand: vi.fn(), onOpenConversation: vi.fn() };
-    const view = render(<ActiveCallBar name="Bruno" phase="in_call" elapsedS={65} muted recordingEnabled {...h} />);
+    const view = render(<ActiveCallBar design="portrait" name="Bruno" phase="in_call" elapsedS={65} muted recordingEnabled {...h} />);
     expect(screen.getByText("1:05")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Unmute" }));
     await userEvent.click(screen.getByRole("button", { name: "Conversation" }));
@@ -419,13 +503,5 @@ describe("the docked in-call bar (F4)", () => {
     expect(h.onHangup).toHaveBeenCalled();
     expectSolid(view.container.firstElementChild as HTMLElement);
     expect(await axe(view.container)).toHaveNoViolations();
-  });
-});
-
-describe("the processors sentence (G2)", () => {
-  it("follows the pipeline's order and leaves out what is not configured", () => {
-    expect(processorsSentence({ ...PROCESSING, summary: [PROCESSING.summary[0]] }))
-      .toBe("Audio: Groq, or Google (Gemini) if Groq fails. Summary: Google (Gemini).");
-    expect(processorsSentence(null)).toBe("");
   });
 });

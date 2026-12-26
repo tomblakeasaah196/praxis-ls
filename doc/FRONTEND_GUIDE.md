@@ -2045,8 +2045,8 @@ Opt-in on `<DataList>` / `<ListPage>`, because each costs something:
 ### 7.4 Motion budget
 
 **250ms for anything in the app**, enforced by `npm run check:motion`. Entrances are 120ms.
-The pre-auth `landing-*` / `login-*` surfaces and the Control Tower's lane dashes are exempt by
-selector, each with a written reason in the script — add an exemption there if a surface
+The pre-auth `landing-*` / `login-*` surfaces, the Control Tower's lane dashes and a ringing
+call (`.call-ring-*`, gone the moment it is answered) are exempt by selector, each with a written reason in the script — add an exemption there if a surface
 genuinely is the exception; do not raise the budget.
 
 `prefers-reduced-motion` is honoured globally in `index.css` and the gate asserts that rule is

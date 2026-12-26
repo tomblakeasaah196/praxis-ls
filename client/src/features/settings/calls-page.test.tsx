@@ -3,8 +3,9 @@
  * writes `comms.call_privacy`, the setting the call service turns into
  * iceTransportPolicy "relay". PR-6: the recording opt-in and both retentions
  * save ONE merged `comms.call_recording` value, the processors are named from
- * the server's answer, the person's own preferences save, and an admin's
- * erasure goes through a destructive confirm.
+ * the server's answer and to an administrator only, the person's own
+ * preferences save, and an admin's erasure goes through a destructive confirm.
+ * The company's call screen is an administrator's to choose, for everyone.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -43,8 +44,10 @@ vi.mock("@/lib/preferences", async (orig) => ({
   }),
 }));
 const api = vi.hoisted(() => ({
-  caps: { calls: true, can_dial: true, recording: false, settings_admin: false } as Record<string, boolean> | null,
+  caps: { calls: true, can_dial: true, recording: false, settings_admin: false } as Record<string, unknown> | null,
   companyFails: false,
+  recordingOn: false,
+  saveScreen: vi.fn(async (design: string) => ({ design })),
   /** Whether this deployment has a TURN relay at all (FN-2 / audit C13). */
   relayConfigured: true,
   erase: vi.fn(async (_id: string) => ({ user_id: "u2", calls: 3, audio_parts: 5, audio_failed: 0, transcripts: 3, drafts: 1 })),
@@ -63,17 +66,28 @@ vi.mock("@/lib/smartcomm-api", async (orig) => ({
       call_privacy: settings.call_privacy ?? null,
     };
   }),
-  fetchCallProcessing: vi.fn(async () => ({
-    recording_enabled: false,
-    transcription: [
-      { vendor: "groq", role: "first", name: "Groq", country: "United States" },
-      { vendor: "gemini", role: "when_first_fails", name: "Google (Gemini)", country: "United States" },
-    ],
-    summary: [{ vendor: "deepseek", role: "last_resort", name: "DeepSeek", country: "China" }],
-    network: [],
-    relay_configured: api.relayConfigured,
-  })),
+  // As the server answers: the names go to a settings administrator only.
+  fetchCallProcessing: vi.fn(async () => {
+    const named = api.caps?.settings_admin === true;
+    return {
+      recording_enabled: api.recordingOn,
+      named,
+      outside_services: true,
+      transcription: named ? [
+        { vendor: "groq", role: "first", name: "Groq", country: "United States" },
+        { vendor: "gemini", role: "when_first_fails", name: "Google (Gemini)", country: "United States" },
+      ] : [],
+      summary: named ? [{ vendor: "deepseek", role: "last_resort", name: "DeepSeek", country: "China" }] : [],
+      network: [],
+      relay_configured: api.relayConfigured,
+    };
+  }),
+  saveCallScreen: (design: string) => api.saveScreen(design),
   eraseUserCallRecords: (id: string) => api.erase(id),
+}));
+vi.mock("@/app/auth/auth-context", async (orig) => ({
+  ...(await orig<typeof import("@/app/auth/auth-context")>()),
+  useAuth: () => ({ user: { id: "me", display_name: "Paul Etoa" } }),
 }));
 vi.mock("@/components/ui/search-select", () => ({
   SearchSelect: ({ onSelect, label }: { onSelect: (r: Record<string, unknown>) => void; label: string }) => (
@@ -226,6 +240,18 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
     expect(screen.getByText(/recording is off, so no call audio leaves/i)).toBeInTheDocument();
   });
 
+  it("tells everyone else that outside services are used and who can say which, and names none", async () => {
+    api.caps = { ...api.caps!, settings_admin: false };
+    api.recordingOn = true;
+    try {
+      renderPage();
+      expect(await screen.findByText(/outside services your company uses\. A settings administrator can tell you which/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/groq|gemini|google|deepseek|anthropic/i);
+    } finally {
+      api.recordingOn = false;
+    }
+  });
+
   it("saves the person's do-not-disturb, quiet hours and hide-last-seen", async () => {
     renderPage();
     await userEvent.click(await screen.findByRole("checkbox", { name: /do not disturb/i }));
@@ -320,5 +346,57 @@ describe("Settings → Calls: the company half for every role (audit 15/12/2026)
   it("names the relay switch in Title Case (CA-04)", async () => {
     renderPage();
     expect(await screen.findByText("Relay-Only Calls")).toBeInTheDocument();
+  });
+});
+
+describe("Settings → Calls: the company's call screen (owner, 26/12/2026)", () => {
+  beforeEach(() => {
+    api.caps = { calls: true, can_dial: true, recording: false, settings_admin: true, call_screen: "route" };
+    api.companyFails = false;
+    api.saveScreen.mockClear();
+    api.saveScreen.mockImplementation(async (design: string) => ({ design }));
+    putSetting.mockClear();
+    toastSuccess.mockClear();
+  });
+
+  it("shows both designs with the company's marked, and saves the other for everyone", async () => {
+    const { container } = renderPage();
+    const group = await screen.findByRole("radiogroup", { name: "Call Screen" });
+    expect(within(group).getByRole("radio", { name: "Route" })).toBeChecked();
+    expect([...container.querySelectorAll("[data-call-design]")].map((d) => d.getAttribute("data-call-design"))).toEqual(["route", "portrait"]);
+    await userEvent.click(within(group).getByRole("radio", { name: "Portrait" }));
+    await waitFor(() => expect(within(group).getByRole("radio", { name: "Portrait" })).toBeChecked());
+    expect(api.saveScreen).toHaveBeenCalledWith("portrait");
+    expect(toastSuccess).toHaveBeenCalledWith("Saved");
+    // Its own route, on LIVE: never the setting of whichever mode is on screen.
+    expect(putSetting).not.toHaveBeenCalled();
+  });
+
+  it("a refused save says so and leaves the choice where it was", async () => {
+    api.saveScreen.mockRejectedValueOnce(new Error("You may not change this"));
+    renderPage();
+    const group = await screen.findByRole("radiogroup", { name: "Call Screen" });
+    await userEvent.click(within(group).getByRole("radio", { name: "Portrait" }));
+    expect(await within((await screen.findByRole("heading", { name: "Call Screen" })).closest("div.p-5") as HTMLElement).findByRole("alert")).toBeInTheDocument();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(within(group).getByRole("radio", { name: "Route" })).toBeChecked();
+  });
+
+  it("everyone else sees which one is used and cannot change it", async () => {
+    api.caps = { ...api.caps!, settings_admin: false, call_screen: "portrait" };
+    renderPage();
+    const group = await screen.findByRole("radiogroup", { name: "Call Screen" });
+    expect(within(group).getByRole("radio", { name: "Portrait" })).toBeChecked();
+    for (const r of within(group).getAllByRole("radio")) expect(r).toBeDisabled();
+  });
+
+  it("when what this person may do could not be read, neither is claimed and both are locked", async () => {
+    api.caps = null;
+    renderPage();
+    const group = await screen.findByRole("radiogroup", { name: "Call Screen" });
+    for (const r of within(group).getAllByRole("radio")) {
+      expect(r).not.toBeChecked();
+      expect(r).toBeDisabled();
+    }
   });
 });

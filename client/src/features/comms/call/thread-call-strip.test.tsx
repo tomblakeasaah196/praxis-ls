@@ -4,7 +4,7 @@
  * live strip once answered. CommsLive then shows no card and no bar for it.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -16,6 +16,8 @@ const S = vi.hoisted(() => ({
     noise: { enabled: false, status: "off", reason: null }, quality: { state: "good" }, recovering: false,
     audioBlocked: false, redial: null, elsewhere: null, callsAvailable: true,
   } as Record<string, unknown>,
+  caps: { calls: true, can_dial: true, recording: true, settings_admin: false } as Record<string, unknown>,
+  card: { user_id: "them", full_name: "Aïcha", avatar_ref: "/media/a.webp", last_seen_at: null } as Record<string, unknown>,
   answer: vi.fn(async (_o?: unknown) => {}), decline: vi.fn(async () => {}), hangup: vi.fn(async () => {}), setMuted: vi.fn(),
 }));
 
@@ -34,15 +36,16 @@ vi.mock("./call-session", () => ({
   resumeAudio: async () => {},
   clearElsewhere: () => {},
   setNoise: async () => {},
+  readCallVoice: async () => ({ me: 0, peer: 0 }),
 }));
 vi.mock("@/lib/smartcomm-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/smartcomm-api")>()),
-  fetchCallCapabilities: async () => ({ calls: true, can_dial: true, recording: true, settings_admin: false }),
-  fetchCallProcessing: async () => ({ recording_enabled: true, transcription: [], summary: [], network: [] }),
+  fetchCallCapabilities: async () => S.caps,
+  fetchPersonCard: async () => S.card,
 }));
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ status: "authed", user: { id: "me" } }) }));
 vi.mock("@/lib/comms-socket", () => ({
-  getCommsSocket: () => ({ connected: false, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
+  getCommsSocket: () => ({ connected: true, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
   disconnectCommsSocket: () => {},
 }));
 vi.mock("./call-ring-prompt", () => ({ CallRingPrompt: () => null }));
@@ -51,11 +54,14 @@ import { ThreadCallStrip } from "./thread-call-strip";
 import { CommsLive } from "../comms-live";
 import { ToastProvider } from "@/components/ui/toast";
 import { setCallView } from "./call-view";
+import { resetCallCapabilities } from "./call-capabilities";
 
 beforeEach(() => {
   S.state.phase = "incoming";
   S.answer.mockClear();
   setCallView("auto");
+  resetCallCapabilities();
+  delete S.caps.call_screen;
 });
 
 describe("the thread strip", () => {
@@ -113,6 +119,21 @@ describe("CommsLive places the call once (O4)", () => {
   it("a ring shows the card on any other screen", () => {
     live("/billing/invoices");
     expect(document.querySelector("[data-call-surface='ring']")).not.toBeNull();
+  });
+
+  it("the company's design is the one that rings: Route until an administrator chooses", async () => {
+    live("/billing/invoices");
+    await waitFor(() => expect(document.querySelector("[data-call-design]")!.getAttribute("data-call-design")).toBe("route"));
+    cleanup();
+    resetCallCapabilities();
+    S.caps.call_screen = "portrait";
+    live("/billing/invoices");
+    await waitFor(() => expect(document.querySelector("[data-call-design]")!.getAttribute("data-call-design")).toBe("portrait"));
+  });
+
+  it("shows the caller's photo once their card answers", async () => {
+    live("/billing/invoices");
+    await waitFor(() => expect(document.querySelector("[data-call-surface='ring'] img")!.getAttribute("src")).toContain("/media/a.webp"));
   });
 
   it("in the caller's conversation the card steps aside for the thread banner", () => {
