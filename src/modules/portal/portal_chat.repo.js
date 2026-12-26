@@ -54,11 +54,16 @@ async function clientMilestone(client, { dossierId, milestoneId }) {
  * With no cursor yet, only what arrived after their access began counts —
  * a person joining a company with three years of history does not open the
  * portal to "412 unread".
+ *
+ * Compared to the millisecond (POR-02). The database keeps a message's time to
+ * the microsecond, the portal sends back the time it was shown, which has
+ * milliseconds only. Compared as they are, the last message read stays newer
+ * than the moment it was read, and "1 unread" never goes away.
  */
 const UNREAD = `
   NOT (m.direction = 'CLIENT' AND (m.portal_user_id IS NOT DISTINCT FROM $2::uuid
                                    OR lower(COALESCE(m.author_email::text, '')) = lower($3)))
-  AND m.created_at > COALESCE(cur.last_read_at, $4::timestamptz)`;
+  AND date_trunc('milliseconds', m.created_at) > COALESCE(cur.last_read_at, $4::timestamptz)`;
 
 /** Every thread this client has, newest activity first, with my unread count. */
 async function threads(client, { clientId, portalUserId, email, since }) {
@@ -207,6 +212,24 @@ async function markStaffRead(client, { clientId, dossierId }) {
       WHERE m.client_id = $1 AND ${dossierId ? "m.dossier_id = $2" : "m.dossier_id IS NULL"}
         AND m.direction = 'CLIENT' AND m.staff_read_at IS NULL`,
     dossierId ? [clientId, dossierId] : [clientId],
+  );
+  return rowCount;
+}
+
+/**
+ * One colleague has read a thread: their own bell notices about its messages are
+ * read with it (POR-03). Only theirs: the count on the thread is the team's, the
+ * bell is each person's, and a colleague who has not looked keeps the notice.
+ */
+async function clearStaffAlerts(client, { userId, clientId, dossierId }) {
+  if (!userId) return 0;
+  const { rowCount } = await client.query(
+    `UPDATE notification n SET read_at = now()
+       FROM client_message m
+      WHERE n.user_id = $1 AND n.read_at IS NULL AND n.category = 'clients'
+        AND n.entity_ref = 'client_message:' || m.message_id
+        AND m.client_id = $2 AND ${dossierId ? "m.dossier_id = $3" : "m.dossier_id IS NULL"}`,
+    dossierId ? [userId, clientId, dossierId] : [userId, clientId],
   );
   return rowCount;
 }
@@ -387,5 +410,5 @@ async function milestoneQuestions(client, { clientId, dossierId }) {
 module.exports = {
   milestoneQuestions,
   threadKey, clientDossier, clientName, clientMilestone, threads, unreadTotal, messages, insertMessage,
-  insertAttachment, markRead, markStaffRead, staffThreads, attachment, staffAudience, inbox,
+  insertAttachment, markRead, markStaffRead, clearStaffAlerts, staffThreads, attachment, staffAudience, inbox,
 };

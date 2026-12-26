@@ -101,8 +101,8 @@ describe("who can sign in — on a desktop, a table like the 360's other tabs", 
 
   it("sends an expired invitation again straight from the row", async () => {
     const user = userEvent.setup();
-    replies.set(`POST ${PEOPLE}/g-kofi/invite`, { ...kofi, sign_in: "INVITED", invite: { sent: true, emailed: true } });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama, kofi], defaults: DEFAULTS } } });
+    replies.set(`POST ${PEOPLE}/g-kofi/invite`, { ...kofi, full_name: "Kofi Boateng", sign_in: "INVITED", invite: { sent: true, emailed: true } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama, { ...kofi, full_name: "Kofi Boateng" }], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Send invitation" }));
     expect(writes()).toEqual([{ path: `${PEOPLE}/g-kofi/invite`, method: "POST", body: undefined }]);
     expect(await screen.findByText("Invitation sent to kofi@acme.cm.")).toBeInTheDocument();
@@ -235,6 +235,37 @@ describe("editing one person", () => {
     expect(writes()).toEqual([
       { path: `${PEOPLE}/g-ama`, method: "POST", body: { access_scope: "BILLING", is_client_admin: true, expires_at: null } },
     ]);
+  });
+
+  it("corrects an address: says what happens to the old one, and invites the new one (POR-04)", async () => {
+    const user = userEvent.setup();
+    replies.set(`POST ${PEOPLE}/g-ama`, { ...ama, email: "ama@acme.com", invite: { sent: true, emailed: true } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ama Owusu" });
+    const email = within(dialog).getByRole("textbox", { name: /Email/ });
+    await user.clear(email);
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.type(email, "ama@acme.com");
+    expect(within(dialog).getByText("The invitation goes to the new address. ama@acme.cm can no longer open the portal.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save and Send Invitation" }));
+    expect(writes()[0].body).toMatchObject({ email: "ama@acme.com", send_invite: true });
+    expect(await screen.findByText("Invitation sent to ama@acme.com.")).toBeInTheDocument();
+  });
+
+  it("asks for a missing name in the window that sends the invitation (POR-04)", async () => {
+    const user = userEvent.setup();
+    replies.set(`POST ${PEOPLE}/g-kofi`, { ...kofi, full_name: "Kofi Boateng", invite: { sent: true, emailed: true } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [kofi], defaults: DEFAULTS } } });
+    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Enter their name.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save and Send Invitation" })).toBeDisabled();
+    await user.type(within(dialog).getByRole("textbox", { name: /Name/ }), "Kofi Boateng");
+    await user.click(within(dialog).getByRole("button", { name: "Save and Send Invitation" }));
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0].body).toMatchObject({ full_name: "Kofi Boateng", send_invite: true });
+    expect(await screen.findByText("Invitation sent to kofi@acme.cm.")).toBeInTheDocument();
   });
 
   it("removes access only once confirmed", async () => {

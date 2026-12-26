@@ -351,6 +351,13 @@ describe("a reply from the team", () => {
     expect(marked).toEqual([["email", [7]]]);
   });
 
+  test("the email greets them by the first name on their login (POR-06)", async () => {
+    deliveryDb({ people: [{ ...PAUL, full_name: "NDI Paul" }], waiting: { email: rows }, unread: { "pu-2": [{ message_id: MSG, body: "Le camion est parti", author: "Awa" }] } });
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "MESSAGES", thread: "general", stage: "email" });
+    expect(mockEmails[0].text).toContain("\n\nBonjour Paul,\n\n");
+    expect(mockEmails[0].text).not.toContain("Madame, Monsieur,");
+  });
+
   test("the email is in the person's language, with French punctuation", async () => {
     deliveryDb({
       people: [PAUL],

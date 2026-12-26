@@ -19,6 +19,7 @@ router.use(authMiddleware);
 // Access management (IAM)
 router.get("/access", requirePermission("MOD-67", "view"), controller.listAccess);
 router.post("/access", requirePermission("MOD-67", "edit"), validator.grant, controller.grant);
+router.post("/access/:id/auditor", requirePermission("MOD-67", "edit"), validator.auditor, controller.updateAuditor);
 router.post("/access/:id/revoke", requirePermission("MOD-67", "edit"), controller.revoke);
 // A client-team member's scope and admin flag (14150).
 router.post("/access/:id/team", requirePermission("MOD-67", "edit"), validator.team, controller.setTeamRole);

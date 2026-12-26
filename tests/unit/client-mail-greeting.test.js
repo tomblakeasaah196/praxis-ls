@@ -19,7 +19,7 @@ jest.mock("../../src/services/mail-brand", () => ({
 }));
 jest.mock("../../src/services/email.service", () => ({ send: jest.fn() }));
 
-const { formalGreeting, opensWithGreeting } = require("../../src/shared/text/greeting");
+const { formalGreeting, greetingTo, opensWithGreeting } = require("../../src/shared/text/greeting");
 const { systemMailText } = require("../../src/services/mail-layout");
 const quotation = require("../../src/modules/commercial/quotation/quotation.mail");
 const application = require("../../src/modules/master/client_application/client_application.mail");
@@ -97,6 +97,23 @@ describe("the greeting itself", () => {
     expect(formalGreeting("fr-CM")).toBe("Madame, Monsieur,");
     expect(formalGreeting("de")).toBe("Sehr geehrte Damen und Herren,");
     for (const other of ["en", "EN-GB", "es", "", null, undefined]) expect(formalGreeting(other)).toBe("Dear Sir or Madam,");
+  });
+
+  test("a client we know by name is greeted by their first name (POR-06)", () => {
+    expect(["en", "fr", "de", "es"].map((l) => greetingTo(l, "Peter Ndi"))).toEqual(["Dear Peter,", "Bonjour Peter,", "Guten Tag Peter,", "Dear Peter,"]);
+    for (const [typed, name] of [["NGO Marie Claire", "Marie"], ["Mr Peter Ndi", "Peter"], ["M. Éric Nana", "Éric"], ["jean-pierre fotso", "Jean-pierre"]]) {
+      expect(greetingTo("en", typed)).toBe(`Dear ${name},`);
+    }
+  });
+
+  test("and formally when the first name cannot be told", () => {
+    for (const unsure of ["NDI PETER", "J. Ndi", "J Ndi", "info@client.test", "Client 42", "Mr", "", null, undefined]) {
+      expect(greetingTo("en", unsure)).toBe(formalGreeting("en"));
+    }
+  });
+
+  test("an applicant is greeted by the name they signed with", () => {
+    expect(application.applicantMail(null, "fr", { name: "Marie Ngo", heading: "H", lead: ["L"] }).text).toContain("Bonjour Marie,");
   });
 
   test("what somebody typed is not greeted twice", () => {

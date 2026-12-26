@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   blockRemoteContent,
   restoreRemoteContent,
+  hasVisibleContent,
   splitQuotedHtml,
   splitQuotedText,
 } from "./message-body";
@@ -328,5 +329,24 @@ describe("splitQuotedHtml does not mistake a stylesheet for a reply", () => {
   it("a real reply behind a <style> still folds its history", () => {
     const html = "<style>p{color:red}</style><p>new words</p><blockquote>old</blockquote>";
     expect(splitQuotedHtml(html).quoted).toContain("old");
+  });
+});
+
+describe("hasVisibleContent: an empty email says so (MLB-08)", () => {
+  it.each([
+    ["the empty shell a composer sends", "<html><head><title>x</title><style>p{color:red}</style></head><body><p></p><p><br></p></body></html>"],
+    ["spaces nobody sees", "<div>&nbsp;&#160; &zwnj;&#8203;\u200b\ufeff</div>"],
+    ["a comment for Outlook", "<!--[if mso]><p>Outlook only</p><![endif]--><div></div>"],
+  ])("nothing in %s", (_what, html) => {
+    expect(hasVisibleContent(html)).toBe(false);
+  });
+
+  it.each([
+    ["one word", "<p>Yes</p>"],
+    ["an emoji", "<p>👍</p>"],
+    ["a picture on its own", '<p><img src="cid:logo"></p>'],
+    ["an amount", "<td>0</td>"],
+  ])("something in %s", (_what, html) => {
+    expect(hasVisibleContent(html)).toBe(true);
   });
 });

@@ -622,7 +622,7 @@ module.exports = {
     });
   }),
   staffChatRead: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => chat.staffRead(c, { clientId: req.body.client_id, thread: req.body.thread || "general" })) });
+    res.json({ data: await req.tenantDb((c) => chat.staffRead(c, { clientId: req.body.client_id, thread: req.body.thread || "general", actor: staff(req) })) });
   }),
   staffChatAttachment: asyncHandler(async (req, res) => {
     sendAttachment(res, await req.tenantDb((c) =>
@@ -744,23 +744,33 @@ module.exports = {
   staffPeopleUpdate: asyncHandler(async (req, res) => {
     const cid = staffClientId(req);
     const b = req.body;
-    const row = await req.tenantDb((c) =>
+    // An invitation greets them by name. Asked for before anything is changed,
+    // so a refusal leaves the access as it was.
+    if ((b.email || b.send_invite) && !b.full_name) {
+      const grant = await req.tenantDb((c) => admin.personFor(c, { clientId: cid, grantId: req.params.id }));
+      const [current] = await peopleWithLogins(req, [grant]);
+      if (!current.full_name) throw new AppError("NAME_REQUIRED", "Enter their name.", 422);
+    }
+    const { moved_from: movedFrom, ...row } = await req.tenantDb((c) =>
       admin.updatePerson(c, {
-        clientId: cid, grantId: req.params.id, accessScope: b.access_scope, isClientAdmin: b.is_client_admin,
+        clientId: cid, grantId: req.params.id, email: b.email, accessScope: b.access_scope, isClientAdmin: b.is_client_admin,
         expiresAt: Object.prototype.hasOwnProperty.call(b, "expires_at") ? b.expires_at || null : undefined,
         actor: staff(req),
       }));
     // The name is the login's, not the grant's: one person, one name, however
     // many clients they sign in for. A person given access without an invite
     // has no login yet, so naming them makes one (it signs nobody in).
-    if (b.full_name) {
-      await req.identityDb(async (c) => {
-        const { user } = await authService.ensureUser(c, { email: row.email, fullName: b.full_name });
-        await authService.setFullName(c, { portalUserId: user.portal_user_id, fullName: b.full_name });
-      });
+    if (b.full_name || movedFrom) {
+      const login = await req.identityDb((c) => authService.loginFor(c, { email: row.email, previousEmail: movedFrom, fullName: b.full_name }));
+      if (movedFrom) {
+        await req.tenantDb((c) => admin.carryOver(c, {
+          clientId: cid, fromEmail: movedFrom, toEmail: row.email, fromUserId: login.previous_user_id, toUserId: login.portal_user_id,
+        }));
+      }
     }
+    const invite = movedFrom || b.send_invite ? await sendInvite(req, { email: row.email }) : null;
     const [person] = await peopleWithLogins(req, [row]);
-    res.json({ data: person });
+    res.json({ data: invite ? { ...person, invite } : person });
   }),
   staffPeopleResend: asyncHandler(async (req, res) => {
     const cid = staffClientId(req);
