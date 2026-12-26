@@ -88,14 +88,39 @@ const dmy = (isoDay) => {
 };
 
 // ── Feature flags ──
-const listFeatures = (client) => repo.listFlags(client);
+/**
+ * Switches for what runs in LIVE whichever mode is on screen: Mail is LIVE only
+ * (smartcomm.env.js), so its switch is read and changed there. Changed in TEST's
+ * own table it would look switched and do nothing.
+ */
+const MAIL_AUTO_SUMMARY = "ai.mail_auto_summary";
+const LIVE_SWITCHES = new Set([MAIL_AUTO_SUMMARY]);
 
-async function setFeature(client, { featureKey, patch = {}, actor = {} }) {
+async function listFeatures(client) {
+  const rows = await repo.listFlags(client);
+  return onLedger(client, async (c) => {
+    if (c === client) return rows;
+    const live = new Map((await repo.listFlags(c)).map((f) => [f.feature_key, f]));
+    return rows.map((f) => (LIVE_SWITCHES.has(f.feature_key) && live.get(f.feature_key)) || f);
+  });
+}
+
+/** May a summary be written that nobody pressed for (MLB-06)? On until the company switches it off. */
+async function mailAutoSummary(client) {
+  const flag = await repo.getFlag(client, MAIL_AUTO_SUMMARY);
+  return flag ? flag.is_enabled === true : true;
+}
+
+/** Change one switch, where the thing it switches runs. */
+const setFeature = (client, change) =>
+  (LIVE_SWITCHES.has(change.featureKey) ? onLedger(client, (c) => changeFeature(c, change)) : changeFeature(client, change));
+
+async function changeFeature(client, { featureKey, patch = {}, actor = {} }) {
   const before = await repo.getFlag(client, featureKey);
   if (!before) throw new AppError("NOT_FOUND", "Feature flag " + featureKey + " not found", 404);
   const fields = {};
   for (const k of ["is_enabled", "default_provider", "default_model", "est_cost_per_call_xaf", "description"]) if (patch[k] !== undefined) fields[k] = patch[k];
-  fields.last_changed_by = actor.user_id || null;
+  fields.last_changed_by = await resolveActorId(client, actor.user_id);
   fields.last_changed_at = new Date().toISOString();
   const row = await repo.setFlag(client, featureKey, fields);
   await emitEvent(client, { eventTypeKey: events.FEATURE_CHANGED, moduleKey: events.MODULE, entityRef: "ai_feature:" + featureKey, actorUserId: actor.user_id || null });
@@ -580,7 +605,7 @@ async function testVendor(client, vendor) {
 module.exports = {
   healthSummary,
   recentHealthEvents,
-  listFeatures, setFeature, testVendor,
+  listFeatures, setFeature, mailAutoSummary, testVendor,
   budgetStatus, setMonthlyCap, overview, alertAdmins, canUseFeature, isFeatureEnabled, tenantSwitchFor, recordUsage, listUsage, audioBudget,
   onLedger, monthOf, nativeToBase,
   listVendors, getVendor, setVendor, getVendorConfig,

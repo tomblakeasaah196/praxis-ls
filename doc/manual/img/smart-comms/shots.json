@@ -122,6 +122,13 @@
       "desktop"
     ]
   },
+  "sc-mail-all-unread": {
+    "spec": "892a3ed3e64cd24b",
+    "source": "a87e5b90a642036a",
+    "devices": [
+      "desktop"
+    ]
+  },
   "sc-mail-certified": {
     "spec": "4ed340d540aff162",
     "source": "fc2328558c5ad6e6",

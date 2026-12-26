@@ -192,6 +192,7 @@ export function ThreadRow({
   touchSelect = false,
   selecting = false,
   sort,
+  showMailbox = false,
 }: {
   thread: Thread;
   selected: boolean;
@@ -213,6 +214,8 @@ export function ThreadRow({
   selecting?: boolean;
   /** What the list is arranged by: it decides the name on the row. */
   sort?: MailArrange["sort"];
+  /** Say which of our addresses received it: the list holds several mailboxes (MLB-04). */
+  showMailbox?: boolean;
 }) {
   const unread = thread.unread_count > 0;
   const subject = thread.subject || tr("(no subject)");
@@ -396,6 +399,11 @@ export function ThreadRow({
               </span>
             )}
           </div>
+          {showMailbox && thread.mailbox_address && (
+            <div className="truncate text-xs text-muted-foreground">
+              {tv("To: {{name}}", { name: thread.mailbox_address })}
+            </div>
+          )}
         </button>
       </div>
     </li>
@@ -447,6 +455,7 @@ export function ThreadList({
   emptyHint,
   filter,
   sort,
+  showMailbox,
 }: {
   threads: Thread[];
   loading: boolean;
@@ -474,6 +483,8 @@ export function ThreadList({
   filter?: React.ReactNode;
   /** What the list is arranged by. */
   sort?: MailArrange["sort"];
+  /** The list holds more than one mailbox: each row names its own. */
+  showMailbox?: boolean;
 }) {
   const touchSelect = !useIsDesktop();
   /* Every bulk verb goes to POST /mail/threads/bulk, which is MOD-72 `edit`.
@@ -687,6 +698,7 @@ export function ThreadList({
             touchSelect={touchSelect}
             selecting={selected.size > 0}
             sort={sort}
+            showMailbox={showMailbox}
           />
         ))}
         {loading && <LoadingRow label={tr("Loading conversations…")} />}
