@@ -51,8 +51,8 @@ function paymentTerms(d, cfg) {
 /** The total, and under it what comes off and what is left, with the words beside the amount they write out. */
 function totals(d, money, cfg, offs, { left, label }) {
   const words = p.inWords(d.amount_in_words, d, money.ccy, cfg);
-  const off = p.leftBlock(offs, left, money, cfg, { label, words });
   const before = [{ label: L("Total HT", "Subtotal"), amount: money.subtotal }, ...money.vat];
+  const off = p.leftBlock(offs, left, money, cfg, { label, words, under: before.length });
   return [p.totalBlock(before, money, cfg, { words: off ? null : words }), off];
 }
 

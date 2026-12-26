@@ -148,7 +148,7 @@ const cashRequest = p.paper(REQUEST, (d, cfg) => {
     // Only once money has moved: before that it would say the total twice.
     Number(d.paid_total) > 0 ? s.summary([[L("Déjà décaissé", "Already Disbursed"), k.figure(d.paid_total, ccy, cfg)]], {
       label: inUnit(L("Reste à décaisser", "Balance to Disburse")), value: k.figure(d.balance, ccy, cfg),
-    }) : null,
+    }, { under: taxed ? 2 : 0 }) : null,
     payments(d, ccy, cfg),
     s.text(L("Remarques", "Remarks"), [
       { label: L("Objet", "Purpose"), typed: d.purpose },

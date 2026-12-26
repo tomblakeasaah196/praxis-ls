@@ -62,7 +62,7 @@ const statement = p.paper(TITLE, (d, cfg) => {
       [L("Écart", "Variance"), signed(t.variance)],
     ], { label: inUnit(L("Coût réel", "Actual Cost")), value: fig(t.actual_ttc) }),
     Number(t.returned) > 0 || Number(t.outstanding) > 0
-      ? s.summary([[L("Rendu", "Handed Back"), fig(t.returned)]], { label: inUnit(L("Reste à justifier", "Still to Account For")), value: fig(t.outstanding) }) : null,
+      ? s.summary([[L("Rendu", "Handed Back"), fig(t.returned)]], { label: inUnit(L("Reste à justifier", "Still to Account For")), value: fig(t.outstanding) }, { under: 3 }) : null,
     s.text(L("Ce que dit le dossier", "How the File Reads"), (d.findings || []).map((f) => ({ label: f.question, text: p.pick(f.answer, cfg) }))),
     s.text(L("Note", "Note"), [{ typed: d.note }]),
     p.signers([

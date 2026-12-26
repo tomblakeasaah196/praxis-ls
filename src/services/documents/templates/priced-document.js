@@ -125,15 +125,16 @@ const totalBlock = (rows, p, cfg, { label = L("Total TTC", "Total"), words = nul
 
 /**
  * What comes off the total and what is then paid, in one subtraction: `offs` =
- * [[label, amount]]. Null when nothing comes off.
+ * [[label, amount]]. Null when nothing comes off. `under`: the cells beside the
+ * total above it, so the two totals stand one under the other.
  */
-function leftBlock(offs, left, p, cfg, { label, words = null }) {
+function leftBlock(offs, left, p, cfg, { label, words = null, under = 0 }) {
   const list = offs.filter(([, amount]) => Number(amount) > 0);
   if (!list.length) return null;
   const off = takenOff(p.total, list.map(([, amount]) => amount), left, p.decimals);
   return s.summary(list.map(([name], i) => [name, less(off[i], p.ccy, cfg)]), {
     label: s.inCurrency(label, unitOf(p.ccy, cfg)), value: k.figure(left, p.ccy, cfg), words,
-  });
+  }, { under });
 }
 
 /**

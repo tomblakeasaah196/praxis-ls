@@ -280,19 +280,34 @@ const fitted = (value, pt, room) => {
 /**
  * The figures abreast, the last one tinted: `cells` = [[label, text]], `net` =
  * { label, value, words, note }. A figure too long for its cell is set smaller,
- * never wrapped.
+ * never wrapped, and a label that would wrap takes the room the others leave.
+ *
+ * `under`: how many cells the figures above this row have, when its last box
+ * goes on from theirs (the total, then what is left to pay): the two stand one
+ * under the other.
  */
-function summary(cells, net) {
+function summary(cells, net, { under = 0 } = {}) {
   const list = (cells || []).filter((c) => Array.isArray(c) && has(c[1]));
   const S = M.sum;
   const WIDE = 1.6;
-  const share = (width) => (width - 2 * PX) / (list.length + WIDE);
   const pad = 2 * S.padX;
+  /** The cells' widths at k = 1, then the last box's. */
+  const widths = (width, lang) => {
+    const all = width - 2 * PX;
+    const last = (all * WIDE) / (Math.max(list.length, under) + WIDE);
+    const even = (all - last) / list.length;
+    const needs = list.map(([key]) => widthMm(plain(key, lang), { pt: S.key, upper: true, spacing: 0.08 }) + pad + 0.8);
+    const long = needs.filter((need) => need > even);
+    const others = (all - last - long.reduce((n, need) => n + need, 0)) / (list.length - long.length);
+    const roomy = long.length > 0 && long.length < list.length && needs.every((need) => need > even || need <= others);
+    return { cells: needs.map((need) => (roomy ? (need > even ? need : others) : even)), last };
+  };
   return {
     kind: "summary",
     mm(kk, width, lang) {
-      const inner = share(width) * WIDE - pad * kk;
-      const small = Math.max(0, ...list.map(([key]) => lines(plain(key, lang), { mm: share(width) - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })))
+      const at = widths(width, lang);
+      const inner = at.last - pad * kk;
+      const small = Math.max(0, ...list.map(([key], i) => lines(plain(key, lang), { mm: at.cells[i] - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })))
         * line(S.key, S.lead) + S.gap + line(S.val, S.lead);
       const words = [net.words, net.note].filter(has).reduce((n, w) => n + S.gap + lines(w, { mm: inner, pt: S.words * kk }) * line(S.words, S.wordsLead), 0);
       const big = line(S.key, S.lead) + S.gap + line(S.net, S.lead) + words;
@@ -301,14 +316,15 @@ function summary(cells, net) {
     html({ width, lang }) {
       // Sized at k = 1: the cell's padding follows --k and its width does not,
       // so a figure that fits here fits at every tighter setting.
-      const room = share(width) - pad;
-      const cell = ([key, value]) => {
-        const pt = fitted(value, S.val, room);
+      const at = widths(width, lang);
+      const cell = ([key, value], i) => {
+        const pt = fitted(value, S.val, at.cells[i] - pad);
         return `<div><div class="k">${word(key, lang)}</div><div class="v"${pt < S.val ? ` style="font-size:${cpt(pt)}"` : ""}>${k.esc(fig(value))}</div></div>`;
       };
-      const big = fitted(net.value, S.net, share(width) * WIDE - pad - 0.7);
+      const big = fitted(net.value, S.net, at.last - pad - 0.7);
       const extra = [net.words, net.note].filter(has).map((w) => `<div class="w">${k.esc(w)}</div>`).join("");
-      return `<div class="s-sum" style="grid-template-columns:${list.length ? `repeat(${list.length},1fr) ` : ""}${WIDE}fr">${list.map(cell).join("")}`
+      const columns = [...at.cells, at.last].map((mm) => `${Math.round(mm * 100) / 100}fr`).join(" ");
+      return `<div class="s-sum" style="grid-template-columns:${columns}">${list.map(cell).join("")}`
         + `<div class="net"><div class="k">${word(net.label, lang)}</div><div class="v"${big < S.net ? ` style="font-size:${cpt(big)}"` : ""}>${k.esc(fig(net.value))}</div>${extra}</div></div>`;
     },
   };
