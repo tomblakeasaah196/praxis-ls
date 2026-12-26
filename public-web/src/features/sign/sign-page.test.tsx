@@ -149,6 +149,22 @@ describe("signing from the link", () => {
     expect(screen.queryByText(en.signed)).toBeNull();
   });
 
+  it("the link opened again after choosing paper says so, and online is one tap away", async () => {
+    stub({ [`GET ${BASE}`]: [[200, READ({ paper: true, menu: { cards: [STAMP, PAPER], default: "STAMP" } })]] });
+    open();
+    expect(await screen.findByText(en.paperChosen)).toBeTruthy();
+    expect(screen.getByRole("link", { name: L(en.paperOpen) }).getAttribute("href")).toBe(`${BASE}/print`);
+    fireEvent.click(screen.getByRole("button", { name: L(en.paperOnline) }));
+    expect(await screen.findByRole("button", { name: L(en.sendCode) })).toBeTruthy();
+  });
+
+  it("only paper is offered: no way to sign online is shown", async () => {
+    stub({ [`GET ${BASE}`]: [[200, READ({ paper: true, menu: { cards: [PAPER], default: "PRINT_SIGN" } })]] });
+    open();
+    expect(await screen.findByText(en.paperChosen)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: L(en.paperOnline) })).toBeNull();
+  });
+
   it("declines with a reason", async () => {
     const calls = stub({ [`GET ${BASE}`]: [[200, READ()], [200, READ({ state: "DECLINED" })]], [`POST ${BASE}/decline`]: [[200, { declined: true }]] });
     open();

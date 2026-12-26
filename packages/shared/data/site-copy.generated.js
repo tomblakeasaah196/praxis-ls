@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1339 keys in 40 sections.
+ * 1341 keys in 40 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1177,8 +1177,10 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.pages.more","sign","Pages · More","The rest of this document is in the PDF.","La suite de ce document est dans le PDF."],
   ["site.sign.pages.page","sign","Pages · Page","Document to sign, page {{n}} of {{total}}","Document à signer, page {{n}} sur {{total}}"],
   ["site.sign.paperBody","sign","Paper Body","Print this copy, sign it by hand, then send a scan or a photo of it back by replying to the email you received.","Imprimez cet exemplaire, signez-le à la main, puis renvoyez-en un scan ou une photo en répondant à l’e-mail reçu."],
+  ["site.sign.paperChosen","sign","Paper Chosen","You chose to sign on paper.","Vous avez choisi de signer sur papier."],
   ["site.sign.paperGet","sign","Paper Get","Get the Copy to Print","Obtenir l’exemplaire à imprimer"],
   ["site.sign.paperHint","sign","Paper Hint","You print the document, sign it by hand and send it back to the person who wrote to you.","Vous imprimez le document, le signez à la main et le renvoyez à la personne qui vous a écrit."],
+  ["site.sign.paperOnline","sign","Paper Online","Sign Online Instead","Signer plutôt en ligne"],
   ["site.sign.paperOpen","sign","Paper Open","Open the Copy to Print","Ouvrir l’exemplaire à imprimer"],
   ["site.sign.paperTitle","sign","Paper Title","Print, Sign and Send Back","Imprimer, signer et renvoyer"],
   ["site.sign.picture","sign","Picture","Use a Picture of My Signature","Utiliser une image de ma signature"],

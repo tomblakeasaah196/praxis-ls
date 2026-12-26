@@ -19,6 +19,8 @@ module.exports = {
   CERTIFICATE_ISSUED: "document_signature.certificate_issued",
   REMINDED: "document_signature.reminded",
   EXPIRED: "document_signature.expired",
+  // One of ours signed and somebody outside is next: told to whoever asked.
+  NEXT_LINK: "document_signature.next_link",
   // Reused from 10774 — a chain's signatures are signatures like any other.
   SIGNED: "document_signature.signed",
   AMENDED: "document_signature.amended",

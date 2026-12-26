@@ -38,6 +38,7 @@ const repo = require("../signature_request/signature_request.repo");
 const mail = require("../signature_request/signature_request.mail");
 const events = require("../signature_request/signature_request.events");
 const sigRepo = require("../document_signature/document_signature.repo");
+const wetRepo = require("../signature_wet/signature_wet.repo");
 const sharp = require("sharp");
 const { normalizeSignature, fromDataUrl } = require("../../../services/signatures/mark-normalize");
 
@@ -276,6 +277,8 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
     },
     as_requested: asRequested,
     menu,
+    // They chose to sign on paper, and that copy is not back: the page says so.
+    paper: state === "OPEN" && Boolean(await wetRepo.openJobForParty(client, party.party_id)),
     decline_reasons: declineReasons,
     otp: otp.present(challenge),
   };
@@ -485,6 +488,9 @@ async function complete(client, opts) {
   const { settled, row } = await atomically(client, async () => {
     const done = await repo.settleParty(client, party.party_id, "SIGNED");
     if (!done) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
+    // They had asked for a copy to sign by hand: nobody waits for it any more.
+    const copy = await wetRepo.openJobForParty(client, party.party_id);
+    if (copy) await wetRepo.transitionJob(client, copy.print_job_id, "VOIDED", ["ISSUED", "PRINTED"]);
     const signature = await sigRepo.insert(client, {
       entity_ref: request.entity_ref,
       doc_type: request.doc_type,
@@ -636,7 +642,6 @@ async function documentFor(client, { request, language = null, origin = null, en
  * Null until this person has chosen paper.
  */
 async function printCopy(client, { request, party, origin = null, env = "live" }) {
-  const wetRepo = require("../signature_wet/signature_wet.repo");
   if (!(await wetRepo.openJobForParty(client, party.party_id))) return null;
   await requestService.assertUnamended(client, request);
   const templateSvc = require("../../documents/template/template.service");

@@ -244,7 +244,7 @@ function SignView({ data, link, lang, onChanged }: { data: SignPayload; link: Si
   const { t } = useTranslation();
   const words = useDocumentPagesWords("site.sign");
   const side = React.useRef<HTMLElement>(null);
-  const [paper, setPaper] = React.useState(false);
+  const [paper, setPaper] = React.useState(Boolean(data.paper));
   const { branding } = useBranding();
   const { request, state } = data;
   const open = state === "OPEN" && !paper;
@@ -291,9 +291,14 @@ function SignView({ data, link, lang, onChanged }: { data: SignPayload; link: Si
         ) : paper ? (
           <Card padded className="grid gap-3">
             <h2 className="text-title font-semibold tracking-tight">{t("site.sign.paperTitle")}</h2>
+            {/* The link opened again: say what was decided, not only what is left to do. */}
+            {data.paper ? <p className="text-sm">{t("site.sign.paperChosen")}</p> : null}
             <p className="text-sm text-muted-foreground">{t("site.sign.paperBody")}</p>
-            <div>
+            <div className="flex flex-wrap gap-2">
               <ButtonLink href={printCopyUrl(link)} target="_blank" rel="noreferrer">{t("site.sign.paperOpen")}</ButtonLink>
+              {data.menu.cards.some((c) => c.assurance_level !== "WET") ? (
+                <Button variant="outline" onClick={() => setPaper(false)}>{t("site.sign.paperOnline")}</Button>
+              ) : null}
             </div>
           </Card>
         ) : (

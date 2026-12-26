@@ -31,6 +31,8 @@ export type SignPayload = {
   };
   signer: { full_name: string; party_role: string | null; email_masked: string };
   menu: { cards: SignWay[]; default: string | null };
+  /** They chose to sign on paper, and the signed copy is not back yet. */
+  paper?: boolean;
   decline_reasons: { reason_code: string; label: string }[];
   otp: { expires_at: string; resends_remaining: number; verified_at: string | null } | null;
 };
