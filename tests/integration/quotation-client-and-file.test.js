@@ -22,6 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { noBrowser } = require("./helpers/no-browser");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -57,7 +58,7 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       [OWNER, `client-file-${tag()}@revamp.test`],
     );
     jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "<test@praxis>" });
-    jest.spyOn(require("../../src/services/pdf.service"), "renderHtml").mockResolvedValue(Buffer.from("%PDF-1.4 test"));
+    noBrowser();
   });
 
   afterAll(async () => {

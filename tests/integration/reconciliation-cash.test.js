@@ -33,6 +33,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { noBrowser } = require("./helpers/no-browser");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -189,6 +190,7 @@ d("settling the cash of an operations file (real Postgres)", () => {
     // Approving is signing (28 Sep 2026): pinned by its own suite, as the chains are by theirs.
     jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
       .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
+    noBrowser();
     await raw.query("UPDATE workflow SET is_active = false");
 
     const { user_id: custodian } = await one(
@@ -240,6 +242,8 @@ d("settling the cash of an operations file (real Postgres)", () => {
     const settled = await settle(file, { [pass]: 8000 });
     expect(settled.status).toBe("SETTLED");
     expect(settled.totals.outstanding).toBe(0);
+    // Its statement is printed, filed and kept with this settlement.
+    expect(settled.settlements[0].statement_doc_id).toEqual(expect.any(String));
 
     expect((await balance(till.coa_code)) - tillBefore).toBe(8000);
     expect((await balance("6051")) - expenseBefore).toBe(22000);
