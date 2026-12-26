@@ -201,7 +201,7 @@ describe("what the dialog opens on", () => {
     await expect(paper().defaults(client(), { id: ID, may: true })).resolves.toMatchObject({
       to: "ama@client.test", language: "EN", languages: ["EN", "FR"], client_name: "A client",
       contacts: [{ name: "Ama Client", language: "EN" }, { email: "office@client.test", language: "FR" }],
-      subject: { EN: "Transit order, file F-1: signature required", FR: "Ordre de transit, dossier F-1 : signature requise" },
+      subject: { EN: "Transit order // Signature required", FR: "Ordre de transit // Signature requise" },
       sign_online: { available: true, reason: null },
     });
   });

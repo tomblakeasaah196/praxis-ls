@@ -15,6 +15,7 @@
  * is stored as null on both sides.
  */
 const { z } = require("zod");
+const { SUBJECT_STYLES } = require("../rules/paper-subject");
 
 /** The one default primary when a tenant has none (audit X-08). */
 const DEFAULT_PRIMARY = "#F5821F";
@@ -70,6 +71,8 @@ const appearance = z
     fontMono: text(300),
     radius: length,
     theme: z.enum(["dark", "light"]).nullable().optional(),
+    // How the subject of every email about a paper reads (LAN-04).
+    emailSubjectStyle: z.enum(SUBJECT_STYLES).nullable().optional(),
   })
   .catchall(scalar);
 

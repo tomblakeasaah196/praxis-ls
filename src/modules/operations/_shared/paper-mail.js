@@ -28,6 +28,7 @@ const { mailBrand } = require("../../../services/mail-brand");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { dateFmt } = require("../../../services/documents/templates/kit");
+const { paperSubjects: { paperSubject, numberedSubject } } = require("@praxis/shared");
 
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 const text = (v) => String(v ?? "").trim();
@@ -177,28 +178,14 @@ function covering({ docType, data, language, message = null, sign = null }) {
   };
 }
 
-/** The subject the dialog starts from: the paper, its number once it has one, the file, and whether we wait for them. */
-function subjectFor({ docType, status, number, dossierRef, language }) {
+/** The subject the dialog starts from: the paper, its number once it has one, and whether we wait for them (LAN-04). */
+function subjectFor({ docType, status, number, language, style = null }) {
   const lang = langOf(language);
-  const fr = lang === "fr";
-  const file = has(dossierRef) ? `, ${fr ? "dossier" : "file"} ${text(dossierRef)}` : "";
-  const wanted = awaitsSignature(docType, status) ? (fr ? " : signature requise" : ": signature required") : "";
-  return `${withNumber(titleOf(docType, lang), number)}${file}${wanted}`;
+  return paperSubject({ paper: titleOf(docType, lang), number, ask: awaitsSignature(docType, status) ? "SIGN" : null, language: lang, style });
 }
 
-/**
- * The subject as it leaves, naming the paper: a draft has no number until the
- * send gives it one, so the number takes its place after the title, else it
- * closes the line.
- */
-function numbered(subject, number, docType) {
-  const s = text(subject);
-  if (!has(number) || s.includes(text(number))) return s;
-  for (const title of Object.values(TITLES[docType] || {})) {
-    if (s === title || s.startsWith(`${title},`) || s.startsWith(`${title}:`) || s.startsWith(`${title} :`)) return `${title} ${text(number)}${s.slice(title.length)}`;
-  }
-  return `${s} (${text(number)})`;
-}
+/** The subject as it leaves, naming the paper: a draft has no number until the send gives it one. */
+const numbered = (subject, number, docType) => numberedSubject(subject, number, Object.values(TITLES[docType] || {}));
 
 /** The mail as it leaves: the tenant's look, the document's company, and the same words as plain text. */
 async function dressed(client, mail, { company = null } = {}) {

@@ -393,7 +393,8 @@ A change made after approval takes the approval away: send it for approval again
 
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
 
-1. Press **Send**. The subject names the quotation and the company; the quotation gets its number now.
+1. Press **Send**. The subject names the quotation, in the style your company picked; the quotation gets
+   its number now.
 2. Check the recipients and the message, then send. The client gets an email with your message, what the
    quotation is for, its total and how long it holds, the PDF, and a button to read and answer it. It
    leaves with your mail signature.

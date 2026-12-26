@@ -57,6 +57,7 @@ que Praxis imprime et aux e-mails qu'il envoie.
 | **Colours** (« Couleurs ») | Les couleurs de la marque : **Primary** (« Principal »), **Text on Primary** (« Texte sur la couleur principale »), **Secondary** (« Secondaire »), **Accent**, **Accent Deep** (« Accent foncé »), **Accent Glow** (« Accent lumineux »), **Info**, **Success** (« Succès »), **Warning** (« Avertissement ») et **Danger** |
 | **Logos & Favicon** (« Logos et favicon ») | **Logo**, **Alt Logo** (« Logo alternatif », affiché à la place du logo dans le thème sombre : la barre latérale, la page de connexion, le pied de page du site et le portail client) et **Favicon**, la petite image de l'onglet du navigateur |
 | **Typography & Shape** (« Typographie et forme ») | **Display Font** (« Police des titres »), **Body Font** (« Police du texte ») et **Mono Font** (« Police des chiffres et références »), et **Corner Radius** (« Arrondi des angles ») |
+| **Email Subjects** (« Objets des e-mails ») | La forme de l'objet des e-mails qui portent un document ou demandent une signature : **Slashes** (« Barres obliques »), **Sentence** (« Phrase ») ou **Action First** (« Action en premier »), chacune avec un exemple |
 | **Preview** (« Aperçu ») | Le rendu de vos choix ensemble, avant d'enregistrer |
 
 ### Modifier l'apparence de votre entreprise {#set-appearance-change needs="MOD-70 edit"}
@@ -77,6 +78,24 @@ que Praxis imprime et aux e-mails qu'il envoie.
 Les autres personnes voient la nouvelle apparence la prochaine fois qu'elles ouvrent l'application. Les
 documents imprimés à partir de ce moment portent le nouveau logo et la nouvelle couleur ; un document déjà
 émis garde l'apparence avec laquelle il a été imprimé.
+
+### Choisir la forme des objets d'e-mail {#set-appearance-subjects needs="MOD-70 edit"}
+
+1. Ouvrez [Settings & Admin · Appearance](/settings/appearance) et allez à **Email Subjects** (« Objets des e-mails »).
+2. Choisissez une forme. Chacune montre le même e-mail, écrit à sa façon :
+
+| Forme | Exemple |
+|---|---|
+| **Slashes** (« Barres obliques ») | Ordre de transit // ABC-TRO-2027-0001 // Signature requise |
+| **Sentence** (« Phrase ») | Ordre de transit ABC-TRO-2027-0001 : signature requise |
+| **Action First** (« Action en premier ») | [Signature requise] Ordre de transit ABC-TRO-2027-0001 |
+
+3. Appuyez sur **Save Changes** (« Enregistrer les modifications »).
+
+Une entreprise qui n'a pas choisi a **Slashes**. Le choix vaut pour tout le monde et pour les prochains
+e-mails : ordres de transit, bons de livraison, devis, demandes de signature avec leurs rappels et leurs
+codes, bulletins de paie et contrats de travail signés. L'objet est dans la langue du document. Quand une
+fenêtre vous laisse écrire l'objet avant l'envoi, elle s'ouvre sur celui-ci et vous pouvez le modifier.
 
 #### Messages que vous pouvez voir
 

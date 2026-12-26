@@ -432,7 +432,7 @@ Une modification faite après l'approbation retire l'approbation : renvoyez-le p
 
 ### Envoyer le devis {#sales-quotations-send needs="MOD-27 edit"}
 
-1. Appuyez sur **Send** (« Envoyer »). L'objet nomme le devis et la société ; le devis reçoit son numéro à ce
+1. Appuyez sur **Send** (« Envoyer »). L'objet nomme le devis, dans la forme choisie par votre entreprise ; le devis reçoit son numéro à ce
    moment.
 2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit un e-mail avec votre message,
    l'objet du devis, son total et sa durée de validité, le PDF et un bouton pour le consulter et y

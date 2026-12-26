@@ -31,6 +31,7 @@ const { capture, captureIfOurs } = require("../../../shared/observability/captur
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
+const { paperSubjects: { paperSubject } } = require("@praxis/shared");
 const paperLanguage = require("../../../services/documents/paper-language");
 
 const MONTHS = {
@@ -58,10 +59,13 @@ function compose({ lang, name, period, employer, link, brand = null }) {
   // "d'avril", "d'août", "d'octobre": French elides before a vowel.
   const ofMonth = /^[aeiou]/i.test(month) ? `d'${month}` : `de ${month}`;
   const first = firstNameOf(name);
-  const subject = fr ? `Votre bulletin de paie ${ofMonth}` : `Your payslip for ${month}`;
+  const subject = paperSubject({
+    paper: fr ? "Bulletin de paie" : "Payslip", number: month, ask: "CONFIRM_RECEIPT", language: fr ? "fr" : "en",
+    style: brand && brand.subjectStyle,
+  });
   const mail = {
     lang: fr ? "fr" : "en",
-    heading: subject,
+    heading: fr ? `Votre bulletin de paie ${ofMonth}` : `Your payslip for ${month}`,
     preheader: fr ? "Il est joint à ce message." : "It is attached to this message.",
     lead: [
       [fr ? "Bonjour" : "Hello", first].filter(Boolean).join(" ") + ",",

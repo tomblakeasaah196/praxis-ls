@@ -17,12 +17,13 @@
  */
 "use strict";
 
+const { paperSubjects: { subjectStyle, DEFAULT_SUBJECT_STYLE } } = require("@praxis/shared");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
 const requestContext = require("../config/request-context");
 
 const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
-const PRODUCT = { name: "Praxis LS", primary: null, onPrimary: null, logo: null };
+const PRODUCT = { name: "Praxis LS", primary: null, onPrimary: null, logo: null, subjectStyle: DEFAULT_SUBJECT_STYLE };
 
 /** The workspace origin of the tenant this request or job runs for, or null. */
 async function contextOrigin() {
@@ -45,7 +46,8 @@ async function contextOrigin() {
  * @param {object} client  any tenant connection (the read is pinned to live)
  * @param {object} [o]
  * @param {string} [o.origin]  where the reader opens the app, when the caller knows it
- * @returns {Promise<{name:string, primary:string|null, onPrimary:string|null, logo:string|null}>}
+ * @returns {Promise<{name:string, primary:string|null, onPrimary:string|null, logo:string|null, subjectStyle:string}>}
+ *   `subjectStyle`: how the subject of an email about a paper is written (LAN-04)
  */
 async function mailBrand(client, { origin = null } = {}) {
   let b = {};
@@ -65,6 +67,7 @@ async function mailBrand(client, { origin = null } = {}) {
     primary: HEX.test(String(b.primary || "")) ? b.primary : null,
     onPrimary: HEX.test(String(b.primaryForeground || "")) ? b.primaryForeground : null,
     logo: logo && /^https:\/\//.test(logo) ? logo : null,
+    subjectStyle: subjectStyle(b.emailSubjectStyle),
   };
 }
 

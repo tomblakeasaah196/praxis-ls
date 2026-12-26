@@ -28,8 +28,12 @@ const { dateFmt } = require("../../../services/documents/templates/kit");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { asLang } = require("../../mail/signature/language");
 const { formalGreeting } = require("../../../shared/text/greeting");
+const { paperSubjects: { paperSubject } } = require("@praxis/shared");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
+/** The subject, in the company's style (LAN-04): the paper, its number, what we ask. */
+const subjectOf = ({ doc, docNumber, ask, lang, brand }) =>
+  paperSubject({ paper: doc, number: docNumber, ask, language: lang, style: brand && brand.subjectStyle });
 /**
  * The mail as it leaves: the frame every system mail wears (mail-layout), in
  * the company's own look, and the same words as plain text. `brand` is
@@ -88,7 +92,7 @@ function signingLinkEmail({ party, request, url, tenantName, language, brand = n
   const message = String(request.message || "").trim();
   return dressed({
     lang,
-    subject: t({ fr: `Signature demandée : ${doc}`, en: `Signature requested: ${doc}` }, lang),
+    subject: subjectOf({ doc, docNumber, ask: "SIGN", lang, brand }),
     heading: t({ fr: "Un document à signer", en: "A document to sign" }, lang),
     preheader: [doc, who].filter(Boolean).join(", "),
     lead: [
@@ -232,7 +236,7 @@ function otpEmail({ party, request, code, tenantName, language, docNumber = null
   }
   return dressed({
     lang,
-    subject: t({ fr: `Votre code de signature : ${doc}`, en: `Your signing code: ${doc}` }, lang),
+    subject: subjectOf({ doc: type, docNumber, ask: "SIGNING_CODE", lang, brand }),
     heading: t({ fr: "Votre code de signature", en: "Your signing code" }, lang),
     preheader: doc,
     lead: [
@@ -286,7 +290,7 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   const who = tenantName || "";
   return dressed({
     lang,
-    subject: t({ fr: `Rappel : signature en attente (${doc})`, en: `Reminder: a signature is still outstanding (${doc})` }, lang),
+    subject: subjectOf({ doc, docNumber, ask: "SIGN_REMINDER", lang, brand }),
     heading: t({ fr: "Votre signature est attendue", en: "Your signature is still awaited" }, lang),
     preheader: [doc, who].filter(Boolean).join(", "),
     lead: [

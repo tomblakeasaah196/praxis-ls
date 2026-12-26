@@ -163,4 +163,28 @@ describe("AppearancePage", () => {
     expect(mockSave.mock.calls[0][0]).toMatchObject({ name: "Acme Freight", primary: "#112233", secondary: null });
     expect(await screen.findByText("Saved. Other people see it the next time they open the app.")).toBeInTheDocument();
   });
+
+  it("shows the three styles of email subject with an example, and saves the one picked (LAN-04)", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    for (const example of [
+      "Transit order // ABC-TRO-2027-0001 // Signature required",
+      "Transit order ABC-TRO-2027-0001: signature required",
+      "[Signature required] Transit order ABC-TRO-2027-0001",
+    ]) expect(screen.getByText(example)).toBeInTheDocument();
+    // Nobody has picked: slashes, and nothing to save.
+    expect(screen.getByRole("radio", { name: "Slashes" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: "Action First" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ emailSubjectStyle: "ACTION_FIRST" })));
+  });
+
+  it("shows the style to a reader who may not change it", () => {
+    state.canEdit = false;
+    state.branding = { ...state.branding, emailSubjectStyle: "SENTENCE" };
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Sentence" })).toBeChecked();
+    for (const r of screen.getAllByRole("radio", { name: /Slashes|Sentence|Action First/ })) expect(r).toBeDisabled();
+  });
 });

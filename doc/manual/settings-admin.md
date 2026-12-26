@@ -53,6 +53,7 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 | **Colours** | The brand colours: **Primary**, **Text on Primary**, **Secondary**, **Accent**, **Accent Deep**, **Accent Glow**, **Info**, **Success**, **Warning** and **Danger** |
 | **Logos & Favicon** | **Logo**, **Alt Logo** (shown instead of the logo in the dark theme: the sidebar, the sign-in page, the website footer and the client portal) and **Favicon**, the small picture in the browser tab |
 | **Typography & Shape** | **Display Font**, **Body Font** and **Mono Font**, and **Corner Radius** |
+| **Email Subjects** | How the subject reads on the emails that carry a paper or ask for a signature: **Slashes**, **Sentence** or **Action First**, each with an example |
 | **Preview** | How the choices look together, before you save |
 
 ### Change Your Company's Look {#set-appearance-change needs="MOD-70 edit"}
@@ -70,6 +71,24 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 
 Other people see the new look the next time they open the app. Documents printed from then on carry the
 new logo and colour; a document already issued keeps the look it was printed with.
+
+### Choose How Email Subjects Read {#set-appearance-subjects needs="MOD-70 edit"}
+
+1. Open [Settings & Admin · Appearance](/settings/appearance) and go to **Email Subjects**.
+2. Pick a style. Each shows the same email written its way:
+
+| Style | Example |
+|---|---|
+| **Slashes** | Transit order // ABC-TRO-2027-0001 // Signature required |
+| **Sentence** | Transit order ABC-TRO-2027-0001: signature required |
+| **Action First** | [Signature required] Transit order ABC-TRO-2027-0001 |
+
+3. Press **Save Changes**.
+
+A company that has not picked has **Slashes**. The choice is for everybody, and holds for the next emails:
+transit orders, delivery notes, quotations, signature requests with their reminders and codes, payslips
+and signed employment contracts. The subject is in the language of the paper. Where a window lets you
+write the subject before sending, it opens on this one and you can still change it.
 
 #### Messages You May See
 

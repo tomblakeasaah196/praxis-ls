@@ -46,6 +46,7 @@ const lineMoney = require("./rules/line-money");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
 const paperLanguages = require("./rules/paper-languages");
+const paperSubjects = require("./rules/paper-subject");
 const pwaDesign = require("./pwa-design");
 const countries = require("./data/countries");
 const currencies = require("./data/currencies");
@@ -198,6 +199,9 @@ exports.siteLanguages = siteLanguages;
 // (LAN-01). Shared because the API decides with it and every screen that offers
 // a language asks the same question before it draws the choice.
 exports.paperLanguages = paperLanguages;
+// The subject of every email about a paper, in the three styles a company picks
+// from (LAN-04).
+exports.paperSubjects = paperSubjects;
 // Canonical ISO country reference (code, name, phone, currency, per-jurisdiction
 // registration requirements) — the API, the seed and the client picker's source.
 /*

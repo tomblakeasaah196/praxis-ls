@@ -88,8 +88,8 @@ describe("the acknowledgement and the confirmation", () => {
   test("a website request is answered with what was asked, under its reference", () => {
     const en = words.acknowledged({ ...ASKED, language: "EN" });
     const fr = words.acknowledged({ ...ASKED, language: "FR" });
-    expect(en.subject).toBe("We received your request SQ-2026-0042");
-    expect(fr.subject).toBe("Nous avons bien reçu votre demande SQ-2026-0042");
+    expect(en.subject).toBe("Quotation request // SQ-2026-0042 // Received, thank you");
+    expect(fr.subject).toBe("Demande de devis // SQ-2026-0042 // Bien reçue, merci");
     expect(say(en)).toMatch(/Reference: SQ-2026-0042[\s\S]*Route: Shanghai → Douala[\s\S]*Goods: Spare parts/);
     expect(say(en)).not.toMatch(/Delivery|Bonjour|Merci/);
     expect(say(fr)).not.toMatch(/Dear|Thank you/);
@@ -100,7 +100,7 @@ describe("the acknowledgement and the confirmation", () => {
   test("an acceptance is confirmed with who signed, when, for how much, and what comes next", () => {
     const signed = { ...QUOTE, signedBy: "Marie Nguema", signedOn: "2026-12-22T15:00:00Z" };
     const en = words.accepted({ ...signed, language: "EN" });
-    expect(en.subject).toBe("Quotation QUO-2026-0184 accepted: thank you");
+    expect(en.subject).toBe("Quotation // QUO-2026-0184 // Accepted, thank you");
     expect(plain(say(en))).toMatch(/We have received your signed acceptance of quotation QUO-2026-0184\. The signed quotation is attached\.[\s\S]*Total: 4,284,973 XAF, VAT included\nSigned by: Marie Nguema, 22\/12\/2026[\s\S]*What happens next\n1\. /);
     // The PDF could not be made: the email still goes, and does not promise it.
     expect(say(words.accepted({ ...signed, language: "FR", attached: false }))).not.toMatch(/pièce jointe/);
