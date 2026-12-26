@@ -51,6 +51,7 @@ import { SendForSignatureModal, SignatureChainOnRecord, SignaturesOnRecord, Sign
 import { fetchDocumentPdf } from "@/lib/document-api";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
+import { printPdf } from "@/lib/pdf-print";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { AskDialog } from "./ask-dialog";
@@ -139,8 +140,7 @@ export function OrderActions({
     });
   const print = () =>
     void run("print", async () => {
-      const [pdf, { printPdf }] = await Promise.all([fetchDocumentPdf("TRANSIT_ORDER", id, null), import("@/components/pdf-pages")]);
-      await printPdf(pdf, order.ref || tr("Transit Order"));
+      await printPdf(await fetchDocumentPdf("TRANSIT_ORDER", id, null), order.ref || tr("Transit Order"));
     });
 
   const step = (label: string, onClick: () => void, more: { quiet?: boolean; loading?: boolean } = {}) => (
