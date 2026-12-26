@@ -129,7 +129,9 @@ Demandez à la société, en un seul e-mail, les documents dont sa fiche client 
 1. Ouvrez la fiche de la société et appuyez sur **Company Actions** (« Actions sur la société »).
 2. Appuyez sur **Request Documents** (« Demander les documents »). ![La liste de Request Documents](shot:sales-lead-documents)
 3. Cochez ce qu'il faut demander. Un document déjà **On File** (« Enregistré ») n'est pas coché.
-4. Choisissez la **Language** (« Langue ») de l'e-mail : celle de la société est choisie pour vous.
+4. Choisissez la **Language** (« Langue ») de l'e-mail : celle de la société est choisie pour vous. Elle
+   n'est pas demandée quand votre entreprise écrit à ses clients dans une seule langue
+   ([Document Templates](#set-templates)).
 5. Appuyez sur **Write Email** (« Rédiger un e-mail »). L'e-mail s'ouvre avec la liste. Relisez-le et
    envoyez-le.
 
@@ -407,7 +409,8 @@ espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la lang
 (« Délai de paiement (jours) ») reprend les conditions du client.
 
 **EN** et **FR**, en haut, fixent la langue dans laquelle le devis s'imprime. La langue ne change plus tant que le
-devis est en attente d'approbation, ni une fois qu'il est envoyé : le ⓘ à côté du bouton dit pourquoi.
+devis est en attente d'approbation, ni une fois qu'il est envoyé : le ⓘ à côté du bouton dit pourquoi. Le bouton n'apparaît pas quand les
+devis de votre entreprise sont dans une seule langue ([Document Templates](#set-templates)).
 
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 

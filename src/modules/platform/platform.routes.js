@@ -135,6 +135,9 @@ router.post("/tenants/:slug/go-live", requireCap("tenants.write"), c.goLive);
 router.patch("/tenants/:slug/plan", requireCap("tenants.write"), validate("plan"), c.setPlan);
 router.patch("/tenants/:slug/capacity", requireCap("tenants.write"), validate("capacity"), c.setCapacity);
 router.patch("/tenants/:slug/sandbox", requireCap("tenants.write"), validate("sandbox"), c.setSandbox);
+// The languages the company's papers may be in, per family of papers (LAN-01).
+router.get("/tenants/:slug/languages", requireCap("tenants.read"), c.languages);
+router.put("/tenants/:slug/languages", requireCap("tenants.write"), validate("languages"), c.setLanguages);
 // Additional hosts for a tenant. The host travels in the BODY on both routes,
 // not the path: a hostname is full of dots and would have to be encoded into a
 // path parameter, and a half-encoded one is a 404 nobody can read.

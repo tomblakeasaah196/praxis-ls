@@ -7,6 +7,7 @@ const repo = require("./hr_contract.repo");
 const events = require("./hr_contract.events");
 const employeeService = require("../../master/employees/employees.service");
 const numbering = require("../../../services/documents/numbering.service");
+const paperLanguage = require("../../../services/documents/paper-language");
 
 // Contract lifecycle: DRAFT → ISSUED → SIGNED → ENDED. A signed or ended
 // contract is terminal for forward flow (ENDED only reachable from SIGNED).
@@ -180,6 +181,8 @@ module.exports = {
       input.probation_ends_on = probationEnd(input.effective_on, { months: input.probation_months, days: input.probation_days });
     }
 
+    const only = await paperLanguage.fixed(client, "EMPLOYMENT_CONTRACT");
+    if (only) input.language = only;
     if (!input.language) {
       const entityId = input.entity_id || (input.employee_id ? (await repo.employeeFacts(client, input.employee_id) || {}).entity_id : null);
       const ent = await repo.entityFacts(client, entityId || null);
@@ -250,6 +253,8 @@ module.exports = {
         );
       }
     }
+
+    if (patch.language && patch.language !== before.language) await paperLanguage.assertAllowed(client, "EMPLOYMENT_CONTRACT", patch.language);
 
     // Kept in step with the dates whichever route sets them, at any status:
     // recording a probation on an already signed contract is precisely the

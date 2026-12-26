@@ -6,7 +6,7 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const { lineMoney, rounding: { round, percentOf } } = require("@praxis/shared");
+const { lineMoney, paperLanguages, rounding: { round, percentOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
@@ -18,6 +18,7 @@ const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
 const { renderCached } = require("../../../services/pdf-cache");
 const brandLogo = require("../../../services/brand-logo.service");
+const paperLanguage = require("../../../services/documents/paper-language");
 const emailSvc = require("../../../services/email.service");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
@@ -256,6 +257,12 @@ async function savedConfig(client, docType, entityId) {
 /**
  * The language ONE render comes out in — always a single language, never both.
  *
+ * What the company allows comes first (LAN-01, owner decision D6): when the
+ * admin console allows one language for this paper's family, that is the
+ * language, and only a record written in its own (`recordLanguageFor`) keeps
+ * it. `allowed` is services/documents/paper-language.js's answer. With both
+ * allowed, or none given, the order below decides, as it always has.
+ *
  * Resolution order, and it is deliberately short:
  *   1. what the operator picked at print time (`language`, from the request)
  *   2. what the tenant configured for this doc type in the Document Studio
@@ -285,9 +292,11 @@ async function savedConfig(client, docType, entityId) {
  */
 const DOC_DEFAULT_LANGUAGE = { COSTING: "en" };
 
-function resolveDocLanguage(picked, saved, entityDefault, docType = null, recordLanguage = null, readerLanguage = null) {
+function resolveDocLanguage(picked, saved, entityDefault, docType = null, recordLanguage = null, readerLanguage = null, allowed = null) {
   return (
     asLang(recordLanguage)
+    // One language allowed for this family of papers (LAN-01): nobody chooses.
+    || paperLanguages.onlyLanguage(allowed)
     || asLang(picked)
     || (docType && DOC_DEFAULT_LANGUAGE[docType])
     || asLang(readerLanguage)
@@ -408,7 +417,7 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   // The Studio previews what it has not saved yet: its language choice ranks
   // where the saved one will, so a record's own language still wins (E2E-71).
   const studio = { ...saved, ...(asLang(override && override.language) ? { language: override.language } : {}) };
-  const picked = resolveDocLanguage(language, studio, entityDefault, docType, recordLanguage, readerLanguage);
+  const picked = resolveDocLanguage(language, studio, entityDefault, docType, recordLanguage, readerLanguage, await paperLanguage.allowed(client, docType));
   const { entity, brand } = await resolveEntity(client, entityId, { language: sheetLanguage || picked });
   const fromEntity = entityLetterheadCfg(entity);
   // `language` is forced onto the merged cfg (rather than spread conditionally

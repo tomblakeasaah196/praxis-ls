@@ -716,6 +716,20 @@ describe("the language switch in the header", () => {
     expect(writes(`/quotations/${ID}`)[0].body).toEqual({ language: "FR" });
   });
 
+  const ENGLISH_ONLY = { "/document-templates/languages": { types: { QUOTATION: ["en"] }, families: {} } };
+
+  it("is not there when the company's quotations are in one language (LAN-01)", async () => {
+    editorAt(quotation(), ENGLISH_ONLY);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await waitFor(() => expect(screen.queryByRole("radiogroup", { name: "Language" })).toBeNull());
+  });
+
+  it("stays on a draft begun in the other one, so it can be moved", async () => {
+    editorAt(quotation({ language: "FR" }), ENGLISH_ONLY);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await waitFor(() => expect(segment("EN")).toBeEnabled());
+  });
+
   it.each([
     ["sent", { status: "SENT", sent_at: "2026-11-10T09:00:00Z" }, undefined, "The language is fixed once the quotation is sent."],
     ["invoiced", { status: "CONVERTED", sent_at: "2026-11-10T09:00:00Z" }, undefined, "The language is fixed once the quotation is sent."],

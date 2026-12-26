@@ -35,6 +35,22 @@ function shell(title, bodyHtml) {
     bodyHtml + "</body></html>";
 }
 
+/**
+ * A label of the two control documents below. They were written with French and
+ * English side by side, and still are where the company allows both; where it
+ * allows one for its internal papers (LAN-01), only that one is printed.
+ */
+const labels = (language) => {
+  const one = language === "fr" || language === "en";
+  return (fr, en) => (one ? (language === "fr" ? fr : en) : `${fr} / ${en}`);
+};
+
+/** The title, and under it the other language's when both are printed. */
+const heading = (language, fr, en, number) => {
+  const under = [language ? "" : en, number ? esc(number) : ""].filter(Boolean).join(" · ");
+  return "<h1>" + (language === "en" ? en : fr) + "</h1>" + (under ? "<p class=\"muted\">" + under + "</p>" : "");
+};
+
 /** Final-invoice document. `data`: { doc_number, entity, client, lines[], totals, verify }. */
 function buildInvoiceHtml(data) {
   const rows = (data.lines || []).map((l) =>
@@ -70,9 +86,11 @@ function buildInvoiceHtml(data) {
  * carries no signature block.
  *
  * `data`: { doc_number, entity, account, period, currency, balances{}, outstanding{},
- *           prepared_by, approved_by, approved_at, status, verify }
+ *           prepared_by, approved_by, approved_at, status, verify,
+ *           language: "fr" | "en" | null for both }
  */
 function buildReconciliationHtml(data) {
+  const say = labels(data.language);
   const b = data.balances || {};
   const o = data.outstanding || {};
   const money = (n) => Number(n || 0).toLocaleString("fr-FR") + " " + esc(data.currency || "XAF");
@@ -91,38 +109,39 @@ function buildReconciliationHtml(data) {
   const gap = Number(b.unexplained_difference || 0);
 
   const body =
-    (approved ? "" : "<div class=\"draft\">BROUILLON / DRAFT — non approuvé, ne pas classer</div>") +
-    "<h1>État de rapprochement bancaire</h1>" +
-    "<p class=\"muted\">Bank reconciliation statement" + (data.doc_number ? " · " + esc(data.doc_number) : "") + "</p>" +
+    (approved ? "" : "<div class=\"draft\">" + (data.language
+      ? say("BROUILLON, non approuvé, ne pas classer", "DRAFT, not approved, do not file")
+      : "BROUILLON / DRAFT — non approuvé, ne pas classer") + "</div>") +
+    heading(data.language, "État de rapprochement bancaire", "Bank reconciliation statement", data.doc_number) +
     "<table class=\"head\"><tbody>" +
-    "<tr><td>Entité / Entity</td><td>" + esc(data.entity || "") + "</td></tr>" +
-    "<tr><td>Compte / Account</td><td>" + esc(data.account || "") + "</td></tr>" +
-    "<tr><td>Période / Period</td><td>" + esc(data.period || "") + "</td></tr>" +
+    "<tr><td>" + say("Entité", "Entity") + "</td><td>" + esc(data.entity || "") + "</td></tr>" +
+    "<tr><td>" + say("Compte", "Account") + "</td><td>" + esc(data.account || "") + "</td></tr>" +
+    "<tr><td>" + say("Période", "Period") + "</td><td>" + esc(data.period || "") + "</td></tr>" +
     "</tbody></table>" +
 
     "<table><tbody>" +
-    "<tr class=\"tot\"><td colspan=\"2\">Solde comptable / Balance per our ledger</td>" +
+    "<tr class=\"tot\"><td colspan=\"2\">" + say("Solde comptable", "Balance per our ledger") + "</td>" +
       "<td class=\"num\">" + money(b.ledger_balance) + "</td></tr>" +
-    section("Dépôts en transit / Deposits in transit", o.deposits_in_transit, "+ ", b.deposits_in_transit) +
-    section("Chèques non présentés / Unpresented payments", o.outstanding_payments, "− ", b.outstanding_payments) +
-    section("Crédits non comptabilisés / Unrecorded credits", o.unrecorded_credits, "+ ", b.unrecorded_credits) +
-    section("Débits non comptabilisés / Unrecorded debits", o.unrecorded_debits, "− ", b.unrecorded_debits) +
-    "<tr class=\"tot\"><td colspan=\"2\">Solde relevé / Balance per the statement</td>" +
+    section(say("Dépôts en transit", "Deposits in transit"), o.deposits_in_transit, "+ ", b.deposits_in_transit) +
+    section(say("Chèques non présentés", "Unpresented payments"), o.outstanding_payments, "− ", b.outstanding_payments) +
+    section(say("Crédits non comptabilisés", "Unrecorded credits"), o.unrecorded_credits, "+ ", b.unrecorded_credits) +
+    section(say("Débits non comptabilisés", "Unrecorded debits"), o.unrecorded_debits, "− ", b.unrecorded_debits) +
+    "<tr class=\"tot\"><td colspan=\"2\">" + say("Solde relevé", "Balance per the statement") + "</td>" +
       "<td class=\"num\">" + money(b.statement_balance) + "</td></tr>" +
-    "<tr class=\"" + (gap === 0 ? "tot" : "tot bad") + "\"><td colspan=\"2\">Écart inexpliqué / Unexplained difference</td>" +
+    "<tr class=\"" + (gap === 0 ? "tot" : "tot bad") + "\"><td colspan=\"2\">" + say("Écart inexpliqué", "Unexplained difference") + "</td>" +
       "<td class=\"num\">" + money(gap) + "</td></tr>" +
     "</tbody></table>" +
 
     (approved
       ? "<table class=\"sign\"><tbody><tr>" +
-        "<td>Établi par / Prepared by<br><br>" + esc(data.prepared_by || "") + "</td>" +
-        "<td>Approuvé par / Approved by<br><br>" + esc(data.approved_by || "") +
+        "<td>" + say("Établi par", "Prepared by") + "<br><br>" + esc(data.prepared_by || "") + "</td>" +
+        "<td>" + say("Approuvé par", "Approved by") + "<br><br>" + esc(data.approved_by || "") +
         (data.approved_at ? "<br><span class=\"muted\">" + esc(data.approved_at) + "</span>" : "") + "</td>" +
         "</tr></tbody></table>"
       : "") +
-    (data.verify ? "<p class=\"muted\">Vérification / Verify: " + esc(data.verify) + "</p>" : "");
+    (data.verify ? "<p class=\"muted\">" + say("Vérification", "Verify") + ": " + esc(data.verify) + "</p>" : "");
 
-  return shell("Rapprochement " + (data.doc_number || ""), body);
+  return shell((data.language === "en" ? "Bank reconciliation " : "Rapprochement ") + (data.doc_number || ""), body);
 }
 
 /**
@@ -135,9 +154,10 @@ function buildReconciliationHtml(data) {
  *
  * `data`: { doc_number, entity, account, counted_on, currency, denominations[],
  *           counted_total, ledger_balance, difference, variance_reason,
- *           custodian, witness, attested_at, verify }
+ *           custodian, witness, attested_at, verify, language: as above }
  */
 function buildCashCountHtml(data) {
+  const say = labels(data.language);
   const money = (n) => Number(n || 0).toLocaleString("fr-FR") + " " + esc(data.currency || "XAF");
   const rows = (data.denominations || [])
     .filter((d) => Number(d.qty) > 0)
@@ -147,36 +167,35 @@ function buildCashCountHtml(data) {
   const diff = Number(data.difference || 0);
 
   const body =
-    "<h1>Procès-verbal de comptage de caisse</h1>" +
-    "<p class=\"muted\">Cash count sheet" + (data.doc_number ? " · " + esc(data.doc_number) : "") + "</p>" +
+    heading(data.language, "Procès-verbal de comptage de caisse", "Cash count sheet", data.doc_number) +
     "<table class=\"head\"><tbody>" +
-    "<tr><td>Entité / Entity</td><td>" + esc(data.entity || "") + "</td></tr>" +
-    "<tr><td>Caisse / Account</td><td>" + esc(data.account || "") + "</td></tr>" +
-    "<tr><td>Date du comptage / Counted on</td><td>" + esc(data.counted_on || "") + "</td></tr>" +
+    "<tr><td>" + say("Entité", "Entity") + "</td><td>" + esc(data.entity || "") + "</td></tr>" +
+    "<tr><td>" + say("Caisse", "Account") + "</td><td>" + esc(data.account || "") + "</td></tr>" +
+    "<tr><td>" + say("Date du comptage", "Counted on") + "</td><td>" + esc(data.counted_on || "") + "</td></tr>" +
     "</tbody></table>" +
 
-    "<table><thead><tr><th class=\"num\">Coupure / Denomination</th><th class=\"num\">Quantité</th>" +
-      "<th class=\"num\">Montant</th></tr></thead><tbody>" +
+    "<table><thead><tr><th class=\"num\">" + say("Coupure", "Denomination") + "</th><th class=\"num\">" + (data.language ? say("Quantité", "Quantity") : "Quantité") + "</th>" +
+      "<th class=\"num\">" + (data.language ? say("Montant", "Amount") : "Montant") + "</th></tr></thead><tbody>" +
     (rows || "<tr><td colspan=\"3\">—</td></tr>") +
-    "<tr class=\"tot\"><td colspan=\"2\">Total compté / Counted total</td>" +
+    "<tr class=\"tot\"><td colspan=\"2\">" + say("Total compté", "Counted total") + "</td>" +
       "<td class=\"num\">" + money(data.counted_total) + "</td></tr>" +
-    "<tr><td colspan=\"2\">Solde comptable / Ledger balance</td>" +
+    "<tr><td colspan=\"2\">" + say("Solde comptable", "Ledger balance") + "</td>" +
       "<td class=\"num\">" + money(data.ledger_balance) + "</td></tr>" +
-    "<tr class=\"" + (diff === 0 ? "tot" : "tot bad") + "\"><td colspan=\"2\">Écart / Difference</td>" +
+    "<tr class=\"" + (diff === 0 ? "tot" : "tot bad") + "\"><td colspan=\"2\">" + say("Écart", "Difference") + "</td>" +
       "<td class=\"num\">" + money(diff) + "</td></tr>" +
     "</tbody></table>" +
     (diff !== 0
-      ? "<p><strong>Explication de l'écart / Variance explanation:</strong><br>" + esc(data.variance_reason || "") + "</p>"
+      ? "<p><strong>" + say("Explication de l'écart", "Variance explanation") + ":</strong><br>" + esc(data.variance_reason || "") + "</p>"
       : "") +
 
     "<table class=\"sign\"><tbody><tr>" +
-    "<td>Caissier / Custodian<br><br>" + esc(data.custodian || "") +
+    "<td>" + say("Caissier", "Custodian") + "<br><br>" + esc(data.custodian || "") +
       (data.attested_at ? "<br><span class=\"muted\">" + esc(data.attested_at) + "</span>" : "") + "</td>" +
-    "<td>Témoin / Witness<br><br>" + esc(data.witness || "—") + "</td>" +
+    "<td>" + say("Témoin", "Witness") + "<br><br>" + esc(data.witness || "—") + "</td>" +
     "</tr></tbody></table>" +
-    (data.verify ? "<p class=\"muted\">Vérification / Verify: " + esc(data.verify) + "</p>" : "");
+    (data.verify ? "<p class=\"muted\">" + say("Vérification", "Verify") + ": " + esc(data.verify) + "</p>" : "");
 
-  return shell("Comptage de caisse " + (data.doc_number || ""), body);
+  return shell((data.language === "en" ? "Cash count " : "Comptage de caisse ") + (data.doc_number || ""), body);
 }
 
 module.exports = { buildInvoiceHtml, buildReconciliationHtml, buildCashCountHtml, shell, xaf, esc };

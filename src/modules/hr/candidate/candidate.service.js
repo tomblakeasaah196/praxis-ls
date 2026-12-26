@@ -44,6 +44,7 @@ const { tellNote } = require("../../../shared/notifications/notify-note");
 const { guarded } = require("../../../shared/notifications/record-label");
 const ownTitles = require("../../dashboard/workspace/own-titles");
 const careersLink = require("../careers/careers.link");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { contentTypeForPath } = require("../../vault/document_vault/document_vault.mime");
 
 const MODULE = "MOD-11";
@@ -792,6 +793,10 @@ async function documentPreview(client, { id, documentId, ...opts }) {
 
 const hashToken = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
 
+/** The language a candidate is written to in: the one picked, unless the company allows its staff papers only one. */
+const writesIn = async (client, picked) =>
+  (await paperLanguage.fixedInFamily(client, "STAFF")) || (picked === "fr" ? "fr" : "en");
+
 /**
  * Mint a checklist link. The token is returned ONCE, in this response, inside
  * the upload URL the composer puts in the email; only its hash is stored.
@@ -808,7 +813,7 @@ async function createRequest(client, { id, input, actor = {}, scopeIds = null })
     applicant_id: id,
     token_hash: hashToken(token),
     message: input.message || null,
-    language: input.language === "fr" ? "fr" : "en",
+    language: await writesIn(client, input.language),
     due_on: dueOn,
     expires_at: expiresAt,
     created_by: actorId(actor),
@@ -1003,10 +1008,11 @@ async function resetTemplate(client, { key, language, actor = {} }) {
  * object `createRequest` just returned (it carries the one-time upload
  * URL, which exists nowhere else).
  */
-async function renderTemplate(client, { id, key, language = "en", interviewId = null, request = null, actor = {}, scopeIds = null, timeZone }) {
+async function renderTemplate(client, { id, key, language: asked = "en", interviewId = null, request = null, actor = {}, scopeIds = null, timeZone }) {
   const applicant = await must(client, id, { scopeIds });
+  const language = await writesIn(client, asked);
   const stored = await repo.listTemplates(client);
-  const t = templates.resolve(stored, key, language === "fr" ? "fr" : "en");
+  const t = templates.resolve(stored, key, language);
   if (!t) throw new AppError("NOT_FOUND", "No such template", 404);
   // An invitation opened from the Mail tab names no interview. It still means
   // the one that is booked, so it is filled from the next scheduled one; with
@@ -1017,13 +1023,13 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
   const company = await repo.companyName(client, applicant.vacancy_id);
   const body = templates.withoutGaps(t, { applicant, request });
   const values = templates.fieldValues({
-    applicant, company, sender: nameOf(actor), interview, request, lang: language === "fr" ? "fr" : "en", timeZone,
+    applicant, company, sender: nameOf(actor), interview, request, lang: language, timeZone,
   });
   return {
     to: applicant.email || null,
     subject: templates.fill(body.subject, values, { plain: true }),
     body_html: templates.fill(body.body_html, values),
-    language: language === "fr" ? "fr" : "en",
+    language,
     // Which booked interview an invitation describes, so sending it marks THAT
     // one "Invite Sent". Null for every other template, whatever was passed.
     interview_id: key === "interview_invite" && interview ? interview.candidate_interview_id : null,

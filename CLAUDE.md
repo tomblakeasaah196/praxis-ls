@@ -13,6 +13,7 @@ Praxis LS is a white-label, multi-tenant logistics and OHADA-accounting ERP: eve
 - No em dash or double dash in anything a tenant reads, templates and exports included · `check:dashes` · [FRONTEND_GUIDE §3.18]
 - Whoever adds a text adds its French in the same change: `tr()` where it is written, the pair with `npm run check:french -- --add` · `check:french` · [TRANSLATION_GUIDE]
 - Dates a person reads are day-first; ISO stays on the wire · `check:dates` · [FRONTEND_GUIDE §3.12]
+- A new kind of paper has its family (official, staff, business, internal) in `documents/templates/families.js`: ask the owner which · `check:families` · [BUILD_CONVENTIONS §8.6]
 - Generated files are regenerated, never hand-edited: `node scripts/generate-api-docs.js` · `generate-api-docs --check`
 
 **Backend** (`src/`, `scripts/`, `tests/`)

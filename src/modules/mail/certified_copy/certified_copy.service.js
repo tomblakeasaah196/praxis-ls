@@ -38,6 +38,7 @@ const { stampedAt } = require("../../../services/signatures/seal-view");
 const vault = require("../../vault/document_vault/document_vault.service");
 const template = require("../../../services/documents/templates/mail-copy");
 const pdf = require("../../../services/pdf.service");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { MAX_EMAILS } = require("@praxis/shared").mailCopy;
 const { MAX_UPLOAD_BYTES } = require("../../../shared/http/upload.middleware");
 const decorative = require("../mail/decorative");
@@ -136,7 +137,7 @@ async function request(client, { thread, messageIds, language, actor }) {
     verify_code: tokens.mintVerifyCode(),
     email_thread_id: thread.email_thread_id,
     subject: thread.subject,
-    language,
+    language: (await paperLanguage.fixed(client, DOC_TYPE)) || language,
   });
   return shape(row);
 }

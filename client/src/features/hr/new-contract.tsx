@@ -11,6 +11,7 @@ import * as React from "react";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { useEmployeeSearch } from "@/lib/employee-search";
 import { dateFmt } from "@/lib/format";
 import { EmployeeSelect } from "@/components/employee-select";
@@ -50,6 +51,8 @@ export function NewContractForm({
     amends_contract_id: "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  // One language for the company's contracts: the draft is written in it (LAN-01).
+  const { only } = usePaperLanguage("EMPLOYMENT_CONTRACT");
   const amending = f.kind === "AMENDMENT";
 
   const theirs = useResource(
@@ -140,18 +143,20 @@ export function NewContractForm({
               ))}
             </Select>
           </Field>
-          <Field
-            label={tr("Language")}
-            about={tr(
-              "The language the contract is written in. The clauses are stored in it, so the choice is about the text, not about printing.",
-            )}
-          >
-            <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
-              <option value="">{tr("Company Default")}</option>
-              <option value="en">English</option>
-              <option value="fr">{tr("Français")}</option>
-            </Select>
-          </Field>
+          {!only && (
+            <Field
+              label={tr("Language")}
+              about={tr(
+                "The language the contract is written in. The clauses are stored in it, so the choice is about the text, not about printing.",
+              )}
+            >
+              <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
+                <option value="">{tr("Company Default")}</option>
+                <option value="en">English</option>
+                <option value="fr">{tr("Français")}</option>
+              </Select>
+            </Field>
+          )}
         </div>
         {amending && (
           <Field label={tr("Contract to Amend")} required>

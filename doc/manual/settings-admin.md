@@ -331,7 +331,7 @@ reports. You set it once for all your companies, and change it for one company w
 | **Entity** | **All entities (default)**, or one of your companies. Its letterhead, Document Prefix and bank details print on the preview |
 | **Preview** | **Sample data**, or one of your own documents of that type, to see it with real figures |
 | **Brand** | **Accent Colour** |
-| **Language** | **Français** or **English**, or **Entity default** to use the company's own language. A document prints in one language |
+| **Language** | **Français** or **English**, or **Entity default** to use the company's own language. A document prints in one language. It is not there when your company writes that kind of document in one language only |
 | **Paper** | **A4** or **Letter**, and the **Margin** in millimetres |
 | **Show Logo** | Whether the logo prints |
 | **Sections** | **Notes**, **Bank Details**, **Terms & Conditions**, **Signature Block** and **Verify QR Line** |
@@ -339,6 +339,12 @@ reports. You set it once for all your companies, and change it for one company w
 | **Company Seal** | Kept on [My Signature](/workspace/my-signature), with who may apply it. **Open My Signature** goes there |
 
 Dates on every document print day first, such as `27/07/2026`.
+
+> **Note:** The Praxis team can set your company's papers to English only, French only or both, for each
+> family of papers: official, staff, business and internal. With one language, every paper of that family
+> is written in it, whichever client or employee it is for, and so are the email that carries it and the
+> page where it is signed. No screen asks for a language then. A quotation or a contract already written in
+> the other language keeps its own. To change it, ask from [Support & Feedback](/support).
 
 ### Shape a Document {#set-templates-change needs="MOD-70 edit"}
 

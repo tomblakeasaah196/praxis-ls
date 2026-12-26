@@ -534,7 +534,8 @@ votre étude de crédit.
    ajoutez les adresses et envoyez.
 
 **Copy Link** (« Copier le lien ») copie le lien pour le coller ailleurs. La société peut toujours changer la
-langue de la fiche elle-même. La même fiche s'ouvre depuis le lien d'ouverture de compte de votre site web
+langue de la fiche elle-même, sauf si vos documents commerciaux sont dans une seule langue : la fiche, son
+e-mail et sa page sont alors dans cette langue, et aucune n'est demandée. La même fiche s'ouvre depuis le lien d'ouverture de compte de votre site web
 et de la page de connexion du portail client.
 
 ### Changer ce que la fiche demande {#mdp-account-opening-edit needs="MOD-03 edit"}

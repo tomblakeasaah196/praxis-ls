@@ -1321,6 +1321,18 @@ export declare namespace siteLanguages {
   function withoutUnofferedLanguage<T>(payload: T, input: Input): T;
 }
 
+/** The four families of papers and the languages a company allows for each (LAN-01). */
+export declare namespace paperLanguages {
+  type Lang = "en" | "fr";
+  type Family = "OFFICIAL" | "STAFF" | "BUSINESS" | "INTERNAL";
+  const PAPER_FAMILIES: readonly Family[];
+  const PAPER_LANGUAGES: readonly Lang[];
+  /** What is allowed, in a fixed order; nothing usable means both. */
+  function allowedLanguages(value: unknown): Lang[];
+  /** The one language when only one is allowed, else null. */
+  function onlyLanguage(value: unknown): Lang | null;
+}
+
 /**
  * "Clean Up and Send" in a chat: what the composer sends to be corrected, and
  * which messages the button is offered on.

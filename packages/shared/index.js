@@ -45,6 +45,7 @@ const rounding = require("./rules/rounding");
 const lineMoney = require("./rules/line-money");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
+const paperLanguages = require("./rules/paper-languages");
 const pwaDesign = require("./pwa-design");
 const countries = require("./data/countries");
 const currencies = require("./data/currencies");
@@ -193,6 +194,10 @@ exports.coverage = coverage;
 // only by default, French opt-in. Shared because the API refuses a bilingual
 // field without it and every website settings screen marks the same field.
 exports.siteLanguages = siteLanguages;
+// The four families of papers and the languages a company may print them in
+// (LAN-01). Shared because the API decides with it and every screen that offers
+// a language asks the same question before it draws the choice.
+exports.paperLanguages = paperLanguages;
 // Canonical ISO country reference (code, name, phone, currency, per-jurisdiction
 // registration requirements) — the API, the seed and the client picker's source.
 /*

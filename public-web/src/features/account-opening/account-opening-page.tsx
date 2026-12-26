@@ -60,7 +60,8 @@ function Wizard(props: WizardProps) {
 const LANGS: AoLang[] = ["en", "fr", "de"];
 const LANG_KEY = "praxis.ao.lang";
 
-function useApplicantLanguage(fallback: AoLang | null): [AoLang, (l: AoLang) => void] {
+/** `offered` is what the company writes in: with one language, that is the page's, and there is nothing to choose. */
+function useApplicantLanguage(fallback: AoLang | null, offered: AoLang[] = LANGS): [AoLang, (l: AoLang) => void] {
   const [lang, setLangState] = React.useState<AoLang>(() => {
     try {
       const saved = sessionStorage.getItem(LANG_KEY);
@@ -78,11 +79,11 @@ function useApplicantLanguage(fallback: AoLang | null): [AoLang, (l: AoLang) => 
       /* @silent:fallback private mode: the choice holds for this page only */
     }
   }, []);
-  return [lang, set];
+  return [offered.length === 1 ? offered[0] : lang, set];
 }
 
-/** The header every page here shares: the brand, the three languages, and the paper form. */
-function Header({ lang, setLang, w, blankHref }: { lang: AoLang; setLang: (l: AoLang) => void; w: Words; blankHref?: string | null }) {
+/** The header every page here shares: the brand, the languages offered, and the paper form. */
+function Header({ lang, setLang, languages = LANGS, w, blankHref }: { lang: AoLang; setLang: (l: AoLang) => void; languages?: AoLang[]; w: Words; blankHref?: string | null }) {
   const { branding } = useBranding();
   return (
     <header className="no-print border-b border-border bg-background/90 backdrop-blur">
@@ -98,20 +99,22 @@ function Header({ lang, setLang, w, blankHref }: { lang: AoLang; setLang: (l: Ao
           )}
         </Link>
         <div className="flex items-center gap-2">
-          <div role="group" aria-label={w("langSwitch")} className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5">
-            {LANGS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={lang === l}
-                data-on={lang === l}
-                onClick={() => setLang(l)}
-                className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold uppercase data-[on=true]:bg-accent"
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          {languages.length > 1 && (
+            <div role="group" aria-label={w("langSwitch")} className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5">
+              {languages.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={lang === l}
+                  data-on={lang === l}
+                  onClick={() => setLang(l)}
+                  className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold uppercase data-[on=true]:bg-accent"
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
           {blankHref ? (
             <ButtonLink href={blankHref} size="sm" variant="outline" className="hidden items-center gap-2 whitespace-nowrap sm:inline-flex">
               <DownloadIcon size={15} />
@@ -148,9 +151,10 @@ function Loading() {
 /* ── /open-account ─────────────────────────────────────────────────────── */
 
 export function AccountOpeningIndex() {
-  const [lang, setLang] = useApplicantLanguage(null);
-  const w = useWords(lang);
   const [forms, setForms] = React.useState<OpenForm[] | null>(null);
+  const languages = forms?.[0]?.languages;
+  const [lang, setLang] = useApplicantLanguage(null, languages);
+  const w = useWords(lang);
   const [error, setError] = React.useState<string | null>(null);
   useDocumentMeta({ title: w("chooseTitle") });
   React.useEffect(() => {
@@ -164,7 +168,7 @@ export function AccountOpeningIndex() {
   }, [w]);
   if (forms && forms.length === 1) return <Navigate to={p(`/open-account/${encodeURIComponent(forms[0].token)}`)} replace />;
   return (
-    <Shell header={<Header lang={lang} setLang={setLang} w={w} />}>
+    <Shell header={<Header lang={lang} setLang={setLang} languages={languages} w={w} />}>
       <div className="grid gap-6">
         <div>
           <p className="eyebrow">{w("cta")}</p>
@@ -233,7 +237,7 @@ export function AccountOpeningPage() {
   const navigate = useNavigate();
   const [state, setState] = React.useState<{ kind: "loading" } | { kind: "ok"; config: AoConfig } | { kind: "gone" } | { kind: "error"; message: string }>({ kind: "loading" });
   const config = state.kind === "ok" ? state.config : null;
-  const [lang, setLang] = useApplicantLanguage(config ? config.company.default_language : null);
+  const [lang, setLang] = useApplicantLanguage(config ? config.company.default_language : null, config?.languages);
   const w = useWords(lang);
   useDocumentMeta({ title: config ? `${w("title")} · ${config.company.name}` : w("title") });
 
@@ -253,7 +257,7 @@ export function AccountOpeningPage() {
 
   const blank = config ? blankFormUrl(token, lang) : null;
   return (
-    <Shell header={<Header lang={lang} setLang={setLang} w={w} blankHref={blank} />}>
+    <Shell header={<Header lang={lang} setLang={setLang} languages={config?.languages} w={w} blankHref={blank} />}>
       {state.kind === "loading" ? (
         <Loading />
       ) : state.kind === "error" ? (
@@ -326,7 +330,7 @@ export function ApplicationStatusPage() {
   const [editing, setEditing] = React.useState(false);
   const [nonce, setNonce] = React.useState(0);
   const v = state.kind === "ok" ? state.v : null;
-  const [lang, setLang] = useApplicantLanguage(v ? v.language : null);
+  const [lang, setLang] = useApplicantLanguage(v ? v.language : null, v?.languages);
   const w = useWords(lang);
   const justSigned = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("signed") === "1";
   useDocumentMeta({ title: v ? `${w("status.title")} ${v.reference}` : w("status.title") });
@@ -351,7 +355,7 @@ export function ApplicationStatusPage() {
   }, [token, nonce]);
 
   return (
-    <Shell header={<Header lang={lang} setLang={setLang} w={w} />}>
+    <Shell header={<Header lang={lang} setLang={setLang} languages={v?.languages} w={w} />}>
       {state.kind === "loading" ? (
         <Loading />
       ) : state.kind === "error" ? (
