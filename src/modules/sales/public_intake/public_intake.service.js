@@ -187,15 +187,20 @@ async function storeDocuments(client, data) {
  * A request through a WEBSITE SERVICE (14640): the quote engine, run here on
  * the visitor's answers against the tenant's own members and routing rules.
  * The browser ran the same engine to draw the questions; nothing it says about
- * the outcome is read. Returns the fields the request is stored with.
+ * the outcome is read. Returns the fields the request is stored with (`fields`).
  *
  * An answer outside the choices offered, or a question left unanswered, is a
  * 422 naming it: a stale tab or a hand-made body, never something to guess at.
  * "Desk review" is not an error: it is a request with no service type yet,
  * filed under the website service's name with the reason recorded.
+ *
+ * The client portal sends the same form through here (POR-01); `everyActive`
+ * lets a signed-in client ask for an active service the website does not offer.
+ * `asked` is what the form asked by (the service's card and its enquiry shape),
+ * so the portal checks the same fields.
  */
-async function routeWebsiteQuote(client, data) {
-  const found = await websiteService.evaluateFor(client, data.website_service_id, data.quote_answers || {});
+async function routeQuote(client, data, { everyActive = false } = {}) {
+  const found = await websiteService.evaluateFor(client, data.website_service_id, data.quote_answers || {}, { everyActive });
   if (!found) {
     throw new AppError("SERVICE_TYPE_INVALID", "Choose one of the services on offer", 422, {
       website_service_id: ["not a service on offer"],
@@ -211,20 +216,21 @@ async function routeWebsiteQuote(client, data) {
       [`quote_answers.${r.next}`]: ["required"],
     });
   }
-  return {
+  const fields = {
     service_type_id: r.service_type_id || undefined,
     hinterland_direction: r.hinterland_direction || undefined,
     incoterm: r.incoterm,
     // The display copy the desk reads while no type is chosen yet.
     service_category: r.service_type_id ? undefined : found.name,
-    website_service_id: found.service.id,
+    website_service_id: found.listed ? found.service.id : null,
     trade_direction: r.direction,
     incoterm_source: r.incoterm_source,
     service_scope: r.scope,
     quote_routing: {
       engine: 1,
-      website_service_name: found.name,
-      website_service_name_fr: found.name_fr,
+      // A service the website does not offer came through no website service.
+      website_service_name: found.listed ? found.name : null,
+      website_service_name_fr: found.listed ? found.name_fr : null,
       // Which card it came through, for a request the desk gives a type later:
       // it says whether its two ends are seaports or airports (rules/quote-ports.js).
       card: found.service.card || null,
@@ -236,6 +242,7 @@ async function routeWebsiteQuote(client, data) {
       answers: r.answers,
     },
   };
+  return { fields, asked: { card: found.service.card || null, enquiry_shape: found.enquiry_shape } };
 }
 
 /**
@@ -266,11 +273,16 @@ async function websiteEntityId(client, data) {
   }
 }
 
-// `language`: the website's language as the visitor read it (EN or FR), kept
-// on the request so the acknowledgement is written in it (E2E-16).
+/** The language the form was read in (EN or FR), kept on the request so what is written back is in it (E2E-16). */
+async function keepLanguage(client, quoteRequestId, language) {
+  const lang = String(language || "").toUpperCase().slice(0, 2);
+  if (lang !== "EN" && lang !== "FR") return;
+  await client.query("UPDATE quote_request SET requester_language = $2 WHERE quote_request_id = $1", [quoteRequestId, lang]);
+}
+
 async function submitQuote(client, data, { language = null } = {}) {
   // 14640: a website service names no type; the engine chooses it.
-  const routed = data.website_service_id ? await routeWebsiteQuote(client, data) : null;
+  const routed = data.website_service_id ? (await routeQuote(client, data)).fields : null;
   if (routed) data = { ...data, ...routed, quote_answers: undefined };
   const entityId = await websiteEntityId(client, data);
 
@@ -326,10 +338,7 @@ async function submitQuote(client, data, { language = null } = {}) {
         documents: { docs: documents, fromRef: INTAKE_REF },
       },
     });
-    const lang = String(language || "").toUpperCase().slice(0, 2);
-    if (lang === "EN" || lang === "FR") {
-      await client.query("UPDATE quote_request SET requester_language = $2 WHERE quote_request_id = $1", [request.quote_request_id, lang]);
-    }
+    await keepLanguage(client, request.quote_request_id, language);
     return receipt(request);
   });
 }
@@ -378,7 +387,7 @@ async function submitContact(client, data, { source = "WEBSITE", afterCommit = n
 const submitMessage = (client, data, opts = {}) => submitContact(client, data, { ...opts, source: "WEBSITE_MESSAGE" });
 
 module.exports = {
-  websiteEntityId,
+  websiteEntityId, routeQuote, keepLanguage,
   submitQuote, submitContact, submitMessage, receipt,
   // Exported for the tests, which assert the two failure asymmetries directly:
   // a place that cannot be resolved must not cost the enquiry, and a file the

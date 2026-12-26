@@ -778,9 +778,9 @@ const CASES = {
     ],
     PROSE: [
       "otherServicesHint", "hinterlandINTOHint", "hinterlandOUT_OFHint", "errFlow",
-      "errHinterland", "docsWhy", "docsRequired", "docsOptional", "docsWas",
+      "errHinterland", "docsWhy", "docsOptional", "docsWas",
       "docsPreparing", "docsSending", "docsComplete", "docsRemove", "docsTooBig",
-      "docsTooMany", "docsTotalTooBig", "docsUnreadable", "errDocs",
+      "docsTooMany", "docsTotalTooBig", "docsUnreadable", "errDocsFailed",
       "stepHintTerms", "cargoHintAIR", "projectCargoHintAIR", "cargoHintOther",
       "engineDirectionIMPORTHint",
       "engineDirectionEXPORTHint",

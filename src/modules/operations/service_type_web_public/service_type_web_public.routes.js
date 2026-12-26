@@ -37,7 +37,6 @@ const { publishedMonth } = require("../../../shared/date/published-month");
 const repo = require("../service_type_web/service_type_web.repo");
 const { siteLanguages } = require("@praxis/shared");
 const siteSwitches = require("../../site/site_settings/site_switches");
-const { serviceScope, incoterms, quoteEngine } = require("@praxis/shared");
 const grouping = require("./service_type_web_public.service");
 const websiteService = require("../service_type_web/website-service");
 
@@ -97,76 +96,14 @@ router.get("/", limit, asyncHandler(async (req, res) => {
   });
   const generic = quote.rules.filter((r) => !r.website_service_id);
   const grouped = grouping.groupServices(rows, (row) => {
-    const descriptor = quote.descriptors.get(String(row.service_type_id));
-    const own = quote.rules.filter((r) => r.website_service_id && String(r.website_service_id) === String(row.service_type_id));
-    // Whether the wizard has questions to put for this service at all (a
-    // direction, the Incoterm, two types to choose between). Decided by the
-    // engine here so the website can lay out its steps before it loads it.
-    const asks = !quoteEngine.evaluate(descriptor, {}, [...generic, ...own]).complete;
     return {
-      service_type_id: row.service_type_id,
+      // Its name, what the quote form asks for it and the quote engine's view of
+      // it. `mode` is the glyph the rest of the site draws with; the service
+      // KEY is deliberately not sent (it is an internal identifier).
+      ...websiteService.formCard(row, quote),
       slug_fr: row.slug_fr,
       slug_en: row.slug_en,
-      // The website's name for the service ("Sea Freight") where one is set,
-      // else the service type's own (14640).
-      name_fr: row.web_name_fr || row.name_fr,
-      name_en: row.web_name_en || row.name_en,
       is_featured: row.is_featured === true,
-      quote: {
-        card: descriptor.card,
-        asks,
-        members: descriptor.members.map((m) => ({
-          service_type_id: m.id,
-          name_en: m.name_en,
-          name_fr: m.name_fr,
-          flow: m.flow,
-          incoterms: m.incoterms,
-        })),
-        // Every rule that applies to this service: the generic set, then its
-        // own (an own rule wins for its cell). Sent whole so the website needs
-        // no code of its own to assemble them; its first paint has no room.
-        rules: [...generic, ...own],
-      },
-      /* The transport mode, in the glyph vocabulary the tracking page uses
-         (storage is WAREHOUSE). Since 14300 it is the service's own
-         `transport_mode` column, falling back to the key's reading — the same
-         ladder `_shared/service-mode.js` applies.
- 
-         It ships on the card because the quote wizard's first question — "how
-         is it moving?" — was a hardcoded list of four options in the browser,
-         which is a taxonomy the tenant does not own asked in front of a
-         taxonomy they do. With the mode on the row the form can build that
-         question FROM the published services and set it from whichever one the
-         visitor picks, instead of asking twice and hoping the answers agree.
- 
-         The KEY itself is deliberately not sent: it is an internal identifier
-         (`SEA_FREIGHT_IMPORT`) that appears on operations paperwork, and a
-         public page has no use for it beyond the one fact this field already
-         carries. */
-      mode: serviceScope.glyphOf(serviceScope.modeOf({ transport_mode: row.transport_mode, key: row.service_key })),
-      /* The quote wizard's two taps (meeting 6, PR 2): the CARD this service
-         sits on — its own `transport_mode` (14300), which the tenant can
-         correct in Service types, falling back to the key's reading — and the
-         FLOW inside the card, from its territory (null: shown by name). `mode`
-         above is the same fact in the glyph vocabulary the rest of the site
-         draws with, so a corrected card moves the icon too. */
-      card: serviceScope.modeOf({ transport_mode: row.transport_mode, key: row.service_key }),
-      flow: serviceScope.flowOf(row.territory),
-      /* The Incoterms this service is quoted on (owner decision Q3), with
-         their names — the website does not import @praxis/shared, so the
-         list arrives ready to draw. "Not sure" is the wizard's own answer. */
-      incoterms: incoterms.describe(row.incoterms || []),
-      /* What the quote form must ask for this service (migration 12774).
- 
-         Separate from `mode` on purpose, and the distinction is the whole point:
-         the mode is DERIVED from a key and decides a glyph and a pair of route
-         labels, where being wrong costs an icon. This is AUTHORED by the tenant
-         and decides which fields a stranger is made to fill before the form will
-         let them talk to anybody — which is not a thing to guess from a string.
- 
-         `ROUTE` when the column is somehow absent, matching its own default: a
-         payload without it must behave like every build before it existed. */
-      enquiry_shape: row.enquiry_shape || "ROUTE",
       short_description_fr: row.short_description_fr,
       short_description_en: row.short_description_en,
       claim_fr: row.claim_fr,

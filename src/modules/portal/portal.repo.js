@@ -382,6 +382,31 @@ async function insertClientMessage(client, { clientId, dossierId = null, directi
 
 // ── Self-service quoting (PRD §11.1, migration 10705) ────────────────────────
 
+/**
+ * What we know of a signed-in client for the quote form (POR-01): their
+ * company, their name on its contact list, and a phone. The phone is the one
+ * they last sent a request with, else their contact's, else the company's.
+ */
+async function quoteRequester(client, { clientId, email }) {
+  const { rows } = await client.query(
+    `SELECT cm.name AS company, cc.name AS contact_name,
+            COALESCE(
+              (SELECT NULLIF(q.requester_phone, '') FROM quote_request q
+                WHERE q.client_id = cm.client_id AND q.intake_channel = 'PORTAL'
+                  AND lower(q.requester_email) = lower($2) AND q.requester_phone <> ''
+                ORDER BY q.created_at DESC LIMIT 1),
+              NULLIF(cc.phone, ''), NULLIF(cm.phone, '')) AS phone
+       FROM client_master cm
+       LEFT JOIN LATERAL (
+         SELECT c.name, c.phone FROM client_contact c
+          WHERE c.client_id = cm.client_id AND c.is_active AND lower(c.email::text) = lower($2)
+          ORDER BY c.is_primary DESC, c.created_at LIMIT 1) cc ON true
+      WHERE cm.client_id = $1`,
+    [clientId, email],
+  );
+  return rows[0] || null;
+}
+
 async function clientQuoteRequests(client, clientId) {
   const { rows } = await client.query(
     `SELECT q.quote_request_id, q.public_ref, q.stage, q.service_category, q.service_type,
@@ -389,7 +414,6 @@ async function clientQuoteRequests(client, clientId) {
             st.name_en AS service_name_en, st.name_fr AS service_name_fr,
             st.transport_mode AS service_mode, st.key AS service_key, st.territory AS service_territory,
             q.origin_location, q.destination_location, q.collection_location, q.delivery_location,
-            q.origin_place_id, q.destination_place_id, q.collection_place_id, q.delivery_place_id,
             q.warehouse_location, q.warehouse_duration,
             q.incoterm, q.estimated_weight, q.package_sizes, q.volume_cbm, q.cargo_description, q.created_at,
             (SELECT COUNT(*)::int FROM quote_request_attachment a WHERE a.quote_request_id = q.quote_request_id) AS documents
@@ -501,4 +525,5 @@ module.exports = {
   portalSetting, savePortalSetting,
   clientGrants, clientGrant, liveClientGrantFor, updateClientGrant, carryPersonOver, updateAuditorGrant, auditorGrant, revokeClientGrant,
   clientMessages, insertClientMessage, clientQuoteRequests,
+  quoteRequester,
 };

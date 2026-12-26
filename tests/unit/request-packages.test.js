@@ -54,7 +54,7 @@ describe("how a person reads them", () => {
 
 describe("what the two forms may send", () => {
   const web = { requester_name: "A. Client", requester_email: "a@client-example.test", website_service_id: "8d480c96-d730-49bd-a2c9-d40588719e24" };
-  const portal = { service_type_id: "8d480c96-d730-49bd-a2c9-d40588719e24", origin_location: "Shanghai", destination_location: "Douala", documents: [{ doc_id: "8d480c96-d730-49bd-a2c9-d40588719e24", document_kind: "PROFORMA" }] };
+  const portal = { website_service_id: "8d480c96-d730-49bd-a2c9-d40588719e24", origin_location: "Shanghai", destination_location: "Douala", documents: [{ doc_id: "8d480c96-d730-49bd-a2c9-d40588719e24", document_kind: "PROFORMA" }] };
   const errorsOf = (schema, body) => {
     const r = schema.safeParse(body);
     return r.success ? null : r.error.flatten().fieldErrors;
