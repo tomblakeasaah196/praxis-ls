@@ -887,13 +887,21 @@ export type CallCapabilities = {
   settings_admin: boolean;
   /** May run Settings → Calls → Test Calls (MOD-64 Test right, PR-7). */
   can_test?: boolean;
+  /** The design of the call screen: one for the whole company. */
+  call_screen?: CallScreen;
 };
+/** Route: both people and the line between them. Portrait: the other person, large. */
+export type CallScreen = "route" | "portrait";
 export const fetchCallCapabilities = () => tenant<CallCapabilities>(`/smartcomm/calls/capabilities`);
 
 /** One outside company that receives call data (PR-6, audit G2). */
 export type CallProcessor = { vendor: string; role: string; name: string; country: string };
 export type CallProcessing = {
   recording_enabled: boolean;
+  /** The companies are named to a settings admin only; for anyone else the
+   *  three lists are empty and `outside_services` says whether there are any. */
+  named: boolean;
+  outside_services: boolean;
   transcription: CallProcessor[];
   summary: CallProcessor[];
   network: CallProcessor[];
@@ -901,6 +909,9 @@ export type CallProcessing = {
   relay_configured: boolean;
 };
 export const fetchCallProcessing = () => tenant<CallProcessing>(`/smartcomm/calls/processing`);
+/** Choose the call screen's design for everyone in the company (MOD-70 edit). */
+export const saveCallScreen = (design: CallScreen) =>
+  tenant<{ design: CallScreen }>(`/smartcomm/calls/screen`, { method: "PUT", body: { design } });
 
 /**
  * The company's stored call settings, read under Calls (MOD-64V view) rather

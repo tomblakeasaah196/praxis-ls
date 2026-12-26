@@ -825,6 +825,21 @@ export class CallEngine {
     }
   }
 
+  /**
+   * Who is speaking, for the movement around their photo. From getStats()
+   * rather than an analyser: a second AudioContext on a live call can move a
+   * phone's sound from the earpiece to the speaker. Never throws.
+   */
+  async voiceLevels(): Promise<VoiceLevels> {
+    try {
+      const levels = readVoiceLevels(await this.pc?.getStats?.());
+      return this.localMuted ? { ...levels, me: 0 } : levels;
+    } catch {
+      /* @silent:parse — no reading means no movement. */
+      return { me: 0, peer: 0 };
+    }
+  }
+
   /** The quality sampler: jitter, RTT and loss from getStats(). Never throws. */
   private startStats() {
     if (this.statsTimer || !this.pc?.getStats) return;
@@ -1077,6 +1092,28 @@ export function readStats(report: unknown): QualitySample {
   }
 
   return { state: qualityFor({ rttMs, jitterMs, lossPct }), rttMs, jitterMs, lossPct };
+}
+
+/** How loud each side is right now, 0 to 1, as the browser measures it. */
+export type VoiceLevels = { me: number; peer: number };
+
+/**
+ * Both sides' loudness from one getStats() report: `media-source` is this
+ * microphone, `inbound-rtp` is what arrives. A browser that reports neither
+ * gives two zeros, and the call screen is simply still.
+ */
+export function readVoiceLevels(report: unknown): VoiceLevels {
+  const out: VoiceLevels = { me: 0, peer: 0 };
+  const any = report as { forEach?: (cb: (v: unknown) => void) => void } | null;
+  any?.forEach?.((v) => {
+    const e = v as Record<string, unknown>;
+    if (String(e.kind || "audio") !== "audio") return;
+    const level = Number(e.audioLevel);
+    if (!Number.isFinite(level)) return;
+    if (e.type === "media-source") out.me = Math.max(out.me, level);
+    else if (e.type === "inbound-rtp") out.peer = Math.max(out.peer, level);
+  });
+  return out;
 }
 
 /** The mic, once. The constraints are the baseline (guide §4.3): a call on

@@ -27,6 +27,7 @@ const { logger } = require("../../config/logger");
 const clock = require("./smartcomm.call.clock");
 const presence = require("./smartcomm.presence");
 const signals = require("./smartcomm.call.signals");
+const { CALL_SCREENS } = require("./smartcomm.call.vocab");
 
 const cref = (id) => "comms_call:" + id;
 
@@ -198,6 +199,33 @@ async function companySettings(client) {
   const out = { call_recording: null, call_noise_suppression: null, call_privacy: null };
   for (const row of rows) if (row.key in out) out[row.key] = row.value ?? null;
   return out;
+}
+
+/**
+ * The design of the call screen, one for the whole company (owner,
+ * 26/12/2026): `comms.call_screen {"design": "route" | "portrait"}`. No row is
+ * the default, and so is a row this version does not know: how a call looks
+ * must never be the reason a call cannot be shown.
+ */
+async function callScreen(client) {
+  try {
+    const { rows } = await client.query(
+      "SELECT value ->> 'design' AS design FROM setting WHERE section = 'comms' AND key = 'call_screen'",
+    );
+    const design = rows[0] && rows[0].design;
+    return CALL_SCREENS.includes(design) ? design : CALL_SCREENS[0];
+  } catch (err) {
+    logger.warn({ err }, "call: could not read the call screen setting — using the default");
+    return CALL_SCREENS[0];
+  }
+}
+
+/** Stored through the settings service, so it is versioned and audited there. */
+async function setCallScreen(client, { design, actor }) {
+  await require("../security/setting/setting.service").put(client, {
+    section: "comms", key: "call_screen", value: { design }, actor,
+  });
+  return { design };
 }
 
 async function assertMember(client, groupId, userId) {
@@ -1122,8 +1150,13 @@ async function turnFor(client, { id, actor }) {
  * actually receive this tenant's call data, read from the configured vendors
  * rather than hard-coded. Order is the pipeline's (owner decisions O1, O2):
  * transcription Groq, then Google (Gemini) when Groq fails; summaries Google
- * (Gemini), then DeepSeek as the last resort. A vendor with neither an active
+ * (Gemini), then Claude as the last resort. A vendor with neither an active
  * platform credential nor an environment key is left out: it receives nothing.
+ *
+ * `named` is for a settings admin. Anyone else learns whether outside services
+ * are used, and not which (owner, 26/12/2026): the names belong on the settings
+ * page, not in front of every person who picks up the phone. Withheld here
+ * rather than on the screen, so the answer itself does not carry them.
  */
 const PROCESSORS = Object.freeze({
   groq: { name: "Groq", country: "United States" },
@@ -1143,22 +1176,26 @@ async function vendorConfigured(vendor) {
   return !!envKey;
 }
 
-async function processingDisclosure(client) {
+async function processingDisclosure(client, { named = false } = {}) {
   const pick = async (vendor, role) => ((await vendorConfigured(vendor)) ? [{ vendor, role, ...PROCESSORS[vendor] }] : []);
   const { usesGoogleStun, turnConfigured } = require("./smartcomm.turn.service");
   const relay = await require("../../services/platform/runtime-config.service").turn();
+  const transcription = [...(await pick("groq", "first")), ...(await pick("gemini", "when_first_fails"))];
+  const summary = [...(await pick("gemini", "first")), ...(await pick("anthropic", "last_resort"))];
   return {
     recording_enabled: await recordingEnabled(client),
+    named,
+    outside_services: transcription.length > 0 || summary.length > 0,
     // Whether a relay of the company's own exists at all. Settings → Calls
     // reads it to stop "Relay-only calls" being switched on into a
     // deployment that has no relay, where the switch keeps its promise by
     // connecting no calls at all (audit C13).
     relay_configured: turnConfigured(relay),
-    transcription: [...(await pick("groq", "first")), ...(await pick("gemini", "when_first_fails"))],
-    summary: [...(await pick("gemini", "first")), ...(await pick("anthropic", "last_resort"))],
+    transcription: named ? transcription : [],
+    summary: named ? summary : [],
     // Connection set-up only (no audio): Google's STUN sees the callers'
     // network addresses when no relay of the company's own is configured.
-    network: usesGoogleStun(relay) ? [{ vendor: "google_stun", role: "connection_setup", name: "Google (STUN)", country: "United States" }] : [],
+    network: named && usesGoogleStun(relay) ? [{ vendor: "google_stun", role: "connection_setup", name: "Google (STUN)", country: "United States" }] : [],
   };
 }
 
@@ -1229,6 +1266,8 @@ module.exports = {
   recordingEnabled,
   recordingForCall,
   processingDisclosure,
+  callScreen,
+  setCallScreen,
   // PR-3.
   callSettings,
   settingsFor,

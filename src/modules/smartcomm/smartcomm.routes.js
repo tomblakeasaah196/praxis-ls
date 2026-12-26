@@ -307,7 +307,8 @@ router.post("/diagnostics/runs/:id/finish", test, callsOn, c.diagFinish);
 router.get("/calls/ringing", callView, callsOn, c.listRingingCalls);
 router.post("/calls/test-ring", callView, callsOn, testRingLimiter, v.callTestRing, c.testRing);
 // PR-6 (audit G2): who receives this tenant's call data, from the configured
-// vendors. Read by the consent line on the ring and Settings → Calls.
+// vendors. Read by Settings → Calls. The companies are named to a settings
+// admin only (owner, 26/12/2026).
 router.get("/calls/processing", callView, callsOn, c.callProcessing);
 // PR-6 (audit F10): what this person's app may offer — calls on, may dial,
 // recording on, settings admin. Not behind `callsOn`: its answer IS whether
@@ -318,6 +319,10 @@ router.get("/calls/capabilities", callView, c.callCapabilities);
 // roles saw the shipped defaults presented as their company's. Writes stay on
 // `/settings` under MOD-70 edit.
 router.get("/calls/company-settings", callView, c.callCompanySettings);
+// Which design the call screen has, for everyone in the company (owner,
+// 26/12/2026). Its own write, not `/settings`: calls are LIVE in both modes,
+// and `/settings` saves to the mode on screen, where no call would read it.
+router.put("/calls/screen", requirePermission("MOD-70", "edit"), v.callScreen, c.setCallScreen);
 // PR-6 (audit G3): a settings admin erases one person's call records.
 router.post("/calls/erase-user", requirePermission("MOD-70", "edit"), v.callEraseUser, c.eraseUserCallRecords);
 router.post("/calls/:id/accept", callView, callsOn, v.callAccept, c.acceptCall);

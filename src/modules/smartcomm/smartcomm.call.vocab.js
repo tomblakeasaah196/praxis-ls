@@ -30,6 +30,9 @@ const DRAFT_STATUSES = ["PENDING_REVIEW", "SENDING", "SENT", "DISCARDED"];
  *  whose timer was throttled in the background (audit B11). */
 const PART_MAX_SECONDS = 125;
 
+/** The call screen's designs, the default first (`comms.call_screen`). */
+const CALL_SCREENS = ["route", "portrait"];
+
 /** Certified rows come from a provider that heard the stored audio, and only those. */
 function isValidTranscriptRow({ provider, certified }) {
   if (!TRANSCRIPT_PROVIDERS.includes(provider)) return false;
@@ -43,5 +46,6 @@ module.exports = {
   SUMMARY_PROVENANCES,
   DRAFT_STATUSES,
   PART_MAX_SECONDS,
+  CALL_SCREENS,
   isValidTranscriptRow,
 };

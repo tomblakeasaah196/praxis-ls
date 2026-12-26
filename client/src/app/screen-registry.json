@@ -235,7 +235,7 @@
       "route": "/settings/calls",
       "area": "settings",
       "module_key": "MOD-64V",
-      "purpose": "Set the company's yard noise-filter default, the recording retention window, and your own noise-filter preference. Test Calls checks every step of a call on this device and the server.",
+      "purpose": "Choose the company's call screen (Route or Portrait), its yard noise-filter default and the recording retention window, and set your own noise-filter preference. Test Calls checks every step of a call on this device and the server.",
       "actions": [],
       "title_fr": "Appels"
     },
