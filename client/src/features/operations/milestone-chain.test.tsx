@@ -28,6 +28,7 @@ const stage = (id: string, name: string, more: Record<string, unknown> = {}) => 
   status: "PENDING",
   is_client_visible: true,
   owner_tier: "INTERNAL",
+  weight: 20,
   planned_due: "2027-01-10",
   forecast_due: "2027-01-10",
   ...more,
@@ -129,6 +130,22 @@ describe("why a stage is at risk", () => {
     show(<MilestoneChain dossierId="d-1" closed />, chain({ health: "DELAYED" }));
     await row("Booking");
     expect(screen.queryByText(/ is late$/)).toBeNull();
+  });
+});
+
+describe("a promised date that has passed", () => {
+  it("says what was promised and what is expected, and still names the stage that holds it up", async () => {
+    show(<MilestoneChain dossierId="d-1" />, {
+      "/milestones/dossier/d-1": [
+        stage("m-1", "Booking", { status: "IN_PROGRESS", health: "DELAYED" }),
+        stage("m-2", "Pre-alert", { health: "AT_RISK" }),
+        stage("m-3", "Delivery", { health: "BREACH_FORECAST", is_target_lock: true, planned_due: "2027-01-10", forecast_due: "2027-01-14" }),
+      ],
+    });
+    expect(await screen.findByText("The promised date has passed")).toBeInTheDocument();
+    expect(screen.getByText(/^Delivery was promised for 10 Jan 2027 and is now expected on 14 Jan 2027\./)).toBeInTheDocument();
+    expect(screen.getByText("Booking is late")).toBeInTheDocument();
+    expect(within(await row("Delivery")).getByText("Promised Date Missed")).toBeInTheDocument();
   });
 });
 
@@ -304,8 +321,25 @@ describe("adding a stage", () => {
     // One name serves both languages, and the chain already has a BOOKING.
     expect(add.mock.calls[0]).toEqual([
       "d-1",
-      expect.objectContaining({ after_seq: 2, code: "BOOKING_2", label: "Booking", label_en: "Booking", min_duration_hours: 8 }),
+      expect.objectContaining({ after_seq: 2, code: "BOOKING_2", label: "Booking", label_en: "Booking", weight: 25 }),
     ]);
+  });
+
+  it("takes an even share of the time, or the one it is given, and leaves the others some", async () => {
+    const add = vi.spyOn(api, "addDossierMilestone").mockResolvedValue({} as never);
+    const box = await open();
+    const share = within(box).getByLabelText(/^Share of the Time/);
+    expect(share).toHaveValue("25");
+    await userEvent.type(within(box).getByLabelText(/^Name \(English\)/), "Inspection");
+    await userEvent.clear(share);
+    await userEvent.type(share, "98");
+    await userEvent.click(within(box).getByRole("button", { name: "Add Stage" }));
+    expect(within(box).getByText("At most 97 %.")).toBeInTheDocument();
+    expect(add).not.toHaveBeenCalled();
+    await userEvent.clear(share);
+    await userEvent.type(share, "10");
+    await userEvent.click(within(box).getByRole("button", { name: "Add Stage" }));
+    await waitFor(() => expect(add.mock.calls[0][1]).toMatchObject({ weight: 10 }));
   });
 
   it("sends each language its own name", async () => {

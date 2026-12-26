@@ -43,6 +43,32 @@ function stageDays(stages, before, usual) {
   });
 }
 
+/**
+ * Whole shares that total exactly `points`, in the proportions of `weights`.
+ *
+ * What a stage added to a file needs, the others give up in proportion, and the
+ * total stays 100. Rounded one by one they made 99 or 101, so what the rounding
+ * leaves goes to the largest remainders. A stage that had a share keeps at least
+ * one point: at none it would be due the minute the stage before it was done.
+ *
+ * `points` is never less than the number of stages that have a share.
+ */
+function shareOut(weights, points) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!sum) return weights.slice();
+  const exact = weights.map((w) => (w * points) / sum);
+  const out = exact.map((x, i) => (weights[i] > 0 ? Math.max(1, Math.floor(x)) : 0));
+  const held = out.map((_, i) => i).filter((i) => weights[i] > 0);
+  for (let left = points - out.reduce((a, b) => a + b, 0); left !== 0; left -= Math.sign(left)) {
+    const step = Math.sign(left);
+    const pick = held
+      .filter((i) => step > 0 || out[i] > 1)
+      .reduce((best, i) => ((exact[i] - out[i]) * step > (exact[best] - out[best]) * step ? i : best));
+    out[pick] += step;
+  }
+  return out;
+}
+
 const ALLOWED = {
   PENDING: ["IN_PROGRESS", "BLOCKED"],
   IN_PROGRESS: ["DONE", "BLOCKED"],
@@ -99,4 +125,4 @@ function allotDocuments(stages, documents) {
   return out;
 }
 
-module.exports = { computeDue, stageDays, canAdvance, ALLOWED, CLOSES_WITH_FILE, leftToDo, allotDocuments };
+module.exports = { computeDue, stageDays, shareOut, canAdvance, ALLOWED, CLOSES_WITH_FILE, leftToDo, allotDocuments };

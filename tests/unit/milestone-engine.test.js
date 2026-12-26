@@ -4,7 +4,7 @@
  *
  * These are the tests that matter for this module: the scheduler is pure, and
  * every business rule the product committed to (frozen DONE, a locked SLA,
- * delays push but early finishes do not pull, floors that refuse to compress,
+ * delays push but early finishes do not pull, time shared by weight alone,
  * attribution to the tier that actually slipped) is assertable here without a
  * database. If one of these breaks, a client is being told a date that is not
  * true.
@@ -155,66 +155,19 @@ describe("working calendar", () => {
   });
 });
 
-describe("distribute — weight share with floors (guardrail 3)", () => {
-  const stages = (defs) =>
-    defs.map((d, i) => ({
-      key: "s" + i,
-      weight: d[0],
-      minDurationHours: d[1],
-    }));
+describe("distribute: time goes by weight, and by nothing else", () => {
+  const shares = (weights, hours) => [...sched.distribute(weights.map((weight, i) => ({ key: `s${i}`, weight })), hours).values()];
 
-  it("splits by weight when no floor binds", () => {
-    const out = sched.distribute(
-      stages([
-        [25, 0],
-        [25, 0],
-        [50, 0],
-      ]),
-      100,
-    );
-    expect(out.get("s0")).toBeCloseTo(25);
-    expect(out.get("s2")).toBeCloseTo(50);
+  it("gives each stage its share, and always all of the time", () => {
+    expect(shares([25, 25, 50], 100)).toEqual([25, 25, 50]);
+    // Shares that do not make 100 are still shares of the whole.
+    expect(shares([10, 30], 8)).toEqual([2, 6]);
+    expect(shares([3, 3, 3], 10).reduce((a, b) => a + b, 0)).toBeCloseTo(10, 9);
   });
 
-  it("pins a starved stage at its floor and redistributes the rest", () => {
-    // s0 would get 10h on weight alone but needs 30; the other two absorb the
-    // difference in proportion rather than every stage inflating past the total.
-    const out = sched.distribute(
-      stages([
-        [10, 30],
-        [45, 0],
-        [45, 0],
-      ]),
-      100,
-    );
-    expect(out.get("s0")).toBeCloseTo(30);
-    expect(out.get("s1")).toBeCloseTo(35);
-    expect(out.get("s2")).toBeCloseTo(35);
-  });
-
-  it("always sums to exactly the horizon", () => {
-    const out = sched.distribute(
-      stages([
-        [10, 30],
-        [45, 5],
-        [45, 0],
-      ]),
-      100,
-    );
-    const total = [...out.values()].reduce((a, b) => a + b, 0);
-    expect(total).toBeCloseTo(100, 6);
-  });
-
-  it("returns null when the floors cannot fit — the breach signal", () => {
-    expect(
-      sched.distribute(
-        stages([
-          [50, 60],
-          [50, 60],
-        ]),
-        100,
-      ),
-    ).toBeNull();
+  it("splits it alike when no stage has a weight, and shares nothing as nothing", () => {
+    expect(shares([0, 0], 10)).toEqual([5, 5]);
+    expect(shares([40, 60], 0)).toEqual([0, 0]);
   });
 });
 
@@ -226,7 +179,6 @@ function chain(overrides = {}) {
       seq: 1,
       code: "BOOKING",
       weight: 20,
-      minDurationHours: 2,
       ownerTier: "INTERNAL",
     },
     {
@@ -234,7 +186,6 @@ function chain(overrides = {}) {
       seq: 2,
       code: "ARRIVAL",
       weight: 30,
-      minDurationHours: 4,
       ownerTier: "CARRIER",
       isAnchor: true,
     },
@@ -243,7 +194,6 @@ function chain(overrides = {}) {
       seq: 3,
       code: "CUSTOMS",
       weight: 30,
-      minDurationHours: 8,
       ownerTier: "AUTHORITY",
     },
     {
@@ -251,7 +201,6 @@ function chain(overrides = {}) {
       seq: 4,
       code: "DELIVERY",
       weight: 20,
-      minDurationHours: 4,
       ownerTier: "INTERNAL",
       isTargetLock: true,
     },
@@ -293,7 +242,7 @@ describe("computeSchedule", () => {
     expect(met.meta.provisional).toBe(false);
   });
 
-  it("guardrail 1: a DONE stage is frozen and never recomputed", () => {
+  it("a DONE stage is frozen and never recomputed", () => {
     const done = {
       status: "DONE",
       completedAt: at("2026-02-04T10:00:00+01:00"),
@@ -339,9 +288,9 @@ describe("computeSchedule", () => {
     expect(next("2026-02-05T16:45:00+01:00").getTime()).toBeGreaterThan(morning.getTime());
   });
 
-  it("with no date given, plans the service's usual duration, never less than its stages need", () => {
-    const lands = (count, basis, more, stages = chain()) => {
-      const out = run(stages, { targetDate: null, usual: { count, basis }, ...more });
+  it("with no date given, plans the service's usual duration", () => {
+    const lands = (count, basis, more) => {
+      const out = run(chain(), { targetDate: null, usual: { count, basis }, ...more });
       expect(out.meta.breached).toBe(false);
       return cal.localDate(SPEC, byKey(out).d.plannedDue);
     };
@@ -349,14 +298,14 @@ describe("computeSchedule", () => {
     expect(lands(5, "WORKING_DAYS")).toBe("2026-02-07");
     expect(lands(8, "CALENDAR_DAYS")).toBe("2026-02-10");
     expect(lands(2, "MONTHS")).toBe("2026-04-02");
-    // Thirty hours of work are not promised in a day, whatever the service says.
-    expect(lands(1, "WORKING_DAYS", {}, chain({ c: { minDurationHours: 20 } }))).toBe("2026-02-05");
+    // A service that takes a day is planned in a day, however many stages it has.
+    expect(lands(1, "WORKING_DAYS")).toBe("2026-02-03");
     // A date somebody gave is the one that counts.
     expect(lands(5, "WORKING_DAYS", { targetDate: at("2026-02-13T17:00:00+01:00") })).toBe("2026-02-13");
   });
 
   describe("the work after the delivery", () => {
-    const tail = { key: "e", seq: 5, code: "FILE_CLOSED", weight: 20, minDurationHours: 1, status: "PENDING" };
+    const tail = { key: "e", seq: 5, code: "FILE_CLOSED", weight: 20, status: "PENDING" };
     const done = (completedAt) => ({ status: "DONE", completedAt: at(completedAt) });
 
     it("keeps its length, however early the work before it runs", () => {
@@ -368,86 +317,154 @@ describe("computeSchedule", () => {
       expect(length(early)).toBeCloseTo(length({}), 1);
     });
 
-    it("breaks no promise: a delivery that will be missed is missed alone, and once made nothing is", () => {
-      const out = byKey(run([...chain(), tail], { targetDate: at("2026-02-03T09:00:00+01:00") }));
+    it("breaks no promise: a delivery that was missed is missed alone, and once made nothing is", () => {
+      const out = byKey(run([...chain(), tail], { promised: true, targetDate: at("2026-02-03T17:00:00+01:00"), now: at("2026-02-05T09:00:00+01:00") }));
       expect(out.d.health).toBe(sched.HEALTH.BREACH);
-      expect(out.e.health).not.toBe(sched.HEALTH.BREACH);
+      expect(["a", "b", "c", "e"].map((k) => out[k].health)).not.toContain(sched.HEALTH.BREACH);
 
       const all = done("2026-02-13T16:00:00+01:00");
       const delivered = run([...chain({ a: all, b: all, c: all, d: { ...all, plannedDue: cal.dueBy(SPEC, "2026-02-13") } }), tail], {
-        now: at("2026-02-14T09:00:00+01:00"),
+        promised: true, now: at("2026-02-14T09:00:00+01:00"),
       });
       expect(delivered.meta.breached).toBe(false);
       expect(byKey(delivered).e.health).not.toBe(sched.HEALTH.BREACH);
     });
   });
 
-  it("guardrail 2: the locked SLA holds while the rest compresses", () => {
-    // Anchor lands Thursday 13:30, leaving 13 working hours to the locked
-    // Friday 17:00 — enough to fit the 12h of floors, but only just. Customs
-    // (weight 30 of the remaining 50) would get 7.8h and needs 8.
-    const out = byKey(
-      run(
-        chain({
-          a: { status: "DONE", completedAt: at("2026-02-12T13:00:00+01:00") },
-          b: { status: "DONE", completedAt: at("2026-02-12T13:30:00+01:00") },
-        }),
-      ),
-    );
-    // The commitment on the locked stage stays ON the target despite the slip,
-    // even though the forecast has already run past it...
-    expect(out.d.plannedDue).toEqual(at("2026-02-13T17:00:00+01:00"));
-    // ...and the squeeze is visible rather than silent.
-    expect(out.c.atFloor || out.d.atFloor).toBe(true);
-  });
-
-  it("guardrail 3: reports BREACH_FORECAST instead of an impossible schedule", () => {
-    const out = run(
-      chain({
-        a: { status: "DONE", completedAt: at("2026-02-13T15:00:00+01:00") },
-        b: { status: "DONE", completedAt: at("2026-02-13T15:30:00+01:00") },
-      }),
-    );
-    expect(out.meta.breached).toBe(true);
-    const stages = byKey(out);
-    expect(stages.c.health).toBe(sched.HEALTH.BREACH);
-    // The forecast tells the truth: the floors run past the locked date.
-    expect(stages.d.forecastDue.getTime()).toBeGreaterThan(
-      at("2026-02-13T17:00:00+01:00").getTime(),
-    );
-  });
-
-  it("AUTO_RELEASE moves the commitment; HOLD_AND_ALERT does not", () => {
-    const late = {
+  describe("a short promise is a short plan", () => {
+    const slipped = {
       a: { status: "DONE", completedAt: at("2026-02-13T15:00:00+01:00") },
       b: { status: "DONE", completedAt: at("2026-02-13T15:30:00+01:00") },
-      d: { plannedDue: at("2026-02-13T17:00:00+01:00") },
     };
-    const held = run(chain(late));
-    expect(held.meta.lockReleased).toBeFalsy();
-    expect(byKey(held).d.plannedDue).toEqual(at("2026-02-13T17:00:00+01:00"));
 
-    const released = run(chain(late), {
-      policy: { onFloorReached: "AUTO_RELEASE" },
+    it("fits what is left in the time that is left, down to its last hour, and nothing is late", () => {
+      const out = run(chain(slipped), { promised: true, now: at("2026-02-13T15:30:00+01:00") });
+      expect(out.meta.breached).toBe(false);
+      const { c, d } = byKey(out);
+      // Two hours and a half until the day is over, shared 30 to 20.
+      expect(c.forecastDue).toEqual(at("2026-02-13T16:24:00+01:00"));
+      expect(d.forecastDue).toEqual(at("2026-02-13T17:00:00+01:00"));
+      expect([c.health, d.health]).toEqual([sched.HEALTH.DUE, sched.HEALTH.DUE]);
     });
-    expect(released.meta.lockReleased).toBe(true);
-    expect(byKey(released).d.plannedDue.getTime()).toBeGreaterThan(
-      at("2026-02-13T17:00:00+01:00").getTime(),
-    );
+
+    it("still is that day when it is asked for after closing time, or on a day nobody works", () => {
+      for (const [now, target] of [["2026-02-13T17:30:00+01:00", "2026-02-13"], ["2026-02-07T20:00:00+01:00", "2026-02-08"]]) {
+        const out = run(chain(), { promised: true, now: at(now), openedAt: at(now), targetDate: cal.dueBy(SPEC, target) });
+        expect(out.stages.map((s) => cal.localDate(SPEC, s.plannedDue))).toEqual([target, target, target, target]);
+        expect(cal.localDate(SPEC, out.stages[3].forecastDue)).toBe(target);
+        expect(out.stages.map((s) => s.health)).toEqual(Array(4).fill(sched.HEALTH.DUE));
+      }
+    });
   });
 
-  it("REQUIRE_REPLAN flags for a human instead of deciding", () => {
-    const out = run(
-      chain({
-        a: { status: "DONE", completedAt: at("2026-02-13T15:00:00+01:00") },
-        b: { status: "DONE", completedAt: at("2026-02-13T15:30:00+01:00") },
-      }),
-      { policy: { onFloorReached: "REQUIRE_REPLAN" } },
-    );
-    expect(out.meta.requiresReplan).toBe(true);
+  describe("the promised day has passed", () => {
+    const slipped = {
+      a: { status: "DONE", completedAt: at("2026-02-12T15:00:00+01:00") },
+      b: { status: "DONE", completedAt: at("2026-02-12T15:30:00+01:00") },
+      c: { plannedDue: cal.dueBy(SPEC, "2026-02-13") },
+      d: { plannedDue: cal.dueBy(SPEC, "2026-02-13") },
+    };
+    const monday = { promised: true, now: at("2026-02-16T09:00:00+01:00") };
+
+    it("the promise stands and is missed; what is left is expected at the pace of the plan", () => {
+      const out = run(chain(slipped), monday);
+      expect(out.meta).toMatchObject({ breached: true, lockReleased: false });
+      const { c, d } = byKey(out);
+      expect(cal.localDate(SPEC, d.plannedDue)).toBe("2026-02-13");
+      expect([c.health, d.health]).toEqual([sched.HEALTH.DELAYED, sched.HEALTH.BREACH]);
+      expect(d.outcome).toBe(sched.OUTCOME.BREACH);
+      // Ten working days for a hundred points: fifty are left.
+      expect(c.forecastDue > monday.now).toBe(true);
+      expect(cal.localDate(SPEC, d.forecastDue)).toBe("2026-02-21");
+    });
+
+    it("a company that lets the date go has it move with the work", () => {
+      const out = run(chain(slipped), { ...monday, policy: { onFloorReached: "AUTO_RELEASE" } });
+      expect(out.meta.lockReleased).toBe(true);
+      expect(byKey(out).d).toMatchObject({ outcome: sched.OUTCOME.LOCK_RELEASED });
+      expect(byKey(out).d.plannedDue).toEqual(byKey(out).d.forecastDue);
+    });
+
+    it("a date nobody gave the client is late, not a broken promise", () => {
+      const out = run(chain(slipped), { ...monday, promised: false });
+      expect(out.meta.breached).toBe(false);
+      expect(byKey(out).d.health).toBe(sched.HEALTH.DELAYED);
+    });
   });
 
-  it("guardrail 2 (asymmetry): LATE pushes the commitment out", () => {
+  describe("only what holds the file up is late", () => {
+    const due = (days) => Object.fromEntries(Object.entries(days).map(([k, day]) => [k, { plannedDue: cal.dueBy(SPEC, day) }]));
+    const days = { a: "2026-02-04", b: "2026-02-05", c: "2026-02-06", d: "2026-02-13" };
+    const health = (out) => out.stages.map((s) => s.health);
+
+    it("marks the first open stage; the ones behind it are planned again from today", () => {
+      // Three days after "a" was due, and a day after "c" was.
+      const now = at("2026-02-07T09:00:00+01:00");
+      const out = run(chain(due(days)), { now });
+      expect(health(out)).toEqual(["DELAYED", "AT_RISK", "AT_RISK", "AT_RISK"]);
+      const planned = out.stages.map((s) => cal.localDate(SPEC, s.plannedDue));
+      expect(planned[0]).toBe("2026-02-04");
+      expect(planned.slice(1).every((d) => d >= "2026-02-07" && d <= "2026-02-13")).toBe(true);
+      expect(planned[3]).toBe("2026-02-13");
+    });
+
+    it("marks nothing the morning after the late one is done", () => {
+      const late = run(chain(due(days)), { now: at("2026-02-07T09:00:00+01:00") });
+      const next = late.stages.map((s) => ({ ...chain().find((c) => c.key === s.key), plannedDue: s.plannedDue, baselineDue: s.baselineDue }));
+      Object.assign(next[0], { status: "DONE", completedAt: at("2026-02-07T10:00:00+01:00") });
+      const out = run(next, { now: at("2026-02-07T10:00:00+01:00") });
+      expect(health(out)).not.toContain("DELAYED");
+      expect(health(out)).not.toContain("AT_RISK");
+    });
+  });
+
+  describe("a person moves the delivery", () => {
+    const tail = { key: "e", seq: 5, code: "EMPTY_RETURN", weight: 20, status: "PENDING" };
+    /** The chain as it was planned for the 13th, its delivery then given another day. */
+    const moved = (target, now, more = {}) => {
+      const before = run([...chain(), tail]).stages;
+      const rows = [...chain(), tail].map((s) => ({ ...s, ...before.find((b) => b.key === s.key), health: undefined }));
+      rows.find((r) => r.key === "d").plannedDue = cal.dueBy(SPEC, target);
+      return { before, out: run(rows, { now: at(now), replan: "DATE", ...more }).stages };
+    };
+    const day = (s) => cal.localDate(SPEC, s.plannedDue);
+
+    it("earlier: every open stage comes earlier, the ones after the delivery too", () => {
+      const { before, out } = moved("2026-02-05", "2026-02-02T09:00:00+01:00");
+      expect(day(out[3])).toBe("2026-02-05");
+      expect(day(before[4]) > "2026-02-13").toBe(true);
+      expect(day(out[4]) > "2026-02-05" && day(out[4]) <= "2026-02-07").toBe(true);
+      expect(out.every((s, i) => s.plannedDue < before[i].plannedDue)).toBe(true);
+      expect(out.map((s) => s.health)).not.toContain("DELAYED");
+      expect(out.map((s) => s.baselineDue)).toEqual(before.map((s) => s.baselineDue));
+    });
+
+    it("to a Sunday: the delivery is that Sunday, not the Saturday before", () => {
+      const { out } = moved("2026-02-08", "2026-02-02T09:00:00+01:00");
+      expect([out[3].plannedDue, out[3].forecastDue].map((d) => cal.localDate(SPEC, d))).toEqual(["2026-02-08", "2026-02-08"]);
+      expect(day(out[4]) > "2026-02-08").toBe(true);
+    });
+
+    it("later: they follow as well, and one that was late starts again with the plan", () => {
+      const { before, out } = moved("2026-03-06", "2026-02-10T09:00:00+01:00");
+      expect(out.every((s, i) => s.plannedDue > before[i].plannedDue)).toBe(true);
+      expect(out.map((s) => s.health)).not.toContain("DELAYED");
+    });
+
+    it("to a day so near that the first stage would already be over: it is planned from now", () => {
+      const { out } = moved("2026-02-11", "2026-02-10T09:00:00+01:00");
+      expect(out.slice(0, 4).every((s) => ["2026-02-10", "2026-02-11"].includes(day(s)))).toBe(true);
+      expect(out.map((s) => s.health)).not.toContain("DELAYED");
+    });
+
+    it("the stages changed, not the date: a late one stays late, the rest is shared again", () => {
+      const { out } = moved("2026-02-13", "2026-02-10T09:00:00+01:00", { replan: "SHARES" });
+      expect(out[0].health).toBe("DELAYED");
+      expect(day(out[3])).toBe("2026-02-13");
+    });
+  });
+
+  it("LATE pushes the commitment out", () => {
     const planned = at("2026-02-09T12:00:00+01:00");
     const out = byKey(
       run(
@@ -461,7 +478,7 @@ describe("computeSchedule", () => {
     expect(out.c.outcome).toBe(sched.OUTCOME.SHIFTED);
   });
 
-  it("guardrail 2 (asymmetry): EARLY improves the forecast but NOT the promise", () => {
+  it("EARLY improves the forecast but NOT the promise", () => {
     // Generous, but still inside the locked delivery date — a commitment
     // that sits AFTER the lock is incoherent for a different reason.
     const generousPromise = at("2026-02-12T17:00:00+01:00");
@@ -527,7 +544,6 @@ describe("computeSchedule", () => {
         seq: 5,
         code: "EMPTY_RETURN",
         weight: 10,
-        minDurationHours: 2,
         ownerTier: "INTERNAL",
         status: "PENDING",
       },
@@ -536,7 +552,6 @@ describe("computeSchedule", () => {
         seq: 6,
         code: "FILE_CLOSED",
         weight: 10,
-        minDurationHours: 2,
         ownerTier: "INTERNAL",
         status: "PENDING",
       },
@@ -565,10 +580,6 @@ describe("computeSchedule", () => {
     expect(out.c.plannedDue.getTime()).toBeLessThanOrEqual(
       out.d.plannedDue.getTime(),
     );
-    // ...and the forecast is still allowed to tell the truth.
-    expect(out.c.forecastDue.getTime()).toBeGreaterThan(
-      out.d.plannedDue.getTime(),
-    );
   });
 
   it("a target that has ALREADY passed is a breach, not silence", () => {
@@ -580,10 +591,11 @@ describe("computeSchedule", () => {
         a: { status: "DONE", completedAt: at("2026-02-20T10:00:00+01:00") },
         b: { status: "DONE", completedAt: at("2026-02-20T11:00:00+01:00") },
       }),
+      { promised: true, now: at("2026-02-20T11:00:00+01:00") },
     );
     expect(out.meta.breached).toBe(true);
     const stages = byKey(out);
-    expect(stages.c.health).toBe(sched.HEALTH.BREACH);
+    expect(stages.d.health).toBe(sched.HEALTH.BREACH);
     expect(stages.c.forecastDue.getTime()).toBeGreaterThan(
       at("2026-02-20T11:00:00+01:00").getTime(),
     );
@@ -597,14 +609,14 @@ describe("computeSchedule", () => {
   it("scores health against the commitment", () => {
     const out = byKey(
       sched.computeSchedule({
-        stages: chain({ c: { plannedDue: at("2026-02-02T09:00:00+01:00") } }),
+        stages: chain({ a: { plannedDue: at("2026-02-02T09:00:00+01:00") } }),
         now: at("2026-02-05T08:00:00+01:00"),
         openedAt: at("2026-02-02T08:00:00+01:00"),
         targetDate: at("2026-02-13T17:00:00+01:00"),
         calendar: SPEC,
       }),
     );
-    expect(out.c.health).toBe(sched.HEALTH.DELAYED);
+    expect(out.a.health).toBe(sched.HEALTH.DELAYED);
   });
 });
 
@@ -615,7 +627,6 @@ describe("segments", () => {
       seq: 1,
       code: "GATE_IN",
       weight: 40,
-      minDurationHours: 2,
       segment: "INBOUND",
       status: "PENDING",
       ownerTier: "INTERNAL",
@@ -625,7 +636,6 @@ describe("segments", () => {
       seq: 2,
       code: "GRN",
       weight: 60,
-      minDurationHours: 2,
       segment: "INBOUND",
       status: "PENDING",
       ownerTier: "INTERNAL",
@@ -636,7 +646,6 @@ describe("segments", () => {
       seq: 3,
       code: "CYCLE_COUNT",
       weight: 0,
-      minDurationHours: 0,
       segment: "STEADY",
       cadence: "MONTHLY",
       status: "PENDING",
@@ -647,7 +656,6 @@ describe("segments", () => {
       seq: 4,
       code: "GATE_OUT",
       weight: 100,
-      minDurationHours: 2,
       segment: "OUTBOUND",
       status: "PENDING",
       ownerTier: "INTERNAL",
@@ -681,7 +689,7 @@ describe("segments", () => {
   });
 });
 
-describe("attributeVariance — guardrail 4", () => {
+describe("attributeVariance", () => {
   const stage = {
     ownerTier: "CARRIER",
     plannedDue: at("2026-02-04T12:00:00+01:00"),
