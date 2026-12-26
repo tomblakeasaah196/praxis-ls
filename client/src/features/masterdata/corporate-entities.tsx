@@ -37,7 +37,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
-import { useReloadBranding } from "@/app/branding/branding-context";
+import { useMainLogo, useReloadBranding } from "@/app/branding/branding-context";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -62,6 +62,7 @@ import { CountrySelect } from "@/components/country-select";
 import { SmartCurrencyPicker } from "@/components/smart-currency-picker";
 import { TimezonePicker } from "@/components/timezone-picker";
 import { LegalFormPicker } from "@/components/legal-form-picker";
+import { PrintedLogo } from "@/components/printed-logo";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { useList, useListPaged, errMsg } from "@/lib/use-resource";
@@ -230,12 +231,17 @@ function EntityForm({
   const [v, setV] = React.useState<EntityFormValues>(() => valuesFrom(row));
   const [logoLight, setLogoLight] = React.useState(row?.logo_light_ref ?? "");
   const [logoDark, setLogoDark] = React.useState(row?.logo_dark_ref ?? "");
+  // Remounts the two upload fields, so a picture just taken off the record does
+  // not stay on screen as the last file picked.
+  const [logoEpoch, setLogoEpoch] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [queued, setQueued] = React.useState(false);
   const { rows: jurisdictions } =
     useList<api.TaxJurisdiction>("/tax-jurisdictions");
   const reloadBranding = useReloadBranding();
+  const mainLogo = useMainLogo();
+  const mayEdit = useCan("MOD-01")("edit");
 
   /**
    * Autosave. Keyed by entity id (or "new") so the draft for a NEW entity and
@@ -384,6 +390,7 @@ function EntityForm({
     hint: string,
   ) => (
     <EntityLogoField
+      key={`${variant}-${logoEpoch}`}
       entityId={isNew || !row ? null : row.entity_id}
       variant={variant}
       current={current}
@@ -391,6 +398,8 @@ function EntityForm({
       onUploaded={(updated) => {
         if (variant === "dark") setLogoDark(updated.logo_dark_ref ?? "");
         else setLogoLight(updated.logo_light_ref ?? "");
+        // The record already holds it, so the page behind the form shows it too.
+        onSaved(updated);
       }}
       onError={setError}
     />
@@ -880,11 +889,25 @@ function EntityForm({
           )}
         </Fieldset>
 
-        {!isNew && (
+        {row && (
           <Fieldset
             legend={tr("Letterhead Logos")}
-            about={tr("PNG/JPG/WebP/SVG, max 512 KB. The dark variant is used on dark document themes and on the app's dark mode.")}
+            about={tr("PNG/JPG/WebP/SVG, max 512 KB. Papers print the logo for a light background.")}
           >
+            {/* LAN-05: what prints today, and the way back to the main logo. */}
+            <div className="sm:col-span-2">
+              <PrintedLogo
+                entity={{ ...row, logo_light_ref: logoLight || null }}
+                mainLogo={mainLogo}
+                canEdit={mayEdit}
+                onChanged={(updated) => {
+                  setLogoLight("");
+                  setLogoDark("");
+                  setLogoEpoch((n) => n + 1);
+                  onSaved(updated);
+                }}
+              />
+            </div>
             {logoField(
               "light",
               logoLight,

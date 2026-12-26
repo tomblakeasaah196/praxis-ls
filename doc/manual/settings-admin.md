@@ -71,6 +71,20 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 Other people see the new look the next time they open the app. Documents printed from then on carry the
 new logo and colour; a document already issued keeps the look it was printed with.
 
+### Which Logo Prints {#set-appearance-printed}
+
+The logo here is your main logo. A company can also have its own, set on its record under
+[Corporate Entities](#mdp-entities). On documents and email signatures, a company prints:
+
+1. its own logo, when its record has one;
+2. the main logo, when it has none;
+3. its name, when there is no logo at all.
+
+**Which Logo Prints**, under **Logos & Favicon**, names the companies that print their own logo. Changing the
+main logo does not change their documents. To make one of them print the main logo, press **Use the Main
+Logo** beside it, then **Use the Main Logo** again to confirm. Its own logo is taken off its record; copies
+already sent or filed do not change.
+
 #### Messages You May See
 
 | Message | What it means | What to do |

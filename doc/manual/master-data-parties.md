@@ -686,7 +686,7 @@ Their details print on every invoice and document they issue.
 
 | Tab | What it holds |
 |---|---|
-| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints |
+| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints, with **Use the Main Logo** when it has a logo of its own ([Which Logo Prints](#set-appearance-printed)) |
 | **Identity & Registrations** | Its tax and trade numbers, one row per country, with **Add Registration** |
 | **Documents** | Its statutes, tax clearances, licences and insurance, with **Add Document**. Tick documents to share them by email or download them together |
 | **Tax & Jurisdiction** | Its tax registrations and its **Filing Calendar** ([Its Filing Calendar](#mdp-filing)) |
