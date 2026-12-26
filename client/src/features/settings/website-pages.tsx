@@ -105,9 +105,11 @@ export function WebsitePagesPage() {
                 to={cardPath(def.key)}
                 label={def.label()}
                 pill={
+                  // What a visitor sees: a page nobody published is online all
+                  // the same, with the standard wording (POR-10).
                   storesPage(def) && pages ? (
                     <Pill tone={published(def.key) ? "ok" : "mute"}>
-                      {published(def.key) ? tr("Published") : tr("Draft")}
+                      {published(def.key) ? tr("Published") : tr("Standard Page")}
                     </Pill>
                   ) : null
                 }

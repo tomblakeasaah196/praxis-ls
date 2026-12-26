@@ -242,6 +242,10 @@ const schemas = {
     send_invite: z.boolean().optional(),
   }).strict(),
   staffPersonUpdate: z.object({
+    // A new address moves the access and is always invited; `send_invite`
+    // invites the same address again, in the same step as the edit.
+    email: z.string().trim().email().max(254).optional(),
+    send_invite: z.boolean().optional(),
     full_name: personName.optional(),
     access_scope: z.enum(SCOPES).optional(),
     is_client_admin: z.boolean().optional(),

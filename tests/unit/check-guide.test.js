@@ -10,7 +10,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { check, shape, registered, routesOf, lengthOf, HELP_UNCHANGED } = require("../../scripts/check-guide");
+const { check, shape, registered, routesOf, lengthOf, HELP_UNCHANGED, isPaused } = require("../../scripts/check-guide");
 const src = require("../../scripts/guide/sources");
 const { parseChapter } = require("../../packages/shared/guide/parse");
 
@@ -56,7 +56,7 @@ function shoot(slug, text) {
 }
 
 const run = (over = {}) =>
-  check({ dir, change: { changed: [], messages: "" }, cast: new Set(["brice", "serge", "patrick"]), ...over });
+  check({ dir, paused: false, change: { changed: [], messages: "" }, cast: new Set(["brice", "serge", "patrick"]), ...over });
 const msgs = (r) => r.problems.map((p) => p.msg).join("\n");
 // A changed file as git reports it: relative to the repo, forward slashes, on
 // every platform (path.relative gives backslashes on Windows).
@@ -233,6 +233,42 @@ describe("check:guide", () => {
 
     it("says so when there is nothing to compare with", () => {
       expect(run({ change: null }).notes.join()).toMatch(/rule 9 skipped/);
+    });
+  });
+
+  describe("the pause until 4 January 2027", () => {
+    const behind = ["client/src/features/operations/files-page.tsx"];
+    /** A renamed button, a picture of the old screen, and a changed screen whose chapter did not move. */
+    function moved() {
+      write("operations.md", GOOD.replace("Press **Save**", "Press **Zyx Not A Button**"));
+      const shots = src.readShots("operations", dir);
+      shots["ops-files"].source = "0".repeat(16);
+      src.writeShots("operations", shots, dir);
+      return { change: { changed: behind, messages: "feat(ops): a new column" } };
+    }
+
+    it("counts what a changed screen leaves behind, and fails none of it", () => {
+      const r = run({ ...moved(), paused: true });
+      expect(r.problems).toEqual([]);
+      expect(r.owed.map((p) => p.msg).join("\n")).toMatch(/Zyx Not A Button[\s\S]*ops-files is stale[\s\S]*changes what the chapter covers/);
+    });
+
+    it("fails the same three once it is over", () => {
+      const r = run(moved());
+      expect(r.problems).toHaveLength(3);
+      expect(r.owed).toEqual([]);
+    });
+
+    it("still fails what no changed screen explains", () => {
+      write("operations.md", GOOD.replace("(#ops-files)", "(#nothing-here)"));
+      expect(msgs(run({ paused: true }))).toMatch(/#nothing-here names no section or task/);
+    });
+
+    it("ends by itself, on the day", () => {
+      expect(isPaused("2026-12-26")).toBe(true);
+      expect(isPaused("2027-01-03")).toBe(true);
+      expect(isPaused("2027-01-04")).toBe(false);
+      expect(isPaused("2027-06-01")).toBe(false);
     });
   });
 

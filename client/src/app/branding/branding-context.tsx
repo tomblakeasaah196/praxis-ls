@@ -329,6 +329,9 @@ const nothing = () => undefined;
  */
 export const useReloadBranding = (): (() => unknown) => React.useContext(BrandingCtx)?.reload ?? nothing;
 
+/** The company's main logo as saved in Appearance, for a screen that says which logo prints (LAN-05). */
+export const useMainLogo = (): string | null => React.useContext(BrandingCtx)?.branding.logoUrl ?? null;
+
 export function useBranding() {
   const ctx = React.useContext(BrandingCtx);
   if (!ctx) throw new Error("useBranding must be used within BrandingProvider");

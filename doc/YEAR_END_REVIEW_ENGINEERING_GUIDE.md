@@ -86,7 +86,9 @@ Two chats never edit the same files. A chat that needs a file owned by another a
 
 **The story.** The note comes from the operations file with its containers. The driver leaves with a paper copy or a link. The person receiving the goods writes remarks if needed, then signs, on the phone or on paper. The file shows it at once.
 
-**Questions the chat should settle with the owner:** whether the client's signature also means Delivered; whether the driver signs; which year the number carries when the delivery is next year; who may add remarks after the signature.
+**Decided by the owner on 26 December:** DEL-08 to DEL-10 below. The client's signature is what lowers Containers Left, so it means Delivered for the containers on that note.
+
+**Questions the chat should settle with the owner:** whether the driver signs; which year the number carries when the delivery is next year; who may add remarks after the signature.
 
 | Row | Size | Build | Today | Where | Done when |
 |---|---|---|---|---|---|
@@ -97,6 +99,9 @@ Two chats never edit the same files. A chat that needs a file owned by another a
 | DEL-05 | M | The client can write comments before signing | Missing online. On paper it exists: Confirm Delivery takes who, when, the remarks and the scan. | `src/modules/vault/signature_public`, `client/src/features/public/sign-page.tsx` | Remarks typed on the signing page are saved with the signature and print on the note. |
 | DEL-06 | S | A container number typed on the note is also saved on the file | The file's containers can already be ticked. A number typed only on the note stays there. | `client/src/features/operations/delivery-note-form.tsx` | Typing a new number offers to add it to the file. |
 | DEL-07 | S | Printable, for the driver, with the scan at Confirm Delivery | Exists. | `client/src/features/operations/delivery-note-actions.tsx` | Tested in TEST from print to scan. |
+| DEL-08 | L | One note per delivery, several notes per file | The screen can already tick containers, and `deliveryProgress()` in `delivery_note.rules.js` already counts what is delivered, on the road and left. | `src/modules/operations/delivery_note/delivery_note.rules.js`, `delivery_note.service.js`, `client/src/features/operations/delivery-note-form.tsx` | The containers of this delivery are ticked on the note; the others wait for another note, on another date. Containers Left goes down when the client signs, and its label and its number always agree. |
+| DEL-09 | M | Issuing a note fills the port exit date | The date is typed by hand on the file. | `delivery_note.service.js`, the file's containers | Issuing the note fills Left Port for the containers ticked on it, and operations can correct it. Operations enters Empty Returned by hand. Free days and extra charges are counted from these dates. |
+| DEL-10 | M | A consolidated note for the whole file | Nothing like it exists. | `delivery_note.service.js`, a new paper in `src/services/documents/templates` | Offered when Containers Left reaches 0. It is a summary and carries no signature: each container, its note, its date and who signed, with the single notes folding open inside it. |
 
 ## 5. Part 3: Milestones
 
@@ -126,16 +131,16 @@ A new client is about to receive the portal, so this part and MLB-01 go first.
 |---|---|---|---|---|---|
 | POR-01 (P0) | L | New Quote on the portal is the same step by step form as the website | Two different forms today. The server side needs work too. | `public-web/src/features/portal/screens/quotes.tsx`, `public-web/src/components/site/quote-wizard.tsx`, `src/modules/portal/portal_quotation` | The portal uses the website's form, already filled with the client's details. The request arrives as a quote request of that client. |
 | POR-02 (P0) | S | Unread count goes back to 0 after reading | Proven: the read time is saved a fraction of a second too early, so the last message always counts as unread. | `public-web/src/features/portal/screens/chat.tsx:407`, `src/modules/portal/portal_chat.repo.js:61,193` | Open the conversation and the count is 0, also after a refresh. |
-| POR-03 | S | Same count, on our side | The count adds up all the client's conversations, and the bell is not cleared by reading. | `client/src/features/comms` (client inbox), `src/modules/portal/portal_chat.repo.js` | Reading a conversation clears its count and its bell notice. |
-| POR-04 (P0) | S | Edit a portal login (name, email) and resend the invitation | Confirmed: the screen has no Edit. | `client/src/features/masterdata/portal-access.tsx:162-185` | Edit sits beside Resend. A missing name is asked in the same window. |
-| POR-05 (P0) | S | Approval creates the portal login with the signatory's name and sends the invitation | Proven: only the email is passed on, so the invitation never left. | `src/modules/master/client_application/client_application.service.js:838` | Approve an application and the client gets the invitation with their name. |
+| POR-03 | S | Same count, on our side | The count was right. Reading a conversation, or answering it, never cleared the reader's own bell notices about it. | `client/src/features/comms` (client inbox), `src/modules/portal/portal_chat.repo.js` | Reading a conversation clears its count and its bell notice. |
+| POR-04 (P0) | S | Edit a portal login (name, email) and resend the invitation | Confirmed: the screen has no Edit. | `client/src/features/portal/portal-access.tsx`, `client/src/features/portal/client-portal-people.tsx`, `src/modules/portal/portal_admin.service.js` | Edit sits beside Resend. A missing name is asked in the same window. |
+| POR-05 (P0) | S | Approval creates the portal login with the signatory's name and sends the invitation | Proven: the job that sends it was refused, because its id held more than the colons BullMQ accepts. Job ids go through `safeJobId`. | `src/jobs/queue-producer.js`, `src/modules/master/client_application/client_application.service.js` | Approve an application and the client gets the invitation with their name. |
 | POR-06 | S | Dear Peter when we have the first name | The first name is available. | `src/modules/portal_auth/portal_auth.service.js` (accessMail) | Portal and account emails open with the first name when known. |
 | POR-07 | S | Clicking a service moves to the next step by itself | Not when moving with the keyboard arrows, or a keyboard user could never pass the first choice. | `public-web/src/components/site/quote-wizard.tsx:591` | Click a service, the next step opens. Back shows the choice. |
 | POR-08 | S | Remove the words about 10 minutes | In 4 places of the form and in one email. | `public-web/src/lib/account-opening-copy.ts:35,86,140,190`, `client_application.mail.js:338` | The words are gone in English and French. |
 | POR-09 | S | The example tax number starts with M, for a company | Confirmed. | `packages/shared/data/countries.js:480` | The example shown to companies starts with M. |
 | POR-10 | S | Draft becomes Standard page for a page never changed | They are online: visitors see the built-in page. The word is misleading. | `client/src/features/settings/website-pages.tsx:110` | The list says what the visitor sees. |
 | POR-12 (P0) | S | A public note shows on the client portal, also while the stage is open | Proven: the note is saved, but the portal never reads it. Only the public tracking page does. | `src/modules/portal/portal.repo.js:386` (public_progress_note) | A public note appears on the portal as soon as it is saved, and disappears when made private. |
-| POR-13 | S | The emails of an application leave at once | LIVE log at 18:45: could not queue the emails, they go with the next change. So they wait until someone touches the application. | `src/modules/master/client_application/client_application.service.js` | They leave within a minute, or the screen says they did not. |
+| POR-13 | S | The emails of an application leave at once | The same refused job id as POR-05, so they waited until someone touched the application. Two other jobs were refused the same way: reading a scanned signature by itself, and scoring a CV. | `src/modules/master/client_application/client_application.service.js` | They leave within a minute, or the screen says they did not. |
 
 ## 7. Part 5: Mail
 
@@ -240,6 +245,7 @@ A supplier's VAT on a disbursement is never ours. It stays inside the amount pai
 | BIL-10 | M | For an order delivered to a client, the signed delivery note is the proof of receipt | No link today. | `src/modules/procurement/goods_received` | The receipt can point to a signed delivery note. |
 | BIL-11 | L | Rate per month or per year, simple or compound, linked to a file, easier repayments | The rate is always read per year, on the remaining balance. The money received is never written in the books. The repayment window opens empty from the list. | `src/modules/finance/debt`, `client/src/features/finance` | The form says per month or per year, simple or compound, and shows the total to repay. Receiving the loan is booked. |
 | BIL-13 | M | An order paid first can still be received, and shows the request it came from | Once paid, an order can no longer be received. An order is not linked to its purchase request. | `src/modules/procurement/purchase_order/purchase_order.service.js`, `client/src/features/procurement/purchase-orders.tsx` | Pay first or receive first, both work. The order names its request. |
+| BIL-14 | M | The Shipment block of the costing on every client paper of a file: quotation, invoice, credit note, advance receipt, payment receipt, delivery note (owner, 26 December) | The costing and the transit order have it. Invoices and receipts print the file and the transport document only; the quotation prints nothing of the shipment. | `src/services/documents/templates/costing-document.js` (`shipmentFacts`) and the papers' own templates | One shared function, so the labels follow the service type. Each fact prints once. Facts are frozen when the paper is issued and stay outside the signed contents. A paper that covers several files shows no block. |
 
 ## 11. Part 9: People, clients and daily fixes
 
@@ -287,7 +293,7 @@ A supplier's VAT on a disbursement is never ours. It stays inside the amount pai
 - A migration changes structure and defaults, never a company's business data. That is a separate run: counted in TEST, shown to the owner, then done on LIVE after a typed yes.
 - Nothing is sent to a client, a supplier or a colleague while testing. Mail and chat are real in TEST too.
 - No client, employee or company detail in code, tests, fixtures, commits or PRs.
-- On the owner's PC: never more than 5 agents at once across all chats, and one heavy job (full tests, push, filming) at a time.
+- On the owner's PC: never more than 5 agents at once across all chats, and three heavy jobs (full tests, push, build, filming) at once, each with at most 3 workers and started only with 6 GB of memory free.
 
 ## 14. Test plan (minimum)
 

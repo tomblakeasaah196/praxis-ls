@@ -156,6 +156,8 @@ export type Application = ApplicationRow & {
   payment_note_text: string | null;
   returned_reason: string | null;
   decided_note: string | null;
+  /** Why its emails did not leave, when they did not (POR-13). */
+  mail_error?: string | null;
   documents: ApplicationDocument[];
   pending_task: { approval_task_id: string; on_chain: boolean; created_at: string } | null;
   labels: { register: string; register_authority: string | null; tax: string } | null;
@@ -194,5 +196,6 @@ export const approveApplication = (id: string, note?: string) =>
   tenant(`${B}/${id}/approve`, { method: "POST", body: { note: note || null } });
 export const declineApplication = (id: string, note: string) =>
   tenant(`${B}/${id}/reject`, { method: "POST", body: { note } });
+export const sendApplicationEmails = (id: string) => tenant(`${B}/${id}/emails`, { method: "POST" });
 export const returnApplication = (id: string, reason: string) =>
   tenant(`${B}/${id}/return`, { method: "POST", body: { reason } });

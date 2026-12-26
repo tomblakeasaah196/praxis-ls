@@ -361,6 +361,7 @@ const SPECIALS_FR: Record<string, string> = {
   "service_type_web.profile_unpublished": "Dépublication de la page web d'un service",
   "portal.access_granted": "Ouverture d'un accès au portail",
   "portal.access_revoked": "Retrait d'un accès au portail",
+  "portal.auditor_changed": "Modification de l'accès d'un auditeur",
   "portal.team_role_changed": "Modification du rôle d'une personne dans le portail",
   "portal.invite_defaults_changed": "Modification des réglages d'invitation au portail",
   "portal.onboarding_step_done": "Étape d'intégration d'un client faite",

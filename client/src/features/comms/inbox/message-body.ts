@@ -318,6 +318,23 @@ export type SplitBody = { visible: string; quoted: string | null };
  * quotes another has written an interleaved reply, and folding from the first
  * `>` would hide half of their answer.
  */
+/**
+ * Whether an HTML part has anything to see: words, or a picture (MLB-08).
+ *
+ * An email sent with nothing in it still arrives as a full HTML shell. Drawn as
+ * it is, that is a blank box, and a reader takes it for an email that did not
+ * load. A picture counts even while it is held back: it is content.
+ */
+export function hasVisibleContent(html: string): boolean {
+  if (/<(img|svg|video|audio|picture|object)\b/i.test(html)) return true;
+  const words = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(style|script|title|head)\b[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(nbsp|zwnj|zwj|shy|ensp|emsp|thinsp|#0*(160|173|8203|8204|8205|65279)|#x0*(a0|ad|200b|200c|200d|feff));/gi, "");
+  return /[^\s\p{Cf}]/u.test(words);
+}
+
 export function splitQuotedText(text: string): SplitBody {
   const body = String(text || "");
   if (!body.trim()) return { visible: body, quoted: null };
