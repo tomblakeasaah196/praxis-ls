@@ -6,6 +6,13 @@
  * person who sends it finds it ready. Sign is the next step only when nobody
  * could sign as they approved: no approval chain, or a seal nobody gave them.
  *
+ * An order changes until it is approved, and is locked from then on (owner,
+ * 26/12/2026). The pencil becomes an open padlock: say why, and the order is a
+ * draft again under the same number, on its form at once, to be approved and
+ * signed again. When the client is the one who refused it, their reason is the
+ * reason, and Correct the Order is the next step. Once they have signed there
+ * is neither.
+ *
  * One button at a time is the next step; everything else is in the menu. The
  * server says which moves the order's state allows (`allowed_transitions`), the
  * grants say which of them this reader may make, and a step is offered only
@@ -24,8 +31,11 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
+import { PencilIcon, UnlockIcon } from "@/components/ui/icons";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { ErrorState } from "@/components/ui/states";
+import { useToast } from "@/components/ui/toast";
+import { Tooltip } from "@/components/ui/tooltip";
 import { SendForSignatureModal, SignDocumentModal } from "@/features/vault/sign-document";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
@@ -38,13 +48,16 @@ import { SignedCopyField } from "./signed-copy-field";
 import { usePaperApproval } from "./use-paper-approval";
 import { useSignedCopy } from "./use-signed-copy";
 
-type Open = "send" | "signed" | "lodge" | "cancel" | "countersign" | "request";
+type Open = "send" | "signed" | "lodge" | "cancel" | "countersign" | "request" | "unlock";
 
 export function OrderActions({
   order,
+  beside = false,
   onEdit,
   onChanged,
 }: {
+  /** Drawn beside the document itself, which needs no button to open it. */
+  beside?: boolean;
   order: api.TransitOrder;
   onEdit: () => void;
   onChanged: () => void;
@@ -59,6 +72,8 @@ export function OrderActions({
   const canSign = useCan("MOD-64");
   const [open, setOpen] = React.useState<Open | null>(null);
   const close = () => setOpen(null);
+  const toast = useToast();
+  const [opening, setOpening] = React.useState(false);
   const approval = usePaperApproval({
     kind: "TRANSIT_ORDER",
     id,
@@ -81,6 +96,24 @@ export function OrderActions({
   const numbered = !draft && status !== "CANCELLED";
   const sent = Boolean(order.sent_at);
   const entityRef = `transit_order:${id}`;
+  const refusal = order.client_refusal;
+  // Locked once approved, until the client has signed: then it stays as it is.
+  const mayUnlock = can("edit") && !over && (status === "ISSUED" || approved);
+
+  /** The client said why: nobody types it again. */
+  async function correct() {
+    setOpening(true);
+    try {
+      await api.unlockTransitOrder(id, refusal?.reason || tr("The client refused to sign."));
+      onChanged();
+      onEdit();
+    } catch (e) {
+      toast.error(errMsg(e));
+      onChanged();
+    } finally {
+      setOpening(false);
+    }
+  }
 
   const sendButton = can("create") && numbered && !unsigned ? (
     <Button size="sm" disabled={approval.busy} onClick={() => setOpen("send")}>
@@ -113,6 +146,12 @@ export function OrderActions({
         {tr("Send for Approval")}
       </Button>
     ) : null;
+  } else if (refusal && mayUnlock) {
+    next = (
+      <Button size="sm" loading={opening} onClick={() => void correct()}>
+        {tr("Correct the Order")}
+      </Button>
+    );
   } else if (status === "ISSUED") {
     next = (
       <>
@@ -133,12 +172,12 @@ export function OrderActions({
   }
 
   const items = [
-    unsigned && may("SIGNED") ? (
+    (unsigned || (refusal && mayUnlock)) && may("SIGNED") ? (
       <DropdownItem key="signed" onSelect={() => setOpen("signed")}>
         {tr("Record Client Signature")}
       </DropdownItem>
     ) : null,
-    numbered && maySend && (sent || status !== "ISSUED") ? (
+    numbered && maySend && (sent || refusal || status !== "ISSUED") ? (
       <DropdownItem key="send" onSelect={() => setOpen("send")}>
         {sent ? tr("Send Again") : tr("Send to Client")}
       </DropdownItem>
@@ -153,11 +192,20 @@ export function OrderActions({
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <DocButton docType="TRANSIT_ORDER" id={id} title={order.ref || tr("Transit Order")} label={tr("View")} />
-      {!pending && !over && status !== "LODGED" && status !== "CANCELLED" && can("edit") ? (
-        <Button size="sm" variant="outline" onClick={onEdit}>
-          {tr("Edit")}
-        </Button>
+      {beside ? null : <DocButton docType="TRANSIT_ORDER" id={id} title={order.ref || tr("Transit Order")} label={tr("View")} />}
+      {draft && !pending && !approved && !over && can("edit") ? (
+        <Tooltip content={tr("Edit")}>
+          <Button size="icon" variant="outline" className="h-9 w-9" aria-label={tr("Edit")} onClick={onEdit}>
+            <PencilIcon />
+          </Button>
+        </Tooltip>
+      ) : null}
+      {mayUnlock && !refusal ? (
+        <Tooltip content={tr("Request Unlock")}>
+          <Button size="icon" variant="outline" className="h-9 w-9" aria-label={tr("Request Unlock")} onClick={() => setOpen("unlock")}>
+            <UnlockIcon />
+          </Button>
+        </Tooltip>
       ) : null}
       {next}
       {items.length || cancel ? (
@@ -199,11 +247,30 @@ export function OrderActions({
           onClose={close}
         />
       ) : null}
+      {open === "unlock" ? (
+        <AskDialog
+          title={tr("Unlock This Transit Order")}
+          body={
+            sent
+              ? tr("You can then correct it. It keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
+              : tr("You can then correct it. It keeps its number, but our signature is removed: it is approved and signed again.")
+          }
+          label={tr("Reason")}
+          placeholder={tr("e.g. The declared value is wrong")}
+          confirmLabel={tr("Unlock and Edit")}
+          act={(reason) => api.unlockTransitOrder(id, reason)}
+          onDone={() => {
+            onChanged();
+            onEdit();
+          }}
+          onClose={close}
+        />
+      ) : null}
       {open === "cancel" ? (
         <AskDialog
           destructive
           title={paperWord("TRANSIT_ORDER", "cancelTitle")}
-          body={draft ? tr("It is withdrawn and can no longer be used.") : tr("Its number is kept and never used again. The reason explains the gap in the numbering.")}
+          body={draft && !order.ref ? tr("It is withdrawn and can no longer be used.") : tr("Its number is kept and never used again. The reason explains the gap in the numbering.")}
           label={tr("Reason")}
           placeholder={paperWord("TRANSIT_ORDER", "cancelExample")}
           confirmLabel={paperWord("TRANSIT_ORDER", "cancelLabel")}

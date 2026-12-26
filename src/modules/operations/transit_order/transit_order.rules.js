@@ -59,20 +59,12 @@ const STATUS_WORDS = {
 const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
   || { fr: String(status || ""), en: String(status || "") };
 
-/** States in which the header and lines may still be edited freely. */
-const EDITABLE = new Set(["DRAFT"]);
-
-/**
- * States that have burned a number and been shown to a client. Editing one is
- * not forbidden outright — a departure date genuinely does move — but it is
- * restricted to the fields below, because changing a declared value or a regime
- * on an order the client has already signed rewrites what they signed.
- */
-const POST_ISSUE_EDITABLE_FIELDS = new Set([
-  "departure_date",
-  "instructions",
-  "submitted_docs",
-]);
+/** What a locked order says to somebody who tries to change it, or to open it again. */
+const LOCKED = {
+  approved: "This transit order is approved, so it is locked. Unlock it first, and say why.",
+  signed: "The client has signed this transit order, so it can no longer be changed.",
+  open: "This transit order is not locked: it can be changed as it is.",
+};
 
 const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"];
 /** What each regime means, said beside its code: the client who signs is not a customs clerk. */
@@ -189,19 +181,18 @@ function assertCanLodge(to) {
   return true;
 }
 
-function assertEditable(to, fields = {}) {
-  if (EDITABLE.has(to.status)) return true;
+/**
+ * Only an order nobody has approved yet may change (owner decision, 26/12/2026:
+ * "once approved it is locked"). Until then three fields of an order the client
+ * already held could still move, so the copy they signed and ours could differ.
+ */
+function assertEditable(to) {
   if (to.status === "CANCELLED" || to.status === "LODGED") {
     throw new AppError("LOCKED", `A ${to.status} transit order cannot be edited.`, 422);
   }
-  const blocked = Object.keys(fields).filter((k) => !POST_ISSUE_EDITABLE_FIELDS.has(k));
-  if (blocked.length) {
-    throw new AppError(
-      "LOCKED",
-      `A ${to.status} transit order has been sent to the client; only ${[...POST_ISSUE_EDITABLE_FIELDS].join(", ")} may still change (tried: ${blocked.join(", ")}).`,
-      422,
-      { blocked },
-    );
+  if (to.status === "SIGNED") throw new AppError("LOCKED", LOCKED.signed, 422, { status: to.status });
+  if (to.status !== "DRAFT" || to.approval_state === "APPROVED") {
+    throw new AppError("LOCKED", LOCKED.approved, 422, { status: to.status });
   }
   return true;
 }
@@ -292,8 +283,7 @@ module.exports = {
   NEXT,
   STATUS_WORDS,
   statusWords,
-  EDITABLE,
-  POST_ISSUE_EDITABLE_FIELDS,
+  LOCKED,
   CUSTOMS_REGIMES,
   REGIME_WORDS,
   INSURANCE_TYPES,

@@ -4289,6 +4289,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/milestones/dossier/:dossierId/taken-off": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/milestones/system-default/:serviceTypeId": {
       "auth": true,
       "rbac": true,
@@ -7811,6 +7817,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/milestones/:id/stage": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/tenant/milestones/templates/stages/:stageId": {
       "auth": true,
       "rbac": true,
@@ -9270,6 +9282,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/client-applications/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/client-applications/:id/emails": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11039,7 +11057,19 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/milestones/:id/put-back": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/milestones/:id/reopen": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/milestones/:id/take-off": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11832,6 +11862,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/portals/access": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/portals/access/:id/auditor": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13343,6 +13379,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/transit-orders/:id/unlock": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/transit-orders/:id/withdraw-approval": {
       "auth": true,
       "rbac": true,
@@ -14100,6 +14142,18 @@
       "tier": "gated"
     },
     "PUT /api/tenant/milestones/:id/document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/milestones/:id/note": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/milestones/:id/place": {
       "auth": true,
       "rbac": true,
       "validated": false,

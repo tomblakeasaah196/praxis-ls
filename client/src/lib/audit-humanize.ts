@@ -100,6 +100,11 @@ const SPECIALS: Record<string, SpecialText> = {
   // A single past participle the generic layer cannot place: Today read
   // "You did instantiated on an operations file".
   "milestone.instantiated": { text: "You set up an operations file's milestones", kind: "create" },
+  "milestone.stage_inserted": { text: "You added a stage to an operations file", kind: "create" },
+  "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
+  "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
+  "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
+  "milestone.stage_put_back": { text: "You put a stage back on an operations file", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on
   // the server (see src/modules/security/app_user/app_user.service.js) and
@@ -395,6 +400,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "quotation.accepted_on_link": { text: "A client accepted a quotation from its link", kind: "approve" },
   "quotation.created_from_costing": { text: "You created a quotation from a costing", kind: "create" },
   "quotation.declined_by_client": { text: "A client declined a quotation", kind: "reject" },
+  "transit_order.refused": { text: "A client declined to sign a transit order", kind: "reject" },
   "quotation.shipment_answers": { text: "A client answered the shipment questions on a quotation", kind: "update" },
   "dossier.in_charge": { text: "You put somebody in charge of an operations file", kind: "update" },
   "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },
@@ -533,6 +539,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "dossier.status.in_progress": { text: "An operations file moved to in progress", kind: "update" },
   "dossier.status.on_hold": { text: "You put an operations file on hold", kind: "update" },
   "costing.submitted_for_approval": { text: "You sent a costing for approval", kind: "send" },
+  // Written until 17/12/2026, when the validation step went: the older lines still read well.
+  "costing.submitted_for_validation": { text: "You sent a costing for validation", kind: "send" },
   "costing.approved_locked": { text: "You approved a costing", kind: "approve" },
   "purchase_order.issued_locked": { text: "You issued a purchase order", kind: "create" },
   "purchase_order.approved_locked": { text: "You approved a purchase order", kind: "approve" },

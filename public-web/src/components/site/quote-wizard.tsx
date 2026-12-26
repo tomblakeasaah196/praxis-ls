@@ -437,10 +437,18 @@ export function QuoteWizard({
       setShowErrors(true);
       return;
     }
+    advance();
+  }
+
+  function advance() {
     const to = Math.min(stepIndex + 1, STEPS.length - 1);
     setFurthest((v) => Math.max(v, to));
     goTo(to);
   }
+
+  /** Another service asks other questions: its answers start again. */
+  const chooseWebsiteService = (id: string) =>
+    setF((prev) => ({ ...prev, websiteServiceId: id, answers: id === prev.websiteServiceId ? prev.answers : {} }));
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -588,7 +596,12 @@ export function QuoteWizard({
           <WebsiteServiceStep
             groups={groups && groups.length ? groups : [{ key: null, name_en: null, name_fr: null, services: rows }]}
             value={f.websiteServiceId}
-            onChange={(id) => setF((prev) => ({ ...prev, websiteServiceId: id, answers: id === prev.websiteServiceId ? prev.answers : {} }))}
+            onChange={chooseWebsiteService}
+            onPick={(id) => {
+              // The service is this step's only question, and it is answered.
+              chooseWebsiteService(id);
+              advance();
+            }}
             error={err("service") || err("website_service_id")}
             idPrefix="quote"
           />

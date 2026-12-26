@@ -268,18 +268,58 @@ async function liveClientGrantFor(client, email) {
 
 /**
  * Staff change what one person at a client sees, whether they manage the
- * team, and until when. `setExpiry` false leaves the date alone; true writes
+ * team, the address they sign in with, and until when. `setExpiry` false leaves the date alone; true writes
  * `expiresAt`, where null clears it.
  */
-async function updateClientGrant(client, { clientId, grantId, scope, isAdmin, setExpiry, expiresAt }) {
+async function updateClientGrant(client, { clientId, grantId, email = null, scope, isAdmin, setExpiry, expiresAt }) {
   const { rows } = await client.query(
     `UPDATE portal_access
         SET access_scope    = COALESCE($3, access_scope),
             is_client_admin = COALESCE($4, is_client_admin),
-            expires_at      = CASE WHEN $5 THEN $6::timestamptz ELSE expires_at END
+            expires_at      = CASE WHEN $5 THEN $6::timestamptz ELSE expires_at END,
+            subject_email   = COALESCE($7, subject_email)
       WHERE portal_access_id = $1 AND client_id = $2 AND portal = 'CLIENT' AND is_active
       RETURNING ${CLIENT_GRANT_COLUMNS}`,
-    [grantId, clientId, scope || null, typeof isAdmin === "boolean" ? isAdmin : null, setExpiry === true, expiresAt || null],
+    [grantId, clientId, scope || null, typeof isAdmin === "boolean" ? isAdmin : null, setExpiry === true, expiresAt || null, email || null],
+  );
+  return rows[0] || null;
+}
+
+/** Copied, never moved: the old address may still hold another access. */
+async function carryPersonOver(client, { clientId, fromEmail, toEmail, fromUserId = null, toUserId = null }) {
+  await client.query(
+    `INSERT INTO portal_notify_setting (client_id, subject_email, language, email_off, push_off)
+     SELECT client_id, $3, language, email_off, push_off
+       FROM portal_notify_setting WHERE client_id = $1 AND subject_email = $2
+     ON CONFLICT (client_id, subject_email) DO NOTHING`,
+    [clientId, fromEmail, toEmail],
+  );
+  if (!fromUserId || !toUserId) return;
+  await client.query(
+    `INSERT INTO client_message_cursor (client_id, portal_user_id, thread_key, last_read_at)
+     SELECT client_id, $3, thread_key, last_read_at
+       FROM client_message_cursor WHERE client_id = $1 AND portal_user_id = $2
+     ON CONFLICT (client_id, portal_user_id, thread_key)
+     DO UPDATE SET last_read_at = GREATEST(client_message_cursor.last_read_at, EXCLUDED.last_read_at)`,
+    [clientId, fromUserId, toUserId],
+  );
+}
+
+/** Staff correct an auditor's address or last day. Only a live auditor grant. */
+async function updateAuditorGrant(client, id, { email = null, expiresAt = null }) {
+  const { rows } = await client.query(
+    `UPDATE portal_access
+        SET subject_email = COALESCE($2, subject_email), expires_at = COALESCE($3::timestamptz, expires_at)
+      WHERE portal_access_id = $1 AND portal = 'AUDITOR' AND is_active
+      RETURNING *`,
+    [id, email, expiresAt],
+  );
+  return rows[0] || null;
+}
+async function auditorGrant(client, id) {
+  const { rows } = await client.query(
+    "SELECT * FROM portal_access WHERE portal_access_id = $1 AND portal = 'AUDITOR' AND is_active",
+    [id],
   );
   return rows[0] || null;
 }
@@ -371,6 +411,10 @@ async function clientQuoteRequests(client, clientId) {
  * stage in the template editor. The three-date model collapses to ONE date
  * here: a client is shown the commitment, never our internal forecast, unless
  * the tenant has turned that on.
+ *
+ * Of a stage's two notes only `public_progress_note` leaves here, whatever the
+ * stage's status: it holds the note once somebody ticked "Show to the client"
+ * (15921). `team_note` is the team's and is not even read.
  */
 async function clientDossierChain(client, { clientId, dossierId, showForecast = false }) {
   const owns = await client.query(
@@ -385,7 +429,7 @@ async function clientDossierChain(client, { clientId, dossierId, showForecast = 
   const stages = await client.query(
     "SELECT code, label, label_en, planned_due" +
       (showForecast ? ", forecast_due" : "") +
-      ", status, completed_at, stage_seq " +
+      ", status, completed_at, stage_seq, public_progress_note AS progress_note " +
       "  FROM milestone_instance " +
       " WHERE dossier_id = $1 AND is_client_visible ORDER BY stage_seq",
     [dossierId],
@@ -459,6 +503,6 @@ module.exports = {
   onboardingSteps, syncOnboarding, markOnboardingStep,
   onboardingTemplate, insertTemplateStep, updateTemplateStep, nextTemplateSort,
   portalSetting, savePortalSetting,
-  clientGrants, clientGrant, liveClientGrantFor, updateClientGrant, revokeClientGrant,
+  clientGrants, clientGrant, liveClientGrantFor, updateClientGrant, carryPersonOver, updateAuditorGrant, auditorGrant, revokeClientGrant,
   clientMessages, insertClientMessage, clientQuoteRequests,
 };

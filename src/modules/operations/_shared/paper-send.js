@@ -50,6 +50,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const words = require("./paper-mail");
+const { OPEN_REQUEST } = require("./paper-signature");
 
 // Read when used: the document engine and the signing chain both reach back
 // into the operations modules.
@@ -59,9 +60,6 @@ const candidates = () => require("../../vault/signature_request/signature_reques
 
 const upper = (language) => (String(language || "").toLowerCase().startsWith("fr") ? "FR" : "EN");
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
-
-/** A signing request that can still be answered, or that a change left behind. */
-const OPEN_REQUEST = new Set(["DRAFT", "SENT", "PARTIALLY_SIGNED", "AMENDED"]);
 
 async function externalSigningOn(client) {
   const { rows } = await client.query("SELECT state FROM feature_state WHERE feature_key = 'signatures.external'");

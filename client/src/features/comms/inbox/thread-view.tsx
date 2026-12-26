@@ -74,6 +74,7 @@ import { ConvertDialog } from "./work/convert";
 import { CertifiedCopyDialog } from "./work/certified-copy";
 import { VerdictBanner, VerdictIcon } from "./work/guardrails";
 import {
+  hasVisibleContent,
   matchInlineParts,
   referencedCids,
   remoteImageRefs,
@@ -455,6 +456,9 @@ function MessageBody({
     [html, parts.quoted, styles, showRemote, remoteUrls, urls, palette],
   );
 
+  // An empty email says so. A blank box reads as one that did not load (MLB-08).
+  const blank = html ? !hasVisibleContent(parts.visible) : !(parts.visible.trim() || message.body_preview);
+
   const blocked = (visible?.blocked || 0) + (quoted?.blocked || 0);
   const scheme = palette.scheme;
   const who = message.direction === "OUT"
@@ -502,7 +506,9 @@ function MessageBody({
         </div>
       )}
 
-      {visible ? (
+      {blank ? (
+        <p className="text-sm text-muted-foreground">{tr("No text")}</p>
+      ) : visible ? (
         <EmailFrame
           html={visible.html}
           title={who}
@@ -512,7 +518,7 @@ function MessageBody({
         />
       ) : (
         <div className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
-          {parts.visible || message.body_preview || tr("(no content)")}
+          {parts.visible || message.body_preview}
         </div>
       )}
 

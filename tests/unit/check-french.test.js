@@ -483,6 +483,9 @@ describe("writing pairs into the dictionary", () => {
       // To an English reader "Open_state" is "Open".
       expect(words(en)).toEqual({ Paid: "Paid", Open_state: "Open" });
       expect(words(fr)).toEqual({ Paid: "Payé", Open_state: "Ouvert" });
+      // Whatever follows the _, all of it: the button once read "Delete_hidden".
+      addPairs({ Delete_hidden_field: "Ne plus masquer", CONDITIONALLY_REQUIRED_cell: "Requis selon le cas" }, { file });
+      expect(words(readDictionary(fs.readFileSync(file, "utf8")).en)).toMatchObject({ Delete_hidden_field: "Delete", CONDITIONALLY_REQUIRED_cell: "CONDITIONALLY_REQUIRED" });
       addPairs({ Users: "Utilisateurs" }, { file, section: "nav" });
       expect(readDictionary(fs.readFileSync(file, "utf8")).fr.nav.entries.get("Users").value).toBe("Utilisateurs");
       expect(addPairs({ Paid: "Payé" }, { file })).toMatchObject({ added: [], changed: [], same: 1 });

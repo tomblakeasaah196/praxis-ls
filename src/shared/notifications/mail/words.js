@@ -78,6 +78,8 @@ const WORDS = {
   "approval.rejected": {
     head: [["Your {noun} was not approved", "Votre {noun} n'est pas approuvé{e}"], ["Your request was not approved", "Votre demande n'est pas approuvée"]],
     lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["{actor} decided. Open it to read why.", "Décision {de actor}. Ouvrez la demande pour en lire la raison."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
+    // A costing, a quotation, an invoice: the record is theirs again, as a draft.
+    variants: { again: { also: [["Correct it and submit it again.", "À corriger, puis à soumettre de nouveau."]] } },
   },
   "costing.nudged": {
     head: [["A costing is waiting for your approval", "Un chiffrage attend votre accord"]],
@@ -341,6 +343,18 @@ const WORDS = {
   "transit_order.created": {
     head: [["A transit order was drafted for {client}", "Un ordre de transit est préparé pour {client}"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
+  },
+  "transit_order.signed": {
+    contact: true,
+    head: [["{client} signed your transit order", "{client} a signé votre ordre de transit"], ["Your transit order is signed", "Votre ordre de transit est signé"]],
+    lead: [["Both sides have signed. The customs declaration can be recorded.", "Les deux parties ont signé. La déclaration en douane peut être enregistrée."]],
+    go: ["Open the Order", "Ouvrir l'ordre"],
+  },
+  "transit_order.refused": {
+    contact: true,
+    head: [["{client} refused to sign your transit order", "{client} refuse de signer votre ordre de transit"], ["A client refused to sign your transit order", "Un client refuse de signer votre ordre de transit"]],
+    lead: [["This is the reason they gave. Correct the order: it keeps its number, is approved again, and goes back to them.", "Voici la raison donnée. Corrigez l'ordre\u00a0: il garde son numéro, repasse en approbation, puis repart chez le client.", "reason"], ["They gave no reason. Call them, correct the order, and send it again.", "Aucune raison n'est donnée. Appelez-les, corrigez l'ordre, puis renvoyez-le."]],
+    go: ["Correct the Order", "Corriger l'ordre"],
   },
   "costing_request.requested": {
     head: [["Sales needs a costing for {client}", "Les ventes attendent le chiffrage pour {client}"], ["Sales needs a costing", "Les ventes attendent un chiffrage"]],

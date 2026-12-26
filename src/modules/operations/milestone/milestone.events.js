@@ -22,6 +22,13 @@ module.exports = {
    * without one. Audit only: nothing subscribes to it. */
   DOCUMENT_ADDED: "milestone.document_added",
   STAGE_INSERTED: "milestone.stage_inserted",
+  /* 15920: one file's own stages, changed by a person. Audit only. */
+  STAGE_MOVED: "milestone.stage_moved",
+  STAGE_EDITED: "milestone.stage_edited",
+  STAGE_TAKEN_OFF: "milestone.stage_taken_off",
+  STAGE_PUT_BACK: "milestone.stage_put_back",
+  /* 15921: the stage's note, the team's or the client's. Audit only. */
+  NOTE_SAVED: "milestone.note_saved",
   /* 14400 / meeting 7 — a stage's WORDING corrected on a published version,
    * without a new version. Audit-only (no event_type row): nothing subscribes
    * to a typo fix, and the audit trail is what a reviewer asks for. */
