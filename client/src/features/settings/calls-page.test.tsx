@@ -7,7 +7,7 @@
  * preferences save, and an admin's erasure goes through a destructive confirm.
  * The company's call screen is an administrator's to choose, for everyone.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -96,6 +96,7 @@ vi.mock("@/components/ui/search-select", () => ({
 }));
 
 import { CallsPage } from "./calls-page";
+import { tokenStore } from "@/lib/token-store";
 
 const renderPage = () => render(<MemoryRouter><CallsPage /></MemoryRouter>);
 
@@ -398,5 +399,32 @@ describe("Settings → Calls: the company's call screen (owner, 26/12/2026)", ()
       expect(r).not.toBeChecked();
       expect(r).toBeDisabled();
     }
+  });
+});
+
+describe("Settings → Calls: the same company settings in LIVE and TEST", () => {
+  const note = "Calls are real in both modes, so the company settings here apply to real calls.";
+  beforeEach(() => {
+    api.caps = { calls: true, can_dial: true, recording: false, settings_admin: true };
+    tokenStore.setEnv("live");
+  });
+  afterEach(() => tokenStore.setEnv("live"));
+
+  it("tells an administrator in TEST that a change here reaches real calls", async () => {
+    tokenStore.setEnv("sandbox");
+    renderPage();
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+
+  it("says nothing in LIVE, nor to someone who cannot change them", async () => {
+    const live = renderPage();
+    await screen.findByLabelText("Record and summarise calls");
+    expect(screen.queryByText(note)).toBeNull();
+    live.unmount();
+    tokenStore.setEnv("sandbox");
+    api.caps = { calls: true, can_dial: true, recording: false, settings_admin: false };
+    renderPage();
+    await screen.findByLabelText("Record and summarise calls");
+    expect(screen.queryByText(note)).toBeNull();
   });
 });

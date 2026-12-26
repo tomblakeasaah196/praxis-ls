@@ -8623,6 +8623,7 @@ export const en = {
     // ── Call hardening: noise filter, quality dot, ring & recovery (PR-3) ──
     "Calls": "Calls",
     "Calls are available on direct conversations": "Calls are available on direct conversations",
+    "Calls are real in both modes, so the company settings here apply to real calls.": "Calls are real in both modes, so the company settings here apply to real calls.",
     "Call recordings": "Call recordings",
     "Voice-call audio handling and how long recordings are kept.": "Voice-call audio handling and how long recordings are kept.",
     "Yard Noise Filter": "Yard Noise Filter",
@@ -8730,6 +8731,7 @@ export const en = {
     "Message Info": "Message Info",
     "Voice call in progress": "Voice call in progress",
     "Voice call, no answer": "Voice call, no answer",
+    "Voice call, ringing": "Voice call, ringing",
     "Voice input is not set up on this workspace. Type your message, or ask an administrator to configure it.": "Voice input is not set up on this workspace. Type your message, or ask an administrator to configure it.",
     "Cancelled voice call": "Cancelled voice call",
     "Missed voice call": "Missed voice call",
@@ -31542,6 +31544,7 @@ export const fr: Dict = {
     // ── Durcissement des appels : filtre, qualité, sonnerie (PR-3) ──
     "Calls": "Appels",
     "Calls are available on direct conversations": "Les appels se font depuis une conversation directe",
+    "Calls are real in both modes, so the company settings here apply to real calls.": "Les appels sont réels dans les deux modes : les réglages de l'entreprise faits ici s'appliquent aux vrais appels.",
     "Call recordings": "Enregistrements d'appels",
     "Voice-call audio handling and how long recordings are kept.": "Traitement audio des appels vocaux et durée de conservation des enregistrements.",
     "Yard Noise Filter": "Filtre anti-bruit",
@@ -31648,6 +31651,7 @@ export const fr: Dict = {
     "Message Info": "Infos du message",
     "Voice call in progress": "Appel vocal en cours",
     "Voice call, no answer": "Appel vocal, sans réponse",
+    "Voice call, ringing": "Appel vocal, sonnerie en cours",
     "Voice input is not set up on this workspace. Type your message, or ask an administrator to configure it.": "La dictée n'est pas configurée pour votre entreprise. Écrivez votre message, ou demandez à un administrateur de la configurer.",
     "Cancelled voice call": "Appel vocal annulé",
     "Missed voice call": "Appel vocal manqué",

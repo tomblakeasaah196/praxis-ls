@@ -33,6 +33,10 @@ const PART_MAX_SECONDS = 125;
 /** The call screen's designs, the default first (`comms.call_screen`). */
 const CALL_SCREENS = ["route", "portrait"];
 
+/** The company's call settings, all in the `comms` section. A call reads them
+ *  on LIVE only, so the settings service keeps them there in both modes. */
+const CALL_SETTING_KEYS = ["call_recording", "call_noise_suppression", "call_privacy", "call_screen"];
+
 /** Certified rows come from a provider that heard the stored audio, and only those. */
 function isValidTranscriptRow({ provider, certified }) {
   if (!TRANSCRIPT_PROVIDERS.includes(provider)) return false;
@@ -47,5 +51,6 @@ module.exports = {
   DRAFT_STATUSES,
   PART_MAX_SECONDS,
   CALL_SCREENS,
+  CALL_SETTING_KEYS,
   isValidTranscriptRow,
 };
