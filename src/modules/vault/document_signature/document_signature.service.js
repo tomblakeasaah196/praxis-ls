@@ -468,6 +468,11 @@ async function signInternal(client, opts) {
         windowId: window.window_id, userId: user.user_id, signatureId: inserted.signature_id, entityRef, contentHash: hash,
       });
     }
+    // Their place in a signing request on this document, if they were asked.
+    // Required here: the request service reads this one.
+    await require("../signature_request/signature_request.service").settleOurs(client, {
+      entityRef, userId: user.user_id, contentHash: hash, actor,
+    });
     return inserted;
   });
 
