@@ -24,7 +24,7 @@ nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Ro
 |---|---|---|---|
 | Super Admin, Accountant | Voir, ajouter, modifier | Voir, ajouter, modifier, supprimer | Voir, ajouter, modifier |
 | Finance | Voir, ajouter, modifier | Voir, ajouter, modifier | Voir, ajouter, modifier |
-| Management | Voir | Voir | Voir |
+| Management (« Comité de direction ») | Voir | Voir | Voir |
 | Operations, Sales | Choisir un compte dans un formulaire seulement | Rien | Rien |
 | CEO | Tout | Tout | Tout |
 

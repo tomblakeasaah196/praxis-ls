@@ -55,7 +55,7 @@ FR = {
  "Clients": "Clients", "Suppliers": "Fournisseurs",
  "Corporate entities": "Entités juridiques", "Treasury": "Trésorerie",
  "Currencies": "Devises", "Expense rates": "Taux de frais",
- "Financial dictionary": "Dictionnaire financier", "Tax": "Fiscalité",
+ "Financial dictionary": "Catalogue des frais", "Tax": "Fiscalité",
  "Service types": "Types de service", "Overview": "Vue d'ensemble",
  "Documents": "Documents", "Signatures": "Signatures",
  "Verification": "Vérification", "Compliance flags": "Alertes de conformité",

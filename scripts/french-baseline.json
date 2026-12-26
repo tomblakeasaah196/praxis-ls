@@ -1627,9 +1627,6 @@
  "packages/shared/schemas/search.js": [
   "Record types are comma-separated keys."
  ],
- "packages/shared/schemas/site-settings.js": [
-  "Must be an https link on the {{platform}} domain."
- ],
  "packages/shared/schemas/supplier-master.js": [
   "Supplier name"
  ],

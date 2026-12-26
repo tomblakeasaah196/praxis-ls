@@ -1100,7 +1100,7 @@ export function ExpenseRatesPage() {
           label={tr("Direction Filter")}
           value={dir}
           onChange={setDir}
-          options={DIR_FILTER.map((o) => ({ ...o, label: tr(o.label) }))}
+          options={DIR_FILTER.map((o) => ({ ...o, label: trc(o.label, "line") }))}
         />
       </div>
 

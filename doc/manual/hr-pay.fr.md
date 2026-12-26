@@ -21,7 +21,7 @@ Voici les rôles d'une entreprise qui démarre. La vôtre peut les changer dans
 | Directeur général | Tout sur ces pages | Tout |
 | Ressources humaines | Tout sur ces pages | Tout : calculer, soumettre, approuver et valider une paie, enregistrer les retenues, répondre aux demandes d'avance, mener les campagnes et noter |
 | Super administrateur | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ce rôle consulte |
-| Direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
+| Comité de direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
 | Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mon dossier RH ») | Leurs propres notes et réponses |
 | Le responsable hiérarchique d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
 

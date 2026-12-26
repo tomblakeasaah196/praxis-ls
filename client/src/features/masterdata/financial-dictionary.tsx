@@ -198,7 +198,7 @@ export function FinancialDictionaryPage() {
           label={tr("Direction filter")}
           value={dir}
           onChange={setDir}
-          options={DIR_FILTER.map((o) => ({ ...o, label: tr(o.label) }))}
+          options={DIR_FILTER.map((o) => ({ ...o, label: trc(o.label, "line") }))}
         />
         <Checkbox
           checked={showInactive}

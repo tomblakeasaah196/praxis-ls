@@ -12,7 +12,7 @@
  * French in i18n-dict stays sentence case.
  */
 import { tr, trc, tv } from "@/lib/i18n";
-import { enumLabel } from "@/lib/format";
+import { enumLabel, labelOf } from "@/lib/format";
 import type { DurationBasis, ServiceType } from "@/lib/operations-api";
 
 const TERRITORY_LABEL: Record<string, string> = {
@@ -121,7 +121,7 @@ const pick = (map: Record<string, string>, v?: string | null): string => {
 export const territoryLabel = (v?: string | null) => pick(TERRITORY_LABEL, v);
 /** "Open" here says where the file is, not what a button does. */
 export const fileStatusLabel = (v?: string | null) => (v === "OPEN" ? trc("Open", "state") : pick(FILE_STATUS_LABEL, v));
-export const dictionaryCategoryLabel = (v?: string | null) => pick(DICTIONARY_CATEGORY_LABEL, v);
+export const dictionaryCategoryLabel = (v?: string | null) => (v ? labelOf(DICTIONARY_CATEGORY_LABEL, v, "line") : "—");
 export const fieldTypeLabel = (v?: string | null) => pick(FIELD_TYPE_LABEL, v);
 export const facetRoleLabel = (v?: string | null) => pick(FACET_ROLE_LABEL, v);
 export const segmentLabel = (v?: string | null) => pick(SEGMENT_LABEL, v);

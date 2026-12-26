@@ -906,7 +906,7 @@ export function DictForm({
                 }}
                 options={DIRECTIONS.map((d) => ({
                   value: d.value,
-                  label: tr(d.label),
+                  label: trc(d.label, "line"),
                 }))}
               />
             </Field>

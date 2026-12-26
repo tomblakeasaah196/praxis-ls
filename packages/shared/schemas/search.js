@@ -54,7 +54,7 @@ const SYNONYMS = Object.freeze([
   { key: "purchase_order", words: ["purchase order", "purchase orders", "po", "bon de commande", "bons de commande", "bdc"] },
   { key: "employee", words: ["employee", "employees", "staff", "employe", "employes", "salarie", "salaries", "personnel", "agent", "agents"] },
   { key: "treasury_account", words: ["treasury", "treasury account", "bank account", "bank", "banque", "caisse", "tresorerie", "compte bancaire", "mobile money"] },
-  { key: "dictionary_item", words: ["financial dictionary", "dictionary", "dictionnaire", "dictionnaire financier", "rubrique", "rubriques", "line item", "debours", "disbursement", "disbursements"] },
+  { key: "dictionary_item", words: ["financial dictionary", "dictionary", "catalogue des frais", "dictionnaire", "dictionnaire financier", "rubrique", "rubriques", "line item", "debours", "disbursement", "disbursements"] },
   { key: "service_type", words: ["service type", "service types", "type de service", "types de service", "prestation", "prestations"] },
   { key: "document", words: ["document", "documents", "vault", "coffre", "coffre-fort", "piece", "pieces", "piece jointe", "scan", "scans"] },
   { key: "lead", words: ["lead", "leads", "prospect", "prospects", "piste", "pistes"] },

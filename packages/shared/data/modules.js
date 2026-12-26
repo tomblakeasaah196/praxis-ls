@@ -272,10 +272,10 @@ const MODULE_NAMES = {
       "Les types de service sur lesquels reposent les dossiers, les coûts et les devis, et le formulaire de chacun.",
     ],
   ),
-  "MOD-05": M(["Master Data: Financial Dictionary", "Données de base : Dictionnaire financier"], ["The cost and revenue items used across the product.", "Les rubriques de coûts et de produits utilisées partout."]),
+  "MOD-05": M(["Master Data: Financial Dictionary", "Données de base : Catalogue des frais"], ["The cost and revenue items used across the product.", "Les lignes de coûts et de produits utilisées partout."]),
   "MOD-05B": M(
-    ["Master Data: Financial Dictionary Recycle Bin", "Données de base : Corbeille du dictionnaire financier"],
-    ["Restores or removes for good the items deleted from the dictionary.", "Restaure ou supprime définitivement les rubriques effacées du dictionnaire."],
+    ["Master Data: Financial Dictionary Recycle Bin", "Données de base : Corbeille du catalogue des frais"],
+    ["Restores or removes for good the items deleted from the dictionary.", "Restaure ou supprime définitivement les lignes supprimées du catalogue."],
   ),
   "MOD-06": M(["Accounting: Chart of Accounts", "Comptabilité : Plan comptable"], ["The chart of accounts.", "Le plan comptable."]),
   "MOD-07": M(["Accounting: Tax Center", "Comptabilité : Centre fiscal"], ["Tax returns, rates and jurisdictions.", "Les déclarations, taux et juridictions fiscales."]),

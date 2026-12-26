@@ -20,7 +20,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 |---|---|---|
 | CEO | Tout Personnel et RH | Tout |
 | Human Resources | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
-| Super Admin, Management, Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Management et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
+| Super Admin, Management (« Comité de direction »), Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Le Comité de direction et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
 | Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mon dossier RH ») | Rien ici |
 
 Trois actions de ces pages relèvent plutôt de Control, parce qu'elles décident qui peut se connecter et

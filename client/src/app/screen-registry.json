@@ -435,8 +435,10 @@
         "suggest_dictionary_posting",
         "dictionary_posting_review"
       ],
-      "title_fr": "Dictionnaire financier",
+      "title_fr": "Catalogue des frais",
       "synonyms": [
+        "dictionnaire",
+        "dictionnaire financier",
         "rubriques",
         "charges",
         "débours"
@@ -3934,7 +3936,10 @@
       "source": "client/src/features/masterdata/service-type-dossier.tsx",
       "value": "Dictionary",
       "title": "Dictionary",
-      "title_fr": "Dictionnaire",
+      "title_fr": "Catalogue",
+      "synonyms": [
+        "dictionnaire"
+      ],
       "record_types": [
         "service_type"
       ]

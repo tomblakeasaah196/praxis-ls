@@ -386,7 +386,7 @@ Une nouvelle version garde les prix saisis pour ses familles. **Import From Cost
 chiffrage ») les garde pour les familles présentes dans le chiffrage, et nomme ceux qu'il efface avant l'import.
 Changer la **Currency** (« Devise ») ne convertit rien : chaque montant reste tel que vous l'avez saisi.
 
-Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
+Chaque ligne commence avec sa propre TVA, telle que le catalogue des frais la définit pour ce frais. Sur le
 devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
 affiche 0 : il est facturé au montant que vous payez, TVA du fournisseur comprise. Une famille qui réunit vos
 honoraires et des sommes payées pour le client reste une seule ligne. Le total montre ensuite vos prestations,
@@ -447,7 +447,7 @@ En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 | These services have different VAT. Type a price on each. | Un seul prix ne peut pas porter deux taux de TVA. | Ouvrez la famille et saisissez un **Unit Price** sur chaque prestation. |
 | This price does not cover what we pay for the client in this family. | Le prix saisi pour la famille est trop bas. | Saisissez un prix supérieur à ce que vous payez pour le client. |
 | Everything here is paid for the client, so it is billed at what it costs. | La famille n'a aucune prestation à laquelle donner un prix. | Pour changer ce qui est facturé, changez le coût de ses lignes. |
-| Not billed to clients: Facility Payment. Remove it, then save again. | C'est un de vos propres coûts, un dépôt, ou une ligne dont **Billable** (« Facturable ») est décoché dans le [dictionnaire financier](/master/financial-dictionary). | Retirez la ligne. Le chiffrage la compte toujours. |
+| Not billed to clients: Facility Payment. Remove it, then save again. | C'est un de vos propres coûts, un dépôt, ou une ligne dont **Billable** (« Facturable ») est décoché dans le [catalogue des frais](/master/financial-dictionary). | Retirez la ligne. Le chiffrage la compte toujours. |
 | Set back to cost. | Ce brouillon a été commencé avant que les débours soient facturés à leur coût réel, et l'un d'eux avait un autre prix. | Vérifiez-le, puis appuyez sur **Save Worksheet**. |
 
 ## Marges {#sales-margins screen=/sales/margins}

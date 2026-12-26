@@ -26,7 +26,7 @@ const SHEET_ITEMS = "Rates";
 /** What the template says around its columns, in each language. */
 const WORDS = {
   en: { sheet: SHEET_ITEMS, title: "Expense Rates", item: "Dictionary item", provider: "Rate provider", container: "Container type" },
-  fr: { sheet: "Tarifs", title: "Taux de frais", item: "Ligne du dictionnaire", provider: "Transporteur ou autorité", container: "Type de conteneur" },
+  fr: { sheet: "Tarifs", title: "Taux de frais", item: "Ligne du catalogue", provider: "Transporteur ou autorité", container: "Type de conteneur" },
 };
 
 /**

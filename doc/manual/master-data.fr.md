@@ -1,6 +1,6 @@
 ---
 title: Données de base
-summary: Le flux de travail Configure (« Configuration »), et les fiches que tous les autres écrans lisent : clients, fournisseurs, vos propres sociétés, trésorerie, devises, taux, dictionnaire financier, fiscalité et types de service.
+summary: Le flux de travail Configure (« Configuration »), et les fiches que tous les autres écrans lisent : clients, fournisseurs, vos propres sociétés, trésorerie, devises, taux, catalogue des frais, fiscalité et types de service.
 ---
 
 Master Data contient les fiches que le reste de Praxis lit : qui sont vos clients et vos fournisseurs,
@@ -51,7 +51,7 @@ Master Data compte neuf sections. Chacune s'ouvre depuis la ligne sous le ruban,
 | [Treasury](/master/treasury-accounts) (« Trésorerie ») | Vos comptes bancaires, de caisse et de mobile money, leurs signataires et leur rapprochement | [Trésorerie](#mdm-treasury) |
 | [Currencies](/master/currencies) (« Devises ») | Les devises dans lesquelles vous travaillez et leurs taux de change | [Devises](#mdm-currencies) |
 | [Expense Rates](/master/expense-rates) (« Taux de frais ») | Les tarifs de vos prestataires, par exemple les tarifs du port, des compagnies maritimes et du transport | [Taux de frais](#mds-rates) |
-| [Financial Dictionary](/master/financial-dictionary) (« Dictionnaire financier ») | Les lignes de coût et de revenu avec lesquelles sont rédigés les devis, les chiffrages et les factures | [Dictionnaire financier](#mds-dictionary) |
+| [Financial Dictionary](/master/financial-dictionary) (« Catalogue des frais ») | Les lignes de coût et de revenu avec lesquelles sont rédigés les devis, les chiffrages et les factures | [Catalogue des frais](#mds-dictionary) |
 | [Tax](/master/tax-jurisdictions) (« Fiscalité ») | Les taux d'impôt par pays : TVA, retenues, impôt sur les sociétés et impôts sur les salaires, chacun daté du jour où il s'applique | [Fiscalité](#mdm-tax), [Mettre à jour les taux après une nouvelle loi de finances](#rates-where) |
 | [Service Types](/master/service-types) (« Types de service ») | Les services que vous vendez, leurs jalons, leurs documents et leurs conditions commerciales | [Types de service](#mds-service-types) |
 

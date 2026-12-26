@@ -25,7 +25,7 @@ nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Ro
 | Finance | Voir, modifier | Voir, ajouter, modifier | Voir, ajouter, modifier |
 | Accountant | Voir, modifier | Voir, ajouter, modifier, supprimer un brouillon | Voir, ajouter, modifier, retirer |
 | Sales | Voir, ajouter, modifier | Voir | Voir |
-| Operations, Management et les autres rôles | Voir | Voir | Voir |
+| Operations, Management (« Comité de direction ») et les autres rôles | Voir | Voir | Voir |
 | CEO | Tout | Tout | Tout |
 
 Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un

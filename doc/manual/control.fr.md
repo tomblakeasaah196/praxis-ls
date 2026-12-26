@@ -16,7 +16,7 @@ Voici les rôles avec lesquels démarre une nouvelle entreprise. Votre entrepris
 |---|---|---|
 | CEO | Tous les onglets | Tout. Le CEO a d'office tous les accès : son accès ne peut pas être limité |
 | Super Admin | Tous les onglets | Les circuits d'approbation ; les utilisateurs, leurs rôles (tous sauf CEO) et leur accès aux agences ; le nom des rôles ; l'accès au portail ; les alertes de conformité. Consulte l'Audit Log et AI Control |
-| Management | Tous les onglets sauf l'Audit Log | Rien ici : il consulte |
+| Management (« Comité de direction ») | Tous les onglets sauf l'Audit Log | Rien ici : il consulte |
 | Operations, Sales, Human Resources, Fleet, Procurement, Warehouse | **Overview** et **Compliance Flags** | Les alertes de conformité : importer, demander, dispenser |
 | Finance, Accountant | **Overview** et **Compliance Flags** | Rien ici : il consulte |
 

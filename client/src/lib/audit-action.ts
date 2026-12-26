@@ -809,7 +809,7 @@ const OBJECT_FR: Record<string, string> = {
   next_step: "la prochaine étape",
   avatar: "la photo de profil",
   role: "le rôle",
-  dictionary_tier: "le niveau du dictionnaire",
+  dictionary_tier: "le niveau du catalogue",
   document_scan: "un document numérisé",
   dictation: "une dictée",
   discovery: "des notes de découverte",
