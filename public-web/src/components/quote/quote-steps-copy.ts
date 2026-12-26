@@ -73,6 +73,7 @@ export const en = {
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Your Terms",
   stepHintTerms: "A few plain questions decide the right service and the Incoterm.",
+  stepHintStorage: "Where to keep the goods, and for how long.",
   engineDirectionIMPORTHint: "The goods are coming to you.",
   engineDirectionEXPORTHint: "The goods are leaving you.",
   engineKnowsNOHint: "Answer a few short questions instead.",
@@ -137,6 +138,7 @@ export const fr = {
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Vos conditions",
   stepHintTerms: "Quelques questions simples déterminent le bon service et l’Incoterm.",
+  stepHintStorage: "Où garder la marchandise, et pour combien de temps.",
   engineDirectionIMPORTHint: "La marchandise vient vers vous.",
   engineDirectionEXPORTHint: "La marchandise part de chez vous.",
   engineKnowsNOHint: "Répondez plutôt à quelques questions courtes.",

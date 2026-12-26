@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1340 keys in 40 sections.
+ * 1341 keys in 40 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1073,6 +1073,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quoteSteps.questionMember","quoteSteps","Question Member","Which of these fits?","Lequel correspond ?"],
   ["site.quoteSteps.questionParty","quoteSteps","Question Party","Are you buying or selling?","Achetez-vous ou vendez-vous ?"],
   ["site.quoteSteps.questionStart","quoteSteps","Question Start","Where should our work begin?","Où notre travail doit-il commencer ?"],
+  ["site.quoteSteps.stepHintStorage","quoteSteps","Step Hint Storage","Where to keep the goods, and for how long.","Où garder la marchandise, et pour combien de temps."],
   ["site.quoteSteps.stepHintTerms","quoteSteps","Step Hint Terms","A few plain questions decide the right service and the Incoterm.","Quelques questions simples déterminent le bon service et l’Incoterm."],
   ["site.quoteSteps.stepTerms","quoteSteps","Step Terms","Your Terms","Vos conditions"],
   ["site.quoteSteps.transport","quoteSteps","Transport","Transport","Transport"],

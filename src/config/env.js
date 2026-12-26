@@ -622,6 +622,10 @@ const Schema = z.object({
   // the same reason. Empty disables them; the Expiring Soon tile and the
   // Expired filter still answer on demand.
   DOCUMENT_EXPIRY_CRON: z.string().default("5 7 * * *"),
+  // Extra-charge warnings (MOD-28, 15873): three days before the free time of a
+  // sea import ends at the port, and on the first day that costs. Same hour and
+  // for the same reason. Empty disables them; the file still shows its charges.
+  EXTRA_CHARGE_WARNINGS_CRON: z.string().default("10 7 * * *"),
   // First days and last days (15640): whoever starts today becomes Active, and a
   // departure whose last working day was yesterday is finished. 00:20, so the
   // person is on the attendance list when the morning starts. Empty disables
