@@ -121,6 +121,8 @@ function snapshotLines(lines = [], decimals) {
     unit_cost: num(l.unit_cost),
     is_disbursement: l.is_disbursement === true,
     amount: lineAmounts(l, decimals).net,
+    // Only on a sheet still being worked on: an approved one has every price.
+    ...(l.price_missing ? { price_missing: true } : {}),
   }));
 }
 
@@ -218,7 +220,7 @@ function diffLines(before = [], after = [], decimals) {
     // Quantity and unit cost are compared through the amount they produce: a
     // line re-keyed from 1 × 800,000 to 2 × 400,000 costs the same and is not
     // the change an approver is looking for.
-    if (wasAmount !== line.amount) {
+    if (wasAmount !== line.amount || line.price_missing) {
       changed.push({
         ...line,
         was_qty: num(was.qty),

@@ -533,6 +533,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "dossier.status.in_progress": { text: "An operations file moved to in progress", kind: "update" },
   "dossier.status.on_hold": { text: "You put an operations file on hold", kind: "update" },
   "costing.submitted_for_approval": { text: "You sent a costing for approval", kind: "send" },
+  // Written until 17/12/2026, when the validation step went: the older lines still read well.
+  "costing.submitted_for_validation": { text: "You sent a costing for validation", kind: "send" },
   "costing.approved_locked": { text: "You approved a costing", kind: "approve" },
   "purchase_order.issued_locked": { text: "You issued a purchase order", kind: "create" },
   "purchase_order.approved_locked": { text: "You approved a purchase order", kind: "approve" },

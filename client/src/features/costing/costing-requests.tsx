@@ -28,22 +28,19 @@ import { RowActions } from "@/components/ui/row-actions";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { dateFmt, dateTimeFmt } from "@/lib/format";
+import { dateFmt } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
-import { dueTone } from "@/lib/lead-api";
-import { documentKindLabel } from "@/lib/quote-request-api";
-import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { COSTING_BASE } from "./costing-model";
-import { incotermText, packagesText, withUnit } from "../sales/request-facts";
+import { askedShipment } from "./asked-facts";
+import { DueCell, RequestDocuments } from "./asked-shipment";
 import {
   VIEW_LABEL,
   askLabel,
   askTone,
   assignCostingRequest,
   costingOfficers,
-  costingRequestDocumentBase,
   getCostingRequest,
   isLive,
   isSentBack,
@@ -51,10 +48,7 @@ import {
   sendCostingToSales,
   startCostingRequest,
   stoppedWords,
-  type CostingCovered,
-  type CostingFileFact,
   type CostingRequest,
-  type CostingRequestDocument,
   type CostingRequestView,
 } from "@/lib/costing-request-api";
 
@@ -69,22 +63,6 @@ const requestName = (r: Pick<CostingRequest, "public_ref" | "company_name" | "re
 /** The service in the reader's language. */
 const serviceOf = (r: CostingRequest, lang: string) =>
   (lang === "fr" ? r.service_name_fr || r.service_name_en : r.service_name_en || r.service_name_fr) || "";
-
-/** Red when overdue, amber when due today: the next step's colours. */
-const DUE_TEXT: Record<"bad" | "warn", string> = {
-  bad: "num text-[rgb(var(--bad))]",
-  warn: "num text-[rgb(var(--warn))]",
-};
-
-function DueCell({ r }: { r: CostingRequest }) {
-  if (!r.due_at) return null;
-  const tone = isLive(r) ? dueTone(r.due_at) : null;
-  return (
-    <time dateTime={r.due_at} className={tone ? DUE_TEXT[tone] : "num"}>
-      {dateTimeFmt(r.due_at)}
-    </time>
-  );
-}
 
 export function CostingRequestsPage() {
   const can = useCan("MOD-46");
@@ -287,10 +265,6 @@ function QueueActions({
   return null;
 }
 
-/** A file detail as a person reads it: a date day first, anything else as the form showed it. */
-const factValue = (f: CostingFileFact) =>
-  f.data_type === "DATE" ? dateFmt(f.value) : f.data_type === "DATETIME" ? dateTimeFmt(f.value) : f.value;
-
 type Fact = [string, React.ReactNode];
 
 function Facts({ facts }: { facts: Fact[] }) {
@@ -305,42 +279,6 @@ function Facts({ facts }: { facts: Fact[] }) {
           </div>
         ))}
     </dl>
-  );
-}
-
-/** The papers on the client's request (CST-04), opened on the queue's own right to read it. */
-function RequestDocuments({ requestId, documents }: { requestId: string; documents: CostingRequestDocument[] }) {
-  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-  return (
-    <section className="mt-4">
-      <h3 className="text-xs text-muted-foreground">{tr("Documents")}</h3>
-      {documents.length === 0 ? (
-        <p className="text-sm text-foreground">{tr("No document on the client's request.")}</p>
-      ) : (
-        <ul className="divide-y">
-          {documents.map((d) => (
-            <li key={d.doc_id} className="flex items-center gap-2 py-2">
-              <button
-                type="button"
-                className="min-w-0 truncate text-left text-sm text-foreground hover:text-primary-ink hover:underline"
-                onClick={() =>
-                  setPreview({
-                    doc_id: d.doc_id,
-                    title: d.name || tr("Document"),
-                    filename: d.name,
-                    base: costingRequestDocumentBase(requestId, d.doc_id),
-                  })
-                }
-              >
-                {d.name || tr("Document")}
-              </button>
-              {d.document_kind ? <Pill tone="mute">{documentKindLabel(d.document_kind)}</Pill> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
-    </section>
   );
 }
 
@@ -382,18 +320,6 @@ function CostingRequestSheet({
     }
   }
 
-  // What the request carries since 15610 (E2E-17, E2E-18): the cargo in
-  // numbers and the containers, so Operations price what was asked.
-  const cargo = r as CostingRequest & {
-    estimated_weight?: number | string | null;
-    package_count?: number | null;
-    package_sizes?: unknown;
-    volume_cbm?: number | string | null;
-    containers_en?: string | null;
-    containers_fr?: string | null;
-    collection_location?: string | null;
-    delivery_location?: string | null;
-  };
   const stopped = stoppedWords(r);
   const about: Fact[] = [
     [tr("Service"), serviceOf(r, lang)],
@@ -401,24 +327,10 @@ function CostingRequestSheet({
     [tr("Requested By"), r.requested_by_name || ""],
     [tr("Also Told"), (r.watchers || []).map((w) => w.name).filter(Boolean).join(", ")],
   ];
-  // What Sales chose in the form, then whatever only the client's request says
-  // (CST-05): a fact the form answers is never shown twice, with two answers.
-  const covered = new Set<CostingCovered>(full.data?.file.covers || []);
-  const own = (fact: CostingCovered, value: string) => (covered.has(fact) ? "" : value);
-  const from = own("origin", r.origin_location || "");
-  const to = own("destination", r.destination_location || "");
-  const cargoFacts: Fact[] = [
-    ...(full.data?.file.facts || []).map((f): Fact => [f.label, factValue(f)]),
-    ...(from && to ? ([[tr("Route"), tv("{{origin}} to {{destination}}", { origin: from, destination: to })]] as Fact[]) : ([[tr("Origin"), from], [tr("Destination"), to]] as Fact[])),
-    [tr("Place of Collection"), own("collection", cargo.collection_location || "")],
-    [tr("Place of Delivery"), own("delivery", cargo.delivery_location || "")],
-    [tr("Incoterm"), own("incoterm", incotermText(r.incoterm))],
-    [tr("Cargo"), own("cargo", r.cargo_description || "")],
-    [tr("Weight"), own("weight", withUnit(cargo.estimated_weight, "kg"))],
-    [tr("Packages"), own("packages", packagesText(cargo.package_count, cargo.package_sizes))],
-    [tr("Volume"), own("volume", withUnit(cargo.volume_cbm, "m³"))],
-    [tr("Containers"), (lang === "fr" ? cargo.containers_fr : cargo.containers_en) || cargo.containers_en || ""],
-  ];
+  const asked = full.data ? askedShipment(full.data) : null;
+  const shipment: Fact[] = asked
+    ? [[tr("Route"), asked.route], ...asked.facts.map((f): Fact => [f.label, f.value])]
+    : [];
 
   return (
     <Dialog
@@ -456,11 +368,11 @@ function CostingRequestSheet({
               </Button>
             }
           />
-        ) : !full.data ? (
+        ) : !full.data || !asked ? (
           <LoadingRow label={tr("Loading…")} />
         ) : (
           <>
-            <Facts facts={cargoFacts} />
+            <Facts facts={shipment} />
             <RequestDocuments requestId={r.costing_request_id} documents={full.data.documents} />
           </>
         )}
