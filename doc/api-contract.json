@@ -5022,12 +5022,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/portal/client/places": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/portal/client/quotations": {
       "auth": true,
       "rbac": true,
@@ -5046,6 +5040,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portal/client/quote-form": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portal/client/quote-requests": {
       "auth": true,
       "rbac": true,
@@ -5059,12 +5059,6 @@
       "tier": "gated"
     },
     "GET /api/tenant/portal/client/quote-requests/:id/documents/:attachmentId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portal/client/quote-services": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11706,12 +11700,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/portal/client/quote-requests/documents": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/portal/client/quote-requests/fill": {
       "auth": true,
       "rbac": true,
       "validated": false,

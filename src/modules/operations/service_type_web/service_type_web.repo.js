@@ -691,6 +691,41 @@ async function membersOf(client, websiteServiceIds) {
   return rows;
 }
 
+/** What the quote engine and the quote form read of a service type itself. */
+const QUOTABLE_TYPE =
+  "st.service_type_id, st.key AS service_key, st.name_en, st.name_fr, " +
+  "st.transport_mode, st.territory, st.incoterms, st.enquiry_shape";
+
+/**
+ * Active service types no website service quotes for: neither a published
+ * website service nor a member of one (POR-01).
+ */
+async function unlistedTypes(client) {
+  const { rows } = await client.query(
+    `SELECT ${QUOTABLE_TYPE}
+       FROM service_type st
+      WHERE st.is_active = true
+        AND NOT EXISTS (
+          SELECT 1
+            FROM service_type_web_profile p
+            JOIN service_type anchor ON anchor.service_type_id = p.service_type_id AND anchor.is_active = true
+            LEFT JOIN service_type_web_member m ON m.service_type_id = p.service_type_id
+           WHERE p.is_published = true
+             AND st.service_type_id IN (p.service_type_id, m.member_service_type_id))
+      ORDER BY COALESCE(st.name_en, st.name_fr)`,
+  );
+  return rows;
+}
+
+/** One active service type, website or not. */
+async function activeType(client, id) {
+  const { rows } = await client.query(
+    `SELECT ${QUOTABLE_TYPE} FROM service_type st WHERE st.service_type_id = $1 AND st.is_active = true`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
 /** The members a website service lists (not its own type), for the admin tab. */
 async function listMembers(client, websiteServiceId) {
   const { rows } = await client.query(
@@ -804,5 +839,7 @@ module.exports = {
   memberHolders,
   replaceMembers,
   routeRules,
+  unlistedTypes,
+  activeType,
   replaceRules,
 };

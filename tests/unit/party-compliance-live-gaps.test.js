@@ -31,7 +31,7 @@ const acf = {
   required_for_activation: true,
   default_severity: "ESCALATED",
 };
-const live = { legal_name: "FMA Services SA", registration_status: "ACTIVE" };
+const live = { legal_name: "Example Services SA", registration_status: "ACTIVE" };
 
 describe("a live party's activation gaps (OUT-4b)", () => {
   it("rolls a missing activation paper up to WARN, still named and still on the checklist", () => {

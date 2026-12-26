@@ -192,7 +192,7 @@ describe("the search", () => {
     expect(isSlip("ngeuma", "jean nguema")).toBe(true);
     expect(isSlip("maresk", "maersk cameroun")).toBe(true);
     expect(isSlip("contaner", "container cleaning")).toBe(true);
-    expect(isSlip("solta douala", "solta sarl")).toBe(true);
+    expect(isSlip("kolta douala", "kolta sarl")).toBe(true);
     // "congé" shares half its trigrams with each of these.
     expect(isSlip("conge", "container cleaning")).toBe(false);
     expect(isSlip("conge", "certificate of conformity")).toBe(false);

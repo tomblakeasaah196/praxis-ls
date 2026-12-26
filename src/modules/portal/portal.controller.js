@@ -2,6 +2,7 @@
 "use strict";
 const service = require("./portal.service");
 const quoteRequestService = require("../sales/quote_request/quote_request.service");
+const quoteForm = require("./portal_quote_form.service");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
@@ -71,9 +72,9 @@ module.exports = {
   clientQuoteRequests: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteRequests(c, { clientId: clientId(req) })) })),
   // The signed-in PERSON is the requester (meeting 6, item 2.4) — their name
   // and address, never the company record's.
-  createClientQuote: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createClientQuote(c, { clientId: clientId(req), data: req.body, user: req.portal.user || {} })) })),
-  /** The services the quote wizard offers — every active one, with its card, flow and Incoterms. */
-  clientQuoteServices: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteServices(c)) })),
+  createClientQuote: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => quoteForm.send(c, { clientId: clientId(req), data: req.body, user: req.portal.user || {}, language: (req.query && req.query.lang) || null })) })),
+  /** What the New Quote form is drawn from: the services on offer, and who is asking. */
+  clientQuoteForm: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => quoteForm.form(c, { clientId: clientId(req), user: req.portal.user || {} })) })),
   /** One request: scope, documents, stage timeline, the quotation that answered it. */
   clientQuoteRequest: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteRequest(c, { clientId: clientId(req), id: req.params.id })) })),
   /**

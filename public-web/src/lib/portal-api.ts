@@ -16,6 +16,7 @@
  */
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
+import type { QuoteFormService } from "./services-api";
 import type { PackageSize } from "@praxis/shared/rules/packages";
 import { getLang, tStatic } from "./i18n";
 import { reportLater } from "./report";
@@ -721,88 +722,6 @@ export const portalChatAttachmentDownload = (id: string, filename: string) =>
 export const portalExportChat = () =>
   portalDownload("/client/messages/export", `conversation-${new Date().toISOString().slice(0, 10)}.pdf`);
 
-// ── Client: places for the quote sheet's route ─────────────────────────────
-
-/** geo_place.kind — the vocabulary the server's catalogue speaks. */
-export type PlaceKind =
-  | "SEAPORT"
-  | "AIRPORT"
-  | "TERMINAL"
-  | "RAIL_TERMINAL"
-  | "BORDER_POST"
-  | "WAREHOUSE"
-  | "INLAND"
-  | "CITY"
-  | "ADDRESS"
-  | "OTHER";
-
-/** A place the desk vouched for, or one of the client's own. */
-export type PortalPlace = {
-  geo_place_id: string;
-  name: string;
-  country: string | null;
-  region: string | null;
-  kind: PlaceKind | string | null;
-  /** UN/LOCODE where the place has one — CMDLA, CNSHA. */
-  unlocode: string | null;
-  /** What the port and airport library adds (15740). */
-  iata?: string | null;
-  icao?: string | null;
-  city?: string | null;
-  official_name?: string | null;
-  other_names?: string[];
-  traffic_rank?: number;
-  /** The address line, or for an airport its IATA line ("DLA · Douala…"). */
-  formatted: string | null;
-  latitude: number;
-  longitude: number;
-};
-
-/**
- * A worldwide suggestion. NOT a place yet: nothing is stored until the quote
- * is sent, and then the server re-asks the provider and keeps ITS coordinate —
- * so what travels back is the id and the text that found it, never the pin.
- */
-export type PortalPlaceSuggestion = {
-  provider_place_id: string;
-  name: string | null;
-  formatted: string | null;
-  country: string | null;
-  latitude: number;
-  longitude: number;
-  kind: string | null;
-};
-
-export type PortalPlaceSearch = {
-  /** Shared infrastructure matching what they typed: ports, airports, cities. */
-  places: PortalPlace[];
-  /** Places already on the client's own requests and files, newest first. */
-  recent: PortalPlace[];
-  /** With nothing typed: where this tenant's shipments most often go. */
-  popular: PortalPlace[];
-  has_exact: boolean;
-  /** The company wants this port chosen from the list, never typed (PRT-05). */
-  must_pick?: boolean;
-  provider: {
-    requested: boolean;
-    /** UNAVAILABLE covers every provider failure; the sheet keeps taking text. */
-    status: "NOT_REQUESTED" | "OK" | "TOO_SHORT" | "UNAVAILABLE";
-    results: PortalPlaceSuggestion[];
-  };
-};
-
-export const portalPlaces = (params: { q?: string; kinds?: PlaceKind[]; provider?: boolean; signal?: AbortSignal }) => {
-  const qs = new URLSearchParams();
-  if (params.q && params.q.trim()) qs.set("q", params.q.trim());
-  (params.kinds || []).forEach((k) => qs.append("kind", k));
-  if (params.provider) qs.set("provider", "true");
-  const query = qs.toString();
-  return portalApi<PortalPlaceSearch>(`/client/places${query ? `?${query}` : ""}`, { signal: params.signal });
-};
-
-/** What travels back for one end of the route: a place's id, or a suggestion's. */
-export type PortalPlacePick = { geo_place_id: string } | { provider_place_id: string; query: string; country?: string };
-
 // ── Client: quote requests ─────────────────────────────────────────────────
 
 /** A quote request's stage (lean revamp §4.2); the portal never reads the retiring `status`. */
@@ -824,11 +743,6 @@ export type PortalQuoteRequest = {
   /** The doors either side of the main leg — null on a port-to-port request. */
   collection_location: string | null;
   delivery_location: string | null;
-  /** The place behind each end, when the client picked one. */
-  origin_place: PortalPlace | null;
-  destination_place: PortalPlace | null;
-  collection_place: PortalPlace | null;
-  delivery_place: PortalPlace | null;
   warehouse_location: string | null;
   warehouse_duration: string | null;
   incoterm: string | null;
@@ -843,8 +757,16 @@ export type PortalQuoteRequest = {
 };
 export const portalQuoteRequests = () => portalApi<PortalQuoteRequest[]>("/client/quote-requests");
 
-/** What the quote wizard offers: every ACTIVE service, with its card, flow and Incoterms. */
-export const portalQuoteServices = () => portalApi<QuoteService[]>("/client/quote-services");
+/** What New Quote is drawn from (POR-01): the services on offer, and who is asking. */
+export type PortalQuoteForm = {
+  /** The website's services as the website lists them, then every other one. */
+  groups: { key: string | null; name_en: string | null; name_fr: string | null; services: QuoteFormService[] }[];
+  /** Read off the sign-in. The request will say exactly this. */
+  requester: { company: string | null; name: string | null; email: string | null; phone: string | null };
+  /** The company wants a sea or air port chosen from the list, never typed (PRT-05). */
+  port_must_pick: boolean;
+};
+export const portalQuoteForm = () => portalApi<PortalQuoteForm>("/client/quote-form");
 
 /** A document uploaded BEFORE the request is sent — staged, then named by id. */
 export function portalStageQuoteDocument(file: File, onProgress?: (pct: number) => void) {
@@ -853,27 +775,14 @@ export function portalStageQuoteDocument(file: File, onProgress?: (pct: number) 
   return portalUpload<{ doc_id: string; name: string | null }>("/client/quote-requests/documents", form, onProgress);
 }
 
-export const portalCreateQuote = (data: {
-  service_type_id: string;
-  hinterland_direction?: HinterlandDirection;
-  origin_location?: string;
-  destination_location?: string;
-  collection_location?: string;
-  delivery_location?: string;
-  origin_place?: PortalPlacePick;
-  destination_place?: PortalPlacePick;
-  collection_place?: PortalPlacePick;
-  delivery_place?: PortalPlacePick;
-  warehouse_location?: string;
-  warehouse_duration?: string;
-  estimated_weight?: number;
-  package_sizes?: PackageSize[];
-  volume_cbm?: number;
-  cargo_description?: string;
-  incoterm?: string;
-  /** At least one (owner decision Q4). */
-  documents: { doc_id: string; document_kind: DocumentKind }[];
-}) => portalApi<PortalQuoteRequest>("/client/quote-requests", { method: "POST", body: data });
+/**
+ * Send the shared quote form. The website's two bot traps stay behind: the server
+ * takes nothing it did not ask for, and somebody who signed in is not a bot.
+ */
+export const portalCreateQuote = (form: object, lang: string) => {
+  const { website_url: _url, form_started_at: _at, ...body } = form as Record<string, unknown>;
+  return portalApi<{ quote_request_id: string; public_ref: string | null }>(`/client/quote-requests?${langQ(lang)}`, { method: "POST", body });
+};
 
 /** One request as its client reads it (meeting 6, item 2.9). */
 export type PortalQuoteDetail = {
@@ -919,26 +828,6 @@ export function portalAddQuoteDocument(id: string, file: File, kind: DocumentKin
 
 export const portalDownloadQuoteDocument = (id: string, attachmentId: string, filename: string) =>
   portalDownload(`/client/quote-requests/${encodeURIComponent(id)}/documents/${encodeURIComponent(attachmentId)}`, filename);
-
-/** "Describe it in your own words" — the wizard's fields, read from a description. */
-export type QuoteFill = {
-  fields: {
-    mode: QuoteCard | null;
-    flow: QuoteFlow | null;
-    hinterland_direction: HinterlandDirection | null;
-    /** The service type the card and flow lead to, when exactly one does. */
-    service_type_id: string | null;
-    origin: string | null;
-    destination: string | null;
-    incoterm: string | null;
-    cargo: string | null;
-    weight_kg: number | null;
-    containers: string | null;
-  };
-  source: "ai" | "rules";
-};
-export const portalQuoteFill = (text: string) =>
-  portalApi<QuoteFill>("/client/quote-requests/fill", { method: "POST", body: { text } });
 
 // ── Client: answering an offer (signature, signing code, decline reasons) ───
 
