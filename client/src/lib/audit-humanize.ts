@@ -100,6 +100,11 @@ const SPECIALS: Record<string, SpecialText> = {
   // A single past participle the generic layer cannot place: Today read
   // "You did instantiated on an operations file".
   "milestone.instantiated": { text: "You set up an operations file's milestones", kind: "create" },
+  "milestone.stage_inserted": { text: "You added a stage to an operations file", kind: "create" },
+  "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
+  "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
+  "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
+  "milestone.stage_put_back": { text: "You put a stage back on an operations file", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on
   // the server (see src/modules/security/app_user/app_user.service.js) and

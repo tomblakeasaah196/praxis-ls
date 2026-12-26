@@ -743,12 +743,40 @@ async function reshare(client, stages, points) {
   }
 }
 
+const partOf = (r) => r.chain_segment || "MAIN";
+/** The stages a stage shares the time of its part with. Work that repeats has none to share. */
+const sharingWith = (rows, segment, exceptId = null) =>
+  rows.filter((r) => partOf(r) === segment && Number(r.weight) > 0 && r.milestone_instance_id !== exceptId);
+
+/** Below this, half the way between two stages rounds onto one of them (numeric(10,4)). */
+const NO_ROOM = 0.0002;
+
+/**
+ * The sequence that puts a stage right after another one, or first. Halving the
+ * gap fits a dozen stages in one place; past that the chain is numbered again.
+ */
+async function seqAfter(client, rows, afterId) {
+  const place = (list) => {
+    const at = afterId ? list.findIndex((r) => r.milestone_instance_id === afterId) : -1;
+    const before = at < 0 ? 0 : Number(list[at].stage_seq);
+    const next = list[at + 1];
+    return { seq: next ? (before + Number(next.stage_seq)) / 2 : before + 1, room: next ? Number(next.stage_seq) - before : 1 };
+  };
+  const found = place(rows);
+  if (found.room >= NO_ROOM) return found.seq;
+  const again = rows.map((r, i) => ({ ...r, stage_seq: i + 1 }));
+  for (const r of again) await repo.updateInstance(client, r.milestone_instance_id, { stage_seq: r.stage_seq });
+  return place(again).seq;
+}
+
+const tooManyStages = () => new AppError("TOO_MANY_STAGES", `A file cannot have more than ${MAX_FILE_STAGES} stages.`, 422);
+
 /**
  * Insert an ad-hoc milestone into a live chain, between two existing stages.
  *
  * The kickoff asked for this by name: a problem arises before the next
  * milestone, so a stage is inserted and the schedule downstream recalculates
- * itself. `stage_seq` is numeric(10,4) precisely so this needs no renumber.
+ * itself.
  *
  * It comes with a share of the time and nothing else (owner, 25/12/2026), an even
  * one when nobody says, and the others give it up in proportion: 100 in all.
@@ -758,26 +786,136 @@ async function addStage(client, { dossierId, afterSeq, code, label, labelEn = nu
   return atomically(client, async () => {
     await assertFileOpen(client, dossierId);
     const rows = await repo.listByDossier(client, dossierId);
-    if (rows.length >= MAX_FILE_STAGES) throw new AppError("TOO_MANY_STAGES", `A file cannot have more than ${MAX_FILE_STAGES} stages.`, 422);
-    const seq = await repo.seqBetween(client, dossierId, Number(afterSeq || 0));
+    if (rows.length >= MAX_FILE_STAGES) throw tooManyStages();
     // Part of the work it was inserted into: receiving goods, or sending them out.
-    const beside = rows.findLast((r) => Number(r.stage_seq) < seq) || rows[0];
-    const segment = (beside && beside.chain_segment) || "MAIN";
-    // Work that repeats has no share, and neither has a chain that gives none.
-    const sharing = rows.filter((r) => (r.chain_segment || "MAIN") === segment && Number(r.weight) > 0);
+    const after = rows.findLast((r) => Number(r.stage_seq) <= Number(afterSeq || 0));
+    const beside = after || rows[0];
+    const segment = beside ? partOf(beside) : "MAIN";
+    // A chain that gives no shares gives this one none either.
+    const sharing = sharingWith(rows, segment);
     const share = sharing.length ? weight ?? Math.round(100 / (sharing.length + 1)) : 0;
     await reshare(client, sharing, 100 - share);
     const row = await repo.insertInstance(client, {
-      dossier_id: dossierId, stage_seq: seq, code, label, label_en: labelEn,
+      dossier_id: dossierId, stage_seq: await seqAfter(client, rows, after ? after.milestone_instance_id : null), code, label, label_en: labelEn,
       status: "PENDING", is_ad_hoc: true, weight: share,
       owner_tier: ownerTier, is_client_visible: isClientVisible,
       chain_segment: segment,
     });
-    await recalculate(client, { dossierId, trigger: "INSERT", replan: "SHARES", actor });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.STAGE_INSERTED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, after: row });
+    await settle(client, { dossierId, trigger: "INSERT", action: events.STAGE_INSERTED, entityRef: "dossier:" + dossierId, after: row, actor });
     return repo.getInstance(client, row.milestone_instance_id);
   });
 }
+
+/** What every change to one file's own stages does once it is made. */
+async function settle(client, { dossierId, trigger, action, entityRef, before, after, actor }) {
+  await recalculate(client, { dossierId, trigger, replan: "SHARES", actor });
+  await audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef, before, after });
+}
+
+/** Puts a stage right after another one of its part, or first in it (`afterId` null). */
+async function moveStage(client, { instanceId, afterId = null, actor = {} }) {
+  return atomically(client, async () => {
+    const inst = await openStage(client, instanceId);
+    const rows = (await repo.listByDossier(client, inst.dossier_id)).filter((r) => r.milestone_instance_id !== instanceId);
+    const after = afterId ? rows.find((r) => r.milestone_instance_id === afterId) : null;
+    if (afterId && !after) throw new AppError("NOT_ON_FILE", "The stage to put it after is not on this file.", 422, { after_id: ["not on this file"] });
+    const next = rows[after ? rows.indexOf(after) + 1 : 0];
+    // Its share is one of its part's hundred, so it stays in it.
+    if (rows.length && ![after, next].some((r) => r && partOf(r) === partOf(inst))) {
+      throw new AppError("OTHER_PART", "This stage belongs to another part of the work and cannot be moved there.", 422, { after_id: ["another part"] });
+    }
+    const row = await repo.updateInstance(client, instanceId, { stage_seq: await seqAfter(client, rows, afterId) });
+    await settle(client, {
+      dossierId: inst.dossier_id, trigger: "MOVE", action: events.STAGE_MOVED, entityRef: "milestone_instance:" + instanceId,
+      before: { stage_seq: inst.stage_seq }, after: { stage_seq: row.stage_seq, after: after ? after.code : null }, actor,
+    });
+    return repo.getInstance(client, instanceId);
+  });
+}
+
+/**
+ * Change one stage of one file: its names, its share of the time, who owns it,
+ * whether the client sees it. The service's own stages do not change, and only a
+ * new share moves dates.
+ */
+async function editStage(client, { instanceId, changes, actor = {} }) {
+  if (changes.owner_tier) await assertOwnersExist(client, [{ owner_tier: changes.owner_tier }]);
+  return atomically(client, async () => {
+    const inst = await openStage(client, instanceId);
+    if (inst.status === "DONE") throw new AppError("STAGE_DONE", "This stage is done, so it no longer changes. Reopen it first if it was completed by mistake.", 422);
+    const reweighed = changes.weight !== undefined && changes.weight !== Number(inst.weight);
+    if (reweighed) {
+      const others = sharingWith(await repo.listByDossier(client, inst.dossier_id), partOf(inst), instanceId);
+      if (!others.length) throw new AppError("NO_SHARE", "No other stage shares the time with this one, so its share cannot change.", 422, { weight: ["no others"] });
+      await reshare(client, others, 100 - changes.weight);
+    }
+    const row = await repo.updateInstance(client, instanceId, changes);
+    if (reweighed) await recalculate(client, { dossierId: inst.dossier_id, trigger: "EDIT", replan: "SHARES", actor });
+    const only = (r) => Object.fromEntries(Object.keys(changes).map((k) => [k, r[k]]));
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.STAGE_EDITED, moduleKey: events.MODULE,
+      entityRef: "milestone_instance:" + instanceId, before: only(inst), after: only(row),
+    });
+    return repo.getInstance(client, instanceId);
+  });
+}
+
+/**
+ * Take a stage off one file, because this file does not need it (15920). It leaves
+ * the list for everybody, the client included, and the others share its time.
+ *
+ * Not a stage already done, which is what happened, and not the one that carries
+ * the date promised to the client.
+ */
+async function takeStageOff(client, { instanceId, reason, actor = {} }) {
+  const why = String(reason || "").trim();
+  if (why.length < 3) throw new AppError("REASON_REQUIRED", "Say why this file does not need the stage.", 422, { reason: ["required"] });
+  return atomically(client, async () => {
+    const inst = await openStage(client, instanceId);
+    if (inst.status === "DONE") throw new AppError("STAGE_DONE", "This stage is done, so it stays on the file. Reopen it first if it was completed by mistake.", 422);
+    if (inst.is_target_lock) throw new AppError("STAGE_HOLDS_PROMISE", "This stage carries the date promised to the client, so it stays on the file.", 422);
+    const rows = await repo.listByDossier(client, inst.dossier_id);
+    if (rows.length === 1) throw new AppError("LAST_STAGE", "A file keeps at least one stage.", 422);
+
+    const off = await repo.takeStageOff(client, instanceId, {
+      reason: why, by: await resolveActorId(client, actor.user_id), byName: actor.display_name || actor.email || null,
+    });
+    await reshare(client, sharingWith(rows, partOf(inst), instanceId), 100);
+    await settle(client, {
+      dossierId: inst.dossier_id, trigger: "TAKE_OFF", action: events.STAGE_TAKEN_OFF, entityRef: "dossier:" + inst.dossier_id,
+      before: { code: inst.code, label: inst.label, label_en: inst.label_en, weight: inst.weight }, after: { reason: why }, actor,
+    });
+    return { milestone_instance_id: instanceId, dossier_id: inst.dossier_id, code: off.code, label_fr: off.label, label_en: off.label_en, reason: off.reason };
+  });
+}
+
+/** Put it back where it was, with the share it had. */
+async function putStageBack(client, { instanceId, actor = {} }) {
+  return atomically(client, async () => {
+    const off = await repo.getTakenOff(client, instanceId);
+    if (!off) throw new AppError("NOT_FOUND", "This stage is not one that was taken off.", 404);
+    await assertFileOpen(client, off.dossier_id);
+    const rows = await repo.listByDossier(client, off.dossier_id);
+    if (rows.length >= MAX_FILE_STAGES) throw tooManyStages();
+
+    const had = Number(off.stage.weight);
+    const others = sharingWith(rows, partOf(off.stage));
+    // Stages added meanwhile each keep at least one percent, and with none left it has it all.
+    const weight = had > 0 ? (others.length ? Math.min(had, 100 - others.length) : 100) : 0;
+    await reshare(client, others, 100 - weight);
+    // Its own place, unless a stage was put there meanwhile: then right after that one.
+    const inItsPlace = rows.find((r) => Number(r.stage_seq) === Number(off.stage.stage_seq));
+    const seq = inItsPlace ? await seqAfter(client, rows, inItsPlace.milestone_instance_id) : off.stage.stage_seq;
+    const row = await repo.putStageBack(client, off, { weight, stage_seq: seq });
+    await settle(client, {
+      dossierId: off.dossier_id, trigger: "PUT_BACK", action: events.STAGE_PUT_BACK, entityRef: "dossier:" + off.dossier_id,
+      before: { reason: off.reason, taken_off_at: off.taken_off_at }, after: { code: row.code, label: row.label, label_en: row.label_en, weight: row.weight }, actor,
+    });
+    return repo.getInstance(client, instanceId);
+  });
+}
+
+const takenOff = (client, dossierId) => repo.takenOff(client, dossierId);
 
 /**
  * Correct a stage's WORDING on a published version, in place.
@@ -849,9 +987,10 @@ const listByDossier = (client, dossierId) => repo.listByDossier(client, dossierI
 async function chain(client, dossierId) {
   const stages = await repo.listByDossier(client, dossierId);
   const codes = [...new Set(stages.map((s) => s.required_evidence_doc_type).filter(Boolean))];
-  const [documents, types] = await Promise.all([
+  const [documents, types, file] = await Promise.all([
     codes.length || stages.some((s) => s.evidence_vault_id) ? repo.fileDocuments(client, dossierId) : [],
     repo.documentTypes(client, codes),
+    stages.length ? repo.scheduleContext(client, dossierId) : null,
   ]);
   const held = allotDocuments(stages, documents);
   const byCode = new Map(types.map((t) => [t.code, t]));
@@ -860,6 +999,7 @@ async function chain(client, dossierId) {
     const type = byCode.get(wanted);
     return {
       ...s,
+      is_promised: !!s.is_target_lock && !!(file && file.promised_delivery_date),
       required_document: wanted
         ? { code: wanted, ref_id: type ? type.ref_id : null, name_en: type ? type.name_en : null, name_fr: type ? type.name_fr : null }
         : null,
@@ -942,6 +1082,30 @@ async function updatePublicDetails(client, { instanceId, details, actor = {} }) 
   });
 }
 
+/**
+ * The one note of a stage (15921): the team's, unless whoever writes it says the
+ * client may read it. Which it is, is which column holds it; the other is empty.
+ */
+async function saveNote(client, { instanceId, note, showToClient = false, actor = {} }) {
+  const text = String(note || "").trim() || null;
+  return atomically(client, async () => {
+    const before = await openStage(client, instanceId);
+    if (showToClient && !before.is_client_visible) {
+      throw new AppError("STAGE_NOT_SHOWN", "The client does not see this stage, so its note cannot be shown to them.", 422, { show_to_client: ["not allowed"] });
+    }
+    const row = await repo.updateInstance(client, instanceId, {
+      team_note: showToClient ? null : text,
+      public_progress_note: showToClient ? text : null,
+    });
+    const said = (r) => ({ note: r.public_progress_note || r.team_note || null, shown_to_client: !!r.public_progress_note });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.NOTE_SAVED, moduleKey: events.MODULE,
+      entityRef: "milestone_instance:" + instanceId, before: said(before), after: said(row),
+    });
+    return row;
+  });
+}
+
 /** The shipped default chain for a service type — drift comparison + restore. */
 const listSystemDefault = (client, serviceTypeId) => repo.systemDefaultStages(client, serviceTypeId);
 
@@ -979,6 +1143,12 @@ const BLOCK_MESSAGE = {
   DELIVERED: "The delivery stage is already complete, so its date can no longer be changed.",
 };
 
+/** The first date the client was given: before the oldest change, or that change's own. */
+function firstPromise(history, lock) {
+  const oldest = history.at(-1);
+  return isoDate(oldest ? oldest.old_date || oldest.new_date : lock.baseline_due);
+}
+
 /**
  * Everything the Milestones screen's committed-date strip and its Change Date box
  * need, in one read: the date, whether it can be changed, who the client is and
@@ -1001,7 +1171,9 @@ async function commitment(client, { dossierId }) {
     ref: ctx.ref,
     committed_date: lock ? isoDate(lock.planned_due) : isoDate(ctx.promised_delivery_date),
     forecast_date: lock ? isoDate(lock.forecast_due) : null,
-    original_date: lock ? isoDate(lock.baseline_due) : null,
+    // Somebody gave the client this date; without that the app worked it out.
+    is_promised: !!ctx.promised_delivery_date,
+    original_date: lock && ctx.promised_delivery_date ? firstPromise(history, lock) : null,
     stage: lock
       ? {
         milestone_instance_id: lock.milestone_instance_id, code: lock.code,
@@ -1050,10 +1222,11 @@ async function commitment(client, { dossierId }) {
  * like, so this falls back to the ordinary re-forecast instead of failing a save
  * that was valid. `changeCommittedDate` is the strict caller.
  */
-async function moveCommitment(client, { dossierId, date, reason = null, source = "FILE_FORM", actor = {} }) {
+async function moveCommitment(client, { dossierId, date, reason = null, source = "FILE_FORM", first = false, actor = {} }) {
   const rows = await repo.listByDossier(client, dossierId);
   const lock = soleLock(rows);
-  const old = lock ? isoDate(lock.planned_due) : null;
+  // Before the first promise there was only the app's own date, which nobody was given.
+  const old = lock && !first ? isoDate(lock.planned_due) : null;
   if (!lock || lock.status === "DONE" || !ISO_DAY.test(String(date || "")) || old === date) {
     const r = await recalculate(client, { dossierId, trigger: "TARGET_CHANGED", actor });
     return { moved: false, changed: r.changed, meta: r.meta };
@@ -1098,27 +1271,29 @@ async function moveCommitment(client, { dossierId, date, reason = null, source =
  * AI, after the person confirmed). Strict: it refuses, with a reason a person can
  * act on, whenever it cannot move the commitment.
  *
- * A reason is required: moving a promise made to a client is a decision somebody
- * may later ask about. There is no approval step (owner, 08/12/2026); the history
+ * A reason is required, but for the first date: moving a promise made to a client
+ * is a decision somebody may later ask about. There is no approval step (owner, 08/12/2026); the history
  * and the audit row are what answer for it.
  */
 async function changeCommittedDate(client, { dossierId, date, reason, source = "MILESTONES", actor = {} }) {
   if (!ISO_DAY.test(String(date || "")) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
     throw new AppError("VALIDATION_ERROR", "Enter the new delivery date as a real date.", 422, { date: ["invalid"] });
   }
-  const why = String(reason || "").trim();
-  if (why.length < 3) {
-    throw new AppError("REASON_REQUIRED", "Say why the delivery date is moving.", 422, { reason: ["required"] });
-  }
   const ctx = await repo.commitmentContext(client, dossierId);
   if (!ctx) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  // The first date given to a client moves nothing, so there is no why to say.
+  const first = !ctx.promised_delivery_date;
+  const why = String(reason || "").trim();
+  if (why.length < 3 && !first) {
+    throw new AppError("REASON_REQUIRED", "Say why the delivery date is moving.", 422, { reason: ["required"] });
+  }
 
   const rows = await repo.listByDossier(client, dossierId);
   const lock = soleLock(rows);
   const block = commitmentBlock(rows, lock, ctx.status);
   if (block) throw new AppError(block, BLOCK_MESSAGE[block], 422);
 
-  if (isoDate(lock.planned_due) === date) {
+  if (!first && isoDate(lock.planned_due) === date) {
     throw new AppError("SAME_DATE", "That is already the committed delivery date.", 422, { date: ["unchanged"] });
   }
   if (date < isoDate(ctx.created_at)) {
@@ -1127,7 +1302,7 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
 
   return atomically(client, async () => {
     await repo.setPromisedDate(client, dossierId, date);
-    await moveCommitment(client, { dossierId, date, reason: why, source, actor });
+    await moveCommitment(client, { dossierId, date, reason: why, source, first, actor });
     return commitment(client, { dossierId });
   });
 }
@@ -1137,7 +1312,7 @@ const alertRoles = (client) => repo.rolesWithPeople(client);
 
 module.exports = {
   alertRoles,
-  publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, renameStage, recalculate, updatePublicDetails,
+  publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, saveNote, moveStage, editStage, takeStageOff, putStageBack, takenOff, renameStage, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   getTemplate, listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution,
   resolveTarget, resolveCalendar, resolvePolicy,

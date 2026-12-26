@@ -164,7 +164,7 @@ const DOCUMENTS = [
   },
   {
     key: "POWER_OF_ATTORNEY", type: "POWER_OF_ATTORNEY", required: true, when: "OTHER_SIGNATORY",
-    label: L("Power of Attorney", "Délégation de Pouvoir", "Vollmacht"),
+    label: L("Power of Attorney", "Procuration", "Vollmacht"),
     hint: L(
       "Needed because the signatory is not the legal representative.",
       "Nécessaire car le signataire n’est pas le représentant légal.",

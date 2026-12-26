@@ -110,6 +110,7 @@ function shell(access: Partial<NavAccess>, ui: ReactElement) {
       path: "/operations/files/d-1",
       routes: {
         "/milestones/dossier/d-1": CHAIN,
+        "/milestones/dossier/d-1/taken-off": [],
         "/milestones/dossier/d-1/commitment": COMMITMENT,
         "/q-tickets": TICKETS,
         "/milestones/templates": TEMPLATES,
@@ -126,36 +127,32 @@ describe("Milestone chain: every change follows the edit grant", () => {
   it("draws no change for a role that can only read the chain", async () => {
     shell({ actions: {} }, <MilestoneChain dossierId="d-1" />);
     await chain();
-    expect(btn("Re-forecast")).not.toBeInTheDocument();
-    expect(btn("Reopen")).not.toBeInTheDocument();
-    expect(btn("Complete")).not.toBeInTheDocument();
-    expect(btn("Public details")).not.toBeInTheDocument();
+    for (const name of ["All the Stages", "Complete", "Note"]) expect(btn(name)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^More for / })).toBeNull();
   });
 
   it("draws them for a role that may edit milestones", async () => {
     shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" />);
     await chain();
-    expect(btn("Re-forecast")).toBeInTheDocument();
-    expect(btn("Reopen")).toBeInTheDocument();
-    expect(btn("Complete")).toBeInTheDocument();
+    for (const name of ["All the Stages", "Complete", "Note"]) expect(btn(name)).toBeInTheDocument();
   });
 
   it("is not satisfied by `edit` on the operations file itself", async () => {
     // MOD-29 edits the file; the chain is MOD-31 and asks for its own grant.
     shell({ actions: { "MOD-29": ["edit"] } }, <MilestoneChain dossierId="d-1" />);
     await chain();
-    expect(btn("Reopen")).not.toBeInTheDocument();
+    expect(btn("Note")).not.toBeInTheDocument();
   });
 
   it("draws them for the CEO, who holds everything", async () => {
     shell({ isCeo: true, actions: {} }, <MilestoneChain dossierId="d-1" />);
     await chain();
-    expect(btn("Reopen")).toBeInTheDocument();
+    expect(btn("Note")).toBeInTheDocument();
   });
 });
 
 describe("Committed delivery date: Change Date follows the edit grant", () => {
-  const strip = () => screen.findByText("Committed Delivery");
+  const strip = () => screen.findByRole("region", { name: "Committed delivery date" });
 
   it("shows the date to a role that can only read, with no way to change it", async () => {
     shell({ actions: {} }, <MilestoneChain dossierId="d-1" />);
@@ -185,7 +182,7 @@ describe("Committed delivery date: Change Date follows the edit grant", () => {
   it("is not on the compact chain used inside other screens", async () => {
     shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" compact />);
     await screen.findAllByText("Vessel arrival");
-    expect(screen.queryByText("Committed Delivery")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Committed delivery date" })).toBeNull();
   });
 });
 
