@@ -365,10 +365,10 @@ function ApplicationBody({
           </Callout>
         ) : null}
 
-        {app.mail_error ? (
+        {app.mail_error || app.emails_owed ? (
           <Callout tone="warn" title={tr("Emails not sent")}>
             <p>{tr("The emails about this application did not leave, so the company may not know where it stands.")}</p>
-            <p className="micro mt-1">{app.mail_error}</p>
+            {app.mail_error ? <p className="micro mt-1">{app.mail_error}</p> : null}
             {can("edit") ? (
               <Button
                 size="sm"

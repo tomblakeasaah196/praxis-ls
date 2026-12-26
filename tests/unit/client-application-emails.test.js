@@ -71,6 +71,34 @@ describe("handing the emails to the worker", () => {
   });
 });
 
+describe("an application says its emails did not leave", () => {
+  const { owesEmails } = require("../../src/modules/master/client_application/client_application.mail");
+  const now = Date.parse("2026-12-26T17:00:00Z");
+  const YESTERDAY = "2026-12-25T17:45:00Z";
+  const owes = (over) => owesEmails({
+    status: "APPROVED", signed_at: YESTERDAY, updated_at: YESTERDAY, signed_copy_sent_at: null, decision_mail_sent_at: null, mail_error: null, ...over,
+  }, now);
+
+  it("with no reason kept: the one LIVE approved on 25 December", () => {
+    expect(owes()).toBe(true);
+    expect(owes({ status: "REJECTED" })).toBe(true);
+    expect(owes({ status: "RETURNED" })).toBe(true);
+    expect(owes({ status: "SUBMITTED" })).toBe(true);
+  });
+
+  it("not while they may still be on their way: just approved, or Send Again just pressed", () => {
+    expect(owes({ updated_at: "2026-12-26T16:59:00Z" })).toBe(false);
+    expect(owes({ updated_at: "2026-12-26T16:49:00Z" })).toBe(true);
+  });
+
+  it("only for what is still owed", () => {
+    expect(owes({ decision_mail_sent_at: YESTERDAY })).toBe(true);
+    expect(owes({ decision_mail_sent_at: YESTERDAY, signed_copy_sent_at: YESTERDAY })).toBe(false);
+    expect(owes({ status: "SUBMITTED", signed_copy_sent_at: YESTERDAY })).toBe(false);
+    expect(owes({ status: "AWAITING_SIGNATURE", signed_at: null })).toBe(false);
+  });
+});
+
 describe("Send Again", () => {
   const invited = async (env) => {
     await service.sendEmails(conn(env), { id: APP });
