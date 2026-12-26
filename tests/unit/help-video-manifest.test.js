@@ -87,6 +87,17 @@ describe("checkManifest", () => {
     expect(m.checkManifest(h).join(" ")).toMatch(/is not a route/);
   });
 
+  it("lets a cue ask for another page, a plain one the app has", () => {
+    const g = good();
+    g.cues[1].offer = ["/workspace/tasks"];
+    expect(m.checkManifest(g)).toEqual([]);
+    expect(m.checkManifest(g, { routeExists: (r) => r === "/" }).join(" ")).toMatch(/offered route "\/workspace\/tasks" is not in the screen registry/);
+    for (const wrong of ["/workspace/tasks", [], ["/workspace/tasks?tab=x"], ["tasks"]]) {
+      g.cues[1].offer = wrong;
+      expect(m.checkManifest(g).join(" ")).toMatch(/offer is a list of routes/);
+    }
+  });
+
   it("checks routes against the registry when asked", () => {
     expect(m.checkManifest(good(), { routeExists: () => false }).join(" ")).toMatch(/not in the screen registry/);
     expect(m.checkManifest(good(), { routeExists: (r) => r === "/" })).toEqual([]);
@@ -153,6 +164,16 @@ describe("the committed manifests", () => {
       .flatMap((c) => [...new URLSearchParams((c.route || "").split("?")[1] || "").values()])
       .filter((v) => !tabs.has(v)).map((v) => `${file}: ${v}`));
     expect(unknown).toEqual([]);
+  });
+
+  it("offers My Notes' line becoming a task second on My Tasks, and the Control Tower its own films", () => {
+    const engine = require("../../packages/shared/guide");
+    const library = engine.buildLibrary(files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))));
+    const on = (route) => engine.momentsForRoute(library, route, { canOpen: () => true, canSeeVideo: () => true });
+    const tasks = on("/workspace/tasks");
+    expect(tasks.map((x) => x.slug)).toEqual(["ws1-your-day", "nt1-my-notes", "ws1-your-day"]);
+    expect(tasks[1].line).toMatch(/Make a Task/);
+    expect(on("/").map((x) => x.slug)).not.toContain("nt1-my-notes");
   });
 
   it("offers leave on My HR, Leave", () => {

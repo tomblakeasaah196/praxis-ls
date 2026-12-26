@@ -522,6 +522,10 @@ product looks like for them. Three rules keep the partnership unpublished (decis
   about leave (HLP-06, 26/12/2026). `tab` and `view` only; `routes` stay plain screens. A tab no film
   shows offers the lines that name no tab, never another tab's, and the film that spends most of itself
   on the page comes first.
+- `offer` on a cue (optional): the pages the line is also shown on, though it was filmed elsewhere. It
+  takes the second place there, after the first moment of the page's own film. My Notes' "Make a Task"
+  line, filmed over the calendar, offers itself on My Tasks this way. It is written in the scene
+  (`offer: ["/workspace/tasks"]`), and never decides who may see the video.
 - `audience`: `"all"` (every signed-in reader, for the introduction videos) or omitted, in which case
   the routes decide (§7.4).
 

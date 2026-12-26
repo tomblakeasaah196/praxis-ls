@@ -9,7 +9,8 @@
  * line (a press on "Sign In" is spoken over the sign-in page, even though the line ends on the
  * Control Tower). Nobody types routes, so nobody types them wrong. A line keeps the tab it was
  * spoken over (`/workspace/my-hr?tab=leave`), so Video Moments follow the tab (HLP-06); the
- * manifest's own `routes` stay plain screens.
+ * manifest's own `routes` stay plain screens. A scene's line can say `offer: ["/workspace/tasks"]`, the
+ * pages it is also worth showing on; that one is typed, and the manifest check knows the routes.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -109,6 +110,7 @@ function buildManifest(plan, { cues, chapters, length }) {
       end: round(Math.min(c.end, length)),
       chapter: c.chapter,
       route: c.route || null,
+      ...(c.offer ? { offer: c.offer } : {}),
       fr: c.fr.replace(/\|/g, " ").replace(/\s+/g, " ").trim(),
       en: c.en.replace(/\|/g, " ").replace(/\s+/g, " ").trim(),
     })),

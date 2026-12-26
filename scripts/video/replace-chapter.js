@@ -33,7 +33,7 @@ function splice(old, n, part) {
     chapters: old.chapters.map((c) => (c.n < n ? c : c.n === n ? { ...c, end: round(c.end + delta) } : moved(c))),
     cues: [
       ...old.cues.filter((c) => c.chapter < n),
-      ...part.cues.map((c) => ({ start: round(chapter.start + c.start), end: round(chapter.start + c.end), chapter: n, route: c.route || null, fr: clean(c.fr), en: clean(c.en) })),
+      ...part.cues.map((c) => ({ start: round(chapter.start + c.start), end: round(chapter.start + c.end), chapter: n, route: c.route || null, ...(c.offer ? { offer: c.offer } : {}), fr: clean(c.fr), en: clean(c.en) })),
       ...old.cues.filter((c) => c.chapter > n).map(moved),
     ],
   };

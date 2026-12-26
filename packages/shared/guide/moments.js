@@ -203,6 +203,11 @@ function tabsOf(route) {
  * of another tab is never offered, and a tab without lines never falls back to
  * another page.
  *
+ * A LINE CAN ASK FOR ANOTHER PAGE. A cue's `offer` lists pages it is also worth
+ * showing on, though it was filmed elsewhere (a line of a note becoming a task,
+ * on My Tasks). It comes second, after the first moment of the page's own film;
+ * on a tab that has lines of its own, those keep the place.
+ *
  * @param {{lang?: "en"|"fr", limit?: number}} [opts]
  */
 function momentsForRoute(library, route, reader, opts = {}) {
@@ -215,19 +220,20 @@ function momentsForRoute(library, route, reader, opts = {}) {
   // The best depth: the route itself, else the longest cue route it sits under.
   let best = null;
   for (const m of videos) {
-    for (const c of m.cues) {
-      if (!c.route) continue;
-      const there = cleanPath(c.route).toLowerCase();
+    for (const page of m.cues.flatMap((c) => [c.route, ...(c.offer || [])])) {
+      if (!page) continue;
+      const there = cleanPath(page).toLowerCase();
       const len = here === there ? Infinity : there !== "/" && here.startsWith(`${there}/`) ? there.length : -1;
       if (len >= 0 && (best === null || len > best)) best = len;
     }
   }
   if (best === null) return [];
-  const matches = (c) => {
-    if (!c.route) return false;
-    const there = cleanPath(c.route).toLowerCase();
+  const inView = (page) => {
+    if (!page) return false;
+    const there = cleanPath(page).toLowerCase();
     return best === Infinity ? there === here : there.length === best && here.startsWith(`${there}/`);
   };
+  const matches = (c) => inView(c.route);
   // How many of the address's tabs a line shares; a line of another tab only is out (-1).
   const tabs = tabsOf(route);
   const sharing = (c) => {
@@ -250,7 +256,12 @@ function momentsForRoute(library, route, reader, opts = {}) {
       prev = { i, route: c.route };
     });
   }
-  return out.sort((a, b) => b.shared - a.shared || b.about - a.about).slice(0, limit).map((x) => x.moment);
+  const found = out.sort((a, b) => b.shared - a.shared || b.about - a.about).map((x) => x.moment);
+  if (!onTab) {
+    const asked = videos.flatMap((m) => m.cues.flatMap((c, i) => ((c.offer || []).some(inView) ? [momentOf(m, i, lang, reader, 0)] : [])));
+    found.splice(1, 0, ...asked);
+  }
+  return found.slice(0, limit);
 }
 
 module.exports = { cleanPath, tabsOf, buildLibrary, searchMoments, momentsForRoute, momentWords, momentUnits, fuse, RRF_K };

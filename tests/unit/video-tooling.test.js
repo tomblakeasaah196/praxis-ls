@@ -364,6 +364,11 @@ describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
     const onTab = buildManifest(plan, { ...take, cues: [take.cues[0], { ...take.cues[1], route: "/operations/files?tab=closed" }] });
     expect(onTab.cues[1].route).toBe("/operations/files?tab=closed");
     expect(onTab.routes).toEqual(["/operations/files"]);
+    // A page a line asks for is kept on the line, and opens the video to nobody.
+    const asked = buildManifest(plan, { ...take, cues: [take.cues[0], { ...take.cues[1], offer: ["/workspace/tasks"] }] });
+    expect(asked.cues[1].offer).toEqual(["/workspace/tasks"]);
+    expect(asked.cues[0]).not.toHaveProperty("offer");
+    expect(asked.routes).toEqual(["/operations/files"]);
   });
 
   it("refuses to write a manifest the gate would refuse", () => {

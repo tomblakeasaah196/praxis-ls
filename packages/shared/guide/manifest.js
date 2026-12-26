@@ -152,6 +152,16 @@ function checkManifest(m, { routeExists } = {}) {
     if (routes) for (const r of named) if (!routes.includes(r)) problems.push(`routes misses "${r}", which a cue is spoken over.`);
   }
 
+  // `offer`: the pages a line is also shown on, though it was filmed elsewhere (moments.js). It opens nothing: who
+  // may see the video is still `routes` and `audience`.
+  const offered = (cues || []).flatMap((c, i) => {
+    if (!c || c.offer === undefined) return [];
+    const sound = Array.isArray(c.offer) && c.offer.length > 0 && c.offer.every((r) => typeof r === "string" && r.startsWith("/") && !r.includes("?"));
+    if (!sound) problems.push(`cues[${i}].offer is a list of routes, without a tab.`);
+    return sound ? c.offer : [];
+  });
+  if (routeExists) for (const r of offered) if (!routeExists(r)) problems.push(`The offered route "${r}" is not in the screen registry.`);
+
   if (routeExists && routes) for (const r of routes) if (typeof r === "string" && !routeExists(r)) problems.push(`The route "${r}" is not in the screen registry.`);
 
   for (const [where, text] of wordsOf(m)) {

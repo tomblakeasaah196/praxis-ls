@@ -379,6 +379,27 @@ describe("the French stemmer and the cue index", () => {
       expect(lines(`${HR}?tab=requests`)).toEqual(["His requests."]);
     });
 
+    it("shows a line on a page it asks for, second, and leaves the other pages as they were", () => {
+      const TASKS = "/workspace/tasks";
+      const films = (offer) => engine.buildLibrary([
+        film("a-notes", [
+          line(1, "/workspace/calendar", "The meeting."),
+          { ...line(2, "/workspace/calendar", "The line becomes a task."), ...(offer ? { offer } : {}) },
+          line(3, "/", "On the phone."),
+        ]),
+        film("b-day", [line(1, TASKS, "The board."), line(2, "/", "The day starts."), line(3, TASKS, "A task."), line(4, TASKS, "Its panel.")]),
+      ]);
+      const on = (lib2, route) => engine.momentsForRoute(lib2, route, reader).map((m) => m.line);
+      expect(on(films(), TASKS)).toEqual(["The board.", "A task."]);
+      const asked = films([TASKS]);
+      expect(on(asked, TASKS)).toEqual(["The board.", "The line becomes a task.", "A task."]);
+      // The screen it names is the one it was filmed on.
+      expect(engine.momentsForRoute(asked, TASKS, reader)[1].route).toBe("/workspace/calendar");
+      for (const page of ["/", "/workspace/calendar"]) expect(on(asked, page)).toEqual(on(films(), page));
+      // A video the reader may not see asks for nothing.
+      expect(engine.momentsForRoute(asked, TASKS, { ...reader, canSeeVideo: (s) => s !== "a-notes" }).map((m) => m.line)).toEqual(["The board.", "A task."]);
+    });
+
     it("offers the lines that name no tab on the first tab, and on a tab no film shows", () => {
       expect(lines(HR)).toEqual(["The overview."]);
       expect(lines(`${HR}?tab=overview`)).toEqual(["The overview."]);
