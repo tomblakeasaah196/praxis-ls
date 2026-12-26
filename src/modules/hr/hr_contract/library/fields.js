@@ -31,9 +31,9 @@
  * ── DISPLAY ────────────────────────────────────────────────────────────────
  *
  * Every value is printed for a person: dates long and day first ("16 June
- * 2025", "1er juin 2025"), money grouped in the document's language
- * ("250,000 XAF", "250 000 XAF") with its amount in words beside it, a decimal
- * comma in French. Never ISO, never a raw code.
+ * 2025", "1er juin 2025"), money grouped with spaces like every other paper
+ * ("250 000 XAF") with its amount in words beside it, a decimal comma in
+ * French. Never ISO, never a raw code.
  */
 
 const NBSP = " ";
@@ -65,12 +65,11 @@ function isoOf(v) {
   return m ? m[1] : null;
 }
 
-/** `250000` → `250,000` / `250 000` (non-breaking, so a figure never wraps). */
+/** `250000` → `250 000` in both languages, as every paper prints it (non-breaking, so a figure never wraps). */
 function grouped(value, lang) {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
-  const sep = lang === "fr" ? NBSP : ",";
-  const whole = Math.trunc(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  const whole = Math.trunc(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
   const frac = Math.abs(n) % 1 ? (lang === "fr" ? "," : ".") + String(Math.round((Math.abs(n) % 1) * 100)).padStart(2, "0") : "";
   return `${n < 0 ? "-" : ""}${whole}${frac}`;
 }

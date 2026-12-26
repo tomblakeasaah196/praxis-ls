@@ -175,7 +175,7 @@ describe("the wording each kind starts from", () => {
 
   it("writes the salary the way a person reads it", () => {
     const text = textOf(composeOf("EMPLOYMENT", "en"));
-    expect(text).toMatch(/250,000\s+XAF/);
+    expect(text).toMatch(/250\s000\s+XAF/);
     expect(text).toMatch(/two hundred fifty thousand CFA francs/i);
   });
 });
@@ -290,9 +290,11 @@ describe("French reads as French", () => {
     expect(fields.longDate("2025-06-16", "en").replace(/\u00a0/g, " ")).toBe("16 June 2025");
   });
 
-  it("groups thousands with a non-breaking space in French and a comma in English", () => {
+  it("groups thousands with a non-breaking space in both languages, like every other paper", () => {
     expect(fields.grouped(250000, "fr")).toBe(`250${NBSP}000`);
-    expect(fields.grouped(250000, "en")).toBe("250,000");
+    expect(fields.grouped(250000, "en")).toBe(`250${NBSP}000`);
+    expect(fields.grouped(1250.5, "fr")).toBe(`1${NBSP}250,50`);
+    expect(fields.grouped(1250.5, "en")).toBe(`1${NBSP}250.50`);
   });
 
   it("puts a non-breaking space before the high punctuation and inside guillemets", () => {
@@ -453,7 +455,7 @@ describe("freezing at issue", () => {
     expect(out.fields.contract_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(out.fields_frozen_at).toBeTruthy();
     expect(out.body_md).toMatch(/^## /m);
-    expect(out.body_md).toMatch(/250,000\s+XAF/);
+    expect(out.body_md).toMatch(/250\s000\s+XAF/);
     expect(out.title).toBe("Permanent Employment Contract");
   });
 
