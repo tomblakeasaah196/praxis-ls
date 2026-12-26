@@ -33,8 +33,6 @@ const rules = require("./reconciliation.rules");
 const mapping = require("./reconciliation.mapping");
 const events = require("./reconciliation.events");
 const statements = require("../../../services/statements");
-const pdf = require("../../../services/pdf.service");
-const templates = require("../../../services/pdf.templates");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockDocument } = require("../../../services/documents/lock-document");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -1371,7 +1369,8 @@ async function _userName(client, userId) {
   }
 }
 
-const _d = (v) => (v ? String(v).slice(0, 10) : "");
+/** Loaded when a paper is made: the document engine reads half the application. */
+const papers = () => require("../../documents/template/template.service");
 
 /**
  * Render the etat de rapprochement as a PDF, store it, and capture it in the
@@ -1393,9 +1392,6 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
   if (!row) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
 
   const account = await requireAccount(client, row.treasury_account_id);
-  const { rows: ent } = await client.query(
-    "SELECT legal_name FROM corporate_entity WHERE entity_id = $1", [row.entity_id],
-  );
 
   // The working papers behind the totals — the same query the screen uses, so
   // the document and the screen cannot disagree.
@@ -1410,12 +1406,12 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
   );
 
   const ledgerItem = (l) => ({
-    date: _d(l.entry_date),
+    date: l.entry_date,
     label: [l.journal_code && `${l.journal_code}-${l.entry_no}`, l.description || l.source_doc_ref].filter(Boolean).join(" · "),
     amount: Math.abs(Number(l.debit || 0) - Number(l.credit || 0)),
   });
   const stmtItem = (l) => ({
-    date: _d(l.booking_date),
+    date: l.booking_date,
     label: l.description || l.counterparty || l.external_ref || "",
     amount: Math.abs(Number(l.amount)),
   });
@@ -1432,38 +1428,38 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
       docNumber = allocated.number;
     }
 
-    const html = templates.buildReconciliationHtml({
-      doc_number: docNumber,
-      entity: ent[0] ? ent[0].legal_name : "",
-      account: `${account.label} (${account.coa_code})`,
-      period: `${_d(row.period_start)} → ${_d(row.period_end)}`,
-      currency: row.currency,
-      status: row.status,
-      prepared_by: await _userName(client, row.prepared_by),
-      approved_by: await _userName(client, row.approved_by),
-      approved_at: _d(row.approved_at),
-      balances: {
-        ledger_balance: row.ledger_balance,
-        deposits_in_transit: row.deposits_in_transit,
-        outstanding_payments: row.outstanding_payments,
-        unrecorded_credits: row.unrecorded_credits,
-        unrecorded_debits: row.unrecorded_debits,
-        statement_balance: row.statement_balance,
-        unexplained_difference: row.unexplained_difference,
+    const stored = await papers().renderPdfFromData(client, {
+      docType: "BANK_RECONCILIATION", entityId: row.entity_id, actor,
+      file: { key: `reconciliation/${reconciliationId}.pdf`, entityRef: reconRef(reconciliationId) },
+      data: {
+        number: docNumber,
+        status: row.status,
+        currency: row.currency,
+        account: account.label,
+        account_code: account.coa_code,
+        period_start: row.period_start,
+        period_end: row.period_end,
+        matched_count: row.matched_count,
+        balances: {
+          ledger_balance: row.ledger_balance,
+          deposits_in_transit: row.deposits_in_transit,
+          outstanding_payments: row.outstanding_payments,
+          unrecorded_credits: row.unrecorded_credits,
+          unrecorded_debits: row.unrecorded_debits,
+          statement_balance: row.statement_balance,
+          unexplained_difference: row.unexplained_difference,
+        },
+        outstanding: {
+          deposits_in_transit: unmatchedLedger.filter((l) => Number(l.debit || 0) > 0).map(ledgerItem),
+          outstanding_payments: unmatchedLedger.filter((l) => Number(l.credit || 0) > 0).map(ledgerItem),
+          unrecorded_credits: outstandingStatement.filter((l) => Number(l.amount) > 0).map(stmtItem),
+          unrecorded_debits: outstandingStatement.filter((l) => Number(l.amount) < 0).map(stmtItem),
+        },
+        prepared_by_name: await _userName(client, row.prepared_by),
+        prepared_at: row.prepared_at,
+        approved_by_name: await _userName(client, row.approved_by),
+        approved_at: row.approved_at,
       },
-      outstanding: {
-        deposits_in_transit: unmatchedLedger.filter((l) => Number(l.debit || 0) > 0).map(ledgerItem),
-        outstanding_payments: unmatchedLedger.filter((l) => Number(l.credit || 0) > 0).map(ledgerItem),
-        unrecorded_credits: outstandingStatement.filter((l) => Number(l.amount) > 0).map(stmtItem),
-        unrecorded_debits: outstandingStatement.filter((l) => Number(l.amount) < 0).map(stmtItem),
-      },
-    });
-
-    const stored = await pdf.renderAndStore(client, {
-      html,
-      key: `reconciliation/${reconciliationId}.pdf`,
-      entityRef: reconRef(reconciliationId),
-      docType: "BANK_RECONCILIATION",
     });
 
     const updated = await repo.updateReconciliation(client, reconciliationId, {
@@ -1505,9 +1501,6 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
   }
 
   const account = await requireAccount(client, row.treasury_account_id);
-  const { rows: ent } = await client.query(
-    "SELECT legal_name FROM corporate_entity WHERE entity_id = $1", [row.entity_id],
-  );
 
   await client.query("BEGIN");
   try {
@@ -1524,27 +1517,27 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
       await repo.updateCashCount(client, cashCountId, { doc_number: docNumber });
     }
 
-    const html = templates.buildCashCountHtml({
-      doc_number: docNumber,
-      entity: ent[0] ? ent[0].legal_name : "",
-      account: account.label,
-      counted_on: _d(row.counted_on),
-      currency: row.currency,
-      denominations: Array.isArray(row.denominations) ? row.denominations : [],
-      counted_total: row.counted_total,
-      ledger_balance: row.ledger_balance,
-      difference: row.difference,
-      variance_reason: row.variance_reason,
-      custodian: await _userName(client, row.custodian_user_id),
-      witness: await _userName(client, row.witness_user_id),
-      attested_at: _d(row.attested_at),
-    });
-
-    const stored = await pdf.renderAndStore(client, {
-      html,
-      key: `cash-count/${cashCountId}.pdf`,
-      entityRef: countRef(cashCountId),
-      docType: "CASH_COUNT_SHEET",
+    const stored = await papers().renderPdfFromData(client, {
+      docType: "CASH_COUNT_SHEET", entityId: row.entity_id, actor,
+      file: { key: `cash-count/${cashCountId}.pdf`, entityRef: countRef(cashCountId) },
+      data: {
+        number: docNumber,
+        status: row.status,
+        currency: row.currency,
+        account: account.label,
+        account_code: account.coa_code,
+        counted_on: row.counted_on,
+        attested_at: row.attested_at,
+        denominations: Array.isArray(row.denominations) ? row.denominations : [],
+        counted_total: row.counted_total,
+        ledger_balance: row.ledger_balance,
+        difference: row.difference,
+        variance_reason: row.variance_reason,
+        custodian_name: await _userName(client, row.custodian_user_id),
+        witness_name: await _userName(client, row.witness_user_id),
+        approved_by_name: await _userName(client, row.approved_by),
+        approved_at: row.approved_at,
+      },
     });
 
     await audit(client, {

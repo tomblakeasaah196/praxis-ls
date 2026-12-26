@@ -210,6 +210,21 @@ describe("a form's cells", () => {
 });
 
 describe("a table's rows", () => {
+  test("a family may stand beside its own figures, which are said once however many pages it takes", () => {
+    const columns = [{ key: "label", label: "Item" }, { key: "detail", label: "Detail", num: true }, { key: "amount", label: "Amount", num: true }];
+    const entries = Array.from({ length: 120 }, (_, i) => ({ label: `Entry ${i + 1}`, detail: "10" }));
+    const block = s.table(columns, [{ kind: "group", label: "Paid out", amount: "-1 200" }, ...entries]);
+    expect(block.html(at())).toContain('<tr class="grp"><td colspan="1">Paid out</td><td class="num"></td><td class="num">-1 200</td></tr>');
+    const [first, rest] = block.take(1, 178, "en", 200);
+    expect(first.rows[0].amount).toBe("-1 200");
+    expect(rest.rows[0]).toMatchObject({ label: "Paid out", cont: true, amount: null });
+    // The figure's column is as wide as the family's figure needs.
+    const wide = s.table(columns, [{ kind: "group", label: "Paid out", amount: "-1 200 000 000 000" }, ...entries.slice(0, 2)]).html(at());
+    expect(wide).not.toBe(block.html(at()));
+    const width = (html) => Number(/<col style="width:calc\(([\d.]+)mm \* var\(--k\)\)"><\/colgroup>/.exec(html)[1]);
+    expect(width(wide)).toBeGreaterThan(width(block.html(at())));
+  });
+
   const column = [{ key: "label", label: "Item" }];
 
   test("a row set in by steps reads as a tree, and never past the eighth", () => {

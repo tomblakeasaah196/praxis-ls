@@ -15,6 +15,7 @@ const receiptDocument = require("./receipt-document");
 const purchaseDocument = require("./purchase-document");
 const cashDocument = require("./cash-document");
 const reconciliationDocument = require("./reconciliation-document");
+const bankDocument = require("./bank-document");
 const procedureDocument = require("./procedure-document");
 const stockDocument = require("./stock-document");
 const fleetDocument = require("./fleet-document");
@@ -32,8 +33,6 @@ const accountOpening = require("./account-opening");
 const employmentContract = require("./employment-contract");
 const conversationCertificate = require("./conversation-certificate");
 const documentFacts = require("./document-facts");
-
-const has = (v) => v !== undefined && v !== null;
 
 /* ── the six templates ───────────────────────────────────────────────────── */
 const TEMPLATES = {
@@ -228,6 +227,16 @@ const TEMPLATES = {
     module: "costing/dossier_reconciliation",
     fields: ["variance reasons", "proof list per line", "prepared/settled signatures"],
     build: reconciliationDocument.statement, sampleData: reconciliationDocument.sampleData,
+  },
+
+  /** What our books and the bank's statement agree on, and what was in the cash box (MOD-83; bank-document.js). */
+  BANK_RECONCILIATION: {
+    docType: "BANK_RECONCILIATION", title: { fr: "État de rapprochement bancaire", en: "Bank reconciliation statement" }, module: "master/reconciliation", fields: ["entries behind each step", "unexplained difference"],
+    build: bankDocument.bankReconciliation, sampleData: bankDocument.bankReconciliationSample,
+  },
+  CASH_COUNT_SHEET: {
+    docType: "CASH_COUNT_SHEET", title: { fr: "Procès-verbal de comptage de caisse", en: "Cash count sheet" }, module: "master/reconciliation", fields: ["notes and coins", "reason for a difference"],
+    build: bankDocument.cashCount, sampleData: bankDocument.cashCountSample,
   },
 
   REGIE_ADVANCE: {

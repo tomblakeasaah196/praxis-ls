@@ -69,6 +69,12 @@ const WORDS = [
   ["Akwa Branch, Douala", "Agence Akwa, Douala"],
   ["Main current account", "Compte courant principal"],
   ["Main cash box", "Caisse principale"],
+  ["BQ-118 · Cheque paid in", "BQ-118 · Remise de chèque"],
+  ["BQ-112 · Cheque 0445121, haulage", "BQ-112 · Chèque 0445121, transport"],
+  ["BQ-115 · Cheque 0445122, handling", "BQ-115 · Chèque 0445122, manutention"],
+  ["Transfer received", "Virement reçu"],
+  ["Account keeping charge", "Frais de tenue de compte"],
+  ["A taxi receipt of 30/07 still to be found.", "Reçu de taxi du 30/07 à retrouver."],
   // Jobs and departments
   ["Operations", "Opérations"],
   ["Head Office", "Siège"],

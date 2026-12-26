@@ -2305,14 +2305,16 @@ async function recordArtifact(client, signatures, out) {
 
 /** Render a branded PDF from already-computed data (reports / tax filings, which
  *  are parameterized rather than record-based). Resolves the doc's config +
- *  entity, builds via the registry, and vaults the PDF. */
-async function renderPdfFromData(client, { docType, data, entityId, actor }) {
+ *  entity, builds via the registry, and vaults the PDF.
+ *  `file` = { key, entityRef }: a paper whose own module worked it out from a
+ *  record of its own (a bank reconciliation) is filed under that record, and a
+ *  second print replaces the first instead of standing beside it. */
+async function renderPdfFromData(client, { docType, data, entityId, actor, file = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   const { cfg, entity } = await resolveCfg(client, docType, entityId);
   const stamp = Date.now();
-  const entityRef = `${docType.toLowerCase()}:${stamp}`;
-  const key = `documents/${docType}/${stamp}.pdf`;
+  const { entityRef, key } = file || { entityRef: `${docType.toLowerCase()}:${stamp}`, key: `documents/${docType}/${stamp}.pdf` };
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
   cfg.watermark = kit.watermarkFor(client, cfg.watermark);
   // No verification block: this path renders from computed data under a

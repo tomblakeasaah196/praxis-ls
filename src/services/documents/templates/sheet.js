@@ -54,7 +54,7 @@ const M = {
   fact: { padY: 1, padX: 2.2, key: 6.2, keyLead: 1.3, val: 8.2, valLead: 1.3, sub: 7 },
   cell: { padY: 0.55, padX: 1.6, pt: 7.6, lead: 1.3, note: 6.6, hair: 0.15, indent: 3 },
   head: { pt: 6.2, lead: 1.5, pad: 1, spacing: 0.06 },
-  group: { pt: 6.4, lead: 1.3, top: 0.9, bottom: 0.7 },
+  group: { pt: 6.4, lead: 1.3, top: 0.9, bottom: 0.7, drop: 0.45 }, // `drop`: how far its name goes down to stand on the line of its own figures
   sum: { padY: 1.6, padX: 2.2, key: 6.2, val: 10.5, net: 15, lead: 1.5, words: 6.6, wordsLead: 1.3, gap: 0.4 },
   text: { padY: 1.6, padX: 2.2, pt: 7.8, lead: 1.35, key: 6.2, keyLead: 1.5, gap: 1, indent: 4 },
   article: { top: 1.8, bottom: 0.5, no: 6.6, spacing: 0.1, gap: 2 }, // an article's heading over its first paragraph
@@ -185,8 +185,9 @@ const MIN_ROWS = 3;
  * `columns` = [{ key, label, num, code, muted, weight }]. A figure column is as
  * wide as its widest figure; the text columns share the rest by `weight`.
  * `rows` = [{ <key>: text, kind, note, tag, indent }], `kind` being nothing (a
- * line), "group" (a family's name across the table), "sub" (a bold total) or
- * "soft" (a quieter one). `note` prints small under the line's first text and
+ * line), "group" (a family's name across the table, or beside its own figures
+ * when it has some), "sub" (a bold total) or "soft" (a quieter one). `note`
+ * prints small under the line's first text and
  * `tag` small beside it: a word or two that say what the line is. `indent` sets
  * a row in by as many steps as it says (true is one), so a tree reads as one.
  * `grow` (the default) lets the frame take the page's slack.
@@ -197,6 +198,9 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
   const main = cols.find((c) => !c.num && !c.code) || cols[0];
   const C = M.cell;
   const said = (r, c) => (r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key]));
+  const lead = cols.indexOf(main);
+  /** Where a family's name stops: at the first figure column, when it has figures of its own. */
+  const nameEnd = (r) => (cols.some((c) => c.num && has(said(r, c))) ? cols.findIndex((c, i) => c.num && i > lead) : cols.length);
   /** How far a row is set in, in millimetres at k = 1. Past eight steps the names would have no room. */
   const inset = (r) => Math.min(8, Number(r.indent) || 0) * C.indent;
 
@@ -206,8 +210,8 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
     const own = cols.map((c) => {
       if (!c.num && !c.code) return null;
       const head = widthMm(plain(c.label, lang), { pt: M.head.pt, bold: true, mono: Boolean(c.num), upper: true, spacing: M.head.spacing });
-      const widest = list.filter((r) => r.kind !== "group")
-        .reduce((mm, r) => Math.max(mm, widthMm(said(r, c), { pt: c.code ? 7 : C.pt, mono: Boolean(c.num), bold: isTotal(r) })), head);
+      const widest = list.filter((r) => r.kind !== "group" || c.num)
+        .reduce((mm, r) => Math.max(mm, widthMm(said(r, c), { pt: c.code ? 7 : C.pt, mono: Boolean(c.num), bold: isTotal(r) || r.kind === "group" })), head);
       // A hair over the figure's own width, so rounding never wraps a heading.
       return (Math.max(widest, Number(c.min) || 0) * 1.02 + 2 * C.padX + 0.3) * kk;
     });
@@ -219,8 +223,10 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
   const headMm = (kk, width, lang) => (line(M.head.pt, M.head.lead) + 2 * M.head.pad) * kk + PX + (label ? bandMm(label, kk, width, lang) : 0);
   const rowMm = (r, kk, ws) => {
     if (r.kind === "group") {
-      const n = lines([said(r, main), r.tag, r.cont ? "(continued)" : ""].filter(has).join(" "), { mm: ws.reduce((a, w) => a + w, 0) - (2 * C.padX + inset(r)) * kk, pt: M.group.pt * kk, bold: true, upper: true, spacing: 0.08 });
-      return (n * line(M.group.pt, M.group.lead) + M.group.top + M.group.bottom) * kk + PX;
+      const end = nameEnd(r);
+      const n = lines([said(r, main), r.tag, r.cont ? "(continued)" : ""].filter(has).join(" "), { mm: ws.slice(lead, end).reduce((a, w) => a + w, 0) - (2 * C.padX + inset(r)) * kk, pt: M.group.pt * kk, bold: true, upper: true, spacing: 0.08 });
+      const name = n * line(M.group.pt, M.group.lead);
+      return ((end < cols.length ? Math.max(line(C.pt, C.lead), name + M.group.drop) : name) + M.group.top + M.group.bottom) * kk + PX;
     }
     const bold = isTotal(r);
     const tallest = Math.max(1, ...cols.map((c, i) => {
@@ -257,9 +263,10 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
       const th = cols.map((c) => `<th class="${cls(c)}">${word(c.label, lang)}</th>`).join("");
       const body = (list.length ? list : [{ [main.key]: plain(empty || L("Aucune ligne", "No lines"), lang), kind: "none" }]).map((r) => {
         if (r.kind === "group") {
-          const lead = cols.indexOf(main);
+          const end = nameEnd(r);
+          const own = cols.slice(end).map((c) => `<td class="${cls(c)}">${k.esc(said(r, c))}</td>`).join("");
           const name = `${k.esc(said(r, main))}${has(r.tag) ? ` <span class="cont">${k.esc(r.tag)}</span>` : ""}${r.cont ? ` <span class="cont">${k.t(L("(suite)", "(continued)"), lang)}</span>` : ""}`;
-          return `<tr class="grp">${lead ? `<td colspan="${lead}"></td>` : ""}<td colspan="${cols.length - lead}"${inStyle(r)}>${name}</td></tr>`;
+          return `<tr class="grp">${lead ? `<td colspan="${lead}"></td>` : ""}<td colspan="${end - lead}"${inStyle(r)}>${name}</td>${own}</tr>`;
         }
         const tr = [r.kind === "sub" ? "sub" : "", r.kind === "soft" ? "sub soft" : "", r.kind === "none" ? "mut" : "", r.muted ? "mut" : ""].filter(Boolean).join(" ");
         return `<tr${tr ? ` class="${tr}"` : ""}>${cols.map((c) => {
@@ -285,12 +292,13 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
       n = cleanCut(list, n);
       return n < MIN_ROWS ? null : self.cut(n);
     },
-    /** The rows before `n`, and the rest under their family's name repeated. */
+    /** The rows before `n`, and the rest under their family's name repeated: its own figures are said once. */
     cut(n) {
       const opts = { label, grow, empty };
       const family = list.slice(0, n).map((r) => r.kind).lastIndexOf("group");
       const inside = family >= 0 && list[n].kind !== "group" && !list.slice(family, n).some(isTotal);
-      const rest = inside ? [{ ...list[family], cont: true }, ...list.slice(n)] : list.slice(n);
+      const once = Object.fromEntries(cols.filter((c) => c.num).map((c) => [c.key, null]));
+      const rest = inside ? [{ ...list[family], ...once, cont: true }, ...list.slice(n)] : list.slice(n);
       return [table(columns, list.slice(0, n), opts), table(columns, rest, opts)];
     },
   };
@@ -720,6 +728,8 @@ const STYLE = `<style>
   .s-t .cont { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--s-muted); }
   .s-t tr.grp td { background: var(--s-band); font-size: ${cpt(M.group.pt)}; line-height: ${M.group.lead}; font-weight: 700; letter-spacing: 0.08em;
     text-transform: uppercase; padding-top: ${cmm(M.group.top)}; padding-bottom: ${cmm(M.group.bottom)}; }
+  .s-t tr.grp td { vertical-align: baseline; }
+  .s-t tr.grp td.num { font-size: ${cpt(M.cell.pt)}; line-height: ${M.cell.lead}; letter-spacing: 0; }
   .s-t tr.sub td { font-weight: 700; border-top: ${M.rule}mm solid var(--s-rule); }
   .s-t tr.sub.soft td { font-weight: 600; color: var(--s-muted); }
   .s-t tbody tr:last-child td { border-bottom: 0; }

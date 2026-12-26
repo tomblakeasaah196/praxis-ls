@@ -218,10 +218,11 @@ function signers(list, cfg, { seals = [], signable = false } = {}) {
 /**
  * One paper. `body(data, cfg, entity)` gives its blocks in reading order; the
  * name, the number and the foot are the same on all of them. A record without a
- * number is a draft, and says so.
+ * number is a draft, and says so. A moment prints as the day it was where the
+ * company is, whoever asked for the paper.
  */
 function paper(title, body, { stamp = null, number: numberOf = null, provenance = null } = {}) {
-  return (data, cfg, entity, verify) => {
+  const build = (data, cfg, entity, verify) => {
     const d = data || {};
     const mark = typeof stamp === "function" ? stamp(d) : stamp;
     const sheet = mark && !cfg.watermark ? { ...cfg, watermark: pick(mark, cfg) } : cfg;
@@ -233,6 +234,7 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
       blocks: body(d, sheet, entity).flat(), foot: { verify, signed, provenance: provenance ? provenance(d, sheet) : null },
     }, sheet, entity);
   };
+  return (data, cfg, ...rest) => (cfg && cfg.time_zone ? k.withTimeZone(cfg.time_zone, () => build(data, cfg, ...rest)) : build(data, cfg, ...rest));
 }
 
 module.exports = {
