@@ -10,7 +10,8 @@
  */
 import { costingRequest as shape } from "@shared";
 import { tenant, tenantPaged } from "@/lib/api-client";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { dateFmt } from "@/lib/format";
 import type { DetailForm } from "@/lib/operations-api";
 import type { Tone } from "@/components/ui/pill";
 
@@ -33,6 +34,9 @@ export type CostingRequest = {
   costing_id: string | null;
   costing_doc_number?: string | null;
   costing_status?: string | null;
+  /** When an approver sent its costing back, until it is submitted again. */
+  costing_sent_back_at?: string | null;
+  cancelled_at?: string | null;
   priced_at: string | null;
   priced_by_name?: string | null;
   created_at: string;
@@ -104,6 +108,22 @@ export function statusTone(s: string | null | undefined): Tone {
 
 export const isLive = (r: Pick<CostingRequest, "status"> | null | undefined) =>
   Boolean(r) && (r!.status === "OPEN" || r!.status === "IN_PROGRESS");
+
+type Ask = Pick<CostingRequest, "status" | "costing_sent_back_at">;
+
+/** Being priced, and an approver sent the costing back: Operations are correcting it. */
+export const isSentBack = (r: Ask | null | undefined) => Boolean(r && r.status === "IN_PROGRESS" && r.costing_sent_back_at);
+/** Where an ask stands, in a word and its colour. */
+export const askLabel = (r: Ask) => (isSentBack(r) ? tr("Sent Back") : statusLabel(r.status));
+export const askTone = (r: Ask): Tone => (isSentBack(r) ? "bad" : statusTone(r.status));
+
+/** Why nothing is left to price on an ask that stopped; null while it goes on. */
+export function stoppedWords(r: { status: string; cancelled_at?: string | null; request_stage?: string | null } | null | undefined): string | null {
+  if (!r || r.status !== "CANCELLED") return null;
+  if (r.request_stage === "WON") return tr("This request is won. There is nothing left to price.");
+  if (r.request_stage === "LOST") return tr("This request is lost. There is nothing left to price.");
+  return tv("Sales withdrew this request on {{date}}. There is nothing left to price.", { date: dateFmt(r.cancelled_at) });
+}
 
 /* ── Operations' queue (MOD-46) ─────────────────────────────────────────────── */
 

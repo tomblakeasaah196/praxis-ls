@@ -89,6 +89,7 @@ const FALLBACK_CATEGORIES: Category[] = [
   { key: "approvals", label: "Approvals", security: false },
   { key: "cash", label: "Costing & Cash", security: false },
   { key: "comms", label: "Mail & Messages", security: false },
+  { key: "support", label: "Support Tickets", security: false },
   // @prose:keep the server's own label (shared/notifications/categories.js), which this list stands in for
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
@@ -225,7 +226,7 @@ function PreferencesPanel() {
           {tr("These settings are yours alone. They do not affect anyone else.")}
         </p>
         <InfoHint label={tr("About these settings")}>
-          {tr("Emails are written in the language you use Praxis in. For approvals, client activity and tasks, email is on until you turn it off, because somebody is waiting on you.")}
+          {tr("Emails are written in the language you use Praxis in. Email starts ticked where somebody is waiting on you, or where you are waiting for an answer. Untick it to stop those emails.")}
         </InfoHint>
       </div>
       <div className="overflow-x-auto rounded-xl border">

@@ -273,6 +273,12 @@ jest.mock("../../src/modules/smartcomm/smartcomm.call.repo", () => {
       row.draft_status = "DISCARDED";
       return row;
     },
+    markSummaryPutAway: async (c, callId) => {
+      const row = on().summaries.get(callId);
+      if (!row || row.draft_status !== "PENDING_REVIEW") return null;
+      row.put_away_at = row.put_away_at || new Date().toISOString();
+      return row;
+    },
     bumpRegenerateCount: async (c, { callId, language }) => {
       const row = on().summaries.get(callId);
       row.regenerate_count += 1;
@@ -287,7 +293,7 @@ jest.mock("../../src/modules/smartcomm/smartcomm.call.repo", () => {
         .map(({ s, call }) => ({
           call_id: s.call_id, drafted_at: "2026-09-24T10:00:00Z", provenance: s.provenance, language: s.language,
           started_at: call.started_at, ended_at: call.ended_at, duration_seconds: call.duration_seconds,
-          transcription_state: call.transcription_state,
+          transcription_state: call.transcription_state, put_away_at: s.put_away_at,
         })),
   };
 });
@@ -417,7 +423,7 @@ function settled(side, partIndex, { status = "OK", text = `${side} words ${partI
   }
 }
 
-function client({ featureState = "on", names = [], cards = [] } = {}) {
+function client({ featureState = "on", names = [], cards = [], summarySend = "review" } = {}) {
   const seen = [];
   return {
     seen,
@@ -430,6 +436,9 @@ function client({ featureState = "on", names = [], cards = [] } = {}) {
         return { rows: featureState === "on" ? [{ state: "on", tenant_enabled: true }] : [] };
       }
       if (/FROM app_user WHERE user_id = ANY/.test(sql)) return { rows: names };
+      if (/SELECT key, value FROM setting/.test(sql)) {
+        return { rows: [{ key: "call_recording", value: { enabled: true, summary_send: summarySend } }] };
+      }
       if (/FROM comms_call_summary s/.test(sql)) return { rows: cards };
       return { rows: [] };
     },
@@ -1247,6 +1256,102 @@ describe("finaliseCall — the draft, once every part has a result", () => {
     await finalise(db());
     expect(llm.chat).not.toHaveBeenCalled();
     expect(mockStore.current.summaries.get(CALL).summary_text).toMatch(/^No speech was transcribed for this call\./);
+  });
+});
+
+describe("PPL-12: a complete summary posts itself in the conversation", () => {
+  const auto = (over = {}) => db(client({ names: NAMES, summarySend: "auto", ...over }));
+  const finalise = (d, over = {}) => pipeline.finaliseCall({
+    withDb: d.withDb, callId: CALL, tenantMeta, env: "live", origin: "complete", ...over,
+  });
+
+  beforeEach(() => {
+    mockStore.current.calls.set(CALL, endedCall({ caller_parts_declared: 1, callee_parts_declared: 1 }));
+    settled("caller", 1);
+    llmReply({ summary: "They agreed the Friday delivery.", key_points: [{ text: "friday", raised_by: "caller" }], follow_ups: [] });
+  });
+
+  test("the whole call transcribed: one automatic message from the caller, nothing left to review", async () => {
+    settled("callee", 1);
+    const out = await finalise(auto());
+    expect(smartcomm.writeMessage).toHaveBeenCalledTimes(1);
+    const [, posted] = smartcomm.writeMessage.mock.calls[0];
+    expect(posted).toEqual(expect.objectContaining({
+      groupId: GROUP, body: "They agreed the Friday delivery.", auto: { kind: "CALL_SUMMARY" },
+    }));
+    expect(posted.actor.user_id).toBe(U1);
+    expect(mockStore.current.summaries.get(CALL)).toEqual(expect.objectContaining({ draft_status: "SENT", sent_message_id: "msg-1" }));
+    expect(out.summary.draft_status).toBe("SENT");
+    // The caller is told, once and quietly: it asks for nothing.
+    expect(notifications.notifyMany).toHaveBeenCalledTimes(1);
+    const [, , n] = notifications.notifyMany.mock.calls[0];
+    expect(n.title).toBe("Call summary sent");
+    expect(n.body).toMatch(/The summary is in your conversation\.$/);
+    expect(n.silentFor).toEqual([U1]);
+    expect(n.url).toBe(`/comms?channel=${GROUP}`);
+    expect(rtTo(U1, "call:summary_ready")[0][3]).toEqual(expect.objectContaining({ status: "SENT" }));
+  });
+
+  test("a company that never chose gets it too", async () => {
+    settled("callee", 1);
+    await finalise(auto({ summarySend: null }));
+    expect(smartcomm.writeMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test("a company that chose to check every summary: it waits for the caller", async () => {
+    settled("callee", 1);
+    await finalise(auto({ summarySend: "review" }));
+    expect(smartcomm.writeMessage).not.toHaveBeenCalled();
+    expect(mockStore.current.summaries.get(CALL).draft_status).toBe("PENDING_REVIEW");
+  });
+
+  test("minutes missing: it waits for the caller, who is asked to review it", async () => {
+    settled("callee", 1, { status: "FAILED" });
+    await finalise(auto());
+    expect(smartcomm.writeMessage).not.toHaveBeenCalled();
+    expect(mockStore.current.summaries.get(CALL).draft_status).toBe("PENDING_REVIEW");
+    expect(notifications.notifyMany.mock.calls[0][2].title).toBe("Call summary ready");
+  });
+
+  test("no model answered: the raw transcript is never posted by itself", async () => {
+    settled("callee", 1);
+    llm.chat.mockResolvedValue({ provider: null, text: "" });
+    await finalise(auto());
+    expect(smartcomm.writeMessage).not.toHaveBeenCalled();
+    expect(mockStore.current.summaries.get(CALL)).toEqual(expect.objectContaining({
+      provenance: "transcript-only", draft_status: "PENDING_REVIEW",
+    }));
+  });
+
+  test("an old call the sweep finishes, or a draft its caller already had, is never sent by itself", async () => {
+    settled("callee", 1);
+    await finalise(auto(), { origin: "sweep", deadline: true });
+    expect(mockStore.current.summaries.get(CALL).draft_status).toBe("PENDING_REVIEW");
+    // The same draft redrafted later because a part settled late.
+    mockStore.current.parts[0].transcribed_at = new Date(Date.now() + 5000).toISOString();
+    await finalise(auto(), { origin: "manual" });
+    expect(smartcomm.writeMessage).not.toHaveBeenCalled();
+    expect(mockStore.current.summaries.get(CALL).draft_status).toBe("PENDING_REVIEW");
+  });
+
+  test("a post that fails leaves the draft with the caller, and says so", async () => {
+    settled("callee", 1);
+    smartcomm.writeMessage.mockRejectedValue(new Error("the conversation is closed"));
+    const d = auto();
+    await finalise(d);
+    expect(d.c.seen).toContain("ROLLBACK");
+    expect(notifications.notifyMany.mock.calls[0][2].title).toBe("Call summary ready");
+  });
+
+  test("Later: only the caller, only a waiting draft; it stays a draft", async () => {
+    pendingSummary();
+    await expect(pipeline.putSummaryAway(client(), { callId: CALL, actor: callee })).rejects.toMatchObject({ status: 403 });
+    const out = await pipeline.putSummaryAway(client(), { callId: CALL, actor: caller });
+    expect(out.put_away_at).toBeTruthy();
+    expect(mockStore.current.summaries.get(CALL).draft_status).toBe("PENDING_REVIEW");
+    expect((await pipeline.pendingDrafts(client(), { groupId: GROUP, actor: caller }))[0].put_away_at).toBe(out.put_away_at);
+    pendingSummary({ draft_status: "SENT" });
+    await expect(pipeline.putSummaryAway(client(), { callId: CALL, actor: caller })).rejects.toMatchObject({ code: "SUMMARY_NOT_PENDING" });
   });
 });
 

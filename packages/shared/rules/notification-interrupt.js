@@ -43,7 +43,8 @@
 // `cash` (15742): the same story. Its events interrupted under "approvals".
 // `mentions` (25/12/2026): somebody typed the reader's name in a note, which is
 // the same thing as a message to them. A note that names nobody stays quiet.
-const INTERRUPT_CATEGORIES = new Set(["approvals", "cash", "comms", "clients", "mentions"]);
+// `support` (15941): the same story as `clients`. It interrupted under "comms".
+const INTERRUPT_CATEGORIES = new Set(["approvals", "cash", "comms", "clients", "mentions", "support"]);
 
 /**
  * Should this notification interrupt, absent any preference from the user?

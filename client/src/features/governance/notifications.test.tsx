@@ -45,6 +45,7 @@ const CATALOG = [
   { key: "approvals", label: "Approvals", security: false },
   { key: "cash", label: "Costing & Cash", security: false },
   { key: "comms", label: "Mail & Messages", security: false },
+  { key: "support", label: "Support Tickets", security: false },
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
@@ -81,7 +82,7 @@ describe("email defaults in the Preferences matrix", () => {
     const user = userEvent.setup();
     show();
     await openPreferences(user);
-    for (const label of ["Email: Tasks", "Email: Client activity", "Email: Approvals"]) {
+    for (const label of ["Email: Tasks", "Email: Client activity", "Email: Approvals", "Email: Support Tickets"]) {
       expect(await screen.findByRole("checkbox", { name: label })).toBeChecked();
     }
   });
@@ -91,7 +92,7 @@ describe("email defaults in the Preferences matrix", () => {
     show();
     await openPreferences(user);
     // In-app is on for everything; email stays opt-in for news, money included.
-    for (const label of ["Email: Costing & Cash", "Email: Operations", "Email: Finance", "Email: Sales & CRM"]) {
+    for (const label of ["Email: Mail & Messages", "Email: Costing & Cash", "Email: Operations", "Email: Finance", "Email: Sales & CRM"]) {
       expect(screen.getByRole("checkbox", { name: label })).not.toBeChecked();
     }
     expect(screen.getByRole("checkbox", { name: "In-app: Tasks" })).toBeChecked();

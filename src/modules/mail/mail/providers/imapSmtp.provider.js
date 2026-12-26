@@ -71,6 +71,9 @@ const PARSE = Object.freeze({ keepCidLinks: true });
 const BATCH_MESSAGES = 100;
 const BATCH_BYTES = 50 * 1024 * 1024;
 
+/** How many times in a row a reader asks a server that will not let it in. */
+const MAX_REFUSALS = 3;
+
 /** RFC 2392 Content-ID without its angle brackets, or null. */
 function contentIdOf(raw) {
   const v = String(raw || "").trim().replace(/^<|>$/g, "");
@@ -115,6 +118,21 @@ class ImapSmtpProvider {
       host: c.imap_host,
       port: c.imap_port || 993,
     });
+  }
+
+  /**
+   * A client that is signed in, or nothing left open: imapflow keeps the line
+   * after a refused sign-in, and nobody would be left to close it.
+   */
+  async _connect() {
+    const imap = this._imapClient();
+    try {
+      await imap.connect();
+      return imap;
+    } catch (err) {
+      try { imap.close(); } catch { /* @silent:teardown already closed: the refusal is the useful error */ }
+      throw err;
+    }
   }
 
   /**
@@ -472,33 +490,100 @@ class ImapSmtpProvider {
     return item && item.source ? Buffer.from(item.source) : null;
   }
 
-  /** Find a message by Message-ID (or by `uid:N`) in its folder, then INBOX. */
+  /**
+   * Several originals, one after the other, over ONE connection.
+   *
+   * Signing in is most of what one message costs: a certified copy of ten
+   * emails signed in ten times and took 68 seconds (year-end review, MLB-05).
+   * The connection opens at the first read. It is never opened twice at the
+   * same time, because a mail server answers a burst by refusing it.
+   *
+   * What a read answers is what `getRawMessage` would have: a message is only
+   * given up on after a connection opened for it. So a line the server dropped
+   * between two reads is opened again, once, before the message counts as
+   * unreadable.
+   *
+   * @returns {{ getRawMessage: Function, close: () => Promise<void> }} `close` always, in a finally.
+   */
+  reader() {
+    let imap = null;
+    let refusals = 0;
+    let refusal = null;
+
+    const close = async () => {
+      const was = imap;
+      imap = null;
+      if (was) await this._hangUp(was);
+    };
+    const open = async () => {
+      // A server that is down, or a password that changed, is not asked again
+      // for every email left: that is 15 seconds each, and repeated failed
+      // sign-ins are what gets an address blocked.
+      if (refusals >= MAX_REFUSALS) throw refusal;
+      try {
+        imap = await this._connect();
+        refusals = 0;
+      } catch (err) {
+        refusals += 1;
+        refusal = err;
+        throw err;
+      }
+    };
+
+    const getRawMessage = async (externalMessageId, { folderPath = null } = {}) => {
+      if (!externalMessageId) return null;
+      for (;;) {
+        const reused = Boolean(imap);
+        if (!reused) await open();
+        let failure = null;
+        try {
+          const item = await this._findSource(imap, externalMessageId, folderPath);
+          if (item) return item.source ? Buffer.from(item.source) : null;
+        } catch (err) {
+          failure = err;
+        }
+        // Not there, said by a server still on the line: that is the answer.
+        if (!failure && imap.usable !== false) return null;
+        await close();
+        if (reused) continue;
+        if (failure) throw failure;
+        return null;
+      }
+    };
+    return { getRawMessage, close };
+  }
+
+  /** One message, over a connection opened for it. */
   async _fetchSource(externalMessageId, folderPath) {
     if (!externalMessageId) return null;
-    const imap = this._imapClient();
-    await imap.connect();
+    const imap = await this._connect();
     try {
-      for (const box of [...new Set([folderPath || "INBOX", "INBOX"])]) {
-        let lock;
-        try {
-          lock = await imap.getMailboxLock(box);
-        } catch {
-          // Renamed or removed since it was synced: INBOX is tried next.
-          continue;
-        }
-        try {
-          const uid = await this._findUid(imap, externalMessageId);
-          if (!uid) continue;
-          const item = await imap.fetchOne(String(uid), { uid: true, source: true, flags: true }, { uid: true });
-          if (item) return item;
-        } finally {
-          lock.release();
-        }
-      }
-      return null;
+      return await this._findSource(imap, externalMessageId, folderPath);
     } finally {
       try { await imap.logout(); } catch { /* @silent:teardown the fetch already finished or failed */ }
     }
+  }
+
+  /** Find a message by Message-ID (or by `uid:N`) in its folder, then INBOX. */
+  async _findSource(imap, externalMessageId, folderPath) {
+    for (const box of [...new Set([folderPath || "INBOX", "INBOX"])]) {
+      let lock;
+      try {
+        lock = await imap.getMailboxLock(box);
+      } catch {
+        // Renamed or removed since it was synced: INBOX is tried next.
+        continue;
+      }
+      try {
+        const uid = await this._findUid(imap, externalMessageId);
+        if (!uid) continue;
+        const item = await imap.fetchOne(String(uid), { uid: true, source: true, flags: true }, { uid: true });
+        if (item) return item;
+      } finally {
+        lock.release();
+      }
+    }
+    return null;
   }
 
   /**

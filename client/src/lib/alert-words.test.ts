@@ -46,12 +46,12 @@ const APPROVALS: Line[] = [
 
 /** A change to a client, a supplier, an entity or a treasury account (change-request.service.js, describe). */
 const CHANGES: Line[] = [
-  ["Approval needed", "Change Client · Société des Brasseries du Littoral · Credit limit: 50,000,000 to 75,000,000 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Société des Brasseries du Littoral (plafond de crédit : 50 000 000 → 75 000 000)."],
-  ["Approval needed", "Change Supplier · Total Energies · Bank account change: BICEC ending 1234 is awaiting your approval.", "Approbation requise", "À approuver : modification du fournisseur Total Energies (modification d'un compte bancaire : BICEC, se terminant par 1234)."],
-  ["Approval needed", "Change Treasury Account · UBA 1 · Bank Name: BICEC to UBA; Account Number: ending 1234 to ending 5678 is awaiting your approval.", "Approbation requise", "À approuver : modification du compte de trésorerie UBA 1 (nom de la banque : BICEC → UBA ; numéro de compte : se terminant par 1234 → se terminant par 5678)."],
+  ["Approval needed", "Change Client · Société des Brasseries du Littoral · Credit limit: 50,000,000 to 75,000,000 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Société des Brasseries du Littoral, plafond de crédit : 75 000 000 XAF (avant : 50 000 000 XAF)."],
+  ["Approval needed", "Change Supplier · Total Energies · Bank account change: BICEC ending 1234 is awaiting your approval.", "Approbation requise", "À approuver : modification du fournisseur Total Energies, modification d'un compte bancaire : BICEC, se terminant par 1234."],
+  ["Approval needed", "Change Treasury Account · UBA 1 · Bank Name: BICEC to UBA; Account Number: ending 1234 to ending 5678 is awaiting your approval.", "Approbation requise", "À approuver : modification du compte de trésorerie UBA 1, nom de la banque : UBA (avant : BICEC) ; numéro de compte : se terminant par 5678 (avant : se terminant par 1234)."],
   // A name is as it was typed, even one that starts like an English sentence.
-  ["Approval needed", "Change Client · Acme · Legal name: The Cargo Company to Acme SA is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme (raison sociale : The Cargo Company → Acme SA)."],
-  ["Approval needed", "Change Client · Acme · NIU: None to P0123456 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme (NIU : Aucun → P0123456)."],
+  ["Approval needed", "Change Client · Acme · Legal name: The Cargo Company to Acme SA is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme, raison sociale : Acme SA (avant : The Cargo Company)."],
+  ["Approval needed", "Change Client · Acme · NIU: None to P0123456 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme, NIU : P0123456 (avant : aucun)."],
 ];
 
 /** The title again, then the record (notify-events.js, composeBody). */
@@ -182,6 +182,7 @@ const MAIL: Line[] = [
   ["You were mentioned on a mail thread", "Blake Ndi mentioned you on «Re: BL»: “hold it? The client is waiting.”", "On vous mentionne dans une conversation e-mail", "Blake Ndi vous mentionne dans « Re: BL » : « hold it? The client is waiting. »"],
   ["Conversations waiting for a reply", "info@acme.cm · Waiting for a first reply: 2 · Past the time to resolve: 1 · Assigned to you · Waiting for a first reply: 1", "Conversations en attente de réponse", "info@acme.cm · Première réponse attendue : 2 · Délai de résolution dépassé : 1 · Confiées à vous · Première réponse attendue : 1"],
   ["Call summary ready", "Your call with Nadège Fotso on 24/12/2026 at 10:15 (3 min). Review and send the summary.", "Résumé d'appel prêt", "Votre appel avec Nadège Fotso du 24/12/2026 à 10:15 (3 min). Relisez et envoyez le résumé."],
+  ["Call summary sent", "Your call with Nadège Fotso on 24/12/2026 at 10:15 (3 min). The summary is in your conversation.", "Résumé d'appel envoyé", "Votre appel avec Nadège Fotso du 24/12/2026 à 10:15 (3 min). Le résumé est dans votre conversation."],
   ["Your ticket is resolved", "Open it to see the fix, and rate it. Ticket: The invoice does not print. It stays blank", "Votre ticket est résolu", "Ouvrez-le pour voir la correction et la noter. Ticket : The invoice does not print. It stays blank."],
 ];
 

@@ -34,6 +34,10 @@ const CATEGORIES = [
   // fan-out wrote `"MENTION"`, neither of which was a key here, so neither
   // appeared in Preferences and neither could be switched on for email/push.
   { key: "comms", label: "Mail & Messages", security: false },
+  // What Praxis answers on a ticket this person raised (year-end review, MLB-07).
+  // Out of "comms" because email defaults ON here and mail must not email about
+  // itself: somebody is waiting for that answer, and it reaches one named person.
+  { key: "support", label: "Support Tickets", security: false },
   // Client activity (tenant review 29 Sep 2026, D3/D7): a client wrote, sent a
   // document, reported a payment or asked for a quote. Its own bucket because
   // its audience is narrow and named — the client's account manager, the
@@ -147,10 +151,20 @@ const DOMAIN_TO_CATEGORY = {
   // user tuning that expects one switch, not four buckets.
   email: "comms", mail: "comms", comms: "comms", mention: "comms",
 
+  // the company's tickets with Praxis
+  support: "support",
+
   // system / misc
   ai: "system", dashboard: "system", dictionary_item: "system", notification: "system",
   branding: "system",
 };
+
+/**
+ * What is real whichever mode is on screen, so its LIVE rows ring the bell in
+ * TEST too: chat, calls and mail (owner, 08/12/2026, smartcomm.env.js), and the
+ * company's tickets with Praxis, which are the same ones in LIVE and in TEST.
+ */
+const LIVE_IN_BOTH_MODES = Object.freeze(["comms", "support"]);
 
 /** Map an event_type_key (or bare domain) to its category. Never throws; unknown
  *  domains → "system". */
@@ -169,4 +183,4 @@ function isKnownCategory(category) {
   return CATEGORY_KEYS.has(String(category || ""));
 }
 
-module.exports = { CATEGORIES, categoryFor, isSecurityCategory, isKnownCategory };
+module.exports = { CATEGORIES, LIVE_IN_BOTH_MODES, categoryFor, isSecurityCategory, isKnownCategory };
