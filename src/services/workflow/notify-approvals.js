@@ -5,7 +5,7 @@
  *   onTaskOpened → tells the eligible approvers (active holders of the step's
  *                  role) that something awaits their approval. Fires when a chain
  *                  opens (executor.start) and when it advances a step (executor.act).
- *   onOutcome    → tells the original requester their item was approved/rejected.
+ *   onOutcome    → tells whoever asked for it that it was approved/rejected.
  *
  * Category is "approvals", so it honours each recipient's per-channel preference
  * (in-app and email by default since 23/12/2026: somebody is waiting). EVERYTHING here is best-effort:
@@ -209,16 +209,20 @@ async function holderOf(client, { roleId, userId }) {
   }
 }
 
-/** Notify the original requester of the final decision, with the reason when
- *  it was rejected (a rejection always carries one since 15130). */
-async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null, url = null }) {
+/**
+ * Tell whoever asked of the final decision, with the reason when it was
+ * rejected (a rejection always carries one since 15130). That is the record's
+ * first requester, and `requestedBy`, who asked this time: a record sent back
+ * may be corrected and submitted again by a colleague.
+ */
+async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null, url = null, requestedBy = null }) {
   try {
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
     const requester = await repo.requesterFor(client, entityRef);
     // The person a request is ABOUT hears the outcome too: leave HR typed for
     // somebody is that person's leave, and they are the one waiting on it.
-    const people = new Set([requester, ...(await subjectUsers(client, entityRef))].filter(Boolean).map(String));
+    const people = new Set([requester, requestedBy, ...(await subjectUsers(client, entityRef))].filter(Boolean).map(String));
     if (actorUserId) people.delete(String(actorUserId)); // not about their own decision
     if (!people.size) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);

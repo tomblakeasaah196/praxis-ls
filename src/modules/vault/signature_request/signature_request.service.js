@@ -175,6 +175,11 @@ async function create(client, opts) {
   let seq = 0;
   for (const p of parties) {
     seq += 1;
+    // One of ours who has already signed these very contents is not asked twice.
+    const ourUser = p.party_kind === "ISSUER" ? userIdOf(p.source_ref) : null;
+    const signedAlready = ourUser
+      ? await repo.ourSignatureOn(client, { entityRef, userId: ourUser, contentHash: hash })
+      : null;
     await repo.insertParty(client, {
       request_id: request.request_id,
       sequence_no: seq,
@@ -192,7 +197,8 @@ async function create(client, opts) {
       // English contract is asked for, opened and signed in English.
       language: p.language || documentLanguage,
       allowed_presets: allowedPresets,
-      status: "PENDING",
+      status: signedAlready ? "SIGNED" : "PENDING",
+      ...(signedAlready ? { settled_at: signedAlready.signed_at } : {}),
     });
   }
 
@@ -459,6 +465,43 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
   });
   await onChainComplete(client, request, actor);
   return { completed: true };
+}
+
+/** The person inside a party's `app_user:<uuid>` reference, or null. */
+function userIdOf(sourceRef) {
+  const [table, id] = String(sourceRef || "").split(":");
+  return table === "app_user" && id ? id : null;
+}
+
+/**
+ * One of our own people signed in the app: their place in the chain is taken.
+ *
+ * They sign where they work, on the document, and no link is ever sent to them
+ * (rule 2). Nothing told the chain, so a request that named a colleague waited
+ * for them for ever and `dispatch` kept answering ISSUER_NOT_SIGNED (SIG-09).
+ *
+ * Only for the contents the request was made on: a signature on a changed
+ * document is not the one that was asked for.
+ *
+ * The next link is not sent from here: there is no mailer in this path. The
+ * chain is left ready, and Send Next Link sends it.
+ */
+async function settleOurs(client, { entityRef, userId, contentHash, actor = {} }) {
+  const places = (await repo.awaitedFromUs(client, { entityRef, userId }))
+    .filter((p) => p.request_hash === contentHash);
+  for (const place of places) {
+    await repo.lockRequest(client, place.request_id);
+    const settled = await repo.settleParty(client, place.party_id, "SIGNED");
+    if (!settled) continue;
+    const request = await repo.getRequest(client, place.request_id);
+    if (await repo.nextPendingParty(client, place.request_id)) {
+      await repo.transitionRequest(client, place.request_id, "PARTIALLY_SIGNED",
+        ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
+    } else {
+      await advance(client, { request, party: settled, actor });
+    }
+  }
+  return places.length;
 }
 
 /**
@@ -749,7 +792,7 @@ async function expireOverdue(client) {
  */
 
 module.exports = {
-  create, get, list, dispatch, advance, decline, voidRequest,
+  create, get, list, dispatch, advance, settleOurs, decline, voidRequest,
   generateCertificate, dueReminders, remintSignToken, recordReminder, expireOverdue,
   assertUnamended, onAmendment, resolveAllowedPresets, presentParty,
   stepUpNeeded: (client, args) => sigService.stepUpNeeded(client, args),
