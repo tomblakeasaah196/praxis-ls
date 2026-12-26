@@ -160,9 +160,12 @@ async function liveForDossier(client, dossierId, { except = null } = {}) {
   return rows[0] || null;
 }
 
-/** Held while an order is put on it, so two people cannot each give the file one. */
+/**
+ * Held while an order is put on it, so two people cannot each give the file one.
+ * Through the view, whose row lock is the file's own: a draft file has no order.
+ */
 const holdDossier = (client, dossierId) =>
-  client.query("SELECT 1 FROM dossier WHERE dossier_id = $1 FOR NO KEY UPDATE", [dossierId]);
+  client.query("SELECT 1 FROM dossier_visible WHERE dossier_id = $1 FOR NO KEY UPDATE", [dossierId]);
 
 /**
  * The dossier facts an order needs at create time (entity fallback, default
