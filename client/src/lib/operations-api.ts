@@ -260,6 +260,12 @@ export type TransitOrder = PaperTrail & {
   client_signature?: PaperSignature | null;
   /** Approved, and it cannot go to the client before we have signed it. */
   awaits_our_signature?: boolean;
+  /** The client was asked to sign it online, and said no. */
+  client_refusal?: { reason: string | null; name: string | null; at: string } | null;
+  /** Opened again to be corrected: when, why, and by whom. */
+  unlocked_at?: string | null;
+  unlock_reason?: string | null;
+  unlocked_by_name?: string | null;
   /** What the server would actually accept — the buttons bind to this. */
   allowed_transitions?: TransitStatus[];
   /** Why the Issue button is disabled, in words. */
@@ -390,6 +396,8 @@ export const submitTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/withdraw-approval`, { method: "POST", body: {} });
+export const unlockTransitOrder = (id: string, reason: string) =>
+  tenant<TransitOrder>(`/transit-orders/${id}/unlock`, { method: "POST", body: { reason } });
 export const transitOrderSendDefaults = (id: string) =>
   tenant<PaperSendDefaults>(`/transit-orders/${id}/send-defaults`);
 export const sendTransitOrder = (id: string, body: FilePaperSendInput) =>

@@ -675,6 +675,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/client-applications/:id` | — |
 | POST | `/api/tenant/client-applications/:id/approve` | — |
 | GET | `/api/tenant/client-applications/:id/documents/:documentId` | — |
+| POST | `/api/tenant/client-applications/:id/emails` | — |
 | GET | `/api/tenant/client-applications/:id/pdf` | — |
 | POST | `/api/tenant/client-applications/:id/reject` | — |
 | POST | `/api/tenant/client-applications/:id/return` | — |
@@ -2126,6 +2127,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/portals/access` | — |
 | POST | `/api/tenant/portals/access` | — |
+| POST | `/api/tenant/portals/access/:id/auditor` | — |
 | GET | `/api/tenant/portals/access/:id/conversations` | — |
 | GET | `/api/tenant/portals/access/:id/conversations/:groupId/files/:attachmentId` | — |
 | GET | `/api/tenant/portals/access/:id/conversations/:groupId/messages` | — |
@@ -2959,6 +2961,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/transit-orders/:id/sign` | — |
 | POST | `/api/tenant/transit-orders/:id/submit-for-approval` | — |
 | POST | `/api/tenant/transit-orders/:id/transition` | — |
+| POST | `/api/tenant/transit-orders/:id/unlock` | — |
 | POST | `/api/tenant/transit-orders/:id/withdraw-approval` | — |
 | GET | `/api/tenant/transit-orders/currencies` | — |
 | GET | `/api/tenant/transit-orders/document-types` | — |

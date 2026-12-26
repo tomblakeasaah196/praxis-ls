@@ -25,6 +25,9 @@
  * has signed. Every other sendable type opens the composer on a vaulted PDF
  * with a human file name, its real size, and a subject and message written for
  * that type in the document's language.
+ *
+ * A paper with a send of its own (a transit order) brings its own buttons and
+ * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed.
  */
 import * as React from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -58,10 +61,14 @@ const SENDABLE = new Set([
   "PAYMENT_RECEIPT",
   "PURCHASE_ORDER",
   "DELIVERY_NOTE",
-  "TRANSIT_ORDER",
   "PAYSLIP",
   "DUNNING_LETTER",
 ]);
+
+/** The papers whose own buttons stand here, as on their page. */
+const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
+  TRANSIT_ORDER: React.lazy(() => import("@/features/operations/transit-order-on-document")),
+};
 
 /** What a draft of each kind still waits for. One with no entry only says it is a draft. */
 const DRAFT_WAITS: Record<string, string> = {
@@ -321,6 +328,12 @@ export function DocumentPage() {
   const typeName = info ? (fr ? info.title.fr || info.title.en : titleCaseEn(info.title.en || "")) || "" : sp.get("title") || "";
   const heading = info ? [typeName, info.number].filter(Boolean).join(" ") : sp.get("title") || tr("Document");
   const recordRoute = RECORD_ROUTE[docType]?.(id);
+  const OwnActions = OWN_ACTIONS[docType];
+  /** The record changed from here: its facts, its history and its page are read again. */
+  const reread = React.useCallback(() => {
+    setReload((n) => n + 1);
+    setPdfReload((n) => n + 1);
+  }, []);
 
   function download() {
     if (!pdf || !info) return;
@@ -445,6 +458,11 @@ export function DocumentPage() {
             />
           )}
 
+          {OwnActions && (
+            <React.Suspense fallback={null}>
+              <OwnActions id={id} onChanged={reread} />
+            </React.Suspense>
+          )}
           <div className="flex flex-col gap-2">
             {canSign && (
               <div className="flex items-center gap-2">
@@ -463,7 +481,7 @@ export function DocumentPage() {
                 )}
               </div>
             )}
-            {info?.draft && (
+            {info?.draft && !OwnActions && (
               <Callout tone="info" title={tr("Draft")}>
                 {docType in DRAFT_WAITS && tr(DRAFT_WAITS[docType])}
               </Callout>
@@ -487,7 +505,7 @@ export function DocumentPage() {
                 className="inline-flex h-9 items-center justify-center gap-2 rounded-[11px] border border-line text-[13px] font-semibold text-foreground transition-colors hover:bg-[rgb(var(--ink)/0.05)]"
               >
                 <PencilIcon width={15} height={15} />
-                {info?.status === "DRAFT" ? tr("Edit") : tr("Open Record")}
+                {info?.status === "DRAFT" && !OwnActions ? tr("Edit") : tr("Open Record")}
               </AccessLink>
             )}
             {info?.signed_copy_id && (
