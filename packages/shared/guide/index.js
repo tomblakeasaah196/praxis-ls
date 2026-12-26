@@ -138,17 +138,13 @@ function pictureAllowed(guide, slug, file, reader) {
   return Boolean(cut && cut.shots.includes(`${m[1]}.${m[2]}`));
 }
 
-/** `/accounting/journals?tab=x` → { path, tab } */
-function splitRoute(route) {
-  const [path, query = ""] = String(route || "").split("?");
-  const tab = new URLSearchParams(query).get("tab");
-  return { path: path.replace(/\/+$/, "") || "/", tab: tab || null };
-}
-
 /**
- * The sections whose screen is the route in view: the same path (and tab, when
- * the section names one), or failing that the longest screen the path sits
- * under, so a record's own page finds its list's section.
+ * The sections whose screen is the route in view, or failing that the longest
+ * screen the path sits under, so a record's own page finds its list's section.
+ *
+ * THE TAB COUNTS, by the video moments' rule (HLP-06): the sections of the tab
+ * in view, its sub-tab's first; the page's general sections where the tab has
+ * none; never another tab's. A record's page has no tab of its list's.
  */
 function forScreen(guide, route, reader, opts = {}) {
   const found = sectionsForScreen(guide, route, reader);
@@ -157,24 +153,26 @@ function forScreen(guide, route, reader, opts = {}) {
 }
 
 function sectionsForScreen(guide, route, reader) {
-  const here = splitRoute(route);
+  const lowerHere = moments.cleanPath(route).toLowerCase();
+  const tabs = [...moments.tabsOf(route)];
   const ids = filter.readableIds(guide.chapters, reader);
   const candidates = [];
   for (const c of guide.chapters) {
     for (const s of c.sections) {
       if (!s.screen) continue;
-      const there = splitRoute(s.screen);
-      const lowerHere = here.path.toLowerCase();
-      const lowerThere = there.path.toLowerCase();
+      const lowerThere = moments.cleanPath(s.screen).toLowerCase();
+      const its = [...moments.tabsOf(s.screen)];
       let depth = -1;
-      if (lowerHere === lowerThere) depth = there.tab ? (there.tab === here.tab ? 3 : -1) : 2;
-      else if (lowerHere.startsWith(`${lowerThere}/`)) depth = 1;
+      if (lowerHere === lowerThere) depth = its.length ? (its.every((t) => tabs.includes(t)) ? 3 : -1) : 2;
+      else if (!its.length && lowerHere.startsWith(`${lowerThere}/`)) depth = 1;
       if (depth < 0) continue;
-      candidates.push({ c, s, depth, len: lowerThere.length });
+      // An address names its tab, then its sub-tab: the later its last name, the closer the section.
+      candidates.push({ c, s, depth, len: lowerThere.length, near: Math.max(-1, ...its.map((t) => tabs.indexOf(t))) });
     }
   }
   if (!candidates.length) return { sections: [] };
   const best = Math.max(...candidates.map((x) => x.depth * 10000 + x.len));
+  candidates.sort((a, b) => b.near - a.near);
   const sections = [];
   for (const { c, s, depth, len } of candidates) {
     if (depth * 10000 + len !== best) continue;
@@ -276,9 +274,9 @@ module.exports = {
   buildLibrary: moments.buildLibrary,
   searchMoments: moments.searchMoments,
   momentsForRoute: moments.momentsForRoute,
+  momentWords: moments.momentWords,
   momentUnits: moments.momentUnits,
   fuse: moments.fuse,
-  splitRoute,
   // The pieces, for the gate and the tests.
   parseChapter,
   walk,

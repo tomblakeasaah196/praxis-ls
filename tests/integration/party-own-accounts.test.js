@@ -571,6 +571,27 @@ d("each party's own account (real Postgres)", () => {
       expect(await listed()).toMatchObject({ draft_ttc: null, owed: "357750.00" });
     }));
 
+    test("a bill in euros that waits comes to its lines and VAT, in euros and cents, wherever it is read", () => isolated(async () => {
+      const supplier = await newSupplier("Abroad");
+      const ref = `EUR-${tag}`;
+      const enter = (lines, vatTotal) => bills.createDraft(c, { entityId: ENTITY, supplierId: supplier, supplierRef: ref, currency: "EUR", vatTotal, lines, actor });
+      // 1.5 x 33.35 is 50.025: a line is rounded to the cents of its own currency, never to the franc.
+      const { supplier_invoice_id: id } = await enter([
+        { label: "Spare parts", qty: 1.5, unit_price: 33.35, expense_account: "6051" },
+        { label: "Fuel", qty: 2, unit_price: 100.1, expense_account: "6051" },
+      ], 48.15);
+      expect(Number((await one("SELECT amount_ttc FROM supplier_invoice WHERE supplier_invoice_id = $1", [id])).amount_ttc)).toBe(0);
+
+      const [listed] = await bills.list(c, { supplier_id: supplier });
+      expect(listed).toMatchObject({ currency: "EUR", draft_ttc: "298.38" });
+      const { factsFor } = require("../../src/modules/workflow/approval-facts");
+      const { [`supplier_invoice:${id}`]: asked } = await factsFor(c, [`supplier_invoice:${id}`]);
+      expect(asked).toMatchObject({ amount: "298.38", currency: "EUR" });
+      const search = require("../../src/modules/procurement/supplier_invoice/supplier_invoice.search");
+      const [found] = await search.search(c, { term: ref, folded: ref.toLowerCase(), limit: 5, fuzzy: false });
+      expect(found).toMatchObject({ id, amount: 298.38, currency: "EUR" });
+    }));
+
     test("a bill that names its charges books each on that charge's account, with its VAT where the charge says", () => isolated(async () => {
       const supplier = await newSupplier("Forwarder");
       const { file, id: clientId } = await newClient("Served");

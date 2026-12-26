@@ -524,7 +524,14 @@ const MODULE_LABEL: Record<string, string> = {
 };
 
 /** Names whose English word has another French elsewhere: a tax is « taxe », the Tax screen « Fiscalité ». */
-const MODULE_CONTEXT: Record<string, string> = { "MOD-07": "screen", "MOD-42": "fleet" };
+const MODULE_CONTEXT: Record<string, string> = {
+  "MOD-07": "screen",
+  "MOD-09": "accounts",
+  "MOD-37": "warehouse",
+  "MOD-42": "fleet",
+  "MOD-44": "licences",
+  "MOD-53": "treasury",
+};
 
 /**
  * Domain (the leading segment of `action`, e.g. "auth" in

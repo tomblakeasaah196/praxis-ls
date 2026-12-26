@@ -24,7 +24,7 @@ Voici les rôles avec lesquels démarre une nouvelle entreprise ; votre administ
 | Rôle | Appearance, Login Screen, App & PWA, Document Numbering, Document Templates, Module Catalogue | Website Pages | Calls |
 |---|---|---|---|
 | Super Admin | Voir et modifier | Voir, modifier et publier | Ses propres préférences, et les réglages d'appel de l'entreprise |
-| Management | Voir | Voir | Ses propres préférences |
+| Management (« Comité de direction ») | Voir | Voir | Ses propres préférences |
 | CEO | Tout | Tout | Tout |
 | Tous les autres rôles | Non affiché | Non affiché | Ses propres préférences |
 
@@ -453,7 +453,7 @@ active ou désactive un module.
 | **Roles** (« Rôles ») | Ouvre [Control · Roles](/control/roles), où les modules sont attribués aux rôles |
 
 Un module désactivé est masqué partout : le ruban, les onglets, les liens des autres écrans, Ctrl+K, la Control
-Tower, Praxis AI et le centre d'aide. Son adresse ouvre une page indiquant qu'il est désactivé pour votre
+Tower, l'IA Praxis et le centre d'aide. Son adresse ouvre une page indiquant qu'il est désactivé pour votre
 entreprise.
 
 Le fait qu'une personne puisse ouvrir un module activé dépend de son rôle, dans

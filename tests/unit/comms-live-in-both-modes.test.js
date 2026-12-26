@@ -199,10 +199,10 @@ describe("the assistant's comms tools work on live from TEST", () => {
   });
 });
 
-describe("the TEST bell also rings for chat and calls", () => {
+describe("the TEST bell also rings for chat, calls and answers to the company's tickets", () => {
   const repo = require("../../src/modules/notification/notification.repo");
   const service = require("../../src/modules/notification/notification.service");
-  const LIVE_COMMS = "UNION ALL SELECT * FROM live.notification WHERE category = 'comms'";
+  const LIVE_COMMS = "UNION ALL SELECT * FROM live.notification WHERE category IN ('comms', 'support')";
 
   it("in TEST the list, the figures and the badge include the person's live chat and call rows", async () => {
     const c = sandboxClient(() => ({ rows: [{ n: 0, total: 0, unread: 0, high: 0 }], rowCount: 0 }));
@@ -221,14 +221,14 @@ describe("the TEST bell also rings for chat and calls", () => {
     for (const q of c.seen) expect(q.text).not.toContain("live.notification");
   });
 
-  it("marking a chat row read in TEST marks the live row, and only a chat or call row", async () => {
+  it("marking a chat row read in TEST marks the live row, and only a row of those kinds", async () => {
     const c = sandboxClient((text) => (/live\.notification/.test(text)
       ? { rows: [{ notification_id: "n1" }], rowCount: 1 }
       : { rows: [], rowCount: 0 }));
     await expect(service.markRead(c, { id: "n1", actor: { user_id: "u1" } }))
       .resolves.toEqual({ read: true, notification_id: "n1" });
     expect(c.seen).toHaveLength(2);
-    expect(c.seen[1].text).toMatch(/UPDATE live\.notification .* AND category = 'comms'/);
+    expect(c.seen[1].text).toMatch(/UPDATE live\.notification .* AND category IN \('comms', 'support'\)/);
     expect(c.seen[1].params).toEqual(["n1", "u1"]);
   });
 
@@ -247,7 +247,7 @@ describe("the TEST bell also rings for chat and calls", () => {
   it("Mark all read in TEST clears both, and counts both", async () => {
     const c = sandboxClient((text) => ({ rows: [], rowCount: /live\.notification/.test(text) ? 2 : 3 }));
     await expect(service.markAllRead(c, { user_id: "u1" })).resolves.toEqual({ marked: 5 });
-    expect(c.seen[1].text).toMatch(/UPDATE live\.notification SET read_at = now\(\) WHERE user_id = \$1 AND category = 'comms'/);
+    expect(c.seen[1].text).toMatch(/UPDATE live\.notification SET read_at = now\(\) WHERE user_id = \$1 AND category IN \('comms', 'support'\)/);
   });
 
   it("Mark all read in LIVE is one statement, as before", async () => {

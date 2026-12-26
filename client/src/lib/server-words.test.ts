@@ -106,7 +106,7 @@ describe("in French", () => {
 
   it("keeps a word small in a list where the server wrote it small", () => {
     expect(said("This supplier already has purchase orders (1), supplier invoices (2). Deactivate instead."))
-      .toBe("Ce fournisseur a déjà : commandes fournisseurs (1), factures fournisseurs (2). Désactivez-le plutôt.");
+      .toBe("Ce fournisseur a déjà : bons de commande (1), factures fournisseurs (2). Désactivez-le plutôt.");
   });
 
   it("never translates the name of a supplier, a category by its own words, and a permission by its name in the menu", () => {
@@ -117,13 +117,23 @@ describe("in French", () => {
       .toBe("Vous n'avez pas accès à ce document : il faut la permission « Facturation : Factures »");
   });
 
+  it("never translates an address, and names a printed paper by its record", () => {
+    expect(serverWords('Another document already uses the address "privacy".')).toBe("Un autre document utilise déjà l'adresse «\u202fprivacy\u202f».");
+    expect(serverWords('Another document already uses the address "terms".')).toBe("Un autre document utilise déjà l'adresse «\u202fterms\u202f».");
+    expect(serverWords("Must be an https link on the facebook domain.")).toBe("Il faut un lien https vers facebook.");
+    expect(serverWords("Delivery note DN-2026-0042, Acme was printed for hand-signature on 01/12/2026 and has not come back.")).toBe(
+      "Exemplaire imprimé le 01/12/2026 pour signature à la main, pas encore revenu\u202f: bon de livraison DN-2026-0042, Acme.",
+    );
+    expect(serverWords("Paper signature, Delivery note")).toBe("Signature papier\u202f: Bon de livraison");
+  });
+
   it("says a code by its name, a list by the names of its parts, and what a department still has by its counts", () => {
     expect(said("A DRAFT request cannot be dispatched.")).toBe("Cette demande ne peut pas être envoyée. Statut : Brouillon");
     expect(said("A PARTIALLY_SIGNED request cannot be voided.")).toBe("Cette demande ne peut pas être annulée. Statut : Partiellement signé");
     expect(said("document status must be one of DRAFT, PENDING, VERIFIED")).toBe("Statut de document non valable. Statuts possibles : Brouillon, En attente, Vérifié");
     expect(said("FINAL_INVOICE was signed by Paul Ndi on 2026-12-01 and has changed since (unknown fields). The signature no longer covers the current contents.")).toBe("Facture définitive : signé par Paul Ndi le 2026-12-01, puis modifié. La signature ne couvre plus le contenu actuel.");
     expect(said("You cannot give more than you hold yourself on Control: Users & Roles, Control: Audit Log.")).toBe("Vous ne pouvez pas donner plus d'accès que vous n'en avez vous-même : Contrôle interne : Utilisateurs et rôles, Contrôle interne : Journal d'audit.");
-    expect(said("This department still has 3 people, 1 department under it, 2 open vacancies. Move them first, then remove it.")).toBe("Ce service contient encore : 3 personnes, 1 service rattaché, 2 postes à pourvoir. Déplacez-les d'abord, puis supprimez-le.");
+    expect(said("This department still has 3 people, 1 department under it, 2 open vacancies. Move them first, then remove it.")).toBe("Ce département contient encore : 3 personnes, 1 département rattaché, 2 postes à pourvoir. Déplacez-les d'abord, puis supprimez-le.");
     expect(said("Unknown role and scope: pick from the list rather than sending an id directly.")).toBe("Valeur inconnue (rôle et périmètre). Choisissez dans la liste.");
     expect(said("Business Licence / RCCM is filed with its expiry date and issuing authority")).toBe("Pour classer « Registre du commerce (RCCM) », indiquez aussi : date d'expiration et autorité de délivrance");
     expect(said("Signature method 'WET' is not available for this document (PAPER_NOT_ALLOWED).")).toBe("Ce mode de signature n'est pas disponible pour ce document : WET (L'expéditeur n'a pas autorisé la signature sur papier)");

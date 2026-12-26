@@ -463,7 +463,7 @@ function childCopy(k: ChildKind) {
   if (k === "registration")
     return {
       menu: tr("Registration Actions"),
-      edit: tr("Edit Registration"),
+      edit: trc("Edit Registration", "party"),
       remove: tr("Remove Registration"),
       removeAsk: tr("Remove this registration?"),
       noOtherPrimary: "",
@@ -1060,7 +1060,7 @@ function MergeModal({
               <ul className="space-y-0.5">
                 {preview.moves.map((m) => (
                   <li key={`${m.table}.${m.column}`} className="micro">
-                    {tv("{{label}}: {{value}}", { label: labelOf(MERGED_RECORD, m.table), value: num(m.count) })}
+                    {tv("{{label}}: {{value}}", { label: labelOf(MERGED_RECORD, m.table, "party"), value: num(m.count) })}
                   </li>
                 ))}
               </ul>
@@ -2523,7 +2523,7 @@ export function PartyDossier({
             Owners: d.beneficial_owners?.length ?? 0,
             ...(isClient ? { Operations: d.dossiers?.length ?? 0 } : {}),
           };
-          return { value: t, label: tr(TAB_LABEL[t] ?? t), count: counts[t] };
+          return { value: t, label: trc(TAB_LABEL[t] ?? t, "party"), count: counts[t] };
         })}
       />
 
@@ -3197,7 +3197,7 @@ export function PartyDossier({
                 <Th>{tr("Service / Title")}</Th>
                 <Th>{tr("Status")}</Th>
                 <Th>{tr("Milestone")}</Th>
-                <Th r>{tr("Value")}</Th>
+                <Th r>{trc("Value", "billed")}</Th>
                 <Th>{tr("Created")}</Th>
               </>
             }
@@ -3420,7 +3420,7 @@ export function PartyDossier({
       )}
       {adding === "registration" && (
         <AddModal
-          title={tr("Add Registration")}
+          title={trc("Add Registration", "party")}
           onClose={() => setAdding(null)}
           fields={REGISTRATION_FIELDS}
           onSubmit={async (v) => {

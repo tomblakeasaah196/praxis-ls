@@ -88,7 +88,7 @@ const PARTY = { CLIENT: ["client", "client"], SUPPLIER: ["supplier", "fournisseu
  * type -> what to read and how to lay it out.
  *   a        the noun with its article, English and French, then the French
  *            definite form a button uses ("a cash request", "une demande de
- *            fonds", "la demande de fonds")
+ *            fonds", "la demande de décaissement")
  *   f        the French noun is feminine (it agrees: "approuvée")
  *   from/pk  as in record-label.js
  *   cols     alias -> column expression
@@ -427,7 +427,7 @@ const REGISTRY = {
     card: (r, k) => ({ reference: r.ref, title: r.name, facts: [[["Asset", "Immobilisation"], r.name], [["Disposed on", "Cédée le"], k.day(r.on)]] }),
   },
   cash_request: {
-    a: ["a cash request", "une demande de fonds", "la demande de fonds"], f: true,
+    a: ["a cash request", "une demande de décaissement", "la demande de décaissement"], f: true,
     from: `cash_request t ${FILE} LEFT JOIN app_user u ON u.user_id = t.requested_by`, pk: "t.cash_request_id",
     cols: {
       ref: "t.doc_number", ...FILE_COLS, amount: "t.amount", paid: "t.disbursed_amount", currency: "t.currency", payee: "NULLIF(t.beneficiary, '')",
@@ -459,7 +459,7 @@ const REGISTRY = {
     }),
   },
   treasury_transfer: {
-    a: ["a treasury transfer", "un virement de trésorerie", "le virement de trésorerie"],
+    a: ["a treasury transfer", "un virement interne", "le virement interne"],
     from:
       "treasury_transfer t LEFT JOIN treasury_account s ON s.treasury_account_id = t.source_account_id " +
       "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id LEFT JOIN app_user u ON u.user_id = t.submitted_by",
@@ -574,7 +574,7 @@ const REGISTRY = {
     cols: { ref: "t.ref", client: "t.name", city: "NULLIF(t.city, '')", manager: "u.full_name", phone: "NULLIF(t.phone, '')", email: "NULLIF(t.email, '')" },
     card: (r) => ({
       reference: r.ref, client: r.client,
-      facts: [[["Client", "Client"], r.client], [["City", "Ville"], r.city], [["Account manager", "Chargé de compte"], r.manager]],
+      facts: [[["Client", "Client"], r.client], [["City", "Ville"], r.city], [["Account manager", "Chargé de clientèle"], r.manager]],
       contact: { phone: r.phone, email: r.email },
     }),
   },
@@ -813,7 +813,7 @@ const DECISIONS = {
   "Purchase order unlock request": { a: ["a request to unlock a purchase order", "une demande de déverrouillage d'un bon de commande", "le bon de commande"], f: true, go: ["Open the Purchase Order", "Ouvrir le bon de commande"] },
 };
 
-/** What to call the record: "a cash request", "une demande de fonds", and its French gender. */
+/** What to call the record: "a cash request", "une demande de décaissement", and its French gender. */
 function nounOf(entityRef, label = null) {
   if (label && DECISIONS[label]) return DECISIONS[label];
   const parsed = parseRef(entityRef);

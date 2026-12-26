@@ -473,7 +473,7 @@
       "start": 242.32,
       "end": 247.61,
       "chapter": 7,
-      "route": "/hr/employees",
+      "route": "/hr/employees?view=contracts",
       "fr": "«Contracts» réunit tous les contrats. En haut, ceux à regarder dans les soixante prochains jours.",
       "en": "Contracts holds every contract. At the top, the ones to look at in the next sixty days."
     },
@@ -481,7 +481,7 @@
       "start": 248.32,
       "end": 255.01,
       "chapter": 7,
-      "route": "/hr/employees",
+      "route": "/hr/employees?view=contracts",
       "fr": "Celui de Yannick Essomba est «Past Its End» : terminé, sans suite. Celui de Mireille Atangana le sera bientôt.",
       "en": "Yannick Essomba's is Past Its End: over, with nothing after it. Mireille Atangana's soon will be."
     },
@@ -489,7 +489,7 @@
       "start": 255.72,
       "end": 259.48,
       "chapter": 7,
-      "route": "/hr/employees",
+      "route": "/hr/employees?view=contracts",
       "fr": "Sur sa ligne, «Renew» prépare la suite, aux mêmes conditions.",
       "en": "On her row, Renew prepares the next one, on the same terms."
     },
@@ -497,7 +497,7 @@
       "start": 260.19,
       "end": 265.36,
       "chapter": 7,
-      "route": "/hr/employees",
+      "route": "/hr/employees?view=contracts",
       "fr": "Pour un nouveau contrat, «New Contract» : la personne, le type, la langue, et la date de début.",
       "en": "For a new contract, New Contract: the person, the kind, the language, and the start date."
     },
@@ -505,7 +505,7 @@
       "start": 266.06,
       "end": 272.02,
       "chapter": 7,
-      "route": "/hr/employees",
+      "route": "/hr/employees?view=contracts",
       "fr": "«Create Draft» ouvre un contrat déjà écrit, à partir de la fiche et des textes de votre entreprise.",
       "en": "Create Draft opens a contract already written, from the record and your company's own wording."
     },

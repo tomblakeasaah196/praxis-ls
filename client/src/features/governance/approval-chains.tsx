@@ -404,7 +404,10 @@ function ChainWindow({
   const [view, setView] = React.useState<"steps" | "history">("steps");
   const initial = React.useMemo(() => (chain.steps || []).map(toDraft), [chain.steps]);
   const [steps, setSteps] = React.useState<Draft[]>(initial);
-  const [name, setName] = React.useState(chain.name || "");
+  // A chain Praxis ships is shown by its name in the reader's language, and keeps
+  // the stored one until somebody types another.
+  const shownName = chainName(chain.name, chain.event_name);
+  const [name, setName] = React.useState(shownName);
   const [active, setActive] = React.useState(!!chain.is_active);
   const activeLabelId = React.useId();
   const [note, setNote] = React.useState("");
@@ -413,7 +416,7 @@ function ChainWindow({
   const versions = useResource(() => wf.listVersions(chain.workflow_id as string), [chain.workflow_id, chain.version_no]);
 
   const stepsChanged = !sameSteps(steps, initial);
-  const headChanged = name.trim() !== (chain.name || "") || active !== !!chain.is_active;
+  const headChanged = name.trim() !== shownName || active !== !!chain.is_active;
   const dirty = stepsChanged || headChanged;
   const incomplete = steps.some((s) => s.approver_kind === "ROLE" && !s.role_id);
 
@@ -489,7 +492,7 @@ function ChainWindow({
       }
       if (headChanged) {
         await wf.updateWorkflow(chain.workflow_id, {
-          ...(name.trim() !== (chain.name || "") ? { name: name.trim() } : {}),
+          ...(name.trim() !== shownName ? { name: name.trim() } : {}),
           ...(active !== !!chain.is_active ? { is_active: active } : {}),
           ...(!stepsChanged && note.trim() ? { change_note: note.trim() } : {}),
         });

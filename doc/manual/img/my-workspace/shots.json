@@ -87,7 +87,7 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "b6033c03a7df81f3",
+    "source": "78a874858b1a4e56",
     "devices": [
       "desktop"
     ]
@@ -155,7 +155,7 @@
   },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "d5f5661e470e1e3a",
+    "source": "242bd504dda0ae5c",
     "devices": [
       "desktop",
       "phone"
@@ -163,7 +163,7 @@
   },
   "ws-my-signature": {
     "spec": "781422f1785bf4f2",
-    "source": "2a0ed9c7b21ac4c4",
+    "source": "f569da4928552f4d",
     "devices": [
       "desktop",
       "phone"
@@ -171,56 +171,56 @@
   },
   "ws-notes-link": {
     "spec": "ed4c291cb4a009b3",
-    "source": "3a0b095406b8d822",
+    "source": "573de77ba56195e6",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-phone": {
     "spec": "c266b2c0e1eb13ab",
-    "source": "963967618cbe07b3",
+    "source": "95a5e206d6a30e90",
     "devices": [
       "phone"
     ]
   },
   "ws-notes-starred": {
     "spec": "a7e0044ceb10d35e",
-    "source": "3a0b095406b8d822",
+    "source": "573de77ba56195e6",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-tidy": {
     "spec": "7fe35c51050d082e",
-    "source": "3a0b095406b8d822",
+    "source": "573de77ba56195e6",
     "devices": [
       "desktop"
     ]
   },
   "ws-notes-window": {
     "spec": "ec757bb650908a71",
-    "source": "b5ecb623dc3b08c8",
+    "source": "346f286f6724006b",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "255454cf308ffcc0",
+    "source": "ea49c7b068de03ef",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "de5c0d99e00b3674",
+    "source": "52eb05b11a1ab58b",
     "devices": [
       "phone"
     ]
   },
   "ws-notifications-preferences": {
     "spec": "66ac550a16f63bd9",
-    "source": "f1c9d4d142d3ff9e",
+    "source": "0281d4871a2d0781",
     "devices": [
       "desktop"
     ]
@@ -267,7 +267,7 @@
   },
   "ws-security-sessions": {
     "spec": "3b8d7edb6d6876ce",
-    "source": "221c92225427d95e",
+    "source": "7da4ed64a218c147",
     "devices": [
       "desktop",
       "phone"
@@ -331,7 +331,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "fbf5ccbd3f52171b",
+    "source": "d7f65c30fb34ca7f",
     "devices": [
       "desktop",
       "phone"
@@ -384,7 +384,7 @@
   },
   "ws-today": {
     "spec": "b359c523b21cb0ab",
-    "source": "76d311161d8d5204",
+    "source": "fc531289ecb98669",
     "devices": [
       "desktop"
     ]

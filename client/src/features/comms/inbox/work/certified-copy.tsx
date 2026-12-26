@@ -22,7 +22,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { Pill } from "@/components/ui/pill";
-import { Spinner } from "@/components/ui/states";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { reportActionError } from "@/lib/action-error";
 import { dateTimeFmt } from "@/lib/format";
@@ -32,11 +31,39 @@ import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/mail-api";
 
 const { MAX_EMAILS } = mailCopy;
-/** How often the window asks whether a copy is ready. One takes a few seconds. */
+/** How often the window asks how far a copy has got. An email takes a second or so. */
 const ASK_AGAIN_MS = 2000;
 
 const senderOf = (m: api.Message) =>
   (m.direction === "OUT" && m.origin_user_name) || m.from_name || m.from_party_name || m.from_address;
+
+/**
+ * How far a copy has got: the emails read and checked, then the printing, which
+ * is counted as one more step so the bar is never full while there is work left.
+ */
+function Progress({ copy }: { copy: api.CertifiedCopy }) {
+  const steps = copy.emails + 1;
+  const words = copy.emails_done < copy.emails
+    ? tv("Checking the emails: {{n}} of {{total}}", { n: copy.emails_done, total: copy.emails })
+    : tr("Making the PDF…");
+  return (
+    // Not read aloud at every email: the list says when it is ready.
+    <div className="mt-2 space-y-1" aria-live="off">
+      <p className="num text-xs text-muted-foreground">{words}</p>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label={tv("Copy {{code}}", { code: copy.code })}
+        aria-valuemin={0}
+        aria-valuemax={steps}
+        aria-valuenow={copy.emails_done}
+        aria-valuetext={words}
+      >
+        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(copy.emails_done / steps) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
 
 export function CertifiedCopyDialog({
   threadId,
@@ -70,6 +97,12 @@ export function CertifiedCopyDialog({
   const issued = copies.data || [];
   const preparing = issued.some((c) => c.status === "PREPARING");
   React.useEffect(() => setWaiting(preparing), [preparing]);
+  // On a small screen the copy starts below the emails to choose from, out of
+  // sight of whoever just asked for it.
+  const progressRef = React.useRef<HTMLLIElement>(null);
+  React.useEffect(() => {
+    if (preparing) progressRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [preparing]);
 
   const left = messages.length - chosen.size;
   const tooMany = chosen.size > MAX_EMAILS;
@@ -81,18 +114,20 @@ export function CertifiedCopyDialog({
     return next;
   });
 
-  async function issue() {
+  async function start(ask: () => Promise<unknown>) {
     setIssuing(true);
     try {
-      await api.issueCertifiedCopy(threadId, { message_ids: [...chosen], language });
+      await ask();
       setWaiting(true);
-      copies.reload();
     } catch (err) {
       reportActionError(err);
     } finally {
       setIssuing(false);
+      copies.reload();
     }
   }
+  const issue = () => start(() => api.issueCertifiedCopy(threadId, { message_ids: [...chosen], language }));
+  const retry = (copy: api.CertifiedCopy) => start(() => api.retryCertifiedCopy(threadId, copy.email_certified_copy_id));
 
   async function withdraw(copy: api.CertifiedCopy) {
     const reason = await prompt({
@@ -195,11 +230,20 @@ export function CertifiedCopyDialog({
             <h3 className="text-sm font-semibold">{tr("Copies Issued")}</h3>
             <ul className="mt-2 space-y-2" aria-live="polite">
               {issued.map((c) => (
-                <li key={c.email_certified_copy_id} className="rounded-lg border border-border px-3 py-2">
+                <li
+                  key={c.email_certified_copy_id}
+                  ref={c.status === "PREPARING" ? progressRef : undefined}
+                  className="rounded-lg border border-border px-3 py-2"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="num text-sm font-medium">{c.code}</span>
                     {c.withdrawn_at && <Pill tone="bad">{tr("Withdrawn")}</Pill>}
                     <span className="ml-auto flex items-center gap-1.5">
+                      {c.can_retry && (
+                        <Button size="sm" variant="outline" disabled={issuing || preparing} onClick={() => void retry(c)}>
+                          {tr("Try Again")}
+                        </Button>
+                      )}
                       {c.status === "READY" && (
                         <Button
                           size="sm"
@@ -224,12 +268,7 @@ export function CertifiedCopyDialog({
                     {` · ${c.issued_by_name} · `}
                     <span className="num">{dateTimeFmt(c.issued_at)}</span>
                   </p>
-                  {c.status === "PREPARING" && (
-                    <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                      <Spinner className="h-3.5 w-3.5" />
-                      {tr("Preparing the copy…")}
-                    </p>
-                  )}
+                  {c.status === "PREPARING" && <Progress copy={c} />}
                   {c.status === "FAILED" && <p className="mt-1 text-xs text-bad">{tr(c.failure || "")}</p>}
                   {c.withdrawn_reason && (
                     <p className="mt-1 text-xs text-muted-foreground">{tv("Reason: {{reason}}", { reason: c.withdrawn_reason })}</p>

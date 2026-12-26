@@ -321,7 +321,8 @@ async function describeRefs(client, entityRefs) {
     put("cash_request_line", r.id, { name: r.doc_number ? `Cash request ${r.doc_number}` : "Cash request", sub: null, url: `/payments/requests/${r.cash_request_id}` });
   }
   for (const r of await q("signature_print_job", "SELECT print_job_id::text AS id, doc_type, entity_ref FROM signature_print_job WHERE print_job_id = ANY($1::uuid[])")) {
-    put("signature_print_job", r.id, { name: `Paper signature, ${r.doc_type}`, sub: r.entity_ref || null, url: "/library/documents" });
+    const { kind, which } = await require("../signature_wet/signature_wet.service").printedRecord(client, r);
+    put("signature_print_job", r.id, { name: `Paper signature, ${kind}`, sub: which || null, url: "/library/documents" });
   }
   return out;
 }

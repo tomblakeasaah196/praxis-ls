@@ -17,6 +17,7 @@ const path = require("node:path");
 const { inEnglish, launch, localArgs } = require("./browser");
 const { dropClockReminder } = require("./quiet-reminder");
 const { DESKTOP, PHONE } = require("./style");
+const { tabQuery } = require("./manifest");
 
 /** The browsers filming presents as: Chrome on a Windows computer and on an Android phone. */
 const UA = Object.freeze({
@@ -348,13 +349,13 @@ async function filmShot(browser, shot, dir, opts) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const take = { start: 0, end: 0, frames: [], lines: [], routes: [] };
-  /** The address on screen, kept when it changes (pathname only: a query is not a screen). */
+  /** The address on screen, kept when it changes: the screen and its tab (the rest of a query is neither). */
   const sampleRoute = (t) => {
     let where;
     try {
       const url = new URL(page.url());
       // A page the scene drew itself (about:blank) is no screen of the product.
-      where = /^https?:$/.test(url.protocol) ? url.pathname : null;
+      where = /^https?:$/.test(url.protocol) ? url.pathname + tabQuery(url.search) : null;
     } catch { return; /* @silent:parse a page between addresses has none yet */ }
     const last = take.routes[take.routes.length - 1];
     if (!last || last.path !== where) take.routes.push({ t, path: where });

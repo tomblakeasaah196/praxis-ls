@@ -324,7 +324,8 @@ const TIERS = ["BASIC", "ADVANCED", "FULL"];
  * `fr` is the column in the French template: its header, its width where the
  * French is longer, and `words`, what its dropdown offers for each code. The
  * parser turns such a word back into its code, so everything below reads codes
- * whichever template was filled in. The words are the screen's own
+ * whichever template was filled in. `were` holds a word that changed since: a
+ * template somebody downloaded before still reads. The words are the screen's own
  * (client/src/features/masterdata/financial-dictionary-labels.ts).
  */
 const IMPORT_COLUMNS = [
@@ -332,11 +333,11 @@ const IMPORT_COLUMNS = [
   { key: "label_en", header: "Name (EN)", fr: { header: "Nom (EN)" }, width: 32 },
   {
     key: "category", header: "Category *", width: 14, required: true, enum: CATEGORIES,
-    fr: { header: "Catégorie *", width: 18, words: { disbursement: "Débours", service: "Service", overhead: "Frais généraux", asset: "Immobilisation", other: "Autre" } },
+    fr: { header: "Catégorie *", width: 18, words: { disbursement: "Débours", service: "Service", overhead: "Frais généraux", asset: "Actif", other: "Autre" }, were: { asset: ["Immobilisation"] } },
   },
   {
     key: "direction", header: "Direction *", width: 14, required: true, enum: DIRECTIONS,
-    fr: { header: "Nature *", width: 20, words: { REVENUE: "Chiffre d'affaires", EXPENSE: "Dépense", DISBURSEMENT: "Débours", ASSET: "Immobilisation" } },
+    fr: { header: "Nature *", width: 20, words: { REVENUE: "Prestation", EXPENSE: "Dépense", DISBURSEMENT: "Débours", ASSET: "Actif" }, were: { REVENUE: ["Chiffre d'affaires"], ASSET: ["Immobilisation"] } },
   },
   { key: "subcategory", header: "Sub-category", fr: { header: "Sous-catégorie" }, width: 20, ref: "SUBCATEGORY" },
   {
@@ -346,7 +347,7 @@ const IMPORT_COLUMNS = [
   { key: "service_type_keys", header: "Service keys (comma)", fr: { header: "Clés de service (séparées par une virgule)", width: 42 }, width: 26 },
   { key: "tier", header: "Tier", fr: { header: "Palier", words: { BASIC: "Basique", ADVANCED: "Avancé", FULL: "Complet" } }, width: 12, enum: TIERS },
   { key: "unit_of_measure", header: "Unit", fr: { header: "Unité" }, width: 16, ref: "UNIT" },
-  { key: "default_price", header: "Default price", fr: { header: "Prix par défaut", width: 16 }, width: 14, number: true },
+  { key: "default_price", header: "Default price", fr: { header: "Tarif standard", width: 16 }, aliases: ["Prix par défaut"], width: 14, number: true },
   { key: "currency", header: "Currency", fr: { header: "Devise" }, width: 10 },
   { key: "is_billable", header: "Billable (Y/N)", fr: { header: "Facturable (O/N)", width: 18 }, width: 14, bool: true },
   { key: "provider_kind", header: "Provider kind", fr: { header: "Type de prestataire", width: 22 }, width: 20, ref: "PROVIDER_KIND" },

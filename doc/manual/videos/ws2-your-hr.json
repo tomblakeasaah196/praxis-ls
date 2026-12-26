@@ -246,7 +246,7 @@
       "start": 101.06,
       "end": 104.8,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=attendance",
       "fr": "«Attendance» montre vos pointages. Par défaut, le mois en cours.",
       "en": "“Attendance” shows your clocking. By default, the current month."
     },
@@ -254,7 +254,7 @@
       "start": 105.5,
       "end": 113.23,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=attendance",
       "fr": "Les chiffres du haut : la ponctualité, les heures travaillées, les retards, les absences, et la part des pointages faits sur le lieu de travail.",
       "en": "The figures at the top: punctuality, hours worked, late arrivals, absences, and the share of clock-ins made at the workplace."
     },
@@ -262,7 +262,7 @@
       "start": 113.93,
       "end": 120.2,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=attendance",
       "fr": "En dessous, chaque jour : l'arrivée, le départ, le retard en minutes, et si le pointage a été fait sur le site.",
       "en": "Below, each day: arrival, departure, minutes late, and whether the clock-in was made on site."
     },
@@ -270,7 +270,7 @@
       "start": 120.9,
       "end": 128.01,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=attendance",
       "fr": "«7 Days», «This Quarter» ou «Custom» changent la période. «CSV» et «Excel» la téléchargent.",
       "en": "“7 Days”, “This Quarter” or “Custom” change the period. “CSV” and “Excel” download it."
     },
@@ -278,7 +278,7 @@
       "start": 128.71,
       "end": 134.6,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave",
       "fr": "Passons à «Leave». «Leave Balance» donne, pour chaque type de congé, les jours acquis, pris et restants.",
       "en": "On to “Leave”. “Leave Balance” gives, for each type of leave, the days earned, taken and left."
     },
@@ -286,7 +286,7 @@
       "start": 135.29,
       "end": 141.04,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "«My Requests» liste ses demandes. Celle de fin décembre attend encore la réponse des RH.",
       "en": "“My Requests” lists his requests. The one at the end of December is still waiting for HR's answer."
     },
@@ -294,7 +294,7 @@
       "start": 141.75,
       "end": 145.83,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Il veut prendre aussi la fin de l'année. Il appuie sur «Request Leave».",
       "en": "He wants the end of the year as well. He presses “Request Leave”."
     },
@@ -302,7 +302,7 @@
       "start": 146.52,
       "end": 152.77,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "«Type» est déjà sur le congé annuel, avec les jours qui restent. Les dates se tapent jour, mois, puis année.",
       "en": "“Type” is already on annual leave, with the days left. Dates are typed day, month, then year."
     },
@@ -310,7 +310,7 @@
       "start": 153.47,
       "end": 156.58,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Il ajoute une raison, et appuie sur «Send Request».",
       "en": "He adds a reason, and presses “Send Request”."
     },
@@ -318,7 +318,7 @@
       "start": 157.49,
       "end": 163.28,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Refusé : ces jours chevauchent sa demande du vingt et un au vingt-quatre. Le message le dit sous la date.",
       "en": "Refused: these days overlap his request from the twenty-first to the twenty-fourth. The message says so under the date."
     },
@@ -326,7 +326,7 @@
       "start": 163.98,
       "end": 168.28,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Il commence donc le vingt-huit, et envoie. Les RH sont prévenus aussitôt.",
       "en": "So he starts on the twenty-eighth, and sends. HR are told at once."
     },
@@ -334,7 +334,7 @@
       "start": 168.98,
       "end": 176.03,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Une demande encore en attente se retire avec «Withdraw Request». Un congé déjà accordé s'annule avec «Cancel Leave».",
       "en": "A request still waiting is taken back with “Withdraw Request”. Leave already granted is cancelled with “Cancel Leave”."
     },
@@ -342,7 +342,7 @@
       "start": 176.83,
       "end": 182.15,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "«Pay» montre vos bulletins de paie, du plus récent au plus ancien, avec le brut et le net.",
       "en": "“Pay” shows your payslips, newest first, with the gross and the net."
     },
@@ -350,7 +350,7 @@
       "start": 182.85,
       "end": 189.83,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "«Download PDF» télécharge le bulletin. «Confirm Receipt» signe l'accusé de réception : nous le ferons tout à l'heure.",
       "en": "“Download PDF” downloads the payslip. “Confirm Receipt” signs for it: we will do that shortly."
     },
@@ -358,7 +358,7 @@
       "start": 190.53,
       "end": 197.25,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=deductions",
       "fr": "«Advances and Deductions» montre ce qui est retenu sur la paie : ici, une avance sur salaire, remboursée en six mois.",
       "en": "“Advances and Deductions” shows what is taken from pay: here, a salary advance, repaid over six months."
     },
@@ -366,7 +366,7 @@
       "start": 197.95,
       "end": 200.4,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=deductions",
       "fr": "«Still Owed» dit ce qui reste à rembourser.",
       "en": "“Still Owed” says what is left to repay."
     },
@@ -374,7 +374,7 @@
       "start": 201.09,
       "end": 207.41,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=advance-requests",
       "fr": "Brice a besoin d'une nouvelle avance. Dans «Advance Requests», il appuie sur «Request an Advance».",
       "en": "Brice needs a new advance. In “Advance Requests”, he presses “Request an Advance”."
     },
@@ -382,7 +382,7 @@
       "start": 208.11,
       "end": 213.16,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=advance-requests",
       "fr": "Le montant, puis le nombre de mois pour rembourser. Le premier mois de retenue est le mois prochain.",
       "en": "The amount, then the number of months to repay. The first deduction is next month."
     },
@@ -390,7 +390,7 @@
       "start": 213.86,
       "end": 219.27,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=advance-requests",
       "fr": "Sous les champs, la retenue de chaque mois : trois fois cinquante mille francs. Il appuie sur «Continue».",
       "en": "Under the fields, each month's deduction: three times fifty thousand francs. He presses “Continue”."
     },
@@ -398,7 +398,7 @@
       "start": 219.97,
       "end": 227.25,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=advance-requests",
       "fr": "«Sign the Agreement» : l'accord par lequel il autorise la retenue sur son salaire. «Read the Full Agreement» l'ouvre en entier.",
       "en": "“Sign the Agreement”: the agreement by which he authorises the deduction from his pay. “Read the Full Agreement” opens all of it."
     },
@@ -406,7 +406,7 @@
       "start": 227.95,
       "end": 233.98,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=advance-requests",
       "fr": "Mais il n'a pas encore de signature : «Add your signature first.», et un lien, «Open My Signature».",
       "en": "But he has no signature yet: “Add your signature first.”, and a link, “Open My Signature”."
     },
@@ -414,7 +414,7 @@
       "start": 234.68,
       "end": 239.26,
       "chapter": 4,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay&view=advance-requests",
       "fr": "Il appuie sur «Later». La demande l'attend, sans être envoyée aux RH.",
       "en": "He presses “Later”. The request waits for him, without going to HR."
     },
@@ -422,7 +422,7 @@
       "start": 240.06,
       "end": 245.1,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=reviews",
       "fr": "«Reviews» garde vos évaluations. Celle de l'année est publiée : elle attend sa réponse.",
       "en": "“Reviews” keeps your reviews. This year's has been released: it is waiting for his answer."
     },
@@ -430,7 +430,7 @@
       "start": 245.8,
       "end": 250.61,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=reviews",
       "fr": "Pour chaque objectif : sa note à lui, celle de son responsable, et la note globale.",
       "en": "For each objective: his own rating, his manager's, and the overall score."
     },
@@ -438,7 +438,7 @@
       "start": 251.53,
       "end": 258.07,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=reviews",
       "fr": "Il est d'accord : «I Acknowledge This». En cas de désaccord, «I Disagree» demande d'en écrire la raison.",
       "en": "He agrees: “I Acknowledge This”. To disagree, “I Disagree” asks for the reason in writing."
     },
@@ -446,7 +446,7 @@
       "start": 258.77,
       "end": 264.1,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=contracts",
       "fr": "«Contracts» : son contrat de travail, signé, et un avenant pour l'an prochain, à lire et à signer.",
       "en": "“Contracts”: his employment contract, signed, and an amendment for next year, to read and sign."
     },
@@ -454,7 +454,7 @@
       "start": 264.8,
       "end": 269.81,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=contracts",
       "fr": "«Read and Sign» l'ouvre, et vous le signez au bas du texte, avec la même signature.",
       "en": "“Read and Sign” opens it, and you sign at the end of the text, with the same signature."
     },
@@ -462,7 +462,7 @@
       "start": 270.51,
       "end": 277.41,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=discipline",
       "fr": "«Discipline» garde les demandes d'explication et les sanctions. La sienne est passée à «Answered», avec sa réponse.",
       "en": "“Discipline” keeps queries and sanctions. His has moved to “Answered”, with his response."
     },
@@ -470,7 +470,7 @@
       "start": 278.11,
       "end": 280.05,
       "chapter": 5,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=discipline",
       "fr": "Rien d'autre n'est inscrit à son dossier.",
       "en": "Nothing else is on his record."
     },
@@ -614,7 +614,7 @@
       "start": 386.89,
       "end": 392.22,
       "chapter": 7,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "Il en profite. Dans «Pay», sur le bulletin de novembre, il appuie sur «Confirm Receipt».",
       "en": "He makes use of it. In “Pay”, on the November payslip, he presses “Confirm Receipt”."
     },
@@ -622,7 +622,7 @@
       "start": 392.93,
       "end": 399.39,
       "chapter": 7,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "Pas de mot de passe cette fois. Le bulletin porte «Receipt Confirmed», et sa signature, dans la case du salarié.",
       "en": "No password this time. The payslip shows “Receipt Confirmed”, and his signature, in the employee's box."
     },
@@ -702,7 +702,7 @@
       "start": 455.66,
       "end": 460.59,
       "chapter": 8,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=reviews",
       "fr": "Le titre d'une alerte ouvre ce dont elle parle. Il appuie sur «Your review is ready».",
       "en": "An alert's title opens what it is about. He presses “Your review is ready”."
     },
@@ -710,7 +710,7 @@
       "start": 461.28,
       "end": 467.53,
       "chapter": 8,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=reviews",
       "fr": "Son évaluation s'ouvre, déjà acceptée, et l'alerte est passée en lue. Il revient sur «Notifications».",
       "en": "His review opens, already acknowledged, and the alert is now read. He goes back to “Notifications”."
     },

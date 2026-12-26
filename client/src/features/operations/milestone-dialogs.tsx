@@ -18,7 +18,7 @@ import { errMsg } from "@/lib/use-resource";
 import { useCloseGuard } from "@/lib/use-close-guard";
 import * as api from "@/lib/operations-api";
 import { AskDialog } from "./ask-dialog";
-import { stageCode, stageName } from "./milestone-words";
+import { shareBeside, stageCode, stageName } from "./milestone-words";
 import { StartNext } from "./start-next";
 
 type Milestone = api.MilestoneInstance;
@@ -156,20 +156,18 @@ export function PublicDetailsDialog({ milestone, onClose, onDone }: StageWindow)
   );
 }
 
-const MOST_HOURS = 2000;
-
 /** Something this file needs that its template did not foresee. */
 export function InsertStageDialog({
   dossierId,
   after,
-  codes,
+  chain,
   onClose,
   onDone,
 }: {
   dossierId: string;
   after: Milestone;
-  /** The codes already in this chain. */
-  codes: (string | undefined)[];
+  /** Every stage the file has. */
+  chain: Milestone[];
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -178,7 +176,8 @@ export function InsertStageDialog({
   const [mine, setMine] = React.useState("");
   const [other, setOther] = React.useState("");
   const [owner, setOwner] = React.useState<api.OwnerTier>("INTERNAL");
-  const [hours, setHours] = React.useState("8");
+  const { others, even } = shareBeside(chain, after);
+  const [share, setShare] = React.useState(String(even));
   const [visible, setVisible] = React.useState(true);
   const [tried, setTried] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -186,12 +185,14 @@ export function InsertStageDialog({
   const formRef = React.useRef<HTMLFormElement>(null);
   const [close, closeDialog] = useCloseGuard(!!mine || !!other, onClose);
 
-  const tooLong = Number(hours) > MOST_HOURS;
+  // Every other stage keeps at least one percent.
+  const most = 100 - others;
+  const tooMuch = Number(share) > most;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const name = mine.trim();
-    if (!name || tooLong) {
+    if (!name || tooMuch) {
       setTried(true);
       focusFirstInvalid(formRef.current);
       return;
@@ -204,11 +205,11 @@ export function InsertStageDialog({
     try {
       await api.addDossierMilestone(dossierId, {
         after_seq: Number(after.stage_seq || 0),
-        code: stageCode(en || fr, codes),
+        code: stageCode(en || fr, chain.map((m) => m.code)),
         label: fr,
         label_en: en || undefined,
         owner_tier: owner,
-        min_duration_hours: Number(hours) || 0,
+        weight: Number(share) || 0,
         is_client_visible: visible,
       });
       onDone();
@@ -224,7 +225,7 @@ export function InsertStageDialog({
       open
       onClose={close}
       title={tv("Add a Stage After {{stage}}", { stage: stageName(after) })}
-      description={tr("For something this file needs that its template did not foresee. Every stage after it is forecast again.")}
+      description={tr("For something this file needs that its service did not foresee. The dates still to come are worked out again.")}
     >
       <form ref={formRef} className="space-y-4" onSubmit={submit} noValidate>
         <Field
@@ -256,19 +257,21 @@ export function InsertStageDialog({
               ))}
             </Select>
           </Field>
-          <Field
-            label={tr("Shortest Duration (Hours)")}
-            about={tr("The working hours this stage needs, however late the file is.")}
-            error={tooLong ? tr("At most 2,000 hours.") : undefined}
-          >
-            <Input
-              className="num"
-              inputMode="numeric"
-              maxLength={4}
-              value={hours}
-              onChange={(e) => setHours(e.target.value.replace(/\D/g, ""))}
-            />
-          </Field>
+          {others > 0 && (
+            <Field
+              label={tr("Share of the Time (%)")}
+              about={tr("How much of the time this stage takes. The other stages give it up in proportion, so the total stays 100 %.")}
+              error={tooMuch ? tv("At most {{n}} %.", { n: most }) : undefined}
+            >
+              <Input
+                className="num"
+                inputMode="numeric"
+                maxLength={3}
+                value={share}
+                onChange={(e) => setShare(e.target.value.replace(/\D/g, ""))}
+              />
+            </Field>
+          )}
         </div>
         <Checkbox checked={visible} onCheckedChange={setVisible} label={tr("Show this stage to the client")} />
         {error && <ErrorState message={error} />}

@@ -338,7 +338,8 @@ function mission(text: string): string | null {
   return state ? `${who}, ${small(trc(state.charAt(0).toUpperCase() + state.slice(1), "request"))}` : null;
 }
 
-/** "Bank Name: Ecobank to UBA; IBAN: None to ending 0142": each part of what a change asks for, or null when one has no French. */
+/** "Bank Name: Ecobank to UBA; IBAN: None to ending 0142": each part of what a change asks for, or null when one has no French.
+ *  It says what the record becomes, then what it was, as the French the server keeps does (change-request.service.js, describeFr). */
 function changeParts(change: string): string[] | null {
   const said = change.split(/; (?=\p{Lu})/u).map((part) => inDictionary(part));
   return said.every((s): s is string => s !== null) ? said : null;
@@ -348,7 +349,7 @@ function changeParts(change: string): string[] | null {
 function changeWords(kind: string, name: string, change: string): string | null {
   const whose = french[`${kind}_change`];
   const said = changeParts(change);
-  return whose && said ? `${whose} ${name} (${said.map(small).join(" ; ")})` : null;
+  return whose && said ? `${whose} ${name}, ${said.map(small).join(" ; ")}` : null;
 }
 
 /**
@@ -397,12 +398,17 @@ const TYPED_IN = /^typed\d*$/;
 const CODED = /^(status|docType|doc_type|presetCode|VALID_STATUS|why)$/;
 const CODES = /^[A-Z][A-Z0-9_]{2,}(, [A-Z][A-Z0-9_]{2,})*$/;
 
+/** What a record was and what it becomes. A credit limit is in francs, which its English does not say. */
+const MOVES = /^(was|now|francs2?)$/;
+
 /** What goes in a gap of the French sentence, or null when the words found there are not what the gap stands for. */
 function filling(text: string, gap: string, first: boolean, alert: boolean): string | null {
   // At the start of a sentence, a line above or an open quotation mark says that it began before these words.
   if (TYPED_IN.test(gap)) return first && /[\n«“]/.test(text) ? null : text;
   if (text.includes("\n")) return null;
   if (gap === "record") return recordWords(text);
+  if (MOVES.test(gap) && text === "None") return small(tr("None"));
+  if (gap.startsWith("francs")) return figure(`${text} XAF`);
   if (gap === "list" || gap === "missing" || gap === "k") return listWords(text);
   if (CODED.test(gap) && CODES.test(text)) return text.split(", ").map((code) => enumLabel(code)).join(", ");
   // What a department still has, each part a count of its own: "3 people, 1 department under it".

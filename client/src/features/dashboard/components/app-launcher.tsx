@@ -26,7 +26,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { navT, tn, tr, trc } from "@/lib/i18n";
+import { navT, sectionT, tn, tr, trc } from "@/lib/i18n";
 import { useShell } from "@/app/layout/shell-context";
 import { buildRibbon, iconForArea } from "@/app/layout/ribbon-model";
 import type { Area } from "@/app/layout/areas";
@@ -94,7 +94,7 @@ function SubnavStrip({ items }: { items: TowerSubnav[] }) {
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {navT(t, s.label)}
+            {sectionT(t, s.label)}
           </Link>
           {i < items.length - 1 && (
             <span aria-hidden className="text-muted-foreground/60">

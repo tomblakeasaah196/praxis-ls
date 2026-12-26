@@ -486,7 +486,7 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 | **Compose** (« Rédiger ») | Rédige un nouvel e-mail ([Écrire un e-mail](#sc-mail-compose)) |
 | **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage`. Le nom d'un client, un numéro de demande, de devis ou de dossier, ou un numéro de conteneur trouvent aussi le courrier qui les concerne |
 | **Mailbox** (« Boîte aux lettres ») | La boîte aux lettres que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
-| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
+| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi, et ce qui n'a pas pu partir, avec la raison. Un e-mail dont le fichier joint est introuvable y reste : il n'est pas envoyé sans lui |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
 | **Arrange By** (« Trier par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
@@ -573,8 +573,9 @@ des e-mails.
    ![Choisir les e-mails d'une copie certifiée](shot:sc-mail-certified)
 4. Choisissez la **Language of the Copy** (« Langue de la copie »). Les e-mails restent dans la langue où
    ils ont été écrits.
-5. Appuyez sur **Issue Copy** (« Émettre la copie »). La copie est prête en quelques secondes, sous
-   **Copies Issued** (« Copies émises »).
+5. Appuyez sur **Issue Copy** (« Émettre la copie »). Sous **Copies Issued** (« Copies émises »), une barre
+   indique combien d'e-mails sont vérifiés, par exemple 4 sur 10, puis que le PDF est en cours de création.
+   Vous pouvez fermer la fenêtre : la copie continue, et vous la retrouvez à votre retour.
 6. Appuyez sur **Download** (« Télécharger ») pour l'enregistrer ou l'imprimer, ou sur **Copy actions**
    (« Actions sur la copie ») puis **Send by Email** (« Envoyer par e-mail ») pour l'envoyer avec le PDF
    en pièce jointe.
@@ -618,7 +619,7 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 |---|---|---|
 | The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. (« La page où chacun peut vérifier un document est désactivée pour votre entreprise : personne ne pourrait vérifier cette copie. Demandez au support Praxis de l'activer. ») | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
 | One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. (« L'un de ces e-mails est un brouillon, ou n'est plus dans cette conversation. Rechargez la conversation et choisissez à nouveau. ») | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
-| This copy could not be prepared. Try again in a few minutes. (« Cette copie n'a pas pu être préparée. Réessayez dans quelques minutes. ») | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
+| This copy could not be prepared. Try again in a few minutes. (« Cette copie n'a pas pu être préparée. Réessayez dans quelques minutes. ») | Praxis n'a pas pu créer le PDF. | Appuyez sur **Try Again** (« Réessayer ») à côté : les mêmes e-mails sont repris. |
 | These emails are too long to print as one copy. Choose fewer of them and try again. (« Ces e-mails sont trop longs pour tenir dans une seule copie. Choisissez-en moins et réessayez. ») | Le PDF serait trop lourd. | Faites deux copies. |
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
@@ -674,7 +675,7 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
 **Conversation Info** (« Infos de la conversation ») montre qui est l'**Account
-manager** du client (« Gestionnaire de compte ») et les personnes prévenues de ses messages.
+manager** du client (« Chargé de clientèle ») et les personnes prévenues de ses messages.
 
 ### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
 
@@ -701,7 +702,7 @@ certificats ») garde ceux que vous avez imprimés.
 |---|---|---|
 | Nothing waiting: every client has an answer (« Rien en attente : chaque client a reçu une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
 | No conversations (« Aucune conversation ») | Aucun client n'a encore écrit. | Rien. |
-| No account manager (« Aucun chargé de compte ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
+| No account manager (« Aucun chargé de clientèle ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
 | Showing the most recent conversations. Older ones are on each client's Messages tab. (« Les conversations les plus récentes. Les plus anciennes sont dans l'onglet Messages de chaque client. ») | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
 
 
@@ -931,7 +932,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 ```
 
 ```legend sc-client-conversation
-1: Son chargé de compte
+1: Son chargé de clientèle
 2: General, ou un dossier
 3: Un fichier dans votre réponse
 4: Votre réponse

@@ -103,6 +103,7 @@ describe("Audit Log", () => {
           entries: [
             { entry_id: "e1", user_id: "u2", roles_snapshot: [{ role_id: "r-fin", code: "FINANCE" }], decision: null },
             { entry_id: "e2", user_id: "u3", roles_snapshot: [{ role_id: "r-ops", code: "OPERATIONS" }], decision: "revoked" },
+            { entry_id: "e3", user_id: "u4", roles_snapshot: [{ role_id: "r-own", code: "PERSONAL_7B5AFD1F28DF496D" }], decision: null },
           ],
         },
         "/audit/reviews": [REVIEW],
@@ -113,12 +114,15 @@ describe("Audit Log", () => {
     await user.click((await screen.findAllByText("Year-End Access Review 2026"))[0]);
     expect(await screen.findByText("Finance / Treasury")).toBeInTheDocument();
     expect(screen.getByText("Operations")).toBeInTheDocument();
+    // What one person was given alone, never its code.
+    expect(screen.getByText("Extra Access")).toBeInTheDocument();
+    expect(screen.queryByText(/7b5afd/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/object Object/)).not.toBeInTheDocument();
     expect(screen.getByText("Marked to Remove")).toBeInTheDocument();
     expect(screen.queryByText("revoked")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Keep" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Keep" })).toHaveLength(2);
     // No check mark on Mark to Remove: it would read as already done.
-    expect(screen.getByRole("button", { name: "Mark to Remove" }).querySelector("svg")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Mark to Remove" })[0].querySelector("svg")).toBeNull();
     expect(screen.getByRole("button", { name: "Complete Review" })).toBeInTheDocument();
   });
 });

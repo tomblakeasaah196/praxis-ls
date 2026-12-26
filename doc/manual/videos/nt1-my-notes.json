@@ -549,6 +549,9 @@
       "end": 295.41,
       "chapter": 6,
       "route": "/workspace/calendar",
+      "offer": [
+        "/workspace/tasks"
+      ],
       "fr": "Le curseur est sur la ligne. Brice appuie sur «Make a Task», “Créer une tâche” en français.",
       "en": "The cursor is on the line. Brice presses “Make a Task”, or “Créer une tâche” in French."
     },

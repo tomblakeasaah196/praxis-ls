@@ -7,6 +7,7 @@
  */
 "use strict";
 const { recordProvider } = require("../../../services/search/provider.js");
+const { billTotalSql } = require("../../../shared/finance/invoice-owed.sql");
 
 module.exports = recordProvider({
   type: "supplier_invoice",
@@ -15,7 +16,8 @@ module.exports = recordProvider({
   route: "/payments/payables",
   from: "supplier_invoice si LEFT JOIN supplier_master s ON s.supplier_id = si.supplier_id",
   columns: ["si.doc_number", "si.supplier_ref", "s.name"],
-  select: "si.supplier_invoice_id AS id, COALESCE(si.doc_number, si.supplier_ref) AS ref, COALESCE(si.doc_number, si.supplier_ref, s.name) AS title, NULLIF(concat_ws(' · ', s.name, si.supplier_ref), '') AS sub, si.status AS status, si.amount_ttc AS amount, si.currency AS currency, si.due_on AS date",
+  // One that waits holds a total of 0 until it is posted: its lines say what it comes to.
+  select: "si.supplier_invoice_id AS id, COALESCE(si.doc_number, si.supplier_ref) AS ref, COALESCE(si.doc_number, si.supplier_ref, s.name) AS title, NULLIF(concat_ws(' · ', s.name, si.supplier_ref), '') AS sub, si.status AS status, " + billTotalSql("si") + " AS amount, si.currency AS currency, si.due_on AS date",
   order: "si.created_at DESC",
   url: (r) => `/payments/payables?focus=${encodeURIComponent(r.id)}`,
 });

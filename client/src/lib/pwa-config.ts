@@ -75,6 +75,7 @@ export function brandSource(b: Branding): PwaBrandSource {
     primary: b.primary,
     logoUrl: b.logoUrl,
     theme: b.theme,
+    language: b.defaultLanguage,
   };
 }
 

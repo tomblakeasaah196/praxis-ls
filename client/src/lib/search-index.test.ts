@@ -39,6 +39,15 @@ describe("the matcher", () => {
     expect(score("supplier payroll", c)).toBe(0);
   });
 
+  it("holds a short word with a slip against whole words, never the start of a longer one", () => {
+    const c = { texts: ["Connexion", "Conversations"], concepts: new Set<string>() };
+    expect(score("congé", c)).toBe(0);
+    expect(score("conver", c)).toBeGreaterThan(0);
+    expect(score("convresa", c)).toBeGreaterThan(0);
+    expect(score("cogné", { texts: ["Congés"], concepts: new Set<string>() })).toBe(0);
+    expect(score("cogné", { texts: ["Congé"], concepts: new Set<string>() })).toBeGreaterThan(0);
+  });
+
   it("does not let a two-letter word drift into another", () => {
     const c = { texts: ["Tax"], concepts: new Set<string>() };
     expect(score("tx", c)).toBe(0);

@@ -20,7 +20,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 |---|---|---|
 | CEO | Tout Personnel et RH | Tout |
 | Human Resources | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
-| Super Admin, Management, Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Management et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
+| Super Admin, Management (« Comité de direction »), Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Le Comité de direction et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
 | Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mon dossier RH ») | Rien ici |
 
 Trois actions de ces pages relèvent plutôt de Control, parce qu'elles décident qui peut se connecter et
@@ -145,6 +145,11 @@ vous n'en donnez pas une.
 De nouvelles **Working Hours** (« Heures ouvrées ») comptent dès aujourd'hui : les jours déjà arrêtés ne
 changent pas. Une personne sans heures enregistrées est attendue à l'ouverture de votre société.
 
+Le nom change aussi dans Users (« Utilisateurs ») et dans la messagerie. Un nouvel **Work Email** (« E-mail
+professionnel ») ne change pas la connexion tant qu'un administrateur ne l'a pas confirmé
+([Changer le nom ou l'e-mail d'une personne](#ctl-user-email)) : d'ici là, la fiche indique l'adresse avec
+laquelle la connexion se fait encore.
+
 Si votre rôle ne voit pas les salaires, le formulaire le dit et laisse la rémunération telle quelle. Le
 statut se change avec les boutons de la fiche, pas ici.
 
@@ -159,12 +164,15 @@ statut se change avec les boutons de la fiche, pas ici.
    |---|---|
    | **Label** (« Libellé ») | Ce qui s'imprime sur le bulletin, `Transport` |
    | **Kind** (« Type ») | Une prime, une indemnité, une gratification régulière, un avantage en nature ou une retenue régulière |
-   | **Monthly Amount** (« Montant mensuel ») | En francs, chaque mois |
+   | **Amount** (« Montant ») | En francs |
+   | **Paid** (« Payé ») | **Every Month** (« Tous les mois ») ou **One Month Only** (« Un seul mois ») : choisissez alors le **Month** (« Mois ») dont la paie la verse |
    | **Taxable** (« Imposable ») | Compte pour l'impôt sur le revenu |
    | **In CNPS base** (« Dans l'assiette CNPS ») | Compte pour les cotisations CNPS |
    | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
 
-4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Elle compte dès la prochaine paie.
+4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Une indemnité de tous les mois compte dès la
+   prochaine paie. Celle d'un seul mois indique par exemple `décembre 2026 seulement`, et n'est pas dans le
+   **Total monthly gross**.
 5. Pour en arrêter une, appuyez sur **Remove** (« Retirer ») sur sa ligne, puis sur **Remove Allowance**
    (« Retirer l'indemnité »). Les bulletins passés ne changent pas.
 
@@ -491,8 +499,8 @@ et joignez la copie plus tard.
 2. Pour terminer un contrat et garder la personne, appuyez sur **End** (« Fin ») sur sa ligne, ou sur **End
    Contract** (« Mettre fin au contrat ») dans **More Actions**, et donnez le jour.
 
-Un brouillon créé par erreur se supprime avec **Delete Draft** (« Supprimer le brouillon »). Un contrat émis
-n'est jamais supprimé : on y met fin.
+Un brouillon créé par erreur se supprime avec **Delete Draft** (« Supprimer le brouillon »). Il quitte la
+liste aussitôt. Un contrat émis n'est jamais supprimé : on y met fin.
 
 #### Messages que vous pouvez voir
 
@@ -501,7 +509,7 @@ n'est jamais supprimé : on y met fin.
 | The start date *date* is more than two years from now. Check the year. | L'année est sans doute mal saisie | Corrigez la date de début |
 | *Name* is suspended. Reactivate them on their staff file before preparing a contract | On ne prépare pas de contrat pour une personne suspendue | Appuyez sur **Reactivate** sur sa fiche |
 | *Name* left on *date*. Bring them back on their staff file first | La personne ne travaille plus ici | Appuyez sur **Bring Back** sur sa fiche |
-| This contract cannot be issued yet | Il manque des éléments obligatoires. Le message les liste | Complétez-les dans **Details** |
+| This contract cannot be issued yet | Une case obligatoire est vide. Le message nomme chacune | Appuyez sur **Go to the Box** (« Aller à la case ») à côté, remplissez-la et émettez à nouveau |
 | This contract has been issued: its wording is what the parties were given | Le texte est fixé | Faites un avenant, ou terminez-le et préparez-en un autre |
 | Only a draft can be deleted. This contract was issued: end it instead. | Il a été remis à quelqu'un | Mettez-y fin |
 | Sign for the company first, then send it to the person. | L'entreprise signe en premier | Appuyez sur **Sign for the Company** |
@@ -565,7 +573,7 @@ membres.
 Sa prochaine demande de congé va au nouveau responsable. Une demande déjà envoyée reste chez le
 responsable qui l'a reçue.
 
-[Vidéo : changer un responsable ou un service](video:emp1-your-people@05:45)
+[Vidéo : changer un responsable ou un département](video:emp1-your-people@05:45)
 
 ### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
 
@@ -574,7 +582,7 @@ responsable qui l'a reçue.
 2. Pour en modifier un, appuyez dessus, puis sur **Rename** (« Renommer »), **Set Head** (« Définir le
    responsable ») ou **Move Department** (« Déplacer le département »). La fenêtre dit ce qui suit : qui peut
    voir les dossiers du département, et qui approuve pour lui.
-3. {needs="MOD-67 delete"} Pour en ôter un, appuyez sur **Remove Department** (« Supprimer le service »). Il
+3. {needs="MOD-67 delete"} Pour en ôter un, appuyez sur **Remove Department** (« Supprimer le département »). Il
    doit d'abord être vide.
 
 Dans TEST, seul l'organigramme change. Ce que chacun peut voir et approuver se décide toujours dans LIVE.

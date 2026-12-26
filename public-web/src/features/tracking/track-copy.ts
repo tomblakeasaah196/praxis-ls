@@ -85,7 +85,7 @@ export const fr = {
     origin: "Origine",
     destination: "Destination",
     needAccount:
-      "Seules les étapes rendues visibles par votre gestionnaire de compte apparaissent ici. Pour le reste, votre portail contient les documents.",
+      "Seules les étapes rendues visibles par votre chargé de clientèle apparaissent ici. Pour le reste, votre portail contient les documents.",
     openPortal: "Ouvrir le portail client",
     service: "Service",
     lastUpdate: "Dernière mise à jour",
@@ -105,7 +105,7 @@ export const fr = {
     scheduled: "Prévu",
     noSchedule: "Aucune étape n’est encore planifiée sur ce dossier.",
     whereRef:
-      "La référence figure sur les documents transmis par votre gestionnaire de compte : la confirmation de réservation, l’ordre de transport ou la facture.",
+      "La référence figure sur les documents transmis par votre chargé de clientèle : la confirmation de réservation, l’ordre de transport ou la facture.",
     noMatch: "Aucune correspondance",
     notFoundNotLost:
       "Cela ne dit rien de votre marchandise. Aucun dossier de ce site ne porte cette référence exacte. Le plus souvent, un chiffre a été mal lu sur une photo, ou la référence provient d’un autre prestataire.",

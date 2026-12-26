@@ -90,7 +90,7 @@ function Json({ value }: { value: unknown }) {
  * present in both the identity and tenant schemas without a join. Falls back
  * to the pre-0510 `actorName` prop (Governance still passes it, because that
  * page already resolves user ids into a name map via `useActorNames`).
- * Empty → em dash, so the row never leaves the modal blank.
+ * No person at all → "System", as the list's own Who column says.
  */
 function actorLabel(
   row: AuditLedgerEntry,
@@ -101,7 +101,7 @@ function actorLabel(
   if (actorName && row.actor_user_id && actorName[row.actor_user_id]) {
     return actorName[row.actor_user_id];
   }
-  return row.actor_user_id ? `…${String(row.actor_user_id).slice(-8)}` : "—";
+  return row.actor_user_id ? `…${String(row.actor_user_id).slice(-8)}` : tr("System");
 }
 
 type Props = {

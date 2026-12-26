@@ -526,8 +526,11 @@ describe("the overlays cover the app and fit inside it", () => {
       expect(dialog.className).toMatch(/\bbottom-0\b/);
       expect(dialog.className).toMatch(/\bleft-0\b/);
       expect(dialog.className).toMatch(/\bright-0\b/);
-      // Above the ribbon (z-30) and the title bar's own strip (z-40).
-      expect(dialog.className).toMatch(/z-\[55\]/);
+      // Above the ribbon (z-30), the title bar's own strip (z-40) and the chat drawer
+      // (z-45), and under the windows a meeting opens on top of it, My Notes first (z-50).
+      const layer = Number(dialog.className.match(/z-\[(\d+)\]/)?.[1]);
+      expect(layer).toBeGreaterThan(45);
+      expect(layer).toBeLessThan(50);
     },
   );
 

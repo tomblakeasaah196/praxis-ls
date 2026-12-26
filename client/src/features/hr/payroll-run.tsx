@@ -57,6 +57,7 @@ import { isEditing } from "@/lib/is-editing";
 import { testNoEmailDone, testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { transitionActions } from "@praxis/shared";
 import { PayrollLeftOff } from "./payroll-left-off";
+import { BonusReminder } from "./attendance-bonus";
 import {
   DEDUCTION_KIND_LABEL,
   runStatus,
@@ -1111,6 +1112,7 @@ export function RunView({
           </div>
         </Callout>
       )}
+      {["OPEN", "COMPUTED"].includes(d.status) && <BonusReminder month={d.period_code} />}
       {d.blocked && (
         <Callout tone="bad" title={tr("This payroll cannot be computed again")}>
           <span className="mt-0.5 block">{refusalText(d.blocked)}</span>

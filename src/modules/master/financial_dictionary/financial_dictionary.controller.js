@@ -242,7 +242,7 @@ module.exports = {
   // copy would go stale the first time someone adds an account.
   importTemplate: asyncHandler(async (req, res) => {
     const lang = req.query.lang === "fr" ? "fr" : "en";
-    const base = lang === "fr" ? "modele-dictionnaire-financier" : "financial-dictionary-template";
+    const base = lang === "fr" ? "modele-catalogue-des-frais" : "financial-dictionary-template";
     const buffer = await req.tenantDb((c) => service.importTemplate(c, { lang }));
     res.setHeader("Content-Type", XLSX_MIME);
     res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base, env: req.env, extension: "xlsx" })}"`);
@@ -264,7 +264,7 @@ module.exports = {
     // req.tenantDb, not a bare call: the error file is branded like the template
     // it answers, which needs the tenant context resolved on the connection.
     const lang = req.query.lang === "fr" ? "fr" : "en";
-    const base = lang === "fr" ? "dictionnaire-financier-lignes-rejetees" : "financial-dictionary-rejected";
+    const base = lang === "fr" ? "catalogue-des-frais-lignes-rejetees" : "financial-dictionary-rejected";
     const buffer = await req.tenantDb((c) => service.importErrorFile(c, req.body.rows, { lang }));
     res.setHeader("Content-Type", XLSX_MIME);
     res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base, env: req.env, extension: "xlsx" })}"`);

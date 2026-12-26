@@ -283,6 +283,36 @@ async function otpsForRequest(client, requestId) {
   return rows;
 }
 
+/**
+ * Where one of our own people is still awaited on a document's open chains.
+ * They are asked by name, so the place is theirs and nobody else's.
+ */
+async function awaitedFromUs(client, { entityRef, userId }) {
+  const { rows } = await client.query(
+    `SELECT ${qualify(PARTY_COLS, "p")}, r.content_hash AS request_hash
+       FROM signature_party p
+       JOIN signature_request r ON r.request_id = p.request_id
+      WHERE r.entity_ref = $1
+        AND r.status IN ('DRAFT','SENT','PARTIALLY_SIGNED')
+        AND p.party_kind = 'ISSUER' AND p.source_ref = $2
+        AND p.status IN ('PENDING','SENT','VIEWED')
+      ORDER BY r.created_at, p.sequence_no`,
+    [entityRef, `app_user:${userId}`],
+  );
+  return rows;
+}
+
+/** One of our people's live signature on exactly these contents, or null. */
+async function ourSignatureOn(client, { entityRef, userId, contentHash }) {
+  const { rows } = await client.query(
+    `SELECT signature_id, signed_at FROM document_signature
+      WHERE entity_ref = $1 AND signer_user_id = $2 AND content_hash = $3 AND revoked_at IS NULL
+      ORDER BY signed_at DESC LIMIT 1`,
+    [entityRef, userId, contentHash],
+  );
+  return rows[0] || null;
+}
+
 /** The outside party's own signature on a chain: the name they gave, and when. */
 async function outsideSignature(client, requestId) {
   const { rows } = await client.query(
@@ -312,5 +342,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, outsideSignature, ledgerForRequest,
+  otpsForRequest, outsideSignature, awaitedFromUs, ourSignatureOn, ledgerForRequest,
 };

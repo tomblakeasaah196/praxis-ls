@@ -10,7 +10,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
@@ -165,7 +165,7 @@ export function RoleHiddenFields({ role }: { role: Role }) {
               {tr("Edit")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDel(r)}>
-              {tr("Delete")}
+              {trc("Delete", "hidden_field")}
             </Button>
           </RowActions>
         ),

@@ -129,7 +129,7 @@ export function CandidatesList({
       className: "num",
       render: (r) => (yearsText(r.experience_years) ? tv("{{n}} yrs", { n: yearsText(r.experience_years) as string }) : ""),
     },
-    { key: "expected_salary", label: tr("Expected Salary"), className: "num", render: (r) => salaryText(r.expected_salary, r.vacancy_currency) || "" },
+    { key: "expected_salary", label: tr("Expected Salary"), className: "num text-right", render: (r) => salaryText(r.expected_salary, r.vacancy_currency) || "" },
     { key: "next_interview_at", label: tr("Next Interview"), className: "num", render: (r) => (r.next_interview_at ? dateFmt(r.next_interview_at) : "") },
     { key: "document_count", label: tr("Documents"), className: "num", render: (r) => (r.cv_vault_id ? 1 : 0) + (r.document_count || 0) || "" },
   ];

@@ -19,7 +19,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt, enumLabel } from "@/lib/format";
+import { amount, num, dateFmt, enumLabel } from "@/lib/format";
 import { RowActions } from "@/components/ui/row-actions";
 import { approvalRecord } from "./approval-words";
 import { useDecideApproval, type DecideAction } from "./use-decide-approval";
@@ -180,7 +180,8 @@ export function ApprovalsPage() {
       key: "amount",
       label: tr("Amount · XAF"),
       className: "num text-right",
-      render: (r) => money(r.amount_xaf),
+      // The heading names the currency: said again in each cell, it broke the figure over two lines.
+      render: (r) => amount(r.amount_xaf, "XAF"),
     },
     { key: "created", label: tr("Waiting Since"), render: (r) => dateFmt(r.created_at) },
     {

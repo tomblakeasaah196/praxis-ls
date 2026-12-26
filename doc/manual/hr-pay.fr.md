@@ -21,7 +21,7 @@ Voici les rôles d'une entreprise qui démarre. La vôtre peut les changer dans
 | Directeur général | Tout sur ces pages | Tout |
 | Ressources humaines | Tout sur ces pages | Tout : calculer, soumettre, approuver et valider une paie, enregistrer les retenues, répondre aux demandes d'avance, mener les campagnes et noter |
 | Super administrateur | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ce rôle consulte |
-| Direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
+| Comité de direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
 | Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mon dossier RH ») | Leurs propres notes et réponses |
 | Le responsable hiérarchique d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
 
@@ -78,6 +78,7 @@ Vous ne saisissez aucun montant dans une paie. Elle les lit dans le reste de Pra
 | Le congé sans solde | Les demandes approuvées, jours à venir compris. Il est retiré en jours ouvrables, le même mois |
 | Les retards et les absences | [Les présences](#time-charge), seulement si votre entreprise les retient |
 | Les primes | [Les évaluations](#hr-appraisal-reward) |
+| La prime d'assiduité | [Les présences](#time-bonus), seulement pour les noms confirmés par les RH |
 | Les avances, les prêts et les autres retenues | L'onglet [Retenues](#pay-deductions) |
 | La CNPS et les impôts | Les taux en vigueur ce mois-là |
 
@@ -638,7 +639,7 @@ deux types :
 2. Sous la note qui indique combien de postes n'ont pas de modèle, appuyez sur **Fill Now** (« Compléter
    maintenant »).
 3. Une ligne nomme les modèles ajoutés. Chacun vient de la bibliothèque des postes, qui contient les indicateurs
-   des postes courants. Un poste absent de la bibliothèque est proposé par Praxis AI à partir de son seul
+   des postes courants. Un poste absent de la bibliothèque est proposé par l'IA Praxis à partir de son seul
    intitulé, puis conservé pour la prochaine fois.
 4. Vérifiez chaque nouveau modèle, et changez ce qui ne convient pas à votre entreprise ([Modifier un modèle](#hr-appraisal-template-edit)).
 
@@ -652,7 +653,7 @@ même façon.
 3. Choisissez le **Job Title** (« Intitulé du poste »), et saisissez un **Template Name** (« Nom du
    modèle »).
 4. Appuyez sur **Draft with AI** (« Rédiger avec l'IA »). Les indicateurs se remplissent depuis la bibliothèque
-   des postes ou, pour un poste qu'elle n'a pas, par Praxis AI. Une note indique lequel :
+   des postes ou, pour un poste qu'elle n'a pas, par l'IA Praxis. Une note indique lequel :
    **From the Role Library** ou **Drafted by AI**.
    ![Un modèle proposé par la bibliothèque des postes](shot:hr-appraisal-template-new)
 5. Vérifiez chaque indicateur : changez son texte, son objectif, son unité ou son poids. Appuyez sur

@@ -49,7 +49,7 @@ const WORDS = {
     account: "Postable account", tax: "Tax code", subcategory: "Sub-category", unit: "Unit", proof: "Proof source", provider: "Provider kind",
   },
   fr: {
-    items: "Lignes", rejected: "Lignes rejetées", title: "Modèle d'importation du dictionnaire financier", rejectedTitle: "Lignes rejetées du dictionnaire financier",
+    items: "Lignes", rejected: "Lignes rejetées", title: "Modèle d'importation du catalogue des frais", rejectedTitle: "Lignes rejetées du catalogue des frais",
     row: "Ligne de la feuille", why: "Motif du rejet", yesNo: ["O", "N"], sample: "Ligne d'exemple : à supprimer avant l'importation.", letter: (l) => `lettre du code : ${l}`,
     category: "Catégorie", direction: "Nature", applicability: "Applicabilité", receipt: "Reçu à fournir", service: "Clé de service",
     account: "Compte imputable", tax: "Code de taxe", subcategory: "Sous-catégorie", unit: "Unité", proof: "Source du justificatif", provider: "Type de prestataire",
@@ -64,7 +64,8 @@ const wordFor = (column, code, lang) => (lang === "fr" && column.fr.words && col
 function codeFor(column, typed) {
   if (!column.fr.words) return typed;
   const said = foldHeader(typed);
-  const hit = Object.entries(column.fr.words).find(([, word]) => foldHeader(word) === said);
+  const hit = Object.entries(column.fr.words).find(([code, word]) =>
+    [word, ...((column.fr.were && column.fr.were[code]) || [])].some((w) => foldHeader(w) === said));
   return hit ? hit[0] : typed;
 }
 

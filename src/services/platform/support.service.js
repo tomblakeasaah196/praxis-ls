@@ -22,6 +22,7 @@ const platformDb = require("./db");
 const entitlement = require("./entitlement.service");
 const storage = require("../storage.service");
 const { logger } = require("../../config/logger");
+const requestContext = require("../../config/request-context");
 
 const STATUSES = ["NEW", "TRIAGED", "IN_PROGRESS", "SHIPPED", "DECLINED"];
 const KINDS = ["SUPPORT", "BUG", "FEATURE", "BILLING", "SECURITY", "DATA", "COMMS", "URGENT", "REQUEST"];
@@ -113,11 +114,22 @@ async function get(id) {
  * SHIPPED with no reply left its raiser waiting on a problem already fixed.
  * NEW and TRIAGED are Praxis's own sorting and stay quiet. The words are the
  * ones the tenant's screen uses (SHIPPED reads "Resolved" there).
+ *
+ * `noEmail`: that work has started is told in the app and on the phone only. An
+ * email leaves when there is something to open: an answer, a fix, or a refusal
+ * (owner, 26/12/2026).
  */
 const STATUS_NOTICE = {
-  IN_PROGRESS: { title: "Praxis is working on your ticket", body: "We have started on it." },
+  IN_PROGRESS: { title: "Praxis is working on your ticket", body: "We have started on it.", noEmail: true },
   SHIPPED: { title: "Your ticket is resolved", body: "Open it to see the fix, and rate it." },
   DECLINED: { title: "Your ticket was declined", body: "Open it to read why." },
+};
+
+/** A ticket's type as its screen names it (support-api.ts, `kindWords`), for the email's facts. */
+const KIND_WORDS = {
+  SUPPORT: ["Support", "Assistance"], BUG: ["Bug", "Anomalie"], FEATURE: ["Feature", "Amélioration"],
+  URGENT: ["Urgent", "Urgent"], BILLING: ["Billing", "Facturation"], SECURITY: ["Security", "Sécurité"],
+  DATA: ["Data", "Données"], COMMS: ["Comms", "Communication"], REQUEST: ["Request", "Autre"],
 };
 
 async function setStatus(id, status, actorId) {
@@ -134,7 +146,7 @@ async function setStatus(id, status, actorId) {
   await audit(actorId, rows[0].tenant_id, "support.status_changed", id, { status });
   const notice = STATUS_NOTICE[status];
   if (notice && before[0] && before[0].status !== status) {
-    await notifyRaiser(rows[0], `${notice.body} Ticket: ${rows[0].title}`, { title: notice.title, about: { variant: status } });
+    await notifyRaiser(rows[0], `${notice.body} Ticket: ${rows[0].title}`, { title: notice.title, about: { variant: status }, noEmail: notice.noEmail === true });
   }
   return rows[0];
 }
@@ -177,7 +189,8 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
  *
  * The notification rides the TENANT's own pipeline (modules/notification):
  * the in-app row lands in their bell, email and push each follow that user's
- * per-category preferences, and the deep link is derived from the
+ * answers for Support Tickets (email is on until they turn it off, because they
+ * are waiting for this), and the deep link is derived from the
  * `support_ticket:` entity_ref by the shared entity-route table. The lookup is
  * by the email the ticket carries — a tenant may have changed staff since, in
  * which case there is no row and there is nothing to do, which is the right
@@ -187,8 +200,12 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
  * DB is unreachable or the SMTP relay is down would punish the person trying
  * to help. The reply row and the audit are the record; the notification is the
  * courtesy.
+ *
+ * It runs AS that company (`requestContext`): the console's own request belongs
+ * to none, so an email sent from here had no address to open the ticket at and
+ * lost its button, and an open tab was not told until its next check.
  */
-async function notifyRaiser(ticket, body, { title = "Praxis replied to your ticket", about = {} } = {}) {
+async function notifyRaiser(ticket, body, { title = "Praxis replied to your ticket", about = {}, noEmail = false } = {}) {
   if (!ticket.raised_by_email) return;
   try {
     const { rows } = await platformDb.query(
@@ -204,7 +221,12 @@ async function notifyRaiser(ticket, body, { title = "Praxis replied to your tick
     if (!meta) return;
 
     const excerpt = String(body || "").replace(/\s+/g, " ").trim().slice(0, 200);
-    await registry.withTenantConnection(meta, "live", async (client) => {
+    const facts = [
+      [["Type", "Type"], { say: KIND_WORDS[ticket.kind] }],
+      [["Sent", "Envoyé le"], { moment: ticket.created_at }],
+    ];
+    const asCompany = { tenant: tenant.slug, env: "live", requestId: requestContext.getRequestId() };
+    await requestContext.run(asCompany, () => registry.withTenantConnection(meta, "live", async (client) => {
       const { rows: users } = await client.query(
         "SELECT user_id, full_name FROM app_user WHERE email = $1 LIMIT 1",
         [ticket.raised_by_email],
@@ -216,13 +238,14 @@ async function notifyRaiser(ticket, body, { title = "Praxis replied to your tick
         eventTypeKey: "support.replied",
         title,
         body: excerpt,
-        about: { ...about, title: ticket.title },
+        about: { ...about, title: ticket.title, facts },
         entityRef: `support_ticket:${ticket.ticket_id}`,
-        category: "comms",
+        category: "support",
+        noEmail,
         url: `/support?ticket=${encodeURIComponent(ticket.ticket_id)}`,
         ctx: { tenantMeta: meta, env: "live" },
       });
-    });
+    }));
   } catch (err) {
     logger.warn({ err, ticket: ticket.ticket_id }, "support reply notification skipped");
   }

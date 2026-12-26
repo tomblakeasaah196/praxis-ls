@@ -351,6 +351,8 @@ module.exports = {
               en: "Back to the meeting. Call the transporter: that line is for Carine to take care of.",
               do: async (s) => { await s.wait(1.4); await cursorAfter(s, TASK_TITLE); } },
             { fr: "Le curseur est sur la ligne. Brice appuie sur «Make a Task», “Créer une tâche” en français.",
+              // My Tasks offers this moment too: the line becomes a task (doc/HELP_CENTER.md §7.2).
+              offer: ["/workspace/tasks"],
               en: "The cursor is on the line. Brice presses “Make a Task”, or “Créer une tâche” in French.",
               do: (s) => s.click(inNote(s, "Make a Task")) },
             { fr: "Le formulaire s'ouvre, et la ligne en est déjà le titre. Rien à recopier.",

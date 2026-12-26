@@ -21,7 +21,7 @@
  *   D8    a custom category can be edited and deactivated from its chip's menu.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -172,7 +172,7 @@ export function TreasuryMasterPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
-        title={tr("Treasury")}
+        title={trc("Treasury", "accounts")}
         description={tr("The company's bank, cash, petty cash and Mobile Money accounts. Each one has its own ledger account, so its balance, statement and reconciliation all read the same figures.")}
         action={
           can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Account")}</Button>

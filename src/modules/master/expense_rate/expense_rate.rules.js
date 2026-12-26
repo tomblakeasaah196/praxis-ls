@@ -50,7 +50,7 @@ function pickRate(rows, { date, rateProviderId = null, containerTypeRefId = null
  * read back in either language.
  */
 const IMPORT_COLUMNS = [
-  { key: "dictionary_item", header: "Dictionary item (name or code)", fr: { header: "Ligne du dictionnaire (nom ou code)" }, width: 34, required: true },
+  { key: "dictionary_item", header: "Dictionary item (name or code)", fr: { header: "Ligne du catalogue (nom ou code)" }, aliases: ["Ligne du dictionnaire (nom ou code)"], width: 34, required: true },
   { key: "rate_provider", header: "Rate provider (name or code)", fr: { header: "Transporteur ou autorité (nom ou code)" }, width: 36 },
   { key: "container_type", header: "Container type (code)", fr: { header: "Type de conteneur (code)" }, width: 24 },
   { key: "rate", header: "Rate", fr: { header: "Tarif" }, width: 12, required: true },

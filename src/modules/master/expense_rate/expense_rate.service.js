@@ -285,7 +285,7 @@ async function importContext(client) {
 async function importTemplate(client, { lang = "en" } = {}) {
   const [ctx, context] = await Promise.all([
     importContext(client),
-    resolveContext(client, { title: lang === "fr" ? "Modèle d'importation des taux de frais" : "Expense Rates Import Template" }),
+    resolveContext(client, { title: lang === "fr" ? "Modèle d'importation des tarifs" : "Expense Rates Import Template" }),
   ]);
   return importer.buildTemplate({ ...ctx, context, lang });
 }

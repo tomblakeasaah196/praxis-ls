@@ -383,6 +383,19 @@ module.exports = {
     return rows;
   },
 
+  /** Whose payroll would pay a person, and the month they left in (attendance.bonus). */
+  async bonusPeople(client, employeeIds) {
+    if (!employeeIds.length) return [];
+    const { rows } = await client.query(
+      `SELECT e.employee_id, e.entity_id, to_char(e.terminated_on, 'YYYY-MM') AS left_month,
+              upper(coalesce(nullif(btrim(c.payroll_country), ''), nullif(btrim(c.country_code), ''))) AS country
+         FROM employee e LEFT JOIN corporate_entity c ON c.entity_id = e.entity_id
+        WHERE e.employee_id = ANY($1::uuid[])`,
+      [employeeIds],
+    );
+    return rows;
+  },
+
   /**
    * Punches over a window, for a REPORT — analytics, export, and the employee's
    * own history.

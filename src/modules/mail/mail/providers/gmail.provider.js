@@ -62,12 +62,17 @@
  */
 "use strict";
 
+const crypto = require("crypto");
 const axios = require("axios");
 const { baseCapabilities } = require("./provider.interface");
 const { logger } = require("../../../../config/logger");
 const { fromRawHeaders } = require("../sender");
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
+/** The same method for a message too big to travel inside a JSON body. */
+const UPLOAD_SEND = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send";
+/** Google keeps plain requests for "5 MB or less"; a megabyte of margin under it. */
+const PLAIN_SEND_MAX_BYTES = 4 * 1024 * 1024;
 const ATTACH_MAX_BYTES = 25 * 1024 * 1024;
 
 /** The folder that is not a label: everything no longer in the inbox. */
@@ -210,7 +215,7 @@ class GmailProvider {
    * the only thing anyone saw was axios's "Request failed with status code
    * 403", which is the same for a spent quota and a missing permission.
    */
-  async _req(method, path, { data, params, patience = PATIENCE } = {}) {
+  async _req(method, path, { data, params, patience = PATIENCE, contentType = "application/json" } = {}) {
     const url = path.startsWith("http") ? path : BASE + path;
     for (let attempt = 0; ; attempt += 1) {
       const token = await this._getToken();
@@ -220,7 +225,9 @@ class GmailProvider {
         // which it does not, so a list parameter was silently dropped.
         return await axios({
           method, url, params, data, paramsSerializer: { indexes: null },
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": contentType },
+          // A message with 25 MB of files is about 34 MB once encoded.
+          maxBodyLength: Infinity,
         });
       } catch (err) {
         if (attempt < patience && isRateLimit(err)) {
@@ -269,12 +276,38 @@ class GmailProvider {
     const nodemailer = require("nodemailer");
     const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "\r\n" });
     const info = await composer.sendMail(mail);
-    return b64urlEncode(info.message);
+    return info.message; // Buffer
+  }
+
+  /**
+   * Hand a finished message to Gmail.
+   *
+   * A small one goes inside the JSON body. A big one goes to the upload address
+   * as it is, beside a JSON part that carries the conversation.
+   */
+  _post(raw, threadId) {
+    const about = threadId ? { threadId } : {};
+    if (raw.length <= PLAIN_SEND_MAX_BYTES) {
+      return this._req("POST", "/messages/send", { data: { raw: b64urlEncode(raw), ...about } });
+    }
+    const boundary = `praxis-${crypto.randomUUID()}`;
+    return this._req("POST", UPLOAD_SEND, {
+      params: { uploadType: "multipart" },
+      contentType: `multipart/related; boundary=${boundary}`,
+      data: Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n`
+          + `--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n`),
+        raw,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
   }
 
   async sendEmail(msg) {
     const raw = await this._composeRaw({
-      from: msg.from || this.emailAddress, to: msg.to, cc: msg.cc, subject: msg.subject,
+      // Gmail reads the recipients from the headers, Bcc included, and takes the
+      // Bcc line off the copies it delivers.
+      from: msg.from || this.emailAddress, to: msg.to, cc: msg.cc, bcc: msg.bcc, subject: msg.subject,
       html: msg.bodyHtml || undefined, text: msg.bodyText || undefined,
       inReplyTo: msg.inReplyTo, references: msg.references,
       // The Message-ID and X-Praxis stamp the engine chose. Without them the
@@ -282,10 +315,9 @@ class GmailProvider {
       // a message sent from Praxis read on the next sync as one sent elsewhere.
       messageId: msg.messageId || undefined,
       headers: msg.headers || undefined,
+      attachments: msg.attachments && msg.attachments.length ? msg.attachments : undefined,
     });
-    const body = { raw };
-    if (msg.threadId) body.threadId = msg.threadId;
-    const r = await this._req("POST", "/messages/send", { data: body });
+    const r = await this._post(raw, msg.threadId);
     return {
       externalMessageId: r.data.id, threadKey: r.data.threadId,
       messageIdHeader: await this._sentMessageId(r.data.id),

@@ -321,7 +321,7 @@
       "start": 150.69,
       "end": 156.16,
       "chapter": 5,
-      "route": "/hr/training",
+      "route": "/hr/training?view=rules",
       "fr": "Au départ, un retard ne coûte rien. Il faut deux choses : une règle active, et un interrupteur.",
       "en": "To begin with, being late costs nothing. It takes two things: a rule that is on, and a switch."
     },
@@ -329,7 +329,7 @@
       "start": 156.87,
       "end": 163.01,
       "chapter": 5,
-      "route": "/hr/training",
+      "route": "/hr/training?view=rules",
       "fr": "Les règles sont dans «House Rules». Celle-ci retire dix pour cent de la journée après une heure de retard.",
       "en": "The rules are in House Rules. This one takes ten percent of the day after an hour of lateness."
     },
@@ -337,7 +337,7 @@
       "start": 163.72,
       "end": 169.17,
       "chapter": 5,
-      "route": "/hr/training",
+      "route": "/hr/training?view=rules",
       "fr": "«Edit» change les paliers. La règle peut aussi demander une explication, sans rien retirer.",
       "en": "Edit changes the tiers. The rule can also ask for an explanation, and take nothing."
     },

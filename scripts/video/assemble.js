@@ -138,6 +138,7 @@ async function assemble(plan, out, { audioDir, python, part = false, takes = out
           chapter: shot.chapter,
           // A card has no screen; a filmed line is tied to the screen on camera for most of it.
           route: shot.kind === "card" ? null : dominantRoute(take.routes, line.at, line.at + spec.duration),
+          ...(spec.offer ? { offer: spec.offer } : {}),
           fr: spec.fr,
           en: spec.en,
         });

@@ -1988,7 +1988,7 @@ export type ImportCommitResult = {
 export const downloadDictImportTemplate = (lang = langParam()) =>
   tenantDownload(
     `/financial-dictionary/import/template${lang ? `?lang=${lang}` : ""}`,
-    localName("financial-dictionary-template.xlsx", "modele-dictionnaire-financier.xlsx"),
+    localName("financial-dictionary-template.xlsx", "modele-catalogue-des-frais.xlsx"),
   );
 /** `file` is a base64 data URL (FileReader.readAsDataURL) — the same upload
  *  shape the document vault uses, so there is one convention in the product. */
@@ -2019,7 +2019,7 @@ export const downloadDictImportErrors = (rows: ImportRejectedRow[], lang = langP
   downloadPost(
     `/tenant/financial-dictionary/import/errors${lang ? `?lang=${lang}` : ""}`,
     { rows: rows.map((r) => ({ ...r, reasons: (r.reasons || []).map((why) => serverWords(why)) })) },
-    localName("financial-dictionary-rejected.xlsx", "dictionnaire-financier-lignes-rejetees.xlsx"),
+    localName("financial-dictionary-rejected.xlsx", "catalogue-des-frais-lignes-rejetees.xlsx"),
   );
 
 /* dictionary_ref — the seeded-but-editable values behind the dropdowns (gear modal).

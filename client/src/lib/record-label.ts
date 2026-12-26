@@ -34,10 +34,11 @@ export function recordLabel(label: string): string {
 export function recordKind(ref?: string | null): string {
   const type = String(ref || "").split(":")[0].replace(/[._]+/g, " ").trim();
   if (!type) return "";
+  // "hr_sanction" is an "HR sanction": a short form keeps its capitals.
   const words = capital(type);
   const said = trc(words, "sheet");
   // The kinds only the bell names are in small letters, in the middle of its sentences.
-  return said === words && screenLang() === "fr" ? capital(trc(words, "record")) : said;
+  return (said === words && screenLang() === "fr" ? capital(trc(words, "record")) : said).replace(/^(Hr|Ai)(?= )/, (short) => short.toUpperCase());
 }
 
 /** The approval a record is waiting in, for one with no name of its own: "Sanction approval" is a name Praxis gives,

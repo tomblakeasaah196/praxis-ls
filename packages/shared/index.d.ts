@@ -125,6 +125,8 @@ export type PwaBrandSource = {
   primary?: string | null;
   logoUrl?: string | null;
   theme?: "dark" | "light" | null;
+  /** The company's Default Language: the description Praxis writes is in it. */
+  language?: "en" | "fr" | null;
 };
 
 export declare namespace pwaDesign {

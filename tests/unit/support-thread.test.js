@@ -423,6 +423,8 @@ describe("platform side — the answer, the note, the notification", () => {
       }),
     );
 
+    const toldAs = [];
+    notifications.notify.mockImplementationOnce(async () => { toldAs.push(require("../../src/config/request-context").getTenant()); });
     await platformSvc.reply(t.ticket_id, { body: "Clear your cache, then export again.", isInternal: false }, "actor_1");
 
     expect(db.__audit).toHaveLength(1);
@@ -434,8 +436,13 @@ describe("platform side — the answer, the note, the notification", () => {
         userId: "u1",
         title: "Praxis replied to your ticket",
         entityRef: `support_ticket:${t.ticket_id}`,
+        // Its own switch, whose email is on (MLB-07), and it is told as that
+        // company: the console's request belongs to none.
+        category: "support",
+        noEmail: false,
       }),
     );
+    expect(toldAs).toEqual(["alpha"]);
   });
 
   const tenantUserFound = () => {
@@ -453,14 +460,14 @@ describe("platform side — the answer, the note, the notification", () => {
     ["IN_PROGRESS", "Praxis is working on your ticket"],
     ["SHIPPED", "Your ticket is resolved"],
     ["DECLINED", "Your ticket was declined"],
-  ])("moving a ticket to %s tells its raiser (owner, 09/12/2026)", async (status, title) => {
+  ])("moving a ticket to %s tells its raiser (owner, 09/12/2026), by email when there is something to open (26/12/2026)", async (status, title) => {
     const t = seedTicket({ email: "ops@alpha.com" });
     tenantUserFound();
     await platformSvc.setStatus(t.ticket_id, status, "actor_1");
     expect(notifications.notify).toHaveBeenCalledTimes(1);
     expect(notifications.notify).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ userId: "u1", title, entityRef: `support_ticket:${t.ticket_id}` }),
+      expect.objectContaining({ userId: "u1", title, entityRef: `support_ticket:${t.ticket_id}`, noEmail: status === "IN_PROGRESS" }),
     );
   });
 

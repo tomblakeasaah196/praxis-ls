@@ -7,6 +7,7 @@
  *   const library = buildLibrary(manifests)
  *   searchMoments(library, q, reader, { prefix, meaning, limit })
  *   momentsForRoute(library, route, reader, { lang, limit })
+ *   momentWords(library, slug, at)  one moment's words in both languages
  *   momentUnits(library)            what the meaning index embeds
  *
  * WHAT IS SEARCHED. Each cue twice: its spoken French line in a French index
@@ -31,6 +32,7 @@
 const words = require("./search");
 const { stem, stemFr } = require("./stem");
 const { formatTime } = require("./inline");
+const { TAB_PARAMS } = require("./manifest");
 
 const LANGS = ["en", "fr"];
 
@@ -103,6 +105,20 @@ function momentOf(m, i, lang, reader, score) {
 }
 
 /**
+ * The words of the moment at `at` in both languages, `{ en, fr }` of
+ * `{ title, chapter, line }`, or null. For a list that is drawn in the reader's
+ * language without knowing it (⌘K), whichever language the words were found in.
+ */
+function momentWords(library, slug, at) {
+  const m = library && library.videos.get(slug);
+  const cue = m && m.cues.find((c) => c.start === at);
+  if (!cue) return null;
+  const chapter = m.chapters[cue.chapter - 1];
+  const say = (lang) => ({ title: m.title[lang], chapter: chapter.title[lang], line: cue[lang] });
+  return { en: say("en"), fr: say("fr") };
+}
+
+/**
  * The moments that answer the words, best first, at most `limit`.
  *
  * @param {{prefix?: boolean, meaning?: {keys: string[], weight: number}|null, limit?: number}} [opts]
@@ -163,10 +179,34 @@ function searchMoments(library, q, reader, opts = {}) {
 const cleanPath = (route) => String(route || "").split(/[?#]/)[0].replace(/\/+$/, "") || "/";
 
 /**
+ * The tabs an address names, lower case: `?tab=leave&view=requests` is leave and
+ * requests. Both parameters are read as one set, because a sub-tab is written
+ * both ways: the guide and an old link say `?tab=requests`, and the app rewrites
+ * it to `?tab=leave&view=requests`.
+ */
+function tabsOf(route) {
+  const params = new URLSearchParams(String(route || "").split("#")[0].split("?")[1] || "");
+  return new Set(TAB_PARAMS.map((p) => (params.get(p) || "").toLowerCase()).filter(Boolean));
+}
+
+/**
  * The Help panel's moments for the screen in view (§3): lines spoken over this
- * route (or, failing that, over the longest route it sits under), in the order
- * of their videos, lines in a row as one moment. The line is in the reader's
- * own language, since nothing was searched.
+ * route (or, failing that, over the longest route it sits under), the video
+ * that spends most of itself on it first (the film about My HR before the one
+ * that only passes there), lines in a row as one moment. The line is in the
+ * reader's own language, since nothing was searched.
+ *
+ * THE TAB COUNTS (HLP-06, 26/12/2026). On My HR, Leave, the lines are the ones
+ * spoken over Leave: those naming a tab the address names, the ones sharing most
+ * tabs first (a sub-tab before the rest of its tab). Where none does, and on the
+ * page's first tab, whose address names none, the lines that name no tab. A line
+ * of another tab is never offered, and a tab without lines never falls back to
+ * another page.
+ *
+ * A LINE CAN ASK FOR ANOTHER PAGE. A cue's `offer` lists pages it is also worth
+ * showing on, though it was filmed elsewhere (a line of a note becoming a task,
+ * on My Tasks). It comes second, after the first moment of the page's own film;
+ * on a tab that has lines of its own, those keep the place.
  *
  * @param {{lang?: "en"|"fr", limit?: number}} [opts]
  */
@@ -180,29 +220,48 @@ function momentsForRoute(library, route, reader, opts = {}) {
   // The best depth: the route itself, else the longest cue route it sits under.
   let best = null;
   for (const m of videos) {
-    for (const c of m.cues) {
-      if (!c.route) continue;
-      const there = cleanPath(c.route).toLowerCase();
+    for (const page of m.cues.flatMap((c) => [c.route, ...(c.offer || [])])) {
+      if (!page) continue;
+      const there = cleanPath(page).toLowerCase();
       const len = here === there ? Infinity : there !== "/" && here.startsWith(`${there}/`) ? there.length : -1;
       if (len >= 0 && (best === null || len > best)) best = len;
     }
   }
   if (best === null) return [];
-  const matches = (c) => {
-    if (!c.route) return false;
-    const there = cleanPath(c.route).toLowerCase();
+  const inView = (page) => {
+    if (!page) return false;
+    const there = cleanPath(page).toLowerCase();
     return best === Infinity ? there === here : there.length === best && here.startsWith(`${there}/`);
   };
+  const matches = (c) => inView(c.route);
+  // How many of the address's tabs a line shares; a line of another tab only is out (-1).
+  const tabs = tabsOf(route);
+  const sharing = (c) => {
+    const its = tabsOf(c.route);
+    if (!its.size) return 0;
+    const same = [...its].filter((t) => tabs.has(t)).length;
+    return same || -1;
+  };
+  const onTab = videos.some((m) => m.cues.some((c) => matches(c) && sharing(c) > 0));
   const out = [];
   for (const m of videos) {
-    let prev = -2;
+    const about = m.cues.filter(matches).length / m.cues.length;
+    let prev = { i: -2, route: null };
     m.cues.forEach((c, i) => {
       if (!matches(c)) return;
-      if (i !== prev + 1) out.push(momentOf(m, i, lang, reader, 0));
-      prev = i;
+      const shared = sharing(c);
+      if (onTab ? shared < 1 : shared !== 0) return;
+      // Another sub-tab is another moment, even on the next line.
+      if (i !== prev.i + 1 || c.route !== prev.route) out.push({ moment: momentOf(m, i, lang, reader, 0), shared, about });
+      prev = { i, route: c.route };
     });
   }
-  return out.slice(0, limit);
+  const found = out.sort((a, b) => b.shared - a.shared || b.about - a.about).map((x) => x.moment);
+  if (!onTab) {
+    const asked = videos.flatMap((m) => m.cues.flatMap((c, i) => ((c.offer || []).some(inView) ? [momentOf(m, i, lang, reader, 0)] : [])));
+    found.splice(1, 0, ...asked);
+  }
+  return found.slice(0, limit);
 }
 
-module.exports = { buildLibrary, searchMoments, momentsForRoute, momentUnits, fuse, RRF_K };
+module.exports = { cleanPath, tabsOf, buildLibrary, searchMoments, momentsForRoute, momentWords, momentUnits, fuse, RRF_K };

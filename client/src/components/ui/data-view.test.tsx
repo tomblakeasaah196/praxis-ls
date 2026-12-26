@@ -10,7 +10,9 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { DataView } from "./data-view";
+import { columnLabel } from "@/lib/field-names";
 import { fieldLabel } from "@/lib/format";
+import { holdLang } from "@/lib/i18n";
 
 describe("fieldLabel", () => {
   it("humanises raw database columns (A4: headers read `total_ttc`, `client_id`)", () => {
@@ -30,6 +32,29 @@ describe("fieldLabel", () => {
   it("handles camelCase and leaves an unknown single word alone", () => {
     expect(fieldLabel("totalAmount")).toBe("Total amount");
     expect(fieldLabel("reference")).toBe("Reference");
+  });
+});
+
+describe("columnLabel in French", () => {
+  // The columns the sample Audit Log held most, and the ones a phrase-by-phrase
+  // translation got wrong ("Left" was « Sorties », "Cancel note" « Annuler le bon »).
+  it("says what each column holds", () => {
+    const release = holdLang("fr");
+    try {
+      expect(columnLabel("ai_model")).toBe("Modèle d'IA");
+      expect(columnLabel("starts_on")).toBe("Date de début");
+      expect(columnLabel("cancelReason")).toBe("Motif de l'annulation");
+      expect(columnLabel("cancel_note")).toBe("Motif de l'annulation");
+      expect(columnLabel("left_at")).toBe("Parti à");
+      expect(columnLabel("scope_id")).toBe("Département");
+      expect(columnLabel("staff_no")).toBe("Matricule");
+    } finally {
+      release();
+    }
+  });
+
+  it("leaves the English to fieldLabel", () => {
+    expect(columnLabel("cancel_note")).toBe("Cancel note");
   });
 });
 

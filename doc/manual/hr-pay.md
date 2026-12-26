@@ -76,6 +76,7 @@ You type no figures into a payroll. It reads them from the rest of Praxis:
 | Unpaid leave | The approved requests, days still to come included. It comes off in working days, the same month |
 | Lateness and absence | [Attendance](#time-charge), only if your company charges for them |
 | Rewards | [Appraisals](#hr-appraisal-reward) |
+| Attendance bonus | [Attendance](#time-bonus), only for the names HR has confirmed |
 | Advances, loans and other deductions | The [Deductions](#pay-deductions) tab |
 | CNPS and taxes | The rates in force for that month |
 

@@ -1712,6 +1712,18 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/attendance/bonus": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/attendance/bonus-rule": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/attendance/charges": {
       "auth": true,
       "rbac": true,
@@ -8879,6 +8891,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/attendance/bonus/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/attendance/bonus/withdraw": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/attendance/clock-in": {
       "auth": true,
       "rbac": false,
@@ -13523,6 +13547,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/users/:id/work-email": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/v/:code/check": {
       "auth": false,
       "rbac": false,
@@ -13812,6 +13842,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/appraisals/templates/:templateId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/attendance/bonus-rule": {
       "auth": true,
       "rbac": true,
       "validated": false,

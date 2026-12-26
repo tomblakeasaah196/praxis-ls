@@ -118,6 +118,19 @@ describe("DataList states", () => {
     expect(table).toHaveTextContent("SBX-2026-0002");
   });
 
+  it("sets the heading of an amount on the right, above its amounts (PPL-11)", () => {
+    const amounts = [
+      { key: "ref", label: "Reference", render: (r: { ref: string }) => r.ref },
+      { key: "total", label: "Total", className: "num text-right", render: () => "1,250,000" },
+      { key: "date", label: "Date", className: "num", render: () => "01 Dec 2026" },
+    ];
+    render(<DataList {...base} columns={amounts as never} rows={rows} error={null} loading={false} />);
+    expect(screen.getByRole("columnheader", { name: "Total" })).toHaveClass("text-right");
+    expect(screen.getByRole("columnheader", { name: "Reference" })).not.toHaveClass("text-right");
+    // Figures that are not amounts keep the left, heading and cells alike.
+    expect(screen.getByRole("columnheader", { name: "Date" })).not.toHaveClass("text-right");
+  });
+
   it("populated table has no axe violations", async () => {
     const { container } = render(
       <DataList {...base} rows={rows} error={null} loading={false} />,

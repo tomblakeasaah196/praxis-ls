@@ -11,7 +11,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 module.exports = recordProvider({
   type: "cash_request",
   module: "MOD-49",
-  label: { en: "Cash requests", fr: "Demandes de fonds" },
+  label: { en: "Cash requests", fr: "Demandes de décaissement" },
   route: "/payments/requests",
   from: "cash_request cr LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id",
   columns: ["cr.doc_number", "cr.beneficiary", "d.ref"],

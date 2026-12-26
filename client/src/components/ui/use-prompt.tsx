@@ -130,6 +130,7 @@ export function usePrompt(): [
       open={state.open}
       onClose={() => settle(null)}
       title={state.title}
+      wrapTitle
       description={state.description}
       footer={
         <>

@@ -6,7 +6,8 @@
  *   D1  only a CEO changes a CEO's email, username or employee link, resets a
  *       CEO's 2FA, changes a CEO's status or invites a CEO (audit S-01, S-02:
  *       a Super Admin changed the CEO's email, then could send an invitation
- *       to the new address); and the OLD address is told of any email change.
+ *       to the new address); and the OLD address is told of any email change
+ *       (the NEW one too since the year-end review, D15).
  *   D2  Suspend and Lock end every session at once (audit S-03).
  */
 const mockRepo = {
@@ -94,9 +95,12 @@ describe("D1: a CEO's account", () => {
     await expect(svc.setStatus(client, { id: "u-ceo", status: "SUSPENDED", actor: CEO })).resolves.toMatchObject({ status: "SUSPENDED" });
   });
 
-  test("the old address is told when an email changes", async () => {
-    await svc.tellOldAddress(client, { user: people["u-marie"], newEmail: "marie.ngo@co.test", actor: ADMIN });
-    expect(mockMail).toHaveLength(1);
+  test("the old address and the new one are told when an email changes", async () => {
+    await svc.tellBothAddresses(client, { user: people["u-marie"], newEmail: "marie.ngo@co.test", actor: ADMIN });
+    expect(mockMail.map((m) => m.to)).toEqual(["marie@co.test", "marie.ngo@co.test"]);
+    // The new one reads which address it replaces, and that the password stays (D15).
+    expect(mockMail[1].text).toContain("marie@co.test");
+    expect(mockMail[1].text).toContain("Votre mot de passe ne change pas");
     expect(mockMail[0].to).toBe("marie@co.test");
     expect(mockMail[0].text).toContain("marie.ngo@co.test");
     expect(mockMail[0].text).toContain("Josiane Ekambi");
@@ -108,7 +112,9 @@ describe("D1: a CEO's account", () => {
 
   test("a mail failure does not undo the change", async () => {
     require("../../src/services/email.service").send.mockRejectedValueOnce(new Error("smtp down"));
-    await expect(svc.tellOldAddress(client, { user: people["u-marie"], newEmail: "m@co.test", actor: ADMIN })).resolves.toBeUndefined();
+    await expect(svc.tellBothAddresses(client, { user: people["u-marie"], newEmail: "m@co.test", actor: ADMIN })).resolves.toBeUndefined();
+    // One address that cannot be reached does not keep the other from being told.
+    expect(mockMail.map((m) => m.to)).toEqual(["m@co.test"]);
   });
 });
 

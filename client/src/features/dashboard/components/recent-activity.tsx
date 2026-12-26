@@ -177,8 +177,9 @@ function ActivityRow({
           <Icon width={18} height={18} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-medium text-foreground">
+          {/* As many lines as it needs, never cut: the sentence names its record last. */}
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="min-w-0 break-words text-sm font-medium text-foreground">
               {text}
             </span>
             <span className="micro shrink-0 whitespace-nowrap text-muted-foreground">

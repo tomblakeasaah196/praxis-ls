@@ -6,8 +6,8 @@
  *   the person in charge   every late milestone of their files
  *   the roles in Also Tell every late milestone of every file. Each company
  *                          ticks its own (packages/shared, late-milestones.js)
- *   the CEO                only a promise: a date the client was given that can
- *                          no longer be met, or that the policy moved
+ *   the CEO                only a promise: a date the client was given that has
+ *                          passed, or that the policy moved
  * Work nobody of these would hear of goes to whoever may change the files, then
  * to the CEO: late work with no reader is why this exists.
  *
@@ -15,7 +15,7 @@
  * finds changed is not what is new to people: a milestone that turned late when
  * somebody saved its file was never told at all. What was told is kept beside it
  * (`told_health`), and forgotten once it is no longer late. A file that misses its
- * promise is told as one thing, not as the ten milestones left on it.
+ * promise is told as one thing, the stage that holds it up included.
  *
  * TOGETHER. One message to a person per scan, whatever became late: a bad morning
  * is one email with a list, never twenty.
@@ -48,7 +48,7 @@ const fileOf = (r) => ({
  * What nobody has been told: `[{ kind, file, stages, releases, ... }]`.
  *
  *   late    one milestone past its day
- *   missed  a file whose work left no longer fits before the promised date
+ *   missed  a file whose promised day has passed, the delivery not made
  *   moved   the same, on a service whose policy moves the date by itself
  *
  * `today` is the company's day: a forecast already behind us is said by nobody.
@@ -66,20 +66,23 @@ function newsOf(stages, releases, today) {
   const known = [];
   for (const f of files.values()) {
     const missed = f.stages.filter((s) => s.health === HEALTH.BREACH);
-    const ids = missed.map((s) => s.milestone_instance_id);
+    const late = f.stages.filter((s) => s.health === HEALTH.DELAYED);
+    const ids = [...missed, ...late].map((s) => s.milestone_instance_id);
     if (f.releases.length) {
       news.push({
         kind: "moved", file: f.file, stages: ids, releases: f.releases.map((r) => r.milestone_rebaseline_log_id),
         from: f.releases[0].old_due, to: f.releases[f.releases.length - 1].new_due,
       });
-    } else if (missed.length && !missed.some((s) => s.told_health === HEALTH.BREACH)) {
+      continue;
+    }
+    if (missed.length && !missed.some((s) => s.told_health === HEALTH.BREACH)) {
       const promise = missed.find((s) => s.is_target_lock) || missed[missed.length - 1];
       const { planned_due: from, forecast_due: to } = promise;
       news.push({ kind: "missed", file: f.file, stages: ids, releases: [], from, to: to > from && to >= today ? to : null });
-    } else {
-      known.push(...ids);
+      continue;
     }
-    for (const s of f.stages.filter((x) => x.health === HEALTH.DELAYED)) {
+    known.push(...missed.map((s) => s.milestone_instance_id));
+    for (const s of late) {
       // Told of the promise first, and now of this milestone: the same bad news.
       if (s.told_health) known.push(s.milestone_instance_id);
       else news.push({ kind: "late", file: f.file, stages: [s.milestone_instance_id], releases: [], stage: s, from: s.planned_due });

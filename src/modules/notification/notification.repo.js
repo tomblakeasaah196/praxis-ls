@@ -4,12 +4,17 @@
 const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
 const { predicate } = require("./notification.access");
 const { isSandboxClient, LIVE_SCHEMA } = require("../smartcomm/smartcomm.env");
+const { LIVE_IN_BOTH_MODES } = require("../../shared/notifications/categories");
+
+/** The rows a person in TEST reads and marks in LIVE. Our own keys, never a caller's words. */
+const REAL_IN_TEST = `category IN (${LIVE_IN_BOTH_MODES.map((c) => `'${c}'`).join(", ")})`;
 
 /**
  * The bell's rows. In TEST that is the TEST rows PLUS the person's chat and
  * call rows from LIVE, because Chat and Calls are real in both modes (owner
  * decision, 08/12/2026, smartcomm.env.js): a colleague's message rings the bell
- * whichever mode is on screen. Everything else in TEST stays TEST.
+ * whichever mode is on screen. So do the answers to the company's tickets
+ * (LIVE_IN_BOTH_MODES). Everything else in TEST stays TEST.
  *
  * Both schemas sit in the same database and the request's one connection can
  * read both, so the merge is one UNION ALL and the paging, filters and totals
@@ -17,7 +22,7 @@ const { isSandboxClient, LIVE_SCHEMA } = require("../smartcomm/smartcomm.env");
  * lines up column for column.
  */
 const bellSource = (client) => (isSandboxClient(client)
-  ? `(SELECT * FROM notification UNION ALL SELECT * FROM ${LIVE_SCHEMA}.notification WHERE category = 'comms') notification`
+  ? `(SELECT * FROM notification UNION ALL SELECT * FROM ${LIVE_SCHEMA}.notification WHERE ${REAL_IN_TEST}) notification`
   : "notification");
 
 /** Escape LIKE metacharacters so a search for "100%" or "a_b" matches literally. */
@@ -110,13 +115,13 @@ async function unreadCount(client, userId, gate = null) {
   );
   return rows[0].n;
 }
-/** In TEST a row the bell showed may be a LIVE chat row (bellSource), so a
- *  miss in TEST tries that one, and only a chat or call row, in LIVE. */
+/** In TEST a row the bell showed may be a LIVE one (bellSource), so a miss in
+ *  TEST tries that one, and only a row of those kinds, in LIVE. */
 async function markRead(client, id, userId) {
   const { rows } = await client.query("UPDATE notification SET read_at = now() WHERE notification_id = $1 AND user_id = $2 AND read_at IS NULL RETURNING notification_id", [id, userId]);
   if (rows[0] || !isSandboxClient(client)) return rows[0] || null;
   const live = await client.query(
-    `UPDATE ${LIVE_SCHEMA}.notification SET read_at = now() WHERE notification_id = $1 AND user_id = $2 AND category = 'comms' AND read_at IS NULL RETURNING notification_id`,
+    `UPDATE ${LIVE_SCHEMA}.notification SET read_at = now() WHERE notification_id = $1 AND user_id = $2 AND ${REAL_IN_TEST} AND read_at IS NULL RETURNING notification_id`,
     [id, userId],
   );
   return live.rows[0] || null;
@@ -125,7 +130,7 @@ async function markAllRead(client, userId) {
   const { rowCount } = await client.query("UPDATE notification SET read_at = now() WHERE user_id = $1 AND read_at IS NULL", [userId]);
   if (!isSandboxClient(client)) return rowCount;
   const live = await client.query(
-    `UPDATE ${LIVE_SCHEMA}.notification SET read_at = now() WHERE user_id = $1 AND category = 'comms' AND read_at IS NULL`,
+    `UPDATE ${LIVE_SCHEMA}.notification SET read_at = now() WHERE user_id = $1 AND ${REAL_IN_TEST} AND read_at IS NULL`,
     [userId],
   );
   return rowCount + live.rowCount;

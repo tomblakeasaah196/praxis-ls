@@ -32,17 +32,13 @@
  */
 const { REGISTRY, SAME } = require("../../shared/notifications/mail/records");
 const { UUID, guarded } = require("../../shared/notifications/record-label");
+const { billTotalSql } = require("../../shared/finance/invoice-owed.sql");
 
 const day = (col) => `${col}::text`;
 
-/** What a bill comes to before it is posted, as the bills' own list counts it (`draft_ttc`, supplier_invoice.repo). */
-const BILL_TOTAL = `CASE WHEN t.status IN ('DRAFT', 'MATCHED') THEN NULLIF(COALESCE(t.vat_total, 0) + COALESCE((
-    SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = t.currency
-     WHERE l.supplier_invoice_id = t.supplier_invoice_id), 0), 0) ELSE t.amount_ttc END`;
-
 const FACTS = Object.freeze({
   invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },
-  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: BILL_TOTAL, currency: "t.currency", on: day("t.invoice_date") },
+  supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: billTotalSql("t"), currency: "t.currency", on: day("t.invoice_date") },
   purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency" },
   purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
   cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },

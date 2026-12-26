@@ -2110,6 +2110,8 @@ async function recordOutbound(client, conn, m) {
     from_address: conn.email_address,
     to_address: to,
     cc_address: Array.isArray(m.cc) ? m.cc : [],
+    bcc_address: Array.isArray(m.bcc) ? m.bcc : [],
+    has_attachment: m.hasAttachment === true,
     subject: m.subject,
     // Our own serializer wrote this, but its quoted history is another party's
     // HTML, so it takes the same road as inbound: cleaned for the pane, kept

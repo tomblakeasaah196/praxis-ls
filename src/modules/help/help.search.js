@@ -61,13 +61,17 @@ module.exports = {
       date: null,
       url: shared.helpHref(r.id, r.step),
     }));
-    const watch = moments.map((m) => ({
+    // A moment is one row whichever language its words were found in (a carrier's
+    // name is the same in both), and carries both, so the palette draws the
+    // reader's own.
+    const watch = moments.map((m) => ({ m, words: service.momentWords(m.slug, m.at) })).map(({ m, words: { en: e, fr: f } }) => ({
       id: `${m.slug}@${m.at}`,
       type: "help",
       ref: null,
-      title: `${m.title} · ${m.time}`,
-      title_fr: null,
-      sub: [m.chapter.title, m.line].join(" · "),
+      title: `${e.title} · ${m.time}`,
+      title_fr: `${f.title} · ${m.time}`,
+      sub: [e.chapter, e.line].join(" · "),
+      sub_fr: [f.chapter, f.line].join(" · "),
       status: null,
       amount: null,
       currency: null,

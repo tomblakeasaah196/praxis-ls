@@ -80,8 +80,8 @@ const addStage = z.object({
   code: z.string().min(1).max(64),
   label: z.string().min(1).max(200),
   label_en: z.string().max(200).optional(),
+  // Its share of the time, in percent. Left out, an even one.
   weight: z.number().int().min(0).max(100).optional(),
-  min_duration_hours: z.number().int().min(0).max(2000).optional(),
   owner_tier: OWNER_CODE.optional(),
   is_client_visible: z.boolean().optional(),
 });

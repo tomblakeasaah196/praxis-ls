@@ -2,6 +2,7 @@
 "use strict";
 
 const service = require("./attendance.service");
+const bonus = require("./attendance.bonus");
 const reconcile = require("./attendance.reconcile");
 const validator = require("./attendance.validator");
 const { z } = require("zod");
@@ -31,6 +32,18 @@ module.exports = {
       service: (c) => service.clockRules(c),
       permission: { module: "MOD-14", action: "view" },
       describe: "Say what happens to a clock-in away from every worksite (`away`) and to one from a device nobody has approved (`device`): off = it counts, warn = it counts and is flagged, block = it is held until a manager approves it.",
+    },
+    {
+      key: "get_attendance_bonus_rule",
+      service: (c) => bonus.rule(c),
+      permission: { module: "MOD-14", action: "view" },
+      describe: "Say whether this company gives an attendance bonus (off by default), the two marks a person must reach in the month (share of working days attended, share of attended days on time) and the amount.",
+    },
+    {
+      key: "get_attendance_bonus_month",
+      service: (c, p, actor) => bonus.month(c, { month: p.month, actor }),
+      permission: { module: "MOD-14", action: "approve" },
+      describe: "List who reached the attendance bonus in a month, with both percentages and whether the bonus is confirmed or paid. Confirming a name is done by a person, on Attendance, Bonus. Params: month (YYYY-MM).",
     },
   ],
 

@@ -15,6 +15,7 @@ vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const updateContract = vi.fn();
+const setContractStatus = vi.fn(async (..._a: unknown[]) => ({}));
 const deleteContract = vi.fn(async (..._a: unknown[]) => ({}));
 const updateEmployee = vi.fn(async (..._a: unknown[]) => ({}));
 vi.mock("@/lib/hr-api", async () => {
@@ -25,11 +26,13 @@ vi.mock("@/lib/hr-api", async () => {
       updateContract(...a);
       return Promise.resolve({});
     },
+    setContractStatus: (...a: unknown[]) => setContractStatus(...a),
     deleteContract: (...a: unknown[]) => deleteContract(...a),
     updateEmployee: (...a: unknown[]) => updateEmployee(...a),
   };
 });
 
+import { Route, Routes, useLocation } from "react-router-dom";
 import { ContractPage } from "./contract-page";
 import { findSheet } from "@/test/pdf-pages";
 
@@ -110,6 +113,17 @@ const routes = {
   "/contracts/c1/dossier": { chain: [], signatures: [] },
 };
 
+function Where() {
+  const at = useLocation();
+  return <p>{at.pathname + at.search}</p>;
+}
+/** The page beside the register it goes back to. */
+const Screens = () => (
+  <Routes>
+    <Route path="/hr/contracts/:contractId" element={<ContractPage />} />
+    <Route path="*" element={<Where />} />
+  </Routes>
+);
 const open = (over: Record<string, unknown> = {}) =>
   renderScreen(<ContractPage />, { routes: { ...routes, ...over }, path: "/hr/contracts/c1", pattern: "/hr/contracts/:contractId" });
 /** The same contract at another step. */
@@ -218,6 +232,49 @@ describe("ContractPage", () => {
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
     await waitFor(() => expect(deleteContract).toHaveBeenCalledWith("c1"));
     expect(updateContract).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the register once the draft is deleted, and when it was gone already (PPL-17)", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    for (const answer of [async () => ({}), async () => Promise.reject(new ApiError("NOT_FOUND", "Contract not found", 404))]) {
+      const user = userEvent.setup();
+      deleteContract.mockImplementationOnce(answer as never);
+      const { unmount } = renderScreen(<Screens />, { routes, path: "/hr/contracts/c1" });
+      await user.click(await screen.findByRole("button", { name: "More Actions" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Delete Draft" }));
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
+      expect(await screen.findByText("/hr/employees?view=contracts")).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("names the empty box when Issue is refused, and puts the cursor in it (PPL-18)", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    const user = userEvent.setup();
+    setContractStatus.mockRejectedValueOnce(
+      new ApiError("CONTRACT_INCOMPLETE", "This contract cannot be issued yet: Job Title is empty.", 422, {
+        review: [{ level: "error", code: "missing_field", message: "Job Title is empty.", field: "job_title" }],
+      } as never),
+    );
+    // The page was read before the box was emptied elsewhere: nothing on it stops the press.
+    open({ "/contracts/c1/workspace": { ...workspace, review: [] }, "/contracts/c1/preview": { ...routes["/contracts/c1/preview"], review: [] } });
+    await user.click(await screen.findByRole("tab", { name: /Clauses/ }));
+    await user.click(screen.getByRole("button", { name: "Issue Contract" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Issue Contract" }));
+    const said = await screen.findByRole("alert");
+    expect(said).toHaveTextContent("Job Title is empty.");
+    const box = await screen.findByRole("textbox", { name: /Job Title/ });
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(screen.getByText("Fill this in to issue the contract")).toBeInTheDocument();
+    // And again from the words, after looking elsewhere.
+    await user.click(screen.getByRole("tab", { name: /Clauses/ }));
+    await user.click(within(said).getByRole("button", { name: "Go to the Box" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Job Title/ })).toHaveFocus());
+  });
+
+  it("opens on the box a refusal in the register sent the reader to (PPL-18)", async () => {
+    renderScreen(<ContractPage />, { routes, path: "/hr/contracts/c1?field=job_title", pattern: "/hr/contracts/:contractId" });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Job Title/ })).toHaveFocus());
   });
 
   it("does not offer the emailed link where the company has it switched off (PEO-13)", async () => {

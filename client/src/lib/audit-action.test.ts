@@ -19,7 +19,7 @@ describe("audit log actions (USR-12)", () => {
       "Création d'une facture",
     );
     expect(auditAction({ action: "vehicle.status_changed", entity_ref: `vehicle:${ID}` }, "fr")).toBe(
-      "Modification d'un véhicule",
+      "Changement de statut d'un véhicule",
     );
   });
 
@@ -27,12 +27,14 @@ describe("audit log actions (USR-12)", () => {
     const en = auditAction({ action: "dossier.foo_bar_baz" }, "en");
     const fr = auditAction({ action: "dossier.foo_bar_baz" }, "fr");
     for (const s of [en, fr]) expect(s).not.toContain("dossier.foo");
-    expect(fr).toBe("Opération sur un dossier (foo bar baz)");
+    expect(fr).toBe("Modification d'un dossier");
   });
 
   it("names the kind of record when the server could not name the record", () => {
     expect(auditRecordNoun(`employee:${ID}`, "en")).toBe("Employee");
     expect(auditRecordNoun(`employee:${ID}`, "fr")).toBe("Employé");
+    expect(auditRecordNoun(`working_calendar:${ID}`, "fr")).toBe("Calendrier de travail");
+    expect(auditRecordNoun(`auth:${ID}`, "fr")).toBe("Authentification");
     expect(auditRecordNoun("opaque", "en")).toBeNull();
   });
 
@@ -65,10 +67,10 @@ describe("the record an audit row is about", () => {
   it("says a change waiting for approval in the reader's language, as Approvals does", async () => {
     expect(auditRecordName(change, "en")).toBe(change.entity_label);
     await i18n.changeLanguage("fr");
-    const kept = "Client · Société des Brasseries · Plafond de crédit : 1 500 000 (avant : aucun)";
+    const kept = "Client · Société des Brasseries · Plafond de crédit : 1 500 000 XAF (avant : aucun)";
     expect(auditRecordName({ ...change, entity_label_fr: kept }, "fr")).toBe(kept);
-    // One asked for before the server kept its French.
-    expect(plain(auditRecordName(change, "fr"))).toBe("Client · Société des Brasseries · Plafond de crédit : Aucun → 1 500 000");
+    // One asked for before the server kept its French reads the same.
+    expect(plain(auditRecordName(change, "fr"))).toBe(kept);
   });
 
   it("leaves a name as it was typed, even one the app has a word for", async () => {

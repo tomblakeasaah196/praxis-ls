@@ -118,7 +118,7 @@ describe("private events", () => {
 
 describe("email on by default", () => {
   // A note emails whoever it names, and nobody else (owner, 25/12/2026).
-  it("is tasks, client activity, approvals, one's own files and being named in a note, and nothing else", () => {
-    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "files", "mentions", "tasks"]);
+  it("is tasks, client activity, approvals, one's own files, being named in a note and an answered ticket, and nothing else", () => {
+    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "files", "mentions", "support", "tasks"]);
   });
 });

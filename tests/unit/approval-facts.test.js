@@ -5,6 +5,7 @@
  * "Invoice" and nothing else.
  */
 const facts = require("../../src/modules/workflow/approval-facts");
+const { billTotalSql } = require("../../src/shared/finance/invoice-owed.sql");
 const { buildCatalogue, checkSql, checkTables } = require("../../scripts/db/check-query-columns");
 
 const A = "91ccc9ef-0000-4000-8000-000000000001";
@@ -36,8 +37,7 @@ describe("what is read", () => {
   it("never takes the 0 an invoice or a bill holds until it is posted for its amount", () => {
     expect(facts.buildSql("invoice")).toContain('NULLIF(t.total_ttc, 0) AS "amount"');
     const bill = facts.buildSql("supplier_invoice");
-    expect(bill).toMatch(/WHEN t\.status IN \('DRAFT', 'MATCHED'\) THEN NULLIF\(COALESCE\(t\.vat_total, 0\) \+/);
-    expect(bill).toContain("ELSE t.amount_ttc END");
+    expect(bill).toContain(`${billTotalSql("t")} AS "amount"`);
   });
 
   it("covers the records of money that wait for a decision", () => {

@@ -166,8 +166,8 @@ const TEXT = {
     listTitle: "Ce qui vous sera demandé",
     button: "Répondre aux questions",
     linkIntro: "Si le bouton ne s'ouvre pas, copiez ce lien dans votre navigateur :",
-    noLink: "Pour répondre, connectez-vous à Praxis et ouvrez Support & retours : le questionnaire est en haut de la page.",
-    where: "Vous répondez dans Praxis, pas en répondant à cet e-mail. Le bouton ouvre le questionnaire sur votre page Support & retours, après connexion.",
+    noLink: "Pour répondre, connectez-vous à Praxis et ouvrez « Assistance et suggestions » : le questionnaire est en haut de la page.",
+    where: "Vous répondez dans Praxis, pas en répondant à cet e-mail. Le bouton ouvre le questionnaire sur votre page « Assistance et suggestions », après connexion.",
     privacy: "Seule l'équipe Praxis lit vos réponses, avec votre nom, pour pouvoir revenir vers vous. Vous pouvez les modifier jusqu'à la clôture du questionnaire.",
     footer: {
       invite: ({ feature }) => `Vous recevez ce message parce que l'équipe Praxis souhaite connaître votre avis sur ${feature}.`,

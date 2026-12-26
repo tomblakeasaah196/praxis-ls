@@ -170,6 +170,13 @@ const listDraftAttachments = (client, draftId) =>
     [draftId],
   ).then((r) => r.rows);
 
+/** The files a queued message froze at Send, wherever they are attached by now. */
+const attachmentsById = (client, ids) =>
+  client.query(
+    `SELECT ${ATTACH_COLS} FROM email_attachment WHERE email_attachment_id = ANY($1::uuid[])`,
+    [ids],
+  ).then((r) => r.rows);
+
 /** The sum, not the count — the 25 MB cap is on the whole message (Q9). */
 const draftAttachmentBytes = (client, draftId) =>
   client.query(
@@ -383,7 +390,7 @@ const requeueStalled = (client, { stalledMinutes = 10, maxAttempts = 3 } = {}) =
 
 module.exports = {
   getDraft, listDrafts, upsertDraft, deleteDraft,
-  addAttachment, listDraftAttachments, draftAttachmentBytes, removeDraftAttachment, attachToMessage,
+  addAttachment, listDraftAttachments, attachmentsById, draftAttachmentBytes, removeDraftAttachment, attachToMessage,
   enqueue, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, markSent, markAttemptFailed, requeueStalled,
   byId: (client, id) => getById(client, "email_send_queue", "email_send_queue_id", id),
 };

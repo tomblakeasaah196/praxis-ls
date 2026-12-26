@@ -159,6 +159,8 @@ const DECISION_BUTTON: Array<[string, string]> = [
 function snapshotRoleName(r: unknown, names: Record<string, string>): string {
   if (r && typeof r === "object") {
     const o = r as { role_id?: string; code?: string };
+    // What one person was given alone is kept as a role of their own, whose code is a number (app_user.access.js).
+    if (/^PERSONAL_/.test(String(o.code || ""))) return tr("Extra Access");
     return roleName(o.role_id && names[o.role_id]) || enumLabel(String(o.code || ""));
   }
   return enumLabel(String(r));

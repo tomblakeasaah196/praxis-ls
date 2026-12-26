@@ -326,7 +326,7 @@
       "start": 160.45,
       "end": 165.39,
       "chapter": 6,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=history",
       "fr": "En septembre, il manquait une prime à Grace Abena. Un bulletin payé ne se change plus.",
       "en": "In September, Grace Abena was missing a bonus. A payslip that was paid is never changed."
     },
@@ -358,7 +358,7 @@
       "start": 182.7,
       "end": 188.07,
       "chapter": 7,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=deductions",
       "fr": "«Deductions» réunit tout ce qui est retenu sur la paie : avances, prêts, casse, décisions de justice.",
       "en": "Deductions brings together everything taken from pay: advances, loans, damage, court orders."
     },
@@ -366,7 +366,7 @@
       "start": 188.79,
       "end": 193.27,
       "chapter": 7,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=deductions",
       "fr": "La loi fixe la part qu'on peut retenir chaque mois. Le reste attend le mois suivant.",
       "en": "The law sets the share that may be taken each month. The rest waits for the next."
     },
@@ -374,7 +374,7 @@
       "start": 193.98,
       "end": 199.1,
       "chapter": 7,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=deductions",
       "fr": "«Record an Advance» sert quand l'accord est sur papier : le montant, les mois, et l'accord signé.",
       "en": "Record an Advance is for an agreement made on paper: the amount, the months, and the signed agreement."
     },
@@ -382,7 +382,7 @@
       "start": 199.92,
       "end": 206.12,
       "chapter": 7,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=deductions",
       "fr": "Carine Fokou a demandé une avance, et l'a signée dans «My HR». Patrick la trouve sur son téléphone.",
       "en": "Carine Fokou has asked for an advance, and signed it in My HR. Patrick finds it on his phone."
     },
@@ -390,7 +390,7 @@
       "start": 206.83,
       "end": 212.7,
       "chapter": 7,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=deductions",
       "fr": "Deux cent quarante mille francs, rendus en quatre mois. Il touche «Approve», puis «Approve Advance».",
       "en": "Two hundred and forty thousand francs, paid back over four months. He taps Approve, then Approve Advance."
     },
@@ -398,7 +398,7 @@
       "start": 213.4,
       "end": 216.88,
       "chapter": 7,
-      "route": "/hr/payroll",
+      "route": "/hr/payroll?tab=deductions",
       "fr": "La retenue est créée, et les finances reçoivent la demande de paiement.",
       "en": "The deduction is created, and Finance receives the payment request."
     },

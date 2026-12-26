@@ -414,6 +414,44 @@ describe("buildGuide and the reader's views", () => {
   });
 });
 
+describe("For This Screen follows the tab in view, on the committed guide", () => {
+  const { guide: shipped } = require("../../src/modules/help/help.service").load();
+  const everything = { canOpen: () => true, canDo: () => true };
+  const at = (route) => guide.forScreen(shipped, route, everything).sections.map((s) => s.id);
+
+  it("Employees: Contracts has its own section, Staff the general ones", () => {
+    expect(at("/hr/employees?view=contracts")).toEqual(["people-contracts"]);
+    expect(at("/hr/employees")).toEqual(["people-employees", "people-papers"]);
+    // A person's own tab is no section of the guide.
+    expect(at("/hr/employees?tab=Pay")).toEqual(["people-employees", "people-papers"]);
+  });
+
+  it("Recruitment: Candidates and Talent Pool have theirs, Board the general one", () => {
+    expect(at("/hr/recruitment?view=list")).toEqual(["hiring-candidates"]);
+    expect(at("/hr/recruitment?view=pool")).toEqual(["hiring-pool"]);
+    expect(at("/hr/recruitment")).toEqual(["hiring-recruitment"]);
+    expect(at("/hr/recruitment?view=board")).toEqual(["hiring-recruitment"]);
+  });
+
+  it("Training: each tab has its own, and a session's page the general one", () => {
+    expect(at("/hr/training?view=procedures")).toEqual(["hiring-procedures"]);
+    expect(at("/hr/training?view=onboarding")).toEqual(["hiring-onboarding"]);
+    expect(at("/hr/training?view=rules")).toEqual(["time-rules"]);
+    expect(at("/hr/training")).toEqual(["hiring-trainings"]);
+    expect(at("/hr/training/sessions/8f2c")).toEqual(["hiring-trainings"]);
+  });
+
+  it("Appraisals: Succession Plans has its own, Appraisals the general ones", () => {
+    expect(at("/hr/appraisals?view=succession")).toEqual(["hiring-succession"]);
+    expect(at("/hr/appraisals")).toEqual(["hr-appraisals", "hr-appraisal-templates"]);
+  });
+
+  it("puts a sub-tab's section before its tab's", () => {
+    expect(at("/workspace/my-hr?tab=leave&view=requests")).toEqual(["ws-my-hr-leave-requests", "ws-my-hr-leave"]);
+    expect(at("/workspace/my-hr?tab=leave")).toEqual(["ws-my-hr-leave"]);
+  });
+});
+
 describe("passages", () => {
   it("cuts each title, paragraph, row, caption, marker and step, with what it needs", () => {
     const ps = passagesOf(parsed());

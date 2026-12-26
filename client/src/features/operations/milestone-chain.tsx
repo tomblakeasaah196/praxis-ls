@@ -4,7 +4,7 @@
  * WHAT THE OLD VERSION SHOWED: a label, one date and a status pill. The engine
  * behind it now distinguishes the date the client was COMMITTED to from the
  * date we actually FORECAST, tracks health against the commitment, records who
- * a slip is attributed to, and can report that an SLA is already unreachable.
+ * a slip is attributed to, and says when a promised date was missed.
  * None of that was visible, so the one question this screen exists to answer —
  * "is this file going to be late, and whose fault is it" — could not be.
  *
@@ -15,8 +15,8 @@
  * third date on every row would bury the two that matter.
  *
  * THE BANNERS ARE THE POINT. A chain whose anchor has not landed is provisional
- * and says so; a chain forecast to miss its SLA says that at the top rather
- * than leaving someone to infer it from a row halfway down.
+ * and says so; one whose promised date has passed says that at the top rather than
+ * leaving someone to infer it from a row halfway down.
  *
  * A REFUSAL IS READ WHERE THE BUTTON IS. It used to be drawn under the last of
  * twenty stages, where nobody who pressed the button on the third one saw it.
@@ -32,6 +32,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { cn } from "@/lib/cn";
+import { dateFmt } from "@/lib/format";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useCan } from "@/lib/route-access";
@@ -134,14 +135,14 @@ export function MilestoneChain({
     );
   }
 
-  const breaching = !closed && rows.some((r) => r.health === "BREACH_FORECAST");
+  const missed = closed ? undefined : rows.find((r) => r.health === "BREACH_FORECAST");
   const anchor = closed ? undefined : rows.find((r) => r.is_anchor);
   const provisional = !!anchor && anchor.status !== "DONE";
   const done = rows.filter((r) => r.status === "DONE").length;
   // What every orange stage below is waiting for: its own day passed, or it is
   // blocked and its day passed.
   const holding =
-    !closed && !breaching && rows.some((r) => r.health === "AT_RISK")
+    !closed && rows.some((r) => r.health === "AT_RISK")
       ? rows.find((r) => r.health === "DELAYED") ?? rows.find((r) => r.health === "BLOCKED")
       : undefined;
 
@@ -150,9 +151,13 @@ export function MilestoneChain({
       {!compact && (
         <CommittedDate dossierId={dossierId} canEdit={mayEdit} onChanged={reloadChain} reloadKey={reloadKey} />
       )}
-      {breaching && (
-        <Callout tone="bad" title={tr("Forecast to miss the committed date")}>
-          {tr("The stages left do not fit before the date promised to the client, even at their shortest. The promise itself has not moved.")}
+      {missed && (
+        <Callout tone="bad" title={tr("The promised date has passed")}>
+          {tv("{{stage}} was promised for {{date}} and is now expected on {{expected}}. The promise has not moved: Change Date records a new one.", {
+            stage: stageName(missed),
+            date: dateFmt(missed.planned_due),
+            expected: dateFmt(missed.forecast_due),
+          })}
         </Callout>
       )}
       {holding && (
@@ -160,7 +165,7 @@ export function MilestoneChain({
           {tr("The milestones after it are at risk until it is done.")}
         </Callout>
       )}
-      {anchor && provisional && !breaching && (
+      {anchor && provisional && !missed && (
         <Callout tone="info" title={tr("These dates are estimates")}>
           {tv("They count from {{stage}}, which has not happened yet. Once it does, the rest of the chain is forecast again from its real date.", {
             stage: stageName(anchor),
@@ -329,7 +334,7 @@ export function MilestoneChain({
         <InsertStageDialog
           dossierId={dossierId}
           after={open.milestone}
-          codes={rows.map((r) => r.code)}
+          chain={rows}
           onClose={() => setOpen(null)}
           onDone={reload}
         />

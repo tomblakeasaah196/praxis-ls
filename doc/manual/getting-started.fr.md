@@ -169,7 +169,7 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 La recherche trouve les pages, les onglets, les fiches (clients, dossiers, factures) et les actions, par
 exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous pouvez ouvrir.
 
-![Rechercher des factures](shot:gs-search)
+![Rechercher les congés](shot:gs-search)
 
 1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `Ctrl+K` (`⌘K` sur Mac).
 2. Tapez quelques mots : le nom d'une page, le nom d'un client, un numéro de dossier. Les résultats sont
@@ -269,7 +269,7 @@ Si quelqu'un d'autre a besoin de l'appareil, appuyez sur **Not you?** (« Ce n'e
 Cet appareil vous reconnaît toujours après la déconnexion, et une clé d'accès ajoutée y reste. Pour retirer
 une clé d'accès d'un appareil, supprimez-la dans [My Workspace · My Security](/workspace/my-security).
 
-[Vidéo : se déconnecter](video:p1-first-steps@08:15)
+[Vidéo : se déconnecter](video:p1-first-steps@08:38)
 
 ## Aide {#gs-help screen=/help}
 
@@ -299,7 +299,7 @@ vous lisez une étape et vous la faites en même temps.
    de l'aide pour prévenir l'équipe Praxis, avec une capture d'écran
    ([Signaler un problème](#sf-report)).
 
-Quand Praxis AI est activé dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
+Quand l'IA Praxis est activée dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
 Tapez une question et appuyez sur **Ask**, ou sur `Enter` : la réponse, **Answer** (« Réponse »), tient en
 quelques phrases tirées du guide et des vidéos que vous pouvez ouvrir. Chaque phrase porte les numéros des
 sources sur lesquelles elle s'appuie, listées en dessous. Appuyez sur une source pour ouvrir l'étape ou le moment

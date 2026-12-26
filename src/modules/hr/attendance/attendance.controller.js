@@ -4,6 +4,7 @@ const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./attendance.service");
+const bonus = require("./attendance.bonus");
 const reconcile = require("./attendance.reconcile");
 const weekly = require("./attendance.weekly");
 const geoapify = require("../../../services/geoapify.service");
@@ -162,6 +163,12 @@ module.exports = {
   clockRules: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clockRules(c)) })),
   setClockRules: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setClockRules(c, { away: req.body.away, device: req.body.device, actor: actor(req) })) })),
+  // The attendance bonus (PPL-04): its rule, the month's list, and HR's ticks.
+  bonusRule: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => bonus.rule(c)) })),
+  setBonusRule: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => bonus.setRule(c, { ...req.body, actor: actor(req) })) })),
+  bonusMonth: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => bonus.month(c, { month: req.validatedQuery.month, actor: actor(req) })) })),
+  confirmBonus: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => bonus.confirm(c, { ...req.body, actor: actor(req) })) })),
+  withdrawBonus: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => bonus.withdraw(c, { ...req.body, actor: actor(req) })) })),
   undoClockOut: asyncHandler(async (req, res) =>
     res.json({ data: await clockDb(req, (c) => service.undoClockOut(c, { actor: actor(req) })) })),
   reopen: asyncHandler(async (req, res) =>

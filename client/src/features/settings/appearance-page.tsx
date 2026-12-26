@@ -18,7 +18,7 @@
  */
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { num } from "@/lib/format";
 import * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
@@ -335,7 +335,7 @@ export function AppearancePage() {
               {COLORS.map(({ key, label, fallback, about }) => (
                 <ColorRow
                   key={key}
-                  label={tr(label)}
+                  label={trc(label, "feminine")}
                   about={about ? tr(about) : undefined}
                   value={form.colors[key]}
                   placeholder={fallback}

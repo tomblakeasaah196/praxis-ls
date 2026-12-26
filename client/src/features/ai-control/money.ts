@@ -1,8 +1,8 @@
-import { currentLocale } from "@/lib/i18n";
+import { currentLocale, screenLang } from "@/lib/i18n";
 
 /**
  * An amount in CFA, the way the owner reads it: whole francs, grouped, and the
- * word CFA. Below 100 a question can cost a few francs and change, so the
+ * word CFA (« FCFA » in French). Below 100 a question can cost a few francs and change, so the
  * cents stay there and only there, where they are the whole figure.
  *
  * Shared by AI Control and the Control Overview's AI spend card, so the two
@@ -16,5 +16,5 @@ export function cfa(value: unknown): string {
   return `${n.toLocaleString(currentLocale(), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  })} CFA`;
+  })} ${screenLang() === "fr" ? "FCFA" : "CFA"}`;
 }

@@ -331,7 +331,6 @@
  "client/src/features/finance/statements.tsx": [
   "Bilan",
   "Cancel",
-  "Cash Flow",
   "Close",
   "Close period",
   "Closing locks the period — no further entries can post to it… #86d22d3c",
@@ -377,7 +376,6 @@
   "Submit",
   "Submit declaration",
   "TVA Return",
-  "Tax center",
   "Use YYYY or YYYY-MM",
   "YYYY or YYYY-MM",
   "You don't have permission to view declarations.",
@@ -1627,9 +1625,6 @@
  "packages/shared/schemas/search.js": [
   "Record types are comma-separated keys."
  ],
- "packages/shared/schemas/site-settings.js": [
-  "Must be an https link on the {{platform}} domain."
- ],
  "packages/shared/schemas/supplier-master.js": [
   "Supplier name"
  ],
@@ -1740,6 +1735,7 @@
   "This quotation has already been answered",
   "This quotation is already approved. Send it to the client.",
   "This quotation is already waiting for approval",
+  "This quotation is in {{currency}} and invoices are in XAF. C… #14c9765f",
   "This quotation is not waiting for approval",
   "This quotation is priced at or below what it costs us. Say w… #dc2b5592",
   "belongs to another client",
@@ -1865,6 +1861,7 @@
  ],
  "src/modules/finance/debt/debt.rules.js": [
   "a repayment must be > 0",
+  "principal must be > 0",
   "repayment parts must be >= 0"
  ],
  "src/modules/finance/debt/debt.service.js": [
@@ -2742,6 +2739,7 @@
   "Rejected in the approval chain",
   "Say why this transfer is rejected",
   "The {{end}} account was not found",
+  "There is no {{c}} rate for {{date}}. Add it in Master Data ›… #72d1385b",
   "This transfer is cancelled",
   "You raised this transfer, so someone else must approve it.",
   "{{label}} has no ledger account. Set one in Master Data first."
@@ -2799,6 +2797,7 @@
   "a line amount must be > 0",
   "at least one line is required",
   "context must be 'sale' or 'purchase'",
+  "débours line needs a credit account (e.g. 4731)",
   "purchase line needs an expense account (6xx)",
   "service line needs a revenue account (706/707)",
   "taxed line needs an output-VAT account (4432)",

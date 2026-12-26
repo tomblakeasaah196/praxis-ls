@@ -662,7 +662,7 @@ export function TreasuryDossier({
         // Said here and not left to the split pane: the dossier is also a page.
         record={{ kind: tr("Treasury account"), name: label }}
         className="mb-3"
-        tabs={TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t] ?? t) }))}
+        tabs={TABS.map((t) => ({ value: t, label: trc(TAB_LABEL[t] ?? t, "account") }))}
       />
 
       {tab === "Overview" && (
@@ -1159,7 +1159,7 @@ export function TreasuryDossier({
 
       {tab === "Timeline" && (
         <Section
-          title={tr("Timeline")}
+          title={trc("Timeline", "account")}
           description={tr("Every change to this account, from the audit ledger.")}
         >
           <MiniTable

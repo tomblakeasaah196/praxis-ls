@@ -8,7 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -250,9 +250,9 @@ function LocationKpiDrill({
       <KpiDetailsModal
         open
         onClose={onClose}
-        title={`${tr("Equipment")} · ${label}`}
+        title={`${trc("Equipment", "warehouse")} · ${label}`}
         description="Handling equipment parked at this location. Click a row to find it on the equipment board."
-        headers={[{ label: tr("Equipment") }, { label: tr("Status") }]}
+        headers={[{ label: trc("Equipment", "warehouse") }, { label: tr("Status") }]}
         rows={(equipment.rows || []).map((e): KpiDetailRow => ({
           id: e.wms_equipment_id,
           href: `/wms/equipment?focus=${encodeURIComponent(e.wms_equipment_id)}`,
@@ -425,7 +425,7 @@ function LocationDetail({ location }: { location: api.WarehouseLocation }) {
           onClick={held.Inventory ? () => setDrill("on_hand") : undefined}
         />
         <KpiTile
-          label={tr("Equipment")}
+          label={trc("Equipment", "warehouse")}
           value={figure(stats?.equipment)}
           onClick={held.Equipment ? () => setDrill("equipment") : undefined}
         />
@@ -505,7 +505,7 @@ function LocationDetail({ location }: { location: api.WarehouseLocation }) {
               empty={(equip.rows || []).length === 0}
               head={
                 <>
-                  <Th>{tr("Equipment")}</Th>
+                  <Th>{trc("Equipment", "warehouse")}</Th>
                   <Th>{tr("Status")}</Th>
                 </>
               }

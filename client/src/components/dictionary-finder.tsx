@@ -52,7 +52,7 @@ import { cn } from "@/lib/cn";
 import { EquipmentStep, type EquipmentPick } from "@/components/equipment-step";
 import { SiblingGuard, SiblingQuestion } from "@/components/sibling-question";
 import { groupLabel } from "@/lib/dictionary-sibling";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import {
   searchDict,
@@ -400,7 +400,7 @@ export function DictionaryFinder({
                           {grouped ? (
                             <Pill tone="warn">{tr("Billed or own cost")}</Pill>
                           ) : (
-                            <Pill tone={badge.tone}>{tr(badge.label)}</Pill>
+                            <Pill tone={badge.tone}>{trc(badge.label, "line")}</Pill>
                           )}
                         </span>
                         {h.description && (

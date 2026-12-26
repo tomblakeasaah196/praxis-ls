@@ -24,6 +24,10 @@ const DASH_RE = /—|--/;
  * pattern is built from parts so this file is not itself a match for a repository-wide search.
  */
 const PARTNER_RE = new RegExp(["smart", "\\s?ls"].join(""), "i");
+/** What names a tab in an address (client/src/lib/use-url-tab.ts). A cue's route may carry these, and nothing else. */
+const TAB_PARAMS = Object.freeze(["tab", "view"]);
+/** A cue's route without its tab: the screen, as `routes` lists it. */
+const screenOf = (route) => String(route).split(/[?#]/)[0];
 /** Half a second: how far an uploaded MP4's length may differ from its manifest (§7.1). */
 const LENGTH_TOLERANCE = 0.5;
 
@@ -101,7 +105,7 @@ function checkManifest(m, { routeExists } = {}) {
 
   const routes = Array.isArray(m.routes) ? m.routes : null;
   if (!routes) problems.push("routes is a list.");
-  else for (const r of routes) if (typeof r !== "string" || !r.startsWith("/")) problems.push(`routes holds "${r}", which is not a route.`);
+  else for (const r of routes) if (typeof r !== "string" || !r.startsWith("/") || r.includes("?")) problems.push(`routes holds "${r}", which is not a route.`);
   if (routes && !routes.length && m.audience !== "all") problems.push('A video with no routes must say audience "all", or no reader would ever see it.');
 
   const chapters = Array.isArray(m.chapters) ? m.chapters : null;
@@ -139,10 +143,24 @@ function checkManifest(m, { routeExists } = {}) {
       if (!Number.isInteger(c.chapter) || !chapter) problems.push(`${where}.chapter names no chapter.`);
       else if (isTime(c.start) && (c.start < chapter.start - 0.05 || c.start >= chapter.end)) problems.push(`${where} is not inside chapter ${c.chapter}.`);
       if (c.route !== null && (typeof c.route !== "string" || !c.route.startsWith("/"))) problems.push(`${where}.route is a route or null.`);
-      if (typeof c.route === "string") named.add(c.route);
+      if (typeof c.route === "string") {
+        named.add(screenOf(c.route));
+        const query = [...new URLSearchParams(c.route.split("?")[1] || "").keys()];
+        if (query.some((k) => !TAB_PARAMS.includes(k))) problems.push(`${where}.route carries more than its tab (${TAB_PARAMS.join(", ")}).`);
+      }
     });
     if (routes) for (const r of named) if (!routes.includes(r)) problems.push(`routes misses "${r}", which a cue is spoken over.`);
   }
+
+  // `offer`: the pages a line is also shown on, though it was filmed elsewhere (moments.js). It opens nothing: who
+  // may see the video is still `routes` and `audience`.
+  const offered = (cues || []).flatMap((c, i) => {
+    if (!c || c.offer === undefined) return [];
+    const sound = Array.isArray(c.offer) && c.offer.length > 0 && c.offer.every((r) => typeof r === "string" && r.startsWith("/") && !r.includes("?"));
+    if (!sound) problems.push(`cues[${i}].offer is a list of routes, without a tab.`);
+    return sound ? c.offer : [];
+  });
+  if (routeExists) for (const r of offered) if (!routeExists(r)) problems.push(`The offered route "${r}" is not in the screen registry.`);
 
   if (routeExists && routes) for (const r of routes) if (typeof r === "string" && !routeExists(r)) problems.push(`The route "${r}" is not in the screen registry.`);
 
@@ -192,6 +210,8 @@ module.exports = {
   LENGTH_TOLERANCE,
   checkManifest,
   parseManifest,
+  screenOf,
+  TAB_PARAMS,
   visibleTo,
   chapterAt,
   holdsMoment,

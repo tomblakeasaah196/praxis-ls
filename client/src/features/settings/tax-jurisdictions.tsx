@@ -1267,7 +1267,7 @@ function JurisdictionDossier({ id }: { id: string }) {
               </h3>
               {/* One vocabulary with the list's pill (TX-09). */}
               <Pill tone={(active ? "ok" : "mute") as Tone}>
-                {active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
+                {active ? tr("Active") : tr("Inactive")}
               </Pill>
               <Pill tone="mute">{String(j.country_code ?? "")}</Pill>
               <Pill tone="blue">{currency}</Pill>
@@ -1629,7 +1629,7 @@ export function TaxJurisdictionsPage() {
                         </span>
                       </span>
                       <Pill tone={active ? "ok" : "mute"}>
-                        {active ? trc("Active", "feminine") : trc("Inactive", "feminine")}
+                        {active ? tr("Active") : tr("Inactive")}
                       </Pill>
                     </IndexRow>
                   );

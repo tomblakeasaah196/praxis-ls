@@ -11,7 +11,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 module.exports = recordProvider({
   type: "dictionary_item",
   module: "MOD-05",
-  label: { en: "Dictionary lines", fr: "Lignes du dictionnaire" },
+  label: { en: "Dictionary lines", fr: "Lignes du catalogue" },
   route: "/master/financial-dictionary",
   from: "dictionary_item di",
   columns: ["di.code", "di.label_en", "di.label_fr"],

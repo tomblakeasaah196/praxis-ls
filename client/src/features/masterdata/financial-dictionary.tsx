@@ -198,7 +198,7 @@ export function FinancialDictionaryPage() {
           label={tr("Direction filter")}
           value={dir}
           onChange={setDir}
-          options={DIR_FILTER.map((o) => ({ ...o, label: tr(o.label) }))}
+          options={DIR_FILTER.map((o) => ({ ...o, label: trc(o.label, "line") }))}
         />
         <Checkbox
           checked={showInactive}
@@ -561,7 +561,7 @@ function DictDossier({
         className="mb-4"
         tabs={TABS.map((t) => ({
           value: t,
-          label: tr(TAB_LABEL[t]),
+          label: trc(TAB_LABEL[t], "line"),
           // Only "Service tiers" carries a count, and only when it has one.
           count: t === "Service tiers" ? d.service_tiers.length : undefined,
         }))}

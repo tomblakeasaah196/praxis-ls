@@ -59,6 +59,8 @@ usersRouter.patch("/:id", requirePermission(MODULE, "edit"), validator.update, c
 usersRouter.get("/:id/access", requirePermission(MODULE, "view"), controller.getAccess);
 usersRouter.put("/:id/extras", requirePermission(MODULE, "approve"), accessValidator.extras, controller.setExtras);
 usersRouter.post("/:id/copy-access", requirePermission(MODULE, "approve"), accessValidator.copy, controller.copyAccess);
+// A work email HR changed becomes the sign-in email here, and only here (PPL-02).
+usersRouter.post("/:id/work-email", requirePermission(MODULE, "edit"), validator.workEmail, controller.decideWorkEmail);
 usersRouter.post("/:id/password", requirePermission(MODULE, "edit"), validator.password, controller.setPassword);
 usersRouter.post("/:id/status", requirePermission(MODULE, "edit"), validator.status, controller.setStatus);
 // D6 (owner, 15/12/2026): Remove is `delete`; Restore is `edit`, like reactivating.

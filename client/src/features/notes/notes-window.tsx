@@ -156,6 +156,12 @@ export default function NotesWindow() {
             const inside = !!at && (panel.current?.contains(at) || at === document.body);
             // Esc in the page belongs to the page; in a search with words it clears them.
             if (!inside || e.isComposing || (at instanceof HTMLInputElement && at.type === "search" && at.value)) e.preventDefault();
+            // It closes My Notes and nothing else: the Meeting View and the full-screen map
+            // listen for Esc on the document, and left with it (PPL-10).
+            else e.stopImmediatePropagation();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") e.stopPropagation();
           }}
           onPointerUp={settle}
           style={compact ? undefined : { left: box.x, top: box.y, width: box.w, height: box.h }}

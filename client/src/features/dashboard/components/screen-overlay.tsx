@@ -29,6 +29,12 @@
  * BEHIND the title bar still paints its own background under it and the two
  * surfaces fight. Starting below it means there is nothing to resolve.
  *
+ * ── WHERE IT SITS IN THE ORDER ──────────────────────────────────────────────
+ *
+ * `z-[46]`: over the page, its chrome (30 to 40) and the chat drawer (45), under
+ * every window (50). It was 55, so My Notes opened BEHIND the Meeting View and the
+ * room saw nothing happen (PPL-10); a list opened from the map had the same fate.
+ *
  * ── FITTING ────────────────────────────────────────────────────────────────
  *
  * `flex flex-col` with `min-h-0`, and every child that should absorb the leftover
@@ -74,7 +80,7 @@ export function ScreenOverlay({
       // rest, including the rail and the ribbon.
       style={{ top: "var(--titlebar-h)" }}
       className={cn(
-        "fixed bottom-0 left-0 right-0 z-[55] flex min-h-0 flex-col overflow-hidden bg-background",
+        "fixed bottom-0 left-0 right-0 z-[46] flex min-h-0 flex-col overflow-hidden bg-background",
         className,
       )}
     >

@@ -207,7 +207,7 @@ export const StatementsPage = () => (
       },
       { key: "bs", label: "Bilan", path: "/statements/balance-sheet" },
       { key: "gl", label: "Grand Livre", path: "/statements/grand-livre" },
-      { key: "cf", label: "Cash Flow", path: "/statements/cash-flow" },
+      { key: "cf", label: tr("Cash Flow"), path: "/statements/cash-flow" },
       { key: "notes", label: "Notes", path: "/statements/notes" },
       {
         key: "periods",

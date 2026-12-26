@@ -159,7 +159,7 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 Search finds pages, tabs, records such as clients, files and invoices, and actions such as **New
 invoice**. It shows only what you can open.
 
-![Searching for invoices](shot:gs-search)
+![Searching for leave](shot:gs-search)
 
 1. Press **Search** at the top, or press `Ctrl+K` (`⌘K` on a Mac).
 2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
@@ -251,7 +251,7 @@ If someone else needs the device, press **Not you?** to sign in as them.
 This device still recognises you after you sign out, and a passkey you added stays on it. To take a
 passkey off a device, remove it in [My Workspace · My Security](/workspace/my-security).
 
-[Watch: signing out](video:p1-first-steps@08:15)
+[Watch: signing out](video:p1-first-steps@08:38)
 
 ## Help {#gs-help screen=/help}
 
@@ -428,7 +428,7 @@ open: /
 as: serge
 do:
   - press: Control+k
-  - fill: textbox "Search pages, tabs, records and actions" = invoice
+  - fill: textbox "Search pages, tabs, records and actions" = leave
   - wait: 1200
 crop: modal
 sources: client/src/components/command-palette.tsx

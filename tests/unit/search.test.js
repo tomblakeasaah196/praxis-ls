@@ -278,6 +278,19 @@ describe("the providers", () => {
     expect(items[0].type).toBe(p.type);
   });
 
+  it("a paper that waits to be posted never says the total of 0 it holds until then", async () => {
+    const { billTotalSql } = require("../../src/shared/finance/invoice-owed.sql");
+    const read = async (file) => {
+      const c = fakeClient(() => []);
+      await [].concat(require(`../../src/modules/${file}`))[0].search(c, { term: "acme", folded: "acme", limit: 5, fuzzy: false });
+      return c.sql[0].text;
+    };
+    expect(await read("procurement/supplier_invoice/supplier_invoice.search.js")).toContain(`${billTotalSql("si")} AS amount`);
+    for (const paper of ["final_invoice", "credit_note"]) {
+      expect(await read(`finance/${paper}/${paper}.search.js`)).toContain("NULLIF(i.total_ttc, 0) AS amount");
+    }
+  });
+
   it("refuses a provider without a module key", () => {
     expect(() => recordProvider({ type: "x", label: { en: "X", fr: "X" }, route: "/x", from: "x", columns: ["x.a"], select: "1", url: () => "/" })).toThrow(/module/);
   });

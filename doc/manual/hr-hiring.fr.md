@@ -20,7 +20,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 |---|---|---|
 | CEO | Tout sur ces pages | Tout |
 | Human Resources | Tout sur ces pages | Tout : publier un poste, embaucher, terminer une séance, écrire une procédure et créer son PDF, préparer les listes des nouveaux collègues |
-| Super Admin, Management, Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
+| Super Admin, Management (« Comité de direction »), Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
 | Tous les autres rôles | Leurs propres formations seulement, dans **My HR** (« Mon dossier RH ») | Rien ici. On peut montrer un candidat à un collègue pendant 14 jours ([Demander l'avis d'un collègue](#hiring-candidate-note)) |
 
 > **Important:** Pour écrire à un candidat, il faut aussi le droit d'envoyer des e-mails, qui se donne à

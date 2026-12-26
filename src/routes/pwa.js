@@ -48,6 +48,7 @@ const { asyncHandler } = require("../utils/errors");
 const registry = require("../services/tenant/registry.service");
 const storage = require("../services/storage.service");
 const brandingService = require("../modules/branding/branding.service");
+const { readOrganisationLanguage } = require("../shared/notifications/mail/language");
 
 const DEFAULTS = { name: "Praxis LS", primary: "#F5821F" };
 
@@ -150,6 +151,7 @@ async function resolvePwaConfig(req, themeOverride) {
     settings = await registry.withTenantConnection(req.tenant, "live", async (c) => ({
       brand: await brandingService.getBranding(c),
       pwa: await brandingService.getPwa(c),
+      language: await readOrganisationLanguage(c),
     }));
     rememberGood(slug, settings);
   } catch (err) {
@@ -158,14 +160,14 @@ async function resolvePwaConfig(req, themeOverride) {
     settings = LAST_GOOD.get(slug);
     if (!settings) throw new BrandingUnavailable(err);
   }
-  const { brand, pwa } = settings;
+  const { brand, pwa, language } = settings;
   // `brandTheme` rides along so the manifest can resolve the title bar for
   // the theme the page asked for — or the tenant's default when it did not.
   const theme = themeOf(brand.theme);
   return {
     slug,
     brandTheme: theme,
-    ...brandingService.effectivePwa(pwa, { ...brand, name: brand.name || slug, theme }),
+    ...brandingService.effectivePwa(pwa, { ...brand, name: brand.name || slug, theme, language }),
   };
 }
 

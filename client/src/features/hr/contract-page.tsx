@@ -33,7 +33,7 @@
  * after that is an amendment, which is a contract of its own.
  */
 import * as React from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
@@ -70,6 +70,8 @@ import { canRenew, stepQuestion } from "./contract-state";
 import { ContractStatus } from "./contract-status";
 import { DRAFT_FIELD, KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "./contract-vocab";
 import { UploadSigned } from "./contract-upload";
+import { ContractRefusal, missingOf } from "./contract-refusal";
+import { alreadyGone, useContractGone } from "./use-contract-steps";
 import { serverWords } from "@/lib/server-words";
 
 const DOC_TYPE = "EMPLOYMENT_CONTRACT";
@@ -286,6 +288,9 @@ export function ContractPage() {
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  /* The boxes a refused Issue still needs (PPL-18). */
+  const [missing, setMissing] = React.useState<api.ContractWarning[]>([]);
+  const gone = useContractGone();
   const [requestsKey, setRequestsKey] = React.useState(0);
   const [sending, setSending] = React.useState(false);
 
@@ -453,6 +458,25 @@ export function ContractPage() {
     );
   }, []);
 
+  /* Sent here by a refusal in the register: `?field=<key>` opens that box, once. */
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("field");
+  const ready = states.length > 0;
+  React.useEffect(() => {
+    if (!wanted || !ready) return;
+    revealField(wanted);
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.delete("field");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [wanted, ready, revealField, setParams]);
+
+  const asked = React.useMemo(() => new Set(missing.map((m) => m.field)), [missing]);
+
   const clausesWithApplies = React.useMemo(
     () => clauses.map((cl) => (cl.key in applies ? { ...cl, applies: applies[cl.key] } : cl)),
     [clauses, applies],
@@ -463,6 +487,7 @@ export function ContractPage() {
   async function run(name: string, fn: () => Promise<void>) {
     setBusy(name);
     setError(null);
+    setMissing([]);
     try {
       await fn();
     } catch (e) {
@@ -528,7 +553,16 @@ export function ContractPage() {
     if (!(await confirm(stepQuestion("ISSUED", { ...c, effective_on: start })))) return;
     await run("issue", async () => {
       if (!(await saveNow())) return;
-      await api.setContractStatus(contractId, "ISSUED");
+      try {
+        await api.setContractStatus(contractId, "ISSUED");
+      } catch (e) {
+        const boxes = missingOf(e);
+        if (!boxes.length) throw e;
+        setMissing(boxes);
+        const first = boxes.find((b) => b.field)?.field;
+        if (first) revealField(first);
+        return;
+      }
       await reloadAll();
       setTab("signing");
       toast.success(tr("Issued. It can now be signed."));
@@ -578,9 +612,16 @@ export function ContractPage() {
   async function removeDraft() {
     if (!c || !(await confirm(stepQuestion("DELETE", c)))) return;
     await run("delete", async () => {
-      await api.deleteContract(contractId);
+      try {
+        await api.deleteContract(contractId);
+      } catch (e) {
+        // Deleted already (another tab, or a first press whose answer was lost): the page still closes.
+        if (!alreadyGone(e)) throw e;
+      }
       // Nothing is left to save on the way out.
       savedRev.current = revRef.current;
+      // Out of the register before it is shown: it answers from a copy up to 30 seconds old (PPL-17).
+      gone(contractId);
       toast.success(tr("Draft deleted."));
       navigate("/hr/employees?view=contracts", { replace: true });
     });
@@ -740,7 +781,7 @@ export function ContractPage() {
           {more.length > 0 && (
             <DropdownMenu
               trigger={
-                <Button size="sm" variant="outline" icon={null} aria-label={tr("More Actions")}>
+                <Button size="sm" variant="outline" icon={null} disabled={!!busy} aria-label={tr("More Actions")}>
                   <MoreIcon width={16} height={16} />
                 </Button>
               }
@@ -756,6 +797,7 @@ export function ContractPage() {
       </div>
 
       {error && <ErrorState message={error} />}
+      {missing.length > 0 && <ContractRefusal missing={missing} onField={revealField} />}
       {resolveError && <ErrorState message={resolveError} />}
       {saveState === "error" && saveError && (
         <Callout tone="warn" title={tr("The last change was not saved")}>
@@ -832,6 +874,7 @@ export function ContractPage() {
                         change();
                       }}
                       onFocusField={setFocusField}
+                      asked={asked}
                       draftField={editable && can("edit") ? draftField : undefined}
                       drafting={busy === "draft"}
                       onDraft={() => draftField && void draftWithAi(draftField)}

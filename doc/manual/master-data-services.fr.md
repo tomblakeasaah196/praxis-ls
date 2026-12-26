@@ -1,19 +1,19 @@
 ---
 title: Données de base · Vos services, coûts et tarifs
-summary: Les services que vous vendez et leurs chaînes de jalons, le dictionnaire de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, et les tarifs que lit le chiffrage, par transporteur et par type de conteneur.
+summary: Les services que vous vendez et leurs chaînes de jalons, le catalogue de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, et les tarifs que lit le chiffrage, par transporteur et par type de conteneur.
 ---
 
 Trois registres décrivent ce que votre entreprise vend et ce que cela lui coûte. Les **Service Types**
 (« Types de service ») sont les services que vous vendez (fret maritime à l'import, dédouanement,
 entreposage) : chaque dossier d'opérations est ouvert sur l'un d'eux, et chacun porte la chaîne de jalons
-avec laquelle démarre un nouveau dossier. Le **Financial Dictionary** (« Dictionnaire financier ») réunit
+avec laquelle démarre un nouveau dossier. Le **Financial Dictionary** (« Catalogue des frais ») réunit
 chaque montant que vous facturez et chaque coût que vous supportez, chacun avec les règles de
-comptabilisation OHADA qui disent comment il arrive au grand livre. **Expense Rates** (« Taux de frais »)
+comptabilisation OHADA qui disent comment il arrive au grand livre. **Expense Rates** (« Tarifs »)
 contient ce qu'une ligne vous coûte, par transporteur et par type de conteneur : c'est ce que lit une fiche
 de coût.
 
-Les trois s'alimentent mutuellement : un type de service liste les lignes du dictionnaire avec lesquelles il
-est vendu, un devis et un chiffrage choisissent leurs lignes dans le dictionnaire, et le calcul des
+Les trois s'alimentent mutuellement : un type de service liste les lignes du catalogue avec lesquelles il
+est vendu, un devis et un chiffrage choisissent leurs lignes dans le catalogue, et le calcul des
 coûts prend le prix de chaque ligne dans son tarif.
 
 ## Qui peut faire quoi {#mds-access}
@@ -21,13 +21,13 @@ coûts prend le prix de chaque ligne dans son tarif.
 Ce que vous pouvez faire sur ces écrans dépend de votre rôle. Voici les rôles avec lesquels démarre une
 nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Roles](/control/roles).
 
-| Rôle | Types de service | Dictionnaire financier | Taux de frais |
+| Rôle | Types de service | Catalogue des frais | Tarifs |
 |---|---|---|---|
 | Super Admin | Voir, ajouter, modifier, archiver | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
 | Accountant | Voir | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
 | Finance | Voir | Voir, ajouter, modifier | Voir, définir, importer, tenir les transporteurs |
 | Operations | Voir, et publier une chaîne de jalons | Voir | Voir |
-| Sales, Management et les autres rôles | Voir | Voir | Voir |
+| Sales, Management (« Comité de direction ») et les autres rôles | Voir | Voir | Voir |
 | CEO | Tout | Tout | Tout |
 
 Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un
@@ -64,13 +64,13 @@ service **System** (« Système ») livré avec le produit, et son territoire, p
 Import** (« Import international »).
 
 La ligne de préparation indique ce dont dispose un service : une chaîne de jalons active, au moins une ligne
-du dictionnaire, un premier dossier, une première facture définitive. Un service sans chaîne affiche
+du catalogue, un premier dossier, une première facture définitive. Un service sans chaîne affiche
 **No milestone template** (« Aucun modèle de jalons ») à la place, avec **Publish First Template**
 (« Publier le premier modèle ») pour la personne qui peut en publier un. Une fois la chaîne en place, elle
 indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
 
 Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), sa chaîne de jalons,
-les lignes du dictionnaire avec lesquelles il est vendu et ce qu'il a facturé,
+les lignes du catalogue avec lesquelles il est vendu et ce qu'il a facturé,
 dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
 
 Une recherche amène la page sur le premier service trouvé. Un lien vers un service depuis un autre endroit,
@@ -98,7 +98,7 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
 
 3. Appuyez sur **Save** (« Enregistrer »).
 
-Un nouveau service n'a encore ni chaîne de jalons ni lignes du dictionnaire : sa ligne de préparation
+Un nouveau service n'a encore ni chaîne de jalons ni lignes du catalogue : sa ligne de préparation
 indique donc **No milestone template** (« Aucun modèle de jalons »). Donnez-lui les deux avant l'ouverture
 du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Dictionary](#mds-st-dictionary)).
 
@@ -272,22 +272,22 @@ supprimé tant qu'aucun dossier ne l'a utilisé. Les deux demandent d'abord conf
 
 ## L'onglet Dictionary {#mds-st-dictionary screen=/master/service-types?tab=Dictionary}
 
-L'onglet Dictionary liste les lignes du dictionnaire avec lesquelles ce service est vendu : ce sont les
+L'onglet Dictionary liste les lignes du catalogue avec lesquelles ce service est vendu : ce sont les
 lignes qu'un devis ou un chiffrage de ce service propose en premier.
 
 ![Les lignes avec lesquelles un service est vendu](shot:mds-st-dictionary)
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **Code** | Le code de la ligne. Appuyez dessus pour ouvrir la ligne dans le dictionnaire financier |
+| **Code** | Le code de la ligne. Appuyez dessus pour ouvrir la ligne dans le catalogue des frais |
 | **Label** (« Libellé ») | Le nom de la ligne |
-| **Core** (« Essentiel ») | Coché pour une ligne que porte chaque devis de ce service ; décoché pour un supplément |
-| **Category** (« Catégorie »), **Shipping Line** (« Compagnie maritime »), **Default Price** (« Prix par défaut »), **Currency** (« Devise ») | La catégorie de la ligne, son transporteur, son tarif standard et sa devise |
+| **Core** (« Habituel ») | Coché pour une ligne que porte chaque devis de ce service ; décoché pour un supplément |
+| **Category** (« Catégorie »), **Shipping Line** (« Compagnie maritime »), **Default Price** (« Tarif standard »), **Currency** (« Devise ») | La catégorie de la ligne, son transporteur, son tarif standard et sa devise |
 | **State** (« État ») | Si la ligne est active |
 
 {needs="MOD-79 edit"} Pour ajouter une ligne, cherchez-la sous **Add a Line to This Service** (« Ajouter une
 ligne à ce service ») et choisissez-la. Pour en retirer une, appuyez sur **Remove** (« Retirer ») sur sa
-rangée et confirmez : la ligne reste dans le dictionnaire, seul ce service cesse de la proposer.
+rangée et confirmez : la ligne reste dans le catalogue, seul ce service cesse de la proposer.
 
 Les lignes qui s'appliquent à toute opération sont listées sous le tableau, derrière **Also Applicable to
 Any Service** (« Applicable aussi à tout service »), et ne peuvent pas être retirées ici.
@@ -304,39 +304,39 @@ ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun m
 **Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
 devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
 dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
-factures proforma, frais supplémentaires, factures finales, chiffrages et factures
+factures proforma, simulations de charges additionnelles, factures finales, chiffrages et factures
 fournisseurs de ses dossiers, chacun ouvrant son propre écran.
 
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
 
 **Automation** (« Automatisation ») indique ce qui se fait tout seul pour ce service : la chaîne que reçoit
-un nouveau dossier, ce que Praxis AI peut faire avec les types de service, et qui peut les modifier.
+un nouveau dossier, ce que l'IA Praxis peut faire avec les types de service, et qui peut les modifier.
 
-**Assumptions** (« Hypothèses ») contient les hypothèses de planification montrées à un client à côté des
+**Assumptions** (« Réserves sur les délais ») contient les réserves sur les délais, montrées à un client à côté des
 dates prévisionnelles, en français et en anglais. **Website** (« Site web »), quand votre entreprise
 dispose du site web, contient la page publique du service.
 
 [Vidéo : les chiffres commerciaux d'un service](video:mds1-services-costs-rates@02:19)
 
-## Dictionnaire financier {#mds-dictionary screen=/master/financial-dictionary}
+## Catalogue des frais {#mds-dictionary screen=/master/financial-dictionary}
 
-Le dictionnaire financier liste chaque montant que vous facturez et chaque coût que vous supportez, avec la
+Le catalogue des frais liste chaque montant que vous facturez et chaque coût que vous supportez, avec la
 page de la ligne sélectionnée à côté de la liste. Chaque ligne de devis, de chiffrage, de bon de
-commande, de demande de fonds et de facture en provient.
+commande, de demande de décaissement et de facture en provient.
 
-![Le dictionnaire financier et la page d'une ligne](shot:mds-dictionary)
+![Le catalogue des frais et la page d'une ligne](shot:mds-dictionary)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Le champ de recherche | Trouve une ligne par son code ou par son nom dans l'une ou l'autre langue. Il cherche parmi toutes les lignes, pas seulement celles qui sont affichées |
-| **All** (« Tous »), **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »), **Disbursement** (« Débours »), **Asset** (« Immobilisation ») | N'affiche qu'un seul sens |
+| **All** (« Tous »), **Revenue** (« Prestation »), **Expense** (« Dépense »), **Disbursement** (« Débours »), **Asset** (« Actif ») | N'affiche qu'un seul sens |
 | **Show Inactive** (« Afficher les inactives ») | Liste aussi les lignes désactivées, marquées **Inactive** (« Inactif ») |
 | La liste | Toutes les lignes, par code, avec leur sens. Au-delà d'une page de lignes, la pagination se trouve en bas |
-| **New Item** (« Nouvelle ligne ») | Ouvre le formulaire pour ajouter une ligne ([Ajouter une ligne au dictionnaire](#mds-dict-new)) |
-| La roue dentée | Ouvre **Dictionary Settings** (« Paramètres du dictionnaire ») ([Paramètres du dictionnaire](#mds-dict-settings)) |
-| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importer ») ([Importer des lignes du dictionnaire](#mds-dict-import)) |
+| **New Item** (« Nouvelle ligne ») | Ouvre le formulaire pour ajouter une ligne ([Ajouter une ligne au catalogue](#mds-dict-new)) |
+| La roue dentée | Ouvre **Dictionary Settings** (« Paramètres du catalogue ») ([Paramètres du catalogue](#mds-dict-settings)) |
+| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importer ») ([Importer des lignes du catalogue](#mds-dict-import)) |
 
-Le code d'une ligne indique son sens : `#R` pour un produit, `#E` pour une dépense, `#D` pour un débours
+Le code d'une ligne indique son sens : `#R` pour une prestation, `#E` pour une dépense, `#D` pour un débours
 (payé pour le client et refacturé à l'identique) et `#A` pour un actif, par exemple un dépôt qui vous est
 rendu.
 
@@ -346,7 +346,7 @@ Maritime (charge propre)` (`#E`) reçoit la facture du transporteur. Le tarif d'
 défini sur l'une ou l'autre.
 
 La page de la ligne montre ses noms, ses pastilles (sens, **Active** (« Actif ») ou **Inactive**), combien
-de chiffrages, demandes de fonds, factures, bons de commande et tarifs l'utilisent (appuyez sur l'un
+de chiffrages, demandes de décaissement, factures, bons de commande et tarifs l'utilisent (appuyez sur l'un
 d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
 
 | Onglet | Ce qu'il montre |
@@ -355,22 +355,22 @@ d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
 | **Spend** (« Dépenses ») | Ce qui a été dépensé sur cette ligne au cours d'une période ([L'onglet Spend](#mds-dict-spend)) |
 | **Cost & Evolution** (« Coût et évolution ») | Ses tarifs dans le temps, par transporteur |
 | **OHADA Posting** (« Comptabilisation OHADA ») | Ses règles de comptabilisation ([Les règles de comptabilisation](#mds-dict-posting)) |
-| **Service Tiers** (« Niveaux de service ») | Les services avec lesquels elle est vendue, et si elle est essentielle ou un supplément pour chacun |
-| **Compliance** (« Conformité ») | Le justificatif qu'exige un paiement sur cette ligne |
+| **Service Tiers** (« Types de service ») | Les services avec lesquels elle est vendue, et si elle y est habituelle ou en supplément |
+| **Compliance** (« Justificatifs et TVA ») | Le justificatif qu'exige un paiement sur cette ligne |
 
 Sur un téléphone, la liste occupe tout l'écran : appuyez sur une ligne pour ouvrir sa page, puis sur retour
 pour revenir à la liste.
 
-[Vidéo : le dictionnaire financier et la page d'une ligne](video:mds1-services-costs-rates@02:38)
+[Vidéo : le catalogue des frais et la page d'une ligne](video:mds1-services-costs-rates@02:38)
 [Vidéo : la page d'une ligne sur un téléphone](video:mds1-services-costs-rates@05:15)
 
-### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
+### Ajouter une ligne au catalogue {#mds-dict-new needs="MOD-05 create"}
 
 1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics** (« Général »), **Details**
    (« Détails ») et **Review** (« Vérification »).
    ![Le formulaire de nouvelle ligne](shot:mds-dict-new)
-2. Choisissez sa **Direction** (« Nature ») : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
-   **Disbursement** (« Débours ») ou **Asset** (« Immobilisation »). Le code en découle.
+2. Choisissez sa **Direction** (« Nature ») : **Revenue** (« Prestation »), **Expense** (« Dépense »),
+   **Disbursement** (« Débours ») ou **Asset** (« Actif »). Le code en découle.
 3. Remplissez les informations de base :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
@@ -378,10 +378,10 @@ pour revenir à la liste.
    | **Name (FR)** (« Nom (FR) ») | Le nom en français, tel qu'une facture l'imprime | Oui |
    | **Name (EN)** (« Nom (EN) ») | Le nom en anglais | Non |
    | **Category** (« Catégorie ») | Service, débours, frais généraux, actif ou autre | Oui |
-   | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du dictionnaire | Non |
+   | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du catalogue | Non |
    | **Client Heading** (« Rubrique client ») | La rubrique sous laquelle elle est imprimée sur une facture | Non |
    | **Applicability** (« Applicabilité ») | **Service-Scoped** (« Lié à des services ») (proposée avec ses services), **Any Operation** (« Toute opération »), ou **Overhead / Admin** (« Frais généraux / administration ») (jamais sur un dossier) | Oui |
-   | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Essentiel ») quand presque tous les dossiers de ce service en ont besoin. **Apply as Core** (« Appliquer comme essentiel ») en ajoute plusieurs d'un coup : **All Services** (« Tous les services »), **All Sea** (« Tout le maritime »), **All Air** (« Tout l'aérien ») ou **All Land** (« Tout le terrestre », route et rail) | Pour une ligne **Service-Scoped** |
+   | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Habituel ») quand presque tous les dossiers de ce service en ont besoin. **Apply as Core** (« Ajouter aux frais habituels ») en ajoute plusieurs d'un coup : **All Services** (« Tous les services »), **All Sea** (« Tout le maritime »), **All Air** (« Tout l'aérien ») ou **All Land** (« Tout le terrestre », route et rail) | Pour une ligne **Service-Scoped** |
 
 4. Définissez ses règles de comptabilisation sous **OHADA Posting** (« Comptabilisation OHADA »)
    ([Les règles de comptabilisation](#mds-dict-posting)).
@@ -419,8 +419,8 @@ l'enregistrement est refusé et le message indique la ligne à utiliser à la pl
 | Add at least one posting rule. (« Ajoutez au moins une règle de comptabilisation. ») | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. (« Rien ne peut être imputé au compte <code> : c'est un compte de regroupement, ou il n'est pas dans votre plan comptable. Choisissez un de ses sous-comptes. ») | Le compte est un compte de regroupement | Choisissez un compte en dessous |
 | Account <code> belongs to one client or supplier, and this line is used for all of them. Choose the general account: 4111 for clients, 4011 for suppliers. (« Le compte <code> est celui d'un seul client ou fournisseur, alors que cette ligne sert pour tous. Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs. ») | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
-| That client heading is no longer in use. Pick another heading, or leave it empty. (« Cette rubrique client n'est plus utilisée. Choisissez-en une autre, ou laissez le champ vide. ») | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
-| That provider kind is not in your list. Add it in Dictionary Settings first. (« Ce type de prestataire n'est pas dans votre liste. Ajoutez-le d'abord dans “Paramètres du dictionnaire”. ») | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
+| That client heading is no longer in use. Pick another heading, or leave it empty. (« Cette rubrique client n'est plus utilisée. Choisissez-en une autre, ou laissez le champ vide. ») | La rubrique a été retirée dans les paramètres du catalogue | Choisissez une autre rubrique |
+| That provider kind is not in your list. Add it in Dictionary Settings first. (« Ce type de prestataire n'est pas dans votre liste. Ajoutez-le d'abord dans “Paramètres du catalogue”. ») | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du catalogue ») › **Provider Kinds** (« Types de prestataire ») |
 | The line could not be given a code just now. Please save again. (« La ligne n'a pas pu recevoir de code. Enregistrez à nouveau. ») | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** (« Enregistrer les modifications ») |
 
 ### Les règles de comptabilisation {#mds-dict-posting needs="MOD-05 edit"}
@@ -444,7 +444,7 @@ a au plus une règle par contexte.
 
 Le formulaire propose des règles pour une nouvelle ligne à partir de son sens et de sa catégorie, et pour
 une ligne facturable il propose aussi la règle Sale. Vérifiez-les avant d'enregistrer. Une personne qui
-tient le dictionnaire sans le plan comptable choisit quand même ses comptes dans la liste ; **Create
+tient le catalogue sans le plan comptable choisit quand même ses comptes dans la liste ; **Create
 Account** (« Créer le compte ») n'est proposé qu'à la personne qui peut en ajouter un.
 
 > **Tip:** Une facture qui refuse une ligne la nomme : *Line #E002 Bank Charges has no Sale rule, so it
@@ -456,7 +456,7 @@ Account** (« Créer le compte ») n'est proposé qu'à la personne qui peut en 
 
 Spend montre ce qui a été dépensé sur une ligne au cours d'une période, dans votre devise de base : ce qui
 est **Estimated** (« Estimé ») sur les chiffrages, ce qui est **Committed** (« Engagé ») sur les bons
-de commande et les demandes de fonds pas encore comptabilisés, et ce qui est **Actual** (« Réel ») dans le
+de commande et les demandes de décaissement pas encore comptabilisés, et ce qui est **Actual** (« Réel ») dans le
 grand livre.
 
 1. Choisissez la période : **This month** (« Ce mois-ci »), **Quarter** (« Trimestre »), **12 months** (« 12 mois ») ou
@@ -466,28 +466,28 @@ grand livre.
    sous-jacents »).
 
 Vous ne voyez que les documents des écrans que vous pouvez ouvrir : les chiffrages avec Costing, les
-bons de commande avec Procurement, les demandes de fonds avec Cash Requests, les chiffres du grand livre
+bons de commande avec Procurement, les demandes de décaissement avec Cash Requests, les chiffres du grand livre
 avec la visibilité financière. Quand quelque chose est laissé de côté, l'onglet le signale. Un document dans
 une devise sans taux de change à sa date est exclu des totaux et compté à part.
 
-### Importer des lignes du dictionnaire {#mds-dict-import needs="MOD-05 create"}
+### Importer des lignes du catalogue {#mds-dict-import needs="MOD-05 create"}
 
 1. Appuyez sur le ⋮ à côté de la roue dentée, puis sur **Import** (« Importer »).
 2. Appuyez sur **1 · Download Template** (« 1 · Télécharger le modèle ») et remplissez-le, une ligne par
    rangée.
 3. Appuyez sur **2 · Upload Filled Sheet** (« 2 · Importer la feuille remplie ») et choisissez le fichier.
 4. Vérifiez l'aperçu : chaque rangée est valide ou refusée, avec la raison. Un nom déjà présent dans le
-   dictionnaire est signalé, pour que la même feuille ne soit pas importée deux fois.
+   catalogue est signalé, pour que la même feuille ne soit pas importée deux fois.
 5. Appuyez sur **3 · Commit** (« 3 · Valider »), qui compte les rangées valides. **Export Rejected Rows (.xlsx)** (« Exporter les lignes rejetées (.xlsx) ») télécharge les rangées refusées pour que vous les corrigiez.
 
 Seules les 2 000 premières rangées d'une feuille sont lues. La rangée d'exemple du modèle est ignorée. Un
 prix figurant dans la feuille n'est importé que si votre rôle peut définir des tarifs ; sinon les lignes
 sont importées sans lui, et l'aperçu le signale.
 
-### Paramètres du dictionnaire {#mds-dict-settings needs="MOD-05 edit"}
+### Paramètres du catalogue {#mds-dict-settings needs="MOD-05 edit"}
 
-La roue dentée ouvre **Dictionary Settings** (« Paramètres du dictionnaire »), les listes dans lesquelles
-choisissent les formulaires du dictionnaire : **Sub-Categories** (« Sous-catégories »), **Units**
+La roue dentée ouvre **Dictionary Settings** (« Paramètres du catalogue »), les listes dans lesquelles
+choisissent les formulaires du catalogue : **Sub-Categories** (« Sous-catégories »), **Units**
 (« Unités »), **Proof Sources** (« Sources de justificatif »), **Provider Kinds** (« Types de
 prestataire »), **Container Types** (« Types de conteneur »), **Load Modes** (« Modes de chargement »),
 **Document Types** (« Types de documents ») et **Client Headings** (« Rubriques client »). Ajoutez une
@@ -498,9 +498,9 @@ code ne peut pas être modifié.
 et votre propre coût), et **Posting Review** (« Revue des imputations ») liste les lignes dont les règles
 méritent un examen.
 
-## Taux de frais {#mds-rates screen=/master/expense-rates}
+## Tarifs {#mds-rates screen=/master/expense-rates}
 
-Expense Rates contient ce que vous coûte chaque ligne du dictionnaire, par transporteur et par type de
+Expense Rates contient ce que vous coûte chaque ligne du catalogue, par transporteur et par type de
 conteneur. Un chiffrage le lit : pour une ligne, un transporteur et un type de conteneur, il prend
 le tarif le plus récent en vigueur à sa date, et à défaut le tarif standard de la ligne.
 
@@ -508,14 +508,14 @@ le tarif le plus récent en vigueur à sa date, et à défaut le tarif standard 
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Le champ de recherche et les sens | Trouvent une ligne, comme dans le dictionnaire. La pagination de la liste se trouve en bas |
-| **Rate History** (« Historique des tarifs ») | Ouvre la ligne sur l'onglet **Cost & Evolution** (« Coût et évolution ») du dictionnaire |
+| Le champ de recherche et les sens | Trouvent une ligne, comme dans le catalogue. La pagination de la liste se trouve en bas |
+| **Rate History** (« Historique des tarifs ») | Ouvre la ligne sur l'onglet **Cost & Evolution** (« Coût et évolution ») du catalogue |
 | **Standard Rate** (« Tarif standard ») | Le tarif appliqué quand aucun tarif de transporteur ne s'applique |
-| **Sea Carriers** (« Transporteurs maritimes »), **Air Carriers** (« Transporteurs aériens »), **Land** (« Transporteurs terrestres »), **Authorities** (« Autorités »), **Other** (« Autre ») | Une grille par type de transporteur : une rangée par transporteur, une colonne par type de conteneur pour une ligne qui varie selon le type de conteneur |
+| **Sea Carriers** (« Transporteurs maritimes »), **Air Carriers** (« Transporteurs aériens »), **Land** (« Transporteurs terrestres »), **Authorities** (« Douane et port »), **Other** (« Autre ») | Une grille par type de transporteur : une rangée par transporteur, une colonne par type de conteneur pour une ligne qui varie selon le type de conteneur |
 | Une cellule | Le tarif en vigueur, ou **Set** (« Définir ») quand il n'y en a pas. Un tarif prévu pour plus tard s'affiche en dessous, par exemple *From 01 Jan 2027: 1,720,000* |
 | **Apply One Rate to All** (« Appliquer un tarif à tous ») | Définit un même tarif pour plusieurs transporteurs à la fois ([Appliquer un tarif à plusieurs transporteurs](#mds-rate-apply)) |
 | La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Les transporteurs et les autorités que listent les grilles ([Les transporteurs et les autorités](#mds-carriers)) |
-| Le ⋮ | Contient **Import** (« Importer ») ([Importer des taux de frais](#mds-rate-import)) |
+| Le ⋮ | Contient **Import** (« Importer ») ([Importer des tarifs](#mds-rate-import)) |
 
 Une ligne marquée **Varies by Container Type** (« Varie selon le type de conteneur ») a une colonne par type
 de conteneur, après **Any Type** (« Tout type »). Seuls les transporteurs actifs sont listés.
@@ -603,7 +603,7 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 
 [Vidéo : les transporteurs et les autorités](video:mds1-services-costs-rates@05:04)
 
-### Importer des taux de frais {#mds-rate-import needs="MOD-10 create"}
+### Importer des tarifs {#mds-rate-import needs="MOD-10 create"}
 
 1. Appuyez sur le ⋮, puis sur **Import** (« Importer »).
 2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
@@ -645,13 +645,13 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 ```
 
 ```legend mds-st-dictionary
-1: Ouvre la ligne dans le dictionnaire
+1: Ouvre la ligne dans le catalogue
 2: Cesse de la proposer avec ce service
 ```
 
 ```legend mds-st-commercial
 1: Ses devis et ses factures proforma
-2: Ses chiffrages, ses demandes de fonds et ses factures fournisseurs
+2: Ses chiffrages, ses demandes de décaissement et ses factures fournisseurs
 ```
 
 ```legend mds-dictionary

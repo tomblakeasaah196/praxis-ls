@@ -151,14 +151,14 @@ export function TrashPage() {
       key: "_a",
       label: "",
       render: (r) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 whitespace-nowrap">
           {mayRestore(r) && (
             <Button size="sm" variant="outline" loading={busy === r.doc_id} disabled={!!busy} onClick={() => void restore(r)}>
               {tr("Restore")}
             </Button>
           )}
           {canPurge && (
-            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => void deleteForGood(r)}>
+            <Button size="sm" variant="ghost" className="shrink-0" disabled={!!busy} onClick={() => void deleteForGood(r)}>
               {tr("Delete for Good")}
             </Button>
           )}

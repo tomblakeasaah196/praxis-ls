@@ -198,6 +198,7 @@ export function FieldsPanel({
   currency,
   onCurrency,
   onFocusField,
+  asked,
   draftField,
   drafting,
   onDraft,
@@ -214,6 +215,8 @@ export function FieldsPanel({
   currency: string;
   onCurrency: (c: string) => void;
   onFocusField: (key: string | null) => void;
+  /** The boxes a refused Issue still needs (PPL-18): each says so until it is filled. */
+  asked?: ReadonlySet<string | null | undefined>;
   /** The field a model may draft on this kind of contract. */
   draftField?: string;
   drafting: boolean;
@@ -246,6 +249,7 @@ export function FieldsPanel({
             return (
               <div key={def.key} data-field={def.key} className="flex flex-col gap-1.5">
                 <Field
+                  error={canEdit && blank(value) && asked?.has(def.key) ? tr("Fill this in to issue the contract") : undefined}
                   label={
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span>{name}</span>

@@ -287,7 +287,7 @@ function Editor({
         onOpen={() => toggle(q.id)}
         onChange={(next) => setQuestion(q.id, { ...q, ...next, label: next.label || {} })}
         problem={problemOn(q.id)}
-        note={tr(QUESTION_TYPE[q.type])}
+        note={trc(QUESTION_TYPE[q.type], "kind")}
         nameLabel={tr("Question")}
         actions={order(at > 0, at < among.length - 1, move, () => change((d) => ({ ...d, questions: d.questions.filter((x) => x.id !== q.id) })))}
       >
@@ -295,7 +295,7 @@ function Editor({
           <Select value={q.type} onChange={(e) => setQuestion(q.id, asType(q, e.target.value as AccountOpeningQuestionType))}>
             {standard.QUESTION_TYPES.map((t) => (
               <option key={t} value={t}>
-                {tr(QUESTION_TYPE[t])}
+                {trc(QUESTION_TYPE[t], "kind")}
               </option>
             ))}
           </Select>

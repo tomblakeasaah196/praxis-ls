@@ -1,9 +1,9 @@
 ---
 title: Contrôle interne
-summary: Qui travaille dans Praxis et ce que chacun peut faire, qui approuve quoi et dans quel ordre, les alertes de conformité, les personnes extérieures à votre entreprise qui se connectent, la trace de tout ce qui a été fait et ce que coûte Praxis AI.
+summary: Qui travaille dans Praxis et ce que chacun peut faire, qui approuve quoi et dans quel ordre, les alertes de conformité, les personnes extérieures à votre entreprise qui se connectent, la trace de tout ce qui a été fait et ce que coûte l'IA Praxis.
 ---
 
-Control (« Contrôle interne ») est l'endroit où votre entreprise décide qui fait quoi dans Praxis. Neuf onglets, du quotidien à l'occasionnel : ce qui attend une décision (**Approvals**, « Approbations »), qui la prend et dans quel ordre (**Approval Chains**), ce que les contrôles de conformité ont trouvé (**Compliance Flags**, « Alertes de conformité »), les personnes qui se connectent (**Users**, « Utilisateurs ») et ce que chaque métier peut faire (**Roles**, « Rôles »), les personnes extérieures à votre entreprise qui se connectent (**Portal Access**), la trace de tout ce qui a été fait (**Audit Log**) et ce que coûte Praxis AI (**AI Control**, « Budget IA »).
+Control (« Contrôle interne ») est l'endroit où votre entreprise décide qui fait quoi dans Praxis. Neuf onglets, du quotidien à l'occasionnel : ce qui attend une décision (**Approvals**, « Approbations »), qui la prend et dans quel ordre (**Approval Chains**), ce que les contrôles de conformité ont trouvé (**Compliance Flags**, « Alertes de conformité »), les personnes qui se connectent (**Users**, « Utilisateurs ») et ce que chaque métier peut faire (**Roles**, « Rôles »), les personnes extérieures à votre entreprise qui se connectent (**Portal Access**), la trace de tout ce qui a été fait (**Audit Log**) et ce que coûte l'IA Praxis (**AI Control**, « Budget IA »).
 
 La plupart des gens ne voient ici que **Overview** (« Vue d'ensemble ») et **Compliance Flags**. Le reste est pour votre administrateur, votre direction et le CEO.
 
@@ -16,7 +16,7 @@ Voici les rôles avec lesquels démarre une nouvelle entreprise. Votre entrepris
 |---|---|---|
 | CEO | Tous les onglets | Tout. Le CEO a d'office tous les accès : son accès ne peut pas être limité |
 | Super Admin | Tous les onglets | Les circuits d'approbation ; les utilisateurs, leurs rôles (tous sauf CEO) et leur accès aux agences ; le nom des rôles ; l'accès au portail ; les alertes de conformité. Consulte l'Audit Log et AI Control |
-| Management | Tous les onglets sauf l'Audit Log | Rien ici : il consulte |
+| Management (« Comité de direction ») | Tous les onglets sauf l'Audit Log | Rien ici : il consulte |
 | Operations, Sales, Human Resources, Fleet, Procurement, Warehouse | **Overview** et **Compliance Flags** | Les alertes de conformité : importer, demander, dispenser |
 | Finance, Accountant | **Overview** et **Compliance Flags** | Rien ici : il consulte |
 
@@ -40,7 +40,7 @@ Overview compte ce qui demande votre attention, et chaque chiffre ouvre l'onglet
 | **Approvals Waiting** (« Approbations en attente ») | Les demandes qui attendent une décision que vous pouvez prendre ([Approbations](#ctl-approvals)) |
 | **Open Compliance Flags** (« Alertes de conformité ouvertes ») | Les problèmes trouvés par les contrôles de conformité et que personne n'a traités ([Alertes de conformité](#ctl-flags)) |
 | **Documents** | Les documents de votre Library, et combien sont arrivés ce mois-ci |
-| **AI Spend This Month** (« Dépense IA ce mois-ci ») | Ce que Praxis AI a coûté ce mois-ci, et le budget auquel il s'arrête ([AI Control](#ctl-ai)) |
+| **AI Spend This Month** (« Dépense IA ce mois-ci ») | Ce que l'IA Praxis a coûté ce mois-ci, et le budget auquel elle s'arrête ([AI Control](#ctl-ai)) |
 | **Recent Documents** (« Documents récents ») | Les derniers documents classés. Appuyez sur l'un d'eux pour le lire |
 
 Vous voyez les chiffres de ce que vous pouvez ouvrir : une personne qui ne peut pas ouvrir Approvals n'a pas
@@ -57,7 +57,7 @@ n'attend jamais.
 
 La décision est expliquée là où vous la rencontrez : depuis **Awaiting Me** sur votre journée
 ([Lire une alerte ou une approbation](#ws-today-alerts)), sur un client ou un fournisseur
-([Les modifications soumises à approbation](#mdp-approvals)), et quand Praxis AI vous demande de confirmer une
+([Les modifications soumises à approbation](#mdp-approvals)), et quand l'IA Praxis vous demande de confirmer une
 modification ([Confirmer une modification](#ai-confirm)). Cette section décrit la liste elle-même.
 
 ![La liste Approvals](shot:ctl-approvals)
@@ -66,7 +66,7 @@ modification ([Confirmer une modification](#ai-confirm)). Cette section décrit 
 |---|---|
 | **Item** (« Élément ») | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Une facture, une facture fournisseur ou une autre pièce d'argent dit à qui elle se rapporte, son numéro et sa date ; une facture, de client ou de fournisseur, dit aussi son dossier. Une facture n'a pas de numéro avant son approbation : c'est son client qui la désigne. Appuyez dessus pour ouvrir la fiche |
 | **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)) |
-| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« Sur sa fiche ») quand elle se décide sur son propre écran |
+| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« À décider sur la fiche ») quand elle se décide sur son propre écran |
 | **Raised By** (« Demandé par ») | Qui a demandé. **You** (« Vous ») quand c'est vous |
 | **Amount · XAF** (« Montant · XAF ») | Son montant, quand elle en a un |
 | **Waiting Since** (« En attente depuis ») | Quand elle est arrivée |
@@ -152,14 +152,14 @@ choisie lors de l'envoi. Une facture fournisseur rejetée revient dans [Payables
 
    | Champ | Ce qu'il indique | Obligatoire |
    |---|---|---|
-   | **Who Decides** (« Qui décide ») | **The requester's line manager** (« Le responsable hiérarchique du demandeur »), d'après **Reports To** sur sa fiche d'employé, ou un rôle | Oui |
+   | **Who Decides** (« Qui décide ») | **The requester's line manager** (« Responsable du demandeur »), d'après **Reports To** sur sa fiche d'employé, ou un rôle | Oui |
    | **Decision** (« Décision ») | **Approve**, ou **Validate** pour une étape de vérification avant l'approbation | Oui |
    | **More Conditions** (« Autres conditions ») | En ouvre quatre de plus | Non |
-   | **Part of the Company** (« Partie de l'entreprise ») | Seules les personnes de cette agence ou de ce service, ou au-dessus, décident. **Company-wide** (« Toute l'entreprise ») quand il est vide | Non |
+   | **Part of the Company** (« Partie de l'entreprise ») | Seules les personnes de cette agence ou de ce département, ou au-dessus, décident. **Company-wide** (« Toute l'entreprise ») quand il est vide | Non |
    | **Authority Required** (« Habilitation requise ») | Seules les personnes qui ont reçu cette habilitation dans Users décident : **Validating Authority** (« Habilitation de validation ») ou **Signing Authority** (« Habilitation de signature ») | Non |
    | **From Amount (XAF)** et **Up to Amount (XAF)** | L'étape ne s'applique qu'aux demandes dans cette fourchette, par exemple `5 000 000` et plus | Non |
 
-3. Appuyez sur **Add Step** (« Ajouter l'étape ») pour en ajouter une à la fin. Utilisez les flèches pour
+3. Appuyez sur **Add Step** (« Ajouter une étape ») pour en ajouter une à la fin. Utilisez les flèches pour
    déplacer une étape, et la corbeille pour la supprimer.
 4. Sous **What Changed** (« Ce qui a changé »), dites en quelques mots pourquoi, par exemple
    `Finance checks before the CEO`. Cela apparaît dans l'historique du circuit.
@@ -286,6 +286,7 @@ Users liste toutes les personnes qui se connectent à Praxis dans votre entrepri
 |---|---|
 | **Users** (« Utilisateurs »), **Active** (« Actif »), **Suspended / Locked**, **2FA Enrolled** | Combien de personnes, combien peuvent se connecter, combien ne le peuvent pas, et combien utilisent une application d'authentification |
 | **All** (« Tous »), **Active**, **Suspended** (« Suspendu »), **Locked** (« Verrouillé »), **Archived** (« Archivé ») | Des filtres. **Archived** montre les personnes retirées après avoir travaillé ici |
+| **Work Email Changed** (« E-mail professionnel modifié ») | Sa fiche d'employé a un nouvel e-mail professionnel, et la connexion se fait encore avec l'ancien ([Confirmer un nouvel e-mail](#ctl-user-email)) |
 | **Status** (« Statut ») | **Active** se connecte. **Suspended** et **Locked** ne le peuvent pas |
 | **2FA** | **On** quand la personne utilise une application d'authentification |
 | **Last Sign-in** | Sa dernière connexion |
@@ -305,8 +306,8 @@ Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes person
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
-   | **Employee** (« Employé ») | Sa fiche du personnel, s'il en a une. Elle remplit son nom et son e-mail professionnel | Non |
-   | **Full Name** (« Nom complet ») | Tel que ses collègues le connaissent, par exemple *Amina Ndoumbe* | Oui |
+   | **Employee** (« Employé ») | Sa fiche du personnel, s'il en a une. Elle donne son nom, et remplit son e-mail professionnel | Non |
+   | **Full Name** (« Nom complet ») | Tel que ses collègues le connaissent, par exemple *Amina Ndoumbe*. Avec une fiche d'employé, il vient de là | Oui |
    | **Email** (« E-mail ») | Son adresse e-mail professionnelle. Il se connecte avec | Oui |
    | **Username** (« Nom d'utilisateur ») | Un nom court qu'il peut utiliser à la place pour se connecter | Non |
    | **Status** | **Active** | Oui |
@@ -319,6 +320,22 @@ Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes person
 Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace et à rien d'autre.
 
 [Vidéo : ajouter une collègue](video:ctl1-people-and-access@01:27)
+
+### Changer le nom ou l'e-mail d'une personne {#ctl-user-email needs="MOD-67 edit"}
+
+Pour quelqu'un qui a une fiche d'employé, les deux partent de là : changez-les dans
+[People & HR](#people-edit) (« Personnel & RH »). Pour un compte sans fiche d'employé, appuyez sur **Edit** (« Modifier »)
+sur sa ligne et saisissez-les ici.
+
+- Son nom change dans Users et dans la messagerie dès que la fiche d'employé est enregistrée.
+- Son e-mail ne change pas tout seul. C'est l'adresse de connexion, un administrateur la confirme donc :
+
+1. Ouvrez [Control · Users](/control/users). Sa ligne indique **Work Email Changed** (« E-mail
+   professionnel modifié »).
+2. Appuyez sur **Confirm New Email** (« Confirmer le nouvel e-mail ») et lisez les deux adresses.
+3. Appuyez sur **Use the New Email** (« Utiliser le nouvel e-mail ») : la connexion se fait désormais avec
+   lui. Le mot de passe ne change pas, et Praxis écrit aux deux adresses. Ou appuyez sur **Keep the Current
+   Email** (« Garder l'e-mail actuel »), et rien ne change pour la personne.
 
 ### Donner un accès à quelqu'un {#ctl-user-access}
 
@@ -333,8 +350,8 @@ Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace e
 4. {needs="MOD-67 approve"} Sous **Signing Authorities** (« Habilitations de signature »), appuyez sur une
    habilitation pour la donner : **Validating Authority** et **Signing Authority** sont celles que l'étape d'un
    circuit d'approbation peut demander.
-5. {needs="MOD-67 edit"} Sous **Branch Access** (« Accès aux agences »), appuyez sur les agences et les
-   services dont la personne peut voir les fiches. Si aucun n'est sélectionné, elle voit toutes les fiches.
+5. {needs="MOD-67 edit"} Sous **Branch Access** (« Agences et départements »), appuyez sur les agences et les
+   départements dont la personne peut voir les fiches. Si aucun n'est sélectionné, elle voit toutes les fiches.
 6. Sous **Sessions**, voyez où la personne est connectée, et appuyez sur **Sign Out** (« Déconnecter ») pour
    mettre fin à une session.
 
@@ -395,7 +412,8 @@ Seul un CEO modifie l'e-mail, le nom d'utilisateur, la fiche d'employé, le stat
 passe d'un CEO, réinitialise son authentificateur ou lui envoie une invitation. Les autres voient la ligne du
 CEO avec **Access** (« Accès ») seulement.
 
-Quand l'e-mail d'une personne change, Praxis écrit aussi à l'ancienne adresse, pour qu'elle le sache.
+Quand l'e-mail de connexion d'une personne change, Praxis écrit à l'ancienne adresse et à la nouvelle, pour
+qu'elle le sache.
 
 [Vidéo : le compte du directeur général](video:ctl1-people-and-access@07:19)
 
@@ -404,6 +422,9 @@ Quand l'e-mail d'une personne change, Praxis écrit aussi à l'ancienne adresse,
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Only a CEO changes a CEO's email, username, employee link, status or roles. | Vous n'êtes pas CEO | Demandez au CEO |
+| This person's name comes from their employee record. Change it there, in People & HR, and it changes here. | Son nom se change aux RH | Changez-le sur sa fiche d'employé |
+| The work email was changed again, to <email>. Check it and confirm it again. | Les RH l'ont changé pendant votre lecture | Lisez le nouveau, puis confirmez-le |
+| Another login already uses <email>. Change that one first. | Deux personnes ne se connectent pas avec la même adresse | Changez ou retirez l'autre compte |
 | Only a CEO can give the CEO role. | Vous avez donné le rôle CEO | Laissez-le au CEO |
 | You cannot give more than you hold yourself on <module>. | Le rôle ou l'accès donne plus que ce que vous avez | Demandez au CEO |
 | You cannot change your own access. Ask another administrator. | C'est votre propre ligne | Demandez à un autre administrateur |
@@ -545,7 +566,7 @@ l'accès »). Elle peut être invitée à nouveau plus tard.
 
 L'Audit Log est la trace de ce qui a été fait dans Praxis, par qui et quand : un document verrouillé,
 comptabilisé ou contrepassé, un rôle ou l'accès d'une personne modifié, une approbation décidée, un circuit
-modifié, une alerte dispensée, une action de Praxis AI. Personne ne peut le modifier ni en supprimer quoi que ce
+modifié, une alerte dispensée, une action de l'IA Praxis. Personne ne peut le modifier ni en supprimer quoi que ce
 soit, pas même le CEO.
 
 ![L'Audit Log](shot:ctl-audit)
@@ -582,7 +603,7 @@ Une ou deux fois par an, regardez qui a quels rôles, et gardez la trace de cett
    par exemple `Year-End Access Review 2026`, et appuyez sur **Start Review** (« Lancer la revue »). Elle
    relève chaque personne active et ses rôles tels qu'ils sont maintenant.
 2. Appuyez sur la revue. ![Une revue des accès](shot:ctl-audit-review)
-3. Pour chaque personne, appuyez sur **Keep** (« Garder »), **Mark to Remove** (« Marquer à retirer ») ou
+3. Pour chaque personne, appuyez sur **Keep** (« Garder »), **Mark to Remove** (« À retirer ») ou
    **Flag**. Une **Note** accompagne la décision suivante.
 4. Quand tout le monde est décidé, appuyez sur **Complete Review** (« Terminer la revue »).
 
@@ -598,7 +619,7 @@ Une ou deux fois par an, regardez qui a quels rôles, et gardez la trace de cett
 2. Une autre personne l'approuve : la personne qui a supprimé une fiche ne peut pas être celle qui la
    restaure.
 
-[Vidéo : la file de restauration](video:ctl2-decisions-and-the-record@06:24)
+[Vidéo : les éléments supprimés](video:ctl2-decisions-and-the-record@06:24)
 
 #### Messages You May See
 
@@ -609,25 +630,25 @@ Une ou deux fois par an, regardez qui a quels rôles, et gardez la trace de cett
 
 ## Budget IA {#ctl-ai screen=/control/ai}
 
-AI Control montre ce que Praxis AI a coûté à votre entreprise ce mois-ci, face au budget auquel il s'arrête.
+AI Control montre ce que l'IA Praxis a coûté à votre entreprise ce mois-ci, face au budget auquel elle s'arrête.
 
 ![AI Control](shot:ctl-ai)
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Spent This Month** | Ce que Praxis AI a coûté jusqu'ici ce mois-ci, TEST et LIVE ensemble |
+| **Spent This Month** | Ce que l'IA Praxis a coûté jusqu'ici ce mois-ci, TEST et LIVE ensemble |
 | **Monthly Budget** | Où il s'arrête, avec **Warning at 80%**. **No limit** (« Sans limite ») quand aucun budget n'est fixé |
 | **Questions**, **Average per Question** | Combien il a servi, et ce que coûte une question |
 | **Spend per Person** | Qui l'a utilisé, et ce qu'ont coûté ses questions |
 | **Latest Questions** | Les dernières questions, qui les a posées, et ce que chacune a coûté |
 
-À 80 % du budget, l'écran et vos administrateurs sont prévenus. À 100 %, Praxis AI s'arrête pour tout le
+À 80 % du budget, l'écran et vos administrateurs sont prévenus. À 100 %, l'IA Praxis s'arrête pour tout le
 monde jusqu'au 1er du mois suivant ou jusqu'à ce que le budget soit relevé.
 
-Qui peut utiliser Praxis AI est une ligne de chaque rôle ([Modifier ce qu'un rôle peut faire](#ctl-role-access)),
+Qui peut utiliser l'IA Praxis est une ligne de chaque rôle ([Modifier ce qu'un rôle peut faire](#ctl-role-access)),
 pas un réglage d'ici.
 
-[Vidéo : ce qu'a coûté Praxis AI](video:ctl2-decisions-and-the-record@06:32)
+[Vidéo : ce qu'a coûté l'IA Praxis](video:ctl2-decisions-and-the-record@06:32)
 
 ### Fixer le budget mensuel {#ctl-ai-budget needs="MOD-70 approve"}
 
@@ -636,9 +657,9 @@ pas un réglage d'ici.
    laissez-le vide pour ne fixer aucune limite.
 3. Appuyez sur **Save Budget**.
 
-Un budget inférieur à ce qui est déjà dépensé arrête Praxis AI aussitôt : **Stop Praxis AI for this month?**
+Un budget inférieur à ce qui est déjà dépensé arrête l'IA Praxis aussitôt : **Stop Praxis AI for this month?**
 le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter ») confirme. **AI Features**,
-dans la même fenêtre, active ou désactive les suggestions de Praxis AI.
+dans la même fenêtre, active ou désactive les suggestions de l'IA Praxis.
 
 [Vidéo : fixer le budget mensuel](video:ctl2-decisions-and-the-record@06:48)
 
@@ -654,7 +675,7 @@ dans la même fenêtre, active ou désactive les suggestions de Praxis AI.
 ```legend ctl-overview
 1: Les demandes qui attendent une décision
 2: Les problèmes trouvés par les contrôles
-3: Ce que Praxis AI a coûté
+3: Ce que l'IA Praxis a coûté
 4: Les derniers documents classés
 ```
 
@@ -740,7 +761,7 @@ dans la même fenêtre, active ou désactive les suggestions de Praxis AI.
 ```
 
 ```legend ctl-ai
-1: Ce que Praxis AI a coûté
+1: Ce que l'IA Praxis a coûté
 2: Le budget
 3: Qui l'a utilisé
 ```

@@ -6,6 +6,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { URLSearchParams } = require("node:url");
 const m = require("../../packages/shared/guide/manifest");
 
 const good = () => ({
@@ -75,6 +76,28 @@ describe("checkManifest", () => {
     expect(m.checkManifest(h).join(" ")).toMatch(/no reader would ever see it/);
   });
 
+  it("lets a cue name its tab, and nothing else in a query; the routes stay plain screens", () => {
+    const g = good();
+    g.cues[1].route = "/?tab=leave&view=requests";
+    expect(m.checkManifest(g)).toEqual([]);
+    g.cues[1].route = "/?id=5";
+    expect(m.checkManifest(g).join(" ")).toMatch(/carries more than its tab/);
+    const h = good();
+    h.routes = ["/", "/?tab=leave"];
+    expect(m.checkManifest(h).join(" ")).toMatch(/is not a route/);
+  });
+
+  it("lets a cue ask for another page, a plain one the app has", () => {
+    const g = good();
+    g.cues[1].offer = ["/workspace/tasks"];
+    expect(m.checkManifest(g)).toEqual([]);
+    expect(m.checkManifest(g, { routeExists: (r) => r === "/" }).join(" ")).toMatch(/offered route "\/workspace\/tasks" is not in the screen registry/);
+    for (const wrong of ["/workspace/tasks", [], ["/workspace/tasks?tab=x"], ["tasks"]]) {
+      g.cues[1].offer = wrong;
+      expect(m.checkManifest(g).join(" ")).toMatch(/offer is a list of routes/);
+    }
+  });
+
   it("checks routes against the registry when asked", () => {
     expect(m.checkManifest(good(), { routeExists: () => false }).join(" ")).toMatch(/not in the screen registry/);
     expect(m.checkManifest(good(), { routeExists: (r) => r === "/" })).toEqual([]);
@@ -133,5 +156,32 @@ describe("the committed manifests", () => {
     const { manifest, problems } = m.parseManifest(fs.readFileSync(path.join(dir, file), "utf8"), { routeExists: (r) => known.has(r) });
     expect(problems).toEqual([]);
     expect(`${manifest.slug}.json`).toBe(file);
+  });
+
+  it("name only tabs the app has: a tab renamed there would leave its lines behind", () => {
+    const tabs = new Set(registry.tabs.map((t) => t.value));
+    const unknown = files.flatMap((file) => JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")).cues
+      .flatMap((c) => [...new URLSearchParams((c.route || "").split("?")[1] || "").values()])
+      .filter((v) => !tabs.has(v)).map((v) => `${file}: ${v}`));
+    expect(unknown).toEqual([]);
+  });
+
+  it("offers My Notes' line becoming a task second on My Tasks, and the Control Tower its own films", () => {
+    const engine = require("../../packages/shared/guide");
+    const library = engine.buildLibrary(files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))));
+    const on = (route) => engine.momentsForRoute(library, route, { canOpen: () => true, canSeeVideo: () => true });
+    const tasks = on("/workspace/tasks");
+    expect(tasks.map((x) => x.slug)).toEqual(["ws1-your-day", "nt1-my-notes", "ws1-your-day"]);
+    expect(tasks[1].line).toMatch(/Make a Task/);
+    expect(on("/").map((x) => x.slug)).not.toContain("nt1-my-notes");
+  });
+
+  it("offers leave on My HR, Leave", () => {
+    const engine = require("../../packages/shared/guide");
+    const library = engine.buildLibrary(files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))));
+    const found = engine.momentsForRoute(library, "/workspace/my-hr?tab=leave", { canOpen: () => true, canSeeVideo: () => true });
+    expect(found.length).toBeGreaterThan(0);
+    expect(found[0].slug).toBe("ws2-your-hr");
+    for (const f of found) expect(f.route).toMatch(/\?tab=leave/);
   });
 });

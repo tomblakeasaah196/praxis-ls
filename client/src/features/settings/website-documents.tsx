@@ -12,7 +12,7 @@
  *
  * ── THE PRIVACY POLICY IS DRAFTED, NEVER PUBLISHED, BY THE PRODUCT ────────
  *
- * "Draft From Your Companies" writes an English and German draft from the
+ * "Draft From Your Companies" writes an English and French draft from the
  * companies published on the website. A person reads it and presses Publish.
  */
 import * as React from "react";
@@ -385,7 +385,7 @@ export function WebsiteDocumentsPage() {
     if (existing) {
       const ok = await confirm({
         title: tr("Replace the Privacy Policy's Draft?"),
-        body: tr("The English and German drafts are rewritten from your companies as they are recorded now. The published copy is not touched."),
+        body: tr("The English and French drafts are rewritten from your companies as they are recorded now. The published copy is not touched."),
         confirmLabel: tr("Replace Draft"),
       });
       if (!ok) return;
