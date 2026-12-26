@@ -387,17 +387,8 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * every word on it comes from the server and the comparison is made there.
  * Loaded only by somebody opening a printed code. Measured 278.2; two tenths
  * over it.
- *
- * ── 278.4 → 278.6, FOR THE RATE UNDER A QUOTATION IN EUROS (26/12/2026) ──────
- *
- * A client who opens their quotation in the portal reads, under its total, the
- * rate their invoice will be made at. It is one line, 36 bytes of `portal-app`,
- * and its words come from the server. The limit stood nine bytes under it: the
- * other files each move by a byte or two whenever a file they name changes,
- * which is what the two tenths are for. Loaded only behind a login, and first
- * paint kept to its own limit. Measured 278.4; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 278.6;
+const DEFERRED_BUDGET_KB = 278.4;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
