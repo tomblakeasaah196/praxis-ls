@@ -12701,6 +12701,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/summary/later": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/summary/regenerate": {
       "auth": true,
       "rbac": true,
