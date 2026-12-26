@@ -575,6 +575,28 @@ describe("Edit employee: what the form shows and says", () => {
     expect(updateEmployee.mock.calls[0][1].base_salary).toBe(350000);
   });
 
+  it("shows the new base salary on the Pay tab at once (PPL-03)", async () => {
+    const user = userEvent.setup();
+    let base = 300000;
+    updateEmployee.mockImplementation(async (_id: string, body: { base_salary: number }) => {
+      base = body.base_salary;
+      return { ...EMPLOYEE, base_salary: String(base) };
+    });
+    renderScreen(<EmployeeDetail employee={{ ...EMPLOYEE, base_salary: "300000.00" } as api.Employee} onChanged={() => {}} />, {
+      path: "/?tab=Pay",
+      routes: { "/employees/emp-1/pay": () => ({ base_salary: base, currency: "XAF", lines: [], monthly_gross: base }) },
+    });
+    await waitFor(() => expect(screen.getAllByText(/300,000/).length).toBeGreaterThan(1));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const salary = await screen.findByRole("textbox", { name: /Base Salary/ });
+    await user.clear(salary);
+    await user.type(salary, "350000");
+    await user.click(screen.getByRole("button", { name: /Save Changes/ }));
+    // The heading of the record, and the Pay tab's own table.
+    await waitFor(() => expect(screen.getAllByText(/350,000/).length).toBeGreaterThan(1));
+    expect(screen.queryByText(/300,000/)).toBeNull();
+  });
+
   it("offers no pay fields to somebody whose role does not show pay (PEO-29)", async () => {
     openForm({ ...EMPLOYEE, base_salary: null, bank_block: null, pay_hidden: true } as unknown as api.Employee);
     await screen.findByRole("textbox", { name: /Full Name/ });

@@ -206,7 +206,9 @@ au-dessus, et rien sur quoi cliquer par erreur.
 4. Appuyez sur **Auto-Refresh Every 2 Min** (« Actualiser toutes les 2 min ») pour garder l'écran à jour
    pendant toute la réunion, et sur **Pause Auto-Refresh** (« Suspendre l'actualisation ») pour arrêter.
    **Refresh Now** (« Actualiser maintenant ») actualise tout immédiatement.
-5. Appuyez sur **Exit Meeting View** (« Quitter la vue réunion ») ou sur `Esc` pour revenir.
+5. Appuyez sur `Alt+N` pour ouvrir [My Notes](#ws-notes) (« Mes notes ») par-dessus la réunion et noter ce
+   qui se dit. `Esc` dans les notes les ferme, et la réunion reste à l'écran.
+6. Appuyez sur **Exit Meeting View** (« Quitter la vue réunion ») ou sur `Esc` pour revenir.
 
 **Read-Only View** (« Vue en lecture seule ») en bas signifie que rien ne peut être modifié depuis la vue
 réunion.

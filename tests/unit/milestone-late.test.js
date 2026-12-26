@@ -5,7 +5,7 @@
  *
  *   the person in charge hears of each late milestone of their files,
  *   the roles ticked in Also Tell hear of every file's,
- *   the CEO hears only when a promised date can no longer be met.
+ *   the CEO hears only when a promised date has passed.
  */
 
 const mockNotify = jest.fn(async () => ({ notification_id: "n" }));
@@ -150,6 +150,13 @@ describe("a promised date that can no longer be met", () => {
       body: "It was promised for 28 December and is now expected on 4 January 2027. In charge: Ama Koffi.",
     });
     expect(repo.markTold).toHaveBeenCalledWith(client, { stages: ["m-1", "m-9"], releases: [] });
+  });
+
+  test("the stage that holds the file up is said with it, not beside it", async () => {
+    stages = [stage({ milestone_instance_id: "m-4" }), breach({ milestone_instance_id: "m-9", is_target_lock: true, planned_due: "2026-12-23", forecast_due: "2026-12-29" })];
+    await expect(run()).resolves.toEqual({ news: 1, told: 4 });
+    expect(told().ama.body).toBe("It was promised for 23 December and is now expected on 29 December.");
+    expect(repo.markTold).toHaveBeenCalledWith(client, { stages: ["m-9", "m-4"], releases: [] });
   });
 
   test("a forecast already behind us is not given as the day to expect", async () => {

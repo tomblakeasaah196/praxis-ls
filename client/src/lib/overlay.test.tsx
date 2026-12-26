@@ -82,7 +82,6 @@ describe("what floats above windows", () => {
     "app/layout/env-switcher.tsx", // the LIVE / TEST switch, a full screen of its own
     "components/clock-reminder.tsx", // a window
     "components/command-palette.tsx", // a window
-    "features/dashboard/components/screen-overlay.tsx", // a window
     "features/comms/comms-live.tsx", // marked where app.tsx mounts it, with every call it shows
   ];
   const SRC = path.resolve(__dirname, "..");

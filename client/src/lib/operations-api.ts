@@ -1582,7 +1582,7 @@ export const MILESTONE_HEALTH_LABEL: Record<string, string> = {
   DUE: "Due Soon",
   AT_RISK: "At Risk",
   DELAYED: "Late",
-  BREACH_FORECAST: "Will Miss the SLA",
+  BREACH_FORECAST: "Promised Date Missed",
   DONE: "Done",
   BLOCKED: "Blocked",
 };
@@ -1636,8 +1636,8 @@ export const addDossierMilestone = (
     code: string;
     label: string;
     label_en?: string;
+    /** Its share of the time, in percent: the others give it up. An even one when left out. */
     weight?: number;
-    min_duration_hours?: number;
     owner_tier?: OwnerTier;
     is_client_visible?: boolean;
   },

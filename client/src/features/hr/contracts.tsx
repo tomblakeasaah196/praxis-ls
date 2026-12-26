@@ -29,6 +29,7 @@ import { behindLabel, canRenew, endsOn, kindName, takesSignedCopy, type Contract
 import { ContractStatus } from "./contract-status";
 import { NewContractForm } from "./new-contract";
 import { useContractSteps } from "./use-contract-steps";
+import { ContractRefusal, contractBox } from "./contract-refusal";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
@@ -380,6 +381,15 @@ export function ContractsPage() {
       {steps.error && (
         <div className="mb-3">
           <ErrorState message={steps.error} />
+        </div>
+      )}
+      {steps.refusal && (
+        <div className="mb-3">
+          <ContractRefusal
+            missing={steps.refusal.missing}
+            onField={(f) => navigate(contractBox(steps.refusal!.id, f))}
+            onOpen={() => openContract(steps.refusal!.id)}
+          />
         </div>
       )}
       {(q || rows.loading || rows.total > 0) && (

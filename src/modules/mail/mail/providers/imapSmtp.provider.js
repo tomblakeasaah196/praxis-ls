@@ -291,7 +291,9 @@ class ImapSmtpProvider {
     // written to prevent ("550 Sender verify failed"). The envelope names the
     // MAILBOX; the separate credential only says how we were let in.
     const envelopeFrom = bareAddress(c.auth_user || c.email_address || mail.from);
-    const envelope = { from: envelopeFrom, to: [].concat(msg.to || [], msg.cc || []) };
+    // Bcc is a recipient of the envelope and never a header: written into the
+    // message it would tell everybody who was copied in secret.
+    const envelope = { from: envelopeFrom, to: [].concat(msg.to || [], msg.cc || [], msg.bcc || []) };
     await smtp.sendMail({ envelope, raw });
 
     // File a copy into Sent (SMTP won't) — best effort, non-fatal.
