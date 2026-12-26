@@ -36,42 +36,42 @@
   },
   "mds-service-types": {
     "spec": "e2a8850275aad09a",
-    "source": "f8b2ac56f1b6effd",
+    "source": "768edbc3ee92b5f8",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-chain": {
     "spec": "9eaf1d697c5c37b3",
-    "source": "f8b2ac56f1b6effd",
+    "source": "768edbc3ee92b5f8",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-commercial": {
     "spec": "9206a951db7112ed",
-    "source": "f8b2ac56f1b6effd",
+    "source": "768edbc3ee92b5f8",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-dictionary": {
     "spec": "27d4d1df5a8c907b",
-    "source": "f8b2ac56f1b6effd",
+    "source": "768edbc3ee92b5f8",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-late": {
     "spec": "a498d156e6e1bfc5",
-    "source": "f8b2ac56f1b6effd",
+    "source": "768edbc3ee92b5f8",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-milestones": {
     "spec": "6b0b41778a703acf",
-    "source": "f8b2ac56f1b6effd",
+    "source": "768edbc3ee92b5f8",
     "devices": [
       "desktop"
     ]
