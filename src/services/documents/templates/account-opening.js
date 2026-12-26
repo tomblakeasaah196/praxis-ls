@@ -119,7 +119,7 @@ const WORDS = {
   ),
   POWER_OF_ATTORNEY: L(
     "Power of attorney (if the signatory is not the legal representative)",
-    "Justificatif de délégation de pouvoir (si signataire ≠ dirigeant)",
+    "Procuration (si signataire ≠ dirigeant)",
     "Vollmacht (falls abweichend von der gesetzlichen Vertretung)",
   ),
   SEPA_MANDATE: L(

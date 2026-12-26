@@ -546,7 +546,6 @@
   "Set aside"
  ],
  "client/src/features/operations/committed-date-email.ts": [
-  "Apologise briefly for the inconvenience and thank the client… #0446d781",
   "Cordialement,",
   "Do not sign with a name.",
   "It tells the client that the expected delivery date for file ${…} ${…}.",
@@ -2235,7 +2234,6 @@
   "A transit order cannot be issued without: {{missing}}.",
   "A {{from}} transit order is final and cannot be moved to {{to}}.",
   "A {{status}} transit order cannot be edited.",
-  "A {{status}} transit order has been sent to the client; only… #399ebf46",
   "Attach the client-signed copy before recording the declarati… #341e0eb4",
   "Cannot move transit order {{from}} -> {{to}}. From {{from2}}… #02f3ca98",
   "Unknown transit order state \"{{from}}\"",
@@ -2244,7 +2242,6 @@
  "src/modules/operations/transit_order/transit_order.service.js": [
   "\"{{to}}\" is not a transit-order state that can be moved to.",
   "Cargo line {{i}} has no description",
-  "Cargo lines cannot change on a {{status}} transit order.",
   "line {{i}}: a description is required"
  ],
  "src/modules/operations/transit_order/transit_order.validator.js": [
