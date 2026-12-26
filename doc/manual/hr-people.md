@@ -141,6 +141,10 @@ give them one.
 New **Working Hours** count from today: days already settled stay as they are. Somebody with none recorded is
 expected when your company opens.
 
+Their name changes in Users and in chat too. A new **Work Email** does not change how they sign in until
+an administrator confirms it ([Change Someone's Name or Email](#ctl-user-email)): until then their record
+says which address they still sign in with.
+
 If your role does not see salaries, the form says so and leaves pay alone. Change their status with the
 buttons on their record, not here.
 

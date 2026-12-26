@@ -26,6 +26,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Avatar } from "@/components/ui/avatar";
+import { AccessLink } from "@/components/ui/access-link";
 import { useToast } from "@/components/ui/toast";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
@@ -1048,6 +1049,28 @@ export function LiveCopyNotice({ employee }: { employee: api.Employee }) {
   );
 }
 
+/**
+ * A work email changed here is not yet the address they sign in with: an
+ * administrator confirms it on Users (PPL-02). Said on the record, or HR tells
+ * the person to sign in with an address that does not open anything. Logins are
+ * always LIVE, so a record edited in TEST has nothing waiting on Users.
+ */
+function SignInEmailNote({ accounts }: { accounts?: api.EmployeeAccount["accounts"] }) {
+  const waiting = accounts?.find((a) => a.new_work_email);
+  if (!waiting || tokenStore.getEnv() !== "live") return null;
+  return (
+    <div className="mt-3">
+      <Callout
+        tone="info"
+        title={tv("They Still Sign In with {{email}}", { email: waiting.email || "" })}
+        action={<AccessLink to={`/control/users?user=${waiting.user_id}`}>{tr("Open Their Account")}</AccessLink>}
+      >
+        {tr("An administrator confirms the new work email on Users.")}
+      </Callout>
+    </div>
+  );
+}
+
 export function EditEmployeeForm({
   employee,
   onClose,
@@ -2023,6 +2046,7 @@ export function EmployeeDetail({
           </div>
         </div>
         <LiveCopyNotice employee={employee} />
+        <SignInEmailNote accounts={account.data?.accounts} />
         <DepartureNote key={eid} employee={employee} canEdit={canEmployee("edit")} onChanged={lifecycleChanged} onError={setError} />
         {error && (
           <div className="mt-3">
