@@ -99,9 +99,8 @@ async function flagsOn(client, keys) {
  * Resolve the cards a signer may choose from.
  *
  * Returns { cards, default, ceiling, blocked } — `blocked` lists every card that
- * was removed and WHY. The signing page renders blocked cards disabled with the
- * reason rather than hiding them: a counterparty told "you can sign by hand"
- * should see why that option is greyed out, not wonder whether the page broke.
+ * was removed and WHY, for whoever refuses one (`assertAllowed`). No screen
+ * shows them: a way to sign that is not available is hidden (SIG-06).
  */
 /**
  * Plain language for the evidence a card collects. Never the enum: a document
@@ -122,11 +121,8 @@ const ASSURANCE_WORDS = new Map(Object.entries({
 /**
  * Why a card is not on offer, in words.
  *
- * Blocked cards are shown DISABLED rather than hidden: a counterparty told
- * "you can sign this by hand" needs to see why that option is greyed out, not
- * wonder whether the page is broken — and an administrator needs to know
- * whether the switch is theirs to flip or fixed in the product. That is only
- * true if the explanation is in a language they read.
+ * No screen shows a card that is not available (SIG-06); the words travel with
+ * the refusal, for whoever has to find out which switch is off.
  *
  * A Map for the same reason as the words above: `reason` is a string that
  * reaches the client from a server-side branch, and a plain literal resolves

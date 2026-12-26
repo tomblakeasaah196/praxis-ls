@@ -19,7 +19,7 @@ const MAX = 16;
 const KEEP_MS = 10 * 60 * 1000;
 const kept = new Map();
 
-/** What `make` made for this HTML, from a moment ago when it did. */
+/** What `make` made for this HTML (or these bytes), from a moment ago when it did. */
 async function keep(kind, html, make) {
   const key = crypto.createHash("sha256").update(kind).update(html).digest("hex");
   const hit = kept.get(key);
@@ -47,4 +47,7 @@ const renderCached = (html, { signal = null, fieldLinks = false } = {}) =>
 const picturesCached = (html, { signal = null } = {}) =>
   keep("pictures", html, async () => pictures.picturesOf(await renderCached(html, { signal })));
 
-module.exports = { renderCached, picturesCached };
+/** The pictures of a PDF that is already printed, such as the one on file. */
+const picturesOfFile = (pdfBytes) => keep("file", pdfBytes, () => pictures.picturesOf(pdfBytes));
+
+module.exports = { renderCached, picturesCached, picturesOfFile };

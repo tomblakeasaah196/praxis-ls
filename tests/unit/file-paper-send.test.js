@@ -155,6 +155,11 @@ describe("signing online from the email", () => {
     expect(mail.text).toContain("Vérifier et signer");
   });
 
+  test("a paper sent from TEST carries a link that opens in TEST (SIG-04)", async () => {
+    await send({}, { env: "sandbox" });
+    expect(email.send.mock.calls[0][1].html).toContain("/sign/a%20token%2Fwith%2Bsigns?e=sandbox");
+  });
+
   test("replaces the link of an earlier send", async () => {
     signing.list.mockResolvedValueOnce([{ request_id: "r-old", status: "SENT", signed_count: 0, party_count: 1 }, { request_id: "r-dead", status: "VOIDED", signed_count: 0, party_count: 1 }]);
     await send();

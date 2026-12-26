@@ -465,7 +465,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
-| `ISSUER_NOT_SIGNED` | 409 | — |
+| `ISSUER_NOT_SIGNED` | — | — |
 | `ITINERARY_INVALID` | 422 | — |
 | `ITINERARY_LEG_LOCKED` | 422 | — |
 | `ITINERARY_LEG_NOT_FOUND` | 404 | — |
