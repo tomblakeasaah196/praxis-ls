@@ -406,23 +406,6 @@ const publicQuote = z.object({
 
 /* ── the client portal ────────────────────────────────────────────────────── */
 
-/**
- * One end of the route as the portal sends it: a place the client can see by
- * its id, or a worldwide suggestion by the provider's id (portal_places
- * resolves either, and never another client's door).
- */
-const portalPlacePick = z
-  .union([
-    z.object({ geo_place_id: z.string().guid() }).strict(),
-    z.object({
-      provider_place_id: z.string().trim().min(1).max(300),
-      query: z.string().trim().min(1).max(200),
-      country: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(),
-    }).strict(),
-  ])
-  .nullable()
-  .optional();
-
 /** A document the client uploaded first (staged), then named here by id. */
 const portalDocument = z.object({
   doc_id: z.string().guid(),
@@ -433,44 +416,52 @@ const portalDocument = z.object({
 const PORTAL_DOCUMENTS_MAX = 10;
 
 /**
- * A signed-in client's request. `client_id` is never accepted — the grant
- * decides the client. At least ONE document (owner decision Q4): the desk
- * prices from it, and the commercial invoice is the one the wizard asks for.
- */
-/**
- * A place the wizard may leave empty: "" (a cleared field) is ABSENT, never a
- * stored empty string — a port-to-port request names no doors, and "" on the
- * row would read as a door nobody named. The portal validator did this before
- * the shape moved here, and portal-places.test.js holds it.
+ * A place the form may leave empty: "" (a cleared field) is ABSENT, never a
+ * stored empty string, which on the row would read as a place nobody named.
  */
 const portalPlaceText = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
-  z.string().trim().max(200).optional(),
+  z.string().trim().max(255).optional(),
 );
 
+/**
+ * A signed-in client's request: the website's form (POR-01), without the lines
+ * that say who is asking. Strict, so a client, a company, a name, an address or
+ * a corporate entity in the body is refused, not ignored: the sign-in decides
+ * them (portal_quote_form.service). The phone is the one thing a client may
+ * correct for this request.
+ *
+ * `website_service_id` is a service of the form's list, the website's or any
+ * other active one; the service runs the quote engine over the answers. A
+ * tenant with no active service yet has a form that takes the service in words.
+ */
 const portalCreate = z.object({
-  service_type_id: z.string().guid(),
-  hinterland_direction: hinterlandDirection.optional().nullable(),
-  // 200, not 120: a picked address arrives as the provider's formatted line.
-  // Optional here because a STORAGE or a no-movement service has no route —
-  // the service requires both ends for a ROUTE service.
+  website_service_id: z.string().guid().optional(),
+  quote_answers: quoteAnswers.optional(),
+  service_category: z.string().trim().min(1).max(255).optional(),
+  requester_phone: z.string().trim().max(60).optional(),
+  // Optional here because a STORAGE or a no-movement service has no route: the
+  // service requires both ends where the form asked for them.
   origin_location: portalPlaceText,
   destination_location: portalPlaceText,
-  collection_location: portalPlaceText,
   delivery_location: portalPlaceText,
-  origin_place: portalPlacePick,
-  destination_place: portalPlacePick,
-  collection_place: portalPlacePick,
-  delivery_place: portalPlacePick,
+  origin_place: publicPlacePick.optional(),
+  destination_place: publicPlacePick.optional(),
+  delivery_place: publicPlacePick.optional(),
   warehouse_location: portalPlaceText,
   warehouse_duration: z.enum(WAREHOUSE_DURATIONS).optional(),
-  estimated_weight: z.number().nonnegative().optional(),
+  estimated_weight: z.number().nonnegative().max(1e9).optional(),
   ...clientCargo,
-  cargo_description: z.string().max(2000).optional(),
-  // Absent = "Not sure"; the service files it as TBD.
-  incoterm: z.string().trim().max(30).optional(),
-  documents: z.array(portalDocument).min(1, "Add at least one document — a commercial invoice is best.").max(PORTAL_DOCUMENTS_MAX),
-}).strict();
+  project_cargo_flag: z.boolean().optional(),
+  cargo_description: z.string().max(5000).optional(),
+  additional_notes: z.string().max(5000).optional(),
+  // Encouraged, never required, as on the website.
+  documents: z.array(portalDocument).max(PORTAL_DOCUMENTS_MAX).optional(),
+}).strict().superRefine((v, ctx) => {
+  if (!v.website_service_id && !v.service_category) {
+    ctx.addIssue({ code: "custom", path: ["website_service_id"], message: "Choose a service" });
+  }
+});
 
 /** The type a staged or added portal document is uploaded as (multipart field). */
 const portalDocumentUpload = z.object({ document_kind: z.enum(DOCUMENT_KINDS).optional() });

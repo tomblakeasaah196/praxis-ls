@@ -237,7 +237,7 @@ function stubClient({
         rows: file === null ? [] : [{
           dossier_id: DOSSIER, ref: "SLAS-2026-0001", entity_id: "e1", client_id: "c1",
           service_type_id: "st1", service_type_key: "SEA_FREIGHT_IMPORT",
-          service_name_en: "Sea Freight Import", client_name: "FMA Services",
+          service_name_en: "Sea Freight Import", client_name: "Example Services",
           rate_provider_id: "rp-msc", rate_provider_name: "MSC",
           gross_weight: 53266, weight_unit: "kg", package_count: 976, volume_cbm: 120,
           ...file,

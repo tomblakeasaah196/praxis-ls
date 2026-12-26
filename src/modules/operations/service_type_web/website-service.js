@@ -76,29 +76,126 @@ async function descriptorsFor(client, rows) {
 }
 
 /**
- * Run the engine for a website request. Returns `{ service, result }`, or null
- * when the id is not a published, active website service.
+ * What a quote form needs to know about one service: its name, the fields it
+ * asks for (`enquiry_shape`) and the engine's view of it. The website's list and
+ * the client portal's both send exactly this, so the one form they share reads
+ * the same card in both places.
+ *
+ * `row` is publicList-shaped; `quote` is what `descriptorsFor` returned for it.
  */
-async function evaluateFor(client, websiteServiceId, answers) {
+function formCard(row, quote) {
+  const descriptor = quote.descriptors.get(String(row.service_type_id));
+  // Every rule that applies: the generic set, then the service's own (an own
+  // rule wins for its cell). Sent whole so the website needs no code of its own
+  // to assemble them; its first paint has no room.
+  const rules = [
+    ...quote.rules.filter((r) => !r.website_service_id),
+    ...quote.rules.filter((r) => r.website_service_id && String(r.website_service_id) === String(row.service_type_id)),
+  ];
+  const card = serviceScope.modeOf({ transport_mode: row.transport_mode, key: row.service_key });
+  return {
+    service_type_id: row.service_type_id,
+    // The website's name for the service ("Sea Freight") where one is set,
+    // else the service type's own (14640).
+    name_fr: row.web_name_fr || row.name_fr,
+    name_en: row.web_name_en || row.name_en,
+    quote: {
+      card: descriptor.card,
+      // Whether the wizard has questions to put for this service at all (a
+      // direction, the Incoterm, two types to choose between). Decided by the
+      // engine here so the form can lay out its steps before it loads it.
+      asks: !quoteEngine.evaluate(descriptor, {}, rules).complete,
+      members: descriptor.members.map((m) => ({
+        service_type_id: m.id,
+        name_en: m.name_en,
+        name_fr: m.name_fr,
+        flow: m.flow,
+        incoterms: m.incoterms,
+      })),
+      rules,
+    },
+    // The card is the service's own `transport_mode` (14300), which the tenant
+    // corrects in Service types; `mode` is the same fact in the glyph vocabulary
+    // the pages draw with, and the flow comes from its territory.
+    mode: serviceScope.glyphOf(card),
+    card,
+    flow: serviceScope.flowOf(row.territory),
+    // With their names: the website does not import @praxis/shared's list.
+    incoterms: incoterms.describe(row.incoterms || []),
+    // Which fields the form asks for: AUTHORED by the tenant (12774), never
+    // guessed from the mode. ROUTE when absent, the column's own default.
+    enquiry_shape: row.enquiry_shape || "ROUTE",
+  };
+}
+
+/** The headings the services below are listed under, one per card. */
+const CARD_HEADINGS = {
+  SEA: { en: "Sea", fr: "Maritime" },
+  AIR: { en: "Air", fr: "Aérien" },
+  RAIL: { en: "Rail", fr: "Ferroviaire" },
+  ROAD: { en: "Road", fr: "Routier" },
+  STORAGE: { en: "Storage", fr: "Entreposage" },
+  CUSTOMS: { en: "Customs", fr: "Douane" },
+  OTHER: { en: "Other Services", fr: "Autres services" },
+};
+
+/**
+ * The active services no website service quotes for, as groups the quote form
+ * lists after the website's own (POR-01). The website sells what the tenant
+ * markets; a client may need, and is offered, everything it does. Each is a
+ * service of one member: itself.
+ */
+async function unlistedGroups(client) {
+  const rows = await repo.unlistedTypes(client);
+  if (!rows.length) return [];
+  const rules = (await repo.routeRules(client, [])).map(ruleOut);
+  const descriptors = new Map(rows.map((r) => [String(r.service_type_id), descriptorOf(r, [r])]));
+  const cards = rows.map((r) => formCard(r, { descriptors, rules }));
+  return serviceScope.MODES.map((mode) => ({
+    key: `unlisted-${mode}`,
+    name_en: CARD_HEADINGS[mode].en,
+    name_fr: CARD_HEADINGS[mode].fr,
+    icon: null,
+    services: cards.filter((c) => c.card === mode),
+  })).filter((g) => g.services.length);
+}
+
+/**
+ * Run the engine for a website request. Returns `{ service, name, result }`, or
+ * null when the id is not a published, active website service.
+ *
+ * `everyActive` is the client portal's: any other ACTIVE service may be asked
+ * for too, on its own (`unlistedGroups`).
+ */
+async function evaluateFor(client, websiteServiceId, answers, { everyActive = false } = {}) {
   const { rows } = await client.query(
     `SELECT p.service_type_id, p.web_name_en, p.web_name_fr,
-            st.name_en, st.name_fr, st.key AS service_key, st.transport_mode
+            st.name_en, st.name_fr, st.key AS service_key, st.transport_mode, st.enquiry_shape
        FROM service_type_web_profile p
        JOIN service_type st ON st.service_type_id = p.service_type_id
       WHERE p.service_type_id = $1 AND p.is_published = true AND st.is_active = true`,
     [websiteServiceId],
   );
-  const row = rows[0];
+  const listed = rows[0];
+  const row = listed || (everyActive ? await repo.activeType(client, websiteServiceId) : null);
   if (!row) return null;
-  const { descriptors, rules } = await descriptorsFor(client, [row]);
+  const { descriptors, rules } = listed
+    ? await descriptorsFor(client, [row])
+    : {
+      descriptors: new Map([[String(row.service_type_id), descriptorOf(row, [row])]]),
+      rules: (await repo.routeRules(client, [])).map(ruleOut),
+    };
   const service = descriptors.get(String(row.service_type_id));
   const result = quoteEngine.evaluate(service, answers, rulesFor(rules, row.service_type_id));
   return {
     service,
+    /** False for an active service the website does not offer (the portal's). */
+    listed: Boolean(listed),
+    enquiry_shape: row.enquiry_shape || "ROUTE",
     name: row.web_name_en || row.name_en || row.web_name_fr || row.name_fr || "",
     name_fr: row.web_name_fr || row.name_fr || null,
     result,
   };
 }
 
-module.exports = { memberOf, descriptorOf, descriptorsFor, rulesFor, ruleOut, evaluateFor };
+module.exports = { memberOf, descriptorOf, descriptorsFor, rulesFor, ruleOut, formCard, unlistedGroups, evaluateFor };

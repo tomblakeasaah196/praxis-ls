@@ -80,7 +80,9 @@ describe("KpiRow · the phone layout", () => {
     expect(screen.getByTitle("16,700,000 XAF").className).toContain("text-[13px]");
     expect(screen.getByTitle("16,700,000 XAF").className).not.toContain("text-[17px]");
     expect(screen.getByTitle("0").className).toContain("text-[17px]");
-    expect(phoneValueSize("518,500 XAF")).toBe("text-[17px]");
+    expect(phoneValueSize("90,000 XAF")).toBe("text-[17px]");
+    // 107px at 17px on a 375px phone: "512,375 X..." (FIL-09).
+    expect(phoneValueSize("512,375 XAF")).toBe("text-[16px]");
     // The tile inside a record's sheet leaves 114px for the figure, and at 14px
     // "30,993,968 XAF" needs 116: a transit order's amount in XAF lost its end.
     expect(phoneValueSize("47,250.00 EUR")).toBe("text-[14px]");
