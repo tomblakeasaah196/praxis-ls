@@ -222,6 +222,90 @@ describe("changing, resending or removing a person — only through their own cl
   });
 });
 
+describe("correcting a person's address moves their access (POR-04)", () => {
+  const ROW = { portal_access_id: GRANT, client_id: CLIENT, email: "old@acme.cm" };
+  const auth = require("../../src/modules/portal_auth/portal_auth.service");
+  let sent;
+  beforeEach(() => {
+    sent = null;
+    mockRepo = {
+      clientGrant: async () => ROW,
+      liveClientGrantFor: async () => null,
+      updateClientGrant: async (_c, q) => { sent = q; return { ...ROW, email: q.email || ROW.email }; },
+    };
+  });
+
+  it("writes the new address and says which one it left", async () => {
+    const row = await admin.updatePerson(c, { clientId: CLIENT, grantId: GRANT, email: " New@Acme.cm ", actor });
+    expect(sent.email).toBe("new@acme.cm");
+    expect(row).toMatchObject({ email: "new@acme.cm", moved_from: "old@acme.cm" });
+    expect(mockAudits[0]).toMatchObject({ before: { email: "old@acme.cm" }, after: { email: "new@acme.cm" } });
+  });
+
+  it("moves nothing for the same address in capitals, or none", async () => {
+    for (const email of ["OLD@acme.cm", undefined]) {
+      const row = await admin.updatePerson(c, { clientId: CLIENT, grantId: GRANT, email, actor });
+      expect(sent.email).toBeNull();
+      expect(row.moved_from).toBeUndefined();
+    }
+  });
+
+  it("refuses an address that already has access, and changes nothing", async () => {
+    mockRepo.liveClientGrantFor = async () => ({ client_id: OTHER, client_name: "Other SARL" });
+    const e = await rejection(admin.updatePerson(c, { clientId: CLIENT, grantId: GRANT, email: "new@acme.cm", actor }));
+    expect(e.code).toBe("OTHER_COMPANY");
+    expect(e.message).toContain("Other SARL");
+    expect(sent).toBeNull();
+  });
+
+  it("gives the new address a login of its own, and leaves the old one unnamed as it was", async () => {
+    const users = new Map([["old@acme.cm", { portal_user_id: "u-old", email: "old@acme.cm", full_name: "Peter Ndi" }]]);
+    const writes = [];
+    const db = {
+      query: async (sql, p) => {
+        if (/^\s*SELECT \* FROM portal_user WHERE email/.test(sql)) return { rows: users.has(p[0]) ? [users.get(p[0])] : [] };
+        writes.push([sql.trim().split(/\s+/).slice(0, 3).join(" "), p[0], p[2]]);
+        return { rows: [{ portal_user_id: "u-new", email: p[0] }] };
+      },
+    };
+    const out = await auth.loginFor(db, { email: "new@acme.cm", previousEmail: "old@acme.cm" });
+    expect(out).toEqual({ portal_user_id: "u-new", previous_user_id: "u-old" });
+    expect(writes).toEqual([["INSERT INTO portal_user", "new@acme.cm", "Peter Ndi"]]);
+  });
+});
+
+describe("correcting an auditor (POR-04)", () => {
+  const portal = require("../../src/modules/portal/portal.service");
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString();
+  let sent;
+  beforeEach(() => {
+    sent = null;
+    mockRepo = {
+      auditorGrant: async () => ({ portal_access_id: GRANT, subject_email: "old@firm.cm", expires_at: day(30) }),
+      activeFor: async () => null,
+      updateAuditorGrant: async (_c, _id, q) => { sent = q; return { portal_access_id: GRANT, subject_email: q.email || "old@firm.cm" }; },
+    };
+  });
+
+  it("moves the access to the new address", async () => {
+    const row = await portal.updateAuditor(c, { id: GRANT, email: "New@firm.cm", actor });
+    expect(sent).toEqual({ email: "new@firm.cm", expiresAt: null });
+    expect(row.moved_from).toBe("old@firm.cm");
+  });
+
+  it("never lets it end in the past, or doubles another auditor", async () => {
+    expect((await rejection(portal.updateAuditor(c, { id: GRANT, expiresAt: day(-1), actor }))).code).toBe("END_DATE_PAST");
+    mockRepo.activeFor = async () => ({ portal_access_id: "other" });
+    expect((await rejection(portal.updateAuditor(c, { id: GRANT, email: "taken@firm.cm", actor }))).code).toBe("ALREADY_HAS_ACCESS");
+    expect(sent).toBeNull();
+  });
+
+  it("touches only a live auditor's row", async () => {
+    mockRepo.auditorGrant = async () => null;
+    expect((await rejection(portal.updateAuditor(c, { id: GRANT, email: "x@firm.cm", actor }))).status).toBe(404);
+  });
+});
+
 describe("the onboarding checklist every client starts from", () => {
   it("names a new step's key from its wording — accents and punctuation included", () => {
     expect(admin.keyFrom("Customs mandate signed")).toBe("CUSTOMS_MANDATE_SIGNED");

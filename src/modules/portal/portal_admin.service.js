@@ -136,6 +136,23 @@ async function mustOwn(client, clientId, grantId) {
 }
 
 /**
+ * Nobody holds CLIENT access twice. The portal resolves one company per login,
+ * so the refusal says whether they are on this client already, or on which one.
+ */
+async function mustBeFree(client, { clientId, email }) {
+  const existing = await repo.liveClientGrantFor(client, email);
+  if (!existing) return;
+  if (existing.client_id === clientId) {
+    throw new AppError("ALREADY_HAS_ACCESS", "This person already has access to this client's portal", 409);
+  }
+  throw new AppError(
+    "OTHER_COMPANY",
+    `This person already has portal access for ${existing.client_name || "another client"}. Remove it there first.`,
+    409,
+  );
+}
+
+/**
  * Staff give someone at a client access to that client's portal. The scope and
  * the admin flag fall back to the tenant's invite defaults.
  *
@@ -148,17 +165,7 @@ async function addPerson(client, { clientId, email, accessScope, isClientAdmin, 
   const normalized = normEmail(email);
   if (!normalized) throw new AppError("EMAIL_REQUIRED", "Enter their email address", 422);
   if (accessScope && !SCOPES.includes(accessScope)) throw new AppError("BAD_SCOPE", "Choose what they can see", 422);
-  const existing = await repo.liveClientGrantFor(client, normalized);
-  if (existing && existing.client_id === clientId) {
-    throw new AppError("ALREADY_HAS_ACCESS", "This person already has access to this client's portal", 409);
-  }
-  if (existing) {
-    throw new AppError(
-      "OTHER_COMPANY",
-      `This person already has portal access for ${existing.client_name || "another client"}. Remove it there first.`,
-      409,
-    );
-  }
+  await mustBeFree(client, { clientId, email: normalized });
   const defaults = await inviteDefaults(client);
   const admin = resolveClientAdmin({
     explicit: typeof isClientAdmin === "boolean" ? isClientAdmin : null,
@@ -176,18 +183,30 @@ async function addPerson(client, { clientId, email, accessScope, isClientAdmin, 
   return repo.clientGrant(client, clientId, inserted.portal_access_id);
 }
 
-async function updatePerson(client, { clientId, grantId, accessScope, isClientAdmin, expiresAt, actor = {} }) {
+/**
+ * Staff change one person's access. A corrected address MOVES the access: every
+ * portal request is checked against the address on the grant, so the old one is
+ * out at once, and `moved_from` tells the controller to give the new one its
+ * login and its invitation (POR-04).
+ */
+async function updatePerson(client, { clientId, grantId, email, accessScope, isClientAdmin, expiresAt, actor = {} }) {
   if (accessScope && !SCOPES.includes(accessScope)) throw new AppError("BAD_SCOPE", "Choose what they can see", 422);
   const before = await mustOwn(client, clientId, grantId);
+  const next = normEmail(email);
+  const moves = Boolean(next) && next !== normEmail(before.email);
+  if (moves) await mustBeFree(client, { clientId, email: next });
   const row = await repo.updateClientGrant(client, {
-    clientId, grantId, scope: accessScope, isAdmin: isClientAdmin,
+    clientId, grantId, email: moves ? next : null, scope: accessScope, isAdmin: isClientAdmin,
     setExpiry: expiresAt !== undefined, expiresAt,
   });
   if (!row) throw new AppError("NOT_FOUND", "This person does not have access to this client's portal", 404);
   const actorId = await resolveActorId(client, actor.user_id);
   await audit(client, { actorUserId: actorId, action: "portal.team_role_changed", moduleKey: events.MODULE, entityRef: "portal_access:" + grantId, before, after: row });
-  return row;
+  return moves ? { ...row, moved_from: normEmail(before.email) } : row;
 }
+
+/** What went with the old address: their language, their notices, and how far they had read. */
+const carryOver = (client, q) => repo.carryPersonOver(client, q);
 
 async function revokePerson(client, { clientId, grantId, actor = {} }) {
   const row = await repo.revokeClientGrant(client, { clientId, grantId });
@@ -205,6 +224,6 @@ const personFor = (client, { clientId, grantId }) => mustOwn(client, clientId, g
 module.exports = {
   inviteDefaults, saveInviteDefaults,
   onboardingTemplate, createOnboardingStep, updateOnboardingStep, moveOnboardingStep,
-  people, languages, addPerson, updatePerson, revokePerson, personFor,
+  people, languages, addPerson, updatePerson, carryOver, revokePerson, personFor,
   keyFrom,
 };

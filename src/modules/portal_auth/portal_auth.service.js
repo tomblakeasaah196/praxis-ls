@@ -517,6 +517,21 @@ async function ensureUser(client, { email, fullName }) {
   return { user, created: false };
 }
 
+/**
+ * The login behind an access staff have just edited (POR-04): made when there is
+ * none, and named as they typed it. When the access moved to a new address, the
+ * new address gets a login of its own under the same name, and never the old
+ * one renamed: whoever holds the old password or a signed-in phone keeps a login
+ * that opens nothing.
+ */
+async function loginFor(client, { email, previousEmail = null, fullName = null }) {
+  const old = previousEmail ? await repo.findByEmail(client, previousEmail) : null;
+  const typed = String(fullName || "").trim();
+  const { user } = await ensureUser(client, { email, fullName: typed || (old && old.full_name) });
+  if (typed) await setFullName(client, { portalUserId: user.portal_user_id, fullName: typed });
+  return { portal_user_id: user.portal_user_id, previous_user_id: (old && old.portal_user_id) || null };
+}
+
 async function inviteUser(client, { email, fullName, ip, origin, tenantName = "your logistics provider" }) {
   const { user, created } = await ensureUser(client, { email, fullName });
   const normalized = String(user.email).toLowerCase();
@@ -597,7 +612,7 @@ const latestInvites = (client, portalUserIds) => repo.latestInvites(client, port
 
 module.exports = {
   login, verifyToken, createUser, setPassword, setStatus, listUsers, usersByEmails, getById, setFullName, namesFor, ensureUser,
-  inviteUser, requestReset, acceptInvite, inviteStatus, latestInvites,
+  inviteUser, loginFor, requestReset, acceptInvite, inviteStatus, latestInvites,
   issueTokens, refresh, logout, listSessions, sessionIsLive, revokeSession, requestCode, verifyCode,
   TRUSTED_SESSION_DAYS,
 };

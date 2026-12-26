@@ -498,7 +498,8 @@ vos clients, à leur portail client, et les auditeurs, à votre Audit Log.
 | **Portal** (« Portail ») | **Client** et quel client, ou **Auditor** (« Auditeur ») |
 | **Sign-In** (« Connexion ») | Sa dernière connexion, **Invitation Sent** (« Invitation envoyée ») ou **No Sign-In Yet** (« Pas encore d'accès ») |
 | **Access Ends** (« Fin de l'accès ») | Le dernier jour où la personne peut se connecter |
-| **Resend Invitation** (« Renvoyer l'invitation ») | Envoie l'invitation à nouveau |
+| **Edit** (« Modifier ») | Son nom, son e-mail et son dernier jour d'accès ; pour un accès client, aussi ce que la personne voit |
+| **Resend Invitation** (« Renvoyer l'invitation ») | Envoie l'invitation à nouveau. S'il manque son nom, il est demandé d'abord |
 | Le ⋮ | **Remove Access** (« Retirer l'accès »), et pour un auditeur **Read Conversations** (« Lire les conversations ») |
 
 Quand le portail client de votre entreprise n'est pas activé, l'écran indique **The client portal is off.**
@@ -529,6 +530,14 @@ dans Smart Comms (« Communications »). **Read Conversations** (« Lire les con
 Le contact voit les dossiers, les factures et les documents de ce client, et rien d'aucun autre client. Le
 responsable du compte peut aussi le faire depuis la page du client.
 
+### Corriger un nom ou un e-mail {#ctl-portal-edit needs="MOD-67 edit"}
+
+1. Appuyez sur **Edit** (« Modifier ») sur sa ligne.
+2. Corrigez le **Name** (« Nom ») ou l'**Email** (« E-mail »).
+3. Appuyez sur **Save** (« Enregistrer »). Avec un nouvel e-mail, le bouton devient **Save and Send
+   Invitation** (« Enregistrer et envoyer l'invitation ») : l'invitation part à la nouvelle adresse, et
+   l'ancienne ne peut plus ouvrir le portail.
+
 Pour arrêter l'accès d'une personne, appuyez sur le ⋮ de sa ligne, puis sur **Remove Access** (« Retirer
 l'accès »). Elle peut être invitée à nouveau plus tard.
 
@@ -539,6 +548,7 @@ l'accès »). Elle peut être invitée à nouveau plus tard.
 | An auditor's access needs an end date. | **Last Day of Access** est vide | Choisissez un jour |
 | The end date has already passed. Choose a later one. | Le jour est passé | Choisissez un jour plus tard |
 | This person already has access to this client's portal | La personne a déjà un accès à ce portail | Appuyez sur **Resend Invitation** sur sa ligne |
+| This person is already an auditor. Edit their own row. | Le nouvel e-mail est celui d'un autre auditeur | Trouvez cette personne dans la liste et appuyez sur **Edit** |
 | Access is given, but the invitation email could not be sent. Use Resend Invitation on their row. | L'e-mail n'est pas parti | Appuyez sur **Resend Invitation** |
 
 ## Journal d'audit {#ctl-audit screen=/control/audit}
@@ -724,7 +734,8 @@ dans la même fenêtre, active ou désactive les suggestions de l'IA Praxis.
 ```legend ctl-portal
 1: Un auditeur, jusqu'à un jour fixé
 2: Les accès clients attendent son activation
-3: Renvoie l'invitation
+3: Son nom, son e-mail et son dernier jour
+4: Renvoie l'invitation
 ```
 
 ```legend ctl-audit
