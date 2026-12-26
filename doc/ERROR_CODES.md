@@ -94,7 +94,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ARCHIVED_RETENTION` | 409 | — |
 | `ASSET_DISPOSED` | 422 | — |
 | `ASSIGNEE_UNAVAILABLE` | 422 | — |
+| `ATTACHMENT_MISSING` | — | — |
 | `ATTACHMENT_TOO_LARGE` | — | — |
+| `ATTACHMENT_UNREADABLE` | 503 | — |
 | `ATTENDANCE_LIVE_ONLY` | — | — |
 | `ATTENDEE_ATTENDED` | 409 | — |
 | `AUDIO_TOO_LARGE` | 413 | — |

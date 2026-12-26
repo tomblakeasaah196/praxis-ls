@@ -49,6 +49,9 @@ const { logger } = require("../../../../config/logger");
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const SELECT = "id,internetMessageId,conversationId,parentFolderId,subject,from,sender,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview";
 const ATTACH_MAX_BYTES = 25 * 1024 * 1024;
+/** Graph takes a file in one request while it is under 3 MB; above, in pieces of less than 4 MB. */
+const ATTACH_DIRECT_MAX = 3 * 1024 * 1024;
+const UPLOAD_PIECE = 10 * 320 * 1024;
 
 /** Asked on every request; see IMMUTABLE IDS above. */
 const IMMUTABLE = 'IdType="ImmutableId"';
@@ -137,13 +140,53 @@ class MicrosoftGraphProvider {
       body: { contentType: msg.bodyHtml ? "HTML" : "Text", content: msg.bodyHtml || msg.bodyText || "" },
       toRecipients: recipients(to),
       ccRecipients: recipients(msg.cc),
+      bccRecipients: recipients(msg.bcc),
     };
+  }
+
+  /** Put one file on a draft: whole when it is small, in pieces when it is not. */
+  async _attach(draftId, file) {
+    const about = {
+      name: file.filename, contentType: file.contentType,
+      isInline: file.contentDisposition === "inline",
+      ...(file.cid ? { contentId: file.cid } : {}),
+    };
+    const size = file.content.length;
+    const path = `/me/messages/${draftId}/attachments`;
+    if (size < ATTACH_DIRECT_MAX) {
+      await this._req("POST", path, {
+        data: { "@odata.type": "#microsoft.graph.fileAttachment", ...about, contentBytes: file.content.toString("base64") },
+      });
+      return;
+    }
+    const session = await this._req("POST", `${path}/createUploadSession`, {
+      data: { AttachmentItem: { attachmentType: "file", size, ...about } },
+    });
+    for (let start = 0; start < size; start += UPLOAD_PIECE) {
+      const piece = file.content.subarray(start, Math.min(start + UPLOAD_PIECE, size));
+      // The address is signed already: Graph asks for no Authorization here.
+      await axios({
+        method: "PUT", url: session.data.uploadUrl, data: piece, maxBodyLength: Infinity,
+        headers: {
+          "Content-Type": "application/octet-stream", "Content-Length": piece.length,
+          "Content-Range": `bytes ${start}-${start + piece.length - 1}/${size}`,
+        },
+      });
+    }
   }
 
   /** Create a draft (so we capture id + conversationId), then send it. */
   async sendEmail(msg) {
     const created = await this._req("POST", "/me/messages", { data: this._draftBody(msg) });
     const { id, conversationId, internetMessageId } = created.data;
+    try {
+      for (const file of msg.attachments || []) await this._attach(id, file);
+    } catch (err) {
+      // Nothing has left. The half-made draft goes, or every retry of the queue
+      // would leave another one in the person's Outlook.
+      await this._req("DELETE", `/me/messages/${id}`).catch(() => { /* @silent:teardown the failure below is what matters */ });
+      throw err;
+    }
     await this._req("POST", `/me/messages/${id}/send`);
     // Exchange assigns the Message-ID on the draft and keeps it on send: the id
     // a recipient's reply names in In-Reply-To (MBX-05).

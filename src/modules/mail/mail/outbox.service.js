@@ -43,6 +43,7 @@ const origin = require("./origin");
 const threading = require("./threading");
 const schedule = require("./schedule");
 const presend = require("./presend");
+const outgoingFiles = require("./outgoing-files");
 const events = require("./mail.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent } = require("../../../shared/events/emit");
@@ -735,6 +736,10 @@ async function flushOne(client, row, deps = {}) {
       }
     }
 
+    // Read before anything is handed over, in TEST too: a message that names a
+    // file never leaves without it (MLB-01, see outgoing-files.js).
+    const files = await outgoingFiles.read(client, p.attachmentIds);
+
     let res;
     if (p.testMode) {
       // Deliberately do not even resolve a provider adapter: SMTP/OAuth
@@ -749,6 +754,7 @@ async function flushOne(client, row, deps = {}) {
           bodyHtml: p.html, bodyText: p.text,
           messageId: p.messageId, headers: p.headers,
           inReplyTo: p.inReplyTo, references: p.references,
+          ...(files.length ? { attachments: files } : {}),
         });
       } catch (err) {
         throw explainSendError ? explainSendError(err, conn) : err;
@@ -767,7 +773,8 @@ async function flushOne(client, row, deps = {}) {
     const kept = p.testMode ? NOT_DELIVERED[await appLanguage(client, row.user_id)] || NOT_DELIVERED.en : null;
     const message = await recordOutbound(client, conn, {
       ...res,
-      to: p.to, cc: p.cc || [],
+      to: p.to, cc: p.cc || [], bcc: p.bcc || [],
+      hasAttachment: files.some((f) => f.contentDisposition !== "inline"),
       subject: p.testMode ? `${kept.tag} ${p.subject || kept.noSubject}` : p.subject,
       html: p.testMode
         ? `<p><strong>${kept.mode}</strong> ${kept.body}</p>${p.html || ""}`
