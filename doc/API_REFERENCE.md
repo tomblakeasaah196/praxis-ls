@@ -2057,7 +2057,6 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/portal/client/onboarding` | — |
 | POST | `/api/tenant/portal/client/payment-proofs` | — |
 | GET | `/api/tenant/portal/client/payment-proofs/:id/file` | — |
-| GET | `/api/tenant/portal/client/places` | — |
 | POST | `/api/tenant/portal/client/push/subscribe` | — |
 | POST | `/api/tenant/portal/client/push/test` | — |
 | POST | `/api/tenant/portal/client/push/unsubscribe` | — |
@@ -2069,14 +2068,13 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/client/quotations/:id/sign` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign/complete` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign/resend` | — |
+| GET | `/api/tenant/portal/client/quote-form` | — |
 | GET | `/api/tenant/portal/client/quote-requests` | — |
 | POST | `/api/tenant/portal/client/quote-requests` | — |
 | GET | `/api/tenant/portal/client/quote-requests/:id` | — |
 | POST | `/api/tenant/portal/client/quote-requests/:id/documents` | — |
 | GET | `/api/tenant/portal/client/quote-requests/:id/documents/:attachmentId` | — |
 | POST | `/api/tenant/portal/client/quote-requests/documents` | — |
-| POST | `/api/tenant/portal/client/quote-requests/fill` | — |
-| GET | `/api/tenant/portal/client/quote-services` | — |
 | GET | `/api/tenant/portal/client/requests` | — |
 | POST | `/api/tenant/portal/client/requests/:id/answer` | — |
 | GET | `/api/tenant/portal/client/requests/:id/file` | — |

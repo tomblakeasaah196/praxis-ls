@@ -142,16 +142,28 @@ describe("who is asking comes from the sign-in, never from the page", () => {
 });
 
 describe("only a client's login reaches it", () => {
-  const gate = (method, path) => {
+  const gate = (method, path, name = "portalAuthCheck") => {
     const layer = router.stack.find((l) => l.route && l.route.path === path && l.route.methods[method]);
-    return layer.route.stack.find((s) => s.handle.name === "portalAuthCheck").handle;
+    return layer.route.stack.find((s) => s.handle.name === name).handle;
   };
-  test.each([
+  const ROUTES = [
     ["get", "/client/quote-form"],
     ["post", "/client/quote-requests"],
     ["post", "/client/quote-requests/documents"],
-  ])("%s %s asks for a CLIENT grant, which an auditor's login does not have", (method, path) => {
+  ];
+  test.each(ROUTES)("%s %s asks for a CLIENT grant, which an auditor's login does not have", (method, path) => {
     expect(gate(method, path).portal).toBe("CLIENT");
+  });
+
+  test.each(ROUTES)("%s %s is for a colleague who sees shipments, as the portal's own menu has it", (method, path) => {
+    const pass = (scope) => {
+      const next = jest.fn();
+      gate(method, path, "portalScopeCheck")({ portal: { scope } }, {}, next);
+      return next.mock.calls.length;
+    };
+    expect(pass("ALL")).toBe(1);
+    expect(pass("OPERATIONS")).toBe(1);
+    expect(() => pass("BILLING")).toThrow(expect.objectContaining({ code: "PORTAL_SCOPE", status: 403 }));
   });
 
   test("the old form's three routes are gone", () => {

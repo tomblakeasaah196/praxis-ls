@@ -73,6 +73,14 @@ export function useWizardDraft<T extends object>(
 
   const clear = React.useCallback(() => {
     setState(initial);
+    // Now, and not only in the effect above: a form that closes as it is sent
+    // (the client portal's) is gone before that effect would run, and the sent
+    // answers would be waiting in the next one.
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // Private mode: nothing was stored.
+    }
     // `initial` is a module-level constant at every call site; listing it would
     // re-create this callback on every render for no gain.
     // eslint-disable-next-line react-hooks/exhaustive-deps
