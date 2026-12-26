@@ -1,16 +1,22 @@
 /**
- * The committed delivery date of a file, and the way to change it.
+ * The delivery date of a file, whether it is a promise, and the way to change it.
  *
  * Owner, 08/12/2026, on the Milestones screen: "can we have access to the date of
  * the delivery first of all, so we edit it?" The date was shown on the SLA stage
  * only as one small grey line among the others, and the one place it could be
  * edited (the file's own form) changed nothing on the chain. This strip leads the
- * chain with the date the client was promised, says what the engine now forecasts
- * when the two disagree, and offers Change Date to whoever may edit milestones.
+ * chain with that date, says what is now expected when the two disagree, and offers
+ * Change Date to whoever may edit milestones.
+ *
+ * ── ESTIMATED OR PROMISED ────────────────────────────────────────────────────
+ *
+ * Owner, 25/12/2026: "No fake promises." Until somebody enters a date, the one here
+ * is worked out from the usual time of the service and says Estimated. The first
+ * one entered makes it Promised, and asks for no reason: nothing has moved yet.
  *
  * ── WHAT CHANGING IT DOES ────────────────────────────────────────────────────
  *
- * A reason is required and takes effect at once: no approval step. The history
+ * A change needs a reason and takes effect at once: no approval step. The history
  * beneath the date keeps the date before, the date after, the reason, who and
  * when. The chain is re-forecast against the NEW date, and the first promise
  * stays on the file as the baseline.
@@ -91,6 +97,9 @@ export function ChangeDateDialog({
   const mayEmail = can("create", "MOD-72");
 
   const current = commitment.committed_date || "";
+  // The first date the client is given moves nothing, whatever the app had worked out.
+  const first = !commitment.is_promised;
+  const oldDate = first ? null : current;
   const ref = commitment.ref;
   const contacts = React.useMemo(() => commitment.client?.contacts ?? [], [commitment.client]);
 
@@ -124,7 +133,7 @@ export function ChangeDateDialog({
   /** One key per dialog: a retry after a failed send must not become a second email. */
   const sendKey = React.useRef(newIdempotencyKey());
 
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date !== current;
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date !== oldDate;
   const sendable = (mailboxes ?? []).filter(canWriteFrom);
   const recipients = parseAddresses(to);
 
@@ -159,7 +168,7 @@ export function ChangeDateDialog({
     async (language: EmailLang) => {
       if (!validDate) return;
       const mine = ++request.current;
-      const move = { ref, oldDate: current, newDate: date };
+      const move = { ref, oldDate, newDate: date };
       const fallback = fixedEmail(language, move);
       setDrafting(true);
       let next = { subject: fallback.subject, body: fallback.body };
@@ -185,7 +194,7 @@ export function ChangeDateDialog({
       setDrafting(false);
       dirty.current = false;
     },
-    [validDate, ref, current, date, note],
+    [validDate, ref, oldDate, date, note],
   );
 
   // Ticking the box, or choosing a date while it is ticked, writes the first draft
@@ -226,7 +235,7 @@ export function ChangeDateDialog({
       !drafting);
   const canSubmit = saved
     ? emailReady
-    : validDate && reason.trim().length >= 3 && emailReady && !busy;
+    : validDate && (first || reason.trim().length >= 3) && emailReady && !busy;
 
   async function sendEmail() {
     await mail.sendMessage({
@@ -244,7 +253,7 @@ export function ChangeDateDialog({
     setEmailError(null);
     try {
       if (!saved) {
-        await api.changeCommittedDate(commitment.dossier_id, { date, reason: reason.trim() });
+        await api.changeCommittedDate(commitment.dossier_id, { date, ...(reason.trim() ? { reason: reason.trim() } : {}) });
         setSaved(true);
         onChanged();
       }
@@ -271,15 +280,19 @@ export function ChangeDateDialog({
     }
   }
 
-  const label = !tell ? tr("Change Date") : saved ? tr("Send Email") : tr("Change Date And Send");
+  const label = !tell ? (first ? tr("Save Date") : tr("Change Date")) : saved ? tr("Send Email") : first ? tr("Save and Send") : tr("Change Date And Send");
 
   return (
     <Modal
       open
       onClose={onClose}
       size="lg"
-      title={tr("Change Delivery Date")}
-      description={tr("Moves the date promised to the client. The stages that follow are re-forecast against it, and the first promise stays on the file. The new date shows on the portal and on public tracking.")}
+      title={first ? tr("Promise a Delivery Date") : tr("Change Delivery Date")}
+      description={
+        first
+          ? tr("The date you give the client. The stages are planned to reach it, and it shows on the portal and on public tracking.")
+          : tr("Moves the date promised to the client. The stages that follow are re-forecast against it, and the first promise stays on the file. The new date shows on the portal and on public tracking.")
+      }
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -294,7 +307,7 @@ export function ChangeDateDialog({
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
           <div>
-            <span className="micro">{tr("Committed Now")}</span>
+            <span className="micro">{first ? tr("Estimated Now") : tr("Committed Now")}</span>
             <div className="num text-sm text-foreground">{dateFmt(current)}</div>
           </div>
           {commitment.original_date && commitment.original_date !== current && (
@@ -311,7 +324,7 @@ export function ChangeDateDialog({
           </Callout>
         )}
 
-        <Field label={tr("New Delivery Date")} required>
+        <Field label={first ? tr("Delivery Date") : tr("New Delivery Date")} required>
           <DateField
             value={date}
             onChange={setDate}
@@ -320,19 +333,21 @@ export function ChangeDateDialog({
             disabled={saved}
           />
         </Field>
-        <Field
-          label={tr("Why Is The Date Moving?")}
-          required
-          about={tr("Your team can read this in the history. It is never shown to the client and never given to the assistant.")}
-        >
-          <Input
-            value={reason}
-            maxLength={500}
-            disabled={saved}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder={tr("Port strike at Douala")}
-          />
-        </Field>
+        {!first && (
+          <Field
+            label={tr("Why Is The Date Moving?")}
+            required
+            about={tr("Your team can read this in the history. It is never shown to the client and never given to the assistant.")}
+          >
+            <Input
+              value={reason}
+              maxLength={500}
+              disabled={saved}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={tr("Port strike at Douala")}
+            />
+          </Field>
+        )}
 
         {mayEmail && (
           <Checkbox
@@ -489,6 +504,7 @@ export function CommittedDate({
   const history = c.history ?? [];
   // Nothing is forecast on a file that closed before its goods were delivered.
   const over = c.blocked_by === "FILE_CLOSED" && c.stage.status !== "DONE";
+  const delivered = c.stage.status === "DONE";
   const late = over ? 0 : dayGap(c.committed_date, c.forecast_date);
   const moved = !!c.original_date && c.original_date !== c.committed_date;
   const name = stageLabel(c.stage.label_fr, c.stage.label_en) || c.stage.code;
@@ -498,15 +514,22 @@ export function CommittedDate({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="micro">{tr("Committed Delivery")}</span>
-            <Pill tone="orange">{name}</Pill>
+            <span className="micro">{name}</span>
             {!c.can_change && c.blocked_message && (
               <InfoHint label={tr("About the committed delivery date")}>{c.blocked_message}</InfoHint>
             )}
           </div>
-          <div className="num text-base font-medium text-foreground">{dateFmt(c.committed_date)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="num text-base font-medium text-foreground">{dateFmt(c.committed_date)}</span>
+            <Pill tone={c.is_promised ? "blue" : "mute"}>{c.is_promised ? tr("Promised") : tr("Estimated")}</Pill>
+            {!c.is_promised && !delivered && (
+              <InfoHint label={tr("About this date")}>
+                {tr("Worked out from the usual time of the service. It becomes a promise once you enter a date.")}
+              </InfoHint>
+            )}
+          </div>
           {late !== 0 && (
-            <div className={cn("micro", late > 0 && "text-[rgb(var(--bad))]")}>{forecastLine(c.forecast_date, late, c.stage.status === "DONE")}</div>
+            <div className={cn("micro", late > 0 && "text-[rgb(var(--bad))]")}>{forecastLine(c.forecast_date, late, delivered)}</div>
           )}
           {moved && <div className="micro">{tv("First promised {{date}}", { date: dateFmt(c.original_date) })}</div>}
         </div>
@@ -529,7 +552,9 @@ export function CommittedDate({
           {history.map((h) => (
             <li key={h.id} className="micro">
               <span className="num text-foreground">
-                {tv("{{from}} to {{to}}", { from: dateFmt(h.old_date), to: dateFmt(h.new_date) })}
+                {h.old_date
+                  ? tv("{{from}} to {{to}}", { from: dateFmt(h.old_date), to: dateFmt(h.new_date) })
+                  : tv("Promised {{date}}", { date: dateFmt(h.new_date) })}
               </span>
               {" · "}
               {[h.reason, changedBy(h), dateTimeFmt(h.occurred_at)].filter(Boolean).join(" · ")}

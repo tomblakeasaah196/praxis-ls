@@ -56,7 +56,7 @@ function fakeClient({ dossier } = {}) {
       // A file moving to another service drops the old one's steps, which may
       // only happen while none of them has moved.
       if (/^SELECT EXISTS \(SELECT 1 FROM milestone_instance/i.test(s)) return { rows: [{ moved: false }] };
-      if (/^UPDATE q_ticket SET milestone_instance_id = NULL|^DELETE FROM milestone_instance/i.test(s)) return { rows: [], rowCount: 0 };
+      if (/^UPDATE q_ticket SET milestone_instance_id = NULL|^DELETE FROM milestone_(instance|taken_off)/i.test(s)) return { rows: [], rowCount: 0 };
       if (/FROM milestone_instance|milestone_template/i.test(s)) return { rows: [] };
       if (/FROM client_master|compliance/i.test(s)) return { rows: [] };
       throw new Error("Unmatched SQL in fakeClient: " + s.slice(0, 180));

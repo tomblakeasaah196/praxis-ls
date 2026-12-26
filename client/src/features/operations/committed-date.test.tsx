@@ -53,6 +53,7 @@ const COMMITMENT: MilestoneCommitment = {
   ref: "SLAS-2026-0007",
   committed_date: "2026-02-27",
   forecast_date: "2026-02-27",
+  is_promised: true,
   original_date: "2026-02-27",
   stage: {
     milestone_instance_id: "m-5",
@@ -182,6 +183,34 @@ describe("Change Date, without telling the client", () => {
     expect(await screen.findByText("The delivery stage is already complete.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("the first date given to the client", () => {
+  const estimated = { is_promised: false, original_date: null };
+
+  it("asks for no reason, and may be the very date the app worked out", async () => {
+    const user = userEvent.setup();
+    const { onClose } = dialog(estimated);
+    expect(screen.getByRole("dialog", { name: "Promise a Delivery Date" })).toBeInTheDocument();
+    expect(screen.getByText("Estimated Now")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /^Why Is The Date Moving/ })).toBeNull();
+    await user.type(screen.getByLabelText(/^Delivery Date/), "27022026");
+    await user.click(screen.getByRole("button", { name: "Save Date" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(changeCommittedDate).toHaveBeenCalledWith("d-1", { date: "2026-02-27" });
+  });
+
+  it("is told to the client as a date, not as a change to apologise for", async () => {
+    const user = userEvent.setup();
+    assistCompose.mockRejectedValue(new Error("off"));
+    dialog(estimated);
+    await user.type(screen.getByLabelText(/^Delivery Date/), "13032026");
+    await user.click(screen.getByRole("checkbox", { name: "Tell the client" }));
+    const message = (await screen.findByDisplayValue(/est désormais fixée au 13\/03\/2026/)) as HTMLTextAreaElement;
+    expect(message.value).not.toMatch(/27\/02\/2026|excuser/);
+    expect(assistCompose.mock.calls[0][0].instruction).not.toMatch(/27\/02\/2026|Apologise/);
+    expect(screen.getByRole("button", { name: "Save and Send" })).toBeEnabled();
   });
 });
 
@@ -389,10 +418,17 @@ describe("the committed date strip", () => {
 
   it("leads with the promised date, the SLA stage and a Change Date button", async () => {
     strip(COMMITMENT);
-    expect(await screen.findByText("Committed Delivery")).toBeInTheDocument();
+    expect(await screen.findByText("Promised")).toBeInTheDocument();
     expect(screen.getByText("Delivery to client")).toBeInTheDocument();
     expect(screen.getByText("27 Feb 2026")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change Date" })).toBeInTheDocument();
+  });
+
+  it("never calls a date nobody gave the client a promise", async () => {
+    strip({ ...COMMITMENT, is_promised: false, original_date: null });
+    expect(await screen.findByText("Estimated")).toBeInTheDocument();
+    expect(screen.queryByText("Promised")).toBeNull();
+    expect(screen.getByRole("button", { name: "About this date" })).toBeInTheDocument();
   });
 
   it("says what the engine now forecasts when it disagrees with the promise", async () => {
@@ -429,7 +465,7 @@ describe("the committed date strip", () => {
 
   it("is read-only for a role that cannot edit milestones", async () => {
     strip(COMMITMENT, {}, false);
-    await screen.findByText("Committed Delivery");
+    await screen.findByRole("region", { name: "Committed delivery date" });
     expect(screen.queryByRole("button", { name: "Change Date" })).not.toBeInTheDocument();
   });
 
@@ -440,13 +476,13 @@ describe("the committed date strip", () => {
       blocked_by: "DELIVERED",
       blocked_message: "The delivery stage is already complete, so its date can no longer be changed.",
     });
-    await screen.findByText("Committed Delivery");
+    await screen.findByRole("region", { name: "Committed delivery date" });
     expect(screen.queryByRole("button", { name: "Change Date" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "About the committed delivery date" })).toBeInTheDocument();
   });
 
   it("draws nothing for a chain with no single SLA stage", async () => {
     strip({ ...COMMITMENT, stage: null, can_change: false, blocked_by: "SEVERAL_SLA_STAGES" });
-    await waitFor(() => expect(screen.queryByText("Committed Delivery")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Committed delivery date" })).toBeNull());
   });
 });

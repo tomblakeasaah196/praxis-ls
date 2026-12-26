@@ -377,6 +377,21 @@ describe("a shipment whose file is closed", () => {
     expect(container.querySelector('[data-state="current"]')).toBeNull();
     expect(container.querySelectorAll('[data-state="done"]')).toHaveLength(1);
   });
+
+  it("prints the team's note under its stage, as it was typed", async () => {
+    const note = "Terminal closed until Monday.\nWe go back on Tuesday.";
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: { ...CARD, status: "OPEN" }, milestones: STEPS.map((s, i) => ({ ...s, progress_note: i === 1 ? note : null })), assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, container } = await mount("/portal/shipments/d1");
+    const line = await findByText(/^Terminal closed until Monday\./);
+    expect(line.textContent).toBe(note);
+    expect(line).toHaveClass("whitespace-pre-line");
+    expect(line.closest("li")).toHaveTextContent("Step 1");
+    expect(container.querySelectorAll(".whitespace-pre-line")).toHaveLength(1);
+  });
 });
 
 describe("a colleague given only Billing", () => {
