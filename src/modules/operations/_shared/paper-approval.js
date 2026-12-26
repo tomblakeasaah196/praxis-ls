@@ -22,6 +22,16 @@
  * is never an approved paper without its number. The transit order gives both;
  * a paper that gives neither is approved, and issued by hand or by its email.
  *
+ * ── LOCKED, AND OPENED AGAIN ────────────────────────────────────────────────
+ *
+ * A paper that gives `unlocking` does not change once it is approved. Somebody
+ * opens it again and says why (`unlock`, owner decision, 26/12/2026): it goes
+ * back to a draft, keeps the number the client was told, loses its approval and
+ * our signature, and the link the client was sent stops working. It is then
+ * corrected, approved, signed and sent again. Nobody approves the unlocking
+ * itself: what it leads to is approved. Once the client has signed, it is not
+ * opened again at all.
+ *
  * The state lives BESIDE the status (`approval_state`), so the lifecycle, the
  * numbering and every reader of `status` are unchanged. When no chain applies
  * (retired, or none above this amount) the paper is approved as it stands, as
@@ -43,7 +53,7 @@
  */
 "use strict";
 
-const { audit } = require("../../../shared/events/emit");
+const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const onApproved = require("../../../services/workflow/on-approved");
@@ -66,8 +76,14 @@ const executor = () => require("../../../services/workflow/executor");
  *   issue      (client, { id, actor }) numbers an approved draft. Given, the
  *              approval does it; left out, somebody issues it afterwards
  *   signature  paperSignature(), for a paper its last approver signs
+ *   unlocking  for a paper that is locked once approved, what is its own of
+ *              opening it again: `eventKey`, the `fields` its next issue fills in,
+ *              and what a refusal says, `signed` and `open`, each a whole
+ *              sentence so that it has a whole one in French
  */
-function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, ready, amount = () => null, issue = null, signature = null }) {
+function paperApproval({
+  prefix, name, moduleKey, chain, lock, update, read, ready, amount = () => null, issue = null, signature = null, unlocking = null,
+}) {
   const ref = (id) => `${prefix}:${id}`;
   const noun = name.charAt(0).toUpperCase() + name.slice(1);
   const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
@@ -145,6 +161,41 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
     return read(client, id);
   }
 
+  /** Open an approved paper again, to correct it. Its number stays; its approval and our signature do not. */
+  async function unlock(client, { id, reason, actor = {} }) {
+    await atomically(client, async () => {
+      const row = await lock(client, id);
+      if (!row) throw notFound();
+      assertUnlocked(row);
+      const signed = !["DRAFT", "ISSUED", "CANCELLED"].includes(row.status)
+        || (row.status === "ISSUED" && signature && (await signature.read(client, id)).theirs);
+      if (signed) throw new AppError("PAPER_SIGNED", unlocking.signed, 422, { status: row.status });
+      if (row.status !== "ISSUED" && !(row.status === "DRAFT" && row.approval_state === "APPROVED")) {
+        throw new AppError("PAPER_NOT_LOCKED", unlocking.open, 422, { status: row.status });
+      }
+      await assertFileOpen(client, row.dossier_id);
+      if (signature) await signature.withdraw(client, { id, actor });
+      await update(client, id, {
+        ...unlocking.fields,
+        status: "DRAFT",
+        approval_state: null, approval_note: null, approval_requested_at: null, approval_decided_at: null,
+        // What was sent is not this paper any more. Whom it went to is kept: the
+        // next email starts from it.
+        sent_at: null, sent_by: null,
+        unlocked_at: new Date(), unlock_reason: reason, unlocked_by: await resolveActorId(client, actor.user_id),
+      });
+      await emitEvent(client, {
+        eventTypeKey: unlocking.eventKey, moduleKey, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { reason },
+      });
+      await audit(client, {
+        actorUserId: actor.user_id || null, action: unlocking.eventKey, moduleKey, entityRef: ref(id),
+        before: { status: row.status, approval_state: row.approval_state, sent_at: row.sent_at, sent_to: row.sent_to },
+        after: { status: "DRAFT", approval_state: null, reason },
+      });
+    });
+    return read(client, id);
+  }
+
   /** The chain cleared: numbered and signed when it is that kind of paper, and
    *  ready to go to the client. `signing` is what the last approver confirmed. */
   async function approvedByChain(client, { id, actor = {}, signing = null }) {
@@ -201,7 +252,7 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
   }
   onApproved.registerReject(prefix, (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
-  return { submit, withdraw, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };
+  return { submit, withdraw, unlock, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };
 }
 
 module.exports = { paperApproval };

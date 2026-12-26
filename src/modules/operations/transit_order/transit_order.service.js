@@ -105,6 +105,13 @@ const approval = paperApproval({
   // Approving it gives it its number and our signature: nobody clicks for either.
   issue: (client, args) => issue(client, args),
   signature,
+  // Opened again, it shows the file as it is now, not as it was when it was issued.
+  unlocking: {
+    eventKey: events.UNLOCKED,
+    fields: { issued_at: null, issued_by: null, shipment_details_snapshot: null },
+    signed: rules.LOCKED.signed,
+    open: rules.LOCKED.open,
+  },
 });
 
 /* ── declared-value FX ────────────────────────────────────────────────────── */
@@ -395,15 +402,12 @@ async function create(client, {
   return get(client, id);
 }
 
-/** Patch a draft (or the three still-mutable fields of an issued order). */
+/** Change a draft. An approved order is locked: `unlock` opens it again. */
 async function update(client, { id, patch = {}, lines = null, actor = {} }) {
   await atomically(client, async () => {
     const before = await held(client, id);
     approval.assertUnlocked(before);
-    rules.assertEditable(before, patch);
-    if (lines && !rules.EDITABLE.has(before.status)) {
-      throw new AppError("LOCKED", `Cargo lines cannot change on a ${before.status} transit order.`, 422);
-    }
+    rules.assertEditable(before);
 
     // The file it ends up on, when the change moves it.
     await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
@@ -435,8 +439,6 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
     if (patch.submitted_docs !== undefined) {
       fields.submitted_docs = JSON.stringify(rules.normaliseDocs(patch.submitted_docs));
     }
-    // Any change after approval sends it back for approval.
-    if (Object.keys(fields).length || lines) Object.assign(fields, approval.cleared(before));
 
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
     if (lines) await replaceLines(client, id, lines);
@@ -561,6 +563,55 @@ async function signedOnline(client, { id, requestId, signedByName = null, signed
   });
 }
 
+/**
+ * The client declined to sign it online. The order is still the one they were
+ * sent, and its page shows their No and their reason (the repository reads
+ * both); this tells whoever sent it, so it is corrected today and not found
+ * next week. Told once, however often the event is handed over.
+ */
+async function clientRefused(client, { id, requestId, reason = null }) {
+  const order = await repo.getFull(client, id);
+  if (!order || order.status !== "ISSUED") return { skipped: "not waiting for the client" };
+  const told = { entityRef: ref(id), eventKey: events.REFUSED, requestId };
+  if (await repo.refusalTold(client, told)) return { skipped: "told already" };
+  await emitEvent(client, {
+    eventTypeKey: events.REFUSED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null, priority: "HIGH",
+    payload: { signature_request_id: requestId, reason },
+  });
+  return tellAsked(client, {
+    order, requestId, eventTypeKey: events.REFUSED, priority: "HIGH",
+    title: `${order.client_name || "The client"} refused transit order ${order.ref}`,
+    body: reason ? `Reason: ${reason}` : null,
+    about: { client: order.client_name, reason },
+  });
+}
+
+/** The client signed it online: whoever asked them may record the declaration. */
+async function clientSigned(client, { id, requestId }) {
+  const order = await repo.getFull(client, id);
+  if (!order || order.status !== "SIGNED") return { skipped: "not signed" };
+  return tellAsked(client, {
+    order, requestId, eventTypeKey: events.SIGNED,
+    title: `${order.client_name || "The client"} signed transit order ${order.ref}`,
+    body: "It is signed by both sides. The declaration can be recorded.",
+    about: { client: order.client_name },
+  });
+}
+
+/** The client's answer, to whoever asked for it. Their open page reads itself again. */
+async function tellAsked(client, { order, requestId, ...said }) {
+  const { notify } = require("../../notification/notification.service");
+  const people = await repo.askedBy(client, { id: order.transit_order_id, requestId });
+  for (const userId of people) {
+    await notify(client, {
+      userId, ...said, entityRef: ref(order.transit_order_id), url: `/operations/transit-orders/${order.transit_order_id}`,
+      dedupeKey: `${said.eventTypeKey}:${requestId}:${userId}`,
+      ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+    });
+  }
+  return { told: people.length };
+}
+
 /** SIGNED → LODGED, carrying the declaration reference the chain reports on. */
 async function lodge(client, { id, declarationRef = null, lodgedAt = null, actor = {} }) {
   await atomically(client, async () => {
@@ -640,7 +691,8 @@ async function transition(client, { id, to, actor = {}, ...rest }) {
 }
 
 module.exports = {
-  create, update, updateDocs, issue, sign, signedOnline, lodge, cancel, transition, signature,
+  create, update, updateDocs, issue, sign, signedOnline, clientRefused, clientSigned, lodge, cancel, transition, signature,
+  unlock: approval.unlock,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, docTypes, currencies: currenciesForOrder, prefill,
   /* Exported for the unit tests: the rate an order is stamped with. */

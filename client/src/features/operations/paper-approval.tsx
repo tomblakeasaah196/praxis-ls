@@ -7,13 +7,19 @@ import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { approvalLabel, approvalTone } from "@/lib/approval-state";
-import { dateTimeFmt } from "@/lib/format";
+import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperTrail } from "@/lib/operations-api";
 import { Fact } from "./components";
 import { paperStatus, paperTone } from "./paper-words";
 
-type Paper = PaperTrail & { status: string };
+type Paper = PaperTrail & {
+  status: string;
+  client_refusal?: { reason: string | null; name: string | null; at: string } | null;
+  unlocked_at?: string | null;
+  unlock_reason?: string | null;
+  unlocked_by_name?: string | null;
+};
 
 /** Its state, and for a draft where its approval stands. */
 export function PaperPills({ kind, paper }: { kind: PaperKind; paper: Paper }) {
@@ -23,11 +29,12 @@ export function PaperPills({ kind, paper }: { kind: PaperKind; paper: Paper }) {
       {paper.status === "DRAFT" && paper.approval_state ? (
         <Pill tone={approvalTone(paper.approval_state)}>{approvalLabel(paper.approval_state)}</Pill>
       ) : null}
+      {paper.client_refusal ? <Pill tone="bad">{tr("Refused by the Client")}</Pill> : null}
     </>
   );
 }
 
-/** What a draft waits for: the approver, a correction, or a field nobody has filled. */
+/** What it waits for: the approver, a correction and why, or a field nobody has filled. */
 export function PaperCallouts({
   paper,
   blockers,
@@ -39,6 +46,19 @@ export function PaperCallouts({
   /** Opens the form, for a reader who may change the paper. */
   onComplete?: () => void;
 }) {
+  if (paper.client_refusal)
+    return (
+      <Callout
+        tone="bad"
+        title={
+          paper.client_refusal.name
+            ? tv("{{name}} refused to sign on {{date}}.", { name: paper.client_refusal.name, date: dateFmt(paper.client_refusal.at) })
+            : tr("The client refused to sign.")
+        }
+      >
+        {paper.client_refusal.reason || tr("They gave no reason.")}
+      </Callout>
+    );
   // On a closed file a draft waits for nothing any more: its own line says so.
   if (paper.status !== "DRAFT" || paper.file_closed) return null;
   if (paper.approval_state === "PENDING")
@@ -49,6 +69,11 @@ export function PaperCallouts({
     );
   return (
     <>
+      {paper.unlocked_at && paper.unlock_reason ? (
+        <Callout tone="info" title={tr("Opened to be corrected.")}>
+          {paper.unlock_reason}
+        </Callout>
+      ) : null}
       {paper.approval_state === "REJECTED" ? (
         <Callout tone="warn" title={tr("Not approved.")}>
           {paper.approval_note || tr("The approver gave no reason.")}
