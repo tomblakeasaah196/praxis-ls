@@ -29,6 +29,15 @@ describe("Hidden Fields", () => {
     expect(screen.queryByText("dossier.margin")).not.toBeInTheDocument();
   });
 
+  it("offers to show it again, in words: never the name of a label", async () => {
+    const user = userEvent.setup();
+    renderScreen(<RoleHiddenFields role={ROLE} />, { path: "/control/roles", routes: ROUTES });
+    await screen.findAllByText("Operations File Margin");
+    for (const b of screen.getAllByRole("button")) expect(b).not.toHaveTextContent("_");
+    await user.click(screen.getAllByRole("button", { name: "Show Again" })[0]);
+    expect(await screen.findByRole("dialog", { name: "Show This Field Again" })).toBeInTheDocument();
+  });
+
   it("offers only the fields the server masks", async () => {
     const user = userEvent.setup();
     renderScreen(<RoleHiddenFields role={ROLE} />, { path: "/control/roles", routes: ROUTES });

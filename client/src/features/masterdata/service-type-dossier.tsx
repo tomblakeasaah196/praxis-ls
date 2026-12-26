@@ -256,7 +256,7 @@ function ReadinessBanner({
   // milestone chain. If that's the case, this is the loudest thing on the page.
   if (!readiness.has_active_template) {
     return (
-      <div className="rounded-lg border border-warn/40 bg-warn-fill/40 px-4 py-3">
+      <div className="rounded-lg border border-warn/40 bg-warn-fill/10 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
             <Pill tone="warn">{tr("No milestone template")}</Pill>
@@ -396,7 +396,7 @@ function ApplyChainOffer({
     }
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-fill/40 px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-fill/10 px-4 py-3 text-sm">
       <span className="text-foreground">
         {count === 1
           ? tr("1 open file of this service has no milestone chain.")
