@@ -67,7 +67,7 @@ async function lineCard(client, { line, country, on }) {
   const own = line ? await repo.lineCardOn(client, { id: line.rate_provider_id, country, on }) : null;
   const card = own || (await repo.fallbackOn(client, { scope: "LINE", country, on }));
   if (!card) {
-    throw new AppError("NO_LINE_RATES", "No shipping line has rates for this country yet. Enter them under Rates, in the Extra Charge Simulator.", 422);
+    throw new AppError("NO_LINE_RATES", "No shipping line has rates for this country yet. Enter them in Extra-charge Simulation, under Rates.", 422);
   }
   return { body: card.body, facts: { rate_provider_id: line ? line.rate_provider_id : null, name: line ? line.name : null, ...cardFacts(card, Boolean(own)) } };
 }
@@ -76,7 +76,7 @@ async function portCard(client, { port, on }) {
   const own = await repo.portCardOn(client, { id: port.geo_place_id, on });
   const card = own || (await repo.fallbackOn(client, { scope: "PORT", country: port.country, on }));
   if (!card) {
-    throw new AppError("NO_PORT_RATES", "No port has rates for this country yet. Enter them under Rates, in the Extra Charge Simulator.", 422);
+    throw new AppError("NO_PORT_RATES", "No port has rates for this country yet. Enter them in Extra-charge Simulation, under Rates.", 422);
   }
   return { body: card.body, facts: { port_place_id: port.geo_place_id, name: port.name, country: port.country, ...cardFacts(card, Boolean(own)) } };
 }

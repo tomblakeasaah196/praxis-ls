@@ -15,7 +15,7 @@ import { Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import type { Charge, Doubt, Estimate, Tries } from "@/lib/extra-charges";
+import type { Charge, Doubt, Estimate, TryDraft } from "@/lib/extra-charges";
 import { dateFmt, money, num, percentFmt } from "@/lib/format";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 
@@ -58,29 +58,6 @@ export function EstimateFlag({ why }: { why?: Doubt[] }) {
   );
 }
 
-/* ── What can be tried ────────────────────────────────────────────────────── */
-
-/** The boxes as they are typed. */
-export type TryDraft = { leave_on: string; return_days: string; discount_percent: string };
-export const NOTHING_TRIED: TryDraft = { leave_on: "", return_days: "", discount_percent: "" };
-
-/** What is typed in a number box, or null while it is empty or not a number. */
-export function numberIn(text: string, max: number): number | null {
-  const clean = text.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
-  if (!clean || !/^\d+(\.\d+)?$/.test(clean)) return null;
-  return Math.min(Number(clean), max);
-}
-const wholeIn = (text: string) => {
-  const n = numberIn(text, 365);
-  return n === null ? null : Math.floor(n);
-};
-
-export const triesOf = (d: TryDraft): Tries => ({
-  leave_on: d.leave_on || null,
-  return_days: wholeIn(d.return_days),
-  discount_percent: numberIn(d.discount_percent, 100),
-});
-
 /* ── The card ─────────────────────────────────────────────────────────────── */
 
 function Headline({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) {
@@ -101,8 +78,8 @@ function freeNote(freeUntil: string, today: string): string {
   const left = daysFrom(today, freeUntil);
   if (left === 0) return tr("Ends today");
   return left > 0
-    ? tn(left, "{{n}} day left", "{{n}} days left", "free time")
-    : tn(-left, "{{n}} day ago", "{{n}} days ago", "free time");
+    ? tn(left, "{{n}} day left", "{{n}} days left")
+    : tn(-left, "{{n}} day ago", "{{n}} days ago");
 }
 
 export function ExtraChargeEstimate({

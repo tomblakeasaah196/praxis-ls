@@ -149,3 +149,28 @@ export const saveLineRates = (body: extraCharge.Origin & { rate_provider_id: str
   tenant<Rates>(`${ROOT}/rates/line`, { method: "PUT", body });
 export const savePortRates = (body: extraCharge.Origin & { port_place_id: string; body: PortBody }) =>
   tenant<Rates>(`${ROOT}/rates/port`, { method: "PUT", body });
+
+/* ── What a person types to try something ─────────────────────────────────── */
+
+/** The boxes as they are typed. */
+export type TryDraft = { leave_on: string; return_days: string; discount_percent: string };
+export const NOTHING_TRIED: TryDraft = { leave_on: "", return_days: "", discount_percent: "" };
+
+/** What is typed in a number box, or null while it is empty or not a number. */
+export function numberIn(text: string, max: number): number | null {
+  const clean = text.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
+  if (!clean || !/^\d+(\.\d+)?$/.test(clean)) return null;
+  return Math.min(Number(clean), max);
+}
+
+/** The same for a number of days: whole, and a year at most. */
+export function daysIn(text: string): number | null {
+  const n = numberIn(text, 365);
+  return n === null ? null : Math.floor(n);
+}
+
+export const triesOf = (d: TryDraft): Tries => ({
+  leave_on: d.leave_on || null,
+  return_days: daysIn(d.return_days),
+  discount_percent: numberIn(d.discount_percent, 100),
+});

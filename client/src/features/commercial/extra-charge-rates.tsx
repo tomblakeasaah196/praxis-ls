@@ -28,16 +28,15 @@ import { Select } from "@/components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
+import { numberIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
 import { dateFmt, todayISO } from "@/lib/format";
-import { localName, tr, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { countryName } from "@/lib/names";
 import { useCan } from "@/lib/route-access";
 import { serverWords } from "@/lib/server-words";
 import { useZodForm } from "@/lib/use-zod-form";
 import { useResource } from "@/lib/use-resource";
-import { numberIn } from "./extra-charge-estimate";
 
 type Editing = { line: LineRates } | { port: PortRates } | null;
 
@@ -64,7 +63,7 @@ export function ExtraChargeRates({
     },
     {
       key: "status",
-      label: tr("Rates"),
+      label: trc("Rates", "price"),
       render: (r) => <Pill tone={r.status === "OWN" ? "ok" : "bad"}>{r.status === "OWN" ? tr("Own Rates") : tr("Estimate")}</Pill>,
     },
     {
@@ -457,14 +456,14 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
                             <Cell
                               form={form}
                               name={`body.storage.bands.${i}.${side}.${s}` as Path<PortForm>}
-                              label={`${tv("Step {{n}}", { n: i + 1 })}, ${side === "local" ? tr("Normal Price") : tr("Transit Price")}, ${s}'`}
+                              label={`${trc("Step {{n}}", "price", { n: i + 1 })}, ${side === "local" ? tr("Normal Price") : tr("Transit Price")}, ${s}'`}
                             />
                           </TD>
                         )),
                       )}
                       <TD>
                         {!last && !readOnly && (
-                          <Button type="button" variant="ghost" size="sm" aria-label={tv("Remove step {{n}}", { n: i + 1 })} onClick={() => bands.remove(i)}>
+                          <Button type="button" variant="ghost" size="sm" aria-label={trc("Remove step {{n}}", "price", { n: i + 1 })} onClick={() => bands.remove(i)}>
                             {tr("Remove")}
                           </Button>
                         )}
@@ -474,7 +473,7 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
                 })}
               </TBody>
             </Table>
-            {!readOnly && <Button type="button" variant="outline" size="sm" onClick={addBand}>{tr("Add a Step")}</Button>}
+            {!readOnly && <Button type="button" variant="outline" size="sm" onClick={addBand}>{trc("Add a Step", "price")}</Button>}
           </section>
 
           <section className="space-y-2">
