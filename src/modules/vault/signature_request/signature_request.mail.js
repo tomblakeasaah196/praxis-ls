@@ -167,7 +167,7 @@ const about = (table, key, { number = "x.doc_number", language = "NULL", entity 
     WHERE x.${key} = $1`;
 /** The client's or the supplier's own names, from the paper itself or from its file. */
 const CLIENT = "(SELECT ARRAY[cm.name, cm.legal_name, cm.trading_name] FROM client_master cm WHERE cm.client_id = x.client_id)";
-const FILE_CLIENT = "(SELECT ARRAY[cm.name, cm.legal_name, cm.trading_name] FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = x.dossier_id)";
+const FILE_CLIENT = "(SELECT ARRAY[cm.name, cm.legal_name, cm.trading_name] FROM dossier_visible d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = x.dossier_id)";
 const SUPPLIER = "(SELECT ARRAY[sm.name, sm.legal_name, sm.trading_name] FROM supplier_master sm WHERE sm.supplier_id = x.supplier_id)";
 /** By the reference a signature is filed under: an invoice and an advance go by their paper's name. */
 const ABOUT = new Map(Object.entries({
