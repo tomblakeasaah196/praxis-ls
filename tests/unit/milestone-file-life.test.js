@@ -149,7 +149,8 @@ describe.each(SERVICES)("%s", (svc) => {
     await openFile(svc, "2027-01-05T09:00:00Z");
     const { said, moved } = await live(-1);
     expect(said.filter((h) => !["OK", "DUE"].includes(h))).toEqual([]);
-    expect(moved).toEqual([]);
+    // The empty container alone follows the day the goods really arrived.
+    expect(moved.filter((m) => !m.startsWith("EMPTY_RE"))).toEqual([]);
   });
 
   it("opens On Plan, with its first steps Due Soon and nothing at risk", async () => {
@@ -476,6 +477,46 @@ describe("one file's own stages", () => {
   });
 });
 
+describe("the days agreed with the shipping line", () => {
+  const BACK = { instanceId: "EMPTY_RETURN" };
+  /** The file as the database gives it, with the one number the days are kept in. */
+  const arrive = (facts) => {
+    const file = { free_days: null, ...facts };
+    jest.spyOn(repo, "returnFacts").mockImplementation(async () => ({ ...file }));
+    jest.spyOn(repo, "setFreeDays").mockImplementation(async (_c, _file, days) => { file.free_days = days; });
+  };
+  const abroad = { left_on: null, delivery_country: "AA", home_country: "BB" };
+
+  it("inside the country it follows the delivery; abroad it waits for the days", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z", { promised_delivery_date: "2027-02-15" });
+    expect(byCode("EMPTY_RETURN").planned_due).toBe("2027-02-16");
+    arrive(abroad);
+    await service.recalculate(client, D);
+    expect([byCode("EMPTY_RETURN").planned_due, byCode("FILE_CLOSED").planned_due]).toEqual([null, null]);
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+
+  it("typed on the file, they count from the port and are kept in the history", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z", { promised_delivery_date: "2027-02-15" });
+    arrive({ ...abroad, left_on: "2027-02-10" });
+    const row = await service.saveFreeDays(client, { ...BACK, days: 10, actor: { user_id: "u-1" } });
+    expect(row.planned_due).toBe("2027-02-20");
+    expect(repo.setFreeDays).toHaveBeenCalledWith(client, "d-1", 10);
+    expect(mockAudit.mock.calls.at(-1)[1]).toMatchObject({ action: "milestone.free_days_saved", before: { free_days: null }, after: { free_days: 10 } });
+    // The person knows better than the container list.
+    expect((await service.saveFreeDays(client, { ...BACK, days: 10, leftOn: "2027-02-12" })).planned_due).toBe("2027-02-22");
+    const shown = (await service.chain(client, "d-1")).find((s) => s.code === "EMPTY_RETURN");
+    expect(shown.way_back).toEqual({ days: 10, left_on: "2027-02-12", abroad: true, last_free_day: "2027-02-22" });
+    // Taken away, there is no deadline again.
+    expect((await service.saveFreeDays(client, { ...BACK, days: null, leftOn: null })).planned_due).toBeNull();
+  });
+
+  it("no other stage takes them", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z");
+    await expect(service.saveFreeDays(client, { instanceId: "DUTIES_PAID", days: 5 })).rejects.toMatchObject({ code: "NOT_A_CONTAINER_RETURN" });
+  });
+});
+
 describe("the note of a stage", () => {
   const said = () => mockAudit.mock.calls.map(([, a]) => a).filter((a) => a.action === "milestone.note_saved").at(-1);
 
@@ -565,15 +606,15 @@ describe("a promise that was missed", () => {
   });
 });
 
-describe("a file whose empty return was left behind by an older version", () => {
-  it("is put right when a person asks for the dates again, not by the scanner", async () => {
+describe("a file whose last dates were left behind by an older version", () => {
+  it("its empty return is put right by the next scan, the others when a person asks", async () => {
     // The delivery had been moved from the 15th to the 5th, and what comes after it had not.
     await openFile("SEA_FREIGHT_IMPORT", "2026-12-21T09:00:00Z", { promised_delivery_date: "2027-01-05" });
-    Object.assign(byCode("EMPTY_RETURN"), { planned_due: "2027-01-19", due_date: "2027-01-19" });
+    for (const code of ["EMPTY_RETURN", "FILE_CLOSED"]) Object.assign(byCode(code), { planned_due: "2027-01-19", due_date: "2027-01-19" });
     await service.recalculate(client, D);
-    expect(byCode("EMPTY_RETURN").planned_due).toBe("2027-01-19");
+    expect([byCode("EMPTY_RETURN").planned_due, byCode("FILE_CLOSED").planned_due]).toEqual(["2027-01-06", "2027-01-19"]);
     await service.recalculate(client, { ...D, trigger: "MANUAL", replan: "SHARES" });
-    expect(byCode("EMPTY_RETURN").planned_due > "2027-01-05" && byCode("EMPTY_RETURN").planned_due < "2027-01-12").toBe(true);
+    expect(byCode("FILE_CLOSED").planned_due > "2027-01-05" && byCode("FILE_CLOSED").planned_due < "2027-01-12").toBe(true);
     expect(lock().planned_due).toBe("2027-01-05");
   });
 });

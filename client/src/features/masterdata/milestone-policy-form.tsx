@@ -8,23 +8,19 @@
  *      it keeps a commitment stable and honest; pulling it forward passes the
  *      gain to the client. A forwarder with a fixed weekly sailing wants one;
  *      an on-demand haulier wants the other.
- *   2. When upstream slip means a locked SLA date can no longer be met — the
- *      remaining stages will not fit even compressed to their floors — does the
- *      system hold the date and shout, quietly move it, or stop and demand a
- *      human re-plan?
+ *   2. When the promised date passes before the work is finished, does the system
+ *      hold the date and shout, or move it with the work?
  *
  * Neither has a right answer the product can pick, so both are settings, with a
  * per-service override on top of a tenant default. The engine resolves them in
  * three layers (milestone.service resolvePolicy).
  *
- * WHAT THIS DELIBERATELY DOES NOT OFFER. There is no "ignore the floors" and no
- * "let the forecast hide a breach". Those are the guardrails that stop the
- * scheduler producing a plan that looks feasible and is not — configuration
- * ends where honesty begins.
+ * Every choice offered here changes something. Two that the engine never acted on
+ * were taken away, and one of them saved before reads as the choice it followed.
  *
- * WHO IS TOLD is the third setting, and it belongs to the company as a whole
- * ("Also Tell", owner, 24/12/2026): one person gets one message for all their
- * late work, so it cannot differ by service.
+ * THE COMPANY'S OWN, never a service's: what the client's portal shows, who is told
+ * ("Also Tell", owner, 24/12/2026) and the reminders of an empty container. Each is
+ * read once for everybody, so a service could tick them and change nothing.
  *
  * Stored in the ONE setting `operations.milestone_policy`: tenant-wide keys at
  * the top, per-service under `by_service.<service_type_id>`.
@@ -44,10 +40,15 @@ import { lateMilestones } from "@shared";
 
 /** Mirrors DEFAULT_POLICY in milestone.schedule.js. */
 export type MilestonePolicy = {
-  earlyCompletion?: "HOLD" | "PULL_ON_CONFIRMATION" | "PULL_ALWAYS";
-  onFloorReached?: "HOLD_AND_ALERT" | "AUTO_RELEASE" | "REQUIRE_REPLAN";
+  earlyCompletion?: "HOLD" | "PULL_ALWAYS";
+  onFloorReached?: "HOLD_AND_ALERT" | "AUTO_RELEASE";
   dueHours?: number;
+  /** Days an empty container is given after a delivery in the country, when nobody typed any. */
+  emptyReturnDays?: number;
+  /** Company-wide only, as are the two under it. */
   showForecastToClient?: boolean;
+  /** Days before the last free day of an empty container on which somebody is told. */
+  emptyReminders?: number[];
   /** Role codes told of every late milestone. Company-wide only. */
   alsoTell?: string[];
 };
@@ -56,16 +57,13 @@ type Stored = MilestonePolicy & {
   by_service?: Record<string, MilestonePolicy>;
 };
 
-const DEFAULTS: Required<
-  Pick<
-    MilestonePolicy,
-    "earlyCompletion" | "onFloorReached" | "dueHours"
-  >
-> = {
+const DEFAULTS = {
   earlyCompletion: "HOLD",
   onFloorReached: "HOLD_AND_ALERT",
   dueHours: 19,
-};
+  emptyReturnDays: 1,
+  emptyReminders: [2, 1, 0],
+} satisfies MilestonePolicy;
 
 const EARLY_OPTIONS: {
   value: NonNullable<MilestonePolicy["earlyCompletion"]>;
@@ -76,11 +74,6 @@ const EARLY_OPTIONS: {
     value: "HOLD",
     label: "Hold the promise",
     means: "The forecast improves; the date the client was given does not move.",
-  },
-  {
-    value: "PULL_ON_CONFIRMATION",
-    label: "Pull forward once readiness is confirmed",
-    means: "Someone confirms the next stage can actually start early.",
   },
   {
     value: "PULL_ALWAYS",
@@ -103,11 +96,6 @@ const FLOOR_OPTIONS: {
     value: "AUTO_RELEASE",
     label: "Release the lock and move the date",
     means: "The promised date moves with the work, and the person in charge and the CEO are told.",
-  },
-  {
-    value: "REQUIRE_REPLAN",
-    label: "Stop and require a re-plan",
-    means: "No further automatic movement until a human decides.",
   },
 ];
 
@@ -160,6 +148,33 @@ function AlsoTell({ value, onChange }: { value: string[]; onChange: (codes: stri
           ))}
         </div>
       )}
+    </Field>
+  );
+}
+
+/** The mornings on which the person in charge is told that an empty container is due back. */
+function EmptyReminders({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+  const days: [number, string][] = [
+    [3, tr("3 Days Before")],
+    [2, tr("2 Days Before")],
+    [1, tr("The Day Before")],
+    [0, tr("The Same Day")],
+  ];
+  return (
+    <Field
+      label={tr("Remind of an Empty Container")}
+      about={tr("Before the last free day the shipping line gave, the person in charge of the file is told, by the bell and by email. After that day the shipping line charges. With none ticked, nobody is reminded.")}
+    >
+      <div role="group" className="grid gap-2 sm:grid-cols-2">
+        {days.map(([n, label]) => (
+          <Checkbox
+            key={n}
+            checked={value.includes(n)}
+            onCheckedChange={(on) => onChange((on ? [...value, n] : value.filter((v) => v !== n)).sort((a, b) => b - a))}
+            label={label}
+          />
+        ))}
+      </div>
     </Field>
   );
 }
@@ -237,7 +252,7 @@ export function MilestonePolicyForm({
         // Clearing the override is a real action, not "save the same values" —
         // otherwise a service silently keeps a frozen copy of whatever the
         // tenant default happened to be on the day it was set.
-        const { alsoTell: _company, ...own } = form;
+        const { alsoTell: _told, emptyReminders: _reminded, showForecastToClient: _shown, ...own } = form;
         if (overriding) by[serviceTypeId] = own;
         else delete by[serviceTypeId];
         next.by_service = by;
@@ -301,7 +316,7 @@ export function MilestonePolicyForm({
             about={optionsAbout(tr("Delays always push the schedule out. This is only about the other direction."), EARLY_OPTIONS)}
           >
             <Select
-              value={form.earlyCompletion || "HOLD"}
+              value={form.earlyCompletion === "PULL_ALWAYS" ? "PULL_ALWAYS" : "HOLD"}
               onChange={(e) =>
                 set({
                   earlyCompletion: e.target
@@ -320,10 +335,10 @@ export function MilestonePolicyForm({
 
           <Field
             label={tr("When a Promised Date Can No Longer Be Met")}
-            about={optionsAbout(tr("This happens when the work that is left does not fit before the promised date, even at its shortest."), FLOOR_OPTIONS)}
+            about={optionsAbout(tr("This happens when the promised date passes before the work is finished."), FLOOR_OPTIONS)}
           >
             <Select
-              value={form.onFloorReached || "HOLD_AND_ALERT"}
+              value={form.onFloorReached === "AUTO_RELEASE" ? "AUTO_RELEASE" : "HOLD_AND_ALERT"}
               onChange={(e) =>
                 set({
                   onFloorReached: e.target
@@ -367,13 +382,30 @@ export function MilestonePolicyForm({
             />
           </Field>
 
-          <Checkbox
-            checked={form.showForecastToClient !== false}
-            onCheckedChange={(v) => set({ showForecastToClient: v })}
-            label={tr("Show the client the forecast as well as the committed date")}
-            about={tr("Off shows only the commitment on the portal. The forecast is always visible internally.")}
-            disabled={disabled}
-          />
+          <Field
+            label={tr("Empty Container Back After (Days)")}
+            about={tr("Counted from a delivery in the country, until the days agreed with the shipping line are typed on the file. Those always win. For a delivery abroad there is no date until they are typed.")}
+          >
+            <Input
+              value={String(form.emptyReturnDays ?? DEFAULTS.emptyReturnDays)}
+              onChange={(e) => set({ emptyReturnDays: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })}
+              className="num"
+              inputMode="numeric"
+              disabled={disabled}
+            />
+          </Field>
+
+          {!scoped && <EmptyReminders value={form.emptyReminders || DEFAULTS.emptyReminders} onChange={(emptyReminders) => set({ emptyReminders })} />}
+
+          {!scoped && (
+            // Off until somebody ticks it, as the portal reads it (portal.service clientChain).
+            <Checkbox
+              checked={form.showForecastToClient === true}
+              onCheckedChange={(v) => set({ showForecastToClient: v })}
+              label={tr("Show the client our estimated dates too")}
+              about={tr("Off, the client portal shows no date until somebody enters the delivery date. On, every stage to come also shows the date the app expects, marked Estimated.")}
+            />
+          )}
 
           {!scoped && <AlsoTell value={form.alsoTell || []} onChange={(alsoTell) => set({ alsoTell })} />}
 

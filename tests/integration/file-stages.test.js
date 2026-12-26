@@ -47,7 +47,7 @@ d("one file's own stages (15920)", () => {
       "INSERT INTO service_type (key, name_fr, name_en, captures_containers) VALUES ($1, 'Essai', 'Trial', false) RETURNING service_type_id", [`STAGES_${tag}`],
     );
     const step = (code, weight, extra = {}) => ({ code, label_fr: `${code} fr`, label_en: `${code} en`, weight, ...extra });
-    await milestones.publishTemplate(c, {
+    await milestones.saveStages(c, {
       serviceTypeId: service.service_type_id,
       stages: [step("ARRIVED", 30), step("INSPECTED", 20), step("CLEARED", 20), step("DELIVERED", 30, { is_target_lock: true })],
     });

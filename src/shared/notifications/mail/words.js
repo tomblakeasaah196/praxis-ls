@@ -307,6 +307,28 @@ const WORDS = {
       },
     },
   },
+  // The shipping line charges for each day after the last free one.
+  "milestone.empty_due": {
+    head: [
+      ["Empty container due back {state}, file {file}", "Conteneur vide à rendre {state}, dossier {file}"],
+      ["An empty container is due back", "Un conteneur vide est à rendre"],
+    ],
+    lead: [
+      ["{on} is the last free day. After it, the shipping line charges for each day.", "Le {on} est le dernier jour gratuit. Ensuite, la compagnie maritime facture chaque jour."],
+      ["After its last free day, the shipping line charges for each day.", "Après son dernier jour gratuit, la compagnie maritime facture chaque jour."],
+    ],
+    also: [["If it is already back, complete the stage on the file.", "S'il est déjà rendu, terminez l'étape sur le dossier."]],
+    go: ["Open the File", "Ouvrir le dossier"],
+    list: ["To bring back", "À rendre"],
+    variants: {
+      many: {
+        head: [["{n} due back", "{n} à rendre"], ["Empty containers are due back", "Des conteneurs vides sont à rendre"]],
+        lead: [["After each one's last free day, the shipping line charges for each day.", "Après le dernier jour gratuit de chacun, la compagnie maritime facture chaque jour."]],
+        go: ["Open the Files", "Ouvrir les dossiers"],
+        unit: [["empty container", "empty containers"], ["conteneur vide", "conteneurs vides"]],
+      },
+    },
+  },
   "milestone.sla_breach_forecast": {
     head: [["File {file} will miss the promised date", "Le dossier {file} ne tiendra pas la date promise"], ["A file will miss the promised date", "Un dossier ne tiendra pas la date promise"]],
     lead: [

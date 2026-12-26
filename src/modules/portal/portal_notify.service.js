@@ -306,6 +306,9 @@ const COPY = {
       oneSubject: (ref, stage) => `Shipment ${ref}: ${stage}`,
       lead: "A new stage of your shipment is done.",
       leadMany: "Here is how far your shipments have come.",
+      sameSubject: (ref, n) => `Shipment ${ref}: ${n} stages done`,
+      leadSame: "These stages of your shipment are done.",
+      pushSame: (ref, n) => `${ref}: ${n} stages done`,
       pushMany: (n) => `${n} shipment updates`,
       cta: "Track my shipment",
       ctaMany: "Track my shipments",
@@ -321,7 +324,7 @@ const COPY = {
     and: (n) => `et ${n} de plus`,
     labels: {
       shipment: "Expédition", document: "Document", due: "À envoyer avant le", reason: "Motif", supporting: "Justificatifs",
-      stage: "Étape", doneOn: "Franchie le", route: "Trajet", from: "De", to: "Vers", total: "Total TTC",
+      stage: "Étape", doneOn: "Terminée le", route: "Trajet", from: "De", to: "Vers", total: "Total TTC",
     },
     messages: {
       subject: (n) => (n === 1 ? "Nous vous avons écrit" : `Nous vous avons envoyé ${n} messages`),
@@ -401,12 +404,15 @@ const COPY = {
       ctaMany: "Consulter les devis",
     },
     shipments: {
-      subject: (n, t) => (n === 1 ? `${t}${NNBSP}: votre expédition avance` : `${t}${NNBSP}: ${n} étapes franchies`),
+      subject: (n, t) => (n === 1 ? `${t}${NNBSP}: votre expédition avance` : `${t}${NNBSP}: ${n} étapes terminées`),
       one: "Votre expédition avance",
       oneSubject: (ref, stage) => `Expédition ${ref}${NNBSP}: ${stage}`,
-      lead: "Une nouvelle étape de votre expédition est franchie.",
+      lead: "Une nouvelle étape de votre expédition est terminée.",
       leadMany: "Voici où en sont vos expéditions.",
-      pushMany: (n) => `${n} étapes franchies`,
+      sameSubject: (ref, n) => `Expédition ${ref}${NNBSP}: ${n} étapes terminées`,
+      leadSame: "Ces étapes de votre expédition sont terminées.",
+      pushSame: (ref, n) => `${ref}${NNBSP}: ${n} étapes terminées`,
+      pushMany: (n) => `${n} étapes terminées`,
       cta: "Suivre mon expédition",
       ctaMany: "Suivre mes expéditions",
     },
@@ -657,7 +663,17 @@ async function resolve(c, { clientId, topic, rows }) {
   return {
     count: found.length,
     lines: (lang) => found.map((s) => `${s.dossier_ref}${COPY[lang].colon}${stageName(s, lang)}`),
-    push: (lang, lines) => (found.length === 1 ? lines[0] : COPY[lang].shipments.pushMany(found.length)),
+    push: (lang, lines) => {
+      if (found.length === 1) return lines[0];
+      const w = COPY[lang].shipments;
+      return files.size === 1 ? w.pushSame(found[0].dossier_ref, found.length) : w.pushMany(found.length);
+    },
+    // Several stages of ONE shipment: it is named, and never called "your shipments".
+    same: (lang) => {
+      if (files.size !== 1) return null;
+      const w = COPY[lang].shipments;
+      return { heading: w.sameSubject(found[0].dossier_ref, found.length), lead: [w.leadSame], cta: w.cta };
+    },
     one: (lang) => {
       if (found.length !== 1) return null;
       const w = COPY[lang].shipments;
@@ -823,15 +839,16 @@ async function messageFor(c, { person, topic, thread, batch, lang, ctx, clientId
   const key = batch.copyKey || topic.toLowerCase();
   const one = batch.one ? batch.one(lang) : null;
   const items = one ? null : batch.entries ? batch.entries(lang) : all.map((title) => ({ title }));
+  const same = !one && batch.same ? batch.same(lang) : null;
   return {
     preheader: all.slice(0, 2).join(" · "),
     ...(one || {
-      heading: w[key].subject(all.length, ctx.name),
-      lead: [w[key].leadMany],
+      heading: same ? same.heading : w[key].subject(all.length, ctx.name),
+      lead: same ? same.lead : [w[key].leadMany],
       entries: items.slice(0, EMAIL_LINES),
       more: items.length > EMAIL_LINES ? w.and(items.length - EMAIL_LINES) : null,
     }),
-    cta: (!one && w[key].ctaMany) || w[key].cta,
+    cta: (same && same.cta) || (!one && w[key].ctaMany) || w[key].cta,
     path: batch.path(),
     pushTitle: ctx.name,
     pushBody: batch.push(lang, all),

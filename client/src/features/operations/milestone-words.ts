@@ -17,6 +17,10 @@ export function dayGap(from?: string | null, to?: string | null): number {
   return Math.round((at(to) - at(from)) / 86400000);
 }
 
+/** "2027-01-03" and 10 days: "2027-01-13". */
+export const plusDays = (iso: string, days: number) =>
+  new Date(new Date(iso.slice(0, 10)).getTime() + days * 86400000).toISOString().slice(0, 10);
+
 /** How many days a stage is past its day. */
 export const lateDays = (m: Pick<api.MilestoneInstance, "planned_due">) => Math.max(0, dayGap(m.planned_due, todayISO()));
 
@@ -34,10 +38,25 @@ export function whenLine(m: api.MilestoneInstance, { closed = false } = {}): { t
     const n = lateDays(m);
     return say(n < 1 ? tr("Late") : n === 1 ? tr("Late by 1 day") : tv("Late by {{n}} days", { n: num(n) }), true);
   }
+  // The shipping line's own deadline, not an estimate of ours.
+  if (m.way_back?.last_free_day) return say(tv("Last free day {{date}}", { date: dateFmt(m.way_back.last_free_day) }));
   const day = m.forecast_due || m.planned_due;
   // Goods still in the warehouse have no release order, so nobody can date what follows.
   if (!day) return say(m.cadence ? api.cadenceLabel(m.cadence) : tr("No date yet"));
   return say(m.is_promised ? tv("Promised {{date}}", { date: dateFmt(day) }) : tv("Estimated {{date}}", { date: dateFmt(day) }));
+}
+
+/** What the days of an empty container count from, or that nobody has typed any. */
+export function wayBackLine({ way_back: way }: api.MilestoneInstance): string | null {
+  if (!way) return null;
+  if (way.days === null)
+    return way.abroad
+      ? tr("No deadline until the days agreed with the shipping line are added")
+      : tr("Expected right after the delivery. Add the days when the shipping line gave some.");
+  const vars = { n: num(way.days), date: dateFmt(way.left_on) };
+  if (!way.left_on)
+    return way.days === 1 ? tr("1 day free from the day it leaves the port") : tv("{{n}} days free from the day it leaves the port", vars);
+  return way.days === 1 ? tv("1 day free since it left the port on {{date}}", vars) : tv("{{n}} days free since it left the port on {{date}}", vars);
 }
 
 /** Where a stage can go in its own part of the work: the stage it would follow, null
@@ -85,8 +104,9 @@ export const advanceLabel = (status?: string | null) =>
  * The shares a stage added beside `after` lives with: how many of the others have
  * one, and the even one it is offered. Work that repeats has none to give.
  */
-export function shareBeside(chain: api.MilestoneInstance[], after: api.MilestoneInstance) {
-  const part = (m: api.MilestoneInstance) => m.chain_segment || "MAIN";
+type Sharing = Pick<api.MilestoneInstance, "weight" | "chain_segment">;
+export function shareBeside(chain: Sharing[], after: Sharing) {
+  const part = (m: Sharing) => m.chain_segment || "MAIN";
   const others = chain.filter((m) => part(m) === part(after) && Number(m.weight) > 0).length;
   return { others, even: others ? Math.round(100 / (others + 1)) : 0 };
 }
@@ -105,4 +125,22 @@ export function stageCode(name: string, taken: (string | undefined)[]): string {
   let code = base;
   for (let n = 2; taken.includes(code); n += 1) code = `${base}_${n}`;
   return code;
+}
+
+/** Which part of the work a stage belongs to. */
+export const partOf = (s: { chain_segment?: string | null }) => s.chain_segment || "MAIN";
+
+/**
+ * About how many days a stage's share comes to, or null when there is nothing honest
+ * to show: no usual duration, or work that repeats. An agreement (several parts,
+ * counted in months) keeps the days its parts were given: its months are how long it
+ * runs.
+ */
+export function daysOf(service: api.ServiceType, stages: api.MilestoneStage[], stage: api.MilestoneStage): number | null {
+  if (partOf(stage) === "STEADY") return null;
+  const part = stages.filter((s) => partOf(s) === partOf(stage));
+  const months = service.duration_basis === "MONTHS";
+  if (months && part.length === stages.length) return null;
+  const whole = months ? Math.max(0, ...part.map((s) => s.default_offset_days || 0)) : Number(service.default_duration_days || 0);
+  return Math.round(((whole * (Number(stage.weight) || 0)) / 100) * 10) / 10 || null;
 }
