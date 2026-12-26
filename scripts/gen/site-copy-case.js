@@ -761,7 +761,7 @@ const CASES = {
       "errHinterland", "docsWhy", "docsOptional", "docsWas",
       "docsPreparing", "docsSending", "docsComplete", "docsRemove", "docsTooBig",
       "docsTooMany", "docsTotalTooBig", "docsUnreadable", "errDocsFailed",
-      "stepHintTerms", "cargoHintAIR", "projectCargoHintAIR", "cargoHintOther",
+      "stepHintTerms", "stepHintStorage", "cargoHintAIR", "projectCargoHintAIR", "cargoHintOther",
       "engineDirectionIMPORTHint",
       "engineDirectionEXPORTHint",
       "engineKnowsNOHint",
