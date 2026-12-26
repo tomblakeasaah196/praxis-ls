@@ -170,6 +170,11 @@ const ALLOW_LOCAL_SCHEMA = {
   "src/modules/help/help-video.validator.js":
     "Help Center PR 2: imports the manifest's SLUG_RE from @praxis/shared; its "
     + "bodies are the console's upload protocol, which no client form shares.",
+  "src/modules/platform/platform.validator.js":
+    "LAN-01: reads the four families of papers and the two languages from "
+    + "`@praxis/shared` paperLanguages, so the console accepts exactly what the "
+    + "app prints by. Every body in it is the admin console's own (plans, "
+    + "domains, features), which no tenant form posts.",
   // Partly migrated (PR-2): the call-summary contract (§4.10) IS
   // `@praxis/shared`'s callSummary — its limits are what bound the caller's
   // edit here — while the other ~25 shapes in this file (channels, messages,

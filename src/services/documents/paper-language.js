@@ -19,6 +19,7 @@
 
 const { AsyncLocalStorage } = require("async_hooks");
 const { paperLanguages } = require("@praxis/shared");
+const { logger } = require("../../config/logger");
 const { AppError } = require("../../utils/errors");
 const { asLang } = require("../../modules/mail/signature/language");
 const { PAPERS, OWN_WORDS, familyOf } = require("./templates/families");
@@ -33,9 +34,9 @@ async function policy(client) {
   try {
     const { rows } = await client.query("SELECT family, languages FROM live.paper_language");
     for (const r of rows || []) if (out[r.family]) out[r.family] = allowedLanguages(r.languages);
-  } catch {
-    /* @silent:degraded-optional a paper must still print when the choice cannot
-       be read; both languages is what the app did before there was one. */
+  } catch (err) {
+    // The paper still prints, by the rules there were before this choice.
+    logger.warn({ err: err && err.message }, "paper languages could not be read: both are allowed");
   }
   return out;
 }

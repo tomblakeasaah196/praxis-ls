@@ -106,13 +106,13 @@ function main() {
   if (process.argv.includes("--list")) {
     for (const family of found.knownFamilies) {
       const own = Object.entries(found.families.PAPERS).filter(([, f]) => f === family).map(([t]) => t);
-      console.log(`${family} (${own.length})\n  ${own.join("\n  ")}`);
+      process.stdout.write(`${family} (${own.length})\n  ${own.join("\n  ")}\n`);
     }
     return 0;
   }
   const wrong = problems(found);
   if (!wrong.length) {
-    console.log(`Every document type has its family (${Object.keys(found.families.PAPERS).length} papers).`);
+    process.stdout.write(`Every document type has its family (${Object.keys(found.families.PAPERS).length} papers).\n`);
     return 0;
   }
   console.error(`Document families: ${wrong.length} to settle\n`);
