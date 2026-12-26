@@ -158,6 +158,8 @@ export type Application = ApplicationRow & {
   decided_note: string | null;
   /** Why its emails did not leave, when they did not (POR-13). */
   mail_error?: string | null;
+  /** Its emails should have left by now and have not, whether or not a reason was kept. */
+  emails_owed?: boolean;
   documents: ApplicationDocument[];
   pending_task: { approval_task_id: string; on_chain: boolean; created_at: string } | null;
   labels: { register: string; register_authority: string | null; tax: string } | null;
