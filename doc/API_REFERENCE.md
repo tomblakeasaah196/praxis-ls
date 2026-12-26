@@ -675,6 +675,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/client-applications/:id` | — |
 | POST | `/api/tenant/client-applications/:id/approve` | — |
 | GET | `/api/tenant/client-applications/:id/documents/:documentId` | — |
+| POST | `/api/tenant/client-applications/:id/emails` | — |
 | GET | `/api/tenant/client-applications/:id/pdf` | — |
 | POST | `/api/tenant/client-applications/:id/reject` | — |
 | POST | `/api/tenant/client-applications/:id/return` | — |
@@ -1724,8 +1725,13 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PUT | `/api/tenant/milestones/:id/document` | — |
+| PUT | `/api/tenant/milestones/:id/note` | — |
+| PUT | `/api/tenant/milestones/:id/place` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
+| POST | `/api/tenant/milestones/:id/put-back` | — |
 | POST | `/api/tenant/milestones/:id/reopen` | — |
+| PATCH | `/api/tenant/milestones/:id/stage` | — |
+| POST | `/api/tenant/milestones/:id/take-off` | — |
 | GET | `/api/tenant/milestones/alert-roles` | — |
 | POST | `/api/tenant/milestones/apply-to-open-files` | — |
 | GET | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
@@ -1737,6 +1743,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/milestones/dossier/:dossierId/documents` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/recalculate` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
+| GET | `/api/tenant/milestones/dossier/:dossierId/taken-off` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
 | GET | `/api/tenant/milestones/system-default/:serviceTypeId` | — |
 | GET | `/api/tenant/milestones/templates` | — |
@@ -2123,6 +2130,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/portals/access` | — |
 | POST | `/api/tenant/portals/access` | — |
+| POST | `/api/tenant/portals/access/:id/auditor` | — |
 | GET | `/api/tenant/portals/access/:id/conversations` | — |
 | GET | `/api/tenant/portals/access/:id/conversations/:groupId/files/:attachmentId` | — |
 | GET | `/api/tenant/portals/access/:id/conversations/:groupId/messages` | — |

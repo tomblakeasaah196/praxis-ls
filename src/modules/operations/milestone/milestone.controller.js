@@ -1,6 +1,7 @@
 // search:none — milestone templates are configuration of a service type, which ⌘K finds.
 "use strict";
 const service = require("./milestone.service");
+const { stageChanges } = require("./milestone.validator");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
@@ -22,6 +23,12 @@ module.exports = {
   updatePublicDetails: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.updatePublicDetails(c, { instanceId: req.params.id, details: req.body, actor: actor(req) })) })),
   reopen: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.reopen(c, { instanceId: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
   addStage: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.addStage(c, { dossierId: req.params.dossierId, afterSeq: req.body.after_seq, code: req.body.code, label: req.body.label, labelEn: req.body.label_en, weight: req.body.weight, ownerTier: req.body.owner_tier, isClientVisible: req.body.is_client_visible, actor: actor(req) })) })),
+  takenOff: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.takenOff(c, req.params.dossierId)) })),
+  saveNote: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveNote(c, { instanceId: req.params.id, note: req.body.note, showToClient: req.body.show_to_client, actor: actor(req) })) })),
+  moveStage: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.moveStage(c, { instanceId: req.params.id, afterId: req.body.after_id, actor: actor(req) })) })),
+  editStage: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.editStage(c, { instanceId: req.params.id, changes: stageChanges(req.body), actor: actor(req) })) })),
+  takeStageOff: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.takeStageOff(c, { instanceId: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
+  putStageBack: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.putStageBack(c, { instanceId: req.params.id, actor: actor(req) })) })),
   /* Correct a published stage's wording in place (meeting 7, 01:35:55). Labels
    * only — see service.renameStage for why a weight or an owner is not here. */
   renameStage: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.renameStage(c, { stageId: req.params.stageId, labelFr: req.body.label_fr, labelEn: req.body.label_en, actor: actor(req) })) })),

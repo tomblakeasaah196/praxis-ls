@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, afterEach } from "vitest";
 import { applyBrand, resetBrand, labelOn } from "./theme";
 
@@ -161,6 +163,39 @@ describe("applyBrand — accessible accent text", () => {
     expect(
       document.documentElement.style.getPropertyValue("--primary-ink-dark"),
     ).toBe("");
+  });
+});
+
+/**
+ * A company's green, amber and red are the words of its status pills, on both
+ * themes. They were painted as picked, and "Active" was 3.06:1 on the dark one.
+ */
+describe("applyBrand: a company's status colours", () => {
+  afterEach(() => resetBrand());
+  const style = document.documentElement.style;
+  const css = readFileSync(join(__dirname, "..", "index.css"), "utf8");
+  /** `--ok-fill`, light then dark, as index.css has it: the pill's ground is ours whatever a company picks. */
+  const fills = (name: string) => [...css.matchAll(new RegExp(`--${name}-fill: (\\d+) (\\d+) (\\d+);`, "g"))].map((m) => m.slice(1, 4).map(Number) as [number, number, number]);
+
+  it.each([["ok", "success"], ["warn", "warn"], ["bad", "danger"]])("--%s reads on the page, the card and its pill, in both themes", (name, field) => {
+    for (const hex of ["#28945E", "#D06410", "#D2443A", "#111111", "#FFE600"]) {
+      applyBrand({ [field]: hex });
+      for (const [theme, surfaces, fill] of [["light", [BACKGROUND, WHITE], fills(name)[0]], ["dark", [DARK_BACKGROUND, DARK_CARD], fills(name)[1]]] as const) {
+        const ink = readVar(`--${name}-${theme}`);
+        for (const s of surfaces) {
+          expect(contrast(ink, s)).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(ink, tint(fill, s))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("never pins one theme's value to both, and hands ours back when cleared", () => {
+    applyBrand({ success: "#28945E" });
+    expect(style.getPropertyValue("--ok")).toBe("");
+    expect(style.getPropertyValue("--ok-dark")).not.toBe(style.getPropertyValue("--ok-light"));
+    applyBrand({ success: null });
+    expect(style.getPropertyValue("--ok-dark")).toBe("");
   });
 });
 
