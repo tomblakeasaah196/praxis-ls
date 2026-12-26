@@ -136,18 +136,26 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
     totals: totals(d.totals),
   }),
 
-  /** An advance request. Same ladder; a different promise. */
-  PROFORMA_ADVANCE: (d) => ({
-    v: 1,
-    type: "PROFORMA_ADVANCE",
-    number: str(d.number),
-    date: str(d.date),
-    dossier_ref: str(d.dossier_ref),
-    currency: str(d.currency || "XAF"),
-    party: party(d.party),
-    lines: priceLines(d.lines),
-    totals: totals(d.totals),
-  }),
+  /**
+   * Money a client paid before its invoice, as it was signed until 26/12/2026:
+   * one priced line, a party without its numbers, and the start of the record's
+   * id for a number. The loader keeps those three under `signed_before`, so a
+   * signature made then still verifies. A new one is made under v2 below.
+   */
+  PROFORMA_ADVANCE: (d) => {
+    const then = d.signed_before || d;
+    return {
+      v: 1,
+      type: "PROFORMA_ADVANCE",
+      number: str(then.number),
+      date: str(d.date),
+      dossier_ref: str(d.dossier_ref),
+      currency: str(d.currency || "XAF"),
+      party: party(then.party),
+      lines: priceLines(then.lines),
+      totals: totals(d.totals),
+    };
+  },
 
   /** An offer. `valid_until` is contract-relevant: it is when the price dies. */
   QUOTATION: (d) => ({
@@ -624,8 +632,21 @@ const BUILDERS = new Map(Object.entries(BUILDER_SOURCE));
  * Headings, never bodies, are in the payload itself: the portal shows the
  * payload's headings to whoever holds a scan, and the bodies stay out of it.
  * The digest proves the bodies without publishing them.
+ *
+ * PROFORMA_ADVANCE v2 (26/12/2026): the receipt it is. The number the advance
+ * took, who paid, when, how much, and for which operations file.
  */
 const BUILDER_SOURCE_V2 = Object.assign(Object.create(null), {
+  PROFORMA_ADVANCE: (d) => ({
+    v: 2,
+    type: "PROFORMA_ADVANCE",
+    number: str(d.number),
+    date: str(d.date),
+    dossier_ref: str(d.file_ref),
+    currency: str(d.currency || "XAF"),
+    party: party(d.party),
+    amount: money(d.amount),
+  }),
   EMPLOYMENT_CONTRACT: (d) => {
     const t = d.terms || {};
     const p = d.parties || {};
@@ -653,7 +674,7 @@ const BUILDER_SOURCE_V2 = Object.assign(Object.create(null), {
 const BUILDERS_V2 = new Map(Object.entries(BUILDER_SOURCE_V2));
 
 /** The version a NEW signature of each doc type is made under. Absent means 1. */
-const CURRENT_VERSION = new Map([["EMPLOYMENT_CONTRACT", 2]]);
+const CURRENT_VERSION = new Map([["EMPLOYMENT_CONTRACT", 2], ["PROFORMA_ADVANCE", 2]]);
 
 /** Doc types that can be signed at all. */
 const SIGNABLE = Object.freeze([...BUILDERS.keys()]);

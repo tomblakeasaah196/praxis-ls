@@ -176,9 +176,10 @@ const HINT = L("Nom, signature, date et cachet", "Name, signature, date and stam
 
 /**
  * Two boxes, ours and the other party's. A seal stands in the box of the party
- * that gave it, so signing never moves the page.
+ * that gave it, so signing never moves the page. `alone`: a paper only we sign,
+ * such as a receipt.
  */
-function signatures(data, cfg, entity, { them = null } = {}) {
+function signatures(data, cfg, entity, { them = null, alone = false } = {}) {
   const seals = Array.isArray(data.seals) ? data.seals.filter(Boolean) : [];
   if (!seals.length && !(cfg.show && cfg.show.signature)) return null;
   const theirs = (sig) => has(sig.party) && sig.party !== "INTERNAL";
@@ -186,7 +187,7 @@ function signatures(data, cfg, entity, { them = null } = {}) {
   const box = (title, list, name = null) => ({ title, seals: list, hint: list.length ? null : HINT, name: list.length ? null : name });
   return s.sign([
     box(L(`Pour ${entity.legal_name || "nous"}`, `For ${entity.legal_name || "Us"}`), seals.filter((sig) => !theirs(sig)), [own.name, own.title].filter(has).join(", ")),
-    box(has(them) ? L(`Pour ${them}`, `For ${them}`) : L("Pour le client", "For the Client"), seals.filter(theirs)),
+    alone ? null : box(has(them) ? L(`Pour ${them}`, `For ${them}`) : L("Pour le client", "For the Client"), seals.filter(theirs)),
   ]);
 }
 

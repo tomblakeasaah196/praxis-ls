@@ -225,13 +225,14 @@ const RESOLVERS = new Map(Object.entries({
   }),
 
   PROFORMA_ADVANCE: (p) => ({
-    title: { fr: "Facture proforma / demande d'avance", en: "Proforma / advance request" },
+    title: { fr: "Reçu d'avance", en: "Advance receipt" },
     fields: [
       f("number", "Numéro", "Reference", dash(p.number)),
       f("party", "Client", "Counterparty", partyName(p.party)),
       f("date", "Date", "Date", day(p.date)),
-      f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
-      f("line_count", "Lignes", "Line items", count(p.lines)),
+      f("dossier_ref", "Dossier", "Operations file", dash(p.dossier_ref)),
+      // Signed until 26/12/2026 as a priced paper, whose total was the amount.
+      f("amount", "Montant reçu", "Amount received", money(p.amount ?? (p.totals && p.totals.total_ttc), p.currency)),
     ],
   }),
 
