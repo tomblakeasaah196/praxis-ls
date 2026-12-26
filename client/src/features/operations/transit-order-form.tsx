@@ -133,6 +133,9 @@ function CargoRow({
   );
 }
 
+/** The one box of the checklist that says nothing until it is named (TRO-06). */
+const OTHER_DOC = "OTHER";
+
 export function TransitForm({
   row,
   dossierId,
@@ -172,6 +175,7 @@ export function TransitForm({
   };
 
   const [docs, setDocs] = React.useState<Set<string>>(() => new Set((row?.submitted_docs || []).map((d) => d.code)));
+  const [otherDoc, setOtherDoc] = React.useState(() => row?.submitted_docs?.find((d) => d.code === OTHER_DOC)?.note ?? "");
   const tickDoc = (code: string, on: boolean) =>
     setDocs((s) => new Set(on ? [...s, code] : [...s].filter((x) => x !== code)));
 
@@ -260,7 +264,7 @@ export function TransitForm({
       surveyor_party: f.surveyor_party,
       departure_date: f.departure_date || null,
       instructions: f.instructions.trim() || null,
-      submitted_docs: [...docs],
+      submitted_docs: [...docs].map((code) => (code === OTHER_DOC && otherDoc.trim() ? { code, note: otherDoc.trim() } : { code })),
       lines: lines
         .filter((l) => l.label.trim())
         .map((l) => ({
@@ -442,6 +446,11 @@ export function TransitForm({
                 />
               ))}
             </div>
+            {docs.has(OTHER_DOC) ? (
+              <Field label={tr("Name of the Other Document")} required className="sm:max-w-sm">
+                <Input value={otherDoc} maxLength={200} onChange={(e) => setOtherDoc(e.target.value)} placeholder={tr("e.g. Fumigation certificate")} />
+              </Field>
+            ) : null}
             {f.dossier_id && <DossierDocuments dossierId={f.dossier_id} />}
           </div>
         </Panel>

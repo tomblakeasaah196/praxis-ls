@@ -2,6 +2,8 @@
 const service = require("./transit_order.service");
 const sending = require("./transit_order.send");
 const { sendContext } = require("../_shared/paper-request");
+const { paperHistory } = require("../_shared/paper-history");
+const { pendingApprovalFor } = require("../../workflow/pending-approval");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 
@@ -67,10 +69,17 @@ module.exports = {
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id, { lang: lang(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Transit order not found", 404);
-    res.json({ data: row });
+    // Whose turn it is while it waits, and whether that is the reader (TRO-01).
+    const waiting = row.status === "DRAFT" && row.approval_state === "PENDING";
+    const approval = waiting ? await pendingApprovalFor(req, `transit_order:${req.params.id}`) : null;
+    res.json({ data: { ...row, approval } });
   }),
 
-  create: asyncHandler(async (req, res) => {
+  /** Who did what to it, and when. */
+  history: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => paperHistory(c, { prefix: "transit_order", id: req.params.id })) })),
+
+  create:asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.create(c, {
       ...headArgs(b), lines: b.lines, allowDuplicate: b.allow_duplicate === true, actor: actor(req),
@@ -109,13 +118,19 @@ module.exports = {
 
   /** What the Send to Client dialog opens on: who, in which language, saying what. */
   sendDefaults: asyncHandler(async (req, res) => {
-    const { may } = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, may })) });
+    const how = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, ...how })) });
+  }),
+
+  /** The conversations with the client it can be sent in: the latest, or what `q` finds. */
+  conversations: asyncHandler(async (req, res) => {
+    const how = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, ...how })) });
   }),
 
   send: asyncHandler(async (req, res) => {
     const how = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, actor: actor(req), ...how })) });
+    res.json({ data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, ...how })) });
   }),
 
   issue: asyncHandler(async (req, res) =>

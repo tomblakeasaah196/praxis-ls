@@ -586,4 +586,16 @@ async function printPages(doc: PdfDoc, title: string): Promise<void> {
   }
 }
 
+/** Print a PDF that is not on screen: a record's document, from the record itself. */
+export async function printPdf(blob: Blob, title: string): Promise<void> {
+  const pdfjs = await loadPdfjs();
+  const data = new Uint8Array(await readBlob(blob));
+  const doc = (await pdfjs.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise) as unknown as PdfDoc;
+  try {
+    await printPages(doc, title);
+  } finally {
+    void doc.destroy();
+  }
+}
+
 export default PdfPages;

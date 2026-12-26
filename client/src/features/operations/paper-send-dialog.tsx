@@ -9,6 +9,7 @@
  */
 import * as React from "react";
 import { filePaper, type FilePaperSendInput } from "@shared";
+import { ConversationPicker, type MailConversation } from "@/components/conversation-picker";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,9 +27,18 @@ import { errMsg, useResource } from "@/lib/use-resource";
 import { paperWord } from "./paper-words";
 import { serverWords } from "@/lib/server-words";
 
+const PATH: Record<PaperKind, string> = { TRANSIT_ORDER: "/transit-orders", DELIVERY_NOTE: "/delivery-notes" };
+const conversationsOf = (kind: PaperKind, id: string) => `${PATH[kind]}/${id}/conversations`;
+
 type Sent = { ref?: string | null; mail: PaperMail };
 
 const sameAddress = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A reply goes to the contact who is in the conversation, when the one written is not. */
+function addresseeIn(conversation: MailConversation | null, { contacts }: PaperSendDefaults, to: string) {
+  const inIt = (email: string) => Boolean(conversation?.participants.some((p) => sameAddress(p, email)));
+  return inIt(to) ? to : (contacts.find((c) => inIt(c.email))?.email ?? to);
+}
 
 export function PaperSendDialog({
   kind,
@@ -62,6 +72,7 @@ export function PaperSendDialog({
   return (
     <SendForm
       kind={kind}
+      conversations={conversationsOf(kind, id)}
       again={again}
       defaults={defaults.data}
       send={(body) => send(id, body)}
@@ -77,6 +88,7 @@ export function PaperSendDialog({
 
 function SendForm({
   kind,
+  conversations,
   again,
   defaults,
   send,
@@ -85,6 +97,8 @@ function SendForm({
   onChanged,
 }: {
   kind: PaperKind;
+  /** Where the conversations it can join are read. */
+  conversations: string;
   again: boolean;
   defaults: PaperSendDefaults;
   send: (body: FilePaperSendInput) => Promise<Sent>;
@@ -92,7 +106,8 @@ function SendForm({
   onSent: (r: Sent) => void;
   onChanged: () => void;
 }) {
-  const [to, setTo] = React.useState(defaults.to);
+  const [conversation, setConversation] = React.useState<MailConversation | null>(defaults.conversation?.suggested ?? null);
+  const [to, setTo] = React.useState(() => addresseeIn(conversation, defaults, defaults.to));
   const [cc, setCc] = React.useState(defaults.cc.join(", "));
   const [language, setLanguage] = React.useState<PaperLanguage>(defaults.language);
   const [subject, setSubject] = React.useState(defaults.subject[defaults.language]);
@@ -107,6 +122,11 @@ function SendForm({
   // it. The PDF beside the button is there for whoever signs by hand.
   const askToSign = Boolean(online?.available && contact);
 
+  function join(next: MailConversation | null) {
+    setConversation(next);
+    setTo(addresseeIn(next, defaults, to));
+  }
+
   /** The subject follows the language until somebody writes their own. */
   function speak(next: PaperLanguage) {
     if (subject === defaults.subject[language]) setSubject(defaults.subject[next]);
@@ -118,6 +138,7 @@ function SendForm({
       to: to.trim(),
       cc: cc.split(/[,;\s]+/).filter(Boolean),
       subject: subject.trim(),
+      ...(conversation ? { conversation_id: conversation.conversation_id } : {}),
       message: message.trim() || null,
       language,
       ...(online ? { sign_online: askToSign } : {}),
@@ -195,9 +216,21 @@ function SendForm({
         <Field label={tr("Cc")} error={errors.cc}>
           <Input value={cc} onChange={(e) => setCc(e.target.value)} placeholder="name@example.com, …" autoComplete="off" />
         </Field>
-        <Field label={tr("Subject")} required error={errors.subject}>
-          <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-        </Field>
+        {defaults.conversation ? (
+          <Field
+            label={tr("Conversation")}
+            about={tr("Choose a conversation you already have with the client, and the email leaves as a reply in it. Otherwise it starts a new one.")}
+            hint={conversation ? tv("A reply from {{mailbox}}, under the same subject.", { mailbox: conversation.mailbox }) : undefined}
+            error={errors.conversation_id}
+          >
+            <ConversationPicker path={conversations} value={conversation} onChange={join} />
+          </Field>
+        ) : null}
+        {conversation ? null : (
+          <Field label={tr("Subject")} required error={errors.subject}>
+            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          </Field>
+        )}
         <Field label={tr("Message")} about={tr("Optional. It is added to the standard text of the email.")} error={errors.message}>
           <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
@@ -233,6 +266,7 @@ function SentDialog({ kind, sent, onClose }: { kind: PaperKind; sent: Sent; onCl
           {mail.signing && mail.sign_before
             ? tv("The PDF is attached, with a link to sign online that opens until {{date}}.", { date: dateFmt(mail.sign_before) })
             : tr("The PDF is attached.")}
+          {mail.conversation ? ` ${tv("It is in the conversation {{subject}}.", { subject: mail.conversation.subject })}` : null}
         </Callout>
       ) : (
         <Callout tone="warn" title={tr("The email was not delivered.")}>

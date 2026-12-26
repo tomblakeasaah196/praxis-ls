@@ -230,6 +230,8 @@ async function get(client, id, { lang = "en" } = {}) {
     client_signature: signed.theirs,
     // It cannot leave before we have signed it (paper-send).
     awaits_our_signature: to.status === "ISSUED" && !signed.ours && (await signature.used(client)),
+    // It is with the client, whichever button asked them (TRO-05: one email, not two).
+    out_for_signature: to.status === "ISSUED" && !to.client_refusal ? await signature.asked(client, id) : null,
     lines,
     totals: rules.computeValues(to, lines),
     shipment_details: details,

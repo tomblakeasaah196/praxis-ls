@@ -673,3 +673,20 @@ describe('an edit back to "From the file" re-reads the file\'s entity', () => {
       .rejects.toMatchObject({ code: "LOCKED" });
   });
 });
+
+/** "Choosing Other must let you write which document it is" (TRO-06). */
+describe("the other document on the checklist", () => {
+  const complete = { entity_id: "e", dossier_id: "d", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 1 };
+
+  test("an order is not complete until it is named", () => {
+    const blockers = (submitted_docs) => rules.issueBlockers({ ...complete, submitted_docs });
+    expect(blockers([{ code: "INVOICE" }, { code: "OTHER" }])).toEqual(["name of the other document"]);
+    expect(blockers([{ code: "OTHER", note: "  " }])).toEqual(["name of the other document"]);
+    expect(blockers([{ code: "OTHER", note: "Fumigation certificate" }])).toEqual([]);
+    expect(blockers(null)).toEqual([]);
+  });
+
+  test("a name that is only spaces is no name", () => {
+    expect(rules.normaliseDocs([{ code: "OTHER", note: "   " }, { code: "invoice", note: " original " }])).toEqual([{ code: "OTHER" }, { code: "INVOICE", note: "original" }]);
+  });
+});

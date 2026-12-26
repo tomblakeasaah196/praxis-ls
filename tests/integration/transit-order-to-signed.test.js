@@ -26,6 +26,9 @@ const templates = require("../../src/modules/documents/template/template.service
 const notifications = require("../../src/modules/notification/notification.service");
 const requests = require("../../src/modules/vault/signature_request/signature_request.service");
 const declined = require("../../src/orchestration/handlers/signature-declined-tell-sender");
+const { paperHistory } = require("../../src/modules/operations/_shared/paper-history");
+const { pendingApprovalFor } = require("../../src/modules/workflow/pending-approval");
+const requestContext = require("../../src/config/request-context");
 const chains = require("./helpers/approval-chain");
 
 const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -90,6 +93,13 @@ d("a transit order is approved, numbered and signed in one move", () => {
     await expect(approve(order, "not it")).rejects.toMatchObject({ code: "SIGNING_PASSWORD_INVALID" });
     expect(await waiting(ref(order))).toBeTruthy();
     expect(await orders.get(c, order.transit_order_id)).toMatchObject({ status: "DRAFT", ref: null, our_signature: null });
+
+    // Its page offers the answer to whoever may give it, and to nobody else (TRO-01).
+    const turn = (user) => pendingApprovalFor({ user, tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, ref(order));
+    expect(await turn({ ...person.boss, is_ceo: true })).toMatchObject({ may_decide: true, can_override: false });
+    expect(await turn({ ...person.ops, is_ceo: true })).toMatchObject({ may_decide: true, can_override: true });
+    expect(await turn({ ...person.ops, role_ids: [] })).toMatchObject({ may_decide: false });
+    expect(await pendingApprovalFor({ user: person.ops, tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, "transit_order:none")).toBeNull();
   });
 
   test("one Approve gives the number and the approver's name and job title", async () => {
@@ -159,5 +169,33 @@ d("a transit order is approved, numbered and signed in one move", () => {
     const seals = await signatures.listByRef(c, ref(order));
     expect(seals.filter((s) => s.status === "VALID")).toHaveLength(1);
     expect(seals).toHaveLength(2);
+
+    // Its History tells it in order, newest first, with who and why.
+    const story = await paperHistory(c, { prefix: "transit_order", id });
+    expect(story.map((h) => h.what)).toEqual([
+      "SIGNED_BY_US", "NUMBERED", "APPROVED", "ASKED_APPROVAL", "CHANGED", "UNLOCKED", "CLIENT_REFUSED",
+      "SIGNED_BY_US", "NUMBERED", "APPROVED", "ASKED_APPROVAL", "CREATED",
+    ]);
+    expect(story[0].by).toBe(`Boss ${tag}`);
+    expect(story[5]).toMatchObject({ by: `Ops ${tag}`, note: "The declared value is wrong" });
+  });
+
+  /** The sender's open page re-reads the order the moment it hears: it has to read the approved one (TRO-03). */
+  test("the sender's page hears of the approval once it is saved, never before", async () => {
+    const order = await draft();
+    await orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops });
+    // Only the open tab is told here: nothing is mailed or pushed.
+    jest.spyOn(require("../../src/jobs/queue-producer"), "enqueue").mockResolvedValue({});
+    jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({});
+    jest.spyOn(require("../../src/shared/push/push.service"), "sendToUser").mockResolvedValue({});
+    const reads = [];
+    jest.spyOn(require("../../src/realtime"), "publishToUser").mockImplementation((_slug, _env, userId, _event, said) => {
+      // Another connection, as the page's own request is.
+      if (userId === person.ops.user_id) reads.push(pool.query("SELECT status, ot_number FROM live.transit_order WHERE transit_order_id = $1", [said.entity_ref.split(":")[1]]));
+    });
+    notifications.notify.mockRestore();
+    await requestContext.run({ tenant: "test", env: "live" }, () => approve(order, PASSWORD));
+    const seen = (await Promise.all(reads)).map((r) => r.rows[0]);
+    expect(seen).toEqual([{ status: "ISSUED", ot_number: expect.any(String) }]);
   });
 });

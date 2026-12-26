@@ -2668,6 +2668,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/delivery-notes/:id/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/delivery-notes/:id/send-defaults": {
       "auth": true,
       "rbac": true,
@@ -6839,6 +6845,18 @@
       "tier": "gated"
     },
     "GET /api/tenant/transit-orders/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/transit-orders/:id/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/transit-orders/:id/history": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -779,6 +779,43 @@ describe("flushing", () => {
 
 /* ── Retry policy ─────────────────────────────────────────────────────────── */
 
+describe("sending one now (TRO-07)", () => {
+  const db = { query: jest.fn(async () => ({ rows: [] })) };
+  const row = () => ({
+    email_send_queue_id: "q-1", email_connection_id: "conn-1", user_id: "user-1", email_draft_id: null, email_thread_id: null, attempts: 1,
+    payload: { to: ["client@acme.cm"], cc: [], bcc: [], subject: "Hi", html: "<p>hi</p>", text: "hi", attachmentIds: [] },
+  });
+
+  test("answers only once it has left", async () => {
+    repo.claimOne.mockResolvedValueOnce(row());
+    await expect(outbox.sendNow(db, ME, BASE, deps())).resolves.toMatchObject({ status: "SENT" });
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failure is thrown and never tried again", async () => {
+    repo.claimOne.mockResolvedValueOnce(row());
+    mockSendEmail.mockRejectedValueOnce(Object.assign(new Error("connection reset"), { code: "ECONNRESET" }));
+    await expect(outbox.sendNow(db, ME, BASE, deps())).rejects.toThrow("connection reset");
+    expect(repo.abandon).toHaveBeenCalledWith(db, "q-1", expect.objectContaining({ message: "connection reset" }));
+    expect(repo.markAttemptFailed).not.toHaveBeenCalled();
+  });
+
+  test("one that left is never called undelivered, even when its copy could not be kept", async () => {
+    repo.claimOne.mockResolvedValueOnce(row());
+    const d = deps();
+    d.recordOutbound.mockRejectedValueOnce(new Error("the copy failed"));
+    await expect(outbox.sendNow(db, ME, BASE, d)).resolves.toMatchObject({ status: "SENT" });
+    expect(repo.markSent).toHaveBeenCalledWith(db, "q-1", null);
+    expect(repo.abandon).not.toHaveBeenCalled();
+  });
+
+  test("one the worker already holds is not sent twice", async () => {
+    repo.claimOne.mockResolvedValueOnce(null);
+    await expect(outbox.sendNow(db, ME, BASE, deps())).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe("what is retried and what is not", () => {
   test("a transient failure backs off and comes back", () => {
     expect(outbox.retryPlan(new Error("greylisted"), 1).retryAt).toBeInstanceOf(Date);

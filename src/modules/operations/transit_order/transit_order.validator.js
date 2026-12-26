@@ -162,7 +162,7 @@ const schemas = {
   aiApproval: z.object({ transit_order_id: uuid }),
   aiUnlock: filePaper.unlock.extend({ transit_order_id: uuid }),
   // Asking for a signature online is the page's: its link belongs to one host.
-  aiSend: filePaper.send.omit({ sign_online: true }).extend({ transit_order_id: uuid }),
+  aiSend: filePaper.send.omit({ sign_online: true, conversation_id: true }).extend({ transit_order_id: uuid }),
   aiLodge: z.object({
     transit_order_id: uuid,
     declaration_ref: z.string().trim().min(1).max(80),

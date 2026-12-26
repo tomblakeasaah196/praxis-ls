@@ -37,6 +37,8 @@ function theirs(order: TransitOrder): { who: string; about: string | null; done:
   if (order.client_refusal) return { who: tr("Refused to sign"), about: dateFmt(order.client_refusal.at), done: false };
   if (order.sent_at && order.status === "ISSUED")
     return { who: tr("Waiting for their signature"), about: tv("Sent to {{to}}, {{date}}", { to: order.sent_to || "", date: dateFmt(order.sent_at) }), done: false };
+  if (order.out_for_signature)
+    return { who: tr("Waiting for their signature"), about: tv("Asked: {{to}}, {{date}}", { to: order.out_for_signature.names, date: dateFmt(order.out_for_signature.at) }), done: false };
   return { who: tr("Not yet"), about: null, done: false };
 }
 

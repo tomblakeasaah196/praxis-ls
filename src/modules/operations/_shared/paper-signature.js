@@ -104,6 +104,20 @@ function paperSignature({ docType, prefix }) {
     };
   }
 
+  /** The client was asked to sign and has not answered: whom, and since when. */
+  async function asked(client, id) {
+    const { rows } = await client.query(
+      `SELECT string_agg(p.full_name, ', ' ORDER BY p.sequence_no) AS names, r.created_at AS at
+         FROM signature_request r
+         JOIN signature_party p ON p.request_id = r.request_id AND p.party_kind = 'COUNTERPARTY'
+        WHERE r.entity_ref = $1 AND r.status = ANY($2)
+        GROUP BY r.request_id, r.created_at
+        ORDER BY r.created_at DESC LIMIT 1`,
+      [ref(id), [...OPEN_REQUEST].filter((s) => s !== "DRAFT")],
+    );
+    return rows[0] || null;
+  }
+
   /** Is our signature still missing, in a company that signs this paper? */
   const awaited = async (client, id) => !(await read(client, id)).ours && used(client);
 
@@ -157,7 +171,7 @@ function paperSignature({ docType, prefix }) {
     }
   }
 
-  return { awaited, confirm, read, seal, used, withdraw };
+  return { asked, awaited, confirm, read, seal, used, withdraw };
 }
 
 module.exports = { paperSignature, OPEN_REQUEST, REASON };

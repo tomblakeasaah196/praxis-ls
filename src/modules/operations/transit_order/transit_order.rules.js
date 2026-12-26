@@ -147,6 +147,10 @@ function issueBlockers(to) {
   if (!to.customs_regime && !to.customs_regime_other) missing.push("customs regime");
   if (!to.service_direction) missing.push("direction (import/export)");
   if (to.declared_value === null || to.declared_value === undefined) missing.push("declared value");
+  // "Other" alone tells the declarant nothing: it says which paper it is (TRO-06).
+  if ((Array.isArray(to.submitted_docs) ? to.submitted_docs : []).some((d) => d && d.code === "OTHER" && !String(d.note || "").trim())) {
+    missing.push("name of the other document");
+  }
   return missing;
 }
 
@@ -212,7 +216,7 @@ function normaliseDocs(docs) {
         submitted_docs: [`unknown document type "${code0}"`],
       });
     }
-    const note = raw && typeof raw === "object" && raw.note ? String(raw.note).slice(0, 200) : null;
+    const note = raw && typeof raw === "object" && raw.note ? String(raw.note).trim().slice(0, 200) : null;
     if (!out.some((d) => d.code === code)) out.push(note ? { code, note } : { code });
   }
   return out;

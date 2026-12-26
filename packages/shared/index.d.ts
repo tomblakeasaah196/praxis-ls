@@ -2357,6 +2357,8 @@ export type FilePaperSendInput = {
   language?: "EN" | "FR";
   /** Ask the client to sign from the email. Transit order only. */
   sign_online?: boolean;
+  /** Send it as a reply in this conversation, under its subject and from its mailbox. */
+  conversation_id?: string | null;
 };
 export declare namespace filePaper {
   /** Where a draft stands with its chain; null = not asked yet. */

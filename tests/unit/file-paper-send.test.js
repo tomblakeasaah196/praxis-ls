@@ -45,10 +45,18 @@ jest.mock("../../src/modules/vault/signature_request/signature_request.service",
   voidRequest: jest.fn(async () => ({})),
 }));
 
+jest.mock("../../src/modules/mail/mail/record-conversations", () => ({
+  find: jest.fn(async () => []),
+  suggested: jest.fn(async () => null),
+  open: jest.fn(async () => ({ thread: {}, parent: {}, subject: "Re: Arrival of the pumps", mailbox: "info@company.test" })),
+  send: jest.fn(async () => { mockCalls.push("reply"); return { suppressed: false }; }),
+}));
+
 const { paperSend } = require("../../src/modules/operations/_shared/paper-send");
 const { emitEvent } = require("../../src/shared/events/emit");
 const email = require("../../src/services/email.service");
 const pdf = require("../../src/services/pdf-cache");
+const conversations = require("../../src/modules/mail/mail/record-conversations");
 const signing = require("../../src/modules/vault/signature_request/signature_request.service");
 const { AppError } = require("../../src/utils/errors");
 const { filePaper } = require("@praxis/shared");
@@ -172,6 +180,56 @@ describe("signing online from the email", () => {
   });
 });
 
+/** TRO-07: "so that the order does not start a new one". */
+describe("in a conversation already open with the client", () => {
+  const CHOSEN = "00000000-0000-4000-8000-0000000000c1";
+  const box = {};
+  const mail = jest.fn(async (fn) => fn(box));
+  const send = (over = {}, extra = {}) => paper().send(client(), {
+    id: ID, input: { ...INPUT, conversation_id: CHOSEN, ...over }, actor: ACTOR, origin: "https://t.example", may: true, mail, slug: "t", ...extra,
+  });
+  beforeEach(() => { row = { ...row, client_id: "m1", dossier_id: "d1" }; });
+
+  test("leaves as a reply, with the PDF and the button, under the conversation's subject; no second email", async () => {
+    const out = await send({ sign_online: true });
+    expect(mockCalls).toEqual(["begin", "issue", "commit", "pdf", "reply", "begin", "audit transit_order.sent", "commit"]);
+    expect(email.send).not.toHaveBeenCalled();
+    const [on, said] = conversations.send.mock.calls[0];
+    expect(on).toBe(box);
+    expect(said).toMatchObject({ actor: ACTOR, env: "live", slug: "t", sendPoint: "transit_order.sent", message: { to: "ama@client.test", files: [{ filename: "Transit order TRO-1, A client.pdf", contentType: "application/pdf" }] } });
+    expect(said.message.html).toContain("https://t.example/sign/");
+    expect(said.message.text).toContain("TRO-1");
+    expect(updates[0]).toMatchObject({ sent_to: "ama@client.test", sent_subject: "Re: Arrival of the pumps" });
+    expect(out.mail).toMatchObject({ delivered: true, conversation: { subject: "Re: Arrival of the pumps", mailbox: "info@company.test" } });
+  });
+
+  test("one that is no longer theirs is refused before anything is numbered or any link replaced", async () => {
+    conversations.open.mockRejectedValueOnce(new AppError("CONVERSATION_GONE", "This conversation is no longer here.", 422));
+    await expect(send({ sign_online: true })).rejects.toMatchObject({ code: "CONVERSATION_GONE" });
+    await expect(send({}, { mail: null })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mockCalls).toEqual([]);
+    expect(signing.voidRequest).not.toHaveBeenCalled();
+  });
+
+  test("the mailbox's own refusal is what the sender reads, and the signing link is withdrawn", async () => {
+    conversations.send.mockRejectedValueOnce(new AppError("SEND_RATE_LIMIT", "info@company.test has reached its send limit. Send it again later.", 429));
+    await expect(send({ sign_online: true })).rejects.toMatchObject({ code: "PAPER_MAIL_FAILED", message: "info@company.test has reached its send limit. Send it again later." });
+    expect(signing.voidRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "r-new" }));
+    // Its queue would try again; this email is not in it, so that is not repeated.
+    conversations.send.mockRejectedValueOnce(new AppError("SMTP_SEND_FAILED", "The mail server is busy, and it will be tried again.", 503));
+    await expect(send()).rejects.toMatchObject({ message: "This transit order is issued, but the email could not be delivered. Send it again." });
+    expect(updates).toHaveLength(0);
+  });
+
+  test("the window proposes the one about this file, and offers none to a sender with no mailbox", async () => {
+    conversations.suggested.mockResolvedValueOnce({ conversation_id: CHOSEN });
+    await expect(paper().defaults(client(), { id: ID, actor: ACTOR, mail })).resolves.toMatchObject({ conversation: { suggested: { conversation_id: CHOSEN } } });
+    expect(conversations.suggested).toHaveBeenCalledWith(box, { actor: ACTOR, file: "dossier:d1", addresses: ["ama@client.test", "office@client.test"] });
+    await expect(paper().defaults(client(), { id: ID, actor: ACTOR })).resolves.toMatchObject({ conversation: null });
+    await expect(paper().conversations(client(), { id: ID, actor: ACTOR })).resolves.toEqual([]);
+  });
+});
+
 describe("what the dialog opens on", () => {
   test("the main contact, their language, a subject in both, and whether they can sign online", async () => {
     await expect(paper().defaults(client(), { id: ID, may: true })).resolves.toMatchObject({
@@ -198,4 +256,5 @@ test("the dialog's rules: a real address, a subject, at most ten copies, nothing
   expect(filePaper.send.safeParse({ ...INPUT, subject: " " }).success).toBe(false);
   expect(filePaper.send.safeParse({ ...INPUT, cc: Array(11).fill("a@b.test") }).success).toBe(false);
   expect(filePaper.send.safeParse({ ...INPUT, bcc: "x@y.test" }).success).toBe(false);
+  expect(filePaper.send.safeParse({ ...INPUT, conversation_id: "not one" }).success).toBe(false);
 });

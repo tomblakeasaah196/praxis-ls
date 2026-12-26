@@ -3,6 +3,7 @@
  * delivery notes, milestones. Routes mirror src/modules/operations/*.
  */
 import type { FilePaperSendInput } from "@shared";
+import type { MailConversation } from "@/components/conversation-picker";
 import type { ApprovalState } from "./approval-state";
 import { tenant, tenantWithProgress } from "./api-client";
 import { langParam, tr, trc } from "./i18n";
@@ -165,6 +166,8 @@ export type PaperSendDefaults = {
   subject: Record<PaperLanguage, string>;
   /** Null for a paper that is signed on the spot, such as a delivery note. */
   sign_online: { available: boolean; reason: "SETTLED" | "OFF" | "NOT_ALLOWED" | "UNDER_WAY" | null } | null;
+  /** Null for a sender with no mailbox to answer from. `suggested` is the one about this very file. */
+  conversation: { suggested: MailConversation | null } | null;
 };
 /** What became of the email. TEST sends none, and says so. */
 export type PaperMail = {
@@ -176,6 +179,8 @@ export type PaperMail = {
   /** Whether the email carries a link to sign online, and until when it opens. */
   signing: boolean;
   sign_before: string | null;
+  /** The conversation it was sent in, and the mailbox it left from. */
+  conversation: { subject: string; mailbox: string | null } | null;
 };
 
 /* ── Transit orders(/transit-orders) ── */
@@ -260,6 +265,10 @@ export type TransitOrder = PaperTrail & {
   client_signature?: PaperSignature | null;
   /** Approved, and it cannot go to the client before we have signed it. */
   awaits_our_signature?: boolean;
+  /** Asked to sign and not answered yet: whom, and since when. */
+  out_for_signature?: { names: string; at: string } | null;
+  /** While it waits for approval: whose turn it is, and whether that is the reader. */
+  approval?: { approval_task_id: string; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
   /** The client was asked to sign it online, and said no. */
   client_refusal?: { reason: string | null; name: string | null; at: string } | null;
   /** Opened again to be corrected: when, why, and by whom. */
@@ -318,6 +327,18 @@ export const listTransitOrders = (q?: Record<string, string>) =>
 export const getTransitOrder = (id: string, lang = langParam()) =>
   tenant<TransitOrder>(`/transit-orders/${id}${lang ? `?lang=${lang}` : ""}`);
 /** Counted in the database — the tiles must not count one loaded page. */
+/** One act on a paper of the file, as its History window tells it. */
+export type PaperEvent = {
+  what:
+    | "CREATED" | "CHANGED" | "ASKED_APPROVAL" | "WITHDRAWN" | "APPROVED" | "NOT_APPROVED" | "NUMBERED" | "SIGNED_BY_US"
+    | "UNLOCKED" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DECLARED" | "CANCELLED";
+  by: string | null;
+  at: string;
+  /** The reason, the number, the address: whatever that act says with it. */
+  note: string | null;
+};
+export const transitOrderHistory = (id: string) => tenant<PaperEvent[]>(`/transit-orders/${id}/history`);
+
 export const transitOrderSummary = () =>
   tenant<TransitSummary>("/transit-orders/summary");
 /** The checklist vocabulary, served so the form is not a hard-coded copy. */

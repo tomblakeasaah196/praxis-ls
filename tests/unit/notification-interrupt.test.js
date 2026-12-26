@@ -124,6 +124,32 @@ describe("what reaches the device", () => {
 });
 
 describe("the live announcement", () => {
+  /** A connection as Postgres gives it: outside a transaction it refuses a savepoint. */
+  const connection = (said = []) => ({ query: async (sql) => { said.push(sql); if (/^SAVEPOINT/.test(sql)) throw new Error("25P01"); return { rows: [] }; } });
+
+  it("waits for the change it is about to be saved", async () => {
+    // The tab re-reads its page the moment it hears: told too early, it reads the old page (TRO-03).
+    const { atomically } = require("../../src/shared/db/tx");
+    const said = [];
+    const client = connection(said);
+    await atomically(client, async () => {
+      await svc.notify(client, { userId: "u-1", title: "Approved", category: "approvals" });
+      expect(mockPublishToUser).not.toHaveBeenCalled();
+      mockPublishToUser.mockImplementationOnce(() => said.push("told"));
+    });
+    expect(said.filter((x) => x === "COMMIT" || x === "told")).toEqual(["COMMIT", "told"]);
+  });
+
+  it("says nothing about a change that was taken back", async () => {
+    const { atomically } = require("../../src/shared/db/tx");
+    const client = connection();
+    await expect(atomically(client, async () => {
+      await svc.notify(client, { userId: "u-1", title: "Approved", category: "approvals" });
+      throw new Error("no number could be given");
+    })).rejects.toThrow("no number could be given");
+    expect(mockPublishToUser).not.toHaveBeenCalled();
+  });
+
   it("reaches the recipient's own room, not the tenant", async () => {
     // "Your cash request was rejected" is not everyone's business. The room is
     // derived server-side from the authenticated user id.
