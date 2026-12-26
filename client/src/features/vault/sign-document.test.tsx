@@ -26,11 +26,11 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
-import { SignatureChainOnRecord, SignDocumentModal, SignaturesOnRecord } from "./sign-document";
+import { SendForSignatureModal, SignatureChainOnRecord, SignDocumentModal, SignaturesOnRecord } from "./sign-document";
 
 const REF = "transit_order:to-1";
 
-function show(ui: React.ReactElement, actions = ["read", "create", "approve", "delete"], chain: Record<string, unknown>[] = []) {
+function show(ui: React.ReactElement, actions = ["read", "create", "approve", "delete"], chain: Record<string, unknown>[] = [], extra: Record<string, unknown> = {}) {
   const access = { modules: ["MOD-64"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-64": actions } } as unknown as NavAccess;
   renderScreen(
     <ShellContext.Provider
@@ -46,6 +46,7 @@ function show(ui: React.ReactElement, actions = ["read", "create", "approve", "d
           blocked: [],
         },
         "/signature-requests": chain,
+        ...(extra as Record<string, never>),
         "/my-signature": { ready: false, has_drawn: false, has_name_stamp: false, seals: [], defaults: { name_stamp: false, company_seal: false, require_seal: false } },
       },
     },
@@ -102,5 +103,41 @@ describe("a request sent to several people", () => {
     show(<SignatureChainOnRecord entityRef={REF} />, ["read"], CHAIN);
     await screen.findByText("Partly Signed");
     expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+});
+
+/*
+ * SIG-09. A colleague who is first to sign gets no link: they sign on the
+ * document. Send used to ask for a link anyway, was refused, and left the
+ * window open on an error with a second request one press away.
+ */
+describe("a request where one of ours signs first", () => {
+  const people = {
+    counterparty: null,
+    internal: [{ source: "ON_FILE", source_ref: "app_user:u-1", full_name: "Test Colleague", party_role: "Operations Manager", email: "colleague@example.test", language: null, is_primary: false }],
+    can_override: true,
+    max_overrides: 1,
+  };
+  const ask = async (status: string) => {
+    const user = userEvent.setup();
+    const onSent = vi.fn();
+    show(<SendForSignatureModal open entityRef={REF} docType="TRANSIT_ORDER" onClose={() => {}} onSent={onSent} />, undefined,
+      { request_id: "r-9", parties: [{ party_kind: "ISSUER", status, full_name: "Test Colleague" }] } as never,
+      { "/signature-requests/candidates": people });
+    await user.click(await screen.findByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Test Colleague · Operations Manager" }));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(onSent).toHaveBeenCalled());
+  };
+
+  it("is saved, and the sender reads who is awaited", async () => {
+    await ask("PENDING");
+    expect(h.sent).toEqual(["/signature-requests"]);
+    expect(await screen.findByText("Saved. Test Colleague signs first, on the document itself. Then use Send Next Link.")).toBeInTheDocument();
+  });
+
+  it("sends the next link at once when they have signed already", async () => {
+    await ask("SIGNED");
+    expect(h.sent).toEqual(["/signature-requests", "/signature-requests/r-9/dispatch"]);
   });
 });
