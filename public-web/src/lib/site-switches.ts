@@ -29,6 +29,10 @@ export type SiteLanguage = "en" | "fr";
 
 export type SiteSwitches = {
   languages: SiteLanguage[];
+  /** The one language the admin console allows this company's website and
+   *  portal, or null when it allows both (LAN-03): then `languages` is the
+   *  company's own choice, as it always was. */
+  only: SiteLanguage | null;
   top_rail: boolean;
   portfolio: boolean;
   corridors: boolean;
@@ -36,16 +40,6 @@ export type SiteSwitches = {
   careers_in_header: boolean;
   visitor_theme_switch: boolean;
 };
-
-export const DEFAULT_SWITCHES: SiteSwitches = Object.freeze({
-  languages: ["en"],
-  top_rail: false,
-  portfolio: false,
-  corridors: false,
-  case_notes: false,
-  careers_in_header: false,
-  visitor_theme_switch: false,
-}) as SiteSwitches;
 
 /** The theme cache `lib/site-theme.ts` writes. Read directly rather than
  *  imported, for the reason in the header. `site-switches.test.ts` pins the two
@@ -61,30 +55,42 @@ const KEYS = [
   "visitor_theme_switch",
 ] as const;
 
-/** Whatever arrived, as a complete and safe set. Unknown is OFF. */
-export function normaliseSwitches(v: unknown): SiteSwitches {
-  const src = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  const langs = Array.isArray(src.languages) ? src.languages : [];
+export const asLanguage = (v: unknown): SiteLanguage | null => (v === "en" || v === "fr" ? v : null);
+
+/** Whatever arrived, as a complete and safe set. Unknown is OFF. `held` is the
+ *  one language the page itself is held to, over what `v` allows. */
+export function normaliseSwitches(v: unknown, held?: string): SiteSwitches {
+  const src = Object(v) as Record<string, unknown>;
+  const french = Array.isArray(src.languages) && src.languages.includes("fr");
+  const allowed = src.languages_allowed as unknown[] | undefined;
+  const only = asLanguage(held || (allowed?.length === 1 && allowed[0]));
   const out: SiteSwitches = {
-    languages: langs.includes("fr") ? ["en", "fr"] : ["en"],
+    languages: only ? [only] : french ? ["en", "fr"] : ["en"],
+    only,
   } as SiteSwitches;
   for (const k of KEYS) out[k] = src[k] === true;
   return out;
 }
 
-function fromCache(): SiteSwitches {
+/** The product's own: English, and every switch off. */
+export const DEFAULT_SWITCHES: SiteSwitches = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ normaliseSwitches(null));
+
+/** The last answer kept, held to the one language the server wrote in the page's
+ *  head (`onlyLanguageTag`, public-head.js): fresher than the cache, and there on
+ *  a first visit, so a French site is never drawn in English first. */
+function atStart(): SiteSwitches {
+  let kept: object | undefined;
+  let only: string | undefined;
   try {
-    const raw = localStorage.getItem(THEME_CACHE_KEY);
-    if (!raw) return DEFAULT_SWITCHES;
-    const parsed = JSON.parse(raw) as { switches?: unknown };
-    return parsed && parsed.switches ? normaliseSwitches(parsed.switches) : DEFAULT_SWITCHES;
+    only = document.querySelector<HTMLMetaElement>('meta[name="site-language"]')?.content;
+    kept = JSON.parse(localStorage.getItem(THEME_CACHE_KEY) || "{}").switches;
   } catch {
-    /* storage unavailable or a corrupt cache: the product's defaults stand */
-    return DEFAULT_SWITCHES;
+    /* no page, storage unavailable or a corrupt cache: the product's defaults stand */
   }
+  return normaliseSwitches(kept, only);
 }
 
-let current: SiteSwitches = typeof window === "undefined" ? DEFAULT_SWITCHES : fromCache();
+let current: SiteSwitches = atStart();
 const listeners = new Set<() => void>();
 
 export const getSiteSwitches = (): SiteSwitches => current;

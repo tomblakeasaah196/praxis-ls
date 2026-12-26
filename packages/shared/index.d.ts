@@ -1306,7 +1306,12 @@ export declare namespace siteLanguages {
   const SITE_LANGUAGES: readonly Lang[];
   const DEFAULT_LANGUAGES: readonly Lang[];
   function normaliseLanguages(value: unknown): Lang[];
+  /** What the admin console allows the website and the portal (LAN-03); nothing usable means both. */
+  function allowedLanguages(value: unknown): Lang[];
+  /** The one language the console allows, else the company's own choice. */
+  function offeredLanguages(chosen: unknown, allowed: unknown): Lang[];
   function offersFrench(input: Input): boolean;
+  function mainLanguage(input: Input): Lang;
   function requiredLanguage(input: Input): Lang;
   function optionalLanguage(input: Input): Lang;
   function isBilingual(node: unknown): boolean;
@@ -1319,6 +1324,20 @@ export declare namespace siteLanguages {
   ): string[];
   function gapMessage(input: Input): string;
   function withoutUnofferedLanguage<T>(payload: T, input: Input): T;
+  /** On a French-only site, the French in the English half of every pair that has some. */
+  function inMainLanguage<T>(payload: T, input: Input): T;
+}
+
+/** The four families of papers and the languages a company allows for each (LAN-01). */
+export declare namespace paperLanguages {
+  type Lang = "en" | "fr";
+  type Family = "OFFICIAL" | "STAFF" | "BUSINESS" | "INTERNAL";
+  const PAPER_FAMILIES: readonly Family[];
+  const PAPER_LANGUAGES: readonly Lang[];
+  /** What is allowed, in a fixed order; nothing usable means both. */
+  function allowedLanguages(value: unknown): Lang[];
+  /** The one language when only one is allowed, else null. */
+  function onlyLanguage(value: unknown): Lang | null;
 }
 
 /**

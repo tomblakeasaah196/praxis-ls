@@ -25,6 +25,8 @@ const { OTP } = require("../../../services/signatures/otp");
 const { mailBrand, PRODUCT } = require("../../../services/mail-brand");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { dateFmt } = require("../../../services/documents/templates/kit");
+const paperLanguage = require("../../../services/documents/paper-language");
+const { asLang } = require("../../mail/signature/language");
 const { formalGreeting } = require("../../../shared/text/greeting");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
@@ -130,20 +132,20 @@ const personal = (lang) => t({
  * the group. Only the record kinds a counterparty signs by link are known
  * here; anything else answers nothing and the caller keeps what it had.
  */
-const about = (table, key, { number = "x.doc_number", language = "NULL" } = {}) =>
-  `SELECT ${number} AS number, x.entity_id, ${language} AS language,
+const about = (table, key, { number = "x.doc_number", language = "NULL", written = language } = {}) =>
+  `SELECT ${number} AS number, x.entity_id, ${language} AS language, ${written} AS written,
           COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
      FROM ${table} x LEFT JOIN corporate_entity ce ON ce.entity_id = x.entity_id
     WHERE x.${key} = $1`;
 const ABOUT = new Map(Object.entries({
   quotation: about("quotation", "quotation_id", { language: "x.language" }),
-  employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)" }),
+  employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)", written: "x.language" }),
   delivery_note: about("delivery_note", "delivery_note_id"),
   transit_order: about("transit_order", "transit_order_id", { number: "x.ot_number" }),
   invoice: about("invoice", "invoice_id"),
   purchase_order: about("purchase_order", "purchase_order_id"),
 }));
-const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null });
+const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null, written: null });
 async function aboutDocument(client, entityRef) {
   const [kind, id] = String(entityRef || "").split(":");
   const sql = ABOUT.get(kind);
@@ -151,16 +153,32 @@ async function aboutDocument(client, entityRef) {
   try {
     const { rows } = await client.query(sql, [id]);
     const r = rows[0] || {};
-    const language = String(r.language || "").toLowerCase().slice(0, 2);
     return {
       number: r.number || null, company: r.company || null, entityId: r.entity_id || null,
-      language: language === "en" || language === "fr" ? language : null,
+      language: asLang(r.language),
+      // The record's own, without the company's default standing in for it.
+      written: asLang(r.written),
     };
   } catch {
     /* @silent:fallback the email still names the document by its type; a
        lookup that fails must not stop the code being sent. */
     return { ...NOTHING };
   }
+}
+
+/**
+ * The language a request's emails and signing page must be in, when the company
+ * allows its paper one language (LAN-02). Null when it allows both: each signer
+ * is then asked in their own, as always.
+ */
+const fixedLanguage = (client, { doc_type: docType, entity_ref: entityRef }) =>
+  paperLanguage.fixed(client, docType, () => writtenIn(client, docType, entityRef));
+
+/** The language the record itself is written in, for the three kinds that have one. */
+async function writtenIn(client, docType, entityRef) {
+  if (docType !== "ACCOUNT_OPENING") return (await aboutDocument(client, entityRef)).written;
+  const { rows } = await client.query("SELECT language FROM client_application WHERE client_application_id = $1", [String(entityRef).split(":")[1]]);
+  return rows[0] ? rows[0].language : null;
 }
 
 /**
@@ -289,4 +307,4 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   }, { brand, company: who });
 }
 
-module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, senderOf };
+module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf };

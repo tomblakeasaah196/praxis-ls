@@ -244,7 +244,13 @@ function websiteLd(name, homeUrl, profile = null) {
  * the page's own title is noise a validator will happily accept and no reader
  * benefits from.
  */
-function breadcrumbLd(origin, base, trail) {
+/** The names above that are ours and not the record's, on a French-only site. */
+const TRAIL_FR = {
+  Services: "Services", Careers: "Carrières", Vacancy: "Offre d'emploi", "Success stories": "Nos réalisations", Story: "Réalisation",
+  Insights: "Actualités", Article: "Article", "Trust and Compliance": "Confiance et conformité",
+};
+
+function breadcrumbLd(origin, base, trail, lang = "en") {
   if (!trail || trail.length === 0) return null;
   return {
     "@context": "https://schema.org",
@@ -252,7 +258,7 @@ function breadcrumbLd(origin, base, trail) {
     itemListElement: trail.map((step, i) => compact({
       "@type": "ListItem",
       position: i + 1,
-      name: step.name,
+      name: (lang === "fr" && TRAIL_FR[step.name]) || step.name,
       item: step.path === null ? undefined : origin + paths.joinBase(base, step.path),
     })),
   };
@@ -565,6 +571,7 @@ async function describe(host, rel) {
       theme,
       branding: await require("../../modules/branding/branding.service").getBranding(client).catch(() => null),
       share: await shareCopy.load(client, { titles }).catch(() => shareCopy.empty()),
+      switches: await require("../../modules/site/site_settings/site_switches").load(client).catch(() => null),
     };
   }).catch(() => null);
   const branding = (site && site.branding) || null;
@@ -576,8 +583,8 @@ async function describe(host, rel) {
   for (const r of ROUTES) {
     const m = rel === null ? null : r.test.exec(rel);
     if (!m) continue;
-    page = await withTenant(host, (client) => r.load(client, m[1]))
-      .then((row) => r.shape(row, { share }))
+    page = await withTenant(host, (client) => r.load(client, m[1], { share }))
+      .then((row) => r.shape(share.read(row), { share }))
       .catch(() => null);
     break;
   }
@@ -596,9 +603,13 @@ async function describe(host, rel) {
       ? own
       : own + " | " + name;
   const home = shareCopy.page(share, "home");
+  const allowed = (site && site.switches && site.switches.languages_allowed) || [];
   return {
     branding,
     name,
+    // The one language the admin console allows this website, or null (LAN-03).
+    only: allowed.length === 1 ? allowed[0] : null,
+    lang: share.lang,
     page,
     title,
     // A page with nothing of its own to say borrows the home page's sentence:
@@ -630,6 +641,13 @@ function describeForCard(host, rel) {
   return memo(host + " card " + rel, () => describe(host, rel));
 }
 
+/**
+ * A website in one language says so in its head, so the app opens in it from
+ * the first frame (public-web, lib/site-switches.ts) instead of turning to it
+ * once the theme has arrived. Nothing is added to any other site's head.
+ */
+const onlyLanguageTag = ({ only }) => (only ? ['<meta name="site-language" content="' + only + '" />'] : []);
+
 async function headFor(host, urlPath, origin, base) {
   // The path as the ROUTES table sees it: with this host's base removed, so
   // `/site/portfolio/x`, `/public/portfolio/x` and (on the tenant's own domain)
@@ -655,6 +673,7 @@ async function headFor(host, urlPath, origin, base) {
     // for the tags below — one pass, no extra request, and no build-time
     // variable that could disagree with the database.
     '<meta name="praxis:public-base" content="' + esc(base || paths.DEFAULT_BASE) + '" />',
+    ...onlyLanguageTag(view),
     "<title>" + esc(title) + "</title>",
     '<link rel="canonical" href="' + esc(canonical) + '" />',
     '<meta property="og:type" content="' + esc((page && page.ogType) || "website") + '" />',
@@ -702,7 +721,7 @@ async function headFor(host, urlPath, origin, base) {
   // results markup on a page we are asking not to be indexed is at best wasted
   // bytes and at worst a staging vacancy in Google Jobs.
   if (!noindex) {
-    const org = await withTenant(host, (client) => brandHeads.offices(client)).catch(() => null);
+    const org = await withTenant(host, (client) => brandHeads.offices(client, view.lang)).catch(() => null);
     const profile = await withTenant(host, (client) => aiProfile.published(client)).catch(() => null);
     const graphs = [organizationLd(branding, origin, org, profile)];
     if (rel === "/" || rel === "") {
@@ -712,7 +731,7 @@ async function headFor(host, urlPath, origin, base) {
       graphs.push(websiteLd(name, home.endsWith("/") ? home : home + "/", profile));
     }
     if (page && typeof page.ld === "function") graphs.push(page.ld(origin, branding, canonical));
-    if (page && page.trail) graphs.push(breadcrumbLd(origin, base, page.trail));
+    if (page && page.trail) graphs.push(breadcrumbLd(origin, base, page.trail, view.lang));
     for (const g of graphs) {
       const script = ldScript(g);
       if (script) tags.push(script);
@@ -727,7 +746,9 @@ async function headFor(host, urlPath, origin, base) {
  * Removed rather than duplicated: two titles is a card that picks one at random.
  */
 function applyHead(html, tags) {
+  const only = /<meta name="site-language" content="(en|fr)"/.exec(tags);
   return html
+    .replace(/<html lang="[^"]*"/i, (m) => (only ? '<html lang="' + only[1] + '"' : m))
     .replace(/\s*<title>[\s\S]*?<\/title>/i, "")
     .replace(/\s*<meta\s+name="description"[^>]*>/i, "")
     .replace(/\s*<meta\s+property="og:type"[^>]*>/i, "")
@@ -981,6 +1002,7 @@ async function notFoundHead(host, base) {
   return [
     '<meta name="robots" content="noindex" />',
     '<meta name="praxis:public-base" content="' + esc(base || paths.DEFAULT_BASE) + '" />',
+    ...onlyLanguageTag(view || {}),
     "<title>" + esc(name) + "</title>",
   ].join("\n    ");
 }

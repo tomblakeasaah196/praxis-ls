@@ -89,7 +89,7 @@ const MAILBOX = {
   health: "OK",
 };
 
-function shell(access: Partial<NavAccess>, ui: ReactElement) {
+function shell(access: Partial<NavAccess>, ui: ReactElement, routes: Record<string, unknown> = {}) {
   return renderScreen(
     <ShellContext.Provider
       value={{
@@ -112,14 +112,14 @@ function shell(access: Partial<NavAccess>, ui: ReactElement) {
     >
       {ui}
     </ShellContext.Provider>,
-    { routes: {} },
+    { routes },
   );
 }
 
-const dialog = (over: Partial<MilestoneCommitment> = {}, access: Partial<NavAccess> = {}) => {
+const dialog = (over: Partial<MilestoneCommitment> = {}, access: Partial<NavAccess> = {}, routes: Record<string, unknown> = {}) => {
   const onClose = vi.fn();
   const onChanged = vi.fn();
-  shell(access, <ChangeDateDialog commitment={{ ...COMMITMENT, ...over }} onClose={onClose} onChanged={onChanged} />);
+  shell(access, <ChangeDateDialog commitment={{ ...COMMITMENT, ...over }} onClose={onClose} onChanged={onChanged} />, routes);
   return { onClose, onChanged };
 };
 
@@ -209,6 +209,15 @@ describe("Tell the client", () => {
     expect(screen.getByText("Written by the assistant")).toBeInTheDocument();
     expect(screen.getByText("joseph@acme.test")).toBeInTheDocument();
     expect(optionsOf(screen.getByRole("combobox", { name: "From" }))).toContain("Operations (ops@smartls.test)");
+  });
+
+  it("writes in the company's one language, with no other to pick (LAN-02)", async () => {
+    const user = userEvent.setup();
+    dialog({}, {}, { "/document-templates/languages": { types: {}, families: { BUSINESS: ["en"] } } });
+    await fill(user);
+    await user.click(screen.getByRole("checkbox", { name: "Tell the client" }));
+    await waitFor(() => expect(assistCompose).toHaveBeenCalledWith(expect.objectContaining({ language: "en" })));
+    expect(screen.queryByRole("radiogroup", { name: "Language Of The Email" })).toBeNull();
   });
 
   it("gives the assistant the file, the two dates and the one line, and never the reason", async () => {

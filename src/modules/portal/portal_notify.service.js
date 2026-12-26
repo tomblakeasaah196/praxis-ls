@@ -48,6 +48,7 @@ const { formalGreeting, opensWithGreeting } = require("../../shared/text/greetin
 const { kit } = require("../../shared/notifications/mail/format");
 const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
 const { AppError } = require("../../utils/errors");
+const { onlyLanguage } = require("../site/site_settings/site_switches");
 
 const MODULE = "MOD-67";
 /**
@@ -772,8 +773,9 @@ function isOff(person, channel, topic) {
   return (channel === "email" ? off.email_off : off.push_off).includes(topic);
 }
 
-const languageOf = (person, profile) => {
-  const l = person.language || (profile && profile.preferred_language);
+/** `only`: the one language the admin console allows the portal, else null. */
+const languageOf = (person, profile, only) => {
+  const l = only || person.language || (profile && profile.preferred_language);
   return l === "fr" ? "fr" : "en";
 };
 
@@ -854,6 +856,7 @@ async function deliver(c, { tenant, clientId, topic, thread = null, stage }) {
   const people = everybody.filter((p) => sees(p.scope, topic, thread));
   out.people = people.length;
   const profile = await repo.clientProfile(c, clientId);
+  const only = await onlyLanguage(c);
   let ctx = null;
 
   for (const channel of channels) {
@@ -869,7 +872,7 @@ async function deliver(c, { tenant, clientId, topic, thread = null, stage }) {
     for (const person of people) {
       if (isOff(person, channel, topic)) continue;
       if (channel === "push" && !Number(person.devices)) continue;
-      const lang = languageOf(person, profile);
+      const lang = languageOf(person, profile, only);
       const msg = await messageFor(c, { person, topic, thread, batch, lang, ctx, clientId, channel });
       if (!msg) continue;
       const scopeKey = `${channel}:${topic}:${thread || "-"}`;
@@ -1050,6 +1053,7 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
   }
 
   const sentBy = await resolveActorId(c, actor.user_id);
+  const only = await onlyLanguage(c);
   const out = { emailed: [], already: [], failed: [] };
   for (const email of wanted) {
     const person = byEmail.get(email);
@@ -1058,7 +1062,7 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
       out.already.push(email);
       continue;
     }
-    const lang = languageOf({ language: person && person.language }, profile);
+    const lang = languageOf({ language: person && person.language }, profile, only);
     const w = COPY[lang].message;
     const l = COPY[lang].labels;
     const mail = {

@@ -41,7 +41,6 @@
 
 const paths = require("./public-web-paths");
 const shareCopy = require("./public-head-share");
-const { titleCase } = require("../../../packages/shared/text/title-case");
 
 /* ── the router, as patterns ─────────────────────────────────────────────────*/
 
@@ -138,14 +137,15 @@ const en = (node) => (node && typeof node === "object" ? pick(node.en, node.fr) 
  *  mailto. Required lazily: it brings the document kit with it. */
 const markdown = (src) => require("../../modules/site/site_brand/site_brand.pdf").markdownToHtml(src);
 
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dayIn = (locale) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const DAY = { en: dayIn("en-GB"), fr: dayIn("fr-FR") };
 
 /** `<time>` with the ISO day for machines and the day-first date for people. */
-function timeTag(value) {
+function timeTag(value, lang) {
   if (!value) return "";
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return "";
-  return '<time datetime="' + d.toISOString().slice(0, 10) + '">' + esc(DAY.format(d)) + "</time>";
+  return '<time datetime="' + d.toISOString().slice(0, 10) + '">' + esc(DAY[lang].format(d)) + "</time>";
 }
 
 const link = (href, label) => '<a href="' + esc(href) + '">' + esc(label) + "</a>";
@@ -161,10 +161,7 @@ const list = (items) => (items.length ? "<ul>" + items.map((i) => "<li>" + i + "
  */
 function chrome(ctx) {
   const { share, at, name, switches, legal, social } = ctx;
-  const label = (key) => {
-    const t = share.text(key) || "";
-    return share.titles ? titleCase(t, "en") : t;
-  };
+  const label = (key) => share.title(share.text(key));
   const nav = [
     [at("/about"), "site.nav.about"],
     [at("/services"), "site.nav.services"],
@@ -208,28 +205,28 @@ function chrome(ctx) {
 /* ── the pages ───────────────────────────────────────────────────────────────*/
 
 /** Every published service, once each, as the services list orders them. */
-async function services(client) {
+async function services(client, { share }) {
   const repo = require("../../modules/operations/service_type_web/service_type_web.repo");
   const { serviceRows } = require("./public-head");
-  return serviceRows(await repo.publicList(client));
+  return share.read(serviceRows(await repo.publicList(client)));
 }
 
 const serviceName = (r) => pick(r.web_name_en, r.name_en, r.web_name_fr, r.name_fr);
 const serviceSlug = (r) => r.slug_en || r.slug_fr;
 
-async function articles(client, perPage = 500) {
+async function articles(client, { share }, perPage = 500) {
   const view = await require("../../modules/content/insight/insight.service")
     .listPublic(client, { page: 1, perPage });
-  return (view && view.articles) || [];
+  return share.read((view && view.articles) || []);
 }
 
-function articleItem(a, at) {
+function articleItem(a, { at, share }) {
   const title = pick(a.title_en, a.title_fr);
   const slug = a.slug_en || a.slug_fr;
   if (!title || !slug) return null;
   const excerpt = pick(a.excerpt_en, a.excerpt_fr);
   return link(at("/insights/" + encodeURIComponent(slug)), title) +
-    (a.published_at ? " " + timeTag(a.published_at) : "") +
+    (a.published_at ? " " + timeTag(a.published_at, share.lang) : "") +
     (excerpt ? "<p>" + esc(excerpt) + "</p>" : "");
 }
 
@@ -245,20 +242,20 @@ const PAGES = [
     test: /^\/?$/,
     render: async (client, m, ctx) => {
       const words = shareCopy.page(ctx.share, "home");
-      const svc = await services(client).catch(() => []);
-      const latest = await articles(client, 6).catch(() => []);
+      const svc = await services(client, ctx).catch(() => []);
+      const latest = await articles(client, ctx, 6).catch(() => []);
       const label = (key) => ctx.label(key);
       return heading(1, words.title || ctx.name) + para(words.description) +
         (svc.length ? heading(2, label("site.nav.services")) +
           list(svc.map((r) => link(ctx.at("/services/" + encodeURIComponent(serviceSlug(r))), serviceName(r)) +
             (pick(r.short_description_en, r.short_description_fr) ? "<p>" + esc(pick(r.short_description_en, r.short_description_fr)) + "</p>" : ""))) : "") +
-        (latest.length ? heading(2, label("site.nav.insights")) + list(latest.map((a) => articleItem(a, ctx.at)).filter(Boolean)) : "");
+        (latest.length ? heading(2, label("site.nav.insights")) + list(latest.map((a) => articleItem(a, ctx)).filter(Boolean)) : "");
     },
   },
   {
     test: /^\/about\/?$/,
     render: async (client, m, ctx) => {
-      const about = await require("../../modules/site/site_settings/site_settings.service").publicAbout(client);
+      const about = ctx.share.read(await require("../../modules/site/site_settings/site_settings.service").publicAbout(client));
       const s = about.sections || {};
       const words = shareCopy.page(ctx.share, "about");
       const out = [heading(1, en(about.headline) || words.title || ctx.name), para(en(about.summary))];
@@ -304,7 +301,7 @@ const PAGES = [
     test: /^\/services\/?$/,
     render: async (client, m, ctx) => {
       const words = shareCopy.page(ctx.share, "services");
-      const rows = await services(client);
+      const rows = await services(client, ctx);
       const groups = new Map();
       for (const r of rows) {
         const g = pick(r.group_name_en, r.group_name_fr) || "";
@@ -323,8 +320,8 @@ const PAGES = [
       const repo = require("../../modules/operations/service_type_web/service_type_web.repo");
       const detail = await repo.publicDetail(client, decodeURIComponent(m[1]));
       if (!detail || !detail.row) return { notFound: true };
-      const r = detail.row;
-      const faq = await repo.publicFaq(client, r.service_type_id).catch(() => []);
+      const r = ctx.share.read(detail.row);
+      const faq = ctx.share.read(await repo.publicFaq(client, r.service_type_id).catch(() => []));
       const highlights = (Array.isArray(r.highlights_en) && r.highlights_en.length ? r.highlights_en : r.highlights_fr) || [];
       const out = [
         heading(1, serviceName(r)),
@@ -346,8 +343,8 @@ const PAGES = [
     test: /^\/insights\/?$/,
     render: async (client, m, ctx) => {
       const words = shareCopy.page(ctx.share, "insights");
-      const rows = await articles(client);
-      return heading(1, words.title) + para(words.description) + list(rows.map((a) => articleItem(a, ctx.at)).filter(Boolean));
+      const rows = await articles(client, ctx);
+      return heading(1, words.title) + para(words.description) + list(rows.map((a) => articleItem(a, ctx)).filter(Boolean));
     },
   },
   {
@@ -355,15 +352,15 @@ const PAGES = [
     render: async (client, m, ctx) => {
       let a;
       try {
-        a = await require("../../modules/content/insight/insight.service").getPublic(client, decodeURIComponent(m[1]));
+        a = ctx.share.read(await require("../../modules/content/insight/insight.service").getPublic(client, decodeURIComponent(m[1])));
       } catch (err) {
         if (err && (err.status === 404 || err.statusCode === 404)) return { notFound: true };
         throw err;
       }
       const title = pick(a.title_en, a.title_fr);
       const byline = a.author ? [a.author.name, a.author.title].filter(Boolean).join(", ") : null;
-      const meta = [byline ? esc(byline) : null, a.published_at ? timeTag(a.published_at) : null].filter(Boolean).join(" | ");
-      const related = (a.related || []).map((r) => articleItem(r, ctx.at)).filter(Boolean);
+      const meta = [byline ? esc(byline) : null, a.published_at ? timeTag(a.published_at, ctx.share.lang) : null].filter(Boolean).join(" | ");
+      const related = (a.related || []).map((r) => articleItem(r, ctx)).filter(Boolean);
       const tags = Array.isArray(a.tags) ? a.tags.filter(Boolean) : [];
       return "<article>" + heading(1, title) +
         (meta ? "<p>" + meta + "</p>" : "") +
@@ -379,7 +376,7 @@ const PAGES = [
     test: /^\/trust\/?$/,
     render: async (client, m, ctx) => {
       const words = shareCopy.page(ctx.share, "trust");
-      const docs = await require("../../modules/site/site_brand/site_brand.service").publicDocuments(client, { lang: "en" });
+      const docs = await require("../../modules/site/site_brand/site_brand.service").publicDocuments(client, { lang: ctx.share.lang });
       return heading(1, words.title) + para(words.description) +
         list((docs || []).filter((d) => d.key && d.title).map((d) =>
           link(ctx.at("/trust/" + encodeURIComponent(d.key)), d.title) + (d.summary ? "<p>" + esc(d.summary) + "</p>" : "")));
@@ -387,11 +384,11 @@ const PAGES = [
   },
   {
     test: /^\/trust\/([^/]+)\/?$/,
-    render: (client, m) => documentPage(client, decodeURIComponent(m[1])),
+    render: (client, m, ctx) => documentPage(client, decodeURIComponent(m[1]), ctx.share.lang),
   },
   {
     test: /^\/legal\/privacy\/?$/,
-    render: (client) => documentPage(client, "privacy-policy"),
+    render: (client, m, ctx) => documentPage(client, "privacy-policy", ctx.share.lang),
   },
   {
     test: /^\/legal\/impressum\/?$/,
@@ -457,10 +454,10 @@ const PAGES = [
   { test: /^\/verify\/?$/, render: plain("verify") },
 ];
 
-async function documentPage(client, key) {
+async function documentPage(client, key, lang) {
   let doc;
   try {
-    doc = await require("../../modules/site/site_brand/site_brand.service").publicDocument(client, { key, lang: "en" });
+    doc = await require("../../modules/site/site_brand/site_brand.service").publicDocument(client, { key, lang });
   } catch (err) {
     if (err && (err.status === 404 || err.statusCode === 404)) return { notFound: true };
     throw err;
@@ -505,10 +502,7 @@ async function render(withClient, rel, base) {
       legal: legal || [],
       social: socialProfiles(socialRows.map((r) => r.url)),
       name: shareCopy.siteName(share, branding),
-      label: (key) => {
-        const t = share.text(key) || "";
-        return share.titles ? titleCase(t, "en") : t;
-      },
+      label: (key) => share.title(share.text(key)),
     };
     const out = await page.render(client, m, ctx);
     if (out && typeof out === "object" && out.notFound) return { html: null, notFound: true };

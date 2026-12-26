@@ -624,6 +624,14 @@ jobs:
           fi
           node scripts/check-french.js
 
+      - name: Every document type has its family
+        # LAN-01. The admin console allows a company English, French or both for
+        # each of four families of papers. A document type with no family follows
+        # no choice, so an English-only company would send it in French and find
+        # out from its client. The families are the owner's answer: a chat that
+        # adds a kind of paper asks which one it is.
+        run: node scripts/check-document-families.js
+
   # ---------------------------------------------------------------------------
   # TC-CI6 — migrations are never executed in CI; the first run is production.
   #

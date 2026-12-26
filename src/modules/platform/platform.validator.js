@@ -4,12 +4,15 @@
 "use strict";
 
 const { z } = require("zod");
+const { paperLanguages } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 
 const slug = z
   .string()
   .regex(/^[a-z][a-z0-9_]{1,40}$/, "lowercase [a-z0-9_], starts with a letter");
 const onoff = z.enum(["on", "off"]);
+/** English, French or both: a company with no language at all prints nothing, and has no website. */
+const languages = z.array(z.enum(paperLanguages.PAPER_LANGUAGES)).min(1, "Choose at least one language").max(2);
 
 /**
  * A staff profile: what a person does and how to reach them (0131).
@@ -136,6 +139,11 @@ const schemas = {
   // 0 = never auto-wipe (0102). `.positive()` here was the last thing keeping
   // the scheduler's own documented opt-out unreachable.
   sandbox: z.object({ days: z.number().int().min(0).max(365) }),
+  // LAN-01, LAN-03: what is sent is what changed; the rest is left.
+  languages: z.object({
+    papers: z.object(Object.fromEntries(paperLanguages.PAPER_FAMILIES.map((f) => [f, languages.optional()]))).strict().default({}),
+    website: languages.optional(),
+  }).strict().refine((v) => v.website || Object.values(v.papers).some(Boolean), { message: "Name a family of papers, or the website", path: ["papers"] }),
   // A tenant's additional hosts. `surface` says what the host serves — 'public'
   // is a domain their own clients visit, and must never answer with the staff
   // workspace. The hostname itself is validated in tenants.service, which is

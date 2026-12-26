@@ -21,6 +21,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { pageShell } from "@/lib/layout";
 import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -53,7 +54,10 @@ function Wording({ mayChange }: { mayChange: boolean }) {
   const toast = useToast();
   const [confirm, confirmUi] = useConfirm();
   const [kind, setKind] = React.useState<string>("EMPLOYMENT");
-  const [language, setLanguage] = React.useState<Lang>("en");
+  const [picked, setLanguage] = React.useState<Lang>("en");
+  // One language for the company's contracts: its wording is the only one to edit.
+  const { only } = usePaperLanguage("EMPLOYMENT_CONTRACT");
+  const language = only ?? picked;
   const list = useResource(() => api.contractTemplates(), []);
   const tpl = useResource(() => api.contractTemplate(kind, language), [kind, language]);
 
@@ -193,17 +197,19 @@ function Wording({ mayChange }: { mayChange: boolean }) {
               ))}
             </Select>
           </Field>
-          <Segmented
-            label={tr("Wording Language")}
-            value={language}
-            onChange={async (v) => {
-              if (await leave()) setLanguage(v);
-            }}
-            options={[
-              { value: "en", label: "English" },
-              { value: "fr", label: "Français" },
-            ]}
-          />
+          {!only && (
+            <Segmented
+              label={tr("Wording Language")}
+              value={language}
+              onChange={async (v) => {
+                if (await leave()) setLanguage(v);
+              }}
+              options={[
+                { value: "en", label: "English" },
+                { value: "fr", label: "Français" },
+              ]}
+            />
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-sm">

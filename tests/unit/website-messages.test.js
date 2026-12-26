@@ -306,6 +306,12 @@ describe("deliverEnquiry", () => {
     expect(ack.text).toContain("Madame, Monsieur,");
   });
 
+  it("a website allowed one language acknowledges in it, whatever page was read (LAN-03)", async () => {
+    const client = { query: jest.fn(async (sql) => ({ rows: /site_switches/.test(sql) ? [{ allowed_languages: ["en"] }] : [] })) };
+    await mail.deliverEnquiry(client, { enquiryId: ENQ, slug: "acme", tenantName: "Acme", language: "fr" }, tx);
+    expect(sent[1].text).toContain("Dear Sir or Madam,");
+  });
+
   it("never sends an email twice: a retry sends only what has not left", async () => {
     repo.getEnquiry.mockResolvedValue({ ...ROW, inbox_notified_at: new Date(), visitor_acked_at: null });
     const out = await mail.deliverEnquiry({}, { enquiryId: ENQ, slug: "smartls" }, tx);

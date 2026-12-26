@@ -38,6 +38,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -237,6 +238,8 @@ export function ContractPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const can = useCan("MOD-12");
+  // One language for the company's contracts: a draft already in it has no switch.
+  const { only } = usePaperLanguage("EMPLOYMENT_CONTRACT");
   const mayMove = useCanMove("MOD-12", transitionActions.contractStatus);
   const [confirm, confirmUi] = useConfirm();
   const [confirmSign, signUi] = useSigningProof();
@@ -723,7 +726,7 @@ export function ContractPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {w && editable && (
+          {w && editable && only !== w.language && (
             <Segmented
               label={tr("Contract Language")}
               value={w.language}

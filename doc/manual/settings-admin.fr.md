@@ -179,6 +179,14 @@ Si votre entreprise ne dispose pas du site web, la liste affiche **The public si
 peuvent être rédigées et publiées, mais rien ne les diffuse tant que Praxis n'a pas activé le site pour
 votre entreprise.
 
+> **Note:** Praxis définit les langues possibles de votre site web et de votre portail client,
+> séparément de vos documents : l'anglais, le français ou les deux. Avec les deux, vous choisissez dans
+> **Site Options** ce que propose votre site. Avec une seule, le site, le portail client et les e-mails
+> qu'ils envoient sont dans cette langue, aucun choix de langue ne s'affiche, et **Site Options** indique
+> laquelle. Sur un site en français uniquement, un texte qui n'a pas encore de français s'affiche en
+> anglais jusqu'à ce que vous l'écriviez. Pour changer ce choix, faites-en la demande dans
+> [Support & Feedback](/support).
+
 ### Modifier une page {#set-website-page needs="MOD-80 edit"}
 
 1. Ouvrez [Settings & Admin · Website Pages](/settings/website).
@@ -363,7 +371,7 @@ société quand elle diffère.
 | **Entity** (« Entité ») | **All entities (default)** (« Toutes les entités (par défaut) »), ou l'une de vos sociétés. Son papier à en-tête, son préfixe de document et ses coordonnées bancaires s'impriment sur l'aperçu |
 | **Preview** (« Aperçu ») | **Sample data** (« Données d'exemple »), ou l'un de vos propres documents de ce type, pour le voir avec de vrais chiffres |
 | **Brand** (« Marque ») | **Accent Colour** (« Couleur d'accent ») |
-| **Language** (« Langue ») | **Français** ou **English** (« Anglais »), ou **Entity default** (« Langue de l'entité ») pour utiliser la langue de la société. Un document s'imprime dans une seule langue |
+| **Language** (« Langue ») | **Français** ou **English** (« Anglais »), ou **Entity default** (« Langue de l'entité ») pour utiliser la langue de la société. Un document s'imprime dans une seule langue. Elle n'apparaît pas quand votre entreprise écrit ce type de document dans une seule langue |
 | **Paper** (« Papier ») | **A4** ou **Letter** (« Lettre »), et la **Margin** (« Marge ») en millimètres |
 | **Show Logo** (« Afficher le logo ») | Si le logo s'imprime |
 | **Sections** | **Notes**, **Bank Details** (« Coordonnées bancaires »), **Terms & Conditions** (« Conditions générales »), **Signature Block** (« Bloc de signature ») et **Verify QR Line** (« Ligne de vérification QR ») |
@@ -371,6 +379,13 @@ société quand elle diffère.
 | **Company Seal** (« Cachet de la société ») | Tenu dans [My Signature](/workspace/my-signature), avec les personnes autorisées à l'apposer. **Open My Signature** (« Ouvrir Ma signature ») y mène |
 
 Sur chaque document, les dates s'impriment jour en premier, par exemple `27/07/2026`.
+
+> **Note:** L'équipe Praxis peut régler les documents de votre entreprise sur l'anglais seul, le français seul
+> ou les deux, pour chaque famille de documents : officiels, du personnel, commerciaux et internes. Avec une
+> seule langue, chaque document de la famille est écrit dans cette langue, quel que soit le client ou
+> l'employé concerné, de même que l'e-mail qui le porte et la page où il est signé. Aucun écran ne demande
+> alors de langue. Un devis ou un contrat déjà écrit dans l'autre langue garde la sienne. Pour changer ce
+> réglage, faites-en la demande dans [Support & Feedback](/support).
 
 ### Mettre un document en forme {#set-templates-change needs="MOD-70 edit"}
 

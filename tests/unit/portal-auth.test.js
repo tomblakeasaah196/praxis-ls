@@ -537,6 +537,14 @@ describe("portal auth (TC-C10)", () => {
       expect(mockCalls.mail[0].subject).toBe("Réinitialisez le mot de passe de votre portail");
     });
 
+    it("writes in the one language the admin console allows the portal, whatever page they asked from (LAN-03)", async () => {
+      mockLanguage = "en";
+      const french = { query: async (sql) => ({ rows: /site_switches/.test(sql) ? [{ allowed_languages: ["fr"] }] : [] }) };
+      await svc.requestReset(french, { email: "client@acme.example", language: "en" });
+      expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr"]);
+      expect(mockCalls.mail[0].subject).toBe("Réinitialisez le mot de passe de votre portail");
+    });
+
     it("reuses an existing login rather than failing on a second grant", async () => {
       const { out } = await invite("client@acme.example");
       expect(out.created).toBe(false);

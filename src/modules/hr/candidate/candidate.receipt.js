@@ -26,6 +26,7 @@ const templates = require("./candidate.templates");
 const emailService = require("../../../services/email.service");
 const { systemMailHtml } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
+const { onlyLanguage } = require("../../site/site_settings/site_switches");
 
 const SEND_POINT = "recruitment.received";
 const FROM_THE_SITE = ["careers", "careers_open"];
@@ -67,7 +68,7 @@ async function deliver(client, { applicantId, tenantSlug = null, tenantName = ""
   if (!FROM_THE_SITE.includes(applicant.source)) return { skipped: "not_from_the_careers_page" };
   if (!applicant.email) return { skipped: "no_email" };
 
-  const language = applicant.applied_language === "fr" ? "fr" : "en";
+  const language = (await onlyLanguage(client)) || (applicant.applied_language === "fr" ? "fr" : "en");
   const [stored, company] = await Promise.all([
     repo.listTemplates(client),
     repo.companyName(client, applicant.vacancy_id),

@@ -48,7 +48,7 @@ export type WebsiteBand =
   | "nominate"
   | "lookingFor";
 
-export type SwitchKey = keyof Omit<SiteSwitches, "languages">;
+export type SwitchKey = keyof Omit<SiteSwitches, "languages" | "languages_allowed">;
 
 export type WebsitePageDef = {
   key: WebsitePageKey;

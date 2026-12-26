@@ -4,7 +4,7 @@
 // access token (POST /auth/refresh) and retries; only if THAT fails does it
 // clear the session and bounce to login. Keeps an admin signed in past the short
 // access TTL instead of getting kicked out on the next request.
-import type { DomainDnsRow, LoginResult, PlatformUser, SupportAttachment, SupportTicket } from "./types";
+import type { DomainDnsRow, LoginResult, PaperFamily, PaperLanguage, PlatformUser, SupportAttachment, SupportTicket, TenantLanguages } from "./types";
 
 import { reportReachable } from "./reachability";
 import { reportCaught } from "./error-reporting";
@@ -477,6 +477,11 @@ export const platform = {
     api(`/tenants/${encodeURIComponent(slug)}/capacity`, { method: "PATCH", body: { tier } }),
   setSandbox: (slug: string, days: number) =>
     api(`/tenants/${encodeURIComponent(slug)}/sandbox`, { method: "PATCH", body: { days } }),
+
+  // The languages the organisation's papers may be in, per family of papers, and its website with its client portal.
+  languages: (slug: string) => api<TenantLanguages>(`/tenants/${encodeURIComponent(slug)}/languages`),
+  setLanguages: (slug: string, changed: { papers: Partial<Record<PaperFamily, PaperLanguage[]>>; website?: PaperLanguage[] }) =>
+    api<TenantLanguages>(`/tenants/${encodeURIComponent(slug)}/languages`, { method: "PUT", body: changed }),
 
   // The host travels in the body, not the path: a hostname is full of dots, and
   // a half-encoded path parameter is a 404 nobody can read.

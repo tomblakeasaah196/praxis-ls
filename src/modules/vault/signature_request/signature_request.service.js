@@ -45,6 +45,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { getSetting } = require("../../../shared/config/settings");
 const certificate = require("../../../services/signatures/certificate");
 const verifyLink = require("../../../services/signatures/verify-link");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -91,6 +92,9 @@ async function resolveAllowedPresets(client, { docType, allowPaper = true, langu
 // Creating a request
 // ───────────────────────────────────────────────────────────────────────────
 
+/** The one language this paper is asked for in, or null: each signer's own (LAN-02). */
+const fixedLanguage = (client, request) => require("./signature_request.mail").fixedLanguage(client, request);
+
 /**
  * Create a chain over a document.
  *
@@ -123,6 +127,7 @@ async function create(client, opts) {
   const documentLanguage = parties.some((p) => !p.language)
     ? (await require("./signature_request.mail").aboutDocument(client, entityRef)).language
     : null;
+  const only = await fixedLanguage(client, { doc_type: docType, entity_ref: entityRef });
   const allowedPresets = await resolveAllowedPresets(client, {
     docType, allowPaper, language,
   });
@@ -195,7 +200,7 @@ async function create(client, opts) {
       email: p.email,
       // Nothing held for this person: the document's own language, so an
       // English contract is asked for, opened and signed in English.
-      language: p.language || documentLanguage,
+      language: only || p.language || documentLanguage,
       allowed_presets: allowedPresets,
       status: signedAlready ? "SIGNED" : "PENDING",
       ...(signedAlready ? { settled_at: signedAlready.signed_at } : {}),
@@ -320,7 +325,10 @@ async function dispatch(client, { id, actor = {}, language = "fr", sendEmail = n
 
   // The caller supplies the mailer so this stays testable without a transport.
   if (typeof sendEmail === "function") {
-    await sendEmail({ party, request, token, language: lang(party.language || language) });
+    // One language allowed for this paper: whoever is asked is asked in it (LAN-02).
+    const only = await fixedLanguage(client, request);
+    const asked = only ? { ...party, language: only } : party;
+    await sendEmail({ party: asked, request, token, language: lang(asked.language || language) });
   }
 
   // The plaintext token is returned ONCE, for the caller to put in a link. It
@@ -609,7 +617,9 @@ async function voidRequest(client, { id, reason = null, actor = {} }) {
  * party's `/complete` and a retried job can arrive together, and without it
  * both would see `certificate_doc_id IS NULL`.
  */
-async function generateCertificate(client, { id, origin = null, language = "fr" }) {
+async function generateCertificate(client, { id, origin = null, language: signedIn = "fr" }) {
+  // The certificate is a paper of its own, and follows its own family.
+  const language = (await paperLanguage.fixed(client, "SIGNATURE_CERTIFICATE")) || signedIn;
   await repo.lockRequest(client, id);
 
   const request = await repo.getRequest(client, id);
@@ -700,7 +710,8 @@ async function dueReminders(client) {
     for (const row of await repo.partiesDueReminder(client, d)) {
       if (seen.has(row.party_id)) continue;
       seen.add(row.party_id);
-      out.push(row);
+      const only = await fixedLanguage(client, row);
+      out.push(only ? { ...row, language: only } : row);
     }
   }
   return out;

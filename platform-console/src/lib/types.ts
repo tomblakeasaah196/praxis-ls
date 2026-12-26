@@ -209,6 +209,15 @@ export interface AuditRow {
 /** One host's DNS verdict — see src/shared/net/dns-target.js. `expected` is
  *  null when PUBLIC_INGRESS_IP is unset, in which case state is "unconfigured"
  *  and the console says so rather than blaming the client's zone. */
+/** A family of papers and the languages the organisation may print it in. */
+export type PaperFamily = "OFFICIAL" | "STAFF" | "BUSINESS" | "INTERNAL";
+export type PaperLanguage = "en" | "fr";
+export type TenantLanguages = {
+  /** The organisation's website and its client portal, one choice for the two. */
+  website: { languages: PaperLanguage[] };
+  papers: { family: PaperFamily; languages: PaperLanguage[]; updated_at: string | null }[];
+};
+
 export type DomainDnsRow = {
   host: string;
   resolved: string[];

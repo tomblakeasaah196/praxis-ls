@@ -150,7 +150,8 @@ async function fileSigned(client, id, { actor = {}, origin = null } = {}) {
   const person = people[0];
   if (!person || !person.email) return { doc_id: out.doc_id, filed: true, emailed: false };
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
-  const language = String(row.language || "fr").startsWith("en") ? "en" : "fr";
+  const only = await require("../../../services/documents/paper-language").fixed(client, DOC_TYPE, row.language);
+  const language = String(only || row.language || "fr").startsWith("en") ? "en" : "fr";
   const mail = signedCopyEmail({
     name: person.full_name, company: person.legal_name || "", language, number: row.doc_number || null, signedOn: row.signed_on || null,
     brand: await mailBrand(client),

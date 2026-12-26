@@ -31,6 +31,7 @@ import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { DocumentPreview, SETTLE_MS } from "@/components/document-preview";
 import { tenant, tenantBlobPost, tenantDownloadPost } from "@/lib/api-client";
+import { usePaperLanguage } from "@/lib/paper-languages";
 
 type Tpl = {
   docType: string;
@@ -87,6 +88,7 @@ export function TemplateStudioPage() {
   const can = useCan("MOD-70");
   const editable = can("edit");
   const [docType, setDocType] = React.useState<string>("");
+  const { only: onlyLanguage } = usePaperLanguage(docType);
   const [entityId, setEntityId] = React.useState<string>(""); // "" = tenant default
   const [recordId, setRecordId] = React.useState<string>("");
   const [records, setRecords] = React.useState<Rec[]>([]);
@@ -399,20 +401,22 @@ export function TemplateStudioPage() {
                   className="h-9 w-full"
                 />
               </Field>
-              <Field
-                label={tr("Language")}
-                hint={read?.language_rule ? tr(LANGUAGE_RULE[read.language_rule]) : undefined}
-                about={tr("Documents print in one language per sheet. Leave unset to use the entity's default language.")}
-              >
-                <Select
-                  value={s(cfg.language, "")}
-                  onChange={(e) => set({ language: e.target.value || undefined })}
+              {!onlyLanguage && (
+                <Field
+                  label={tr("Language")}
+                  hint={read?.language_rule ? tr(LANGUAGE_RULE[read.language_rule]) : undefined}
+                  about={tr("Documents print in one language per sheet. Leave unset to use the entity's default language.")}
                 >
-                  <option value="">{tr("Entity default")}</option>
-                  <option value="fr">{tr("Français")}</option>
-                  <option value="en">{tr("English")}</option>
-                </Select>
-              </Field>
+                  <Select
+                    value={s(cfg.language, "")}
+                    onChange={(e) => set({ language: e.target.value || undefined })}
+                  >
+                    <option value="">{tr("Entity default")}</option>
+                    <option value="fr">{tr("Français")}</option>
+                    <option value="en">{tr("English")}</option>
+                  </Select>
+                </Field>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Field label={tr("Paper")}>
                   <Select

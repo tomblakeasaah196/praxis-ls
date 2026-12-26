@@ -223,7 +223,8 @@ Only people in the conversation can do this.
    first one to print.
 3. Under **End Date and Time**, do the same for the last one.
 4. Read **What Will Be Printed**. Every message between the two is in it, and none can be left out.
-5. Choose the **Language of the PDF**, and the **Letterhead** if your company has several.
+5. Choose the **Language of the PDF**, and the **Letterhead** if your company has several. The language is
+   not asked when your business papers are in one language only.
 6. Press **Print and Authenticate**. The PDF downloads, and a copy is kept in the Document Vault.
 
 | In the PDF | What it holds |
@@ -536,7 +537,8 @@ you issued. The page never shows the text of the emails.
    **Message actions** on it.
 3. Tick the emails to include. The copy always says how many were left out.
    ![Choosing the emails of a certified copy](shot:sc-mail-certified)
-4. Choose the **Language of the Copy**. The emails stay in the language they were written in.
+4. Choose the **Language of the Copy**. The emails stay in the language they were written in. It is not
+   asked when your business papers are in one language only.
 5. Press **Issue Copy**. Under **Copies Issued**, a bar says how many emails are checked, such as 4 of 10,
    then that the PDF is being made. You can close the window: the copy goes on, and is there when you
    come back.
