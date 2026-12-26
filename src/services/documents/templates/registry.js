@@ -378,7 +378,7 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
   const amount = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? "" : k.money(Number(v), ccy));
   const off = advanceOf(data, ccy, {});
   return {
-    number: data.number || "",
+    number: documentFacts.docNumber(data) || "",
     // An invoice names its file beside what its signature covers (`file_ref`).
     dossier_ref: data.dossier_ref || data.file_ref || "",
     date: k.dateFmt(data.date) || "",

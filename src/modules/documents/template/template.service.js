@@ -1257,7 +1257,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       // An overhead request has no file and falls back to the tenant default.
       entity_id: cr.entity_id || null,
       data: {
-        number: cr.doc_number || String(cr.cash_request_id).slice(0, 8), date: cr.created_at, status: cr.status,
+        // Numbered when it is submitted: until then the page says Draft, not a piece of its id.
+        number: cr.doc_number || idSlice(cr.cash_request_id), draft: !cr.doc_number && cr.status === "DRAFT", date: cr.created_at, status: cr.status,
         // A PAIR, never a pre-joined bilingual string — the costing's lesson:
         // a projection that joins the two halves leaves `cfg.language` nothing
         // to decide, and an enum must never reach a person.
@@ -2362,12 +2363,12 @@ async function noteHtml(client, { note, lang }) {
 async function coverLetter(client, { docType, title, lang, data, entity }) {
   const fr = lang === "fr";
   const copy = registry.emailCopy(docType, data, { language: lang, entity })
-    || { subject: [title, data.number].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
+    || { subject: [title, documentFacts.docNumber(data)].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
   const look = await mailBrand(client);
   const mail = {
     lang,
     heading: title,
-    reference: data.number || "",
+    reference: documentFacts.docNumber(data) || "",
     preheader: copy.subject,
     lead: String(copy.body).split(/\n{2,}/).filter((p) => p.trim()),
   };

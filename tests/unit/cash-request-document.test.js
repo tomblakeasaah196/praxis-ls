@@ -60,7 +60,7 @@ const {
   moduleKeyForDocType,
   signaturePolicyFor,
 } = require("../../src/modules/vault/document_vault/document_vault.types");
-const { boxes, box, summary, signers } = require("../helpers/printed-paper");
+const { text, boxes, box, summary, signers } = require("../helpers/printed-paper");
 
 const VOUCHER = registry.get("CASH_REQUEST");
 const RECEIPT = registry.get("CASH_PAYMENT_RECEIPT");
@@ -167,6 +167,12 @@ describe("the enum never reaches the page", () => {
     // disbursed" on the paper the same person signs.
     expect(rules.statusWords("APPROVED").en).toBe("To disburse");
     expect(rules.statusWords("CLOSED_SHORT").en).toBe("Settled short");
+  });
+
+  test("before it is submitted it has no number: the page says Draft, never a piece of its id", () => {
+    const html = voucher({ number: "7f3a9c1e", draft: true, status: "DRAFT", status_words: rules.statusWords("DRAFT") });
+    expect(html).not.toContain("7f3a9c1e");
+    expect(text(html)).toContain("Cash Request Draft");
   });
 
   test("the voucher prints the words and not the code", () => {

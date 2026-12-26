@@ -79,9 +79,9 @@ function partyName(docType, d = {}) {
   return name ? name.trim() : null;
 }
 
-/** The record's own number, or null on a draft that has none yet. */
+/** The record's own number, or null on a draft that has none yet (a costing's `number` is then a piece of its id). */
 function docNumber(d = {}) {
-  const n = d && d.number;
+  const n = d && !d.draft && d.number;
   return typeof n === "string" && n.trim() ? n.trim() : null;
 }
 
