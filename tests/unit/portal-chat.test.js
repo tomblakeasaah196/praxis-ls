@@ -121,6 +121,7 @@ beforeEach(() => {
       inserted.reads.push(r);
     },
     markStaffRead: async () => 1,
+    clearStaffAlerts: async () => 0,
     // The repo returns ACTIVE logins only; an owner who left is simply absent.
     staffAudience: async (c, { clientId, dossier }) => ({
       manager: clientId === "c1" ? mockManager : [],
@@ -349,6 +350,18 @@ describe("the team's side", () => {
     await chat.staffSend(client, { clientId: "c1", thread: SHIP.dossier_id, body: "Out this morning.", actor: { user_id: "ops-1" } });
     expect(inserted.messages[0]).toMatchObject({ direction: "STAFF", authorUserId: "ops-1", dossierId: SHIP.dossier_id });
     expect(mockNotified).toHaveLength(0);
+  });
+
+  it("clears the reader's own bell notices with the count, on reading and on answering (POR-03)", async () => {
+    const cleared = [];
+    mockRepo.clearStaffAlerts = async (_c, q) => cleared.push(q) && 2;
+    mockRepo.markStaffRead = async () => 1;
+    expect(await chat.staffRead(client, { clientId: "c1", thread: "general", actor: { user_id: "ops-1" } })).toEqual({ marked: 1, alerts: 2 });
+    await chat.staffSend(client, { clientId: "c1", thread: SHIP.dossier_id, body: "Out this morning.", actor: { user_id: "ops-1" } });
+    expect(cleared).toEqual([
+      { userId: "ops-1", clientId: "c1", dossierId: null },
+      { userId: "ops-1", clientId: "c1", dossierId: SHIP.dossier_id },
+    ]);
   });
 
   it("shares a location with no words, as a client can (PR 3's reply tools)", async () => {

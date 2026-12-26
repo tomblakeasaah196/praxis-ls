@@ -216,6 +216,24 @@ async function markStaffRead(client, { clientId, dossierId }) {
   return rowCount;
 }
 
+/**
+ * One colleague has read a thread: their own bell notices about its messages are
+ * read with it (POR-03). Only theirs: the count on the thread is the team's, the
+ * bell is each person's, and a colleague who has not looked keeps the notice.
+ */
+async function clearStaffAlerts(client, { userId, clientId, dossierId }) {
+  if (!userId) return 0;
+  const { rowCount } = await client.query(
+    `UPDATE notification n SET read_at = now()
+       FROM client_message m
+      WHERE n.user_id = $1 AND n.read_at IS NULL AND n.category = 'clients'
+        AND n.entity_ref = 'client_message:' || m.message_id
+        AND m.client_id = $2 AND ${dossierId ? "m.dossier_id = $3" : "m.dossier_id IS NULL"}`,
+    dossierId ? [userId, clientId, dossierId] : [userId, clientId],
+  );
+  return rowCount;
+}
+
 /** Threads for the team's side of one client: what is waiting for us in each. */
 async function staffThreads(client, { clientId }) {
   const { rows } = await client.query(
@@ -392,5 +410,5 @@ async function milestoneQuestions(client, { clientId, dossierId }) {
 module.exports = {
   milestoneQuestions,
   threadKey, clientDossier, clientName, clientMilestone, threads, unreadTotal, messages, insertMessage,
-  insertAttachment, markRead, markStaffRead, staffThreads, attachment, staffAudience, inbox,
+  insertAttachment, markRead, markStaffRead, clearStaffAlerts, staffThreads, attachment, staffAudience, inbox,
 };

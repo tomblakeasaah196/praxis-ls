@@ -622,7 +622,7 @@ module.exports = {
     });
   }),
   staffChatRead: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => chat.staffRead(c, { clientId: req.body.client_id, thread: req.body.thread || "general" })) });
+    res.json({ data: await req.tenantDb((c) => chat.staffRead(c, { clientId: req.body.client_id, thread: req.body.thread || "general", actor: staff(req) })) });
   }),
   staffChatAttachment: asyncHandler(async (req, res) => {
     sendAttachment(res, await req.tenantDb((c) =>
