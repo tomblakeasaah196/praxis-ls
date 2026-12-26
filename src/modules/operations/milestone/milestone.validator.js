@@ -86,6 +86,21 @@ const addStage = z.object({
   is_client_visible: z.boolean().optional(),
 });
 
+/** Right after another stage of the file, or first when there is none. */
+const moveStage = z.object({ after_id: z.string().guid().nullable() }).strict();
+
+/** One stage of one file, in the person's own words and shares. */
+const editStage = z.object({
+  label_fr: z.string().trim().min(1).max(200).optional(),
+  label_en: z.string().trim().max(200).nullable().optional(),
+  weight: z.number().int().min(0).max(100).optional(),
+  owner_tier: OWNER_CODE.optional(),
+  is_client_visible: z.boolean().optional(),
+}).strict().refine((v) => Object.keys(v).length > 0, "say what changes");
+
+/** The reason is read by colleagues under the list, never by the client. */
+const takeStageOff = z.object({ reason: z.string().trim().min(3, "say why this file does not need the stage").max(500) }).strict();
+
 /**
  * Correct a stage's wording on the version that is LIVE, without publishing a new
  * one (meeting 7, 01:35:55: "I think I have to make such a way that you can even
@@ -146,9 +161,20 @@ const publicDetails = z.object({
 const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
 const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
 const aiStageDocument = stageDocument.extend({ milestone_instance_id: z.string().guid() });
-const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, addStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
+const aiAddStage = addStage.extend({ dossier_id: z.string().guid() });
+const aiStage = z.object({ milestone_instance_id: z.string().guid() }).strict();
+const aiMoveStage = moveStage.extend({ milestone_instance_id: z.string().guid() });
+const aiEditStage = z.object({ ...editStage.shape, milestone_instance_id: z.string().guid() }).strict();
+const aiTakeStageOff = takeStageOff.extend({ milestone_instance_id: z.string().guid() });
+const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
+/** What an edit asks for, by the column that holds it. An English name left empty is none. */
+const stageChanges = ({ label_fr: label, label_en: labelEn, weight, owner_tier, is_client_visible }) =>
+  Object.fromEntries(Object.entries({ label, label_en: labelEn === undefined ? undefined : labelEn || null, weight, owner_tier, is_client_visible })
+    .filter(([, v]) => v !== undefined));
+
 module.exports = {
+  stageChanges,
   publishTemplate: mw("publishTemplate"),
   instantiate: mw("instantiate"),
   applyToOpenFiles: mw("applyToOpenFiles"),
@@ -156,6 +182,9 @@ module.exports = {
   stageDocument: mw("stageDocument"),
   reopen: mw("reopen"),
   addStage: mw("addStage"),
+  moveStage: mw("moveStage"),
+  editStage: mw("editStage"),
+  takeStageOff: mw("takeStageOff"),
   renameStage: mw("renameStage"),
   recalculate: mw("recalculate"),
   committedDate: mw("committedDate"),

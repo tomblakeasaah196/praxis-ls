@@ -34,6 +34,13 @@ router.get("/dossier/:dossierId/documents", requirePermission(MODULE, "view"), c
 // Insert a stage into a LIVE chain (between two existing ones) and re-forecast
 // what follows — the "a problem arises before the next milestone" case.
 router.post("/dossier/:dossierId/stages", requirePermission(MODULE, "edit"), validator.addStage, controller.addStage);
+// One file's own stages (15920): what was taken off it, and moving, changing,
+// taking off or putting back one. `edit`, as adding one is.
+router.get("/dossier/:dossierId/taken-off", requirePermission(MODULE, "view"), controller.takenOff);
+router.put("/:id/place", requirePermission(MODULE, "edit"), validator.moveStage, controller.moveStage);
+router.patch("/:id/stage", requirePermission(MODULE, "edit"), validator.editStage, controller.editStage);
+router.post("/:id/take-off", requirePermission(MODULE, "edit"), validator.takeStageOff, controller.takeStageOff);
+router.post("/:id/put-back", requirePermission(MODULE, "edit"), controller.putStageBack);
 // Force a re-baseline: used after a promised date changes, and by the SLA scan.
 router.post("/dossier/:dossierId/recalculate", requirePermission(MODULE, "edit"), validator.recalculate, controller.recalculate);
 // The committed delivery date: the strip's read, and the Change Date box's write.

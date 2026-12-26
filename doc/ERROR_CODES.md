@@ -481,6 +481,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LAST_CEO` | 409 | — |
 | `LAST_HOST` | — | — |
 | `LAST_ROOT_ADMIN` | 409 | — |
+| `LAST_STAGE` | 422 | — |
 | `LATER_RATE_SET` | — | — |
 | `LEAD_ARCHIVED` | 409 | — |
 | `LEAD_EXISTS` | 409 | — |
@@ -702,6 +703,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SCHEDULE` | 422 | — |
 | `NO_SENDER` | 409 | — |
 | `NO_SERVICE_TYPE` | 422 | — |
+| `NO_SHARE` | — | — |
 | `NO_SIGNATORIES` | 422 | — |
 | `NO_SIGNATURE_ON_FILE` | — | — |
 | `NO_SIGNED_COPY` | 422 | — |
@@ -732,6 +734,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_LOCKED` | 422 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
 | `OTHER_COMPANY` | 409 | — |
+| `OTHER_PART` | 422 | — |
 | `OTP_COOLDOWN` | 429 | — |
 | `OTP_EXHAUSTED` | 410 | — |
 | `OTP_EXPIRED` | 410 | — |
@@ -1022,6 +1025,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | — |
 | `SPENT_ON_REQUIRED` | 422 | — |
 | `SPLIT_MISMATCH` | — | — |
+| `STAGE_DONE` | — | — |
+| `STAGE_HOLDS_PROMISE` | — | — |
 | `START_DATE_REQUIRED` | 422 | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
 | `STEPUP_REQUIRED` | 403 | — |
