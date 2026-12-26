@@ -235,6 +235,67 @@ async function deleteRecoveryCodes(client, userId) {
 // ── User administration (safe reads exclude secrets; role assignment) ──
 const SAFE_COLS = "user_id, username, email, full_name, whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at, archived_at";
 
+/**
+ * An address a person could sign in with. The staff file's Work Email is free
+ * text to HR, and "none yet" must not be offered as a sign-in email.
+ */
+const EMAIL_SHAPE = "'^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'";
+/**
+ * What the linked employee record says (PPL-01, PPL-02), beside the login's own
+ * columns, on any query over `app_user`:
+ *   employee_name   the name the login carries because the record does
+ *   work_email      the record's work email, when it is one
+ *   new_work_email  the same, while it is not the sign-in email and no
+ *                   administrator has said to keep the one in use
+ */
+const WORK_EMAIL = "(SELECT lower(btrim(e.email)) FROM employee e WHERE e.employee_id = app_user.employee_id AND btrim(e.email) ~ " + EMAIL_SHAPE + ")";
+const NEW_WORK_EMAIL = "NULLIF(NULLIF(" + WORK_EMAIL + ", lower(app_user.email)), lower(app_user.work_email_kept))";
+const FROM_EMPLOYEE =
+  "(SELECT NULLIF(btrim(e.full_name), '') FROM employee e WHERE e.employee_id = app_user.employee_id) AS employee_name, " +
+  WORK_EMAIL + " AS work_email, " +
+  NEW_WORK_EMAIL + " AS new_work_email";
+
+async function employeeSide(client, id) {
+  const { rows } = await client.query("SELECT " + FROM_EMPLOYEE + " FROM app_user WHERE user_id = $1", [id]);
+  return rows[0] || { employee_name: null, work_email: null, new_work_email: null };
+}
+/** The name and work email of an employee record a login is being linked to. */
+async function employeeIdentity(client, employeeId) {
+  const { rows } = await client.query(
+    "SELECT NULLIF(btrim(full_name), '') AS full_name, CASE WHEN btrim(email) ~ " + EMAIL_SHAPE + " THEN lower(btrim(email)) END AS work_email FROM employee WHERE employee_id = $1",
+    [employeeId],
+  );
+  return rows[0] || null;
+}
+/**
+ * Copy the employee record's name onto the logins linked to it, where it
+ * differs (PPL-01). The name and nothing else: see app_user.from_employee.
+ */
+async function takeEmployeeNames(client, { employeeId = null, userId = null } = {}) {
+  const { rows } = await client.query(
+    `WITH due AS (
+       SELECT u.user_id, u.full_name AS was, btrim(e.full_name) AS full_name, e.employee_id
+         FROM app_user u
+         JOIN employee e ON e.employee_id = u.employee_id
+        WHERE btrim(COALESCE(e.full_name, '')) <> ''
+          AND COALESCE(u.full_name, '') <> btrim(e.full_name)
+          AND ($1::uuid IS NULL OR e.employee_id = $1::uuid)
+          AND ($2::uuid IS NULL OR u.user_id = $2::uuid)
+     )
+     UPDATE app_user u SET full_name = due.full_name, updated_at = now()
+       FROM due
+      WHERE u.user_id = due.user_id
+     RETURNING u.user_id, due.employee_id, due.was, u.full_name, current_schema()::text AS schema`,
+    [employeeId, userId],
+  );
+  return rows;
+}
+/** Somebody else's login already using this address (sign-in emails are unique). */
+async function emailTaken(client, email, exceptUserId) {
+  const { rows } = await client.query("SELECT 1 FROM app_user WHERE lower(email) = lower($1) AND user_id <> $2 LIMIT 1", [email, exceptUserId]);
+  return rows.length > 0;
+}
+
 async function insertUser(client, data) {
   const keys = Object.keys(data);
   const cols = keys.join(", ");
@@ -273,7 +334,7 @@ async function listUsersSafe(client, { limit = 50, offset = 0, status = null, q 
   // is_ceo: the Users screen does not offer a non-CEO what only a CEO may do
   // to a CEO (D1), so each row says whether it is one.
   const { rows } = await client.query(
-    "SELECT " + SAFE_COLS + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo FROM app_user " +
+    "SELECT " + SAFE_COLS + ", " + FROM_EMPLOYEE + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo FROM app_user " +
       where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
     params,
   );
@@ -590,7 +651,8 @@ async function killOtherSessionsForUser(client, userId, keepSessionId, killedBy)
 
 module.exports = {
   ...crud,
-  insertUser, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, ownAvatar, hrAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
+  NEW_WORK_EMAIL,
+  insertUser, employeeSide, employeeIdentity, takeEmployeeNames, emailTaken, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, ownAvatar, hrAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
   getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds, rolesByIds, setArchived, deleteUser,
   createResetToken, findResetByHash, markResetUsed, invalidateUserResets,
   deleteResetToken, killAllSessionsForUser, killOtherSessionsForUser,

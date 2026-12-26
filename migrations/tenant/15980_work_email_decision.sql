@@ -1,0 +1,29 @@
+-- ============================================================================
+-- TENANT DB: 15980 an administrator's answer to a changed work email.
+--
+-- ── DEPENDENCIES ───────────────────────────────────────────────────────────
+-- 0101   app_user
+--
+-- ── WHY ────────────────────────────────────────────────────────────────────
+-- A person's work email is written on their employee record by HR, and their
+-- sign-in email is the key to their account. When the first changes the second
+-- does not (owner decision D15 of the year-end review): Users says the work
+-- email changed, and an administrator answers. Either the new one becomes the
+-- sign-in email, or the one in use is kept.
+--
+--   app_user.work_email_kept   the work email an administrator chose NOT to use
+--                              for signing in. Users stops asking about that
+--                              address, and asks again if HR writes another.
+--                              Empty: nobody has said to keep the one in use.
+--
+-- ── THE 13791 RULE ─────────────────────────────────────────────────────────
+-- An existing table gains a PLAIN column only.
+--
+-- ── DATA ───────────────────────────────────────────────────────────────────
+-- None is touched.
+--
+-- DOWN (manual):
+--   ALTER TABLE app_user DROP COLUMN IF EXISTS work_email_kept;
+-- ============================================================================
+
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS work_email_kept text;

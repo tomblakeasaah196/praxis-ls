@@ -7,6 +7,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ import { ZoneNote } from "./attendance-zone-note";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AttendanceCharges } from "./attendance-charges";
 import { AttendanceClockRules } from "./attendance-clock-rules";
+import { AttendanceBonusMonth, AttendanceBonusRule } from "./attendance-bonus";
 import { ReopenShiftModal } from "./attendance-day-dialogs";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
@@ -1051,13 +1053,15 @@ function Devices() {
  * its Waive button, and now carries the only-charged filter, the re-run and
  * the per-person correction too. One place for the past.
  */
-type AttendanceView = "day" | "history" | "map";
+type AttendanceView = "day" | "history" | "map" | "bonus";
 
 const VIEWS: { key: AttendanceView; label: string }[] = [
   { key: "day", label: "Today" },
   { key: "history", label: "History" },
   { key: "map", label: "Map" },
 ];
+/** Offered once the company has turned the attendance bonus on, to whoever may confirm a name (PPL-04). */
+const BONUS_VIEW = { key: "bonus", label: "Bonus" } as const;
 
 /**
  * The Map tab (PR3).
@@ -1097,7 +1101,17 @@ export function AttendancePage() {
    * History is the SAME widget My HR and the employee 360 mount, at a wider
    * scope. Three copies of this screen would be three answers to one question.
    */
-  const [view, setView] = React.useState<AttendanceView>("day");
+  // `?view=bonus&month=2026-12` is the way in from a payroll.
+  const [params] = useSearchParams();
+  const asked = params.get("view") === "bonus";
+  const [view, setView] = React.useState<AttendanceView>(asked ? "bonus" : "day");
+  // Search leads here too, also from this very page.
+  React.useEffect(() => {
+    if (asked) setView("bonus");
+  }, [asked]);
+  const can = useCan("MOD-14");
+  const bonus = useResource(() => api.bonusRule(), []);
+  const seesBonus = Boolean(bonus.data?.enabled) && can("approve");
   return (
     <section className={shell}>
       <PageHeader
@@ -1112,8 +1126,9 @@ export function AttendancePage() {
         </Callout>
       )}
       <AttendanceCharges />
+      {bonus.data && <AttendanceBonusRule rule={bonus.data} onChanged={bonus.reload} />}
       <div className="chips mb-4">
-        {VIEWS.map((v) => (
+        {[...VIEWS, ...(seesBonus ? [BONUS_VIEW] : [])].map((v) => (
           <button
             key={v.key}
             type="button"
@@ -1150,8 +1165,10 @@ export function AttendancePage() {
             <Devices />
           </div>
         </>
-      ) : view === "history" ? (
+      ) : view === "history" || (view === "bonus" && bonus.data && !seesBonus) ? (
         <AttendanceHistory scope="hr" />
+      ) : view === "bonus" ? (
+        seesBonus && <AttendanceBonusMonth initialMonth={params.get("month")} />
       ) : (
         <MapView />
       )}

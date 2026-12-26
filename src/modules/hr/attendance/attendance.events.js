@@ -30,4 +30,8 @@ module.exports = {
   // HR switched lateness and absence charges on or off.
   CHARGES_CHANGED: "attendance.charges_changed",
   CLOCK_RULES_CHANGED: "attendance.clock_rules_changed",
+  // The attendance bonus (PPL-04): its rule, and each name HR confirmed or took back.
+  BONUS_RULE_CHANGED: "attendance.bonus_rule_changed",
+  BONUS_CONFIRMED: "attendance.bonus_confirmed",
+  BONUS_WITHDRAWN: "attendance.bonus_withdrawn",
 };

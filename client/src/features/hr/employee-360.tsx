@@ -26,6 +26,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Avatar } from "@/components/ui/avatar";
+import { AccessLink } from "@/components/ui/access-link";
 import { useToast } from "@/components/ui/toast";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
@@ -41,7 +42,8 @@ import {
   DepartmentSelect,
   type DepartmentValue,
 } from "@/components/department-select";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox, RadioGroup } from "@/components/ui/checkbox";
+import { MonthSelect } from "@/components/ui/month-select";
 import { DateField } from "@/components/ui/date-field";
 import { CountrySelect } from "@/components/country-select";
 import { Callout } from "@/components/ui/callout";
@@ -57,7 +59,8 @@ import { money, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { countryName, documentTypeName } from "@/lib/names";
 import { kpiName } from "./kpi-names";
 import { writtenByPraxis } from "./written-by-praxis";
-import { periodLabel } from "./payroll-shared";
+import { periodLabel, thisMonth } from "./payroll-shared";
+import { addMonths } from "@/lib/months";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
 import { DepartureNote, EmployeeLifecycleActions } from "./employee-lifecycle";
@@ -668,6 +671,20 @@ function DocumentsPanel(props: {
   );
 }
 
+/** When a line is paid: every month, or the one month it was added for. */
+function paidWhen(a: api.EmployeeAllowance): string {
+  switch (a.periodicity) {
+    case "ONE_OFF":
+      return a.effective_on ? tv("{{month}} only", { month: periodLabel(a.effective_on.slice(0, 7)) }) : tr("One Month Only");
+    case "QUARTERLY":
+      return tr("Every Quarter");
+    case "ANNUAL":
+      return tr("Every Year");
+    default:
+      return tr("Every Month");
+  }
+}
+
 /* ── Standing pay lines (12765) ─────────────────────────────────────────────
  *
  * Article 3 of a contract is a table that has to add up: base, plus each
@@ -690,6 +707,9 @@ function PayPanel({
   const [label, setLabel] = React.useState("");
   const [kind, setKind] = React.useState("ALLOWANCE");
   const [amount, setAmount] = React.useState("");
+  // Every month, or one month only (PPL-05). The month is the one it is paid in.
+  const [oneMonth, setOneMonth] = React.useState(false);
+  const [month, setMonth] = React.useState(thisMonth);
   const [inGross, setInGross] = React.useState(true);
   const [taxable, setTaxable] = React.useState(true);
   const [cnps, setCnps] = React.useState(true);
@@ -706,18 +726,20 @@ function PayPanel({
         label: label.trim(),
         kind,
         amount: Number(amount),
-        periodicity: "MONTHLY",
+        periodicity: oneMonth ? "ONE_OFF" : "MONTHLY",
         is_taxable: taxable,
         in_cnps_base: cnps,
         in_gross: inGross,
         currency: null,
-        effective_on: null,
+        effective_on: oneMonth ? `${month}-01` : null,
         ends_on: null,
         notes: null,
       });
       setAdding(false);
       setLabel("");
       setAmount("");
+      setOneMonth(false);
+      setMonth(thisMonth());
       onChanged();
     } catch (err) {
       setError(errMsg(err));
@@ -754,7 +776,8 @@ function PayPanel({
           <>
             <Th>{tr("Line")}</Th>
             <Th>{tr("Kind")}</Th>
-            <Th r>{tr("Monthly")}</Th>
+            <Th>{tr("Paid")}</Th>
+            <Th r>{tr("Amount")}</Th>
             {canEdit && <Th></Th>}
           </>
         }
@@ -766,6 +789,7 @@ function PayPanel({
             </span>
           </Td>
           <Td></Td>
+          <Td>{tr("Every Month")}</Td>
           <Td r>{cash(pay?.base_salary)}</Td>
           {canEdit && <Td></Td>}
         </tr>
@@ -779,6 +803,7 @@ function PayPanel({
               </span>
             </Td>
             <Td>{labelOf(ALLOWANCE_KINDS, a.kind)}</Td>
+            <Td>{paidWhen(a)}</Td>
             <Td r>{cash(a.amount)}</Td>
             {canEdit && (
               <Td r>
@@ -795,6 +820,7 @@ function PayPanel({
               {tr("Total monthly gross")}
             </span>
           </Td>
+          <Td></Td>
           <Td></Td>
           <Td r>
             <span className="font-semibold">{cash(pay?.monthly_gross)}</span>
@@ -831,9 +857,26 @@ function PayPanel({
                   ))}
                 </Select>
               </Field>
-              <Field label={tr("Monthly Amount")}>
+              <Field label={tr("Amount")}>
                 <AmountInput value={amount} onChange={setAmount} />
               </Field>
+              <Field label={tr("Paid")} className="sm:col-span-2">
+                <RadioGroup
+                  layout="inline"
+                  className="min-h-10 items-center"
+                  value={oneMonth ? "ONE_OFF" : "MONTHLY"}
+                  onValueChange={(v) => setOneMonth(v === "ONE_OFF")}
+                  options={[
+                    { value: "MONTHLY", label: tr("Every Month") },
+                    { value: "ONE_OFF", label: tr("One Month Only") },
+                  ]}
+                />
+              </Field>
+              {oneMonth && (
+                <Field label={tr("Month")} required>
+                  <MonthSelect value={month} onChange={setMonth} from={addMonths(thisMonth(), -1)} to={addMonths(thisMonth(), 12)} />
+                </Field>
+              )}
             </div>
             <div className="flex flex-wrap gap-4">
               <Checkbox
@@ -1043,6 +1086,28 @@ export function LiveCopyNotice({ employee }: { employee: api.Employee }) {
         <span className="mt-0.5 block">
           {tr("Edits stay in Test. The next change to this person in Live replaces this copy.")}
         </span>
+      </Callout>
+    </div>
+  );
+}
+
+/**
+ * A work email changed here is not yet the address they sign in with: an
+ * administrator confirms it on Users (PPL-02). Said on the record, or HR tells
+ * the person to sign in with an address that does not open anything. Logins are
+ * always LIVE, so a record edited in TEST has nothing waiting on Users.
+ */
+function SignInEmailNote({ accounts }: { accounts?: api.EmployeeAccount["accounts"] }) {
+  const waiting = accounts?.find((a) => a.new_work_email);
+  if (!waiting || tokenStore.getEnv() !== "live") return null;
+  return (
+    <div className="mt-3">
+      <Callout
+        tone="info"
+        title={tv("They Still Sign In with {{email}}", { email: waiting.email || "" })}
+        action={<AccessLink to={`/control/users?user=${waiting.user_id}`}>{tr("Open Their Account")}</AccessLink>}
+      >
+        {tr("An administrator confirms the new work email on Users.")}
       </Callout>
     </div>
   );
@@ -2023,6 +2088,7 @@ export function EmployeeDetail({
           </div>
         </div>
         <LiveCopyNotice employee={employee} />
+        <SignInEmailNote accounts={account.data?.accounts} />
         <DepartureNote key={eid} employee={employee} canEdit={canEmployee("edit")} onChanged={lifecycleChanged} onError={setError} />
         {error && (
           <div className="mt-3">

@@ -145,6 +145,11 @@ vous n'en donnez pas une.
 De nouvelles **Working Hours** (« Heures ouvrées ») comptent dès aujourd'hui : les jours déjà arrêtés ne
 changent pas. Une personne sans heures enregistrées est attendue à l'ouverture de votre société.
 
+Le nom change aussi dans Users (« Utilisateurs ») et dans la messagerie. Un nouvel **Work Email** (« E-mail
+professionnel ») ne change pas la connexion tant qu'un administrateur ne l'a pas confirmé
+([Changer le nom ou l'e-mail d'une personne](#ctl-user-email)) : d'ici là, la fiche indique l'adresse avec
+laquelle la connexion se fait encore.
+
 Si votre rôle ne voit pas les salaires, le formulaire le dit et laisse la rémunération telle quelle. Le
 statut se change avec les boutons de la fiche, pas ici.
 
@@ -159,12 +164,15 @@ statut se change avec les boutons de la fiche, pas ici.
    |---|---|
    | **Label** (« Libellé ») | Ce qui s'imprime sur le bulletin, `Transport` |
    | **Kind** (« Type ») | Une prime, une indemnité, une gratification régulière, un avantage en nature ou une retenue régulière |
-   | **Monthly Amount** (« Montant mensuel ») | En francs, chaque mois |
+   | **Amount** (« Montant ») | En francs |
+   | **Paid** (« Payé ») | **Every Month** (« Tous les mois ») ou **One Month Only** (« Un seul mois ») : choisissez alors le **Month** (« Mois ») dont la paie la verse |
    | **Taxable** (« Imposable ») | Compte pour l'impôt sur le revenu |
    | **In CNPS base** (« Dans l'assiette CNPS ») | Compte pour les cotisations CNPS |
    | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
 
-4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Elle compte dès la prochaine paie.
+4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Une indemnité de tous les mois compte dès la
+   prochaine paie. Celle d'un seul mois indique par exemple `décembre 2026 seulement`, et n'est pas dans le
+   **Total monthly gross**.
 5. Pour en arrêter une, appuyez sur **Remove** (« Retirer ») sur sa ligne, puis sur **Remove Allowance**
    (« Retirer l'indemnité »). Les bulletins passés ne changent pas.
 
