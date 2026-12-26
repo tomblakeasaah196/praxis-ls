@@ -23,6 +23,7 @@
 
 const { categoryFor } = require("../notifications/categories");
 const { criticalFrench } = require("../notifications/critical-words");
+const { resolve, describe } = require("../notifications/record-label");
 const requestContext = require("../../config/request-context");
 
 // Roles that receive Watch-the-Watcher alerts (role.code, seeded in
@@ -247,11 +248,14 @@ async function emitEvent(client, e) {
       actorName = a.rows[0] ? a.rows[0].full_name || a.rows[0].email : null;
     }
     const label = humanizeEventKey(key);
-    const refPart = e.entityRef ? ` on ${shortRef(e.entityRef)}` : "";
+    // The record by its name where it has one: "Permission changed on Operations
+    // Officer", not "on role f64ba62b" (PPL-14).
+    const named = describe(await resolve(client, e.entityRef));
+    const refPart = e.entityRef ? ` on ${named || shortRef(e.entityRef)}` : "";
     const byPart = actorName ? ` by ${actorName}` : "";
     const title = `Security-critical change: ${label}`;
     const body = `${label}${refPart}${byPart}`;
-    const fr = criticalFrench(key, { ref: e.entityRef ? shortId(e.entityRef) : null, by: actorName });
+    const fr = criticalFrench(key, { ref: e.entityRef ? shortId(e.entityRef) : null, name: named, by: actorName });
     // Tag with the notification category so the inbox can filter it. These are
     // security-critical events, but categoryFor keeps the value accurate to the
     // event's domain (they resolve to 'security' for RBAC/auth keys).

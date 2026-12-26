@@ -3144,12 +3144,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/extra-charge-simulations/prefill/:dossierId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/extra-charge-simulations/rates": {
       "auth": true,
       "rbac": true,
@@ -10115,6 +10109,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/extra-charge-simulations/file/:dossierId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/extra-charge-simulations/preview": {
       "auth": true,
       "rbac": true,
@@ -10866,6 +10866,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/mail/threads/:id/certified-copies": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/mail/threads/:id/certified-copies/:copyId/retry": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13967,7 +13973,13 @@
       "validated": false,
       "tier": "gated"
     },
-    "PUT /api/tenant/extra-charge-simulations/rates": {
+    "PUT /api/tenant/extra-charge-simulations/rates/line": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/extra-charge-simulations/rates/port": {
       "auth": true,
       "rbac": true,
       "validated": false,

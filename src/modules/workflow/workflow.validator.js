@@ -1,6 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../utils/errors");
+const { signingProofSchema } = require("../vault/document_signature/signing-proof.schema");
 
 const check = (schema) => (req, _res, next) => {
   const r = schema.safeParse(req.body);
@@ -83,6 +84,9 @@ const actApproval = z
     action: z.enum(["validate", "approve", "reject", "skip"]),
     note: z.string().max(2000).optional(),
     ceo_override: z.boolean().optional(),
+    // The approver's confirmation, for a paper that approving it signs. The
+    // server asks for it (SIGNING_PROOF_REQUIRED) when it is needed.
+    proof: signingProofSchema.optional(),
   })
   .superRefine((b, ctx) => {
     if (b.action === "reject" && String(b.note || "").trim().length < 3) {

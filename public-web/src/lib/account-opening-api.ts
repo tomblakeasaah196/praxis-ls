@@ -20,7 +20,7 @@ import { tStatic } from "./i18n";
 export type AoLang = "en" | "fr" | "de";
 export type AoText = Record<AoLang, string>;
 export type PaymentMethod = "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
-/** REGISTER_EXTRACT, REPRESENTATIVE_ID, POWER_OF_ATTORNEY, OTHER, or a company's own (`D_…`). */
+/** REGISTER_EXTRACT, REPRESENTATIVE_ID, TAX_COMPLIANCE, POWER_OF_ATTORNEY, OTHER, or a company's own (`D_…`). */
 export type DocumentKind = string;
 export type ApplicationStatus = "AWAITING_SIGNATURE" | "SUBMITTED" | "RETURNED" | "APPROVED" | "REJECTED";
 

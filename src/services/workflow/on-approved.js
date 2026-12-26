@@ -20,6 +20,8 @@ const rejectHandlers = new Map();
  * PENDING rather than APPROVED with nothing applied.
  */
 const atomicPrefixes = new Set();
+/** What the LAST approver gives before the chain clears, by prefix (registerLast). */
+const lastHandlers = new Map();
 
 /**
  * Register `fn(client, { id, entityRef, actor })` for an entity_ref prefix.
@@ -35,6 +37,30 @@ function isAtomic(entityRef) {
   return atomicPrefixes.has(String(entityRef || "").split(":")[0]);
 }
 
+/**
+ * Register `fn(client, { id, entityRef, actor, proof })` for a record whose
+ * last approver SIGNS it by approving it (the transit order: the owner's
+ * decision of 26/12/2026, "the last approver's signature is kept there").
+ *
+ * It runs once every rule of the engine has passed and before anybody is told,
+ * so an approver who has not confirmed it is them is asked, and nothing has
+ * happened yet. What it returns reaches the record's handler as `signing`.
+ *
+ * Only for a transaction-safe prefix: asking has to undo the decision it
+ * interrupts.
+ */
+function registerLast(prefix, fn) {
+  if (!atomicPrefixes.has(prefix)) throw new Error(`"${prefix}" must be registered atomic before its last approver can be asked to sign`);
+  lastHandlers.set(prefix, fn);
+}
+
+/** Ask the last approver of this record for what it needs. Null when it needs nothing. */
+async function confirmLast(client, entityRef, { actor = {}, proof = null } = {}) {
+  const [prefix, id] = String(entityRef).split(":");
+  const fn = lastHandlers.get(prefix);
+  return fn ? fn(client, { id, entityRef, actor, proof }) : null;
+}
+
 /** Register the REJECT counterpart — called when a chain completes as rejected,
  *  so the module can move its record to a terminal rejected state. Optional. */
 function registerReject(prefix, fn) {
@@ -47,11 +73,11 @@ function handlerFor(entityRef) {
 }
 
 /** Invoke the owning module's post handler for an approved entity_ref. No-op if none. */
-async function dispatch(client, entityRef, actor = {}) {
+async function dispatch(client, entityRef, actor = {}, { signing = null } = {}) {
   const fn = handlerFor(entityRef);
   if (!fn) return { dispatched: false, reason: "no_handler" };
   const id = String(entityRef).split(":")[1];
-  const result = await fn(client, { id, entityRef, actor });
+  const result = await fn(client, signing ? { id, entityRef, actor, signing } : { id, entityRef, actor });
   return { dispatched: true, result };
 }
 
@@ -64,4 +90,4 @@ async function dispatchReject(client, entityRef, actor = {}) {
   return { dispatched: true, result };
 }
 
-module.exports = { register, registerReject, dispatch, dispatchReject, handlerFor, isAtomic, _handlers: handlers };
+module.exports = { register, registerReject, registerLast, confirmLast, dispatch, dispatchReject, handlerFor, isAtomic, _handlers: handlers };
