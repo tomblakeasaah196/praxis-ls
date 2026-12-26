@@ -1,0 +1,307 @@
+"use strict";
+
+/**
+ * A costing its approver sends back is corrected and sent again, against a REAL
+ * Postgres.
+ *
+ * A rejection used to end the costing: no screen could open it again, its
+ * request stayed "Being Priced", and Sales could not ask for another. Now it
+ * returns to Draft with its number and the reason, and the request says so.
+ *
+ * Everything happens inside one transaction that is rolled back. Runs only with
+ * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
+ * `migrations` job sets them; skipped otherwise, like every suite here.
+ */
+
+const { nested } = require("./helpers/nested-transaction");
+const approvalChain = require("./helpers/approval-chain");
+
+const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
+const d = hasDb ? describe : describe.skip;
+
+d("a costing sent back by its approver (real Postgres)", () => {
+  const ENTITY = process.env.TEST_ENTITY_ID;
+  const tag = `${Date.now()}`.slice(-7);
+  const WHY = "The haulage is last year's rate. Use 350,000.";
+
+  let pool;
+  let raw;
+  let c;
+  let costings;
+  let asks;
+  let officer;
+  let seller;
+  let boss;
+  let company;
+  let service;
+
+  const { chainOn, waiting, answer } = approvalChain(() => c, () => boss);
+  const one = async (sql, params) => (await c.query(sql, params)).rows[0];
+  const ref = (id) => `costing:${id}`;
+
+  /** Each test leaves nothing behind for the next. */
+  async function isolated(fn) {
+    await raw.query("SAVEPOINT one_case");
+    try {
+      await fn();
+    } finally {
+      await raw.query("ROLLBACK TO SAVEPOINT one_case");
+    }
+  }
+
+  /** A refusal ends the transaction it happens in: this puts the case back where it was. */
+  async function refused(attempt, expected) {
+    await raw.query("SAVEPOINT refused");
+    await expect(attempt()).rejects.toMatchObject(expected);
+    await raw.query("ROLLBACK TO SAVEPOINT refused");
+  }
+
+  const haulage = (price) => [{ label: "Haulage", qty: 1, unit_cost: price, is_disbursement: false }];
+  const move = (id, to, actor = officer, extra = {}) => costings.setStatus(c, { id, to, actor, ...extra });
+  const sheet = (id) => costings.get(c, id);
+  /** Its row in the costing list, when the list shows only those sent back. */
+  const toCorrect = async (id) => (await costings.list(c, { status: "SENT_BACK", limit: 200 })).find((r) => r.costing_id === id);
+
+  /** One transaction has one clock, so what is done so far moves an hour back. */
+  async function anHourLater(id, ask = null) {
+    await c.query("UPDATE approval_task SET created_at = created_at - interval '1 hour', acted_at = acted_at - interval '1 hour' WHERE entity_ref = $1", [ref(id)]);
+    if (ask) await c.query("UPDATE costing_request SET created_at = created_at - interval '1 hour' WHERE costing_request_id = $1", [ask]);
+  }
+  /** The approver sends it back, and time passes. */
+  async function sendBack(id, why) {
+    await answer(ref(id), "reject", why);
+    await anHourLater(id);
+  }
+
+  /** A company asks for a price, and Sales ask Operations for it. */
+  async function askedRequest() {
+    const { quote_request_id: request } = await one(
+      `INSERT INTO quote_request (lead_id, service_type_id, title, stage, public_ref)
+       VALUES ($1, $2, 'Two pallets', 'NEW', $3) RETURNING quote_request_id`,
+      [company, service, `SQ-${tag}-${Math.random().toString(36).slice(2, 7)}`],
+    );
+    return { request, ask: await askFor(request) };
+  }
+  const askFor = (request) => asks.create(c, {
+    data: { quote_request_id: request, assigned_to: officer.user_id, due_at: new Date(Date.now() + 48 * 3600e3).toISOString() },
+    actor: seller,
+  });
+
+  /** Asked for, priced at 500,000 and waiting for approval. */
+  async function submitted() {
+    const { request, ask } = await askedRequest();
+    const { costing_id: id } = await asks.start(c, { id: ask.costing_request_id, actor: officer });
+    await costings.updateDraft(c, { id, lines: haulage(500000), actor: officer });
+    await move(id, "SUBMIT_APPROVAL");
+    return { id, request, ask: ask.costing_request_id, number: (await sheet(id)).doc_number };
+  }
+
+  beforeAll(async () => {
+    require("../../src/shared/db/pg-date-types").applyDateTypeParsers();
+    const { Pool } = require("pg");
+    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+    raw = await pool.connect();
+    await raw.query("BEGIN");
+    c = nested(raw);
+    costings = require("../../src/modules/costing/costing/costing.service");
+    asks = require("../../src/modules/costing/costing_request/costing_request.service");
+    // Approving on the sheet is signing: tests/unit/signing-proof.test.js pins
+    // the check itself.
+    jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
+      .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
+
+    await raw.query("UPDATE workflow SET is_active = false");
+    const person = async (who, role = null) => {
+      const { user_id } = await one(
+        "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id",
+        [`${who}.${tag}@example.test`, `${who} ${tag}`],
+      );
+      if (role) await c.query("INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = $2", [user_id, role]);
+      return { user_id };
+    };
+    officer = await person("officer", "OPERATIONS");
+    seller = await person("seller", "SALES");
+    boss = await person("approver");
+    service = (await one("INSERT INTO service_type (key, name_en, name_fr) VALUES ($1, 'Haulage', 'Transport routier') RETURNING service_type_id", [`HAULAGE_${tag}`])).service_type_id;
+    company = (await one("INSERT INTO lead (company_name, entity_id) VALUES ($1, $2) RETURNING lead_id", [`Prospect ${tag}`, ENTITY])).lead_id;
+  }, 60000);
+
+  afterAll(async () => {
+    jest.restoreAllMocks();
+    if (raw) {
+      await raw.query("ROLLBACK");
+      raw.release();
+    }
+    if (pool) await pool.end();
+  });
+
+  test("corrected, sent again and approved: one number, and the Trail keeps the rejection with its reason", () => isolated(async () => {
+    await chainOn("costing.submitted");
+    const { id, ask, number } = await submitted();
+    expect(number).toBeTruthy();
+
+    await sendBack(id, WHY);
+    const back = await sheet(id);
+    expect(back).toMatchObject({
+      status: "DRAFT", doc_number: number, correctable: true,
+      sent_back: { reason: WHY, by_name: `approver ${tag}` },
+      returns: [{ reason: WHY, by_name: `approver ${tag}` }],
+    });
+    expect((await toCorrect(id)).sent_back_at).toBeTruthy();
+    expect((await asks.detail(c, ask)).costing_sent_back_at).toBeTruthy();
+    // Nothing is left to approve: a draft is submitted first.
+    expect(await waiting(ref(id))).toBeUndefined();
+    await refused(() => move(id, "APPROVE", boss), { code: "LOCKED", status: 422 });
+
+    const [line] = back.lines;
+    await costings.updateDraft(c, { id, lines: [{ ...haulage(350000)[0], costing_line_id: line.costing_line_id }], actor: officer });
+    await move(id, "SUBMIT_APPROVAL");
+    const again = await sheet(id);
+    expect(again).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", doc_number: number, correctable: false, sent_back: null });
+    expect(again.returns).toHaveLength(1);
+    expect(await toCorrect(id)).toBeUndefined();
+    expect((await asks.detail(c, ask)).costing_sent_back_at).toBeNull();
+
+    await answer(ref(id), "approve");
+    const approved = await sheet(id);
+    expect(approved).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, sent_back: null, returns: [{ reason: WHY }], approved_by_name: `approver ${tag}` });
+    expect(Number(approved.total_ht)).toBe(350000);
+    expect(await asks.markPriced(c, { id: ask, actor: officer })).toMatchObject({ status: "PRICED" });
+  }));
+
+  test("sent back twice: both are kept, and the sheet asks for the last one", () => isolated(async () => {
+    await chainOn("costing.submitted");
+    const { id, number } = await submitted();
+    await sendBack(id, WHY);
+    await move(id, "SUBMIT_APPROVAL");
+    await sendBack(id, "Add the toll.");
+    const back = await sheet(id);
+    expect(back).toMatchObject({ status: "DRAFT", doc_number: number, sent_back: { reason: "Add the toll." } });
+    expect(back.returns.map((r) => r.reason)).toEqual([WHY, "Add the toll."]);
+  }));
+
+  test("with no chain it is sent back from the sheet, which asks why", () => isolated(async () => {
+    const { id, number } = await submitted();
+    await refused(() => move(id, "REJECT", boss), { code: "REASON_REQUIRED", status: 422 });
+    expect((await sheet(id)).status).toBe("SUBMITTED_FOR_APPROVAL");
+
+    await move(id, "REJECT", boss, { reason: WHY });
+    await anHourLater(id);
+    expect(await sheet(id)).toMatchObject({ status: "DRAFT", doc_number: number, sent_back: { reason: WHY, by_name: `approver ${tag}` } });
+    // Whoever submitted it is told, with the reason.
+    const told = await one("SELECT body FROM notification WHERE user_id = $1 AND entity_ref = $2 ORDER BY created_at DESC LIMIT 1", [officer.user_id, ref(id)]);
+    expect(told.body).toContain("Use 350,000");
+    await move(id, "SUBMIT_APPROVAL");
+    await move(id, "APPROVE", boss);
+    expect(await sheet(id)).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, returns: [{ reason: WHY }] });
+  }));
+
+  test("who prepares a costing and approves it too submits it, then approves it", () => isolated(async () => {
+    const { request, ask } = await askedRequest();
+    const start = async (askId) => {
+      const { costing_id: id } = await asks.start(c, { id: askId, actor: boss });
+      await costings.updateDraft(c, { id, lines: haulage(500000), actor: boss });
+      return id;
+    };
+    const id = await start(ask.costing_request_id);
+    await move(id, "SUBMIT_APPROVAL", boss);
+    await move(id, "APPROVE", boss);
+    expect((await sheet(id)).status).toBe("APPROVED_LOCKED");
+    expect(request).toBeTruthy();
+
+    // The same two steps where a chain decides, as the CEO confirms it there.
+    await chainOn("costing.submitted");
+    const second = await start((await askedRequest()).ask.costing_request_id);
+    await move(second, "SUBMIT_APPROVAL", boss);
+    const { approval_task_id: approvalTaskId } = await waiting(ref(second));
+    await require("../../src/modules/workflow/workflow.service")
+      .actApproval(c, { approvalTaskId, action: "approve", ceoOverride: true, actor: { ...boss, is_ceo: true } });
+    expect((await sheet(second)).status).toBe("APPROVED_LOCKED");
+  }));
+
+  test("an approver who corrects one and submits it cannot approve it alone", () => isolated(async () => {
+    await chainOn("costing.submitted");
+    const { id } = await submitted();
+    await sendBack(id, WHY);
+    await costings.updateDraft(c, { id, lines: haulage(350000), actor: boss });
+    await move(id, "SUBMIT_APPROVAL", boss);
+    const { approval_task_id: approvalTaskId, requested_by: askedBy } = await waiting(ref(id));
+    expect(askedBy).toBe(boss.user_id);
+    const approve = (who, more = {}) => require("../../src/modules/workflow/workflow.service")
+      .actApproval(c, { approvalTaskId, action: "approve", actor: who, ...more });
+    await refused(() => approve(boss), { code: "SELF_APPROVAL", status: 403 });
+    // Nor may the first author approve what a colleague submitted for them.
+    await refused(() => approve(officer), { code: "SELF_APPROVAL", status: 403 });
+    // The CEO is asked to confirm it, then decides.
+    const ceo = { ...boss, is_ceo: true };
+    await refused(() => approve(ceo), { code: "CEO_OVERRIDE_CONFIRM", status: 409 });
+    await approve(ceo, { ceoOverride: true });
+    expect((await sheet(id)).status).toBe("APPROVED_LOCKED");
+  }));
+
+  test("Sales ask again while it is corrected: told so, and nothing new is made", () => isolated(async () => {
+    await chainOn("costing.submitted");
+    const { id, request } = await submitted();
+    const asked = async () => (await one("SELECT count(*)::int AS n FROM costing_request WHERE quote_request_id = $1", [request])).n;
+    await refused(() => askFor(request), { code: "COSTING_REQUEST_EXISTS", message: "A costing is already asked for on this request." });
+    await sendBack(id, WHY);
+    await refused(() => askFor(request), {
+      code: "COSTING_REQUEST_EXISTS",
+      message: "A costing is already asked for on this request. An approver sent it back, and Operations are correcting it.",
+    });
+    expect(await asked()).toBe(1);
+    // Sales read the same on the company's own request.
+    expect((await asks.forLead(c, company)).find((r) => r.quote_request_id === request).costing_sent_back_at).toBeTruthy();
+  }));
+
+  test("Sales withdraw it: the task closes, the costing says so, and asking again takes the same sheet up", () => isolated(async () => {
+    await chainOn("costing.submitted");
+    const { id, request, ask, number } = await submitted();
+    await sendBack(id, WHY);
+    const { task_id: task } = await one("SELECT task_id FROM costing_request WHERE costing_request_id = $1", [ask]);
+    expect(await asks.cancel(c, { id: ask, actor: seller })).toMatchObject({ status: "CANCELLED" });
+    expect((await one("SELECT status FROM task WHERE task_id = $1", [task])).status).toBe("CANCELLED");
+    const left = await sheet(id);
+    expect(left.costing_request).toMatchObject({ status: "CANCELLED", request_stage: expect.not.stringMatching(/WON|LOST/) });
+    expect(left.costing_request.cancelled_at).toBeTruthy();
+
+    await anHourLater(id, ask);
+    const next = await askFor(request);
+    const taken = await asks.start(c, { id: next.costing_request_id, actor: officer });
+    expect(taken.costing_id).toBe(id);
+    expect(await sheet(id)).toMatchObject({ doc_number: number, sent_back: { reason: WHY }, costing_request: { status: "IN_PROGRESS" } });
+  }));
+
+  test("one refused before this rule opens again, unless another costing has replaced it", () => isolated(async () => {
+    const { client_id: client } = await one("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", [`Client ${tag}`]);
+    const { dossier_id: file } = await one("INSERT INTO dossier (ref, client_id, entity_id) VALUES ($1, $2, $3) RETURNING dossier_id", [`SB-${tag}`, client, ENTITY]);
+    const created = await costings.createDraft(c, { data: { dossier_id: file, lines: haulage(500000) }, actor: officer });
+    const id = created.costing_id;
+    await move(id, "SUBMIT_APPROVAL");
+    const { doc_number: number } = await sheet(id);
+    // As a rejection left it: the decision taken, and the costing closed.
+    await c.query("UPDATE approval_task SET status = 'REJECTED', acted_by = $2, acted_at = now(), note = $3 WHERE entity_ref = $1", [ref(id), boss.user_id, WHY]);
+    await c.query("UPDATE costing SET status = 'REJECTED' WHERE costing_id = $1", [id]);
+    await anHourLater(id);
+
+    expect(await sheet(id)).toMatchObject({ correctable: true, sent_back: { reason: WHY } });
+    expect(await toCorrect(id)).toBeTruthy();
+
+    // Another one has taken its place: it stays closed, and names that one.
+    await raw.query("SAVEPOINT replaced");
+    const { costing_id: newer } = await costings.createDraft(c, { data: { dossier_id: file, lines: haulage(350000) }, actor: officer });
+    expect(await sheet(id)).toMatchObject({ correctable: false, sent_back: null, returns: [{ reason: WHY }] });
+    expect(await toCorrect(id)).toBeUndefined();
+    for (const attempt of [
+      () => costings.updateDraft(c, { id, lines: haulage(1), actor: officer }),
+      () => move(id, "SUBMIT_APPROVAL"),
+    ]) await refused(attempt, { code: "COSTING_EXISTS", status: 409, details: { costing_id: newer } });
+    await raw.query("ROLLBACK TO SAVEPOINT replaced");
+
+    await costings.updateDraft(c, { id, lines: haulage(350000), actor: officer });
+    expect(await sheet(id)).toMatchObject({ status: "DRAFT", doc_number: number });
+    await move(id, "SUBMIT_APPROVAL");
+    await move(id, "APPROVE", boss);
+    expect(await sheet(id)).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, returns: [{ reason: WHY }] });
+  }));
+});

@@ -10,10 +10,15 @@
  *             an email, which is a job, not a request.
  *   prepare   the job. Reads the emails, checks what can be proved about each
  *             (evidence.js), prints (print.js), files the PDF in the vault and
- *             freezes what the public page will say.
+ *             freezes what the public page will say. It counts the emails as it
+ *             goes, for the window that is waiting.
+ *   retry     a copy that could not be prepared goes back in the line, with the
+ *             same emails and the same code: nobody was ever given that code.
  *   withdraw  the code still answers, and says the copy was withdrawn.
  *
- * A connection is held while reading and while writing, never while printing.
+ * A database connection is held while reading and while writing, never while a
+ * mail server is answering and never while printing. The mail server is signed
+ * in to once for the whole copy (body.service, `sourceReader`).
  *
  * ── WHAT IT NEVER DOES ──────────────────────────────────────────────────────
  *
@@ -53,6 +58,10 @@ const PICTURES_BYTES = 12 * 1024 * 1024;
 const PICTURE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 
 const FAILED = "This copy could not be prepared. Try again in a few minutes.";
+/** Trying the same emails again would end the same way: the window does not offer it. */
+const TOO_LONG = "These emails are too long to print as one copy. Choose fewer of them and try again.";
+const NOT_HERE = "One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again.";
+const WORDS = { PDF_TIMEOUT: TOO_LONG, COPY_TOO_HEAVY: TOO_LONG, COPY_EMAILS_GONE: NOT_HERE };
 const notFound = () => new AppError("NOT_FOUND", "certified copy not found", 404);
 
 /* ── What the screen reads ────────────────────────────────────────────────── */
@@ -60,13 +69,17 @@ const notFound = () => new AppError("NOT_FOUND", "certified copy not found", 404
 /** A copy as the Mail screen shows it. The code goes with it: it is printed on the PDF anyway. */
 function shape(row) {
   const stuck = row.status === "PREPARING" && Date.now() - new Date(row.issued_at).getTime() > GIVEN_UP_MS;
+  const status = stuck ? "FAILED" : row.status;
+  const failure = stuck ? FAILED : row.failure;
   return {
     email_certified_copy_id: row.email_certified_copy_id,
     code: tokens.formatCode(row.verify_code),
-    status: stuck ? "FAILED" : row.status,
-    failure: stuck ? FAILED : row.failure,
+    status,
+    failure,
+    can_retry: status === "FAILED" && failure === FAILED,
     language: row.language,
     emails: row.message_ids.length,
+    emails_done: row.emails_done,
     emails_total: row.emails_total,
     page_count: row.page_count,
     document_vault_id: row.document_vault_id,
@@ -87,35 +100,62 @@ async function get(client, threadId, id) {
 
 /* ── Asking for one ───────────────────────────────────────────────────────── */
 
+/** The emails asked for, in the order sent, once it is sure a copy of them can be made. */
+async function choose(client, threadId, messageIds) {
+  if (!(await repo.featureOn(client, "signatures.portal"))) {
+    throw new AppError("COPY_PORTAL_OFF",
+      "The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on.", 422);
+  }
+  const all = await repo.emailIds(client, threadId);
+  const wanted = new Set(messageIds);
+  const chosen = all.filter((id) => wanted.has(id));
+  if (chosen.length !== wanted.size) {
+    throw new AppError("COPY_EMAIL_NOT_IN_CONVERSATION", NOT_HERE, 422);
+  }
+  if (chosen.length > MAX_EMAILS) throw new AppError("COPY_TOO_LONG", `A copy holds ${MAX_EMAILS} emails at most.`, 422);
+  return { message_ids: chosen, emails_total: all.length };
+}
+
+/** Whose name the copy carries: the person asking. */
+async function issuedBy(client, actor) {
+  const issuer = await repo.issuer(client, actor.user_id);
+  return {
+    issued_by: await resolveActorId(client, actor.user_id),
+    issued_by_name: (issuer && issuer.name) || actor.full_name || actor.email,
+    issued_by_title: issuer && issuer.title,
+  };
+}
+
 /**
  * Write the row. The conversation was already found readable by this person
  * (requireVisibleThread); the emails are checked to belong to it here.
  */
 async function request(client, { thread, messageIds, language, actor }) {
-  if (!(await repo.featureOn(client, "signatures.portal"))) {
-    throw new AppError("COPY_PORTAL_OFF",
-      "The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on.", 422);
-  }
-  const all = await repo.emailIds(client, thread.email_thread_id);
-  const wanted = new Set(messageIds);
-  const chosen = all.filter((id) => wanted.has(id));
-  if (chosen.length !== wanted.size) {
-    throw new AppError("COPY_EMAIL_NOT_IN_CONVERSATION", "One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again.", 422);
-  }
-  if (chosen.length > MAX_EMAILS) throw new AppError("COPY_TOO_LONG", `A copy holds ${MAX_EMAILS} emails at most.`, 422);
-  const issuer = await repo.issuer(client, actor.user_id);
   const row = await repo.insert(client, {
+    ...(await choose(client, thread.email_thread_id, messageIds)),
+    ...(await issuedBy(client, actor)),
     verify_code: tokens.mintVerifyCode(),
     email_thread_id: thread.email_thread_id,
-    message_ids: chosen,
-    emails_total: all.length,
     subject: thread.subject,
     language: (await paperLanguage.fixed(client, DOC_TYPE)) || language,
-    issued_by: await resolveActorId(client, actor.user_id),
-    issued_by_name: (issuer && issuer.name) || actor.full_name || actor.email,
-    issued_by_title: issuer && issuer.title,
   });
   return shape(row);
+}
+
+/**
+ * Put a copy that could not be prepared back at the start. It carries the name
+ * of whoever asks this time, which is not always who asked first. One that is
+ * ready, or that somebody else has just started again, is left alone.
+ */
+async function retry(client, threadId, id, actor) {
+  const before = await repo.getInThread(client, threadId, id);
+  if (!before) throw notFound();
+  const again = shape(before).can_retry && await repo.restart(client, before, {
+    ...(await choose(client, threadId, before.message_ids)),
+    ...(await issuedBy(client, actor)),
+  });
+  if (!again) throw new AppError("COPY_NOT_RETRYABLE", "This copy cannot be tried again. Reload the conversation to see where it stands.", 409);
+  return shape(again);
 }
 
 /**
@@ -194,7 +234,7 @@ const WARNED = new Set(["SUSPICIOUS", "LIKELY_IMPERSONATION"]);
  *
  * @param {string} copyId
  * @param {{ run: (fn: (client: object) => Promise<any>) => Promise<any>, slug?: string,
- *           original?: Function, signature?: Function, print?: Function }} ctx
+ *           originals?: { read: Function, close: Function }, signature?: Function, print?: Function }} ctx
  *   `run` lends a connection for as long as one step needs it.
  */
 async function prepare(copyId, ctx) {
@@ -205,31 +245,47 @@ async function prepare(copyId, ctx) {
     return await build(row, { ...ctx, slug });
   } catch (err) {
     logger.error({ err, copyId }, "[mail] a certified copy could not be prepared");
-    const words = err instanceof AppError && (err.code === "PDF_TIMEOUT" || err.code === "COPY_TOO_HEAVY")
-      ? "These emails are too long to print as one copy. Choose fewer of them and try again."
-      : FAILED;
-    await run((c) => repo.markFailed(c, copyId, words));
+    await run((c) => repo.markFailed(c, copyId, (err instanceof AppError && WORDS[err.code]) || FAILED));
     throw err;
   }
 }
 
-async function build(row, { run, slug, original = readOriginal, signature = null, print = null }) {
+/**
+ * What the sender's own signature proves about each email we received, by id.
+ * Read one after the other, over one connection: a mail server answers a burst
+ * of connections by refusing them.
+ */
+async function checkSenders(row, emails, { run, originals, signature }) {
+  const reader = originals || require("../mail/body.service").sourceReader(run);
+  const check = signature || require("./evidence").senderSignature;
+  const found = new Map();
+  try {
+    for (const [i, m] of emails.entries()) {
+      if (m.direction !== "OUT") found.set(m.email_message_id, await check(m, await reader.read(m.email_message_id)));
+      await run((c) => repo.markProgress(c, row.email_certified_copy_id, i + 1));
+    }
+  } finally {
+    await reader.close();
+  }
+  return found;
+}
+
+async function build(row, { run, slug, originals = null, signature = null, print = null }) {
   const evidence = require("./evidence");
+  const started = Date.now();
   const { lang, at, look, read } = await run((c) => gather(c, row, slug));
   if (read.emails.length !== row.message_ids.length) {
-    throw new AppError("COPY_EMAILS_GONE", "some of the emails chosen are no longer in the mailbox", 409);
+    throw new AppError("COPY_EMAILS_GONE", NOT_HERE, 409);
   }
+  const senders = await checkSenders(row, read.emails, { run, originals, signature });
+  const checked = Date.now();
   const images = await pictures(read.files);
   const answered = new Map(read.answers.map((a) => [a.email_message_id, a]));
-  const check = signature || evidence.senderSignature;
 
   const emails = [];
   const bodies = {};
   for (const [i, m] of read.emails.entries()) {
     const files = listed(read.files.filter((f) => f.email_message_id === m.email_message_id));
-    // One after the other: each reads the mailbox, and a mail server answers a
-    // burst of connections by refusing them.
-    const sender = m.direction === "OUT" ? null : await check(m, await original(run, m));
     const answer = answered.get(m.email_message_id);
     const known = {
       n: i + 1,
@@ -242,7 +298,7 @@ async function build(row, { run, slug, original = readOriginal, signature = null
       subject: m.subject || "",
       attachments: files.length,
       seal: evidence.sealOf(m, m.seal),
-      sender,
+      sender: senders.get(m.email_message_id) || null,
       answered: answer ? { who: wording.person(answer.from_name, answer.from_address), at: answer.received_at } : null,
       warned: WARNED.has(m.auth_verdict),
     };
@@ -278,6 +334,8 @@ async function build(row, { run, slug, original = readOriginal, signature = null
   const hash = pdf.contentHash(buffer);
   const key = `${slug ? `tenant_${slug}/` : ""}documents/${DOC_TYPE}/${row.email_certified_copy_id}.pdf`;
   const stored = await storage.put(buffer, { key, contentType: "application/pdf" });
+  // Where the time went, for the next "it takes too long".
+  logger.info({ copyId: row.email_certified_copy_id, emails: emails.length, check_ms: checked - started, print_ms: Date.now() - checked }, "[mail] certified copy prepared");
   return run(async (c) => {
     const actor = { user_id: row.issued_by };
     const doc = await vault.capture(c, {
@@ -320,16 +378,6 @@ async function gather(c, row, slug) {
   };
 }
 
-/** The original, as the mail server holds it, or null when it no longer does. */
-async function readOriginal(run, m) {
-  try {
-    return (await run((c) => require("../mail/body.service").getSource(c, m.email_message_id))).buffer;
-  } catch (err) {
-    if (err && err.code === "MAIL_SOURCE_UNAVAILABLE") return null;
-    throw err;
-  }
-}
-
 /* ── After it is issued ───────────────────────────────────────────────────── */
 
 /** The PDF again. The bytes are the ones issued: they are never printed twice. */
@@ -357,4 +405,4 @@ async function withdraw(client, threadId, id, { reason, actor }) {
   return shape(row);
 }
 
-module.exports = { DOC_TYPE, list, get, request, enqueue, prepare, download, withdraw, printable, shape };
+module.exports = { DOC_TYPE, list, get, request, retry, enqueue, prepare, download, withdraw, printable, shape };

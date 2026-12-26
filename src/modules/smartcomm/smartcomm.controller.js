@@ -316,6 +316,9 @@ module.exports = {
   discardCallSummary: A((c, req) => callRecords.discardSummary(c, {
     callId: req.params.id, actor: actor(req),
   })),
+  putCallSummaryAway: A((c, req) => callRecords.putSummaryAway(c, {
+    callId: req.params.id, actor: actor(req),
+  })),
   // 202: the rewrite is a job; `call:summary_ready` (redraft) says it is done.
   regenerateCallSummary: asyncHandler(async (req, res) => {
     const data = await commsDb(req, (c) => callRecords.requestRegenerate(c, {

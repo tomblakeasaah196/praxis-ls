@@ -341,6 +341,20 @@ describe("approvals: a quiet step, and a push that waits for the decision to be 
     expect(mockEmailSend).not.toHaveBeenCalled();
   });
 
+  test("noEmail rings the bell and the phone and leaves the inbox alone, but never silences a security notice", async () => {
+    repo.isChannelEnabled.mockResolvedValue(true);
+    repo.activeEmailsFor.mockResolvedValue(new Map([["u-1", { user_id: "u-1", email: "u1@acme.test" }]]));
+    const told = { userId: "u-1", eventTypeKey: "support.replied", title: "Praxis is working on your ticket", category: "support" };
+    await svc.notify(client, { ...told, noEmail: true });
+    expect(repo.insertForUser).toHaveBeenCalledTimes(1);
+    expect(mockSendToUser).toHaveBeenCalledTimes(1);
+    expect(mockEmailSend).not.toHaveBeenCalled();
+    await svc.notify(client, told);
+    expect(mockEmailSend).toHaveBeenCalledTimes(1);
+    await svc.notify(client, { userId: "u-1", eventTypeKey: "security.login.new_device", title: "New sign-in", category: "security", noEmail: true });
+    expect(mockEmailSend).toHaveBeenCalledTimes(2);
+  });
+
   test("inAppOnly never silences a security notice", async () => {
     await svc.notify(client, {
       userId: "u-1", eventTypeKey: "security.login.new_device", title: "New sign-in", category: "security", inAppOnly: true,

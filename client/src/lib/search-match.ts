@@ -9,7 +9,9 @@
  *     word must match some word of the candidate, as a prefix, as a substring
  *     (three letters or more), or with ONE letter wrong (four letters or more:
  *     "quotaion", "facutre"). Shorter words must be exact prefixes — a
- *     one-letter typo in a two-letter word is a different word.
+ *     one-letter typo in a two-letter word is a different word. A word of four
+ *     to six letters is held against the WHOLE word: one letter off the start
+ *     of any longer one, "congé" found Connexion and Conversations.
  *   · REAL WORDS — the shared synonym list (`search.SYNONYMS`): a candidate
  *     whose title is in a group is found by ANY word of that group, so
  *     "devis" and "cotation" find Quotations without each page listing them.
@@ -45,9 +47,9 @@ function wordScore(typed: string, word: string): number {
   if (word.startsWith(typed)) return 3;
   if (typed.length >= 3 && word.includes(typed)) return 2;
   if (typed.length >= 4) {
-    // A typo in the whole word, or in the part typed so far.
+    // A typo in the whole word, or in the part typed so far once that is long enough to tell.
     if (withinOneEdit(typed, word)) return 1.5;
-    if (word.length > typed.length && withinOneEdit(typed, word.slice(0, typed.length))) return 1;
+    if (typed.length >= 7 && word.length > typed.length && withinOneEdit(typed, word.slice(0, typed.length))) return 1;
   }
   return 0;
 }

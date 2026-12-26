@@ -26,6 +26,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Avatar } from "@/components/ui/avatar";
+import { PhotoButton } from "@/components/ui/photo-button";
 import { AccessLink } from "@/components/ui/access-link";
 import { useToast } from "@/components/ui/toast";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -1975,10 +1976,15 @@ export function EmployeeDetail({
             <div className="flex flex-wrap items-center gap-2">
               {/* The photo people see them with: their own picture, else the
                   HR photo (Use as Avatar on the Passport photograph). */}
-              <Avatar
+              <PhotoButton
                 name={employee.full_name || "?"}
                 src={employee.shown_avatar_ref ?? employee.avatar_ref}
-              />
+              >
+                <Avatar
+                  name={employee.full_name || "?"}
+                  src={employee.shown_avatar_ref ?? employee.avatar_ref}
+                />
+              </PhotoButton>
               <h3 className="text-lg font-semibold text-foreground">
                 {employee.full_name || employee.employee_id.slice(0, 8)}
               </h3>

@@ -2628,6 +2628,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/:id/recording/complete` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/summary` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/discard` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/summary/later` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/regenerate` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/send` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/transcript` | — |

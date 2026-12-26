@@ -921,6 +921,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       // workflow on disbursal.validated). Completion → APPROVED via the
       // onApproved handler below.
       await executor.start(client, {
+        nextLeg: true,
         eventTypeKey: await chainEvent(client, "disbursal.validated", updated.source_kind), entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
         fallback: { moduleKey: events.MODULE, label: "Cash request approval" },
       });
@@ -938,7 +939,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
        * authorises the treasury to act, and the act itself is `disburse`, which
        * moves real money and must stay a deliberate human step.
        */
-      await executor.start(client, { eventTypeKey: "disbursal.approved", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null });
+      await executor.start(client, { nextLeg: true, eventTypeKey: "disbursal.approved", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null });
     }
     /*
      * The seal, LAST — after the row is updated and after the chain is opened,

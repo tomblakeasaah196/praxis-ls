@@ -417,10 +417,15 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
 |---|---|
 | **Yard Noise Filter** (« Filtre anti-bruit ») | Un filtre de bruit plus fort pour les appels passés depuis une cour bruyante. **Company Setting** (« Paramètre de l'entreprise », **Filter calls by default** « Activer le filtre anti-bruit par défaut ») s'applique à toute personne qui n'a pas choisi ; **My Preference** est votre choix : **Follow the Company** (« Comme l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé ») |
 | **Call Privacy** (« Confidentialité des appels ») | **Relay-Only Calls** (« Appels par relais uniquement ») : faire passer chaque appel par le relais de votre entreprise, pour qu'aucune adresse réseau ne soit partagée |
-| **Call Recording** (« Enregistrement des appels ») | **Record and summarise calls** (« Enregistrer et résumer les appels »), **Keep Recordings for (Days)** et **Keep Transcripts for (Days)** |
+| **Call Recording** (« Enregistrement des appels ») | **Record and summarise calls** (« Enregistrer et résumer les appels »), **Send each summary by itself** (« Envoyer chaque résumé automatiquement »), **Keep Recordings for (Days)** et **Keep Transcripts for (Days)** |
 | **How Calls Are Processed** (« Comment les appels sont traités ») | Les sociétés extérieures qui reçoivent des données d'appel quand l'enregistrement est activé, et pour quoi faire |
 | **My Call Preferences** (« Mes préférences d'appel ») | **Do not disturb** (« Ne pas déranger »), **Quiet hours** (« Heures calmes ») et **Hide my last seen** (« Masquer ma dernière connexion ») |
 | **Erase a Person's Call Records** (« Effacer les données d'appel d'une personne ») | Pour une demande de protection des données : efface les données d'appel d'une personne. L'effacement est inscrit au journal d'audit |
+
+**Send each summary by itself** (« Envoyer chaque résumé automatiquement ») est coché au départ : quand tout un
+appel enregistré a été transcrit, son résumé arrive dans la conversation dès qu'il est prêt. Un résumé auquel il
+manque des minutes attend toujours la personne qui a appelé. Décochez cette case, et chaque résumé attend que
+cette personne [le vérifie et l'envoie](#sc-calls-summary).
 
 ### Régler vos propres préférences d'appel {#set-calls-mine needs="MOD-64V view"}
 

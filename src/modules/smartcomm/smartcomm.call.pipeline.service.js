@@ -20,6 +20,10 @@
  *             and notifies the caller once (`notified_at`). A transcript is
  *             CERTIFIED only when every declared part is; otherwise the draft
  *             names the minutes that are missing.
+ *   post      a complete summary of a call that has just ended is posted in
+ *             the conversation by itself (owner, 26/12/2026, PPL-12), as an
+ *             automatic message from the caller. An incomplete one waits for
+ *             the caller, as does every one where the company chose so.
  *
  * No job holds a database connection while a provider is working (audit D3):
  * each reads in one short connection, calls out with none, and writes in
@@ -1122,10 +1126,15 @@ async function finaliseCall({
       entityRef: cref(callId),
       actorUserId: null,
     });
+    // Posted by itself (PPL-12): only the FIRST draft of a call that has just
+    // ended, and only a whole one. A draft the caller has been told about is
+    // theirs to finish, and the sweep's old calls are nobody's news.
+    const posted = announce && status === null && verdict.certified && drafted.llm
+      && await postByItself(c, { call, names, tenantMeta, env });
     // Notify once per call (audit A4); a sweep run never claims. A redraft
     // (late parts) only refreshes an open conversation.
     if (announce && await repo.claimSummaryNotification(c, callId)) {
-      await notifySummaryReady(c, { call, summary: stored, names, rt });
+      await notifySummaryReady(c, { call, summary: posted ? { ...stored, draft_status: "SENT" } : stored, names, rt });
       // The §4 target: 95% of summaries within 2 minutes of hang-up.
       if (call.ended_at) {
         await signals.summaryLatency({
@@ -1140,9 +1149,34 @@ async function finaliseCall({
     logger.info({ callId, state: verdict.state, provenance: drafted.provenance }, "call: finalised");
     return {
       ...base,
-      summary: { provenance: drafted.provenance, language: drafted.language, draft_status: stored.draft_status },
+      summary: {
+        provenance: drafted.provenance, language: drafted.language, draft_status: posted ? "SENT" : stored.draft_status,
+      },
     };
   });
+}
+
+/**
+ * Post the finished summary in the caller's name, unless the company chose to
+ * have each one reviewed first. True when it went. A post that fails leaves
+ * the draft waiting for the caller, exactly as when nothing is automatic.
+ */
+async function postByItself(client, { call, names, tenantMeta, env }) {
+  try {
+    const settings = await require("./smartcomm.call.service").callSettings(client);
+    if (!settings.summary_auto_send) return false;
+    await sendSummary(client, {
+      callId: call.call_id,
+      actor: { user_id: call.caller_id, display_name: (names && names.caller) || null },
+      tenantMeta,
+      env,
+      automatic: true,
+    });
+    return true;
+  } catch (err) {
+    logger.warn({ err, callId: call.call_id }, "call: the summary did not post by itself; it waits for the caller");
+    return false;
+  }
 }
 
 /** Ops alert for a call's first transcription failure. Never throws. */
@@ -1348,19 +1382,21 @@ async function notifySummaryReady(client, { call, summary, names, rt = {} }) {
     const minutes = Number(call.duration_seconds) > 0
       ? Math.max(1, Math.round(Number(call.duration_seconds) / 60))
       : null;
+    const sent = summary.draft_status === "SENT";
     const body = [
       peer ? `Your call with ${peer}` : "Your call",
       when ? ` on ${when.date} at ${when.time}` : "",
       minutes ? ` (${minutes} min)` : "",
-      ". Review and send the summary.",
+      sent ? ". The summary is in your conversation." : ". Review and send the summary.",
     ].join("");
     // Quiet hours (PR-6, A11): inside the caller's window the notification
     // lands in-app only, with no push and no email.
-    const quiet = await inQuietHours(client, call.caller_id);
+    // One that posted itself asks for nothing, so it never pushes or emails.
+    const quiet = sent || await inQuietHours(client, call.caller_id);
     await require("../notification/notification.service").notifyMany(client, [call.caller_id], {
       silentFor: quiet ? [call.caller_id] : [],
       eventTypeKey: "comms.call_summary_ready",
-      title: "Call summary ready",
+      title: sent ? "Call summary sent" : "Call summary ready",
       body,
       about: {
         person: peer, at: call.ended_at ? new Date(call.ended_at).toISOString() : null,
@@ -1368,7 +1404,7 @@ async function notifySummaryReady(client, { call, summary, names, rt = {} }) {
       },
       entityRef: cref(call.call_id),
       category: "comms",
-      url: summaryLink(call),
+      url: sent ? `/comms?channel=${call.group_id}` : summaryLink(call),
       pushTag: `comms:call:${call.call_id}`,
       pushData: {
         kind: "call_summary",
@@ -1563,6 +1599,7 @@ async function pendingDrafts(client, { groupId, actor }) {
     duration_seconds: r.duration_seconds === null ? null : Number(r.duration_seconds),
     provenance: r.provenance,
     transcription_state: r.transcription_state || null,
+    put_away_at: r.put_away_at || null,
   }));
 }
 
@@ -1588,9 +1625,12 @@ async function callerCall(client, callId, userId) {
  *
  * Sendable in two states only: PENDING_REVIEW (the first send) and SENT with
  * an update offered (the optional second message).
+ *
+ * `automatic`: finalise posting a complete summary by itself (PPL-12). The
+ * same claim, so a caller's own tap at that moment still makes one message.
  */
 async function sendSummary(client, {
-  callId, actor, summaryText, keyPoints, followUps, tenantMeta = null, env = "live",
+  callId, actor, summaryText, keyPoints, followUps, tenantMeta = null, env = "live", automatic = false,
 }) {
   const call = await callerCall(client, callId, actor.user_id);
   const summary = await repo.getSummary(client, callId);
@@ -1631,6 +1671,8 @@ async function sendSummary(client, {
     }
     const message = await smartcomm.writeMessage(client, {
       groupId: call.group_id, body, attachments, actor,
+      // The chat marks it "Automatic message": the caller did not write it.
+      auto: automatic ? { kind: "CALL_SUMMARY" } : null,
     });
     const updated = isUpdate
       ? await repo.markSummaryUpdateSent(client, { callId, messageId: message.message_id })
@@ -1647,7 +1689,7 @@ async function sendSummary(client, {
   await smartcomm.announceMessage(client, {
     groupId: call.group_id, body, attachments, m: posted.message, actor, tenantMeta, env,
   });
-  logger.info({ callId, isUpdate, messageId: posted.message.message_id }, "call: summary posted by the caller");
+  logger.info({ callId, isUpdate, automatic, messageId: posted.message.message_id }, "call: summary posted");
   return {
     call_id: callId,
     is_update: isUpdate,
@@ -1669,6 +1711,16 @@ async function discardSummary(client, { callId, actor }) {
     throw new AppError("SUMMARY_NOT_PENDING", "There is no draft waiting to be discarded", 409);
   }
   return { call_id: callId, draft_status: row.draft_status };
+}
+
+/** POST /calls/:id/summary/later: the card goes, the draft stays in Calls (PPL-12). */
+async function putSummaryAway(client, { callId, actor }) {
+  await callerCall(client, callId, actor.user_id);
+  const row = await repo.markSummaryPutAway(client, callId);
+  if (!row) {
+    throw new AppError("SUMMARY_NOT_PENDING", "There is no draft waiting to be put away", 409);
+  }
+  return { call_id: callId, put_away_at: row.put_away_at };
 }
 
 /** Rewrites a draft may have in its life (audit C8). */
@@ -1947,6 +1999,7 @@ module.exports = {
   // the caller's actions
   sendSummary,
   discardSummary,
+  putSummaryAway,
   requestRegenerate,
   regenerateSummaryJob,
   REGENERATE_MAX,

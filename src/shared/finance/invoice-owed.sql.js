@@ -50,6 +50,21 @@ const settledSql = (alias = "i") => `(${paidSql(alias)} + ${creditedSql(alias)})
 const owedSql = (alias = "i") => `GREATEST(${ident(alias)}.total_ttc - ${settledSql(alias)}, 0)`;
 
 /**
+ * WHAT A SUPPLIER'S BILL COMES TO before it is posted: its totals are written
+ * at posting, so until then `amount_ttc` holds 0 and only its lines and VAT
+ * say it. Read by Approvals and the search; the bills' own list counts it the
+ * same way (`draft_ttc`, supplier_invoice.repo).
+ */
+const draftBillSql = (alias = "si") =>
+  `(COALESCE(${ident(alias)}.vat_total, 0) + COALESCE((SELECT SUM(ROUND(bill_l.qty * bill_l.unit_price, bill_c.decimals)) `
+  + `FROM supplier_invoice_line bill_l JOIN currency bill_c ON bill_c.code = ${alias}.currency `
+  + `WHERE bill_l.supplier_invoice_id = ${alias}.supplier_invoice_id), 0))`;
+
+/** The same whatever its state, and nothing rather than 0 for a bill with no line yet. */
+const billTotalSql = (alias = "si") =>
+  `CASE WHEN ${ident(alias)}.status IN ('DRAFT','MATCHED') THEN NULLIF(${draftBillSql(alias)}, 0) ELSE ${alias}.amount_ttc END`;
+
+/**
  * WHAT WAS BILLED of one of an invoice's amounts, over the rows of the calling
  * query: the final invoices less the credit notes posted since. A credit note
  * holds positive amounts, so its type says which way it counts. Read by the
@@ -86,6 +101,7 @@ const supplierNetSql = (alias = "si") => `(${ident(alias)}.amount_ttc - COALESCE
 const supplierOwedSql = (alias = "si") => `GREATEST(${supplierNetSql(alias)} - COALESCE(${alias}.amount_paid, 0), 0)`;
 
 module.exports = {
+  billTotalSql,
   POSTED_STATUSES, POSTED_SQL, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
   netBilledSql, netBilledBeforeVatSql,
   supplierNetSql, supplierOwedSql,

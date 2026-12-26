@@ -145,6 +145,22 @@ describe("PersonCardDialog", () => {
     expect(within(card).getByRole("button", { name: "Message" })).toBeInTheDocument();
   });
 
+  it("PPL-06: pressing the picture opens it large; a person with no photo has nothing to press", async () => {
+    const user = userEvent.setup();
+    fetchPersonCard.mockResolvedValue({ ...TIMOTHEE, avatar_ref: "https://files.example.test/tim.webp" });
+    const { unmount } = renderScreen(<PersonCardDialog target={{ userId: "u-tim" }} onClose={() => {}} />, { path: "/comms" });
+    await user.click(await screen.findByRole("button", { name: "Open the photo of Timothee Massomba" }));
+    expect(await screen.findByRole("img", { name: "Photo of Timothee Massomba" })).toHaveAttribute(
+      "src",
+      "https://files.example.test/tim.webp",
+    );
+    unmount();
+    fetchPersonCard.mockResolvedValue(TIMOTHEE);
+    renderScreen(<PersonCardDialog target={{ userId: "u-tim" }} onClose={() => {}} />, { path: "/comms" });
+    await screen.findByText("Operations Lead");
+    expect(screen.queryByRole("button", { name: /Open the photo of/ })).toBeNull();
+  });
+
   it("walks to the manager's card in the same dialog, and back", async () => {
     const user = userEvent.setup();
     renderScreen(<PersonCardDialog target={{ userId: "u-tim" }} onClose={() => {}} />, { path: "/comms" });

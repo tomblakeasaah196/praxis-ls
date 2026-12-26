@@ -262,7 +262,8 @@ gives you the same PDF again. Only you can download them. Nobody in the conversa
 1. Press a colleague's picture: beside their conversation in **Chats**, at the top of your conversation
    with them, or in a group's list of people. In a group, you can also press the name above their
    message.
-2. Their card opens with their picture large, their job, and whether they are online now.
+2. Their card opens with their picture, their job, and whether they are online now. Press the picture to
+   see it full size.
    ![A colleague's card](shot:sc-chat-person)
 3. To write to them, press **Message**. Your conversation with them opens.
 
@@ -287,7 +288,7 @@ opens the same way, on the message itself.
 1. In a group, press its name or picture at the top of the conversation, or press **Conversation
    Options** and **Group Info**. ![A group's Group Info](shot:sc-chat-group-info)
 2. **Group Info** shows the group's photo, its name, how many members it has, its description, who
-   created it and when, and the photos and files shared in it.
+   created it and when, and the photos and files shared in it. Press the group's photo to see it full size.
 3. Press a member to **Message** or **Call** them, or **View Profile** to see their card. With more than
    six members, **Search Members** finds one by name.
 4. Press **Leave Group** at the bottom to leave it, after you confirm. The group stops appearing in
@@ -377,8 +378,21 @@ lets your device ring even when Praxis is not open on screen.
 
 ### Review and Send a Call Summary {#sc-calls-summary}
 
-After a recorded call, the caller gets a summary to review: what was said, the key points and the
-follow-ups. Nothing reaches the conversation until the caller sends it.
+After a recorded call, Praxis writes a summary: what was said, the key points and the follow-ups. When
+the whole call was transcribed, the summary goes into the conversation by itself, for you both. It is
+marked **Automatic message**, and the caller is told that it is there.
+
+A summary waits for the caller when some minutes could not be transcribed, or when your company chose to
+have every summary checked first. It shows as a card above the message box, **Call Summary: Review &
+Send**:
+
+| Button | What it does |
+|---|---|
+| **Review & Send** | Opens the summary, to check and send as below |
+| **Later** | Puts the card away. The summary waits for you in [Smart Comms · Calls](/comms/calls), marked **Summary to Review** |
+| **Discard** | Drops the summary, after you confirm with **Discard Summary** |
+
+To check a summary and send it:
 
 1. In the conversation, press **Review & Send** on **Call Summary: Review & Send**. Or open the call in
    [Smart Comms · Calls](/comms/calls). ![A call's record, with its summary to review](shot:sc-call-record)
@@ -428,6 +442,7 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 | This call was not recorded, so there is no summary. | Someone answered without recording. | Nothing. |
 | The transcript could not be produced, so there is no summary. | The recording could not be turned into words. | Nothing: the call itself is listed. |
 | Summary sent to the conversation | Your summary is posted. | Nothing. |
+| Put away. The summary is waiting for you in Calls. | You pressed **Later**. | Open the call in **Calls** when you are ready. |
 | Could not send the summary. Try again. | The summary did not reach Praxis. | Press **Send to Conversation** again. |
 
 
@@ -524,7 +539,9 @@ you issued. The page never shows the text of the emails.
    ![Choosing the emails of a certified copy](shot:sc-mail-certified)
 4. Choose the **Language of the Copy**. The emails stay in the language they were written in. It is not
    asked when your business papers are in one language only.
-5. Press **Issue Copy**. The copy is ready in a few seconds, under **Copies Issued**.
+5. Press **Issue Copy**. Under **Copies Issued**, a bar says how many emails are checked, such as 4 of 10,
+   then that the PDF is being made. You can close the window: the copy goes on, and is there when you
+   come back.
 6. Press **Download** to save or print it, or **Copy actions** and **Send by Email** to send it with the
    PDF attached.
 
@@ -566,7 +583,7 @@ Every copy made, downloaded, checked or withdrawn is in the audit log.
 |---|---|---|
 | The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | A copy nobody can check proves nothing, so none is made. | Write to Praxis support. |
 | One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | The conversation changed while you were choosing. | Open the conversation again. |
-| This copy could not be prepared. Try again in a few minutes. | Praxis could not make the PDF. | Press **Issue Copy** again. |
+| This copy could not be prepared. Try again in a few minutes. | Praxis could not make the PDF. | Press **Try Again** beside it: the same emails are taken again. |
 | These emails are too long to print as one copy. Choose fewer of them and try again. | The PDF would be too large. | Make two copies. |
 
 ### Act on Several Conversations {#sc-mail-bulk needs="MOD-72 edit"}

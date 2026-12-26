@@ -60,7 +60,12 @@
  * it. A note that names nobody is news to the people on the record: `notes`,
  * which stays opt-in.
  */
-const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals", "files", "mentions"]);
+/*
+ * `support` is the sixth (year-end review, MLB-07): Praxis answered a ticket this
+ * person raised. They are waiting for it, and nobody else hears of it. It was part
+ * of `comms`, which cannot email by default: mail would email about itself.
+ */
+const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals", "files", "mentions", "support"]);
 
 /**
  * Does this category email by default, absent any preference from the user?
