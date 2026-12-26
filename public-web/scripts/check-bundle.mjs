@@ -388,7 +388,7 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * Loaded only by somebody opening a printed code. Measured 278.2; two tenths
  * over it.
  *
- * ── 278.4 → 288.9, FOR THE PAGE WHERE A CLIENT SIGNS (26/12/2026) ────────────
+ * ── 278.4 → 280.9, FOR THE PAGE WHERE A CLIENT SIGNS (26/12/2026) ────────────
  *
  * A signing link opened the staff app, so a client met its sign-in screen
  * (SIG-04). The page is on the website now: `sign-page`, 7.9 kB with its words
@@ -396,9 +396,11 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * the reader types the code they were sent. The rest is the wiring. The document
  * is shown by the viewer the quotation page already had, and no library came
  * with it. Only somebody holding a signing link downloads any of it, and first
- * paint is under its own limit. Measured 288.7; two tenths over it.
+ * paint is under its own limit. It costs about 10 kB; the portal's own quote
+ * form left the same day (POR-01) and gave 8 of them back, which is why the
+ * limit moves by so little. Measured 280.7; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 288.9;
+const DEFERRED_BUDGET_KB = 280.9;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
