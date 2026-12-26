@@ -332,8 +332,12 @@ describe("the order says what is authorised, in the file's own words", () => {
     expect(print({ currency: "XAF", declared_value: 45000000, declared_value_xaf: null })).not.toContain("Equivalent");
   });
 
-  test("the HS code of a line is on the sheet", () => {
-    expect(print({})).toContain("HS Code 2523.29");
+  test("the HS codes stand in a column of their own, one that is not there when no line has a code", () => {
+    const html = print({});
+    expect(html).toContain("HS Code</th>");
+    expect(html).toContain('class="code ink">2523.29</td>');
+    expect(print({}, "fr")).toContain("Code SH</th>");
+    expect(print({ lines: [{ label: "Personal effects", packages: "4", weight: "310 KG", value_amount: 500 }] })).not.toContain("HS Code");
   });
 
   test("a draft says so, and a cancelled order can never be taken for one", () => {

@@ -42,6 +42,15 @@ describe("the pay list", () => {
     ]));
   });
 
+  test("thirty people stand on one page, sixty go on under a heading that says which pay list it is", () => {
+    const people = (n) => print({ rows: Array.from({ length: n }, (_, i) => ({ ...doc.sampleData.rows[i % 3], employee_name: `Person ${i}` })) });
+    expect(people(30).split('class="sheet"')).toHaveLength(2);
+    const long = people(60);
+    expect(long.split('class="sheet"').length).toBeGreaterThan(2);
+    expect(text(long)).toContain("Page 2 / ");
+    for (let i = 0; i < 60; i += 1) expect(long).toContain(`Person ${i}<`);
+  });
+
   test("says whether the payroll was already paid, and leaves no place to sign", () => {
     expect(box(print(), "Status")).toBe("Validated, to Pay");
     expect(box(print({ status: "DISBURSED" }), "Status")).toBe("Paid");

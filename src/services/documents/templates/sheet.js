@@ -182,8 +182,10 @@ const MIN_ROWS = 3;
 /**
  * The document's table.
  *
- * `columns` = [{ key, label, num, code, muted, weight }]. A figure column is as
- * wide as its widest figure; the text columns share the rest by `weight`.
+ * `columns` = [{ key, label, num, code, ink, muted, weight, min }]. A figure (`num`)
+ * or a `code` column is as wide as the widest it holds, or `min` millimetres; the
+ * text columns share the rest by `weight`. A code prints small and pale, unless it
+ * is a fact the reader looks for (`ink`).
  * `rows` = [{ <key>: text, kind, note, tag, indent }], `kind` being nothing (a
  * line), "group" (a family's name across the table, or beside its own figures
  * when it has some), "sub" (a bold total) or "soft" (a quieter one). `note`
@@ -258,7 +260,7 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
       const group = cols.map((c, i) => `<col style="width:${c.num || c.code
         ? cmm(ws[i] / kk)
         : `calc((${Math.round(inner * 100) / 100}mm - ${Math.round(scaled * 1000) / 1000}mm * var(--k)) * ${((Number(c.weight) || 1) / share).toFixed(4)})`}">`).join("");
-      const cls = (c) => [c.num ? "num" : "", c.code ? "code" : "", c.muted ? "mut" : ""].filter(Boolean).join(" ");
+      const cls = (c) => [c.num ? "num" : "", c.code ? "code" : "", c.code && c.ink ? "ink" : "", c.muted ? "mut" : ""].filter(Boolean).join(" ");
       const inStyle = (r) => (inset(r) ? ` style="padding-left:${cmm(C.padX + inset(r))}"` : "");
       const th = cols.map((c) => `<th class="${cls(c)}">${word(c.label, lang)}</th>`).join("");
       const body = (list.length ? list : [{ [main.key]: plain(empty || L("Aucune ligne", "No lines"), lang), kind: "none" }]).map((r) => {
@@ -722,6 +724,7 @@ const STYLE = `<style>
   .s-t td { padding: ${cmm(M.cell.padY)} ${cmm(M.cell.padX)}; font-size: ${cpt(M.cell.pt)}; line-height: ${M.cell.lead};
     border-bottom: ${M.cell.hair}mm solid var(--s-line); vertical-align: top; overflow-wrap: anywhere; }
   .s-t td.code { color: var(--s-muted); font-variant-numeric: tabular-nums; font-size: ${cpt(7)}; white-space: nowrap; }
+  .s-t td.code.ink { color: inherit; }
   .s-t td.mut, .s-t tr.mut td { color: var(--s-muted); }
   .s-t .note { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; }
   /* No line height of its own: two sizes on one line, each rounded to a pixel, made the row taller than it was worked out. */

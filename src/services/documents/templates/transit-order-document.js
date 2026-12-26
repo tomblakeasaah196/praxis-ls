@@ -74,11 +74,15 @@ function shipment(d, cfg) {
   ]);
 }
 
-/** The cargo. The declared currency is named in the heading, never on every line. */
+/**
+ * The cargo, one line of the page for each. The clerk reads the HS codes down
+ * their column. The declared currency is named in the heading, never on every line.
+ */
 function cargo(d, cfg, ccy) {
-  const rows = (d.lines || []).filter(Boolean).map((l) => ({
+  const lines = (d.lines || []).filter(Boolean);
+  const rows = lines.map((l) => ({
     label: l.label,
-    note: has(l.hs_code) ? `${pick(L("Code SH", "HS Code"), cfg)} ${l.hs_code}` : null,
+    hs: l.hs_code || "",
     marks: l.marks || "",
     packages: l.packages,
     weight: l.weight || "",
@@ -86,6 +90,7 @@ function cargo(d, cfg, ccy) {
   }));
   return s.table([
     { key: "label", label: L("Désignation de la marchandise", "Cargo Description"), weight: 2.4 },
+    ...(lines.some((l) => has(l.hs_code)) ? [{ key: "hs", label: L("Code SH", "HS Code"), code: true, ink: true }] : []),
     { key: "marks", label: L("Marques et numéros", "Marks and Numbers"), weight: 1.2 },
     { key: "packages", label: L("Colis", "Packages"), num: true },
     { key: "weight", label: L("Poids", "Weight"), num: true },
