@@ -2141,7 +2141,6 @@
   "A cancelled {{name}} cannot be sent to the client.",
   "Replaced: the document was sent again.",
   "The PDF of this {{name}} could not be made, so nothing was e… #3708680c",
-  "The client cannot be asked to sign this {{name}} online righ… #30b77060",
   "The email could not be delivered.",
   "This {{name}} is issued, but the email could not be delivere… #08f94ea0"
  ],
