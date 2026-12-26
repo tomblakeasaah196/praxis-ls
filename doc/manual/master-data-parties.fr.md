@@ -726,7 +726,7 @@ chaque document qu'elles émettent.
 
 | Onglet | Ce qu'il contient |
 |---|---|
-| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête |
+| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête, avec **Use the Main Logo** (« Utiliser le logo principal ») quand elle a son propre logo ([Le logo imprimé](#set-appearance-printed)) |
 | **Identity & Registrations** (« Identité et immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
 | **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
 | **Tax & Jurisdiction** (« Fiscalité et déclarations ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |

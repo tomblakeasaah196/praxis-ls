@@ -77,6 +77,21 @@ Les autres personnes voient la nouvelle apparence la prochaine fois qu'elles ouv
 documents imprimés à partir de ce moment portent le nouveau logo et la nouvelle couleur ; un document déjà
 émis garde l'apparence avec laquelle il a été imprimé.
 
+### Le logo imprimé {#set-appearance-printed}
+
+Le logo choisi ici est votre logo principal. Une société peut aussi avoir le sien, choisi sur sa fiche dans
+[Corporate Entities](#mdp-entities) (« Entités juridiques »). Sur les documents et les signatures e-mail, une société imprime :
+
+1. son propre logo, si sa fiche en a un ;
+2. le logo principal, si elle n'en a pas ;
+3. son nom, s'il n'y a aucun logo.
+
+**Which Logo Prints** (« Logo imprimé »), sous **Logos & Favicon** (« Logos et favicon »), nomme les sociétés qui impriment leur propre
+logo. Changer le logo principal ne change pas leurs documents. Pour que l'une d'elles imprime le logo
+principal, appuyez à côté d'elle sur **Use the Main Logo** (« Utiliser le logo principal »), puis de nouveau
+sur **Use the Main Logo** pour confirmer. Son propre logo est retiré de sa fiche ; les copies déjà envoyées
+ou classées ne changent pas.
+
 #### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |

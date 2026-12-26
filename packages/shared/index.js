@@ -58,6 +58,7 @@ const quoteEngine = require("./rules/quote-engine");
 const placeSearch = require("./rules/place-search");
 const quotePorts = require("./rules/quote-ports");
 const emailDomain = require("./rules/email-domain");
+const printedLogo = require("./rules/printed-logo");
 const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
@@ -277,6 +278,8 @@ exports.quotePorts = quotePorts;
 // webmail domains where it says nothing. The API matches a requester to a
 // client with it; the quote-request form explains why it did not suggest one.
 exports.emailDomain = emailDomain;
+// Which logo prints: the company record's own, then Appearance's (LAN-05).
+exports.printedLogo = printedLogo;
 // The System Email sender: is it an address, which address does a From carry,
 // and does it match the SMTP sign-in. The API falls back to the sign-in and
 // warns on Test with it; the System Email form pre-fills and checks with it.

@@ -42,6 +42,7 @@ import { useFieldHighlight } from "@/lib/use-url-tab";
 import { useCan } from "@/lib/route-access";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { InfoHint } from "@/components/ui/info-hint";
+import { PrintedLogoList } from "@/components/printed-logo";
 import { branding as brandingRules } from "@shared";
 
 /**
@@ -396,6 +397,9 @@ export function AppearancePage() {
                 disabled={readOnly}
               />
             </div>
+            {/* LAN-05: a company with its own logo does not print the one above.
+                The SAVED logo, not the draft: that is what the papers print. */}
+            <PrintedLogoList mainLogo={branding.logoUrl} />
           </SettingsCard>
 
           <SettingsCard

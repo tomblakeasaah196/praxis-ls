@@ -856,6 +856,12 @@ export type Entity360 = {
   tax_obligations: TaxObligation[];
   letterhead_config: LetterheadConfig | null;
   letterhead_preview: LetterheadPreview;
+  /** Which logo prints and where it comes from (LAN-05). */
+  printed_logo?: {
+    source: "own" | "main" | "none";
+    logo: string | null;
+    main_logo: string | null;
+  };
   renewals: Renewals;
   letterhead_source: Record<string, unknown>;
   readiness: { ready: boolean; missing: { field: string; label: string }[] };
