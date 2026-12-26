@@ -200,6 +200,37 @@ describe("a file whose boxes leave on different days", () => {
   });
 });
 
+describe("free until, and what is due today", () => {
+  test("free until the day before the first charge, whoever bills it", () => {
+    // Chad with Maersk: 18 free days from the line, but the yard is billed from the 16th day.
+    const r = run({ zone: "TD", leaveOn: "2026-12-14" });
+    expect(charge(r, "DEMURRAGE").starts_on).toBe("2026-12-19");
+    expect(charge(r, "STORAGE").starts_on).toBe("2026-12-15");
+    expect(r.free_until).toBe("2026-12-14");
+    expect(r.total).toBe(0);
+    expect(run({ zone: "TD", leaveOn: "2026-12-15" }).total).toBeGreaterThan(0);
+  });
+
+  test("a day that has not come has not happened", () => {
+    const boxes = [
+      box({ key: "a", left_on: "2027-01-10", returned_on: "2027-01-12" }),
+      box({ key: "b", arrived_on: "2027-01-10" }),
+      box({ key: "c", left_on: "2026-12-10" }),
+    ];
+    expect(rules.asOf(boxes, "2026-12-26")).toEqual([
+      expect.objectContaining({ key: "a", left_on: null, returned_on: null }),
+      expect.objectContaining({ key: "c", left_on: "2026-12-10" }),
+    ]);
+    // Planned to leave in January: still in the port today.
+    expect(run({ boxes, leaveOn: "2026-12-26" }).boxes_in_port).toBe(2);
+  });
+
+  test("nothing is due before the ship arrives", () => {
+    const r = run({ boxes: rules.asOf([box({ kind: "REEFER", arrived_on: "2027-01-10" })], "2026-12-26"), freePort: 0 });
+    expect(r).toMatchObject({ total: 0, vat: 0, per_day: 0 });
+  });
+});
+
 describe("tax and discount", () => {
   test("VAT is the company's rate, on top", () => {
     const r = run();
@@ -229,7 +260,43 @@ describe("a container type and a destination, as a price sees them", () => {
     { zone_code: "TD", match_words: ["n'djamena"], match_countries: ["TD"], match_regions: [] },
   ];
 
-  test("the country settles a transit, then a town, then the region", () => {
+  /** The destinations of the migration itself, with their words. */
+  const shipped = [...SQL.matchAll(/\('CM', '([A-Z_]+)',.*?(true|false),\s*'\{(.*?)\}',\s*'\{(.*?)\}',\s*'\{(.*)\}'\)/g)].map((m) => ({
+    zone_code: m[1], is_default: m[2] === "true", match_countries: m[3].split(",").filter(Boolean),
+    match_regions: m[4].split(",").filter(Boolean), match_words: m[5].replace(/''/g, "'").split(",").filter(Boolean),
+  }));
+
+  test.each([
+    ["Garoua", { zone: "NORTH", sure: true }],
+    ["Garoua Boulai", { zone: "EAST_WEST", sure: true }],
+    ["Garoua-Boulaï, frontière", { zone: "EAST_WEST", sure: true }],
+    ["N\u2019Djamena", { zone: "TD", sure: true }],
+    ["Abéché, Tchad", { zone: "TD", sure: true }],
+    ["Bangui via Douala", { zone: "CF", sure: false }],
+    ["Bonabéri, Douala", { zone: "CITY", sure: true }],
+    ["Bastos", { zone: "CITY", sure: false }],
+  ])("%s", (place, expected) => {
+    expect(shipped).toHaveLength(6);
+    expect(rules.zoneFor(shipped, { words: [place] })).toEqual(expected);
+  });
+
+  test("the region of the library beats a town of the same name", () => {
+    expect(rules.zoneFor(shipped, { region: "East", words: ["Garoua"] })).toEqual({ zone: "EAST_WEST", sure: true });
+  });
+
+  test("sea imports and road transit, and nothing else", () => {
+    const service = (transport_mode, territory, captures_containers = true) => ({ transport_mode, territory, captures_containers });
+    expect(rules.appliesTo(service("SEA", "INTERNATIONAL_IMPORT"))).toBe(true);
+    expect(rules.appliesTo(service("SEA", "END_TO_END_INTERNATIONAL"))).toBe(true);
+    expect(rules.appliesTo(service("ROAD", "TRANSIT_HINTERLAND"))).toBe(true);
+    expect(rules.appliesTo(service("SEA", "INTERNATIONAL_EXPORT"))).toBe(false);
+    expect(rules.appliesTo(service("RAIL", "TRANSIT_HINTERLAND"))).toBe(false);
+    expect(rules.appliesTo(service("ROAD", "DOMESTIC_INLAND"))).toBe(false);
+    expect(rules.appliesTo(service("SEA", "INTERNATIONAL_IMPORT", false))).toBe(false);
+    expect(rules.appliesTo(null)).toBe(false);
+  });
+
+  test("the country settles a transit, then the region, then a town", () => {
     expect(rules.zoneFor(zones, { country: "TD", words: ["Douala"] })).toEqual({ zone: "TD", sure: true });
     expect(rules.zoneFor(zones, { country: "CM", words: ["Usine de Ngaoundéré, BP 12"] })).toEqual({ zone: "NORTH", sure: true });
     expect(rules.zoneFor(zones, { region: "Littoral", words: ["Bassa"] })).toEqual({ zone: "CITY", sure: true });

@@ -42,6 +42,7 @@ const WHY: Record<Doubt, string> = {
   LINE_RATES: "The shipping line's own rates are not entered.",
   PORT_RATES: "The port's own rates are not confirmed.",
   ARRIVAL_DATE: "Some containers have no unloading date, so the ship's arrival is used.",
+  EXIT_DATE: "Some empty containers came back with no day out of the port, so the day they came back is used.",
   DESTINATION: "The destination was not recognised.",
   CONTAINER_SIZE: "A container type does not say its size, so 40' is used.",
 };

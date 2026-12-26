@@ -107,12 +107,50 @@ d("extra charges on a sea import (15870)", () => {
     expect(Number(again.total_ht)).toBe(saved.result.total);
   });
 
+  it("waits for the day new rates start, and shows them meanwhile", async () => {
+    const msc = lineId("msc");
+    const borrowed = (await service.rates(c)).lines.find((l) => l.rate_provider_id === msc);
+    const body = JSON.parse(JSON.stringify(borrowed.body));
+    for (const sizes of Object.values(body.prices)) for (const p of Object.values(sizes)) { p.first = 1000; p.then = 2000; p.empty = 500; }
+    const after = await service.saveLineRates(c, { rate_provider_id: msc, country: "CM", body, effective_from: day(30) });
+    expect(after.lines.find((l) => l.rate_provider_id === msc)).toMatchObject({ status: "ESTIMATE", own: false, next: { effective_from: day(30) } });
+
+    const today = await service.estimate(c, ask({ rate_provider_id: msc }));
+    expect(today.line.own).toBe(false);
+    expect(today.estimate).toContain("LINE_RATES");
+    const then = await service.estimate(c, ask({ rate_provider_id: msc, arrived_on: day(31), leave_on: day(60) }));
+    expect(then.line.own).toBe(true);
+  });
+
+  it("turns a line's own currency into the port's", async () => {
+    const msc = lineId("msc");
+    const { body } = (await service.rates(c)).lines.find((l) => l.rate_provider_id === msc);
+    const euros = JSON.parse(JSON.stringify(body));
+    euros.currency = "EUR";
+    for (const sizes of Object.values(euros.prices)) for (const p of Object.values(sizes)) { p.first = 20; p.then = 20; p.empty = 10; }
+    await service.saveLineRates(c, { rate_provider_id: msc, country: "CM", body: euros, effective_from: day(-90) });
+    const r = await service.estimate(c, ask({ rate_provider_id: msc }));
+    const demurrage = r.charges.find((x) => x.code === "DEMURRAGE");
+    expect(r.currency).toBe("XAF");
+    // One euro is 655.957 francs, by treaty.
+    expect(Math.abs(demurrage.amount - demurrage.days * 20 * 655.957)).toBeLessThan(2);
+    expect(demurrage.amount).toBeGreaterThan(100000);
+  });
+
+  it("does not write over a simulation of the calculation before", async () => {
+    const { extra_charge_simulation_id: id } = await one(
+      "INSERT INTO extra_charge_simulation (shipping_line, containers, computed_charges, total_ht, total_amount, currency) VALUES ('Old', '[]', '{\"rows\": []}', 450000, 450000, 'XAF') RETURNING extra_charge_simulation_id", []);
+    expect(await service.get(c, id)).toMatchObject({ asked: null, result: null, shipping_line: "Old" });
+    await expect(service.update(c, id, ask())).rejects.toMatchObject({ code: "OLD_SIMULATION" });
+  });
+
   it("answers a saved simulation asked again in its own row", async () => {
     const saved = await service.create(c, ask());
     const edited = await service.update(c, saved.extra_charge_simulation_id, ask({ leave_on: day(5) }));
     expect(edited.extra_charge_simulation_id).toBe(saved.extra_charge_simulation_id);
     expect(edited.result.total).toBeGreaterThan(saved.result.total);
-    expect(await service.list(c, {})).toHaveLength(1);
+    const same = (await service.list(c, {})).filter((r) => r.extra_charge_simulation_id === saved.extra_charge_simulation_id);
+    expect(same).toHaveLength(1);
   });
 
   describe("on an operations file", () => {
@@ -145,11 +183,55 @@ d("extra charges on a sea import (15870)", () => {
       expect((await service.estimateFile(c, id)).missing).toEqual(["PORT", "ARRIVAL_DATE"]);
     });
 
+    it("counts no container rather than leave one out", async () => {
+      const id = await openFile({ ata: null, eta: null });
+      await addBoxes(id, 3, [{ no: "MSKU1234565", discharged: day(-28) }]);
+      expect(await service.estimateFile(c, id)).toMatchObject({ missing: ["ARRIVAL_DATE"], result: null });
+    });
+
+    it("takes an empty that came back as out of the port, and says it is not sure of the day", async () => {
+      const id = await openFile();
+      await addBoxes(id, 1, [{ no: "MSKU1234565", discharged: day(-30), back: day(-21) }]);
+      const { result } = await service.estimateFile(c, id);
+      expect(result.boxes_in_port).toBe(0);
+      expect(result.estimate).toContain("EXIT_DATE");
+      expect(result.per_day).toBe(0);
+      expect(result.total).toBe(0);
+    });
+
+    it("leaves a day still to come out of what is due today", async () => {
+      const id = await openFile();
+      await addBoxes(id, 1, [{ no: "MSKU1234565", discharged: day(-30), out: day(15) }]);
+      const { result } = await service.estimateFile(c, id);
+      expect(result.boxes_in_port).toBe(1);
+      expect(result.total).toBeGreaterThan(result.today.total);
+      expect(result.today.per_day).toBeGreaterThan(0);
+    });
+
+    it("is for sea imports, and gives no rate card away", async () => {
+      const id = await openFile();
+      await addBoxes(id, 1);
+      expect((await service.estimateFile(c, id)).result).not.toHaveProperty("rates_used");
+      const { service_type_id: exported } = await one("SELECT service_type_id FROM service_type WHERE key = 'SEA_FREIGHT_EXPORT'", []);
+      await c.query("UPDATE dossier SET service_type_id = $2 WHERE dossier_id = $1", [id, exported]);
+      await expect(service.estimateFile(c, id)).rejects.toMatchObject({ code: "NOT_A_SEA_IMPORT" });
+    });
+
+    it("lists no port of a country there are no rates for", async () => {
+      const { geo_place_id: abroad } = await one("SELECT geo_place_id FROM geo_place WHERE kind = 'SEAPORT' AND country NOT IN ('CM') LIMIT 1", []);
+      const id = await openFile({ pod_place_id: abroad });
+      await addBoxes(id, 1);
+      const r = await service.rates(c);
+      expect(r.ports.map((p) => p.port_place_id)).not.toContain(abroad);
+      expect(new Set(r.lines.map((l) => l.country))).toEqual(new Set(["CM"]));
+    });
+
     it("hands the simulator what the file knows", async () => {
       const id = await openFile();
       await addBoxes(id, 2);
       expect((await service.estimateFile(c, id)).file).toMatchObject({
-        rate_provider_id: lineId("maersk"), port_place_id: portId("douala"), arrived_on: day(-30),
+        rate_provider_id: lineId("maersk"), port_place_id: portId("douala"), port_country: "CM", arrived_on: day(-30),
+        free_port_days: null, free_empty_days: null,
         containers: [{ container_type_ref_id: box[type("40")], qty: 2 }],
       });
     });

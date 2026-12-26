@@ -5,6 +5,7 @@
  * date, a discount or a container changes; it never adds anything up itself.
  */
 import type { extraCharge } from "@shared";
+import { plainAmount } from "@/lib/amount";
 import { tenant } from "@/lib/api-client";
 
 export type Charge = extraCharge.Charge;
@@ -14,7 +15,7 @@ export type Tries = extraCharge.Tries;
 export type Question = extraCharge.Question;
 
 /** Why a figure is an estimate. */
-export type Doubt = "LINE_RATES" | "PORT_RATES" | "ARRIVAL_DATE" | "DESTINATION" | "CONTAINER_SIZE";
+export type Doubt = "LINE_RATES" | "PORT_RATES" | "ARRIVAL_DATE" | "EXIT_DATE" | "DESTINATION" | "CONTAINER_SIZE";
 /** What a file still needs before anything can be worked out. */
 export type Missing = "CONTAINERS" | "PORT" | "ARRIVAL_DATE";
 
@@ -91,8 +92,12 @@ export type FileEstimate = {
     shipping_line: string | null;
     port_place_id: string | null;
     port_name: string | null;
+    port_country: string | null;
     place_delivery: string | null;
     arrived_on: string | null;
+    /** The Free Time agreed for this file; null is the line's own. */
+    free_port_days: number | null;
+    free_empty_days: number | null;
     containers: { container_type_ref_id: string; qty: number }[];
   };
   missing: Missing[];
@@ -126,6 +131,8 @@ type RateRow<B> = {
   source_url?: string | null;
   saved_at: string | null;
   saved_by: string | null;
+  /** Entered already, and used from its date. */
+  next: { effective_from: string; source_name: string | null; source_url: string | null; body: B } | null;
   /** Null when the country has no figures at all to start from. */
   body: B | null;
 };
@@ -161,6 +168,13 @@ export function numberIn(text: string, max: number): number | null {
   const clean = text.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
   if (!clean || !/^\d+(\.\d+)?$/.test(clean)) return null;
   return Math.min(Number(clean), max);
+}
+
+/** A price: "7,092", "7 092" and "7.092" are all seven thousand and ninety-two. */
+export function priceIn(text: string): number | null {
+  if (/[^\d.,\s\u00a0\u202f]/.test(text)) return null;
+  const plain = plainAmount(text);
+  return plain === "" || !Number.isFinite(Number(plain)) ? null : Number(plain);
 }
 
 /** The same for a number of days: whole, and a year at most. */

@@ -14,14 +14,16 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 import { asked, containerTypes, estimate, rates } from "@/test/extra-charges";
-import type { Estimate } from "@/lib/extra-charges";
+import { priceIn, type Estimate } from "@/lib/extra-charges";
 import { money } from "@/lib/format";
 import { setLang } from "@/lib/i18n";
 
 const net = vi.hoisted(() => ({
   calls: [] as { path: string; method: string; body: Record<string, unknown> }[],
   saved: [] as unknown[],
-  file: null as unknown,
+  rates: null as unknown,
+  files: [] as unknown[],
+  file: null as ((id: string) => Promise<unknown>) | null,
   may: null as string[] | null,
   answer: null as ((body: Record<string, unknown>) => unknown) | null,
 }));
@@ -31,9 +33,10 @@ vi.mock("@/lib/api-client", async () => {
   const tenant = async (path: string, o: { method?: string; body?: unknown } = {}) => {
     const body = (o.body ?? {}) as Record<string, unknown>;
     net.calls.push({ path, method: o.method ?? "GET", body });
-    if (path.startsWith("/extra-charge-simulations/rates")) return structuredClone(rates);
+    if (path.startsWith("/extra-charge-simulations/rates")) return structuredClone(net.rates ?? rates);
     if (path.startsWith("/extra-charge-simulations/preview")) return net.answer!(body);
-    if (path.startsWith("/extra-charge-simulations/file/")) return structuredClone(net.file);
+    if (path.startsWith("/extra-charge-simulations/file/")) return net.file!(path.split("/").at(-1)!);
+    if (path.startsWith("/operations")) return structuredClone(net.files);
     if (path === "/extra-charge-simulations") return o.method === "POST" ? {} : structuredClone(net.saved);
     if (path.includes("CONTAINER_TYPE")) return containerTypes;
     if (path.startsWith("/currencies") || path.includes("currenc")) return [{ code: "XAF", name: "CFA franc", is_active: true }];
@@ -64,6 +67,8 @@ const row = async (name: RegExp) =>
 beforeEach(() => {
   net.calls.length = 0;
   net.saved = [];
+  net.rates = null;
+  net.files = [];
   net.file = null;
   net.may = null;
   net.answer = () => structuredClone(estimate);
@@ -154,11 +159,14 @@ describe("a saved simulation", () => {
     await waitFor(() => expect(net.calls.some((c) => c.method === "PATCH" && c.path.endsWith(savedRow.extra_charge_simulation_id))).toBe(true));
   });
 
-  it("from before the present calculation shows the total that was kept", async () => {
+  it("from before the present calculation is never written over", async () => {
     net.saved = [{ ...savedRow, asked: null, result: null }];
     renderScreen(<ExtraChargeSimulationsPage />);
     await userEvent.click(await row(/^Maersk$/));
-    expect(await screen.findByText(/Only the total of this one was kept/)).toBeVisible();
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText(/Saved before the present calculation/)).toBeVisible();
+    expect(w.queryByRole("button", { name: "Save Changes" })).toBeNull();
+    expect(w.getByRole("button", { name: "Save as New" })).toBeVisible();
   });
 
   it("offers no way to save to somebody who may only look", async () => {
@@ -171,7 +179,78 @@ describe("a saved simulation", () => {
   });
 });
 
+describe("a file chosen for a simulation", () => {
+  const ghent = "77777777-7777-4777-8777-777777777777";
+  const files = [
+    { dossier_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", ref: "FILE-A", client_name: "First Client" },
+    { dossier_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", ref: "FILE-B", client_name: "Second Client" },
+  ];
+  const facts = (id: string, over = {}) => ({
+    file: {
+      dossier_id: id, ref: "FILE", rate_provider_id: null, shipping_line: null, port_place_id: rates.ports[0].port_place_id, port_name: "Douala",
+      port_country: "CM", place_delivery: null, arrived_on: "2026-12-01", free_port_days: null, free_empty_days: null,
+      containers: [{ container_type_ref_id: containerTypes[0].ref_id, qty: 1 }], ...over,
+    },
+    missing: [], result: null,
+  });
+  const choose = async (user: ReturnType<typeof userEvent.setup>, w: ReturnType<typeof within>, ref: RegExp) => {
+    const change = w.queryByRole("button", { name: "Change" });
+    if (change) await user.click(change);
+    await user.type(w.getByPlaceholderText(/^Search by reference/), "FILE");
+    await user.click(await screen.findByRole("option", { name: ref }));
+  };
+
+  it("fills in the Free Time agreed, and a port no rates are listed for", async () => {
+    const user = userEvent.setup();
+    net.files = files;
+    net.file = async (id) => facts(id, { port_place_id: ghent, port_name: "Limbe", free_port_days: 21 });
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click((await screen.findAllByRole("button", { name: "New Simulation" }))[0]);
+    const w = within(await screen.findByRole("dialog"));
+    await choose(user, w, /FILE-A/);
+    await waitFor(() => expect(previews().at(-1)?.body).toMatchObject({ port_place_id: ghent, free_port_days: 21, dossier_id: files[0].dossier_id }));
+    expect(w.getByText("Limbe")).toBeVisible();
+  });
+
+  it("keeps the last one chosen, whichever answers last", async () => {
+    const user = userEvent.setup();
+    net.files = files;
+    let first: (v: unknown) => void = () => {};
+    net.file = (id) => (id === files[0].dossier_id
+      ? new Promise((r) => { first = () => r(facts(id, { free_port_days: 99 })); })
+      : Promise.resolve(facts(id, { free_port_days: 14 })));
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click((await screen.findAllByRole("button", { name: "New Simulation" }))[0]);
+    const w = within(await screen.findByRole("dialog"));
+    await choose(user, w, /FILE-A/);
+    await choose(user, w, /FILE-B/);
+    await waitFor(() => expect(w.getByLabelText(/^Free Days at the Port/)).toHaveValue("14"));
+    first(null);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(w.getByLabelText(/^Free Days at the Port/)).toHaveValue("14");
+    expect(previews().at(-1)?.body).toMatchObject({ dossier_id: files[1].dossier_id, free_port_days: 14 });
+  });
+});
+
 describe("the rates", () => {
+  it.each([["7,092", 7092], ["7 092", 7092], ["7.092", 7092], ["13465.2", 13465.2], ["12,5", 12.5], ["0", 0], ["ask", null], ["12 a day", null], ["", null]])(
+    "read a price typed as %j", (typed, expected) => expect(priceIn(typed as string)).toBe(expected),
+  );
+
+  it("say the day new ones start, and open on those", async () => {
+    const user = userEvent.setup();
+    const next = structuredClone(rates.lines[2].body!);
+    next.prices.DRY[40].first = 9999;
+    net.rates = { ...rates, lines: rates.lines.map((l, i) => (i === 2 ? { ...l, next: { effective_from: "2027-02-01", source_name: "List", source_url: null, body: next } } : l)) };
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    expect(within(await row(/^MSC/)).getByText("New ones from 01 Feb 2027")).toBeInTheDocument();
+    await user.click(await row(/^MSC/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText(/These rates start on 01 Feb 2027/)).toBeVisible();
+    expect(w.getByLabelText("40' Dry, Demurrage, First Price")).toHaveValue("9999");
+    expect(w.getByLabelText(/^Applies From/)).toHaveValue("01/02/2027");
+  });
+
   it("are red until they are the port's or the line's own", async () => {
     renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
     expect(within(await row(/^Douala$/)).getByText("Own Rates")).toBeVisible();

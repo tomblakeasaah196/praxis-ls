@@ -29,7 +29,7 @@ import { Select } from "@/components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { numberIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
+import { numberIn, priceIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
 import { dateFmt, todayISO } from "@/lib/format";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -84,7 +84,12 @@ export function ExtraChargeRates({
       key: "since",
       label: tr("Since"),
       className: "hidden md:table-cell",
-      render: (r) => <span className="num">{r.own && r.effective_from ? dateFmt(r.effective_from) : ""}</span>,
+      render: (r) => (
+        <span className="num">
+          {r.own && r.effective_from ? dateFmt(r.effective_from) : ""}
+          {r.next && <span className="block text-micro text-muted-foreground">{tv("New ones from {{date}}", { date: dateFmt(r.next.effective_from) })}</span>}
+        </span>
+      ),
     },
   ];
 
@@ -133,13 +138,13 @@ export function ExtraChargeRates({
 /* ── Parts of both windows ────────────────────────────────────────────────── */
 
 /** One number of a table of rates. Its name is what a screen reader says, since the headings are far away. */
-function Cell<T extends FieldValues>({ form, name, label, optional, max = 999999999 }: { form: UseFormReturn<T>; name: Path<T>; label: string; optional?: boolean; max?: number }) {
+function Cell<T extends FieldValues>({ form, name, label, optional, max }: { form: UseFormReturn<T>; name: Path<T>; label: string; optional?: boolean; /** Of a number of days or a percentage. A price has none. */ max?: number }) {
   const { error } = form.getFieldState(name, form.formState);
   const field = form.register(name, {
     setValueAs: (v: unknown) => {
       if (typeof v === "number" || v === null) return v;
       const text = String(v ?? "");
-      const n = numberIn(text, max);
+      const n = max === undefined ? priceIn(text) : numberIn(text, max);
       // Letters stay as they are, so the rule can refuse them instead of losing them.
       return n === null ? (text.trim() === "" && optional ? null : undefined) : n;
     },
@@ -154,6 +159,9 @@ function Cell<T extends FieldValues>({ form, name, label, optional, max = 999999
 
 /** What a window says before its figures: whose they are now, and where they were read. */
 function Provenance({ row }: { row: LineRates | PortRates }) {
+  if (row.next) {
+    return <Callout tone="info">{tv("These rates start on {{date}}. Until then the ones before them are used.", { date: dateFmt(row.next.effective_from) })}</Callout>;
+  }
   if (row.borrowed_from) {
     return (
       <Callout tone="warn">
@@ -176,7 +184,7 @@ function Origin<T extends FieldValues>({ form, row }: { form: UseFormReturn<T>; 
           name={"effective_from" as Path<T>}
           label={tr("Applies From")}
           required
-          about={tr("Containers that arrived before this day keep the rates before it.")}
+          about={tr("A file whose first container was unloaded before this day keeps the rates before it.")}
           aboutLabel={tr("About the date")}
         >
           {(f) => <DateField {...f} value={String(f.value ?? "")} />}
@@ -188,8 +196,8 @@ function Origin<T extends FieldValues>({ form, row }: { form: UseFormReturn<T>; 
       <FormField form={form} name={"source_url" as Path<T>} label={tr("Web Address")}>
         {(f) => <Input {...f} value={String(f.value ?? "")} placeholder="https://" />}
       </FormField>
-      {row.source_url && (
-        <a className="text-sm text-primary-ink underline underline-offset-4" href={row.source_url} target="_blank" rel="noreferrer">
+      {(row.next ?? row).source_url && (
+        <a className="text-sm text-primary-ink underline underline-offset-4" href={(row.next ?? row).source_url as string} target="_blank" rel="noreferrer">
           {tr("Open that page")}
         </a>
       )}
@@ -227,8 +235,11 @@ const originOf = (v: { effective_from: string; is_estimate?: boolean; source_nam
   source_url: v.source_url || null,
 });
 
-/** A card of its own starts from its own date and source; a borrowed one starts today, with none. */
-const originFrom = (row: LineRates | PortRates) => ({
+/** A card of its own starts from its own date and source; a borrowed one starts today,
+ *  with none. One entered for later is the one being corrected. */
+const originFrom = (row: LineRates | PortRates) => row.next ? {
+  effective_from: row.next.effective_from, is_estimate: false, source_name: row.next.source_name ?? "", source_url: row.next.source_url ?? "",
+} : ({
   effective_from: row.own && row.status === "ESTIMATE" && row.effective_from ? row.effective_from : todayISO(),
   is_estimate: false,
   source_name: row.own ? row.source_name ?? "" : "",
@@ -259,7 +270,8 @@ type PortForm = { port_place_id: string; body: extraCharge.PortBody } & extraCha
 type WindowProps<R> = { row: R; zones: ZoneName[]; onClose: () => void; onSaved: (next: Rates) => void };
 
 function LineWindow(props: WindowProps<LineRates>) {
-  return props.row.body ? <LineEditor {...props} body={props.row.body} /> : <NothingToStartFrom name={props.row.name} onClose={props.onClose} />;
+  const body = props.row.next?.body ?? props.row.body;
+  return body ? <LineEditor {...props} body={body} /> : <NothingToStartFrom name={props.row.name} onClose={props.onClose} />;
 }
 
 function LineEditor({ row, body, zones, onClose, onSaved }: WindowProps<LineRates> & { body: extraCharge.LineBody }) {
@@ -379,7 +391,8 @@ function LineEditor({ row, body, zones, onClose, onSaved }: WindowProps<LineRate
 /* ── A port's rates ───────────────────────────────────────────────────────── */
 
 function PortWindow(props: WindowProps<PortRates>) {
-  return props.row.body ? <PortEditor {...props} body={props.row.body} /> : <NothingToStartFrom name={props.row.name} onClose={props.onClose} />;
+  const body = props.row.next?.body ?? props.row.body;
+  return body ? <PortEditor {...props} body={body} /> : <NothingToStartFrom name={props.row.name} onClose={props.onClose} />;
 }
 
 function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRates> & { body: extraCharge.PortBody }) {

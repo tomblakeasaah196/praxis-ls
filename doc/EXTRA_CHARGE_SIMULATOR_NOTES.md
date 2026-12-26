@@ -40,7 +40,14 @@ it was replaced.
 | Plugging | The port | Each day a reefer is there |
 | Detention | The line | From the day after it leaves the port until the empty is back, after its own free days |
 
-A box that has left keeps its own dates. A box still in the port is counted to the day being tried.
+A box that has left keeps its own dates. A box still in the port is counted to the day being tried. **Free
+Until** is the last day before the first of demurrage, storage and yard occupancy starts, so it is a promise
+about the bill and not only about the shipping line. **Cost Today** counts what has happened: a box that has
+not arrived, or a day to leave that is still to come, is not in it. A file with a container nothing dates gives
+no figure at all, because the total would leave that container out.
+
+One file is priced from one version of each card, the one of the day its first container was unloaded. A card
+entered for a later date changes nothing before it.
 
 The storage count was checked against a terminal's bill of October 2023: a box charged from 23/09 to 30/10 was
 billed 32 days, which is that period without its Sundays.
@@ -66,5 +73,5 @@ migration, then its people can edit them.
 
 It is worth knowing when a figure of before does not match: free days under 11 changed nothing, the second
 demurrage price always began on day 22, storage counted Sundays, the shipping line was never read, and every
-container of a file had to leave on one date. Simulations saved before keep their totals; their detail was
-never stored in a form that can be shown again.
+container of a file had to leave on one date. A simulation saved before keeps its row as it was: the list and
+the window give its total, and changing it saves a new one, because its detail has another shape.

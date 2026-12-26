@@ -578,6 +578,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_PASSPORT_PHOTO` | 422 | — |
 | `NOT_A_PAYMENT` | 422 | — |
 | `NOT_A_RECORD` | — | — |
+| `NOT_A_SEA_IMPORT` | 422 | — |
 | `NOT_A_TREASURY_ACCOUNT` | 422 | — |
 | `NOT_A_VOICE_NOTE` | 422 | — |
 | `NOT_BINDABLE` | 409 | — |
@@ -672,7 +673,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_JOURNAL` | 422 | — |
 | `NO_LEDGER_ACCOUNT` | 422 | — |
 | `NO_LINES` | 422 | — |
-| `NO_LINE_RATES` | — | — |
+| `NO_LINE_RATES` | 422 | — |
 | `NO_MAILBOX` | 409, 422 | — |
 | `NO_MODULE` | 422 | — |
 | `NO_NAME_STAMP` | 422 | — |
@@ -687,7 +688,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_PAYING_ACCOUNT` | 422 | — |
 | `NO_PAYROLL_LEFT` | — | — |
 | `NO_PERIOD` | 404, 422 | — |
-| `NO_PORT_RATES` | — | — |
+| `NO_PORT_RATES` | 422 | — |
 | `NO_POSTING_RULE` | — | — |
 | `NO_RATE` | 404, 422 | — |
 | `NO_RATE_MATCH` | 404 | — |
@@ -721,6 +722,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OAUTH_PROBE_FAILED` | 502 | — |
 | `OAUTH_REDIRECT_MISCONFIGURED` | — | — |
 | `ODOMETER_BACKWARDS` | 422 | — |
+| `OLD_SIMULATION` | 409 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |

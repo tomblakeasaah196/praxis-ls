@@ -172,4 +172,10 @@ function toInstant(value, { timeZone, dateOnlyTime = null } = {}) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-module.exports = { timezoneOf, toInstant, zonedWallClockToUtc, isValidTimeZone, DEFAULT_TZ };
+/** Today where the company works, as YYYY-MM-DD. */
+async function todayOf(client) {
+  const timeZone = await timezoneOf(client);
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+module.exports = { timezoneOf, todayOf, toInstant, zonedWallClockToUtc, isValidTimeZone, DEFAULT_TZ };
