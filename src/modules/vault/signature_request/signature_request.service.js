@@ -710,7 +710,6 @@ async function dueReminders(client) {
     for (const row of await repo.partiesDueReminder(client, d)) {
       if (seen.has(row.party_id)) continue;
       seen.add(row.party_id);
-      // eslint-disable-next-line no-await-in-loop -- as above, a short list
       const only = await fixedLanguage(client, row);
       out.push(only ? { ...row, language: only } : row);
     }
