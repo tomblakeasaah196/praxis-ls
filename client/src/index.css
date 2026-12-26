@@ -108,9 +108,17 @@
    * "fixed" again by measuring the easier pair.
    * Measured now: ok 4.90/4.55, warn 4.95/4.60, bad 4.94/4.58 (card/background).
    */
-  --ok: 25 117 73;
-  --warn: 133 95 11;
-  --bad: 181 58 50;
+  --ok-light: 25 117 73;
+  --warn-light: 133 95 11;
+  --bad-light: 181 58 50;
+  --ok-dark: 74 176 120;
+  --warn-dark: 224 180 66;
+  --bad-dark: 232 104 96;
+  /* One value per theme, as the accent's ink has. A company's own colours are
+     written over the -light and -dark ones (lib/theme.ts), each readable there. */
+  --ok: var(--ok-light);
+  --warn: var(--warn-light);
+  --bad: var(--bad-light);
   --ok-fill: 40 148 94;
   --warn-fill: 176 128 24;
   --bad-fill: 210 68 58;
@@ -259,9 +267,9 @@
   --ink: 228 233 240;
   /* 100 123 152 measured 3.89:1 on the old card. Now 5.43:1. */
   --ink-3: 122 143 170;
-  --ok: 74 176 120;
-  --warn: 224 180 66;
-  --bad: 232 104 96;
+  --ok: var(--ok-dark);
+  --warn: var(--warn-dark);
+  --bad: var(--bad-dark);
   --ok-fill: 74 176 120;
   --warn-fill: 224 180 66;
   --bad-fill: 232 104 96;

@@ -1,0 +1,196 @@
+"use strict";
+/**
+ * An approved transit order is locked, and opened again with a reason (owner,
+ * 26/12/2026). "Once approved it is locked and we get an unlock icon there ...
+ * and a reason is entered. Then edit. If it has already been signed by the
+ * client, NO EDIT."
+ *
+ *   · Nothing on an approved order changes, not even its departure date.
+ *   · Opened again it is a draft under the same number: its approval, our
+ *     signature and the client's signing link are gone.
+ *   · An order that waits, is open already, is cancelled, or has the client's
+ *     signature is not opened.
+ *   · The client refusing to sign is told once, to whoever asked them.
+ */
+jest.mock("../../src/shared/db/tx", () => ({ atomically: async (_c, fn) => fn() }));
+jest.mock("../../src/shared/events/emit", () => ({
+  audit: jest.fn(async () => {}), emitEvent: jest.fn(async () => {}), resolveActorId: jest.fn(async (_c, id) => id),
+}));
+jest.mock("../../src/modules/operations/shipment_details/shipment_details.service", () => ({
+  snapshotOnto: jest.fn(), forDossier: jest.fn(async () => ({ facets: {} })),
+}));
+jest.mock("../../src/modules/vault/document_signature/document_signature.service", () => ({ supersedeAll: jest.fn(async () => ["s1"]) }));
+let mockRequests = [];
+jest.mock("../../src/modules/vault/signature_request/signature_request.service", () => ({
+  list: jest.fn(async () => mockRequests), voidRequest: jest.fn(async () => {}),
+}));
+jest.mock("../../src/modules/notification/notification.service", () => ({ notify: jest.fn(async () => ({ sent: true })) }));
+
+const { audit, emitEvent } = require("../../src/shared/events/emit");
+const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
+const requests = require("../../src/modules/vault/signature_request/signature_request.service");
+const { notify } = require("../../src/modules/notification/notification.service");
+const repo = require("../../src/modules/operations/transit_order/transit_order.repo");
+const orders = require("../../src/modules/operations/transit_order/transit_order.service");
+const declined = require("../../src/orchestration/handlers/signature-declined-tell-sender");
+const signedOnline = require("../../src/orchestration/handlers/transit-order-signed-tell-sender");
+
+const ID = "00000000-0000-4000-8000-000000000042";
+const REF = `transit_order:${ID}`;
+const ME = { user_id: "00000000-0000-4000-8000-000000000001" };
+const SENDER = "00000000-0000-4000-8000-000000000002";
+
+let row;
+let signed;
+let file;
+const client = {
+  query: jest.fn(async (sql) => {
+    if (/feature_state/.test(sql)) return { rows: [{ state: "on" }] };
+    if (/FROM document_signature/.test(sql)) return { rows: signed };
+    if (/FROM dossier_visible/.test(sql)) return { rows: [{ status: file }] };
+    return { rows: [] };
+  }),
+};
+const unlock = (reason = "The declared value is wrong") => orders.unlock(client, { id: ID, reason, actor: ME });
+const change = (patch) => orders.update(client, { id: ID, patch, actor: ME });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  signed = [{ party: "INTERNAL", signer_name: "Ada Test", signer_role: "General Manager" }];
+  mockRequests = [];
+  file = "OPEN";
+  row = {
+    transit_order_id: ID, status: "ISSUED", approval_state: "APPROVED", approval_note: null, entity_id: "e1", dossier_id: "d1",
+    ot_number: "TRO-2026-0007", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 100, declared_currency: "XAF",
+    issued_at: "2026-12-26", issued_by: ME.user_id, shipment_details_snapshot: { a: 1 }, submitted_docs: [],
+    sent_at: "2026-12-26", sent_by: SENDER, sent_to: "client@example.test", sent_cc: ["b@example.test"],
+  };
+  jest.spyOn(repo, "lockTO").mockImplementation(async () => (row ? { ...row } : null));
+  jest.spyOn(repo, "getFull").mockImplementation(async () => ({ ...row, ref: row.ot_number, client_name: "Acme" }));
+  jest.spyOn(repo, "listLines").mockResolvedValue([]);
+  jest.spyOn(repo, "refusalTold").mockResolvedValue(false);
+  jest.spyOn(repo, "askedBy").mockResolvedValue([SENDER]);
+  jest.spyOn(repo, "update").mockImplementation(async (_c, _id, patch) => { row = { ...row, ...patch }; return { ...row }; });
+});
+afterEach(() => jest.restoreAllMocks());
+
+describe("locked", () => {
+  test.each([
+    ["issued", {}],
+    ["approved before approving gave the number", { status: "DRAFT", ot_number: null }],
+  ])("%s: nothing on it changes, not even the departure date", async (_name, over) => {
+    row = { ...row, ...over };
+    await expect(change({ departure_date: "2027-01-10" })).rejects.toMatchObject({ code: "LOCKED", status: 422, message: expect.stringMatching(/Unlock it first/) });
+    await expect(orders.updateDocs(client, { transitOrderId: ID, submittedDocs: [], actor: ME })).rejects.toMatchObject({ code: "LOCKED" });
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  test("signed by the client: it says so", async () => {
+    row.status = "SIGNED";
+    await expect(change({ instructions: "x" })).rejects.toMatchObject({ code: "LOCKED", message: "The client has signed this transit order, so it can no longer be changed." });
+  });
+});
+
+describe("opened again", () => {
+  test("a draft under the same number, with no approval, nothing sent, and the reason kept", async () => {
+    const out = await unlock();
+    expect(out).toMatchObject({ status: "DRAFT", ref: "TRO-2026-0007", approval_state: null });
+    expect(row).toMatchObject({
+      ot_number: "TRO-2026-0007", issued_at: null, issued_by: null, shipment_details_snapshot: null,
+      sent_at: null, sent_by: null, unlock_reason: "The declared value is wrong", unlocked_by: ME.user_id,
+      // Whom it went to is what the next email starts from.
+      sent_to: "client@example.test", sent_cc: ["b@example.test"],
+    });
+    expect(row.unlocked_at).toBeInstanceOf(Date);
+    await change({ declared_value: 200 });
+    expect(row.declared_value).toBe(200);
+  });
+
+  test("our signature and the client's link stop speaking for it", async () => {
+    mockRequests = [
+      { request_id: "r1", status: "SENT" }, { request_id: "r2", status: "DECLINED" },
+      { request_id: "r3", status: "PARTIALLY_SIGNED" }, { request_id: "r4", status: "COMPLETED" },
+    ];
+    await unlock();
+    expect(signatures.supersedeAll).toHaveBeenCalledWith(client, expect.objectContaining({ entityRef: REF, actor: ME }));
+    expect(requests.voidRequest.mock.calls.map(([, a]) => a.id)).toEqual(["r1", "r3"]);
+    // Whoever verifies an old copy reads that it was replaced, never our reason.
+    for (const [, a] of [...signatures.supersedeAll.mock.calls, ...requests.voidRequest.mock.calls]) expect(a.reason).not.toMatch(/declared value/);
+  });
+
+  test("it is on the record, with who and why", async () => {
+    await unlock();
+    expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "transit_order.unlocked", entityRef: REF, actorUserId: ME.user_id, payload: { reason: "The declared value is wrong" } }));
+    expect(audit).toHaveBeenCalledWith(client, expect.objectContaining({ action: "transit_order.unlocked", before: expect.objectContaining({ status: "ISSUED", sent_to: "client@example.test" }) }));
+  });
+
+  test("an order approved before approving gave the number opens too", async () => {
+    row = { ...row, status: "DRAFT", ot_number: null };
+    expect(await unlock()).toMatchObject({ status: "DRAFT", approval_state: null });
+  });
+});
+
+describe("not opened", () => {
+  test.each([
+    ["the client signed on paper", () => { row.status = "SIGNED"; }, "PAPER_SIGNED"],
+    ["it is declared", () => { row.status = "LODGED"; }, "PAPER_SIGNED"],
+    ["the client signed online, among several", () => { signed.push({ party: "COUNTERPARTY", signer_name: "A client" }); }, "PAPER_SIGNED"],
+    ["it waits for approval", () => { row.status = "DRAFT"; row.approval_state = "PENDING"; }, "PAPER_AWAITING_APPROVAL"],
+    ["it is a draft already", () => { row.status = "DRAFT"; row.approval_state = null; }, "PAPER_NOT_LOCKED"],
+    ["it is cancelled", () => { row.status = "CANCELLED"; }, "PAPER_NOT_LOCKED"],
+    ["its file is completed", () => { file = "COMPLETED"; }, expect.any(String)],
+    ["there is no such order", () => { row = null; }, "NOT_FOUND"],
+  ])("%s", async (_name, set, code) => {
+    set();
+    await expect(unlock()).rejects.toMatchObject({ code });
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(signatures.supersedeAll).not.toHaveBeenCalled();
+  });
+});
+
+describe("the client refuses to sign", () => {
+  const event = { entity_ref: REF, payload: { request_id: "r1", reason: "The value is wrong" } };
+
+  test("whoever asked them is told, with the reason", async () => {
+    expect(await declined.run(client, event)).toEqual({ told: 1 });
+    expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "transit_order.refused", entityRef: REF }));
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(client, expect.objectContaining({
+      userId: SENDER, eventTypeKey: "transit_order.refused", title: "Acme refused transit order TRO-2026-0007",
+      body: "Reason: The value is wrong", entityRef: REF, about: { client: "Acme", reason: "The value is wrong" },
+    }));
+  });
+
+  test("once, however often the event is handed over", async () => {
+    repo.refusalTold.mockResolvedValue(true);
+    expect(await declined.run(client, event)).toEqual({ skipped: "told already" });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  test("not when the order has moved on, nor for another paper", async () => {
+    row.status = "SIGNED";
+    expect(await declined.run(client, event)).toHaveProperty("skipped");
+    expect(await declined.run(client, { ...event, entity_ref: "payslip:1" })).toHaveProperty("skipped");
+    expect(await declined.run(client, { ...event, entity_ref: "constructor:1" })).toHaveProperty("skipped");
+    expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("the client signs online", () => {
+  const event = { entity_ref: REF, payload: { online: true, signature_request_id: "r1" } };
+
+  test("whoever asked them is told, so the declaration is not found late", async () => {
+    row.status = "SIGNED";
+    expect(await signedOnline.run(client, event)).toEqual({ told: 1 });
+    expect(notify).toHaveBeenCalledWith(client, expect.objectContaining({
+      userId: SENDER, eventTypeKey: "transit_order.signed", title: "Acme signed transit order TRO-2026-0007",
+      url: `/operations/transit-orders/${ID}`, dedupeKey: `transit_order.signed:r1:${SENDER}`,
+    }));
+  });
+
+  test("a paper copy was recorded by somebody here: they know", async () => {
+    row.status = "SIGNED";
+    expect(await signedOnline.run(client, { entity_ref: REF, payload: { signed_by_name: "A client" } })).toHaveProperty("skipped");
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

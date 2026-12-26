@@ -50,4 +50,14 @@ describe("refreshFor — a live arrival refreshes only the screen it is about", 
     const quote = refreshFor({ category: "clients", event_type_key: "quote_request.created" }, { pathname: "/sales/quote-requests", search: "" });
     expect(quote?.detail).toEqual({ scope: "quotes" });
   });
+
+  it("a record's own page, its document, and the list it is on follow what happens to it", () => {
+    const id = "00000000-0000-4000-8000-000000000042";
+    const signed = { category: "operations", event_type_key: "transit_order.signed", entity_ref: `transit_order:${id}`, link_url: `/operations/transit-orders/${id}` };
+    expect(refreshFor(signed, { pathname: `/operations/transit-orders/${id}`, search: "" })?.needles).toEqual([id]);
+    expect(refreshFor(signed, { pathname: `/documents/TRANSIT_ORDER/${id}`, search: "" })?.needles).toEqual([id]);
+    expect(refreshFor(signed, { pathname: "/operations/transit-orders", search: "" })?.needles).toEqual(["/transit-orders"]);
+    expect(refreshFor(signed, { pathname: "/operations/delivery-notes", search: "" })).toBeNull();
+    expect(refreshFor({ ...signed, entity_ref: "transit_order:x" }, { pathname: "/operations/transit-orders", search: "" })).toBeNull();
+  });
 });

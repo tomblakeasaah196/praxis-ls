@@ -36,7 +36,7 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
   TRANSIT_ORDER: {
     DRAFT: "It gets its number when it is approved.",
     ISSUED: "Waiting for the client's signature.",
-    SIGNED: "Signed by the client: the declaration can be lodged.",
+    SIGNED: "Signed by the client, so it is locked. The declaration can be lodged.",
     LODGED: "The declaration is lodged. This order is final.",
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
   },
@@ -49,9 +49,19 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
 };
 export const paperHint = (
   kind: PaperKind,
-  paper: { status: string; ref?: string | null; sent_at?: string | null; file_closed?: boolean; awaits_our_signature?: boolean },
+  paper: {
+    status: string;
+    ref?: string | null;
+    sent_at?: string | null;
+    file_closed?: boolean;
+    awaits_our_signature?: boolean;
+    client_refusal?: object | null;
+    unlocked_at?: string | null;
+  },
 ): string => {
   if (paper.status === "DRAFT" && paper.file_closed) return tr("Its file is closed, so this draft can no longer be changed or sent.");
+  if (paper.client_refusal) return tr("The client did not sign it. Correct it and send it again: it keeps its number.");
+  if (paper.status === "DRAFT" && paper.unlocked_at) return tr("Opened to be corrected. It keeps its number, and is approved and signed again.");
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
   // A draft has no number to keep.

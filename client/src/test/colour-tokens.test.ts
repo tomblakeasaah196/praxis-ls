@@ -56,4 +56,11 @@ describe("colour tokens", () => {
     }
     expect(found).toEqual([]);
   });
+
+  // A box of amber at 40% is mustard on the dark theme, and the grey text in it was 3.07:1. <Callout> is at 10%.
+  it("never writes on a status colour stronger than a tint", () => {
+    const strong = sources(SRC).flatMap((file) => [...readFileSync(file, "utf8").matchAll(/\bbg-(?:ok|warn|bad)-fill\/(\d+)/g)]
+      .filter((m) => Number(m[1]) > 20).map((m) => `${file.split("/src/")[1]} ${m[0]}`));
+    expect(strong).toEqual([]);
+  });
 });

@@ -104,6 +104,9 @@ module.exports = {
   withdrawApproval: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.withdrawApproval(c, { id: req.params.id, actor: actor(req) })) })),
 
+  unlock: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.unlock(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
+
   /** What the Send to Client dialog opens on: who, in which language, saying what. */
   sendDefaults: asyncHandler(async (req, res) => {
     const { may } = await sendContext(req);

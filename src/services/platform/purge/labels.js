@@ -91,6 +91,7 @@ const WORDS = {
   dossier_itinerary_leg: ["itinerary leg", "itinerary legs"],
   milestone_instance: ["milestone", "milestones"],
   milestone_commitment_change: ["milestone date change", "milestone date changes"],
+  milestone_taken_off: ["milestone taken off a file", "milestones taken off files"],
   milestone_rebaseline_log: ["milestone replanning", "milestone replannings"],
   delivery_note: ["delivery note", "delivery notes"],
   delivery_note_line: ["delivery note line", "delivery note lines"],

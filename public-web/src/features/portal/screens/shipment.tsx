@@ -306,6 +306,7 @@ function Step({ m, state, onAsk }: { m: Milestone; state: StepState; onAsk: () =
           {m.label}
         </p>
         {when ? <p className={cn("mt-0.5 text-xs", state === "blocked" ? "font-semibold text-[rgb(var(--warn))]" : "text-muted-foreground")}>{state === "blocked" ? t("portal.ship.onHold") : when}</p> : null}
+        {m.progress_note ? <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground">{m.progress_note}</p> : null}
       </div>
       <button type="button" className="pt-icon-btn -mr-2 -mt-1.5 text-muted-foreground" aria-label={t("portal.ask.aboutThis", { step: m.label })} onClick={onAsk}>
         <ChatIcon size={18} />

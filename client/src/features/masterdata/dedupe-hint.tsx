@@ -63,7 +63,7 @@ export function DedupeHint({
 
   if (dismissed || candidates.length === 0) return null;
   return (
-    <div className="sm:col-span-2 rounded-lg border border-warn/40 bg-warn-fill/40 p-3">
+    <div className="sm:col-span-2 rounded-lg border border-warn/40 bg-warn-fill/10 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <Pill tone="orange">{tr("Possible duplicates")}</Pill>
