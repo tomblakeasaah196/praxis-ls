@@ -147,6 +147,9 @@ const WORDS = [
   ["3 December 2026", "3 décembre 2026"],
 ];
 
+/** The zone a moment ends with, which each language writes its own way: "10:14:02 GMT+1", "10:14:02 UTC+1". */
+const ZONE = /(\d) (?:GMT|UTC)([+-]\d+)$/;
+
 const FRENCH = new Map(WORDS);
 const ENGLISH = new Map(WORDS.map(([en, fr]) => [fr, en]));
 
@@ -155,7 +158,10 @@ function sampleIn(sample, language, company = null) {
   const lang = language === "fr" ? "fr" : "en";
   const words = lang === "fr" ? FRENCH : ENGLISH;
   const say = (value) => {
-    if (typeof value === "string") { const text = words.get(value) || value; return company ? text.split(COMPANY).join(company) : text; }
+    if (typeof value === "string") {
+      const text = (words.get(value) || value).replace(ZONE, `$1 ${lang === "fr" ? "UTC" : "GMT"}$2`);
+      return company ? text.split(COMPANY).join(company) : text;
+    }
     if (Array.isArray(value)) return value.map(say);
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, say(inner)]));
     return value;

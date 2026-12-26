@@ -152,19 +152,19 @@ const CONTENT = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b85
 const time = (utc, local) => ({ utc: `2026-03-${utc} UTC`, local });
 const sampleData = {
   request_id: "3f9c1a20-0000-0000-0000-000000000000",
-  completed_at: time("11 09:14:02", "11/03/2026 10:14:02 WAT"), generated_at: time("11 09:14:05", "11/03/2026 10:14:05 WAT"),
+  completed_at: time("11 09:14:02", "11/03/2026 10:14:02 GMT+1"), generated_at: time("11 09:14:05", "11/03/2026 10:14:05 GMT+1"),
   chain: { signed: 1, of: 1 },
   document: {
     doc_type: "QUOTATION", reference: "DEV-2026-0001", entity_ref: "quotation:3f9c1a20", payload_version: 1, content_hash: CONTENT,
     artifact_hash: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
   },
-  parties: [{ party_kind: "COUNTERPARTY", full_name: samples.PERSON, party_role: samples.CLIENT.name, email: "nom@example.com", status: "SIGNED", sent_at: time("10 08:00:00", "10/03/2026 09:00:00 WAT"), settled_at: time("11 09:14:02", "11/03/2026 10:14:02 WAT") }],
-  acts: [{ signer_name: samples.PERSON, signer_role: samples.CLIENT.name, party: "EXTERNAL", preset_code: "STAMP", assurance_level: "AES_OTP", signed_at: time("11 09:14:02", "11/03/2026 10:14:02 WAT"), ip: "192.0.***.***", ip_masked: true, content_hash: CONTENT, verify_code: "A4B7-K92M-XQ1P" }],
-  challenges: [{ party_name: samples.PERSON, sent_to: "nom@example.com", sent_at: time("11 09:10:00", "11/03/2026 10:10:00 WAT"), verified_at: time("11 09:11:30", "11/03/2026 10:11:30 WAT"), attempts: 1, resends: 0, bound_to_content_hash: CONTENT }],
+  parties: [{ party_kind: "COUNTERPARTY", full_name: samples.PERSON, party_role: samples.CLIENT.name, email: "nom@example.com", status: "SIGNED", sent_at: time("10 08:00:00", "10/03/2026 09:00:00 GMT+1"), settled_at: time("11 09:14:02", "11/03/2026 10:14:02 GMT+1") }],
+  acts: [{ signer_name: samples.PERSON, signer_role: samples.CLIENT.name, party: "EXTERNAL", preset_code: "STAMP", assurance_level: "AES_OTP", signed_at: time("11 09:14:02", "11/03/2026 10:14:02 GMT+1"), ip: "192.0.***.***", ip_masked: true, content_hash: CONTENT, verify_code: "A4B7-K92M-XQ1P" }],
+  challenges: [{ party_name: samples.PERSON, sent_to: "nom@example.com", sent_at: time("11 09:10:00", "11/03/2026 10:10:00 GMT+1"), verified_at: time("11 09:11:30", "11/03/2026 10:11:30 GMT+1"), attempts: 1, resends: 0, bound_to_content_hash: CONTENT }],
   timeline: [
-    { action: "document_signature.requested", at: time("10 08:00:00", "10/03/2026 09:00:00 WAT"), actor: samples.COLLEAGUE, request_id: "req-0001" },
-    { action: "document_signature.signed", at: time("11 09:14:02", "11/03/2026 10:14:02 WAT"), actor: samples.PERSON, request_id: "req-0002" },
-    { action: "document_signature.completed", at: time("11 09:14:02", "11/03/2026 10:14:02 WAT"), actor: null, request_id: "req-0002" },
+    { action: "document_signature.requested", at: time("10 08:00:00", "10/03/2026 09:00:00 GMT+1"), actor: samples.COLLEAGUE, request_id: "req-0001" },
+    { action: "document_signature.signed", at: time("11 09:14:02", "11/03/2026 10:14:02 GMT+1"), actor: samples.PERSON, request_id: "req-0002" },
+    { action: "document_signature.completed", at: time("11 09:14:02", "11/03/2026 10:14:02 GMT+1"), actor: null, request_id: "req-0002" },
   ],
   verification: { url: "https://example.com/v/A4B7K92MXQ1P", code: "A4B7-K92M-XQ1P" },
 };

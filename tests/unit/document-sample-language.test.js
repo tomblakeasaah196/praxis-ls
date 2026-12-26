@@ -85,6 +85,8 @@ describe("a sample is read in one language", () => {
     expect(page("PURCHASE_ORDER", "fr")).toContain("Transport Douala, Yaoundé");
     expect(page("SOP_DOCUMENT", "en")).toContain("Tick the goods against the packing list.");
     expect(page("TRANSIT_ORDER", "fr")).toContain("Prévenir le client 24 heures avant.");
+    expect(page("SIGNATURE_CERTIFICATE", "en")).toContain("11/03/2026 10:14:02 GMT+1 · 09:14:02 UTC");
+    expect(page("SIGNATURE_CERTIFICATE", "fr")).toContain("11/03/2026 10:14:02 UTC+1 · 09:14:02 UTC");
     expect(page("EMPLOYMENT_CONTRACT", "fr")).toContain("Le présent contrat est conclu pour une durée indéterminée");
   });
 });
