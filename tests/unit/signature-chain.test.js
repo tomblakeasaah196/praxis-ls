@@ -154,6 +154,42 @@ describe("§6.6 — the issuer signs before dispatch", () => {
   });
 });
 
+describe("SIG-09 — one of ours signs in the app, and the chain hears about it", () => {
+  const place = (over = {}) => ({ ...party({ party_id: "p1", sequence_no: 1, party_kind: "ISSUER", status: "PENDING", source_ref: "app_user:u-1" }), request_hash: HASH, ...over });
+
+  test("their place is taken and the chain is ready for the client's link", async () => {
+    jest.spyOn(repo, "awaitedFromUs").mockResolvedValue([place()]);
+    const settle = jest.spyOn(repo, "settleParty").mockImplementation(async (_c, id, status) => party({ party_id: id, status }));
+    jest.spyOn(repo, "getRequest").mockResolvedValue(request({ status: "DRAFT" }));
+    jest.spyOn(repo, "nextPendingParty").mockResolvedValue(party({ party_id: "p2", status: "PENDING" }));
+    const move = jest.spyOn(repo, "transitionRequest").mockResolvedValue(request());
+
+    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", contentHash: HASH });
+
+    expect(settle).toHaveBeenCalledWith(expect.anything(), "p1", "SIGNED");
+    expect(move).toHaveBeenCalledWith(expect.anything(), "req-1", "PARTIALLY_SIGNED", expect.any(Array));
+  });
+
+  test("when they are the last one awaited, the chain is complete", async () => {
+    jest.spyOn(repo, "awaitedFromUs").mockResolvedValue([place({ sequence_no: 2 })]);
+    jest.spyOn(repo, "settleParty").mockResolvedValue(party({ party_id: "p1", status: "SIGNED" }));
+    jest.spyOn(repo, "getRequest").mockResolvedValue(request());
+    jest.spyOn(repo, "nextPendingParty").mockResolvedValue(null);
+    const move = jest.spyOn(repo, "transitionRequest").mockResolvedValue(request({ status: "COMPLETED" }));
+
+    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", contentHash: HASH });
+
+    expect(move).toHaveBeenCalledWith(expect.anything(), "req-1", "COMPLETED", expect.any(Array), expect.any(Object));
+  });
+
+  test("a signature on other contents than the request's settles nothing", async () => {
+    jest.spyOn(repo, "awaitedFromUs").mockResolvedValue([place({ request_hash: "the-paper-before-it-changed" })]);
+    const settle = jest.spyOn(repo, "settleParty").mockResolvedValue(null);
+    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", contentHash: HASH });
+    expect(settle).not.toHaveBeenCalled();
+  });
+});
+
 describe("§6.9 criterion 8 — a decline stops the chain and keeps the record", () => {
   test("the request goes DECLINED with the reason, and the creator is told", async () => {
     const settle = jest.spyOn(repo, "settleParty").mockResolvedValue(party({ status: "DECLINED", decline_reason: "Figures wrong" }));
