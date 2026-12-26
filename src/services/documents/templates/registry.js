@@ -15,6 +15,10 @@ const receiptDocument = require("./receipt-document");
 const purchaseDocument = require("./purchase-document");
 const cashDocument = require("./cash-document");
 const reconciliationDocument = require("./reconciliation-document");
+const procedureDocument = require("./procedure-document");
+const stockDocument = require("./stock-document");
+const fleetDocument = require("./fleet-document");
+const letterDocument = require("./letter-document");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
@@ -32,21 +36,6 @@ const has = (v) => v !== undefined && v !== null;
 const NONE = "—";
 
 /* ── the six templates ───────────────────────────────────────────────────── */
-/** Who a procedure speaks to, in words. The column holds a code. */
-function sopAppliesTo(d, cfg = {}) {
-  const fr = cfg.language === "fr";
-  if (d.scope === "DEPARTMENT" && d.department) return d.department;
-  if (d.scope === "DEPARTMENT") return fr ? "Un département" : "One department";
-  if (d.scope === "OPERATIONS") return fr ? "Toute personne qui effectue la tâche" : "Whoever performs the task";
-  if (d.scope === "COMPANY") return fr ? "Tout le personnel" : "All staff";
-  return d.scope;
-}
-
-/** A procedure's section, spaced to sit inside its box. */
-const sopProse = (html) => String(html || "")
-  .replace(/<p>/g, '<p style="margin:0 0 6px">')
-  .replace(/<(ul|ol)>/g, '<$1 style="margin:0 0 6px;padding-left:18px">');
-
 const TEMPLATES = {
   /*
    * The money papers, on the approved design: each in its own file, with what it
@@ -320,218 +309,52 @@ const TEMPLATES = {
   // amendment and the three letters. See employment-contract.js.
   EMPLOYMENT_CONTRACT: employmentContract,
 
+  /*
+   * The working papers, on the approved design: the procedure
+   * (procedure-document.js), what arrives and what is counted
+   * (stock-document.js), the vehicles (fleet-document.js) and the letters
+   * (letter-document.js).
+   */
   SOP_DOCUMENT: {
     docType: "SOP_DOCUMENT", title: { fr: "Procédure opérationnelle", en: "Standard operating procedure" }, module: "hr/sop_onboarding", fields: ["sections", "review date"],
-    build: (d, cfg, entity, verify) => {
-      // Same section-per-heading shape as EMPLOYMENT_CONTRACT: the body is
-      // markdown cut at its `##` headings, so what a person edited on screen is
-      // what the printed procedure is divided into.
-      // `html` is the section with its bold and its lists, already escaped by
-      // the loader; printing `body` showed the asterisks.
-      const secs = (d.sections || []).map((a) => k.section({ fr: a.title, en: a.title }, `<div class="box">${sopProse(a.html) || k.esc(a.body).replace(/\n/g, "<br>")}</div>`, cfg)).join("");
-      const meta = [
-        [{ fr: "S'applique à", en: "Applies to" }, sopAppliesTo(d, cfg)],
-        [{ fr: "Version", en: "Version" }, d.version],
-        [{ fr: "En vigueur", en: "Effective" }, k.dateFmt(d.effective_on)],
-        [{ fr: "Révision", en: "Review" }, k.dateFmt(d.review_on)],
-      ];
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: d.title, en: d.title }, number: d.number, meta: meta }),
-        secs,
-        // A procedure is issued, not agreed between two parties — so it carries
-        // an owner's sign-off rather than the two-party block a contract uses.
-        k.signatureBlock({ ...cfg, show: { ...cfg.show, signature: true } }),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("SOP " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "SOP-2026-0004", title: "Container loading at the quay", scope: "Operations", version: 2, effective_on: "2026-09-01", review_on: "2027-09-01", sections: [{ title: "Purpose", body: "To set out how a container is loaded, sealed and released at the Douala quay." }, { title: "Scope", body: "Applies to whoever is performing this operation, whatever their department." }, { title: "Procedure", body: "1. Confirm the booking reference against the transit order.\n2. Inspect the container and record its condition." }], currency: "XAF" },
+    build: procedureDocument.procedure, sampleData: procedureDocument.procedureSample,
   },
 
   GRN: {
     docType: "GRN", title: { fr: "Bon de réception entrepôt", en: "Warehouse goods receipt" }, module: "wms/inbound", fields: ["QA sign-off"],
-    build: (d, cfg, entity, verify) => {
-      const col = [{ key: "item", label: { fr: "Article", en: "Item" } }, { key: "ordered", label: { fr: "Commandé", en: "Ordered" }, num: true }, { key: "received", label: { fr: "Reçu", en: "Received" }, num: true }, { key: "condition", label: { fr: "État", en: "Condition" } }];
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Bon de réception", en: "Goods-received note" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Réf. commande", en: "PO ref" }, d.po_ref], [{ fr: "Contrôle QA", en: "QA" }, d.qa_status]] }),
-        k.parties([{ label: { fr: "Fournisseur", en: "Supplier" }, name: d.supplier, lines: [] }], cfg),
-        k.lineTable(col, d.lines || [], cfg),
-        k.signatureBlock(cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("GRN " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "BR-2026-0044", date: "2026-07-27", po_ref: "BC-2026-0031", qa_status: "Conforme / Passed", supplier: "SDV Cameroun", lines: [{ item: "Ciment 50kg", ordered: "500", received: "500", condition: "Bon" }, { item: "Palettes bois", ordered: "24", received: "22", condition: "2 endommagées" }], currency: "XAF" },
+    build: stockDocument.warehouseReceipt, sampleData: stockDocument.warehouseSample,
   },
 
-  /**
-   * BON DE RÉCEPTION (procurement) — the goods-received note MOD-61 issues
-   * against a PO (10720). Distinct from the WMS inbound GRN: it names the
-   * supplier, the PO it settles, and the received lines with their condition,
-   * so a partial delivery is a document, not a checkbox. `condition` shows as
-   * the QA note beside each line.
-   */
+  /** What a supplier delivered against a purchase order (10720): a partial delivery is a document, not a checkbox. */
   GOODS_RECEIVED: {
     docType: "GOODS_RECEIVED", title: { fr: "Bon de réception", en: "Goods-received note" }, module: "procurement/goods_received", fields: ["received lines", "condition", "note"],
-    build: (d, cfg, entity, verify) => {
-      const col = [
-        { key: "item", label: { fr: "Article", en: "Item" } },
-        { key: "ordered", label: { fr: "Commandé", en: "Ordered" }, num: true },
-        { key: "received", label: { fr: "Reçu", en: "Received" }, num: true },
-        { key: "condition", label: { fr: "État", en: "Condition" } },
-      ];
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Bon de réception", en: "Goods-received note" }, number: d.number, meta: [
-          [{ fr: "Date", en: "Date" }, k.dateFmt(d.date)],
-          [{ fr: "Commande", en: "PO" }, d.po_ref],
-          [{ fr: "Facture fournisseur", en: "Supplier invoice" }, d.supplier_invoice_ref],
-        ].filter((m) => m[1]) }),
-        k.parties([{ label: { fr: "Fournisseur", en: "Supplier" }, name: d.supplier, lines: (d.supplier_lines || []).filter(Boolean) }], cfg),
-        k.lineTable(col, d.lines || [], cfg),
-        d.note ? k.section({ fr: "Note", en: "Note" }, `<div class="box">${k.esc(d.note)}</div>`, cfg) : "",
-        k.signerBlock([
-          { label: { fr: "Reçu par", en: "Received by" }, name: d.received_by_name, title: d.received_by_title },
-        ], cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("GRN " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "SLAS-GRN-2026-0044", date: "2026-07-27", po_ref: "BC-2026-0031", supplier_invoice_ref: "INV-9921", supplier: "Établissements TENOR", supplier_lines: ["Douala, Cameroun", "NIU M042116033580Q"], lines: [{ item: "Ciment 50kg", ordered: "500", received: "500", condition: "Bon" }, { item: "Palettes bois", ordered: "24", received: "22", condition: "2 endommagées" }], note: "Réception partielle : 2 palettes manquantes à réclamer.", received_by_name: "Jean Mballa", received_by_title: "Chef de quai", currency: "XAF" },
+    build: stockDocument.goodsReceived, sampleData: stockDocument.goodsReceivedSample,
   },
 
   TRIP_SHEET: {
     docType: "TRIP_SHEET", title: { fr: "Feuille de route", en: "Trip sheet" }, module: "fleet/dispatch", fields: ["odometer out/in"],
-    build: (d, cfg, entity, verify) => {
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Feuille de route", en: "Trip sheet" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
-        k.parties([{ label: { fr: "Véhicule", en: "Vehicle" }, name: d.vehicle, lines: [] }, { label: { fr: "Chauffeur", en: "Driver" }, name: d.driver, lines: [] }], cfg),
-        k.section({ fr: "Itinéraire", en: "Route" }, `<div class="box">${k.esc(d.origin || "")} → ${k.esc(d.destination || "")}</div>`, cfg),
-        k.totals([
-          [{ fr: "Km départ", en: "Odometer out" }, String(d.odometer_out ?? "")],
-          [{ fr: "Km retour", en: "Odometer in" }, String(d.odometer_in ?? "")],
-          [{ fr: "Distance", en: "Distance" }, d.distance === null || d.distance === undefined ? "" : `${d.distance} km`, { grand: true }],
-        ], cfg),
-        k.signatureBlock(cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Trip sheet " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "FR-2026-0033", date: "2026-07-27", vehicle: "LT-4471", driver: "Paul Ekambi", origin: "Port de Douala", destination: "Yaoundé", odometer_out: 128450, odometer_in: 128712, distance: 262, currency: "XAF" },
+    build: fleetDocument.tripSheet, sampleData: fleetDocument.tripSample,
   },
 
   WORK_ORDER: {
     docType: "WORK_ORDER", title: { fr: "Ordre de réparation", en: "Work order" }, module: "fleet/work-orders", fields: ["parts & labour"],
-    build: (d, cfg, entity, verify) => {
-      const ccy = d.currency || cfg.base_currency || "XAF";
-      const col = [{ key: "label", label: { fr: "Pièce / Main d'œuvre", en: "Part / labour" } }, { key: "qty", label: { fr: "Qté", en: "Qty" }, num: true }, { key: "unit", label: { fr: "P.U.", en: "Unit" }, num: true }, { key: "total", label: { fr: "Total", en: "Total" }, num: true }];
-      const rows = (d.parts || []).map((p) => ({ label: p.label, qty: String(p.qty), unit: k.money(p.unit_cost, ccy, cfg), total: k.money(Number(p.qty) * Number(p.unit_cost), ccy, cfg) }));
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Ordre de réparation", en: "Work order" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Statut", en: "Status" }, d.status]] }),
-        k.parties([{ label: { fr: "Véhicule", en: "Vehicle" }, name: d.vehicle, lines: [d.description].filter(Boolean) }], cfg),
-        k.lineTable(col, rows, cfg),
-        k.totals([[{ fr: "Coût total", en: "Total cost" }, k.money(d.cost, ccy, cfg), { grand: true }]], cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Work order " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "OR-2026-0021", date: "2026-07-27", status: "Terminé / Done", vehicle: "LT-4471", description: "Révision 20 000 km", parts: [{ label: "Plaquettes de frein", qty: 1, unit_cost: 45000 }, { label: "Main d'œuvre (2h)", qty: 2, unit_cost: 15000 }], cost: 75000, currency: "XAF" },
+    build: fleetDocument.workOrder, sampleData: fleetDocument.workSample,
   },
 
   CYCLE_COUNT_SHEET: {
     docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, module: "wms/cycle-count", fields: ["variance"],
-    build: (d, cfg, entity, verify) => {
-      const col = [{ key: "item", label: { fr: "Article", en: "Item" } }, { key: "expected", label: { fr: "Théorique", en: "Expected" }, num: true }, { key: "counted", label: { fr: "Compté", en: "Counted" }, num: true }, { key: "variance", label: { fr: "Écart", en: "Variance" }, num: true }];
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Emplacement", en: "Location" }, d.location]] }),
-        k.lineTable(col, (d.lines || []).map((l) => ({ item: l.item, expected: String(l.expected), counted: String(l.counted), variance: String(l.counted - l.expected) })), cfg),
-        k.signatureBlock(cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Count sheet " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "INV-2026-0009", date: "2026-07-27", location: "Zone A · Allée 3", lines: [{ item: "Ciment 50kg", expected: 500, counted: 498 }, { item: "Palettes", expected: 40, counted: 40 }], currency: "XAF" },
+    build: stockDocument.countSheet, sampleData: stockDocument.countSample,
   },
 
   DUNNING_LETTER: {
     docType: "DUNNING_LETTER", title: { fr: "Lettre de relance", en: "Dunning letter" }, module: "finance/smart_receivables", fields: ["tone by ageing"],
-    build: (d, cfg, entity, verify) => {
-      const ccy = d.currency || cfg.base_currency || "XAF";
-      const col = [{ key: "invoice", label: { fr: "Facture", en: "Invoice" } }, { key: "date", label: { fr: "Date", en: "Date" } }, { key: "days", label: { fr: "Retard (j)", en: "Days late" }, num: true }, { key: "amount", label: { fr: "Montant", en: "Amount" }, num: true }];
-      const rows = (d.invoices || []).map((i) => ({ invoice: i.ref, date: k.dateFmt(i.date), days: String(i.days_late), amount: k.money(i.amount, ccy, cfg) }));
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Lettre de relance", en: "Dunning letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
-        k.parties([{ label: { fr: "À l'attention de", en: "To" }, name: d.client, lines: d.client_lines || [] }], cfg),
-        `<p style="margin:14px 2px">${k.esc(d.body || "")}</p>`,
-        k.lineTable(col, rows, cfg),
-        k.totals([[{ fr: "Total dû", en: "Total due" }, k.money(d.total, ccy, cfg), { grand: true }]], cfg),
-        k.signatureBlock(cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Dunning " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "REL-2026-0011", date: "2026-07-27", client: "CIMENCAM SA", client_lines: ["Douala, Cameroun"], body: "Sauf erreur de notre part, les factures ci-dessous demeurent impayées à ce jour. Nous vous prions de bien vouloir procéder à leur règlement dans les meilleurs délais.", invoices: [{ ref: "FCT-2026-0001", date: "2026-06-15", days_late: 42, amount: 1607900 }], total: 1607900, currency: "XAF" },
+    build: letterDocument.reminder, sampleData: letterDocument.reminderSample,
   },
 
-  /*
-   * The letter to a bank naming who may sign on an account (meeting 5, 21 Sep
-   * 2026 — "generate the bank authorisation letter from the signatories").
-   * Built from the treasury account and its ACTIVE signatories, so the letter
-   * and the Signatories tab cannot disagree about who signs, up to what, and
-   * whether alone or jointly.
-   */
+  /** The letter to a bank naming who may sign on an account (meeting 5, 21/09/2026). */
   BANK_AUTHORISATION: {
     docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
-    build: (d, cfg, entity, verify) => {
-      const lang = cfg.language;
-      const ccy = d.currency || cfg.base_currency || "XAF";
-      const col = [
-        { key: "name", label: { fr: "Nom", en: "Name" } },
-        { key: "role", label: { fr: "Fonction", en: "Role" } },
-        { key: "mode", label: { fr: "Signature", en: "Signing" } },
-        { key: "limit", label: { fr: "Plafond", en: "Limit" }, num: true },
-        { key: "from", label: { fr: "À compter du", en: "From" } },
-      ];
-      const rows = (d.signatories || []).map((s) => ({
-        name: s.full_name,
-        role: s.role_title || "—",
-        mode: s.rule_type === "JOINT_REQUIRED"
-          ? k.t({ fr: "Conjointe", en: "Joint" }, lang)
-          : k.t({ fr: "Seule", en: "Sole" }, lang),
-        limit: s.limit_amount === null || s.limit_amount === undefined || s.limit_amount === "" ? k.t({ fr: "Sans plafond", en: "No limit" }, lang) : k.money(s.limit_amount, s.currency || ccy, cfg),
-        from: k.dateFmt(s.effective_from),
-      }));
-      const account = [
-        d.account_label,
-        d.account_number && `${k.t({ fr: "Compte n°", en: "Account no." }, lang)} ${d.account_number}`,
-        d.iban && `IBAN ${d.iban}`,
-        d.swift_bic && `SWIFT ${d.swift_bic}`,
-        d.currency,
-      ].filter(Boolean).map(k.esc).join(" · ");
-      const joint = (d.signatories || []).some((s) => s.rule_type === "JOINT_REQUIRED");
-      const text = lang === "fr"
-        ? `Madame, Monsieur,<br><br>Nous vous prions de bien vouloir noter que les personnes désignées ci-dessous sont habilitées à signer, au nom de ${k.esc(d.holder || entity.legal_name || "")}, tout ordre de paiement, chèque ou virement sur le compte ci-dessus, dans les limites et selon les modalités indiquées.${joint ? " Les opérations marquées « conjointe » requièrent la signature de deux personnes habilitées." : ""} Cette liste annule et remplace toute autorisation antérieure pour ce compte.`
-        : `Dear Sir or Madam,<br><br>Please note that the persons named below are authorised to sign, on behalf of ${k.esc(d.holder || entity.legal_name || "")}, any payment order, cheque or transfer on the account above, within the limits and on the terms shown.${joint ? " Operations marked \"joint\" require the signatures of two authorised persons." : ""} This list cancels and replaces any earlier authorisation on this account.`;
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
-        k.parties([{ label: { fr: "À l'attention de", en: "To" }, name: d.bank_name, lines: [d.branch].filter(Boolean) }], cfg),
-        k.section({ fr: "Compte", en: "Account" }, `<div class="box">${account || NONE}</div>`, cfg),
-        `<p style="margin:14px 2px">${text}</p>`,
-        k.section({ fr: "Signataires habilités", en: "Authorised signatories" }, k.lineTable(col, rows, cfg), cfg),
-        `<p style="margin:14px 2px">${lang === "fr" ? "Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées." : "Yours faithfully,"}</p>`,
-        k.signerBlock([{ label: { fr: "Pour la société, représentant légal", en: "For the company, legal representative" }, name: d.signed_by || "" }], cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Bank authorisation " + (d.account_number || ""), body, cfg);
-    },
-    sampleData: {
-      number: "AUT-2026-0001", date: "2026-09-27", bank_name: "Afriland First Bank", branch: "Agence Akwa, Douala",
-      account_label: "Compte courant principal", account_number: "10005 00001 01234567801 45", iban: "CM21 10005 00001 01234567801 45", swift_bic: "CCEICMCX", currency: "XAF",
-      holder: "SMART LOGISTICS AND SERVICES LTD",
-      signatories: [
-        { full_name: "Jean Mballa", role_title: "Gérant", rule_type: "SINGLE_SIGNATURE", limit_amount: null, currency: "XAF", effective_from: "2026-01-01" },
-        { full_name: "Aïcha Ndongo", role_title: "Directrice financière", rule_type: "JOINT_REQUIRED", limit_amount: 25000000, currency: "XAF", effective_from: "2026-03-15" },
-      ],
-    },
+    build: letterDocument.authorisation, sampleData: letterDocument.authorisationSample,
   },
 
   COMMS_CERTIFIED_EXPORT: conversationCertificate,

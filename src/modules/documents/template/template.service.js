@@ -663,6 +663,8 @@ const RECEIPT_METHOD = {
 };
 /** What a payment recorded without a number of its own has always printed: the start of its id. */
 const idSlice = (id) => String(id).slice(0, 8);
+/** Where something stands in the warehouse, from its zone down to its bin. */
+const SLOT = (alias) => `NULLIF(concat_ws(' · ', ${["zone", "aisle", "rack", "bin"].map((c) => `NULLIF(${alias}.${c}, '')`).join(", ")}), '')`;
 /** What was paid in the currency of the account it reached, on one that is not kept in francs (15850). */
 const paidIn = (r) => (Number(r.account_amount) > 0 && r.account_currency && r.account_currency !== "XAF"
   ? { amount: Number(r.account_amount), currency: r.account_currency } : null);
@@ -1706,7 +1708,12 @@ async function loadRecord(client, docType, recordId, opts = {}) {
 
   if (docType === "WORK_ORDER") {
     const { rows } = await client.query(
-      "SELECT wo.*, v.registration, COALESCE(d.entity_id, v.entity_id) AS doc_entity_id FROM work_order wo LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id LEFT JOIN dossier d ON d.dossier_id = wo.dossier_id WHERE wo.work_order_id = $1",
+      `SELECT wo.*, v.registration, eq.label AS equipment, COALESCE(d.entity_id, v.entity_id) AS doc_entity_id
+         FROM work_order wo
+         LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id
+         LEFT JOIN wms_equipment eq ON eq.wms_equipment_id = wo.wms_equipment_id
+         LEFT JOIN dossier d ON d.dossier_id = wo.dossier_id
+        WHERE wo.work_order_id = $1`,
       [recordId],
     );
     const wo = rows[0];
@@ -1714,7 +1721,13 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const lr = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY work_order_part_id", [recordId]);
     const parts = lr.rows.map((p) => ({ label: p.label, qty: Number(p.qty), unit_cost: Number(p.unit_cost) }));
     const cost = wo.cost !== null && wo.cost !== undefined ? Number(wo.cost) : parts.reduce((s2, p) => s2 + p.qty * p.unit_cost, 0);
-    return { entity_id: wo.doc_entity_id || null, data: { number: String(wo.work_order_id).slice(0, 8), date: wo.opened_on || wo.created_at, status: wo.status, vehicle: wo.registration || "—", description: wo.description, parts, cost, currency: null } };
+    return {
+      entity_id: wo.doc_entity_id || null,
+      data: {
+        number: idSlice(wo.work_order_id), date: wo.opened_on || wo.created_at, closed_on: wo.closed_on, kind: wo.kind, status: wo.status,
+        vehicle: wo.registration || wo.equipment || "—", description: wo.description, parts, cost, currency: null,
+      },
+    };
   }
 
   if (docType === "SOP_DOCUMENT") {
@@ -1766,11 +1779,33 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
 
   if (docType === "GRN") {
-    const { rows } = await client.query("SELECT g.*, d.entity_id AS doc_entity_id FROM grn_inbound g LEFT JOIN dossier d ON d.dossier_id = g.dossier_id WHERE g.grn_inbound_id = $1", [recordId]);
+    // The order and the supplier come from the receipt procurement made, when
+    // the goods came in on one.
+    const { rows } = await client.query(
+      `SELECT g.*, d.entity_id AS doc_entity_id, f.ref AS file_ref, c.name AS client_name,
+              po.doc_number AS po_number, sm.name AS supplier_name, r.note, ${SLOT("wl")} AS location
+         FROM grn_inbound g
+         LEFT JOIN dossier d ON d.dossier_id = g.dossier_id
+         LEFT JOIN dossier_visible f ON f.dossier_id = g.dossier_id
+         LEFT JOIN client_master c ON c.client_id = f.client_id
+         LEFT JOIN goods_received_note r ON r.grn_id = g.source_grn_id
+         LEFT JOIN purchase_order po ON po.po_id = COALESCE(g.po_id, r.po_id)
+         LEFT JOIN supplier_master sm ON sm.supplier_id = po.supplier_id
+         LEFT JOIN warehouse_location wl ON wl.location_id = g.putaway_location
+        WHERE g.grn_inbound_id = $1`,
+      [recordId],
+    );
     const g = rows[0];
     if (!g) return null;
     const lr = await client.query("SELECT item, ordered, received, condition FROM grn_line WHERE grn_inbound_id = $1 ORDER BY grn_line_id", [recordId]);
-    return { entity_id: g.doc_entity_id || null, data: { number: String(g.grn_inbound_id).slice(0, 8), date: g.created_at, po_ref: g.dossier_id ? String(g.dossier_id).slice(0, 8) : null, qa_status: g.qa_status, supplier: "—", lines: lr.rows.map((l) => ({ item: l.item, ordered: String(Number(l.ordered)), received: String(Number(l.received)), condition: l.condition || "" })), currency: null } };
+    return {
+      entity_id: g.doc_entity_id || null,
+      data: {
+        number: idSlice(g.grn_inbound_id), date: g.created_at, po_ref: g.po_number || null, file_ref: g.file_ref || null, client: g.client_name || null,
+        qa_status: g.qa_status, supplier: g.supplier_name || null, location: g.location || null, note: g.note || null,
+        lines: lr.rows.map((l) => ({ item: l.item, ordered: Number(l.ordered), received: Number(l.received), condition: l.condition || "" })), currency: null,
+      },
+    };
   }
 
   if (docType === "GOODS_RECEIVED") {
@@ -1802,14 +1837,22 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         note: g.note,
         received_by_name: g.received_by_name || null,
         received_by_title: g.received_by_title || null,
-        lines: lr.rows.map((l) => ({ item: l.label, ordered: String(Number(l.ordered)), received: String(Number(l.received)), condition: l.condition || "" })),
+        lines: lr.rows.map((l) => ({ item: l.label, ordered: Number(l.ordered), received: Number(l.received), condition: l.condition || "" })),
         currency: g.po_currency || "XAF",
       },
     };
   }
 
   if (docType === "CYCLE_COUNT_SHEET") {
-    const { rows } = await client.query("SELECT cc.*, e.entity_id AS doc_entity_id FROM cycle_count cc LEFT JOIN app_user u ON u.user_id = cc.counted_by LEFT JOIN employee e ON e.employee_id = u.employee_id WHERE cc.cycle_count_id = $1", [recordId]);
+    const { rows } = await client.query(
+      `SELECT cc.*, e.entity_id AS doc_entity_id, COALESCE(e.signatory_name, u.full_name) AS counted_by_name, ${SLOT("wl")} AS location
+         FROM cycle_count cc
+         LEFT JOIN app_user u ON u.user_id = cc.counted_by
+         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN warehouse_location wl ON wl.location_id = cc.location_id
+        WHERE cc.cycle_count_id = $1`,
+      [recordId],
+    );
     const cc = rows[0];
     if (!cc) return null;
     const raw = cc.discrepancy;
@@ -1826,20 +1869,35 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       expected: String(l.expected ?? ""), counted: String(l.counted ?? ""),
       variance: String(l.variance ?? (Number(l.counted || 0) - Number(l.expected || 0))),
     }));
-    const locRow = cc.location_id ? await client.query("SELECT zone FROM warehouse_location WHERE location_id = $1", [cc.location_id]).then((x) => x.rows[0]).catch(() => null) : null;
-    const location = (locRow && locRow.zone) || (cc.location_id ? String(cc.location_id).slice(0, 8) : "—");
-    return { entity_id: cc.doc_entity_id || null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location, lines, currency: null } };
+    return { entity_id: cc.doc_entity_id || null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location: cc.location || "—", counted_by: cc.counted_by_name || null, lines, currency: null } };
   }
 
   if (docType === "TRIP_SHEET") {
     const { rows } = await client.query(
-      "SELECT d.*, v.registration, e.full_name AS driver_name, COALESCE(dos.entity_id, v.entity_id, e.entity_id) AS doc_entity_id FROM fleet_dispatch d LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id LEFT JOIN employee e ON e.employee_id = d.driver_employee_id LEFT JOIN dossier dos ON dos.dossier_id = d.dossier_id WHERE d.fleet_dispatch_id = $1",
+      `SELECT d.*, v.registration, COALESCE(e.signatory_name, e.full_name) AS driver_name, COALESCE(dos.entity_id, v.entity_id, e.entity_id) AS doc_entity_id,
+              f.ref AS file_ref, c.name AS client_name, ${routeFrom("f")} AS route_from, ${routeTo("f")} AS route_to
+         FROM fleet_dispatch d
+         LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id
+         LEFT JOIN employee e ON e.employee_id = d.driver_employee_id
+         LEFT JOIN dossier dos ON dos.dossier_id = d.dossier_id
+         LEFT JOIN dossier_visible f ON f.dossier_id = d.dossier_id
+         LEFT JOIN client_master c ON c.client_id = f.client_id
+        WHERE d.fleet_dispatch_id = $1`,
       [recordId],
     );
     const d = rows[0];
     if (!d) return null;
-    const dist = d.odometer_out !== null && d.odometer_in !== null && d.odometer_out !== undefined && d.odometer_in !== undefined ? Number(d.odometer_in) - Number(d.odometer_out) : null;
-    return { entity_id: d.doc_entity_id || null, data: { number: String(d.fleet_dispatch_id).slice(0, 8), date: d.check_out_at || d.created_at, vehicle: d.registration || "—", driver: d.driver_name || "—", origin: "", destination: "", odometer_out: d.odometer_out, odometer_in: d.odometer_in, distance: dist, currency: null } };
+    const read = (v) => (v === null || v === undefined ? null : Number(v));
+    const [out, back] = [read(d.odometer_out), read(d.odometer_in)];
+    return {
+      entity_id: d.doc_entity_id || null,
+      data: {
+        number: idSlice(d.fleet_dispatch_id), date: d.check_out_at || d.created_at, returned_on: d.check_in_at,
+        vehicle: d.registration || "—", driver: d.driver_name || "—", client: d.client_name || null, file_ref: d.file_ref || null,
+        origin: d.route_from || null, destination: d.route_to || null,
+        odometer_out: out, odometer_in: back, distance: out === null || back === null ? null : back - out, currency: null,
+      },
+    };
   }
 
   if (docType === "PAYSLIP") {

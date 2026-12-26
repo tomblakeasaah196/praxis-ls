@@ -184,19 +184,19 @@ function facts(docType, d = {}, extras = {}) {
         fact("carrier", d.carrier), fact("arrival", d.eta, "date")];
       break;
     case "REGIE_ADVANCE":
-      out = [fact("holder", party), fact("issued", d.date, "date"), moneyFact("amount", d.amount, ccy), fact("purpose", d.purpose)];
+      out = [fact("holder", party), fact("file", d.dossier_ref), fact("issued", d.date, "date"), moneyFact("amount", d.amount, ccy), moneyFact("balance", d.left, ccy), fact("purpose", d.purpose)];
       break;
     case "SOP_DOCUMENT":
-      out = [fact("scope", d.scope), fact("version", d.version), fact("effective", d.effective_on, "date"), fact("review", d.review_on, "date")];
+      out = [fact("scope", d.scope, "enum"), fact("version", d.version), fact("effective", d.effective_on, "date"), fact("review", d.review_on, "date")];
       break;
     case "GRN":
-      out = [fact("supplier", d.supplier), fact("order", d.po_ref), fact("received", d.date, "date"), fact("quality", d.qa_status)];
+      out = [fact("supplier", d.supplier), fact("order", d.po_ref), fact("location", d.location), fact("received", d.date, "date"), fact("quality", d.qa_status, "enum")];
       break;
     case "GOODS_RECEIVED":
       out = [fact("supplier", d.supplier), fact("order", d.po_ref), fact("received", d.date, "date"), fact("received_by", d.received_by_name)];
       break;
     case "TRIP_SHEET":
-      out = [fact("vehicle", d.vehicle), fact("driver", d.driver), fact("issued", d.date, "date"), fact("distance", num(d.distance), "km")];
+      out = [fact("vehicle", d.vehicle), fact("driver", d.driver), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("distance", num(d.distance), "km")];
       break;
     case "WORK_ORDER":
       out = [fact("vehicle", d.vehicle), fact("issued", d.date, "date"), moneyFact("cost", d.cost, ccy)];
