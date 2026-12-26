@@ -60,9 +60,9 @@ export function EstimateFlag({ why }: { why?: Doubt[] }) {
 
 /* ── The card ─────────────────────────────────────────────────────────────── */
 
-function Headline({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) {
+function Headline({ label, value, note, bad, className }: { label: string; value: string; note?: string; bad?: boolean; className?: string }) {
   return (
-    <div className="rounded-lg border bg-card px-3.5 py-2.5">
+    <div className={cn("rounded-lg border bg-card px-3.5 py-2.5", className)}>
       <div className="text-micro text-muted-foreground">{label}</div>
       <div className={cn("num text-lg font-semibold leading-tight", bad ? "text-bad" : "text-foreground")}>{value}</div>
       {note && <div className="text-micro text-muted-foreground">{note}</div>}
@@ -102,8 +102,9 @@ export function ExtraChargeEstimate({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Headline
+          className="col-span-2 sm:col-span-1"
           label={tr("Free Until")}
           value={dateFmt(result.free_until)}
           note={result.free_until && result.boxes_in_port ? freeNote(result.free_until, result.today.on) : tr("All out of the port")}
@@ -113,10 +114,12 @@ export function ExtraChargeEstimate({
         <Headline label={tr("Each Extra Day")} value={money(result.today.per_day, cur)} note={tr("Before VAT")} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={tr("If They Leave the Port On")}>
-          <DateField value={tries.leave_on} onChange={set("leave_on")} />
-        </Field>
+      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+        <div className="col-span-2 sm:col-span-1">
+          <Field label={tr("If They Leave the Port On")}>
+            <DateField value={tries.leave_on} onChange={set("leave_on")} />
+          </Field>
+        </div>
         <Field
           label={tr("Empty Back After (Days)")}
           about={tr("How many days after leaving the port the empty container is returned. Detention is counted from it.")}
@@ -142,7 +145,7 @@ export function ExtraChargeEstimate({
           <THead>
             <TR>
               <TH>{tr("Charge")}</TH>
-              <TH className="text-right">{tr("Days Billed")}</TH>
+              <TH className="text-right whitespace-normal">{tr("Days Billed")}</TH>
               <TH className="hidden text-right sm:table-cell">{tr("Starts On")}</TH>
               <TH className="text-right">{tr("Amount")}</TH>
             </TR>
@@ -172,14 +175,14 @@ export function ExtraChargeEstimate({
                   <TD className="num hidden text-right text-muted-foreground sm:table-cell">
                     {c.starts_on ? dateFmt(c.starts_on) : c.code === "DETENTION" ? tr("After it leaves") : ""}
                   </TD>
-                  <TD className={cn("num text-right", c.amount === 0 && "text-muted-foreground")}>{money(c.amount, cur)}</TD>
+                  <TD className={cn("num whitespace-nowrap text-right", c.amount === 0 && "text-muted-foreground")}>{money(c.amount, cur)}</TD>
                 </TR>
                 {c.code === "STORAGE" && open === "storage" && (c.shares ?? []).map((s) => (
                   <TR key={s.name}>
                     <TD className="pl-8 text-muted-foreground">{tv("{{name}} share", { name: s.name })}</TD>
                     <TD />
                     <TD className="hidden sm:table-cell" />
-                    <TD className="num text-right text-muted-foreground">{money(s.amount, cur)}</TD>
+                    <TD className="num whitespace-nowrap text-right text-muted-foreground">{money(s.amount, cur)}</TD>
                   </TR>
                 ))}
               </React.Fragment>
@@ -188,7 +191,7 @@ export function ExtraChargeEstimate({
         </Table>
 
         <dl className="mt-3 ml-auto w-full space-y-1 text-sm sm:max-w-xs">
-          <Sum label={tr("Total before VAT")} value={money(result.total, cur)} strong />
+          <Sum label={tr("Total Before VAT")} value={money(result.total, cur)} strong />
           <Sum label={tv("VAT {{rate}}", { rate: percentFmt(result.vat_rate * 100) })} value={money(result.vat, cur)} />
           <Sum label={tr("Total with VAT")} value={money(result.total_with_vat, cur)} />
           {result.discount && (
@@ -228,7 +231,7 @@ export function ExtraChargeEstimate({
                       <TD className="num hidden text-right sm:table-cell">{dateFmt(b.arrived_on)}</TD>
                       <TD className="num text-right">{dateFmt(b.free_until)}</TD>
                       <TD className="num hidden text-right sm:table-cell">{b.left_on ? dateFmt(b.left_on) : tr("Still in port")}</TD>
-                      <TD className="num text-right">{money(b.total, cur)}</TD>
+                      <TD className="num whitespace-nowrap text-right">{money(b.total, cur)}</TD>
                     </TR>
                   ))}
                 </TBody>

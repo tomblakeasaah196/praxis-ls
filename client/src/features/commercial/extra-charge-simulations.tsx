@@ -76,7 +76,7 @@ export function ExtraChargeSimulationsPage() {
     { key: "saved", label: tr("Saved On"), className: "hidden lg:table-cell", render: (r) => <span className="num">{dateFmt(r.created_at)}</span> },
     {
       key: "total",
-      label: tr("Total before VAT"),
+      label: tr("Total Before VAT"),
       className: "text-right",
       render: (r) => <span className="num font-semibold">{money(r.total_ht, r.currency)}</span>,
     },
@@ -146,8 +146,8 @@ type Draft = {
   zone: string;
   arrived_on: string;
   rows: Row[];
-  free_port: string;
-  free_empty: string;
+  freePort: string;
+  freeEmpty: string;
   tries: TryDraft;
 };
 
@@ -167,8 +167,8 @@ function draftOf(rates: Rates | null, asked: Question | null): Draft {
       zone: asked.zone ?? "",
       arrived_on: asked.arrived_on,
       rows: asked.containers.map((c, i) => ({ id: i, type: c.container_type_ref_id, qty: String(c.qty) })),
-      free_port: text(asked.free_port_days),
-      free_empty: text(asked.free_empty_days),
+      freePort: text(asked.free_port_days),
+      freeEmpty: text(asked.free_empty_days),
       tries: { leave_on: asked.leave_on ?? "", return_days: text(asked.return_days), discount_percent: text(asked.discount_percent) },
     };
   }
@@ -177,7 +177,7 @@ function draftOf(rates: Rates | null, asked: Question | null): Draft {
   const portId = port?.port_place_id ?? "";
   return {
     dossier_id: "", rate_provider_id: "", port_place_id: portId, zone: zonesOf(rates, portId)[0]?.zone_code ?? "",
-    arrived_on: "", rows: [blankRow(0)], free_port: "", free_empty: "", tries: NOTHING_TRIED,
+    arrived_on: "", rows: [blankRow(0)], freePort: "", freeEmpty: "", tries: NOTHING_TRIED,
   };
 }
 
@@ -190,8 +190,8 @@ const questionOf = (d: Draft) =>
     zone: d.zone || null,
     arrived_on: d.arrived_on,
     containers: d.rows.filter((r) => r.type).map((r) => ({ container_type_ref_id: r.type, qty: numberIn(r.qty, 1000) ?? 0 })),
-    free_port_days: daysIn(d.free_port),
-    free_empty_days: daysIn(d.free_empty),
+    free_port_days: daysIn(d.freePort),
+    free_empty_days: daysIn(d.freeEmpty),
     ...triesOf(d.tries),
   });
 
@@ -265,8 +265,8 @@ function SimulationWindow({
         zone: known?.zone ?? d.zone,
         arrived_on: file.arrived_on ?? d.arrived_on,
         rows: qty.size ? [...qty].map(([type, n]) => ({ id: (nextId.current += 1), type, qty: String(n) })) : d.rows,
-        free_port: text(known?.free_time.agreed_port),
-        free_empty: text(known?.free_time.agreed_empty),
+        freePort: text(known?.free_time.agreed_port),
+        freeEmpty: text(known?.free_time.agreed_empty),
       }));
     } catch (e) {
       setProblem(errMsg(e));
@@ -368,6 +368,7 @@ function SimulationWindow({
                     options={options}
                   />
                 </div>
+                {/* @access:open a line of the question being asked: nothing is saved until Save, which asks. */}
                 {draft.rows.length > 1 && (
                   <Button variant="ghost" size="sm" aria-label={tv("Remove line {{n}}", { n: i + 1 })} onClick={() => change({ rows: draft.rows.filter((x) => x.id !== r.id) })}>
                     {tr("Remove")}
@@ -375,15 +376,16 @@ function SimulationWindow({
                 )}
               </div>
             ))}
+            {/* @access:open as above */}
             <Button variant="outline" size="sm" onClick={() => change({ rows: [...draft.rows, blankRow((nextId.current += 1))] })}>{tr("Add a Container")}</Button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 items-end gap-3">
             <Field label={tr("Free Days at the Port")} about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")} aboutLabel={tr("About the free days")}>
-              <Input inputMode="numeric" className="num" value={draft.free_port} placeholder={text(standard?.port)} onChange={(e) => change({ free_port: e.target.value })} />
+              <Input inputMode="numeric" className="num" value={draft.freePort} placeholder={text(standard?.port)} onChange={(e) => change({ freePort: e.target.value })} />
             </Field>
             <Field label={tr("Days to Return Empty")}>
-              <Input inputMode="numeric" className="num" value={draft.free_empty} placeholder={text(standard?.empty)} onChange={(e) => change({ free_empty: e.target.value })} />
+              <Input inputMode="numeric" className="num" value={draft.freeEmpty} placeholder={text(standard?.empty)} onChange={(e) => change({ freeEmpty: e.target.value })} />
             </Field>
           </div>
         </div>

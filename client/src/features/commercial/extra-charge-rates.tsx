@@ -21,6 +21,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Dialog } from "@/components/ui/dialog";
 import { Form, FormError, FormField } from "@/components/ui/form";
 import { FormButtons } from "@/components/ui/form-buttons";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
@@ -189,7 +190,7 @@ function Origin<T extends FieldValues>({ form, row }: { form: UseFormReturn<T>; 
       </FormField>
       {row.source_url && (
         <a className="text-sm text-primary-ink underline underline-offset-4" href={row.source_url} target="_blank" rel="noreferrer">
-          {tr("Open the official page")}
+          {tr("Open that page")}
         </a>
       )}
       <Checkbox
@@ -413,7 +414,10 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
         <fieldset disabled={readOnly} className="space-y-6">
           <Provenance row={row} />
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold">{tr("Storage per Day")}</h3>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+              {tr("Storage per Day")}
+              <InfoHint label={tr("About the storage")}>{tr("Days are counted from the day after unloading, the free days included.")}</InfoHint>
+            </h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <CurrencyField form={form} />
               <FormField form={form} name="body.storage.free_days" label={tr("Free Days")} required>

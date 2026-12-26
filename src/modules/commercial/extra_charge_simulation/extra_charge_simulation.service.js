@@ -84,11 +84,11 @@ async function portCard(client, { port, on }) {
 /** A line's prices in the port's currency, so that one total can be given. */
 async function inCurrency(client, body, currency) {
   if (body.currency === currency) return body;
-  const rates = await currencySvc.rateMap(client, { extra: [body.currency, currency] });
-  if (!rates[body.currency] || !rates[currency]) {
+  const fx = await currencySvc.rateMap(client, { extra: [body.currency, currency] });
+  if (!fx[body.currency] || !fx[currency]) {
     throw new AppError("NO_RATE", `There is no exchange rate between ${body.currency} and ${currency}. Add it in Master Data, Currencies.`, 422);
   }
-  const by = rates[body.currency] / rates[currency];
+  const by = fx[body.currency] / fx[currency];
   const prices = {};
   for (const [kind, sizes] of Object.entries(body.prices)) {
     prices[kind] = {};
@@ -292,9 +292,9 @@ function rowFor(body, result) {
 /** A saved row as every caller gets it. One saved before version 2 has only its totals. */
 function read(row) {
   if (!row) return null;
-  const { computed_charges: stored, rates_snapshot: rates, ...rest } = row;
+  const { computed_charges: stored, rates_snapshot: used, ...rest } = row;
   const whole = stored && stored.version === 2;
-  return { ...rest, asked: whole ? stored.asked : null, result: whole ? { ...stored.result, rates_used: rates } : null };
+  return { ...rest, asked: whole ? stored.asked : null, result: whole ? { ...stored.result, rates_used: used } : null };
 }
 
 async function create(client, body, actor = {}) {

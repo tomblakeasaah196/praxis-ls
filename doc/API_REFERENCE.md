@@ -1179,10 +1179,11 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/extra-charge-simulations/` | — |
 | GET | `/api/tenant/extra-charge-simulations/:id` | — |
 | PATCH | `/api/tenant/extra-charge-simulations/:id` | — |
-| GET | `/api/tenant/extra-charge-simulations/prefill/:dossierId` | — |
+| POST | `/api/tenant/extra-charge-simulations/file/:dossierId` | — |
 | POST | `/api/tenant/extra-charge-simulations/preview` | — |
 | GET | `/api/tenant/extra-charge-simulations/rates` | — |
-| PUT | `/api/tenant/extra-charge-simulations/rates` | — |
+| PUT | `/api/tenant/extra-charge-simulations/rates/line` | — |
+| PUT | `/api/tenant/extra-charge-simulations/rates/port` | — |
 
 ### `tenant/field-visibility`
 

@@ -152,6 +152,10 @@ const compute = z.object({
   ...tries,
 });
 
+/** Which file, and which saved simulation: the ids in an address. */
+const ofFile = z.object({ dossierId: id });
+const ofSimulation = z.object({ id });
+
 // Named exports: see common.js.
 exports.KINDS = KINDS;
 exports.SIZES = SIZES;
@@ -164,3 +168,5 @@ exports.saveLine = saveLine;
 exports.savePort = savePort;
 exports.tryOnFile = tryOnFile;
 exports.compute = compute;
+exports.ofFile = ofFile;
+exports.ofSimulation = ofSimulation;

@@ -1,5 +1,4 @@
 "use strict";
-const { z } = require("zod");
 const { extraCharge } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
@@ -9,8 +8,8 @@ const schemas = {
   tryOnFile: extraCharge.tryOnFile,
   saveLine: extraCharge.saveLine,
   savePort: extraCharge.savePort,
-  dossierParam: z.object({ dossierId: z.string().guid() }),
-  idParam: z.object({ id: z.string().guid() }),
+  dossierParam: extraCharge.ofFile,
+  idParam: extraCharge.ofSimulation,
 };
 
 const mw = (k, from = "body") => (req, _res, next) => {
