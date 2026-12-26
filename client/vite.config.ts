@@ -203,8 +203,9 @@ export default defineConfig({
         // to 3.23 MB, over 3 MiB, so the same reasoning moved it to 4 MiB.
         // 24/12/2026: the build leaves out the English half's repeats, which
         // took about 900 kB off it (config/dictionary-size.ts).
-        // 26/12/2026: the French written since brought it back to within 3 kB
-        // of 4 MiB, so the next text of anybody's would fail the build: 5 MiB.
+        // 26/12/2026: main stood 3 kB under 4 MiB, so the next translated
+        // sentence of any branch would have stopped every deploy. 5 MiB until
+        // French is loaded on demand.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Fonts are cached on first use instead. A family is written to the
         // cache the first time text is actually rendered in it, so the offline
