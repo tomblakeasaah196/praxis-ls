@@ -1635,6 +1635,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/mail/threads/:id/certified-copies` | — |
 | POST | `/api/tenant/mail/threads/:id/certified-copies` | — |
 | GET | `/api/tenant/mail/threads/:id/certified-copies/:copyId/download` | — |
+| POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/retry` | — |
 | POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/withdraw` | — |
 | POST | `/api/tenant/mail/threads/:id/claim` | — |
 | POST | `/api/tenant/mail/threads/:id/convert` | — |
