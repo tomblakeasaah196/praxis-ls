@@ -14,8 +14,8 @@
  */
 const text = (html) => html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/[\s\u00a0\u202f]+/g, " ").trim();
 const figure = (s) => (/\d/.test(s) ? Number(s.replace(/[^\d,.-]/g, "").replace(",", ".")) : null);
-const rowsOf = (table) => [...table.matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/g)].map(([, attr, inner]) => ({
-  attr, cells: [...inner.matchAll(/<t[hd]([^>]*)>([\s\S]*?)<\/t[hd]>/g)].map(([, a, c]) => ({ wide: /colspan/.test(a), text: text(c) })),
+const rowsOf = (table) => [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, inner]) => ({
+  cells: [...inner.matchAll(/<t[hd]([^>]*)>([\s\S]*?)<\/t[hd]>/g)].map(([, a, c]) => ({ wide: /colspan/.test(a), text: text(c) })),
 }));
 
 /** The rows of every price table on the page: a long costing repeats its heading. */
@@ -39,18 +39,11 @@ function priceRows(html) {
 const sums = (html) => [...html.matchAll(/<div class="s-sum"[^>]*>([\s\S]*?)(?=<div class="(?:s-sum|blk|grow|strip|sfoot|pair)"|$)/g)].map((m) => m[1]);
 
 /** What stands under the rows, in order, `grand` on a total. */
-function under(html) {
-  const table = /<table class="(?:totals|cst-tot)">([\s\S]*?)<\/table>/.exec(html);
-  if (table) {
-    // "of which" says again a part of the row above it.
-    return rowsOf(table[1]).filter((r) => !/"sub"/.test(r.attr)).map((r) => ({ words: r.cells[0].text, amount: figure(r.cells[1].text), grand: /"(grand|g)"/.test(r.attr) }));
-  }
-  return sums(html).flatMap((block) => {
-    const net = block.indexOf('class="net"');
-    return [...block.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)]
-      .map((m) => ({ words: text(m[1]), amount: figure(text(m[2])), grand: m.index > net }));
-  });
-}
+const under = (html) => sums(html).flatMap((block) => {
+  const net = block.indexOf('class="net"');
+  return [...block.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)]
+    .map((m) => ({ words: text(m[1]), amount: figure(text(m[2])), grand: m.index > net }));
+});
 
 function readPaper(html) {
   const list = under(html);

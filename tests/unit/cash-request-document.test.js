@@ -49,6 +49,7 @@
 
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
+const { PERSON } = require("../../src/services/documents/templates/sample-records");
 const canonical = require("../../src/services/signatures/canonical");
 const rules = require("../../src/modules/costing/cash_request/cash_request.rules");
 const service = require("../../src/modules/costing/cash_request/cash_request.service");
@@ -226,12 +227,12 @@ describe("the voucher shows the budget it draws on", () => {
 
 describe("the legacy's requisitioner grid, kept", () => {
   test("name, matricule, department and job title", () => {
-    expect(boxes(voucher())[0]).toEqual({ label: "Requested By", value: "Prénom Nom", sub: "EMP-137 · Chef de quai · Opérations" });
+    expect(boxes(voucher())[0]).toEqual({ label: "Requested By", value: PERSON, sub: "EMP-137 · Chef de quai · Opérations" });
   });
 
   test("the name is printed once, not twice", () => {
     // Once among the facts; the box they sign in is the only other place.
-    const said = boxes(voucher()).filter((b) => b.value.includes("Prénom Nom"));
+    const said = boxes(voucher()).filter((b) => b.value.includes(PERSON));
     expect(said.map((b) => b.label)).toEqual(["Requested By"]);
   });
 
