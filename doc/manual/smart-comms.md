@@ -445,7 +445,7 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Compose** | Writes a new email ([Write an Email](#sc-mail-compose)) |
 | **Search mail** | Finds mail by words, a sender or a subject, such as `from:maersk has:attachment demurrage`. A client's name, a request, quotation or file number, or a container number finds the mail about it too |
 | **Mailbox** | Which mailbox you are reading: your own, or a team mailbox such as operations@ |
-| The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. **Outbox** holds what is on its way out |
+| The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. **Outbox** holds what is on its way out, and what could not leave, with the reason. An email whose attached file cannot be found stays there and is not sent without it |
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
 | **Filter** | Shows **All Mail**, or only **Unread**, **Flagged**, **Mentioned** (somebody wrote your name with an @, in the email or in a note) or **With Attachments** |
 | **Arrange By** | Puts the whole folder in order by **Date**, **From**, **To**, **Subject** or **Attachments**. Each folder keeps the order you gave it. Arranged by a name or a subject, press a letter to go to it |
