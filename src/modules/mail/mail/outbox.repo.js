@@ -227,7 +227,7 @@ const enqueue = (client, q = {}) =>
     `WITH closed AS (
        UPDATE email_send_queue SET status = 'CANCELLED', error_code = '${SUPERSEDED}', updated_at = now()
         WHERE email_draft_id = $3 AND user_id IS NOT DISTINCT FROM $2
-          AND status = 'FAILED' AND idempotency_key IS DISTINCT FROM $7)
+          AND status = 'FAILED' AND ($7::text IS NULL OR idempotency_key IS DISTINCT FROM $7::text))
      INSERT INTO email_send_queue
        (email_connection_id, user_id, email_draft_id, email_thread_id, payload, status,
         release_at, idempotency_key)
@@ -244,13 +244,14 @@ const enqueue = (client, q = {}) =>
 /**
  * The send of this draft that has not left yet, if there is one.
  *
- * A replay of the same Send carries the same key and is not another send.
+ * A replay of the same Send carries the same key and is not another send. A send
+ * with no key cannot be a replay, so any waiting one counts.
  */
 const waitingForDraft = (client, draftId, idempotencyKey = null) =>
   client.query(
     `SELECT email_send_queue_id, status FROM email_send_queue
       WHERE email_draft_id = $1 AND status IN ('HELD','QUEUED','SENDING')
-        AND idempotency_key IS DISTINCT FROM $2
+        AND ($2::text IS NULL OR idempotency_key IS DISTINCT FROM $2::text)
       LIMIT 1`,
     [draftId, idempotencyKey],
   ).then((r) => r.rows[0] || null);
