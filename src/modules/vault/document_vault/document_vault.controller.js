@@ -2,6 +2,7 @@
 
 const path = require("path");
 const service = require("./document_vault.service");
+const repo = require("./document_vault.repo");
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const preview = require("./document_vault.preview");
@@ -338,12 +339,8 @@ module.exports = {
       // that is every pre-0669 caller.
       let docType = b.doc_type || inherited.docType || null;
       if (b.doc_type_ref_id) {
-        const { rows } = await c.query(
-          "SELECT code FROM dictionary_ref WHERE ref_id = $1 AND kind = 'DOCUMENT_TYPE'",
-          [b.doc_type_ref_id],
-        );
-        if (!rows[0]) throw new AppError("UNKNOWN_DOC_TYPE", "That document type is not in the registry", 422);
-        docType = rows[0].code;
+        docType = await repo.documentTypeCode(c, b.doc_type_ref_id);
+        if (!docType) throw new AppError("UNKNOWN_DOC_TYPE", "That document type is not in the registry", 422);
       }
       // One call for both transports: multipart lands on req.file, the legacy
       // base64 body on req.body.data_url. See shared/http/upload.middleware.
