@@ -9281,6 +9281,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/client-applications/:id/emails": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/client-applications/:id/reject": {
       "auth": true,
       "rbac": true,
@@ -11850,6 +11856,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/portals/access": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/portals/access/:id/auditor": {
       "auth": true,
       "rbac": true,
       "validated": false,
