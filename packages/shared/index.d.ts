@@ -875,6 +875,70 @@ export declare namespace fileContainers {
   ): { code: "TOO_MANY_UNITS" | "DUPLICATE_CONTAINER"; message: string; line: number; unit?: number; field: "qty" | "container_no" }[];
 }
 
+/** Extra charges on a sea import (MOD-28). See schemas/extra-charge.js. */
+export declare namespace extraCharge {
+  type Kind = "DRY" | "SPECIAL" | "REEFER";
+  type Size = "20" | "40" | "45";
+  type PortSize = "20" | "40";
+  type Charge = "DEMURRAGE" | "STORAGE" | "YARD" | "PLUGGING" | "DETENTION";
+  const KINDS: readonly Kind[];
+  const SIZES: readonly Size[];
+  const PORT_SIZES: readonly PortSize[];
+  const CHARGES: readonly Charge[];
+  /** The two a shipping line bills, and so the two a discount touches. */
+  const LINE_CHARGES: readonly Charge[];
+
+  type LinePrice = { first: number; then: number; empty: number };
+  type LineBody = {
+    currency: string;
+    first_days: number;
+    prices: Record<Kind, Record<Size, LinePrice>>;
+    free: { zone: string; port: Record<Kind, number>; empty: Record<Kind, number>; first_days?: number | null }[];
+  };
+  type PortPrice = Record<PortSize, number>;
+  type PortBody = {
+    currency: string;
+    storage: {
+      free_days: number;
+      working_days: boolean;
+      bands: { to: number | null; local: PortPrice; transit: PortPrice }[];
+      shares: { name: string; percent: number }[];
+      transit_zones: string[];
+    };
+    yard: { after_days: number; amount: PortPrice };
+    plugging: { per_day: PortPrice };
+  };
+  type Origin = {
+    effective_from: string;
+    is_estimate?: boolean;
+    source_name?: string | null;
+    source_url?: string | null;
+  };
+  /** What can be tried without changing anything. */
+  type Tries = { leave_on?: string | null; return_days?: number | null; discount_percent?: number | null };
+  type Question = Tries & {
+    dossier_id?: string | null;
+    rate_provider_id?: string | null;
+    port_place_id: string;
+    zone?: string | null;
+    arrived_on: string;
+    containers: { container_type_ref_id: string; qty: number }[];
+    free_port_days?: number | null;
+    free_empty_days?: number | null;
+  };
+
+  const lineBody: z.ZodType<LineBody, unknown>;
+  const portBody: z.ZodType<PortBody, unknown>;
+  /** PUT /extra-charge-simulations/rates/line */
+  const saveLine: z.ZodType<Origin & { rate_provider_id: string; country: string; body: LineBody }, unknown>;
+  /** PUT /extra-charge-simulations/rates/port */
+  const savePort: z.ZodType<Origin & { port_place_id: string; body: PortBody }, unknown>;
+  /** POST /extra-charge-simulations/file/:dossierId */
+  const tryOnFile: z.ZodType<Tries, unknown>;
+  /** POST /extra-charge-simulations and /preview */
+  const compute: z.ZodType<Question, unknown>;
+}
+
 export declare namespace marks {
   /** Family → legacy's type code (DRY→DC, REEFER→RF, …). */
   const FAMILY_TOKEN: Readonly<Record<string, string>>;
@@ -1982,7 +2046,7 @@ export declare namespace workspaceTask {
  */
 export type ClientApplicationLanguage = "en" | "fr" | "de";
 export type ClientApplicationStatus = "AWAITING_SIGNATURE" | "SUBMITTED" | "RETURNED" | "APPROVED" | "REJECTED";
-export type ClientApplicationDocumentKind = "REGISTER_EXTRACT" | "REPRESENTATIVE_ID" | "POWER_OF_ATTORNEY" | "SEPA_MANDATE" | "OTHER";
+export type ClientApplicationDocumentKind = "REGISTER_EXTRACT" | "REPRESENTATIVE_ID" | "TAX_COMPLIANCE" | "POWER_OF_ATTORNEY" | "SEPA_MANDATE" | "OTHER";
 export type ClientApplicationPaymentMethod = "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
 export type ClientApplicationLangText = { en?: string; fr?: string; de?: string };
 export type ClientApplicationRule = {
@@ -2014,7 +2078,7 @@ export type AccountOpeningItem = {
   required?: boolean;
   label?: ClientApplicationLangText;
   hint?: ClientApplicationLangText;
-  /** ISO codes, or OHADA, CEMAC, EU. Empty: everybody. */
+  /** ISO codes, or OHADA, CEMAC, EU. Empty: everybody. Left out: the standard form's own (the ACF is Cameroon's). */
   countries?: string[];
   names?: { countries: string[]; label: ClientApplicationLangText }[];
 };
@@ -2080,8 +2144,14 @@ export declare namespace clientApplication {
     const MAX_OPTIONS: number;
     const COUNTRY_GROUPS: Readonly<Record<"OHADA" | "CEMAC" | "EU", ReadonlyArray<string>>>;
     const FIELDS: ReadonlyArray<{ key: string; step: AccountOpeningStep; locked?: boolean; always?: boolean; required?: boolean | "COUNTRY"; label: Required<ClientApplicationLangText> }>;
-    const DOCUMENTS: ReadonlyArray<{ key: string; type: string; required: boolean; multiple?: boolean; when?: "OTHER_SIGNATORY"; label: Required<ClientApplicationLangText>; hint: Required<ClientApplicationLangText>; names?: { countries: string[]; label: Required<ClientApplicationLangText> }[] }>;
+    const DOCUMENTS: ReadonlyArray<{ key: string; type: string; required: boolean; multiple?: boolean; when?: "OTHER_SIGNATORY"; countries?: string[]; label: Required<ClientApplicationLangText>; hint: Required<ClientApplicationLangText>; names?: { countries: string[]; label: Required<ClientApplicationLangText> }[] }>;
     const KNOWN_DOCUMENTS: Readonly<Record<string, { label: Required<ClientApplicationLangText>; hint?: Required<ClientApplicationLangText>; countries?: string[] }>>;
+    /** The papers a company listed, with the standard ones it says nothing about in their place. */
+    function withStandard(listed: ReadonlyArray<AccountOpeningDocumentLayout> | null | undefined): AccountOpeningDocumentLayout[];
+    /** The entry of the shipped document list a paper of the form is, by its key or by its name. */
+    function paperType(d: AccountOpeningDocumentLayout): string | null;
+    /** The entry of the shipped document list a name is another name of: "Attestation de conformité fiscale" is FISCAL_COMPLIANCE. */
+    function paperOf(name: string | null | undefined): string | null;
     function inCountries(list: ReadonlyArray<string> | null | undefined, code: string): boolean;
     function text(v: unknown): ClientApplicationLangText | null;
     function say(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;

@@ -103,6 +103,11 @@ const WORDS = {
     "Copie de la pièce d'identité du représentant légal",
     "Ausweiskopie der gesetzlichen Vertretung",
   ),
+  TAX_COMPLIANCE: L(
+    "Tax compliance certificate (ACF), still valid",
+    "Attestation de conformité fiscale (ACF) en cours de validité",
+    "Steuerliche Unbedenklichkeitsbescheinigung (ACF), noch gültig",
+  ),
   POWER_OF_ATTORNEY: L(
     "Power of attorney (if the signatory is not the legal representative)",
     "Justificatif de délégation de pouvoir (si signataire ≠ dirigeant)",

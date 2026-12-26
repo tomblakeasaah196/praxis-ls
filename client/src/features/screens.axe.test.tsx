@@ -44,6 +44,7 @@ import {
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { asked as extraChargeAsked, estimate as extraChargeEstimate, rates as extraChargeRates } from "@/test/extra-charges";
 import { InvoicesPage } from "./finance/invoices";
 import { ChartOfAccountsPage } from "./finance/chart-of-accounts";
 import { JournalsPage } from "./finance/journals";
@@ -1149,18 +1150,14 @@ const AREAS: Area[] = [
         render: () => <ExtraChargeSimulationsPage />,
         routes: {
           "/extra-charge-simulations": [
-            { simulation_id: "es1", name: "Demurrage" },
+            {
+              extra_charge_simulation_id: "es1", dossier_id: null, dossier_ref: null, shipping_line: "Maersk",
+              gate_out: "2026-12-31", total_ht: "1273456", total_amount: "1518596", currency: "XAF",
+              created_at: "2026-12-26T10:00:00Z", asked: extraChargeAsked, result: extraChargeEstimate,
+            },
           ],
+          "/extra-charge-simulations/rates": extraChargeRates,
         },
-        // The reason required by `rendersRows`: this screen is a WORKBENCH
-        // beside a history list, and only the history is fetched. The
-        // calculator half cannot compute anything until a person types a
-        // container list, an ATA and a gate-out date, so with a fixture alone
-        // it correctly sits in its "Enter the file" EmptyState while the saved
-        // list below it renders the fixture's row. That is the documented
-        // "empty panel beside a populated list" case, not a fixture that
-        // missed the screen -- the route key here is the one the screen calls.
-        rendersRows: false,
       },
     ],
   },

@@ -34,19 +34,32 @@ export type Draft = {
 
 export const standardDocument = (key: string): StandardDocument | undefined => standard.DOCUMENTS.find((d) => d.key === key);
 
+/** The papers with every standard one in its place, those of some countries only saying which. */
+const allPapers = (documents: AccountOpeningDocumentLayout[]) =>
+  standard.withStandard(documents).map((d) => {
+    const only = standardDocument(d.key)?.countries;
+    return only && !d.countries ? { ...d, countries: [...only] } : d;
+  });
+
 export function draftOf(layout: AccountOpeningLayout): Draft {
-  const listed = layout.documents || [];
-  const seen = new Set(listed.map((d) => d.key));
   return {
     fields: { ...(layout.fields || {}) },
-    documents: [...listed, ...standard.DOCUMENTS.filter((d) => !seen.has(d.key)).map((d) => ({ key: d.key }))],
+    documents: allPapers(layout.documents || []),
     questions: [...(layout.questions || [])],
     payment_methods: layout.payment_methods || null,
   };
 }
 
+/**
+ * A paper of the company's own taken off the form. If it was a standard one
+ * under another name, the standard one is asked again, and is on the list at once.
+ */
+export const withoutPaper = (draft: Draft, key: string): Draft => ({ ...draft, documents: allPapers(draft.documents.filter((d) => d.key !== key)) });
+
+const sameCountries = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((c) => b.includes(c));
+
 /** Only what says something: no empty name, and nothing equal to the standard form. */
-function tidy(it: AccountOpeningItem, std: { required?: boolean | "COUNTRY"; label?: LangText }): AccountOpeningItem {
+function tidy(it: AccountOpeningItem, std: { required?: boolean | "COUNTRY"; label?: LangText; countries?: string[] }): AccountOpeningItem {
   const out: AccountOpeningItem = {};
   const label = standard.text(Object.fromEntries(standard.LANGS.map((l) => [l, it.label?.[l]?.trim() === std.label?.[l] ? "" : it.label?.[l]])));
   const hint = standard.text(it.hint);
@@ -55,7 +68,8 @@ function tidy(it: AccountOpeningItem, std: { required?: boolean | "COUNTRY"; lab
   if (typeof it.required === "boolean" && it.required !== std.required) out.required = it.required;
   if (label) out.label = label;
   if (hint) out.hint = hint;
-  if (it.countries?.length) out.countries = it.countries;
+  // Every country is worth saying only of a line the standard form limits to some.
+  if (it.countries && !sameCountries(it.countries, std.countries || [])) out.countries = it.countries;
   if (names.length) out.names = names;
   return out;
 }
@@ -139,9 +153,9 @@ export function documentFrom(type: DocumentType | null, lang: FormLanguage): Acc
 
 /** The entries of the document list the form does not ask for yet, those a client needs first. */
 export function notOnForm(draft: Draft, types: DocumentType[]): DocumentType[] {
-  const covered = new Set(draft.documents.map((d) => standardDocument(d.key)?.type).filter(Boolean));
+  const covered = new Set(draft.documents.map((d) => standard.paperType(d)).filter(Boolean));
   const used = new Set(draft.documents.map((d) => d.type_id).filter(Boolean));
-  return types.filter((t) => !covered.has(t.code) && !used.has(t.document_type_id));
+  return types.filter((t) => !covered.has(t.code) && !covered.has(standard.paperOf(t.name)) && !used.has(t.document_type_id));
 }
 
 /** Which line a problem the shared rules found is on: a field's key, a paper's, or a question's id. */

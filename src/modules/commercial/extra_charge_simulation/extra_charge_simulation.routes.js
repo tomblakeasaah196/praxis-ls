@@ -1,32 +1,27 @@
-/** Extra-charge / demurrage simulator (MOD-28) — rapid quote, no GL. */
+/** Extra charges on a sea import (MOD-28): an estimate, with no accounting. */
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const controller = require("./extra_charge_simulation.controller");
 const validator = require("./extra_charge_simulation.validator");
 
 const MODULE = "MOD-28";
+const FILES = "MOD-29";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
-// Before /:id — "rates" is not a uuid, but the router does not know that.
+// The static paths come before /:id: the router cannot tell "rates" from an id.
 router.get("/rates", requirePermission(MODULE, "view"), controller.rates);
-// §3.2 — the persisted Rate Configuration, saved FROM the simulator screen.
-// Placement is the legacy's (one click from the calculation, recalculating
-// live); persistence is not (its save was alert("Saved locally!") and a lost
-// edit). Gated on the tenant-settings module: the pricer VIEWS the tariff
-// (GET above, MOD-28 view); changing a business rule every simulation uses is
-// a settings edit (MOD-70), whoever's screen the button sits on.
-router.put("/rates", requirePermission("MOD-70", "edit"), validator.saveRates, controller.saveRates);
-// §3.2 — prefill from the file: containers, ATA, shipping line.
-router.get("/prefill/:dossierId", requirePermission(MODULE, "view"), validator.dossierParam, controller.prefill);
-router.get("/:id", requirePermission(MODULE, "view"), controller.get);
+// Who changes a rate is whoever a company gives Approve to on this module (owner,
+// 26/12/2026). The change counts at once, and the version before is kept.
+router.put("/rates/line", requirePermission(MODULE, "approve"), validator.saveLine, controller.saveLineRates);
+router.put("/rates/port", requirePermission(MODULE, "approve"), validator.savePort, controller.savePortRates);
+// The charges of a file are part of the file: whoever opens it reads them.
+router.post("/file/:dossierId", requireAnyPermission([[FILES, "view"], [MODULE, "view"]]), validator.dossierParam, validator.tryOnFile, controller.estimateFile);
 router.post("/preview", requirePermission(MODULE, "view"), validator.compute, controller.preview);
+router.get("/:id", requirePermission(MODULE, "view"), validator.idParam, controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.compute, controller.create);
-// §2.4a — a saved simulation had no edit path, so the screen's only forward
-// action was "Re-apply to workbench": re-seed the form and save a SECOND row.
-// Same inputs as create; the row and its computed result are replaced together.
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.idParam, validator.compute, controller.update);
 
 module.exports = { basePath: "/extra-charge-simulations", feature: null, router };
