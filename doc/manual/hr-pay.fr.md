@@ -78,6 +78,7 @@ Vous ne saisissez aucun montant dans une paie. Elle les lit dans le reste de Pra
 | Le congé sans solde | Les demandes approuvées, jours à venir compris. Il est retiré en jours ouvrables, le même mois |
 | Les retards et les absences | [Les présences](#time-charge), seulement si votre entreprise les retient |
 | Les primes | [Les évaluations](#hr-appraisal-reward) |
+| La prime d'assiduité | [Les présences](#time-bonus), seulement pour les noms confirmés par les RH |
 | Les avances, les prêts et les autres retenues | L'onglet [Retenues](#pay-deductions) |
 | La CNPS et les impôts | Les taux en vigueur ce mois-là |
 

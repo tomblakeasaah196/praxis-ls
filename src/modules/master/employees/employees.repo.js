@@ -467,17 +467,33 @@ const archiveDocument = (client, id) =>
 
 /* ── Standing pay lines (12765) ─────────────────────────────────────────────*/
 
+/** Is this company's payroll of a month validated, so nothing more goes on it? */
+async function payrollDone(client, entityId, month) {
+  if (!entityId) return false;
+  const { rows } = await client.query(
+    "SELECT 1 FROM payroll_run WHERE entity_id = $1 AND period_code = $2 AND status IN ('VALIDATED','DISBURSED') LIMIT 1",
+    [entityId, month],
+  );
+  return !!rows[0];
+}
+
 /**
  * Live allowances. `on` defaults to today, so the ordinary read is "what is this
  * person entitled to now" — the figure a contract prints and payroll adds. Pass
  * a date to ask the same question about a month that has already been paid.
+ *
+ * An allowance for one month is listed from the day it is added until the month
+ * after its own: one for next month has to be seen, and taken off if it is a
+ * mistake, before the payroll that pays it.
  */
 async function listAllowances(client, employeeId, { on = null } = {}) {
   const { rows } = await client.query(
     `SELECT * FROM employee_allowance
       WHERE employee_id = $1
-        AND (effective_on IS NULL OR effective_on <= COALESCE($2::date, CURRENT_DATE))
-        AND (ends_on      IS NULL OR ends_on      >= COALESCE($2::date, CURRENT_DATE))
+        AND CASE WHEN periodicity = 'ONE_OFF'
+                 THEN effective_on IS NULL OR effective_on >= date_trunc('month', COALESCE($2::date, CURRENT_DATE)) - interval '1 month'
+                 ELSE (effective_on IS NULL OR effective_on <= COALESCE($2::date, CURRENT_DATE))
+                  AND (ends_on      IS NULL OR ends_on      >= COALESCE($2::date, CURRENT_DATE)) END
       ORDER BY kind ASC, label ASC`,
     [employeeId, on],
   );
@@ -613,6 +629,6 @@ module.exports = {
   allocateStaffNo, staffNoPrefix,
   documentTypes, documentTypeByCode, listDocuments, insertDocument, getDocument, getDocumentWithType, loginsOf,
   updateDocument, archiveDocument,
-  listAllowances, listAllAllowances, insertAllowance, getAllowance, updateAllowance, deleteAllowance,
+  payrollDone, listAllowances, listAllAllowances, insertAllowance, getAllowance, updateAllowance, deleteAllowance,
   accountsFor,
 };
