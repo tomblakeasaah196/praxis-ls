@@ -14423,6 +14423,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/smartcomm/calls/screen": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/smartcomm/channels/:id/draft": {
       "auth": true,
       "rbac": true,

@@ -3083,6 +3083,12 @@ premium, WhatsApp-grade finish. Branch `claude/message-ui-redesign-gzxylv`
     ring's consent line and Settings → Calls → "How calls are processed" read
     it. New `doc/CALLS_DATA_PROCESSING.md` is the sub-processor annex the
     tenant DPA cites. `smartcomm-call-routes.test.js`, `calls-page.test.tsx`.
+    - Changed 26/12/2026 (owner): the call says "Recorded", with what that means
+      behind an ⓘ, and names no company. The names are for a settings
+      administrator, in Settings → Calls; the server withholds them from
+      everyone else. The same change brought the two call screens, Route and
+      Portrait, chosen for the whole company there (`comms.call_screen`, always
+      read and saved on LIVE through `PUT /smartcomm/calls/screen`).
   - G3: `transcript_retention_days` (30–3650, absent = keep) and the daily
     record sweep deletes transcripts, live notes and unsent drafts past it;
     `POST /smartcomm/calls/erase-user` (MOD-70 edit) erases one person's call

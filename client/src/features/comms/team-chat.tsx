@@ -1564,7 +1564,7 @@ function Thread({
             aria-label={tr("Start a voice call")}
             title={tr("Start a voice call")}
             onClick={() => {
-              if (ch.data) void dial(ch.data.group_id, channelTitle(ch.data));
+              if (ch.data) void dial(ch.data.group_id, channelTitle(ch.data), ch.data.partner_avatar_ref ?? null);
             }}
           >
             <PhoneIcon width={18} height={18} />

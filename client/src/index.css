@@ -3302,6 +3302,160 @@ button.chat-mention:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
 }
 
+/*
+ * ── A CALL ─────────────────────────────────────────────────────────────────
+ *
+ * THE ROUTE DESIGN'S GROUND (features/comms/call/call-stage.tsx). Dark in both
+ * themes, so a call is the same object whichever one the person uses. The
+ * tokens are re-pointed for whatever sits on it rather than the components
+ * being told about it: a button, a callout or a mute line drawn here is the
+ * same one as everywhere else.
+ *
+ * NOT `.dark`. That class also carries the stock --primary, and on an element
+ * inside the page it would win over the tenant's own colour, which
+ * lib/theme.ts writes on the root. The accent and danger are therefore not
+ * named here: they are the tenant's, inherited. The inks point at the tenant's
+ * dark-surface ones, and the ground has the luminance of the dark theme's card,
+ * the surface those were derived to be readable on.
+ */
+.call-ground {
+  --background: rgb(11 22 40);
+  --foreground: rgb(255 255 255);
+  --card: rgb(24 35 54);
+  --card-foreground: rgb(255 255 255);
+  --secondary: rgb(24 35 54);
+  --secondary-foreground: rgb(255 255 255);
+  --muted: rgb(24 35 54);
+  --muted-foreground: rgb(176 190 211);
+  --accent: rgb(35 47 67);
+  --accent-foreground: rgb(255 255 255);
+  --border: rgb(255 255 255 / 0.14);
+  --input: rgb(255 255 255 / 0.2);
+  --primary-ink: var(--primary-ink-dark);
+  --primary-mark: var(--primary-mark-dark);
+  --ok: var(--ok-dark);
+  --warn: var(--warn-dark);
+  --bad: var(--bad-dark);
+}
+/* Answer, on that ground: the light theme's green with a white label, the pair
+   it is everywhere else in the light theme. */
+.call-ground .call-answer {
+  --ok: var(--ok-light);
+  --background: rgb(255 255 255);
+}
+
+/*
+ * RINGING. These loops are the state, not decoration (scripts/check-motion.mjs
+ * exempts `.call-ring-` for that reason): they are in the page only while the
+ * phone rings, and the moment it is answered they are gone. Transform and
+ * opacity only. With reduced motion the rule at the top of this file stops
+ * them, and the block under these leaves the same picture standing still.
+ */
+.call-ring-wave {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--primary-mark);
+  border-radius: 9999px;
+  opacity: 0;
+  animation: call-wave 2.4s linear infinite;
+}
+.call-ring-wave-late {
+  animation-delay: -1.2s;
+}
+@keyframes call-wave {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.call-ring-line {
+  position: relative;
+  height: 1.5rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+}
+.call-ring-dash {
+  position: absolute;
+  inset: 0 0 0 -12px;
+  background: radial-gradient(circle, var(--muted-foreground) 1.2px, transparent 1.7px) 0 50% / 12px 12px repeat-x;
+  opacity: 0.75;
+  animation: call-dash 1.2s linear infinite;
+}
+@keyframes call-dash {
+  to {
+    transform: translateX(12px);
+  }
+}
+/* As wide as the line, so moving it by its own width takes the dot across. */
+.call-ring-dot {
+  position: absolute;
+  inset: 0;
+  animation: call-dot 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.call-ring-dot > span {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: var(--primary-mark);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-mark) 28%, transparent);
+}
+@keyframes call-dot {
+  0% {
+    transform: translateX(2%);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(94%);
+    opacity: 0;
+  }
+}
+/* The two designs side by side in Settings: still, until one is pointed at. */
+.call-still:not(:hover) .call-ring-wave,
+.call-still:not(:hover) .call-ring-dash,
+.call-still:not(:hover) .call-ring-dot {
+  animation: none;
+}
+.call-still:not(:hover) .call-ring-wave {
+  transform: scale(1.18);
+  opacity: 0.6;
+}
+.call-still:not(:hover) .call-ring-wave-late {
+  transform: scale(1.4);
+  opacity: 0.25;
+}
+.call-still:not(:hover) .call-ring-dot {
+  transform: translateX(47%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-ring-wave {
+    transform: scale(1.18);
+    opacity: 0.6;
+  }
+  .call-ring-wave-late {
+    transform: scale(1.4);
+    opacity: 0.25;
+  }
+  .call-ring-dot {
+    transform: translateX(47%);
+  }
+}
+
 /* An open window turns presses off for everything outside it (Radix sets
  * `pointer-events: none` on the body). What floats above windows takes its own:
  * a call to answer, an error to dismiss (lib/overlay.ts). */

@@ -14,7 +14,7 @@
 import * as React from "react";
 import {
   CallEngine, RING_TIMEOUT_S, MEDIA_BEAT_MS, openMic, primeRemoteAudio, primeNoiseContext,
-  type NoiseFilterReason, type NoiseFilterStatus, type QualitySample,
+  type NoiseFilterReason, type NoiseFilterStatus, type QualitySample, type VoiceLevels,
 } from "./call-engine";
 import { presentRing, dismissRingNotification, parseCallLink, type RingChannel } from "./ring-surface";
 import { takeCallIntent } from "./call-intent";
@@ -52,6 +52,8 @@ export type SessionState = {
   phase: Phase;
   call: Call | null;
   peerName: string | null;
+  /** Their photo, where the screen that dialled already had it. */
+  peerPhoto: string | null;
   /** Local ring countdown — UX only; the server sweep is the truth. */
   ringSecondsLeft: number;
   /** Seconds since media connected — the UI clock. */
@@ -102,7 +104,7 @@ export type SessionState = {
 const NO_AUDIO: AudioState = { kind: "none", busy: false, failed: false };
 
 const INITIAL: SessionState = {
-  phase: "idle", call: null, peerName: null, ringSecondsLeft: 0,
+  phase: "idle", call: null, peerName: null, peerPhoto: null, ringSecondsLeft: 0,
   elapsedS: 0, muted: false, peerMuted: false, warning: false, endedReason: null, lastError: null,
   recordingEnabled: false, recordingLost: 0, summaryNotice: null, summaryTick: 0, transcriptionIssue: null,
   noise: { enabled: false, status: "off", reason: null },
@@ -702,7 +704,7 @@ function ackRing(callId: string, channel: RingChannel) {
  * mic is opened BEFORE the server rings anyone (E6). If the engine then
  * fails, the call is hung up rather than left ringing.
  */
-export async function dial(groupId: string, peerName: string | null): Promise<void> {
+export async function dial(groupId: string, peerName: string | null, peerPhoto: string | null = null): Promise<void> {
   if (state.phase !== "idle" && state.phase !== "ended") return;
   ensureNoisePref();
   const wantNoise = resolveNoiseEnabled();
@@ -718,6 +720,7 @@ export async function dial(groupId: string, peerName: string | null): Promise<vo
     callsAvailable: state.callsAvailable,
     phase: "dialing",
     peerName,
+    peerPhoto,
     noise: { enabled: wantNoise, status: "off", reason: null },
   });
 
@@ -1314,6 +1317,11 @@ export function wireCallSocket(): void {
   if (typeof navigator !== "undefined" && typeof navigator.mediaDevices?.addEventListener === "function") {
     navigator.mediaDevices.addEventListener("devicechange", () => void refreshAudio());
   }
+}
+
+/** Who is speaking right now (call-voice.ts); silence when no call is up. */
+export async function readCallVoice(): Promise<VoiceLevels> {
+  return engine ? engine.voiceLevels() : { me: 0, peer: 0 };
 }
 
 /* ── The noise switch, the redial path ──────────────────────────────────── */
