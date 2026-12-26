@@ -189,7 +189,9 @@ nothing to click by mistake.
 3. Press a file's line on the map to show its itinerary beside it.
 4. Press **Auto-Refresh Every 2 Min** to keep the screen current through the meeting, and **Pause
    Auto-Refresh** to stop. **Refresh Now** reads it again at once.
-5. Press **Exit Meeting View** or `Esc` to come back.
+5. Press `Alt+N` to open [My Notes](#ws-notes) over the meeting and write down what is said. `Esc` in the
+   notes puts them away, and the meeting stays on the screen.
+6. Press **Exit Meeting View** or `Esc` to come back.
 
 **Read-Only View** at the bottom means nothing can be changed from Meeting View.
 

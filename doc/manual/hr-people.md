@@ -454,7 +454,8 @@ copy later.
 2. To end a contract and keep the person, press **End** on its row (or **End Contract** in **More
    Actions**), and give the day.
 
-A draft made by mistake is deleted with **Delete Draft**. An issued contract is never deleted: it is ended.
+A draft made by mistake is deleted with **Delete Draft**. It leaves the list at once. An issued contract is
+never deleted: it is ended.
 
 #### Messages You May See
 
@@ -463,7 +464,7 @@ A draft made by mistake is deleted with **Delete Draft**. An issued contract is 
 | The start date *date* is more than two years from now. Check the year. | The year is probably mistyped | Correct the start date |
 | *Name* is suspended. Reactivate them on their staff file before preparing a contract | A suspended person cannot be given a contract | Press **Reactivate** on their record |
 | *Name* left on *date*. Bring them back on their staff file first | They no longer work here | Press **Bring Back** on their record |
-| This contract cannot be issued yet | Required facts are missing. The message lists them | Complete them on **Details** |
+| This contract cannot be issued yet | A required box is empty. The message names each one | Press **Go to the Box** beside it, fill it in, and issue again |
 | This contract has been issued: its wording is what the parties were given | The words are fixed | Amend it, or end it and prepare another |
 | Only a draft can be deleted. This contract was issued: end it instead. | It was given to somebody | End it |
 | Sign for the company first, then send it to the person. | The company signs first | Press **Sign for the Company** |

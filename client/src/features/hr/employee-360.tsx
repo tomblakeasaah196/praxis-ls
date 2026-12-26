@@ -2038,6 +2038,8 @@ export function EmployeeDetail({
             setEmployee(e);
             readiness.reload();
             account.reload();
+            // The base salary is on this form and on the Pay tab (PPL-03).
+            pay.reload();
             onChanged();
           }}
         />

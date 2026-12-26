@@ -191,7 +191,8 @@ Un document retiré va dans la [corbeille](#lib-trash), d'où il peut être rest
    sélectionner ») coche tous les documents de la page que vous pouvez retirer. Eux seuls ont une case.
 2. Appuyez sur **Remove** (« Retirer », il indique combien). Pour retirer celui qui est ouvert, appuyez
    sur **Remove** à côté de **Download** (« Télécharger »).
-3. Lisez la confirmation et appuyez sur **Remove**. ![La confirmation de Remove](shot:lib-remove)
+3. Lisez la confirmation et appuyez sur **Remove**. Le document quitte la liste aussitôt, et le suivant
+   s'ouvre à sa place. ![La confirmation de Remove](shot:lib-remove)
 
 La confirmation indique ce qui se passe d'autre :
 

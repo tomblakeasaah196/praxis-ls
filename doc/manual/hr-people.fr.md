@@ -491,8 +491,8 @@ et joignez la copie plus tard.
 2. Pour terminer un contrat et garder la personne, appuyez sur **End** (« Fin ») sur sa ligne, ou sur **End
    Contract** (« Mettre fin au contrat ») dans **More Actions**, et donnez le jour.
 
-Un brouillon créé par erreur se supprime avec **Delete Draft** (« Supprimer le brouillon »). Un contrat émis
-n'est jamais supprimé : on y met fin.
+Un brouillon créé par erreur se supprime avec **Delete Draft** (« Supprimer le brouillon »). Il quitte la
+liste aussitôt. Un contrat émis n'est jamais supprimé : on y met fin.
 
 #### Messages que vous pouvez voir
 
@@ -501,7 +501,7 @@ n'est jamais supprimé : on y met fin.
 | The start date *date* is more than two years from now. Check the year. | L'année est sans doute mal saisie | Corrigez la date de début |
 | *Name* is suspended. Reactivate them on their staff file before preparing a contract | On ne prépare pas de contrat pour une personne suspendue | Appuyez sur **Reactivate** sur sa fiche |
 | *Name* left on *date*. Bring them back on their staff file first | La personne ne travaille plus ici | Appuyez sur **Bring Back** sur sa fiche |
-| This contract cannot be issued yet | Il manque des éléments obligatoires. Le message les liste | Complétez-les dans **Details** |
+| This contract cannot be issued yet | Une case obligatoire est vide. Le message nomme chacune | Appuyez sur **Go to the Box** (« Aller à la case ») à côté, remplissez-la et émettez à nouveau |
 | This contract has been issued: its wording is what the parties were given | Le texte est fixé | Faites un avenant, ou terminez-le et préparez-en un autre |
 | Only a draft can be deleted. This contract was issued: end it instead. | Il a été remis à quelqu'un | Mettez-y fin |
 | Sign for the company first, then send it to the person. | L'entreprise signe en premier | Appuyez sur **Sign for the Company** |
