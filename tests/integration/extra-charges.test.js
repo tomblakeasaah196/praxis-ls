@@ -23,6 +23,9 @@ const d = hasDb ? describe : describe.skip;
 
 const service = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.service");
 const notes = require("../../src/modules/operations/delivery_note/delivery_note.repo");
+const deliveries = require("../../src/modules/operations/delivery_note/delivery_note.service");
+const documents = require("../../src/services/documents/document.service");
+const { nested } = require("./helpers/nested-transaction");
 
 const entity = process.env.TEST_ENTITY_ID;
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -341,6 +344,36 @@ d("extra charges on a sea import (15870)", () => {
         expect(await notes.backInPort(c, n)).toBe(1);
         expect((await unit("MSKU1234565")).out_of_port_on).toBeNull();
         expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(-20));
+      });
+
+      it("does it when it is issued, on its own date or today, and undoes it when it is cancelled", async () => {
+        // The PDF has suites of its own.
+        const pdf = jest.spyOn(documents, "capture").mockResolvedValue(null);
+        const tx = nested(c); // issuing opens its own transaction
+        const id = await openFile();
+        await addBoxes(id, 3, ["MSKU1234565", "MSKU7654321", "MSKU1111110"].map((no) => ({ no, discharged: day(-28) })));
+        const issued = async (no, deliveryDate) => {
+          const { delivery_note_id: n } = await deliveries.create(tx, {
+            dossierId: id, consignee: "A Client", address: "Rue 1", cityZone: "Bastos", deliveryDate,
+            containers: [{ dossier_container_unit_id: (await unit(no)).id, qty: 1 }],
+          });
+          await c.query("UPDATE delivery_note SET approval_state = 'APPROVED' WHERE delivery_note_id = $1", [n]);
+          await deliveries.issue(tx, { id: n });
+          return n;
+        };
+        const first = await issued("MSKU1234565", day(-4));
+        await issued("MSKU7654321", day(6)); // planned for later: it leaves today
+        expect((await unit("MSKU1234565")).out_of_port_on).toBe(day(-4));
+        expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(0));
+        expect((await unit("MSKU1111110")).out_of_port_on).toBeNull();
+        // Twenty containers, four notes, four dates: each box is counted to its own day.
+        const { result } = await service.estimateFile(c, id);
+        expect(result.boxes_in_port).toBe(1);
+
+        await deliveries.cancel(tx, { id: first, reason: "The truck did not come" });
+        expect((await unit("MSKU1234565")).out_of_port_on).toBeNull();
+        expect((await service.estimateFile(c, id)).result.boxes_in_port).toBe(2);
+        pdf.mockRestore();
       });
 
       it("takes nothing back that was corrected since, or that another note still carries", async () => {
