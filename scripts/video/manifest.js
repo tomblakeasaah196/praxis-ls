@@ -13,6 +13,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { URLSearchParams } = require("node:url");
 const { checkManifest, screenOf, TAB_PARAMS, SCHEMA } = require("../../packages/shared/guide/manifest");
 
 const REGISTRY = path.resolve(__dirname, "../../client/src/app/screen-registry.json");

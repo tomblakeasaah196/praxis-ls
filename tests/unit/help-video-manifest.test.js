@@ -6,6 +6,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { URLSearchParams } = require("node:url");
 const m = require("../../packages/shared/guide/manifest");
 
 const good = () => ({
