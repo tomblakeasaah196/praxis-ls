@@ -195,6 +195,18 @@ describe("Bcc receives the email, and nobody is told", () => {
   });
 });
 
+describe("the copy kept in another mailbox's conversation", () => {
+  test("does not name who was in Bcc: that mailbox has other readers", async () => {
+    const { copyMessageInto } = jest.requireActual("../../src/modules/mail/mail/thread.repo");
+    const query = jest.fn(async () => ({ rows: [], rowCount: 0 }));
+    await copyMessageInto({ query }, "msg-1", { email_thread_id: "t-9", email_connection_id: "c-9" });
+    const sql = query.mock.calls[0][0];
+    expect(sql).toMatch(/INSERT INTO email_message/);
+    expect(sql).toMatch(/cc_address/);
+    expect(sql).not.toMatch(/bcc_address/);
+  });
+});
+
 describe("an email never leaves without a file it names", () => {
   const gone = (over) => Object.assign(new Error("gone"), over);
 

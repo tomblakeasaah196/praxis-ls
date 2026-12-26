@@ -582,16 +582,19 @@ const insertMessage = (client, row) =>
  * (MAI-14). The copy has no server id: it exists only here, so moving or
  * deleting that conversation never looks for it on a mail server, and its
  * sender stays the mailbox it really left from. One copy per conversation.
+ *
+ * Bcc is left out: the other mailbox has readers of its own, and a person copied
+ * in secret would be named to all of them. The sender's own copy keeps it.
  */
 async function copyMessageInto(client, messageId, thread) {
   const { rows } = await client.query(
     `INSERT INTO email_message
        (email_thread_id, email_connection_id, email_identity_id, message_id_header, direction, folder,
-        from_address, from_name, to_address, cc_address, bcc_address, subject, body_html, body_html_original,
+        from_address, from_name, to_address, cc_address, subject, body_html, body_html_original,
         body_policy, body_text, body_preview, in_reply_to, references_header, size_bytes, has_attachment,
         sent_via, origin_user_id, origin_send_point, received_at, thread_index, thread_index_guid)
      SELECT $2, $3, $4, m.message_id_header, m.direction, m.folder,
-            m.from_address, m.from_name, m.to_address::text[], m.cc_address::text[], m.bcc_address::text[], m.subject, m.body_html, m.body_html_original,
+            m.from_address, m.from_name, m.to_address::text[], m.cc_address::text[], m.subject, m.body_html, m.body_html_original,
             m.body_policy, m.body_text, m.body_preview, m.in_reply_to, m.references_header, m.size_bytes,
             EXISTS (SELECT 1 FROM email_attachment a WHERE a.email_message_id = m.email_message_id AND a.disposition = 'attachment'),
             m.sent_via, m.origin_user_id, m.origin_send_point, m.received_at, m.thread_index, m.thread_index_guid
