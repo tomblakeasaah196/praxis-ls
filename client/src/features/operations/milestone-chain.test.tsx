@@ -458,6 +458,17 @@ describe("the note of a stage", () => {
     await waitFor(() => expect(saved).toHaveBeenCalledWith("m-2", { note: "Terminal closed until Monday.", show_to_client: false }));
   });
 
+  it("stops saying so once the stage itself is internal", async () => {
+    show(<MilestoneChain dossierId="d-1" />, {
+      "/milestones/dossier/d-1": [{ ...CHAIN[1], is_client_visible: false, public_progress_note: "Terminal closed until Monday.", public_location: "Port of Douala" }],
+    });
+    const stage = await row("Pre-alert");
+    expect(within(stage).getByText("Terminal closed until Monday.")).toBeInTheDocument();
+    expect(within(stage).getByText("Internal")).toBeInTheDocument();
+    expect(within(stage).queryByText("The client sees this")).toBeNull();
+    expect(within(stage).queryByText(/Public tracking/)).toBeNull();
+  });
+
   it("offers no tick on a stage the client does not see", async () => {
     show(<MilestoneChain dossierId="d-1" />);
     await userEvent.click(within(await row("Delivery")).getByRole("button", { name: "Note" }));

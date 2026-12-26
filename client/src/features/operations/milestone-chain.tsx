@@ -184,7 +184,8 @@ export function MilestoneChain({
             undone && !closed && wanted && !paper && tv("Document expected: {{document}}", { document: wanted }),
             undone && !closed && closesWithFile(m) && tr("Completed by itself when the file is completed"),
           ].filter(Boolean);
-          const shared = [m.public_location, m.public_stage_reference].filter(Boolean);
+          // A stage made internal keeps what was written for the client, and the client reads none of it.
+          const shared = m.is_client_visible ? [m.public_location, m.public_stage_reference].filter(Boolean) : [];
           const note = m.public_progress_note || m.team_note;
           return (
             <li key={id} className="rounded-md border border-border px-3 py-2">
@@ -240,7 +241,7 @@ export function MilestoneChain({
               )}
               {note && (
                 <p className="mt-1 whitespace-pre-line text-sm text-foreground">
-                  {note} {m.public_progress_note && <Pill tone="blue">{tr("The client sees this")}</Pill>}
+                  {note} {m.is_client_visible && m.public_progress_note && <Pill tone="blue">{tr("The client sees this")}</Pill>}
                 </p>
               )}
               {shared.length > 0 && <p className="micro mt-1">{tv("Public tracking: {{details}}", { details: shared.join(" · ") })}</p>}
