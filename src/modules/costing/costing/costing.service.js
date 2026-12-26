@@ -18,7 +18,7 @@ const repo = require("./costing.repo");
 const events = require("./costing.events");
 const {
   computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
-  statusWords, approvalBoxes, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
+  statusWords, approvalBoxes, returnsOf, sentBack, approvedBy, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 } = require("./costing.rules");
 const suggest = require("./costing.suggest");
 const numbering = require("../../../services/documents/numbering.service");
@@ -28,6 +28,7 @@ const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
@@ -37,7 +38,7 @@ const { moneyText } = require("../../../shared/text/figures");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
 
-const LOCKED = new Set(["APPROVED_LOCKED", "REJECTED"]);
+const LOCKED = new Set(["APPROVED_LOCKED"]);
 
 /**
  * The unlock loop — the way out of APPROVED_LOCKED (10718).
@@ -138,7 +139,7 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
   // Awaiting Me until it is granted or refused, and the approvers told.
   if (action === "REQUEST_UNLOCK") {
     await decisions.open(client, {
-      entityRef: "costing:" + id, moduleKey: events.MODULE, label: "Costing unlock request",
+      entityRef: "costing:" + id, moduleKey: events.MODULE, label: events.UNLOCK_DECISION,
       requestedBy: actor.user_id || null, amountXaf: Number(before.total_ttc_xaf) || null,
     });
   } else {
@@ -393,6 +394,31 @@ async function assertNoLiveCosting(client, dossierId) {
   }
 }
 
+/**
+ * Whether its author can correct this costing: a draft, which is where a
+ * rejection returns it. A costing refused before that rule kept the status
+ * REJECTED: it opens again the same way, unless another costing has replaced
+ * it on its file or its request since.
+ */
+async function correctable(client, costing) {
+  if (costing.status === "DRAFT") return true;
+  return costing.status === "REJECTED" && !(await repo.otherLive(client, costing));
+}
+
+async function assertCorrectable(client, costing) {
+  if (await correctable(client, costing)) return;
+  if (costing.status !== "REJECTED") throw new AppError("LOCKED", "Only a DRAFT costing can be edited", 422);
+  const other = await repo.otherLive(client, costing);
+  throw new AppError(
+    "COSTING_EXISTS",
+    other.doc_number
+      ? `Costing ${other.doc_number} replaced this one. Open that one to go on.`
+      : "Another costing replaced this one. Open that one to go on.",
+    409,
+    { costing_id: other.costing_id, status: other.status, doc_number: other.doc_number ?? null },
+  );
+}
+
 async function assertValidator(client, userId) {
   if (!userId) return;
   if (!(await repo.isValidatorCandidate(client, userId))) {
@@ -479,11 +505,12 @@ async function attachToFile(client, { quoteRequestId, dossierId }) {
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
-  if (before.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT costing can be edited", 422);
+  await assertCorrectable(client, before);
   if (patch.validator_id !== undefined) await assertValidator(client, patch.validator_id);
   await client.query("BEGIN");
   try {
-    const fields = {};
+    // One refused before a rejection returned it to Draft becomes a draft here.
+    const fields = before.status === "DRAFT" ? {} : { status: "DRAFT" };
     // §2.2: margin_percent removed from the patchable set — deprecated column.
     for (const k of ["currency", "remarks"]) if (patch[k] !== undefined) fields[k] = patch[k];
     // Meeting 6, G2: the family order chosen on the sheet (jsonb array of
@@ -628,7 +655,41 @@ const NEEDS_PROOF = new Set(["APPROVE"]);
  * task closes and the chain opens, so nothing is stranded.
  */
 const SUBMIT = new Set(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL"]);
-const SUBMITTABLE = new Set(["DRAFT", "SUBMITTED_FOR_VALIDATION"]);
+const SUBMITTABLE = new Set(["DRAFT", "SUBMITTED_FOR_VALIDATION", "REJECTED"]);
+/** The statuses a costing waits on somebody in, and so can be sent back from. */
+const AWAITING_STATUSES = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
+
+/**
+ * An approver sends the costing back: it returns to Draft, in its author's
+ * hands, with its number, its lines and the reason. They correct it and submit
+ * it again. Until 26/12/2026 a rejection ended the costing: no screen could
+ * open it again, and on a request nothing said so.
+ *
+ * The reason is kept on the decision. A chain has already written it on its own
+ * step, and told whoever submitted it (executor.act); refused on the sheet
+ * itself, it is written here. The seals stop speaking for a sheet that can
+ * change, as they do when an approved one is reopened.
+ */
+async function sendBack(client, { before, actor = {}, reason = null, viaChain = false }) {
+  const id = before.costing_id;
+  const entityRef = "costing:" + id;
+  return atomically(client, async () => {
+    const row = await repo.update(client, id, { status: "DRAFT" });
+    // One that waits with no decision open gets one, so the reason has its place.
+    if (!viaChain) await decisions.open(client, { entityRef, moduleKey: events.MODULE, label: "Costing approval", notify: false });
+    await decisions.settle(client, entityRef, { approved: false, actor, note: reason, notifyRequester: !viaChain });
+    // Required lazily, as in sealTransition.
+    await require("../../vault/document_signature/document_signature.service").supersedeAll(client, {
+      entityRef, actor, reason: "Superseded: the costing was sent back for correction",
+    });
+    const last = returnsOf(await repo.approvalTrail(client, id)).pop();
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.statusChange("REJECTED"), moduleKey: events.MODULE,
+      entityRef, before, after: { ...row, reason: (last && last.reason) || reason },
+    });
+    return row;
+  });
+}
 
 async function sealTransition(client, { id, to, doc, actor = {}, settled = null }) {
   const signReason = SEAL_REASON[to];
@@ -666,10 +727,11 @@ async function sealTransition(client, { id, to, doc, actor = {}, settled = null 
   }
 }
 
-async function setStatus(client, { id, to, actor = {}, viaChain = false, proof = null }) {
+async function setStatus(client, { id, to, actor = {}, viaChain = false, proof = null, reason = null }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
   if (LOCKED.has(before.status)) throw new AppError("LOCKED", "Costing is " + before.status, 422);
+  // The word each move is recorded under. A rejection puts the sheet itself back in DRAFT (sendBack).
   const flow = { SUBMIT_VALIDATION: "SUBMITTED_FOR_APPROVAL", SUBMIT_APPROVAL: "SUBMITTED_FOR_APPROVAL", APPROVE: "APPROVED_LOCKED", REJECT: "REJECTED" };
   const status = flow[to];
   if (!status) throw new AppError("BAD_ACTION", "unknown transition", 422);
@@ -683,9 +745,24 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
       422,
     );
   }
-  // Approving/rejecting directly while a chain is live would skip it (W4).
+  if (SUBMIT.has(to) && before.status === "REJECTED") await assertCorrectable(client, before);
   if (to === "APPROVE" || to === "REJECT") {
+    // Decided only while it waits: one sent back is a draft again, and a draft
+    // is submitted before anybody approves it.
+    const waits = to === "APPROVE" ? before.status === "SUBMITTED_FOR_APPROVAL" : AWAITING_STATUSES.has(before.status);
+    if (!waits) throw new AppError("LOCKED", "Only a costing waiting for approval can be approved or rejected.", 422);
+    // Approving/rejecting directly while a chain is live would skip it (W4).
     await assertNoPendingChain(client, "costing:" + id, { viaChain, what: "costing" });
+  }
+  if (to === "REJECT") {
+    const why = String(reason || "").trim();
+    // A rejection always says why (owner, 10/12/2026). A chain has asked already.
+    if (!viaChain && why.length < 3) {
+      throw new AppError("REASON_REQUIRED", "Say why this is rejected", 422, {
+        reason: ["Say why this is rejected, so the requester knows what to change."],
+      });
+    }
+    return sendBack(client, { before, actor, reason: why || null, viaChain });
   }
 
   // Segregation of duties (owner decision, 28 Sep 2026): the person who
@@ -742,12 +819,10 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   if (SUBMIT.has(to) && before.status === "SUBMITTED_FOR_VALIDATION") {
     await decisions.cancel(client, "costing:" + id, "The validation step was retired: the costing went to its approval chain.");
   }
-  if (to === "APPROVE" || to === "REJECT") {
+  if (to === "APPROVE") {
     // The requester hears the decision, from here or from the chain (which
     // already told them).
-    await decisions.settle(client, "costing:" + id, {
-      approved: to !== "REJECT", actor, notifyRequester: !viaChain,
-    });
+    await decisions.settle(client, "costing:" + id, { approved: true, actor, notifyRequester: !viaChain });
   }
   // On submit-for-approval, open the tenant's configurable approval chain (if any
   // workflow is bound to costing.submitted).
@@ -830,8 +905,25 @@ async function sealDoc(client, row) {
   return rec ? rec.data : null;
 }
 
-/** The statuses a costing waits on somebody in. */
-const AWAITING_STATUSES = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
+/**
+ * What the approvers decided on the sheet: every rejection for the Trail
+ * (`returns`), the one still to answer (`sent_back`), and who approved it. A
+ * failure to read them must not fail the sheet: it is logged, and the sheet
+ * opens without.
+ */
+async function decided(client, costing) {
+  try {
+    const tasks = await repo.approvalTrail(client, costing.costing_id);
+    return {
+      returns: returnsOf(tasks),
+      sent_back: costing.correctable ? sentBack(costing, tasks) : null,
+      approved_by_name: costing.approved_at ? approvedBy(tasks) : null,
+    };
+  } catch (err) {
+    logger.warn({ err, costing_id: costing.costing_id }, "[costing] could not read the decisions taken on the sheet; it opens without its rejections");
+    return { returns: [], sent_back: null, approved_by_name: null };
+  }
+}
 
 /**
  * The open approval task on a costing, as the sheet names it: in a chain or
@@ -914,6 +1006,7 @@ async function get(client, id, { lang = "en" } = {}) {
   if (!costing) return null;
   const lines = await repo.listLines(client, id);
   costing.lines = lines;
+  costing.correctable = await correctable(client, costing);
   const decimals = await decimalsOf(client, costing.currency);
   costing.totals = computeCosting(lines, decimals);
   // A sheet out of its author's hands shows the totals it was submitted with:
@@ -941,7 +1034,7 @@ async function get(client, id, { lang = "en" } = {}) {
       ? await repo.costingRequestFor(client, costing.costing_id)
       : null,
     // The VAT a line added by hand starts with (E2E-10), while lines can be added.
-    sales_vat: costing.status === "DRAFT"
+    sales_vat: costing.correctable
       ? await companySalesVat(client, { entityId: (costing.file || costing.request || {}).entity_id || null })
       : null,
   });
@@ -951,6 +1044,7 @@ async function get(client, id, { lang = "en" } = {}) {
   costing.approval = AWAITING_STATUSES.has(costing.status)
     ? await pendingApproval(client, id)
     : null;
+  Object.assign(costing, await decided(client, costing));
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)
     : [];
@@ -1126,9 +1220,9 @@ const priceLine = (client, q = {}) =>
 
 // A cleared approval chain approves+locks the costing (BUILD_CONVENTIONS §2/§5).
 onApproved.register("costing", (client, { id, actor }) => setStatus(client, { id, to: "APPROVE", actor: actor || {}, viaChain: true }));
-// A chain that ends in a refusal rejects it (E2E-02). Without this the sheet
-// sat SUBMITTED_FOR_APPROVAL with no task left, offering an Approve button to
-// a costing the CEO had just refused.
+// A chain that ends in a refusal sends it back to its author (E2E-02). Without
+// this the sheet sat SUBMITTED_FOR_APPROVAL with no task left, offering an
+// Approve button to a costing the CEO had just refused.
 onApproved.registerReject("costing", (client, { id, actor }) => setStatus(client, { id, to: "REJECT", actor: actor || {}, viaChain: true }));
 
 

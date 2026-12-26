@@ -95,6 +95,48 @@ describe("the draft pinned above the composer (O3)", () => {
     expect(screen.getByRole("link", { name: "All Calls" }).getAttribute("href")).toBe("/comms/calls");
   });
 
+  it("PPL-12: Later puts the card away in one click, and says where the summary waits", async () => {
+    const onChanged = vi.fn();
+    const asked: string[] = [];
+    renderScreen(
+      <PinnedCallSummary drafts={[draft()]} openCallId={null} onOpenChange={() => {}} onChanged={onChanged} />,
+      { routes: { "/smartcomm/calls/c1/summary/later": (p: string) => (asked.push(p), { call_id: "c1", put_away_at: "2026-09-24T14:00:00.000Z" }) } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(asked).toHaveLength(1);
+    expect(await screen.findByText("Put away. The summary is waiting for you in Calls.")).toBeInTheDocument();
+  });
+
+  it("PPL-12: a card put away stays away, and comes back when its caller opens it from Calls", () => {
+    const away = draft({ put_away_at: "2026-09-24T14:00:00.000Z" });
+    const { container, unmount } = renderScreen(
+      <PinnedCallSummary drafts={[away]} openCallId={null} onOpenChange={() => {}} onChanged={() => {}} />,
+    );
+    expect(container.querySelector("section")).toBeNull();
+    unmount();
+    renderScreen(
+      <PinnedCallSummary drafts={[away]} openCallId="c1" onOpenChange={() => {}} onChanged={() => {}} />,
+      { routes: { "/smartcomm/calls/c1/summary": summaryView } },
+    );
+    expect(screen.getByRole("region", { name: "Call Summary: Review & Send" })).toBeInTheDocument();
+  });
+
+  it("PPL-12: Discard is on the card itself, and asks first", async () => {
+    const onChanged = vi.fn();
+    const asked: string[] = [];
+    renderScreen(
+      <PinnedCallSummary drafts={[draft()]} openCallId={null} onOpenChange={() => {}} onChanged={onChanged} />,
+      { routes: { "/smartcomm/calls/c1/summary/discard": (p: string) => (asked.push(p), { call_id: "c1", draft_status: "DISCARDED" }) } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("Discard this summary?")).toBeInTheDocument();
+    expect(asked).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Discard Summary" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(asked).toHaveLength(1);
+  });
+
   it("nothing waiting, nothing pinned", () => {
     const { container } = renderScreen(
       <PinnedCallSummary drafts={[]} openCallId="c1" onOpenChange={() => {}} onChanged={() => {}} />,
