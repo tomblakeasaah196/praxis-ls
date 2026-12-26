@@ -31,7 +31,7 @@ const { capture, captureIfOurs } = require("../../../shared/observability/captur
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
-const { paperSubjects: { paperSubject } } = require("@praxis/shared");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 const paperLanguage = require("../../../services/documents/paper-language");
 
 const MONTHS = {

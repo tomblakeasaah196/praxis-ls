@@ -28,7 +28,7 @@ const { dateFmt } = require("../../../services/documents/templates/kit");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { asLang } = require("../../mail/signature/language");
 const { formalGreeting } = require("../../../shared/text/greeting");
-const { paperSubjects: { paperSubject } } = require("@praxis/shared");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
 /** The subject, in the company's style (LAN-04): the paper, its number, what we ask. */

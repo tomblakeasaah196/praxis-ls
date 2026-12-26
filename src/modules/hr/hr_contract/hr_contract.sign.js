@@ -46,7 +46,7 @@ const { logger } = require("../../../config/logger");
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
-const { paperSubjects: { paperSubject } } = require("@praxis/shared");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 const { kit } = require("../../../shared/notifications/mail/format");
 const repo = require("./hr_contract.repo");
 

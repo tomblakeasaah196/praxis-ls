@@ -29,7 +29,7 @@ const { mailBrand } = require("../../../services/mail-brand");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { dateFmt } = require("../../../services/documents/templates/kit");
-const { paperSubjects: { paperSubject } } = require("@praxis/shared");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 const text = (v) => String(v ?? "").trim();

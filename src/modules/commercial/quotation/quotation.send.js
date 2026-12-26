@@ -45,7 +45,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
-const { paperSubjects: { numberedSubject } } = require("@praxis/shared");
+const { numberedSubject } = require("@praxis/shared").paperSubjects;
 
 const ref = (id) => "quotation:" + id;
 const service = () => require("./quotation.service");

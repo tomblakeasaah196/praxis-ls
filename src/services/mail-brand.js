@@ -17,7 +17,7 @@
  */
 "use strict";
 
-const { paperSubjects: { subjectStyle, DEFAULT_SUBJECT_STYLE } } = require("@praxis/shared");
+const { subjectStyle, DEFAULT_SUBJECT_STYLE } = require("@praxis/shared").paperSubjects;
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
 const requestContext = require("../config/request-context");

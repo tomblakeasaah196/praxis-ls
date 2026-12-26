@@ -34,7 +34,7 @@
 
 const emailService = require("../../../services/email.service");
 const { mailBrand } = require("../../../services/mail-brand");
-const { paperSubjects: { everySubject } } = require("@praxis/shared");
+const { everySubject } = require("@praxis/shared").paperSubjects;
 const words = require("../quotation/quotation.mail");
 const { langOf } = require("../../../shared/text/figures");
 const { logger } = require("../../../config/logger");
