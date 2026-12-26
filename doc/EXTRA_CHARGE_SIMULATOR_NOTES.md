@@ -52,6 +52,23 @@ entered for a later date changes nothing before it.
 The storage count was checked against a terminal's bill of October 2023: a box charged from 23/09 to 30/10 was
 billed 32 days, which is that period without its Sundays.
 
+## On an operations file
+
+The Extra Charges tab, and the button at the top of the file, show for a sea import and for road transit to a
+hinterland country (`rules.appliesTo`). Everything is read from the file: nothing is typed to get a figure.
+
+| What | Where it is kept |
+|---|---|
+| Free Time in Port, Free Time for the Empty | Two fields of the file's own form, in `dossier.details_json` (`free_time_port_days`, `free_time_empty_days`). The milestones read the second one for the empty's reminders. Empty means the line's own days |
+| Estimated Gate-Out, days for the empty, a destination somebody chose | `dossier_extra_charge` (migration 15871), one row per file |
+
+`PUT /extra-charge-simulations/file/:dossierId` keeps them, for whoever may edit the file, while it is open.
+An estimated gate-out that has gone by is kept but not used: the charges are counted to today, and the tab says so.
+
+**A delivery note gives its containers the day they left the port.** Issuing one fills it where nobody had: the
+note's own date, or today for a delivery still to come. A person corrects it on the file. Cancelling the note
+takes back only what it wrote. Containers without a number have no row to hold a date, so the note's line does.
+
 ## Where the rates are
 
 `extra_charge_tariff` (migration 15870): one row per card and per date, `scope` LINE or PORT, the prices in

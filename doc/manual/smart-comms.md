@@ -459,7 +459,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
 |---|---|
 | **Compose** | Writes a new email ([Write an Email](#sc-mail-compose)) |
 | **Search mail** | Finds mail by words, a sender or a subject, such as `from:maersk has:attachment demurrage`. A client's name, a request, quotation or file number, or a container number finds the mail about it too |
-| **Mailbox** | Which mailbox you are reading: your own, or a team mailbox such as operations@ |
+| **All Unread** | Shown when you have two mailboxes or more: every email from people you have not read yet, whichever of your addresses it was sent to ([Read Everything That Is New](#sc-mail-all-unread)) |
+| Your mailboxes | Each address you can open, with how many emails from people are unread in it. Press an address to open or fold its folders: Praxis remembers it for you. With one mailbox you see its folders directly. On a phone, choose the mailbox in **Mailbox** |
 | The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. **Outbox** holds what is on its way out, and what could not leave, with the reason. An email whose attached file cannot be found stays there and is not sent without it |
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
 | **Filter** | Shows **All Mail**, or only **Unread**, **Flagged**, **Mentioned** (somebody wrote your name with an @, in the email or in a note) or **With Attachments** |
@@ -468,6 +469,19 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a flag. Someone whose mail carries no name is shown by the name Praxis has for their address, such as a client contact, or else by the whole address. **Unknown sender** means the mail server did not say who sent it. Point at the name to see everyone in it. Bold is unread |
 
 [Watch: choosing a mailbox and its folders](video:sc2-mail-and-setup@00:27)
+
+### Read Everything That Is New {#sc-mail-all-unread}
+
+For somebody with two mailboxes or more.
+
+1. Open [Smart Comms · Mail](/comms/mail) and press **All Unread**, at the top of the left column. On a
+   phone, it is the first choice in **Mailbox**. ![All Unread](shot:sc-mail-all-unread)
+2. Each email says under it which of your addresses received it, after **To**. Press one to read it.
+3. Press **Reply** to answer. The answer leaves from the address that received the email.
+
+An email you opened stays in the list, no longer in bold, until you press **All Unread** again. The number
+beside **All Unread** is what you have left to read. Automatic mail is not in it: that is in **Notices**,
+under each address.
 
 ### Read a Conversation {#sc-mail-read}
 
@@ -490,7 +504,9 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Message actions** | On one message: **Make a Certified Copy**, **Message Source** and **Download Original** |
 
 When your administrator has turned on Mail's AI, a long conversation opens on its **Summary** and its
-**Next Step**, in the language you use Praxis in. **Summarise** makes one for a shorter conversation.
+**Next Step**, in the language you use Praxis in. **Summarise** asks for one, and says so when the
+conversation is too short to need it. Your company can choose to have a summary only when somebody presses
+**Summarise** ([AI Features](#ctl-ai-features)).
 
 An email from a client, a lead or about an operations file attaches itself to that record when Praxis is
 certain whose it is. When several are possible, it asks you which one.
@@ -939,10 +955,23 @@ device: desktop
 crop: viewport
 marks:
   1: button "Compose" | A new email
-  2: combobox "Mailbox" | Which mailbox you read
+  2: [aria-label="Mail folders"] button:has-text("All Unread") | What is new in all your mailboxes
   3: [aria-label="Mail folders"] button:has-text("Notices") | Automatic mail, kept apart
   4: button "Filter" | Unread, flagged, mentioned or with a file
   5: text "Estelle Ngo Bikai" | An unread conversation
+```
+
+```shot sc-mail-all-unread
+open: /comms/mail
+as: nadege
+device: desktop
+do:
+  - click: [aria-label="Mail folders"] button:has-text("All Unread")
+  - wait: [aria-label="Conversations"] :text("To: operations")
+crop: viewport
+marks:
+  1: [aria-label="Mail folders"] button:has-text("All Unread") | What is new in all your mailboxes, and how many
+  2: [aria-label="Conversations"] :text("To: operations") | The address that received it, and that answers it
 ```
 
 ```shot sc-mail-thread

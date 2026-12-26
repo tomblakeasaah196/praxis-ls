@@ -185,7 +185,7 @@ describe("the search box reaches the list query (§5.9)", () => {
       q: "is:unread is:starred before:2026-08-19 after:2026-08-01",
     });
     const sql = c.sql();
-    expect(sql).toMatch(/NOT EXISTS \(SELECT 1 FROM email_message_state s6/);
+    expect(sql).toMatch(/NOT EXISTS \(SELECT 1 FROM email_message_state sr/);
     expect(sql).toMatch(/s8\.is_starred/);
     expect(sql).toMatch(/t\.last_message_at < \$\d+/);
     expect(sql).toMatch(/t\.last_message_at > \$\d+/);
@@ -227,12 +227,12 @@ describe("the search box reaches the list query (§5.9)", () => {
     expect(c.last().params).toContain("SPAM");
   });
 
-  test("the limit is clamped to 200 and ordered vip-first, newest-first", async () => {
+  test("the limit is clamped to 1,000 and ordered vip-first, newest-first", async () => {
     const c = recorder();
     await threads.list(c, ACTOR, { q: "demurrage", limit: 99999 });
     const sql = c.sql();
     expect(sql).toMatch(/LIMIT \$\d+/);
-    expect(c.last().params).toContain(200);
+    expect(c.last().params).toContain(1000);
     expect(sql).toMatch(/ORDER BY t\.is_vip DESC, t\.last_message_at DESC/);
   });
 

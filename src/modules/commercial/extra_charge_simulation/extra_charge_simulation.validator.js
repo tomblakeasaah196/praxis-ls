@@ -6,6 +6,8 @@ const { AppError } = require("../../../utils/errors");
 const schemas = {
   compute: extraCharge.compute,
   tryOnFile: extraCharge.tryOnFile,
+  saveOnFile: extraCharge.saveOnFile,
+  saveOnFileById: extraCharge.saveOnFileById,
   saveLine: extraCharge.saveLine,
   savePort: extraCharge.savePort,
   dossierParam: extraCharge.ofFile,
@@ -22,6 +24,7 @@ const mw = (k, from = "body") => (req, _res, next) => {
 module.exports = {
   compute: mw("compute"),
   tryOnFile: mw("tryOnFile"),
+  saveOnFile: mw("saveOnFile"),
   saveLine: mw("saveLine"),
   savePort: mw("savePort"),
   dossierParam: mw("dossierParam", "params"),

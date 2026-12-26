@@ -420,6 +420,7 @@ async function headerJoins(client, dossierId) {
     "SELECT cm.name AS client_name, " +
       "st.key AS service_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, " +
       "st.captures_containers AS captures_containers, st.container_detail_mode AS container_detail_mode, " +
+      "st.transport_mode AS transport_mode, st.territory AS territory, " +
       "(SELECT COALESCE(SUM(l.qty), 0)::int FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id) AS container_boxes, " +
       "rp.name AS rate_provider_name, " +
       IN_CHARGE_COLS +

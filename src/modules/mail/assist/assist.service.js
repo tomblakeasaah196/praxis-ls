@@ -792,8 +792,18 @@ async function translate(client, { threadId, text, to, language } = {}, user = n
  * The row knows how many messages it was written from, so nothing has to
  * remember to invalidate it.
  */
-async function summary(client, { threadId, language, force = false } = {}, user = null) {
+async function summary(client, { threadId, language, force = false, asked = false } = {}, user = null) {
   await assertAiOn(client, user);
+  // The company's switch (MLB-06): with it off, a summary is written for somebody
+  // who pressed Summarise and for nobody else. Said here as well as on the
+  // screen, so no page left open since before the switch can spend anything.
+  if (!asked && !force && !(await governance.mailAutoSummary(client))) {
+    const fr = resolveLanguage({ explicit: language }) === "fr";
+    return {
+      email_thread_id: threadId, summary: null, language: fr ? "fr" : "en", cached: false, not_needed: true,
+      note: fr ? "Appuyez sur Résumer pour obtenir un résumé." : "Press Summarise to get a summary.",
+    };
+  }
   const ctx = await threadContext(client, threadId);
   const lang = resolveLanguage({ explicit: language, partyLanguage: ctx.client_language });
 

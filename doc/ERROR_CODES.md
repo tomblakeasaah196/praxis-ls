@@ -674,6 +674,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_FIELD_SET` | — | — |
 | `NO_FILE` | 400 | — |
 | `NO_FINGERPRINT` | 422 | — |
+| `NO_FREE_TIME_FIELD` | — | — |
 | `NO_FX_RATE` | 422 | — |
 | `NO_ITEMS` | 422 | — |
 | `NO_LEDGER_ACCOUNT` | 422 | — |
@@ -1096,6 +1097,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_CONTAINER_TYPE` | 422 | — |
 | `UNKNOWN_DECLINE_REASON` | 422 | — |
 | `UNKNOWN_DEPARTMENT` | 422 | — |
+| `UNKNOWN_DESTINATION` | 422 | — |
 | `UNKNOWN_DOC` | 404 | — |
 | `UNKNOWN_DOCUMENT_TYPE` | 422 | — |
 | `UNKNOWN_DOC_TYPE` | 422 | — |

@@ -1187,6 +1187,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/extra-charge-simulations/:id` | — |
 | PATCH | `/api/tenant/extra-charge-simulations/:id` | — |
 | POST | `/api/tenant/extra-charge-simulations/file/:dossierId` | — |
+| PUT | `/api/tenant/extra-charge-simulations/file/:dossierId` | — |
 | POST | `/api/tenant/extra-charge-simulations/preview` | — |
 | GET | `/api/tenant/extra-charge-simulations/rates` | — |
 | PUT | `/api/tenant/extra-charge-simulations/rates/line` | — |
@@ -1664,6 +1665,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/mail/threads/:id/suggestions/:sid/reject` | — |
 | PATCH | `/api/tenant/mail/threads/:id/visibility` | — |
 | POST | `/api/tenant/mail/threads/bulk` | — |
+| GET | `/api/tenant/mail/unread` | — |
 | GET | `/api/tenant/mail/verified-domains` | — |
 | POST | `/api/tenant/mail/verified-domains` | — |
 | DELETE | `/api/tenant/mail/verified-domains/:id` | — |

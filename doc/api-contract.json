@@ -4162,6 +4162,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/mail/unread": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/mail/verified-domains": {
       "auth": true,
       "rbac": true,
@@ -14034,6 +14040,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/entities/:id/working-calendar": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/extra-charge-simulations/file/:dossierId": {
       "auth": true,
       "rbac": true,
       "validated": false,

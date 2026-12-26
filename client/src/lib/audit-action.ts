@@ -558,6 +558,8 @@ const SPECIALS_FR: Record<string, string> = {
   "login.updated": "Modification de l'écran de connexion",
   "pwa.updated": "Modification de l'application et de la PWA",
   "extra_charge_rates.updated": "Modification des tarifs des charges additionnelles",
+  "dossier.extra_charges_saved": "Modification des charges additionnelles d'un dossier",
+  "dossier.containers_left_port": "Sortie du port des conteneurs d'un bon de livraison",
   "event_type.approval_needed_set": "Choix de soumettre ou non un événement à approbation",
   "role.kpi_changed": "Modification des indicateurs d'un rôle",
   "sop_onboarding.created": "Création d'une procédure",

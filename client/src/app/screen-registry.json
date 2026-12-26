@@ -1303,7 +1303,11 @@
         "ai budget",
         "ai cap",
         "plafond ia",
-        "budget mensuel ia"
+        "budget mensuel ia",
+        "automatic email summary",
+        "mail summary",
+        "résumé automatique des e-mails",
+        "résumé mail"
       ]
     },
     {
@@ -1505,6 +1509,7 @@
         "list_dossiers",
         "get_dossier",
         "open_dossier",
+        "save_file_extra_charges",
         "update_dossier",
         "transition_dossier",
         "dossier_closing_check",
@@ -2634,7 +2639,7 @@
       "route": "/operations/files/:fileId",
       "area": "operations",
       "module_key": "MOD-29",
-      "purpose": "One operations file: details, containers, itinerary, milestones, tasks, queries, money, people, documents.",
+      "purpose": "One operations file: details, containers, extra charges, itinerary, milestones, tasks, queries, money, people, documents.",
       "actions": []
     },
     {
@@ -4151,6 +4156,16 @@
       "value": "containers",
       "title": "Containers",
       "title_fr": "Conteneurs",
+      "record_types": [
+        "file"
+      ]
+    },
+    {
+      "id": "file_360_extra_charges",
+      "source": "client/src/features/operations/file-360.tsx",
+      "value": "extra-charges",
+      "title": "Extra Charges",
+      "title_fr": "Charges additionnelles",
       "record_types": [
         "file"
       ]

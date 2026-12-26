@@ -17,6 +17,8 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.savePortRates(c, req.body, actor(req))) })),
   estimateFile: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.estimateFile(c, req.params.dossierId, req.body)) })),
+  saveOnFile: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.saveOnFile(c, req.params.dossierId, req.body, actor(req))) })),
   preview: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.estimate(c, req.body)) })),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, req.body, actor(req))) })),
   update: asyncHandler(async (req, res) =>
