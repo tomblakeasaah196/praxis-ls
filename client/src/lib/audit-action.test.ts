@@ -33,6 +33,8 @@ describe("audit log actions (USR-12)", () => {
   it("names the kind of record when the server could not name the record", () => {
     expect(auditRecordNoun(`employee:${ID}`, "en")).toBe("Employee");
     expect(auditRecordNoun(`employee:${ID}`, "fr")).toBe("Employé");
+    expect(auditRecordNoun(`working_calendar:${ID}`, "fr")).toBe("Calendrier de travail");
+    expect(auditRecordNoun(`auth:${ID}`, "fr")).toBe("Authentification");
     expect(auditRecordNoun("opaque", "en")).toBeNull();
   });
 

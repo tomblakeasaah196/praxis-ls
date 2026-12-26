@@ -1169,7 +1169,7 @@ export function auditRecordNoun(entityRef: string | null | undefined, lang: stri
   if (!t) return null;
   if (lang.startsWith("fr")) {
     const n = NOUN_FR[t];
-    return n ? n.replace(/^une? /, "").replace(/^./, (c) => c.toUpperCase()) : null;
+    return n ? n.replace(/^(?:une? |l[ae] |les |l')/, "").replace(/^./, (c) => c.toUpperCase()) : null;
   }
   const known = recordNounEn(t);
   if (known) return known;
