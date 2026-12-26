@@ -67,7 +67,8 @@ que Praxis imprime et aux e-mails qu'il envoie.
    `#F5821F`, ou appuyez sur la pastille à côté pour en choisir une.
 4. Sous **Logos & Favicon** (« Logos et favicon »), appuyez sur **Replace** (« Remplacer ») pour charger une nouvelle image,
    ou sur **Clear** (« Effacer ») pour la retirer. Un emplacement vide affiche **Drop an image or click to
-   upload** (« Déposez une image ou cliquez pour l'importer »).
+   upload** (« Déposez une image ou cliquez pour l'importer »). La taille minimale est écrite dessous : une
+   favicon demande au moins 512 pixels sur 512.
 5. Sous **Typography & Shape** (« Typographie et forme »), choisissez une police dans chaque liste, ou cochez
    **Use a custom font stack** (« Utiliser une autre police ») pour saisir la vôtre.
 6. Vérifiez l'**Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les
@@ -82,6 +83,7 @@ documents imprimés à partir de ce moment portent le nouveau logo et la nouvell
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
 | Use a hex colour with its #, like #F5821F. | Une couleur n'est pas un code hexadécimal | Saisissez-la sous la forme `#` suivi de six caractères |
+| Too small: this picture is 500 by 500 pixels. Load a larger one. (« Trop petite : cette image fait 500 sur 500 pixels. Chargez-en une plus grande. »), par exemple | La favicon serait floue, et un navigateur peut la refuser comme icône de l'application | Chargez une image carrée d'au moins 512 pixels sur 512 |
 | The saved look did not load. | L'écran n'a pas pu lire l'apparence de votre entreprise | Rechargez la page |
 | Leave without saving? | Vous quittez l'écran avec des modifications non enregistrées | Appuyez sur **Keep Editing** (« Continuer à modifier »), puis sur **Save Changes** |
 

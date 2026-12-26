@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1270 keys in 39 sections.
+ * 1274 keys in 39 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -166,6 +166,8 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.de.docs.REGISTER_EXTRACT_hint","accountOpening","De · Docs · REGISTER EXTRACT hint","Nicht älter als 3 Monate: Handelsregisterauszug, K-bis oder RCCM-Auszug.","Nicht älter als 3 Monate: Handelsregisterauszug, K-bis oder RCCM-Auszug."],
   ["site.accountOpening.de.docs.REPRESENTATIVE_ID","accountOpening","De · Docs · REPRESENTATIVE ID","Ausweis der gesetzlichen Vertretung","Ausweis der gesetzlichen Vertretung"],
   ["site.accountOpening.de.docs.REPRESENTATIVE_ID_hint","accountOpening","De · Docs · REPRESENTATIVE ID hint","Reisepass oder Personalausweis, Vorder- und Rückseite.","Reisepass oder Personalausweis, Vorder- und Rückseite."],
+  ["site.accountOpening.de.docs.TAX_COMPLIANCE","accountOpening","De · Docs · TAX COMPLIANCE","Steuerliche Unbedenklichkeitsbescheinigung (ACF)","Steuerliche Unbedenklichkeitsbescheinigung (ACF)"],
+  ["site.accountOpening.de.docs.TAX_COMPLIANCE_hint","accountOpening","De · Docs · TAX COMPLIANCE hint","Von Ihrem Finanzamt ausgestellt und noch gültig.","Von Ihrem Finanzamt ausgestellt und noch gültig."],
   ["site.accountOpening.de.docs.badType","accountOpening","De · Docs · Bad Type","Nur PDF-, JPG- und PNG-Dateien sind möglich.","Nur PDF-, JPG- und PNG-Dateien sind möglich."],
   ["site.accountOpening.de.docs.choose","accountOpening","De · Docs · Choose","Datei wählen","Datei wählen"],
   ["site.accountOpening.de.docs.intro","accountOpening","De · Docs · Intro","PDF, JPG oder PNG, bis {{size}} je Datei. Ein scharfes Handyfoto genügt.","PDF, JPG oder PNG, bis {{size}} je Datei. Ein scharfes Handyfoto genügt."],
@@ -301,6 +303,8 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.docs.REGISTER_EXTRACT_hint","accountOpening","Docs · REGISTER EXTRACT hint","Less than 3 months old: a K-bis, a Handelsregisterauszug or an RCCM extract.","De moins de 3 mois : un K-bis, un extrait RNE ou un extrait RCCM."],
   ["site.accountOpening.docs.REPRESENTATIVE_ID","accountOpening","Docs · REPRESENTATIVE ID","Legal Representative's ID","Pièce d’Identité du Représentant Légal"],
   ["site.accountOpening.docs.REPRESENTATIVE_ID_hint","accountOpening","Docs · REPRESENTATIVE ID hint","Passport or national ID card, both sides.","Passeport ou carte d’identité, recto et verso."],
+  ["site.accountOpening.docs.TAX_COMPLIANCE","accountOpening","Docs · TAX COMPLIANCE","Tax Compliance Certificate (ACF)","Attestation de Conformité Fiscale (ACF)"],
+  ["site.accountOpening.docs.TAX_COMPLIANCE_hint","accountOpening","Docs · TAX COMPLIANCE hint","Issued by your tax office and still valid.","Délivrée par votre centre des impôts et en cours de validité."],
   ["site.accountOpening.docs.badType","accountOpening","Docs · Bad Type","Only PDF, JPG and PNG files can be sent.","Seuls les fichiers PDF, JPG et PNG sont acceptés."],
   ["site.accountOpening.docs.choose","accountOpening","Docs · Choose","Choose a File","Choisir un Fichier"],
   ["site.accountOpening.docs.intro","accountOpening","Docs · Intro","PDF, JPG or PNG, up to {{size}} each. A clear photo from your phone is fine.","PDF, JPG ou PNG, jusqu’à {{size}} chacun. Une photo nette prise au téléphone convient."],

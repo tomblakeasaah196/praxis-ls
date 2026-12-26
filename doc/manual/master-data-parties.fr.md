@@ -515,8 +515,9 @@ suivre la demande.
 Chacune de vos sociétés a son propre lien et sa propre fiche. La fiche standard demande les informations de la
 société (les numéros d'immatriculation de son pays), ses adresses de facturation et de livraison, ses
 contacts comptabilité et opérations, son mode de paiement souhaité et ses pièces : l'extrait du registre, la
-pièce d'identité du représentant légal, et une procuration quand une autre personne signe. Tout ce qui n'est
-pas indispensable à l'ouverture d'un compte peut être retiré, renommé ou complété
+pièce d'identité du représentant légal, l'attestation de conformité fiscale (ACF) d'une société immatriculée
+au Cameroun, et une procuration quand une autre personne signe. Tout ce qui n'est pas indispensable à
+l'ouverture d'un compte peut être retiré, renommé ou complété
 ([Changer ce que la fiche demande](#mdp-account-opening-edit)).
 
 Le délai de paiement indiqué sur la fiche est une demande. Le client est informé qu'il est convenu après
@@ -549,8 +550,9 @@ Sous **Form** (« Formulaire ») dans la même fenêtre, pour la société chois
 4. Appuyez sur **Add a Question** (« Ajouter une question ») à la fin d'une section pour une réponse qui vous
    est propre : un texte, un nombre, une date, oui ou non, ou un choix parmi plusieurs.
 5. Sous **Papers** (« Pièces »), appuyez sur **Add a Paper** (« Ajouter une pièce »). Une pièce de votre liste de
-   documents est déjà nommée, et celle qui relève d'un pays, comme l'attestation de conformité fiscale (ACF)
-   du Cameroun, n'est demandée qu'aux sociétés de ce pays.
+   documents est déjà nommée, et celle qui relève d'un pays n'est demandée qu'aux sociétés de ce pays.
+   L'attestation de conformité fiscale (ACF) y est déjà, obligatoire pour les sociétés immatriculées au
+   Cameroun : décochez **Required**, ou appuyez sur son interrupteur, si vous n'en avez pas besoin.
 6. Appuyez sur **Preview** (« Aperçu ») pour lire la fiche comme une société d'un pays donné, dans chaque langue.
 7. Appuyez sur **Publish Form** (« Publier le formulaire »). Les sociétés qui remplissent la fiche ensuite voient
    le changement.
@@ -707,6 +709,17 @@ Choisissez **Clients** ou **Suppliers** (« Fournisseurs ») en haut, puis un on
 
 Un document ou un champ marqué requis pour activer apparaît dans la liste **Required to Activate** de chaque
 brouillon.
+
+Un document occupe une seule ligne de **Document Types**, quel que soit son nom : une deuxième ligne le
+demanderait deux fois à chaque client. Si votre liste contient déjà deux fois le même document, appuyez sur
+**Deactivate** (« Désactiver ») sur la ligne que vous n'utilisez pas.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| "Tax Compliance Certificate (ACF)" is the same paper and is on this list already. A second line would ask for it twice. (« “Attestation de conformité fiscale (ACF)” est le même document et figure déjà dans cette liste. Une deuxième ligne le demanderait deux fois. »), par exemple | Vous ajoutez un document que la liste contient sous un autre nom | Utilisez la ligne existante |
+| "Tax Compliance Certificate (ACF)" is the same paper and is on this list already, deactivated. Activate it instead. (« “Attestation de conformité fiscale (ACF)” est le même document et figure déjà dans cette liste, désactivé. Activez-le plutôt. »), par exemple | La liste le contient, désactivé | Appuyez sur **Activate** (« Activer ») sur cette ligne |
 
 ## Entités juridiques {#mdp-entities screen=/master/corporate-entities}
 

@@ -61,6 +61,7 @@ import {
 } from "@/lib/pwa-config";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
+import { useImageSize } from "@/lib/use-image-size";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import {
   AppIcon,
@@ -72,6 +73,7 @@ import {
 } from "./pwa/previews";
 import { SplashPreview } from "./pwa/splash-preview";
 import {
+  MIN_SOURCE_PX,
   iconWarnings,
   splashWarnings,
   manifestWarnings,
@@ -197,7 +199,6 @@ export function PwaPage() {
     text: string;
   } | null>(null);
   const [safeZone, setSafeZone] = React.useState(true);
-  const [source, setSource] = React.useState<SourceMeta>(null);
 
   // Re-seed once the public fetch lands — this screen can mount before it does,
   // and a form seeded from the pre-fetch defaults would save those defaults over
@@ -219,18 +220,7 @@ export function PwaPage() {
   // Measure the source image so the checks can talk about real pixels ("it's
   // 400×120") instead of generalities. Runs for a pasted URL too, not just an
   // upload — the field accepts both.
-  React.useEffect(() => {
-    if (!cfg.iconUrl) return setSource(null);
-    let live = true;
-    const img = new Image();
-    img.onload = () =>
-      live && setSource({ width: img.naturalWidth, height: img.naturalHeight });
-    img.onerror = () => live && setSource(null);
-    img.src = cfg.iconUrl;
-    return () => {
-      live = false;
-    };
-  }, [cfg.iconUrl]);
+  const source: SourceMeta = useImageSize(cfg.iconUrl);
 
   const set = <K extends keyof PwaConfig>(key: K, value: PwaConfig[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -327,8 +317,8 @@ export function PwaPage() {
             onChange={(url) => set("iconUrl", url || null)}
             shape="square"
             maxBytes={2_000_000}
-            minimumWidth={512}
-            minimumHeight={512}
+            minimumWidth={MIN_SOURCE_PX}
+            minimumHeight={MIN_SOURCE_PX}
             // Profile defaults to "brand": the icon pipeline derives every
             // PWA/apple-touch PNG from this master, so a colour shift here
             // would propagate to every installed home-screen icon.

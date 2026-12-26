@@ -19,7 +19,7 @@ import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource } from "@/lib/use-resource";
+import { useReadAgain, useResource } from "@/lib/use-resource";
 import { enumLabel } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { ClientForm } from "./clients";
@@ -50,7 +50,7 @@ export function ClientsPage() {
   const clients = usePartyRegister<api.Client>("/clients", (c) => c.client_id);
   const { q, setQ, search } = clients;
   const [editing, setEditing] = React.useState<api.Client | "new" | null>(null);
-  const [saves, setSaves] = React.useState(0);
+  const readAgain = useReadAgain();
   const [settings, setSettings] = React.useState(false);
   // What clients sent through their portal that is waiting for us — across
   // every client, so an upload never waits for someone to open the right
@@ -231,7 +231,6 @@ export function ClientsPage() {
               partyId={selected.client_id}
               onEdit={() => setEditing(selected)}
               onChanged={clients.reload}
-              version={saves}
             />
           ) : (
             <EmptyState
@@ -245,13 +244,12 @@ export function ClientsPage() {
         <ClientForm
           row={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(saved) => {
-            clients.reload();
+          onSaved={async (saved) => {
             // The open 360 re-reads too: its header kept the old name (P-01).
-            setSaves((n) => n + 1);
+            await readAgain();
             // A new client is the one the operator wants next: its papers
-            // and Activate are on its 360. The reload that holds it is still
-            // in flight, hence by id (OUT-6, live QA 08/12/2026).
+            // and Activate are on its 360. By id: a search may leave it off
+            // the list just read (OUT-6, live QA 08/12/2026).
             if (editing === "new" && saved?.client_id) openId(saved.client_id);
           }}
         />

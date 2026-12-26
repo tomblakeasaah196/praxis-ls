@@ -586,6 +586,7 @@ function kindLabel(kind: string): string {
   const k: Record<string, string> = {
     REGISTER_EXTRACT: "Register extract",
     REPRESENTATIVE_ID: "Signatory's ID",
+    TAX_COMPLIANCE: "Tax Compliance Certificate (ACF)",
     POWER_OF_ATTORNEY: "Power of attorney",
     SEPA_MANDATE: "Signed SEPA mandate",
     OTHER: "Other",

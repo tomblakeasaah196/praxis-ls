@@ -208,7 +208,7 @@ Each row has **Edit**, **Set as Primary** where it applies, and **Remove**, whic
 ### Papers and Scans {#mdp-documents}
 
 **Documents** lists a client's or supplier's papers: its trade register extract, its taxpayer card, its
-attestation of fiscal compliance and the others your company asks for.
+tax compliance certificate (ACF) and the others your company asks for.
 
 ![A client's papers](shot:mdp-client-documents)
 
@@ -482,9 +482,9 @@ copy by email at once, with a link to follow the application.
 Each of your companies has its own link and its own form. The standard form asks for the company's details
 (the registration numbers its country uses), its billing and delivery addresses, its accounting and
 operations contacts, how it would like to pay, and its papers: the register extract, the legal
-representative's ID, and a power of attorney when somebody else signs. Everything beyond what an account
-cannot be opened without can be taken off, renamed or added to
-([Change What the Form Asks](#mdp-account-opening-edit)).
+representative's ID, the tax compliance certificate (ACF) of a company registered in Cameroon, and a power
+of attorney when somebody else signs. Everything beyond what an account cannot be opened without can be
+taken off, renamed or added to ([Change What the Form Asks](#mdp-account-opening-edit)).
 
 Payment terms on the form are a request. The client is told they are agreed after your credit review.
 
@@ -511,7 +511,8 @@ On **Form** in the same window, for the company picked:
 4. Press **Add a Question** at the end of a section for an answer of your own: text, a number, a date, yes or
    no, or one of several choices.
 5. Under **Papers**, press **Add a Paper**. A paper from your document list is ready named, and one that belongs
-   to a country, such as Cameroon's tax compliance certificate (ACF), is asked only of companies from there.
+   to a country is asked only of companies from there. The tax compliance certificate (ACF) is there already,
+   required of companies registered in Cameroon: clear **Required**, or press its switch, if you do not need it.
 6. Press **Preview** to read the form as a company from a given country, in each language.
 7. Press **Publish Form**. Companies filling the form from then on see the change.
 
@@ -656,6 +657,16 @@ suppliers kept. Pick **Clients** or **Suppliers** at the top, then a tab.
 | **Client Portal** | What your clients may do in the portal (clients only) |
 
 A paper or field marked required to activate appears on every draft's **Required to Activate** list.
+
+One paper is one line of **Document Types**, whatever it is called: a second line would ask every client for
+it twice. If your list already holds the same paper twice, press **Deactivate** on the one you do not use.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| "Tax Compliance Certificate (ACF)" is the same paper and is on this list already. A second line would ask for it twice. (for example) | You are adding a paper the list has under another name | Use the line that is there |
+| "Tax Compliance Certificate (ACF)" is the same paper and is on this list already, deactivated. Activate it instead. (for example) | The list has it, switched off | Press **Activate** on that line |
 
 ## Corporate Entities {#mdp-entities screen=/master/corporate-entities}
 
