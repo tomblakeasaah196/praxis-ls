@@ -328,7 +328,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "ai.budget.warned": { text: "The AI budget is close to its monthly limit", kind: "money" },
   "ai.usage.recorded": { text: "AI usage was recorded", kind: "generic" },
   "appraisal.reward_withdrawn": { text: "You withdrew an appraisal reward", kind: "update" },
-  "appraisal_review.actual_set": { text: "You typed the figure reached on an appraisal review", kind: "update" },
+  "appraisal_review.actual_set": { text: "You typed the figure reached in an appraisal review", kind: "update" },
   "appraisal_review.dispute_answered": { text: "You answered a disagreement on an appraisal review", kind: "send" },
   "appraisal_review.removed": { text: "You took someone out of an appraisal round", kind: "delete" },
   "appraisal_review.reopened": { text: "You sent an appraisal review back to draft", kind: "update" },
@@ -344,7 +344,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "hr_discipline.lateness_included": { text: "You resumed lateness queries for an employee", kind: "update" },
   "hr_query.answer_recorded": { text: "You wrote down an employee's answer", kind: "update" },
   "leave_allowance.ended_early": { text: "You ended a leave early", kind: "update" },
-  "hr_sanction.proposed": { text: "Praxis prepared a warning", kind: "create" },
+  "hr_sanction.proposed": { text: "A warning was prepared automatically", kind: "create" },
   "hr_sanction.dropped": { text: "You dropped a prepared warning", kind: "update" },
   "hr_sanction.ended": { text: "A suspension ended", kind: "update" },
   "attendance.held_for_review": { text: "An attendance record was held for review", kind: "update" },
@@ -399,12 +399,12 @@ const SPECIALS: Record<string, SpecialText> = {
   "dossier.in_charge": { text: "You put somebody in charge of an operations file", kind: "update" },
   "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },
   "reconciliation.matcher_run": { text: "You ran the reconciliation matcher", kind: "update" },
-  "reconciliation.settlement_due": { text: "A settlement fell due on a reconciliation", kind: "money" },
-  "regie.unaged": { text: "You cleared the ageing on a cash advance", kind: "update" },
+  "reconciliation.settlement_due": { text: "A settlement fell due for a reconciliation", kind: "money" },
+  "regie.unaged": { text: "You cleared the ageing of a cash advance", kind: "update" },
   "regie.write_off": { text: "You wrote off a cash advance", kind: "money" },
   "report.schedule.ran": { text: "A scheduled report ran", kind: "send" },
   "signature.cache.invalidated": { text: "The signature cache was cleared", kind: "update" },
-  "site.document_withdrawn": { text: "You withdrew a document from a site", kind: "delete" },
+  "site.document_withdrawn": { text: "You withdrew a document from the website", kind: "delete" },
   "quotation.approval_withdrawn": { text: "You withdrew a quotation from approval", kind: "update" },
   "client.account_opening": { text: "You sent an account opening application for approval", kind: "update" },
   // The form itself, and the two reminders: neither happened to a client.
@@ -428,18 +428,18 @@ const SPECIALS: Record<string, SpecialText> = {
   // The two papers of an operations file: their approval and their email, in
   // the same words as a quotation's.
   "transit_order.submitted": { text: "You sent a transit order for approval", kind: "send" },
-  "transit_order.approval_rejected": { text: "You refused a transit order", kind: "reject" },
+  "transit_order.approval_rejected": { text: "You rejected a transit order", kind: "reject" },
   "transit_order.approval_withdrawn": { text: "You withdrew a transit order from approval", kind: "update" },
   "transit_order.sent": { text: "You emailed a transit order", kind: "send" },
   "transit_order.mail_failed": { text: "A transit order email could not be sent", kind: "generic" },
   "delivery_note.submitted": { text: "You sent a delivery note for approval", kind: "send" },
-  "delivery_note.approval_rejected": { text: "You refused a delivery note", kind: "reject" },
+  "delivery_note.approval_rejected": { text: "You rejected a delivery note", kind: "reject" },
   "delivery_note.approval_withdrawn": { text: "You withdrew a delivery note from approval", kind: "update" },
   "delivery_note.sent": { text: "You emailed a delivery note", kind: "send" },
   "delivery_note.mail_failed": { text: "A delivery note email could not be sent", kind: "generic" },
   "delivery_note.delivered": { text: "You recorded the delivery of a delivery note's goods", kind: "approve" },
   "advance.aged_unjustified": { text: "An advance has gone unjustified for too long", kind: "generic" },
-  "appraisal.self_rated": { text: "You completed a self-assessment on an appraisal", kind: "update" },
+  "appraisal.self_rated": { text: "You completed a self-assessment for an appraisal", kind: "update" },
   "auth.2fa_frequency_changed": { text: "You changed how often two-factor authentication is asked", kind: "security", sensitive: true },
   "auth.token_refreshed": { text: "A sign-in token was refreshed", kind: "security" },
   "calendar_event.participant_responded": { text: "A participant responded to a calendar event", kind: "update" },
@@ -462,24 +462,24 @@ const SPECIALS: Record<string, SpecialText> = {
   "contact_enquiry.response_failed": { text: "A reply to an enquiry could not be sent", kind: "generic" },
   "currency.base_rebased": { text: "You changed the base currency", kind: "update", sensitive: true },
   "document_signature.scanned_returned": { text: "A signed paper copy was scanned back in", kind: "update" },
-  "document_signature.signing_paused": { text: "You paused signing on a document", kind: "update" },
+  "document_signature.signing_paused": { text: "You paused the signing of a document", kind: "update" },
   "document_signature.stale_detected": { text: "A signature request went stale", kind: "generic" },
   "document_signature.window.signed": { text: "You signed a document in a signing window", kind: "approve" },
   "meeting.dictation_failed": { text: "A meeting dictation could not be transcribed", kind: "generic" },
   "meeting.dictation_queued": { text: "A meeting dictation was queued", kind: "update" },
   "meeting.dictation_transcribed": { text: "A meeting dictation was transcribed", kind: "update" },
-  "meeting.discovery_captured": { text: "You captured discovery notes on a meeting", kind: "update" },
+  "meeting.discovery_captured": { text: "You captured discovery notes in a meeting", kind: "update" },
   "qes.envelope_completed": { text: "A qualified signature envelope was completed", kind: "approve" },
   "qes.envelope_declined": { text: "A qualified signature envelope was declined", kind: "reject" },
   "qes.envelope_failed": { text: "A qualified signature envelope failed", kind: "generic" },
   "quotation.accept_started": { text: "A client started accepting a quotation", kind: "update" },
   "quotation.mail_failed": { text: "A quotation email could not be sent", kind: "generic" },
-  "reconciliation.proof_owed": { text: "A proof is owed on a reconciliation", kind: "generic" },
-  "reconciliation.unaccounted_mapped": { text: "You mapped an unaccounted item on a reconciliation", kind: "update" },
+  "reconciliation.proof_owed": { text: "A proof is owed for a reconciliation", kind: "generic" },
+  "reconciliation.unaccounted_mapped": { text: "You matched unaccounted spend to a costing line", kind: "update" },
   "salary_advance.evidence_attached": { text: "You attached evidence to a salary advance", kind: "update" },
   "service_type_web.media_added": { text: "You added media to a service type's web page", kind: "update" },
   "service_type_web.profile_unpublished": { text: "You unpublished a service type's web page", kind: "delete" },
-  "training.attendance_settled": { text: "You settled attendance on a training", kind: "update" },
+  "training.attendance_settled": { text: "You settled the attendance of a training", kind: "update" },
   "training.attendee_joined": { text: "An attendee joined a training", kind: "update" },
   "treasury_account.primary_set": { text: "You made a treasury account the primary one", kind: "update" },
   "treasury_account.verification_invalidated": { text: "A treasury account's verification was cleared", kind: "security" },
@@ -509,7 +509,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "comms.channel_created": { text: "You created a channel", kind: "create" },
   "document_signature.requested": { text: "You requested a signature on a document", kind: "create" },
   "document_signature.dispatched": { text: "You sent a signature request", kind: "send" },
-  "document_signature.amended": { text: "You amended a signature request", kind: "update" },
+  "document_signature.amended": { text: "A document changed while it was being signed", kind: "update" },
   "document_signature.completed": { text: "Everyone asked has signed a document", kind: "approve" },
   "document_signature.declined": { text: "A signer declined to sign a document", kind: "reject" },
   "document_signature.voided": { text: "You voided a signature request", kind: "delete" },
@@ -538,9 +538,12 @@ const SPECIALS: Record<string, SpecialText> = {
   "purchase_order.approved_locked": { text: "You approved a purchase order", kind: "approve" },
   "purchase_order.partial": { text: "You paid part of a purchase order", kind: "money" },
   "purchase_request.ordered": { text: "A purchase request was ordered", kind: "update" },
-  "attendance.auto_closed": { text: "Praxis added a missing clock-out", kind: "update" },
+  "attendance.auto_closed": { text: "A missing clock-out was added automatically", kind: "update" },
   "attendance.charges_changed": { text: "You changed the deductions for lateness and absence", kind: "update" },
   "attendance.clock_rules_changed": { text: "You changed the clock-in rules", kind: "update" },
+  "attendance.bonus_rule_changed": { text: "You changed the attendance bonus", kind: "update" },
+  "attendance.bonus_confirmed": { text: "You confirmed an attendance bonus", kind: "money" },
+  "attendance.bonus_withdrawn": { text: "You took back an attendance bonus", kind: "update" },
   "attendance.location_attached": { text: "You added where a clock-in happened", kind: "update" },
   "attendance.reopened": { text: "You reopened an attendance record", kind: "update" },
   "attendance.reviewed": { text: "You reviewed an attendance record", kind: "approve" },
@@ -551,13 +554,13 @@ const SPECIALS: Record<string, SpecialText> = {
   "ai.vendor.rotated": { text: "You replaced an AI vendor's key", kind: "security" },
   "client.public_reference_consent.changed": { text: "You changed whether a client agrees to be named as a reference", kind: "update" },
   "compliance_flag.waived": { text: "You waived a compliance flag", kind: "approve" },
-  "compliance_flag.waiver_revoked": { text: "You revoked a waiver on a compliance flag", kind: "update" },
+  "compliance_flag.waiver_revoked": { text: "You revoked the waiver of a compliance flag", kind: "update" },
   "dictionary_item.rate_superseded": { text: "You replaced a rate", kind: "update" },
   "email.thread.suggestion.rejected": { text: "You turned down a suggested link for an email", kind: "update" },
   "employee.avatar_from_passport": { text: "An employee's passport photo became their profile picture", kind: "update" },
   "mail.message.delete_blocked": { text: "Deleting an email was refused", kind: "security" },
   "mailbox.access.granted": { text: "You gave access to a mailbox", kind: "security" },
-  "mailbox.access.revoked": { text: "You took away access to a mailbox", kind: "security" },
+  "mailbox.access.revoked": { text: "You removed access to a mailbox", kind: "security" },
   "mailbox.limits.changed": { text: "You changed a mailbox's limits", kind: "update" },
   "media_reconciliation.site_media_orphan_swept": { text: "An unused website picture was cleaned up", kind: "delete" },
   "media_reconciliation.unlinked_scan_swept": { text: "A scan attached to no document was cleaned up", kind: "delete" },
@@ -574,6 +577,100 @@ const SPECIALS: Record<string, SpecialText> = {
   "pwa.updated": { text: "You changed the App & PWA settings", kind: "update" },
   "extra_charge_rates.updated": { text: "You changed the extra-charge rates", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
+  // The word of the button that was pressed ("Decline", "Send Back", "End
+  // Access"), and the thing by the name its screen gives it (26/12/2026).
+  "client.application_started": { text: "You started an account opening application", kind: "create" },
+  "client.application_sign_started": { text: "A signing code was sent for an account opening application", kind: "send" },
+  // Written at the signature itself, which is what sends the form in.
+  "client.application_submitted": { text: "You signed an account opening application", kind: "approve" },
+  "client.application_returned": { text: "You sent back an account opening application for correction", kind: "update" },
+  "client.application_approved": { text: "You approved an account opening application", kind: "approve" },
+  "client.application_rejected": { text: "You declined an account opening application", kind: "reject" },
+  "client.change_requested": { text: "You requested a change to a client's details", kind: "create" },
+  "client.change_approved": { text: "You approved a change to a client's details", kind: "approve" },
+  "client.change_rejected": { text: "You rejected a change to a client's details", kind: "reject" },
+  "supplier.change_requested": { text: "You requested a change to a supplier's details", kind: "create" },
+  "supplier.change_approved": { text: "You approved a change to a supplier's details", kind: "approve" },
+  "supplier.change_rejected": { text: "You rejected a change to a supplier's details", kind: "reject" },
+  "hr_sanction.rejected": { text: "You declined an HR sanction", kind: "reject" },
+  "quotation.approval_rejected": { text: "You rejected a quotation sent for approval", kind: "reject" },
+  "quotation.share_revoked": { text: "You revoked a quotation's link", kind: "security" },
+  "costing.unlock_requested": { text: "You requested the unlock of a costing", kind: "create" },
+  "costing.unlock_denied": { text: "You refused to unlock a costing", kind: "reject" },
+  "purchase_order.unlock_requested": { text: "You requested the unlock of a purchase order", kind: "create" },
+  "purchase_order.unlock_denied": { text: "You denied the unlock of a purchase order", kind: "reject" },
+  "costing_request.requested": { text: "You requested a costing", kind: "create" },
+  "costing_request.started": { text: "You started work on a costing request", kind: "update" },
+  "cash_request.draft": { text: "You sent a cash request back to draft", kind: "update" },
+  "cash_request.justification_submitted": { text: "You submitted the justification of a cash request", kind: "send" },
+  "cash_request.justification_returned": { text: "You sent back the justification of a cash request", kind: "update" },
+  "regie.claim_submitted": { text: "You submitted a declaration on a cash advance", kind: "send" },
+  "regie.claim_confirmed": { text: "You confirmed a declaration on a cash advance", kind: "approve" },
+  "regie.claim_returned": { text: "You sent back a declaration on a cash advance", kind: "update" },
+  "payroll.run_created": { text: "You created a payroll run", kind: "create" },
+  "payroll.run_reopened": { text: "You reopened a payroll run", kind: "update" },
+  "payroll.advance_requested": { text: "You requested a salary advance", kind: "money" },
+  "payroll.advance_request_approved": { text: "You approved a salary advance request", kind: "approve" },
+  "payroll.advance_request_declined": { text: "You declined a salary advance request", kind: "reject" },
+  "payroll.advance_request_cancelled": { text: "You withdrew a salary advance request", kind: "delete" },
+  "employee.documents_requested": { text: "You requested documents from an employee", kind: "send" },
+  "employee.documents_request_cancelled": { text: "You cancelled a request for an employee's documents", kind: "delete" },
+  "employee.documents_link_created": { text: "You created a link for an employee to send documents", kind: "create" },
+  "employee.papers_settings_changed": { text: "You changed the list of documents required from employees", kind: "update" },
+  "candidate.documents_requested": { text: "You requested documents from a candidate", kind: "send" },
+  "candidate.document_added": { text: "You added a document to a candidate's file", kind: "create" },
+  "candidate.document_removed": { text: "You removed a document from a candidate's file", kind: "delete" },
+  "candidate.access_granted": { text: "You gave access to a candidate's file", kind: "security" },
+  "candidate.access_revoked": { text: "You ended access to a candidate's file", kind: "security" },
+  "candidate.template_changed": { text: "You changed an email template for candidates", kind: "update" },
+  "compliance.documents_requested": { text: "You requested compliance documents", kind: "send" },
+  "compliance.documents_chased": { text: "You sent a reminder for compliance documents", kind: "send" },
+  "compliance.document_approved": { text: "You approved a compliance document", kind: "approve" },
+  "portal.access_granted": { text: "You gave access to the portal", kind: "security" },
+  "portal.access_revoked": { text: "You removed access to the portal", kind: "security" },
+  "portal.team_role_changed": { text: "You changed what a person may see in the portal", kind: "security" },
+  "portal.onboarding_template_step_changed": { text: "You changed a step of the portal onboarding template", kind: "update" },
+  // An invoice is in the portal once it is posted: this shares its documents.
+  "invoice_bundle.published": { text: "You shared an invoice's supporting documents with the client", kind: "send" },
+  "invoice_bundle.withdrawn": { text: "You stopped sharing an invoice's supporting documents", kind: "update" },
+  // Nobody answered, or it was declined or lost. A call that ended is "comms.call_ended".
+  "comms.call_closed": { text: "A call did not go through", kind: "generic" },
+  "app_user.avatar_removed": { text: "You removed a user's avatar", kind: "update" },
+  "entity.letterhead_updated": { text: "You updated the letterhead of a corporate entity", kind: "update" },
+  "entity.ops_reference_prefix_changed": { text: "You changed a corporate entity's operations reference prefix", kind: "update" },
+  "entity_address.created": { text: "You added an address to a corporate entity", kind: "create" },
+  "inbound.qa_changed": { text: "You changed the quality check of an inbound shipment", kind: "update" },
+  "meeting.discovery_prompt_changed": { text: "You changed a client discovery question", kind: "update" },
+  "milestone.committed_date_changed": { text: "You changed an operations file's committed delivery date", kind: "update" },
+  "milestone.stage_renamed": { text: "You renamed a stage of a milestone template", kind: "update" },
+  "numbering.scheme.updated": { text: "You updated a document numbering scheme", kind: "update" },
+  "numbering.start.set": { text: "You set the first number of a document numbering scheme", kind: "update" },
+  "onboarding.template_changed": { text: "You changed an onboarding template", kind: "update" },
+  "reconciliation.document_rendered": { text: "You generated the document of a reconciliation", kind: "create" },
+  "role.kpi_changed": { text: "You changed a role's KPIs", kind: "update" },
+  "talent_pool.created": { text: "You added a person to the talent pool", kind: "create" },
+  "talent_pool.updated": { text: "You updated a person's entry in the talent pool", kind: "update" },
+  "talent_pool.archived": { text: "You removed a person from the talent pool", kind: "delete" },
+  "training.requirement_changed": { text: "You changed a training requirement", kind: "update" },
+  "treasury_account.document_trashed": { text: "You moved a document of a treasury account to the Trash", kind: "delete" },
+  "treasury_transfer.slip_attached": { text: "You attached the slip to a treasury transfer", kind: "update" },
+  "vacancy.cover_updated": { text: "You updated the cover of a vacancy", kind: "update" },
+  "service_type_web.faq_updated": { text: "You updated the FAQ of a website service", kind: "update" },
+  "service_type_web.group_created": { text: "You created a pillar of website services", kind: "create" },
+  "service_type_web.group_updated": { text: "You updated a pillar of website services", kind: "update" },
+  "service_type_web.group_deleted": { text: "You deleted a pillar of website services", kind: "delete" },
+  "service_type_web.members_updated": { text: "You updated the service types behind a website service", kind: "update" },
+  "service_type_web.related_updated": { text: "You updated the related services of a website service", kind: "update" },
+  "service_type_web.profile_created": { text: "You created a service type's web page", kind: "create" },
+  "service_type_web.profile_updated": { text: "You updated a service type's web page", kind: "update" },
+  "service_type_web.profile_published": { text: "You published a service type's web page", kind: "create" },
+  "site.about_updated": { text: "You updated the website's About page", kind: "update" },
+  "site.ai_profile_updated": { text: "You updated the website's AI profile", kind: "update" },
+  "site.careers_updated": { text: "You updated the website's Careers page", kind: "update" },
+  "site.entity_story_updated": { text: "You updated a corporate entity's public story", kind: "update" },
+  "site.social_updated": { text: "You updated the website's social links", kind: "update" },
+  "site.switches_updated": { text: "You updated the website's options", kind: "update" },
+  "site.theme_updated": { text: "You updated the website's theme", kind: "update" },
 };
 
 // God-Mode is always sensitive and always says the same thing at the
@@ -854,7 +951,7 @@ const NOUN_ARTICLE: Record<string, string> = {
   ai_feature: "an AI feature",
   ai_vendor: "an AI vendor",
   ai_grant: "an AI grant",
-  ai_budget: "an AI budget",
+  ai_budget: "the AI budget",
   comms_message: "a message",
   comms_group: "a channel",
   channel: "a channel",
@@ -959,6 +1056,26 @@ const NOUN_ARTICLE: Record<string, string> = {
   // and "User capability".
   iam_role: "a role",
   user_capability: "a person's access",
+  // Records whose key is not the word a person knows (26/12/2026).
+  appraisal_cycle: "an appraisal round",
+  audit_ledger: "an Audit Log entry",
+  candidate: "a candidate",
+  dictionary_ref: "a dictionary list value",
+  fuel_log: "a fuel log entry",
+  geo_place: "a place",
+  hr_device: "a clock-in device",
+  hr_rule: "a house rule",
+  inbound: "an inbound shipment",
+  kpi_target: "a KPI target",
+  kpi_template: "a KPI template",
+  master_config: "the fields of client or supplier records",
+  outbound: "an outbound shipment",
+  rate_provider: "a carrier or authority",
+  scope: "a branch or department",
+  site: "the website",
+  sla_policy: "a response target",
+  sop_onboarding: "a procedure",
+  vehicle_compliance: "a vehicle compliance document",
 };
 
 /** "document_vault" → "Document", for a Record column with no record name: the noun without its article. */
@@ -997,6 +1114,57 @@ function nounFromRef(entityRef: string | null | undefined): string | null {
 function ARTICLE_FOR(word: string): string {
   return /^[aeiou]/i.test(word) ? "an" : "a";
 }
+
+/**
+ * "<object>_<verb>": the small word between the object and its record. It was
+ * always "on" ("Removed a member on a channel"). The object's own word comes
+ * first ("a claim on", "an interview with"), then the verb's ("added to",
+ * "removed from"), then "of" for a plural, which is part of the record ("the
+ * sections of a quotation"). "On" is what is left: a blockage on a task.
+ */
+const OBJECT_PREPOSITION: Record<string, string> = {
+  applicant: "for",
+  draft: "of",
+  feedback: "on",
+  interview: "with",
+  match: "in",
+  "posting review": "of",
+  receipt: "for",
+};
+const VERB_PREPOSITION: Record<string, string> = {
+  added: "to",
+  appended: "to",
+  attached: "to",
+  linked: "to",
+  uploaded: "to",
+  imported: "into",
+  inserted: "into",
+  accepted: "from",
+  deleted: "from",
+  received: "from",
+  rejected: "from",
+  removed: "from",
+  generated: "for",
+  proposed: "for",
+  suggested: "for",
+  recorded: "in",
+  calibrated: "of",
+  cleared: "of",
+  updated: "of",
+  verified: "of",
+};
+
+function prepositionFor(object: string, verb: string, record: string): string {
+  const said = OBJECT_PREPOSITION[object] ?? VERB_PREPOSITION[verb] ?? (object.endsWith("s") ? "of" : "on");
+  // A page is updated ON the website, though it is deleted FROM it.
+  return said === "of" && record === NOUN_ARTICLE.site ? "on" : said;
+}
+
+/** Objects English does not count one by one: "a feedback", "a media". */
+const OBJECT_PHRASE: Record<string, string> = {
+  feedback: "feedback",
+  media: "a media file",
+};
 
 /**
  * The main entry point. Given a ledger row, return the sentence to render
@@ -1128,19 +1296,21 @@ export function humanize(row: AuditFeedRow): {
   // segment is not a verb VERBS knows, so these fell to the generic layer and
   // Today read "You did blockage raised on a task" (live QA, 08/12/2026).
   // Split the object back out: "You raised a blockage on a task". A plural
-  // object takes "the" ("You replaced the containers on an operations file").
+  // object takes "the" ("You replaced the containers of an operations file").
   // Only with a domain segment: a bare unknown key stays on the generic layer.
   const objectVerb = midSeg ? /^([a-z][a-z_]*?)_([a-z]+ed)$/.exec(lastSeg.toLowerCase()) : null;
   if (objectVerb) {
     const object = objectVerb[1].replace(/_/g, " ");
     const pastVerb = objectVerb[2];
-    const objectPhrase = object.endsWith("s") ? `the ${object}` : `${ARTICLE_FOR(object)} ${object}`;
+    const objectPhrase = OBJECT_PHRASE[object] ?? (object.endsWith("s") ? `the ${object}` : `${ARTICLE_FOR(object)} ${object}`);
     const onNoun =
       nounFromRef(row.entity_ref) ||
       (midSeg ? NOUN_ARTICLE[midSeg.toLowerCase()] : null) ||
       (midSeg ? `${ARTICLE_FOR(midSeg)} ${midSeg.replace(/_/g, " ")}` : null);
     return {
-      text: onNoun ? `You ${pastVerb} ${objectPhrase} on ${onNoun}` : `You ${pastVerb} ${objectPhrase}`,
+      text: onNoun
+        ? `You ${pastVerb} ${objectPhrase} ${prepositionFor(object, pastVerb, onNoun)} ${onNoun}`
+        : `You ${pastVerb} ${objectPhrase}`,
       kind: "update",
       sensitive: false,
     };

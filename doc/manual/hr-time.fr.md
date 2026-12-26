@@ -38,7 +38,8 @@ La page s'ouvre sur **Today** (« Aujourd'hui ») : qui a pointé, qui n'a pas p
 | Élément | Ce qu'il montre |
 |---|---|
 | **Charge for Lateness and Absence** (« Retenir les retards et les absences ») | Si une journée de retard ou d'absence coûte quelque chose ([Retenir les retards et les absences](#time-charge)) |
-| **Today**, **History** (« Historique »), **Map** (« Carte ») | Les trois vues : une journée, une période, et les endroits où l'on a pointé |
+| **Attendance Bonus** (« Prime d'assiduité ») | Ce que l'on reçoit pour être venu et arrivé à l'heure, si votre entreprise donne une prime pour cela ([Donner une prime d'assiduité](#time-bonus)) |
+| **Today**, **History** (« Historique »), **Map** (« Carte ») | Les trois vues : une journée, une période, et les endroits où l'on a pointé. **Bonus** (« Prime ») s'y ajoute quand la prime d'assiduité est activée |
 | **Day** (« Jour ») | La journée affichée. Choisissez-en une autre pour revenir en arrière |
 | **Held for Approval** (« En attente d'approbation ») | Les pointages qui attendent un oui ou un non. Le tableau n'est là que s'il y en a un |
 | **Clock-ins** (« Pointages ») | Une ligne par service : les heures, le lieu et l'appareil |
@@ -292,6 +293,41 @@ arrête les nouvelles retenues. Ce qui a déjà été retenu le reste, jusqu'à 
 > paie est celle que l'on conteste.
 
 [Vidéo : avant de faire payer les retards](video:emp3-time-and-conduct@02:53)
+
+### Donner une prime d'assiduité {#time-bonus needs="MOD-14 approve"}
+
+Dans une nouvelle entreprise, c'est désactivé. Votre entreprise fixe deux seuils et un montant. Toute personne
+qui atteint les deux seuils dans le mois peut recevoir le montant, le même pour tout le monde. S'il en manque
+un, elle ne reçoit rien.
+
+1. Dans [Attendance](/hr/attendance), activez **Attendance Bonus** (« Prime d'assiduité »).
+   ![Les deux seuils et le montant](shot:time-bonus)
+2. Remplissez les trois cases :
+
+   | Champ | Ce qu'il faut saisir |
+   |---|---|
+   | **Working Days Attended (%)** (« Jours de travail effectués (%) ») | La part de ses jours de travail où la personne doit venir. Les congés approuvés, les missions et les jours fériés ne comptent ni pour ni contre |
+   | **Days on Time (%)** (« Jours à l'heure (%) ») | Sur les jours où elle est venue, la part qui doit être sans retard |
+   | **Amount for Each Person (XAF)** (« Montant par personne (XAF) ») | Avant impôt |
+
+3. Appuyez sur **Turn On the Bonus** (« Activer la prime »).
+
+Personne n'est encore payé. Chaque mois, avant de calculer la paie :
+
+1. Dans [Attendance](/hr/attendance), appuyez sur **Bonus** (« Prime ») et choisissez le **Month** (« Mois »).
+   **Reached Both Marks** (« Deux seuils atteints ») liste les personnes qui peuvent la recevoir, et
+   **Did Not** (« Non atteints ») les autres, avec leurs chiffres.
+2. Cochez chaque nom avec lequel vous êtes d'accord, puis appuyez sur **Confirm Ticked Names** (« Confirmer
+   les noms cochés »). La prime va sur la prochaine paie. Si cette paie est déjà calculée, appuyez sur
+   **Recompute** (« Recalculer »).
+3. Pour revenir sur votre décision, appuyez sur **Take Back** (« Retirer ») sur la ligne de la personne. Une
+   prime déjà payée ne peut plus être retirée.
+
+Vous ne pouvez pas confirmer votre propre nom : un collègue s'en charge. Si une personne confirmée est corrigée
+ensuite et n'atteint plus un seuil, sa ligne indique **No Longer Reached** (« Plus atteint »), et vous décidez.
+
+Pour changer les seuils ou le montant, appuyez sur **Change** (« Modifier »). Les noms déjà confirmés gardent
+leur montant.
 
 #### Messages que vous pouvez voir
 
@@ -710,6 +746,12 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 ```legend time-charge
 1: À partir de maintenant
 2: Laisser désactivé
+```
+
+```legend time-bonus
+1: Venir au moins aussi souvent
+2: Et arriver à l'heure aussi souvent
+3: Le même pour tout le monde
 ```
 
 ```legend time-rules

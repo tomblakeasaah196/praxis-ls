@@ -459,6 +459,11 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/attendance/absence` | — |
 | GET | `/api/tenant/attendance/analytics` | — |
 | GET | `/api/tenant/attendance/analytics/mine` | — |
+| GET | `/api/tenant/attendance/bonus` | — |
+| GET | `/api/tenant/attendance/bonus-rule` | — |
+| PUT | `/api/tenant/attendance/bonus-rule` | — |
+| POST | `/api/tenant/attendance/bonus/confirm` | — |
+| POST | `/api/tenant/attendance/bonus/withdraw` | — |
 | GET | `/api/tenant/attendance/charges` | — |
 | PUT | `/api/tenant/attendance/charges` | — |
 | POST | `/api/tenant/attendance/clock-in` | — |

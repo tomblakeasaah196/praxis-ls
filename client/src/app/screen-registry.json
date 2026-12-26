@@ -840,9 +840,22 @@
         "get_attendance_charges",
         "set_attendance_charges",
         "get_clock_in_rules",
-        "set_clock_in_rules"
+        "set_clock_in_rules",
+        "get_attendance_bonus_rule",
+        "get_attendance_bonus_month"
       ],
       "title_fr": "Présences"
+    },
+    {
+      "id": "hr_attendance_bonus",
+      "title": "Attendance Bonus",
+      "route": "/hr/attendance?view=bonus",
+      "area": "hr",
+      "module_key": "MOD-14",
+      "purpose": "Who reached both marks of the attendance bonus in a month, for HR to tick and confirm before payroll; a view of Attendance, offered once the company has turned the bonus on.",
+      "actions": [],
+      "title_fr": "Prime d'assiduité",
+      "synonyms": ["punctuality bonus", "prime de ponctualité", "prime de présence"]
     },
     {
       "id": "hr_leave",
