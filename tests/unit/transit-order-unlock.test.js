@@ -144,8 +144,15 @@ describe("opened by the correction itself", () => {
 
   test("a draft that somebody else opened meanwhile is not opened a second time", async () => {
     row = { ...row, status: "DRAFT", approval_state: null };
-    await expect(correct({ declared_value: 250 })).rejects.toMatchObject({ code: "PAPER_NOT_LOCKED" });
+    await expect(correct({ declared_value: 250 })).rejects.toMatchObject({
+      code: "PAPER_NOT_LOCKED", message: expect.stringMatching(/^Somebody else opened this transit order in the meantime.*Reload the page/),
+    });
     expect(row.declared_value).toBe(100);
+  });
+
+  test("one that somebody else cancelled meanwhile says that it is cancelled", async () => {
+    row = { ...row, status: "CANCELLED" };
+    await expect(correct({ declared_value: 250 })).rejects.toMatchObject({ code: "LOCKED", message: "A CANCELLED transit order cannot be edited." });
   });
 });
 

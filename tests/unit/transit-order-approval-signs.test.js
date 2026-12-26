@@ -23,6 +23,7 @@ jest.mock("../../src/modules/operations/shipment_details/shipment_details.servic
   snapshotOnto: jest.fn(), forDossier: jest.fn(async () => ({ facets: {} })),
 }));
 const mockSteps = [];
+let mockReasons;
 jest.mock("../../src/modules/vault/document_signature/signing-proof.service", () => ({
   settle: jest.fn(async (_c, { proof }) => {
     if (!proof) throw Object.assign(new Error("Confirm"), { code: "SIGNING_PROOF_REQUIRED", status: 428 });
@@ -32,7 +33,7 @@ jest.mock("../../src/modules/vault/document_signature/signing-proof.service", ()
 }));
 jest.mock("../../src/modules/vault/document_signature/document_signature.service", () => ({
   stampDefaults: jest.fn(async () => ({ require_seal: false, name_stamp: true, company_seal: true })),
-  reasons: jest.fn(async () => [{ reason_code: "APPROVED_DISPATCH" }]),
+  reasons: jest.fn(async () => mockReasons),
   signInternal: jest.fn(async () => { mockSteps.push("signed"); }),
 }));
 let mockMenu;
@@ -70,6 +71,7 @@ const approve = (extra = {}) => workflow.actApproval(client, { approvalTaskId: "
 beforeEach(() => {
   jest.clearAllMocks();
   mockSteps.length = 0;
+  mockReasons = [{ reason_code: "APPROVED_DISPATCH" }, { reason_code: "REVIEWED_ACCEPTED" }];
   signed = [];
   feature = "on";
   mockMenu = () => ({ cards: [{ preset_code: "TYPED" }, { preset_code: "DRAWN" }, { preset_code: "PRINT_SIGN" }], default: "TYPED" });
@@ -106,9 +108,17 @@ test("confirmed, then numbered, then signed: one move", async () => {
   expect(row).toMatchObject({ status: "ISSUED", approval_state: "APPROVED", ot_number: "TRO-2026-0019" });
   expect(out.dispatch.result.signed).toBe(true);
   expect(signatures.signInternal).toHaveBeenCalledWith(client, expect.objectContaining({
-    entityRef: REF, docType: "TRANSIT_ORDER", actor: CEO, signReason: "APPROVED_DISPATCH", supersedeStep: true,
+    entityRef: REF, docType: "TRANSIT_ORDER", actor: CEO, signReason: "REVIEWED_ACCEPTED", supersedeStep: true,
     presetCode: "DRAWN", applyMySignature: true, addNameStamp: true, addCompanySeal: true, marks: MARKS,
   }));
+});
+
+/** It dispatches nothing: "Approved for dispatch" is a delivery note's reason (26/12/2026). */
+test("a company that switched that reason off is signed for all the same, with none", async () => {
+  mockReasons = [{ reason_code: "APPROVED_DISPATCH" }];
+  const out = await approve({ proof: { password: "x" }, marks: MARKS });
+  expect(out.dispatch.result.signed).toBe(true);
+  expect(signatures.signInternal).toHaveBeenCalledWith(client, expect.objectContaining({ signReason: null }));
 });
 
 test("an approver who never drew a signature signs with their name and job title", async () => {

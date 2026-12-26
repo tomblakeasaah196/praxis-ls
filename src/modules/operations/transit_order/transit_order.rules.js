@@ -64,6 +64,7 @@ const LOCKED = {
   approved: "This transit order is approved, so it is locked. Unlock it first, and say why.",
   signed: "The client has signed this transit order, so it can no longer be changed.",
   open: "This transit order is not locked: it can be changed as it is.",
+  meanwhile: "Somebody else opened this transit order in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
   numbered: "This transit order has its number, so its file and its company no longer change. For another file, cancel this order and write a new one.",
 };
 
@@ -207,6 +208,19 @@ function assertEditable(to) {
 }
 
 /**
+ * A correction was written on an approved order. Is it still one? A colleague
+ * may have opened it while the form was filled in, and what they wrote on it
+ * since is not overwritten by a page that never saw it.
+ */
+function assertStillLocked(to) {
+  if (to.status === "CANCELLED") return assertEditable(to);
+  if (to.status === "DRAFT" && !["PENDING", "APPROVED"].includes(to.approval_state)) {
+    throw new AppError("PAPER_NOT_LOCKED", LOCKED.meanwhile, 422, { status: to.status });
+  }
+  return true;
+}
+
+/**
  * A NUMBERED ORDER STAYS ON ITS FILE AND ITS COMPANY. It keeps its number when
  * it is opened again to be corrected, and the client knows that number: moved
  * to another file, one client's order became another's, and with another
@@ -335,6 +349,7 @@ module.exports = {
   assertCanIssue,
   assertCanLodge,
   assertEditable,
+  assertStillLocked,
   assertSameFile,
   assertSignedOn,
   normaliseDocs,

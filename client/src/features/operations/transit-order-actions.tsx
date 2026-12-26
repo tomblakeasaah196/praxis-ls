@@ -284,7 +284,7 @@ export function OrderActions({
           onClose={close}
         />
       ) : null}
-      <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="TRANSIT_ORDER" reasonCode="APPROVED_DISPATCH" onClose={close} onSaved={onChanged} />
+      <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="TRANSIT_ORDER" reasonCode="REVIEWED_ACCEPTED" onClose={close} onSaved={onChanged} />
       <SendForSignatureModal open={open === "request"} entityRef={entityRef} docType="TRANSIT_ORDER" onClose={close} onSent={onChanged} />
     </div>
   );

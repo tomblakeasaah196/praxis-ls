@@ -117,7 +117,7 @@ d("a transit order is approved, numbered and signed in one move", () => {
     expect(ready.ref).toMatch(/\d/);
     // The signature is on the numbered paper, and covers it as it stands.
     const [seal] = await signatures.listByRef(c, ref(order));
-    expect(seal).toMatchObject({ status: "VALID", assurance_level: "AES_PASSWORD", party: "INTERNAL" });
+    expect(seal).toMatchObject({ status: "VALID", assurance_level: "AES_PASSWORD", party: "INTERNAL", sign_reason: "REVIEWED_ACCEPTED" });
     const { html } = await templates.documentSheet(c, { docType: "TRANSIT_ORDER", recordId: order.transit_order_id, origin: "https://example.test", language: "en", env: "live" });
     const printed = html.toLowerCase();
     const missing = [ready.ref, `Boss ${tag}`, "General Manager"].filter((t) => !printed.includes(t.toLowerCase()));

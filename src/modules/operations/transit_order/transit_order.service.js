@@ -101,8 +101,9 @@ async function held(client, id) {
   return row;
 }
 
-/** Our signature on it: the last approver's (26/12/2026). */
-const signature = paperSignature({ docType: "TRANSIT_ORDER", prefix: "transit_order" });
+/** Our signature on it: the last approver's (26/12/2026). The order dispatches
+ *  nothing: it is the client's instruction, which we accept. */
+const signature = paperSignature({ docType: "TRANSIT_ORDER", prefix: "transit_order", reason: "REVIEWED_ACCEPTED" });
 
 /** Send for Approval, Withdraw, and what the chain's answer does (15754). */
 const approval = paperApproval({
@@ -421,7 +422,10 @@ async function create(client, {
  */
 async function update(client, { id, patch = {}, lines = null, unlockReason = null, actor = {} }) {
   await atomically(client, async () => {
-    if (unlockReason) await approval.open(client, { id, reason: unlockReason, actor });
+    if (unlockReason) {
+      rules.assertStillLocked(await held(client, id));
+      await approval.open(client, { id, reason: unlockReason, actor });
+    }
     const before = await held(client, id);
     approval.assertUnlocked(before);
     rules.assertEditable(before);

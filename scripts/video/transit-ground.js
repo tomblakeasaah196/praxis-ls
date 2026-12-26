@@ -107,7 +107,7 @@ async function signOnPaper(client, o, by) {
   const orders = require("../../src/modules/operations/transit_order/transit_order.service");
   const file = { buffer: await ground.samplePdf("Transit order, signed copy"), mimetype: "application/pdf", originalname: "signed-copy.pdf" };
   const doc = await vault.createDocument(client, { file, originalName: file.originalname, title: "Signed copy", slug: ground.SLUG, actor: { user_id: by.user_id } });
-  await orders.sign(client, { id: o.id, signatureVaultId: doc.doc_id, signedByName: "Paul Etoa", signedAt: at("16:05"), actor: { user_id: by.user_id } });
+  await orders.sign(client, { id: o.id, signatureVaultId: doc.doc_id, signedByName: "Paul Etoa", signedAt: DAY, actor: { user_id: by.user_id } });
 }
 
 /** The four orders, each brought to its place once. */
@@ -127,17 +127,18 @@ async function ensureTransitOrders(log = console.warn) {
         await orders.submitForApproval(client, { id: o.id, actor: { user_id: ops.user_id } });
         if (place === "waiting") continue;
         await approve(client, identity, o, boss);
+        // On the pictures' own days, not on the day this ran. Issued first: the client's refusal, or the day they
+        // signed, comes after it.
+        await client.query("UPDATE transit_order SET issued_at = $2, approval_requested_at = $2, approval_decided_at = $2 WHERE transit_order_id = $1", [o.id, at("11:55")]);
+        await client.query("UPDATE document_signature SET signed_at = $2 WHERE entity_ref = $1", [`transit_order:${o.id}`, at("11:55")]);
         if (place === "refused") {
           await sent(o, "awa.ndiaye@client.example", "12:30");
           await refuse(client, o, ops);
         }
         if (place === "signed") {
-          await sent(o, "paul.etoa@client.example", "09:45");
+          await sent(o, "paul.etoa@client.example", "11:58");
           await signOnPaper(client, o, ops);
         }
-        // On the pictures' own days, not on the day this ran: issued first, so that a refusal comes after it.
-        await client.query("UPDATE transit_order SET issued_at = $2, approval_requested_at = $2, approval_decided_at = $2 WHERE transit_order_id = $1", [o.id, at("11:55")]);
-        await client.query("UPDATE document_signature SET signed_at = $2 WHERE entity_ref = $1", [`transit_order:${o.id}`, at("11:55")]);
         await client.query("UPDATE signature_request SET created_at = $2 WHERE entity_ref = $1", [`transit_order:${o.id}`, at("12:30")]);
         await client.query("UPDATE signature_party p SET settled_at = $2 FROM signature_request r WHERE r.request_id = p.request_id AND r.entity_ref = $1 AND p.settled_at IS NOT NULL", [`transit_order:${o.id}`, at("15:20")]);
       }
