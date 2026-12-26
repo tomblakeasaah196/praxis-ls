@@ -177,13 +177,27 @@ async function counterpartyFor(client, { docType, entityRef }) {
  * enforced when the signature is actually taken), not a list this resolver
  * gets to shorten. Someone without the grant simply cannot complete the
  * signature; hiding them here would make that failure silent and undebuggable.
+ *
+ * The name and the job title are the ones the signature itself will print
+ * (document_signature.service `signInternal`): both live on the employee
+ * record, and the job title only there. This list asked `app_user` for
+ * `job_title` and `is_active`, which it has never had, so it failed every time
+ * and the screen offered nobody (SIG-09). Every column carries its table's
+ * alias so `check-query-columns` can read the statement.
  */
+const INTERNAL_SQL = `
+  SELECT u.user_id,
+         COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS full_name,
+         e.job_title,
+         u.email
+    FROM app_user u
+    LEFT JOIN employee e ON e.employee_id = u.employee_id
+   WHERE u.status = 'ACTIVE' AND u.archived_at IS NULL AND u.email IS NOT NULL
+   ORDER BY 2`;
+
 async function internalSignatories(client) {
   try {
-    const { rows } = await client.query(
-      "SELECT user_id, full_name, job_title, email FROM app_user "
-      + "WHERE is_active AND email IS NOT NULL ORDER BY full_name",
-    );
+    const { rows } = await client.query(INTERNAL_SQL);
     return rows.map((u) => ({
       source: "ON_FILE",
       source_ref: `app_user:${u.user_id}`,
@@ -219,4 +233,4 @@ async function list(client, { docType, entityRef }) {
   };
 }
 
-module.exports = { list, counterpartyFor, internalSignatories, COUNTERPARTY_SQL, recordIdOf };
+module.exports = { list, counterpartyFor, internalSignatories, COUNTERPARTY_SQL, INTERNAL_SQL, recordIdOf };
