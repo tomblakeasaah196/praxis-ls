@@ -234,7 +234,7 @@ function approvalBoxes(data, seals) {
  */
 function verifyHtml(verify, cfg, lang) {
   if (!verify || typeof verify !== "object" || !verify.code || !(cfg.show && cfg.show.qr)) return "";
-  const host = String(verify.url || "").replace(/^https?:\/\//i, "").split("/")[0];
+  const host = k.verifyHost(verify);
   return `<div class="cst-qr own">${verify.qrSvg || ""}<div class="cst-code">${k.esc(k.formatVerifyCode(verify.code))}</div>`
     + `<div class="cst-code">${k.t({ fr: "Vérifiez sur", en: "Verify at" }, lang)} ${k.esc(host)}</div></div>`;
 }

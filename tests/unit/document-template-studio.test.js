@@ -176,8 +176,9 @@ describe("DT-02: the Studio grant buys the sample, not real records", () => {
 });
 
 describe("DT-03: an entity for documents with no entity column", () => {
+  // The record's own query ends at its id; what it reads around it (lines, allocations) goes on to an order.
   const loaded = async (docType, row) => {
-    const c = { query: jest.fn(async (sql) => (/WHERE (\w+\.)?\w+_id = \$1/.test(String(sql)) && !/_line|_part|allocation a LEFT/.test(String(sql)) ? { rows: [row] } : { rows: [] })) };
+    const c = { query: jest.fn(async (sql) => (/WHERE (\w+\.)?\w+_id = \$1\s*$/.test(String(sql)) ? { rows: [row] } : { rows: [] })) };
     return service.loadRecord(c, docType, "rec-1");
   };
   test.each([
@@ -239,7 +240,7 @@ describe("DT-11: report sheets", () => {
     expect(page("dossier_margin_portfolio", "fr")).toMatch(/Marge \(XAF\)<[\s\S]*>620 000<[\s\S]*>38,56 %</);
     expect(page("dossier_margin_portfolio", "en")).toContain(">38.56%<");
     const spend = page("procurement_spend", "en");
-    expect(spend).toMatch(/Amount \(XAF\)/);
+    expect(spend).toMatch(/Amount With VAT \(XAF\)/);
     expect(spend).not.toMatch(/undefined|NaN|\[object/);
   });
 });

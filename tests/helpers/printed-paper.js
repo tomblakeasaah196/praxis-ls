@@ -8,6 +8,9 @@
  *   parts  [[words, amount]], what stands above the total
  *   total  the amount beside "Total"
  *   after  [[words, amount]], what stands under it (an advance, what is left)
+ *
+ * The rest reads the approved look box by box (sheet.js): `boxes`, `box`,
+ * `summary`, `signers`.
  */
 const text = (html) => html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/[\s\u00a0\u202f]+/g, " ").trim();
 const figure = (s) => (/\d/.test(s) ? Number(s.replace(/[^\d,.-]/g, "").replace(",", ".")) : null);
@@ -32,6 +35,9 @@ function priceRows(html) {
   return out;
 }
 
+/** The rows of boxes under the figures: the parts and the total, then what comes off it and what is left. */
+const sums = (html) => [...html.matchAll(/<div class="s-sum"[^>]*>([\s\S]*?)(?=<div class="(?:s-sum|blk|grow|strip|sfoot|pair)"|$)/g)].map((m) => m[1]);
+
 /** What stands under the rows, in order, `grand` on a total. */
 function under(html) {
   const table = /<table class="(?:totals|cst-tot)">([\s\S]*?)<\/table>/.exec(html);
@@ -39,11 +45,11 @@ function under(html) {
     // "of which" says again a part of the row above it.
     return rowsOf(table[1]).filter((r) => !/"sub"/.test(r.attr)).map((r) => ({ words: r.cells[0].text, amount: figure(r.cells[1].text), grand: /"(grand|g)"/.test(r.attr) }));
   }
-  const block = html.slice(html.lastIndexOf('class="s-sum"'));
-  const net = block.indexOf('class="net"');
-  return [...block.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)]
-    .map((m) => ({ words: text(m[1]), amount: figure(text(m[2])), grand: m.index > net }))
-    .filter((r, i, all) => !r.grand || !all.slice(0, i).some((before) => before.grand));
+  return sums(html).flatMap((block) => {
+    const net = block.indexOf('class="net"');
+    return [...block.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)]
+      .map((m) => ({ words: text(m[1]), amount: figure(text(m[2])), grand: m.index > net }));
+  });
 }
 
 function readPaper(html) {
@@ -65,8 +71,7 @@ const boxes = (html) => [...html.matchAll(/<div class="k">([\s\S]*?)<\/div><div 
 const box = (html, label) => (boxes(html).find((b) => b.label === label) || {}).value;
 
 /** The boxes along the foot of the figures, as [heading, amount]: parts, total, and what comes off it. */
-const summary = (html) => [...html.matchAll(/<div class="s-sum"[^>]*>([\s\S]*?)(?=<div class="(?:s-sum|blk|grow|strip|sfoot|pair)"|$)/g)]
-  .flatMap((m) => boxes(m[1])).map((b) => [b.label, b.value]);
+const summary = (html) => sums(html).flatMap(boxes).map((b) => [b.label, b.value]);
 
 /** The names over the places where people sign. */
 const signers = (html) => [...html.matchAll(/<div class="hd"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => text(m[1]));

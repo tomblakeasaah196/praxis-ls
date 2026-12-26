@@ -226,11 +226,10 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
     const sheet = mark && !cfg.watermark ? { ...cfg, watermark: pick(mark, cfg) } : cfg;
     const name = typeof title === "function" ? title(d) : title;
     const number = numberOf ? numberOf(d, sheet) : has(d.number) ? d.number : pick(DRAFT, sheet);
-    // A seal carries the QR (one per page, §3.12a), so the foot then prints none.
     const signed = Array.isArray(d.seals) && d.seals.filter(Boolean).length > 0;
     return s.print({
       title: name, number, docTitle: `${pick(name, sheet)} ${numberOf ? number : has(d.number) ? d.number : ""}`.trim(),
-      blocks: body(d, sheet, entity).flat(), foot: { verify: signed ? null : verify, provenance: provenance ? provenance(d, sheet) : null },
+      blocks: body(d, sheet, entity).flat(), foot: { verify, signed, provenance: provenance ? provenance(d, sheet) : null },
     }, sheet, entity);
   };
 }

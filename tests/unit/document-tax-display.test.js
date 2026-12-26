@@ -14,6 +14,7 @@ const kit = require("../../src/services/documents/templates/kit");
 const canonical = require("../../src/services/signatures/canonical");
 const { withVat, vatRows, addUp } = require("../../src/services/documents/templates/vat-amounts");
 const { groupLines } = require("../../src/services/documents/templates/client-headings");
+const { summary, text: readAll } = require("../helpers/printed-paper");
 
 const ENTITY = { legal_name: "Tenant SARL", address: "Douala", niu: "M0" };
 const cfg = (language) => ({ ...kit.defaults(), language });
@@ -37,9 +38,9 @@ const print = (tpl, language, data = tpl.sampleData) => tpl.build(data, cfg(lang
 describe("every document that has a VAT column", () => {
   const withColumn = Object.values(registry.TEMPLATES).filter((tpl) => vatColumn(print(tpl, "en"))).map((tpl) => tpl.docType).sort();
 
-  test("are these; a purchase request, which records no VAT, has none", () => {
-    expect(withColumn).toEqual(["COSTING", "CREDIT_NOTE", "FINAL_INVOICE", "PROFORMA_ADVANCE", "PURCHASE_ORDER", "QUOTATION", "SUPPLIER_INVOICE"]);
-    expect(print(registry.get("PURCHASE_REQUEST"), "en")).toContain("Estimated total");
+  test("are these; a purchase request and an advance, which record no VAT, have none", () => {
+    expect(withColumn).toEqual(["COSTING", "CREDIT_NOTE", "FINAL_INVOICE", "PURCHASE_ORDER", "QUOTATION", "SUPPLIER_INVOICE"]);
+    for (const docType of ["PURCHASE_REQUEST", "PROFORMA_ADVANCE"]) expect([docType, /VAT/.test(readAll(print(registry.get(docType), "en")))]).toEqual([docType, false]);
   });
 
   test.each(withColumn.flatMap((t) => [[t, "en"], [t, "fr"]]))("%s (%s): an amount on every line, adding up to the total", (docType, language) => {
@@ -63,19 +64,15 @@ describe("an invoice and a credit note", () => {
   const PAID = { label: "Port Charges", qty: 1, unit: 20000, amount: 20000, tax: 0, tax_rate: null, is_disbursement: true };
   const WHOLE = { advance_received: 0, lines: [FEE, PAID], totals: { service_ht: 10000, disbursement_total: 20000, vat_total: 1925, total_ttc: 31925 } };
   const NO_COST = { advance_received: 0, lines: [FEE], totals: { service_ht: 10000, disbursement_total: 0, vat_total: 1925, total_ttc: 11925 } };
-  /** The rows under the lines, as [words, amount]. */
-  const totals = (docType, language, over) => {
-    const html = print(registry.get(docType), language, { ...registry.get(docType).sampleData, ...over });
-    const block = html.slice(html.indexOf('class="totals"'));
-    return [...block.slice(0, block.indexOf("</table>")).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)]
-      .map(([, row]) => cells(row).map((c) => c.text)).map(([words, sum]) => [words, figure(sum.replace(/\s/g, ""))]);
-  };
+  /** The boxes under the lines, as [words, amount]. */
+  const totals = (docType, language, over) => summary(print(registry.get(docType), language, { ...registry.get(docType).sampleData, ...over }))
+    .map(([words, sum]) => [words, figure(sum.replace(/\s/g, ""))]);
 
   test.each([
-    ["FINAL_INVOICE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total"]],
-    ["FINAL_INVOICE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC"]],
-    ["CREDIT_NOTE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit total"]],
-    ["CREDIT_NOTE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC"]],
+    ["FINAL_INVOICE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total (XAF)"]],
+    ["FINAL_INVOICE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC (XAF)"]],
+    ["CREDIT_NOTE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit Total (XAF)"]],
+    ["CREDIT_NOTE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC (XAF)"]],
   ])("%s (%s) shows every part of its total", (docType, language, words) => {
     const rows = totals(docType, language, WHOLE);
     expect(rows).toEqual(words.map((w, i) => [w, [10000, 1925, 20000, 31925][i]]));

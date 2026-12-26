@@ -295,7 +295,7 @@ function build(data, cfg, entity, verify) {
       acceptBlock(d, cfg),
       signatures(d, cfg, entity),
     ],
-    foot: { verify: signed ? null : verify },
+    foot: { verify, signed },
   }, cfg, entity);
 }
 

@@ -1080,6 +1080,11 @@ function verifyBlock(v = {}, cfg = {}) {
   return `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>${hint}</div>`;
 }
 
+/** The site a paper was signed on, where its code can be checked; "" when nothing says. */
+function verifyHost(verify) {
+  return String((verify && verify.url) || "").replace(/^https?:\/\//i, "").split("/")[0];
+}
+
 /** `A4B7K92MXQ1P` → `A4B7-K92M-XQ1P`. Duplicated from services/signatures/tokens
  *  so the kit stays free of service dependencies, per this file's contract. */
 function formatVerifyCode(code) {
@@ -1305,7 +1310,7 @@ function instrumentFoot(entity = {}, cfg = {}, verify, opts = {}) {
     : "";
   const custom = cfg.footer_text ? `<div>${esc(cfg.footer_text)}</div>` : "";
   const v = verify && typeof verify === "object" && verify.code && cfg.show && cfg.show.qr ? verify : null;
-  const host = v ? String(v.url || "").replace(/^https?:\/\//i, "").split("/")[0] : "";
+  const host = verifyHost(v);
   const vfy = v
     ? `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div><div class="hint">${t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)} ${esc(host)}</div></div>`
     : "";
@@ -1555,11 +1560,11 @@ function standardFoot(entity = {}, cfg = {}, verify, opts = {}) {
   const left = zoneHtml(list, cfg);
 
   const custom = cfg.footer_text ? `<div class="ln">${esc(cfg.footer_text)}</div>` : "";
-  const right = [opts.pageLabel, opts.provenance].filter(Boolean)
+  const right = [opts.pageLabel, opts.provenance, opts.checkAt].filter(Boolean)
     .map((x) => `<div>${esc(x)}</div>`).join("");
 
   const v = verify && typeof verify === "object" && verify.code && cfg.show && cfg.show.qr ? verify : null;
-  const host = v ? String(v.url || "").replace(/^https?:\/\//i, "").split("/")[0] : "";
+  const host = verifyHost(v);
   const vfy = v
     ? `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>`
       + `<div class="hint">${t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)} ${esc(host)}</div></div>`
@@ -1623,6 +1628,6 @@ module.exports = {
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, factsGrid, ruledBlock, pairRow, instrumentHead,
   docName, signStrip, instrumentFoot, fitScale, headFixedMm, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
-  sealBlock, sealsOrReserve, sealsFixedMm, SEAL_MM, printBarcode, formatPrintCode, verifyBlock, formatVerifyCode, watermark, watermarkFor, footer,
+  sealBlock, sealsOrReserve, sealsFixedMm, SEAL_MM, printBarcode, formatPrintCode, verifyBlock, verifyHost, formatVerifyCode, watermark, watermarkFor, footer,
   standardHead, standardFoot, shellMm, composed, zoneHtml, blocks,
 };

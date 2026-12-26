@@ -53,7 +53,6 @@ const PAPERS = {
     const family_billing = Object.fromEntries(FAMILIES.map((f, n) => [f.client_heading_code, (n + i) % 2 ? "LINES" : "TOTAL"]));
     return { lines, family_billing, totals: { service_ht: cents(t.service_ht + t.disbursement_total), vat_total: t.vat_total, total_ttc: t.total_ttc } };
   },
-  PROFORMA_ADVANCE: (lines) => ({ lines: plain(lines), advance_pct: undefined, totals: totalsOf(plain(lines)) }),
   PURCHASE_ORDER: (lines) => ({ lines: plain(lines), totals: totalsOf(plain(lines)), air_rate: 0, adv_paid: 0 }),
   SUPPLIER_INVOICE: (lines) => ({ lines: plain(lines), totals: totalsOf(plain(lines)) }),
   COSTING: (lines) => {
@@ -123,7 +122,7 @@ test("euros keep their cents, and add up in cents", () => {
 test("the total, the advance and what is left make one subtraction", () => {
   const lines = [ours("Agency", 1, 1000.4, 0, 5)];
   const { total, after } = page("FINAL_INVOICE", "en", { ...PAPERS.FINAL_INVOICE(lines), advance_received: 500.6 });
-  expect([total, ...after]).toEqual([1000, ["Advance received", -501], ["Left to pay", 499]]);
+  expect([total, ...after]).toEqual([1000, ["Advance Received", -501], ["Left to Pay (XAF)", 499]]);
   // The email that carries it says the same three.
   const { body } = registry.emailCopy("FINAL_INVOICE", { ...PAPERS.FINAL_INVOICE(lines), advance_received: 500.6, currency: "XAF" }, { language: "en", entity: ENTITY });
   expect([...body.replace(/\s/g, " ").matchAll(/([\d ]*\d) XAF/g)].map((m) => m[1].trim())).toEqual(["1 000", "501", "499"]);

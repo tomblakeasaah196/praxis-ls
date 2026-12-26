@@ -199,7 +199,7 @@ function build(data, cfg, entity, verify) {
     foot: {
       // What the document IS, said once, at the end.
       provenance: L("Autorisation de transit", "Transit authorisation"),
-      verify: signed ? null : verify,
+      verify, signed,
     },
   }, sheet, entity);
 }

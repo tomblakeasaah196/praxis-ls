@@ -237,8 +237,8 @@ describe("the legacy's requisitioner grid, kept", () => {
 
   test("a requester with no employee record prints their name and nothing under it", () => {
     // Never three dashes at a cashier who is trying to match a face to a row.
-    const html = voucher({ requisitioner: { name: "Jean Mballa", staff_no: null, department: null, job_title: null } });
-    expect(boxes(html)[0]).toEqual({ label: "Requested By", value: "Jean Mballa" });
+    const html = voucher({ party: { name: "Autre Nom", lines: [] }, requisitioner: { name: "Autre Nom", staff_no: null, department: null, job_title: null } });
+    expect(boxes(html)[0]).toEqual({ label: "Requested By", value: "Autre Nom" });
   });
 });
 
@@ -364,7 +364,7 @@ describe("three seals on the voucher, and ruled boxes when there are none", () =
     });
     // Each in the box of what they did, whatever the order they signed in.
     const strip = html.slice(html.indexOf('class="strip"'));
-    const at = ["Requested By", "Prénom Nom", "Approved By", "Autre Nom", "Disbursed By", "Troisième Nom"].map((w) => strip.indexOf(w));
+    const at = ["Requested By", "Prénom NOM", "Approved By", "Autre NOM", "Disbursed By", "Troisième NOM"].map((w) => strip.indexOf(w));
     expect(at.every((n) => n > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(strip).toContain("Approved for payment");

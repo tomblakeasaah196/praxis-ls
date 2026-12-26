@@ -196,7 +196,7 @@ function build(data, cfg, entity, verify) {
       s.text(L("Observations et réserves du client", "Client's Comments and Reservations"), [{ typed: d.reservations }], { reserve: RESERVATIONS_MM }),
       signatures(d, sheet, entity),
     ],
-    foot: { verify: signed ? null : verify },
+    foot: { verify, signed },
   }, sheet, entity);
 }
 

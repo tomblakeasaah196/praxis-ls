@@ -652,6 +652,7 @@ const STYLE = `<style>
 </style>`;
 
 const PAGE = L("Page", "Page");
+const VERIFY_AT = L("Vérifiez sur", "Verify at");
 
 /** The heights of the page's own parts at `kk`: the head, the following pages' head, the foot. */
 function shellHeights({ entity, cfg, lang, title, number, foot }) {
@@ -670,7 +671,7 @@ function shellHeights({ entity, cfg, lang, title, number, foot }) {
   const next = (kk) => Math.max(markMm ? M.run.mark : 0, line(M.run.pt, 1.3) * kk) + M.run.gap * kk + 0.7;
   const custom = cfg.footer_text ? lines(cfg.footer_text, { mm: width * 0.7, pt: 7 }) * line(7, 1.45) : 0;
   const end = (kk) => (2.2 + 1.4) * kk + PX
-    + Math.max((shell.foot + custom) * kk, (foot.provenance ? 2 : 1) * line(7, 1.45) * kk, foot.verify ? 27 : 0);
+    + Math.max((shell.foot + custom) * kk, (1 + [foot.provenance, foot.signed].filter(Boolean).length) * line(7, 1.45) * kk, foot.verify && !foot.signed ? 27 : 0);
   return { first, next, end };
 }
 
@@ -776,7 +777,9 @@ const HAND_MM = { one: 0.6, many: 2 };
  *   number     its reference, or the word that stands for one ("Draft")
  *   docTitle   the browser's title, when it is not name and number
  *   blocks     the parts above, in reading order; empty ones may be null
- *   foot       { bank, provenance, verify }
+ *   foot       { bank, provenance, verify, signed }: a seal carries the page's
+ *              one QR (§3.12a), so on a signed paper the foot only says where
+ *              the code under it can be typed
  */
 function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, entity) {
   const lang = cfg.language === "fr" ? "fr" : "en";
@@ -798,6 +801,8 @@ function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, 
 
   const cfgFit = { ...cfg, fit };
   const ctx = { k: fit, width, lang, cfg: cfgFit };
+  const host = foot.signed && cfg.show && cfg.show.qr ? k.verifyHost(foot.verify) : "";
+  const checkAt = host ? `${k.t(VERIFY_AT, lang)} ${host}/verify` : null;
   const mark = cfg.logo && cfg.logo.show !== false && cfg.logo.url;
   const name = `${word(title, lang)}`;
   const run = `<div class="s-run"><div>${mark ? `<img src="${k.esc(cfg.logo.url)}" alt="">` : `<div class="nm">${k.esc(entity.legal_name || "")}</div>`}</div>`
@@ -807,8 +812,9 @@ function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, 
     const last = i === pages.length - 1;
     const grower = page.map((b) => Boolean(b.grow)).lastIndexOf(true);
     const body = page.map((b, j) => (j === grower ? `<div class="grow">${b.html(ctx)}</div>` : b.html(ctx))).join("");
-    const end = k.standardFoot(entity, cfgFit, last ? foot.verify || null : null, {
+    const end = k.standardFoot(entity, cfgFit, last && !foot.signed ? foot.verify || null : null, {
       bank: foot.bank,
+      checkAt: last ? checkAt : null,
       pageLabel: `${k.t(PAGE, lang)} ${i + 1} / ${pages.length}`,
       provenance: foot.provenance ? plain(foot.provenance, lang) : null,
     });
