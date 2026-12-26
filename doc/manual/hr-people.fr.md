@@ -164,12 +164,15 @@ statut se change avec les boutons de la fiche, pas ici.
    |---|---|
    | **Label** (« Libellé ») | Ce qui s'imprime sur le bulletin, `Transport` |
    | **Kind** (« Type ») | Une prime, une indemnité, une gratification régulière, un avantage en nature ou une retenue régulière |
-   | **Monthly Amount** (« Montant mensuel ») | En francs, chaque mois |
+   | **Amount** (« Montant ») | En francs |
+   | **Paid** (« Payé ») | **Every Month** (« Tous les mois ») ou **One Month Only** (« Un seul mois ») : choisissez alors le **Month** (« Mois ») dont la paie la verse |
    | **Taxable** (« Imposable ») | Compte pour l'impôt sur le revenu |
    | **In CNPS base** (« Dans l'assiette CNPS ») | Compte pour les cotisations CNPS |
    | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
 
-4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Elle compte dès la prochaine paie.
+4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Une indemnité de tous les mois compte dès la
+   prochaine paie. Celle d'un seul mois indique par exemple `décembre 2026 seulement`, et n'est pas dans le
+   **Total monthly gross**.
 5. Pour en arrêter une, appuyez sur **Remove** (« Retirer ») sur sa ligne, puis sur **Remove Allowance**
    (« Retirer l'indemnité »). Les bulletins passés ne changent pas.
 

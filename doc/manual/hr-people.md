@@ -159,12 +159,14 @@ buttons on their record, not here.
    |---|---|
    | **Label** | What prints on the payslip, `Transport` |
    | **Kind** | An allowance, an indemnity, a standing bonus, a benefit in kind, or a standing deduction |
-   | **Monthly Amount** | In francs, each month |
+   | **Amount** | In francs |
+   | **Paid** | **Every Month**, or **One Month Only**: then pick the **Month** whose payroll pays it |
    | **Taxable** | It counts for income tax |
    | **In CNPS base** | It counts for CNPS contributions |
    | **Paid in cash** | Clear it for a benefit in kind, such as a car: it is taxed but not paid |
 
-4. Press **Add Allowance**. It counts from the next payroll run.
+4. Press **Add Allowance**. One for every month counts from the next payroll run. One for a single month reads,
+   for example, `December 2026 only`, and is not in the **Total monthly gross**.
 5. To stop one, press **Remove** on its line, then **Remove Allowance**. Past payslips do not change.
 
 > **Important:** The payroll pays what this tab says, not what a contract says. When a signed amendment

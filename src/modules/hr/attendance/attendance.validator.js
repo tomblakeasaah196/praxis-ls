@@ -302,11 +302,25 @@ const clockRule = z.enum(["off", "warn", "block"]);
 const clockRules = z.object({ away: clockRule.optional(), device: clockRule.optional() }).strict()
   .refine((b) => b.away !== undefined || b.device !== undefined, { message: "Choose a rule", path: ["away"] });
 
+/** The attendance bonus (PPL-04): two marks out of 100 and one amount in francs. What is left out keeps its value. */
+const mark = z.number().min(1).max(100);
+const bonusRule = z.object({
+  enabled: z.boolean().optional(),
+  attendance_pct: mark.optional(),
+  punctuality_pct: mark.optional(),
+  amount: z.number().int().positive().max(100_000_000).optional(),
+}).strict();
+const bonusMonthCode = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
+const bonusMonth = z.object({ month: bonusMonthCode });
+/** The names HR ticked, one by one. */
+const bonusConfirm = z.object({ month: bonusMonthCode, employee_ids: z.array(z.string().guid()).min(1).max(2000) }).strict();
+const bonusWithdraw = z.object({ month: bonusMonthCode, employee_id: z.string().guid() }).strict();
+
 const update = create.partial();
 const workSiteUpdate = workSite.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ attendance_id: z.string().guid() });
-const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, reopen, snoozeReminder, chargesSwitch, clockRules, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
+const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, reopen, snoozeReminder, chargesSwitch, clockRules, bonusRule, bonusMonth, bonusConfirm, bonusWithdraw, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -335,6 +349,10 @@ module.exports = {
   snoozeReminder: mw("snoozeReminder"),
   chargesSwitch: mw("chargesSwitch"),
   clockRules: mw("clockRules"),
+  bonusRule: mw("bonusRule"),
+  bonusMonth: qmw("bonusMonth"),
+  bonusConfirm: mw("bonusConfirm"),
+  bonusWithdraw: mw("bonusWithdraw"),
   workSite: mw("workSite"),
   workSiteUpdate: mw("workSiteUpdate"),
   placeSearch: qmw("placeSearch"),

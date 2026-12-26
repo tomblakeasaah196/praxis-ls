@@ -159,7 +159,7 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 Search finds pages, tabs, records such as clients, files and invoices, and actions such as **New
 invoice**. It shows only what you can open.
 
-![Searching for invoices](shot:gs-search)
+![Searching for leave](shot:gs-search)
 
 1. Press **Search** at the top, or press `Ctrl+K` (`⌘K` on a Mac).
 2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
@@ -428,7 +428,7 @@ open: /
 as: serge
 do:
   - press: Control+k
-  - fill: textbox "Search pages, tabs, records and actions" = invoice
+  - fill: textbox "Search pages, tabs, records and actions" = leave
   - wait: 1200
 crop: modal
 sources: client/src/components/command-palette.tsx

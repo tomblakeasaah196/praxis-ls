@@ -357,6 +357,8 @@
     "assets": "immobilisations",
     "attendance": "présences",
     "attendance charges": "retenues pour retard et absence",
+    "attendance bonus rule": "règle de la prime d'assiduité",
+    "attendance bonus month": "prime d'assiduité du mois",
     "attendees": "participants",
     "balance sheet": "bilan",
     "bank statement": "relevé bancaire",

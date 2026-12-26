@@ -39,10 +39,18 @@ describe("what is still owed", () => {
     expect(owed.supplierOwedSql("si")).toBe("GREATEST((si.amount_ttc - COALESCE(si.wht_total, 0)) - COALESCE(si.amount_paid, 0), 0)");
   });
 
+  it("a bill that waits comes to its lines and VAT, and to nothing rather than 0 with no line yet", () => {
+    const sql = owed.billTotalSql("si");
+    expect(sql).toMatch(/^CASE WHEN si\.status IN \('DRAFT','MATCHED'\) THEN NULLIF\(\(COALESCE\(si\.vat_total, 0\) \+ /);
+    expect(sql).toContain("bill_l.supplier_invoice_id = si.supplier_invoice_id");
+    expect(sql).toMatch(/ELSE si\.amount_ttc END$/);
+  });
+
   it("refuses an alias that is not a plain name", () => {
     for (const bad of ["i; DROP TABLE invoice", "", "i.x"]) {
       expect(() => owed.owedSql(bad)).toThrow(/bad alias/);
       expect(() => owed.supplierOwedSql(bad)).toThrow(/bad alias/);
+      expect(() => owed.billTotalSql(bad)).toThrow(/bad alias/);
       expect(() => owed.invoiceDateSql(bad)).toThrow(/bad alias/);
     }
   });

@@ -38,7 +38,9 @@ describe("a record waiting for approval", () => {
   it("names its kind in full, never the first word of it", async () => {
     expect(recordKind("transit_order:7a")).toBe("Transit order");
     expect(recordKind("costing:7a")).toBe("Costing");
+    expect(recordKind("hr_sanction:7a")).toBe("HR sanction");
     await inFrench();
+    expect(recordKind("hr_sanction:7a")).toBe("Sanction");
     expect(recordKind("delivery_note:7a")).toBe("Bon de livraison");
     expect(recordKind("costing:7a")).toBe("Chiffrage");
     expect(recordKind(null)).toBe("");
