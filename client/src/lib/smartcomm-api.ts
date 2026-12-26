@@ -1020,6 +1020,8 @@ export type PendingCallSummary = {
   duration_seconds: number | null;
   provenance: CallProvenance;
   transcription_state: CallTranscriptState | null;
+  /** When the caller pressed Later: the card goes, the draft stays in Calls (PPL-12). */
+  put_away_at?: string | null;
 };
 
 export type CallTranscriptReason = "SIDE_NOT_RECORDED" | "PARTS_NOT_TRANSCRIBED" | "OVER_BUDGET" | "TRANSCRIPTION_FAILED";
@@ -1144,7 +1146,8 @@ export type DiagRun = {
   env: "live" | "sandbox";
   started_at: string;
   finished_at: string | null;
-  status: "RUNNING" | "PASSED" | "WARN" | "FAILED";
+  /** UNFINISHED: the page was closed before the end (PPL-13). */
+  status: "RUNNING" | "PASSED" | "WARN" | "FAILED" | "UNFINISHED";
   steps: DiagStep[];
   report: string | null;
 };
@@ -1227,6 +1230,9 @@ export const discardCallSummary = (callId: string) =>
     `/smartcomm/calls/${callId}/summary/discard`,
     { method: "POST" },
   );
+/** Later (PPL-12): take the card out of the conversation; the draft stays in Calls. */
+export const putCallSummaryAway = (callId: string) =>
+  tenant<{ call_id: string; put_away_at: string }>(`/smartcomm/calls/${callId}/summary/later`, { method: "POST" });
 /** The EN/FR toggle (§4.10). Queued (audit C8): the answer is 202, and the
  *  rewritten draft is read once `call:summary_ready` (redraft) arrives. */
 export const regenerateCallSummary = (callId: string, language: "en" | "fr") =>

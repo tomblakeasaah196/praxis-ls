@@ -6,6 +6,7 @@ const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales
 const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { sentBackAtSql } = require("./sent-back.sql");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -251,7 +252,8 @@ async function list(client, q = {}) {
   const params = [limit, offset];
   const wh = [];
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("c.dossier_id = $" + params.length); }
-  if (q.status) { params.push(q.status); wh.push("c.status = $" + params.length); }
+  if (q.status === "SENT_BACK") wh.push(sentBackAtSql("c") + " IS NOT NULL");
+  else if (q.status) { params.push(q.status); wh.push("c.status = $" + params.length); }
   if (q.currency) { params.push(String(q.currency).toUpperCase()); wh.push("c.currency = $" + params.length); }
   if (q.q) {
     params.push("%" + q.q + "%");
@@ -272,6 +274,7 @@ async function list(client, q = {}) {
   const { rows } = await client.query(
     "SELECT c.*, d.ref AS dossier_ref, COALESCE(cm.name, rl.company_name) AS client_name, rq.public_ref AS request_ref, " +
       "st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, " +
+      sentBackAtSql("c") + " AS sent_back_at, " +
       TOTAL_COL + " " +
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
@@ -295,13 +298,15 @@ async function list(client, q = {}) {
  * been given, so "Approved: 3" meant "3 on this page".
  *
  * Money aggregates on `total_ttc_xaf` only. Summing `total_ttc` would add a USD
- * sheet to an XAF one.
+ * sheet to an XAF one. `approved_ttc_xaf` is what was approved: an unlock that
+ * is only asked for leaves the sheet approved, one that is granted does not.
  */
 async function kpis(client, q = {}) {
   const params = [];
   const wh = [];
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("c.dossier_id = $" + params.length); }
-  if (q.status) { params.push(q.status); wh.push("c.status = $" + params.length); }
+  if (q.status === "SENT_BACK") wh.push(sentBackAtSql("c") + " IS NOT NULL");
+  else if (q.status) { params.push(q.status); wh.push("c.status = $" + params.length); }
   if (q.currency) { params.push(String(q.currency).toUpperCase()); wh.push("c.currency = $" + params.length); }
   if (q.q) {
     params.push("%" + q.q + "%");
@@ -322,7 +327,8 @@ async function kpis(client, q = {}) {
       "COUNT(*) FILTER (WHERE c.status = 'SUBMITTED_FOR_APPROVAL')::int AS to_approve, " +
       "COUNT(*) FILTER (WHERE c.status = 'APPROVED_LOCKED')::int AS approved, " +
       "COUNT(*) FILTER (WHERE c.status = 'UNLOCK_REQUESTED')::int AS unlock_requested, " +
-      "COALESCE(SUM(c.total_ttc_xaf), 0) AS total_ttc_xaf " +
+      "COALESCE(SUM(c.total_ttc_xaf), 0) AS total_ttc_xaf, " +
+      "COALESCE(SUM(c.total_ttc_xaf) FILTER (WHERE c.status IN ('APPROVED_LOCKED', 'UNLOCK_REQUESTED')), 0) AS approved_ttc_xaf " +
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
@@ -339,6 +345,7 @@ async function kpis(client, q = {}) {
     approved: Number(r.approved || 0),
     unlock_requested: Number(r.unlock_requested || 0),
     total_ttc_xaf: Number(r.total_ttc_xaf || 0),
+    approved_ttc_xaf: Number(r.approved_ttc_xaf || 0),
   };
 }
 
@@ -360,6 +367,21 @@ async function liveForDossier(client, dossierId) {
       "WHERE dossier_id = $1 AND status <> 'REJECTED' "
       + "ORDER BY (status = 'APPROVED_LOCKED') DESC, created_at DESC LIMIT 1",
     [dossierId],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Another live costing on the same file, or priced for the same request, if any.
+ * A costing refused before a rejection returned it to Draft (status REJECTED)
+ * may have been replaced since: then it stays closed.
+ */
+async function otherLive(client, { costing_id: costingId, dossier_id: dossierId, quote_request_id: quoteRequestId }) {
+  const { rows } = await client.query(
+    `SELECT costing_id, doc_number, status FROM costing
+      WHERE costing_id <> $1 AND status <> 'REJECTED' AND (dossier_id = $2 OR quote_request_id = $3)
+      ORDER BY (status = 'APPROVED_LOCKED') DESC, created_at DESC LIMIT 1`,
+    [costingId, dossierId || null, quoteRequestId || null],
   );
   return rows[0] || null;
 }
@@ -446,7 +468,7 @@ async function pendingApproval(client, costingId) {
 async function approvalTrail(client, costingId) {
   const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT t.workflow_id, t.status, t.created_at, t.acted_at,
+    `SELECT t.workflow_id, t.status, t.created_at, t.acted_at, t.note, t.decision_label,
             ws.step_seq, ws.step_kind, ws.approver_kind,
             r.name AS role_name,
             COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS acted_by_name,
@@ -610,7 +632,9 @@ async function requestForCosting(client, quoteRequestId) {
             COALESCE(q.client_id, l.client_id) AS client_id, q.service_type_id,
             NULL::uuid AS rate_provider_id,
             COALESCE(${detailNumber("q.file_details", "gross_weight")}, q.estimated_weight) AS gross_weight,
-            'KG'::text AS weight_unit,
+            -- The unit Sales chose beside that weight; the request's own is always in kg.
+            CASE WHEN ${detailNumber("q.file_details", "gross_weight")} IS NULL THEN 'KG'
+                 ELSE COALESCE(NULLIF(q.file_details->>'weight_unit', ''), 'KG') END AS weight_unit,
             COALESCE(${detailNumber("q.file_details", "package_count")}::int, q.package_count) AS package_count,
             COALESCE(${detailNumber("q.file_details", "volume_cbm")}, q.volume_cbm) AS volume_cbm,
             ${detailNumber("q.file_details", "chargeable_weight")} AS chargeable_weight,
@@ -634,9 +658,14 @@ async function requestForCosting(client, quoteRequestId) {
 
 /** The costing request a sheet answers (ENG-04), newest first, or null. */
 async function costingRequestFor(client, costingId) {
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT costing_request_id, status, due_at, requested_by, assigned_to, priced_at
-       FROM costing_request WHERE costing_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    `SELECT cr.costing_request_id, cr.status, cr.due_at, cr.requested_by, cr.assigned_to, cr.priced_at, cr.cancelled_at,
+            u.full_name AS priced_by_name, q.stage AS request_stage
+       FROM costing_request cr
+       JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
+       LEFT JOIN ${id}app_user u ON u.user_id = cr.priced_by
+      WHERE cr.costing_id = $1 ORDER BY cr.created_at DESC LIMIT 1`,
     [costingId],
   );
   return rows[0] || null;
@@ -815,7 +844,7 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_AMOUNTS, currencyJoin, claimsLateral, CLAIM_SQL, PAID_RATIO_SQL,
-  liveForDossier, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,

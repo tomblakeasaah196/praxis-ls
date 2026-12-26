@@ -1051,6 +1051,15 @@ Discard. The notification opens that conversation. PR-1 already removed the
 floating panel and built a call page with the editor. → **PR-2** pins that
 editor above the composer; PR-6 gives it its final design.
 
+*Changed by the owner on 26/12/2026 (year-end review, PPL-12).* A summary of a
+call that has just ended posts itself in the conversation, in the caller's name
+and marked "Automatic message", when every minute was transcribed and a model
+wrote it. A draft waits on the pinned card only when minutes are missing, when no
+model answered, when posting failed, or when the company unticked **Send each
+summary by itself** (`comms.call_recording.summary_send = "review"`). The card has
+**Later** (`put_away_at`: the card goes, the draft stays in Calls) and **Discard**.
+The sweep never posts one, so a draft from before the change stays its caller's.
+
 **O4 · Ring like pixie-girl-hub's WhatsApp calls, but better, and never
 glass.** Reference implementation in `tomblakeasaah196/pixie-girl-hub`:
 `src/modules/calls/calls.push.js`, `apps/admin/public/sw.js`,

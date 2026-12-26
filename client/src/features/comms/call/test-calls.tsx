@@ -17,7 +17,7 @@
  * paste to support — timings and causes, never audio or a secret.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { checkLabel, diagWords } from "./test-call-words";
 import { dateTimeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
@@ -66,8 +66,9 @@ const STATUS_LABEL: Record<DiagStatus, string> = {
   pending: "Waiting",
   running: "Running",
 };
-const RUN_TONE: Record<DiagRun["status"], Tone> = { RUNNING: "blue", PASSED: "ok", WARN: "warn", FAILED: "bad" };
-const RUN_LABEL: Record<DiagRun["status"], string> = { RUNNING: "Running", PASSED: "Passed", WARN: "Passed with warnings", FAILED: "Failed" };
+const RUN_TONE: Record<DiagRun["status"], Tone> = { RUNNING: "blue", PASSED: "ok", WARN: "warn", FAILED: "bad", UNFINISHED: "mute" };
+const RUN_LABEL: Record<Exclude<DiagRun["status"], "UNFINISHED">, string> = { RUNNING: "Running", PASSED: "Passed", WARN: "Passed with warnings", FAILED: "Failed" };
+const runLabel = (s: DiagRun["status"]) => (s === "UNFINISHED" ? trc("Not finished", "test") : tr(RUN_LABEL[s]));
 
 /** What the person reads aloud during steps 5, 6 and 8. */
 const SENTENCE = "The truck with container four left the port at nine and will reach the warehouse this afternoon.";
@@ -245,7 +246,7 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
       {run && (
         <Panel
           title={tv("Run of {{when}}", { when: dateTimeFmt(run.started_at) })}
-          action={<Pill tone={RUN_TONE[run.status]}>{tr(RUN_LABEL[run.status])}</Pill>}
+          action={<Pill tone={RUN_TONE[run.status]}>{runLabel(run.status)}</Pill>}
         >
           <ol aria-label={tr("Test steps")}>
             {run.steps.map((s) => <StepRow key={s.key} step={s} />)}
@@ -283,7 +284,7 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
                   {dateTimeFmt(r.started_at)}
                 </button>
                 <span className="text-muted-foreground">{r.user_name || tr("Someone")} · {r.env === "sandbox" ? tr("Test") : tr("Live")}</span>
-                <Pill tone={RUN_TONE[r.status]}>{tr(RUN_LABEL[r.status])}</Pill>
+                <Pill tone={RUN_TONE[r.status]}>{runLabel(r.status)}</Pill>
               </li>
             ))}
           </ul>

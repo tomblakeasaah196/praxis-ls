@@ -285,7 +285,8 @@ Personne dans la conversation n'est prévenu.
 1. Appuyez sur la photo d'un collègue : à côté de sa conversation dans **Chats** (« Discussions »), en haut de
    votre conversation avec lui, ou dans la liste des participants d'un groupe. Dans un groupe, vous pouvez
    aussi appuyer sur le nom au-dessus de son message.
-2. Sa carte s'ouvre avec sa photo en grand, son poste, et l'indication qu'il est en ligne ou non.
+2. Sa carte s'ouvre avec sa photo, son poste, et l'indication qu'il est en ligne ou non. Appuyez sur la
+   photo pour la voir en grand.
    ![La carte d'un collègue](shot:sc-chat-person)
 3. Pour lui écrire, appuyez sur **Message**. Votre conversation avec lui s'ouvre.
 
@@ -312,7 +313,8 @@ Une notification indiquant qu'un collègue vous a nommé s'ouvre de la même fa�
    **Conversation Options** (« Options de la conversation ») puis sur **Group Info** (« Infos du groupe »).
    ![Les infos d'un groupe](shot:sc-chat-group-info)
 2. **Group Info** montre la photo du groupe, son nom, son nombre de membres, sa description, qui l'a créé
-   et quand, ainsi que les photos et fichiers qui y ont été partagés.
+   et quand, ainsi que les photos et fichiers qui y ont été partagés. Appuyez sur la photo du
+   groupe pour la voir en grand.
 3. Appuyez sur un membre pour lui envoyer un **Message** ou l'appeler avec **Call** (« Appeler »), ou sur
    **View Profile** (« Voir le profil ») pour voir sa carte. Au-delà de six membres, **Search Members**
    (« Rechercher des membres ») en trouve un par son nom.
@@ -412,8 +414,22 @@ appels »), sur la page Calls, permet à votre appareil de sonner même quand Pr
 
 ### Relire et envoyer un résumé d'appel {#sc-calls-summary}
 
-Après un appel enregistré, l'appelant reçoit un résumé à relire : ce qui a été dit, les points clés et les
-actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a pas envoyé.
+Après un appel enregistré, Praxis rédige un résumé : ce qui a été dit, les points clés et les actions de
+suivi. Quand tout l'appel a été transcrit, le résumé arrive de lui-même dans la conversation, pour vous
+deux. Il porte la mention **Automatic message** (« Message automatique »), et la personne qui a appelé en
+est informée.
+
+Un résumé attend la personne qui a appelé quand des minutes n'ont pas pu être transcrites, ou quand votre
+entreprise a choisi de faire vérifier chaque résumé d'abord. Il s'affiche dans une carte au-dessus de la
+zone de saisie, **Call Summary: Review & Send** (« Résumé d'appel : relire et envoyer ») :
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Review & Send** (« Relire et envoyer ») | Ouvre le résumé, à vérifier et à envoyer comme ci-dessous |
+| **Later** (« Plus tard ») | Met la carte de côté. Le résumé vous attend dans [Smart Comms · Calls](/comms/calls), avec la mention **Summary to Review** (« Résumé à relire ») |
+| **Discard** (« Abandonner ») | Abandonne le résumé, après confirmation avec **Discard Summary** (« Abandonner le résumé ») |
+
+Pour vérifier un résumé et l'envoyer :
 
 1. Dans la conversation, appuyez sur **Review & Send** (« Relire et envoyer ») dans **Call Summary: Review &
    Send** (« Résumé d'appel : relire et envoyer »). Ou ouvrez l'appel dans
@@ -468,6 +484,7 @@ jour ») en envoie un nouveau.
 | This call was not recorded, so there is no summary. (« Cet appel n'a pas été enregistré, il n'y a donc pas de résumé. ») | Quelqu'un a répondu sans enregistrer. | Rien. |
 | The transcript could not be produced, so there is no summary. (« La transcription n'a pas pu être produite, il n'y a donc pas de résumé. ») | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
 | Summary sent to the conversation (« Résumé envoyé dans la conversation ») | Votre résumé est publié. | Rien. |
+| Put away. The summary is waiting for you in Calls. (« Mis de côté. Le résumé vous attend dans Appels. ») | Vous avez appuyé sur **Later**. | Ouvrez l'appel dans **Calls** au moment voulu. |
 | Could not send the summary. Try again. (« Impossible d'envoyer le résumé. Réessayez. ») | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
 
 

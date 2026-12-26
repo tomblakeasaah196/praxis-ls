@@ -202,7 +202,9 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
   const list = (rows || []).filter(Boolean);
   const main = cols.find((c) => !c.num && !c.code) || cols[0];
   const C = M.cell;
-  const said = (r, c) => (r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key]));
+  /** Words where a figure would stand (`{ words }`): in the text's own letters, muted. */
+  const worded = (r, c) => Boolean(r[c.key]) && typeof r[c.key] === "object";
+  const said = (r, c) => (r[c.key] === null || r[c.key] === undefined ? "" : String(worded(r, c) ? r[c.key].words : r[c.key]));
   const lead = cols.indexOf(main);
   /** Where a family's name stops: at the first figure column, when it has figures of its own. */
   const nameEnd = (r) => (cols.some((c) => c.num && has(said(r, c))) ? cols.findIndex((c, i) => c.num && i > lead) : cols.length);
@@ -216,7 +218,7 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
       if (!c.num && !c.code) return null;
       const head = widthMm(plain(c.label, lang), { pt: M.head.pt, bold: true, mono: Boolean(c.num), upper: true, spacing: M.head.spacing });
       const widest = list.filter((r) => r.kind !== "group" || c.num)
-        .reduce((mm, r) => Math.max(mm, widthMm(said(r, c), { pt: c.code ? 7 : C.pt, mono: Boolean(c.num), bold: isTotal(r) || r.kind === "group" })), head);
+        .reduce((mm, r) => Math.max(mm, widthMm(said(r, c), { pt: c.code ? 7 : C.pt, mono: Boolean(c.num) && !worded(r, c), bold: isTotal(r) || r.kind === "group" })), head);
       // A hair over the figure's own width, so rounding never wraps a heading.
       return (Math.max(widest, Number(c.min) || 0) * 1.02 + 2 * C.padX + 0.3) * kk;
     });
@@ -277,7 +279,7 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
         return `<tr${tr ? ` class="${tr}"` : ""}>${cols.map((c) => {
           const note = c === main && r.note ? `<div class="note">${k.esc(r.note).replace(/\n/g, "<br>")}</div>` : "";
           const tag = c === main && has(r.tag) ? ` <span class="tag">${k.esc(r.tag)}</span>` : "";
-          return `<td class="${cls(c)}"${c === main ? inStyle(r) : ""}>${k.esc(said(r, c)).replace(/\n/g, "<br>")}${tag}${note}</td>`;
+          return `<td class="${cls(c)}${worded(r, c) ? " wd" : ""}"${c === main ? inStyle(r) : ""}>${k.esc(said(r, c)).replace(/\n/g, "<br>")}${tag}${note}</td>`;
         }).join("")}</tr>`;
       }).join("");
       return `<div class="s-t">${label ? `<div class="hd">${word(label, lang)}</div>` : ""}<table><colgroup>${group}</colgroup><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -739,7 +741,8 @@ const STYLE = `<style>
     border-bottom: ${M.cell.hair}mm solid var(--s-line); vertical-align: top; overflow-wrap: anywhere; }
   .s-t td.code { color: var(--s-muted); font-variant-numeric: tabular-nums; font-size: ${cpt(7)}; white-space: nowrap; }
   .s-t td.code.ink { color: inherit; }
-  .s-t td.mut, .s-t tr.mut td { color: var(--s-muted); }
+  .s-t td.mut, .s-t tr.mut td, .s-t td.wd { color: var(--s-muted); }
+  .s-t td.wd { font-family: inherit; }
   .s-t .note { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; }
   /* No line height of its own: two sizes on one line, each rounded to a pixel, made the row taller than it was worked out. */
   .s-t .tag { font-size: ${cpt(M.cell.note)}; line-height: 0; color: var(--s-muted); font-weight: 400; white-space: nowrap; margin-left: ${cmm(0.6)}; }

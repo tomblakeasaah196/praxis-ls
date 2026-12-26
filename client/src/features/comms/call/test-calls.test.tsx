@@ -154,4 +154,14 @@ describe("Test Calls", () => {
     await waitFor(() => expect(A.ack).toHaveBeenCalledWith("r1", "nonce-123"));
     expect(A.ack).toHaveBeenCalledTimes(1);
   });
+
+  it("says Not finished for a test whose page was closed", async () => {
+    A.runs = [{ run_id: "r1", user_id: "me", user_name: "Me", env: "live", started_at: "2026-09-25T09:00:00Z", finished_at: "2026-09-25T09:20:00Z", status: "UNFINISHED" }];
+    A.get.mockResolvedValue(runOf("UNFINISHED", { 9: { status: "skipped", code: "NOT_FINISHED", cause: "The page was closed before this step." } }));
+    renderTab();
+    expect(await screen.findByText("Not finished")).toBeInTheDocument();
+    expect(screen.queryByText("Running")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /25 Sep|25.09.2026/ }));
+    expect(await screen.findByText("The page was closed before this step.")).toBeInTheDocument();
+  });
 });

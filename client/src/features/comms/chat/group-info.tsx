@@ -38,6 +38,7 @@ import { UploadProgress } from "@/components/ui/upload-progress";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { PhotoButton } from "@/components/ui/photo-button";
 import { ColourAvatar } from "./colour-avatar";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUpload } from "@/lib/use-upload";
@@ -172,7 +173,9 @@ function GroupPhoto({
   const src = (busy && item?.previewUrl) || channel.avatar_ref || null;
   return (
     <div className="flex flex-col items-center gap-2">
-      <ColourAvatar name={channel.name || tr("Group")} src={src} size="xl" className="ring-4 ring-card shadow-sm" />
+      <PhotoButton name={channel.name || tr("Group")} src={src}>
+        <ColourAvatar name={channel.name || tr("Group")} src={src} size="xl" className="ring-4 ring-card shadow-sm" />
+      </PhotoButton>
       {canEdit && (
         <div className="flex items-center gap-3 text-xs">
           <FilePicker

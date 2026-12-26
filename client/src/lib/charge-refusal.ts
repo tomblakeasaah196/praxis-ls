@@ -1,6 +1,7 @@
 import { quotation, type QuotationFamilyPriceRefusal } from "@shared";
 import { ApiError } from "@/lib/api-client";
-import { dictLabel, readerName } from "@/lib/dict-label";
+import { boxName } from "@/lib/container-types";
+import { dictLabel, lineName, readerName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
@@ -14,6 +15,12 @@ type Refused = Named & {
   billed_as?: { label_en?: string | null; label_fr?: string | null }[];
   /** What takes the place of a charge no longer offered. */
   instead?: Named | null;
+  /** A costing's line: the catalogue's names for it, and the box it is priced for. */
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
+  container_type_code?: string | null;
 };
 
 /** A family that cannot be sold at the price typed for it (QUO-07). */
@@ -31,6 +38,12 @@ export const pickCharge = ({ line_no: n, label }: { line_no?: number; label?: st
 /** A service with no VAT that does not say why (`asksVatReason`). */
 export const sayWhyNoVat = ({ label = "" }: { label?: string }) => tv("Say why there is no VAT on “{{label}}”, in at least 10 characters.", { label });
 
+/** What to do about the charges nobody has priced: a costing goes for approval once each has a price. */
+export const typePrices = (charges: { name: string; box?: string | null }[]) =>
+  tv("No price yet for {{charges}}. Type it, or 0 if it costs nothing, then submit again.", {
+    charges: [...new Set(charges.map((c) => (c.box ? `${c.name} (${c.box})` : c.name)))].join(", "),
+  });
+
 /**
  * Why a charge may not be on a costing, a quotation or an invoice, in the
  * reader's language. The server answers in English and names the charges inside its
@@ -41,6 +54,9 @@ export function chargeRefusal(e: unknown): string {
   const at = e instanceof ApiError ? (e.fields as unknown as { lines?: Refused[] } | undefined)?.lines : null;
   if (Array.isArray(at) && at.length && (e as ApiError).code === "LINE_NEEDS_CHARGE") return at.map(pickCharge).join(" ");
   if (Array.isArray(at) && at.length && (e as ApiError).code === "VAT_REASON_REQUIRED") return at.map(sayWhyNoVat).join(" ");
+  if (Array.isArray(at) && at.length && (e as ApiError).code === "LINE_NEEDS_PRICE") {
+    return typePrices(at.map((l) => ({ name: lineName(l), box: boxName(l) })));
+  }
   if (Array.isArray(at) && at.length && (e as ApiError).code === "CHARGE_RETIRED") {
     return at.map((l) => (l.instead
       ? tv("{{charge}} is no longer offered. Use {{instead}}.", { charge: withCode(l), instead: withCode(l.instead) })

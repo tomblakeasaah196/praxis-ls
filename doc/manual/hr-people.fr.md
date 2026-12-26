@@ -33,6 +33,7 @@ ouvrir n'y figure pas.
 ## Employés {#people-employees screen=/hr/employees}
 
 Cette page liste tout le personnel. Choisissez une personne à gauche : sa fiche complète s'ouvre à droite.
+Appuyez sur sa photo, en haut de la fiche, pour la voir en grand.
 
 ![La page des employés](shot:people-employees)
 

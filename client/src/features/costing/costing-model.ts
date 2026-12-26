@@ -29,6 +29,7 @@ import { amount } from "@/lib/format";
 import { STD_RATE } from "@/lib/supplier-vat";
 import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
+import type { Tone } from "@/components/ui/pill";
 
 export { rateOf, type VatCode };
 
@@ -51,6 +52,17 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const statusLabel = (s?: string | null) =>
   tr(STATUS_LABEL[String(s || "")] || String(s || ""));
+
+/** An approver sent it back and nobody has submitted it since. */
+const cameBack = (c: Pick<api.Costing, "sent_back" | "sent_back_at">) => Boolean(c.sent_back || c.sent_back_at);
+
+/** Where a costing stands. One sent back is a draft again, and says so. */
+export const stateLabel = (c: Pick<api.Costing, "status" | "sent_back" | "sent_back_at">) =>
+  cameBack(c) ? tr("Sent Back") : statusLabel(c.status);
+
+/** Its colour: the caller's own for the status, red for one to correct. */
+export const stateTone = (c: Pick<api.Costing, "status" | "sent_back" | "sent_back_at">, tone: (s?: string | null) => Tone): Tone =>
+  cameBack(c) ? "bad" : tone(c.status);
 
 /** What a suggested line is keyed by while it is being ticked. Must stay equal
  *  to `lineKey` below — see (1) at the top of this file. */
@@ -122,6 +134,13 @@ export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
   return vatName({ code: code?.code, rate_percent: l.tax_rate_percent ?? code?.rate_percent });
 };
 
+/** Nobody has said what this charge costs. A 0 somebody typed is a price. */
+export const noPrice = (l: Pick<LineDraft, "unit_cost">) => l.unit_cost === null || l.unit_cost === undefined;
+
+/** The charges still to price before the sheet can be submitted. A row nobody has picked a charge on is not one. */
+export const toPrice = (lines: LineDraft[]) =>
+  lines.filter((l) => (l.label || l.dictionary_item_id) && noPrice(l));
+
 /** What a line comes to before VAT. Here and below, `decimals` are the sheet's currency's. */
 export const lineNet = (l: LineDraft, decimals: number): number =>
   rounding.round((Number(l.qty) || 0) * (Number(l.unit_cost) || 0), decimals);
@@ -183,7 +202,7 @@ export type LineDraft = {
 export const BLANK_LINE: LineDraft = {
   label: "",
   qty: 1,
-  unit_cost: 0,
+  unit_cost: null,
   is_disbursement: false,
 };
 
@@ -326,7 +345,7 @@ export const fromSaved = (l: api.CostingLine): LineDraft => ({
   // Postgres numerics arrive as text ("1.0000"): numbers from here on, so the
   // sheet shows "1", not "1.0000" (E2E-33), and saves numbers (E2E-01).
   qty: rateOf(l.qty) ?? 1,
-  unit_cost: rateOf(l.unit_cost) ?? 0,
+  unit_cost: l.price_missing ? null : rateOf(l.unit_cost) ?? 0,
   is_disbursement: l.is_disbursement === true,
   tax_code_id: l.tax_code_id,
   tax_rate_percent: rateOf(l.tax_rate_percent),
@@ -353,7 +372,8 @@ export const toPayload = (l: LineDraft) => ({
   dictionary_item_id: l.dictionary_item_id,
   label: l.label,
   qty: Number(l.qty) || 1,
-  unit_cost: Number(l.unit_cost) || 0,
+  // Null, not 0: nobody has priced it, and it cannot be submitted until somebody does.
+  unit_cost: noPrice(l) ? null : Number(l.unit_cost) || 0,
   is_disbursement: l.is_disbursement,
   tax_code_id: l.is_disbursement ? undefined : l.tax_code_id || undefined,
   container_type_ref_id: l.container_type_ref_id || null,

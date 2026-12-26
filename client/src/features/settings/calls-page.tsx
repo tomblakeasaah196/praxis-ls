@@ -20,7 +20,9 @@
  * tenant's opt-in (`enabled`, off unless the company turns it on), how long
  * the audio is kept (`retention_days`) and how long transcripts are kept
  * (`transcript_retention_days`, empty = with the conversation). The three live
- * in ONE setting value, so every save writes the merged value: a PUT replaces
+ * in ONE setting value (with `summary_send`: "review" when every summary waits
+ * for the caller, anything else posts a complete one by itself, PPL-12), so
+ * every save writes the merged value: a PUT replaces
  * the whole value, and saving the audio days alone used to drop the other two.
  * "How calls are processed" names the outside companies that receive call
  * data, read from the server's configured vendors rather than written here.
@@ -81,6 +83,8 @@ type TenantCallSettings = {
   retentionDays: number;
   /** comms.call_recording.transcript_retention_days; null = with the conversation. */
   transcriptDays: number | null;
+  /** comms.call_recording.summary_send — a complete summary posts itself (PPL-12). */
+  summaryPosts: boolean;
   /** comms.call_privacy (audit C13): every call through the TURN relay. */
   relayOnly: boolean;
 };
@@ -120,6 +124,10 @@ function readTranscriptDays(v: unknown): number | null {
   const n = Number(raw);
   if (!Number.isFinite(n)) return null;
   return Math.min(Math.max(Math.trunc(n), TRANSCRIPT_MIN), TRANSCRIPT_MAX);
+}
+
+function readSummaryPosts(v: unknown): boolean {
+  return (v as { summary_send?: unknown } | null)?.summary_send !== "review";
 }
 
 function asObject(v: unknown): Record<string, unknown> {
@@ -218,6 +226,7 @@ export function CallsPage() {
             recordingEnabled: readBool(company.call_recording, false),
             retentionDays: readDays(company.call_recording, 30),
             transcriptDays: readTranscriptDays(company.call_recording),
+            summaryPosts: readSummaryPosts(company.call_recording),
             relayOnly: readRelayOnly(company.call_privacy),
           });
         }
@@ -244,13 +253,17 @@ export function CallsPage() {
       if (patch.noiseSuppression !== undefined) {
         await putSetting(SECTION, NOISE_KEY, { enabled: next.noiseSuppression });
       }
-      if (patch.recordingEnabled !== undefined || patch.retentionDays !== undefined || patch.transcriptDays !== undefined) {
-        // One value, three fields: write them all, over whatever else is stored.
+      if (
+        patch.recordingEnabled !== undefined || patch.retentionDays !== undefined
+        || patch.transcriptDays !== undefined || patch.summaryPosts !== undefined
+      ) {
+        // One value, several fields: write them all, over whatever else is stored.
         const value = {
           ...recordingRaw.current,
           enabled: next.recordingEnabled,
           retention_days: next.retentionDays,
           transcript_retention_days: next.transcriptDays,
+          ...(patch.summaryPosts === undefined ? {} : { summary_send: next.summaryPosts ? "auto" : "review" }),
         };
         await putSetting(SECTION, RECORDING_KEY, value);
         recordingRaw.current = value;
@@ -490,6 +503,13 @@ export function CallsPage() {
             label={tr("Record and summarise calls")}
             /* @prose:keep ticking this is not sufficient on its own. */
             hint={tr("The call recording feature must also be on for your company.")}
+          />
+          <Checkbox
+            checked={tenantSettings?.summaryPosts ?? false}
+            disabled={tenantLocked}
+            onCheckedChange={(v) => void saveTenant({ summaryPosts: v })}
+            label={tr("Send each summary by itself")}
+            about={tr("When the whole call was transcribed, its summary is posted in the conversation as soon as it is ready. A summary with missing minutes waits for the caller. Untick this and every summary waits for the caller to check and send.")}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field

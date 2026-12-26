@@ -182,6 +182,7 @@ const MAIL: Line[] = [
   ["You were mentioned on a mail thread", "Blake Ndi mentioned you on «Re: BL»: “hold it? The client is waiting.”", "On vous mentionne dans une conversation e-mail", "Blake Ndi vous mentionne dans « Re: BL » : « hold it? The client is waiting. »"],
   ["Conversations waiting for a reply", "info@acme.cm · Waiting for a first reply: 2 · Past the time to resolve: 1 · Assigned to you · Waiting for a first reply: 1", "Conversations en attente de réponse", "info@acme.cm · Première réponse attendue : 2 · Délai de résolution dépassé : 1 · Confiées à vous · Première réponse attendue : 1"],
   ["Call summary ready", "Your call with Nadège Fotso on 24/12/2026 at 10:15 (3 min). Review and send the summary.", "Résumé d'appel prêt", "Votre appel avec Nadège Fotso du 24/12/2026 à 10:15 (3 min). Relisez et envoyez le résumé."],
+  ["Call summary sent", "Your call with Nadège Fotso on 24/12/2026 at 10:15 (3 min). The summary is in your conversation.", "Résumé d'appel envoyé", "Votre appel avec Nadège Fotso du 24/12/2026 à 10:15 (3 min). Le résumé est dans votre conversation."],
   ["Your ticket is resolved", "Open it to see the fix, and rate it. Ticket: The invoice does not print. It stays blank", "Votre ticket est résolu", "Ouvrez-le pour voir la correction et la noter. Ticket : The invoice does not print. It stays blank."],
 ];
 

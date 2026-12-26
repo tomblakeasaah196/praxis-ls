@@ -186,12 +186,23 @@ function approvalBoxes(data, seals, lang) {
   return validated ? [sealed(STEP.VALIDATE, validated), ...boxes] : boxes;
 }
 
+/** A charge nobody has priced. Only a draft holds one: no costing goes for approval with it. */
+const NO_PRICE = L("Pas encore de prix", "No price yet");
+/** The total of a sheet still being priced is short of what is not on it yet. */
+function unpriced(n, lang) {
+  if (!n) return null;
+  return { html: `<b>${plain(n === 1
+    ? L("1 ligne n'a pas encore de prix : le total ne la compte pas.", "1 line has no price yet: the total does not count it.")
+    : L(`${n} lignes n'ont pas encore de prix : le total ne les compte pas.`, `${n} lines have no price yet: the total does not count them.`), lang)}</b>` };
+}
+
 /** What changed since the last approval, in one line: the approver signs the second time on the strength of it. */
-function amended(a, figure) {
+function amended(a, figure, lang) {
   if (!a || !a.has_changes) return null;
+  const now = (l) => (l.price_missing ? plain(NO_PRICE, lang) : figure(l.amount));
   return [
-    ...(a.changed || []).map((l) => `${l.label} ${figure(l.was_amount)} → ${figure(l.amount)}`),
-    ...(a.added || []).map((l) => `+ ${l.label} ${figure(l.amount)}`),
+    ...(a.changed || []).map((l) => `${l.label} ${figure(l.was_amount)} → ${now(l)}`),
+    ...(a.added || []).map((l) => `+ ${l.label} ${now(l)}`),
     ...(a.removed || []).map((l) => `− ${l.label}`),
   ].join(" · ");
 }
@@ -245,11 +256,9 @@ function build(data, cfg, entity, verify) {
         { key: "amount", label: inUnit(L("Montant HT", "Amount")), num: true },
       ], printed.map((l, i) => {
         const [label, code] = lineName(l, lang);
-        return {
-          label, tag: code,
-          qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "", unit: has(l.unit) ? s.unitFigure(l.unit, cfg) : "",
-          vat: figure(vats[i]), amount: figure(l.amount),
-        };
+        const row = { label, tag: code, qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "" };
+        if (l.price_missing) return { ...row, unit: { words: plain(NO_PRICE, lang) } };
+        return { ...row, unit: has(l.unit) ? s.unitFigure(l.unit, cfg) : "", vat: figure(vats[i]), amount: figure(l.amount) };
       })),
       s.summary([
         [L("Sous-total HT", "Subtotal, Before VAT"), figure(ht), part(t.disbursement_total, L("dont débours, au coût", "of which disbursements, at cost"), printed.map((l) => l.amount))],
@@ -260,6 +269,7 @@ function build(data, cfg, entity, verify) {
       }),
       // ONE line about pass-throughs, whatever their number, then the pricer's own note.
       s.text(L("Remarques", "Remarks"), [
+        unpriced(lines.filter((l) => l.price_missing).length, lang),
         lines.some((l) => l.is_disbursement) ? {
           text: plain(L(
             "Débours refacturés au coût ; la TVA indiquée sur eux est celle du fournisseur, payée pour le compte du client.",
@@ -268,7 +278,7 @@ function build(data, cfg, entity, verify) {
         } : null,
         { typed: data.remarks },
       ]),
-      s.text(L("Modifié depuis l'approbation", "Changed Since Approval"), [{ text: amended(data.amendment, (v) => s.fig(figure(v))) }]),
+      s.text(L("Modifié depuis l'approbation", "Changed Since Approval"), [{ text: amended(data.amendment, (v) => s.fig(figure(v)), lang) }]),
       s.sign(boxes),
     ],
     // One QR a page: the approval's seal, else the sheet's own.

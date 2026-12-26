@@ -177,6 +177,34 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
     );
   });
 
+  it("PPL-12: summaries send themselves unless the company chose to check them first", async () => {
+    settings.call_recording = { enabled: true, retention_days: 30 };
+    renderPage();
+    const box = await screen.findByRole("checkbox", { name: /send each summary by itself/i });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    await waitFor(() =>
+      expect(putSetting).toHaveBeenCalledWith("comms", "call_recording", {
+        enabled: true, retention_days: 30, transcript_retention_days: null, summary_send: "review",
+      }),
+    );
+  });
+
+  it("PPL-12: another change keeps the company's choice about summaries", async () => {
+    settings.call_recording = { enabled: true, retention_days: 30, summary_send: "review" };
+    renderPage();
+    expect(await screen.findByRole("checkbox", { name: /send each summary by itself/i })).not.toBeChecked();
+    const days = screen.getByRole("spinbutton", { name: /keep recordings for/i });
+    await userEvent.clear(days);
+    await userEvent.type(days, "10");
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(putSetting).toHaveBeenCalledWith("comms", "call_recording", {
+        enabled: true, retention_days: 10, transcript_retention_days: null, summary_send: "review",
+      }),
+    );
+  });
+
   it("an empty transcript retention keeps transcripts with the conversation; a number is clamped", async () => {
     settings.call_recording = { enabled: false, retention_days: 30 };
     renderPage();

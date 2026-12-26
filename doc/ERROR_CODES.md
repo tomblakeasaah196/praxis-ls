@@ -273,10 +273,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COPY_TOO_HEAVY` | 422 | — |
 | `COPY_TOO_LONG` | 422 | — |
 | `COSTING_EMPTY` | 422 | — |
-| `COSTING_EXISTS` | — | — |
+| `COSTING_EXISTS` | 409 | — |
 | `COSTING_NOT_APPROVED` | 403 | — |
 | `COSTING_NOT_READY` | 422 | — |
-| `COSTING_REQUEST_EXISTS` | 409 | — |
+| `COSTING_REQUEST_EXISTS` | — | — |
 | `COST_CENTER_REQUIRED` | 422 | — |
 | `COUNT_NOT_ATTESTED` | 409, 422 | — |
 | `COUNT_OVER` | — | — |
@@ -501,6 +501,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_COUNT_MISMATCH` | 422 | — |
 | `LINE_HAS_CLAIMS` | — | — |
 | `LINE_NEEDS_CHARGE` | 422 | — |
+| `LINE_NEEDS_PRICE` | — | — |
 | `LINE_NOT_ON_COSTING` | 422 | — |
 | `LINE_ON_SERVICES` | 422 | — |
 | `LINE_REQUIRED` | 422 | — |

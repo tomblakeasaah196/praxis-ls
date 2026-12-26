@@ -17,7 +17,10 @@ export type CostingLine = {
   dictionary_item_id?: string;
   label?: string;
   qty?: number;
-  unit_cost?: number;
+  /** Null in what a sheet sends: nobody has priced the charge yet. */
+  unit_cost?: number | null;
+  /** 15842: nobody has priced it yet, so `unit_cost` is a 0 that is no price. */
+  price_missing?: boolean;
   is_disbursement?: boolean;
   /** §3.3 — the per-line VAT toggle the legacy sheet had (save.php:84). */
   tax_code_id?: string | null;
@@ -58,6 +61,9 @@ export type CostingLine = {
   client_heading_fr?: string | null;
   client_heading_en?: string | null;
 };
+/** One time an approver sent the costing back: who, when, and what to correct. */
+export type CostingReturn = { at: string | null; by_name: string | null; reason: string | null };
+
 /** The request a file-less sheet prices (costing.repo requestForCosting). */
 export type CostingRequestSource = {
   quote_request_id: string;
@@ -100,6 +106,15 @@ export type Costing = {
     total_ttc_xaf: number;
   };
   status: string;
+  /** Its author can change it: a draft, and one an approver sent back. */
+  correctable?: boolean;
+  /** Every time an approver sent it back, oldest first. Kept once it is approved. */
+  returns?: CostingReturn[];
+  /** The return still to answer; null once it is submitted again. */
+  sent_back?: CostingReturn | null;
+  approved_by_name?: string | null;
+  /** The same moment, on a row of the list. */
+  sent_back_at?: string | null;
   created_at?: string;
   exchange_rate_to_xaf?: number | string | null;
   /** §3.3 — worksheet notes + the named validator (legacy save.php parity). */
@@ -163,6 +178,10 @@ export type Costing = {
     status: "OPEN" | "IN_PROGRESS" | "PRICED" | "CANCELLED";
     due_at: string | null;
     priced_at: string | null;
+    /** Who sent the price to Sales. */
+    priced_by_name?: string | null;
+    cancelled_at?: string | null;
+    request_stage?: string | null;
   } | null;
   /** The file's equipment, one entry per container type with its count — the
    *  same rows marks & numbers is generated from. */
@@ -204,6 +223,8 @@ export type CostingAmendmentLine = {
   unit_cost: number;
   is_disbursement: boolean;
   amount: number;
+  /** Nobody has said what it costs now: the amount is no answer. */
+  price_missing?: boolean;
   delta: number;
   was_qty?: number;
   was_unit_cost?: number;
@@ -269,6 +290,8 @@ export type CostingKpis = {
   approved: number;
   unlock_requested: number;
   total_ttc_xaf: number;
+  /** Only what an approver agreed to. */
+  approved_ttc_xaf: number;
 };
 export const costingKpis = (query: CostingListQuery = {}) =>
   tenant<CostingKpis>(`/costings/kpis${qs(query as Record<string, unknown>)}`);
@@ -471,9 +494,10 @@ export const createCosting = (body: CostingInput) =>
 export type CostingAction =
   "SUBMIT_VALIDATION" | "SUBMIT_APPROVAL" | "APPROVE" | "REJECT";
 /** `proof` — the signer's fingerprint / face (useSigningProof); required to
- *  approve. Submitting is a hand-off and needs none. */
-export const setCostingStatus = (id: string, to: CostingAction, proof?: SigningProof | null) =>
-  tenant<Costing>(`/costings/${id}/status`, { method: "POST", body: { to, ...(proof ? { proof } : {}) } });
+ *  approve. Submitting is a hand-off and needs none. `reason` is required to
+ *  reject: the costing goes back to its author, who reads it. */
+export const setCostingStatus = (id: string, to: CostingAction, { proof, reason }: { proof?: SigningProof | null; reason?: string } = {}) =>
+  tenant<Costing>(`/costings/${id}/status`, { method: "POST", body: { to, ...(proof ? { proof } : {}), ...(reason ? { reason } : {}) } });
 
 /**
  * The unlock loop (10718) — the way out of APPROVED_LOCKED.
