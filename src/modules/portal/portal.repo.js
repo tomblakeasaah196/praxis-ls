@@ -411,6 +411,10 @@ async function clientQuoteRequests(client, clientId) {
  * stage in the template editor. The three-date model collapses to ONE date
  * here: a client is shown the commitment, never our internal forecast, unless
  * the tenant has turned that on.
+ *
+ * Of a stage's two notes only `public_progress_note` leaves here, whatever the
+ * stage's status: it holds the note once somebody ticked "Show to the client"
+ * (15921). `team_note` is the team's and is not even read.
  */
 async function clientDossierChain(client, { clientId, dossierId, showForecast = false }) {
   const owns = await client.query(
@@ -425,7 +429,7 @@ async function clientDossierChain(client, { clientId, dossierId, showForecast = 
   const stages = await client.query(
     "SELECT code, label, label_en, planned_due" +
       (showForecast ? ", forecast_due" : "") +
-      ", status, completed_at, stage_seq " +
+      ", status, completed_at, stage_seq, public_progress_note AS progress_note " +
       "  FROM milestone_instance " +
       " WHERE dossier_id = $1 AND is_client_visible ORDER BY stage_seq",
     [dossierId],

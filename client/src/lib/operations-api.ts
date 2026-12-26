@@ -1572,6 +1572,8 @@ export type MilestoneInstance = {
   cadence?: Cadence | null;
   is_anchor?: boolean;
   is_target_lock?: boolean;
+  /** Its date is one somebody gave the client, not one the app worked out. */
+  is_promised?: boolean;
   is_client_visible?: boolean;
   is_ad_hoc?: boolean;
   variance_hours?: number | null;
@@ -1591,6 +1593,19 @@ export type MilestoneInstance = {
   public_location?: string | null;
   public_stage_reference?: string | null;
   public_progress_note?: string | null;
+  /** The stage's note while only the team reads it; shown to the client it is the one above. */
+  team_note?: string | null;
+};
+
+/** A stage somebody took off a file, and why. It can be put back. */
+export type StageTakenOff = {
+  milestone_instance_id: string;
+  code?: string;
+  label_fr?: string;
+  label_en?: string | null;
+  reason: string;
+  taken_off_at: string;
+  taken_off_by_name: string | null;
 };
 
 /** Health of an open milestone against its commitment (milestone.schedule). */
@@ -1623,6 +1638,24 @@ export const milestoneHealthTone = (
       return "ok";
   }
 };
+
+export const stagesTakenOff = (dossierId: string) =>
+  tenant<StageTakenOff[]>(`/milestones/dossier/${dossierId}/taken-off`);
+export const takeStageOff = (id: string, reason: string) =>
+  tenant<StageTakenOff>(`/milestones/${id}/take-off`, { method: "POST", body: { reason } });
+export const putStageBack = (id: string) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/put-back`, { method: "POST" });
+/** Right after another stage of the file, or first when `afterId` is null. */
+export const moveStage = (id: string, afterId: string | null) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/place`, { method: "PUT", body: { after_id: afterId } });
+/** One stage of this file only: the service it comes from does not change. */
+export const editStage = (
+  id: string,
+  body: { label_fr?: string; label_en?: string | null; weight?: number; owner_tier?: OwnerTier; is_client_visible?: boolean },
+) => tenant<MilestoneInstance>(`/milestones/${id}/stage`, { method: "PATCH", body });
+/** The stage's one note: the team's, unless the client may read it. */
+export const saveStageNote = (id: string, body: { note: string; show_to_client: boolean }) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/note`, { method: "PUT", body });
 
 /** Save the bounded public tracking fields; these never reuse internal cause notes. */
 export const updateMilestonePublicDetails = (
@@ -1719,6 +1752,8 @@ export type MilestoneCommitment = {
   ref: string;
   committed_date: string | null;
   forecast_date: string | null;
+  /** Somebody gave the client this date; otherwise the app worked it out. */
+  is_promised: boolean;
   original_date: string | null;
   stage: {
     milestone_instance_id: string;
@@ -1755,10 +1790,11 @@ export type MilestoneCommitment = {
 };
 export const milestoneCommitment = (dossierId: string) =>
   tenant<MilestoneCommitment>(`/milestones/dossier/${dossierId}/commitment`);
-/** Move the committed delivery date. The reason is required and is never sent to the client. */
+/** Give the client a delivery date, or move the one they have: then the reason is
+ *  required. It is never sent to the client. */
 export const changeCommittedDate = (
   dossierId: string,
-  body: { date: string; reason: string },
+  body: { date: string; reason?: string },
 ) =>
   tenant<MilestoneCommitment>(`/milestones/dossier/${dossierId}/committed-date`, {
     method: "PUT",
