@@ -1,7 +1,7 @@
 {
   "hiring-board": {
     "spec": "1aa3bc651ba0e1ce",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
@@ -15,21 +15,21 @@
   },
   "hiring-candidates": {
     "spec": "2ab02ff94c740535",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
   },
   "hiring-checklist": {
     "spec": "355d241f5c5bf1b6",
-    "source": "c5ae039fd81f3672",
+    "source": "2fae83e76e79db9c",
     "devices": [
       "desktop"
     ]
   },
   "hiring-current": {
     "spec": "79e355ac4bf0f8f5",
-    "source": "c5ae039fd81f3672",
+    "source": "2fae83e76e79db9c",
     "devices": [
       "desktop"
     ]
@@ -43,7 +43,7 @@
   },
   "hiring-hire": {
     "spec": "d3f938053cab38a6",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
@@ -57,21 +57,21 @@
   },
   "hiring-onboarding-template": {
     "spec": "f3e04c6cc7d4e272",
-    "source": "c5ae039fd81f3672",
+    "source": "2fae83e76e79db9c",
     "devices": [
       "desktop"
     ]
   },
   "hiring-pool": {
     "spec": "5492a82f0a199197",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
   },
   "hiring-procedure": {
     "spec": "b62a1262c5b9f277",
-    "source": "c5ae039fd81f3672",
+    "source": "2fae83e76e79db9c",
     "devices": [
       "desktop"
     ]
@@ -85,42 +85,42 @@
   },
   "hiring-succession": {
     "spec": "b21f89637a4ab55b",
-    "source": "238887ebb976322b",
+    "source": "9ec7ec7895d0eccd",
     "devices": [
       "desktop"
     ]
   },
   "hiring-templates": {
     "spec": "07cd46639bdde465",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
   },
   "hiring-training-new": {
     "spec": "fc66e53b36294595",
-    "source": "c5ae039fd81f3672",
+    "source": "2fae83e76e79db9c",
     "devices": [
       "desktop"
     ]
   },
   "hiring-trainings": {
     "spec": "f6b0d6db2e0917cf",
-    "source": "c5ae039fd81f3672",
+    "source": "2fae83e76e79db9c",
     "devices": [
       "desktop"
     ]
   },
   "hiring-vacancy-edit": {
     "spec": "75a6a47915f66379",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
   },
   "hiring-vacancy-new": {
     "spec": "53db5db8eb1a217a",
-    "source": "0cbd36bf1aba6d40",
+    "source": "df397deb288eb834",
     "devices": [
       "desktop"
     ]
