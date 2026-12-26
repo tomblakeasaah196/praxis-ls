@@ -2649,6 +2649,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/erase-user` | — |
 | GET | `/api/tenant/smartcomm/calls/processing` | — |
 | GET | `/api/tenant/smartcomm/calls/ringing` | — |
+| PUT | `/api/tenant/smartcomm/calls/screen` | — |
 | POST | `/api/tenant/smartcomm/calls/test-ring` | — |
 | GET | `/api/tenant/smartcomm/certificates/:id/file` | — |
 | GET | `/api/tenant/smartcomm/channels` | — |
