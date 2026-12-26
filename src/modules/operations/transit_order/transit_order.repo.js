@@ -149,18 +149,24 @@ async function statusCounts(client, q = {}) {
   return out;
 }
 
-/** Orders already raised on a dossier — the duplicate guard reads this. */
-async function liveForDossier(client, dossierId) {
+/** The order a file has: one, unless it was cancelled. `except` is the order being moved to that file. */
+async function liveForDossier(client, dossierId, { except = null } = {}) {
   const { rows } = await client.query(
-    "SELECT transit_order_id, ot_number, status FROM transit_order WHERE dossier_id = $1 AND status <> 'CANCELLED' ORDER BY created_at DESC",
-    [dossierId],
+    `SELECT transit_order_id, ot_number, status, approval_state FROM transit_order
+      WHERE dossier_id = $1 AND status <> 'CANCELLED' AND transit_order_id IS DISTINCT FROM $2::uuid
+      ORDER BY created_at DESC LIMIT 1`,
+    [dossierId, except],
   );
-  return rows;
+  return rows[0] || null;
 }
+
+/** Held while an order is put on it, so two people cannot each give the file one. */
+const holdDossier = (client, dossierId) =>
+  client.query("SELECT 1 FROM dossier WHERE dossier_id = $1 FOR NO KEY UPDATE", [dossierId]);
 
 /**
  * The dossier facts an order needs at create time (entity fallback, default
- * regime, the reference quoted back in the duplicate message).
+ * regime, the reference quoted back when the file has its order already).
  *
  * `dossier_visible` here too, and that is a RULE rather than a precaution: a
  * DRAFT is half-finished wizard state that has not got a real reference yet
@@ -214,5 +220,5 @@ function dossierForPrefill(client, dossierId) {
 module.exports = {
   dossierForPrefill,
   insertTO, getTO, lockTO, getFull, update, listPaged, statusCounts,
-  insertLine, listLines, deleteLines, liveForDossier, dossierBrief, askedBy, refusalTold,
+  insertLine, listLines, deleteLines, liveForDossier, holdDossier, dossierBrief, askedBy, refusalTold,
 };

@@ -43,8 +43,21 @@ const ORDERS = Object.freeze({
   },
 });
 
+/** A file has one transit order, so the one of the standard sample data (nobody wrote it) makes room for ours. */
+async function makeRoom(client, o) {
+  const { rows } = await client.query(
+    `SELECT t.transit_order_id AS id FROM transit_order t JOIN dossier d ON d.dossier_id = t.dossier_id
+      WHERE d.ref = $1 AND t.created_by IS NULL AND t.transit_order_id <> $2`,
+    [o.file, o.id],
+  );
+  const ids = rows.map((r) => r.id);
+  await client.query("DELETE FROM transit_order_line WHERE transit_order_id = ANY($1)", [ids]);
+  await client.query("DELETE FROM transit_order WHERE transit_order_id = ANY($1)", [ids]);
+}
+
 /** The draft, as the form would save it. Returns false when it is there already. */
 async function draft(client, o, by) {
+  await makeRoom(client, o);
   const made = await client.query(
     `INSERT INTO transit_order (transit_order_id, dossier_id, entity_id, customs_regime, service_direction, declared_value, submitted_docs, created_by, created_at)
      SELECT $1, d.dossier_id, d.entity_id, $3, $4, $5, $6::jsonb, $7, $8 FROM dossier d WHERE d.ref = $2

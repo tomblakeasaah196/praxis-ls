@@ -82,7 +82,7 @@ module.exports = {
   create:asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.create(c, {
-      ...headArgs(b), lines: b.lines, allowDuplicate: b.allow_duplicate === true, actor: actor(req),
+      ...headArgs(b), lines: b.lines, actor: actor(req),
     }));
     res.status(201).json({ data });
   }),

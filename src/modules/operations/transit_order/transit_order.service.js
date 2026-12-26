@@ -79,6 +79,20 @@ const { logger } = require("../../../config/logger");
 const ref = (id) => "transit_order:" + id;
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** A file has one transit order: refused, with the one it has, when another is put on it. */
+async function assertOnlyOrder(client, { dossierId, fileRef = null, except = null }) {
+  await repo.holdDossier(client, dossierId);
+  const existing = await repo.liveForDossier(client, dossierId, { except });
+  if (!existing) return;
+  const file = fileRef || (await repo.dossierBrief(client, dossierId))?.ref || "";
+  throw new AppError(
+    "DUPLICATE_ORDER",
+    `File ${file} already has its transit order (${existing.ot_number || "a draft"}). A file has one: open that one.`,
+    409,
+    { existing },
+  );
+}
+
 /** The order, held for the change about to be made to it. */
 async function held(client, id) {
   const row = await repo.lockTO(client, id);
@@ -252,7 +266,7 @@ async function get(client, id, { lang = "en" } = {}) {
  * disagree with the file it was raised from — and the document that disagrees is
  * the one lodged with customs.
  *
- * Returns `{ body, inferred, from }`: `body` is shaped exactly like the create
+ * Returns `{ body, inferred, from, existing }`: `body` is shaped exactly like the create
  * payload so the form can spread it, `from` names what was copied, and
  * `inferred` names the one value that was DERIVED rather than read (the
  * direction, from the regime or the service) so the UI can mark it.
@@ -261,8 +275,12 @@ async function get(client, id, { lang = "en" } = {}) {
 const prefill = async (client, { dossier_id }) => {
   const d = await repo.dossierForPrefill(client, dossier_id);
   if (!d) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  // The entity's money defaults ride on the same row from the join.
-  return prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, rules.CUSTOMS_REGIMES);
+  return {
+    // The entity's money defaults ride on the same row from the join.
+    ...prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, rules.CUSTOMS_REGIMES),
+    // A file has one order, so the form says it before anything is typed.
+    existing: await repo.liveForDossier(client, dossier_id),
+  };
 };
 
 const listPaged = (client, q) => repo.listPaged(client, q);
@@ -328,17 +346,14 @@ async function replaceLines(client, transitOrderId, lines) {
  * order printed on the wrong letterhead is a real error, and the file already
  * knows the answer.
  *
- * DUPLICATE GUARD. A dossier with a live order already is the overwhelmingly
- * common way a second one gets raised by mistake (two ops on the same file). It
- * is not forbidden — consolidations legitimately need several — but it is
- * reported unless the caller says `allow_duplicate`, because an accidental
- * second order means a second number quoted to customs.
+ * ONE ORDER PER FILE (owner decision, 26/12/2026): the client authorises the
+ * declaration of a file once. A cancelled order no longer counts.
  */
 async function create(client, {
   entityId = null, dossierId = null, customsRegime = null, customsRegimeOther = null,
   serviceDirection = null, declaredValue = null, declaredCurrency = "XAF",
   insuranceType = "CLIENT", surveyorParty = "CLIENT", departureDate = null, instructions = null,
-  submittedDocs = [], lines = [], allowDuplicate = false, actor = {},
+  submittedDocs = [], lines = [], actor = {},
 } = {}) {
   let entity = entityId;
   let brief = null;
@@ -349,17 +364,6 @@ async function create(client, {
     // still be signed, lodged or cancelled.
     assertOpenFile(brief.status);
     if (!entity) entity = brief.entity_id;
-    if (!allowDuplicate) {
-      const live = await repo.liveForDossier(client, dossierId);
-      if (live.length) {
-        throw new AppError(
-          "DUPLICATE_ORDER",
-          `File ${brief.ref} already has a transit order (${live.map((o) => o.ot_number || "draft").join(", ")}). Re-send that one, or pass allow_duplicate to raise a second.`,
-          409,
-          { existing: live },
-        );
-      }
-    }
     // The file's own regime is the default — retyping a value the file already
     // holds is how the two come to disagree.
     if (!customsRegime && !customsRegimeOther && brief.customs_regime
@@ -375,6 +379,7 @@ async function create(client, {
   const fx = await fxToXaf(client, declaredCurrencyCode);
 
   const id = await atomically(client, async () => {
+    if (dossierId) await assertOnlyOrder(client, { dossierId, fileRef: brief.ref });
     const to = await repo.insertTO(client, {
       entity_id: entity,
       dossier_id: dossierId,
@@ -413,6 +418,9 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
 
     // The file it ends up on, when the change moves it.
     await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
+    if (patch.dossier_id && patch.dossier_id !== before.dossier_id) {
+      await assertOnlyOrder(client, { dossierId: patch.dossier_id, except: id });
+    }
     // `entity_id: null` is "From the file" on an edit: the same default create
     // applies to a blank, looked up again. Before this a blank was dropped, so
     // switching back to "From the file" kept whatever entity was picked earlier.

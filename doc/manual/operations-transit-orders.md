@@ -77,7 +77,8 @@ What each status means:
 
 1. Open [Operations · Transit Orders](/operations/transit-orders).
 2. Press **New Order**. ![The New Transit Order form](shot:ops-transit-new)
-3. Choose the **Operations File**. The shipment and the cargo are filled in from it.
+3. Choose the **Operations File**. The shipment and the cargo are filled in from it. A file has one transit order:
+   when it has one already, press **Open It** to go there.
 4. Check the form, and complete it:
 
    | Field | What to enter | Needed |
@@ -104,7 +105,7 @@ The next step is to [send it for approval](#ops-transit-submit).
 |---|---|---|
 | No transit orders yet | Your company has written none | Press **New Order** |
 | No Matching Transit Orders | Nothing matches your search or the figure you pressed | Press **Clear Filters** |
-| This file already has a transit order. | The file has one already, and its number is shown | Open that one, or press **Create Another** when this shipment needs several |
+| This file already has its transit order. | A file has one transit order, and this is it | Press **Open It**. To replace it, [cancel it](#ops-transit-cancel) first |
 | The cargo does not match the declared value. | The lines add up to another amount | Correct a line or the **Declared Value**. You can still save |
 | This currency has no exchange rate yet. Add it under Currencies. | The value cannot be shown in XAF | Add the rate in [Currencies](/master/currencies), or ask Finance |
 
@@ -271,7 +272,7 @@ the corrected order is approved, signed and sent again.
 | Message | What it means | What to do |
 |---|---|---|
 | This transit order is approved, so it is locked. Unlock it first, and say why. | Somebody approved it while you had the form open | Press **Request Unlock** |
-| The client has signed this transit order, so it can no longer be changed. | It is signed and final | Write a new order for the file |
+| The client has signed this transit order, so it can no longer be changed. | It is signed and final | If it is wrong, [cancel it](#ops-transit-cancel), then write a new one for the file |
 
 ## The Declaration, and Cancelling {#ops-transit-end screen=/operations/transit-orders}
 

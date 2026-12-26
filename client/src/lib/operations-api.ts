@@ -299,8 +299,10 @@ export type TransitOrderInput = {
   instructions?: string | null;
   submitted_docs?: (string | { code: string; note?: string })[];
   lines?: TransitOrderLine[];
-  allow_duplicate?: boolean;
 };
+
+/** The one transit order of a file, as the form names it when the file has it already. */
+export type OrderOfFile = Pick<TransitOrder, "transit_order_id" | "status" | "approval_state"> & { ot_number: string | null };
 
 export type TransitDocType = {
   code: string;
@@ -403,7 +405,7 @@ export type PrefillFile = {
 };
 
 export const transitOrderPrefill = (dossierId: string) =>
-  tenant<Prefill<TransitOrderInput>>(
+  tenant<Prefill<TransitOrderInput> & { existing: OrderOfFile | null }>(
     `/transit-orders/prefill?${new URLSearchParams({ dossier_id: dossierId })}`,
   );
 

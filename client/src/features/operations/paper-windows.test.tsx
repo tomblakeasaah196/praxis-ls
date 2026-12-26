@@ -520,6 +520,28 @@ describe("the transit order form", () => {
     expect(h.calls[0].body.submitted_docs).toEqual([{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }]);
   });
 
+  /** Owner, 26/12/2026: a file has one transit order. */
+  const HAS = { transit_order_id: "to-9", ot_number: "TRO-2026-0018", status: "SIGNED", approval_state: "APPROVED" };
+
+  it("shows the order a file already has, in place of a form nobody could save", async () => {
+    open("d-1", { "/transit-orders/prefill": { ...PREFILL, existing: HAS } });
+    expect(await screen.findByText("This file already has its transit order.")).toBeInTheDocument();
+    expect(screen.getByText("TRO-2026-0018")).toBeInTheDocument();
+    expect(screen.getByText("Signed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open It" })).toHaveAttribute("href", "/operations/transit-orders/to-9");
+    expect(screen.queryByRole("button", { name: "Save Draft" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Declared Value/ })).toBeNull();
+  });
+
+  it("shows it too when somebody else wrote it in the meantime", async () => {
+    const user = userEvent.setup();
+    open("d-1", { "/transit-orders": apiError(409, "This file has one.", "DUPLICATE_ORDER", { existing: HAS } as never) });
+    await screen.findByDisplayValue("Cocoa beans");
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    expect(await screen.findByRole("link", { name: "Open It" })).toHaveAttribute("href", "/operations/transit-orders/to-9");
+    expect(screen.queryByRole("button", { name: "Create Another" })).toBeNull();
+  });
+
   it("is filled from the file, and saves what is on it", async () => {
     const user = userEvent.setup();
     const saved = open("d-1");

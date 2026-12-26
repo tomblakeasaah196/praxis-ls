@@ -38,14 +38,20 @@ d("a transit order is approved, numbered and signed in one move", () => {
   let pool;
   let c;
   const person = {};
-  let dossier;
   const { chainOn, waiting } = chains(() => c, () => person.boss);
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
 
-  const draft = () => orders.create(c, {
-    dossierId: dossier, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, allowDuplicate: true,
+  let files = 0;
+  /** A file of its own for each order: a file has one. */
+  const file = async () => (await one(
+    "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
+    [`F-${tag}-${(files += 1)}`, process.env.TEST_ENTITY_ID],
+  )).dossier_id;
+  const on = (dossierId, client = c) => orders.create(client, {
+    dossierId, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000,
     lines: [{ label: "Pump parts", packages: 3, value_amount: 1000 }], actor: person.ops,
   });
+  const draft = async () => on(await file());
   const ref = (order) => `transit_order:${order.transit_order_id}`;
   /** The boss presses Approve, and types this password when one is given. */
   async function approve(order, password = null) {
@@ -71,10 +77,6 @@ d("a transit order is approved, numbered and signed in one move", () => {
         [`${who}.${tag}@example.test`, `${who === "boss" ? "Boss" : "Ops"} ${tag}`, hash, who === "boss" ? employee : null],
       );
     }
-    dossier = (await one(
-      "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
-      [`TRO-${tag}`, process.env.TEST_ENTITY_ID],
-    )).dossier_id;
     await chainOn("transit_order.submitted");
     jest.spyOn(notifications, "notify").mockResolvedValue({ sent: true });
   });
@@ -178,6 +180,34 @@ d("a transit order is approved, numbered and signed in one move", () => {
     ]);
     expect(story[0].by).toBe(`Boss ${tag}`);
     expect(story[5]).toMatchObject({ by: `Ops ${tag}`, note: "The declared value is wrong" });
+  });
+
+  /** Owner, 26/12/2026: "We have 1 transit order per file". */
+  test("a file has one order, whoever saves first, until it is cancelled", async () => {
+    const mine = await file();
+    const colleague = await pool.connect();
+    try {
+      const saved = await Promise.allSettled([on(mine), on(mine, colleague)]);
+      const kept = saved.filter((r) => r.status === "fulfilled").map((r) => r.value);
+      expect(kept).toHaveLength(1);
+      const { transit_order_id: id } = kept[0];
+      expect(saved.find((r) => r.status === "rejected").reason).toMatchObject({
+        code: "DUPLICATE_ORDER", details: { existing: { transit_order_id: id, status: "DRAFT" } },
+      });
+      expect((await orders.prefill(c, { dossier_id: mine })).existing).toMatchObject({ transit_order_id: id });
+
+      // Nor is another file's order moved to it. Its own file is still its own.
+      const other = await draft();
+      await expect(orders.update(c, { id: other.transit_order_id, patch: { dossier_id: mine }, actor: person.ops }))
+        .rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+      await expect(orders.update(c, { id, patch: { dossier_id: mine, instructions: "Fragile" }, actor: person.ops })).resolves.toBeTruthy();
+
+      await orders.cancel(c, { id, reason: "Wrong file", actor: person.ops });
+      expect((await orders.prefill(c, { dossier_id: mine })).existing).toBeNull();
+      await expect(on(mine)).resolves.toMatchObject({ status: "DRAFT" });
+    } finally {
+      colleague.release();
+    }
   });
 
   /** The sender's open page re-reads the order the moment it hears: it has to read the approved one (TRO-03). */

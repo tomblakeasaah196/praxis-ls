@@ -75,7 +75,8 @@ Ce que signifie chaque statut :
 
 1. Ouvrez [Operations · Transit Orders](/operations/transit-orders).
 2. Appuyez sur **New Order** (« Nouvel ordre »). ![Le formulaire New Transit Order](shot:ops-transit-new)
-3. Choisissez l'**Operations File** (« Dossier d'opérations »). L'expédition et la marchandise en sont reprises.
+3. Choisissez l'**Operations File** (« Dossier d'opérations »). L'expédition et la marchandise en sont reprises. Un
+   dossier a un seul ordre de transit : s'il en a déjà un, appuyez sur **Open It** (« L'ouvrir ») pour y aller.
 4. Vérifiez le formulaire, et complétez-le :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
@@ -102,7 +103,7 @@ L'étape suivante est de [l'envoyer pour approbation](#ops-transit-submit).
 |---|---|---|
 | No transit orders yet « Pas encore d'ordres de transit » | Votre entreprise n'en a rédigé aucun | Appuyez sur **New Order** |
 | No Matching Transit Orders « Aucun ordre de transit trouvé » | Rien ne correspond à votre recherche ou au chiffre choisi | Appuyez sur **Clear Filters** (« Effacer les filtres ») |
-| This file already has a transit order. « Ce dossier a déjà un ordre de transit. » | Le dossier en a déjà un, et son numéro est affiché | Ouvrez celui-là, ou appuyez sur **Create Another** (« En créer un autre ») si cette expédition en demande plusieurs |
+| This file already has its transit order. « Ce dossier a déjà son ordre de transit. » | Un dossier a un seul ordre de transit, et le voici | Appuyez sur **Open It** (« L'ouvrir »). Pour le remplacer, [annulez-le](#ops-transit-cancel) d'abord |
 | The cargo does not match the declared value. « La marchandise ne correspond pas à la valeur déclarée. » | Le total des lignes donne un autre montant | Corrigez une ligne ou la **Declared Value**. Vous pouvez quand même enregistrer |
 | This currency has no exchange rate yet. Add it under Currencies. « Cette devise n'a pas encore de taux de change. Ajoutez-le dans Devises. » | La valeur ne peut pas être affichée en XAF | Ajoutez le taux dans [Currencies](/master/currencies), ou demandez à la finance |
 
@@ -269,7 +270,7 @@ l'ordre corrigé est approuvé, signé et envoyé de nouveau.
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
 | This transit order is approved, so it is locked. Unlock it first, and say why. « Cet ordre de transit est approuvé, donc verrouillé. Déverrouillez-le d'abord, en disant pourquoi. » | Quelqu'un l'a approuvé pendant que votre formulaire était ouvert | Appuyez sur **Request Unlock** |
-| The client has signed this transit order, so it can no longer be changed. « Le client a signé cet ordre de transit : il ne peut plus être modifié. » | Il est signé et définitif | Rédigez un nouvel ordre pour le dossier |
+| The client has signed this transit order, so it can no longer be changed. « Le client a signé cet ordre de transit : il ne peut plus être modifié. » | Il est signé et définitif | S'il est faux, [annulez-le](#ops-transit-cancel), puis rédigez-en un nouveau pour le dossier |
 
 ## La déclaration, et l'annulation {#ops-transit-end screen=/operations/transit-orders}
 

@@ -319,7 +319,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUPLICATE_CODE` | 409 | — |
 | `DUPLICATE_DOSSIER` | 422 | — |
 | `DUPLICATE_KEY` | 422 | — |
-| `DUPLICATE_ORDER` | — | — |
+| `DUPLICATE_ORDER` | 409 | — |
 | `DUPLICATE_STATEMENT` | 409 | — |
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |

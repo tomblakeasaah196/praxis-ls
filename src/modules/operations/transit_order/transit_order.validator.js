@@ -93,7 +93,6 @@ const schemas = {
   create: z.object({
     ...headFields,
     lines: z.array(line).optional(),
-    allow_duplicate: z.boolean().optional(),
     /*
      * A draft has no date of its own to set. `created_at` records when it was
      * raised, and `issue({ date })` picks the date the NUMBER is allocated
@@ -156,7 +155,6 @@ const schemas = {
   aiCreate: z.object({
     ...headFields,
     lines: z.array(line).optional(),
-    allow_duplicate: z.boolean().optional(),
   }).superRefine(oneRegime),
   aiIssue: z.object({ transit_order_id: uuid, date: isoDate.optional() }),
   aiApproval: z.object({ transit_order_id: uuid }),
