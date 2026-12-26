@@ -206,21 +206,21 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "a5014bd4f6aa88e0",
+    "source": "ea49c7b068de03ef",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "07a91b5f6d9caa3b",
+    "source": "52eb05b11a1ab58b",
     "devices": [
       "phone"
     ]
   },
   "ws-notifications-preferences": {
     "spec": "66ac550a16f63bd9",
-    "source": "f1c9d4d142d3ff9e",
+    "source": "0281d4871a2d0781",
     "devices": [
       "desktop"
     ]
@@ -331,7 +331,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "bd78e333d1ad384b",
+    "source": "d7f65c30fb34ca7f",
     "devices": [
       "desktop",
       "phone"
