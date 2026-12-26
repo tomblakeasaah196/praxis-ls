@@ -31,6 +31,7 @@
  */
 import * as React from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { withChunkReload } from "@/lib/chunk-reload";
 import { tr, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
@@ -67,7 +68,7 @@ const SENDABLE = new Set([
 
 /** The papers whose own buttons stand here, as on their page. */
 const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
-  TRANSIT_ORDER: React.lazy(() => import("@/features/operations/transit-order-on-document")),
+  TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
 };
 
 /** What a draft of each kind still waits for. One with no entry only says it is a draft. */
