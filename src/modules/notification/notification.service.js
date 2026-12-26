@@ -11,7 +11,7 @@ const emailService = require("../../services/email.service");
 const { systemMailHtml } = require("../../services/mail-layout");
 const alertMail = require("./notification.mail");
 const { logger } = require("../../config/logger");
-const { CATEGORIES, categoryFor, isSecurityCategory } = require("../../shared/notifications/categories");
+const { CATEGORIES, LIVE_IN_BOTH_MODES, categoryFor, isSecurityCategory } = require("../../shared/notifications/categories");
 const events = require("./notification.events");
 const { entityRoute, notificationInterrupt, notificationEmailDefault } = require("@praxis/shared");
 const realtime = require("../../realtime");
@@ -569,9 +569,10 @@ function announce(recipients, notification, inserted) {
     const slug = requestContext.getTenant();
     // The row lives in this env's schema, so only this env's tabs hear it.
     // Except Smart Comms: chat and calls are live in both modes, so a colleague's
-    // message is heard by a tab in TEST as well (smartcomm/smartcomm.env.js).
+    // message is heard by a tab in TEST as well (smartcomm/smartcomm.env.js), and
+    // so is an answer to a ticket.
     const env = requestContext.getEnv();
-    const comms = notification.category === "comms";
+    const comms = LIVE_IN_BOTH_MODES.includes(notification.category);
     if (!slug || (!env && !comms) || !inserted || !inserted.length) return;
     const send = comms
       ? (userId, payload) => realtime.publishToCommsUser(slug, userId, "notification:new", payload)
@@ -812,7 +813,7 @@ async function notify(client, {
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, forceEmail = false,
   force = false, ctx = {}, emailOnceEvery = null, confirmCommitted = false, inAppOnly = false,
-  mail = null, about = null, fr = null,
+  noEmail = false, mail = null, about = null, fr = null,
 } = {}) {
   if (!userId || !title) return null;
   const cat = category || categoryFor(eventTypeKey);
@@ -864,11 +865,15 @@ async function notify(client, {
   // It is narrow on purpose: it does not authorise broadcast, it does not
   // re-engage a silenced channel, and it is recorded against the reminder at
   // write, so "who asked" is answerable from the row.
+  //
+  // `noEmail`: a step that tells the reader nothing to act on, in a category
+  // whose email is on because the rest of it does ("we have started on your
+  // ticket", owner, 26/12/2026). The bell and the phone still say it.
   const wantsEmail =
     force ||
     isSecurity ||
     forceEmail === true ||
-    (await repo.isChannelEnabled(
+    (!noEmail && await repo.isChannelEnabled(
       client,
       userId,
       "EMAIL",

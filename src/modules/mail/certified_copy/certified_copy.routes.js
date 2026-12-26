@@ -24,6 +24,7 @@ const gates = [requireFeature("mail.core"), requirePermission("MOD-72", "export"
 router.get("/threads/:id/certified-copies", ...gates, c.list);
 router.post("/threads/:id/certified-copies", ...gates, v.issue, c.issue);
 router.get("/threads/:id/certified-copies/:copyId/download", ...gates, c.download);
+router.post("/threads/:id/certified-copies/:copyId/retry", ...gates, c.retry);
 router.post("/threads/:id/certified-copies/:copyId/withdraw", ...gates, v.withdraw, c.withdraw);
 
 module.exports = { basePath: "/mail", feature: null, router };
