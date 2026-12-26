@@ -42,7 +42,9 @@
  *
  * A draft is sent for approval on its own chain before it is numbered (owner
  * decision, 23/12/2026): _shared/paper-approval.js, the same for the delivery
- * note. Send to Client is _shared/paper-send.js.
+ * note. Its approval numbers it and carries the last approver's signature
+ * (26/12/2026): _shared/paper-signature.js. Send to Client is
+ * _shared/paper-send.js, and the order leaves once we have signed it.
  *
  * Every write runs through `atomically`, never a raw BEGIN: the send issues a
  * draft inside its own transaction, and the approval engine's decision and what
@@ -60,6 +62,7 @@ const rules = require("./transit_order.rules");
 // drift the first time a column was added.
 const prefillShared = require("../_shared/dossier-prefill");
 const { paperApproval } = require("../_shared/paper-approval");
+const { paperSignature } = require("../_shared/paper-signature");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
@@ -83,6 +86,9 @@ async function held(client, id) {
   return row;
 }
 
+/** Our signature on it: the last approver's (26/12/2026). */
+const signature = paperSignature({ docType: "TRANSIT_ORDER", prefix: "transit_order" });
+
 /** Send for Approval, Withdraw, and what the chain's answer does (15754). */
 const approval = paperApproval({
   prefix: "transit_order",
@@ -96,6 +102,9 @@ const approval = paperApproval({
   // What the chain's thresholds read. A currency with no rate on file has no
   // amount in XAF, and then every step of the chain applies.
   amount: (row) => rules.computeValues(row).declared_value_xaf,
+  // Approving it gives it its number and our signature: nobody clicks for either.
+  issue: (client, args) => issue(client, args),
+  signature,
 });
 
 /* ── declared-value FX ────────────────────────────────────────────────────── */
@@ -206,8 +215,14 @@ async function get(client, id, { lang = "en" } = {}) {
     }
   }
 
+  const signed = await signature.read(client, id);
   return {
     ...to,
+    // Who signed it for us and, when they did it online, for the client.
+    our_signature: signed.ours,
+    client_signature: signed.theirs,
+    // It cannot leave before we have signed it (paper-send).
+    awaits_our_signature: to.status === "ISSUED" && !signed.ours && (await signature.used(client)),
     lines,
     totals: rules.computeValues(to, lines),
     shipment_details: details,
@@ -448,6 +463,10 @@ async function updateDocs(client, { transitOrderId, submittedDocs, actor = {} })
  *
  * Order matters inside the transaction: completeness and the approval are
  * asserted BEFORE a number is allocated, so a failed issue never burns one.
+ *
+ * AN ORDER KEEPS ITS NUMBER. One that was opened again to be corrected already
+ * has it, and is approved a second time under the same one: the client was
+ * told that number, and a second would leave a hole nobody can explain.
  */
 async function issue(client, { id, date = null, actor = {} }) {
   await atomically(client, async () => {
@@ -456,9 +475,9 @@ async function issue(client, { id, date = null, actor = {} }) {
     await approval.assertFileOpen(client, before.dossier_id);
     rules.assertCanIssue(before);
     approval.assertApproved(before);
-    const { number } = await numbering.allocate(client, {
+    const number = before.ot_number || (await numbering.allocate(client, {
       moduleKey: events.MODULE, entityId: before.entity_id, date: date || null,
-    });
+    })).number;
     const after = await repo.update(client, id, {
       status: "ISSUED", ot_number: number, issued_at: new Date().toISOString(),
       // DATA 2.4 — `issued_by` is REFERENCES app_user(user_id), and identity is
@@ -621,7 +640,7 @@ async function transition(client, { id, to, actor = {}, ...rest }) {
 }
 
 module.exports = {
-  create, update, updateDocs, issue, sign, signedOnline, lodge, cancel, transition,
+  create, update, updateDocs, issue, sign, signedOnline, lodge, cancel, transition, signature,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, docTypes, currencies: currenciesForOrder, prefill,
   /* Exported for the unit tests: the rate an order is stamped with. */

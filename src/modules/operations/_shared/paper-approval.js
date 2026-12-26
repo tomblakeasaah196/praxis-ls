@@ -12,6 +12,16 @@
  * hand or by sending it to the client, and any change to it clears the
  * approval: nobody approved the changed paper.
  *
+ * ── APPROVED, NUMBERED, SIGNED ──────────────────────────────────────────────
+ *
+ * A paper that gives `issue` is numbered by its approval: nobody clicks to get
+ * a number (owner decision, 26/12/2026, TRO-02). A paper that also gives
+ * `signature` (paper-signature.js) is signed by the last approver in the same
+ * move: they confirm it is them, and their name and job title are on the paper
+ * before it can leave. Both happen in the transaction of the decision, so there
+ * is never an approved paper without its number. The transit order gives both;
+ * a paper that gives neither is approved, and issued by hand or by its email.
+ *
  * The state lives BESIDE the status (`approval_state`), so the lifecycle, the
  * numbering and every reader of `status` are unchanged. When no chain applies
  * (retired, or none above this amount) the paper is approved as it stands, as
@@ -53,8 +63,11 @@ const executor = () => require("../../../services/workflow/executor");
  *   read       (client, id) => the paper as its page reads it
  *   ready      (client, row) => throws when the draft is not complete
  *   amount     (row) => the amount in XAF for the chain's thresholds, or null
+ *   issue      (client, { id, actor }) numbers an approved draft. Given, the
+ *              approval does it; left out, somebody issues it afterwards
+ *   signature  paperSignature(), for a paper its last approver signs
  */
-function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, ready, amount = () => null }) {
+function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, ready, amount = () => null, issue = null, signature = null }) {
   const ref = (id) => `${prefix}:${id}`;
   const noun = name.charAt(0).toUpperCase() + name.slice(1);
   const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
@@ -112,6 +125,8 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
       const asItStands = Boolean(started && started.autoApproved && !started.alreadyPending);
       if (asItStands) await update(client, id, { approval_state: "APPROVED", approval_decided_at: new Date() });
       await record(client, { id, actor, action: "submitted", after: { approval_state: asItStands ? "APPROVED" : "PENDING" } });
+      // Nobody decided, so nobody signed: the paper asks for our signature next.
+      if (asItStands && issue) await issue(client, { id, actor });
     });
     return read(client, id);
   }
@@ -130,13 +145,18 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
     return read(client, id);
   }
 
-  /** The chain cleared: the draft may now go to the client. */
-  async function approvedByChain(client, { id, actor = {} }) {
+  /** The chain cleared: numbered and signed when it is that kind of paper, and
+   *  ready to go to the client. `signing` is what the last approver confirmed. */
+  async function approvedByChain(client, { id, actor = {}, signing = null }) {
     const row = await lock(client, id);
     if (!row || row.status !== "DRAFT") return null;
     const out = await update(client, id, { approval_state: "APPROVED", approval_note: null, approval_decided_at: new Date() });
     await record(client, { id, actor, action: "approved", after: { approval_state: "APPROVED" } });
-    return out;
+    if (!issue) return out;
+    await issue(client, { id, actor });
+    const signed = Boolean(signing && signature
+      && (await signature.seal(client, { id, entityId: row.entity_id, actor, settled: signing.settled, marks: signing.marks })));
+    return { ...(await lock(client, id)), signed };
   }
 
   /** The chain refused: back to the draft, with the approver's reason. */
@@ -175,7 +195,10 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
 
   // Transaction-safe (`atomically`, never a raw BEGIN), so the decision and
   // what it does to the paper commit together.
-  onApproved.register(prefix, (client, { id, actor }) => approvedByChain(client, { id, actor: actor || {} }), { atomic: true });
+  onApproved.register(prefix, (client, { id, actor, signing }) => approvedByChain(client, { id, actor: actor || {}, signing }), { atomic: true });
+  if (issue && signature) {
+    onApproved.registerLast(prefix, (client, { id, actor, proof }) => signature.confirm(client, { id, actor: actor || {}, proof }));
+  }
   onApproved.registerReject(prefix, (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
   return { submit, withdraw, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };

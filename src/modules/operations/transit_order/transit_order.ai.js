@@ -58,7 +58,7 @@ module.exports = {
       schema: validator.schemas.aiApproval,
       permission: { module: "MOD-30", action: "create" },
       confirm: true,
-      describe: "Send a DRAFT transit order for approval on its chain (Control, Approval Chains; the CEO first). It is locked while it waits; only an approved draft is issued or sent to the client.",
+      describe: "Send a DRAFT transit order for approval on its chain (Control, Approval Chains; the CEO first). It is locked while it waits. Its approval gives it its number and the last approver's signature, and then it can go to the client.",
     },
     {
       key: "withdraw_transit_order_approval",
@@ -74,7 +74,7 @@ module.exports = {
       schema: validator.schemas.aiSend,
       permission: { module: "MOD-30", action: "create" },
       confirm: true,
-      describe: "Email a transit order to the client: to, cc, subject, message, and the language (EN or FR) of the email and of the attached PDF. An approved draft is issued and numbered first; a draft that is not approved is refused. Sending it again sends the same order.",
+      describe: "Email a transit order to the client: to, cc, subject, message, and the language (EN or FR) of the email and of the attached PDF. A draft that is not approved is refused, and so is an order our company has not signed yet. Sending it again sends the same order.",
     },
     {
       key: "issue_transit_order",
@@ -82,7 +82,7 @@ module.exports = {
       schema: validator.schemas.aiIssue,
       permission: { module: "MOD-30", action: "create" },
       confirm: true,
-      describe: "Issue an APPROVED draft transit order without emailing it: allocates its OT number, freezes the shipment details onto it, and readies it for the client's signature.",
+      describe: "Issue a draft approved before its approval gave it a number: allocates its OT number and freezes the shipment details onto it. Any other order is issued by its approval.",
     },
     {
       key: "lodge_transit_order",

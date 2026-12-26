@@ -6,8 +6,10 @@
  *
  *   · Send for Approval starts the paper's own chain and locks the draft.
  *   · Withdraw closes the open task and unlocks it.
- *   · Approved by the chain: it may be issued. Refused: back with the reason.
- *   · No chain applies: approved as it stands.
+ *   · Approved by the chain: a transit order is numbered and issued by it
+ *     (26/12/2026); a delivery note may then be issued. Refused: back with the
+ *     reason.
+ *   · No chain applies: approved as it stands, with the same effect.
  *   · Any change to an approved draft asks for approval again.
  *   · Cancelling a paper that waits leaves nobody deciding on it.
  *   · Nothing more leaves a file that is closed (15758).
@@ -27,7 +29,11 @@ jest.mock("../../src/modules/operations/shipment_details/shipment_details.servic
   snapshotOnto: jest.fn(), forDossier: jest.fn(async () => ({ facets: {} })),
 }));
 
+jest.mock("../../src/services/documents/numbering.service", () => ({ allocate: jest.fn(async () => ({ number: "TRO-2026-0019" })) }));
+jest.mock("../../src/services/documents/document.service", () => ({ capture: jest.fn(async () => ({})) }));
+
 const executor = require("../../src/services/workflow/executor");
+const numbering = require("../../src/services/documents/numbering.service");
 const onApproved = require("../../src/services/workflow/on-approved");
 const { audit } = require("../../src/shared/events/emit");
 const orders = require("../../src/modules/operations/transit_order/transit_order.service");
@@ -42,11 +48,13 @@ const PAPERS = [
   ["transit order", {
     service: orders, repo: orderRepo, lock: "lockTO", prefix: "transit_order", chain: "transit_order.submitted", amount: 30993968,
     change: { instructions: "Call first" }, incomplete: { service_direction: null },
+    approved: { status: "ISSUED", ot_number: "TRO-2026-0019", approval_state: "APPROVED" },
     row: { transit_order_id: ID, status: "DRAFT", entity_id: "e1", dossier_id: "d1", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 47250, declared_currency: "EUR", declared_fx_to_xaf: 655.957, submitted_docs: [] },
   }],
   ["delivery note", {
     service: notes, repo: noteRepo, lock: "lockDN", prefix: "delivery_note", chain: "delivery_note.submitted", amount: null,
     change: { phone: "+237 600" }, incomplete: { address: null },
+    approved: { status: "DRAFT", approval_state: "APPROVED" },
     row: { delivery_note_id: ID, status: "DRAFT", entity_id: "e1", dossier_id: "d1", consignee: "A client", address: "Zone Bassa, Douala" },
   }],
 ];
@@ -90,7 +98,7 @@ describe.each(PAPERS)("%s", (name, paper) => {
 
   test("is approved as it stands when no chain applies", async () => {
     mockStart = { autoApproved: true, alreadyPending: false };
-    expect((await service.submitForApproval(client(), { id: ID, actor: ACTOR })).approval_state).toBe("APPROVED");
+    expect(await service.submitForApproval(client(), { id: ID, actor: ACTOR })).toMatchObject(paper.approved);
   });
 
   test("an incomplete draft is not sent to an approver", async () => {
@@ -139,8 +147,9 @@ describe.each(PAPERS)("%s", (name, paper) => {
     row.approval_state = "PENDING";
     expect(onApproved.isAtomic(`${paper.prefix}:${ID}`)).toBe(true);
     await onApproved.dispatch(client(), `${paper.prefix}:${ID}`, ACTOR);
-    expect(row).toMatchObject({ status: "DRAFT", approval_state: "APPROVED" });
-    row.approval_state = "PENDING";
+    expect(row).toMatchObject(paper.approved);
+    expect(numbering.allocate).toHaveBeenCalledTimes(paper.approved.status === "ISSUED" ? 1 : 0);
+    row = { ...row, status: "DRAFT", approval_state: "PENDING" };
     await onApproved.dispatchReject(client([{ note: "The consignee is wrong." }]), `${paper.prefix}:${ID}`, ACTOR);
     expect(row).toMatchObject({ status: "DRAFT", approval_state: "REJECTED", approval_note: "The consignee is wrong." });
   });
