@@ -232,7 +232,7 @@ export function SupplierInvoicesPage() {
       key: "amount_ttc",
       label: tr("Total TTC"),
       className: "num text-right",
-      render: (r) => money(r.draft_ttc ?? r.amount_ttc),
+      render: (r) => money(r.draft_ttc ?? r.amount_ttc, r.currency || "XAF"),
     },
     {
       key: "amount_paid",
@@ -240,14 +240,14 @@ export function SupplierInvoicesPage() {
       className: "num text-right",
       render: (r) =>
         r.amount_paid !== null && r.amount_paid !== undefined && Number(r.amount_paid) > 0
-          ? money(r.amount_paid)
+          ? money(r.amount_paid, r.currency || "XAF")
           : "—",
     },
     {
       key: "owed",
       label: tr("Still to Pay"),
       className: "num text-right",
-      render: (r) => (isPayable(r) ? money(r.owed) : "—"),
+      render: (r) => (isPayable(r) ? money(r.owed, r.currency || "XAF") : "—"),
     },
     { key: "due_on", label: tr("Due"), render: (r) => dateFmt(r.due_on) },
     {
@@ -336,7 +336,7 @@ export function SupplierInvoicesPage() {
         <KpiTile
           label={tr("Still to Pay")}
           value={money(
-            list.filter(isPayable).reduce((s, r) => s + (Number(r.owed) || 0), 0),
+            list.filter(isPayable).reduce((s, r) => s + (Number(r.owed_xaf) || 0), 0),
           )}
         />
       </KpiRow>

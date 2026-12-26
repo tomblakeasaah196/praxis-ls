@@ -74,8 +74,8 @@ const ROUTES: Record<string, RouteFixture> = {
   },
   "/supplier-invoices": [
     { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
-    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", amount_ttc: 119250, owed: 113750 },
-    { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0 },
+    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
+    { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0, owed_xaf: 0 },
   ],
 };
 

@@ -16,22 +16,61 @@ const events = require("./journal_entry.events");
 const { assertBalanced, assertNoCompensation } = require("./journal_entry.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
+const fx = require("../../../shared/finance/foreign-currency");
+const { currenciesHeld } = require("../../../shared/finance/treasury-account");
 const { AppError } = require("../../../utils/errors");
 
 const money = (v) => Number(v || 0).toFixed(2);
+
+/**
+ * A line in another currency keeps the rate that turned it into francs (KB
+ * §23, rule 12). One that says none takes the day's: written at 1, its 5,000
+ * euros were 5,000 francs in the books (E2E-95).
+ */
+async function withRates(client, lines, date) {
+  const rated = [];
+  for (const l of lines) {
+    const bare = !fx.isBase(l.currency) && !(Number(l.fx_rate) > 0);
+    rated.push(bare ? { ...l, fx_rate: await fx.rateToBase(client, l.currency, date) } : l);
+  }
+  return rated;
+}
+
+/**
+ * A bank, a till or a mobile money account holds one currency, and its balance
+ * adds the amounts of its lines as they are: 655,957 francs written on an
+ * account in euros would be read as 655,957 euros (E2E-95).
+ */
+async function assertHeldCurrency(client, lines, entityId) {
+  const codeOf = (l) => String(l.account_code || "").trim();
+  const held = await currenciesHeld(client, { codes: [...new Set(lines.map(codeOf).filter((c) => c.startsWith("5")))], entityId });
+  const wrong = lines.find((l) => held.has(codeOf(l)) && held.get(codeOf(l)) !== (l.currency || fx.BASE));
+  if (!wrong) return;
+  const code = codeOf(wrong);
+  const currency = held.get(code);
+  throw new AppError(
+    "ACCOUNT_CURRENCY",
+    `Account ${code} is kept in ${currency}, so its line must be in ${currency} too. Record this money as a receipt, a payment or a transfer: they work the rate out.`,
+    422,
+    { account: { code, currency } },
+  );
+}
 
 async function buildAndInsert(client, input) {
   const {
     journalId = null, journalCode = null, entityId, entryDate,
     description = null, sourceDocRef = null, source = "SYSTEM_AUTO",
-    correctsEntryId = null, reversalReason = null, lines,
+    correctsEntryId = null, reversalReason = null,
     validate = true, actor = {}, ip = null,
   } = input;
 
   if (!entityId) throw new AppError("ENTITY_REQUIRED", "entityId is required", 422);
   if (!entryDate) throw new AppError("DATE_REQUIRED", "entryDate is required", 422);
+  const lines = await withRates(client, input.lines || [], entryDate);
   assertBalanced(lines);
   assertNoCompensation(lines);
+  // An entry that undoes another repeats its lines, right or wrong.
+  if (!correctsEntryId) await assertHeldCurrency(client, lines, entityId);
 
   const journal = await repo.getJournal(client, { journalId, journalCode, entityId });
   if (!journal) throw new AppError("UNKNOWN_JOURNAL", "No journal for " + (journalCode || journalId), 422);

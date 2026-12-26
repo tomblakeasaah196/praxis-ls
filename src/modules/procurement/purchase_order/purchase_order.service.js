@@ -19,6 +19,7 @@ const { assertNoPendingChain } = require("../../../services/workflow/pending-gua
 const compliance = require("../../master/compliance/compliance.service");
 const { rounding: { round } } = require("@praxis/shared");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
+const fx = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
@@ -155,7 +156,7 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
       // No workflow bound → autoApproved and the manual APPROVED_LOCKED path
       // stays available (see the note on W8 below).
       await executor.start(client, {
-        eventTypeKey: "po.issued", entityRef: ref(poId), amountXaf: updated.total_ttc === null || updated.total_ttc === undefined ? null : Number(updated.total_ttc), actorUserId: actor.user_id || null,
+        eventTypeKey: "po.issued", entityRef: ref(poId), amountXaf: await fx.inFrancs(client, updated.total_ttc, updated.currency), actorUserId: actor.user_id || null,
         // No chain: Approve on the PO decides it, and it is on the list meanwhile.
         fallback: { moduleKey: events.MODULE, label: "Purchase order approval" },
       });
@@ -301,7 +302,7 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
       await decisions.open(client, {
         entityRef: ref(poId), moduleKey: events.MODULE, label: "Purchase order unlock request",
         requestedBy: actor.user_id || null,
-        amountXaf: po.total_ttc === null || po.total_ttc === undefined ? null : Number(po.total_ttc),
+        amountXaf: await fx.francsOrNull(client, po.total_ttc, po.currency),
       });
     } else {
       await decisions.settle(client, ref(poId), { approved: action === "UNLOCK", actor });

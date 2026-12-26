@@ -18,7 +18,9 @@ const { lockDocument, lockForPost } = require("../../../services/documents/lock-
 const documents = require("../../../services/documents/document.service");
 const { getSetting } = require("../../../shared/config/settings");
 const { atomically } = require("../../../shared/db/tx");
-const { accountFor } = require("../../../shared/config/finance-accounts");
+const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
+const { heldIn } = require("../../../shared/finance/treasury-account");
+const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -38,18 +40,27 @@ const CASH_ROLE = { CASH: "cash", MOBILE_MONEY: "treasury", BANK: "treasury", CH
 
 const nothingPaid = () => new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
 
-async function createDraft(client, { clientId = null, method = "BANK", treasuryAccountId = null, amount: typed, receivedOn, actor = {} }) {
-  if (!(Number(typed) > 0)) throw nothingPaid();
+/**
+ * `amount` is what the money pays off, in francs. On an account in another
+ * currency, `accountAmount` is what reached it: either gives the other at the
+ * day's rate, and both are given when the client owed a sum in francs and the
+ * bank credited what it did (E2E-95).
+ */
+async function createDraft(client, { clientId = null, method = "BANK", treasuryAccountId = null, amount: typed = null, accountAmount = null, receivedOn, actor = {} }) {
+  if (!(Number(typed ?? accountAmount) > 0)) throw nothingPaid();
   partyAccounting.assertParty("client", clientId);
   const owed = await repo.openInvoices(client, { clientId });
-  const amount = round(typed, await decimalsSettling(client, null, owed.map((i) => i.outstanding)));
-  if (!(amount > 0)) throw nothingPaid();
   const account = treasuryAccountId ? await repo.treasuryAccount(client, treasuryAccountId) : null;
   const day = receivedOn || (await numbering.companyToday(client, account && account.entity_id));
+  const held = account && account.currency;
+  const amount = round(typed ?? (await fx.inFrancs(client, accountAmount, held, day)), await decimalsSettling(client, null, owed.map((i) => i.outstanding)));
+  if (!(amount > 0)) throw nothingPaid();
+  const money = await fx.exchange(client, { amount, currency: fx.BASE, accountCurrency: held, accountAmount, date: day });
   await client.query("BEGIN");
   try {
     const receipt = await repo.insertReceipt(client, {
       client_id: clientId, method, treasury_account_id: treasuryAccountId, amount,
+      account_amount: fx.isBase(held) ? null : money.account_amount,
       received_on: day, status: "DRAFT",
     });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(receipt.receipt_id), after: receipt });
@@ -133,14 +144,18 @@ async function postCore(client, { receiptId, entityId: named = null, entryDate: 
     const openInv = await repo.openInvoices(client, { clientId: receipt.client_id, entityId, forUpdate: true });
     const plan = planAllocation(receipt.amount, openInv);
     const cashCoa = account ? account.coa_code : await accountFor(client, CASH_ROLE[receipt.method] || "treasury");
+    const money = await fx.exchange(client, {
+      amount: receipt.amount, currency: fx.BASE, accountAmount: receipt.account_amount, date: entryDate,
+      accountCurrency: account ? account.currency : await heldIn(client, { code: cashCoa, entityId }),
+    });
 
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
       description: "Customer receipt", sourceDocRef: sourceDocRef || ref(receiptId), source: "SYSTEM_RULE",
-      lines: [
-        { account_code: cashCoa, debit: Number(receipt.amount), credit: 0 },
-        ...(await creditLines(client, { clientId: receipt.client_id, plan, invoices: openInv })),
-      ],
+      lines: fx.movement({
+        lines: await creditLines(client, { clientId: receipt.client_id, plan, invoices: openInv }),
+        money, accountCode: cashCoa, into: true, accounts: await financeAccounts(client),
+      }),
       validate: true, actor, ip,
     });
 

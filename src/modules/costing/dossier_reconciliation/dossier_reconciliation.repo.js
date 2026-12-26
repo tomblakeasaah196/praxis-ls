@@ -57,6 +57,9 @@ const RECORDED = `ce.category IS DISTINCT FROM '${SETTLED_CATEGORY}' AND ce.cate
  * supplier's VAT (KB §6.7), so it is its TTC already; a service of ours is
  * carried before VAT, and takes back the VAT of its own line. A line of 0
  * implies no rate. Reads `cl`, `tc` and `cur`, as `COSTING_LINE` does.
+ *
+ * The books, and so the costs, are in francs, and the grid is in its costing's
+ * currency: whoever compares the two divides by that costing's rate (E2E-95).
  */
 const CARRIED_TO_TTC = (({ net, ttc }) =>
   `CASE WHEN cl.is_disbursement THEN 1 ELSE COALESCE(${ttc} / NULLIF(${net}, 0), 1) END`)(costingRepo.LINE_AMOUNTS);
@@ -320,8 +323,8 @@ async function setStatus(client, id, { sql, params = [] }) {
  *
  * `posted` / `posted_ttc` (13802, PR 2). Now that settlement writes
  * `cost_entry.costing_line_id`, a join is meaningful. `posted` is what the file
- * carries for the line (`cost_entry.amount`); `posted_ttc` is the same money in
- * the basis of the grid (`CARRIED_TO_TTC`), so the pre-fill rule (Q2 = C) can put
+ * carries for the line, in francs (`cost_entry.amount`); `posted_ttc` is the same
+ * money in the basis and the currency of the grid (`CARRIED_TO_TTC`), so the pre-fill rule (Q2 = C) can put
  * the TTC number in front of a person without mixing the two in one column. The
  * pre-fill is what the file knows, else what was paid out. The SUM is SIGNED
  * (`CARRIED_SQL`), or a downward correction would read as extra spend and the
@@ -373,8 +376,8 @@ async function gridFor(client, { dossierId, reconciliationId }) {
        ) just ON TRUE
        LEFT JOIN LATERAL (
          SELECT COALESCE(${CARRIED_SQL}, 0) AS posted,
-                ROUND(COALESCE(${CARRIED_SQL}, 0) * ${CARRIED_TO_TTC}, cur.decimals) AS posted_ttc,
-                ROUND(COALESCE(SUM(${signedAmountSql("ce")}) FILTER (WHERE ${RECORDED}), 0) * ${CARRIED_TO_TTC}, cur.decimals) AS recorded_ttc
+                ROUND(COALESCE(${CARRIED_SQL}, 0) * ${CARRIED_TO_TTC} / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS posted_ttc,
+                ROUND(COALESCE(SUM(${signedAmountSql("ce")}) FILTER (WHERE ${RECORDED}), 0) * ${CARRIED_TO_TTC} / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS recorded_ttc
            FROM cost_entry ce
           WHERE ce.costing_line_id = cl.costing_line_id
             AND ce.dossier_id = c.dossier_id
@@ -606,7 +609,8 @@ async function receiptsOwed(client, { userId = null } = {}) {
             p.received_by AS owed_by,
             u.full_name    AS owed_by_name,
             r.reconciliation_id,
-            crl.budget_amount + ROUND(crl.budget_amount * COALESCE(crl.vat_percent, 0) / 100, cur.decimals) AS claimed_ttc
+            crl.budget_amount + ROUND(crl.budget_amount * COALESCE(crl.vat_percent, 0) / 100, cur.decimals) AS claimed_ttc,
+            cr.exchange_rate_to_xaf
        FROM cash_request_line crl
        JOIN cash_request cr        ON cr.cash_request_id = crl.cash_request_id
        ${costingRepo.currencyJoin("cr")}
@@ -702,7 +706,7 @@ async function spendTimeline(client, { dossierId }) {
   const { rows } = await client.query(
     `SELECT day, SUM(ttc) AS actual_ttc FROM (
         SELECT COALESCE(ce.spent_on, ce.created_at::date) AS day,
-               ROUND(${signedAmountSql("ce")} * ${CARRIED_TO_TTC}, cur.decimals) AS ttc
+               ROUND(${signedAmountSql("ce")} * ${CARRIED_TO_TTC} / NULLIF(ct.exchange_rate_to_xaf, 0), cur.decimals) AS ttc
           FROM cost_entry ce
           JOIN costing_line cl ON cl.costing_line_id = ce.costing_line_id
           LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
@@ -772,7 +776,7 @@ async function settledFiles(client, { since, timeZone }) {
                 SUM(CASE
                       WHEN rl.line_id IS NOT NULL THEN
                         ROUND(rl.actual_ttc * CASE WHEN ${line.net} > 0 THEN ${line.net} / ${line.ttc} ELSE 1 END, cur.decimals)
-                      ELSE GREATEST(COALESCE(post.posted, 0), 0)
+                      ELSE GREATEST(COALESCE(post.posted / NULLIF(ct.exchange_rate_to_xaf, 0), 0), 0)
                     END) AS actual_ht
            FROM costing_line cl
            LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id

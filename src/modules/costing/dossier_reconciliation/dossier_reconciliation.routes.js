@@ -66,6 +66,8 @@ router.post("/:dossierId/unaccounted/:costEntryId/map", requirePermission(M, "ed
 // the MD is told rather than asked (Q6).
 router.post("/:dossierId/reject", requirePermission(M, "validate"), v.dossierParam, v.reject, c.reject);
 router.post("/:dossierId/settle", requirePermission(M, "validate"), v.dossierParam, v.settle, c.settle);
+// Who would still owe cash with what is typed: read before settling, writes nothing.
+router.post("/:dossierId/settle/preview", requirePermission(M, "validate"), v.dossierParam, v.settle, c.settlePreview);
 
 /**
  * The picture and the paper (PR 3). All three read `view`/`export` — the

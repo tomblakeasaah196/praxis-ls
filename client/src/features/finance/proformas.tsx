@@ -9,7 +9,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRefs } from "@/lib/use-dossier-refs";
 import { pageShell } from "@/lib/layout";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { tenant, ApiError } from "@/lib/api-client";
@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/amount-input";
+import { OtherAmount } from "@/components/other-amount";
+import { useExchange } from "@/lib/use-exchange";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import * as fin from "@/lib/finance-api";
 import { useOptions, optionLabel, withChosen } from "./shared";
@@ -62,6 +64,8 @@ function AdvancePaymentForm({
   /** The file, with whose it is: choosing another client or company lets go of it. */
   const [file, setFile] = React.useState(NO_FILE);
   const [amount, setAmount] = React.useState("");
+  /** In francs, when the account is kept in another currency and the day's rate is not the one agreed. */
+  const [counted, setCounted] = React.useState("");
   const [treasuryId, setTreasuryId] = React.useState("");
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [sourceRef, setSourceRef] = React.useState("");
@@ -75,6 +79,7 @@ function AdvancePaymentForm({
     setFileClient(null);
     setFile(NO_FILE);
     setAmount("");
+    setCounted("");
     setTreasuryId("");
     setEntryDate(fin.today());
     setSourceRef("");
@@ -84,9 +89,11 @@ function AdvancePaymentForm({
   // The company's own accounts: its main one until another is chosen, and
   // never one that belongs to another company.
   const accounts = (treasury || []).filter((a) => a.is_active !== false && a.entity_id === entityId);
-  const decimals = useDecimalsOf()("XAF");
+  const decimalsOf = useDecimalsOf();
   const treasuryAccount = accounts.find((a) => a.treasury_account_id === treasuryId) ?? accounts.find((a) => a.is_primary);
   const amt = amount.trim() === "" ? 0 : Number(amount);
+  // The amount typed is what the account shows; an advance is deducted in francs (E2E-95).
+  const exchange = useExchange({ account: treasuryAccount, accountAmount: amt, on: entryDate });
   const canSubmit =
     !!entityId && !!clientId && !!file.id && amt > 0 && !!treasuryAccount && !!entryDate && !!sourceRef && !busy;
 
@@ -98,7 +105,7 @@ function AdvancePaymentForm({
         entity_id: entityId,
         client_id: clientId,
         dossier_id: file.id,
-        amount: amt,
+        ...(exchange.crosses ? { account_amount: amt, amount: counted ? Number(counted) : undefined } : { amount: amt }),
         treasury_coa: treasuryAccount?.coa_code,
         entry_date: entryDate,
         source_doc_ref: sourceRef,
@@ -173,9 +180,31 @@ function AdvancePaymentForm({
             }}
             onClear={() => setFile(NO_FILE)}
           />
-          <Field label={tr("Amount")} required>
-            <AmountInput className="num text-right" decimals={decimals} value={amount} onChange={setAmount} placeholder="0" />
+          <Field
+            label={exchange.crosses ? tv("Amount ({{currency}})", { currency: exchange.accountCurrency }) : tr("Amount")}
+            required
+          >
+            <AmountInput
+              className="num text-right"
+              decimals={decimalsOf(exchange.accountCurrency)}
+              value={amount}
+              onChange={(v) => {
+                setAmount(v);
+                setCounted("");
+              }}
+              placeholder="0"
+            />
           </Field>
+          {exchange.crosses && (
+            <OtherAmount
+              side="document"
+              exchange={exchange}
+              label={tv("Counted for the Client ({{currency}})", { currency: exchange.currency })}
+              about={tr("What an invoice will deduct. Worked out at the day's rate: type another amount if you agreed one with the client.")}
+              value={counted}
+              onChange={setCounted}
+            />
+          )}
           <Field
             label={tr("Treasury Account")}
             about={tr("The bank, cash or mobile money account that received the money.")}
@@ -188,7 +217,7 @@ function AdvancePaymentForm({
               <option value="">{tr("Select account…")}</option>
               {accounts.map((a) => (
                 <option key={a.treasury_account_id} value={a.treasury_account_id}>
-                  {a.label} · {a.coa_code}
+                  {[a.label, a.coa_code, a.currency === "XAF" ? null : a.currency].filter(Boolean).join(" · ")}
                 </option>
               ))}
             </Select>
@@ -320,7 +349,14 @@ export const ProformasPage = () => {
       key: "amount",
       label: tr("Amount"),
       className: "num text-right",
-      render: (r) => moneyFmt(Number(r.amount ?? 0)),
+      render: (r) => (
+        <>
+          {moneyFmt(Number(r.amount ?? 0))}
+          {r.account_amount != null && (
+            <span className="micro block">{moneyFmt(Number(r.account_amount), str(r, "account_currency"))}</span>
+          )}
+        </>
+      ),
     },
     {
       key: "applied",

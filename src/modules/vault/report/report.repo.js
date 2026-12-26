@@ -7,16 +7,17 @@
 const { insertOne, getById, page } = require("../../../shared/db/query-helpers");
 // Actual cost is NET of what was taken back: see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
-const { netBilledSql, netBilledBeforeVatSql } = require("../../../shared/finance/invoice-owed.sql");
+const { netBilledSql, netBilledBeforeVatSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
+const { ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 
 // ── Cross-module read rollups ──
-/** Cash position: balance per class-5 treasury account (debit-positive). */
+/** Cash position: balance per class-5 treasury account (debit-positive), in francs: a euro account's too. */
 async function cashPosition(client, { entityId = null } = {}) {
   const params = [];
   const wh = ["je.status = 'validated'", "jl.account_code LIKE '5%'"];
   if (entityId) { params.push(entityId); wh.push("je.entity_id = $" + params.length); }
   const { rows } = await client.query(
-    "SELECT jl.account_code, SUM(jl.debit - jl.credit) AS balance " +
+    "SELECT jl.account_code, SUM(jl.debit_base - jl.credit_base) AS balance " +
       "FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id " +
       "WHERE " + wh.join(" AND ") + " GROUP BY jl.account_code ORDER BY jl.account_code",
     params,
@@ -25,18 +26,23 @@ async function cashPosition(client, { entityId = null } = {}) {
   return { accounts: rows.map((r) => ({ account_code: r.account_code, balance: Number(r.balance) })), total_cash: Math.round(total * 100) / 100 };
 }
 
-/** Procurement spend: PO + posted supplier-invoice totals, optionally by period. */
+/**
+ * Procurement spend: PO + posted supplier-invoice totals, optionally by period,
+ * in francs: a bill at the rate it was booked at, an order at its day's. Orders
+ * whose currency has no rate are counted apart (`no_rate`).
+ */
 async function procurementSpend(client, { from = null, to = null } = {}) {
   const p1 = []; const w1 = ["status NOT IN ('DRAFT','CANCELLED')"];
   if (from) { p1.push(from); w1.push("created_at >= $" + p1.length); }
   if (to) { p1.push(to); w1.push("created_at <= $" + p1.length); }
-  const po = (await client.query("SELECT COUNT(*)::int AS n, COALESCE(SUM(total_ttc),0) AS total FROM purchase_order WHERE " + w1.join(" AND "), p1)).rows[0];
+  const po = await ordersInFrancs(client, w1.join(" AND "), p1);
   const p2 = []; const w2 = ["status = 'POSTED_LOCKED'"];
   if (from) { p2.push(from); w2.push("created_at >= $" + p2.length); }
   if (to) { p2.push(to); w2.push("created_at <= $" + p2.length); }
-  const si = (await client.query("SELECT COUNT(*)::int AS n, COALESCE(SUM(amount_ttc),0) AS total, COALESCE(SUM(wht_total),0) AS wht FROM supplier_invoice WHERE " + w2.join(" AND "), p2)).rows[0];
+  const si = (await client.query("SELECT COUNT(*)::int AS n, " +
+    `COALESCE(SUM(${billFrancsSql("si.amount_ttc")}),0) AS total, COALESCE(SUM(${billFrancsSql("si.wht_total")}),0) AS wht FROM supplier_invoice si WHERE ` + w2.join(" AND "), p2)).rows[0];
   return {
-    purchase_orders: { count: po.n, total_ttc: Number(po.total) },
+    purchase_orders: { count: po.count, total_ttc: po.total, ...(po.unconverted.count ? { no_rate: po.unconverted.count } : {}) },
     supplier_invoices: { count: si.n, total_ttc: Number(si.total), wht_withheld: Number(si.wht) },
   };
 }

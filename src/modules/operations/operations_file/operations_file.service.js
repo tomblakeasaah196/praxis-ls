@@ -803,7 +803,7 @@ async function overview(client, id) {
     money,
     people,
     milestones: milestoneCounts,
-    procurement: { po_count: agg.procurement.po_count, po_total: Number(agg.procurement.po_total || 0) },
+    procurement: { po_count: agg.procurement.count, po_total: agg.procurement.total, unconverted: agg.procurement.unconverted },
     documents: {
       transit_orders: agg.transit.count,
       delivery_notes: agg.delivery.count,

@@ -35,6 +35,8 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { atomically } = require("../../../shared/db/tx");
+const fx = require("../../../shared/finance/foreign-currency");
+const numbering = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "treasury_account:" + id;
 
@@ -215,6 +217,13 @@ async function categoryFields(client, { before, patch, intended = patch }) {
 
 const KIND_WORD = { BANK: "Bank", CASH: "Cash", MOMO: "Mobile Money" };
 
+/** Whether money has been recorded on this account. */
+async function hasMoved(client, account) {
+  if (!account.coa_code) return false;
+  const { rows } = await client.query("SELECT 1 FROM journal_line WHERE account_code = $1 LIMIT 1", [account.coa_code]);
+  return rows.length > 0;
+}
+
 /** The direct write of an edit: TEST, the plain fields in LIVE, an approved change. */
 async function writeUpdate(client, { id, before, patch = {}, intended = patch, actor = {} }) {
   const fields = await categoryFields(client, { before, patch, intended });
@@ -233,22 +242,19 @@ async function writeUpdate(client, { id, before, patch = {}, intended = patch, a
     }
   }
 
+  // Its entries are amounts of the currency it had (E2E-95).
+  if (patch.currency !== undefined && patch.currency !== before.currency) {
+    rules.assertCurrencyChange({ moved: await hasMoved(client, before), from: before.currency, to: patch.currency });
+  }
+
   // Audit #13: Controlled opening balance correction
   if (
     patch.opening_balance !== undefined &&
     before.opening_balance !== null &&
     Number(patch.opening_balance) !== Number(before.opening_balance)
   ) {
-    let hasJournals = false;
-    if (before.coa_code) {
-      const { rows } = await client.query(
-        "SELECT 1 FROM journal_line WHERE account_code = $1 LIMIT 1",
-        [before.coa_code]
-      );
-      hasJournals = rows.length > 0;
-    }
     rules.assertOpeningBalanceCorrection({
-      hasJournals,
+      hasJournals: await hasMoved(client, before),
       reason: patch.opening_balance_reason,
     });
   }
@@ -790,7 +796,27 @@ async function removeSignatory(client, { accountId, signatoryId, actor = {} }) {
   return { deleted: true };
 }
 
+/**
+ * What an amount in one currency is on this account, or the other way round,
+ * at the day's rate (E2E-95): a window that records money shows both before
+ * anything is posted. Rates only, never what the account holds, so it is open
+ * to whoever may record the payment or the receipt.
+ */
+async function exchange(client, { id, currency = null, amount = null, accountAmount = null, date = null }) {
+  const account = await repo.get(client, id);
+  if (!account) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+  const on = date || (await numbering.companyToday(client, account.entity_id));
+  const paper = currency || fx.BASE;
+  if (amount !== null) {
+    const m = await fx.exchange(client, { amount, currency: paper, accountCurrency: account.currency, accountAmount, date: on });
+    return { on, amount: m.amount, currency: m.currency, rate: m.rate, account_amount: m.account_amount, account_currency: m.account_currency, account_rate: m.account_rate, worth: m.worth };
+  }
+  const m = await fx.exchange(client, { amount: accountAmount, currency: account.currency, accountCurrency: paper, date: on });
+  return { on, amount: m.account_amount, currency: m.account_currency, rate: m.account_rate, account_amount: m.amount, account_currency: m.currency, account_rate: m.rate, worth: m.worth };
+}
+
 module.exports = {
+  exchange,
   create, update, setActive, setPrimary, verify, unverify, get, list, summary, reverseEntry,
   applyApprovedChange, writeUpdate, writeSetActive, writeSetPrimary, writeVerify,
   GOVERNED_IDENTITY, CHANGE_KIND,

@@ -6,6 +6,7 @@ const { normaliseReference } = require("../../../services/documents/operation-re
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { POSTED_SQL, owedSql, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-money.sql");
+const { ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { nameSql } = require("./operations_file.in_charge");
 
 /**
@@ -285,9 +286,7 @@ async function overview(client, dossierId) {
   const milestones = await q(
     "SELECT status, COUNT(*)::int AS n FROM milestone_instance WHERE dossier_id = $1 GROUP BY status",
   );
-  const [procurement] = await q(
-    "SELECT COUNT(*)::int AS po_count, COALESCE(SUM(total_ttc), 0) AS po_total FROM purchase_order WHERE dossier_id = $1",
-  );
+  const procurement = await ordersInFrancs(client, "dossier_id = $1", [dossierId]);
   const [transit] = await q("SELECT COUNT(*)::int AS count FROM transit_order WHERE dossier_id = $1");
   const [delivery] = await q("SELECT COUNT(*)::int AS count FROM delivery_note WHERE dossier_id = $1");
   // TRUE counts for the vault and the query tickets, not `documentRows.length`.

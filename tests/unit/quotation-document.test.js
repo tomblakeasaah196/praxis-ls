@@ -278,14 +278,14 @@ describe("what the total is made of", () => {
   const made = (over = {}, language = "en") => doc.totalRows(record(over), cfg(language)).map((r) => [r.label[language], r.amount]);
 
   test("services, their VAT, and what is paid on the client's behalf, adding up to the total", () => {
-    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228233.75], ["Paid on your behalf, no VAT", 320000]]);
+    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228234], ["Paid on your behalf, no VAT", 320000]]);
     expect(made({}, "fr").map(([label]) => label)).toEqual(["Prestations taxées", expect.stringMatching(/^TVA 19,25\s%$/), "Débours, sans TVA"]);
   });
 
   test("one kind alone needs no split: a subtotal, and its VAT when it has any", () => {
     const { lines } = record();
     const ours = lines.filter((l) => !l.is_disbursement);
-    expect(made({ lines: ours, totals: { service_ht: 1185500, vat_total: 228208.75, total_ttc: 1413708.75 } })).toEqual([["Subtotal", 1185500], ["VAT 19.25%", 228208.75]]);
+    expect(made({ lines: ours, totals: { service_ht: 1185500, vat_total: 228208.75, total_ttc: 1413708.75 } })).toEqual([["Subtotal", 1185500], ["VAT 19.25%", 228209]]);
     expect(made({ lines: [lines[3]], totals: { service_ht: 320000, vat_total: 0, total_ttc: 320000 } })[0]).toEqual(["Subtotal", 320000]);
   });
 
@@ -293,7 +293,7 @@ describe("what the total is made of", () => {
     const lines = record().lines.map((l, i) => (i === 0 ? { ...l, tax: null, tax_rate: 0 } : l));
     const free = lines[0].amount;
     expect(made({ lines, totals: { service_ht: 1505500, vat_total: 54958.75, total_ttc: 1560458.75 } })).toEqual([
-      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54958.75], ["Paid on your behalf, no VAT", 320000],
+      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54959], ["Paid on your behalf, no VAT", 320000],
     ]);
   });
 });

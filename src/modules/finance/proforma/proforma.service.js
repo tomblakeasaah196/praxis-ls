@@ -19,8 +19,9 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const { AppError } = require("../../../utils/errors");
-const { accountFor } = require("../../../shared/config/finance-accounts");
-const { receivingAccount } = require("../../../shared/finance/treasury-account");
+const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
+const { receivingAccount, heldIn } = require("../../../shared/finance/treasury-account");
+const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { FILE_NEEDED } = require("./proforma.rules");
 
@@ -38,20 +39,27 @@ async function assertFile(client, { dossierId, clientId, entityId }) {
   }
 }
 
+/**
+ * `amount` is the advance, in francs. On an account in another currency,
+ * `accountAmount` is what reached it, and either gives the other at the day's
+ * rate (E2E-95).
+ */
 async function recordPayment(client, opts) {
   const {
     entityId, clientId = null, dossierId = null,
-    treasuryCoa = null,
+    treasuryCoa = null, accountAmount = null,
     entryDate, sourceDocRef, actor = {}, ip = null,
   } = opts;
-  if (!(Number(opts.amount) > 0)) throw nothingPaid();
+  if (!(Number(opts.amount ?? accountAmount) > 0)) throw nothingPaid();
   partyAccounting.assertParty("client", clientId);
   await assertFile(client, { dossierId, clientId, entityId });
-  // Rounded once, here, so the entry and the advance carry the same francs.
-  const amount = round(opts.amount, await decimalsOf(client));
-  if (!(amount > 0)) throw nothingPaid();
 
   const treasury = await receivingAccount(client, { entityId, code: treasuryCoa, usual: await accountFor(client, "treasury") });
+  const held = await heldIn(client, { code: treasury, entityId });
+  // Rounded once, here, so the entry and the advance carry the same francs.
+  const amount = round(opts.amount ?? (await fx.inFrancs(client, accountAmount, held, entryDate)), await decimalsOf(client));
+  if (!(amount > 0)) throw nothingPaid();
+  const money = await fx.exchange(client, { amount, currency: fx.BASE, accountCurrency: held, accountAmount, date: entryDate });
 
   await client.query("BEGIN");
   try {
@@ -62,15 +70,15 @@ async function recordPayment(client, opts) {
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
       description: "Customer advance received (proforma)", sourceDocRef, source: "SYSTEM_RULE",
-      lines: [
-        { account_code: treasury, debit: amount, credit: 0, dossier_id: dossierId },
-        { account_code: advanceCoa, debit: 0, credit: amount, dossier_id: dossierId },
-      ],
+      lines: fx.movement({
+        lines: [{ account_code: advanceCoa, debit: 0, credit: amount, dossier_id: dossierId }],
+        money, accountCode: treasury, into: true, tags: { dossier_id: dossierId }, accounts: await financeAccounts(client),
+      }),
       validate: true, actor, ip,
     });
     // DN-04: the advance keeps the number it took (uq_advance_doc_number).
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
-    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number });
+    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, account_amount: fx.isBase(held) ? null : money.account_amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number });
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });

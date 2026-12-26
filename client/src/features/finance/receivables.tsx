@@ -15,6 +15,8 @@ import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/amount-input";
+import { OtherAmount } from "@/components/other-amount";
+import { useExchange } from "@/lib/use-exchange";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
@@ -83,6 +85,8 @@ function ReceiptForm({
     method: "BANK",
     treasury_account_id: "",
     amount: "",
+    /** In francs, when the account is kept in another currency and the day's rate is not the one agreed. */
+    settles: "",
     received_on: todayISO(),
   });
   /**
@@ -108,13 +112,19 @@ function ReceiptForm({
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const decimals = useDecimalsOf()("XAF");
+  const decimalsOf = useDecimalsOf();
   const accounts = (treasury || []).filter(
     (t) => t.kind === KIND_FOR_METHOD[f.method] && t.is_active !== false,
   );
   // Cash goes into a till where there is one: its balance would not move otherwise.
   const wantsAccount = f.method !== "CASH" || accounts.length > 0;
   const accountId = f.treasury_account_id || (accounts.length === 1 ? accounts[0].treasury_account_id : "");
+  // The amount typed is what the account shows; the client owes francs (E2E-95).
+  const exchange = useExchange({
+    account: accounts.find((t) => t.treasury_account_id === accountId),
+    accountAmount: Number(f.amount),
+    on: f.received_on,
+  });
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -124,7 +134,9 @@ function ReceiptForm({
         client_id: f.client_id,
         method: f.method,
         treasury_account_id: accountId || undefined,
-        amount: Number(f.amount),
+        ...(exchange.crosses
+          ? { account_amount: Number(f.amount), amount: f.settles ? Number(f.settles) : undefined }
+          : { amount: Number(f.amount) }),
         received_on: f.received_on || undefined,
       });
       if (slipItem && created?.receipt_id) {
@@ -201,15 +213,33 @@ function ReceiptForm({
                     key={t.treasury_account_id}
                     value={t.treasury_account_id}
                   >
-                    {t.label} · {t.coa_code}
+                    {[t.label, t.coa_code, t.currency === "XAF" ? null : t.currency].filter(Boolean).join(" · ")}
                   </option>
                 ))}
               </Select>
             </Field>
           )}
-          <Field label={tr("Amount")} required>
-            <AmountInput className="num text-right" decimals={decimals} value={f.amount} onChange={(v) => set("amount", v)} />
+          <Field
+            label={exchange.crosses ? tv("Amount ({{currency}})", { currency: exchange.accountCurrency }) : tr("Amount")}
+            required
+          >
+            <AmountInput
+              className="num text-right"
+              decimals={decimalsOf(exchange.accountCurrency)}
+              value={f.amount}
+              onChange={(v) => setF((s) => ({ ...s, amount: v, settles: "" }))}
+            />
           </Field>
+          {exchange.crosses && (
+            <OtherAmount
+              side="document"
+              exchange={exchange}
+              label={tv("Counted for the Client ({{currency}})", { currency: exchange.currency })}
+              about={tr("What this money pays on the client's account. Worked out at the day's rate: type another amount if you agreed one with them.")}
+              value={f.settles}
+              onChange={(v) => set("settles", v)}
+            />
+          )}
           <Field label={tr("Received On")}>
             <DateField
               value={f.received_on}
@@ -507,6 +537,7 @@ function ReceiptDrawer({
             {rec.account_label && (
               <Fact label={tr("Receiving Account")}>
                 <div className="truncate text-sm font-medium" title={rec.account_label}>{rec.account_label}</div>
+                {rec.account_amount && <div className="num micro">{money(rec.account_amount, rec.account_currency)}</div>}
               </Fact>
             )}
             {left > 0 && (

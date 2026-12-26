@@ -431,6 +431,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   if (!out) throw new AppError("NOT_FOUND", "No such invoice for this client", 404);
   const { groupLines } = require("../../services/documents/templates/client-headings");
   const { withVat } = require("../../services/documents/templates/vat-amounts");
+  const { partsOf, rowsReaching } = require("../../services/documents/templates/printed-amounts");
   const { madeOf } = require("../../services/documents/templates/client-totals");
   const { decimalsOf } = require("../../services/documents/templates/kit");
   const language = lang === "en" ? "en" : "fr";
@@ -449,9 +450,10 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   }));
   const i = out.invoice;
   const decimals = decimalsOf(i.currency);
+  const p = partsOf(lines, { services: i.service_ht, passedOn: i.disbursement_total, vat: i.vat_total, total: i.total_ttc }, decimals);
   const made = madeOf({
-    lines: withVat(lines, { total: i.vat_total, decimals }) || lines,
-    services: i.service_ht, passedOn: i.disbursement_total, vatTotal: i.vat_total, decimals,
+    lines: withVat(lines, { total: p.vat, decimals }) || lines,
+    services: p.services, passedOn: p.passedOn, vatTotal: p.vat, decimals,
   });
   return {
     invoice: {
@@ -460,7 +462,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
       service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total),
       vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc),
     },
-    lines: groupLines(lines, language, out.registry).map((g) => ({
+    lines: rowsReaching(groupLines(lines, language, out.registry), p.ht, decimals).map((g) => ({
       label: g.label, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement,
     })),
     made_of: made.map((r) => ({ label: r.label[language], amount: r.amount })),

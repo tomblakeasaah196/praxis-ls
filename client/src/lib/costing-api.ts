@@ -847,6 +847,7 @@ export type ReconSheet = {
 /** Receipts a person owes — "Cash to account for". */
 export type ReceiptsOwed = {
   count: number;
+  /** In francs, as each item is: one person may hold cash in several currencies. */
   total_ttc: number;
   items: Array<{
     dossier_id: string;
@@ -939,6 +940,25 @@ export const settleReconciliation = (
   returned?: Record<string, number>,
 ) =>
   tenant<ReconSheet>(`${RECON}/${dossierId}/settle`, { method: "POST", body: { returned } });
+
+/** Who would still have cash to account for once the file is settled. */
+export type SettlementPreview = {
+  currency: string;
+  /** By payment request and by person: it stays open on their cash advance. */
+  held: Array<{
+    cash_request_id: string;
+    cash_request_ref: string | null;
+    holder_user_id: string;
+    holder_name: string | null;
+    amount: number;
+  }>;
+  /** Paid without a cash advance: nobody is held to it. */
+  unheld: number;
+};
+
+/** The same answer the settlement would leave behind. Nothing is written. */
+export const previewSettlement = (dossierId: string, returned: Record<string, number>) =>
+  tenant<SettlementPreview>(`${RECON}/${dossierId}/settle/preview`, { method: "POST", body: { returned } });
 
 export const myReceiptsOwed = () => tenant<ReceiptsOwed>(`${RECON}/owed`);
 export const allReceiptsOwed = () => tenant<ReceiptsOwed>(`${RECON}/owed/all`);
@@ -1288,6 +1308,10 @@ export type CashPayment = {
   memo?: string | null;
   regie_advance_id?: string | null;
   treasury_account_id?: string | null;
+  /** The account it left, and what left it, in that account's currency. */
+  account_label?: string | null;
+  account_currency?: string | null;
+  account_amount?: number | null;
   received_by?: string | null;
   received_at?: string | null;
   received_ack_kind?: "IN_APP" | "WET_SCAN" | null;
@@ -1379,6 +1403,8 @@ export const disburseCashRequest = (
   body: {
     /** Omit to pay the whole outstanding balance (the common case). */
     amount?: number;
+    /** What left the account, in its own currency, when the bank did not use the day's rate. */
+    account_amount?: number;
     entity_id?: string;
     entry_date: string;
     treasury_account_id: string;
@@ -1643,7 +1669,14 @@ export const myRegie = () => tenant<RegieWatch[]>("/regie/mine");
  */
 export const returnRegieCash = (
   id: string,
-  body: { amount: number; treasury_account_id: string; entry_date?: string; memo?: string },
+  body: {
+    amount: number;
+    /** What reached the account, in its own currency, when it is not the day's rate. */
+    account_amount?: number;
+    treasury_account_id: string;
+    entry_date?: string;
+    memo?: string;
+  },
 ) => tenant<RegieDetail>(`/regie/${id}/return-cash`, { method: "POST", body });
 
 /** TRX-43: the advances headline, over every open advance. */

@@ -1,5 +1,11 @@
 "use strict";
+const { moneyText } = require("../../../shared/text/figures");
+
 /**
+ * Every figure here is in francs (`debit_base`, `credit_base`): a line in another
+ * currency keeps its own amount beside them, and adding the two together would
+ * count a euro as a franc (KB §8.14).
+ *
  * Trial balance from the validated general ledger: per-account Σdebit/Σcredit.
  * Optional filters: entityId, periodId, from/to dates. Validated entries only —
  * drafts never appear in statements.
@@ -12,7 +18,7 @@ async function trialBalance(client, { entityId = null, periodId = null, from = n
   if (from) { params.push(from); wh.push("je.entry_date >= $" + params.length); }
   if (to) { params.push(to); wh.push("je.entry_date <= $" + params.length); }
   const { rows } = await client.query(
-    "SELECT jl.account_code, SUM(jl.debit) AS debit, SUM(jl.credit) AS credit " +
+    "SELECT jl.account_code, SUM(jl.debit_base) AS debit, SUM(jl.credit_base) AS credit " +
       "FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id " +
       "WHERE " + wh.join(" AND ") +
       " GROUP BY jl.account_code ORDER BY jl.account_code",
@@ -22,7 +28,10 @@ async function trialBalance(client, { entityId = null, periodId = null, from = n
 }
 
 
-/** Grand livre: validated movements for one account, oldest first. */
+/**
+ * Grand livre: validated movements for one account, oldest first. `in_currency`
+ * says the amount of a line in another currency, on an account that has any.
+ */
 async function accountMovements(client, { accountCode, entityId = null, from = null, to = null }) {
   const params = [accountCode];
   const wh = ["jl.account_code = $1", "je.status = 'validated'"];
@@ -30,12 +39,18 @@ async function accountMovements(client, { accountCode, entityId = null, from = n
   if (from) { params.push(from); wh.push("je.entry_date >= $" + params.length); }
   if (to) { params.push(to); wh.push("je.entry_date <= $" + params.length); }
   const { rows } = await client.query(
-    "SELECT je.entry_date::text AS entry_date, je.entry_no, je.description, jl.debit, jl.credit, jl.dossier_id " +
+    "SELECT je.entry_date::text AS entry_date, je.entry_no, je.description, jl.debit_base AS debit, jl.credit_base AS credit, jl.dossier_id, " +
+      "jl.currency, jl.debit - jl.credit AS own " +
       "FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE " + wh.join(" AND ") +
       " ORDER BY je.entry_date ASC, je.entry_no ASC",
     params,
   );
-  return rows.map((r) => ({ ...r, debit: Number(r.debit), credit: Number(r.credit) }));
+  const inCurrency = (r) => (r.currency && r.currency !== "XAF" ? moneyText(r.own, r.currency) : null);
+  const foreign = rows.some(inCurrency);
+  return rows.map(({ currency, own, ...r }) => ({
+    ...r, debit: Number(r.debit), credit: Number(r.credit),
+    ...(foreign ? { in_currency: inCurrency({ currency, own }) } : {}),
+  }));
 }
 
 /** Cash (class 5) movement summary for a period — the TAFIRE foundation. */
@@ -45,7 +60,7 @@ async function cashFlow(client, { entityId = null, from, to }) {
   if (entityId) { openParams.push(entityId); openWh += " AND je.entity_id = $" + openParams.length; }
   if (from) { openParams.push(from); openWh += " AND je.entry_date < $" + openParams.length; }
   const opening = await client.query(
-    "SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS bal FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE " + openWh,
+    "SELECT COALESCE(SUM(jl.debit_base - jl.credit_base), 0) AS bal FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE " + openWh,
     openParams,
   );
   const pParams = [];
@@ -54,7 +69,7 @@ async function cashFlow(client, { entityId = null, from, to }) {
   if (from) { pParams.push(from); pWh += " AND je.entry_date >= $" + pParams.length; }
   if (to) { pParams.push(to); pWh += " AND je.entry_date <= $" + pParams.length; }
   const period = await client.query(
-    "SELECT COALESCE(SUM(jl.debit),0) AS inflow, COALESCE(SUM(jl.credit),0) AS outflow FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE " + pWh,
+    "SELECT COALESCE(SUM(jl.debit_base),0) AS inflow, COALESCE(SUM(jl.credit_base),0) AS outflow FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE " + pWh,
     pParams,
   );
   return {
@@ -79,7 +94,7 @@ async function cashFlowSections(client, { entityId = null, from = null, to = nul
   const { rows } = await client.query(
     "WITH ce AS (" +
       "  SELECT je.entry_id," +
-      "    SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) AS cash_net," +
+      "    SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit_base - jl.credit_base ELSE 0 END) AS cash_net," +
       "    BOOL_OR(jl.account_code LIKE '2%') AS has2," +
       "    BOOL_OR(jl.account_code LIKE '1%') AS has1" +
       "  FROM journal_entry je JOIN journal_line jl ON jl.entry_id = je.entry_id" +
@@ -118,13 +133,13 @@ async function cashFlowOutflows(client, { entityId = null, from = null, to = nul
   const { rows } = await client.query(
     "WITH ce AS (" +
       "  SELECT je.entry_id," +
-      "    SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) AS cash_net," +
+      "    SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit_base - jl.credit_base ELSE 0 END) AS cash_net," +
       "    BOOL_OR(jl.account_code LIKE '2%') AS has2," +
       "    BOOL_OR(jl.account_code LIKE '1%') AS has1" +
       "  FROM journal_entry je JOIN journal_line jl ON jl.entry_id = je.entry_id" +
       "  WHERE " + wh.join(" AND ") +
       "  GROUP BY je.entry_id" +
-      "  HAVING SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) < 0)" +
+      "  HAVING SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit_base - jl.credit_base ELSE 0 END) < 0)" +
       " SELECT" +
       "  COALESCE(SUM(CASE WHEN has2 THEN -cash_net ELSE 0 END),0) AS investing," +
       "  COALESCE(SUM(CASE WHEN has1 AND NOT has2 THEN -cash_net ELSE 0 END),0) AS financing," +
@@ -157,7 +172,7 @@ const getPeriod = async (client, periodId) => {
 /** Trial balance restricted to one period's validated entries (close gate). */
 async function trialBalanceForPeriod(client, periodId) {
   const { rows } = await client.query(
-    "SELECT jl.account_code, SUM(jl.debit) AS debit, SUM(jl.credit) AS credit " +
+    "SELECT jl.account_code, SUM(jl.debit_base) AS debit, SUM(jl.credit_base) AS credit " +
       "FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id " +
       "WHERE je.period_id = $1 AND je.status = 'validated' " +
       "GROUP BY jl.account_code ORDER BY jl.account_code",

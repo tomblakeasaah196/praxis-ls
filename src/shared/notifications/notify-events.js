@@ -147,7 +147,13 @@ const NOTIFIABLE = {
    * who can settle are exactly the ones who need to see the file move.
    */
   "reconciliation.submitted": { action: "view", title: "Reconciliation submitted", link: sheet },
-  "reconciliation.settled": { action: "view", title: "File reconciled", link: sheet },
+  "reconciliation.settled": {
+    action: "view", title: "File reconciled", link: sheet,
+    // Settling does not wait for missing cash, so the news says how much is missing.
+    about: (p) => (Number(p.outstanding_ttc) > 0
+      ? { facts: [[["Still to account for", "Reste à justifier"], { money: p.outstanding_ttc, currency: p.currency }]] }
+      : {}),
+  },
   "reconciliation.reopened": { action: "view", title: "Reconciliation re-opened", priority: "HIGH", link: sheet },
   "reconciliation.rejected": { action: "view", title: "Reconciliation sent back", priority: "HIGH", link: sheet },
   "reconciliation.proof_owed": { action: "view", title: "Receipt owed", priority: "HIGH", link: sheet },
