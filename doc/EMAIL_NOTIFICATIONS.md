@@ -109,10 +109,12 @@ English whole when it is not there. What recognises an alert
 
 Each alert sits in one row of [My Workspace · Notifications · Preferences]. These are easy to mix up:
 
-- **Approvals** holds decisions only: one waits on you, or one was taken on your request.
+- **Approvals** holds decisions only: one waits on you, or one was taken on your request. A refusal that hands
+  the record back as a draft ends on what to do with it (`COMES_BACK`, `notify-approvals.js`).
 - **Costing & Cash** holds the news of the same records: a costing approved, cash paid out, a
   reconciliation settled. It is off by email. It was part of Approvals until 23/12/2026; migration
-  15742 copied each person's own answers over, so nobody's choice changed.
+  15742 copied each person's own answers over, so nobody's choice changed. Whoever the approval has just
+  answered is left out of it: one decision is one bell per person (`answeredInPerson`, `notify-events.js`).
 
 - **Files & Deadlines** holds late milestones, promised dates that can no longer be met, and "this file is
   yours". It is on by email (owner, 24/12/2026), and apart from **Operations**, whose news waits for

@@ -62,11 +62,12 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
+import { AskedShipmentPanel } from "./asked-shipment";
 import { useFormDraft } from "@/lib/form-draft";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
-import { chargeRefusal } from "@/lib/charge-refusal";
+import { chargeRefusal, typePrices } from "@/lib/charge-refusal";
 import { money, dateFmt, dateTimeFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
@@ -83,9 +84,11 @@ import {
   fromSaved,
   fromSuggestion,
   convertLines,
+  noPrice,
   stateLabel,
   stateTone,
   toPayload,
+  toPrice,
   waitingWords,
   withVatDefault,
   type LineDraft,
@@ -125,6 +128,7 @@ function AmendmentBlock({
   a: NonNullable<api.Costing["amendment"]>;
   currency: string;
 }) {
+  const now = (l: api.CostingAmendmentLine) => (l.price_missing ? tr("No price yet") : money(l.amount, currency));
   const row = (
     l: api.CostingAmendmentLine,
     kind: "added" | "changed" | "removed",
@@ -144,21 +148,18 @@ function AmendmentBlock({
               : "Changed",
         )}
       </Pill>
-      <span className="text-sm text-foreground">
-        {l.label}
-        {l.container_type_ref_id ? "" : ""}
-      </span>
+      <span className="text-sm text-foreground">{l.label}</span>
       <span className="num micro">
-        {kind === "changed" && l.was_amount !== undefined
-          ? `${money(l.was_amount, currency)} → ${money(l.amount, currency)}`
-          : money(l.amount, currency)}
+        {kind === "changed" && l.was_amount !== undefined ? `${money(l.was_amount, currency)} → ${now(l)}` : now(l)}
       </span>
-      <span
-        className={`num micro ${l.delta >= 0 ? "text-warn-ink" : "text-ok-ink"}`}
-      >
-        {l.delta >= 0 ? "+" : ""}
-        {money(l.delta, currency)}
-      </span>
+      {!l.price_missing && (
+        <span
+          className={`num micro ${l.delta >= 0 ? "text-warn-ink" : "text-ok-ink"}`}
+        >
+          {l.delta >= 0 ? "+" : ""}
+          {money(l.delta, currency)}
+        </span>
+      )}
     </li>
   );
 
@@ -292,6 +293,14 @@ export function CostingSheet360({
   const [pending, setPending] = React.useState<string | null>(null);
   const busy = pending !== null;
   const [error, setError] = React.useState<string | null>(null);
+  // What stopped an action is said on top of the sheet, and on a phone the
+  // button is at the bottom of the screen: the reader is taken to it.
+  const said = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (error) said.current?.scrollIntoView?.({ block: "center" });
+  }, [error]);
+  // Submitted while a charge had no price: its empty boxes are marked.
+  const [markUnpriced, setMarkUnpriced] = React.useState(false);
   const [suggesting, setSuggesting] = React.useState(false);
 
   // The edit buffer. Null until the sheet is loaded, then seeded once.
@@ -358,6 +367,8 @@ export function CostingSheet360({
     changed: unsaved,
     maxBytes: DRAFT_BYTES,
   });
+  // A copy with no line and no remark has nothing to bring back.
+  const kept = draft.pending && (draft.pending.values.lines?.length || draft.pending.values.remarks?.trim()) ? draft.pending : null;
   const leaveDialog = useLeaveGuard(unsaved, keptHere());
   React.useEffect(() => onUnsaved?.(unsaved), [onUnsaved, unsaved]);
 
@@ -414,7 +425,7 @@ export function CostingSheet360({
       toast.success(label);
       refresh();
     } catch (err) {
-      setError(errMsg(err));
+      setError(chargeRefusal(err));
     } finally {
       setPending(null);
     }
@@ -446,8 +457,18 @@ export function CostingSheet360({
     }
   }
 
-  /** Submit for approval: save first if there are edits, then into the chain. */
+  /**
+   * Submit for approval: save first if there are edits, then into the chain.
+   * A charge nobody has priced is asked for first, as the server would.
+   */
   async function submitForApproval() {
+    const open = toPrice(lines || []);
+    setMarkUnpriced(open.length > 0);
+    if (open.length) {
+      setView("detailed");
+      setError(typePrices(open.map((l) => ({ name: l.label, box: l.container_type_label }))));
+      return;
+    }
     if (dirty) {
       const ok = await confirm({
         title: tr("Save your changes and submit?"),
@@ -618,6 +639,7 @@ export function CostingSheet360({
     { key: "validated", label: tr("Validated"), who: personName(c.validated_by), at: c.validated_at },
     ...(c.returns || []).map((r, i) => ({ key: `returned-${i}`, label: tr("Sent Back"), who: r.by_name, at: r.at, reason: r.reason })),
     { key: "approved", label: tr("Approved"), who: c.approved_by_name || personName(c.approver_id), at: c.approved_at },
+    { key: "sent", label: tr("Sent to Sales"), who: ask?.priced_by_name, at: ask?.priced_at },
   ]
     .filter((s): s is Step => Boolean(s.at))
     .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
@@ -760,9 +782,9 @@ export function CostingSheet360({
 
   const body = (
     <div className="space-y-4">
-      {draft.pending && (
+      {kept && (
         <DraftBanner
-          savedAt={draft.pending.savedAt}
+          savedAt={kept.savedAt}
           what={tr("costing")}
           onRestore={() => {
             const v = draft.restore();
@@ -778,7 +800,11 @@ export function CostingSheet360({
         />
       )}
 
-      {error && <ScreenError message={error} what={tr("This action")} />}
+      {error && (
+        <div ref={said}>
+          <ScreenError message={error} what={tr("This action")} />
+        </div>
+      )}
 
       {c.sent_back && <SentBackNote back={c.sent_back} mine={editable} />}
       {/* Nobody is waiting for this price any more: say so before more work goes in. */}
@@ -825,7 +851,8 @@ export function CostingSheet360({
 
       {/* The SSDC. A pricer prices the SHIPMENT, not a list of codes — and an
           approved sheet shows what it was approved WITH, not what the file says
-          today, which is what `shipment_details_source` reports. */}
+          today, which is what `shipment_details_source` reports. Before a file
+          exists, what Sales asked for stands here. */}
       {c.shipment_details && (
         <ShipmentDetailsPanel
           data={c.shipment_details}
@@ -837,6 +864,7 @@ export function CostingSheet360({
           }
         />
       )}
+      {!c.dossier_id && ask && <AskedShipmentPanel id={ask.costing_request_id} />}
 
       {/* The lines are the sheet: they have the whole width until there is room
           for a column beside them (at 1400px it cut a quantity to one digit). */}
@@ -903,7 +931,7 @@ export function CostingSheet360({
               <ClientFamilies
                 lines={(lines || []).map((l) => ({
                   ...l,
-                  amount: (Number(l.qty) || 0) * (Number(l.unit_cost) || 0),
+                  amount: noPrice(l) ? null : (Number(l.qty) || 0) * (Number(l.unit_cost) || 0),
                 }))}
                 currency={ccy}
                 readOnly={!editable}
@@ -954,6 +982,7 @@ export function CostingSheet360({
                 vatCodes={vatCodes}
                 companyVat={c.sales_vat}
                 readOnly={!editable}
+                markUnpriced={markUnpriced}
                 onChange={(next) => {
                   setLines(next);
                   setDirty(true);
@@ -982,7 +1011,7 @@ export function CostingSheet360({
             {announcer}
           </Panel>
 
-          <TotalsFooter totals={totals} currency={ccy} />
+          <TotalsFooter totals={totals} currency={ccy} unpriced={toPrice(lines || []).length} />
           <VatPanel lines={lines || []} currency={ccy} />
         </div>
 
@@ -1143,14 +1172,54 @@ export function CostingSheet360({
     </div>
   );
 
+  const priced = file || request;
+  const pills = (
+    <>
+      <Pill tone={stateTone(c, tone)}>{stateLabel(c)}</Pill>
+      {ccy !== "XAF" && <Pill tone="orange">{ccy}</Pill>}
+    </>
+  );
+  /** The file or the request it prices, as a way there. */
+  const pricedLink = (text: string) => (
+    <AccessLink
+      className="underline-offset-2 hover:underline"
+      whenDenied="text"
+      to={
+        file
+          ? `/operations/files/${file.dossier_id}`
+          : request?.lead_id
+            ? `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`
+            : "/sales/leads"
+      }
+    >
+      {text}
+    </AccessLink>
+  );
+  const meta = [
+    readerName(priced?.service_name_en, priced?.service_name_fr, priced?.service_type_key),
+    file?.rate_provider_name,
+    `${tr("Total")} ${money(totals.total_ttc, ccy)}`,
+    c.created_at ? `${trc("Raised", "costing")} ${dateFmt(c.created_at)}` : null,
+  ];
+
   /*
    * On a phone the record is a full-screen sheet, and its actions sit in a bar
    * pinned to the bottom — where the thumb already is — rather than wrapped
-   * across the top of a long sheet the reader has scrolled away from.
+   * across the top of a long sheet the reader has scrolled away from. The
+   * sheet's own title is the costing's number, so its card is headed by whom
+   * it is priced for.
    */
   if (variant === "modal")
     return (
       <>
+        <div className="mb-4">
+          <Record360Header
+            title={priced?.client_name || priced?.ref || tr("Costing")}
+            pills={pills}
+            subtitle={priced?.client_name && priced.ref ? pricedLink(priced.ref) : undefined}
+            meta={meta}
+          />
+        </div>
         {body}
         <div className={SHEET_ACTIONS}>
           {actions}
@@ -1163,40 +1232,9 @@ export function CostingSheet360({
       <Record360Header
         title={c.doc_number || tr("Unnumbered Draft")}
         titleClassName="num"
-        pills={
-          <>
-            <Pill tone={stateTone(c, tone)}>{stateLabel(c)}</Pill>
-            {ccy !== "XAF" && <Pill tone="orange">{ccy}</Pill>}
-          </>
-        }
-        subtitle={
-          file ? (
-            <AccessLink
-              className="underline-offset-2 hover:underline"
-              whenDenied="text"
-              to={`/operations/files/${file.dossier_id}`}
-            >
-              {file.ref}
-              {file.client_name ? ` · ${file.client_name}` : ""}
-            </AccessLink>
-          ) : request ? (
-            <AccessLink
-              className="underline-offset-2 hover:underline"
-              whenDenied="text"
-              to={request.lead_id ? `/sales/leads/${request.lead_id}?request=${request.quote_request_id}` : "/sales/leads"}
-            >
-              {request.ref}
-              {request.client_name ? ` · ${request.client_name}` : ""}
-            </AccessLink>
-          ) : undefined
-        }
-        meta={[
-          readerName(file?.service_name_en, file?.service_name_fr, file?.service_type_key) ||
-            readerName(request?.service_name_en, request?.service_name_fr, request?.service_type_key),
-          file?.rate_provider_name,
-          `${tr("Total")} ${money(totals.total_ttc, ccy)}`,
-          c.created_at ? `${trc("Raised", "costing")} ${dateFmt(c.created_at)}` : null,
-        ]}
+        pills={pills}
+        subtitle={priced ? pricedLink([priced.ref, priced.client_name].filter(Boolean).join(" · ")) : undefined}
+        meta={meta}
         actions={actions}
       />
       {body}
