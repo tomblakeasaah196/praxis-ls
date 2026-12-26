@@ -103,6 +103,14 @@ describe("the transit order", () => {
     expect(data.lines[1]).toMatchObject({ packages: "", value_amount: null, hs_code: null, marks: "" });
   });
 
+  test("a paper of another kind goes by the name it was given (TRO-06)", async () => {
+    const { data } = await orders.data(client(row({ submitted_docs: [{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }] })), "t1");
+    expect(data.documents.filter((d) => d.on).map((d) => [d.code, d.name])).toEqual([["INVOICE", null], ["OTHER", "Fumigation certificate"]]);
+    // Kept as a bare code, as an order written before the name was asked for.
+    const before = await orders.data(client(row({ submitted_docs: ["INVOICE", "OTHER"] })), "t1");
+    expect(before.data.documents.find((d) => d.code === "OTHER")).toMatchObject({ on: true, name: null });
+  });
+
   test("a draft has no number, and francs need no equivalent", async () => {
     const { data } = await orders.data(client(row({ ot_number: null, status: "DRAFT", issued_at: null, declared_currency: "XAF" })), "t1");
     expect(data.number).toBeNull();
