@@ -124,6 +124,25 @@ describe("start + act lifecycle", () => {
     expect(a2.approved).toBe(true);
   });
 
+  // The transit order (26/12/2026): its last approver signs it, so they are
+  // asked once, on the decision that clears the chain and on no other.
+  it("asks before the chain clears: not on an earlier step, nor on a refusal", async () => {
+    const steps = [S(1, "VALIDATE"), S(2, "APPROVE")];
+    const c = fakeClient({ workflow: { workflow_id: "w1" }, steps });
+    const asked = jest.fn(async () => {});
+    await start(c, { eventTypeKey: "transit_order.submitted", entityRef: "transit_order:1" });
+    await act(c, { approvalTaskId: "t1", action: "validate", actor: { user_id: "u1", role_ids: ["r1"] }, beforeCleared: asked });
+    expect(asked).not.toHaveBeenCalled();
+    const last = { approvalTaskId: "t2", actor: { user_id: "u2", role_ids: ["r2"] }, beforeCleared: asked };
+    asked.mockRejectedValueOnce(new Error("Confirm it is you"));
+    await expect(act(c, { ...last, action: "approve" })).rejects.toThrow("Confirm it is you");
+    expect(asked).toHaveBeenCalledWith("transit_order:1");
+    c.created[1].status = "PENDING"; // the transaction undoes the decision
+    asked.mockClear();
+    await act(c, { ...last, action: "reject", note: "Wrong regime" });
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("rejection completes as not-approved", async () => {
     const c = fakeClient({ workflow, steps });
     await start(c, {

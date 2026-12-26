@@ -207,6 +207,9 @@ export type TransitOrderLine = {
   line_no?: number | null;
 };
 
+/** One signature that stands on a paper: the name and the job title it prints. */
+export type PaperSignature = { name: string; title: string | null; signed_at: string };
+
 export type TransitOrder = PaperTrail & {
   transit_order_id: string;
   ref?: string | null;
@@ -251,6 +254,12 @@ export type TransitOrder = PaperTrail & {
   shipment_details?: ShipmentDetails | null;
   /** Whether the facts shown are the frozen copy or the live file. */
   shipment_details_source?: "SNAPSHOT" | "LIVE" | null;
+  /** Who signed it for us: the last approver, or whoever signed it since. */
+  our_signature?: PaperSignature | null;
+  /** Who signed it for the client, when they did it online. */
+  client_signature?: PaperSignature | null;
+  /** Approved, and it cannot go to the client before we have signed it. */
+  awaits_our_signature?: boolean;
   /** What the server would actually accept — the buttons bind to this. */
   allowed_transitions?: TransitStatus[];
   /** Why the Issue button is disabled, in words. */

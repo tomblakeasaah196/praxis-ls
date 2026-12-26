@@ -746,6 +746,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
 | `PAPER_NOT_APPROVED` | 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
+| `PAPER_NOT_SIGNED_BY_US` | 422 | — |
 | `PAPER_SIGNING_UNAVAILABLE` | 422 | — |
 | `PARENT_POSTABLE` | 422 | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | — |
