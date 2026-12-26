@@ -35,6 +35,11 @@ vi.mock("@/lib/route-access", async () => {
   const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
   return { ...actual, useCan: () => () => state.canEdit };
 });
+// "Which Logo Prints" asks for the companies; their answer is its own test (printed-logo.test.tsx).
+vi.mock("@/lib/use-resource", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/use-resource")>("@/lib/use-resource");
+  return { ...actual, useList: () => ({ rows: [], error: null, loading: false, reload: vi.fn() }) };
+});
 // The hub chrome reads the shell's areas; not what these tests are about.
 vi.mock("@/components/tabbed-hub", () => ({
   HubCrumb: () => null,

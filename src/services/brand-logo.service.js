@@ -21,6 +21,7 @@
  */
 "use strict";
 
+const { printedLogo } = require("@praxis/shared");
 const storage = require("./storage.service");
 
 const LOGO_MIME = {
@@ -89,10 +90,20 @@ async function brandingPrimary(client) {
   return t.length === 4 ? `#${t.slice(1).split("").map((c) => c + c).join("")}` : t;
 }
 
-/** The entity's own logo if it has one, else the tenant's, resolved to bytes. */
-async function entityLogo(client, entity) {
-  const ref = (entity && (entity.logo_url || entity.logo_light_ref)) || (await brandingLogoRef(client));
-  return resolveLogo(ref);
+/**
+ * Which logo prints for this company, and where it comes from (LAN-05). The rule
+ * itself is `@praxis/shared` printedLogo, so the two screens that explain it
+ * (Corporate Entities and Appearance) read the one the papers follow.
+ * `main_logo` is Appearance's, whichever of the two prints.
+ */
+async function whichLogo(client, entity) {
+  const main = await brandingLogoRef(client);
+  return { ...printedLogo.printedLogo(entity, main), main_logo: main };
 }
 
-module.exports = { resolveLogo, brandingLogoRef, brandingPrimary, entityLogo, LOGO_MIME };
+/** The entity's own logo if it has one, else the tenant's, resolved to bytes. */
+async function entityLogo(client, entity) {
+  return resolveLogo((await whichLogo(client, entity)).logo);
+}
+
+module.exports = { resolveLogo, brandingLogoRef, brandingPrimary, whichLogo, entityLogo, LOGO_MIME };

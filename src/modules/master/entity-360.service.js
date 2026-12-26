@@ -32,6 +32,7 @@ const repo = require("./corporate_entity/corporate_entity.repo");
 const rules = require("./corporate_entity/corporate_entity.rules");
 const renewalRules = require("./corporate_entity/corporate_entity.renewals");
 const letterheadService = require("./entity-letterhead.service");
+const brandLogo = require("../../services/brand-logo.service");
 const identityCache = require("../../shared/cache/identity-cache");
 const { canSeeFinancials, canSeeRegistrations, maskAccount, maskBank } = require("./_shared/confidential");
 const { AppError } = require("../../utils/errors");
@@ -352,6 +353,7 @@ async function dossier(c, id, { governance = false, financials = false, capabili
   const treasuryPrimary = letterheadService.resolvePrimaryAccount(entity, treasury);
   const { documents, tax_registrations: taxRegistrations, letterhead } = await repo.documentsAndTax(c, id);
   const obligations = await repo.taxObligations(c, id);
+  const whichLogo = await brandLogo.whichLogo(c, entity);
 
   const { people, contacts, addresses, registrations, establishments } = collections;
 
@@ -460,9 +462,11 @@ async function dossier(c, id, { governance = false, financials = false, capabili
     letterhead_source: letterheadSource(visibleEntity, { addresses, registrations: visibleRegistrations, config: letterhead }),
     letterhead_config: letterhead,
     letterhead_preview: letterheadService.render(
-      { entity: visibleEntity, config: letterhead, addresses, registrations: visibleRegistrations, treasuryAccounts: treasury, establishments },
+      { entity: visibleEntity, config: letterhead, addresses, registrations: visibleRegistrations, treasuryAccounts: treasury, establishments, mainLogo: whichLogo.main_logo },
       entity.default_language,
     ),
+    // Which logo prints and where it comes from: { source, logo, main_logo } (LAN-05).
+    printed_logo: whichLogo,
     renewals: renewalRules.renewals({ documents: visibleDocuments, registrations: visibleRegistrations, taxRegistrations: visibleTaxRegistrations }),
     readiness: rules.readiness(visibleEntity, { registrations: visibleRegistrations, addresses, people }),
     expiring_registrations: expiringRegistrations,

@@ -1722,6 +1722,20 @@ export declare namespace emailDomain {
   function companyDomainOf(email: string | null | undefined): string | null;
 }
 
+/** Which logo prints on a company's papers. See rules/printed-logo.js. */
+export declare namespace printedLogo {
+  type Source = "own" | "main" | "none";
+  type LogoRecord = { logo_url?: string | null; logo_light_ref?: string | null };
+  const SOURCE: Readonly<{ OWN: "own"; MAIN: "main"; NONE: "none" }>;
+  /** The logo held on the company's own record, or null. */
+  function ownLogo(entity: LogoRecord | null | undefined): string | null;
+  /** Own logo first, then the main one from Appearance, else none (the name prints). */
+  function printedLogo(
+    entity: LogoRecord | null | undefined,
+    mainLogo: string | null | undefined,
+  ): { source: Source; logo: string | null };
+}
+
 /**
  * The System Email sender: what a From address is, and whether it matches the
  * SMTP sign-in. See rules/system-email.js.
