@@ -7,7 +7,7 @@
  * ── WHAT A DOCUMENT LOOKS LIKE ─────────────────────────────────────────────
  *
  *   the letterhead, the name in the middle, the number under it in the accent
- *   facts      ruled cells, a small label over a bold value
+ *   facts      ruled cells, a small label over a bold value, or room to write one
  *   table      one frame, a grey heading band, tight rows; it takes the page's
  *              slack, so a short document reads as a form with room to spare
  *   summary    the figures abreast, the one that matters tinted and in words
@@ -42,6 +42,8 @@ const { MM_PER_PT, widthMm, lines } = require("./text-width");
 
 /** The smallest a document sets its type, against the sizes below. */
 const READABLE = 0.7;
+/** The type of a letter's or an agreement's own paragraphs, in points at k = 1. */
+const LETTER = 9;
 
 /** Every size of the sheet at k = 1: millimetres, points and leadings. */
 const M = {
@@ -90,14 +92,24 @@ const fig = (value) => String(value).replace(/\u202f/g, "\u00a0");
 
 /* ── facts ───────────────────────────────────────────────────────────────── */
 
+/** Lines taken by things of these widths, set one after the other and never broken. */
+const flow = (widths, mm) => widths.reduce((at, w) => (at.used && at.used + w > mm ? { n: at.n + 1, used: w } : { n: at.n, used: at.used + w }), { n: 1, used: 0 }).n;
+
 /**
- * Ruled cells: `cells` = [[label, value, { span, sub, html, ref, plain, mono }]],
- * `sub` being a smaller line under the value (an address under a name).
- * A cell with nothing to say is left out, and a block with no cells is null.
- * The last cell of each row runs to the edge, so no empty box is ruled.
+ * Ruled cells: `cells` = [[label, value, { span, sub, html, ref, plain, mono,
+ * keep, write, choices }]], `sub` being a smaller line under the value (an
+ * address under a name). A cell with nothing to say is left out, and a block
+ * with no cells is null. The last cell of each row runs to the edge, so no empty
+ * box is ruled. `note` prints small under the last row, inside the frame.
+ *
+ * On a form the question stays when the answer is missing: `keep` prints the
+ * cell empty. `write` is the height in millimetres it keeps to be filled in by
+ * hand (a pen does not shrink with the type), the value being the unit at its
+ * end, if any. `choices` = [{ on, label }] prints every choice with its box,
+ * ticked or not, as the value.
  */
-function facts(cells, { label = null, cols = 4 } = {}) {
-  const list = (cells || []).filter((c) => Array.isArray(c) && has(c[1]));
+function facts(cells, { label = null, cols = 4, note = null } = {}) {
+  const list = (cells || []).filter((c) => Array.isArray(c) && (has(c[1]) || (c[2] && (c[2].keep || c[2].write || c[2].choices))));
   if (!list.length) return null;
   const rows = [];
   let row = [];
@@ -115,27 +127,40 @@ function facts(cells, { label = null, cols = 4 } = {}) {
   rows.push(row);
   for (const r of rows) r[r.length - 1].span += cols - r.reduce((n, c) => n + c.span, 0);
   const F = M.fact;
+  const valueMm = (c, kk, mm) => {
+    if (c.opt.write) return Number(c.opt.write);
+    if (c.opt.choices) {
+      return flow(c.opt.choices.map((x) => (M.tick.box + M.tick.gapX) * kk + widthMm(x.label, { pt: F.val * kk, bold: Boolean(x.on) })), mm) * line(F.val, F.valLead) * kk;
+    }
+    const shown = !has(c.value) ? "\u00a0" : c.opt.html ? strip(c.value) : c.value;
+    return lines(shown, { mm, pt: F.val * kk, bold: !c.opt.plain, mono: Boolean(c.opt.ref || c.opt.mono) }) * line(F.val, F.valLead) * kk;
+  };
+  const noteMm = (kk, width) => (has(note) ? lines(note, { mm: width - 2 * PX - 2 * F.padX * kk, pt: F.sub * kk }) * line(F.sub, F.valLead) * kk + 2 * F.padY * kk + PX : 0);
+  const valueHtml = (c) => {
+    if (c.opt.write) return `<div class="wr" style="height:${Number(c.opt.write)}mm">${has(c.value) ? k.esc(c.value) : ""}</div>`;
+    if (c.opt.choices) return `<div class="v plain">${c.opt.choices.map((x) => `<span class="ch${x.on ? " on" : ""}">${k.tick(Boolean(x.on))}${k.esc(x.label)}</span>`).join("")}</div>`;
+    const v = ["v", c.opt.ref ? "ref" : "", c.opt.mono ? "mono" : "", c.opt.plain ? "plain" : ""].filter(Boolean).join(" ");
+    return `<div class="${v}">${!has(c.value) ? "&nbsp;" : c.opt.html ? String(c.value) : k.esc(c.value).replace(/\n/g, "<br>")}</div>`;
+  };
   return {
     kind: "facts",
     mm(kk, width, lang) {
       const unit = (width - 2 * PX) / cols;
       return frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + rows.reduce((sum, r, i) => sum + Math.max(...r.map((c) => {
         const mm = c.span * unit - 2 * F.padX * kk - PX;
-        const shown = c.opt.html ? strip(c.value) : c.value;
         return lines(plain(c.key, lang), { mm, pt: F.key * kk, upper: true, spacing: 0.08 }) * line(F.key, F.keyLead) * kk
-          + lines(shown, { mm, pt: F.val * kk, bold: !c.opt.plain, mono: Boolean(c.opt.ref || c.opt.mono) }) * line(F.val, F.valLead) * kk
+          + valueMm(c, kk, mm)
           + (has(c.opt.sub) ? lines(c.opt.sub, { mm, pt: F.sub * kk }) * line(F.sub, F.valLead) * kk : 0);
-      })) + 2 * F.padY * kk + (i < rows.length - 1 ? PX : 0), 0);
+      })) + 2 * F.padY * kk + (i < rows.length - 1 ? PX : 0), 0) + noteMm(kk, width);
     },
     html({ lang }) {
       const body = rows.map((r, i) => r.map((c, j) => {
         const cls = ["c", i === rows.length - 1 ? "last-row" : "", j === r.length - 1 ? "end" : ""].filter(Boolean).join(" ");
-        const v = ["v", c.opt.ref ? "ref" : "", c.opt.mono ? "mono" : "", c.opt.plain ? "plain" : ""].filter(Boolean).join(" ");
-        const shown = c.opt.html ? String(c.value) : k.esc(c.value).replace(/\n/g, "<br>");
         const sub = has(c.opt.sub) ? `<div class="sub">${k.esc(c.opt.sub).replace(/\n/g, "<br>")}</div>` : "";
-        return `<div class="${cls}"${c.span > 1 ? ` style="grid-column:span ${c.span}"` : ""}><div class="k">${word(c.key, lang)}</div><div class="${v}">${shown}</div>${sub}</div>`;
+        return `<div class="${cls}"${c.span > 1 ? ` style="grid-column:span ${c.span}"` : ""}><div class="k">${word(c.key, lang)}</div>${valueHtml(c)}${sub}</div>`;
       }).join("")).join("");
-      return k.ruledBlock(label, `<div class="facts" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>`, { language: lang }, { bare: true });
+      const under = has(note) ? `<div class="s-note">${k.esc(note).replace(/\n/g, "<br>")}</div>` : "";
+      return k.ruledBlock(label, `<div class="facts" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>${under}`, { language: lang }, { bare: true });
     },
   };
 }
@@ -155,7 +180,8 @@ const MIN_ROWS = 3;
  * `rows` = [{ <key>: text, kind, note, tag, indent }], `kind` being nothing (a
  * line), "group" (a family's name across the table), "sub" (a bold total) or
  * "soft" (a quieter one). `note` prints small under the line's first text and
- * `tag` small beside it: a word or two that say what the line is.
+ * `tag` small beside it: a word or two that say what the line is. `indent` sets
+ * a row in by as many steps as it says (true is one), so a tree reads as one.
  * `grow` (the default) lets the frame take the page's slack.
  */
 function table(columns, rows, { label = null, grow = true, empty = null } = {}) {
@@ -164,6 +190,8 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
   const main = cols.find((c) => !c.num && !c.code) || cols[0];
   const C = M.cell;
   const said = (r, c) => (r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key]));
+  /** How far a row is set in, in millimetres at k = 1. Past eight steps the names would have no room. */
+  const inset = (r) => Math.min(8, Number(r.indent) || 0) * C.indent;
 
   /** Each column's width in millimetres at `kk`; the text columns split what the figures leave. */
   const widths = (kk, width, lang) => {
@@ -184,13 +212,13 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
   const headMm = (kk, width, lang) => (line(M.head.pt, M.head.lead) + 2 * M.head.pad) * kk + PX + (label ? bandMm(label, kk, width, lang) : 0);
   const rowMm = (r, kk, ws) => {
     if (r.kind === "group") {
-      const n = lines(`${said(r, main)}${r.cont ? " (continued)" : ""}`, { mm: ws.reduce((a, w) => a + w, 0) - 2 * C.padX * kk, pt: M.group.pt * kk, bold: true, upper: true, spacing: 0.08 });
+      const n = lines([said(r, main), r.tag, r.cont ? "(continued)" : ""].filter(has).join(" "), { mm: ws.reduce((a, w) => a + w, 0) - (2 * C.padX + inset(r)) * kk, pt: M.group.pt * kk, bold: true, upper: true, spacing: 0.08 });
       return (n * line(M.group.pt, M.group.lead) + M.group.top + M.group.bottom) * kk + PX;
     }
     const bold = isTotal(r);
     const tallest = Math.max(1, ...cols.map((c, i) => {
       if (c.num) return 1;
-      const mm = ws[i] - (2 * C.padX + (c === main && r.indent ? C.indent : 0)) * kk;
+      const mm = ws[i] - (2 * C.padX + (c === main ? inset(r) : 0)) * kk;
       // The tag is set smaller; measured at the line's own size, it never surprises.
       const n = lines(c === main && has(r.tag) ? `${said(r, c)} ${r.tag}` : said(r, c), { mm, pt: (c.code ? 7 : C.pt) * kk, bold });
       const note = c === main && r.note ? lines(r.note, { mm, pt: C.note * kk }) * (C.note / C.pt) : 0;
@@ -218,19 +246,19 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
         ? cmm(ws[i] / kk)
         : `calc((${Math.round(inner * 100) / 100}mm - ${Math.round(scaled * 1000) / 1000}mm * var(--k)) * ${((Number(c.weight) || 1) / share).toFixed(4)})`}">`).join("");
       const cls = (c) => [c.num ? "num" : "", c.code ? "code" : "", c.muted ? "mut" : ""].filter(Boolean).join(" ");
+      const inStyle = (r) => (inset(r) ? ` style="padding-left:${cmm(C.padX + inset(r))}"` : "");
       const th = cols.map((c) => `<th class="${cls(c)}">${word(c.label, lang)}</th>`).join("");
       const body = (list.length ? list : [{ [main.key]: plain(empty || L("Aucune ligne", "No lines"), lang), kind: "none" }]).map((r) => {
         if (r.kind === "group") {
           const lead = cols.indexOf(main);
-          const name = `${k.esc(said(r, main))}${r.cont ? ` <span class="cont">${k.t(L("(suite)", "(continued)"), lang)}</span>` : ""}`;
-          return `<tr class="grp">${lead ? `<td colspan="${lead}"></td>` : ""}<td colspan="${cols.length - lead}">${name}</td></tr>`;
+          const name = `${k.esc(said(r, main))}${has(r.tag) ? ` <span class="cont">${k.esc(r.tag)}</span>` : ""}${r.cont ? ` <span class="cont">${k.t(L("(suite)", "(continued)"), lang)}</span>` : ""}`;
+          return `<tr class="grp">${lead ? `<td colspan="${lead}"></td>` : ""}<td colspan="${cols.length - lead}"${inStyle(r)}>${name}</td></tr>`;
         }
         const tr = [r.kind === "sub" ? "sub" : "", r.kind === "soft" ? "sub soft" : "", r.kind === "none" ? "mut" : "", r.muted ? "mut" : ""].filter(Boolean).join(" ");
         return `<tr${tr ? ` class="${tr}"` : ""}>${cols.map((c) => {
           const note = c === main && r.note ? `<div class="note">${k.esc(r.note).replace(/\n/g, "<br>")}</div>` : "";
-          const indent = c === main && r.indent ? " in" : "";
           const tag = c === main && has(r.tag) ? ` <span class="tag">${k.esc(r.tag)}</span>` : "";
-          return `<td class="${`${cls(c)}${indent}`.trim()}">${k.esc(said(r, c)).replace(/\n/g, "<br>")}${tag}${note}</td>`;
+          return `<td class="${cls(c)}"${c === main ? inStyle(r) : ""}>${k.esc(said(r, c)).replace(/\n/g, "<br>")}${tag}${note}</td>`;
         }).join("")}</tr>`;
       }).join("");
       return `<div class="s-t">${label ? `<div class="hd">${word(label, lang)}</div>` : ""}<table><colgroup>${group}</colgroup><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -367,7 +395,7 @@ function unitFigure(value, cfg = {}) {
 
 /* ── text ────────────────────────────────────────────────────────────────── */
 
-const paraMm = (textValue, kk, mm, style = {}) => lines(textValue, { mm, pt: M.text.pt * kk, ...style }) * line(M.text.pt, M.text.lead) * kk;
+const paraMm = (textValue, kk, mm, pt = M.text.pt) => lines(textValue, { mm, pt: pt * kk }) * line(pt, M.text.lead) * kk;
 
 /**
  * A label band over text. `content` is a list of parts, each one of:
@@ -380,17 +408,19 @@ const paraMm = (textValue, kk, mm, style = {}) => lines(textValue, { mm, pt: M.t
  * `reserve` is a height in millimetres the block keeps whatever it holds, so
  * somebody can write in it by hand (a client's reservations at the gate). It
  * does not shrink with the type, since a pen does not, and it prints the block
- * even when nothing was typed.
+ * even when nothing was typed. `pt` is the type's size: LETTER for the
+ * paragraphs a letter or an agreement is made of, small print otherwise.
  */
-function text(label, content, { grow = false, reserve = 0 } = {}) {
+function text(label, content, { grow = false, reserve = 0, pt = M.text.pt } = {}) {
   const parts = (Array.isArray(content) ? content : [content]).filter((p) => p && (has(p.text) || has(p.typed) || has(p.html)));
   if (!parts.length && !reserve) return null;
   const T = M.text;
   const partMm = (p, kk, mm) => {
     const key = has(p.label) || (p.label && typeof p.label === "object") ? line(T.key, T.keyLead) * kk : 0;
-    if (has(p.typed)) return key + typedMm(p.typed, kk, mm);
-    return key + paraMm(has(p.html) ? strip(p.html) : p.text, kk, mm);
+    if (has(p.typed)) return key + typedMm(p.typed, kk, mm, pt);
+    return key + paraMm(has(p.html) ? strip(p.html) : p.text, kk, mm, pt);
   };
+  const style = [reserve ? `min-height:${reserve}mm` : "", pt === T.pt ? "" : `font-size:${cpt(pt)}`].filter(Boolean).join(";");
   const self = {
     kind: "text",
     grow,
@@ -406,7 +436,7 @@ function text(label, content, { grow = false, reserve = 0 } = {}) {
         if (has(p.typed)) return `<div class="ln">${key}${listHtml(p.typed, { cls: "q-p" })}</div>`;
         return `<div class="ln">${key}${has(p.html) ? p.html : k.esc(p.text).replace(/\n/g, "<br>")}</div>`;
       }).join("");
-      return k.ruledBlock(label, `<div class="s-tx"${reserve ? ` style="min-height:${reserve}mm"` : ""}>${body}</div>`, { language: lang });
+      return k.ruledBlock(label, `<div class="s-tx"${style ? ` style="${style}"` : ""}>${body}</div>`, { language: lang });
     },
     /** The parts that fit in `room`, cutting one typed text between its lines when it must. */
     take(kk, width, lang, room) {
@@ -422,13 +452,13 @@ function text(label, content, { grow = false, reserve = 0 } = {}) {
           continue;
         }
         if (has(p.typed)) {
-          const [now, later] = cutTyped(p.typed, kk, mm, room - used - (p.label ? line(T.key, T.keyLead) * kk : 0) - T.gap * kk);
-          if (now) return [text(label, [...fit, { ...p, typed: now }], { grow }), text(label, [{ typed: later }, ...parts.slice(i + 1)], { grow, reserve })];
+          const [now, later] = cutTyped(p.typed, kk, mm, room - used - (p.label ? line(T.key, T.keyLead) * kk : 0) - T.gap * kk, pt);
+          if (now) return [text(label, [...fit, { ...p, typed: now }], { grow, pt }), text(label, [{ typed: later }, ...parts.slice(i + 1)], { grow, reserve, pt })];
         }
         break;
       }
       if (!fit.length || fit.length === parts.length) return null;
-      return [text(label, fit, { grow }), text(label, parts.slice(fit.length), { grow, reserve })];
+      return [text(label, fit, { grow, pt }), text(label, parts.slice(fit.length), { grow, reserve, pt })];
     },
   };
   return self;
@@ -438,7 +468,7 @@ function text(label, content, { grow = false, reserve = 0 } = {}) {
  * A typed text's raw lines with the height each one takes, the space above a
  * new paragraph or list included (`.q-p + .q-p` in the stylesheet).
  */
-function typedLines(source, kk, mm) {
+function typedLines(source, kk, mm, pt) {
   const T = M.text;
   let before = null; // what the line above belongs to: a paragraph, a list, nothing after a blank line
   let first = true;
@@ -454,14 +484,14 @@ function typedLines(source, kk, mm) {
     before = now;
     first = false;
     const indent = l.item ? (Math.min(l.level, 3) + 1) * T.indent * kk : 0;
-    return { raw, mm: space + paraMm(l.text, kk, mm - indent) };
+    return { raw, mm: space + paraMm(l.text, kk, mm - indent, pt) };
   });
 }
-const typedMm = (source, kk, mm) => typedLines(source, kk, mm).reduce((n, l) => n + l.mm, 0);
+const typedMm = (source, kk, mm, pt) => typedLines(source, kk, mm, pt).reduce((n, l) => n + l.mm, 0);
 
 /** The typed lines that fit in `room`, and the rest; [null, all] when under three would. */
-function cutTyped(source, kk, mm, room) {
-  const list = typedLines(source, kk, mm);
+function cutTyped(source, kk, mm, room, pt) {
+  const list = typedLines(source, kk, mm, pt);
   let used = 0;
   let n = 0;
   while (n < list.length && used + list[n].mm <= room) {
@@ -480,9 +510,10 @@ function cutTyped(source, kk, mm, room) {
  *
  * `items` = [{ on, label, write }]. An item with a `write` key takes words of
  * its own after its label ("Other regime: IM5"), or a line to write them on by
- * hand when there are none; it carries no box.
+ * hand when there are none; it carries no box. `open` is a form nobody has
+ * filled in yet: its empty boxes print in full ink, to be ticked by hand.
  */
-function ticks(label, items, { cols = 3 } = {}) {
+function ticks(label, items, { cols = 3, open = false } = {}) {
   const list = (items || []).filter(Boolean);
   if (!list.length) return null;
   const T = M.text;
@@ -503,7 +534,7 @@ function ticks(label, items, { cols = 3 } = {}) {
         if (!writes(it)) return `<div class="tk ${it.on ? "on" : "off"}">${k.tick(Boolean(it.on))}<span>${word(it.label, lang)}</span></div>`;
         return `<div class="tk"><span class="off">${word(it.label, lang)}:</span>${has(it.write) ? `<b>${k.esc(it.write)}</b>` : `<span class="wr"></span>`}</div>`;
       }).join("");
-      return k.ruledBlock(label, `<div class="s-tk" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>`, { language: lang });
+      return k.ruledBlock(label, `<div class="s-tk${open ? " open" : ""}" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>`, { language: lang });
     },
   };
 }
@@ -545,12 +576,13 @@ function pair(blocks, ratio = null) {
 const STAMP_ROW_MM = 21.2;
 
 /**
- * One box per party: `boxes` = [{ title, seals, hint, name, reserve }].
+ * One box per party: `boxes` = [{ title, seals, hint, name, reserve, image }].
  *
  * The space is reserved whether or not anybody has signed, so signing never
  * moves the page (the payslip's rule). `reserve` is the height an unsigned box
  * keeps, a seal's by default; a box nobody signs electronically can ask for
- * less. `name` prints under the line, `hint` above the space.
+ * less. `name` prints under the line, `hint` above the space, and `image` in it
+ * (a company's stamp, sent as a picture).
  */
 function sign(boxes, { ratio = null } = {}) {
   const list = (boxes || []).filter(Boolean);
@@ -581,7 +613,9 @@ function sign(boxes, { ratio = null } = {}) {
       const tall = Math.max(...list.map((b, i) => bandMm(b.title, kk, boxMm(width, i, kk), lang))) - PX;
       const band = list.length > 1 ? ` style="min-height:${cmm(tall / kk)};box-sizing:border-box"` : "";
       return `<div class="strip">${list.map((b, i) => {
-        const well = k.sealsOrReserve(sealsOf(b), cfg, { titled: true, narrow: narrow(width, i, kk), reserveMm: Number(b.reserve) || k.SEAL_MM });
+        const well = b.image && !sealsOf(b).length
+          ? `<div class="s-stamp" style="height:${Number(b.reserve) || k.SEAL_MM}mm"><img src="${k.esc(b.image)}" alt=""></div>`
+          : k.sealsOrReserve(sealsOf(b), cfg, { titled: true, narrow: narrow(width, i, kk), reserveMm: Number(b.reserve) || k.SEAL_MM });
         return `<div class="sb"${ratio ? ` style="flex:${share(i)} 1 0"` : ""}><div class="hd"${band}>${word(b.title, lang)}</div><div class="bd">`
           + `${b.hint ? `<div class="hint">${word(b.hint, lang)}</div>` : ""}<div class="grow2">${well}</div>${has(b.name) ? `<div class="ln">${k.esc(b.name)}</div>` : ""}</div></div>`;
       }).join("")}</div>`;
@@ -612,6 +646,10 @@ const STYLE = `<style>
   .sheet .facts .v { font-size: ${cpt(M.fact.val)}; line-height: ${M.fact.valLead}; }
   .sheet .facts .v.mono { font-family: var(--s-mono); }
   .sheet .facts .sub { font-size: ${cpt(M.fact.sub)}; line-height: ${M.fact.valLead}; color: var(--s-muted); overflow-wrap: anywhere; }
+  .sheet .facts .wr { display: flex; align-items: flex-end; justify-content: flex-end; font-size: ${cpt(M.fact.sub)}; line-height: ${M.fact.valLead}; color: var(--s-muted); }
+  .sheet .facts .ch { display: inline-block; white-space: nowrap; margin-right: ${cmm(M.tick.gapX)}; }
+  .sheet .facts .ch.on { font-weight: 700; }
+  .s-note { border-top: ${M.rule}mm solid var(--s-rule); padding: ${cmm(M.fact.padY)} ${cmm(M.fact.padX)}; font-size: ${cpt(M.fact.sub)}; line-height: ${M.fact.valLead}; color: var(--s-muted); }
   .s-t { border: ${M.rule}mm solid var(--s-rule); border-radius: 3px; margin-top: ${cmm(M.gap)}; overflow: hidden; }
   .s-t > .hd { background: var(--s-band); border-bottom: ${M.rule}mm solid var(--s-rule); padding: ${cmm(M.band.pad)} ${cmm(M.fact.padX)};
     font-size: ${cpt(M.band.pt)}; line-height: ${M.band.lead}; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -623,7 +661,6 @@ const STYLE = `<style>
     border-bottom: ${M.cell.hair}mm solid var(--s-line); vertical-align: top; overflow-wrap: anywhere; }
   .s-t td.code { color: var(--s-muted); font-variant-numeric: tabular-nums; font-size: ${cpt(7)}; white-space: nowrap; }
   .s-t td.mut, .s-t tr.mut td { color: var(--s-muted); }
-  .s-t td.in { padding-left: ${cmm(M.cell.padX + M.cell.indent)}; }
   .s-t .note { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; }
   .s-t .tag { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; white-space: nowrap; margin-left: ${cmm(0.6)}; }
   .s-t .cont { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--s-muted); }
@@ -652,6 +689,7 @@ const STYLE = `<style>
   .s-tk .tk { display: flex; align-items: baseline; min-width: 0; }
   .s-tk .tk.on { font-weight: 700; }
   .s-tk .off { color: var(--s-muted); }
+  .s-tk.open .off { color: inherit; }
   .s-tk .tk b { margin-left: ${cmm(1)}; }
   .s-tk .tick { flex: none; }
   .s-tk .wr { flex: 1 1 auto; margin-left: ${cmm(1)}; border-bottom: ${M.cell.hair}mm solid var(--s-rule); }
@@ -664,6 +702,7 @@ const STYLE = `<style>
   .s-run .nm { font-weight: 800; font-size: ${cpt(M.run.pt)}; }
   .s-run .t { font-weight: 800; font-size: ${cpt(M.run.pt)}; line-height: 1.3; letter-spacing: 0.14em; text-transform: uppercase; }
   .s-run .no { font-family: var(--s-mono); letter-spacing: 0.02em; margin-left: ${cmm(2.4)}; }
+  .s-stamp img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; object-position: left top; }
   .s-end { margin-top: auto; }
 </style>`;
 
@@ -796,13 +835,17 @@ const HAND_MM = { one: 0.6, many: 2 };
  *   foot       { bank, provenance, verify, signed }: a seal carries the page's
  *              one QR (§3.12a), so on a signed paper the foot only says where
  *              the code under it can be typed
+ *   words      { page, verifyAt } for a document in a third language, whose
+ *              every other word its own template has already resolved
  */
-function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, entity) {
+function print({ title, number = "", docTitle = null, blocks, foot = {}, words = {} }, cfg, entity) {
   const lang = cfg.language === "fr" ? "fr" : "en";
+  // A document in a third language names itself in one word, already resolved.
+  const heading = typeof title === "string" ? L(title, title) : title;
   const width = pageWidthMm(cfg);
   const budget = k.fitBudgetMm(cfg);
   const list = (blocks || []).filter(Boolean);
-  const heights = shellHeights({ entity, cfg, lang, title, number, foot });
+  const heights = shellHeights({ entity, cfg, lang, title: heading, number, foot });
 
   const oneFits = (kk) => heights.first(kk) + heightOf(list, kk, width, lang) + heights.end(kk) <= budget - HAND_MM.one;
   let fit = largest(oneFits, READABLE);
@@ -818,9 +861,9 @@ function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, 
   const cfgFit = { ...cfg, fit };
   const ctx = { k: fit, width, lang, cfg: cfgFit };
   const host = foot.signed && cfg.show && cfg.show.qr ? k.verifyHost(foot.verify) : "";
-  const checkAt = host ? `${k.t(VERIFY_AT, lang)} ${host}/verify` : null;
+  const checkAt = host ? `${words.verifyAt || plain(VERIFY_AT, lang)} ${host}/verify` : null;
   const mark = cfg.logo && cfg.logo.show !== false && cfg.logo.url;
-  const name = `${word(title, lang)}`;
+  const name = word(heading, lang);
   const run = `<div class="s-run"><div>${mark ? `<img src="${k.esc(cfg.logo.url)}" alt="">` : `<div class="nm">${k.esc(entity.legal_name || "")}</div>`}</div>`
     + `<div class="t">${name}${number ? `<span class="no accent">${k.esc(number)}</span>` : ""}</div></div>`;
 
@@ -831,19 +874,20 @@ function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, 
     const end = k.standardFoot(entity, cfgFit, last && !foot.signed ? foot.verify || null : null, {
       bank: foot.bank,
       checkAt: last ? checkAt : null,
-      pageLabel: `${k.t(PAGE, lang)} ${i + 1} / ${pages.length}`,
+      verifyAt: words.verifyAt,
+      pageLabel: `${words.page || plain(PAGE, lang)} ${i + 1} / ${pages.length}`,
       provenance: foot.provenance ? plain(foot.provenance, lang) : null,
     });
     return `<div class="sheet" style="${vars(cfg)}--s-mono:${k.esc(cfg.monoFont || k.defaults().monoFont)}">${i === 0 ? STYLE : ""}`
-      + (i === 0 ? k.standardHead(entity, cfgFit, { bank: false }) + k.docName(title, number, cfgFit, { ref: true }) : run)
+      + (i === 0 ? k.standardHead(entity, cfgFit, { bank: false }) + k.docName(heading, number, cfgFit, { ref: true }) : run)
       + body
       + (grower === -1 ? `<div class="s-end"></div>` : "")
       + end + "</div>";
   });
-  return k.shell(docTitle || `${plain(title, lang)} ${number || ""}`.trim(), sheets.join(""), cfgFit);
+  return k.shell(docTitle || `${plain(heading, lang)} ${number || ""}`.trim(), sheets.join(""), cfgFit);
 }
 
 module.exports = {
   print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, typedFigure, unitFigure, fig, plain, has, L,
-  READABLE, M, layOver, largest, pageWidthMm, STYLE,
+  READABLE, LETTER, M, layOver, largest, pageWidthMm, STYLE,
 };

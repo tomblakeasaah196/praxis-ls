@@ -21,6 +21,7 @@ const mail = require("../../src/modules/master/client_application/client_applica
 const canonical = require("../../src/services/signatures/canonical");
 const accountOpening = require("../../src/services/documents/templates/account-opening");
 const k = require("../../src/services/documents/templates/kit");
+const { text } = require("../helpers/printed-paper");
 
 /** A French client of the German company: the paper form's own case. */
 function answers(overrides = {}) {
@@ -211,7 +212,7 @@ describe("the sheet", () => {
 
   test("the blank form carries none of an applicant's answers, and keeps the stamp box", () => {
     const html = accountOpening.build(accountOpening.blankData({ language: "fr" }), k.mergeCfg({}, {}), entity, null);
-    expect(html).toMatch(/CACHET DE L.ENTREPRISE/);
+    expect(text(html)).toContain("Signature autorisée Cachet de l'entreprise");
     expect(html).not.toContain("Acme");
   });
 });

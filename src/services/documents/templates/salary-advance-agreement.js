@@ -54,6 +54,7 @@
  */
 "use strict";
 const k = require("./kit");
+const s = require("./sheet");
 
 const TITLE = { fr: "Accord d'avance sur salaire", en: "Salary Advance Agreement" };
 
@@ -62,7 +63,7 @@ const MONTHS = {
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
 };
 
-/** The labels of one language. One table, so the two columns cannot drift. */
+/** The labels of each language. One table, so the two cannot drift. */
 const WORDS = {
   fr: {
     date: "Date",
@@ -73,11 +74,8 @@ const WORDS = {
     monthly: "Mensualité",
     first: "Première retenue",
     last: "Dernière retenue",
-    repayment: "Échéancier",
     agreement: "Engagement",
     signature: "Signature du salarié",
-    language: "Français",
-    signedVersion: "Version signée",
     // "the employee signed the English version"
     translation: (signed) => `Traduction : le salarié a signé la version ${signed === "en" ? "anglaise" : "française"}.`,
   },
@@ -90,11 +88,8 @@ const WORDS = {
     monthly: "Monthly instalment",
     first: "First deduction",
     last: "Last deduction",
-    repayment: "Repayment",
     agreement: "Agreement",
     signature: "Employee's signature",
-    language: "English",
-    signedVersion: "Signed version",
     translation: (signed) => `Translation: the employee signed the ${signed === "fr" ? "French" : "English"} version.`,
   },
 };
@@ -111,9 +106,9 @@ function periodLabel(code, lang) {
 function clauses(d, lang, cfg) {
   const ccy = d.currency || "XAF";
   const b = (v) => `<b>${k.esc(v)}</b>`;
-  const amount = k.money(d.amount, ccy, cfg);
-  const each = k.money(d.instalment_amount, ccy, cfg);
-  const last = k.money(d.last_instalment_amount, ccy, cfg);
+  const amount = s.fig(k.money(d.amount, ccy, cfg));
+  const each = s.fig(k.money(d.instalment_amount, ccy, cfg));
+  const last = s.fig(k.money(d.last_instalment_amount, ccy, cfg));
   const n = Number(d.instalments) || 1;
   const first = periodLabel(d.first_period, lang);
   const end = periodLabel(d.last_period, lang);
@@ -141,30 +136,6 @@ function clauses(d, lang, cfg) {
   ];
 }
 
-/** Parties, schedule and clauses in one language: a whole page's body, or one column. */
-function body(d, lang, cfg, entity) {
-  const w = WORDS[lang];
-  const c = { ...cfg, language: lang };
-  const ccy = d.currency || "XAF";
-  const n = Number(d.instalments) || 1;
-  const schedule = k.totals([
-    [w.advance, k.money(d.amount, ccy, c), { grand: true }],
-    [w.instalments, String(n)],
-    n > 1 ? [w.monthly, k.money(d.instalment_amount, ccy, c)] : null,
-    [w.first, periodLabel(d.first_period, lang)],
-    n > 1 ? [w.last, periodLabel(d.last_period, lang)] : null,
-  ], c);
-  const text = clauses(d, lang, c).map((p) => `<p>${p}</p>`).join("");
-  return [
-    k.parties([
-      { label: w.employer, name: d.employer || entity.legal_name, lines: [] },
-      { label: w.employee, name: d.employee, lines: [d.staff_no].filter(Boolean) },
-    ], c),
-    k.section(w.repayment, schedule, c),
-    k.section(w.agreement, `<div class="box">${text}</div>`, c),
-  ].join("");
-}
-
 const SALARY_ADVANCE_AGREEMENT = {
   docType: "SALARY_ADVANCE_AGREEMENT",
   title: TITLE,
@@ -172,37 +143,36 @@ const SALARY_ADVANCE_AGREEMENT = {
   fields: ["schedule", "art. 75 clause", "employee signature"],
   build: (d, cfg, entity, verify) => {
     const lang = cfg.language === "fr" ? "fr" : "en";
+    const w = WORDS[lang];
     const signed = d.signed_language === "fr" || d.signed_language === "en" ? d.signed_language : null;
-    const seals = Array.isArray(d.seals) ? d.seals : [];
-
-    const title = TITLE[lang];
-    const meta = [[WORDS[lang].date, k.dateFmt(d.date)]];
-
-    // A copy in the language the employee did NOT sign says so first.
-    const note = signed && signed !== lang
-      ? `<p class="muted"><b>${k.esc(WORDS[lang].translation(signed))}</b></p>`
-      : "";
-    const main = note + body(d, lang, cfg, entity);
-
-    /* The employee's own hand, and nobody else's. Unsigned (a preview, or a
-     * request the employee has not signed yet), the box is ruled and empty
-     * rather than absent, so the page still shows where the signature goes. */
-    const sigTitle = WORDS[lang].signature;
-    const strip = seals.length
-      ? k.signStrip(seals.map((sig) => ({
-        title: sigTitle,
-        html: k.sealBlock({ ...sig, reason: null }, cfg, { titled: true }),
-      })), cfg)
-      : `<div class="sig"><div class="b"><div class="ln">${k.esc(sigTitle.toUpperCase())}</div></div></div>`;
-
-    const html = [
-      k.standardHead(entity, cfg, { title: { fr: title, en: title }, number: d.number, meta }),
-      main,
-      strip,
-      // One QR per page (§3.12a): the seal carries it once the employee signs.
-      k.standardFoot(entity, cfg, seals.length ? null : verify, { provenance: title }),
-    ].join("");
-    return k.shell(`${title} ${d.number || ""}`, html, cfg);
+    const seals = (Array.isArray(d.seals) ? d.seals : []).filter(Boolean);
+    const ccy = d.currency || "XAF";
+    const n = Number(d.instalments) || 1;
+    return s.print({
+      title: TITLE,
+      number: d.number,
+      blocks: [
+        // A copy in the language the employee did NOT sign says so first.
+        signed && signed !== lang ? s.text(null, [{ html: `<b>${k.esc(w.translation(signed))}</b>` }]) : null,
+        s.facts([
+          [w.employer, d.employer || entity.legal_name, { span: 2 }],
+          [w.employee, d.employee, { sub: d.staff_no }],
+          [w.date, k.dateFmt(d.date)],
+          [w.first, periodLabel(d.first_period, lang), { span: 2 }],
+          n > 1 ? [w.last, periodLabel(d.last_period, lang), { span: 2 }] : null,
+        ]),
+        s.summary([
+          [w.instalments, String(n)],
+          n > 1 ? [w.monthly, k.figure(d.instalment_amount, ccy, cfg)] : null,
+        ], { label: `${w.advance} (${ccy})`, value: k.figure(d.amount, ccy, cfg) }),
+        s.text(w.agreement, clauses(d, lang, cfg).map((html) => ({ html })), { pt: s.LETTER }),
+        /* The employee's own hand, and nobody else's. Unsigned (a preview, or a
+         * request the employee has not signed yet), the box is ruled and empty
+         * rather than absent, so the page still shows where the signature goes. */
+        s.sign([{ title: w.signature, seals: seals.map((sig) => ({ ...sig, reason: null })), name: seals.length ? null : d.employee }]),
+      ],
+      foot: { verify, signed: seals.length > 0 },
+    }, cfg, entity);
   },
   sampleData: {
     number: "AVS-2026-0001", date: "2026-12-03",

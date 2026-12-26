@@ -584,8 +584,10 @@ function shell(title, bodyHtml, cfg = {}) {
        absent from the embedded Noto subsets and print as tofu, i.e. as a box
        nobody can interpret, on the one document where a tick is the meaning. */
     .tick { display: inline-block; width: calc(2.5mm * var(--k)); height: calc(2.5mm * var(--k));
-            border: 0.25mm solid currentColor; margin-right: calc(1.1mm * var(--k)); vertical-align: -0.3mm;
+            border: 0.25mm solid currentColor; margin-right: calc(1.1mm * var(--k));
             text-align: center; line-height: calc(2.2mm * var(--k)); font-size: calc(6.2pt * var(--k)); }
+    /* An empty box holds a space, so it sits on the same line as a ticked one. */
+    .tick:empty::before { content: "\\00a0"; }
 
     /* A tick + a sentence. baseline, so the box sits on the first line of a
        clause that wraps rather than centring against the whole paragraph. */
@@ -1567,7 +1569,7 @@ function standardFoot(entity = {}, cfg = {}, verify, opts = {}) {
   const host = verifyHost(v);
   const vfy = v
     ? `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>`
-      + `<div class="hint">${t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)} ${esc(host)}</div></div>`
+      + `<div class="hint">${opts.verifyAt ? esc(opts.verifyAt) : t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)} ${esc(host)}</div></div>`
     : "";
 
   return `<div class="sfoot"><div class="lft">${left}${custom}</div>`
