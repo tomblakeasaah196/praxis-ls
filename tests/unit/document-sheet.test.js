@@ -14,6 +14,7 @@
 const s = require("../../src/services/documents/templates/sheet");
 const k = require("../../src/services/documents/templates/kit");
 const registry = require("../../src/services/documents/templates/registry");
+const letterhead = require("../../src/services/documents/templates/letterhead-blocks");
 
 const entity = { legal_name: "Demo Freight SARL", address: "Douala", niu: "M0123" };
 const cfg = (over = {}) => ({ language: "en", show: {}, ...over });
@@ -125,6 +126,28 @@ describe("and when it truly does not fit", () => {
     expect(next).toContain("Relevé");
     expect(next).toMatch(/<th[^>]*>[^<]*Désignation/);
     expect(next).not.toContain("Statement");
+  });
+});
+
+describe("the company's mark, one for the whole document", () => {
+  const PRINTED = "data:image/png;base64,PRINTED";
+  const STORED = "tenant_demo/branding/logo.webp";
+  const company = { ...entity, logo_light_ref: STORED };
+  /** What stands in the mark's place, page by page: the picture, or the company's name. */
+  const marks = (html) => sheets(html).map((p) => (/<img[^>]*src="([^"]*)"/.exec(p) || /class="(?:wordmark|nm)">([^<]*)</.exec(p) || [])[1]);
+  const under = (logo, picture) => ({ logo: { height_mm: 15, ...logo }, letterhead: letterhead.compose({ entity: company, logo_url: picture, logo_height_mm: 15 }, "en") });
+
+  test("the following pages carry the first page's own picture, whatever the settings beside it hold", () => {
+    const seen = marks(paper(200, under({ url: "data:image/png;base64,ANOTHER" }, PRINTED)));
+    expect(seen.length).toBeGreaterThan(2);
+    expect(new Set(seen)).toEqual(new Set([PRINTED]));
+    expect(new Set(marks(paper(200, { logo: { url: PRINTED, height_mm: 15 } })))).toEqual(new Set([PRINTED]));
+  });
+
+  test("a company that shows no logo is named on every page, and the address its logo is kept under is never printed", () => {
+    const html = paper(200, under({ url: PRINTED, show: false }, null));
+    expect(new Set(marks(html))).toEqual(new Set([entity.legal_name]));
+    expect(html).not.toContain(STORED);
   });
 });
 

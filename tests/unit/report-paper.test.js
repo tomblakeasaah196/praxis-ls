@@ -52,6 +52,16 @@ describe("the days a printed report covers", () => {
   });
 });
 
+// The revised SYSCOHADA (2018) replaced the TAFIRE with this statement, and it is what the screens call it.
+test("the cash flow statement goes by the name it has on screen", async () => {
+  const figures = { opening_cash: 100, operating: 50, investing: 0, financing: 0, net_change: 50, closing_cash: 150 };
+  for (const [language, name] of [["en", "Cash Flow Statement"], ["fr", "Flux de trésorerie"]]) {
+    const { said } = await print("cash_flow", figures, {}, language);
+    expect(said).toContain(name);
+    expect(said).not.toMatch(/tafire/i);
+  }
+});
+
 test("an account is named beside its number, in the paper's language when the books have it", async () => {
   expect((await print("trial_balance", BALANCE, {}, "en")).said).toMatch(/40110001 Exemple Transit SARL .*5211 Main bank account/);
   expect((await print("trial_balance", BALANCE, {}, "fr")).said).toContain("5211 Banque principale");

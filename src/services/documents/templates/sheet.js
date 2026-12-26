@@ -801,11 +801,18 @@ const STYLE = `<style>
 const PAGE = L("Page", "Page");
 const VERIFY_AT = L("Vérifiez sur", "Verify at");
 
+/**
+ * The company's mark as the first page's letterhead prints it, or null when that
+ * letterhead shows none. The following pages carry the same picture, or the
+ * company's name: never a logo of their own.
+ */
+const markOf = (entity, cfg) => k.composed(entity, cfg).header.find((b) => b.visible && b.kind === "image" && b.lines.length) || null;
+
 /** The heights of the page's own parts at `kk`: the head, the following pages' head, the foot. */
 function shellHeights({ entity, cfg, lang, title, number, foot }) {
   const width = pageWidthMm(cfg);
   const shell = k.shellMm(entity, cfg, { bank: foot.bank });
-  const mark = k.composed(entity, cfg).header.find((b) => b.visible && b.kind === "image" && b.lines.length);
+  const mark = markOf(entity, cfg);
   const markMm = mark ? Number(mark.height_mm) || 15 : 0;
   const name = plain(title, lang);
   const first = (kk) => {
@@ -1011,10 +1018,10 @@ function print({ title, number = "", docTitle = null, blocks, foot = {}, words =
   const ctx = { k: fit, width, lang, cfg: cfgFit };
   const host = foot.signed && cfg.show && cfg.show.qr ? k.verifyHost(foot.verify) : "";
   const checkAt = host ? `${words.verifyAt || plain(VERIFY_AT, lang)} ${host}/verify` : null;
-  const mark = cfg.logo && cfg.logo.show !== false && cfg.logo.url;
+  const mark = markOf(entity, cfg);
   const name = word(heading, lang);
   const beside = foot.initials ? `<div class="s-ini"><span>${word(foot.initials, lang)}</span><i></i><i></i></div>` : "";
-  const run = `<div class="s-run"><div>${mark ? `<img src="${k.esc(cfg.logo.url)}" alt="">` : `<div class="nm">${k.esc(entity.legal_name || "")}</div>`}</div>`
+  const run = `<div class="s-run"><div>${mark ? `<img src="${k.esc(mark.lines[0].src)}" alt="">` : `<div class="nm">${k.esc(entity.legal_name || "")}</div>`}</div>`
     + `<div class="t">${name}${number ? `<span class="no accent">${k.esc(number)}</span>` : ""}</div></div>`;
 
   const sheets = pages.map((page, i) => {

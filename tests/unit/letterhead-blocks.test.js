@@ -309,6 +309,15 @@ describe("tokens — the sentence is theirs, the fact stays ours", () => {
   });
 });
 
+test("a logo that is switched off, or cannot be read, leaves its place to the name", () => {
+  const stored = { ...ENTITY, logo_light_ref: "tenant_demo/branding/logo.webp" };
+  const mark = (input) => byId(blocks.compose({ entity: stored, ...input }, "en").header, "logo");
+  expect(mark({ logo_url: null })).toMatchObject({ kind: "wordmark", lines: [{ text: ENTITY.legal_name }] });
+  expect(mark({ logo_url: "data:image/png;base64,x" })).toMatchObject({ kind: "image", lines: [{ src: "data:image/png;base64,x" }] });
+  // A caller that says nothing about it (the letterhead editor) still gets the stored one.
+  expect(mark({})).toMatchObject({ kind: "image", lines: [{ src: stored.logo_light_ref }] });
+});
+
 describe("layout — a saved arrangement is a preference, not a schema", () => {
   test("a block catalogued after the tenant saved still appears", () => {
     // The "we add a field and it must be accommodated" contract. A saved layout

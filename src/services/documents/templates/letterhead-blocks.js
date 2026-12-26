@@ -692,7 +692,10 @@ function compose(input = {}, lang) {
     entity,
     config,
     language,
-    logo_url: input.logo_url || entity.logo_light_ref || null,
+    // Given as null is an answer: the logo is switched off, or could not be read.
+    // The stored address behind it is no picture a page can load, so the name
+    // takes its place.
+    logo_url: input.logo_url === undefined ? entity.logo_light_ref || null : input.logo_url || null,
     address_line: lh.registeredAddress(entity, addresses, config),
     office_lines: boxShown ? entity.address_lines.map(withoutBox).filter(Boolean) : entity.address_lines,
     po_box_line: poBoxLine,
