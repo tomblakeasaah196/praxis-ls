@@ -1,0 +1,151 @@
+/**
+ * Extra charges on a sea import (MOD-28): what the API answers, and the calls.
+ *
+ * The counting is the server's. A screen shows the answer and asks again when a
+ * date, a discount or a container changes; it never adds anything up itself.
+ */
+import type { extraCharge } from "@shared";
+import { tenant } from "@/lib/api-client";
+
+export type Charge = extraCharge.Charge;
+export type LineBody = extraCharge.LineBody;
+export type PortBody = extraCharge.PortBody;
+export type Tries = extraCharge.Tries;
+export type Question = extraCharge.Question;
+
+/** Why a figure is an estimate. */
+export type Doubt = "LINE_RATES" | "PORT_RATES" | "ARRIVAL_DATE" | "DESTINATION" | "CONTAINER_SIZE";
+/** What a file still needs before anything can be worked out. */
+export type Missing = "CONTAINERS" | "PORT" | "ARRIVAL_DATE";
+
+export type ChargeRow = {
+  code: Charge;
+  amount: number;
+  /** Days billed; null for a charge made once. */
+  days: number | null;
+  /** The first paid day; null while nothing says when. */
+  starts_on: string | null;
+  is_estimate: boolean;
+  /** Who gets what part of the storage. */
+  shares?: { name: string; amount: number }[];
+};
+
+export type EstimatedBox = {
+  key: string;
+  /** The container number, when the file has it. */
+  label: string | null;
+  type_label: { en: string; fr: string } | null;
+  qty: number;
+  arrived_on: string;
+  left_on: string | null;
+  returned_on: string | null;
+  free_until: string;
+  per_day: number;
+  total: number;
+};
+
+export type CardFacts = {
+  name: string | null;
+  own: boolean;
+  is_estimate: boolean;
+  effective_from: string;
+  source_name: string | null;
+  source_url: string | null;
+};
+
+export type Zone = { zone_code: string; name: string; name_fr: string };
+
+export type Estimate = {
+  currency: string;
+  zone: string;
+  zones: Zone[];
+  leave_on: string;
+  charges: ChargeRow[];
+  boxes: EstimatedBox[];
+  total: number;
+  vat_rate: number;
+  vat: number;
+  total_with_vat: number;
+  free_until: string | null;
+  per_day: number;
+  boxes_in_port: number;
+  box_count: number;
+  discount: { percent: number; on: number; amount: number; total: number } | null;
+  is_estimate: boolean;
+  estimate: Doubt[];
+  today: { on: string; total: number; vat: number; total_with_vat: number; per_day: number };
+  line: CardFacts;
+  port: CardFacts;
+  free_time: {
+    agreed_port: number | null;
+    agreed_empty: number | null;
+    standard: { kind: extraCharge.Kind; port: number; empty: number }[];
+  };
+};
+
+export type FileEstimate = {
+  file: {
+    dossier_id: string;
+    ref: string;
+    rate_provider_id: string | null;
+    shipping_line: string | null;
+    port_place_id: string | null;
+    port_name: string | null;
+    place_delivery: string | null;
+    arrived_on: string | null;
+    containers: { container_type_ref_id: string; qty: number }[];
+  };
+  missing: Missing[];
+  result: Estimate | null;
+};
+
+export type SavedSimulation = {
+  extra_charge_simulation_id: string;
+  dossier_id: string | null;
+  dossier_ref: string | null;
+  shipping_line: string | null;
+  gate_out: string | null;
+  total_ht: number | string;
+  total_amount: number | string;
+  currency: string;
+  created_at: string;
+  /** Null on a row saved before the present calculation: only its totals were kept. */
+  asked: Question | null;
+  result: Estimate | null;
+};
+
+type RateRow<B> = {
+  name: string;
+  country: string;
+  /** OWN: its own figures, confirmed. ESTIMATE: borrowed, or not confirmed. */
+  status: "OWN" | "ESTIMATE";
+  own: boolean;
+  borrowed_from: string | null;
+  effective_from?: string;
+  source_name?: string | null;
+  source_url?: string | null;
+  saved_at: string | null;
+  saved_by: string | null;
+  /** Null when the country has no figures at all to start from. */
+  body: B | null;
+};
+export type LineRates = RateRow<LineBody> & { rate_provider_id: string };
+export type PortRates = RateRow<PortBody> & { port_place_id: string };
+export type Rates = {
+  zones: (Zone & { port_country: string })[];
+  lines: LineRates[];
+  ports: PortRates[];
+};
+
+const ROOT = "/extra-charge-simulations";
+
+export const previewExtraCharges = (body: Question) => tenant<Estimate>(`${ROOT}/preview`, { method: "POST", body });
+export const fileExtraCharges = (dossierId: string, body: Tries = {}) =>
+  tenant<FileEstimate>(`${ROOT}/file/${dossierId}`, { method: "POST", body });
+export const createSimulation = (body: Question) => tenant<SavedSimulation>(ROOT, { method: "POST", body });
+export const updateSimulation = (id: string, body: Question) => tenant<SavedSimulation>(`${ROOT}/${id}`, { method: "PATCH", body });
+export const extraChargeRates = () => tenant<Rates>(`${ROOT}/rates`);
+export const saveLineRates = (body: extraCharge.Origin & { rate_provider_id: string; country: string; body: LineBody }) =>
+  tenant<Rates>(`${ROOT}/rates/line`, { method: "PUT", body });
+export const savePortRates = (body: extraCharge.Origin & { port_place_id: string; body: PortBody }) =>
+  tenant<Rates>(`${ROOT}/rates/port`, { method: "PUT", body });
