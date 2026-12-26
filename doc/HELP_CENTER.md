@@ -143,7 +143,9 @@ Asked in PR 3 (search, moments and Praxis AI), answered by JBS Praxis on 07/12/2
     for a read and nobody passes for a write. No module key is invented for every role to hold.
 26. **Sections and moments are two groups**, sections first, in the panel, on `/help` and in ⌘K.
 27. **A moment shows the line that matched**: French words find the French line and show it, English
-    the English. Where nothing was typed (For This Screen), the reader's own language.
+    the English. Where nothing was typed (For This Screen), the reader's own language. In ⌘K
+    (26/12/2026), each moment is one row with both languages' title and line, and the palette draws the
+    reader's own, whichever words found it: a carrier's name put a French row among English ones.
 28. **Ask is on `/help` too**, with the same card as the panel.
 29. **A chapter on a computer is three columns**: every chapter on the left (the open one with its
     sections), the text in the middle at a reading width, and on a wide screen **On This Page** on the
@@ -197,7 +199,7 @@ a title over a spinner and then on one long page:
 The Help panel, top to bottom:
 
 1. **For This Screen**: the guide's section(s) whose `screen` is the route in view, title and first
-   steps, **Open in Help Center**. Under it, the video moments spoken on this route, at most three,
+   steps, **Open in Help Center**. Under it, the video moments spoken on this route and its tab, at most three,
    each "*Video title* · 02:14 · the line" opening the player at that second.
 2. The search box (and, with AI on, **Ask**). Results replace (1) while words are in the box.
 3. **Open Help Center** at the bottom.
@@ -512,8 +514,13 @@ product looks like for them. Three rules keep the partnership unpublished (decis
 - Times are seconds (float) in the file, integer milliseconds in the database.
 - `slug`: lowercase letters, digits and dashes; the scene's id. Bare file names, beside the manifest.
 - `route` on a cue: the route on screen while the line is spoken, as the screen registry names it
-  (`null` on a title card). `routes` is every cue's route, plus any the scene names. `film.js` records
+  (`null` on a title card). `routes` is every cue's screen, plus any the scene names. `film.js` records
   the route of each shot (PR 2), so nobody types them.
+- A cue's route keeps the tab it was spoken over (`/workspace/my-hr?tab=leave&view=requests`; the
+  screen's first tab has none, as in the app's own address), so **Video Moments** on My HR, Leave are
+  about leave (HLP-06, 26/12/2026). `tab` and `view` only; `routes` stay plain screens. A tab no film
+  shows offers the lines that name no tab, never another tab's, and the film that spends most of itself
+  on the page comes first.
 - `audience`: `"all"` (every signed-in reader, for the introduction videos) or omitted, in which case
   the routes decide (§7.4).
 

@@ -179,7 +179,7 @@
       "start": 78.7,
       "end": 84.53,
       "chapter": 3,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Milestones",
       "fr": "La chaîne de jalons appartient aux opérations. Brice ouvre le même service, onglet «Milestones».",
       "en": "The milestone chain belongs to operations. Brice opens the same service, on the Milestones tab."
     },
@@ -187,7 +187,7 @@
       "start": 85.23,
       "end": 90.7,
       "chapter": 3,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Milestones",
       "fr": "Chaque étape : son code, ses noms, son poids dans l'avancement du dossier, son responsable, et son délai.",
       "en": "Each stage: its code, its names, its weight in the file's progress, its owner, and when it is due."
     },
@@ -195,7 +195,7 @@
       "start": 91.4,
       "end": 96.01,
       "chapter": 3,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Milestones",
       "fr": "Il appuie sur «Publish New Version». L'éditeur s'ouvre sur la chaîne en vigueur.",
       "en": "He presses “Publish New Version”. The editor opens on the live chain."
     },
@@ -203,7 +203,7 @@
       "start": 96.71,
       "end": 104.76,
       "chapter": 3,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Milestones",
       "fr": "On y change les noms, les poids, le responsable, l'ordre avec les flèches, ou on retire une étape. Une chaîne a de trois à quinze étapes.",
       "en": "You change the names, the weights, the owner, the order with the arrows, or remove a stage. A chain has three to fifteen stages."
     },
@@ -211,7 +211,7 @@
       "start": 105.45,
       "end": 111.37,
       "chapter": 3,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Milestones",
       "fr": "«Milestone Owners…» tient la liste des responsables possibles, comme la douane ou la compagnie maritime.",
       "en": "Milestone Owners… keeps the list of possible owners, such as customs or the shipping line."
     },
@@ -219,7 +219,7 @@
       "start": 112.07,
       "end": 118.9,
       "chapter": 3,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Milestones",
       "fr": "Les dossiers déjà ouverts gardent leurs étapes : la nouvelle version vaut pour le dossier suivant. Brice referme sans publier.",
       "en": "Files already open keep their stages: the new version applies to the next file. Brice closes without publishing."
     },
@@ -227,7 +227,7 @@
       "start": 119.71,
       "end": 127.11,
       "chapter": 4,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Dictionary",
       "fr": "L'onglet «Dictionary» liste les lignes avec lesquelles ce service se vend. Une cotation ou une fiche de coût les propose en premier.",
       "en": "The Dictionary tab lists the lines this service is sold with. A quotation or a costing sheet offers them first."
     },
@@ -235,7 +235,7 @@
       "start": 127.8,
       "end": 133.28,
       "chapter": 4,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Dictionary",
       "fr": "«Core» est coché pour une ligne que chaque cotation porte. Un code ouvre la ligne dans le dictionnaire.",
       "en": "Core is ticked for a line every quotation carries. A code opens the line in the dictionary."
     },
@@ -243,7 +243,7 @@
       "start": 133.98,
       "end": 138.45,
       "chapter": 4,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Dictionary",
       "fr": "«Remove» retire une ligne de ce service seulement : elle reste dans le dictionnaire.",
       "en": "Remove takes a line off this service only: it stays in the dictionary."
     },
@@ -251,7 +251,7 @@
       "start": 139.15,
       "end": 146.54,
       "chapter": 4,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Commercial",
       "fr": "L'onglet «Commercial» rassemble l'argent autour du service : le coté, le taux de réussite, le coût, le facturé et la marge.",
       "en": "The Commercial tab gathers the money around the service: what was quoted, the win rate, the cost, what was billed and the margin."
     },
@@ -259,7 +259,7 @@
       "start": 147.24,
       "end": 153.93,
       "chapter": 4,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Commercial",
       "fr": "En dessous, «Sell», «Bill» et «Spend» listent les documents de ses dossiers, chacun ouvrant son propre écran.",
       "en": "Under it, Sell, Bill and Spend list the documents of its files, each opening its own screen."
     },
@@ -267,7 +267,7 @@
       "start": 154.63,
       "end": 157.91,
       "chapter": 4,
-      "route": "/master/service-types",
+      "route": "/master/service-types?tab=Files",
       "fr": "Et «Files» liste ses derniers dossiers d'opérations.",
       "en": "And Files lists its most recent operations files."
     },

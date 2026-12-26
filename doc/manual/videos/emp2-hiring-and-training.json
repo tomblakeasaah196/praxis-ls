@@ -408,7 +408,7 @@
       "start": 210.84,
       "end": 216.97,
       "chapter": 7,
-      "route": "/hr/recruitment",
+      "route": "/hr/recruitment?view=pool",
       "fr": "«Talent Pool» garde ceux à qui vous voulez revenir : d'anciens candidats, et des personnes rencontrées ailleurs.",
       "en": "Talent Pool keeps the people you want to come back to: past applicants, and people met elsewhere."
     },
@@ -416,7 +416,7 @@
       "start": 217.67,
       "end": 223.24,
       "chapter": 7,
-      "route": "/hr/recruitment",
+      "route": "/hr/recruitment?view=pool",
       "fr": "«Consider» propose Didier Mvogo pour un autre poste. Son dossier suit, pas son ancienne note.",
       "en": "Consider puts Didier Mvogo forward for another role. His file follows, not his old score."
     },
@@ -424,7 +424,7 @@
       "start": 223.94,
       "end": 229.96,
       "chapter": 7,
-      "route": "/hr/recruitment",
+      "route": "/hr/recruitment?view=list",
       "fr": "«Candidates» liste tout le monde, tous postes confondus. On en coche plusieurs pour les déplacer ensemble.",
       "en": "Candidates lists everyone, across every role. You tick several to move them together."
     },
@@ -504,7 +504,7 @@
       "start": 287.13,
       "end": 293.04,
       "chapter": 9,
-      "route": "/hr/training",
+      "route": "/hr/training?view=procedures",
       "fr": "«Procedures» garde la façon de faire de votre entreprise. Clarisse ouvre «Container Receiving».",
       "en": "Procedures keeps the way your company works. Clarisse opens Container Receiving."
     },
@@ -512,7 +512,7 @@
       "start": 293.75,
       "end": 297.2,
       "chapter": 9,
-      "route": "/hr/training",
+      "route": "/hr/training?view=procedures",
       "fr": "La version deux est en vigueur. La première reste lisible.",
       "en": "Version two is in force. The first can still be read."
     },
@@ -520,7 +520,7 @@
       "start": 297.9,
       "end": 303.44,
       "chapter": 9,
-      "route": "/hr/training",
+      "route": "/hr/training?view=procedures",
       "fr": "«Edit Text» corrige les mots. «New Version» change la règle elle-même, et garde l'ancienne.",
       "en": "Edit Text corrects the words. New Version changes the rule itself, and keeps the old one."
     },
@@ -528,7 +528,7 @@
       "start": 304.14,
       "end": 310.62,
       "chapter": 9,
-      "route": "/hr/training",
+      "route": "/hr/training?view=procedures",
       "fr": "«Redraft with AI» propose un nouveau texte, à relire. «Make PDF» en fait un document, et le classe.",
       "en": "Redraft with AI suggests a new text, for you to read. Make PDF turns it into a document, and files it."
     },
@@ -536,7 +536,7 @@
       "start": 311.44,
       "end": 317.01,
       "chapter": 10,
-      "route": "/hr/training",
+      "route": "/hr/training?view=onboarding",
       "fr": "«Onboarding» : ce qu'il faut faire pour chaque nouvelle personne, avant, pendant et après son premier jour.",
       "en": "Onboarding: what to do for each new person, before, on and after their first day."
     },
@@ -544,7 +544,7 @@
       "start": 317.71,
       "end": 323.66,
       "chapter": 10,
-      "route": "/hr/training",
+      "route": "/hr/training?view=onboarding",
       "fr": "Pour Estelle Manga, deux étapes sur six sont faites. Elle a lu la procédure : Clarisse coche la troisième.",
       "en": "For Estelle Manga, two steps out of six are done. She has read the procedure: Clarisse ticks the third."
     },
@@ -552,7 +552,7 @@
       "start": 324.36,
       "end": 329.92,
       "chapter": 10,
-      "route": "/hr/training",
+      "route": "/hr/training?view=onboarding",
       "fr": "Les étapes viennent d'un modèle, dans «Templates» : chacune a son jour, et la personne qui s'en charge.",
       "en": "The steps come from a template, in Templates: each has its day, and the person in charge."
     },
@@ -560,7 +560,7 @@
       "start": 330.74,
       "end": 337.76,
       "chapter": 10,
-      "route": "/hr/appraisals",
+      "route": "/hr/appraisals?view=succession",
       "fr": "Enfin, «Succession Plans», à côté des évaluations, dit qui pourrait reprendre un poste clé, et dans combien de temps.",
       "en": "Last, Succession Plans, beside the appraisals, says who could take over a key post, and how soon."
     },
@@ -568,7 +568,7 @@
       "start": 338.46,
       "end": 340.13,
       "chapter": 10,
-      "route": "/hr/appraisals",
+      "route": "/hr/appraisals?view=succession",
       "fr": "Les personnes nommées ne le voient pas.",
       "en": "The people named do not see it."
     },

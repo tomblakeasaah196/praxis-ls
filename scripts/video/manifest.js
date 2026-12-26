@@ -7,11 +7,13 @@
  * A cue's ROUTE is the screen the line was spoken over. `film.js` records the address on screen as
  * each frame is taken; a line's route is the registered screen that was on camera for most of the
  * line (a press on "Sign In" is spoken over the sign-in page, even though the line ends on the
- * Control Tower). Nobody types routes, so nobody types them wrong.
+ * Control Tower). Nobody types routes, so nobody types them wrong. A line keeps the tab it was
+ * spoken over (`/workspace/my-hr?tab=leave`), so Video Moments follow the tab (HLP-06); the
+ * manifest's own `routes` stay plain screens.
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { checkManifest, SCHEMA } = require("../../packages/shared/guide/manifest");
+const { checkManifest, screenOf, TAB_PARAMS, SCHEMA } = require("../../packages/shared/guide/manifest");
 
 const REGISTRY = path.resolve(__dirname, "../../client/src/app/screen-registry.json");
 
@@ -28,19 +30,27 @@ function registeredRoutes() {
   return registered;
 }
 
+/** The tab an address names, as a query ("?tab=leave&view=requests"), or "". The rest of a query is dropped. */
+function tabQuery(address) {
+  const from = new URLSearchParams(address.split("#")[0].split("?")[1] || "");
+  const kept = new URLSearchParams(TAB_PARAMS.filter((p) => from.get(p)).map((p) => [p, from.get(p)]));
+  return kept.size ? `?${kept}` : "";
+}
+
 /**
  * The route a path is, as the registry names it: `/operations/files/8f2c…` is `/operations/files`,
- * `/` is `/`. A path no registered route covers (a hub landing page) is kept as it is; `/login` and
+ * `/` is `/`. The screen's own tab stays with it; a record's page under it does not lend it the
+ * record's tab. A path no registered route covers (a hub landing page) is kept as it is; `/login` and
  * the other signed-out pages are not screens of the product and read as null.
  */
-function routeFor(pathname, routes = registeredRoutes()) {
+function routeFor(address, routes = registeredRoutes()) {
   // `about:blank`, where a scene draws a page of its own (the invitation email), has the pathname
   // "blank": not a screen of the product.
-  if (typeof pathname !== "string" || !pathname.startsWith("/")) return null;
-  const p = pathname.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  if (typeof address !== "string" || !address.startsWith("/")) return null;
+  const p = address.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   if (p === "/") return routes.includes("/") ? "/" : null;
   const hit = routes.find((r) => r !== "/" && (p === r || p.startsWith(r + "/")));
-  if (hit) return hit;
+  if (hit) return p === hit ? hit + tabQuery(address) : hit;
   if (/^\/(login|reset-password|set-password|accept-invite|invite|lock)\b/.test(p)) return null;
   return p;
 }
@@ -103,7 +113,7 @@ function buildManifest(plan, { cues, chapters, length }) {
     })),
   };
   manifest.chapters[manifest.chapters.length - 1].end = duration;
-  manifest.routes = [...new Set([...(help.routes || []), ...manifest.cues.map((c) => c.route).filter(Boolean)])];
+  manifest.routes = [...new Set([...(help.routes || []), ...manifest.cues.map((c) => c.route).filter(Boolean).map(screenOf)])];
   const problems = checkManifest(manifest);
   if (problems.length) throw new Error(`The manifest of ${plan.id} would be refused:\n- ${problems.join("\n- ")}`);
   return manifest;
@@ -130,4 +140,4 @@ function vtt(rows) {
   return out.join("\n");
 }
 
-module.exports = { routeFor, dominantRoute, buildManifest, vtt, vttStamp };
+module.exports = { tabQuery, routeFor, dominantRoute, buildManifest, vtt, vttStamp };

@@ -314,6 +314,15 @@ describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
     expect(routeFor(null, ROUTES)).toBeNull();
   });
 
+  it("keeps the tab of a screen, not the rest of its query nor a record's own tab", () => {
+    expect(routeFor("/operations/files?tab=closed&view=late&id=5", ROUTES)).toBe("/operations/files?tab=closed&view=late");
+    expect(routeFor("/operations/files?id=5", ROUTES)).toBe("/operations/files");
+    expect(routeFor("/operations/files/8f2c-11?tab=costs", ROUTES)).toBe("/operations/files");
+    // Two tabs of one screen are two places: the one on camera longest is the line's.
+    const samples = [{ t: 0, path: "/operations/files" }, { t: 1, path: "/operations/files?tab=closed" }];
+    expect(dominantRoute(samples, 0, 5, ROUTES)).toBe("/operations/files?tab=closed");
+  });
+
   it("ties a line to the screen on camera for most of it, not the one it ends on", () => {
     const samples = [{ t: 10, path: "/login" }, { t: 13.5, path: "/" }];
     // Spoken 11 to 14: three and a half seconds on the sign-in page, half a second on the Control Tower.
@@ -352,6 +361,9 @@ describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
     // The subtitle's split mark is a display hint, not words.
     expect(m.cues[1].fr).toBe("Ouvrez «Files». Puis le reste.");
     expect(checkManifest(m)).toEqual([]);
+    const onTab = buildManifest(plan, { ...take, cues: [take.cues[0], { ...take.cues[1], route: "/operations/files?tab=closed" }] });
+    expect(onTab.cues[1].route).toBe("/operations/files?tab=closed");
+    expect(onTab.routes).toEqual(["/operations/files"]);
   });
 
   it("refuses to write a manifest the gate would refuse", () => {

@@ -262,7 +262,7 @@ sent as a file in the chat and uploaded by a person. Add the link to the table a
 `<file>.en.vtt`, `<file>.fr.vtt` and a poster `<file>.jpg` (the opening card at 1280 wide), and copies the
 manifest to `doc/manual/videos/<scene id>.json`, which is committed in the scene's PR. The route of a line
 is the one `film.js` saw on screen for most of it (`take.routes`, sampled with every frame), named as the
-screen registry names it, so nobody types routes. A scene says how the Help Center lists it with a `help`
+screen registry names it, with the tab on camera (`?tab=leave`), so nobody types routes. A scene says how the Help Center lists it with a `help`
 block: `{ title: { fr, en }, series, part, parts, audience: "all" }` (`audience` only for a video every
 signed-in person may watch; without it, the screens it films decide). `assemble` refuses a manifest that
 fails its checks (`packages/shared/guide/manifest.js`): times in order, every line inside its chapter, no

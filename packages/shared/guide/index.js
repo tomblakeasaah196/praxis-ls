@@ -276,6 +276,7 @@ module.exports = {
   buildLibrary: moments.buildLibrary,
   searchMoments: moments.searchMoments,
   momentsForRoute: moments.momentsForRoute,
+  momentWords: moments.momentWords,
   momentUnits: moments.momentUnits,
   fuse: moments.fuse,
   splitRoute,

@@ -248,11 +248,28 @@ const INTRO_VIDEO = manifest("p1-intro", {
   ],
 });
 
+// A name spelled the same in both languages, on a line of its own. Published only by the tests that ask.
+const CARRIER_VIDEO = manifest("lib-1-library", {
+  title: { fr: "La bibliothèque", en: "The Library" },
+  audience: "all",
+  routes: ["/billing/invoices"],
+  duration: 20,
+  chapters: [
+    { n: 1, title: { fr: "Bienvenue", en: "Welcome" }, start: 0, end: 4 },
+    { n: 2, title: { fr: "Retrouver un papier", en: "Finding a paper" }, start: 4, end: 20 },
+  ],
+  cues: [
+    { start: 0.5, end: 3.5, chapter: 1, route: null, fr: "Bienvenue.", en: "Welcome." },
+    { start: 5, end: 8.5, chapter: 2, route: "/billing/invoices", fr: "Voici le connaissement de Oceanline.", en: "Here is Oceanline's bill of lading." },
+    { start: 9, end: 12, chapter: 2, route: "/billing/invoices", fr: "Il est classé.", en: "It is filed." },
+  ],
+});
+
 beforeAll(() => {
   fs.writeFileSync(path.join(MANUAL, "getting-started.md"), GETTING_STARTED);
   fs.writeFileSync(path.join(MANUAL, "finance.md"), FINANCE);
   fs.writeFileSync(path.join(MANUAL, "operations.md"), OPERATIONS);
-  for (const m of [FIN_VIDEO, INTRO_VIDEO]) {
+  for (const m of [FIN_VIDEO, INTRO_VIDEO, CARRIER_VIDEO]) {
     fs.writeFileSync(path.join(VIDEOS, `${m.slug}.json`), JSON.stringify(m));
     mockState.durations[m.slug] = m.duration;
   }
@@ -327,6 +344,46 @@ describe("the French stemmer and the cue index", () => {
     const lib = engine.buildLibrary([FIN_VIDEO]);
     const found = engine.searchMoments(lib, "journal entry", { canOpen: () => true, canSeeVideo: () => true });
     expect(found.map((m) => m.at)).toEqual([5]);
+  });
+
+  describe("the tab of the page (HLP-06)", () => {
+    const HR = "/workspace/my-hr";
+    const line = (start, route, en) => ({ start, end: start + 1, chapter: 1, route, fr: `${en} (fr)`, en });
+    const film = (slug, cues) => manifest(slug, {
+      title: { fr: slug, en: slug }, audience: "all", routes: [HR], duration: 60,
+      chapters: [{ n: 1, title: { fr: "Un", en: "One" }, start: 0, end: 60 }], cues,
+    });
+    const reader = { canOpen: () => true, canSeeVideo: () => true };
+    // The first film only passes by; the second is about My HR.
+    const lib = engine.buildLibrary([
+      film("a-help", [line(1, "/help", "The guide."), line(2, "/help", "Its folders."), line(3, `${HR}?tab=leave`, "He is on Leave.")]),
+      film("b-my-hr", [
+        line(1, HR, "The overview."),
+        line(2, `${HR}?tab=attendance`, "Clocking."),
+        line(3, `${HR}?tab=leave`, "The balance."),
+        line(4, `${HR}?tab=leave&view=requests`, "His requests."),
+        line(5, `${HR}?tab=leave&view=requests`, "He asks."),
+        line(6, `${HR}?tab=pay`, "Payslips."),
+      ]),
+    ]);
+    const lines = (route, opts) => engine.momentsForRoute(lib, route, reader, opts).map((m) => m.line);
+
+    it("offers the lines of the tab in view, the film about the page first", () => {
+      expect(lines(`${HR}?tab=leave`)).toEqual(["The balance.", "His requests.", "He is on Leave."]);
+      expect(lines(`${HR}?tab=pay`)).toEqual(["Payslips."]);
+      expect(lines(`${HR}?tab=pay&field=net`, { lang: "fr" })).toEqual(["Payslips. (fr)"]);
+    });
+
+    it("puts a sub-tab's own lines first, however its address is written", () => {
+      expect(lines(`${HR}?tab=leave&view=requests`)[0]).toBe("His requests.");
+      expect(lines(`${HR}?tab=requests`)).toEqual(["His requests."]);
+    });
+
+    it("offers the lines that name no tab on the first tab, and on a tab no film shows", () => {
+      expect(lines(HR)).toEqual(["The overview."]);
+      expect(lines(`${HR}?tab=overview`)).toEqual(["The overview."]);
+      expect(lines(`${HR}?tab=trainings`)).toEqual(["The overview."]);
+    });
   });
 
   it("never returns a moment of a video the reader may not see, nor its screen when they cannot open it", () => {
@@ -530,6 +587,30 @@ describe("⌘K's Help group", () => {
     const moment = items.find((i) => i.url.startsWith("/help/videos/"));
     expect(moment).toMatchObject({ type: "help", url: "/help/videos/fin-1-journals?t=5", title: "Accounting · 00:05" });
     expect(items.findIndex((i) => i.url.startsWith("/help?"))).toBeLessThan(items.indexOf(moment));
+  });
+
+  it("shows a moment once, in both languages, when the word is the same in both", async () => {
+    mockState.published.add("lib-1-library");
+    const moments = (await palette("serge", "oceanline")).filter((i) => i.url.startsWith("/help/videos/"));
+    expect(moments).toEqual([expect.objectContaining({
+      url: "/help/videos/lib-1-library?t=5",
+      title: "The Library · 00:05",
+      title_fr: "La bibliothèque · 00:05",
+      sub: "Finding a paper · Here is Oceanline's bill of lading.",
+      sub_fr: "Retrouver un papier · Voici le connaissement de Oceanline.",
+    })]);
+  });
+
+  it("shows the reader's language whichever words found the moment", async () => {
+    for (const [term, at] of [["facturer", 14], ["bill a client", 14]]) {
+      const moment = (await palette("serge", term)).find((i) => i.url === `/help/videos/fin-1-journals?t=${at}`);
+      expect(moment).toMatchObject({
+        title: "Accounting · 00:14",
+        title_fr: "La comptabilité · 00:14",
+        sub: "Invoicing · To bill a client, open the invoices.",
+        sub_fr: "Facturer · Pour facturer un client, ouvrez les factures.",
+      });
+    }
   });
 
   it("never gives a role without Finance a Finance section or moment", async () => {

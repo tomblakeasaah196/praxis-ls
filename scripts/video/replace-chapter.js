@@ -11,7 +11,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { checkManifest } = require("../../packages/shared/guide/manifest");
+const { checkManifest, screenOf } = require("../../packages/shared/guide/manifest");
 const { vtt } = require("./manifest");
 
 const round = (s) => Math.round(s * 100) / 100;
@@ -37,9 +37,9 @@ function splice(old, n, part) {
       ...old.cues.filter((c) => c.chapter > n).map(moved),
     ],
   };
-  const spoken = new Set(manifest.cues.map((c) => c.route).filter(Boolean));
+  const spoken = new Set(manifest.cues.map((c) => c.route).filter(Boolean).map(screenOf));
   // A screen only the old chapter showed goes; one the scene itself declared stays.
-  const was = new Set(old.cues.map((c) => c.route).filter(Boolean));
+  const was = new Set(old.cues.map((c) => c.route).filter(Boolean).map(screenOf));
   manifest.routes = [...new Set([...old.routes.filter((r) => spoken.has(r) || !was.has(r)), ...spoken])];
   const problems = checkManifest(manifest);
   if (problems.length) throw new Error(`The manifest of ${old.slug} would be refused:\n- ${problems.join("\n- ")}`);

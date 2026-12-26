@@ -75,6 +75,17 @@ describe("checkManifest", () => {
     expect(m.checkManifest(h).join(" ")).toMatch(/no reader would ever see it/);
   });
 
+  it("lets a cue name its tab, and nothing else in a query; the routes stay plain screens", () => {
+    const g = good();
+    g.cues[1].route = "/?tab=leave&view=requests";
+    expect(m.checkManifest(g)).toEqual([]);
+    g.cues[1].route = "/?id=5";
+    expect(m.checkManifest(g).join(" ")).toMatch(/carries more than its tab/);
+    const h = good();
+    h.routes = ["/", "/?tab=leave"];
+    expect(m.checkManifest(h).join(" ")).toMatch(/is not a route/);
+  });
+
   it("checks routes against the registry when asked", () => {
     expect(m.checkManifest(good(), { routeExists: () => false }).join(" ")).toMatch(/not in the screen registry/);
     expect(m.checkManifest(good(), { routeExists: (r) => r === "/" })).toEqual([]);
@@ -133,5 +144,22 @@ describe("the committed manifests", () => {
     const { manifest, problems } = m.parseManifest(fs.readFileSync(path.join(dir, file), "utf8"), { routeExists: (r) => known.has(r) });
     expect(problems).toEqual([]);
     expect(`${manifest.slug}.json`).toBe(file);
+  });
+
+  it("name only tabs the app has: a tab renamed there would leave its lines behind", () => {
+    const tabs = new Set(registry.tabs.map((t) => t.value));
+    const unknown = files.flatMap((file) => JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")).cues
+      .flatMap((c) => [...new URLSearchParams((c.route || "").split("?")[1] || "").values()])
+      .filter((v) => !tabs.has(v)).map((v) => `${file}: ${v}`));
+    expect(unknown).toEqual([]);
+  });
+
+  it("offers leave on My HR, Leave", () => {
+    const engine = require("../../packages/shared/guide");
+    const library = engine.buildLibrary(files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))));
+    const found = engine.momentsForRoute(library, "/workspace/my-hr?tab=leave", { canOpen: () => true, canSeeVideo: () => true });
+    expect(found.length).toBeGreaterThan(0);
+    expect(found[0].slug).toBe("ws2-your-hr");
+    for (const f of found) expect(f.route).toMatch(/\?tab=leave/);
   });
 });
