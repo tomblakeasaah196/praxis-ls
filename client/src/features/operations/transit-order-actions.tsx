@@ -1,6 +1,10 @@
 /**
- * What can be done to a transit order, in the order it happens: approve, send
- * to the client, record their signature, record the declaration.
+ * What can be done to a transit order, in the order it happens: approve, sign,
+ * send to the client, record their signature, record the declaration.
+ *
+ * Approving it numbers it and puts the last approver's signature on it, so the
+ * person who sends it finds it ready. Sign is the next step only when nobody
+ * could sign as they approved: no approval chain, or a seal nobody gave them.
  *
  * One button at a time is the next step; everything else is in the menu. The
  * server says which moves the order's state allows (`allowed_transitions`), the
@@ -10,7 +14,7 @@
  * Three different acts carry a signature, and their names keep them apart:
  *   Record Client Signature  files the copy the client signed by hand
  *   Send to Client           can ask them to sign online, from the email
- *   Sign Electronically      puts OUR signature and seal on the document
+ *   Sign                     puts OUR signature and seal on the document
  */
 import * as React from "react";
 import { transitionActions } from "@praxis/shared";
@@ -71,12 +75,14 @@ export function OrderActions({
   // went out before can still be signed, or sent again.
   const over = Boolean(order.file_closed);
   const pending = draft && order.approval_state === "PENDING";
+  // Approved before approving gave the number (26/12/2026): it still asks for it.
   const approved = draft && !over && order.approval_state === "APPROVED";
+  const unsigned = Boolean(order.awaits_our_signature);
   const numbered = !draft && status !== "CANCELLED";
   const sent = Boolean(order.sent_at);
   const entityRef = `transit_order:${id}`;
 
-  const sendButton = can("create") && (approved || numbered) ? (
+  const sendButton = can("create") && numbered && !unsigned ? (
     <Button size="sm" disabled={approval.busy} onClick={() => setOpen("send")}>
       {tr("Send to Client")}
     </Button>
@@ -90,7 +96,17 @@ export function OrderActions({
       </Button>
     ) : null;
   } else if (approved) {
-    next = sendButton;
+    next = may("ISSUED") ? (
+      <Button size="sm" loading={approval.busy} onClick={() => void approval.onIssue()}>
+        {paperWord("TRANSIT_ORDER", "issueLabel")}
+      </Button>
+    ) : null;
+  } else if (unsigned) {
+    next = canSign("approve") ? (
+      <Button size="sm" onClick={() => setOpen("countersign")}>
+        {tr("Sign")}
+      </Button>
+    ) : null;
   } else if (draft) {
     next = can("create") && !over ? (
       <Button size="sm" loading={approval.busy} disabled={Boolean(order.issue_blockers?.length)} onClick={() => void approval.onSubmit()}>
@@ -117,9 +133,9 @@ export function OrderActions({
   }
 
   const items = [
-    approved && may("ISSUED") ? (
-      <DropdownItem key="issue" onSelect={() => void approval.onIssue()}>
-        {tr("Issue Without Sending")}
+    unsigned && may("SIGNED") ? (
+      <DropdownItem key="signed" onSelect={() => setOpen("signed")}>
+        {tr("Record Client Signature")}
       </DropdownItem>
     ) : null,
     numbered && maySend && (sent || status !== "ISSUED") ? (
@@ -127,14 +143,9 @@ export function OrderActions({
         {sent ? tr("Send Again") : tr("Send to Client")}
       </DropdownItem>
     ) : null,
-    numbered && canSign("approve") ? (
-      <DropdownItem key="countersign" onSelect={() => setOpen("countersign")}>
-        {tr("Sign Electronically")}
-      </DropdownItem>
-    ) : null,
-    status === "ISSUED" && canSign("create") ? (
+    status === "ISSUED" && !unsigned && canSign("create") ? (
       <DropdownItem key="request" onSelect={() => setOpen("request")}>
-        {tr("Ask Several People to Sign")}
+        {tr("Send for Signature")}
       </DropdownItem>
     ) : null,
   ].filter(Boolean);
@@ -202,7 +213,7 @@ export function OrderActions({
           onClose={close}
         />
       ) : null}
-      <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="TRANSIT_ORDER" onClose={close} onSaved={onChanged} />
+      <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="TRANSIT_ORDER" reasonCode="APPROVED_DISPATCH" onClose={close} onSaved={onChanged} />
       <SendForSignatureModal open={open === "request"} entityRef={entityRef} docType="TRANSIT_ORDER" onClose={close} onSent={onChanged} />
     </div>
   );

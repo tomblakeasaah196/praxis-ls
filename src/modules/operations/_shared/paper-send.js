@@ -22,6 +22,14 @@
  * TEST numbers, prints and records like LIVE and sends nothing; the answer says
  * `delivered: false`, never that it was delivered.
  *
+ * ── WE SIGN FIRST ───────────────────────────────────────────────────────────
+ *
+ * A paper that gives `signature` does not leave before our own signature is on
+ * it (owner decision, 26/12/2026): the client receives an order we already
+ * stand behind. Its approval puts it there; one that could not be signed then
+ * is signed on its page first. A company that does not sign in the app is not
+ * held up, and neither is a paper the client has already signed.
+ *
  * ── SIGNING ONLINE ──────────────────────────────────────────────────────────
  *
  * A transit order exists to come back signed, so its email can carry the button
@@ -74,8 +82,11 @@ async function externalSigningOn(client) {
  *   issue      (client, { id, actor }) numbers an approved draft, or refuses
  *   read       (client, id) => the paper as its page reads it
  *   data       (client, id) => `{ data }`, what its document prints
+ *   signature  paperSignature(), for a paper we sign before it leaves
+ *   unsigned   what the sender is told when we have not: a whole sentence, so
+ *              that it has a whole one in French
  */
-function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data }) {
+function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data, signature = null, unsigned = null }) {
   const ref = (id) => `${prefix}:${id}`;
   const noun = name.charAt(0).toUpperCase() + name.slice(1);
   const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
@@ -175,6 +186,9 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       if (held.status === "DRAFT") {
         await issue(client, { id, actor });
         held = await lock(client, id);
+      }
+      if (signature && held.status === "ISSUED" && (await signature.awaited(client, id))) {
+        throw new AppError("PAPER_NOT_SIGNED_BY_US", unsigned, 422);
       }
       if (!language) language = await template().documentLanguage(client, docType, await data(client, id), null);
       return {

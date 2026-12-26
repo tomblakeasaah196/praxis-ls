@@ -14,6 +14,8 @@ vi.mock("@/lib/api-client", async () => {
   return { ...actual, tenant: (...a: unknown[]) => tenant(...a) };
 });
 
+vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { email: "a@b.test" } }) }));
+
 import { ToastProvider } from "@/components/ui/toast";
 import { ApprovalsPage } from "./approvals";
 
@@ -159,6 +161,33 @@ describe("Approvals: deciding", () => {
       ),
     );
     expect(asked).toBe(1);
+  });
+
+  /**
+   * Approving a transit order signs it (owner, 26/12/2026): the server says so,
+   * the approver confirms it is them, and the same decision goes again.
+   */
+  it("asks who is signing when the approval signs the paper, and sends it once confirmed", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    tenant.mockImplementation(async (path: string, opts?: { body?: { proof?: unknown } }) => {
+      if (path.endsWith("/act")) {
+        sent.push(opts?.body);
+        if (!opts?.body?.proof) {
+          throw new ApiError("SIGNING_PROOF_REQUIRED", "Confirm", 428, { doc_type: "TRANSIT_ORDER", entity_ref: "transit_order:o1" } as never);
+        }
+        return { completed: true, approved: true, dispatch: { result: { signed: true } } };
+      }
+      return path.startsWith("/signatures/proof") ? { open: false } : ROWS;
+    });
+    view("/approvals");
+    await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
+    expect(await screen.findByRole("dialog", { name: "Confirm With Your Password" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Password"), "s3cret{Enter}");
+    expect(await screen.findByText("Approved and signed.")).toBeInTheDocument();
+    expect(sent).toEqual([{ action: "approve", note: undefined }, { action: "approve", note: undefined, proof: { password: "s3cret" } }]);
   });
 
   // Seen while filming Leave: the record still reads as waiting after a first
