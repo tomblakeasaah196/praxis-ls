@@ -335,9 +335,12 @@ export function TransitForm({
         })),
     };
     try {
+      const changes = transitOrderSaveBody(body, { isNew, numbered });
       const saved = isNew
         ? await api.createTransitOrder(body)
-        : await api.updateTransitOrder(row.transit_order_id, { ...transitOrderSaveBody(body, { isNew, numbered }), unlock_reason: unlock });
+        : unlock && row.status === "SIGNED"
+          ? await api.correctTransitOrder(row.transit_order_id, { ...changes, reason: unlock })
+          : await api.updateTransitOrder(row.transit_order_id, { ...changes, unlock_reason: unlock });
       onSaved(saved);
       onClose();
     } catch (err) {
@@ -368,7 +371,7 @@ export function TransitForm({
       >
         {unlock ? (
           <Callout tone="warn" title={tr("Nothing changes until you save your correction.")}>
-            {correctionEffect(Boolean(row?.sent_at || row?.out_for_signature || row?.client_refusal))}
+            {row ? correctionEffect(row) : null}
           </Callout>
         ) : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
