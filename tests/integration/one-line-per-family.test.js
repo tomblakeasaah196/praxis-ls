@@ -18,6 +18,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { boxes } = require("../helpers/printed-paper");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -63,11 +64,11 @@ d("one line per family, and the split is the ledger's", () => {
     return id;
   }
 
-  /** The cells of every table row of a printed page, and of the quotation's strip of totals, as a person reads them. */
+  /** The cells of every table row of a printed page, and its boxes (the totals are boxes), as a person reads them. */
   const words = (cell) => cell.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
   const rowsOf = (html) => [
     ...html.split("<tr").slice(1).map((r) => (r.split("</tr>")[0].match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(words)),
-    ...[...html.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => [words(m[1]), words(m[2])]),
+    ...boxes(html).map((b) => [b.label, b.value]),
   ];
   const figure = (text) => Number(String(text).replace(/[^\d,.-]/g, "").replace(",", "."));
 

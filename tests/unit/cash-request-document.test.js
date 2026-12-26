@@ -188,7 +188,7 @@ describe("the voucher shows the budget it draws on", () => {
   test("the owner's three lines, with what each leaves behind", () => {
     const html = voucher();
     // Said once over the figures, so a row holds figures only.
-    expect(html).toContain("Requested Expenses (XAF)");
+    expect(html).toContain("Requested Expenses, VAT Included (XAF)");
     // The first line's 150 000 is claimed in full against a 150 000 budget line.
     expect(cells(html, "Frais portuaires")).toEqual({ Requested: "150 000", Budget: "150 000", Claimed: "0", "Remaining After": "0" });
     expect(cells(html, "Droits de douane").Requested).toBe("2 500 000");

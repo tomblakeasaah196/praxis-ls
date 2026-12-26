@@ -11,7 +11,7 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/fina
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 const { LINE_RATE_SQL } = require("../../../shared/finance/line-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
-const { routeFrom, routeTo } = require("../../operations/_shared/file-route");
+const { routeFrom, routeTo, subjectInWords } = require("../../operations/_shared/file-route");
 const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
@@ -620,10 +620,9 @@ const SHIPMENT_COLUMNS = `d.ref AS file_ref, d.bl_mawb, ${routeFrom("d")} AS rou
  */
 async function shipmentOf(client, r) {
   if (!r.file_ref) return { file_ref: null };
-  const { subjectOf } = require("../../commercial/quotation/quotation.mail");
   const facts = await require("../../operations/_shared/file-facts").forDocument(client, { dossierId: r.dossier_id, what: "client paper" });
-  const said = (service) => subjectOf({ service, from: r.route_from, to: r.route_to });
-  const subject = { fr: said(r.service_name_fr || r.service_name_en), en: said(r.service_name_en || r.service_name_fr) };
+  const said = (service, language) => subjectInWords({ service, from: r.route_from, to: r.route_to }, language);
+  const subject = { fr: said(r.service_name_fr || r.service_name_en, "fr"), en: said(r.service_name_en || r.service_name_fr, "en") };
   return {
     file_ref: r.file_ref,
     subject: subject.en ? subject : null,
@@ -2134,7 +2133,7 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
   // A sample has no language of its own: it is read in the preview's.
   const example = data === tpl.sampleData;
   const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: example ? null : recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
-  if (example) data = sampleIn(data, cfg.language);
+  if (example) data = sampleIn(data, cfg.language, entity.legal_name);
   // G2, as `documentSheet` below: a TEST record is marked TEST SANDBOX when it prints,
   // so its preview is too.
   if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
@@ -2200,7 +2199,7 @@ async function documentSheet(client, { docType, entityId, recordId, origin = nul
   // artifact hash written from it, must be of the document as issued.
   const ent = (rec && rec.entity_id) || entityId;
   const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: rec ? recordLanguageFor(docType, data) : null, readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
-  if (!rec) data = sampleIn(data, cfg.language);
+  if (!rec) data = sampleIn(data, cfg.language, entity.legal_name);
   const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
   cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;

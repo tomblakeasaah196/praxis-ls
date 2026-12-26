@@ -31,7 +31,7 @@ const build = p.paper(L("Copie de la conversation", "Copy of the Conversation"),
 });
 
 const sampleData = {
-  client: samples.CLIENT.name, zone: "Africa/Douala",
+  client: samples.CLIENT.name, zone: "Douala time",
   messages: [{ when: "28/09/2026 11:00", author: samples.PERSON, about: "OPS-2026-0001", text: "Seal intact." }],
 };
 

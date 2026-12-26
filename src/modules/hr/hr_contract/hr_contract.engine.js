@@ -412,16 +412,29 @@ async function freeze(client, row) {
 
 /* ── the tenant's templates ─────────────────────────────────────────────── */
 
+/** What the invented people below do, and where, in the language of the wording. */
+const SAMPLE_JOB = {
+  en: {
+    job: "Quay Supervisor", intern: "Logistics Intern", department: "Operations", manager: "Operations Manager",
+    place: "the Company's head office in Douala", category: "Category 8, Grade A", before: "Category 7, Grade B",
+  },
+  fr: {
+    job: "Chef de quai", intern: "Stagiaire en logistique", department: "Opérations", manager: "Responsable des opérations",
+    place: "Douala, au siège de la Société", category: "Catégorie 8, échelon A", before: "Catégorie 7, échelon B",
+  },
+};
+const sampleTitle = (kind, lang) => (kind === "INTERNSHIP" ? SAMPLE_JOB[lang].intern : SAMPLE_JOB[lang].job);
+
 /**
  * The invented people a template is previewed with. Never a real employee:
  * the Configure page is seen by whoever may edit wording, who may not be
  * allowed to read anybody's salary.
  */
-function sampleEmployee(kind) {
+function sampleEmployee(kind, lang) {
   return {
     full_name: "Jean Mballa",
-    job_title: kind === "INTERNSHIP" ? "Logistics Intern" : "Quay Supervisor",
-    department: "Operations",
+    job_title: sampleTitle(kind, lang),
+    department: SAMPLE_JOB[lang].department,
     base_salary: kind === "INTERNSHIP" ? 75000 : 450000,
     salary_currency: "XAF",
     civility: "MR",
@@ -439,9 +452,9 @@ function sampleEmployee(kind) {
     residence_city: "Douala",
     cnps_number: "CM-0000000",
     staff_no: "EMP-001",
-    place_of_work: "the Company's head office in Douala",
+    place_of_work: SAMPLE_JOB[lang].place,
     probation_months: 3,
-    manager_job_title: "Operations Manager",
+    manager_job_title: SAMPLE_JOB[lang].manager,
     manager_name: "Paul Ekwalla",
   };
 }
@@ -477,13 +490,13 @@ function sampleRow(kind, lang, { clauses, acceptance }) {
     language: lang,
     status: "DRAFT",
     doc_number: null,
-    job_title: kind === "INTERNSHIP" ? "Logistics Intern" : "Quay Supervisor",
+    job_title: sampleTitle(kind, lang),
     gross_salary: kind === "INTERNSHIP" ? 75000 : kind === "AMENDMENT" ? 520000 : 450000,
     salary_currency: "XAF",
     effective_on: today(),
     end_on: fixed ? addMonthsIso(today(), 6) : null,
-    place_of_work: "the Company's head office in Douala",
-    professional_category: "Category 8, Grade A",
+    place_of_work: SAMPLE_JOB[lang].place,
+    professional_category: SAMPLE_JOB[lang].category,
     probation_months: kind === "EMPLOYMENT" || kind === "OFFER_LETTER" ? 3 : null,
     notice_days: 30,
     fields,
@@ -508,12 +521,12 @@ async function templatePreviewData(client, { kind, language, clauses, acceptance
   const row = sampleRow(kind, lang, { clauses: lib.clean(clauses) || null, acceptance });
   const ctx = {
     contract: row,
-    employee: sampleEmployee(kind),
+    employee: sampleEmployee(kind, lang),
     entity,
     representative,
     config: tenantDefaults,
     amended: kind === "AMENDMENT"
-      ? { doc_number: "CTR-2025-0042", effective_on: "2025-06-16", signed_on: "2025-06-10", job_title: "Quay Supervisor", gross_salary: 450000, place_of_work: row.place_of_work, professional_category: "Category 7, Grade B", notice_days: 30, end_on: null }
+      ? { doc_number: "CTR-2025-0042", effective_on: "2025-06-16", signed_on: "2025-06-10", job_title: SAMPLE_JOB[lang].job, gross_salary: 450000, place_of_work: row.place_of_work, professional_category: SAMPLE_JOB[lang].before, notice_days: 30, end_on: null }
       : null,
     entityId: entity.entity_id || null,
     today: today(),

@@ -6,10 +6,14 @@
  * client would get. Each template writes its sample in the language it came in;
  * here every one of those sentences has the other. A name, a figure or a
  * reference is the same in both and is left as it stands.
+ *
+ * An example that names the company in its text (an employer, an issuer) names the
+ * one whose letterhead it prints on, not the invented one of sample-records.js.
  */
 "use strict";
 
 const { DEFAULT_PAYMENT_NOTE, DEFAULT_DECLARATION_EU } = require("../../../../packages/shared/schemas/client-application");
+const { COMPANY } = require("./sample-records");
 
 /** [English, French] */
 const WORDS = [
@@ -146,12 +150,12 @@ const WORDS = [
 const FRENCH = new Map(WORDS);
 const ENGLISH = new Map(WORDS.map(([en, fr]) => [fr, en]));
 
-/** `sample` with each of its sentences in `language`, and the record itself in it when it names one. */
-function sampleIn(sample, language) {
+/** `sample` with each of its sentences in `language`, the record itself in it when it names one, and `company` as the company it names. */
+function sampleIn(sample, language, company = null) {
   const lang = language === "fr" ? "fr" : "en";
   const words = lang === "fr" ? FRENCH : ENGLISH;
   const say = (value) => {
-    if (typeof value === "string") return words.get(value) || value;
+    if (typeof value === "string") { const text = words.get(value) || value; return company ? text.split(COMPANY).join(company) : text; }
     if (Array.isArray(value)) return value.map(say);
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, say(inner)]));
     return value;

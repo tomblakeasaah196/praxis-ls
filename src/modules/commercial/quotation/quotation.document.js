@@ -17,7 +17,8 @@
 
 const repo = require("./quotation.repo");
 const rules = require("./quotation.rules");
-const { requested, subjectOf } = require("./quotation.mail");
+const { requested } = require("./quotation.mail");
+const { subjectInWords } = require("../../operations/_shared/file-route");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { rehearse } = require("../../../shared/db/tx");
 const { rateSaid } = require("../../../shared/finance/quotation-in-francs");
@@ -98,19 +99,20 @@ async function paymentDays(client, q) {
  * ignored: there is one document since the Full Proposal went.
  *
  * `subject` is what the sheet says it is for (E2E-70): the title, and with none
- * typed the service and the route the client asked for, as its email says.
+ * typed the service and the route the client asked for.
  *
  * `exchange` is the rate its invoice will use, on one in another currency
  * (E2E-74). Once fixed it is part of what the client signs (canonical.js).
  */
 async function extras(client, q, _variant = {}) {
+  const language = rules.languageOf(q);
   const [who, days, asked, exchange] = await Promise.all([
     contact(client, q), paymentDays(client, q), has(q.title) ? {} : requested(client, q.quote_request_id, q.language), rateSaid(client, q),
   ]);
   return {
     title: q.title || null,
-    subject: subjectOf({ title: q.title, ...asked }) || null,
-    record_language: rules.languageOf(q),
+    subject: subjectInWords({ title: q.title, ...asked }, String(language).toLowerCase()) || null,
+    record_language: language,
     version: q.version || 1,
     notes: q.notes || null,
     terms: q.terms || null,

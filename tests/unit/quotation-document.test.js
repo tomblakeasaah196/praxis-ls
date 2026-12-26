@@ -193,11 +193,14 @@ const size = (h) => Number([...h.matchAll(/--k:\s*([\d.]+)/g)].pop()[1]);
 describe("what it is for (E2E-70)", () => {
   test("its subject: the title, or the service and route it answers", () => {
     const { subjectOf } = require("../../src/modules/commercial/quotation/quotation.mail");
+    const { subjectInWords } = require("../../src/modules/operations/_shared/file-route");
     const asked = { service: "Air Freight Import", from: "Paris", to: "Douala" };
+    // An email draws the route, the paper says it.
     expect(subjectOf({ title: null, ...asked })).toBe("Air Freight Import, Paris → Douala");
-    expect(subjectOf({ title: "Machines for the plant", ...asked })).toBe("Machines for the plant");
-    const printed = build(seven("en", { title: null, subject: subjectOf(asked) }), "en");
-    expect(printed).toContain("Air Freight Import, Paris → Douala");
+    expect(subjectInWords({ title: null, ...asked }, "en")).toBe("Air Freight Import, Paris to Douala");
+    for (const say of [subjectOf, subjectInWords]) expect(say({ title: "Machines for the plant", ...asked })).toBe("Machines for the plant");
+    const printed = build(seven("en", { title: null, subject: subjectInWords(asked, "en") }), "en");
+    expect(printed).toContain("Air Freight Import, Paris to Douala");
     expect(build(seven("en", { title: null, subject: null }), "en")).not.toContain("Subject");
   });
 });

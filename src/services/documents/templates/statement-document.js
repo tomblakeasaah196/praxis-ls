@@ -17,6 +17,7 @@
 
 const { rounding } = require("@praxis/shared");
 const k = require("./kit");
+const { routeInWords } = require("../../../modules/operations/_shared/file-route");
 const s = require("./sheet");
 const p = require("./priced-document");
 const samples = require("./sample-records");
@@ -191,7 +192,7 @@ const percent = (v, cfg) => (has(v) ? rateText(v, cfg.language) : "");
 const fileSheet = p.paper(L("Synthèse du dossier d'opérations", "Operations File Summary"), (d, cfg) => {
   const f = d.dossier || {};
   const m = d.money || {};
-  const route = [f.pol || f.place_receipt, f.pod || f.place_delivery].filter(has).join(" → ");
+  const route = routeInWords(f.pol || f.place_receipt, f.pod || f.place_delivery, cfg.language);
   return [
     s.facts([
       [L("Client", "Client"), f.client_name, { span: 2 }],
@@ -352,7 +353,7 @@ const REPORTS = [
     dossier: { ref: "OPS-2026-0001", status: "IN_PROGRESS", client_name: samples.CLIENT.name, service_name_fr: "Fret maritime import", service_name_en: "Sea Freight Import", pol: "Shanghai", pod: "Kribi", eta: "2026-08-14", in_charge_name: samples.PERSON, milestone_total: 8, milestone_done: 3 },
     money: { service_ht: 1200000, disbursement_total: 407900, vat_total: 231000, billed_ttc: 1838900, planned_cost: 950000, actual_cost: 987900, dossier_margin: 620000, margin_percent: 38.56 },
   }],
-  ["cash_position", L("Position de trésorerie", "Cash Position"), "vault/report", cashPosition, { period: { to: "2026-07-31" }, accounts: [{ account_code: "5211", account_name: ACCOUNTS.bank, balance: 4200000 }, { account_code: "5521", account_name: ACCOUNTS.mobile, balance: 300000 }, { account_code: "5711", account_name: ACCOUNTS.cash, balance: 700000 }], total_cash: 5200000 }],
+  ["cash_position", L("Position de trésorerie", "Cash Position"), "vault/report", cashPosition, { period: { to: "2026-07-31" }, accounts: [{ account_code: "5211", account_name: ACCOUNTS.bank, balance: 4200000 }, { account_code: "5381", account_name: ACCOUNTS.mobile, balance: 300000 }, { account_code: "5711", account_name: ACCOUNTS.cash, balance: 700000 }], total_cash: 5200000 }],
   ["procurement_spend", L("Dépenses d'achat", "Procurement Spend"), "vault/report", spend, { period: MONTH, purchase_orders: { count: 4, total_ttc: 4100000 }, supplier_invoices: { count: 3, total_ttc: 3200000, wht_withheld: 70400 } }],
   ["dossier_margin_portfolio", L("Marges par dossier", "Margin by File"), "vault/report", margins, { period: { to: "2026-07-31" }, rows: [
     { ref: "OPS-2026-0001", status: "COMPLETED", billed_ttc: 1838900, billed_ht: 1607900, actual_cost: 987900, gross_margin: 620000, margin_percent: 38.56 },

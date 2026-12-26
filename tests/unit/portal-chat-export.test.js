@@ -76,7 +76,7 @@ it("prints on the company's letterhead, names the client and says whose clock it
   // A paper without a number is named by its title alone, in the viewer's tab too.
   expect(mockHtml).toContain("<title>Copy of the Conversation</title>");
   expect(box(mockHtml, "Client")).toBe("Acme Trading");
-  expect(box(mockHtml, "Times Shown In")).toBe("Europe/Paris");
+  expect(box(mockHtml, "Times Shown In")).toBe("Paris time");
   expect(mockHtml).toContain("28/09/2026 12:00 · marie@acme.cm");
   expect(text(mockHtml)).toMatch(/Taken from the client portal on \d\d\/\d\d\/\d{4} \d\d:\d\d/);
 });
@@ -86,5 +86,6 @@ it("is in the reader's language around the messages, which stay as they were wri
   const fr = text(mockHtml);
   for (const words of ["[Photo : seal.jpg]", "[Note vocale, 0:14]", "[Position : Warehouse B, 4.04721, 9.70456]", "Seal intact.", "Copie prise dans l'espace client le"]) expect(fr).toContain(words);
   expect(boxes(mockHtml).map((b) => b.label)).toEqual(["Client", "Messages", "Heures affichées en"]);
+  expect(box(mockHtml, "Heures affichées en")).toBe("Heure de Douala");
   expect(fr).not.toMatch(/Voice note|Location:|Copy of|Taken from/i);
 });

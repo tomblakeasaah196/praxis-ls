@@ -116,7 +116,7 @@ const SHIPMENT = {
 
 const invoiceSample = {
   number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", party: samples.CLIENT, party_address: samples.CLIENT_ADDRESS,
-  subject: L("Fret maritime import, Shanghai → Douala", "Sea Freight Import, Shanghai → Douala"), ...SHIPMENT,
+  subject: L("Fret maritime import, Shanghai vers Douala", "Sea Freight Import, Shanghai to Douala"), ...SHIPMENT,
   lines: LINES, totals: TOTALS, advance_received: 500000, amount_in_words: 1607900, currency: "XAF",
 };
 const creditNoteSample = {

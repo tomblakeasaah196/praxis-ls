@@ -88,7 +88,7 @@ const paymentSample = {
 };
 const advanceSample = {
   number: "AVC-2026-0007", date: "2026-07-27", amount: 500000, file_ref: "DOS-2026-0001", transport_ref: "EXMP1234567",
-  transport_ref_label: L("Connaissement (BL)", "Bill of Lading"), subject: L("Fret maritime import, Shanghai → Douala", "Sea Freight Import, Shanghai → Douala"),
+  transport_ref_label: L("Connaissement (BL)", "Bill of Lading"), subject: L("Fret maritime import, Shanghai vers Douala", "Sea Freight Import, Shanghai to Douala"),
   lines: [{ label: "Acompte", qty: 1, unit: 500000, amount: 500000 }], totals: { service_ht: 500000, vat_total: 0, total_ttc: 500000 }, ...party,
 };
 

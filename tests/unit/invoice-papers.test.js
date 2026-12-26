@@ -32,13 +32,13 @@ describe("who is billed, for what, and where to pay", () => {
   const FACTS = {
     party: { name: "Baobab Trading SARL", lines: ["NIU P0123456789A", "RCCM RC/DLA/2020/B/0001"] },
     party_address: { address: "12 rue des Palmiers, Douala", country: { fr: "Cameroun", en: "Cameroon" }, po_box: "1234" },
-    subject: { fr: "Fret maritime import, Shanghai → Douala", en: "Sea Freight Import, Shanghai → Douala" },
+    subject: { fr: "Fret maritime import, Shanghai vers Douala", en: "Sea Freight Import, Shanghai to Douala" },
     transport_ref: "EXLU1234567", transport_ref_label: { fr: "Connaissement (BL)", en: "Bill of Lading" },
   };
 
   test.each([
-    ["en", "Bill To", "12 rue des Palmiers, Douala, Cameroon · PO Box 1234", ["Subject", "Sea Freight Import, Shanghai → Douala"], ["Bill of Lading", "EXLU1234567"]],
-    ["fr", "Facturé à", "12 rue des Palmiers, Douala, Cameroun · BP 1234", ["Objet", "Fret maritime import, Shanghai → Douala"], ["Connaissement (BL)", "EXLU1234567"]],
+    ["en", "Bill To", "12 rue des Palmiers, Douala, Cameroon · PO Box 1234", ["Subject", "Sea Freight Import, Shanghai to Douala"], ["Bill of Lading", "EXLU1234567"]],
+    ["fr", "Facturé à", "12 rue des Palmiers, Douala, Cameroun · BP 1234", ["Objet", "Fret maritime import, Shanghai vers Douala"], ["Connaissement (BL)", "EXLU1234567"]],
   ])("the client's name, address and numbers, and the shipment (%s)", (language, heading, address, subject, transport) => {
     const html = page("FINAL_INVOICE", language, FACTS);
     expect(boxes(html).find((b) => b.label === heading)).toEqual({ label: heading, value: "Baobab Trading SARL", sub: `${address} NIU P0123456789A · RCCM RC/DLA/2020/B/0001` });

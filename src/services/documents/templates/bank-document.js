@@ -140,7 +140,7 @@ const cashCount = p.paper(COUNT, (d, cfg) => {
 /* ── what the Studio shows a company that has none yet ─────────────────────── */
 
 const bankReconciliationSample = {
-  number: "RAP-2026-0007", status: APPROVED, currency: "XAF", account: "Compte courant principal", account_code: "521101",
+  number: "RAP-2026-0007", status: APPROVED, currency: "XAF", account: "Compte courant principal", account_code: "5211",
   period_start: "2026-07-01", period_end: "2026-07-31", matched_count: 46,
   balances: {
     ledger_balance: 12480000, deposits_in_transit: 850000, outstanding_payments: 415000,
@@ -159,7 +159,7 @@ const bankReconciliationSample = {
 };
 
 const cashCountSample = {
-  number: "RAP-2026-0008", status: "ATTESTED", currency: "XAF", account: "Caisse principale", account_code: "571101",
+  number: "RAP-2026-0008", status: "ATTESTED", currency: "XAF", account: "Caisse principale", account_code: "5711",
   counted_on: "2026-07-31", attested_at: "2026-07-31",
   denominations: [{ note: 10000, qty: 14 }, { note: 5000, qty: 3 }, { note: 2000, qty: 6 }, { note: 500, qty: 5 }, { note: 100, qty: 8 }],
   counted_total: 170300, ledger_balance: 175300, difference: -5000, variance_reason: "Reçu de taxi du 30/07 à retrouver.",

@@ -228,6 +228,15 @@ describe("§6.9 criterion 9 — the rendered document carries it all", () => {
     }
   });
 
+  test("the example names, as its issuer, the company whose letterhead it stands on", () => {
+    const tpl = registry.get("SIGNATURE_CERTIFICATE");
+    const page = tpl.build(tpl.sampleData, { language: "en", show: {} }, { legal_name: "Tenant SARL", rccm: "RC/DLA/2020/B/0000" }).split("</head>")[1];
+    const issuer = page.slice(page.indexOf("7. Issuer"));
+    expect(issuer).toContain("Tenant SARL");
+    expect(issuer).toContain("RC/DLA/2020/B/0000");
+    expect(page).not.toContain("Exemple Logistique SARL");
+  });
+
   test("a moment whose day is not the same in UTC says that day too", () => {
     const print = (local, utc) => registry.get("SIGNATURE_CERTIFICATE").build({ completed_at: { local, utc }, document: { doc_type: "QUOTATION" } }, { language: "en", show: {} }, {});
     expect(print("12/03/2026 00:14:02 WAT", "2026-03-11 23:14:02 UTC")).toContain("WAT · 11/03/2026 23:14:02 UTC");

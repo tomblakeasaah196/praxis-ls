@@ -11,6 +11,7 @@
 
 const { TEMPLATES } = require("../../src/services/documents/templates/registry");
 const { sampleIn, WORDS } = require("../../src/services/documents/templates/sample-language");
+const { COMPANY } = require("../../src/services/documents/templates/sample-records");
 const kit = require("../../src/services/documents/templates/kit");
 const { text } = require("../helpers/printed-paper");
 
@@ -50,6 +51,16 @@ describe("a sample is read in one language", () => {
     expect(new Set(french).size).toBe(french.length);
     const used = new Set(TYPES.flatMap((type) => texts(TEMPLATES[type].sampleData).map(([, value]) => value)));
     expect(WORDS.filter(([en, fr]) => !used.has(en) && !used.has(fr)).map(([en]) => en)).toEqual([]);
+  });
+
+  test("an example that names the company names the one whose letterhead it prints on", () => {
+    const named = TYPES.filter((type) => JSON.stringify(TEMPLATES[type].sampleData).includes(COMPANY));
+    expect(named).toEqual(expect.arrayContaining(["EMPLOYMENT_CONTRACT", "SALARY_ADVANCE_AGREEMENT", "BANK_AUTHORISATION"]));
+    for (const type of named) {
+      const said = JSON.stringify(sampleIn(TEMPLATES[type].sampleData, "fr", "Société du Papier SA"));
+      expect(said).toContain("Société du Papier SA");
+      expect(said).not.toContain(COMPANY);
+    }
   });
 
   test("the sample itself is left as it was", () => {

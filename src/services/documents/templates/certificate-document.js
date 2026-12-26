@@ -59,9 +59,13 @@ const at = (label, stamp) => { const [when, zone] = moment(stamp); return [label
 const under = (...lines) => lines.filter(has).join("\n") || null;
 const hash = (label, value, span = 4) => [label, value, { mono: true, span }];
 
-const build = p.paper(L("Certificat de signature", "Certificate of Completion"), (d, cfg) => {
+/** Who issued it: the company the certificate names, else (an example) the one whose letterhead it prints on. */
+const issuedBy = (issuer, entity) => issuer || (entity && has(entity.legal_name) ? entity : null);
+
+const build = p.paper(L("Certificat de signature", "Certificate of Completion"), (d, cfg, entity) => {
   const say = (words, code) => (words[code] ? p.pick(words[code], cfg) : has(code) ? spoken(code) : null);
-  const { document: doc = {}, chain = {}, verification: check, issuer } = d;
+  const { document: doc = {}, chain = {}, verification: check } = d;
+  const issuer = issuedBy(d.issuer, entity);
   const several = (label, list, cells) => (list || []).map((one, i) => s.facts(cells(one), { label: i ? null : label }));
   const once = p.pick(L(
     "Ce certificat est produit une seule fois, puis archivé : un nouvel exemplaire serait un fichier différent.",
@@ -163,7 +167,6 @@ const sampleData = {
     { action: "document_signature.completed", at: time("11 09:14:02", "11/03/2026 10:14:02 WAT"), actor: null, request_id: "req-0002" },
   ],
   verification: { url: "https://example.com/v/A4B7K92MXQ1P", code: "A4B7-K92M-XQ1P" },
-  issuer: { legal_name: "Exemple Logistique SARL", rccm: "RC/DLA/2020/B/0000", niu: "M000000000000X", address: "12 rue de l'Exemple, Douala" },
 };
 
 /** Never a verification block, whoever asks for one: see the header. */

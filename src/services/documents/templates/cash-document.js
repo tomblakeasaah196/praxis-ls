@@ -85,7 +85,7 @@ function claims(d, ccy, cfg) {
   const table = s.table([
     { key: "label", label: L("Désignation", "Description") },
     { key: "qty", label: L("Qté", "Qty"), num: true },
-    { key: "unit", label: taxed ? L("P.U. HT", "Unit Price") : L("P.U. TTC", "Unit Price"), num: true },
+    { key: "unit", label: taxed ? L("P.U. HT", "Unit Price") : L("Prix unitaire", "Unit Price"), num: true },
     taxed ? { key: "vat", label: L("TVA", "VAT"), num: true } : null,
     { key: "claim", label: L("Demandé", "Requested"), num: true },
     drawn ? { key: "budget", label: L("Budget", "Budget"), num: true } : null,
@@ -102,7 +102,11 @@ function claims(d, ccy, cfg) {
       // Below zero is the figure an approver must refuse, so it is printed as it is.
       budget: fig(b.approved), committed: fig(b.committed), after: fig(b.after),
     };
-  }), { label: s.inCurrency(L("Dépenses demandées", "Requested Expenses"), p.unitOf(ccy, cfg)) });
+  }), {
+    // The VAT is either in a column of its own, or already in every figure.
+    label: s.inCurrency(taxed ? L("Dépenses demandées", "Requested Expenses")
+      : L("Dépenses demandées, TVA comprise", "Requested Expenses, VAT Included"), p.unitOf(ccy, cfg)),
+  });
   return { table, taxed, owed: rows.some((l) => l.justification_required) };
 }
 

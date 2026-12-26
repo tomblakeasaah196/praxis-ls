@@ -265,8 +265,8 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
         const q = await draft(lead, { quote_request_id: request, ...extra });
         return (await template.loadRecord(c, "QUOTATION", q.quotation_id)).data.subject;
       };
-      expect(await subject({ language: "EN" })).toBe(`${service.en}, Paris → Douala`);
-      expect(await subject({ language: "FR" })).toBe(`${service.fr}, Paris → Douala`);
+      expect(await subject({ language: "EN" })).toBe(`${service.en}, Paris to Douala`);
+      expect(await subject({ language: "FR" })).toBe(`${service.fr}, Paris vers Douala`);
       expect(await subject({ title: "Machines for the plant" })).toBe("Machines for the plant");
     });
 

@@ -567,6 +567,21 @@ describe("the page it prints on", () => {
   });
 });
 
+describe("the example a wording is previewed with", () => {
+  /** A company with nothing entered yet: every fact printed is the example's own. */
+  const nobody = { query: async () => ({ rows: [] }) };
+  const said = async (kind, language) => {
+    const s = lib.seed(kind, language, null);
+    const { data } = await engine.templatePreviewData(nobody, { kind, language, clauses: s.clauses, acceptance: s.acceptance });
+    return paper.text(template.build(data, { ...kit.defaults(), language }, { legal_name: "Exemple Logistique SARL" }));
+  };
+
+  it.each(lib.DRAFTABLE)("%s: in the language of the wording, never half in the other", async (kind) => {
+    expect(await said(kind, "fr")).not.toMatch(/Supervisor|Intern\b|Operations|head office|Category|Grade/);
+    expect(await said(kind, "en")).not.toMatch(/Chef de quai|Stagiaire|Responsable|siège|Catégorie|échelon/);
+  });
+});
+
 describe("company facts per entity (EMP-02, EMP-03)", () => {
   it("names where a missing company fact is entered", () => {
     const row = rowOf("EMPLOYMENT", "en");

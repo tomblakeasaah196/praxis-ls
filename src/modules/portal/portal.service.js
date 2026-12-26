@@ -18,6 +18,7 @@ const { isGrantUsable, INVITE_DEFAULTS_KEY, normalizeInviteDefaults, resolveClie
 const vault = require("../vault/document_vault/document_vault.service");
 const pdf = require("../../services/pdf.service");
 const kit = require("../../services/documents/templates/kit");
+const { zoneWords } = require("../../shared/date/zone-words");
 const conversationCopy = require("../../services/documents/templates/conversation-copy");
 const quoteRequest = require("../sales/quote_request/quote_request.service");
 const quoteRequestRepo = require("../sales/quote_request/quote_request.repo");
@@ -219,7 +220,7 @@ async function exportClientChat(client, { clientId, language = null }) {
   const fr = cfg.language === "fr";
   const html = conversationCopy.build({
     client: who && who.name,
-    zone,
+    zone: zoneWords(zone, cfg.language),
     taken: fr ? `Copie prise dans l'espace client le ${stamp(new Date(), zone)}` : `Taken from the client portal on ${stamp(new Date(), zone)}`,
     none: fr ? "Aucun message." : "No messages.",
     messages: messages.map((m) => ({
