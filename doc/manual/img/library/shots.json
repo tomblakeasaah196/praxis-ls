@@ -8,7 +8,7 @@
   },
   "lib-delete": {
     "spec": "15ef89952b9798d3",
-    "source": "a924c6e7f71ee8f1",
+    "source": "a44524a761be32ba",
     "devices": [
       "desktop"
     ]
@@ -44,7 +44,7 @@
   },
   "lib-trash": {
     "spec": "28c267edd0334ecb",
-    "source": "a924c6e7f71ee8f1",
+    "source": "a44524a761be32ba",
     "devices": [
       "desktop",
       "phone"
@@ -52,7 +52,7 @@
   },
   "lib-trash-accountant": {
     "spec": "5223065c7f074835",
-    "source": "a924c6e7f71ee8f1",
+    "source": "a44524a761be32ba",
     "devices": [
       "desktop"
     ]
