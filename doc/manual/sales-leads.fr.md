@@ -386,11 +386,19 @@ Une nouvelle version garde les prix saisis pour ses familles. **Import From Cost
 chiffrage ») les garde pour les familles présentes dans le chiffrage, et nomme ceux qu'il efface avant l'import.
 Changer la **Currency** (« Devise ») ne convertit rien : chaque montant reste tel que vous l'avez saisi.
 
+Dans une autre devise que le franc, une ligne sous les totaux dit ce que vaut une unité en francs aujourd'hui. Le
+taux est fixé quand vous envoyez le devis : il s'imprime sous le total, et la facture, établie en francs, l'utilise.
+
 Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
 devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
 affiche 0 : il est facturé au montant que vous payez, TVA du fournisseur comprise. Une famille qui réunit vos
 honoraires et des sommes payées pour le client reste une seule ligne. Le total montre ensuite vos prestations,
 leur TVA et ce que vous payez pour le client, chacun sur sa ligne. La facture s'imprime de la même façon.
+
+Pour vendre une prestation sans TVA, choisissez **No VAT** (« Sans TVA ») dans ses **Details** (« Détails »), puis
+écrivez le **Reason for No VAT** (« Motif de l'absence de TVA ») sous la ligne, en 10 caractères au moins.
+L'approbateur du devis le lit. Il n'est pas imprimé pour le client. Aucun motif n'est demandé quand le frais lui-même
+se vend à 0 %, ni quand votre société ne facture pas de TVA.
 
 Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
@@ -409,7 +417,8 @@ Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quot
 1. Appuyez sur **Send for Approval** (« Envoyer pour approbation »), puis confirmez. Le devis indique
    **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé. S'il est vendu à son coût ou
    en dessous, écrivez d'abord pourquoi : l'approbateur lit votre raison sur le devis et dans l'e-mail.
-   Changer les lignes efface la raison.
+   Changer les lignes efface la raison. Une prestation sans TVA dit aussi pourquoi d'abord : la ligne qui ne
+   le dit pas vous est montrée.
 2. Pour le modifier pendant l'attente, appuyez sur **Withdraw** (« Retirer »). Il se déverrouille ;
    renvoyez-le pour approbation quand il est prêt.
 3. Une fois approuvé, il indique **Approved** (« Approuvé ») et **Send** (« Envoyer ») apparaît. S'il n'est
@@ -444,6 +453,8 @@ En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 | This quotation is waiting for approval. Withdraw it from approval to change it. | Il est verrouillé pendant l'attente. | Appuyez sur **Withdraw**, modifiez-le, puis renvoyez-le. |
 | Add at least one line before sending this quotation for approval | La feuille de calcul est vide. | Ajoutez une ligne ou importez un chiffrage. |
 | Choose the client or the prospect this quotation is for | Personne n'est désigné sur le devis. | Choisissez la société sous **Details** (« Détails »). |
+| At least 10 characters. | Une prestation est sans TVA, et le motif sous sa ligne manque ou est trop court. | Écrivez pourquoi, ou choisissez sa TVA dans **Details**. |
+| There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | La facture est établie en francs : il faut donc le taux le jour où le devis part. | Ajoutez le taux dans [Currencies](/master/currencies) (« Devises »). |
 | These services have different VAT. Type a price on each. | Un seul prix ne peut pas porter deux taux de TVA. | Ouvrez la famille et saisissez un **Unit Price** sur chaque prestation. |
 | This price does not cover what we pay for the client in this family. | Le prix saisi pour la famille est trop bas. | Saisissez un prix supérieur à ce que vous payez pour le client. |
 | Everything here is paid for the client, so it is billed at what it costs. | La famille n'a aucune prestation à laquelle donner un prix. | Pour changer ce qui est facturé, changez le coût de ses lignes. |

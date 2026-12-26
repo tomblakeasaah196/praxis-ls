@@ -470,6 +470,7 @@ La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documen
 **Financial** (« Financier »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
 **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») et **Supplier Terms** (« Conditions fournisseur »).
+Appuyez sur un chiffre pour voir les factures ou les bons de commande qui le composent, chacun dans sa devise.
 
 [Vidéo : Suppliers et le compte bancaire d'un fournisseur](video:mdp1-clients-and-suppliers@09:06)
 
