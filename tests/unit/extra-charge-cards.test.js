@@ -12,7 +12,7 @@ const path = require("path");
 const { extraCharge } = require("@praxis/shared");
 const rules = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.rules");
 
-const SQL = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15850_extra_charge_rate_cards.sql"), "utf8");
+const SQL = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15870_extra_charge_rate_cards.sql"), "utf8");
 
 /** `('CODE', DATE '…', … $card$ {json} $card$` → { CODE: json } */
 const CARDS = {};

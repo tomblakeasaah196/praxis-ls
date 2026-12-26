@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Extra charges on a sea import (15850), against a real Postgres.
+ * Extra charges on a sea import (15870), against a real Postgres.
  *
  * The counting is checked in tests/unit/extra-charge-cards.test.js. What only a
  * database can say is checked here: which card a line, a port and a day are priced
@@ -30,7 +30,7 @@ let pool;
 let c;
 const one = async (sql, params) => (await c.query(sql, params)).rows[0];
 
-d("extra charges on a sea import (15850)", () => {
+d("extra charges on a sea import (15870)", () => {
   const line = {};
   const port = {};
   const box = {};

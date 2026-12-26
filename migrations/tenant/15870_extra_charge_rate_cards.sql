@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 15850 rate cards for the extra charges of a sea import.
+-- TENANT DB: 15870 rate cards for the extra charges of a sea import.
 --
 -- ── DEPENDENCIES ───────────────────────────────────────────────────────────
 -- 0634   rate_provider (the company's own list of shipping lines)
@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS extra_charge_zone (
 );
 
 COMMENT ON TABLE extra_charge_zone IS
-  'Where an imported container is going, as the shipping lines group it for one country of discharge (15850). Free days are given per zone.';
+  'Where an imported container is going, as the shipping lines group it for one country of discharge (15870). Free days are given per zone.';
 
 CREATE TABLE IF NOT EXISTS extra_charge_tariff (
   extra_charge_tariff_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS extra_charge_tariff (
 );
 
 COMMENT ON TABLE extra_charge_tariff IS
-  'One version of a shipping line''s or a port''s extra charge prices (15850). Never edited: a change is a new row. The one in force on a day is the last effective_from, then the last created_at.';
+  'One version of a shipping line''s or a port''s extra charge prices (15870). Never edited: a change is a new row. The one in force on a day is the last effective_from, then the last created_at.';
 COMMENT ON COLUMN extra_charge_tariff.is_fallback IS
   'Used, and marked Estimate, for a line or a port of this country that has no card of its own.';
 
