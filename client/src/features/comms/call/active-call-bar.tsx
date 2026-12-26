@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import type { CallScreen } from "@/lib/smartcomm-api";
 import type { Phase } from "./call-session";
-import { callGround } from "./call-stage";
+import { callGround } from "./call-ground";
 import { PeerMutedLine } from "./call-parts";
 import { fmtClock } from "./call-time";
 

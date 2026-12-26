@@ -18,7 +18,8 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, ExpandIcon, MinimizeIcon } from "@/components/ui/icons";
 import type { CallScreen } from "@/lib/smartcomm-api";
-import { CallKey, CallStage, callGround, type Person } from "./call-stage";
+import { callGround } from "./call-ground";
+import { CallKey, CallStage, type Person } from "./call-stage";
 import { RecordingNotice } from "./call-parts";
 
 type Props = {

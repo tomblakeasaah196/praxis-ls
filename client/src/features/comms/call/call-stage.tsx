@@ -31,9 +31,6 @@ import { SILENT, type VoiceStep, type Voices } from "./call-voice";
 export type StageState = "ringing" | "live" | "broken";
 export type Person = { name: string; photo?: string | null };
 
-/** The surface each design is drawn on. Solid in both, in either theme. */
-export const callGround = (design: CallScreen) => (design === "route" ? "call-ground bg-background" : "bg-card");
-
 const VOICE_RING: Record<VoiceStep, string> = {
   0: "scale-100 opacity-0",
   1: "scale-[1.07] opacity-60",

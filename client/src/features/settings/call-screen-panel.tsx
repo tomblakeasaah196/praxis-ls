@@ -20,7 +20,8 @@ import { useAuth } from "@/app/auth/auth-context";
 import { Panel } from "@/components/ui/panel";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { CallStage, callGround } from "@/features/comms/call/call-stage";
+import { callGround } from "@/features/comms/call/call-ground";
+import { CallStage } from "@/features/comms/call/call-stage";
 
 export function CallScreenPanel({ design, locked, onSaved }: {
   /** Null while it is not known: neither option is then shown as the one in use. */
