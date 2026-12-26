@@ -626,7 +626,11 @@ export function QuoteWizard({
           {STEPS[stepIndex].label}
         </h3>
         <p className="mx-auto mt-2 max-w-measure text-muted-foreground">
-          {stepKey === "terms" ? t("site.quoteSteps.stepHintTerms") : t(`site.quote.stepHint_${stepKey}`)}
+          {stepKey === "terms"
+            ? t("site.quoteSteps.stepHintTerms")
+            : stepKey === "route" && warehousing
+              ? t("site.quoteSteps.stepHintStorage")
+              : t(`site.quote.stepHint_${stepKey}`)}
         </p>
       </div>
 
