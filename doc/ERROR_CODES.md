@@ -1027,6 +1027,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPLIT_MISMATCH` | — | — |
 | `STAGE_DONE` | — | — |
 | `STAGE_HOLDS_PROMISE` | — | — |
+| `STAGE_NOT_SHOWN` | — | — |
 | `START_DATE_REQUIRED` | 422 | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
 | `STEPUP_REQUIRED` | 403 | — |

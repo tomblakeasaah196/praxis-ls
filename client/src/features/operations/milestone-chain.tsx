@@ -1,22 +1,13 @@
 /**
- * A dossier's milestone chain — the operational view of one file.
+ * The milestones of one file: what is done, what is next, and when.
  *
- * WHAT THE OLD VERSION SHOWED: a label, one date and a status pill. The engine
- * behind it now distinguishes the date the client was COMMITTED to from the
- * date we actually FORECAST, tracks health against the commitment, records who
- * a slip is attributed to, and says when a promised date was missed.
- * None of that was visible, so the one question this screen exists to answer —
- * "is this file going to be late, and whose fault is it" — could not be.
+ * ONE LINE A STAGE (owner, 25/12/2026: "very less complexed"). A stage says its
+ * name, its share of the time and one date in one word, Done, Estimated, Promised
+ * or Late, with the two buttons used every day. The rest is behind its menu.
  *
- * TWO DATES, NOT THREE. The commitment leads because it is what was promised;
- * the forecast appears beside it ONLY when the two disagree, with the gap
- * spelled out ("4 days later"). Baseline is deliberately absent — it is the
- * yardstick for variance analytics, not something an ops user acts on, and a
- * third date on every row would bury the two that matter.
- *
- * THE BANNERS ARE THE POINT. A chain whose anchor has not landed is provisional
- * and says so; one whose promised date has passed says that at the top rather than
- * leaving someone to infer it from a row halfway down.
+ * WHAT IS LATE IS SAID ONCE, above the list, with by how much. The stages waiting
+ * behind it carry no mark of their own: fourteen orange rows hid the one that
+ * mattered.
  *
  * A REFUSAL IS READ WHERE THE BUTTON IS. It used to be drawn under the last of
  * twenty stages, where nobody who pressed the button on the third one saw it.
@@ -24,30 +15,32 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { PlusIcon } from "@/components/ui/icons";
-import { InfoHint } from "@/components/ui/info-hint";
+import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
+import { CheckIcon } from "@/components/ui/icons";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { Tooltip } from "@/components/ui/tooltip";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { cn } from "@/lib/cn";
-import { dateFmt } from "@/lib/format";
-import { localName, tr, trc, tv } from "@/lib/i18n";
+import { dateFmt, num } from "@/lib/format";
+import { localName, tr, tv } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
-import { CompleteDialog, InsertStageDialog, PublicDetailsDialog, ReopenDialog } from "./milestone-dialogs";
+import { CompleteDialog, NoteDialog, PublicDetailsDialog, ReopenDialog, TakeOffDialog } from "./milestone-dialogs";
 import { MilestoneDocumentDialog } from "./milestone-document";
-import { advanceLabel, dayGap, dueLine, forecastLine, healthLabel, proofName, stageName, workingTime } from "./milestone-words";
+import { AddStageDialog, EditStageDialog } from "./milestone-stage-form";
+import { advanceLabel, lateDays, neighbours, proofName, stageName, whenLine, workingTime } from "./milestone-words";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
 import { useStageQuestions } from "./stage-questions-data";
 
 type Milestone = api.MilestoneInstance;
 /** The window open on a stage. */
-type Open = { window: "reopen" | "public" | "insert" | "document" | "complete"; milestone: Milestone };
+type Window = "reopen" | "public" | "note" | "edit" | "before" | "after" | "off" | "document" | "complete";
+type Open = { window: Window; milestone: Milestone };
 
 /** `at` when it is the whole chain that was asked for, not one stage. */
 const WHOLE_CHAIN = "all";
@@ -66,7 +59,7 @@ export function MilestoneChain({
   onChanged,
 }: {
   dossierId: string;
-  /** The file's client — with it, each stage shows the client's questions (1.7). */
+  /** The file's client: with it, each stage shows the client's questions (1.7). */
   clientId?: string | null;
   compact?: boolean;
   /** The file is completed or cancelled: what was not done stays not done, and
@@ -75,11 +68,11 @@ export function MilestoneChain({
   /** The chain moved: the file around it shows its step and its progress. */
   onChanged?: () => void;
 }) {
-  // Every change to a file's chain (advance, reopen, re-forecast, public
-  // details, a stage inserted) is MOD-31 `edit` on /milestones.
+  // Every change to a file's chain is MOD-31 `edit` on /milestones.
   const mayChange = useCan("MOD-31")("edit") && !compact;
   const mayEdit = mayChange && !closed;
   const chain = useResource(() => api.milestonesByDossier(dossierId), [dossierId]);
+  const off = useResource(() => api.stagesTakenOff(dossierId), [dossierId]);
   // The client's questions per stage (tenant review 29 Sep 2026, item 1.7).
   const questions = useStageQuestions(compact ? null : clientId, dossierId);
   const owners = useMilestoneOwners();
@@ -88,15 +81,16 @@ export function MilestoneChain({
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const [busyAt, setBusyAt] = React.useState<string | null>(null);
   const [refusal, setRefusal] = React.useState<{ at: string; message: string } | null>(null);
-  // The committed-date strip re-reads whenever the chain does: an advance or a
-  // re-forecast can move the forecast it shows.
+  // The delivery line re-reads whenever the chain does.
   const [reloadKey, setReloadKey] = React.useState(0);
   const { reload: reloadChain } = chain;
+  const { reload: reloadOff } = off;
   const reload = React.useCallback(() => {
     reloadChain();
+    reloadOff();
     setReloadKey((k) => k + 1);
     onChanged?.();
-  }, [reloadChain, onChanged]);
+  }, [reloadChain, reloadOff, onChanged]);
 
   async function run(at: string, act: () => Promise<unknown>) {
     setBusyAt(at);
@@ -122,7 +116,7 @@ export function MilestoneChain({
     else void run(m.milestone_instance_id, () => api.advanceMilestone(m.milestone_instance_id, { to }));
   }
 
-  if (chain.loading) return <SkeletonTable rows={5} cols={4} />;
+  if (chain.loading && !chain.data) return <SkeletonTable rows={5} cols={4} />;
   if (chain.error) return <ErrorState message={chain.error} />;
 
   const rows = chain.data || [];
@@ -135,22 +129,15 @@ export function MilestoneChain({
     );
   }
 
-  const missed = closed ? undefined : rows.find((r) => r.health === "BREACH_FORECAST");
-  const anchor = closed ? undefined : rows.find((r) => r.is_anchor);
-  const provisional = !!anchor && anchor.status !== "DONE";
   const done = rows.filter((r) => r.status === "DONE").length;
-  // What every orange stage below is waiting for: its own day passed, or it is
-  // blocked and its day passed.
-  const holding =
-    !closed && rows.some((r) => r.health === "AT_RISK")
-      ? rows.find((r) => r.health === "DELAYED") ?? rows.find((r) => r.health === "BLOCKED")
-      : undefined;
+  const missed = closed ? undefined : rows.find((r) => r.health === "BREACH_FORECAST");
+  const late = closed ? [] : rows.filter((r) => r.health === "DELAYED");
+  const gone = off.data || [];
+  const close = () => setOpen(null);
 
   return (
     <div className="space-y-3">
-      {!compact && (
-        <CommittedDate dossierId={dossierId} canEdit={mayEdit} onChanged={reloadChain} reloadKey={reloadKey} />
-      )}
+      {!compact && <CommittedDate dossierId={dossierId} canEdit={mayEdit} onChanged={reloadChain} reloadKey={reloadKey} />}
       {missed && (
         <Callout tone="bad" title={tr("The promised date has passed")}>
           {tv("{{stage}} was promised for {{date}} and is now expected on {{expected}}. The promise has not moved: Change Date records a new one.", {
@@ -160,35 +147,23 @@ export function MilestoneChain({
           })}
         </Callout>
       )}
-      {holding && (
-        <Callout tone="warn" title={tv("{{stage}} is late", { stage: stageName(holding) })}>
-          {tr("The milestones after it are at risk until it is done.")}
-        </Callout>
-      )}
-      {anchor && provisional && !missed && (
-        <Callout tone="info" title={tr("These dates are estimates")}>
-          {tv("They count from {{stage}}, which has not happened yet. Once it does, the rest of the chain is forecast again from its real date.", {
-            stage: stageName(anchor),
-          })}
-        </Callout>
-      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="micro">{tv("{{done}} of {{total}} stages complete", { done, total: rows.length })}</span>
+      <div className="flex items-center justify-between gap-2">
+        <p className="micro">
+          {tv("{{done}} of {{total}} stages complete", { done, total: rows.length })}
+          {late.map((m) => (
+            <span key={m.milestone_instance_id} className="text-[rgb(var(--bad))]">
+              {" · "}
+              {lateLine(m)}
+            </span>
+          ))}
+        </p>
         {mayEdit && (
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void run(WHOLE_CHAIN, () => api.recalculateMilestones(dossierId))}
-              loading={busyAt === WHOLE_CHAIN}
-            >
-              {tr("Re-forecast")}
-            </Button>
-            <InfoHint label={tr("About Re-forecast")}>
-              {tr("Works out the expected date of every open stage again, from the last stage completed. It never moves the date promised to the client: Change Date does that.")}
-            </InfoHint>
-          </div>
+          <MoreMenu label={tr("All the Stages")} disabled={busyAt === WHOLE_CHAIN}>
+            <DropdownItem onSelect={() => void run(WHOLE_CHAIN, () => api.recalculateMilestones(dossierId))}>
+              {tr("Work Out the Dates Again")}
+            </DropdownItem>
+          </MoreMenu>
         )}
       </div>
       {refusal?.at === WHOLE_CHAIN && <ErrorState message={refusal.message} />}
@@ -197,97 +172,78 @@ export function MilestoneChain({
         {rows.map((m) => {
           const id = m.milestone_instance_id;
           const name = stageName(m);
-          const committed = m.planned_due || m.due_date;
           const undone = m.status !== "DONE";
-          const slip = closed && undone ? 0 : dayGap(committed, m.forecast_due);
           const wanted = wantedDocument(m);
           const paper = m.document;
           const lacking = !undone && wanted && !paper;
-          const late = m.status === "DONE" && !!m.attributed_to && Number(m.variance_hours) > 0;
+          const overran = !undone && !!m.attributed_to && Number(m.variance_hours) > 0;
+          const when = whenLine(m, { closed });
           const facts = [
-            owners.label(m.owner_tier),
-            late && tv("{{time}} late, charged to {{owner}}", { time: workingTime(m.variance_hours), owner: owners.label(m.attributed_to) }),
+            overran && tv("{{time}} late, charged to {{owner}}", { time: workingTime(m.variance_hours), owner: owners.label(m.attributed_to) }),
             m.reopen_reason && tv("Reopened: {{reason}}", { reason: m.reopen_reason }),
             undone && !closed && wanted && !paper && tv("Document expected: {{document}}", { document: wanted }),
             undone && !closed && closesWithFile(m) && tr("Completed by itself when the file is completed"),
           ].filter(Boolean);
-          const shared = [m.public_location, m.public_stage_reference, m.public_progress_note].filter(Boolean);
+          const shared = [m.public_location, m.public_stage_reference].filter(Boolean);
+          const note = m.public_progress_note || m.team_note;
           return (
             <li key={id} className="rounded-md border border-border px-3 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1 basis-60">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm text-foreground">{name}</span>
-                    {m.status === "IN_PROGRESS" && !closed && <Pill tone="blue">{tr("In Progress")}</Pill>}
-                    {m.is_target_lock && <Pill tone="orange">{tr("SLA")}</Pill>}
-                    {m.is_anchor && <Pill tone="blue">{tr("Anchor")}</Pill>}
-                    {m.is_ad_hoc && <Pill tone="mute">{trc("Added", "stage")}</Pill>}
-                    {!m.is_client_visible && <Pill tone="mute">{tr("Internal")}</Pill>}
-                    {questions.enabled && (
-                      <StageQuestionsToggle
-                        count={questions.byStage.get(id)}
-                        open={openQuestions === id}
-                        onToggle={() => setOpenQuestions((cur) => (cur === id ? null : id))}
-                      />
-                    )}
-                  </div>
-                  <p className="micro">{facts.join(" · ")}</p>
-                  {paper && (
-                    <button
-                      type="button"
-                      className="micro block max-w-full truncate text-left text-primary-ink underline underline-offset-2"
-                      onClick={() => setPreview({ doc_id: paper.doc_id, title: paper.name || wanted || tr("Document"), filename: paper.name })}
-                    >
-                      {tv("Document: {{name}}", { name: paper.name || localName(paper.type_name_en, paper.type_name_fr) || wanted || "" })}
-                    </button>
-                  )}
-                  {lacking && (
-                    <p className="micro text-[rgb(var(--bad))]">
-                      {m.evidence_missing_reason
-                        ? tv("Done without its document, {{document}}: {{reason}}", { document: wanted, reason: m.evidence_missing_reason })
-                        : tv("Done without its document: {{document}}", { document: wanted })}
-                    </p>
-                  )}
-                  {shared.length > 0 && (
-                    <p className="micro mt-1">{tv("Public tracking: {{details}}", { details: shared.join(" · ") })}</p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <div className="sm:text-right">
-                    <div className="micro">{dueLine(m)}</div>
-                    {/* Only when it disagrees with the promise: the same date
-                        twice on every row is noise. */}
-                    {slip !== 0 && (
-                      <div className={cn("micro", slip > 0 && "text-[rgb(var(--bad))]")}>
-                        {forecastLine(m.forecast_due, slip, !undone)}
-                      </div>
-                    )}
-                  </div>
-                  {closed && undone ? (
-                    <Pill tone="mute">{tr("Not Done")}</Pill>
-                  ) : (
-                    // "On Plan" is a claim about a date: without one there is nothing to say.
-                    (committed || m.health !== "OK") && (
-                      <Pill tone={api.milestoneHealthTone(m.health || m.status)}>{healthLabel(m)}</Pill>
-                    )
-                  )}
-                  {lacking && mayChange && (
-                    <Button size="sm" variant="outline" onClick={() => setOpen({ window: "document", milestone: m })}>
-                      {tr("Add the Document")}
-                    </Button>
-                  )}
-                  {mayEdit && (
-                    <StageActions
-                      milestone={m}
-                      name={name}
-                      busy={busyAt === id}
-                      onAdvance={() => advance(m)}
-                      onOpen={(window) => setOpen({ window, milestone: m })}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-1.5">
+                  <StageMark status={closed && undone ? null : m.status} />
+                  <span className={cn("text-sm text-foreground", m.status === "IN_PROGRESS" && !closed && "font-medium")}>{name}</span>
+                  {!m.is_client_visible && <Pill tone="mute">{tr("Internal")}</Pill>}
+                  {questions.enabled && (
+                    <StageQuestionsToggle
+                      count={questions.byStage.get(id)}
+                      open={openQuestions === id}
+                      onToggle={() => setOpenQuestions((cur) => (cur === id ? null : id))}
                     />
                   )}
                 </div>
+                <span className="micro num w-10 shrink-0 text-right">{Number(m.weight) > 0 && tv("{{n}} %", { n: num(m.weight) })}</span>
+                <span className={cn("micro w-40 shrink-0", when.late && "text-[rgb(var(--bad))]")}>{when.text}</span>
+                {lacking && mayChange && (
+                  <Button size="sm" variant="outline" onClick={() => setOpen({ window: "document", milestone: m })}>
+                    {tr("Add the Document")}
+                  </Button>
+                )}
+                {mayEdit && (
+                  <StageActions
+                    milestone={m}
+                    name={name}
+                    place={neighbours(rows, m)}
+                    busy={busyAt === id}
+                    onAdvance={() => advance(m)}
+                    onMove={(afterId) => void run(id, () => api.moveStage(id, afterId))}
+                    onOpen={(window) => setOpen({ window, milestone: m })}
+                  />
+                )}
               </div>
+
+              {facts.length > 0 && <p className="micro">{facts.join(" · ")}</p>}
+              {paper && (
+                <button
+                  type="button"
+                  className="micro block max-w-full truncate text-left text-primary-ink underline underline-offset-2"
+                  onClick={() => setPreview({ doc_id: paper.doc_id, title: paper.name || wanted || tr("Document"), filename: paper.name })}
+                >
+                  {tv("Document: {{name}}", { name: paper.name || localName(paper.type_name_en, paper.type_name_fr) || wanted || "" })}
+                </button>
+              )}
+              {lacking && (
+                <p className="micro text-[rgb(var(--bad))]">
+                  {m.evidence_missing_reason
+                    ? tv("Done without its document, {{document}}: {{reason}}", { document: wanted, reason: m.evidence_missing_reason })
+                    : tv("Done without its document: {{document}}", { document: wanted })}
+                </p>
+              )}
+              {note && (
+                <p className="mt-1 whitespace-pre-line text-sm text-foreground">
+                  {note} {m.public_progress_note && <Pill tone="blue">{tr("The client sees this")}</Pill>}
+                </p>
+              )}
+              {shared.length > 0 && <p className="micro mt-1">{tv("Public tracking: {{details}}", { details: shared.join(" · ") })}</p>}
               {refusal?.at === id && (
                 <div className="mt-2">
                   <ErrorState message={refusal.message} />
@@ -307,78 +263,126 @@ export function MilestoneChain({
         })}
       </ol>
 
+      {gone.length > 0 && (
+        <section aria-label={tr("Taken Off This File")} className="space-y-1.5 border-t border-border pt-3">
+          <p className="micro">
+            {gone.length === 1 ? tr("1 stage taken off this file") : tv("{{n}} stages taken off this file", { n: num(gone.length) })}
+          </p>
+          <ul className="space-y-1.5">
+            {gone.map((g) => (
+              <li key={g.milestone_instance_id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="micro min-w-0 flex-1 basis-56">
+                  <span className="text-foreground">{stageName(g)}</span>
+                  {": "}
+                  {[g.reason, g.taken_off_by_name, dateFmt(g.taken_off_at)].filter(Boolean).join(" · ")}
+                </p>
+                {mayEdit && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={busyAt === g.milestone_instance_id}
+                    onClick={() => void run(g.milestone_instance_id, () => api.putStageBack(g.milestone_instance_id))}
+                  >
+                    {tr("Put Back")}
+                  </Button>
+                )}
+                {refusal?.at === g.milestone_instance_id && <ErrorState message={refusal.message} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
       {open?.window === "document" && (
-        <MilestoneDocumentDialog
-          milestone={open.milestone}
-          next={api.startsNext(rows, open.milestone)}
-          onClose={() => setOpen(null)}
-          onDone={reload}
-        />
+        <MilestoneDocumentDialog milestone={open.milestone} next={api.startsNext(rows, open.milestone)} onClose={close} onDone={reload} />
       )}
       {open?.window === "complete" && (
-        <CompleteDialog
-          milestone={open.milestone}
-          next={api.startsNext(rows, open.milestone)}
-          onClose={() => setOpen(null)}
-          onDone={reload}
-        />
+        <CompleteDialog milestone={open.milestone} next={api.startsNext(rows, open.milestone)} onClose={close} onDone={reload} />
       )}
-      {open?.window === "reopen" && (
-        <ReopenDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
-      )}
-      {open?.window === "public" && (
-        <PublicDetailsDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
-      )}
-      {open?.window === "insert" && (
-        <InsertStageDialog
-          dossierId={dossierId}
-          after={open.milestone}
-          chain={rows}
-          onClose={() => setOpen(null)}
-          onDone={reload}
-        />
+      {open?.window === "reopen" && <ReopenDialog milestone={open.milestone} onClose={close} onDone={reload} />}
+      {open?.window === "public" && <PublicDetailsDialog milestone={open.milestone} onClose={close} onDone={reload} />}
+      {open?.window === "note" && <NoteDialog milestone={open.milestone} onClose={close} onDone={reload} />}
+      {open?.window === "off" && <TakeOffDialog milestone={open.milestone} onClose={close} onDone={reload} />}
+      {open?.window === "edit" && <EditStageDialog milestone={open.milestone} chain={rows} onClose={close} onDone={reload} />}
+      {(open?.window === "before" || open?.window === "after") && (
+        <AddStageDialog dossierId={dossierId} beside={open.milestone} before={open.window === "before"} chain={rows} onClose={close} onDone={reload} />
       )}
     </div>
+  );
+}
+
+/** "Late: Duties paid, by 2 days". */
+function lateLine(m: Milestone) {
+  const n = lateDays(m);
+  const stage = stageName(m);
+  if (n < 1) return tv("Late: {{stage}}", { stage });
+  return n === 1 ? tv("Late: {{stage}}, by 1 day", { stage }) : tv("Late: {{stage}}, by {{n}} days", { stage, n: num(n) });
+}
+
+/** Done, under way, or still to come: read before the name, and said aloud. */
+function StageMark({ status }: { status: string | null }) {
+  const [label, look] =
+    status === "DONE"
+      ? [tr("Done"), "border-transparent bg-[rgb(var(--ok))] text-white"]
+      : status === "IN_PROGRESS"
+        ? [tr("In Progress"), "border-primary bg-primary/20"]
+        : status === "BLOCKED"
+          ? [tr("Blocked"), "border-[rgb(var(--bad))]"]
+          : [tr("To Do"), "border-border"];
+  return (
+    <span role="img" aria-label={label} title={label} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full border", look)}>
+      {status === "DONE" && <CheckIcon width={11} height={11} />}
+    </span>
   );
 }
 
 function StageActions({
   milestone: m,
   name,
+  place,
   busy,
   onAdvance,
+  onMove,
   onOpen,
 }: {
   milestone: Milestone;
   name: string;
+  place: ReturnType<typeof neighbours>;
   busy: boolean;
   onAdvance: () => void;
-  onOpen: (window: Open["window"]) => void;
+  /** Right after this stage, or first when null. */
+  onMove: (afterId: string | null) => void;
+  onOpen: (window: Window) => void;
 }) {
-  const addAfter = tv("Add a stage after {{stage}}", { stage: name });
+  const undone = m.status !== "DONE";
   return (
-    <div className="flex items-center gap-1">
+    <div className="ml-auto flex items-center gap-1">
       {api.nextMilestoneStatus(m.status) && !closesWithFile(m) && (
         <Button size="sm" variant="outline" loading={busy} onClick={onAdvance}>
           {advanceLabel(m.status)}
         </Button>
       )}
-      {m.status === "DONE" && (
-        <Button size="sm" variant="ghost" onClick={() => onOpen("reopen")}>
-          {tr("Reopen")}
-        </Button>
-      )}
-      {m.is_client_visible && (
-        <Button size="sm" variant="ghost" onClick={() => onOpen("public")}>
-          {tr("Public Details")}
-        </Button>
-      )}
-      <Tooltip content={addAfter}>
-        <Button size="icon" variant="ghost" className="h-9 w-9" icon={null} aria-label={addAfter} onClick={() => onOpen("insert")}>
-          <PlusIcon width={16} height={16} />
-        </Button>
-      </Tooltip>
+      <Button size="sm" variant="ghost" onClick={() => onOpen("note")}>
+        {tr("Note")}
+      </Button>
+      <MoreMenu label={tv("More for {{stage}}", { stage: name })} disabled={busy}>
+        {undone && <DropdownItem onSelect={() => onOpen("edit")}>{tr("Edit Name and Share")}</DropdownItem>}
+        {place.up !== undefined && <DropdownItem onSelect={() => onMove(place.up ?? null)}>{tr("Move Up")}</DropdownItem>}
+        {place.down !== undefined && <DropdownItem onSelect={() => onMove(place.down ?? null)}>{tr("Move Down")}</DropdownItem>}
+        <DropdownItem onSelect={() => onOpen("before")}>{tr("Add a Stage Before")}</DropdownItem>
+        <DropdownItem onSelect={() => onOpen("after")}>{tr("Add a Stage After")}</DropdownItem>
+        {m.is_client_visible && <DropdownItem onSelect={() => onOpen("public")}>{tr("Public Details")}</DropdownItem>}
+        {!undone && <DropdownItem onSelect={() => onOpen("reopen")}>{tr("Reopen")}</DropdownItem>}
+        {undone && !m.is_target_lock && (
+          <>
+            <DropdownSeparator />
+            <DropdownItem destructive onSelect={() => onOpen("off")}>
+              {tr("Take Off This File")}
+            </DropdownItem>
+          </>
+        )}
+      </MoreMenu>
     </div>
   );
 }

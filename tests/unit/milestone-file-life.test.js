@@ -14,9 +14,10 @@
  */
 
 const mockEmit = jest.fn();
+const mockAudit = jest.fn();
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: (...a) => mockEmit(...a),
-  audit: jest.fn(),
+  audit: (...a) => mockAudit(...a),
   resolveActorId: jest.fn(async (_c, id) => id || null),
 }));
 
@@ -472,6 +473,33 @@ describe("one file's own stages", () => {
     jest.setSystemTime(new Date("2027-01-05T16:00:00Z"));
     await service.editStage(client, { ...id("INSPECTION"), changes: { label: "Visite", weight: byCode("INSPECTION").weight } });
     expect(dates()).toEqual(before);
+  });
+});
+
+describe("the note of a stage", () => {
+  const said = () => mockAudit.mock.calls.map(([, a]) => a).filter((a) => a.action === "milestone.note_saved").at(-1);
+
+  beforeEach(() => openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z"));
+
+  it("is the team's, until somebody shows it to the client, and again once they take it back", async () => {
+    const seen = rows.find((r) => r.is_client_visible);
+    const id = seen.milestone_instance_id;
+    await service.saveNote(client, { instanceId: id, note: "  Terminal closed.  ", actor: { user_id: "u-1" } });
+    expect([seen.team_note, seen.public_progress_note]).toEqual(["Terminal closed.", null]);
+    await service.saveNote(client, { instanceId: id, note: "Terminal closed.", showToClient: true });
+    expect([seen.team_note, seen.public_progress_note]).toEqual([null, "Terminal closed."]);
+    expect(said()).toMatchObject({ before: { shown_to_client: false }, after: { note: "Terminal closed.", shown_to_client: true } });
+    await service.saveNote(client, { instanceId: id, note: "Terminal closed." });
+    expect([seen.team_note, seen.public_progress_note]).toEqual(["Terminal closed.", null]);
+    await service.saveNote(client, { instanceId: id, note: " " });
+    expect([seen.team_note, seen.public_progress_note]).toEqual([null, null]);
+  });
+
+  it("is not shown on a stage the client does not see", async () => {
+    const hidden = Object.assign(rows[0], { is_client_visible: false });
+    await expect(service.saveNote(client, { instanceId: hidden.milestone_instance_id, note: "Call again", showToClient: true }))
+      .rejects.toMatchObject({ code: "STAGE_NOT_SHOWN" });
+    expect(hidden.public_progress_note || null).toBeNull();
   });
 });
 

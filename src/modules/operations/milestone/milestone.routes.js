@@ -61,6 +61,8 @@ router.post("/:id/advance", requirePermission(MODULE, "edit"), validator.advance
 // The document a milestone was completed without, once it arrives. Its own route
 // because the milestone does not move, and it stays open on a closed file.
 router.put("/:id/document", requirePermission(MODULE, "edit"), validator.stageDocument, controller.addDocument);
+// The stage's one note, the team's unless it is shown to the client (15921).
+router.put("/:id/note", requirePermission(MODULE, "edit"), validator.stageNote, controller.saveNote);
 router.patch("/:id/public-details", requirePermission(MODULE, "edit"), validator.publicDetails, controller.updatePublicDetails);
 // Un-completing is not an ordinary transition (frozen DONE is what makes
 // variance measurable), so it has its own route, permission and reason.

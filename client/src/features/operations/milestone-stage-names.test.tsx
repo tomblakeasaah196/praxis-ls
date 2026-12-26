@@ -54,6 +54,7 @@ const COMMITMENT = {
   ref: "SLAS-2026-0007",
   committed_date: "2026-02-27",
   forecast_date: "2026-02-27",
+  is_promised: true,
   original_date: "2026-02-27",
   stage: {
     milestone_instance_id: "m-9",
@@ -92,6 +93,7 @@ function shell(ui: ReactElement, routes: Record<string, unknown>) {
 describe("the chain", () => {
   const routes = {
     "/milestones/dossier/d-1": CHAIN,
+    "/milestones/dossier/d-1/taken-off": [],
     "/milestones/dossier/d-1/commitment": COMMITMENT,
   };
 

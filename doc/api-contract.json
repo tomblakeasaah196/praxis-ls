@@ -14123,6 +14123,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/milestones/:id/note": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/milestones/:id/place": {
       "auth": true,
       "rbac": true,

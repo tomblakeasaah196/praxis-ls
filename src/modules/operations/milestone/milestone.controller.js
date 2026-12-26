@@ -24,6 +24,7 @@ module.exports = {
   reopen: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.reopen(c, { instanceId: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
   addStage: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.addStage(c, { dossierId: req.params.dossierId, afterSeq: req.body.after_seq, code: req.body.code, label: req.body.label, labelEn: req.body.label_en, weight: req.body.weight, ownerTier: req.body.owner_tier, isClientVisible: req.body.is_client_visible, actor: actor(req) })) })),
   takenOff: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.takenOff(c, req.params.dossierId)) })),
+  saveNote: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveNote(c, { instanceId: req.params.id, note: req.body.note, showToClient: req.body.show_to_client, actor: actor(req) })) })),
   moveStage: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.moveStage(c, { instanceId: req.params.id, afterId: req.body.after_id, actor: actor(req) })) })),
   editStage: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.editStage(c, { instanceId: req.params.id, changes: stageChanges(req.body), actor: actor(req) })) })),
   takeStageOff: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.takeStageOff(c, { instanceId: req.params.id, reason: req.body.reason, actor: actor(req) })) })),

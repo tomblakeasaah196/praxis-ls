@@ -56,11 +56,20 @@ function show(ui: ReactElement, routes: Record<string, unknown> = {}, actions = 
     >
       {ui}
     </ShellContext.Provider>,
-    { routes: { "/milestones/dossier/d-1": CHAIN, ...routes } },
+    { routes: { "/milestones/dossier/d-1": CHAIN, "/milestones/dossier/d-1/taken-off": [], ...routes } },
   );
 }
 
 const row = async (name: string) => (await screen.findByText(name)).closest("li") as HTMLElement;
+/** What a stage's menu offers, the menu left open. */
+const menu = async (name: string) => {
+  await userEvent.click(within(await row(name)).getByRole("button", { name: `More for ${name}` }));
+  return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+};
+const pick = async (name: string, item: string) => {
+  await menu(name);
+  await userEvent.click(screen.getByRole("menuitem", { name: item }));
+};
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -69,8 +78,9 @@ describe("a stage's row", () => {
     show(<MilestoneChain dossierId="d-1" />);
     expect(within(await row("Booking")).getByText(/2 days late, charged to/)).toBeInTheDocument();
     expect(within(await row("Pre-alert")).getByRole("button", { name: "Document: bl-4411.pdf" })).toBeInTheDocument();
-    expect(within(await row("Pre-alert")).getByText("In Progress")).toBeInTheDocument();
-    expect(within(await row("Pre-alert")).getByText("Forecast 12 Jan 2027, 2 days later")).toBeInTheDocument();
+    expect(within(await row("Pre-alert")).getByRole("img", { name: "In Progress" })).toBeInTheDocument();
+    expect(within(await row("Pre-alert")).getByText("Estimated 12 Jan 2027")).toBeInTheDocument();
+    expect(within(await row("Pre-alert")).getByText("20 %")).toBeInTheDocument();
     expect(screen.getByText("1 of 3 stages complete")).toBeInTheDocument();
   });
 
@@ -83,18 +93,27 @@ describe("a stage's row", () => {
         stage("m-4", "Dispatch", { health: "BLOCKED", status: "BLOCKED", planned_due: null, forecast_due: null }),
       ],
     });
-    expect(within(await row("Put-away")).getByText("On Plan")).toBeInTheDocument();
+    expect(within(await row("Put-away")).getByText("Estimated 10 Jan 2027")).toBeInTheDocument();
     expect(within(await row("Cycle count")).getByText("Monthly")).toBeInTheDocument();
     expect(within(await row("Pick")).getByText("No date yet")).toBeInTheDocument();
-    for (const name of ["Cycle count", "Pick"]) expect(within(await row(name)).queryByText("On Plan")).toBeNull();
+    for (const name of ["Cycle count", "Pick"]) expect(within(await row(name)).queryByText(/^Estimated/)).toBeNull();
     // Being blocked is a fact about the work, with a date or without.
     expect(within(await row("Dispatch")).getByText("Blocked")).toBeInTheDocument();
   });
 
-  it("offers a stage the client does not see no public details", async () => {
-    show(<MilestoneChain dossierId="d-1" />);
-    expect(within(await row("Delivery")).queryByRole("button", { name: "Public Details" })).toBeNull();
-    expect(within(await row("Pre-alert")).getByRole("button", { name: "Public Details" })).toBeInTheDocument();
+  it("keeps the rest behind its menu, and offers only what the stage allows", async () => {
+    show(<MilestoneChain dossierId="d-1" />, { "/milestones/dossier/d-1": [...CHAIN, stage("m-4", "Handover", { is_target_lock: true, is_promised: true })] });
+    // Done: it can be reopened, not changed or taken off.
+    expect(await menu("Booking")).toEqual(["Move Down", "Add a Stage Before", "Add a Stage After", "Public Details", "Reopen"]);
+    await userEvent.keyboard("{Escape}");
+    expect(await menu("Pre-alert")).toEqual(["Edit Name and Share", "Move Up", "Move Down", "Add a Stage Before", "Add a Stage After", "Public Details", "Take Off This File"]);
+    await userEvent.keyboard("{Escape}");
+    // The client does not see this one, so there is nothing public to word.
+    expect(await menu("Delivery")).not.toContain("Public Details");
+    await userEvent.keyboard("{Escape}");
+    // The one that carries the promise stays on the file.
+    expect(await menu("Handover")).not.toContain("Take Off This File");
+    expect(within(await row("Handover")).getByText("Promised 10 Jan 2027")).toBeInTheDocument();
   });
 
   it("shows a refusal on the stage that was pressed", async () => {
@@ -106,30 +125,26 @@ describe("a stage's row", () => {
   });
 });
 
-describe("why a stage is at risk", () => {
+describe("what is late", () => {
   const chain = (first: Record<string, unknown>) => ({
-    "/milestones/dossier/d-1": [stage("m-1", "Booking", { status: "IN_PROGRESS", ...first }), stage("m-2", "Pre-alert", { health: "AT_RISK" }), stage("m-3", "Delivery", { health: "AT_RISK" })],
+    "/milestones/dossier/d-1": [stage("m-1", "Booking", { status: "IN_PROGRESS", planned_due: "2020-01-01", ...first }), stage("m-2", "Pre-alert", { health: "AT_RISK" })],
   });
 
-  it("is said once, above the chain, by the name of the one that is late", async () => {
+  it("is said once, above the list, and the stages waiting behind it carry no mark", async () => {
     show(<MilestoneChain dossierId="d-1" />, chain({ health: "DELAYED" }));
-    expect(await screen.findByText("Booking is late")).toBeInTheDocument();
-    expect(screen.getByText("The milestones after it are at risk until it is done.")).toBeInTheDocument();
-  });
-
-  it("whatever is holding it", async () => {
-    show(<MilestoneChain dossierId="d-1" />, chain({ health: "BLOCKED", status: "BLOCKED" }));
-    expect(await screen.findByText("Booking is late")).toBeInTheDocument();
+    expect(await screen.findByText(/Late: Booking, by [\d,]+ days/)).toBeInTheDocument();
+    expect(within(await row("Pre-alert")).getByText("Estimated 10 Jan 2027")).toBeInTheDocument();
+    expect(screen.queryByText("At Risk")).toBeNull();
   });
 
   it("is not said when nothing is, nor on a file that is closed", async () => {
-    show(<MilestoneChain dossierId="d-1" />, { "/milestones/dossier/d-1": [stage("m-1", "Booking", { status: "IN_PROGRESS", health: "DUE" }), stage("m-2", "Pre-alert", { health: "OK" })] });
+    show(<MilestoneChain dossierId="d-1" />, chain({ health: "DUE" }));
     await row("Booking");
-    expect(screen.queryByText(/ is late$/)).toBeNull();
+    expect(screen.queryByText(/^Late|Late:/)).toBeNull();
     cleanup();
     show(<MilestoneChain dossierId="d-1" closed />, chain({ health: "DELAYED" }));
     await row("Booking");
-    expect(screen.queryByText(/ is late$/)).toBeNull();
+    expect(screen.queryByText(/^Late|Late:/)).toBeNull();
   });
 });
 
@@ -144,8 +159,8 @@ describe("a promised date that has passed", () => {
     });
     expect(await screen.findByText("The promised date has passed")).toBeInTheDocument();
     expect(screen.getByText(/^Delivery was promised for 10 Jan 2027 and is now expected on 14 Jan 2027\./)).toBeInTheDocument();
-    expect(screen.getByText("Booking is late")).toBeInTheDocument();
-    expect(within(await row("Delivery")).getByText("Promised Date Missed")).toBeInTheDocument();
+    expect(screen.getByText(/Late: Booking/)).toBeInTheDocument();
+    expect(within(await row("Delivery")).getByText(/^Late/)).toBeInTheDocument();
   });
 });
 
@@ -271,8 +286,7 @@ describe("the end of the chain", () => {
       { "MOD-31": ["edit"] } as never,
     );
     expect(within(await row("Delivery")).getByText("Not Done")).toBeInTheDocument();
-    expect(within(await row("Pre-alert")).queryByText(/Forecast/)).toBeNull();
-    for (const name of ["Complete", "Start", "Reopen", "Re-forecast", "Public Details"])
+    for (const name of ["Complete", "Start", "Note", "More for Pre-alert", "All the Stages"])
       expect(screen.queryByRole("button", { name })).toBeNull();
     const survey = within(await row("Survey"));
     expect(survey.getByText("Done without its document, Bill of Lading: Sent by courier.")).toBeInTheDocument();
@@ -288,7 +302,7 @@ describe("reopening a stage", () => {
   it("says what is lost and sends the reason", async () => {
     const reopen = vi.spyOn(api, "reopenMilestone").mockResolvedValue({} as never);
     show(<MilestoneChain dossierId="d-1" />);
-    await userEvent.click(within(await row("Booking")).getByRole("button", { name: "Reopen" }));
+    await pick("Booking", "Reopen");
     const box = await screen.findByRole("dialog", { name: "Reopen Booking?" });
     expect(within(box).getByText(/how late it ran are removed/)).toBeInTheDocument();
     const go = within(box).getByRole("button", { name: "Reopen" });
@@ -304,7 +318,7 @@ describe("reopening a stage", () => {
 describe("adding a stage", () => {
   const open = async () => {
     show(<MilestoneChain dossierId="d-1" />);
-    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: "Add a stage after Pre-alert" }));
+    await pick("Pre-alert", "Add a Stage After");
     return screen.findByRole("dialog", { name: "Add a Stage After Pre-alert" });
   };
 
@@ -353,11 +367,110 @@ describe("adding a stage", () => {
   });
 });
 
+describe("changing the stages of one file", () => {
+  it("adds one before the first", async () => {
+    const add = vi.spyOn(api, "addDossierMilestone").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />);
+    await pick("Booking", "Add a Stage Before");
+    const box = await screen.findByRole("dialog", { name: "Add a Stage Before Booking" });
+    await userEvent.type(within(box).getByLabelText(/^Name \(English\)/), "Survey");
+    await userEvent.click(within(box).getByRole("button", { name: "Add Stage" }));
+    await waitFor(() => expect(add.mock.calls[0][1]).toMatchObject({ after_seq: 0, code: "SURVEY" }));
+  });
+
+  it("moves one up or down, in one press", async () => {
+    const move = vi.spyOn(api, "moveStage").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />);
+    await pick("Pre-alert", "Move Up");
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith("m-2", null));
+    await pick("Pre-alert", "Move Down");
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith("m-2", "m-3"));
+  });
+
+  it("changes its name without touching its share, and its share when asked", async () => {
+    const edit = vi.spyOn(api, "editStage").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />);
+    await pick("Pre-alert", "Edit Name and Share");
+    let box = await screen.findByRole("dialog", { name: "Edit Pre-alert" });
+    const name = within(box).getByLabelText(/^Name \(English\)/);
+    await userEvent.clear(name);
+    await userEvent.type(name, "Notice");
+    await userEvent.click(within(box).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
+    expect(edit.mock.calls[0]).toEqual(["m-2", { label_fr: "Pre-alert", label_en: "Notice", owner_tier: "INTERNAL", is_client_visible: true }]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await pick("Pre-alert", "Edit Name and Share");
+    box = await screen.findByRole("dialog", { name: "Edit Pre-alert" });
+    const share = within(box).getByLabelText(/^Share of the Time/);
+    await userEvent.clear(share);
+    await userEvent.type(share, "35");
+    await userEvent.click(within(box).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(edit.mock.calls[1][1]).toMatchObject({ weight: 35 }));
+  });
+
+  it("takes one off with a reason, and says who did and why, with a way back", async () => {
+    const off = vi.spyOn(api, "takeStageOff").mockResolvedValue({} as never);
+    const back = vi.spyOn(api, "putStageBack").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />, {
+      "/milestones/dossier/d-1/taken-off": [{ milestone_instance_id: "m-9", label_fr: "Visite", label_en: "Inspection", reason: "Not asked for", taken_off_at: "2027-01-06T09:00:00Z", taken_off_by_name: "A. Colleague" }],
+    });
+    await pick("Pre-alert", "Take Off This File");
+    const box = await screen.findByRole("dialog", { name: "Take Pre-alert Off This File?" });
+    await userEvent.type(within(box).getByLabelText(/Why Is It Not Needed/), "Sent by the client");
+    await userEvent.click(within(box).getByRole("button", { name: "Take It Off" }));
+    await waitFor(() => expect(off).toHaveBeenCalledWith("m-2", "Sent by the client"));
+
+    const gone = screen.getByRole("region", { name: "Taken Off This File" });
+    expect(within(gone).getByText("1 stage taken off this file")).toBeInTheDocument();
+    expect(within(gone).getByText(/Not asked for · A\. Colleague · 06 Jan 2027/)).toBeInTheDocument();
+    await userEvent.click(within(gone).getByRole("button", { name: "Put Back" }));
+    await waitFor(() => expect(back).toHaveBeenCalledWith("m-9"));
+  });
+});
+
+describe("the note of a stage", () => {
+  const save = () => vi.spyOn(api, "saveStageNote").mockResolvedValue({} as never);
+
+  it("stays with the team unless the box is ticked", async () => {
+    const saved = save();
+    show(<MilestoneChain dossierId="d-1" />);
+    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: "Note" }));
+    const box = await screen.findByRole("dialog", { name: "Note on Pre-alert" });
+    expect(within(box).getByRole("checkbox", { name: "Show to the client" })).not.toBeChecked();
+    await userEvent.type(within(box).getByRole("textbox"), "Call the agent again.");
+    await userEvent.click(within(box).getByRole("button", { name: "Save Note" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith("m-2", { note: "Call the agent again.", show_to_client: false }));
+  });
+
+  it("says when the client reads it, and unticking takes it back", async () => {
+    const saved = save();
+    show(<MilestoneChain dossierId="d-1" />, {
+      "/milestones/dossier/d-1": [CHAIN[0], { ...CHAIN[1], public_progress_note: "Terminal closed until Monday." }, { ...CHAIN[2], team_note: "Agent not answering." }],
+    });
+    expect(within(await row("Pre-alert")).getByText("The client sees this")).toBeInTheDocument();
+    expect(within(await row("Delivery")).getByText("Agent not answering.")).toBeInTheDocument();
+    expect(within(await row("Delivery")).queryByText("The client sees this")).toBeNull();
+    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: "Note" }));
+    const box = await screen.findByRole("dialog", { name: "Note on Pre-alert" });
+    await userEvent.click(within(box).getByRole("checkbox", { name: "Show to the client" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Save Note" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith("m-2", { note: "Terminal closed until Monday.", show_to_client: false }));
+  });
+
+  it("offers no tick on a stage the client does not see", async () => {
+    show(<MilestoneChain dossierId="d-1" />);
+    await userEvent.click(within(await row("Delivery")).getByRole("button", { name: "Note" }));
+    const box = await screen.findByRole("dialog", { name: "Note on Delivery" });
+    expect(within(box).queryByRole("checkbox")).toBeNull();
+  });
+});
+
 describe("public details", () => {
   it("clears what was emptied and keeps the window's answer on a refusal", async () => {
     const save = vi.spyOn(api, "updateMilestonePublicDetails").mockRejectedValueOnce(new ApiError("X", "Try again.", 500)).mockResolvedValue({} as never);
     show(<MilestoneChain dossierId="d-1" />);
-    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: "Public Details" }));
+    await pick("Pre-alert", "Public Details");
     const box = await screen.findByRole("dialog", { name: "Public Tracking: Pre-alert" });
     fireEvent.change(within(box).getByLabelText(/^Location/), { target: { value: " Port of Douala " } });
     await userEvent.click(within(box).getByRole("button", { name: "Save Public Details" }));
@@ -367,7 +480,6 @@ describe("public details", () => {
     expect(save).toHaveBeenLastCalledWith("m-2", {
       public_location: "Port of Douala",
       public_stage_reference: null,
-      public_progress_note: null,
     });
   });
 });

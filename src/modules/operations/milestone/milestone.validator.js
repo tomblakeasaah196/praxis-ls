@@ -146,7 +146,14 @@ const recalculate = z.object({ trigger: z.enum(["MANUAL", "TARGET_CHANGED"]).opt
  */
 const committedDate = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "enter a date as YYYY-MM-DD"),
-  reason: z.string().trim().min(3, "say why the date is moving").max(500),
+  // Asked for by the service whenever a date was already given to the client.
+  reason: z.string().trim().max(500).optional(),
+}).strict();
+
+/** One note a stage: for the team, or for the client to read as well. */
+const stageNote = z.object({
+  note: z.string().trim().max(1000),
+  show_to_client: z.boolean().optional(),
 }).strict();
 
 // F14: these are intentionally separate from operational cause/health fields.
@@ -161,12 +168,13 @@ const publicDetails = z.object({
 const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
 const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
 const aiStageDocument = stageDocument.extend({ milestone_instance_id: z.string().guid() });
+const aiStageNote = stageNote.extend({ milestone_instance_id: z.string().guid() });
 const aiAddStage = addStage.extend({ dossier_id: z.string().guid() });
 const aiStage = z.object({ milestone_instance_id: z.string().guid() }).strict();
 const aiMoveStage = moveStage.extend({ milestone_instance_id: z.string().guid() });
 const aiEditStage = z.object({ ...editStage.shape, milestone_instance_id: z.string().guid() }).strict();
 const aiTakeStageOff = takeStageOff.extend({ milestone_instance_id: z.string().guid() });
-const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
+const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, stageNote, aiStageNote, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 /** What an edit asks for, by the column that holds it. An English name left empty is none. */
 const stageChanges = ({ label_fr: label, label_en: labelEn, weight, owner_tier, is_client_visible }) =>
@@ -182,6 +190,7 @@ module.exports = {
   stageDocument: mw("stageDocument"),
   reopen: mw("reopen"),
   addStage: mw("addStage"),
+  stageNote: mw("stageNote"),
   moveStage: mw("moveStage"),
   editStage: mw("editStage"),
   takeStageOff: mw("takeStageOff"),
