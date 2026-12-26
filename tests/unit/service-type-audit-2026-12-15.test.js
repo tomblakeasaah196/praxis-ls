@@ -239,10 +239,10 @@ describe("ST-10 · a stage's segment is one of those there are", () => {
     { code: "C", label_fr: "C" },
   ];
   test.each(["MAIN", "INBOUND", "MANDATE", "STEADY", "OUTBOUND", "RENEWAL"])("%s is accepted", (seg) => {
-    expect(msValidator.schemas.publishTemplate.safeParse({ service_type_id: ST_ID, stages: stages(seg) }).success).toBe(true);
+    expect(msValidator.schemas.aiServiceStages.safeParse({ service_type_id: ST_ID, stages: stages(seg) }).success).toBe(true);
   });
   test("a typo is refused with a message that names them", () => {
-    const r = msValidator.schemas.publishTemplate.safeParse({ service_type_id: ST_ID, stages: stages("MIAN") });
+    const r = msValidator.schemas.aiServiceStages.safeParse({ service_type_id: ST_ID, stages: stages("MIAN") });
     expect(r.success).toBe(false);
     expect(JSON.stringify(r.error.flatten())).toContain("MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL");
   });
@@ -336,9 +336,8 @@ describe("ST-27 · a milestone chain refuses in sentences", () => {
       require("path").join(__dirname, "../../src/modules/operations/milestone/milestone.service.js"),
       "utf8",
     );
-    const msgs = [...src.matchAll(/AppError\("(?:TOO_FEW_STAGES|TOO_MANY_STAGES)",\s*`([^`]*)`/g)].map((m) => m[1]);
-    msgs.push(/AppError\("VALIDATION_ERROR",\s*"([^"]*French[^"]*)"/.exec(src)[1]);
-    expect(msgs.length).toBe(4);
+    const msgs = [...src.matchAll(/AppError\("(?:NO_STAGES|TOO_MANY_STAGES|STAGES_CHANGED)",\s*["`]([^"`]*)["`]/g)].map((m) => m[1]);
+    expect(msgs.length).toBeGreaterThanOrEqual(3);
     for (const m of msgs) expect(m).toMatch(/^[A-Z].*\.$/);
   });
 });

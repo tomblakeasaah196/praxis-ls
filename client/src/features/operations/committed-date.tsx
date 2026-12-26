@@ -307,7 +307,7 @@ export function ChangeDateDialog({
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
           <div>
-            <span className="micro">{first ? tr("Estimated Now") : tr("Committed Now")}</span>
+            <span className="micro">{first ? tr("Estimated Now") : tr("Promised Now")}</span>
             <div className="num text-sm text-foreground">{dateFmt(current)}</div>
           </div>
           {commitment.original_date && commitment.original_date !== current && (
@@ -510,13 +510,13 @@ export function CommittedDate({
   const name = stageLabel(c.stage.label_fr, c.stage.label_en) || c.stage.code;
 
   return (
-    <section aria-label={tr("Committed delivery date")} className="rounded-md border border-border px-3 py-2">
+    <section aria-label={tr("Delivery date")} className="rounded-md border border-border px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="micro">{name}</span>
             {!c.can_change && c.blocked_message && (
-              <InfoHint label={tr("About the committed delivery date")}>{c.blocked_message}</InfoHint>
+              <InfoHint label={tr("About the delivery date")}>{c.blocked_message}</InfoHint>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">

@@ -28,7 +28,7 @@ test("F14 returns only dedicated public milestone details and service-aware labe
     .mockResolvedValueOnce({
       rows: [{
         code: "DEPARTED", label: "Parti", label_en: "Departed",
-        internal_status: "DONE", due_date: "2026-01-01", completed_at: "2026-01-01T10:00:00Z",
+        internal_status: "DONE", completed_at: "2026-01-01T10:00:00Z",
         public_location: "Port of Douala", public_stage_reference: "BL-42",
         public_progress_note: "Sailed safely",
       }],

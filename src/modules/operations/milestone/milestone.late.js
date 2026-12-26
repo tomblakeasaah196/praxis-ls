@@ -25,6 +25,7 @@
 const { lateMilestones } = require("@praxis/shared");
 const repo = require("./milestone.repo");
 const events = require("./milestone.events");
+const { remind } = require("./milestone.reminders");
 const cal = require("./milestone.calendar");
 const { HEALTH } = require("./milestone.schedule");
 const { emitEvent } = require("../../../shared/events/emit");
@@ -223,6 +224,16 @@ async function audience(client, news) {
   return { people, readers };
 }
 
+/** After each scan: what became late, and the containers due back. Neither waits for
+ *  the other: when one fails the other is still told, and the scan says it failed. */
+async function tell(client, opts = {}) {
+  const [late, back] = [await settled(tellLate(client, opts)), await settled(remind(client, opts))];
+  const failed = [late, back].find((r) => r.error);
+  if (failed) throw failed.error;
+  return { ...late.value, ...back.value };
+}
+const settled = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+
 /**
  * Tell people what became late since they were last told.
  *
@@ -233,7 +244,7 @@ async function audience(client, news) {
  * @param {object} [ctx]  `{ tenantMeta, env }`, so the emails go through the queue
  * @returns {{ news: number, told: number }}  pieces of news, and people told
  */
-async function tell(client, { ctx = {}, now = new Date() } = {}) {
+async function tellLate(client, { ctx = {}, now = new Date() } = {}) {
   return atomically(client, async () => {
     const tz = await timezoneOf(client);
     const [en, fr] = [kit("en", tz, now), kit("fr", tz, now)];

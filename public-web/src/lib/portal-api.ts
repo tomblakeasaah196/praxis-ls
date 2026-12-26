@@ -371,8 +371,12 @@ export type Milestone = {
   code: string;
   label: string;
   label_en?: string | null;
-  planned_due?: string | null;
-  forecast_due?: string | null;
+  /** The stage that carries the delivery date. */
+  is_delivery?: boolean;
+  /** The delivery date somebody entered on the file, on that stage only. */
+  promised_on?: string | null;
+  /** The date the app expects, only where the company shows it to its clients. */
+  estimated_on?: string | null;
   status: string;
   completed_at?: string | null;
   stage_seq?: number;

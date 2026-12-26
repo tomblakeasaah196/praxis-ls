@@ -1,5 +1,5 @@
 /**
- * Milestones — a dossier's chain, and the templates that seed them.
+ * Milestones — a file's stages, and the stages each service opens its files with.
  *
  * Split out of `features/operations/pages.tsx` in Phase 3 (audit F7).
  *
@@ -9,8 +9,8 @@
  * (commitment vs forecast, health, attribution) are far too easy to render two
  * different ways. One component, two hosts.
  *
- * TEMPLATES IS A TAB RATHER THAN THE FOURTH BLOCK DOWN. The chain is ABOUT the
- * selected file, the register is about every file that has not been opened yet;
+ * THE SERVICES ARE A TAB RATHER THAN THE FOURTH BLOCK DOWN. The chain is ABOUT the
+ * selected file, the services are about every file that has not been opened yet;
  * neither is a sub-view of the other. Sibling views of one screen, one URL:
  * `<Tabs>`, not routes, exactly as components/ui/tabs.tsx says.
  */
@@ -26,10 +26,10 @@ import { MilestoneOwnersDialog } from "@/features/masterdata/milestone-owners-di
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
-import { MilestoneAttribution } from "./milestone-attribution";
 import { MilestoneChain } from "./milestone-chain";
-import { MilestoneTemplates } from "./milestone-templates";
+import { MilestoneResults } from "./milestone-results";
 import { QTickets } from "./q-tickets";
+import { StagesByService } from "./service-stages";
 import { isClosed } from "./use-file-moves";
 
 /** A file as this screen needs it: its client opens the questions on a stage. */
@@ -47,8 +47,9 @@ export function MilestonesPage() {
   /** Content is rendered by <TabsContent> below rather than carried here, so the
    *  strip can sit in a row of its own. */
   const tabs: TabItem[] = [
-    { value: "chain", label: tr("Chain") },
-    { value: "templates", label: tr("Templates") },
+    { value: "chain", label: tr("One File") },
+    { value: "results", label: tr("Every File") },
+    { value: "services", label: tr("Every Service") },
   ];
 
   return (
@@ -76,12 +77,12 @@ export function MilestonesPage() {
 
           The picker is deliberately OUTSIDE the panels: it belongs to the chain
           tab, but pulling it inside would make the row jump as the strip
-          re-anchors when the user switches. On Templates it is `invisible`,
+          re-anchors when the user switches. On the others it is `invisible`,
           which keeps its place and takes it out of the tab order too.
         */}
         <div className="mb-4 flex flex-col gap-3 border-b sm:flex-row sm:items-end sm:justify-between sm:gap-6">
           <TabList label={tr("Milestone views")} tabs={tabs} className="mb-0 border-b-0" />
-          <div className={cn("w-full pb-2.5 sm:w-72 sm:pb-2", tab === "templates" && "invisible")}>
+          <div className={cn("w-full pb-2.5 sm:w-72 sm:pb-2", tab !== "chain" && "invisible")}>
             <OperationsFilePicker
               label={tr("Operations File")}
               placeholder={tr("Choose an operations file…")}
@@ -117,15 +118,16 @@ export function MilestonesPage() {
             </div>
             <div className="flex min-w-0 flex-col gap-8">
               <QTickets dossierId={file?.id} />
-              {/* Over every file: "who is costing us time" is only answerable
-                  across many of them. */}
-              <MilestoneAttribution />
             </div>
           </div>
         </TabsContent>
 
-        <TabsContent value="templates" className="focus-visible:outline-none">
-          <MilestoneTemplates />
+        <TabsContent value="results" className="focus-visible:outline-none">
+          <MilestoneResults />
+        </TabsContent>
+
+        <TabsContent value="services" className="focus-visible:outline-none">
+          <StagesByService />
         </TabsContent>
       </TabsRoot>
     </PageContainer>

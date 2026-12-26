@@ -28,7 +28,6 @@ import { usePortal } from "../lib/portal-context";
 import { usePageChrome, useOpenChat, useSummary } from "../shell/portal-shell";
 import { IconDisc, Pill, InfoButton, ErrorCard, Shimmer, SkeletonCards, EmptyState, useLoad, useToast, errorText, Busy } from "../ui/kit";
 import { ChatIcon, UploadIcon, DocIcon, DownloadIcon, CheckIcon, AlertIcon, QuoteIcon, ContainerIcon, ShipIcon } from "../ui/icons";
-import { relDay } from "../lib/when";
 import { ModeIcon, RouteLine, ArrivalPill, Progress, StepLine, isOver } from "./shipment-parts";
 import { RequestRow, RequestSheet, ShareSheet, docTypeName } from "./request-parts";
 import { InvoiceRow, InvoiceSheet } from "./billing";
@@ -287,15 +286,15 @@ function ActionTile({ icon, label, onClick, primary }: { icon: React.ReactNode; 
 
 function Step({ m, state, onAsk }: { m: Milestone; state: StepState; onAsk: () => void }) {
   const { t } = useTranslation();
-  const due = m.forecast_due || m.planned_due;
-  const when =
-    state === "done" && m.completed_at
-      ? dateFmt(m.completed_at)
-      : state === "skipped"
-        ? t("portal.ship.skipped")
-        : due
-          ? t("portal.ship.expected", { when: relDay(due) })
-          : null;
+  // No date is made up: the delivery one is promised, or still to be confirmed.
+  const toCome = m.promised_on
+    ? t("portal.ship.promised", { date: dateFmt(m.promised_on) })
+    : m.estimated_on
+      ? t("portal.ship.estimated", { date: dateFmt(m.estimated_on) })
+      : m.is_delivery
+        ? t("portal.ship.dateToConfirm")
+        : null;
+  const when = state === "done" ? (m.completed_at ? dateFmt(m.completed_at) : null) : state === "skipped" ? t("portal.ship.skipped") : toCome;
   return (
     <li className="pt-step" data-state={state === "skipped" ? "upcoming" : state}>
       <span className="pt-dot" aria-hidden="true">
@@ -305,7 +304,8 @@ function Step({ m, state, onAsk }: { m: Milestone; state: StepState; onAsk: () =
         <p className={cn("text-[0.95rem] leading-snug", state === "current" ? "font-bold text-foreground" : state === "upcoming" ? "font-medium text-muted-foreground" : "font-semibold text-foreground")}>
           {m.label}
         </p>
-        {when ? <p className={cn("mt-0.5 text-xs", state === "blocked" ? "font-semibold text-[rgb(var(--warn))]" : "text-muted-foreground")}>{state === "blocked" ? t("portal.ship.onHold") : when}</p> : null}
+        {state === "blocked" ? <p className="mt-0.5 text-xs font-semibold text-[rgb(var(--warn))]">{t("portal.ship.onHold")}</p> : null}
+        {when ? <p className="mt-0.5 text-xs text-muted-foreground">{when}</p> : null}
         {m.progress_note ? <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground">{m.progress_note}</p> : null}
       </div>
       <button type="button" className="pt-icon-btn -mr-2 -mt-1.5 text-muted-foreground" aria-label={t("portal.ask.aboutThis", { step: m.label })} onClick={onAsk}>
