@@ -29,9 +29,10 @@ module.exports = async function signatureReminder(job) {
     const service = require("../../modules/vault/signature_request/signature_request.service");
     const mail = require("../../modules/vault/signature_request/signature_request.mail");
     const { originForSlug } = require("../../services/signatures/verify-link");
+    const { signUrl } = require("../../services/signatures/sign-link");
 
-    // The worker has no request, so the host comes from the tenant's own slug —
-    // the same resolution the QR uses (services/signatures/verify-link.js).
+    // The worker has no request, so for a company with no website of its own the
+    // host comes from its slug, as the QR's does (services/signatures/verify-link.js).
     const origin = originForSlug(tenantMeta.slug);
 
     // Expiry first: a request that has run out of time must not be nudged on
@@ -62,7 +63,7 @@ module.exports = async function signatureReminder(job) {
         });
         if (!minted) continue;
 
-        const url = `${origin}/sign/${encodeURIComponent(minted.token)}`;
+        const url = await signUrl(client, minted.token, { origin, env });
         // eslint-disable-next-line no-await-in-loop
         const from = await mail.senderOf(client, row.entity_ref, tenantMeta.name || "");
         const { subject, html, text } = mail.reminderEmail({

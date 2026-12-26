@@ -2194,6 +2194,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/public/sign/:token/decline` | — |
 | GET | `/api/tenant/public/sign/:token/document` | — |
 | POST | `/api/tenant/public/sign/:token/otp` | — |
+| GET | `/api/tenant/public/sign/:token/pages` | — |
+| GET | `/api/tenant/public/sign/:token/print` | — |
 | POST | `/api/tenant/public/sign/:token/verify` | — |
 | GET | `/api/tenant/public/site/about` | — |
 | GET | `/api/tenant/public/site/announcements` | — |

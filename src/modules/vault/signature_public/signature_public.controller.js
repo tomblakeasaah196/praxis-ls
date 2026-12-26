@@ -5,21 +5,24 @@ const service = require("./signature_public.service");
 const mail = require("../signature_request/signature_request.mail");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { originForSlug } = require("../../../services/signatures/verify-link");
+const { signUrl } = require("../../../services/signatures/sign-link");
+const { sendPictures, sendPdf } = require("../../../shared/http/send-pdf");
 
 /**
- * ⚠ EVERY HANDLER READS THROUGH `req.tenantDbIn("live", …)`, NEVER `req.tenantDb`.
+ * ⚠ EVERY HANDLER READS THROUGH `req.tenantDbIn(env, …)`, NEVER `req.tenantDb`.
  *
  * `req.tenantDb` resolves the environment from the `X-Praxis-Env` header,
- * which on a route with no session means the anonymous visitor chooses it. A
- * counterparty sending `X-Praxis-Env: sandbox` would be signing a SANDBOX
- * document — a signature that looks real to the person who gave it and exists
- * nowhere the tenant will ever look. The environment a request runs in is a
- * signed-in user's choice, not the internet's.
+ * which on a route with no session means the anonymous visitor chooses it.
  *
- * quotation_public.routes.js and the verification portal carry the same pin for
- * the same reason.
+ * `env` comes from the link's own `?e=sandbox`, put there when the link was
+ * made in TEST (services/signatures/sign-link.js), as the check page's is. It
+ * chooses nothing for a stranger: a token exists in the environment it was
+ * minted in and in no other, so a LIVE link with `?e=sandbox` added to it is
+ * simply not found. Before this, every link sent from TEST said "not valid".
+ * The page says when a paper is a test.
  */
-const live = (req, fn) => req.tenantDbIn("live", fn);
+const envOf = (req) => (req.validatedQuery.e === "sandbox" ? "sandbox" : "live");
+const within = (req, fn) => req.tenantDbIn(envOf(req), fn);
 
 const token = (req) => req.validatedParams.token;
 const lang = (req) => (req.body && req.body.lang) || req.validatedQuery.lang || null;
@@ -48,11 +51,10 @@ const origin = (req) =>
  *
  * Same dispatcher shape as the internal dispatch (signature_request
  * controller): the plaintext token goes into exactly one email and nowhere
- * else, and the host is the tenant's own — the link must resolve on the
- * domain the request arrived on.
+ * else, and it opens on the company's own website (sign-link.js).
  */
 const chainMailer = (req, client) => async ({ party, request, token, language }) => {
-  const url = `${origin(req)}/sign/${encodeURIComponent(token)}`;
+  const url = await signUrl(client, token, { origin: origin(req), env: envOf(req) });
   const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
     // The next signer's own language, else the document's. `language` falls back
@@ -61,13 +63,25 @@ const chainMailer = (req, client) => async ({ party, request, token, language })
   });
   await mail.send(client, {
     to: party.email, subject, html, text,
-    entityRef: request.entity_ref, sendPoint: "signature.request", entityId: from.entityId,
+    entityRef: request.entity_ref, sendPoint: "signature.request", env: envOf(req), entityId: from.entityId,
   });
 };
 
+/** The file this person reads and signs: the one on record. */
+const documentOf = (req) => within(req, async (c) => {
+  const { request, party } = await service.resolveToken(c, token(req));
+  const vaultId = await service.documentFor(c, { request, language: party.language, origin: origin(req), env: envOf(req) });
+  if (!vaultId) {
+    throw new AppError("NOT_READY", "The document could not be opened. Reply to the email this came with and the team will send it to you.", 409);
+  }
+  const vault = require("../document_vault/document_vault.service");
+  const { buffer } = await vault.fetchBytes(c, vaultId);
+  return { buffer, docType: request.doc_type };
+});
+
 module.exports = {
   resolve: asyncHandler(async (req, res) => {
-    const data = await live(req, (c) => service.resolve(c, { token: token(req), lang: lang(req) }));
+    const data = await within(req, (c) => service.resolve(c, { token: token(req), lang: lang(req), env: envOf(req) }));
     // Never cached by a proxy: the menu is resolved per render precisely
     // because a tenant can switch a card off, and a cached page would keep
     // offering it.
@@ -77,12 +91,12 @@ module.exports = {
 
   sendOtp: asyncHandler(async (req, res) => {
     const tenantName = (req.tenant && req.tenant.name) || "";
-    const data = await live(req, (c) => service.sendOtp(c, { token: token(req), lang: lang(req), tenantName }));
+    const data = await within(req, (c) => service.sendOtp(c, { token: token(req), lang: lang(req), tenantName }));
     res.json({ data });
   }),
 
   verifyOtp: asyncHandler(async (req, res) => {
-    const data = await live(req, (c) => service.verifyOtp(c, {
+    const data = await within(req, (c) => service.verifyOtp(c, {
       token: token(req), code: req.body.code, ...wire(req),
     }));
     res.json({ data });
@@ -90,7 +104,7 @@ module.exports = {
 
   complete: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await live(req, (c) => service.complete(c, {
+    const data = await within(req, (c) => service.complete(c, {
       token: token(req),
       presetCode: b.preset_code,
       signReason: b.sign_reason || null,
@@ -109,7 +123,7 @@ module.exports = {
   }),
 
   decline: asyncHandler(async (req, res) => {
-    const data = await live(req, (c) => service.declineSigning(c, {
+    const data = await within(req, (c) => service.declineSigning(c, {
       token: token(req), reasonCode: req.body.reason_code, note: req.body.note || null, lang: lang(req),
     }));
     res.json({ data });
@@ -125,20 +139,27 @@ module.exports = {
    * it made here, once (`documentFor`).
    */
   document: asyncHandler(async (req, res) => {
-    const out = await live(req, async (c) => {
-      const { request, party } = await service.resolveToken(c, token(req));
-      const vaultId = await service.documentFor(c, { request, language: party.language, origin: origin(req) });
-      if (!vaultId) {
-        throw new AppError("NOT_READY", "The document could not be opened. Reply to the email this came with and the team will send it to you.", 409);
-      }
-      const vault = require("../document_vault/document_vault.service");
-      const { buffer } = await vault.fetchBytes(c, vaultId);
-      return { buffer, docType: request.doc_type };
-    });
+    const out = await documentOf(req);
     res
       .type("application/pdf")
       .set("Cache-Control", "no-store")
       .set("Content-Disposition", `inline; filename="${out.docType.toLowerCase()}.pdf"`)
       .send(out.buffer);
+  }),
+
+  /** The same file's pages as pictures, which any phone shows (services/pdf-pictures.js). */
+  pages: asyncHandler(async (req, res) => {
+    const { buffer } = await documentOf(req);
+    await sendPictures(req, res, { pdf: buffer });
+  }),
+
+  /** The copy to print, once this person has chosen to sign on paper. */
+  print: asyncHandler(async (req, res) => {
+    const sheet = await within(req, async (c) => {
+      const { request, party } = await service.resolveToken(c, token(req));
+      return service.printCopy(c, { request, party, origin: origin(req), env: envOf(req) });
+    });
+    if (!sheet) throw new AppError("NOT_FOUND", "There is no copy to print for this link.", 404);
+    await sendPdf(req, res, sheet);
   }),
 };

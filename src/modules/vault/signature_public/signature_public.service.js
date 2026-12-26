@@ -146,32 +146,57 @@ function assertSignable(party, request) {
 // GET /public/sign/:token
 // ───────────────────────────────────────────────────────────────────────────
 
+/** Where this link stands: what the page shows instead of a form that would be refused. */
+function stateOf(party, request) {
+  if (party.status === "SIGNED") return "SIGNED";
+  if (party.status === "DECLINED") return "DECLINED";
+  if (request.status === "AMENDED") return "AMENDED";
+  return ["COMPLETED", "DECLINED", "VOIDED", "EXPIRED"].includes(request.status) ? "CLOSED" : "OPEN";
+}
+
+/** The signature this person already gave, for whoever opens the link again. */
+async function givenBy(client, { party, request }) {
+  const rows = await sigRepo.listByRef(client, request.entity_ref);
+  const row = rows.find((r) => r.signature_request_id === request.request_id && r.signer_email === party.email && !r.revoked_at);
+  return row
+    ? { name: row.signer_name, role: row.signer_role || null, signed_at: row.signed_at, verify_code: tokens.formatCode(row.verify_code) }
+    : null;
+}
+
+/** The ways this person can sign, and no other (SIG-06): the tenant's, narrowed to the sender's. */
+async function waysToSign(client, { party, request, language }) {
+  const menu = await presets.resolveMenu(client, { docType: request.doc_type, language });
+  const allowed = new Set(party.allowed_presets || request.allowed_presets || []);
+  const cards = menu.cards.filter((c) => allowed.has(c.preset_code));
+  const first = cards.some((c) => c.preset_code === menu.default) ? menu.default : cards[0] && cards[0].preset_code;
+  return menuOf(cards, first);
+}
+
+/**
+ * `blocked` stays, always empty. A browser that had held the staff app before
+ * 26/12/2026 can open a link already sent on the page it kept, and that page
+ * counts this list: without it, it stopped on an error instead of opening.
+ */
+const menuOf = (cards = [], first = null) => ({ cards, default: first || null, blocked: [] });
+
 /**
  * The signing page's payload: what is being signed, who the signer is, and
- * the resolved menu.
+ * the ways they can sign.
  *
- * Rule 4 lives here — the menu is resolved through all four funnel levels on
- * every render, then intersected with what the sender allowed. Cards the
- * tenant or the ceiling forbids come back DISABLED with a reason rather than
- * hidden: a counterparty who was told "you can sign this by hand" needs to see
- * why that option is greyed out, not wonder whether the page is broken.
+ * Rule 4 lives here — the ways are resolved through all four funnel levels on
+ * every render, then narrowed to what the sender allowed. One that is not
+ * available is left out (SIG-06, 26/12/2026): it used to come back greyed out
+ * with a reason, and a client read it as a page that was broken.
  */
-async function resolve(client, { token, lang = null, markViewed = true }) {
+async function resolve(client, { token, lang = null, markViewed = true, env = "live" }) {
   const { party, request } = await resolveToken(client, token);
   const about = await mail.aboutDocument(client, request.entity_ref);
   // The reader's own choice, else what is held for this signer, else the
   // language the document itself is written in.
   const language = langOf(lang || party.language || about.language);
 
-  const menu = await presets.resolveMenu(client, { docType: request.doc_type, language });
-  const senderAllowed = new Set(party.allowed_presets || request.allowed_presets || []);
-  const cards = menu.cards.filter((c) => senderAllowed.has(c.preset_code));
-  const blocked = [
-    ...menu.blocked,
-    ...menu.cards
-      .filter((c) => !senderAllowed.has(c.preset_code))
-      .map((c) => ({ preset_code: c.preset_code, reason: "NOT_IN_MENU" })),
-  ];
+  const state = stateOf(party, request);
+  const menu = state === "OPEN" ? await waysToSign(client, { party, request, language }) : menuOf();
 
   // The document AS REQUESTED — from the signature that will be written, which
   // does not exist yet, so from the live record's canonical payload. This is
@@ -219,7 +244,11 @@ async function resolve(client, { token, lang = null, markViewed = true }) {
   return {
     language,
     company: about.company,
+    // The link says it was made in TEST: the page tells the reader so.
+    test_environment: env === "sandbox",
     status: party.status,
+    state,
+    signed: state === "SIGNED" ? await givenBy(client, { party, request }) : null,
     request: {
       doc_type: request.doc_type,
       /*
@@ -232,6 +261,7 @@ async function resolve(client, { token, lang = null, markViewed = true }) {
        * type renamed there is renamed here too.
        */
       doc_type_label: docTypeLabel(request.doc_type, language),
+      doc_number: about.number,
       message: request.message,
       expires_at: request.expires_at,
       sequence_no: party.sequence_no,
@@ -245,7 +275,7 @@ async function resolve(client, { token, lang = null, markViewed = true }) {
       party_kind: party.party_kind,
     },
     as_requested: asRequested,
-    menu: { cards, blocked, default: menu.default },
+    menu,
     decline_reasons: declineReasons,
     otp: otp.present(challenge),
   };
@@ -579,7 +609,7 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = "
  * In the language this person is asked in, where the document has none of its
  * own: a client written to in English opened a French transit order.
  */
-async function documentFor(client, { request, language = null, origin = null }) {
+async function documentFor(client, { request, language = null, origin = null, env = "live" }) {
   if (request.document_vault_id) return request.document_vault_id;
   const recordId = String(request.entity_ref || "").split(":").slice(1).join(":");
   if (!recordId || !["SENT", "PARTIALLY_SIGNED"].includes(request.status)) return null;
@@ -592,14 +622,31 @@ async function documentFor(client, { request, language = null, origin = null }) 
     const fresh = await repo.getRequest(client, request.request_id);
     if (fresh && fresh.document_vault_id) return fresh.document_vault_id;
     const templateSvc = require("../../documents/template/template.service");
-    const made = await templateSvc.generate(client, { docType: request.doc_type, recordId, actor: {}, origin, language, env: "live" });
+    const made = await templateSvc.generate(client, { docType: request.doc_type, recordId, actor: {}, origin, language, env });
     await repo.updateRequest(client, request.request_id, { document_vault_id: made.doc_id });
     return made.doc_id;
   });
 }
 
+/**
+ * The copy to print, for somebody who chose to sign on paper: the document as
+ * it prints now, with the code that matches the signed sheet back to this
+ * request when it returns. Printed for this one reader and kept nowhere, since
+ * the file on record is the one the other signatures are checked against.
+ * Null until this person has chosen paper.
+ */
+async function printCopy(client, { request, party, origin = null, env = "live" }) {
+  const wetRepo = require("../signature_wet/signature_wet.repo");
+  if (!(await wetRepo.openJobForParty(client, party.party_id))) return null;
+  await requestService.assertUnamended(client, request);
+  const templateSvc = require("../../documents/template/template.service");
+  return templateSvc.documentSheet(client, {
+    docType: request.doc_type, recordId: String(request.entity_ref).split(":").slice(1).join(":"), origin, language: party.language, env,
+  });
+}
+
 module.exports = {
-  resolve, sendOtp, verifyOtp, complete, declineSigning, documentFor,
+  resolve, sendOtp, verifyOtp, complete, declineSigning, documentFor, printCopy, stateOf,
   resolveToken, assertSignable, langOf,
   cleanUploadedMark,
 };

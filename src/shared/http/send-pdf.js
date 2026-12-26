@@ -11,7 +11,7 @@
 "use strict";
 
 const { contentDisposition } = require("./content-disposition");
-const { renderCached, picturesCached } = require("../../services/pdf-cache");
+const { renderCached, picturesCached, picturesOfFile } = require("../../services/pdf-cache");
 
 /** Give the connection back, then do `work(signal)`; undefined when the reader left meanwhile. */
 async function whileThere(req, res, work) {
@@ -46,9 +46,13 @@ async function sendPdf(req, res, { html, filename = null, inline = true, fieldLi
   res.send(buffer);
 }
 
-/** The pages as pictures with their words (services/pdf-pictures.js): the website's documents. */
-async function sendPictures(req, res, { html }) {
-  const drawn = await whileThere(req, res, (signal) => picturesCached(html, { signal }));
+/**
+ * The pages as pictures with their words (services/pdf-pictures.js): the
+ * website's documents. `html` is printed first; `pdf` is a file on record,
+ * drawn as it is.
+ */
+async function sendPictures(req, res, { html, pdf = null }) {
+  const drawn = await whileThere(req, res, (signal) => (pdf ? picturesOfFile(pdf) : picturesCached(html, { signal })));
   if (!drawn) return;
   res.set("Cache-Control", "private, no-store");
   res.json({

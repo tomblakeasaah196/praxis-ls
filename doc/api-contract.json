@@ -5394,6 +5394,18 @@
       "validated": false,
       "tier": "public"
     },
+    "GET /api/tenant/public/sign/:token/pages": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/sign/:token/print": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "GET /api/tenant/public/site/about": {
       "auth": false,
       "rbac": false,

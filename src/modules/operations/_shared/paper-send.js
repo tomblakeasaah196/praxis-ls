@@ -49,6 +49,7 @@ const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emi
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { signUrl } = require("../../../services/signatures/sign-link");
 const words = require("./paper-mail");
 
 // Read when used: the document engine and the signing chain both reach back
@@ -139,7 +140,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
   }
 
   /** The signing request behind the button in the email, for the contact it goes to. */
-  async function askToSign(client, { id, row, input, language, origin, actor, may }) {
+  async function askToSign(client, { id, row, input, language, origin, env, actor, may }) {
     const offer = await signingOffer(client, { id, status: row.status, may });
     if (!offer.available) {
       throw new AppError("PAPER_SIGNING_UNAVAILABLE", `The client cannot be asked to sign this ${name} online right now. Send it without the signing button.`, 422, { reason: offer.reason });
@@ -159,7 +160,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       parties: [{ party_kind: "COUNTERPARTY", source: contact.source, source_ref: contact.source_ref, full_name: contact.full_name, party_role: contact.party_role, email: contact.email, language }],
     });
     const { token } = await signing().dispatch(client, { id: made.request_id, actor, language });
-    return { requestId: made.request_id, url: `${String(origin || "").replace(/\/+$/, "")}/sign/${encodeURIComponent(token)}`, until: made.expires_at };
+    return { requestId: made.request_id, url: await signUrl(client, token, { origin, env }), until: made.expires_at };
   }
 
   /** Nobody received it: the link is withdrawn, so no request waits on a client who never got it. */
@@ -193,7 +194,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       if (!language) language = await template().documentLanguage(client, docType, await data(client, id), null);
       return {
         row: held,
-        sign: input.sign_online ? await askToSign(client, { id, row: held, input, language, origin, actor, may }) : null,
+        sign: input.sign_online ? await askToSign(client, { id, row: held, input, language, origin, env, actor, may }) : null,
       };
     });
 

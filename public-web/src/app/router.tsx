@@ -120,6 +120,8 @@ const Quotation = lazy(
   () => import("@/features/quotation/quotation-page"),
   "QuotationPage",
 );
+// The signing link (SIG-04): a paper we sent somebody, read and signed here.
+const Sign = lazy(() => import("@/features/sign/sign-page"), "SignPage");
 // The Account Opening Form B2B (15620): the chooser, a company's form, and the
 // applicant's own page. One chunk: the three share the wizard and its copy.
 const AccountOpeningIndex = lazy(
@@ -363,6 +365,10 @@ export function AppRouter() {
             footer links to. */}
         <Route path="/v/:code" element={<Verify />} />
         <Route path={p("/verify")} element={<Verify />} />
+        {/* The signing link. Unprefixed too, for another reason: it is the one
+            address on every host, because links already sent carry it, and a
+            workspace host hands `/sign/` to this app (public-web-paths.js). */}
+        <Route path="/sign/:token" element={<Sign />} />
         <Route path={p("/about")} element={<About />} />
         <Route path={p("/services")} element={<ServicesIndex />} />
         <Route path={p("/services/:slug")} element={<ServiceDetail />} />
