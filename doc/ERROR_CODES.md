@@ -264,6 +264,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_START_TOO_FAR` | 422 | — |
 | `CONTRACT_STATUS_BY_STEP` | — | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
+| `CONVERSATION_GONE` | — | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
 | `COPY_NOT_READY` | 409 | — |
@@ -321,7 +322,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUPLICATE_CODE` | 409 | — |
 | `DUPLICATE_DOSSIER` | 422 | — |
 | `DUPLICATE_KEY` | 422 | — |
-| `DUPLICATE_ORDER` | — | — |
+| `DUPLICATE_ORDER` | 409 | — |
 | `DUPLICATE_STATEMENT` | 409 | — |
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
@@ -467,7 +468,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
-| `ISSUER_NOT_SIGNED` | 409 | — |
+| `ISSUER_NOT_SIGNED` | — | — |
 | `ITINERARY_INVALID` | 422 | — |
 | `ITINERARY_LEG_LOCKED` | 422 | — |
 | `ITINERARY_LEG_NOT_FOUND` | 404 | — |
@@ -992,7 +993,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_SCOPE` | 409 | — |
 | `SENDER_NOT_ACTIVE` | — | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | — |
-| `SEND_RATE_LIMIT` | — | — |
+| `SEND_RATE_LIMIT` | 429 | — |
 | `SERIES_STARTED` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |

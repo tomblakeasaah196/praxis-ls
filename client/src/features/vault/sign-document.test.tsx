@@ -87,6 +87,18 @@ describe("a request sent to several people", () => {
     expect(screen.queryByText("PARTIALLY_SIGNED")).toBeNull();
   });
 
+  // Send Next Link is there only when a link can leave: no link goes to a
+  // colleague, and one already sent is not sent again.
+  it.each([
+    ["a colleague", { full_name: "Test Colleague", party_kind: "ISSUER", status: "PENDING" }, 0, "Test Colleague signs next, on the document itself.", false],
+    ["a client with no link yet", { full_name: "Peter Example", party_kind: "COUNTERPARTY", status: "PENDING" }, 1, "Peter Example signs next. Their link has not been sent yet.", true],
+    ["the last one, who has their link", { full_name: "Peter Example", party_kind: "COUNTERPARTY", status: "SENT" }, 1, "Waiting for Peter Example to sign.", false],
+  ])("says whose turn it is: %s", async (_who, waiting_for, signed_count, line, canSend) => {
+    show(<SignatureChainOnRecord entityRef={REF} />, undefined, [{ request_id: "r-1", status: "PARTIALLY_SIGNED", signed_count, party_count: 2, expires_at: null, waiting_for }]);
+    expect(await screen.findByText(line as string)).toBeInTheDocument();
+    expect(Boolean(screen.queryByRole("button", { name: "Send Next Link" }))).toBe(canSend);
+  });
+
   it("is cancelled only after the question", async () => {
     const user = userEvent.setup();
     show(<SignatureChainOnRecord entityRef={REF} />, undefined, CHAIN);

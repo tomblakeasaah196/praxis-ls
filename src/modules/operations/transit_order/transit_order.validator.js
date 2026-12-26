@@ -93,7 +93,6 @@ const schemas = {
   create: z.object({
     ...headFields,
     lines: z.array(line).optional(),
-    allow_duplicate: z.boolean().optional(),
     /*
      * A draft has no date of its own to set. `created_at` records when it was
      * raised, and `issue({ date })` picks the date the NUMBER is allocated
@@ -156,13 +155,12 @@ const schemas = {
   aiCreate: z.object({
     ...headFields,
     lines: z.array(line).optional(),
-    allow_duplicate: z.boolean().optional(),
   }).superRefine(oneRegime),
   aiIssue: z.object({ transit_order_id: uuid, date: isoDate.optional() }),
   aiApproval: z.object({ transit_order_id: uuid }),
   aiUnlock: filePaper.unlock.extend({ transit_order_id: uuid }),
   // Asking for a signature online is the page's: its link belongs to one host.
-  aiSend: filePaper.send.omit({ sign_online: true }).extend({ transit_order_id: uuid }),
+  aiSend: filePaper.send.omit({ sign_online: true, conversation_id: true }).extend({ transit_order_id: uuid }),
   aiLodge: z.object({
     transit_order_id: uuid,
     declaration_ref: z.string().trim().min(1).max(80),

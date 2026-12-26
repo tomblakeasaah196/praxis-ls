@@ -51,9 +51,15 @@ const otpLimit = makeLimiter({
 const pageLimit = makeLimiter({
   name: "signature-sign", max: 60, windowMs: 15 * 60 * 1000, keyGenerator: byToken,
 });
+/** Drawing a document's pages costs a second of a processor; the same pages again, nothing (pdf-cache.js). */
+const drawLimit = makeLimiter({
+  name: "signature-pages", max: 60, windowMs: 15 * 60 * 1000, keyGenerator: byToken,
+});
 
 router.get("/:token", pageLimit, validator.params, controller.resolve);
 router.get("/:token/document", pageLimit, validator.params, controller.document);
+router.get("/:token/pages", drawLimit, validator.params, controller.pages);
+router.get("/:token/print", drawLimit, validator.params, controller.print);
 
 router.post("/:token/otp", otpLimit, validator.params, validator.otpBody, controller.sendOtp);
 router.post("/:token/verify", otpLimit, validator.params, validator.verifyBody, controller.verifyOtp);

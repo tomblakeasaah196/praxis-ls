@@ -31,3 +31,15 @@ export function transitOrderSaveBody(
 ): api.TransitOrderInput {
   return isNew ? body : { ...body, entity_id: body.entity_id || null };
 }
+
+/** The lines do not add up to what is declared. */
+export const cargoMismatch = (o: Pick<api.TransitOrder, "totals">) => Boolean(o.totals && !o.totals.reconciles);
+
+/** The step an order is at, of the four its page shows. A cancelled one is on none. */
+export function orderStep(o: Pick<api.TransitOrder, "status" | "approval_state" | "awaits_our_signature">): "PREPARE" | "APPROVE" | "SEND" | "SIGNED" | null {
+  if (o.status === "CANCELLED") return null;
+  if (o.status === "SIGNED" || o.status === "LODGED") return "SIGNED";
+  // Approving signs it for us. One that could not be signed then is still there.
+  if (o.status === "ISSUED") return o.awaits_our_signature ? "APPROVE" : "SEND";
+  return o.approval_state === "PENDING" || o.approval_state === "APPROVED" ? "APPROVE" : "PREPARE";
+}

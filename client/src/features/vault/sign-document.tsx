@@ -577,12 +577,12 @@ export function SendForSignatureModal({
         },
       );
       /*
-       * One of ours is first and has not signed. No link is sent to a colleague:
+       * One of ours is next and has not signed. No link is sent to a colleague:
        * they sign on the document itself, and nobody outside may be asked before
        * they have. So the request waits, and the sender is told what for.
        */
-      const first = created.parties?.[0];
-      if (first?.party_kind === "ISSUER" && first.status !== "SIGNED") {
+      const first = created.parties?.find((p) => p.status !== "SIGNED");
+      if (first?.party_kind === "ISSUER") {
         toast.info(tv("Saved. {{name}} signs first, on the document itself. Then use Send Next Link.", { name: first.full_name }));
       } else {
         await tenant(
@@ -988,6 +988,12 @@ export function SignatureChainOnRecord({
         const id = String(r.request_id);
         const status = String(r.status || "");
         const open = ["DRAFT", "SENT", "PARTIALLY_SIGNED"].includes(status);
+        const turn = open ? (r.waiting_for as Turn | null) : null;
+        // A link can leave when somebody outside has not had theirs. A colleague
+        // signs on the document, and one already sent is not sent again.
+        const nobodyToSend =
+          turn?.party_kind === "ISSUER" ||
+          (turn != null && turn.status !== "PENDING" && Number(r.party_count) - Number(r.signed_count) <= 1);
         return (
           <div
             key={id}
@@ -1007,7 +1013,7 @@ export function SignatureChainOnRecord({
                 </span>
               ) : null}
               <span className="ml-auto flex gap-1">
-                {open && can("create") ? (
+                {open && !nobodyToSend && can("create") ? (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -1039,11 +1045,23 @@ export function SignatureChainOnRecord({
                 ) : null}
               </span>
             </div>
+            {turn ? <p className="mt-1 text-sm text-muted-foreground">{turnLine(turn)}</p> : null}
           </div>
         );
       })}
     </div>
   );
+}
+
+type Turn = { full_name: string; party_kind: string; status: string };
+
+/** Whose turn it is, and what it waits for. */
+function turnLine(turn: Turn): string {
+  const name = { name: turn.full_name };
+  if (turn.party_kind === "ISSUER") return tv("{{name}} signs next, on the document itself.", name);
+  return turn.status === "PENDING"
+    ? tv("{{name}} signs next. Their link has not been sent yet.", name)
+    : tv("Waiting for {{name}} to sign.", name);
 }
 
 /** Tone for a chain status. Unknown input is neutral, never a crash. */

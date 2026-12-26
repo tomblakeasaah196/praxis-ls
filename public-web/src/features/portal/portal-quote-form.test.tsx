@@ -268,6 +268,8 @@ describe("what can be asked for", { timeout: 30_000 }, () => {
     await tapService("Warehousing");
     expect(await screen.findByLabelText(rx(q.warehouseLocation), undefined, SLOW)).toBeInTheDocument();
     expect(screen.queryByLabelText(rx(q.originPort))).toBeNull();
+    expect(screen.getByText("Where to keep the goods, and for how long.")).toBeInTheDocument();
+    expect(screen.queryByText(q.stepHint_route)).toBeNull();
     fireEvent.click(within(document.querySelector("form") as HTMLFormElement).getByRole("button", { name: siteEn.common.back }));
     await heading(q.stepNeed);
     // Work with no journey: straight to what it is about.

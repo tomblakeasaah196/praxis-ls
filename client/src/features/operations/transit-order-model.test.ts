@@ -3,7 +3,7 @@
  * the two defects these pin.
  */
 import { describe, it, expect } from "vitest";
-import { OTHER_REGIME, regimeBody, regimeChoice, transitOrderSaveBody } from "./transit-order-model";
+import { OTHER_REGIME, orderStep, regimeBody, regimeChoice, transitOrderSaveBody } from "./transit-order-model";
 
 const BODY = {
   entity_id: undefined,
@@ -14,6 +14,22 @@ const BODY = {
   instructions: "Handle with care",
   submitted_docs: ["INVOICE"],
 };
+
+describe("the step an order is at", () => {
+  it.each([
+    ["PREPARE", { status: "DRAFT", approval_state: null }],
+    ["PREPARE", { status: "DRAFT", approval_state: "REJECTED" }],
+    ["APPROVE", { status: "DRAFT", approval_state: "PENDING" }],
+    // Approved, and nobody could sign it for us as they approved.
+    ["APPROVE", { status: "ISSUED", awaits_our_signature: true }],
+    ["SEND", { status: "ISSUED" }],
+    ["SIGNED", { status: "SIGNED" }],
+    ["SIGNED", { status: "LODGED" }],
+    [null, { status: "CANCELLED" }],
+  ])("is %s", (step, order) => {
+    expect(orderStep(order as never)).toBe(step);
+  });
+});
 
 describe("the customs regime", () => {
   it("is not answered on a new order, rather than answered with another regime", () => {

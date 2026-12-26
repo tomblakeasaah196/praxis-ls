@@ -16,10 +16,15 @@
  *    approver's signature goes on the paper. Only the server knows which step
  *    is the last, so it answers SIGNING_PROOF_REQUIRED with the paper to sign,
  *    the approver confirms it is them, and the decision is sent again.
+ *
+ * And what was decided is read again wherever it is on screen: its page showed
+ * the copy from before the decision for half a minute (DEL-04).
  */
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { tr } from "@/lib/i18n";
 import { ApiError, tenant } from "@/lib/api-client";
+import { invalidateMatching } from "@/lib/open-in-app";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import type { SigningProof, SigningTarget } from "@/lib/signing-proof";
 import { useToast } from "@/components/ui/toast";
@@ -47,7 +52,7 @@ const OVERRIDE_BUTTON: Record<DecideAction, string> = {
 };
 
 /** What came back: more steps to come, or cleared and, for some papers, signed. */
-type Decided = { advanced?: boolean; dispatch?: { result?: { signed?: boolean } | null } } | null;
+type Decided = { advanced?: boolean; entityRef?: string | null; dispatch?: { result?: { signed?: boolean } | null } } | null;
 
 /** The paper this decision signs, when the server asks who is signing it. */
 function toSign(e: unknown): SigningTarget | null {
@@ -64,6 +69,7 @@ export function useDecideApproval(): [
   const [confirm, confirmDialog] = useConfirm();
   const [confirmSign, signDialog] = useSigningProof();
   const toast = useToast();
+  const queries = useQueryClient();
 
   const askOverride = React.useCallback(
     (action: DecideAction) =>
@@ -122,6 +128,8 @@ export function useDecideApproval(): [
           }
         }
       }
+      const record = done?.entityRef?.split(":")[1];
+      if (record) invalidateMatching(queries, [record]);
       // More steps to come: the record still reads as waiting, so say that the
       // answer counted.
       if (done?.advanced) toast.success(tr("Your answer is recorded. The next person in the chain decides now."));
@@ -130,7 +138,7 @@ export function useDecideApproval(): [
       if (proof && signed === false) toast.error(tr("Approved, but your signature could not be put on it. Open it to sign it."));
       return true;
     },
-    [prompt, askOverride, confirmSign, toast],
+    [prompt, askOverride, confirmSign, toast, queries],
   );
 
   return [

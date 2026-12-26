@@ -376,6 +376,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "cycle_count.discrepancy_found": { text: "A stock count found a discrepancy", kind: "update" },
   "debt.drawdown": { text: "You drew down on a debt", kind: "money" },
   "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
+  "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },
   "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
   "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
   "document_signature.scan_anomaly": { text: "A signature check found something unusual", kind: "security", sensitive: true },
@@ -586,6 +587,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "pwa.updated": { text: "You changed the App & PWA settings", kind: "update" },
   "extra_charge_rates.updated": { text: "You changed the extra-charge rates", kind: "update" },
   "dossier.extra_charges_saved": { text: "You changed the extra charges of an operations file", kind: "update" },
+  "extra_charges.free_time_ending": { text: "The free time of an operations file was about to end", kind: "money" },
+  "extra_charges.started": { text: "The extra charges of an operations file started", kind: "money" },
   "dossier.containers_left_port": { text: "A delivery note recorded its containers as out of the port", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
   // The word of the button that was pressed ("Decline", "Send Back", "End

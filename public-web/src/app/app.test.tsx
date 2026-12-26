@@ -7,6 +7,7 @@ import { AppRouter } from "@/app/router";
 import i18n from "@/lib/i18n";
 // The runtime tree — see i18n-tree.test-helper.ts.
 import { en } from "@/lib/i18n-tree.test-helper";
+import { en as signWords } from "@/features/sign/sign-copy";
 
 /**
  * The render gate for the whole app: every route mounts, shows the copy it is
@@ -56,7 +57,8 @@ const dict = (path: string): string => {
     .split(".")
     .reduce<unknown>(
       (o, k) => (o as Record<string, unknown> | undefined)?.[k],
-      en as unknown,
+      // The signing page brings its own words, with its own code.
+      { ...en, site: { ...en.site, sign: signWords } } as unknown,
     );
   return typeof v === "string" ? v : "";
 };
@@ -101,6 +103,12 @@ const ROUTES: Case[] = [
     h1: "max",
   },
   { path: "/public/careers", shows: "site.careers.title", h1: 1 },
+  // A signing link that is unknown or expired: the same (SIG-04). Unprefixed on every host.
+  {
+    path: "/sign/00000000-0000-4000-8000-000000000000",
+    shows: "site.sign.unavailable",
+    h1: "max",
+  },
   // A quotation link that is unknown, revoked or expired is one 404 and one
   // calm page (fetch is stubbed to 404 here).
   {

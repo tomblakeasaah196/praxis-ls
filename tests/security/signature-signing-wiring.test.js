@@ -161,13 +161,20 @@ describe("§6.6 — what makes the public signing routes safe to leave open", ()
 
   test("every route carries a limiter, not just the OTP ones", () => {
     const routes = code(publicRoutes).match(/router\.(get|post)\([^\n]*/g) || [];
-    expect(routes.length).toBe(6);
-    for (const r of routes) expect(r).toMatch(/otpLimit|pageLimit/);
+    expect(routes.length).toBe(8);
+    for (const r of routes) expect(r).toMatch(/otpLimit|pageLimit|drawLimit/);
   });
 
-  test("every read is pinned to live", () => {
-    expect(code(publicController)).toMatch(/req\.tenantDbIn\("live"/);
-    expect(code(publicController)).not.toMatch(/req\.tenantDb\(/);
+  test("LIVE or TEST comes from the link itself, never from the visitor's header", () => {
+    // SIG-04: a link made in TEST says so (`?e=sandbox`), because a token exists
+    // only where it was minted and every TEST link read as "not valid". Anything
+    // else, and anything unreadable, is LIVE. `req.tenantDb` and `req.env` follow
+    // the X-Praxis-Env header, which here a stranger would be choosing.
+    const src = code(publicController);
+    expect(src).toMatch(/const envOf = \(req\) => \(req\.validatedQuery\.e === "sandbox" \? "sandbox" : "live"\)/);
+    expect(src.match(/req\.tenantDbIn\(/g)).toHaveLength(1);
+    expect(src).toMatch(/req\.tenantDbIn\(envOf\(req\), fn\)/);
+    expect(src).not.toMatch(/req\.tenantDb\(|req\.env\b|x-praxis-env/i);
   });
 
   test("the module is gated on signatures.external", () => {

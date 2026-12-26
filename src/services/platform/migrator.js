@@ -15,6 +15,7 @@ const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const { guardClient } = require("../../shared/db/db-outage");
 const { split, UnsplittableSql } = require("./standby/sql-split");
+const { lockPatience, inPatientTransaction } = require("./lock-patience");
 
 const MIGRATIONS = path.resolve(__dirname, "../../../migrations");
 
@@ -80,30 +81,56 @@ async function ensureDatabase(dbName, at = {}) {
   }
 }
 
-async function ensureLedger(cli) {
-  await cli.query(
-    "CREATE TABLE IF NOT EXISTS public.schema_migration (" +
-      "scope text NOT NULL, filename text NOT NULL, " +
-      "applied_at timestamptz NOT NULL DEFAULT now(), " +
-      "PRIMARY KEY (scope, filename))",
+/**
+ * The ledger, looked at before it is touched.
+ *
+ * `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` takes the table for itself even
+ * when the column is there and nothing changes. This ran on every deploy, for
+ * every scope, and on 26/12/2026 it waited for a backup that was reading the
+ * ledger and stopped the whole deploy (lock-patience.js). A database that has
+ * its ledger is now only read.
+ *
+ * `ownTransaction: false` when the caller already holds a transaction.
+ */
+async function ensureLedger(cli, { patience, ownTransaction = true } = {}) {
+  const { rows } = await cli.query(
+    `SELECT to_regclass('public.schema_migration') IS NOT NULL AS has_table,
+            EXISTS (SELECT 1 FROM pg_attribute
+                     WHERE attrelid = to_regclass('public.schema_migration')
+                       AND attname = 'sha256' AND NOT attisdropped) AS has_hash`,
   );
-  // WS-S4 — content drift.
-  //
-  // The ledger keys on FILENAME, so a file edited after a tenant has already
-  // run it never re-applies and nothing notices. `fleetSchemaStatus()` compares
-  // file COUNTS, which is blind to it by construction: the count is identical
-  // before and after the edit. That is the one drift class the existing check
-  // cannot see, and it is the one that produces two tenants with the same
-  // migration list and different schemas.
-  //
-  // Recording the hash at apply time makes it detectable — the applied hash and
-  // the current file can simply be compared. Added here rather than in a
-  // migration file because the ledger is created by this function, not by a
-  // migration, and it must exist on every tenant DB including ones provisioned
-  // before this change.
-  await cli.query(
-    "ALTER TABLE public.schema_migration ADD COLUMN IF NOT EXISTS sha256 text",
-  );
+  const have = rows[0] || {};
+  if (have.has_table && have.has_hash) return;
+
+  if (!have.has_table) {
+    // WS-S4 — content drift: `sha256`.
+    //
+    // The ledger keys on FILENAME, so a file edited after a tenant has already
+    // run it never re-applies and nothing notices. `fleetSchemaStatus()` compares
+    // file COUNTS, which is blind to it by construction: the count is identical
+    // before and after the edit. That is the one drift class the existing check
+    // cannot see, and it is the one that produces two tenants with the same
+    // migration list and different schemas.
+    //
+    // Recording the hash at apply time makes it detectable — the applied hash and
+    // the current file can simply be compared. Added here rather than in a
+    // migration file because the ledger is created by this function, not by a
+    // migration, and it must exist on every tenant DB including ones provisioned
+    // before this change.
+    await cli.query(
+      "CREATE TABLE IF NOT EXISTS public.schema_migration (" +
+        "scope text NOT NULL, filename text NOT NULL, " +
+        "applied_at timestamptz NOT NULL DEFAULT now(), sha256 text, " +
+        "PRIMARY KEY (scope, filename))",
+    );
+    return;
+  }
+
+  // A ledger from before the hash. Everybody's deploys read it, so this one
+  // change waits like any other.
+  const add = () => cli.query("ALTER TABLE public.schema_migration ADD COLUMN IF NOT EXISTS sha256 text");
+  if (ownTransaction) await inPatientTransaction(cli, add, { patience, what: "The list of applied updates" });
+  else await add();
 }
 
 /**
@@ -171,6 +198,15 @@ async function appliedSet(cli, scope) {
 }
 
 /**
+ * A block that catches every error also catches "the table is busy", and would
+ * then skip its change while the ledger records the file as applied. Such a
+ * statement keeps waiting without a limit, as every statement did before the
+ * limit existed; the backup gives way to it (backup-set.service.js). Write new
+ * migrations without it: test for the case, or name the condition you expect.
+ */
+const CATCHES_ALL = /\bWHEN\s+(?:OTHERS|lock_not_available)\b/i;
+
+/**
  * Run one migration file's SQL on `cli`, ONE STATEMENT AT A TIME, after its
  * `SET search_path`.
  *
@@ -181,8 +217,10 @@ async function appliedSet(cli, scope) {
  *
  * A file the splitter cannot split safely (it refuses rather than guesses)
  * is sent whole, as it always was; the live copy then replays it as one.
+ *
+ * `lockMs` is the transaction's lock_timeout, when it has one.
  */
-async function runFileSql(cli, sql, searchPath) {
+async function runFileSql(cli, sql, searchPath, { lockMs = 0 } = {}) {
   let statements;
   try {
     statements = split(sql);
@@ -193,12 +231,16 @@ async function runFileSql(cli, sql, searchPath) {
   }
   if (searchPath) await cli.query(`SET search_path = ${searchPath}`);
   if (!statements) {
+    if (lockMs && CATCHES_ALL.test(sql)) await cli.query("SET LOCAL lock_timeout = 0");
     await cli.query(sql);
     return;
   }
   for (let i = 0; i < statements.length; i += 1) {
+    const patient = lockMs && CATCHES_ALL.test(statements[i]);
     try {
+      if (patient) await cli.query("SET LOCAL lock_timeout = 0");
       await cli.query(statements[i]);
+      if (patient) await cli.query(`SET LOCAL lock_timeout = ${lockMs}`);
     } catch (err) {
       // Name the statement, so the error points at the line to look at.
       const first = statements[i]
@@ -225,7 +267,10 @@ async function applyTracked(cli, fileList, opts) {
   // sandbox was preserved. With wrapTransaction=false the caller's COMMIT/ROLLBACK
   // provides the atomicity across every file and every ledger row.
   const wrap = opts.wrapTransaction !== false;
-  await ensureLedger(cli);
+  // How long this run may wait for busy tables (lock-patience.js). Shared by
+  // every call of one run when the caller passes it.
+  const patience = opts.patience || lockPatience();
+  await ensureLedger(cli, { patience, ownTransaction: wrap });
   const done = await appliedSet(cli, scope);
   let applied = 0;
   for (const f of fileList) {
@@ -251,28 +296,21 @@ async function applyTracked(cli, fileList, opts) {
     // The SET search_path is inside the transaction deliberately: it must not
     // leak to the next file, and ROLLBACK reverts it. The file's statements
     // then run one by one (runFileSql), still inside this one transaction.
+    //
+    // A busy table is waited for briefly, then the file is rolled back whole
+    // and tried again (lock-patience.js). When the caller owns the transaction
+    // (wrap=false) neither the limit nor a new try is possible here: the caller
+    // rolls back the whole rebuild, once.
+    const apply = async () => {
+      await runFileSql(cli, sql, searchPath, { lockMs: wrap ? patience.lockMs : 0 });
+      await cli.query(
+        "INSERT INTO public.schema_migration(scope, filename, sha256) VALUES ($1,$2,$3)",
+        [scope, name, hashFile(f)],
+      );
+    };
     try {
-      if (wrap) await cli.query("BEGIN");
-      try {
-        await runFileSql(cli, sql, searchPath);
-        await cli.query(
-          "INSERT INTO public.schema_migration(scope, filename, sha256) VALUES ($1,$2,$3)",
-          [scope, name, hashFile(f)],
-        );
-        if (wrap) await cli.query("COMMIT");
-      } catch (err) {
-        // A failed ROLLBACK must never mask the error that caused it. When the
-        // caller owns the transaction (wrap=false) there is nothing to roll back
-        // here — the caller's own catch does it, once, for the whole rebuild.
-        if (wrap) {
-          try {
-            await cli.query("ROLLBACK");
-          } catch {
-            /* @silent:teardown — connection already gone; the original error is the useful one */
-          }
-        }
-        throw err;
-      }
+      if (wrap) await inPatientTransaction(cli, apply, { patience, what: name });
+      else await apply();
       applied += 1;
       logger.debug({ file: name, scope }, "applied migration");
     } catch (err) {
