@@ -1,5 +1,5 @@
 /**
- * Extra charges on a sea import (MOD-28): what the API answers, and the calls.
+ * MOD-28, extra charges on a sea import: what the API answers, and the calls.
  *
  * The counting is the server's. A screen shows the answer and asks again when a
  * date, a discount or a container changes; it never adds anything up itself.
