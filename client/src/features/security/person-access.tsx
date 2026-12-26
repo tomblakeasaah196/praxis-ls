@@ -48,7 +48,7 @@ import {
   type PersonAccess,
 } from "@/lib/access-api";
 import { AccessEditor } from "./access-editor";
-import { type Capability, type Role, type Session, type User, shell } from "./shared";
+import { LiveUsersNotice, type Capability, type Role, type Session, type User, shell } from "./shared";
 import { SessionHistory } from "./session-history";
 import { RoleChips } from "./role-chips";
 import { useSessionHistory } from "./use-session-history";
@@ -278,6 +278,7 @@ export function PersonPage({
         }
       />
       <HubTabs />
+      <LiveUsersNotice className="mb-4" />
       <div className="space-y-8">
         {data.is_ceo ? (
           <Callout tone="info" title={tr("Always Full Access")}>

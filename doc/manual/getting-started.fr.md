@@ -299,7 +299,7 @@ vous lisez une étape et vous la faites en même temps.
    de l'aide pour prévenir l'équipe Praxis, avec une capture d'écran
    ([Signaler un problème](#sf-report)).
 
-Quand Praxis AI est activé dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
+Quand l'IA Praxis est activée dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
 Tapez une question et appuyez sur **Ask**, ou sur `Enter` : la réponse, **Answer** (« Réponse »), tient en
 quelques phrases tirées du guide et des vidéos que vous pouvez ouvrir. Chaque phrase porte les numéros des
 sources sur lesquelles elle s'appuie, listées en dessous. Appuyez sur une source pour ouvrir l'étape ou le moment

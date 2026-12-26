@@ -30,7 +30,7 @@ dans [Control · Roles](/control/roles).
 | Super Admin | Oui | Tout document | Oui | Oui |
 | Accountant | Oui | Les documents des fournisseurs et de vos propres sociétés | Non | Non |
 | HR | Oui | Les documents du personnel | Non | Non |
-| Finance, Management, Operations, Sales et les autres rôles | Oui | Non | Non | Non |
+| Finance, Management (« Comité de direction »), Operations, Sales et les autres rôles | Oui | Non | Non | Non |
 | CEO | Oui | Tout document | Oui | Oui |
 
 **Remove** (« Retirer ») n'est proposé sur un document qu'à une personne qui peut retirer ce genre de
@@ -66,7 +66,7 @@ Un document est nommé d'après sa fiche : son type, son numéro et à qui il ap
 *Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA*. Un fichier classé dans la seule
 bibliothèque garde le titre qu'on lui a donné.
 
-Un document ouvert depuis Ctrl+K, une notification ou Praxis AI s'ouvre ici, même s'il n'est pas sur la page
+Un document ouvert depuis Ctrl+K, une notification ou l'IA Praxis s'ouvre ici, même s'il n'est pas sur la page
 de la liste que vous voyez.
 
 Sur un téléphone, la liste occupe tout l'écran et les tuiles forment une seule rangée que vous faites
@@ -160,7 +160,7 @@ Sous l'aperçu :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
-   | **Document Type** (« Type de document ») | Ce qu'il est. Pour une fiche, les types de son registre. **Add Document Type** (« Ajouter un type de document ») ajoute un type, pour qui peut modifier le dictionnaire financier | Pour une fiche |
+   | **Document Type** (« Type de document ») | Ce qu'il est. Pour une fiche, les types de son registre. **Add Document Type** (« Ajouter un type de document ») ajoute un type, pour qui peut modifier le catalogue des frais | Pour une fiche |
    | **Area** (« Domaine ») | La partie de l'entreprise à laquelle il appartient, pour un fichier de la seule bibliothèque ou d'un dossier d'opérations | Oui, dans ce cas |
    | **Title** (« Titre ») | Son nom, pour un seul fichier de la seule bibliothèque | Oui, dans ce cas |
    | **Document Number** (« Numéro du document ») | Le numéro du document lui-même, pour le document d'une fiche | Non |

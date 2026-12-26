@@ -467,14 +467,14 @@ const TEMPLATES = {
    *   grammar the costing uses for (PT) débours, and it costs no column.
    */
   CASH_REQUEST: {
-    docType: "CASH_REQUEST", title: { fr: "Demande de fonds", en: "Cash request" }, module: "costing/cash_request",
+    docType: "CASH_REQUEST", title: { fr: "Demande de décaissement", en: "Cash request" }, module: "costing/cash_request",
     fields: ["budget columns", "requisitioner grid", "payments", "seals", "justification marks", "VAT totals"],
     build: (data, cfg, entity, verify) => {
       const lang = cfg.language;
       const ccy = data.currency || cfg.base_currency || "XAF";
       const t = data.totals || {};
       const seals = Array.isArray(data.seals) ? data.seals : [];
-      const title = { fr: "Demande de fonds", en: "Cash request" };
+      const title = { fr: "Demande de décaissement", en: "Cash request" };
       const METHOD_LABEL = {
         CASH: { fr: "Espèces", en: "Cash" }, BANK: { fr: "Virement bancaire", en: "Bank transfer" },
         CHEQUE: { fr: "Chèque", en: "Cheque" }, MOMO: { fr: "Mobile money", en: "Mobile money" },
@@ -731,7 +731,7 @@ const TEMPLATES = {
 
       const meta = [
         [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
-        [{ fr: "Demande de fonds", en: "Cash request" }, data.request_number],
+        [{ fr: "Demande de décaissement", en: "Cash request" }, data.request_number],
         // The authority this payment was made under. A receipt that cannot cite
         // it is a receipt for cash nobody approved.
         [{ fr: "Approuvée le", en: "Approved on" }, data.request_approved_at ? k.dateFmt(data.request_approved_at) : null],
@@ -892,7 +892,7 @@ const TEMPLATES = {
    */
   RECONCILIATION_STATEMENT: {
     docType: "RECONCILIATION_STATEMENT",
-    title: { fr: "Réconciliation budgétaire", en: "Budget reconciliation statement" },
+    title: { fr: "Rapprochement du dossier", en: "Budget reconciliation statement" },
     module: "costing/dossier_reconciliation",
     fields: ["variance reasons", "proof list per line", "prepared/settled signatures"],
     build: (data, cfg, entity, verify) => {
@@ -995,10 +995,10 @@ const TEMPLATES = {
   },
 
   REGIE_ADVANCE: {
-    docType: "REGIE_ADVANCE", title: { fr: "Régie d'avances", en: "Cash advance (régie)" }, module: "costing/regie", fields: ["float ledger"],
+    docType: "REGIE_ADVANCE", title: { fr: "Avance à justifier", en: "Cash advance (régie)" }, module: "costing/regie", fields: ["float ledger"],
     build: (data, cfg, entity, verify) => {
       const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Régie d'avances", en: "Cash advance" }, number: data.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(data.date)]] }),
+        k.standardHead(entity, cfg, { title: { fr: "Avance à justifier", en: "Cash advance" }, number: data.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(data.date)]] }),
         k.parties([{ label: { fr: "Régisseur", en: "Float holder" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] }], cfg),
         k.section({ fr: "Montant de l'avance", en: "Advance amount" }, `<div class="box" style="font-size:20px;font-weight:700">${k.money(data.amount, data.currency || cfg.base_currency || "XAF", cfg)}</div>`, cfg),
         data.purpose ? k.section({ fr: "Objet", en: "Purpose" }, `<div class="box">${k.esc(data.purpose)}</div>`, cfg) : "",
@@ -1169,11 +1169,11 @@ const TEMPLATES = {
   },
 
   CYCLE_COUNT_SHEET: {
-    docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, module: "wms/cycle-count", fields: ["variance"],
+    docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille de comptage", en: "Cycle-count sheet" }, module: "wms/cycle-count", fields: ["variance"],
     build: (d, cfg, entity, verify) => {
       const col = [{ key: "item", label: { fr: "Article", en: "Item" } }, { key: "expected", label: { fr: "Théorique", en: "Expected" }, num: true }, { key: "counted", label: { fr: "Compté", en: "Counted" }, num: true }, { key: "variance", label: { fr: "Écart", en: "Variance" }, num: true }];
       const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Emplacement", en: "Location" }, d.location]] }),
+        k.standardHead(entity, cfg, { title: { fr: "Feuille de comptage", en: "Cycle-count sheet" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Emplacement", en: "Location" }, d.location]] }),
         k.lineTable(col, (d.lines || []).map((l) => ({ item: l.item, expected: String(l.expected), counted: String(l.counted), variance: String(l.counted - l.expected) })), cfg),
         k.signatureBlock(cfg),
         k.standardFoot(entity, cfg, verify),
@@ -1211,7 +1211,7 @@ const TEMPLATES = {
    * whether alone or jointly.
    */
   BANK_AUTHORISATION: {
-    docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
+    docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'habilitation des signataires", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
     build: (d, cfg, entity, verify) => {
       const lang = cfg.language;
       const ccy = d.currency || cfg.base_currency || "XAF";
@@ -1243,7 +1243,7 @@ const TEMPLATES = {
         ? `Madame, Monsieur,<br><br>Nous vous prions de bien vouloir noter que les personnes désignées ci-dessous sont habilitées à signer, au nom de ${k.esc(d.holder || entity.legal_name || "")}, tout ordre de paiement, chèque ou virement sur le compte ci-dessus, dans les limites et selon les modalités indiquées.${joint ? " Les opérations marquées « conjointe » requièrent la signature de deux personnes habilitées." : ""} Cette liste annule et remplace toute autorisation antérieure pour ce compte.`
         : `Dear Sir or Madam,<br><br>Please note that the persons named below are authorised to sign, on behalf of ${k.esc(d.holder || entity.legal_name || "")}, any payment order, cheque or transfer on the account above, within the limits and on the terms shown.${joint ? " Operations marked \"joint\" require the signatures of two authorised persons." : ""} This list cancels and replaces any earlier authorisation on this account.`;
       const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
+        k.standardHead(entity, cfg, { title: { fr: "Lettre d'habilitation des signataires", en: "Signatory authorisation letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
         k.parties([{ label: { fr: "À l'attention de", en: "To" }, name: d.bank_name, lines: [d.branch].filter(Boolean) }], cfg),
         k.section({ fr: "Compte", en: "Account" }, `<div class="box">${account || NONE}</div>`, cfg),
         `<p style="margin:14px 2px">${text}</p>`,
@@ -1360,7 +1360,7 @@ const REPORT_SPECS = [
   ["income_statement", { fr: "Compte de résultat", en: "Income statement" }, "vault/report", { period: { period_code: "2026-07" }, produits: [{ compte: "70 Ventes", montant: 18500000 }, { compte: "75 Autres produits", montant: 900000 }], charges: [{ compte: "60 Achats", montant: 6200000 }, { compte: "64 Charges de personnel", montant: 4100000 }], result: 9100000 }],
   ["balance_sheet", { fr: "Bilan", en: "Balance sheet" }, "vault/report", { period: { as_of: "2026-07-31" }, actif: [{ poste: "Immobilisations", montant: 12000000 }, { poste: "Créances clients", montant: 4600000 }, { poste: "Trésorerie", montant: 5200000 }], passif: [{ poste: "Capital", montant: 10000000 }, { poste: "Résultat", montant: 9100000 }, { poste: "Dettes fournisseurs", montant: 2700000 }] }],
   ["trial_balance", { fr: "Balance générale", en: "Trial balance" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ account: "411 Clients", debit: 4600000, credit: 0 }, { account: "401 Fournisseurs", debit: 0, credit: 2700000 }, { account: "70 Ventes", debit: 0, credit: 18500000 }], totals: { debit: 23100000, credit: 23100000 } }],
-  ["cash_flow", { fr: "Flux de trésorerie (TAFIRE)", en: "Cash flow (TAFIRE)" }, "vault/report", { period: { period_code: "2026-07" }, exploitation: 7200000, investissement: -3000000, financement: 1000000, variation_tresorerie: 5200000 }],
+  ["cash_flow", { fr: "Tableau des flux de trésorerie", en: "Cash flow (TAFIRE)" }, "vault/report", { period: { period_code: "2026-07" }, exploitation: 7200000, investissement: -3000000, financement: 1000000, variation_tresorerie: 5200000 }],
   ["receivables_ageing", { fr: "Balance âgée clients", en: "Receivables ageing" }, "vault/report", { period: { as_of: "2026-07-31" }, buckets: [{ tranche: "Courant", montant: 2100000 }, { tranche: "1-30 j", montant: 900000 }, { tranche: "31-60 j", montant: 600000 }, { tranche: "60+ j", montant: 1000000 }], total: 4600000 }],
   ["receivables_reminders", { fr: "Relances clients", en: "Dunning list" }, "vault/report", { period: { as_of: "2026-07-31" }, rows: [{ client: "CIMENCAM", facture: "FCT-2026-0001", jours_retard: 42, montant: 1607900 }] }],
   ["dossier_360", { fr: "Dossier 360°", en: "Operations file 360" }, "vault/report", { reference: "SBX-2026-0001", client: "CIMENCAM", statut: "En cours", marge: 620000, jalons: [{ jalon: "Arrivée navire", statut: "Fait" }, { jalon: "Dédouanement", statut: "En cours" }] }],
@@ -1529,7 +1529,7 @@ function certificateBuild(d, cfg, entity) {
   const when = (s) => (s && s.utc ? `${s.local || s.utc}${s.local ? ` (${s.utc})` : ""}` : "");
 
   const body = [
-    k.standardHead(entity, cfg, { title: { fr: "Certificat d'exécution", en: "Certificate of completion" }, number: String(d.request_id || "").slice(0, 8).toUpperCase(), meta: [[{ fr: "Terminé le", en: "Completed" }, when(d.completed_at)],
+    k.standardHead(entity, cfg, { title: { fr: "Certificat de signature", en: "Certificate of completion" }, number: String(d.request_id || "").slice(0, 8).toUpperCase(), meta: [[{ fr: "Terminé le", en: "Completed" }, when(d.completed_at)],
         [{ fr: "Signatures", en: "Signatures" }, `${d.chain.signed} / ${d.chain.of}`]] }),
 
     // 1. Document identity.
@@ -1637,7 +1637,7 @@ function certificateBuild(d, cfg, entity) {
 
 TEMPLATES.SIGNATURE_CERTIFICATE = {
   docType: "SIGNATURE_CERTIFICATE",
-  title: { fr: "Certificat d'exécution", en: "Certificate of completion" },
+  title: { fr: "Certificat de signature", en: "Certificate of completion" },
   module: "vault/signature_request",
   fields: ["evidence sections (fixed)"],
   build: certificateBuild,

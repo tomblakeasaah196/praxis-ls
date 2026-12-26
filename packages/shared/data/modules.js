@@ -44,11 +44,11 @@ const MODULE_NAMES = {
     ["Control Tower & My Workspace", "Tour de contrôle et Mon espace de travail"],
     [
       "The home page with its figures, and My Workspace: Today, Tasks, Calendar and Analytics.",
-      "La page d'accueil et ses chiffres, et Mon espace de travail : Aujourd'hui, Tâches, Calendrier et Analyses.",
+      "La page d'accueil et ses chiffres, et Mon espace de travail : Aujourd'hui, Tâches, Calendrier et Statistiques des tâches.",
     ],
   ),
   "MOD-74": M(
-    ["Support & Feedback", "Support & retours"],
+    ["Support & Feedback", "Assistance et suggestions"],
     ["Support tickets and feedback to the Praxis team.", "Les tickets de support et les retours à l'équipe Praxis."],
   ),
   "MOD-78": M(
@@ -131,12 +131,12 @@ const MODULE_NAMES = {
     ["Meetings recorded on a lead: who, when and what was agreed.", "Les réunions notées sur un prospect : qui, quand et ce qui a été convenu."],
   ),
   "MOD-25": M(
-    ["Sales & CRM: General Enquiries", "Ventes & CRM : Demandes générales"],
+    ["Sales & CRM: General Enquiries", "Ventes & CRM : Demandes de contact"],
     ["Messages that arrive from the website and other channels.", "Les messages qui arrivent du site web et des autres canaux."],
   ),
   "MOD-26": M(
-    ["Sales & CRM: Success Stories", "Ventes & CRM : Études de cas"],
-    ["The success stories shown to clients.", "Les études de cas montrées aux clients."],
+    ["Sales & CRM: Success Stories", "Ventes & CRM : Réalisations"],
+    ["The success stories shown to clients.", "Les réalisations montrées aux clients."],
   ),
   "MOD-27": M(
     ["Sales & CRM: Quotations", "Ventes & CRM : Devis"],
@@ -146,11 +146,11 @@ const MODULE_NAMES = {
     ],
   ),
   "MOD-28": M(
-    ["Sales & CRM: Extra-charge Simulation", "Ventes & CRM : Simulation de frais supplémentaires"],
-    ["Simulates the extra charges on a shipment before quoting.", "Simule les frais supplémentaires d'une expédition avant le devis."],
+    ["Sales & CRM: Extra-charge Simulation", "Ventes & CRM : Simulation de charges additionnelles"],
+    ["Simulates the extra charges on a shipment before quoting.", "Simule les charges additionnelles d'une expédition avant le devis."],
   ),
   "MOD-60": M(
-    ["Procurement: Purchase Orders", "Achats : Commandes fournisseurs"],
+    ["Procurement: Purchase Orders", "Achats : Bons de commande"],
     ["Orders placed with suppliers.", "Les commandes passées aux fournisseurs."],
   ),
   // Moved to Transact on 17/12/2026 (Transact restructure D3, platform 0148):
@@ -161,7 +161,7 @@ const MODULE_NAMES = {
     ["Supplier invoices to pay, and the goods received they are matched against.", "Les factures fournisseurs à payer, et les marchandises reçues auxquelles elles sont rapprochées."],
   ),
   "MOD-62": M(
-    ["Procurement: Requests", "Achats : Demandes"],
+    ["Procurement: Requests", "Achats : Demandes d'achat"],
     ["Purchase requests raised by staff before an order.", "Les demandes d'achat faites par le personnel avant une commande."],
   ),
 
@@ -189,16 +189,16 @@ const MODULE_NAMES = {
   "MOD-34": M(["Warehouse: Locations", "Entrepôt : Emplacements"], ["Warehouse zones, aisles and bins.", "Les zones, allées et casiers de l'entrepôt."]),
   "MOD-35": M(["Warehouse: Inventory", "Entrepôt : Stocks"], ["Stock on hand and its movements.", "Le stock disponible et ses mouvements."]),
   "MOD-36": M(["Warehouse: Outbound", "Entrepôt : Sorties"], ["Goods leaving the warehouse.", "Les marchandises qui quittent l'entrepôt."]),
-  "MOD-37": M(["Warehouse: Equipment", "Entrepôt : Équipement"], ["Handling equipment such as forklifts.", "Le matériel de manutention, comme les chariots élévateurs."]),
+  "MOD-37": M(["Warehouse: Equipment", "Entrepôt : Engins de manutention"], ["Handling equipment such as forklifts.", "Le matériel de manutention, comme les chariots élévateurs."]),
   "MOD-38": M(["Warehouse: Cycle Counts", "Entrepôt : Comptages"], ["Stock counts and their differences.", "Les comptages de stock et leurs écarts."]),
   "MOD-39": M(["Fleet: Vehicles", "Flotte : Véhicules"], ["The vehicles and their papers.", "Les véhicules et leurs papiers."]),
   "MOD-40": M(
-    ["Fleet: Vehicle Compliance", "Flotte : Conformité des véhicules"],
+    ["Fleet: Vehicle Compliance", "Flotte : Assurances et visites techniques"],
     ["Insurance, inspections and other dated vehicle costs.", "Assurances, visites techniques et autres frais datés des véhicules."],
   ),
-  "MOD-41": M(["Fleet: Work Orders", "Flotte : Ordres de travail"], ["Repairs and maintenance on vehicles.", "Les réparations et l'entretien des véhicules."]),
+  "MOD-41": M(["Fleet: Work Orders", "Flotte : Ordres de réparation"], ["Repairs and maintenance on vehicles.", "Les réparations et l'entretien des véhicules."]),
   "MOD-42": M(["Fleet: Dispatch", "Flotte : Affectation des véhicules"], ["Which vehicle and driver take which trip.", "Quel véhicule et quel chauffeur font quel trajet."]),
-  "MOD-43": M(["Fleet: Fuel Log", "Flotte : Journal de carburant"], ["Fuel bought and kilometres driven.", "Le carburant acheté et les kilomètres parcourus."]),
+  "MOD-43": M(["Fleet: Fuel Log", "Flotte : Suivi du carburant"], ["Fuel bought and kilometres driven.", "Le carburant acheté et les kilomètres parcourus."]),
   "MOD-44": M(["Fleet: Driver Licences", "Flotte : Permis de conduire"], ["Drivers and their licences.", "Les chauffeurs et leurs permis."]),
   "MOD-45": M(["Fleet: Incidents", "Flotte : Incidents"], ["Accidents, damage and the claims that follow.", "Les accidents, dégâts et réclamations qui suivent."]),
 
@@ -209,7 +209,7 @@ const MODULE_NAMES = {
     ["Costing: Project Cost Reconciliation", "Coûts : Rapprochement des coûts projet"],
     ["Compares the costed figures with what was really spent.", "Compare les coûts prévus avec ce qui a vraiment été dépensé."],
   ),
-  "MOD-76": M(["Costing: Budget Reconciliation", "Coûts : Rapprochement budgétaire"], ["Budgets against actual spending.", "Les budgets face aux dépenses réelles."]),
+  "MOD-76": M(["Costing: Budget Reconciliation", "Coûts : Prévu et réel par dossier"], ["Budgets against actual spending.", "Les budgets face aux dépenses réelles."]),
 
   // ── Transact: Billing, Payments, Accounting, Treasury (17/12/2026) ────────
   "MOD-49": M(
@@ -217,10 +217,10 @@ const MODULE_NAMES = {
     ["Payment requests, and the cash advances paid out against them.", "Les demandes de décaissement, et les avances à justifier versées en réponse."],
     { full: ["Also pay out cash.", "Aussi décaisser les fonds."] },
   ),
-  "MOD-50": M(["Billing: Proformas & Deposits", "Facturation : Proformas et acomptes"], ["Proformas and the deposits clients pay against them.", "Les proformas et les acomptes que les clients versent en réponse."]),
+  "MOD-50": M(["Billing: Proformas & Deposits", "Facturation : Avances clients"], ["Proformas and the deposits clients pay against them.", "Les avances versées par les clients, et les proformas auxquelles elles répondent."]),
   "MOD-51": M(["Billing: Invoices", "Facturation : Factures"], ["Final invoices and credit notes.", "Les factures définitives et les avoirs."]),
   "MOD-52": M(["Billing: Invoice Ageing", "Facturation : Balance âgée"], ["What clients owe and the payments received: the Ageing view of Invoices.", "Ce que les clients doivent et les paiements reçus : la vue Balance âgée des factures."]),
-  "MOD-53": M(["Treasury: Financing", "Trésorerie : Financement"], ["Loans and other financing, and their repayments.", "Les prêts et autres financements, et leurs remboursements."]),
+  "MOD-53": M(["Treasury: Financing", "Trésorerie : Emprunts et prêts"], ["Loans and other financing, and their repayments.", "Les emprunts, les prêts et leurs remboursements."]),
   "MOD-54": M(["Accounting: Assets", "Comptabilité : Immobilisations"], ["Fixed assets and their depreciation.", "Les immobilisations et leurs amortissements."]),
   "MOD-55": M(["Accounting: Journals", "Comptabilité : Journaux"], ["Journal entries in the OHADA chart.", "Les écritures comptables selon le plan OHADA."]),
   "MOD-56": M(["Accounting: General Ledger", "Comptabilité : Grand livre"], ["The general ledger and the balances behind every report.", "Le grand livre et les soldes derrière chaque rapport."]),
@@ -231,7 +231,7 @@ const MODULE_NAMES = {
   // New on 17/12/2026 (platform 0148). Their screens arrive with PR 4 of the
   // Transact restructure; the grants are set now so nobody loses access then.
   "MOD-82": M(
-    ["Treasury: Transfers", "Trésorerie : Virements"],
+    ["Treasury: Transfers", "Trésorerie : Virements internes"],
     ["Moving the company's own money between its accounts, through an approval chain.", "Les virements des fonds de l'entreprise entre ses comptes, après approbation."],
     { approve: ["Also approve a transfer.", "Aussi approuver un virement."] },
   ),
@@ -245,7 +245,7 @@ const MODULE_NAMES = {
   "MOD-12": M(["People & HR: Contracts", "Personnel & RH : Contrats"], ["Employment contracts and their terms.", "Les contrats de travail et leurs conditions."]),
   "MOD-13": M(["People & HR: Appraisals", "Personnel & RH : Évaluations"], ["Appraisals and their objectives.", "Les évaluations et leurs objectifs."]),
   "MOD-14": M(["People & HR: Attendance", "Personnel & RH : Présences"], ["Clock-ins and the attendance record.", "Les pointages et le registre de présence."]),
-  "MOD-15": M(["People & HR: Leave", "Personnel & RH : Congés"], ["Leave requests and allowances.", "Les demandes de congé et les indemnités."]),
+  "MOD-15": M(["People & HR: Leave", "Personnel & RH : Congés et missions"], ["Leave requests and allowances.", "Les demandes de congé et de mission."]),
   "MOD-16": M(
     ["People & HR: Procedures & Onboarding", "Personnel & RH : Procédures et intégration"],
     ["Procedures, house rules and onboarding.", "Les procédures, le règlement intérieur et l'intégration."],
@@ -272,19 +272,19 @@ const MODULE_NAMES = {
       "Les types de service sur lesquels reposent les dossiers, les coûts et les devis, et le formulaire de chacun.",
     ],
   ),
-  "MOD-05": M(["Master Data: Financial Dictionary", "Données de base : Dictionnaire financier"], ["The cost and revenue items used across the product.", "Les rubriques de coûts et de produits utilisées partout."]),
+  "MOD-05": M(["Master Data: Financial Dictionary", "Données de base : Catalogue des frais"], ["The cost and revenue items used across the product.", "Les lignes de coûts et de produits utilisées partout."]),
   "MOD-05B": M(
-    ["Master Data: Financial Dictionary Recycle Bin", "Données de base : Corbeille du dictionnaire financier"],
-    ["Restores or removes for good the items deleted from the dictionary.", "Restaure ou supprime définitivement les rubriques effacées du dictionnaire."],
+    ["Master Data: Financial Dictionary Recycle Bin", "Données de base : Corbeille du catalogue des frais"],
+    ["Restores or removes for good the items deleted from the dictionary.", "Restaure ou supprime définitivement les lignes supprimées du catalogue."],
   ),
   "MOD-06": M(["Accounting: Chart of Accounts", "Comptabilité : Plan comptable"], ["The chart of accounts.", "Le plan comptable."]),
-  "MOD-07": M(["Accounting: Tax Center", "Comptabilité : Centre fiscal"], ["Tax returns, rates and jurisdictions.", "Les déclarations, taux et juridictions fiscales."]),
+  "MOD-07": M(["Accounting: Tax Center", "Comptabilité : Déclarations fiscales"], ["Tax returns, rates and jurisdictions.", "Les déclarations, taux et pays d'imposition."]),
   "MOD-08": M(["Master Data: Currencies", "Données de base : Devises"], ["Currencies and exchange rates.", "Les devises et les taux de change."]),
   "MOD-09": M(
-    ["Master Data: Treasury", "Données de base : Trésorerie"],
+    ["Master Data: Treasury", "Données de base : Comptes de trésorerie"],
     ["Bank and cash accounts, their reconciliation, and payment gateways.", "Les comptes bancaires et de caisse, leur rapprochement et les passerelles de paiement."],
   ),
-  "MOD-10": M(["Master Data: Expense Rates", "Données de base : Taux de frais"], ["Standard rates for expenses and carriers.", "Les taux standard des frais et des transporteurs."]),
+  "MOD-10": M(["Master Data: Expense Rates", "Données de base : Tarifs"], ["Standard rates for expenses and carriers.", "Les tarifs standard des frais et des transporteurs."]),
   "MOD-63": M(["Settings & Admin: Scheduled Reports", "Paramètres et administration : Rapports planifiés"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
   "MOD-64": M(
     ["Library: Documents & Signatures", "Bibliothèque : Documents et signatures"],

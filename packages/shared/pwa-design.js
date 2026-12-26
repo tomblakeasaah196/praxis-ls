@@ -167,7 +167,10 @@ function effectivePwa(pwa, brand) {
     shortName: String(pick(p.shortName, name)).slice(0, 12),
     description: pick(
       p.description,
-      name + ": logistics and accounting platform",
+      // The company's own language: the phone shows it when the app is installed.
+      b.language === "fr"
+        ? name + "\u202f: plateforme de logistique et de comptabilité"
+        : name + ": logistics and accounting platform",
     ),
     display: pick(p.display, PWA_DEFAULTS.display),
     orientation: pick(p.orientation, PWA_DEFAULTS.orientation),

@@ -19,6 +19,8 @@ const canonical = require("../../../services/signatures/canonical");
 const tokens = require("../../../services/signatures/tokens");
 const { getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { dayFirst: dmy } = require("../../../shared/date/day-first");
+const recordLabel = require("../../../shared/notifications/record-label");
 const { AppError } = require("../../../utils/errors");
 
 const UPLOAD_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp"];
@@ -486,13 +488,31 @@ async function queue(client, opts) {
 async function unreconciledOffenders(client) {
   const days = Number(await getSetting(client, "signature_policy", "unreconciled_days", 7));
   const rows = await repo.unreconciled(client, Number.isFinite(days) && days >= 0 ? days : 7);
-  return rows.map((r) => ({
-    entity_ref: "signature_print_job:" + r.print_job_id,
-    message: `${r.doc_type} ${r.entity_ref} was printed for hand-signature on ${new Date(r.created_at).toISOString().slice(0, 10)} and has not come back.`,
-  }));
+  const offenders = [];
+  for (const r of rows) {
+    const { kind, which } = await printedRecord(client, r);
+    offenders.push({
+      entity_ref: "signature_print_job:" + r.print_job_id,
+      message: `${[kind, which].filter(Boolean).join(" ")} was printed for hand-signature on ${dmy(new Date(r.created_at).toISOString())} and has not come back.`,
+    });
+  }
+  return offenders;
+}
+
+/**
+ * What a printed paper is, as a person says it: "Delivery note" and
+ * "DN-2026-0042, Acme". The flag used to print its code
+ * ("delivery_note:b0a3ce7d-…"), which tells nobody which paper to look for.
+ */
+async function printedRecord(client, { doc_type: docType, entity_ref: entityRef }) {
+  const found = await recordLabel.resolve(client, entityRef);
+  if (found) return { kind: found.noun, which: recordLabel.describe(found) };
+  const id = String(entityRef || "").split(":")[1] || "";
+  const kind = String(docType || "Document").replace(/_/g, " ").toLowerCase();
+  return { kind: kind.charAt(0).toUpperCase() + kind.slice(1), which: recordLabel.UUID.test(id) ? "" : id };
 }
 
 module.exports = {
   issue, reprint, barcodeFor, markPrinted, ingest, decodeAndReconcile, bind, reject, queue,
-  unreconciledOffenders, presentJob, presentIngest,
+  unreconciledOffenders, printedRecord, presentJob, presentIngest,
 };

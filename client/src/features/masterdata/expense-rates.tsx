@@ -65,7 +65,7 @@ import { vatBasisLine } from "@/lib/vat-basis";
 import { shell } from "./shared";
 import { SetRateModal, ApplyToCarriersModal } from "./rate-modals";
 import { ExpenseRateImportModal } from "./expense-rates-import";
-import { categoryLabel, refLabel } from "./financial-dictionary-labels";
+import { categoryLabel, directionLabel, refLabel } from "./financial-dictionary-labels";
 import { dictLabel } from "@/lib/dict-label";
 import { typeLabel } from "@/lib/container-types";
 import { DICTIONARY_PAGE_SIZE, useDictionaryRegister } from "./dictionary-register";
@@ -77,7 +77,7 @@ const DIR_TONE: Record<string, React.ComponentProps<typeof Pill>["tone"]> = {
   DISBURSEMENT: "blue",
   ASSET: "orange",
 };
-const dirLabel = (d?: string) => (d ? tr(d[0] + d.slice(1).toLowerCase()) : "");
+const dirLabel = (d?: string) => (d ? directionLabel(d) : "");
 const DIR_FILTER = [
   { value: "", label: "All" },
   { value: "DISBURSEMENT", label: "Disbursement" },
@@ -1100,7 +1100,7 @@ export function ExpenseRatesPage() {
           label={tr("Direction Filter")}
           value={dir}
           onChange={setDir}
-          options={DIR_FILTER.map((o) => ({ ...o, label: tr(o.label) }))}
+          options={DIR_FILTER.map((o) => ({ ...o, label: trc(o.label, "line") }))}
         />
       </div>
 

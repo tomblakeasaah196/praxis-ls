@@ -13,6 +13,7 @@ vi.mock("@/lib/token-store", () => ({
 }));
 
 import { LiveRolesNotice } from "./roles";
+import { LiveUsersNotice } from "./shared";
 
 describe("LiveRolesNotice (E2E-06)", () => {
   beforeEach(() => {
@@ -24,6 +25,13 @@ describe("LiveRolesNotice (E2E-06)", () => {
     render(<LiveRolesNotice />);
     expect(screen.getByText("Roles Are Always Live")).toBeTruthy();
     expect(screen.getByText(/changes what people can do in the LIVE company/)).toBeTruthy();
+  });
+
+  it("says the same of users and a person's access", () => {
+    mockEnv = "sandbox";
+    render(<LiveUsersNotice />);
+    expect(screen.getByText("Users Are Always Live")).toBeTruthy();
+    expect(screen.getByText(/users and their access are always live/)).toBeTruthy();
   });
 
   it("says nothing in live mode", () => {

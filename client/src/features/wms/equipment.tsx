@@ -4,7 +4,7 @@
  * send to maintenance or retire, following the status lifecycle.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { menuName, tr } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -271,7 +271,7 @@ export function EquipmentPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title={tr("Equipment")}
+        title={menuName("Equipment")}
         description="Handling equipment allocation — check out, return, maintain."
         action={
           can("create") && <Button onClick={() => setCreating(true)}>New equipment</Button>

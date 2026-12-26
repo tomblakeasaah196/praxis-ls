@@ -20,7 +20,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 |---|---|---|
 | CEO | Tout Personnel et RH | Tout |
 | Human Resources | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
-| Super Admin, Management, Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Management et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
+| Super Admin, Management (« Comité de direction »), Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Le Comité de direction et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
 | Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mon dossier RH ») | Rien ici |
 
 Trois actions de ces pages relèvent plutôt de Control, parce qu'elles décident qui peut se connecter et
@@ -565,7 +565,7 @@ membres.
 Sa prochaine demande de congé va au nouveau responsable. Une demande déjà envoyée reste chez le
 responsable qui l'a reçue.
 
-[Vidéo : changer un responsable ou un service](video:emp1-your-people@05:45)
+[Vidéo : changer un responsable ou un département](video:emp1-your-people@05:45)
 
 ### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
 
@@ -574,7 +574,7 @@ responsable qui l'a reçue.
 2. Pour en modifier un, appuyez dessus, puis sur **Rename** (« Renommer »), **Set Head** (« Définir le
    responsable ») ou **Move Department** (« Déplacer le département »). La fenêtre dit ce qui suit : qui peut
    voir les dossiers du département, et qui approuve pour lui.
-3. {needs="MOD-67 delete"} Pour en ôter un, appuyez sur **Remove Department** (« Supprimer le service »). Il
+3. {needs="MOD-67 delete"} Pour en ôter un, appuyez sur **Remove Department** (« Supprimer le département »). Il
    doit d'abord être vide.
 
 Dans TEST, seul l'organigramme change. Ce que chacun peut voir et approuver se décide toujours dans LIVE.

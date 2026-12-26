@@ -1,13 +1,13 @@
 ---
-title: Données de base · Trésorerie, devises et fiscalité
-summary: Tenir vos comptes bancaires, vos caisses et vos comptes Mobile Money, leurs signataires et leurs pièces ; les devises dans lesquelles vous travaillez et leurs taux de change ; les juridictions et les codes de taxe avec lesquels vos documents sont comptabilisés.
+title: Données de base · Comptes de trésorerie, devises et taxes
+summary: Tenir vos comptes bancaires, vos caisses et vos comptes Mobile Money, leurs signataires et leurs pièces ; les devises dans lesquelles vous travaillez et leurs taux de change ; les pays d'imposition et les codes de taxe avec lesquels vos documents sont comptabilisés.
 ---
 
 Trois sections de Master Data tiennent les réglages financiers de votre entreprise. **Treasury**
-(« Trésorerie ») tient les comptes par lesquels l'argent entre et sort : comptes bancaires, caisses, caisses
+(« Comptes de trésorerie ») tient les comptes par lesquels l'argent entre et sort : comptes bancaires, caisses, caisses
 de menues dépenses et portefeuilles Mobile Money. **Currencies** (« Devises ») tient les devises dans
 lesquelles vous facturez et payez, et leur taux de change par rapport à votre devise de base. **Tax**
-(« Fiscalité ») tient, pays par pays, les codes de taxe avec lesquels vos factures, vos achats et la paie sont
+(« Taxes et taux ») tient, pays par pays, les codes de taxe avec lesquels vos factures, vos achats et la paie sont
 comptabilisés.
 
 Chaque compte de trésorerie a son propre compte comptable, créé avec lui. Son solde, son relevé et son
@@ -20,11 +20,11 @@ s'applique aussitôt : vous pouvez vous entraîner.
 Ce que vous pouvez faire sur ces écrans dépend de votre rôle. Voici les rôles avec lesquels démarre une
 nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Roles](/control/roles).
 
-| Rôle | Trésorerie | Devises | Fiscalité |
+| Rôle | Comptes de trésorerie | Devises | Taxes et taux |
 |---|---|---|---|
 | Super Admin, Accountant | Voir, ajouter, modifier | Voir, ajouter, modifier, supprimer | Voir, ajouter, modifier |
 | Finance | Voir, ajouter, modifier | Voir, ajouter, modifier | Voir, ajouter, modifier |
-| Management | Voir | Voir | Voir |
+| Management (« Comité de direction ») | Voir | Voir | Voir |
 | Operations, Sales | Choisir un compte dans un formulaire seulement | Rien | Rien |
 | CEO | Tout | Tout | Tout |
 
@@ -37,7 +37,7 @@ d'approbation de Treasury de votre entreprise, dans [Control · Approval Chains]
 le CEO, tant que votre entreprise ne le change pas
 ([Les modifications de trésorerie soumises à approbation](#mdm-approvals)).
 
-## Trésorerie {#mdm-treasury screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
+## Comptes de trésorerie {#mdm-treasury screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
 
 Treasury liste chaque compte bancaire, caisse et compte Mobile Money, avec la page du compte choisi à côté
 de la liste.
@@ -163,7 +163,7 @@ Ses sections :
 | **Ledger Account** (« Compte comptable ») | Son compte comptable et le compte de regroupement sous lequel il se trouve |
 | **Signatories** (« Signataires ») | Qui peut signer sur le compte, et la lettre d'habilitation ([Les signataires](#mdm-signatories)) |
 | **Documents** | Les pièces de la banque : le RIB, le mandat, la lettre d'ouverture ([Les documents](#mdm-documents)) |
-| **Timeline** (« Chronologie ») | Chaque modification du compte, qui l'a faite et quand |
+| **Timeline** (« Historique des modifications ») | Chaque modification du compte, qui l'a faite et quand |
 
 [Vidéo : la page d'un compte et ses chiffres](video:mdm1-treasury-currencies-tax@00:52)
 
@@ -396,10 +396,10 @@ demande d'abord confirmation.
 | The decimals cannot change once the currency is used: every stored amount is read with them. (« Le nombre de décimales ne peut plus changer une fois la devise utilisée : il sert à lire tous les montants enregistrés. ») | **Decimals** (« Décimales ») est permanent | Rien |
 | The base currency cannot be deactivated. Set another base first. (« La devise de base ne peut pas être désactivée. Définissez d'abord une autre devise de base. ») | C'est la devise de base | Rien, sauf si votre entreprise est encore en démarrage |
 
-## Fiscalité {#mdm-tax screen=/master/tax-jurisdictions needs="MOD-07 view"}
+## Taxes et taux {#mdm-tax screen=/master/tax-jurisdictions needs="MOD-07 view"}
 
-Tax liste vos juridictions fiscales, en général une par pays, avec la page de la juridiction choisie à côté de
-la liste. Une juridiction range ses codes de taxe par familles : **VAT (TVA)** (« TVA »), **Withholding**
+Tax liste vos pays d'imposition, avec la page du pays choisi à côté de
+la liste. Un pays d'imposition range ses codes de taxe par familles : **VAT (TVA)** (« TVA »), **Withholding**
 (« Retenue à la source »), **Corporate Tax (IS)** (« Impôt sur les sociétés (IS) »), **Payroll & Social**
 (« Paie & social ») et **Other Taxes** (« Autres taxes »). Chaque facture, achat et bulletin de paie
 comptabilise sa taxe avec l'un de ces codes, au taux en vigueur à sa date.
@@ -423,7 +423,7 @@ arrive à la paie, est expliqué dans [Mettre à jour les taux pour une nouvelle
 Ajoutez un code pour une taxe que votre entreprise ne collectait pas jusque-là, par exemple une nouvelle
 redevance.
 
-1. Ouvrez la juridiction dans [Master Data · Tax](/master/tax-jurisdictions) et appuyez sur **Add Code**
+1. Ouvrez le pays d'imposition dans [Master Data · Tax](/master/tax-jurisdictions) et appuyez sur **Add Code**
    (« Ajouter un code »). ![Le formulaire Add Tax Code](shot:mdm-tax-code)
 2. Remplissez le formulaire :
 
@@ -443,15 +443,15 @@ redevance.
 
 [Vidéo : le formulaire Add Tax Code](video:mdm1-treasury-currencies-tax@05:28)
 
-### Ajouter ou modifier une juridiction {#mdm-jurisdiction needs="MOD-07 create"}
+### Ajouter ou modifier un pays d'imposition {#mdm-jurisdiction needs="MOD-07 create"}
 
-1. Appuyez sur **New Jurisdiction** (« Nouvelle juridiction »), choisissez le **Country** (« Pays ») et la
+1. Appuyez sur **New Jurisdiction** (« Nouveau pays d'imposition »), choisissez le **Country** (« Pays ») et la
    **Currency** (« Devise »), donnez-lui un **Name** (« Nom »), puis appuyez sur **Create Jurisdiction**
-   (« Créer la juridiction »).
+   (« Créer le pays d'imposition »).
 2. Pour changer plus tard son nom ou sa devise, appuyez sur **Edit** (« Modifier ») sur sa page.
 
-Une juridiction qui a des codes de taxe reste active : sa page le dit à la place de **Deactivate**
-(« Désactiver »). Une juridiction sans code peut être désactivée, après confirmation.
+Un pays d'imposition qui a des codes de taxe reste actif : sa page le dit à la place de **Deactivate**
+(« Désactiver »). Un pays d'imposition sans code peut être désactivé, après confirmation.
 
 #### Messages que vous pouvez voir
 

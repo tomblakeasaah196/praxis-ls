@@ -232,7 +232,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
             .filter((a) => a !== "staff" || data?.can_see_staff !== false)
             .map((a) => ({
             value: a,
-            label: tr(AREA_LABEL[a]),
+            label: a === "all" ? trc("All", "feminine") : tr(AREA_LABEL[a]),
             count: data?.counts?.[a],
           }))}
         />
@@ -249,7 +249,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
             aria-label={tr("Severity")}
             value={severity}
             onValueChange={setSeverity}
-            className="h-9 w-40"
+            className="h-9 w-52"
             options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: trc(o.label, "compliance") }))}
           />
         </div>

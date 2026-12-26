@@ -26,7 +26,7 @@ const TODO = {
   },
   ENQUIRY: {
     en: "A message has come in from the website. Read it and answer it from General Enquiries. This task closes by itself once your answer is sent.",
-    fr: "Un message est arrivé du site web. Lisez-le et répondez-y depuis Demandes générales. Cette tâche se ferme toute seule une fois votre réponse envoyée.",
+    fr: "Un message est arrivé du site web. Lisez-le et répondez-y dans « Demandes de contact ». Cette tâche se ferme toute seule une fois votre réponse envoyée.",
   },
   QUOTATION_ACCEPTED: {
     en: "The deal is won and the file is open. Complete what is missing on it. This task closes by itself once nothing is missing.",

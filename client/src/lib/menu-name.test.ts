@@ -10,7 +10,7 @@ afterEach(() => void i18n.changeLanguage("en"));
 
 it.each([
   ["Statements", "États financiers", "/accounting/statements", "finance/statements.tsx"],
-  ["Transfers", "Virements", "/treasury/transfers", "finance/treasury-transfers.tsx"],
+  ["Transfers", "Virements internes", "/treasury/transfers", "finance/treasury-transfers.tsx"],
   ["Website Pages", "Pages du site", "/settings/website", "settings/website-pages.tsx"],
 ])("%s is headed « %s », as in the menu and in ⌘K", async (label, french, route, file) => {
   expect(menuName(label)).toBe(label);

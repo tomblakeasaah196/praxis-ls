@@ -61,7 +61,7 @@ export function doneNote(text: string): string | null {
 export const answerWords = (text: string): string =>
   inFrench() && /^(Praxis AI |I cannot help with that request\.)/.test(text) ? serverWords(text) : text;
 
-/** What a read reads: "open work orders", or « ordres de travail ». */
+/** What a read reads: "open work orders", or « ordres de réparation ». */
 function readWords(phrase: string): string {
   return READS[phrase.toLowerCase()] ?? tr(phrase);
 }

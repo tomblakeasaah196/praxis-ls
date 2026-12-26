@@ -9,7 +9,7 @@
  * been repaid; "Request Payment" asks for the next instalment by default.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { menuName, tr } from "@/lib/i18n";
 import * as React from "react";
 import * as costingApi from "@/lib/costing-api";
 import { useToast } from "@/components/ui/toast";
@@ -517,7 +517,7 @@ export function DebtPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Treasury" to="/treasury" />}
-        title={tr("Financing")}
+        title={menuName("Financing")}
         description={tr("Loans the company has taken: what it owes, what is due next, and repayments asked for.")}
         action={can("create") && <Button onClick={() => setEditing("new")}>New facility</Button>}
       />

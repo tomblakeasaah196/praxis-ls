@@ -178,7 +178,11 @@
         "list_insight_articles",
         "create_insight_draft"
       ],
-      "title_fr": "Articles"
+      "title_fr": "Actualités",
+      "synonyms": [
+        "articles",
+        "annonces"
+      ]
     },
     {
       "id": "settings_website_insight",
@@ -251,11 +255,12 @@
         "list_treasury_categories",
         "create_treasury_category"
       ],
-      "title_fr": "Trésorerie",
+      "title_fr": "Comptes de trésorerie",
       "synonyms": [
         "banque",
         "caisse",
-        "comptes"
+        "comptes",
+        "trésorerie"
       ]
     },
     {
@@ -269,7 +274,8 @@
         "get_treasury_account",
         "treasury_account_lines"
       ],
-      "title_fr": "Trésorerie 360"
+      "title_fr": "Compte de trésorerie 360",
+      "synonyms": ["trésorerie 360"]
     },
     {
       "id": "master_clients",
@@ -405,7 +411,8 @@
         "set_dictionary_rate",
         "apply_dictionary_rate_to_carriers"
       ],
-      "title_fr": "Taux de frais"
+      "title_fr": "Tarifs",
+      "synonyms": ["taux de frais"]
     },
     {
       "id": "master_financial_dictionary",
@@ -431,8 +438,10 @@
         "suggest_dictionary_posting",
         "dictionary_posting_review"
       ],
-      "title_fr": "Dictionnaire financier",
+      "title_fr": "Catalogue des frais",
       "synonyms": [
+        "dictionnaire",
+        "dictionnaire financier",
         "rubriques",
         "charges",
         "débours"
@@ -467,7 +476,8 @@
         "update_compliance",
         "compliance_expiring"
       ],
-      "title_fr": "Conformité des véhicules"
+      "title_fr": "Assurances et visites techniques",
+      "synonyms": ["conformité des véhicules"]
     },
     {
       "id": "fleet_work_orders",
@@ -483,7 +493,8 @@
         "update_work_order",
         "set_work_order_status"
       ],
-      "title_fr": "Ordres de travail"
+      "title_fr": "Ordres de réparation",
+      "synonyms": ["ordres de travail"]
     },
     {
       "id": "fleet_dispatch",
@@ -514,7 +525,8 @@
         "create_fuel",
         "update_fuel"
       ],
-      "title_fr": "Journal de carburant"
+      "title_fr": "Suivi du carburant",
+      "synonyms": ["journal de carburant"]
     },
     {
       "id": "fleet_drivers",
@@ -530,7 +542,8 @@
         "update_driver",
         "drivers_expiring"
       ],
-      "title_fr": "Permis des chauffeurs"
+      "title_fr": "Permis de conduire",
+      "synonyms": ["chauffeurs", "permis des chauffeurs"]
     },
     {
       "id": "fleet_incidents",
@@ -579,7 +592,8 @@
         "set_inventory_state",
         "move_inventory"
       ],
-      "title_fr": "Inventaire"
+      "title_fr": "Stocks",
+      "synonyms": ["inventaire"]
     },
     {
       "id": "wms_inbound",
@@ -630,7 +644,8 @@
         "update_equipment",
         "set_equipment_status"
       ],
-      "title_fr": "Équipement"
+      "title_fr": "Engins de manutention",
+      "synonyms": ["équipement"]
     },
     {
       "id": "wms_cycle_counts",
@@ -843,7 +858,8 @@
         "update_leave",
         "decide_leave"
       ],
-      "title_fr": "Congés et indemnités"
+      "title_fr": "Congés et missions",
+      "synonyms": ["indemnités"]
     },
     {
       "id": "hr_leave_settings",
@@ -1104,7 +1120,8 @@
         "create_debt",
         "drawdown_debt"
       ],
-      "title_fr": "Financement"
+      "title_fr": "Emprunts et prêts",
+      "synonyms": ["financement"]
     },
     {
       "id": "treasury_transfers",
@@ -1119,7 +1136,7 @@
         "draft_treasury_transfer",
         "update_treasury_transfer"
       ],
-      "title_fr": "Virements",
+      "title_fr": "Virements internes",
       "synonyms": ["virement", "transfert", "transfer", "versement", "alimentation de caisse", "585", "fonds en transit", "in transit"]
     },
     {
@@ -1217,12 +1234,13 @@
         "get_vat_return",
         "get_corporate_tax"
       ],
-      "title_fr": "Centre fiscal",
+      "title_fr": "Déclarations fiscales",
       "synonyms": [
         "dsf",
         "tva",
         "impôts",
-        "déclaration"
+        "déclaration",
+        "centre fiscal"
       ]
     },
     {
@@ -1251,8 +1269,8 @@
         "get_advance",
         "record_proforma_payment"
       ],
-      "title_fr": "Proformas et acomptes",
-      "synonyms": ["proforma", "advance", "avance", "acompte", "deposit"]
+      "title_fr": "Avances clients",
+      "synonyms": ["proforma", "advance", "avance", "acompte", "deposit", "proformas et acomptes"]
     },
     {
       "id": "ai_control",
@@ -1351,7 +1369,8 @@
         "get_budget_reconciliation",
         "list_receipts_owed"
       ],
-      "title_fr": "Rapprochement budgétaire"
+      "title_fr": "Prévu et réel par dossier",
+      "synonyms": ["rapprochement budgétaire"]
     },
     {
       "id": "costing_variance_over_time",
@@ -1585,7 +1604,7 @@
         "create_purchase_request",
         "transition_purchase_request"
       ],
-      "title_fr": "Demandes"
+      "title_fr": "Demandes d'achat"
     },
     {
       "id": "proc_orders",
@@ -1603,7 +1622,8 @@
         "pay_purchase_order",
         "unlock_purchase_order"
       ],
-      "title_fr": "Commandes fournisseurs"
+      "title_fr": "Bons de commande",
+      "synonyms": ["commandes fournisseurs"]
     },
     {
       "id": "proc_grn",
@@ -1717,7 +1737,8 @@
         "respond_to_enquiry",
         "triage_enquiry"
       ],
-      "title_fr": "Demandes générales"
+      "title_fr": "Demandes de contact",
+      "synonyms": ["demandes générales"]
     },
     {
       "id": "sales_quotations",
@@ -1788,13 +1809,15 @@
         "get_extra_charge_simulation",
         "create_extra_charge_simulation"
       ],
-      "title_fr": "Simulation de frais supplémentaires",
+      "title_fr": "Simulation de charges additionnelles",
       "synonyms": [
         "demurrage",
         "surestaries",
         "detention",
         "storage",
-        "magasinage"
+        "magasinage",
+        "frais supplémentaires",
+        "détention"
       ]
     },
     {
@@ -1829,8 +1852,8 @@
         "generate_success_story",
         "publish_success_story"
       ],
-      "title_fr": "Études de cas",
-      "synonyms": ["témoignages"]
+      "title_fr": "Réalisations",
+      "synonyms": ["témoignages", "études de cas"]
     },
     {
       "id": "my_signature",
@@ -2024,7 +2047,8 @@
         "filter analytics",
         "drill down to tasks"
       ],
-      "title_fr": "Analyses"
+      "title_fr": "Statistiques des tâches",
+      "synonyms": ["analyses"]
     },
     {
       "id": "workspace_notes",
@@ -2228,8 +2252,8 @@
       "module_key": "MOD-74",
       "purpose": "Report a problem to the Praxis team (Report a Problem, from the rail, the account menu, Help or this page), with screenshots and the screen attached; follow every ticket of the company with who raised it, read Praxis's replies, reply, and rate the fix. Statuses read New, Received, In Progress, Resolved, Declined. Open to every signed-in person: reaching Praxis is never behind a grant.",
       "actions": [],
-      "title_fr": "Support & retours",
-      "synonyms": ["report a problem", "bug", "ticket", "tickets", "anomaly", "feedback", "signaler un problème", "anomalie", "réclamation", "assistance"]
+      "title_fr": "Assistance et suggestions",
+      "synonyms": ["report a problem", "bug", "ticket", "tickets", "anomaly", "feedback", "signaler un problème", "anomalie", "réclamation", "assistance", "support", "retours"]
     },
     {
       "id": "help",
@@ -2305,13 +2329,16 @@
         "add_tax_code",
         "withdraw_tax_code_version"
       ],
-      "title_fr": "Fiscalité",
+      "title_fr": "Taxes et taux",
       "synonyms": [
         "tax jurisdictions",
         "tax rates",
         "tax codes",
         "juridictions fiscales",
-        "taux d'imposition"
+        "taux d'imposition",
+        "fiscalité",
+        "juridiction fiscale",
+        "pays d'imposition"
       ]
     },
     {
@@ -2680,12 +2707,16 @@
     {
       "id": "settings_website_partners",
       "title": "Website Proof",
-      "title_fr": "Preuves du site web",
+      "title_fr": "Partenaires et certifications",
       "route": "/settings/website/partners",
       "area": "settings",
       "module_key": "MOD-80",
       "purpose": "Proof on the public website: carriers, clients and memberships with their logos and web links, and the certifications and licences (issuer, reference, link, issue and expiry dates) that the About page, the homepage, the Trust page and the SEO and AI profile show.",
-      "actions": []
+      "actions": [],
+      "synonyms": [
+        "preuves",
+        "preuves du site web"
+      ]
     },
     {
       "id": "settings_website_social",
@@ -2700,12 +2731,16 @@
     {
       "id": "settings_website_documents",
       "title": "Trust Documents",
-      "title_fr": "Documents de confiance",
+      "title_fr": "Documents de conformité",
       "route": "/settings/website/documents",
       "area": "settings",
       "module_key": "MOD-80",
       "purpose": "The policies on the public website (Quality, Health Safety and Environment, ESG, Code of Conduct, Anti-Corruption) and the privacy policy: edit the draft, publish it as a page and a PDF, withdraw it, and draft the privacy policy from your companies.",
-      "actions": []
+      "actions": [],
+      "synonyms": [
+        "documents de confiance",
+        "politiques"
+      ]
     },
     {
       "id": "document_view",
@@ -3302,7 +3337,7 @@
       "source": "client/src/features/settings/tax-jurisdictions.tsx",
       "value": "Overview",
       "title": "Tax: Overview",
-      "title_fr": "Fiscalité : vue d'ensemble",
+      "title_fr": "Taxes et taux : vue d'ensemble",
       "record_types": []
     },
     {
@@ -3310,7 +3345,7 @@
       "source": "client/src/features/settings/tax-jurisdictions.tsx",
       "value": "VAT",
       "title": "Tax: VAT (TVA)",
-      "title_fr": "Fiscalité : TVA",
+      "title_fr": "Taxes et taux : TVA",
       "record_types": [],
       "synonyms": ["vat", "tva"]
     },
@@ -3319,7 +3354,7 @@
       "source": "client/src/features/settings/tax-jurisdictions.tsx",
       "value": "WHT",
       "title": "Tax: Withholding",
-      "title_fr": "Fiscalité : retenue à la source",
+      "title_fr": "Taxes et taux : retenue à la source",
       "record_types": [],
       "synonyms": ["withholding tax", "retenues", "précompte"]
     },
@@ -3328,7 +3363,7 @@
       "source": "client/src/features/settings/tax-jurisdictions.tsx",
       "value": "INCOME",
       "title": "Tax: Corporate Tax (IS)",
-      "title_fr": "Fiscalité : impôt sur les sociétés",
+      "title_fr": "Taxes et taux : impôt sur les sociétés",
       "record_types": [],
       "synonyms": ["corporate tax", "impôt sur les sociétés", "minimum de perception"]
     },
@@ -3337,7 +3372,7 @@
       "source": "client/src/features/settings/tax-jurisdictions.tsx",
       "value": "PAYROLL",
       "title": "Tax: Payroll & Social",
-      "title_fr": "Fiscalité : paie & social",
+      "title_fr": "Taxes et taux : paie & social",
       "record_types": [],
       "synonyms": ["cnps", "irpp", "payroll rates", "taux de paie"]
     },
@@ -3346,7 +3381,7 @@
       "source": "client/src/features/settings/tax-jurisdictions.tsx",
       "value": "OTHER",
       "title": "Tax: Other Taxes",
-      "title_fr": "Fiscalité : autres taxes",
+      "title_fr": "Taxes et taux : autres taxes",
       "record_types": [],
       "synonyms": ["patente", "autres taxes"]
     },
@@ -3421,14 +3456,15 @@
       "source": "client/src/features/masterdata/party-360.tsx",
       "value": "Registrations",
       "title": "Registrations",
-      "title_fr": "Immatriculations",
+      "title_fr": "Identifiants légaux",
       "record_types": [
         "client",
         "supplier"
       ],
       "synonyms": [
         "niu",
-        "rccm"
+        "rccm",
+        "immatriculations"
       ]
     },
     {
@@ -3436,14 +3472,15 @@
       "source": "client/src/features/masterdata/party-360.tsx",
       "value": "Owners",
       "title": "Owners",
-      "title_fr": "Propriétaires",
+      "title_fr": "Bénéficiaires effectifs",
       "record_types": [
         "client",
         "supplier"
       ],
       "synonyms": [
         "actionnaires",
-        "beneficial owners"
+        "beneficial owners",
+        "propriétaires"
       ]
     },
     {
@@ -3451,7 +3488,7 @@
       "source": "client/src/features/masterdata/party-360.tsx",
       "value": "Financial",
       "title": "Financial",
-      "title_fr": "Financier",
+      "title_fr": "Factures",
       "record_types": [
         "client",
         "supplier"
@@ -3460,7 +3497,8 @@
       "synonyms": [
         "créances",
         "receivables",
-        "balance"
+        "balance",
+        "financier"
       ]
     },
     {
@@ -3468,14 +3506,15 @@
       "source": "client/src/features/masterdata/party-360.tsx",
       "value": "Operations",
       "title": "Operations",
-      "title_fr": "Opérations",
+      "title_fr": "Dossiers",
       "record_types": [
         "client"
       ],
       "module_key": "MOD-29",
       "synonyms": [
         "dossiers",
-        "files"
+        "files",
+        "opérations"
       ]
     },
     {
@@ -3494,7 +3533,7 @@
       "source": "client/src/features/masterdata/party-360.tsx",
       "value": "Portal",
       "title": "Portal",
-      "title_fr": "Portail",
+      "title_fr": "Accès portail",
       "record_types": [
         "client"
       ],
@@ -3639,7 +3678,7 @@
       "source": "client/src/features/finance/treasury-transfers.tsx",
       "value": "to-approve",
       "title": "Transfers: To Approve",
-      "title_fr": "Virements : à approuver",
+      "title_fr": "Virements internes : à approuver",
       "record_types": [
         "treasury_transfer"
       ],
@@ -3650,7 +3689,7 @@
       "source": "client/src/features/finance/treasury-transfers.tsx",
       "value": "to-send",
       "title": "Transfers: To Send",
-      "title_fr": "Virements : à envoyer",
+      "title_fr": "Virements internes : à envoyer",
       "record_types": [
         "treasury_transfer"
       ],
@@ -3661,7 +3700,7 @@
       "source": "client/src/features/finance/treasury-transfers.tsx",
       "value": "in-transit",
       "title": "Transfers: In Transit",
-      "title_fr": "Virements : en transit",
+      "title_fr": "Virements internes : en transit",
       "record_types": [
         "treasury_transfer"
       ],
@@ -3672,7 +3711,7 @@
       "source": "client/src/features/finance/treasury-transfers.tsx",
       "value": "all",
       "title": "Transfers: All",
-      "title_fr": "Virements : tous",
+      "title_fr": "Virements internes : tous",
       "record_types": [
         "treasury_transfer"
       ],
@@ -3743,7 +3782,8 @@
       "source": "client/src/features/master/treasury/dossier.tsx",
       "value": "Timeline",
       "title": "Timeline",
-      "title_fr": "Chronologie",
+      "title_fr": "Historique des modifications",
+      "synonyms": ["chronologie"],
       "record_types": [
         "treasury_account"
       ]
@@ -3787,7 +3827,8 @@
       "source": "client/src/features/masterdata/entity-360.tsx",
       "value": "Tax & jurisdiction",
       "title": "Tax & Jurisdiction",
-      "title_fr": "Fiscalité et juridiction",
+      "title_fr": "Fiscalité et déclarations",
+      "synonyms": ["juridiction"],
       "record_types": [
         "corporate_entity"
       ]
@@ -3797,7 +3838,8 @@
       "source": "client/src/features/masterdata/entity-360.tsx",
       "value": "People & shareholding",
       "title": "People & Shareholding",
-      "title_fr": "Personnes et actionnariat",
+      "title_fr": "Dirigeants et actionnaires",
+      "synonyms": ["actionnariat"],
       "record_types": [
         "corporate_entity"
       ]
@@ -3817,7 +3859,8 @@
       "source": "client/src/features/masterdata/entity-360.tsx",
       "value": "Structure",
       "title": "Structure",
-      "title_fr": "Structure",
+      "title_fr": "Groupe et établissements",
+      "synonyms": ["structure"],
       "record_types": [
         "corporate_entity"
       ]
@@ -3851,7 +3894,8 @@
       "source": "client/src/features/masterdata/entity-360.tsx",
       "value": "Renewals",
       "title": "Renewals",
-      "title_fr": "Renouvellements",
+      "title_fr": "Documents à renouveler",
+      "synonyms": ["renouvellements"],
       "record_types": [
         "corporate_entity"
       ]
@@ -3902,7 +3946,8 @@
       "source": "client/src/features/masterdata/service-type-dossier.tsx",
       "value": "Details",
       "title": "Details",
-      "title_fr": "Détails",
+      "title_fr": "Champs du dossier",
+      "synonyms": ["détails"],
       "record_types": [
         "service_type"
       ]
@@ -3912,7 +3957,8 @@
       "source": "client/src/features/masterdata/service-type-dossier.tsx",
       "value": "Assumptions",
       "title": "Assumptions",
-      "title_fr": "Hypothèses",
+      "title_fr": "Réserves sur les délais",
+      "synonyms": ["hypothèses"],
       "record_types": [
         "service_type"
       ]
@@ -3922,7 +3968,11 @@
       "source": "client/src/features/masterdata/service-type-dossier.tsx",
       "value": "Dictionary",
       "title": "Dictionary",
-      "title_fr": "Dictionnaire",
+      "title_fr": "Frais de ce service",
+      "synonyms": [
+        "dictionnaire",
+        "catalogue"
+      ],
       "record_types": [
         "service_type"
       ]
@@ -4045,7 +4095,8 @@
       "source": "client/src/features/masterdata/financial-dictionary.tsx",
       "value": "Service tiers",
       "title": "Service Tiers",
-      "title_fr": "Niveaux de service",
+      "title_fr": "Types de service",
+      "synonyms": ["niveaux de service"],
       "record_types": [
         "dictionary_item"
       ]
@@ -4055,7 +4106,8 @@
       "source": "client/src/features/masterdata/financial-dictionary.tsx",
       "value": "Compliance",
       "title": "Compliance",
-      "title_fr": "Conformité",
+      "title_fr": "Justificatifs et TVA",
+      "synonyms": ["conformité"],
       "record_types": [
         "dictionary_item"
       ]

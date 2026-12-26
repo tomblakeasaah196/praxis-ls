@@ -9,6 +9,11 @@ import { enumLabel, labelOf, percentFmt } from "@/lib/format";
 import { dictionaryPosting } from "@shared";
 import type * as api from "@/lib/masterdata-api";
 
+/**
+ * What kind of line it is. Said with `trc(label, "line")`: an "Asset" line is
+ * money that comes back (a deposit, a caution), « Actif », and never the
+ * « Immobilisation » of the fixed assets register.
+ */
 export const DIRECTION_LABEL: Record<api.Direction, string> = {
   REVENUE: "Revenue",
   EXPENSE: "Expense",
@@ -37,11 +42,11 @@ export const RECEIPT_LABEL: Record<api.ReceiptRequirement, string> = {
 };
 
 /** A stored code in the reader's words; an unknown one humanised. */
-const fromMap = (map: Record<string, string>, v?: string | null) =>
-  v ? labelOf(map, v) : "—";
+const fromMap = (map: Record<string, string>, v?: string | null, context?: string) =>
+  v ? labelOf(map, v, context) : "—";
 
-export const directionLabel = (v?: string | null) => fromMap(DIRECTION_LABEL, v);
-export const categoryLabel = (v?: string | null) => fromMap(CATEGORY_LABEL, v);
+export const directionLabel = (v?: string | null) => fromMap(DIRECTION_LABEL, v, "line");
+export const categoryLabel = (v?: string | null) => fromMap(CATEGORY_LABEL, v, "line");
 export const applicabilityLabel = (v?: string | null) => fromMap(APPLICABILITY_LABEL, v);
 export const receiptLabel = (v?: string | null) => fromMap(RECEIPT_LABEL, v);
 

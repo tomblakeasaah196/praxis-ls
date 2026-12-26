@@ -21,7 +21,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 |---|---|---|
 | CEO | Tout sur ces pages | Tout |
 | Human Resources | Tout sur ces pages | Tout : corriger un service ou une journée, annuler une retenue, écrire le règlement intérieur, définir les types de congé, envoyer une demande d'explication, enregistrer et approuver une sanction |
-| Super Admin, Management, Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
+| Super Admin, Management (« Comité de direction »), Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
 | Le responsable d'une personne | Les demandes de congé de sa propre équipe, dans **Approvals** (« Approbations ») | Sa réponse à chacune |
 | Tous les autres rôles | Leurs propres présences, congés et demandes d'explication, dans **My HR** (« Mon dossier RH ») | Leurs propres demandes et réponses |
 

@@ -1198,9 +1198,9 @@ function DossiersTab({
           label={tr("In Progress")}
           value={num(stats.dossiers_in_progress)}
         />
-        <Stat label={tr("Completed")} value={num(stats.dossiers_completed)} />
+        <Stat label={trc("Completed", "files")} value={num(stats.dossiers_completed)} />
         <Stat
-          label={tr("Cancelled")}
+          label={trc("Cancelled", "files")}
           value={num(stats.dossiers_cancelled)}
           tone="warn"
         />
@@ -1809,7 +1809,7 @@ export function ServiceTypeDossier({
         className="mb-4"
         tabs={tabs.map((t) => ({
           value: t,
-          label: tr(t),
+          label: trc(t, "service"),
         }))}
       />
 
