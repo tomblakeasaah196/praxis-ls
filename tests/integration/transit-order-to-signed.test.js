@@ -1,0 +1,112 @@
+"use strict";
+
+/**
+ * A transit order, from draft to ready to send, against a real Postgres
+ * (owner, 26/12/2026; TRO-02). The unit suites pin each rule with stand-ins;
+ * this proves them together: the approval engine, the numbering, the signature
+ * engine and what the paper prints.
+ *
+ * "It carries his name and Job Title. Not Role. Job Title."
+ *
+ * Runs only with DATABASE_URL pointing at a provisioned tenant (CI sets it after
+ * `provision-tenant`); self-skips otherwise, like every suite in this directory.
+ */
+
+const crypto = require("crypto");
+const { Pool } = require("pg");
+
+const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
+const d = hasDb ? describe : describe.skip;
+
+const orders = require("../../src/modules/operations/transit_order/transit_order.service");
+const workflow = require("../../src/modules/workflow/workflow.service");
+const signingProof = require("../../src/modules/vault/document_signature/signing-proof.service");
+const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
+const templates = require("../../src/modules/documents/template/template.service");
+const notifications = require("../../src/modules/notification/notification.service");
+const chains = require("./helpers/approval-chain");
+
+const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
+const PASSWORD = `pw-${tag}`;
+
+d("a transit order is approved, numbered and signed in one move", () => {
+  let pool;
+  let c;
+  const person = {};
+  let dossier;
+  const { chainOn, waiting } = chains(() => c, () => person.boss);
+  const one = async (sql, params) => (await c.query(sql, params)).rows[0];
+
+  const draft = () => orders.create(c, {
+    dossierId: dossier, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, allowDuplicate: true,
+    lines: [{ label: "Pump parts", packages: 3, value_amount: 1000 }], actor: person.ops,
+  });
+  const ref = (order) => `transit_order:${order.transit_order_id}`;
+  /** The boss presses Approve, and types this password when one is given. */
+  async function approve(order, password = null) {
+    const { approval_task_id: approvalTaskId } = await waiting(ref(order));
+    const req = { body: password ? { proof: { password } } : {}, user: { user_id: person.boss.user_id }, identityDb: (fn) => fn(c) };
+    return workflow.actApproval(c, {
+      approvalTaskId, action: "approve", actor: { ...person.boss, is_ceo: true }, proof: await signingProof.fromRequest(req),
+    });
+  }
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2, options: "-c search_path=live,public" });
+    c = await pool.connect();
+    await c.query("SET search_path = live, public");
+    const hash = await require("argon2").hash(PASSWORD);
+    const { employee_id: employee } = await one(
+      "INSERT INTO employee (full_name, job_title, entity_id) VALUES ($1, 'General Manager', $2) RETURNING employee_id",
+      [`Boss ${tag}`, process.env.TEST_ENTITY_ID],
+    );
+    for (const who of ["ops", "boss"]) {
+      person[who] = await one(
+        "INSERT INTO app_user (email, full_name, password_hash, status, employee_id) VALUES ($1, $2, $3, 'ACTIVE', $4) RETURNING user_id",
+        [`${who}.${tag}@example.test`, `${who === "boss" ? "Boss" : "Ops"} ${tag}`, hash, who === "boss" ? employee : null],
+      );
+    }
+    dossier = (await one(
+      "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
+      [`TRO-${tag}`, process.env.TEST_ENTITY_ID],
+    )).dossier_id;
+    await chainOn("transit_order.submitted");
+    jest.spyOn(notifications, "notify").mockResolvedValue({ sent: true });
+  });
+
+  afterAll(async () => {
+    if (!pool) return;
+    await c.query("UPDATE workflow SET is_active = false WHERE name = 'Chain transit_order.submitted'");
+    c.release();
+    await pool.end();
+  });
+
+  test("nothing happens until the approver confirms it is them", async () => {
+    const order = await draft();
+    expect(await orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops })).toMatchObject({ status: "DRAFT", approval_state: "PENDING" });
+    await expect(approve(order)).rejects.toMatchObject({ code: "SIGNING_PROOF_REQUIRED", status: 428 });
+    await expect(approve(order, "not it")).rejects.toMatchObject({ code: "SIGNING_PASSWORD_INVALID" });
+    expect(await waiting(ref(order))).toBeTruthy();
+    expect(await orders.get(c, order.transit_order_id)).toMatchObject({ status: "DRAFT", ref: null, our_signature: null });
+  });
+
+  test("one Approve gives the number and the approver's name and job title", async () => {
+    const order = await draft();
+    await orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops });
+    const out = await approve(order, PASSWORD);
+    expect(out.dispatch.result.signed).toBe(true);
+    const ready = await orders.get(c, order.transit_order_id);
+    expect(ready).toMatchObject({
+      status: "ISSUED", approval_state: "APPROVED", awaits_our_signature: false,
+      our_signature: { name: `Boss ${tag}`, title: "General Manager" },
+    });
+    expect(ready.ref).toMatch(/\d/);
+    // The signature is on the numbered paper, and covers it as it stands.
+    const [seal] = await signatures.listByRef(c, ref(order));
+    expect(seal).toMatchObject({ status: "VALID", assurance_level: "AES_PASSWORD", party: "INTERNAL" });
+    const { html } = await templates.documentSheet(c, { docType: "TRANSIT_ORDER", recordId: order.transit_order_id, origin: "https://example.test", language: "en", env: "live" });
+    const printed = html.toLowerCase();
+    const missing = [ready.ref, `Boss ${tag}`, "General Manager"].filter((t) => !printed.includes(t.toLowerCase()));
+    expect(missing).toEqual([]);
+  });
+});
