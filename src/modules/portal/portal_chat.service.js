@@ -397,10 +397,14 @@ async function certificateSource(c, { clientId, thread }) {
   return certificate.clientSource(clientId, dossier && dossier.dossier_id);
 }
 
-/** The team has read a thread — the client's messages in it show "seen". */
-async function staffRead(c, { clientId, thread }) {
+/** The team has read a thread: the client's messages in it show "seen", and the reader's own bell notices about them go. */
+async function readThread(c, { clientId, dossierId, actor }) {
+  const marked = await repo.markStaffRead(c, { clientId, dossierId });
+  return { marked, alerts: await repo.clearStaffAlerts(c, { userId: actor.user_id, clientId, dossierId }) };
+}
+async function staffRead(c, { clientId, thread, actor = {} }) {
   const dossier = await staffDossier(c, { clientId, thread });
-  return { marked: await repo.markStaffRead(c, { clientId, dossierId: dossier && dossier.dossier_id }) };
+  return readThread(c, { clientId, dossierId: dossier && dossier.dossier_id, actor });
 }
 
 /** A reply from the team, with a file or not. */
@@ -416,7 +420,7 @@ async function staffSend(c, { clientId, thread, body = "", milestoneId = null, f
     });
     if (stored) await repo.insertAttachment(c, { messageId: m.message_id, ...stored });
     // Answering a thread is reading it.
-    await repo.markStaffRead(c, { clientId, dossierId: dossier && dossier.dossier_id });
+    await readThread(c, { clientId, dossierId: dossier && dossier.dossier_id, actor });
     return m;
   });
   await emitEvent(c, {

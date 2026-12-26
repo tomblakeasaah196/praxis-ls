@@ -595,6 +595,7 @@ client until it is filed.
 |---|---|---|
 | Nothing on this application is waiting for a decision. | It was decided, sent back or not signed yet | Close it and refresh **To Review** |
 | You raised this item. Confirm that you are deciding it as CEO. | You started the request yourself | Confirm as CEO, or leave it to another approver |
+| Emails not sent | An email about this application could not leave | Press **Send Again** (needs change rights on Clients) |
 | This workspace has no public website address yet, so the form has no link to send | The website is not set up | Print the blank form, or set up the website |
 
 ## Import Clients or Suppliers {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}

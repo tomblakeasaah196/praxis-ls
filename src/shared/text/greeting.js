@@ -6,6 +6,10 @@
  * address, and a first name taken from a form was wrong as often as right
  * ("Hello info,"). A colleague, a new hire or a candidate is a person we know:
  * their emails keep the name and do not use this.
+ *
+ * Someone with a login to the portal, or who signed an account opening form, is
+ * known too: our team or they themselves gave their name, and `greetingTo` says
+ * "Dear Peter," (POR-06). With no first name to be sure of, it stays formal.
  */
 "use strict";
 
@@ -34,4 +38,33 @@ function firstNameOf(full) {
   return words.find((w) => w !== w.toUpperCase()) || words[0] || "";
 }
 
-module.exports = { formalGreeting, opensWithGreeting, firstNameOf };
+const NAMED = Object.freeze({
+  en: (name) => `Dear ${name},`,
+  // "Cher" and "Chère" would guess at the person; "Bonjour" does not.
+  fr: (name) => `Bonjour ${name},`,
+  de: (name) => `Guten Tag ${name},`,
+});
+
+const TITLE = /^(?:mr|mrs|ms|miss|mx|dr|prof|sir|madam|m|mme|mlle|me|monsieur|madame|mademoiselle|herr|frau)\.?$/i;
+
+/**
+ * The first name to greet a client by, or "" when it cannot be told apart: a
+ * name all in capitals ("NDI PETER") says nothing about which word comes first,
+ * "J. Ndi" gives only an initial, and an address or a number is not a name.
+ */
+function clientFirstName(full) {
+  const words = String(full || "").trim().split(/\s+/).filter((w) => w && !TITLE.test(w));
+  if (!words.length || /^\p{L}\.?$/u.test(words[0]) || words.some((w) => /[\d@]/.test(w))) return "";
+  const name = words.find((w) => w !== w.toUpperCase()) || "";
+  if (!/^\p{L}[\p{L}\p{M}'’-]+$/u.test(name)) return "";
+  return name === name.toLowerCase() ? name[0].toUpperCase() + name.slice(1) : name;
+}
+
+/** "Dear Peter," when we know the first name, else the formal greeting. */
+function greetingTo(language, fullName) {
+  const name = clientFirstName(fullName);
+  if (!name) return formalGreeting(language);
+  return (NAMED[String(language || "").toLowerCase().slice(0, 2)] || NAMED.en)(name);
+}
+
+module.exports = { formalGreeting, greetingTo, clientFirstName, opensWithGreeting, firstNameOf };

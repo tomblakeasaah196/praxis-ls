@@ -640,6 +640,7 @@ sur la demande, et reste signalée sur le client jusqu'à son classement.
 |---|---|---|
 | Nothing on this application is waiting for a decision. (« Rien n'attend de décision sur cette demande. ») | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** (« À vérifier ») |
 | You raised this item. Confirm that you are deciding it as CEO. (« Vous avez soumis cet élément. Confirmez que vous en décidez en tant que DG. ») | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
+| Emails not sent (« E-mails non envoyés ») | Un e-mail de cette demande n'a pas pu partir | Appuyez sur **Send Again** (« Renvoyer ») (il faut le droit de modifier les clients) |
 | This workspace has no public website address yet, so the form has no link to send (« Cet espace de travail n'a pas encore d'adresse de site web : le formulaire n'a pas de lien à envoyer ») | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
 
 ## Importer des clients ou des fournisseurs {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}

@@ -933,6 +933,10 @@ async function returnForCorrections(client, { id, reason, actor = {} }) {
  * decision's transaction commit first; the job reads the status itself, so a
  * decision that rolled back sends nothing, and each email's stamp keeps a
  * retry from sending it twice.
+ *
+ * When the line itself cannot be joined, nothing will retry: the reason is kept
+ * on the application, whose screen says so and offers to send them again
+ * (POR-13). It was only a line in the log, and nobody read it.
  */
 function queueMail(client, applicationId, { invite = false } = {}) {
   // Read off the connection NOW: by the time the job is queued it is back in
@@ -947,17 +951,43 @@ function queueMail(client, applicationId, { invite = false } = {}) {
   const env = client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live";
   if (!tenantId) return;
   setImmediate(async () => {
+    let tenantMeta = null;
     try {
-      const tenantMeta = await registry.resolveById(tenantId);
+      tenantMeta = await registry.resolveById(tenantId);
       if (!tenantMeta) return;
       const { enqueue } = require("../../../jobs/queue-producer");
       await enqueue("client-application-mail", "deliver", { tenantMeta, env, applicationId, invite }, {
         delay: 3000, jobId: `client-application-mail-${tenantMeta.slug}-${applicationId}-${Date.now()}`,
       });
     } catch (err) {
-      logger.warn({ err: err && err.message, applicationId }, "[account-opening] could not queue the emails; they go with the next change");
+      logger.error({ err, applicationId }, "[account-opening] the emails could not be queued; the application says so");
+      if (!tenantMeta) return;
+      try {
+        await registry.withTenantConnection(tenantMeta, env, (c) =>
+          repo.update(c, applicationId, { mail_error: `queue: ${(err && err.message) || "unavailable"}`.slice(0, 2000) }));
+      } catch (e) {
+        logger.error({ err: e, applicationId }, "[account-opening] and that could not be written on the application");
+      }
     }
   });
+}
+
+/**
+ * Send what this application still owes, asked for from its screen after a
+ * failure. Only what never left goes: every email has its own stamp. The
+ * portal invitation goes too when the access is there and it never went.
+ */
+async function sendEmails(client, { id }) {
+  const app = await repo.get(client, id);
+  if (!app) throw new AppError("NOT_FOUND", "Application not found", 404);
+  let invite = false;
+  if (app.status === "APPROVED" && app.client_id && !app.portal_invited_at && isLiveConnection(client)) {
+    const grant = await require("../../portal/portal.repo").liveClientGrantFor(client, String(app.signatory_email));
+    invite = Boolean(grant) && String(grant.client_id) === String(app.client_id);
+  }
+  await repo.update(client, id, { mail_error: null });
+  queueMail(client, id, { invite });
+  return { queued: true };
 }
 
 /**
@@ -1068,6 +1098,6 @@ module.exports = {
   companies, ensureForm, updateForm, formEditor, publishForm, rotateLink,
   publicConfig, configForEntity, openForms, countryRules, followCountryRules, rulesFor, create, followView, updateAnswers, addDocument, removeDocument,
   signStart, signResend, signComplete, afterSigned, missingPapers, acceptAnswers, clientData, sepaMandateText,
-  approve, reject, returnForCorrections, stillToCollect, queueMail,
+  approve, reject, returnForCorrections, stillToCollect, queueMail, sendEmails,
   list, get, pdf, blankPdf, followPdf, publicBlankPdf, openCount,
 };

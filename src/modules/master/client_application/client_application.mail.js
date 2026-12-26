@@ -30,7 +30,7 @@
 const { clientApplication: shared } = require("@praxis/shared");
 const repo = require("./client_application.repo");
 const rules = require("./client_application.rules");
-const { formalGreeting } = require("../../../shared/text/greeting");
+const { formalGreeting, greetingTo } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const emailService = require("../../../services/email.service");
@@ -164,14 +164,14 @@ async function signedCopy(client, app) {
 }
 
 /**
- * An email to the applicant, in their language: it opens with the formal
- * greeting (EML-01). `quote` is what the team asked them to correct, set apart
+ * An email to the applicant, in their language: it opens with the first name
+ * of whoever signs (POR-06), or formally when we have none. `quote` is what the team asked them to correct, set apart
  * so it cannot be missed.
  */
-function applicantMail(brand, lang, { heading, lead, action = null, linkIntro = "", notes = [], reference = "", quote = "", facts = [] }) {
+function applicantMail(brand, lang, { name = null, heading, lead, action = null, linkIntro = "", notes = [], reference = "", quote = "", facts = [] }) {
   const mail = {
     lang, heading, reference, facts, action, linkIntro, notes,
-    lead: [formalGreeting(lang), ...lead],
+    lead: [greetingTo(lang, name), ...lead],
     hero: quote ? { kind: "quote", text: String(quote) } : null,
   };
   return { html: systemMailHtml({ ...mail, brand }), text: systemMailText(mail) };
@@ -220,6 +220,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
   const brand = await mailBrand(client).catch(() => null);
   const base = await siteBase(client);
   const link = followUrl(base, app.client_application_id);
+  const toApplicant = (mail) => applicantMail(brand, lang, { name: app.signatory_name, ...mail });
   const errors = [];
   const attempt = async (what, fn) => {
     try {
@@ -234,7 +235,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
   // nothing they could do with it, so it is not sent.
   if ((app.status === "AWAITING_SIGNATURE" || app.status === "RETURNED") && app.unsigned_reminded_at && !app.unsigned_mail_sent_at && link) {
     await attempt("not signed yet", async () => {
-      const m = applicantMail(brand, lang, {
+      const m = toApplicant({
         reference: app.ref, heading: say("unsignedHeading", lang), lead: [say("unsignedLead", lang, vars), say("unsignedNext", lang)],
         action: { href: link, label: say("finish", lang) }, linkIntro: say("linkIntro", lang), notes: [say("unsignedHelp", lang), say("keepPrivate", lang)],
       });
@@ -247,7 +248,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     if (app.signed_at && !app.signed_copy_sent_at) {
       await attempt("signed copy", async () => {
         const pdf = await signedCopy(client, app);
-        const m = applicantMail(brand, lang, {
+        const m = toApplicant({
           reference: app.ref, heading: say("signedHeading", lang), lead: [say("signedLead", lang, vars), say("signedNext", lang)],
           action: link ? { href: link, label: say("follow", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
         });
@@ -277,7 +278,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "RETURNED" && !app.decision_mail_sent_at) {
     await attempt("returned", async () => {
-      const m = applicantMail(brand, lang, {
+      const m = toApplicant({
         reference: app.ref, heading: say("returnedHeading", lang),
         lead: [say("returnedLead", lang, vars)], quote: app.returned_reason || "",
         action: link ? { href: link, label: say("correct", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("returnedNext", lang), say("keepPrivate", lang)],
@@ -301,7 +302,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     }
     if (!app.decision_mail_sent_at) {
       await attempt("approved", async () => {
-        const m = applicantMail(brand, lang, {
+        const m = toApplicant({
           reference: app.ref, heading: say("approvedHeading", lang),
           lead: [say("approvedLead", lang, vars), invite ? say("approvedPortal", lang) : say("approvedNoPortal", lang)],
         });
@@ -313,7 +314,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "REJECTED" && !app.decision_mail_sent_at) {
     await attempt("rejected", async () => {
-      const m = applicantMail(brand, lang, { reference: app.ref, heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
+      const m = toApplicant({ reference: app.ref, heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
       await send(client, { app, to: String(app.signatory_email), subject: say("rejectedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
       await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
     });
@@ -335,15 +336,15 @@ const SHARE = {
     "Vielen Dank für Ihr Interesse an einer Zusammenarbeit mit {supplier}. Um Ihr Kundenkonto zu eröffnen, füllen Sie bitte unser Kundenstammdatenblatt online aus:",
   ),
   how: L(
-    "It takes about ten minutes. You sign it online with a code we email you, and you receive your signed copy straight away. Please have your company register extract and the signatory's ID to hand.",
-    "Comptez environ dix minutes. Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée. Munissez-vous de l'extrait du registre du commerce et de la pièce d'identité du signataire.",
-    "Das dauert etwa zehn Minuten. Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie. Bitte halten Sie Ihren Handelsregisterauszug und den Ausweis des Unterzeichners bereit.",
+    "You sign it online with a code we email you, and you receive your signed copy straight away. Please have your company register extract and the signatory's ID to hand.",
+    "Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée. Munissez-vous de l'extrait du registre du commerce et de la pièce d'identité du signataire.",
+    "Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie. Bitte halten Sie Ihren Handelsregisterauszug und den Ausweis des Unterzeichners bereit.",
   ),
   // The company changed which documents it asks for: they are listed by name.
   howOwn: L(
-    "It takes about ten minutes. You sign it online with a code we email you, and you receive your signed copy straight away.",
-    "Comptez environ dix minutes. Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée.",
-    "Das dauert etwa zehn Minuten. Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie.",
+    "You sign it online with a code we email you, and you receive your signed copy straight away.",
+    "Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée.",
+    "Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie.",
   ),
   have: L("Please have these documents to hand:", "Merci de préparer ces documents\u00a0:", "Bitte halten Sie diese Unterlagen bereit:"),
   after: L(
