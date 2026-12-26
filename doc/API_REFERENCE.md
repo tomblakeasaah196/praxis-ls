@@ -1724,6 +1724,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PUT | `/api/tenant/milestones/:id/document` | — |
+| PUT | `/api/tenant/milestones/:id/note` | — |
 | PUT | `/api/tenant/milestones/:id/place` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
 | POST | `/api/tenant/milestones/:id/put-back` | — |
