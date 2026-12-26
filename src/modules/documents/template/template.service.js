@@ -6,7 +6,7 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const { lineMoney, rounding: { round, percentOf } } = require("@praxis/shared");
+const { lineMoney, rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 const { LINE_RATE_SQL } = require("../../../shared/finance/line-vat");
@@ -1673,10 +1673,35 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "REGIE_ADVANCE") {
-    const { rows } = await client.query("SELECT * FROM regie_advance WHERE regie_advance_id = $1", [recordId]);
+    // One payment of a cash request made to somebody who accounts for it: the
+    // request, the file and the account come from that payment.
+    const { rows } = await client.query(
+      `SELECT ra.*, (ra.issued_on + ra.policy_window_days) AS due_on,
+              COALESCE(e.signatory_name, u.full_name) AS holder_name, e.staff_no, e.job_title,
+              cr.doc_number AS request_number, p.memo, d.ref AS dossier_ref, d.entity_id AS file_entity_id,
+              ta.label AS treasury_account_name
+         FROM regie_advance ra
+         LEFT JOIN app_user u ON u.user_id = ra.holder_user_id
+         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN cash_request_payment p ON p.regie_advance_id = ra.regie_advance_id
+         LEFT JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
+         LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id
+         LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
+        WHERE ra.regie_advance_id = $1`,
+      [recordId],
+    );
     const ra = rows[0];
     if (!ra) return null;
-    return { entity_id: ra.entity_id || null, data: { number: String(ra.regie_advance_id).slice(0, 8), date: ra.issued_on || ra.created_at, status: ra.state, amount: Number(ra.amount), party: { name: "—", lines: [] }, currency: null } };
+    const [amount, justified, returned] = [ra.amount, ra.justified_amount, ra.returned_amount].map((v) => Number(v) || 0);
+    return {
+      entity_id: ra.entity_id || ra.file_entity_id || null,
+      data: {
+        number: ra.doc_number || idSlice(ra.regie_advance_id), date: ra.issued_on || ra.created_at, due_on: ra.due_on, status: ra.state,
+        amount, justified, returned, left: Math.max(sumOf([amount, -justified, -returned], 2), 0), currency: ra.currency || null,
+        party: { name: ra.holder_name || "—", lines: [ra.staff_no, ra.job_title].filter(Boolean) },
+        dossier_ref: ra.dossier_ref || null, request_number: ra.request_number || null, treasury_account: ra.treasury_account_name || null, purpose: ra.memo || null,
+      },
+    };
   }
 
   if (docType === "WORK_ORDER") {
